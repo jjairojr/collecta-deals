@@ -128,3 +128,22 @@ O Instagram pelo navegador não tem a opção de Reels de teste (conferido em 07
 7. **Primeiro teste assistido:** peça ao Social um teste de seguidores com R$ 30 em 3 dias, aprove e confira no
    Gerenciador de Anúncios, depois de até 30 min, a campanha "Collecta teste ...". O objetivo de visitas ao perfil
    está em liberação gradual no Meta: se a conta não tiver, o teste falha com o motivo no ntfy e nada é gasto.
+
+## Selo da aprovação
+
+O ticket de um pedido pelo chat (`<DataDir>/chat/<id>.json`) não guarda mais o token de aprovação em texto. Guarda o token selado para a chave de aprovação, preso ao conteúdo do pedido. Depois de decidido, o selo também sai do arquivo. Ticket antigo é convertido na primeira leitura.
+
+- **Chave privada:** `~/.collecta-aprovacao/chave` (600), ou o caminho em `PUBLICAR_APROVACAO_CHAVE`. É criada sozinha no primeiro pedido. Sem ela nada pendente se aprova pelo chat: faça uma cópia segura. Perdeu a chave: apague `<DataDir>/aprovacao.pub` e peça de novo o que estava pendente.
+- **Chave pública:** `<DataDir>/aprovacao.pub`. Não é segredo; quem pede só usa esta.
+- **Trocar o programa:** o binário novo e o velho não leem o ticket um do outro. Depois de instalar, abra de novo os chats que usam a collecta-publicar.
+
+**O que o selo não protege** (tudo roda no mesmo usuário do Mac):
+
+1. Programa ou agente com acesso ao Mac que leia também a chave privada, ou que rode código próprio com ela.
+2. Quem escreve no banco do OpenBot pode forjar a frase do Jairo. Quem escreve em `lotes-anuncio.json` pode forjar um lote.
+3. Quem tem o `OPDEALS_ADMIN_TOKEN` cria um pedido novo e recebe o token dele na resposta do painel.
+4. Quem troca o `publicar-mcp` ou a `aprovacao.pub` recebe os próximos tokens.
+5. No modo celular (chat desligado), o token segue no botão do ntfy.
+6. Token que já foi lido antes de o selo existir continua valendo enquanto o pedido estiver pendente: rejeite e peça de novo.
+
+Para fechar 1 a 4 é preciso separar de verdade: a aprovação num serviço com usuário próprio do macOS, dono da chave e do acesso ao banco, e o painel exigindo dele uma credencial que os agentes não têm.

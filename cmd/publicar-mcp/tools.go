@@ -449,12 +449,12 @@ func (a *app) call(ctx context.Context, method, path string, body, out any) erro
 	}
 	resp, err := a.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("dashboard fora do ar: %v", err)
+		return fmt.Errorf("dashboard fora do ar: %s", redactToken(err.Error()))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("dashboard respondeu %d em %s: %s", resp.StatusCode, path, strings.TrimSpace(string(msg)))
+		return fmt.Errorf("dashboard respondeu %d em %s: %s", resp.StatusCode, redactToken(path), redactToken(strings.TrimSpace(string(msg))))
 	}
 	if out == nil {
 		return nil

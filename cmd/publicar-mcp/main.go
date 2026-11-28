@@ -29,20 +29,32 @@ type config struct {
 	LigaDir    string
 	AdsEnv     string
 	OpenBotDB  string
+	// ApprovalKey é a chave privada que abre o token de aprovação (selo.go).
+	ApprovalKey string
+}
+
+// defaultApprovalKey fica fora da pasta dos agentes da loja.
+func defaultApprovalKey() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".collecta-aprovacao", "chave")
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
 	cfg := config{
-		OpdealsURL: strings.TrimRight(cmp.Or(getenv("OPDEALS_URL"), "https://collecta-deals-production.up.railway.app"), "/"),
-		AdminToken: getenv("OPDEALS_ADMIN_TOKEN"),
-		DataDir:    cmp.Or(getenv("PUBLICAR_DADOS"), "/Users/Shared/collecta-bot/publicar"),
-		MotionDir:  filepath.Clean(cmp.Or(getenv("PUBLICAR_MOTION"), "/Users/jjairo/Documents/www/collecta-app/store/motion")),
-		FeedURL:    cmp.Or(getenv("PUBLICAR_CATALOGO"), "https://www.collectatcg.com.br/feed/meta.csv"),
-		Node:       cmp.Or(getenv("PUBLICAR_NODE"), "/opt/homebrew/bin/node"),
-		TCGCSVURL:  strings.TrimRight(cmp.Or(getenv("PUBLICAR_TCGCSV"), "https://tcgcsv.com"), "/"),
-		LigaDir:    filepath.Clean(cmp.Or(getenv("PUBLICAR_LIGA_DADOS"), "/Users/jjairo/Documents/www/opdeals/data")),
-		AdsEnv:     cmp.Or(getenv("PUBLICAR_ANUNCIOS_ENV"), defaultAdsEnv),
-		OpenBotDB:  cmp.Or(getenv("OPENBOT_DB"), defaultOpenBotDB),
+		OpdealsURL:  strings.TrimRight(cmp.Or(getenv("OPDEALS_URL"), "https://collecta-deals-production.up.railway.app"), "/"),
+		AdminToken:  getenv("OPDEALS_ADMIN_TOKEN"),
+		DataDir:     cmp.Or(getenv("PUBLICAR_DADOS"), "/Users/Shared/collecta-bot/publicar"),
+		MotionDir:   filepath.Clean(cmp.Or(getenv("PUBLICAR_MOTION"), "/Users/jjairo/Documents/www/collecta-app/store/motion")),
+		FeedURL:     cmp.Or(getenv("PUBLICAR_CATALOGO"), "https://www.collectatcg.com.br/feed/meta.csv"),
+		Node:        cmp.Or(getenv("PUBLICAR_NODE"), "/opt/homebrew/bin/node"),
+		TCGCSVURL:   strings.TrimRight(cmp.Or(getenv("PUBLICAR_TCGCSV"), "https://tcgcsv.com"), "/"),
+		LigaDir:     filepath.Clean(cmp.Or(getenv("PUBLICAR_LIGA_DADOS"), "/Users/jjairo/Documents/www/opdeals/data")),
+		AdsEnv:      cmp.Or(getenv("PUBLICAR_ANUNCIOS_ENV"), defaultAdsEnv),
+		OpenBotDB:   cmp.Or(getenv("OPENBOT_DB"), defaultOpenBotDB),
+		ApprovalKey: cmp.Or(getenv("PUBLICAR_APROVACAO_CHAVE"), defaultApprovalKey()),
 	}
 	if cfg.AdminToken == "" {
 		return cfg, errors.New("OPDEALS_ADMIN_TOKEN não definido: sem ele não há fila de publicação")
