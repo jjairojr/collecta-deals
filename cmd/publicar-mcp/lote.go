@@ -222,39 +222,60 @@ func (a *app) loteUsed(l lote) (int64, error) {
 	return used, nil
 }
 
-// approveByLote aprova o teste recém-proposto pelo lote da semana, se couber.
-// Devolve o motivo quando não cabe (o teste segue pedindo código).
-func (a *app) approveByLote(ctx context.Context, created adtestq.Test, ticket *chatTicket, weekLeft int64) (bool, string, error) {
+// loteVerdict é a decisão do lote sobre um teste, só com leitura: a mesma para a
+// propor_teste e para a conferir_teste.
+type loteVerdict struct {
+	lote *lote // nil: não há lote valendo agora
+	used int64
+	why  string // por que não cabe; vazio = cabe
+}
+
+func (v loteVerdict) fits() bool { return v.lote != nil && v.why == "" }
+
+func (a *app) loteVerdict(ctx context.Context, t adtestq.Test) (loteVerdict, error) {
 	l, err := a.currentLote()
 	if err != nil || l == nil {
-		return false, "", err
+		return loteVerdict{}, err
 	}
-	if created.Objective == "mensagens" {
-		return false, "compra de cartas (mensagens) tem verba própria e não entra no lote", nil
+	v := loteVerdict{lote: l}
+	if t.Objective == "mensagens" {
+		v.why = "compra de cartas (mensagens) tem verba própria e não entra no lote"
+		return v, nil
 	}
-	used, err := a.loteUsed(*l)
-	if err != nil {
-		return false, "", err
+	if v.used, err = a.loteUsed(*l); err != nil {
+		return loteVerdict{}, err
 	}
-	budget := created.BudgetCents / 100
-	if used+budget > l.BudgetReai {
-		return false, fmt.Sprintf("passa do lote %s: sobram R$ %d e o teste pede R$ %d", l.label(), l.BudgetReai-used, budget), nil
+	budget := t.BudgetCents / 100
+	if v.used+budget > l.BudgetReai {
+		v.why = fmt.Sprintf("passa do lote %s: sobram R$ %d e o teste pede R$ %d", l.label(), l.BudgetReai-v.used, budget)
+		return v, nil
 	}
 	var list struct {
 		Items []adtestq.Test `json:"items"`
 	}
 	if err := a.call(ctx, http.MethodGet, "/api/adtests", nil, &list); err != nil {
-		return false, "", err
+		return loteVerdict{}, err
 	}
 	active := 0
 	for _, x := range list.Items {
-		if x.ID != created.ID && (x.Status == adtestq.StatusApproved || x.Status == adtestq.StatusRunning) {
+		if x.ID != t.ID && (x.Status == adtestq.StatusApproved || x.Status == adtestq.StatusRunning) {
 			active++
 		}
 	}
 	if active >= loteMaxActive {
-		return false, fmt.Sprintf("já há %d testes aprovados ou no ar (o lote sobe até %d ao mesmo tempo)", active, loteMaxActive), nil
+		v.why = fmt.Sprintf("já há %d testes aprovados ou no ar (o lote sobe até %d ao mesmo tempo)", active, loteMaxActive)
 	}
+	return v, nil
+}
+
+// approveByLote aprova o teste recém-proposto pelo lote da semana, se couber.
+// Devolve o motivo quando não cabe (o teste segue pedindo código).
+func (a *app) approveByLote(ctx context.Context, created adtestq.Test, ticket *chatTicket, weekLeft int64) (bool, string, error) {
+	v, err := a.loteVerdict(ctx, created)
+	if err != nil || !v.fits() {
+		return false, v.why, err
+	}
+	l, used, budget := v.lote, v.used, created.BudgetCents/100
 	q := url.Values{"acao": {"aprovar"}, "t": {created.Token}}
 	if err := a.call(ctx, http.MethodPost, "/api/aprovar-anuncio/"+url.PathEscape(created.ID)+"?"+q.Encode(), nil, nil); err != nil {
 		return false, "", err
