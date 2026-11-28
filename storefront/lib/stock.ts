@@ -5,3 +5,33 @@ export const LOW_STOCK = 3;
 export function stockLabel(qty: number): string {
   return qty > 0 && qty <= LOW_STOCK ? `RESTAM ${qty}` : `${qty} UN`;
 }
+
+// What one unit of a sealed product is, from its name: the catalog has no type
+// field, and lib/catalog.ts formats drive titles, so they stay as they are.
+// Anything not clearly a box, a booster or a blister is a plain unit.
+const NOT_A_BOX = /\bcase\b|double pack|playmat|\bcarta\b|promo\b|combo de pacotes|strong pack/i;
+const BLISTER = /\bblister/i;
+const BOX = /\bcaixa\b|\bbox\b|\betb\b|\bbb$|treinador avan[cç]ado/i;
+const BOOSTER = /^(?:\([^)]*\)\s*)?booster\b(?!\s+(?:bundle|display))/i;
+
+function unitNoun(name: string): [one: string, many: string] {
+  if (NOT_A_BOX.test(name)) return ["UNIDADE", "UNIDADES"];
+  if (BLISTER.test(name)) return ["BLISTER", "BLISTERS"];
+  if (BOX.test(name)) return ["CAIXA", "CAIXAS"];
+  if (BOOSTER.test(name)) return ["BOOSTER", "BOOSTERS"];
+  return ["UNIDADE", "UNIDADES"];
+}
+
+// The stock line of a product page: "RESTAM 579 BOOSTERS", "RESTA 1 CAIXA",
+// "RESTAM 4 DE 20 CAIXAS".
+export function stockLine(name: string, sealed: boolean, left: number, total: number, sold: boolean): string {
+  const [one, many] = sealed ? unitNoun(name.trim()) : ["UNIDADE", "UNIDADES"];
+  const verb = left === 1 ? "RESTA" : "RESTAM";
+  return sold ? `${verb} ${left} DE ${total} ${total === 1 ? one : many}` : `${verb} ${left} ${left === 1 ? one : many}`;
+}
+
+// The kit a link asks for (?kit=10): the number of units, or 0.
+export function kitFromSearch(search: string): number {
+  const raw = new URLSearchParams(search).get("kit") ?? "";
+  return /^[1-9]\d{0,2}$/.test(raw) ? Number(raw) : 0;
+}

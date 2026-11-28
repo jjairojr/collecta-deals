@@ -13,6 +13,7 @@ import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, shipsFromLabel, SEM_JUROS } from "@/lib/payment";
+import { kitFromSearch, stockLine } from "@/lib/stock";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
 
 export default function SealedDetailView({
@@ -27,7 +28,6 @@ export default function SealedDetailView({
   const [kitSKU, setKitSKU] = useState<string | null>(null);
 
   const sealed = item.kind === "sealed";
-  const stockNoun = sealed ? "CAIXAS" : "UNIDADES";
   const preorder = item.badge === "PRE-VENDA";
   const kits = item.soldOut ? [] : (item.kits ?? []);
   const kit = kits.find((k) => k.sku === kitSKU);
@@ -53,6 +53,19 @@ export default function SealedDetailView({
   useEffect(() => {
     trackViewItem(sealedItem(item));
   }, [item]);
+
+  // A link can open the page with a kit already picked (an ad for the kit of 10:
+  // ?kit=10). Read once per product, so it never undoes what the buyer picks; a
+  // kit that does not exist or does not fit the stock leaves the single unit.
+  useEffect(() => {
+    const units = kitFromSearch(window.location.search);
+    const asked = units > 0 && !item.soldOut ? item.kits?.find((k) => k.units === units) : undefined;
+    if (asked && kitStock(item.stockLeft, asked.units) > 0) {
+      setKitSKU(asked.sku);
+      setQty(1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.slug]);
 
   const pick = (sku: string | null) => {
     setKitSKU(sku);
@@ -216,9 +229,7 @@ export default function SealedDetailView({
               )}
               {!preorder && (
                 <div className="mt-4 font-pixel text-[9px] text-brand-soft">
-                  {soldPct > 0
-                    ? `RESTAM ${item.stockLeft} DE ${item.stockTotal} ${stockNoun}`
-                    : `RESTAM ${item.stockLeft} ${stockNoun}`}
+                  {stockLine(item.name, sealed, item.stockLeft, item.stockTotal, soldPct > 0)}
                 </div>
               )}
               {!preorder && soldPct > 0 && (
