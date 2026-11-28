@@ -301,7 +301,14 @@ func (e *executor) launch(ctx context.Context, t adtestq.Test) error {
 		e.app.adLog(fmt.Sprintf("sobra pausada %s: campanha %s de uma subida anterior que não terminou", t.ID, id))
 	}
 	if found != nil {
-		if err := e.setStatus(ctx, *found, "ACTIVE"); err != nil {
+		if err := e.activate(ctx, t, *found); err != nil {
+			if errors.Is(err, errExpansion) {
+				return e.failLaunch(ctx, t, *found, err)
+			}
+			// Falha passageira: pausada, e a próxima rodada tenta de novo.
+			if perr := e.g.post(ctx, found.CampaignID, url.Values{"status": {"PAUSED"}}, nil); perr != nil {
+				err = errors.Join(err, fmt.Errorf("e a campanha %s não pausou: %v", found.CampaignID, perr))
+			}
 			return err
 		}
 		e.app.adLog(fmt.Sprintf("reaproveitada %s: campanha %s já estava no Meta, sem registro no painel", t.ID, found.CampaignID))
@@ -314,21 +321,7 @@ func (e *executor) launch(ctx context.Context, t adtestq.Test) error {
 	meta := adtestq.Meta{}
 	endsAt, err := e.create(ctx, t, &meta)
 	if err != nil {
-		if meta.CampaignID != "" {
-			if perr := e.g.post(ctx, meta.CampaignID, url.Values{"status": {"PAUSED"}}, nil); perr != nil {
-				err = fmt.Errorf("%v (e a campanha %s não pausou: %v)", err, meta.CampaignID, perr)
-			}
-		}
-		e.app.adLog(fmt.Sprintf("falhou ao subir %s: %v", t.ID, err))
-		var failedMeta *adtestq.Meta
-		if meta.CampaignID != "" {
-			failedMeta = &meta
-		}
-		if cerr := e.app.call(ctx, http.MethodPost, "/api/adtests/"+url.PathEscape(t.ID)+"/failed", map[string]any{"error": err.Error(), "meta": failedMeta}, nil); cerr != nil {
-			return errors.Join(err, cerr)
-		}
-		e.notify(ctx, "Teste de anúncio não subiu", "high", "warning", fmt.Sprintf("%s %s: %v. Nada foi gasto além do que o Meta mostrar na campanha.", objectiveLabel[t.Objective], reais(t.BudgetCents), err))
-		return err
+		return e.failLaunch(ctx, t, meta, err)
 	}
 	if err := e.markStarted(ctx, t, meta, endsAt); err != nil {
 		return err
@@ -341,6 +334,26 @@ func (e *executor) launch(ctx context.Context, t adtestq.Test) error {
 	}
 	e.notify(ctx, "Teste de anúncio no ar", "default", "rocket", live)
 	return nil
+}
+
+// failLaunch pausa a campanha do teste que não subiu, registra a falha no painel
+// e avisa o dono.
+func (e *executor) failLaunch(ctx context.Context, t adtestq.Test, meta adtestq.Meta, err error) error {
+	if meta.CampaignID != "" {
+		if perr := e.g.post(ctx, meta.CampaignID, url.Values{"status": {"PAUSED"}}, nil); perr != nil {
+			err = fmt.Errorf("%v (e a campanha %s não pausou: %v)", err, meta.CampaignID, perr)
+		}
+	}
+	e.app.adLog(fmt.Sprintf("falhou ao subir %s: %v", t.ID, err))
+	var failedMeta *adtestq.Meta
+	if meta.CampaignID != "" {
+		failedMeta = &meta
+	}
+	if cerr := e.app.call(ctx, http.MethodPost, "/api/adtests/"+url.PathEscape(t.ID)+"/failed", map[string]any{"error": err.Error(), "meta": failedMeta}, nil); cerr != nil {
+		return errors.Join(err, cerr)
+	}
+	e.notify(ctx, "Teste de anúncio não subiu", "high", "warning", fmt.Sprintf("%s %s: %v. Nada foi gasto além do que o Meta mostrar na campanha.", objectiveLabel[t.Objective], reais(t.BudgetCents), err))
+	return err
 }
 
 func (e *executor) create(ctx context.Context, t adtestq.Test, meta *adtestq.Meta) (time.Time, error) {
@@ -429,14 +442,8 @@ func (e *executor) create(ctx context.Context, t adtestq.Test, meta *adtestq.Met
 		}
 		return time.Time{}, fmt.Errorf("o Meta recusou %s; sobraram %d criativos e o mínimo é %d, então o teste não subiu", strings.Join(lines, "; "), len(meta.Ads), adtestq.MinCreatives)
 	}
-	ids := make([]string, 0, len(meta.Ads)+2)
-	for _, ad := range meta.Ads {
-		ids = append(ids, ad.ID)
-	}
-	for _, id := range append(ids, meta.AdSetID, meta.CampaignID) {
-		if err := e.g.post(ctx, id, url.Values{"status": {"ACTIVE"}}, nil); err != nil {
-			return time.Time{}, err
-		}
+	if err := e.activate(ctx, t, *meta); err != nil {
+		return time.Time{}, err
 	}
 	return endsAt, nil
 }
@@ -457,6 +464,7 @@ func (e *executor) targeting(ctx context.Context, audience string) (map[string]a
 		if len(exclude) > 0 {
 			base["excluded_custom_audiences"] = audienceRefs(exclude)
 		}
+		base["targeting_relaxation_types"] = noExpansion()
 		base["targeting_automation"] = map[string]int{"advantage_audience": 0}
 		return base, nil
 	}
