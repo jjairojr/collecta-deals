@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -228,13 +229,22 @@ func (a *app) checkedSiteLink(ctx context.Context, raw string) (string, error) {
 	return link, nil
 }
 
+// kitParam é o mesmo formato que a página aceita (storefront/lib/stock.ts).
+var kitParam = regexp.MustCompile(`^[1-9][0-9]{0,2}$`)
+
 func siteLink(raw string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Scheme != "https" || (u.Host != siteHost && u.Host != strings.TrimPrefix(siteHost, "www.")) {
 		return "", fmt.Errorf("link %q precisa ser uma página de https://%s", raw, siteHost)
 	}
 	u.Host = siteHost
+	// Só o kit fica no link (?kit=10 abre a página com o kit escolhido); o resto,
+	// como utm, sai.
+	kit := u.Query().Get("kit")
 	u.RawQuery = ""
+	if kitParam.MatchString(kit) {
+		u.RawQuery = "kit=" + kit
+	}
 	u.Fragment = ""
 	return u.String(), nil
 }

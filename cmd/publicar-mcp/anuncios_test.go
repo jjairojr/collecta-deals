@@ -1005,3 +1005,42 @@ func TestProposeLookalikeGoesLive(t *testing.T) {
 		t.Fatalf("conjunto = %+v", set)
 	}
 }
+
+func TestSiteLinkKeepsOnlyTheKit(t *testing.T) {
+	const page = "https://www.collectatcg.com.br/selado/pokemon-30th-booster-jp"
+	for raw, want := range map[string]string{
+		page:             page,
+		page + "?kit=10": page + "?kit=10",
+		page + "?utm_source=x&kit=10&fbclid=y#topo": page + "?kit=10",
+		page + "?utm=x":          page,
+		page + "?kit=0":          page,
+		page + "?kit=1000":       page,
+		page + "?kit=10%26x%3D1": page,
+		page + "?kit=-2":         page,
+		"https://collectatcg.com.br/selado/pokemon-30th-booster-jp?kit=5": page + "?kit=5",
+	} {
+		if got, err := siteLink(raw); err != nil || got != want {
+			t.Errorf("%s = %q %v, quer %q", raw, got, err, want)
+		}
+	}
+}
+
+// O anúncio do Kit 10 sobe com o kit no link do criativo e no do teste.
+func TestAdLinkCarriesTheKit(t *testing.T) {
+	f, meta, ex := newAdFixture(t)
+	args := proposeArgs(f.creatives(t)[1:], 100)
+	args["objetivo"], args["link"] = "vendas", "https://www.collectatcg.com.br/selado/pokemon-30th-booster-jp?kit=10"
+	cs := args["criativos"].([]map[string]any)
+	cs[0]["link"] = "https://www.collectatcg.com.br/selado/pokemon-30th-booster-jp?kit=5&utm=x"
+	if _, errText := callTool[proposeOutput](t, f, "propor_teste", args); errText != "" {
+		t.Fatal(errText)
+	}
+	approveAds(t, f)
+	if err := ex.run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	cr := meta.find("act_1/adcreatives")
+	if len(cr) != 2 || !strings.Contains(cr[0].form["object_story_spec"], "booster-jp?kit=5\"") || !strings.Contains(cr[1].form["object_story_spec"], "booster-jp?kit=10\"") {
+		t.Fatalf("criativos = %+v", cr)
+	}
+}
