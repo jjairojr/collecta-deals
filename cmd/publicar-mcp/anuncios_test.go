@@ -108,10 +108,13 @@ type fakeMeta struct {
 	// objects são as campanhas, conjuntos e anúncios criados, para a busca por
 	// nome da subida idempotente; o status acompanha os POST de status.
 	objects []*fakeObject
+	// readTargeting troca o targeting que o Meta devolve na leitura do conjunto.
+	// Recebe o que foi mandado e o status; ok=false faz a leitura falhar.
+	readTargeting func(sent, status string) (string, bool)
 }
 
 type fakeObject struct {
-	id, kind, name, parent, status, end string
+	id, kind, name, parent, status, end, targeting string
 }
 
 func (m *fakeMeta) object(id string) *fakeObject {
@@ -187,10 +190,19 @@ func (m *fakeMeta) serve(w http.ResponseWriter, r *http.Request) {
 			if t, err := time.Parse(time.RFC3339, form["end_time"]); err == nil {
 				end = t.Format("2006-01-02T15:04:05-0700")
 			}
-			m.objects = append(m.objects, &fakeObject{id: created, kind: "adset", name: form["name"], parent: form["campaign_id"], status: form["status"], end: end})
+			m.objects = append(m.objects, &fakeObject{id: created, kind: "adset", name: form["name"], parent: form["campaign_id"], status: form["status"], end: end, targeting: form["targeting"]})
 		case path == "act_1/ads":
 			m.objects = append(m.objects, &fakeObject{id: created, kind: "ad", name: form["name"], parent: form["adset_id"], status: form["status"]})
 		}
+	}
+	var readBack *string
+	readFails := false
+	if o := m.object(path); r.Method == http.MethodGet && o != nil && o.kind == "adset" && form["fields"] == "targeting" {
+		v, ok := o.targeting, true
+		if m.readTargeting != nil {
+			v, ok = m.readTargeting(o.targeting, o.status)
+		}
+		readBack, readFails = &v, !ok
 	}
 	media := m.media[path]
 	var list []map[string]any
@@ -210,6 +222,10 @@ func (m *fakeMeta) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case readFails:
+		http.Error(w, `{"error":{"message":"Service temporarily unavailable","code":2}}`, http.StatusServiceUnavailable)
+	case readBack != nil:
+		_, _ = fmt.Fprintf(w, `{"id":%q,"targeting":%s}`, path, *readBack)
 	case listed != nil:
 		_ = json.NewEncoder(w).Encode(map[string]any{"data": listed})
 	case refuse:
