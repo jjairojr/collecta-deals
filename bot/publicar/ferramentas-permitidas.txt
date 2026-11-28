@@ -2,7 +2,7 @@
 # Qualquer outra ferramenta é bloqueada pelo guard.sh e anotada em /Users/Shared/collecta-bot/publicar/bloqueios.log.
 # pedir_aprovacao fica de fora: quem pede é o Social, quem publica não aprova.
 
-mcp__collecta-publicar__(inicio|aprovados|publicado|falhou)
+mcp__collecta-publicar__(inicio|aprovados|reservar|publicado|falhou)
 ToolSearch
 
 # OpenBot: busca e descrição de ferramentas (só listam). O tool_call do navegador é checado à parte no guard.sh:
