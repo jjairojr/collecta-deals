@@ -173,6 +173,48 @@ type MP struct {
 	Method       string `json:"method,omitempty"`
 	// StatusDetail é o motivo do Mercado Pago (ex.: cc_rejected_insufficient_amount).
 	StatusDetail string `json:"statusDetail,omitempty"`
+	// Installments são as parcelas do pagamento acima.
+	Installments int `json:"installments,omitempty"`
+	// Attempts é cada pagamento que o Mercado Pago avisou para este pedido, com o
+	// resultado, inclusive o que não muda o pedido (recusa depois de cancelado).
+	Attempts []PaymentAttempt `json:"attempts,omitempty"`
+}
+
+// PaymentAttempt é um pagamento tentado. Sem dado de cartão nem de quem pagou:
+// só o que explica o resultado.
+type PaymentAttempt struct {
+	PaymentID    int64     `json:"paymentID"`
+	Status       string    `json:"status"`
+	StatusDetail string    `json:"statusDetail,omitempty"`
+	Method       string    `json:"method,omitempty"`
+	Type         string    `json:"type,omitempty"` // credit_card, debit_card, bank_transfer...
+	Installments int       `json:"installments,omitempty"`
+	AmountBRL    float64   `json:"amountBRL,omitempty"`
+	OrderStatus  Status    `json:"orderStatus,omitempty"` // situação do pedido no primeiro aviso
+	CreatedAt    time.Time `json:"createdAt,omitzero"`    // hora do pagamento no Mercado Pago
+	FirstSeenAt  time.Time `json:"firstSeenAt"`
+	LastSeenAt   time.Time `json:"lastSeenAt"`
+}
+
+// MaxPaymentAttempts limita quantas tentativas um pedido guarda (as mais novas).
+const MaxPaymentAttempts = 50
+
+// RecordAttempt guarda a tentativa; o aviso repetido do mesmo pagamento só
+// atualiza o resultado dela.
+func (m *MP) RecordAttempt(a PaymentAttempt, now time.Time) {
+	for i := range m.Attempts {
+		if m.Attempts[i].PaymentID == a.PaymentID {
+			a.FirstSeenAt, a.OrderStatus = m.Attempts[i].FirstSeenAt, m.Attempts[i].OrderStatus
+			a.LastSeenAt = now
+			m.Attempts[i] = a
+			return
+		}
+	}
+	a.FirstSeenAt, a.LastSeenAt = now, now
+	m.Attempts = append(m.Attempts, a)
+	if over := len(m.Attempts) - MaxPaymentAttempts; over > 0 {
+		m.Attempts = append([]PaymentAttempt(nil), m.Attempts[over:]...)
+	}
 }
 
 type Order struct {
