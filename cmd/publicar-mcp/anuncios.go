@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -39,6 +40,11 @@ func (a *app) addAdTools(s *mcp.Server) {
 		Description: "Só para o Social Collecta. Propõe um teste de anúncio no Meta (Instagram e Facebook) com 2 a 5 criativos diferentes, para o dono aprovar pelo chat do CEO Collecta (a saída traz o código; a frase dele precisa ter o valor) ou, com o chat desligado, pelo celular. Depois da aprovação, o teste sobe sozinho com a verba total aprovada e para na data de fim; os criativos que perdem são pausados sozinhos. Até R$ 300 por teste e teto de R$ 950 por semana somando vendas, seguidores e remarketing (mensagens tem verba à parte: R$ 250 por semana e R$ 1.000 por mês).",
 	}, a.toolProposeAdTest)
 	mcp.AddTool(s, &mcp.Tool{
+		Name:        "conferir_teste",
+		Description: "Só leitura: confere um teste de anúncio com os mesmos campos da propor_teste (criativos, links, verba, sobra e lote) e devolve objetivo, público, evento, link final de cada criativo, verba, dias e se subiria pelo lote agora. Não cria, não aprova, não sobe e não avisa ninguém.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, a.toolCheckAdTest)
+	mcp.AddTool(s, &mcp.Tool{
 		Name:        "testes_anuncio",
 		Description: "Para o Social e o Estrategista. Só leitura: os testes de anúncio dos últimos 14 dias, a situação de cada um, o que foi pausado e por quê, o resumo com o vencedor dos que terminaram e a verba que ainda cabe na semana.",
 	}, a.toolAdTests)
@@ -64,8 +70,26 @@ type proposeInput struct {
 	Motivo     string            `json:"motivo" jsonschema:"uma linha para o dono decidir: o que o teste quer descobrir"`
 }
 
+// proposedCreative é o que cada criativo vai testar e para onde leva.
+type proposedCreative struct {
+	Gancho string `json:"gancho"`
+	Tipo   string `json:"tipo"`
+	Link   string `json:"link"`
+}
+
 type proposeOutput struct {
-	ID          string `json:"id"`
+	ID string `json:"id,omitempty"`
+	// Só na conferir_teste. SoConferido: nada foi criado; SubiriaPeloLote diz se o
+	// lote da semana aprovaria este teste agora, e ForaDoLote por que não.
+	SoConferido     bool               `json:"so_conferido,omitempty"`
+	SubiriaPeloLote *bool              `json:"subiria_pelo_lote,omitempty"`
+	ForaDoLote      string             `json:"fora_do_lote,omitempty"`
+	Objetivo        string             `json:"objetivo"`
+	Publico         string             `json:"publico"`
+	Evento          string             `json:"evento,omitempty"`
+	Link            string             `json:"link,omitempty"`
+	Criativos       []proposedCreative `json:"criativos"`
+
 	Codigo      string `json:"codigo,omitempty"`
 	PeloLote    bool   `json:"aprovado_pelo_lote,omitempty"`
 	Verba       string `json:"verba"`
@@ -77,7 +101,40 @@ func reais(cents int64) string {
 	return fmt.Sprintf("R$ %d,%02d", cents/100, cents%100)
 }
 
+// proposed é a parte da saída que repete o teste como o painel vai receber.
+func (a *app) proposed(t adtestq.Test, left int64) proposeOutput {
+	out := proposeOutput{
+		Objetivo: t.Objective, Publico: t.Audience, Link: t.Link, Criativos: []proposedCreative{},
+		Verba: fmt.Sprintf("%s em %d dias", reais(t.BudgetCents), t.Days), SobraSemana: reais(left),
+	}
+	dest := t.Link
+	switch t.Objective {
+	case "vendas":
+		out.Evento = cmp.Or(t.Event, "compra")
+	case "mensagens":
+		dest = "WhatsApp da loja"
+	default:
+		dest = "perfil do Instagram"
+	}
+	for _, c := range t.Creatives {
+		out.Criativos = append(out.Criativos, proposedCreative{Gancho: c.Hook, Tipo: c.Kind, Link: cmp.Or(c.Link, dest)})
+	}
+	return out
+}
+
 func (a *app) toolProposeAdTest(ctx context.Context, _ *mcp.CallToolRequest, in proposeInput) (*mcp.CallToolResult, proposeOutput, error) {
+	return a.proposeAdTest(ctx, in, false)
+}
+
+// toolCheckAdTest é uma ferramenta à parte, e não um campo da propor_teste: numa
+// sessão com a descrição velha ela não existe, em vez de um campo cortado no
+// caminho virar proposta de verdade.
+func (a *app) toolCheckAdTest(ctx context.Context, _ *mcp.CallToolRequest, in proposeInput) (*mcp.CallToolResult, proposeOutput, error) {
+	return a.proposeAdTest(ctx, in, true)
+}
+
+// proposeAdTest confere a proposta inteira; com checkOnly, para antes de criar.
+func (a *app) proposeAdTest(ctx context.Context, in proposeInput, checkOnly bool) (*mcp.CallToolResult, proposeOutput, error) {
 	t := adtestq.Test{
 		Objective:   strings.ToLower(strings.TrimSpace(in.Objetivo)),
 		Audience:    strings.ToLower(strings.TrimSpace(in.Publico)),
@@ -89,7 +146,7 @@ func (a *app) toolProposeAdTest(ctx context.Context, _ *mcp.CallToolRequest, in 
 	case t.Objective != "seguidores" && t.Objective != "vendas" && t.Objective != "mensagens":
 		return nil, proposeOutput{}, fmt.Errorf("objetivo %q não existe: seguidores, vendas ou mensagens", in.Objetivo)
 	case audienceLabel[t.Audience] == "":
-		return nil, proposeOutput{}, fmt.Errorf("publico %q não existe: goiania, brasil, remarketing, semelhante ou clientes", in.Publico)
+		return nil, proposeOutput{}, fmt.Errorf("publico %q não existe: goiania, brasil, remarketing, semelhante, clientes ou aberto", in.Publico)
 	case t.BudgetCents < adtestq.MinBudgetCents || t.BudgetCents > adtestq.MaxBudgetCents:
 		return nil, proposeOutput{}, fmt.Errorf("verba_reais vai de %d a %d", adtestq.MinBudgetCents/100, adtestq.MaxBudgetCents/100)
 	case t.Days < adtestq.MinDays || t.Days > adtestq.MaxDays:
@@ -147,6 +204,15 @@ func (a *app) toolProposeAdTest(ctx context.Context, _ *mcp.CallToolRequest, in 
 		return nil, proposeOutput{}, fmt.Errorf("cabem só %s %s: proponha um teste menor ou espere", reais(available), pool)
 	}
 	stage := filepath.Join(a.cfg.DataDir, "anuncios", randomID())
+	if checkOnly {
+		// As cópias da conferência ficam numa pasta temporária, apagada no fim.
+		tmp, err := os.MkdirTemp("", "collecta-conferir-")
+		if err != nil {
+			return nil, proposeOutput{}, err
+		}
+		defer os.RemoveAll(tmp)
+		stage = tmp
+	}
 	creatives, err := a.stageCreatives(ctx, stage, in.Criativos)
 	if err != nil {
 		_ = os.RemoveAll(stage)
@@ -156,6 +222,11 @@ func (a *app) toolProposeAdTest(ctx context.Context, _ *mcp.CallToolRequest, in 
 		creatives[i].Link = creativeLinks[i]
 	}
 	t.Creatives = creatives
+	left := available - t.BudgetCents
+	if checkOnly {
+		out, err := a.checkedAdTest(ctx, t, left)
+		return nil, out, err
+	}
 	var created adtestq.Test
 	if err := a.call(ctx, http.MethodPost, "/api/adtests", t, &created); err != nil {
 		_ = os.RemoveAll(stage)
@@ -168,13 +239,9 @@ func (a *app) toolProposeAdTest(ctx context.Context, _ *mcp.CallToolRequest, in 
 			return nil, proposeOutput{}, fmt.Errorf("teste %s criado, mas não guardei o código de aprovação: %v", created.ID, err)
 		}
 		code := codeOf(created.ID)
-		out := proposeOutput{
-			ID:          created.ID,
-			Codigo:      code,
-			Verba:       fmt.Sprintf("%s em %d dias", reais(t.BudgetCents), t.Days),
-			SobraSemana: reais(available - t.BudgetCents),
-			Proximo:     "o Jairo decide pelo chat do CEO Collecta, nada vai ao celular, e a frase dele precisa ter o valor. Leve na hora o código " + code + ", a verba e os dias a quem mostra ao Jairo (o CEO Collecta, direto ou pela sua coordenação). Anote o id e o código na seção Meta Ads do seu arquivo do dia e acompanhe com testes_anuncio.",
-		}
+		out := a.proposed(t, left)
+		out.ID, out.Codigo = created.ID, code
+		out.Proximo = "o Jairo decide pelo chat do CEO Collecta, nada vai ao celular, e a frase dele precisa ter o valor. Leve na hora o código " + code + ", a verba e os dias a quem mostra ao Jairo (o CEO Collecta, direto ou pela sua coordenação). Anote o id e o código na seção Meta Ads do seu arquivo do dia e acompanhe com testes_anuncio."
 		byLote, why, err := a.approveByLote(ctx, created, &ticket, available-t.BudgetCents)
 		if err != nil {
 			return nil, proposeOutput{}, fmt.Errorf("teste %s criado com o código %s, mas o lote da semana falhou: %v", created.ID, code, err)
@@ -190,12 +257,36 @@ func (a *app) toolProposeAdTest(ctx context.Context, _ *mcp.CallToolRequest, in 
 	if err := a.askAdApproval(ctx, created, available-t.BudgetCents); err != nil {
 		return nil, proposeOutput{}, fmt.Errorf("teste %s criado, mas o aviso não chegou ao dono: %v", created.ID, err)
 	}
-	return nil, proposeOutput{
-		ID:          created.ID,
-		Verba:       fmt.Sprintf("%s em %d dias", reais(t.BudgetCents), t.Days),
-		SobraSemana: reais(available - t.BudgetCents),
-		Proximo:     "o dono decide pelo celular. Anote o id na seção Meta Ads do seu arquivo do dia e acompanhe com testes_anuncio.",
-	}, nil
+	out := a.proposed(t, left)
+	out.ID = created.ID
+	out.Proximo = "o dono decide pelo celular. Anote o id na seção Meta Ads do seu arquivo do dia e acompanhe com testes_anuncio."
+	return nil, out, nil
+}
+
+// checkedAdTest termina a conferência: a mesma regra do painel e a mesma do lote, só
+// com leitura.
+func (a *app) checkedAdTest(ctx context.Context, t adtestq.Test, left int64) (proposeOutput, error) {
+	if !adtestq.Valid(t) {
+		return proposeOutput{}, adtestq.ErrInvalidInput
+	}
+	out := a.proposed(t, left)
+	out.SoConferido = true
+	fits := false
+	if _, chat := a.chatApprovers(); !chat {
+		out.ForaDoLote = "a aprovação pelo chat está desligada"
+	} else {
+		v, err := a.loteVerdict(ctx, t)
+		if err != nil {
+			return proposeOutput{}, err
+		}
+		fits, out.ForaDoLote = v.fits(), v.why
+		if v.lote == nil {
+			out.ForaDoLote = "não há lote valendo hoje"
+		}
+	}
+	out.SubiriaPeloLote = &fits
+	out.Proximo = "só conferido: nada foi criado, aprovado nem subiu. A sobra e o lote podem mudar até a proposta de verdade; para propor, use propor_teste."
+	return out, nil
 }
 
 // checkSitePage confirms an ad link opens a real page of the store (not a 404),
