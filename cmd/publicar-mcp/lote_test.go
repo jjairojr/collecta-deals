@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -149,5 +150,85 @@ func TestNoLoteStillAsksCode(t *testing.T) {
 	gravaLote(t, f, db, "Aprovo a verba da semana de 09/11 a 15/11: R$ 500. Venda só de Pokémon. CPA máximo: R$ 80 por compra")
 	if out, _ := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), 100)); out.PeloLote {
 		t.Fatalf("lote da semana que vem não aprova teste de hoje: %+v", out)
+	}
+}
+
+// A compra de cartas não ocupa vaga do lote (regra gravada: 3 testes de vendas e
+// seguidores ao mesmo tempo, com a compra à parte). Vale para as duas ferramentas.
+func TestLoteLimitIgnoresMessages(t *testing.T) {
+	cases := []struct {
+		name      string
+		live      []string // objetivos aprovados antes, na ordem
+		launch    bool     // sobem no Meta (no ar) ou ficam só aprovados
+		objective string
+		fits      bool
+	}{
+		{"2 vendas + 1 mensagens no ar: cabe", []string{"vendas", "vendas", "mensagens"}, true, "vendas", true},
+		{"2 vendas + 1 mensagens aprovados: cabe", []string{"vendas", "vendas", "mensagens"}, false, "vendas", true},
+		{"3 vendas no ar: recusa", []string{"vendas", "vendas", "vendas"}, true, "vendas", false},
+		{"3 vendas aprovados: recusa", []string{"vendas", "vendas", "vendas"}, false, "vendas", false},
+		{"3 vendas + 1 mensagens no ar: recusa", []string{"vendas", "vendas", "vendas", "mensagens"}, true, "vendas", false},
+		{"seguidores conta como vendas: recusa", []string{"vendas", "seguidores", "seguidores", "mensagens"}, true, "seguidores", false},
+		{"2 mensagens e nenhuma venda: cabe", []string{"mensagens", "mensagens"}, true, "seguidores", true},
+		{"mensagens continua fora do lote", []string{"vendas"}, true, "mensagens", false},
+	}
+	for _, c := range cases {
+		f, _, ex := newAdFixture(t)
+		db := newChatDB(t, f)
+		gravaLote(t, f, db, lotePhrase)
+		args := func(objective string, budget int) map[string]any {
+			a := proposeArgs(f.creatives(t), budget)
+			a["objetivo"] = objective
+			if objective == "vendas" {
+				a["link"] = "https://www.collectatcg.com.br/selado/pokemon"
+			}
+			return a
+		}
+		for _, o := range c.live {
+			if _, e := callTool[proposeOutput](t, f, "propor_teste", args(o, 100)); e != "" {
+				t.Fatalf("%s: preparo %s: %s", c.name, o, e)
+			}
+		}
+		approveAds(t, f) // mensagens pede código; vendas e seguidores já foram pelo lote
+		want := adtestq.StatusApproved
+		if c.launch {
+			if err := ex.run(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			want = adtestq.StatusRunning
+		}
+		if got, _ := f.ads.List(want); len(got) != len(c.live) {
+			t.Fatalf("%s: preparo com %d de %d", c.name, len(got), len(c.live))
+		}
+		chk, e := callTool[proposeOutput](t, f, "conferir_teste", args(c.objective, 100))
+		if e != "" || *chk.SubiriaPeloLote != c.fits {
+			t.Errorf("%s: conferir = %v %q %s", c.name, *chk.SubiriaPeloLote, chk.ForaDoLote, e)
+		}
+		real, e := callTool[proposeOutput](t, f, "propor_teste", args(c.objective, 100))
+		if e != "" || real.PeloLote != c.fits {
+			t.Errorf("%s: propor pelo lote = %v %s %s", c.name, real.PeloLote, real.Proximo, e)
+		}
+		if !c.fits && c.objective != "mensagens" && !strings.Contains(chk.ForaDoLote, "3 testes aprovados ou no ar") {
+			t.Errorf("%s: motivo = %q", c.name, chk.ForaDoLote)
+		}
+	}
+}
+
+// Cheio de novo: depois que a terceira venda sobe, a quarta recusa, com a compra no ar.
+func TestLoteLimitStillThreeSales(t *testing.T) {
+	f, _, _ := newAdFixture(t)
+	db := newChatDB(t, f)
+	gravaLote(t, f, db, lotePhrase)
+	msg := proposeArgs(f.creatives(t), 100)
+	msg["objetivo"] = "mensagens"
+	if _, e := callTool[proposeOutput](t, f, "propor_teste", msg); e != "" {
+		t.Fatal(e)
+	}
+	approveAds(t, f)
+	for i := 1; i <= 4; i++ {
+		out, e := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), 100))
+		if e != "" || out.PeloLote != (i <= 3) {
+			t.Fatalf("teste %d pelo lote = %v %s", i, out.PeloLote, e)
+		}
 	}
 }
