@@ -1060,7 +1060,14 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 	}
 	o, err := s.Checkout.Orders.Transact(pay.ExternalReference, func(o *orders.Order) error {
 		now := time.Now()
-		switch orders.EffectiveStatus(*o, now) {
+		status := orders.EffectiveStatus(*o, now)
+		// Toda tentativa fica registrada, também a que não muda o pedido: recusa de
+		// pedido cancelado (substituído por outro) ou já pago.
+		o.MP.RecordAttempt(orders.PaymentAttempt{
+			PaymentID: pay.ID, Status: pay.Status, StatusDetail: pay.StatusDetail, Method: pay.Method, Type: pay.Type,
+			Installments: pay.Installments, AmountBRL: pay.AmountBRL, OrderStatus: status, CreatedAt: pay.CreatedAt,
+		}, now)
+		switch status {
 		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
 			if pay.ID != o.MP.PaymentID && pay.Status == "approved" {
 				o.Notes = appendNote(o.Notes, fmt.Sprintf("pagamento duplicado %d", pay.ID))
@@ -1088,6 +1095,7 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		o.MP.Status = pay.Status
 		o.MP.Method = pay.Method
 		o.MP.StatusDetail = pay.StatusDetail
+		o.MP.Installments = pay.Installments
 		switch pay.Status {
 		case "approved":
 			return s.settle(o, pay, now)

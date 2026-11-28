@@ -57,6 +57,9 @@ type Payment struct {
 	ExternalReference string
 	AmountBRL         float64
 	Method            string
+	Type              string
+	Installments      int
+	CreatedAt         time.Time
 }
 
 type Gateway interface {
@@ -142,6 +145,9 @@ func (c *Client) GetPayment(ctx context.Context, id int64) (Payment, error) {
 		ExternalReference: resp.ExternalReference,
 		AmountBRL:         resp.TransactionAmount,
 		Method:            resp.PaymentMethodID,
+		Type:              resp.PaymentTypeID,
+		Installments:      resp.Installments,
+		CreatedAt:         resp.DateCreated,
 	}, nil
 }
 
