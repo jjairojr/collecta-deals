@@ -15,6 +15,7 @@ func (s *Server) publishRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/publish/{id}/claim", s.handlePublishClaim)
 	mux.HandleFunc("POST /api/publish/{id}/published", s.handlePublishDone)
 	mux.HandleFunc("POST /api/publish/{id}/failed", s.handlePublishFailed)
+	mux.HandleFunc("POST /api/publish/{id}/revoke", s.handlePublishRevoke)
 	mux.HandleFunc("POST /api/aprovar/{id}", s.handlePublishDecide)
 }
 
@@ -60,6 +61,24 @@ func (s *Server) handlePublishList(w http.ResponseWriter, r *http.Request) {
 // it is already published or being posted, so the caller must not post it.
 func (s *Server) handlePublishClaim(w http.ResponseWriter, r *http.Request) {
 	it, err := s.Publish.Claim(r.PathValue("id"))
+	if err != nil {
+		publishError(w, err)
+		return
+	}
+	writeJSON(w, it)
+}
+
+// handlePublishRevoke takes an approved post out of the queue (admin); 409 when it
+// is already being posted or out.
+func (s *Server) handlePublishRevoke(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || strings.TrimSpace(in.Reason) == "" {
+		http.Error(w, "informe o motivo", http.StatusBadRequest)
+		return
+	}
+	it, err := s.Publish.Revoke(r.PathValue("id"), strings.TrimSpace(in.Reason))
 	if err != nil {
 		publishError(w, err)
 		return

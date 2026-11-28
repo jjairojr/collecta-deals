@@ -69,6 +69,10 @@ type chatTicket struct {
 	DecidedAt   time.Time `json:"decidido_em,omitzero"`
 	// Lote é a semana (id do lote) que aprovou este teste sem código.
 	Lote string `json:"lote,omitempty"`
+	// PostLote é a semana do lote de posts que aprovou este post sem código;
+	// TikTokSlot, que a repetição no TikTok já gastou a vaga dela.
+	PostLote   string `json:"lote_posts,omitempty"`
+	TikTokSlot bool   `json:"vaga_tiktok,omitempty"`
 }
 
 func codeOf(id string) string {
@@ -388,12 +392,14 @@ type waitingItem struct {
 }
 
 type waitingOutput struct {
-	Ligado   bool          `json:"aprovacao_pelo_chat"`
-	Chats    []string      `json:"chats_que_valem"`
-	Itens    []waitingItem `json:"itens"`
-	Lote     *loteStatus   `json:"lote_da_semana,omitempty"`
-	PeloLote []waitingItem `json:"aprovados_pelo_lote,omitempty"`
-	Proximo  string        `json:"proximo"`
+	Ligado      bool             `json:"aprovacao_pelo_chat"`
+	Chats       []string         `json:"chats_que_valem"`
+	Itens       []waitingItem    `json:"itens"`
+	Lote        *loteStatus      `json:"lote_da_semana,omitempty"`
+	PeloLote    []waitingItem    `json:"aprovados_pelo_lote,omitempty"`
+	Proximo     string           `json:"proximo"`
+	LotePosts   []postLoteOutput `json:"lotes_de_posts,omitempty"`
+	PostsDoLote []waitingItem    `json:"posts_aprovados_pelo_lote,omitempty"`
 }
 
 func (a *app) addChatTools(s *mcp.Server) {
@@ -406,6 +412,7 @@ func (a *app) addChatTools(s *mcp.Server) {
 		Description: "Para o CEO Collecta. Aprova ou rejeita um pedido pelo código, só se o Jairo escreveu a decisão no chat logo depois da mensagem em que você mostrou o pedido com o código (ou citando o código). A ferramenta confere a frase dele no OpenBot; mensagem de agente, de rotina ou repassada não vale. Anúncio exige o valor da verba na frase dele.",
 	}, a.toolChatDecide)
 	a.addLoteTool(s)
+	a.addPostLoteTools(s)
 }
 
 func (a *app) pendingTickets(ctx context.Context) ([]chatTicket, error) {
@@ -454,6 +461,9 @@ func (a *app) toolWaiting(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 	}
 	for _, t := range pending {
 		out.Itens = append(out.Itens, waitingItem{Codigo: t.Code, ID: t.ID, Tipo: t.Kind, Resumo: t.Summary, Arquivos: t.Files, Pedido: t.CreatedAt.In(saoPaulo).Format("02/01 15:04")})
+	}
+	if err := a.fillPostLotes(&out); err != nil {
+		return nil, waitingOutput{}, err
 	}
 	if out.Lote, err = a.loteNow(); err != nil {
 		return nil, waitingOutput{}, err

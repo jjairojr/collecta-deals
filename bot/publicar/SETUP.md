@@ -128,3 +128,15 @@ O Instagram pelo navegador não tem a opção de Reels de teste (conferido em 07
 7. **Primeiro teste assistido:** peça ao Social um teste de seguidores com R$ 30 em 3 dias, aprove e confira no
    Gerenciador de Anúncios, depois de até 30 min, a campanha "Collecta teste ...". O objetivo de visitas ao perfil
    está em liberação gradual no Meta: se a conta não tiver, o teste falha com o motivo no ntfy e nada é gasto.
+
+## Lote semanal de posts
+
+O Jairo escreve no chat do CEO, no começo da mensagem:
+
+> Aprovo os posts da semana de DD/MM a DD/MM: até N posts. Formatos: post, carrossel, reels. Canais: Instagram e TikTok. Prazo: até DD/MM às HHh.
+
+O CEO chama `aprovar_lote_posts`. Post que cabe na frase sai aprovado sem código, com pelo menos 1 hora de antecedência. O teto (no máximo 30) conta Instagram e TikTok. O que não cabe pede código. `rejeitar_post_do_lote` tira da fila o que ainda não começou a ser postado; `parar_lote_posts` encerra o lote. Nada apaga post.
+
+**O que afrouxa:** o Jairo deixa de ver peça, legenda, preço e horário antes de cada post do lote. A conferência passa a ser de quem pede (Social e Revisão), e a rejeição depende de alguém avisar a tempo.
+
+**O que não protege:** conteúdo errado dentro da frase; quem escreve no banco do OpenBot (forja a frase), em `lotes-posts.json` ou nos tickets, com o mesmo usuário do Mac; quem já tem o token de admin do painel; post que já começou a ser postado.

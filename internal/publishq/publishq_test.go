@@ -166,3 +166,34 @@ func TestClaimOnlyOnceAndLapses(t *testing.T) {
 		t.Fatalf("publicado não pode ser reservado: %v", err)
 	}
 }
+
+func TestRevokeOnlyStopsApproved(t *testing.T) {
+	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
+	s := NewStoreWithClock(filepath.Join(t.TempDir(), "q.json"), func() time.Time { return now })
+	add := func() Item {
+		it, err := s.Add(Item{Channel: "instagram", Format: "post", Files: []File{{Path: "/a.png", SHA256: "x", Size: 1}}, Caption: "c", PostAt: now.Add(time.Hour)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return it
+	}
+	p := add()
+	if _, err := s.Revoke(p.ID, "x"); !errors.Is(err, ErrNotApproved) {
+		t.Fatalf("pendente: %v", err)
+	}
+	if _, err := s.Decide(p.ID, p.Token, true); err != nil {
+		t.Fatal(err)
+	}
+	if it, err := s.Revoke(p.ID, "motivo"); err != nil || it.Status != StatusRejected || it.Error != "motivo" {
+		t.Fatalf("aprovado sai da fila: %+v %v", it, err)
+	}
+	if _, err := s.Claim(p.ID); !errors.Is(err, ErrNotApproved) {
+		t.Fatalf("revogado não pode ser postado: %v", err)
+	}
+	q := add()
+	_, _ = s.Decide(q.ID, q.Token, true)
+	_, _ = s.Claim(q.ID)
+	if _, err := s.Revoke(q.ID, "x"); !errors.Is(err, ErrNotApproved) {
+		t.Fatalf("postando agora: %v", err)
+	}
+}
