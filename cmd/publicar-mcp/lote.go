@@ -29,7 +29,7 @@ import (
 
 const (
 	loteFile      = "lotes-anuncio.json"
-	loteMaxActive = 3 // testes aprovados ou no ar ao mesmo tempo
+	loteMaxActive = 3 // testes de vendas e seguidores aprovados ou no ar ao mesmo tempo
 )
 
 var (
@@ -258,7 +258,9 @@ func (a *app) loteVerdict(ctx context.Context, t adtestq.Test) (loteVerdict, err
 	}
 	active := 0
 	for _, x := range list.Items {
-		if x.ID != t.ID && (x.Status == adtestq.StatusApproved || x.Status == adtestq.StatusRunning) {
+		// A compra de cartas (mensagens) tem verba própria e não entra no lote: também
+		// não ocupa uma das vagas dele.
+		if x.ID != t.ID && x.Objective != "mensagens" && (x.Status == adtestq.StatusApproved || x.Status == adtestq.StatusRunning) {
 			active++
 		}
 	}
