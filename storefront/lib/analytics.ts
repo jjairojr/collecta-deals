@@ -217,6 +217,44 @@ export function trackAddPaymentInfo(lines: CartLine[], totalCents: number, payme
   });
 }
 
+// What the checkout steps are called in the reports, in order.
+const CHECKOUT_STEPS = ["entrega", "dados", "pagamento", "revisao"] as const;
+
+/** A checkout step came on screen (1 to 4). GA only. */
+export function trackCheckoutStep(step: number): void {
+  send("checkout_step", { step_number: step, step_name: CHECKOUT_STEPS[step - 1] ?? "outra" });
+}
+
+// The only values checkout_error may carry: the name of a field, or the code of
+// what went wrong. Never what the customer typed, never the server's message.
+const CHECKOUT_ERRORS = new Set([
+  "name", "email", "phone", "cpf", "cep", "street", "number", "district", "city", "state",
+  "frete", "pedido_junto", "price_changed", "out_of_stock", "join_not_found",
+  "shipping_changed", "coupon_invalid", "login_required", "sem_conexao",
+]);
+
+/** What stopped the customer, one event per field or code. GA only. */
+export function trackCheckoutError(step: number, codes: string[]): void {
+  for (const code of codes) {
+    send("checkout_error", {
+      step_number: step,
+      step_name: CHECKOUT_STEPS[step - 1] ?? "outra",
+      error_code: CHECKOUT_ERRORS.has(code) ? code : "outro",
+    });
+  }
+}
+
+/** The shipping options shown for the CEP (the CEP itself is never sent). GA only. */
+export function trackShippingOptions(result: "ok" | "nenhuma" | "erro", pricesBRL: number[]): void {
+  send("shipping_options", {
+    result,
+    options: pricesBRL.length,
+    cheapest: pricesBRL.length > 0 ? Math.min(...pricesBRL) : undefined,
+    free: pricesBRL.includes(0),
+    currency: CURRENCY,
+  });
+}
+
 export function trackApplyCoupon(coupon: string, discountCents: number): void {
   send("apply_coupon", {
     currency: CURRENCY,

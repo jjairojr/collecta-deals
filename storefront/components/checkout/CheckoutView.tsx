@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
 import Container from "@/components/ui/Container";
@@ -13,10 +13,13 @@ import {
   trackAddShippingInfo,
   trackApplyCoupon,
   trackBeginCheckout,
+  trackCheckoutError,
+  trackCheckoutStep,
   trackCouponError,
   trackGenerateLead,
   trackLoginPrompt,
   trackRemoveCoupon,
+  trackShippingOptions,
 } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import {
@@ -52,6 +55,12 @@ const EMPTY_ADDRESS: Address = {
   city: "",
   state: "",
 };
+
+// Freight first, personal data after it, CPF only to pay.
+const STEP_DELIVERY: StepNumber = 1;
+const STEP_BUYER: StepNumber = 2;
+const STEP_PAYMENT: StepNumber = 3;
+const STEP_REVIEW: StepNumber = 4;
 
 type Mode = "ship" | "pickup" | "join";
 type BuyerErrors = Partial<Record<keyof Buyer, string>>;
@@ -136,6 +145,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const [reached, setReached] = useState<StepNumber>(1);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const begun = useRef(false);
+  const stepsSeen = useRef(new Set<StepNumber>());
 
   useEffect(() => {
     if (!begun.current && lines.length > 0) {
@@ -143,6 +153,14 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       trackBeginCheckout(lines, itemsCents);
     }
   }, [lines, itemsCents]);
+
+  // Each step once per visit to the checkout, and only with something to buy.
+  useEffect(() => {
+    if (lines.length > 0 && !stepsSeen.current.has(step)) {
+      stepsSeen.current.add(step);
+      trackCheckoutStep(step);
+    }
+  }, [lines, step]);
 
   useEffect(() => {
     document.body.classList.add("no-scanlines");
@@ -231,6 +249,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         }
         const found = services.filter((s) => s.serviceID >= 0);
         setCarriers(found);
+        trackShippingOptions(found.length > 0 ? "ok" : "nenhuma", found.map((s) => s.priceBRL));
         // Keep the customer's pick across re-quotes; never pick for them, unless
         // there is only one way to ship.
         setCarrierID((prev) =>
@@ -242,6 +261,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
           return;
         }
         setCarriers([]);
+        trackShippingOptions("erro", []);
         setQuoteError(err instanceof Error ? err.message : "frete indisponível");
       })
       .finally(() => {
@@ -399,14 +419,25 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     setBuyerErrors(be);
     setAddressErrors(ae);
     if (Object.keys(be).length > 0 || Object.keys(ae).length > 0) {
-      setNotice("Confira os campos destacados.");
+      trackCheckoutError(STEP_REVIEW, [...Object.keys(ae), ...Object.keys(be)]);
+      // The CPF is on this step; the other fields are on theirs.
+      if (Object.keys(ae).length > 0) {
+        goTo(STEP_DELIVERY);
+      } else if (be.name || be.email || be.phone) {
+        goTo(STEP_BUYER);
+      }
+      setNotice(be.cpf && Object.keys(be).length === 1 && Object.keys(ae).length === 0 ? "Confira o CPF." : "Confira os campos destacados.");
       return;
     }
     if (!chosen) {
+      trackCheckoutError(STEP_REVIEW, ["frete"]);
+      goTo(STEP_DELIVERY);
       setNotice(mode === "ship" ? "Escolha uma opção de frete." : "Escolha como quer receber.");
       return;
     }
     if (mode === "join" && !/^\d+$/.test(joinOrder.trim())) {
+      trackCheckoutError(STEP_REVIEW, ["pedido_junto"]);
+      goTo(STEP_DELIVERY);
       setJoinError("Número do pedido");
       setNotice("Informe o número do pedido pago que vai junto.");
       return;
@@ -438,6 +469,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         window.location.assign(data.initPoint);
         return;
       }
+      trackCheckoutError(STEP_REVIEW, [data.error ?? "outro"]);
       if (data.error === "price_changed" && data.lines) {
         const prices: Record<string, { price: number; cardPrice: number }> = {};
         for (const l of data.lines) {
@@ -461,7 +493,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         const found = data.services.filter((s) => s.serviceID >= 0);
         setCarriers(found);
         setCarrierID(null);
-        setStep(2);
+        setStep(STEP_DELIVERY);
         scrollToStep();
         setNotice("O valor do frete mudou. Escolha de novo a forma de envio.");
       } else if (data.error === "coupon_invalid") {
@@ -479,6 +511,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         setNotice(data.error ?? "Não foi possível criar o pedido. Tente de novo em instantes.");
       }
     } catch {
+      trackCheckoutError(STEP_REVIEW, ["sem_conexao"]);
       setNotice("Sem conexão com a loja. Tente de novo em instantes.");
     } finally {
       setSubmitting(false);
@@ -518,31 +551,36 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
   // Validates the current step and moves on; the last step pays.
   const next = () => {
-    if (step === 1) {
-      const be = validateBuyer(buyer);
+    if (step === STEP_BUYER) {
+      // The CPF comes on the last step.
+      const { cpf: _cpf, ...be } = validateBuyer(buyer);
       setBuyerErrors(be);
       if (Object.keys(be).length > 0) {
+        trackCheckoutError(step, Object.keys(be));
         setNotice("Confira os campos destacados.");
         return;
       }
-    } else if (step === 2) {
+    } else if (step === STEP_DELIVERY) {
       const ae = mode === "ship" ? validateAddress(address) : {};
       setAddressErrors(ae);
       if (Object.keys(ae).length > 0) {
+        trackCheckoutError(step, Object.keys(ae));
         setNotice("Confira o endereço.");
         return;
       }
       if (mode === "join" && !/^\d+$/.test(joinOrder.trim())) {
+        trackCheckoutError(step, ["pedido_junto"]);
         setJoinError("Número do pedido");
         setNotice("Informe o número do pedido pago que vai junto.");
         return;
       }
       if (!chosen) {
+        trackCheckoutError(step, ["frete"]);
         setNotice(mode === "ship" ? "Escolha uma opção de frete." : "Escolha como quer receber.");
         return;
       }
       trackAddShippingInfo(lines, totalCents, shippingLabel(mode, chosen, joinOrder));
-    } else if (step === 3) {
+    } else if (step === STEP_PAYMENT) {
       trackAddPaymentInfo(lines, totalCents, payment === "pix" ? "pix" : "credit_card");
     } else {
       void submit();
@@ -557,7 +595,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
   const actionLabel =
     step === 4 ? (submitting ? "ABRINDO PAGAMENTO..." : "PAGAR COM MERCADO PAGO") : "CONTINUAR";
-  const actionDisabled = submitting || (step >= 2 && quoting);
+  const actionDisabled = submitting || quoting;
   const methodNote =
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
@@ -583,8 +621,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         }}
       >
         <div className="min-w-0 space-y-5">
-          {step === 1 && (
-            <StepCard step={1} title="Seus dados" headingRef={stepHeading}>
+          {step === STEP_BUYER && (
+            <StepCard step={STEP_BUYER} title="Seus dados" headingRef={stepHeading}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
                   label="Nome completo"
@@ -614,15 +652,6 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                   autoComplete="tel-national"
                   placeholder="(11) 99999-9999"
                 />
-                <Field
-                  label="CPF"
-                  name="cpf"
-                  value={buyer.cpf}
-                  onChange={(v) => setBuyerField("cpf", maskCPF(v))}
-                  error={buyerErrors.cpf}
-                  inputMode="numeric"
-                  placeholder="000.000.000-00"
-                />
                 <button
                   type="button"
                   role="checkbox"
@@ -644,19 +673,81 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
             </StepCard>
           )}
 
-          {step === 2 && (
-            <StepCard step={2} title="Entrega" headingRef={stepHeading}>
+          {step === STEP_DELIVERY && (
+            <StepCard step={STEP_DELIVERY} title="Entrega" headingRef={stepHeading}>
               <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">COMO RECEBER</h3>
               <div className="grid gap-3" role="radiogroup" aria-label="Como receber">
                 {modes.map((m) => (
-                  <ChoiceCard
-                    key={m.key}
-                    title={m.title}
-                    lines={[m.detail]}
-                    price={m.price || undefined}
-                    selected={mode === m.key}
-                    onSelect={() => setMode(m.key)}
-                  />
+                  <Fragment key={m.key}>
+                    <ChoiceCard
+                      title={m.title}
+                      lines={[m.detail]}
+                      price={m.price || undefined}
+                      selected={mode === m.key}
+                      onSelect={() => setMode(m.key)}
+                    />
+                    {/* The CEP right under the choice, so on the phone it is on the first screen, and the freight after it. */}
+                    {m.key === "ship" && mode === "ship" && (
+                      <div className="mb-3">
+                        <div className="mt-1 grid gap-4 sm:grid-cols-6">
+                          <Field
+                            label={cepLoading ? "CEP · buscando" : "CEP"}
+                            name="cep"
+                            value={address.cep}
+                            onChange={(v) => void onCEP(v)}
+                            error={addressErrors.cep}
+                            inputMode="numeric"
+                            autoComplete="postal-code"
+                            placeholder="00000-000"
+                            className="sm:col-span-2"
+                          />
+                          <p className="self-end pb-3 text-xs text-muted sm:col-span-4">
+                            Com o CEP a gente calcula o frete e preenche o endereço.
+                          </p>
+                        </div>
+
+                        <div className="mt-5">
+                          <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">ESCOLHA O FRETE</h3>
+                          {cepDigits.length !== 8 ? (
+                            <p className="text-sm text-muted">Digite o CEP para ver as opções, o preço e o prazo de cada uma.</p>
+                          ) : quoting ? (
+                            <p className="font-pixel text-[9px] text-brand-soft animate-blink">CALCULANDO FRETE...</p>
+                          ) : quoteError ? (
+                            <p className="text-sm text-brand">
+                              Não conseguimos cotar o frete agora ({quoteError}). Tente de novo ou feche pelo WhatsApp.
+                            </p>
+                          ) : carriers && carriers.length === 0 ? (
+                            <p className="text-sm text-brand">
+                              Nenhuma transportadora atende esse CEP com esse pacote. Fale com a gente no WhatsApp.
+                            </p>
+                          ) : (
+                            <div className="grid gap-3" role="radiogroup" aria-label="Opções de frete">
+                              {carriers?.map((s) => {
+                                const free = s.priceBRL === 0;
+                                return (
+                                  <ChoiceCard
+                                    key={s.serviceID}
+                                    title={`${s.company} · ${s.name}`}
+                                    lines={[
+                                      `chega em até ${s.deliveryDays} ${s.deliveryDays === 1 ? "dia útil" : "dias úteis"} depois da postagem`,
+                                      ...(free ? ["frete grátis nesta compra"] : []),
+                                    ]}
+                                    price={free ? "GRATIS" : brl(cents(s.priceBRL))}
+                                    was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
+                                    selected={s.serviceID === carrierID}
+                                    onSelect={() => {
+                                      setCarrierID(s.serviceID);
+                                      setNotice(null);
+                                    }}
+                                  />
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </Fragment>
                 ))}
               </div>
 
@@ -688,127 +779,68 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
               )}
 
               {mode === "ship" && (
-                <>
-                  <div className="mt-6 grid gap-4 sm:grid-cols-6">
+                <div className="mt-6 border-t-[3px] border-outline pt-5">
+                  <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">ENDERECO DE ENTREGA</h3>
+                  <div className="grid gap-4 sm:grid-cols-6">
                     <Field
-                      label={cepLoading ? "CEP · buscando" : "CEP"}
-                      name="cep"
-                      value={address.cep}
-                      onChange={(v) => void onCEP(v)}
-                      error={addressErrors.cep}
-                      inputMode="numeric"
-                      autoComplete="postal-code"
-                      placeholder="00000-000"
+                      label="Rua"
+                      name="street"
+                      value={address.street}
+                      onChange={(v) => setAddressField("street", v)}
+                      error={addressErrors.street}
+                      autoComplete="address-line1"
+                      className="sm:col-span-4"
+                    />
+                    <Field
+                      label="Número"
+                      name="number"
+                      value={address.number}
+                      onChange={(v) => setAddressField("number", v)}
+                      error={addressErrors.number}
+                      autoComplete="address-line2"
                       className="sm:col-span-2"
                     />
-                    <p className="self-end pb-3 text-xs text-muted sm:col-span-4">
-                      Com o CEP a gente calcula o frete e preenche o endereço.
-                    </p>
-                  </div>
-
-                  <div className="mt-5">
-                    <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">ESCOLHA O FRETE</h3>
-                    {cepDigits.length !== 8 ? (
-                      <p className="text-sm text-muted">Digite o CEP para ver as opções, o preço e o prazo de cada uma.</p>
-                    ) : quoting ? (
-                      <p className="font-pixel text-[9px] text-brand-soft animate-blink">CALCULANDO FRETE...</p>
-                    ) : quoteError ? (
-                      <p className="text-sm text-brand">
-                        Não conseguimos cotar o frete agora ({quoteError}). Tente de novo ou feche pelo WhatsApp.
-                      </p>
-                    ) : carriers && carriers.length === 0 ? (
-                      <p className="text-sm text-brand">
-                        Nenhuma transportadora atende esse CEP com esse pacote. Fale com a gente no WhatsApp.
-                      </p>
-                    ) : (
-                      <div className="grid gap-3" role="radiogroup" aria-label="Opções de frete">
-                        {carriers?.map((s) => {
-                          const free = s.priceBRL === 0;
-                          return (
-                            <ChoiceCard
-                              key={s.serviceID}
-                              title={`${s.company} · ${s.name}`}
-                              lines={[
-                                `chega em até ${s.deliveryDays} ${s.deliveryDays === 1 ? "dia útil" : "dias úteis"} depois da postagem`,
-                                ...(free ? ["frete grátis nesta compra"] : []),
-                              ]}
-                              price={free ? "GRATIS" : brl(cents(s.priceBRL))}
-                              was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
-                              selected={s.serviceID === carrierID}
-                              onSelect={() => {
-                                setCarrierID(s.serviceID);
-                                setNotice(null);
-                              }}
-                            />
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-6 border-t-[3px] border-outline pt-5">
-                    <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">ENDERECO DE ENTREGA</h3>
-                    <div className="grid gap-4 sm:grid-cols-6">
-                      <Field
-                        label="Rua"
-                        name="street"
-                        value={address.street}
-                        onChange={(v) => setAddressField("street", v)}
-                        error={addressErrors.street}
-                        autoComplete="address-line1"
-                        className="sm:col-span-4"
+                    <Field
+                      label="Complemento"
+                      name="complement"
+                      value={address.complement}
+                      onChange={(v) => setAddressField("complement", v)}
+                      placeholder="apto, bloco…"
+                      className="sm:col-span-2"
+                    />
+                    <Field
+                      label="Bairro"
+                      name="district"
+                      value={address.district}
+                      onChange={(v) => setAddressField("district", v)}
+                      error={addressErrors.district}
+                      autoComplete="address-level3"
+                      className="sm:col-span-4"
+                    />
+                    <Field
+                      label="Cidade"
+                      name="city"
+                      value={address.city}
+                      onChange={(v) => setAddressField("city", v)}
+                      error={addressErrors.city}
+                      autoComplete="address-level2"
+                      className="sm:col-span-4"
+                    />
+                    <div className="sm:col-span-2">
+                      <UFSelect
+                        value={address.state}
+                        onChange={(v) => setAddressField("state", v)}
+                        error={addressErrors.state}
                       />
-                      <Field
-                        label="Número"
-                        name="number"
-                        value={address.number}
-                        onChange={(v) => setAddressField("number", v)}
-                        error={addressErrors.number}
-                        autoComplete="address-line2"
-                        className="sm:col-span-2"
-                      />
-                      <Field
-                        label="Complemento"
-                        name="complement"
-                        value={address.complement}
-                        onChange={(v) => setAddressField("complement", v)}
-                        placeholder="apto, bloco…"
-                        className="sm:col-span-2"
-                      />
-                      <Field
-                        label="Bairro"
-                        name="district"
-                        value={address.district}
-                        onChange={(v) => setAddressField("district", v)}
-                        error={addressErrors.district}
-                        autoComplete="address-level3"
-                        className="sm:col-span-4"
-                      />
-                      <Field
-                        label="Cidade"
-                        name="city"
-                        value={address.city}
-                        onChange={(v) => setAddressField("city", v)}
-                        error={addressErrors.city}
-                        autoComplete="address-level2"
-                        className="sm:col-span-4"
-                      />
-                      <div className="sm:col-span-2">
-                        <UFSelect
-                          value={address.state}
-                          onChange={(v) => setAddressField("state", v)}
-                          error={addressErrors.state}
-                        />
-                      </div>
                     </div>
                   </div>
-                </>
+                </div>
               )}
             </StepCard>
           )}
 
-          {step === 3 && (
-            <StepCard step={3} title="Pagamento" headingRef={stepHeading}>
+          {step === STEP_PAYMENT && (
+            <StepCard step={STEP_PAYMENT} title="Pagamento" headingRef={stepHeading}>
               <div className="grid gap-3" role="radiogroup" aria-label="Forma de pagamento">
                 <ChoiceCard
                   title="Pix"
@@ -945,16 +977,22 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
             </StepCard>
           )}
 
-          {step === 4 && (
-            <StepCard step={4} title="Revisão" headingRef={stepHeading}>
+          {step === STEP_REVIEW && (
+            <StepCard step={STEP_REVIEW} title="Revisão" headingRef={stepHeading}>
+              <div className="mb-5 sm:max-w-xs">
+                <Field
+                  label="CPF de quem compra"
+                  name="cpf"
+                  value={buyer.cpf}
+                  onChange={(v) => setBuyerField("cpf", maskCPF(v))}
+                  error={buyerErrors.cpf}
+                  inputMode="numeric"
+                  placeholder="000.000.000-00"
+                />
+                <p className="mt-2 text-xs text-muted">Só para o pagamento no Mercado Pago.</p>
+              </div>
               <div className="grid gap-3">
-                <ReviewBlock title="Seus dados" onEdit={() => goTo(1)}>
-                  <p>{buyer.name}</p>
-                  <p className="text-muted">
-                    {buyer.email} · {buyer.phone}
-                  </p>
-                </ReviewBlock>
-                <ReviewBlock title="Entrega" onEdit={() => goTo(2)}>
+                <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
                   <p>
                     {shippingLabel(mode, chosen, joinOrder)} ·{" "}
                     {chosen ? (shippingCents === 0 ? "grátis" : brl(shippingCents)) : "—"}
@@ -972,7 +1010,13 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                     </p>
                   )}
                 </ReviewBlock>
-                <ReviewBlock title="Pagamento" onEdit={() => goTo(3)}>
+                <ReviewBlock title="Seus dados" onEdit={() => goTo(STEP_BUYER)}>
+                  <p>{buyer.name}</p>
+                  <p className="text-muted">
+                    {buyer.email} · {buyer.phone}
+                  </p>
+                </ReviewBlock>
+                <ReviewBlock title="Pagamento" onEdit={() => goTo(STEP_PAYMENT)}>
                   <p>{payment === "pix" ? "Pix · aprovação na hora" : `Cartão de crédito · em até ${installments}x${SEM_JUROS}`}</p>
                   <p className="text-muted">
                     {payment === "pix"
@@ -1018,7 +1062,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
             <Row label="Itens" value={brl(itemsCents)} />
             <Row
               label={shippingLabel(mode, chosen, joinOrder)}
-              value={chosen ? (shippingCents === 0 ? "Grátis" : brl(shippingCents)) : "escolha na etapa 2"}
+              value={chosen ? (shippingCents === 0 ? "Grátis" : brl(shippingCents)) : "escolha na etapa 1"}
             />
             {discountCents > 0 && (
               <Row

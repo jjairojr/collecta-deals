@@ -6,8 +6,8 @@ import { pixelText } from "@/lib/format";
 export type StepNumber = 1 | 2 | 3 | 4;
 
 export const STEPS: { n: StepNumber; label: string }[] = [
-  { n: 1, label: "Dados" },
-  { n: 2, label: "Entrega" },
+  { n: 1, label: "Entrega" },
+  { n: 2, label: "Dados" },
   { n: 3, label: "Pagamento" },
   { n: 4, label: "Revisão" },
 ];
