@@ -516,6 +516,11 @@ func run() error {
 		defer stopSweep()
 		go srv.SweepCoupons(sweepCtx, time.Minute)
 	}
+	if checkout.Gateway != nil {
+		checkCtx, stopCheck := context.WithCancel(context.Background())
+		defer stopCheck()
+		go srv.RunPaymentCheck(checkCtx, time.Minute)
+	}
 	srv.PostSale = buildPostSale(*conversationsPath, *adminToken, logger)
 	if srv.PostSaleEnabled() {
 		postSaleCtx, stopPostSale := context.WithCancel(context.Background())
