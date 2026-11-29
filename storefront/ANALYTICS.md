@@ -25,6 +25,13 @@ O código já dispara todos os eventos abaixo. Tudo fica **desligado** até `NEX
 7. **Google Signals** (opcional): Admin → Data settings → Data collection → ativar, para demografia/interesses e cross-device.
 8. **Search Console**: Admin → Product links → Search Console link, para ver queries orgânicas dentro do GA.
 
+## O que é medido, e o que não é
+
+- **Só o domínio da loja.** Prévia da Vercel e localhost não mandam nada ao GA nem ao Pixel (`lib/measure.ts`).
+- **Navegador da equipe e dos agentes:** abra uma vez `https://www.collectatcg.com.br/?nao-medir=1` em cada navegador. Fica gravado nele e nada mais é medido; `?nao-medir=0` volta a medir. Não muda a tela nem a compra. Não vale para a compra paga que o servidor manda ao Meta (Conversions API).
+- **Entrada direta na página:** o evento espera o GA (`lib/ga.ts`) e o Pixel (`lib/meta-pixel.ts`) existirem. Antes se perdia.
+- Testes: `npm test`.
+
 ## Eventos disparados pelo código
 
 ### E-commerce (taxonomia recomendada do GA4 — alimenta os relatórios de Monetização)
@@ -38,7 +45,7 @@ O código já dispara todos os eventos abaixo. Tudo fica **desligado** até `NEX
 | `add_to_cart` | + ADD no card ou botão da página de produto (com quantidade) | `SingleCard`, `SingleDetailView`, `SealedDetailView` |
 | `remove_from_cart` | "remover" no carrinho | `CartView` |
 | `view_cart` | abertura do carrinho com itens | `CartView` |
-| `begin_checkout` | clique em "Fechar pedido no WhatsApp" (itens + cupom + total) | `CartView` |
+| `begin_checkout` | uma vez por carrinho e por aba: no "FINALIZAR COMPRA", no "fechar pelo WhatsApp" do carrinho ou ao abrir o checkout, o que vier primeiro. Recarregar não conta; carrinho esvaziado conta de novo (`lib/checkout-once.ts`) | `CartView`, `CheckoutView` |
 | `generate_lead` | mesmo clique, com `value` = total e `lead_source=whatsapp_checkout` | `CartView` |
 | `add_to_wishlist` | coração na página da carta | `SingleDetailView` |
 | `search` | busca no header | `Header` |

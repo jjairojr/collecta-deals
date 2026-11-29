@@ -1,10 +1,10 @@
 "use client";
 
-import { sendGAEvent } from "@next/third-parties/google";
 import type { Accessory, CartLine, ProductKind, Sealed, Single } from "@/lib/types";
+import { firstBeginCheckout } from "@/lib/checkout-once";
+import { gaSend } from "@/lib/ga";
+import { measuring } from "@/lib/measure";
 import { pixelTrack, type PixelParams } from "@/lib/meta-pixel";
-
-export const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 
 const CURRENCY = "BRL";
 
@@ -68,15 +68,7 @@ function send(name: string, params: GAParams, eventID?: string): void {
   if (pixelEvent) {
     pixelTrack(pixelEvent, pixelParams(params), eventID);
   }
-  if (!GA_ID) {
-    return;
-  }
-  window.dataLayer = window.dataLayer ?? [];
-  if (process.env.NODE_ENV === "development") {
-    sendGAEvent("event", name, { ...params, debug_mode: true });
-    return;
-  }
-  sendGAEvent("event", name, params);
+  gaSend(name, params);
 }
 
 function reais(cents: number): number {
@@ -195,6 +187,9 @@ export function trackBeginCheckout(
   totalCents: number,
   coupon?: string,
 ): void {
+  if (!measuring() || !firstBeginCheckout()) {
+    return;
+  }
   send("begin_checkout", {
     currency: CURRENCY,
     value: reais(totalCents),

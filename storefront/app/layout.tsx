@@ -8,6 +8,7 @@ import { gradedGames, loadCatalog } from "@/lib/catalog";
 import { loadVitrine, popupProduct } from "@/lib/vitrine";
 import { organizationJsonLd, storeJsonLd, webSiteJsonLd } from "@/lib/seo";
 import { siteURL } from "@/lib/site";
+import { measureBootScript, measuredHosts } from "@/lib/measure";
 import AnnouncementBar from "@/components/chrome/AnnouncementBar";
 import PromoImage from "@/components/promo/PromoImage";
 import ExitPopup from "@/components/promo/ExitPopup";
@@ -17,6 +18,7 @@ import Footer from "@/components/chrome/Footer";
 import Scanlines from "@/components/chrome/Scanlines";
 import CartToast from "@/components/cart/CartToast";
 import { pickCardAccessory } from "@/lib/offers";
+import GAFlush from "@/components/chrome/GAFlush";
 import MetaPixel from "@/components/chrome/MetaPixel";
 import JsonLd from "@/components/seo/JsonLd";
 
@@ -86,6 +88,9 @@ export default async function RootLayout({
       className={`${baloo.variable} ${dmSans.variable} ${pressStart.variable}`}
     >
       <body>
+        <script
+          dangerouslySetInnerHTML={{ __html: measureBootScript(measuredHosts(), process.env.NEXT_PUBLIC_GA_ID) }}
+        />
         <JsonLd data={organizationJsonLd()} />
         <JsonLd data={webSiteJsonLd()} />
         <JsonLd data={storeJsonLd()} />
@@ -115,7 +120,10 @@ export default async function RootLayout({
         </AccountProvider>
         <MetaPixel />
         {process.env.NEXT_PUBLIC_GA_ID && (
-          <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />
+          <>
+            <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />
+            <GAFlush />
+          </>
         )}
       </body>
     </html>

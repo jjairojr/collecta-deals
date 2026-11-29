@@ -1,0 +1,39 @@
+// Liga/desliga da medição (GA4 e Meta Pixel) neste navegador.
+//
+// - Só mede no domínio da loja: prévia da Vercel e localhost não mandam nada.
+// - Link interno: abrir qualquer página com ?nao-medir=1 grava neste navegador
+//   que ele é da equipe (ou de um agente) e nada mais é medido; ?nao-medir=0
+//   volta a medir. Nada disso muda a tela nem a compra.
+//
+// A decisão sai num <script> no começo do <body>, antes de o GA e o Pixel
+// existirem. Se esse script não rodar, a medição segue ligada: na dúvida, não se
+// perde evento de cliente.
+import { siteURL } from "@/lib/site";
+
+export const OPT_OUT_PARAM = "nao-medir";
+export const OPT_OUT_KEY = "collecta.nao-medir";
+
+declare global {
+  interface Window {
+    __collectaMedir?: boolean;
+  }
+}
+
+/** Os endereços da loja: o do site, com e sem "www." */
+export function measuredHosts(site: string = siteURL): string[] {
+  const host = new URL(site).hostname;
+  const bare = host.replace(/^www\./, "");
+  return [...new Set([host, bare, `www.${bare}`])];
+}
+
+/** O script que decide, antes de tudo, se esta página mede. */
+export function measureBootScript(hosts: string[], gaId?: string): string {
+  return `(function(w){var m=w.location,off=hostOff(),v=null;function hostOff(){return ${JSON.stringify(hosts)}.indexOf(m.hostname)<0}try{v=new URLSearchParams(m.search).get(${JSON.stringify(OPT_OUT_PARAM)});if(v==="1"){off=true;w.localStorage.setItem(${JSON.stringify(OPT_OUT_KEY)},"1")}else if(v==="0"){w.localStorage.removeItem(${JSON.stringify(OPT_OUT_KEY)})}if(w.localStorage.getItem(${JSON.stringify(OPT_OUT_KEY)})==="1")off=true}catch(e){}w.__collectaMedir=!off;${
+    gaId ? `if(off)w[${JSON.stringify(`ga-disable-${gaId}`)}]=true` : ""
+  }})(window);`;
+}
+
+/** Falso só quando o script acima desligou a medição. */
+export function measuring(): boolean {
+  return typeof window !== "undefined" && window.__collectaMedir !== false;
+}

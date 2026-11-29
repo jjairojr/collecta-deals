@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { resetBeginCheckout } from "@/lib/checkout-once";
 import type { CartLine } from "@/lib/types";
 
 const STORAGE_KEY = "collecta.cart.v2";
@@ -62,6 +63,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (!hydrated.current) {
       hydrated.current = true;
       return;
+    }
+    if (lines.length === 0) {
+      resetBeginCheckout();
     }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
