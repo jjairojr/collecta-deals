@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"opdeals/internal/consent"
+	"opdeals/internal/orders"
 )
 
 func consentServer(t *testing.T) (*checkoutFixture, string) {
@@ -208,5 +209,54 @@ func TestLeaveAndEarlierCount(t *testing.T) {
 	}
 	if rec := f.do(t, http.MethodGet, "/api/consents/summary", nil, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("resumo sem token = %d", rec.Code)
+	}
+}
+
+func TestConsentImportRoute(t *testing.T) {
+	f, path := consentServer(t)
+	admin := map[string]string{"X-Admin-Token": "admin"}
+	seed := func(phone, text string, optIn bool, at time.Time) {
+		o := recoveryOrderAt("", at.Add(orders.ReservationTTL), orders.StatusPending, phone)
+		o.MarketingOptIn, o.MarketingText = optIn, text
+		f.seed(t, o)
+	}
+	before, after := oldBoxUntil.Add(-24*time.Hour), oldBoxUntil.Add(time.Hour)
+	seed("62 99999-0001", "", true, before)
+	seed("62 99999-0002", "", false, before) // comprou sem marcar
+	seed("62 99999-0003", "", true, after)   // depois da troca, sem versão: não se sabe o texto
+	seed("62 99999-0004", "checkout-2", true, after)
+
+	for _, c := range []struct {
+		headers map[string]string
+		body    any
+		want    int
+	}{{nil, map[string]bool{"aplicar": true}, 401}, {agentAuth(), map[string]bool{"aplicar": true}, 401}, {admin, "x", 400}} {
+		if rec := f.do(t, http.MethodPost, "/api/consents/import", c.body, c.headers); rec.Code != c.want {
+			t.Fatalf("%v = %d, quero %d", c.body, rec.Code, c.want)
+		}
+	}
+	run := func(apply bool) consent.ImportResult {
+		rec := f.do(t, http.MethodPost, "/api/consents/import", map[string]bool{"aplicar": apply}, admin)
+		var out consent.ImportResult
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "99999") {
+			t.Fatalf("só números: %d %s", rec.Code, rec.Body)
+		}
+		return out
+	}
+	want := consent.ImportResult{Orders: 3, Added: 2, NoText: 1, After: 2}
+	if got := run(false); got != want {
+		t.Fatalf("prévia %+v", got)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("a prévia não grava")
+	}
+	if got := run(true); got != want {
+		t.Fatalf("aplicada %+v", got)
+	}
+	if got := run(true); got.Added != 0 || got.Already != 2 || got.Before != 2 || got.After != 2 {
+		t.Fatalf("de novo %+v", got)
+	}
+	if sum := f.consentSummary(t); sum.Active != 2 || sum.ByText["checkout-1"] != 1 || sum.ByText["checkout-2"] != 1 {
+		t.Fatalf("%+v", sum)
 	}
 }
