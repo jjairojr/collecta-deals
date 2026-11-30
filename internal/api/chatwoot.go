@@ -1,10 +1,12 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 
 	"opdeals/internal/chatwoot"
@@ -16,6 +18,9 @@ import (
 func (s *Server) chatwootRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/whatsapp/chatwoot", s.handleChatwootWebhook)
 	mux.HandleFunc("GET /api/postsale/agent/chatwoot", s.agentPeek(s.handleChatwootWaiting))
+	mux.HandleFunc("GET /api/postsale/agent/chatwoot/conversas", s.agentPeek(s.handleChatwootList))
+	mux.HandleFunc("GET /api/postsale/agent/chatwoot/conversas/{id}", s.agentPeek(s.handleChatwootRead))
+	mux.HandleFunc("POST /api/postsale/agent/chatwoot/conversas/{id}/nota", s.agentPeek(s.handleChatwootNote))
 }
 
 func (s *Server) handleChatwootWebhook(w http.ResponseWriter, r *http.Request) {
@@ -65,4 +70,145 @@ func (s *Server) handleChatwootWaiting(w http.ResponseWriter, _ *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, out)
+}
+
+// Leitura e nota: só telefones de teste, só com as variáveis do Chatwoot no lugar. O
+// Atendente nunca vê o token.
+const chatwootReadBack = 7 * 24 * time.Hour
+
+func (s *Server) chatwootClient() *chatwoot.Client {
+	return chatwoot.NewClient(s.chatwootBase, chatwoot.ConfigFrom(os.Getenv))
+}
+
+func chatwootFail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, chatwoot.ErrOff), errors.Is(err, chatwoot.ErrNotFound):
+		agentError(w, http.StatusNotFound, err.Error())
+	default:
+		agentError(w, http.StatusBadGateway, err.Error())
+	}
+}
+
+func chatwootID(r *http.Request) int64 {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return id
+}
+
+type chatwootConversation struct {
+	ID     int64     `json:"id"`
+	Status string    `json:"situacao"`
+	Open   bool      `json:"janela_24h"`
+	Last   time.Time `json:"ultima_atividade,omitzero"`
+	Name   string    `json:"nome,omitempty"`
+	Phone  string    `json:"telefone"`
+}
+
+func conversationOut(c chatwoot.Conversation) chatwootConversation {
+	out := chatwootConversation{ID: c.ID, Status: c.Status, Open: c.CanReply != nil && *c.CanReply, Name: c.Meta.Sender.Name, Phone: c.Phone()}
+	if c.LastActivity > 0 {
+		out.Last = time.Unix(int64(c.LastActivity), 0)
+	}
+	return out
+}
+
+type chatwootList struct {
+	On            bool                   `json:"ligado"`
+	Conversations []chatwootConversation `json:"conversas"`
+}
+
+func (s *Server) handleChatwootList(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	status := r.URL.Query().Get("situacao")
+	if status == "" {
+		status = "pending"
+	}
+	if status != "pending" && status != "open" {
+		agentError(w, http.StatusBadRequest, "situação inválida: use pending ou open")
+		return
+	}
+	out := chatwootList{Conversations: []chatwootConversation{}}
+	list, err := s.chatwootClient().Conversations(r.Context(), status)
+	if errors.Is(err, chatwoot.ErrOff) {
+		writeJSON(w, out)
+		return
+	}
+	if err != nil {
+		chatwootFail(w, err)
+		return
+	}
+	out.On = true
+	for _, c := range list {
+		out.Conversations = append(out.Conversations, conversationOut(c))
+	}
+	writeJSON(w, out)
+}
+
+type chatwootMessage struct {
+	ID   int64     `json:"id"`
+	From string    `json:"de"`
+	Text string    `json:"texto"`
+	At   time.Time `json:"em"`
+	File bool      `json:"tem_arquivo,omitempty"`
+}
+
+type chatwootRead struct {
+	Conversation chatwootConversation `json:"conversa"`
+	Messages     []chatwootMessage    `json:"mensagens"`
+}
+
+// messageFrom não chuta: o que não é com certeza do cliente, nota ou aviso é da loja.
+func messageFrom(m chatwoot.Message) string {
+	switch {
+	case m.FromCustomer():
+		return "cliente"
+	case m.Private:
+		return "nota interna"
+	case m.Type != nil && *m.Type == chatwoot.TypeActivity:
+		return "aviso do sistema"
+	}
+	return "loja"
+}
+
+func (s *Server) handleChatwootRead(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	id, now := chatwootID(r), s.psNow()
+	client := s.chatwootClient()
+	conv, err := client.Conversation(r.Context(), id)
+	if err != nil {
+		chatwootFail(w, err)
+		return
+	}
+	msgs, err := client.Messages(r.Context(), id, now.Add(-chatwootReadBack))
+	if err != nil {
+		chatwootFail(w, err)
+		return
+	}
+	out := chatwootRead{Conversation: conversationOut(conv), Messages: []chatwootMessage{}}
+	for _, m := range msgs {
+		if !m.At().Before(now.Add(-chatwootReadBack)) {
+			out.Messages = append(out.Messages, chatwootMessage{ID: m.ID, From: messageFrom(m), Text: m.Content, At: m.At(), File: m.HasFile()})
+		}
+	}
+	if s.Chatwoot != nil {
+		s.Chatwoot.Done(id, now)
+	}
+	writeJSON(w, out)
+}
+
+func (s *Server) handleChatwootNote(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Text string `json:"texto"`
+	}
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		agentError(w, http.StatusBadRequest, "corpo inválido")
+		return
+	}
+	if err := s.chatwootClient().Note(r.Context(), chatwootID(r), in.Text); err != nil {
+		chatwootFail(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
 }

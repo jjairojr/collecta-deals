@@ -78,6 +78,7 @@ type Server struct {
 	Packs          *packs.Store
 	Consents       *consent.Store
 	Chatwoot       *chatwoot.Inbox
+	chatwootBase   string // só nos testes; vazio é o endereço fixo
 	Publish        *publishq.Store
 	AdTests        *adtestq.Store
 	JPImport       *JPImport
