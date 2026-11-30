@@ -623,6 +623,84 @@ func TestOrderRecordsPACCostWhenFree(t *testing.T) {
 	}
 }
 
+// O mínimo do frete grátis conta o preço do Pix também no cartão: R$ 599,90 no Pix
+// e R$ 689,89 no cartão não libera o PAC; R$ 600 no Pix libera nos dois.
+func TestFreeShippingCountsPixPriceForEveryMethod(t *testing.T) {
+	cases := map[string]struct {
+		pix, card float64
+		qty       int
+		free      bool
+	}{
+		"599,90 no Pix e 689,89 no cartão": {599.9, 689.89, 1, false},
+		"599,99 no Pix e 689,99 no cartão": {599.99, 689.99, 1, false},
+		"600 no Pix e 690 no cartão":       {600, 690, 1, true},
+		"2 x 299,95 = 599,90 no Pix":       {299.95, 344.94, 2, false},
+		"2 x 300 = 600 no Pix":             {300, 345, 2, true},
+		"2 x 289,90 = 579,80 no Pix":       {289.9, 333.39, 2, false},
+	}
+	for name, c := range cases {
+		for _, method := range []string{"pix", "card", ""} {
+			t.Run(name+"/"+method, func(t *testing.T) {
+				f := checkoutServer(t)
+				withPAC(f)
+				f.s.Checkout.FreeShippingMin = 600
+				card := c.card
+				if _, err := f.store.SetListings(map[string]trades.Listing{
+					f.newer.ID: {AskBRL: c.pix, CardBRL: &card, Listed: true},
+					f.older.ID: {AskBRL: c.pix, CardBRL: &card, Listed: true},
+				}); err != nil {
+					t.Fatal(err)
+				}
+				lines := []map[string]interface{}{{"sku": teachSKU, "qty": c.qty, "unitCents": cents(c.pix), "cardCents": cents(c.card)}}
+				rec := f.do(t, http.MethodPost, "/api/shipping/quote", map[string]interface{}{"cep": "04538-132", "lines": lines, "paymentMethod": method}, storefrontHeaders())
+				var out struct {
+					Services []shipping.Service `json:"services"`
+				}
+				if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+					t.Fatalf("cotação: %d %s", rec.Code, rec.Body.String())
+				}
+				pac := -1.0
+				for _, s := range out.Services {
+					if s.ID == shipping.PACServiceID {
+						pac = s.PriceBRL
+					}
+				}
+				want := 19.9
+				if c.free {
+					want = 0
+				}
+				if pac != want {
+					t.Fatalf("PAC na cotação = %v, devia ser %v", pac, want)
+				}
+
+				// A criação do pedido segue a mesma regra: aceita o preço certo e, com o
+				// outro preço (carrinho aberto antes da mudança), devolve a cotação nova.
+				body := validOrderBody(c.qty, cents(c.pix))
+				body["lines"], body["paymentMethod"] = lines, method
+				body["shipping"] = map[string]interface{}{"serviceID": shipping.PACServiceID, "priceBRL": 19.9 - want}
+				rec = f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders())
+				if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "shipping_changed") {
+					t.Fatalf("PAC com o preço errado devia ser recusado: %d %s", rec.Code, rec.Body.String())
+				}
+				body["shipping"] = map[string]interface{}{"serviceID": shipping.PACServiceID, "priceBRL": want}
+				rec = f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders())
+				if rec.Code != http.StatusOK {
+					t.Fatalf("pedido: %d %s", rec.Code, rec.Body.String())
+				}
+				o := createdOrder(t, f, rec.Body.Bytes())
+				unit := c.pix
+				if method == "card" {
+					unit = c.card
+				}
+				items := round2(float64(c.qty) * unit)
+				if o.Shipping.PriceBRL != want || o.Shipping.CostBRL != 19.9 || o.Totals.ItemsBRL != items || o.Totals.TotalBRL != round2(items+want) {
+					t.Fatalf("pedido gravado: frete=%+v total=%+v", o.Shipping, o.Totals)
+				}
+			})
+		}
+	}
+}
+
 func createdOrder(t *testing.T, f *checkoutFixture, body []byte) orders.Order {
 	t.Helper()
 	var out struct {

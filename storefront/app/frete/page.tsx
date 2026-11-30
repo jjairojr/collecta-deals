@@ -33,8 +33,8 @@ export default async function FretePage() {
             <p>
               <strong>Frete grátis no PAC para todo o Brasil</strong> em compras a partir de{" "}
               {freeShippingMinLabel(freeShippingMinBRL)} em produtos: no checkout, a opção PAC dos Correios sai de
-              graça. As outras opções de envio continuam pagas. O valor conta o preço da forma de pagamento escolhida
-              (Pix ou cartão), sem o frete. Se o PAC não atender o seu CEP, ou se a compra passar de{" "}
+              graça. As outras opções de envio continuam pagas. O valor conta sempre o preço dos produtos no Pix,
+              também quando você paga no cartão, sem o frete. Se o PAC não atender o seu CEP, ou se a compra passar de{" "}
               {brl(PAC_MAX_ITEMS_BRL * 100)} em produtos (acima disso os Correios não oferecem o PAC), não há opção grátis.
             </p>
           )}
