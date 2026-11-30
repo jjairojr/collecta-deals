@@ -612,7 +612,7 @@ func (a *app) toolRejectPostLote(ctx context.Context, _ *mcp.CallToolRequest, in
 }
 
 // fillPostLotes mostra ao CEO os lotes valendo e o que eles aprovaram.
-func (a *app) fillPostLotes(out *waitingOutput) error {
+func (a *app) fillPostLotes(ctx context.Context, out *waitingOutput) error {
 	all, err := a.loadPostLotes()
 	if err != nil {
 		return err
@@ -630,7 +630,18 @@ func (a *app) fillPostLotes(out *waitingOutput) error {
 		out.LotePosts = append(out.LotePosts, v)
 		live[l.ID] = true
 	}
-	c, err := a.loadContLote()
+	// O contínuo é conferido aqui também: se o Jairo mandou parar, o CEO vê a frase que
+	// derrubou no mesmo dia, sem esperar o próximo post.
+	var c *contLote
+	why := ""
+	err = a.withPostLoteLock(func() error {
+		var err error
+		if c, err = a.loadContLote(); err != nil || c == nil {
+			return err
+		}
+		why, err = a.contRefusal(ctx, c, a.now())
+		return err
+	})
 	if err != nil {
 		return err
 	}
@@ -641,6 +652,12 @@ func (a *app) fillPostLotes(out *waitingOutput) error {
 			return err
 		}
 		v.Gravado = true
+		switch {
+		case v.Parado != "":
+			v.Proximo = "o lote contínuo está parado (" + v.Parado + "). Conte ao Jairo hoje, com essas palavras; só volta com uma frase nova dele."
+		case why != "":
+			v.Proximo = "o lote contínuo não está valendo: " + why
+		}
 		out.LotePosts = append(out.LotePosts, v)
 		live[w.ID], live[c.week(a.now().Add(contHorizon)).ID] = true, true
 	}

@@ -363,3 +363,37 @@ func TestContNeverApprovesStoryOrAd(t *testing.T) {
 		t.Fatal("o contínuo não abre lote de anúncio")
 	}
 }
+
+// O CEO vê no esperando_jairo a frase que derrubou, sem esperar o próximo post.
+func TestContWaitingListShowsWhatStoppedIt(t *testing.T) {
+	f := newFixture(t)
+	db := newChatDB(t, f)
+	saveCont(t, f, db, contPhrase)
+	see := func() postLoteOutput {
+		w, errText := callTool[waitingOutput](t, f, "esperando_jairo", nil)
+		if errText != "" || len(w.LotePosts) != 1 {
+			t.Fatalf("esperando_jairo = %+v %s", w, errText)
+		}
+		return w.LotePosts[0]
+	}
+	if v := see(); v.Parado != "" || v.Proximo != "" {
+		t.Fatalf("valendo: %+v", v)
+	}
+	db.jairo(t, "não manda aprovação de post pra mim") // alarme falso aceitável
+	if v := see(); !strings.Contains(v.Parado, "não manda aprovação de post pra mim") || !strings.Contains(v.Proximo, "Conte ao Jairo hoje") {
+		t.Fatalf("a frase que derrubou: %+v", v)
+	}
+	wantLote(t, f, "a.png", "2026-11-06T15:00", false, "parado")
+	if v := see(); v.Parado == "" {
+		t.Fatal("continua na lista até uma frase nova")
+	}
+	db.clock = db.clock.Add(time.Hour)
+	saveCont(t, f, db, contPhrase)
+	if v := see(); v.Parado != "" || v.Proximo != "" {
+		t.Fatalf("reaberto: %+v", v)
+	}
+	f.app.cfg.OpenBotDB = filepath.Join(f.data, "nada.db")
+	if v := see(); !strings.Contains(v.Proximo, "não consegui ler") || v.Parado != "" {
+		t.Fatalf("sem o chat, diz que não vale e não grava parada: %+v", v)
+	}
+}
