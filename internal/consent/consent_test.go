@@ -134,3 +134,26 @@ func TestSiteShowsTheTextOfItsVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestLateAcceptDoesNotUndoANewerLeave(t *testing.T) {
+	s := NewStore(filepath.Join(t.TempDir(), "c.json"))
+	const phone = "62999990001"
+	if err := s.Leave(phone, SourceChat, t0.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // gravado com atraso, e de novo
+		if err := s.Accept(phone, SourceCheckout, "checkout-2", 5, t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if active(t, s, phone) {
+		t.Fatal("a saída é mais nova que o aceite atrasado")
+	}
+	all, _ := s.load()
+	if len(all) != 1 || len(all[0].Events) != 2 || all[0].Events[0].Action != ActionAccept || !all[0].Events[0].At.Equal(t0) {
+		t.Fatalf("em ordem do tempo, sem repetir: %+v", all)
+	}
+	if err := s.Accept(phone, SourceCheckout, "checkout-2", 6, t0.Add(2*time.Hour)); err != nil || !active(t, s, phone) {
+		t.Fatal("aceite novo, depois da saída, volta")
+	}
+}

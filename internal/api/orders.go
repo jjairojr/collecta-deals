@@ -704,6 +704,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			Totals:         orders.Totals{ItemsBRL: items, ShippingBRL: ship.PriceBRL, TotalBRL: round2(items + ship.PriceBRL)},
 			CollectaUserID: in.CollectaUserID,
 			MarketingOptIn: in.MarketingOptIn,
+			MarketingText:  marketingText(in.MarketingOptIn, in.MarketingText),
 			Ads:            in.Ads.Clean(),
 			PaymentMethod:  method,
 		}
@@ -771,7 +772,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	s.recordOptIn(order, in.MarketingText)
+	s.recordOptInLater(order)
 	writeJSON(w, map[string]any{
 		"id":        order.ID,
 		"number":    order.Number,

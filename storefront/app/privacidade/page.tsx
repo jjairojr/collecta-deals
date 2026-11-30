@@ -29,6 +29,10 @@ export default function PrivacidadePage() {
             guardamos o login e o histórico dos seus pedidos e cupons.
           </p>
           <p>
+            Se você marcar a caixa de novidades, guardamos também a data e o texto que você aceitou e, se você sair, a
+            data da saída.
+          </p>
+          <p>
             Ao navegar, usamos cookies do Google Analytics e do Meta Pixel para medir visitas e o desempenho dos
             anúncios. Eles registram páginas vistas e produtos adicionados ao carrinho, sem dados de pagamento.
           </p>
@@ -38,11 +42,18 @@ export default function PrivacidadePage() {
             Para entregar o pedido, falar com você sobre a compra, cumprir obrigações legais
             e melhorar a loja. Não vendemos seus dados.
           </p>
+          <p>
+            Se você marcar a caixa no checkout, também usamos seu telefone para enviar novidades e ofertas pelo
+            WhatsApp. É opcional, e você pode sair quando quiser respondendo SAIR ou falando com a gente.
+          </p>
         </Section>
         <Section title="Com quem compartilhamos">
           <p>
             Com o Mercado Pago, que processa o pagamento (os dados do cartão ficam com eles, nunca com a gente), com a
             transportadora e a plataforma de frete que entregam o pedido, e com Google e Meta para as medições acima.
+          </p>
+          <p>
+            Quando falamos com você pelo WhatsApp, a conversa passa pelo WhatsApp, serviço da Meta.
           </p>
         </Section>
         <Section title="Seus direitos">

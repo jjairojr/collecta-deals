@@ -68,6 +68,26 @@ func (c Contact) last() Event {
 // Active diz se a última escolha foi aceitar.
 func (c Contact) Active() bool { return c.last().Action == ActionAccept }
 
+// insert põe a escolha no lugar dela na ordem do tempo: um aceite gravado com atraso
+// não passa por cima de uma saída mais nova. Devolve se mudou alguma coisa; repetir a
+// escolha anterior, ou o mesmo pedido, não muda.
+func (c *Contact) insert(ev Event) bool {
+	at := len(c.Events)
+	for at > 0 && c.Events[at-1].At.After(ev.At) {
+		at--
+	}
+	if at > 0 && c.Events[at-1].Action == ev.Action && c.Events[at-1].Version == ev.Version {
+		return false
+	}
+	for _, e := range c.Events {
+		if ev.Order != 0 && e.Order == ev.Order && e.Action == ev.Action && e.Version == ev.Version {
+			return false
+		}
+	}
+	c.Events = append(c.Events[:at], append([]Event{ev}, c.Events[at:]...)...)
+	return true
+}
+
 type Summary struct {
 	Active   int            `json:"ativos"`
 	Left     int            `json:"sairam"`
@@ -155,12 +175,10 @@ func (s *Store) record(phone string, ev Event) error {
 		if all[i].Key != key {
 			continue
 		}
-		last := all[i].last()
-		if last.Action == ev.Action && last.Version == ev.Version {
+		if !all[i].insert(ev) {
 			return nil
 		}
 		all[i].Phone = whatsapp.BrazilE164(phone)
-		all[i].Events = append(all[i].Events, ev)
 		return s.persist(all)
 	}
 	all = append(all, Contact{Key: key, Phone: whatsapp.BrazilE164(phone), Events: []Event{ev}})
