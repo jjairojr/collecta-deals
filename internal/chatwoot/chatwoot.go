@@ -1,7 +1,7 @@
-// Package chatwoot é a entrada do canal oficial do WhatsApp pelo Chatwoot. Esta fatia
-// só recebe o aviso de mensagem nova, confere a assinatura e guarda o número da
-// conversa e a hora. Não lê conversa, não responde, não fala com a internet, e nunca
-// guarda nem registra telefone, nome ou texto.
+// Package chatwoot é a entrada do canal oficial do WhatsApp pelo Chatwoot:
+// recebe o aviso de mensagem nova (só número da conversa e hora), lê as conversas dos
+// telefones de teste e escreve nota interna. Não responde cliente, e nunca guarda nem
+// registra telefone, nome ou texto.
 package chatwoot
 
 import (
@@ -175,4 +175,15 @@ func (b *Inbox) Waiting(now time.Time) (count int, oldest time.Time) {
 		}
 	}
 	return count, oldest
+}
+
+// Done tira a conversa lida da lista, a menos que tenha chegado mensagem depois da
+// leitura.
+func (b *Inbox) Done(conversation int64, readAt time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if at, ok := b.last[conversation]; ok && at.Before(readAt) {
+		delete(b.last, conversation)
+		delete(b.first, conversation)
+	}
 }

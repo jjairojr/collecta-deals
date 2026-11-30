@@ -108,3 +108,14 @@ func TestChannelNeverBoth(t *testing.T) {
 		}
 	}
 }
+
+func TestInboxDoneKeepsNewerMessage(t *testing.T) {
+	b := NewInbox()
+	b.Add("a", 7, t0)
+	b.Done(7, t0)
+	b.Add("b", 8, t0)
+	b.Done(8, t0.Add(time.Second))
+	if n, at := b.Waiting(t0.Add(time.Minute)); n != 1 || !at.Equal(t0) {
+		t.Fatalf("a que chegou na hora da leitura fica: %d %v", n, at)
+	}
+}
