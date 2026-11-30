@@ -35,11 +35,11 @@ type Server struct {
 	Status int
 	// OldestFirst devolve as mensagens mais velhas na página sem parâmetro.
 	OldestFirst bool
+	// StuckStatus aceita a troca de situação e não troca.
+	StuckStatus bool
 	// PublicNote devolve a nota como se fosse pública.
 	PublicNote bool
-	// OnWrite, se houver, roda antes de responder uma escrita; devolver falso derruba a
-	// conexão depois de a mensagem ter sido aceita.
-	OnWrite func() bool
+	dropWrites bool
 }
 
 func New() *Server {
@@ -90,6 +90,13 @@ func (s *Server) add(conv int64, m map[string]any) int64 {
 	m["id"] = s.nextID
 	s.messages[conv] = append(s.messages[conv], m)
 	return s.nextID
+}
+
+// DropWrites aceita a mensagem e derruba a conexão sem responder.
+func (s *Server) DropWrites(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.dropWrites = on
 }
 
 // Writes são as escritas recebidas.
@@ -196,13 +203,15 @@ func (s *Server) write(w http.ResponseWriter, r *http.Request, id int64, what st
 			m["created_at"] = s.messages[id][len(s.messages[id])-1]["created_at"]
 		}
 		s.add(id, m)
-		if s.OnWrite != nil && !s.OnWrite() {
+		if s.dropWrites {
 			panic(http.ErrAbortHandler)
 		}
 		reply(w, m)
 	case "toggle_status":
-		s.convs[id]["status"] = body["status"]
-		reply(w, map[string]any{"meta": map[string]any{}, "payload": map[string]any{"success": true, "current_status": body["status"], "conversation_id": id}})
+		if !s.StuckStatus {
+			s.convs[id]["status"] = body["status"]
+		}
+		reply(w, map[string]any{"meta": map[string]any{}, "payload": map[string]any{"success": true, "current_status": s.convs[id]["status"], "conversation_id": id}})
 	default:
 		http.NotFound(w, r)
 	}

@@ -78,6 +78,9 @@ type Server struct {
 	Packs          *packs.Store
 	Consents       *consent.Store
 	Chatwoot       *chatwoot.Inbox
+	ChatwootSent   *chatwoot.Ledger
+	chatwootSender chatwoot.Sender
+	chatwootSetup  sync.Once
 	chatwootBase   string // só nos testes; vazio é o endereço fixo
 	Publish        *publishq.Store
 	AdTests        *adtestq.Store

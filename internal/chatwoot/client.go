@@ -17,7 +17,7 @@ import (
 	"opdeals/internal/whatsapp"
 )
 
-// Leitura das conversas e nota interna. Não existe aqui função que responda o cliente.
+// Leitura das conversas e nota interna. Responder o cliente é só em send.go.
 const (
 	EnvAccount = "CHATWOOT_ACCOUNT_ID"
 	EnvInbox   = "CHATWOOT_INBOX_ID"
@@ -126,6 +126,9 @@ type Conversation struct {
 			Name  string `json:"name"`
 			Phone string `json:"phone_number"`
 		} `json:"sender"`
+		Assignee struct {
+			ID int64 `json:"id"`
+		} `json:"assignee"`
 	} `json:"meta"`
 }
 
@@ -357,7 +360,7 @@ func sorted(byID map[int64]Message) []Message {
 	return out
 }
 
-// noteBody não tem campo para virar resposta: private é sempre verdadeiro.
+// noteBody é o corpo da mensagem. Note sempre manda private verdadeiro.
 type noteBody struct {
 	Content string `json:"content"`
 	Type    string `json:"message_type"`

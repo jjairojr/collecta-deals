@@ -1,7 +1,7 @@
 // Package chatwoot é a entrada do canal oficial do WhatsApp pelo Chatwoot:
 // recebe o aviso de mensagem nova (só número da conversa e hora), lê as conversas dos
-// telefones de teste e escreve nota interna. Não responde cliente, e nunca guarda nem
-// registra telefone, nome ou texto.
+// telefones de teste, escreve nota interna e, em modo teste, responde só a eles. Nunca
+// guarda nem registra telefone, nome ou texto.
 package chatwoot
 
 import (
@@ -34,6 +34,7 @@ type Channel string
 const (
 	ChannelWeb      Channel = "web"
 	ChannelChatwoot Channel = "chatwoot"
+	ChannelTest     Channel = "teste"  // telefones de teste no Chatwoot, o resto no Web
 	ChannelNone     Channel = "nenhum" // valor desconhecido: ninguém responde
 )
 
@@ -45,6 +46,8 @@ func ChannelFrom(getenv func(string) string) Channel {
 		return ChannelWeb
 	case string(ChannelChatwoot):
 		return ChannelChatwoot
+	case string(ChannelTest):
+		return ChannelTest
 	}
 	return ChannelNone
 }

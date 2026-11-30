@@ -101,7 +101,7 @@ func TestInboxGroupsAndIgnoresRepeats(t *testing.T) {
 }
 
 func TestChannelNeverBoth(t *testing.T) {
-	for in, want := range map[string]Channel{"": ChannelWeb, " ": ChannelWeb, "web": ChannelWeb, "WEB": ChannelWeb, "chatwoot": ChannelChatwoot,
+	for in, want := range map[string]Channel{"": ChannelWeb, " ": ChannelWeb, "web": ChannelWeb, "WEB": ChannelWeb, "chatwoot": ChannelChatwoot, "teste": ChannelTest,
 		"web,chatwoot": ChannelNone, "ambos": ChannelNone, "1": ChannelNone} {
 		if got := ChannelFrom(func(string) string { return in }); got != want {
 			t.Errorf("%q = %s", in, got)
