@@ -247,15 +247,16 @@ lista vem vazia).
 1. Para cada item de `recuperar_pedidos`:
    1. Abra `https://web.whatsapp.com/send?phone=<telefone do item>` na mesma aba e espere a conversa carregar.
       Sempre pela URL.
-   2. Se a última mensagem enviada pela loja nessa conversa já é exatamente essa `mensagem`, não envie de novo:
-      quando ela aparecer como Entregue (dois tiques), só chame `recuperar_enviado`.
+   2. Se a última mensagem enviada pela loja nessa conversa já é essa `mensagem`, não envie de novo (diferença só de
+      quebra de linha ou espaço é a mesma mensagem): quando ela aparecer como Entregue (dois tiques), só chame `recuperar_enviado`.
    3. Item com `conferir` = true (Pix que ainda vale): ele vem sem `mensagem`. Com a conversa já aberta, chame
       `recuperar_conferir` com o id. Se vier `enviar` = false, não envie nada, não chame `recuperar_enviado` e siga
-      para o próximo. Se vier `enviar` = true, a `mensagem` é a que veio nela: se a loja já mandou exatamente esse
-      texto nesta conversa, vale o passo 2 (não reenvie); senão, envie na hora, pelos passos 4 e 5. Nunca escreva
+      para o próximo. Se vier `enviar` = true, a `mensagem` é a que veio nela: se a loja já mandou esse
+      texto nesta conversa, mesmo com as linhas diferentes, vale o passo 2 (não reenvie); senão, envie na hora, pelos passos 4 e 5. Nunca escreva
       um lembrete seu nem diga que o Pix venceu.
-   4. Cole a `mensagem` exatamente como veio (Shift+Enter para quebrar linha), sem mudar, cortar ou acrescentar
-      nada, e envie. Nada de cupom, desconto, preço ou outro texto junto.
+   4. Cole a `mensagem` exatamente como veio, numa mensagem só: Shift+Enter em cada quebra de linha, nunca Enter no
+      meio, sem mudar, cortar ou acrescentar nada. Antes de enviar, confira na caixa que as linhas estão iguais e que
+      o link está sozinho na linha dele, sem ponto. Aí envie. Nada de cupom, desconto, preço ou outro texto junto.
    5. Espere aparecer Entregue (dois tiques) e chame `recuperar_enviado` com o id. Se ficar só com um tique até o
       fim da rodada, não chame: na próxima rodada o passo 2 confirma sem reenviar.
    6. Se a tela disser que o número é inválido ou não tem WhatsApp, chame `recuperar_falhou` com o que apareceu.
