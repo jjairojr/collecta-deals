@@ -54,10 +54,12 @@ var (
 )
 
 type chatTicket struct {
-	Kind        string    `json:"tipo"`
-	ID          string    `json:"id"`
-	Code        string    `json:"codigo"`
-	Token       string    `json:"token"`
+	Kind string `json:"tipo"`
+	ID   string `json:"id"`
+	Code string `json:"codigo"`
+	// Token só existe em memória e em ticket antigo; no arquivo vai o selo (selo.go).
+	Token       string    `json:"token,omitempty"`
+	Sealed      string    `json:"selo,omitempty"`
 	CreatedAt   time.Time `json:"criado_em"`
 	BudgetReais int64     `json:"verba_reais,omitempty"`
 	Summary     string    `json:"resumo"`
@@ -105,11 +107,33 @@ func (a *app) saveTicket(t chatTicket) error {
 	if err := os.MkdirAll(filepath.Join(a.cfg.DataDir, chatTicketDir), 0o700); err != nil {
 		return err
 	}
+	// O token nunca vai ao arquivo em texto; pedido decidido não guarda nem o selo.
+	if t.Decided != "" {
+		t.Token, t.Sealed = "", ""
+	} else if t.Token != "" {
+		sealed, err := a.sealToken(t)
+		if err != nil {
+			return err
+		}
+		t.Token, t.Sealed = "", sealed
+	}
 	data, err := json.MarshalIndent(t, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(a.ticketPath(t.ID), data, 0o600)
+	tmp, err := os.CreateTemp(filepath.Join(a.cfg.DataDir, chatTicketDir), ".ticket-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.Write(data) // CreateTemp já nasce 600
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), a.ticketPath(t.ID))
 }
 
 func (a *app) loadTickets() ([]chatTicket, error) {
@@ -126,6 +150,19 @@ func (a *app) loadTickets() ([]chatTicket, error) {
 		var t chatTicket
 		if err := json.Unmarshal(data, &t); err != nil {
 			return nil, fmt.Errorf("%s: %v", filepath.Base(p), err)
+		}
+		if t.Token != "" || (t.Decided != "" && t.Sealed != "") {
+			// Ticket de antes do selo: converte na hora e só segue com a versão convertida.
+			if err := a.saveTicket(t); err != nil {
+				return nil, fmt.Errorf("%s: %v", filepath.Base(p), err)
+			}
+			if data, err = os.ReadFile(p); err != nil {
+				return nil, err
+			}
+			t = chatTicket{}
+			if err := json.Unmarshal(data, &t); err != nil {
+				return nil, fmt.Errorf("%s: %v", filepath.Base(p), err)
+			}
 		}
 		out = append(out, t)
 	}
@@ -533,7 +570,11 @@ func (a *app) toolChatDecide(ctx context.Context, _ *mcp.CallToolRequest, in cha
 	if target.Kind == kindAd {
 		path = "/api/aprovar-anuncio/"
 	}
-	q := url.Values{"acao": {action}, "t": {target.Token}}
+	token, err := a.openToken(*target)
+	if err != nil {
+		return nil, chatDecideOutput{}, fmt.Errorf("%s: %w", code, err)
+	}
+	q := url.Values{"acao": {action}, "t": {token}}
 	if err := a.call(ctx, http.MethodPost, path+url.PathEscape(target.ID)+"?"+q.Encode(), nil, nil); err != nil {
 		return nil, chatDecideOutput{}, err
 	}
