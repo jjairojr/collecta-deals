@@ -1,5 +1,5 @@
 import { brl } from "@/lib/format";
-import { freeShippingSentence, pageShowsFreeShipping } from "@/lib/free-shipping";
+import { freeShippingProductSentence, freeShippingSentence, pageShowsFreeShipping } from "@/lib/free-shipping";
 import { MAX_INSTALLMENTS, shipsFromLabel, SEM_JUROS } from "@/lib/payment";
 import { contentsOf, releaseLabel, type SealedCollection, type SealedShelf } from "@/lib/sealed-guide";
 import type { FaqItem } from "@/lib/seo";
@@ -62,11 +62,13 @@ export function shelfPriceFaq(shelf: SealedShelf, items: Sealed[]): FaqItem {
   };
 }
 
-/** The shipping answer, with the free PAC rule when it applies to this price. */
+/** The shipping answer, with the free PAC rule when it applies to this price. With a
+ * price it is the answer of that product's page. */
 export function sealedShipping(minBRL: number, priceCents?: number): FaqItem {
   const free = priceCents === undefined ? minBRL > 0 : pageShowsFreeShipping(minBRL, priceCents);
+  const sentence = priceCents === undefined ? freeShippingSentence : freeShippingProductSentence;
   return free
-    ? { ...SEALED_SHIPPING, a: `${SEALED_SHIPPING.a} Tem ${freeShippingSentence(minBRL)}.` }
+    ? { ...SEALED_SHIPPING, a: `${SEALED_SHIPPING.a} Tem ${sentence(minBRL)}.` }
     : SEALED_SHIPPING;
 }
 

@@ -216,6 +216,20 @@ func (s *Store) Decide(id, token string, approve bool) (Item, error) {
 	})
 }
 
+// Revoke takes an approved item out of the queue before anyone starts posting it.
+// It only stops: an item being posted, published, failed or pending is refused.
+func (s *Store) Revoke(id, reason string) (Item, error) {
+	return s.update(id, func(it *Item) error {
+		if it.Status != StatusApproved {
+			return ErrNotApproved
+		}
+		it.Status = StatusRejected
+		it.Error = reason
+		it.DecidedAt = s.now()
+		return nil
+	})
+}
+
 // lapsed reports a reservation older than ClaimTTL.
 func (s *Store) lapsed(it Item, now time.Time) bool {
 	return it.Status == StatusPublishing && now.Sub(it.ClaimedAt) > ClaimTTL

@@ -299,6 +299,11 @@ type Order struct {
 	// RecoveryNotifiedAt marca quando o cliente recebeu a mensagem de recuperação
 	// do pedido não pago. Uma por pedido.
 	RecoveryNotifiedAt time.Time `json:"recoveryNotifiedAt,omitzero"`
+
+	// RecoveryClaimedAt marca quando o servidor liberou o lembrete do Pix ainda
+	// válido para envio. Liberado, o pedido não recebe mais a mensagem de expirado,
+	// mesmo que a entrega não tenha sido confirmada (RecoveryNotifiedAt).
+	RecoveryClaimedAt time.Time `json:"recoveryClaimedAt,omitzero"`
 }
 
 func (o Order) HoldsStock() bool {

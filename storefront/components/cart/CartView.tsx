@@ -231,7 +231,7 @@ export default function CartView({
         >
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
 
-          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} cardCents={cardTotal} />
+          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />
@@ -287,11 +287,10 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-// The checkout makes PAC free when the products reach the minimum at the price of
-// the chosen payment (internal/api/orders.go, applyFreeShipping). The cart does
-// not know the payment yet, so it counts the Pix total, the lowest: what it says
-// is reached is reached in the checkout too.
-function FreeShippingProgress({ minBRL, pixCents, cardCents }: { minBRL: number; pixCents: number; cardCents: number }) {
+// The checkout makes PAC free when the products reach the minimum at the Pix price,
+// whatever the payment (internal/api/orders.go, applyFreeShipping), so the cart
+// counts the Pix total too.
+function FreeShippingProgress({ minBRL, pixCents }: { minBRL: number; pixCents: number }) {
   if (minBRL <= 0) {
     return null;
   }
@@ -304,9 +303,7 @@ function FreeShippingProgress({ minBRL, pixCents, cardCents }: { minBRL: number;
       <p className="text-[13px] text-white">
         {reached
           ? "Frete grátis no PAC liberado: no checkout, a opção PAC sai de graça."
-          : cardCents >= minCents
-            ? `No cartão o PAC já sai grátis. No Pix, faltam ${missing} para o frete grátis no PAC.`
-            : `Faltam ${missing} para o frete grátis no PAC.`}
+          : `Faltam ${missing} para o frete grátis no PAC.`}
       </p>
       <div
         className="mt-2 h-2 overflow-hidden rounded-full bg-outline"
@@ -319,8 +316,8 @@ function FreeShippingProgress({ minBRL, pixCents, cardCents }: { minBRL: number;
         <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
       </div>
       <p className="mt-2 text-[11px] text-muted">
-        Para todo o Brasil, em compras a partir de {freeShippingMinLabel(minBRL)} em produtos. As outras opções de
-        envio continuam pagas.
+        Para todo o Brasil, em compras a partir de {freeShippingMinLabel(minBRL)} em produtos, pelo preço no Pix. As
+        outras opções de envio continuam pagas.
       </p>
     </div>
   );

@@ -81,7 +81,7 @@ func (a *app) server() *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "collecta-publicar", Version: "1.0.0"}, &mcp.ServerOptions{Instructions: serverInstructions})
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "pedir_aprovacao",
-		Description: "Só para o Social Collecta. Manda uma peça pronta para a fila do Publicador: canal (instagram ou tiktok), formato (instagram: reels, post, carrossel ou teste; tiktok: video), os arquivos (caminho completo dentro de store/), a legenda final e quando postar. Instagram só sai depois que o dono aprova: pelo chat do CEO Collecta (a saída traz o código para levar a ele) ou, com o chat desligado, pelo celular. TikTok (decisão do Jairo de 24/11/2026): só a mesma peça de um post do Instagram que ele já aprovou pelo chat, com do_instagram = o código desse post; a ferramenta monta o vídeo com os mesmos arquivos e a mesma legenda e ele sai aprovado. Reels de teste (instagram teste) sai aprovado e o dono só recebe o aviso.",
+		Description: "Só para o Social Collecta. Manda uma peça pronta para a fila do Publicador: canal (instagram ou tiktok), formato (instagram: reels, post, carrossel ou teste; tiktok: video), os arquivos (caminho completo dentro de store/), a legenda final e quando postar. Instagram só sai depois que o dono aprova: pelo chat do CEO Collecta (a saída traz o código para levar a ele) ou pelo lote de posts da semana que ele aprovou numa frase (a saída traz aprovado_pelo_lote) ou, com o chat desligado, pelo celular. TikTok (decisão do Jairo de 24/11/2026): só a mesma peça de um post do Instagram que ele já aprovou pelo chat, com do_instagram = o código desse post; a ferramenta monta o vídeo com os mesmos arquivos e a mesma legenda e ele sai aprovado. Reels de teste (instagram teste) sai aprovado e o dono só recebe o aviso.",
 	}, a.toolRequest)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "situacao",
@@ -127,6 +127,7 @@ type requestInput struct {
 type requestOutput struct {
 	ID       string `json:"id"`
 	Codigo   string `json:"codigo,omitempty"`
+	PeloLote bool   `json:"aprovado_pelo_lote,omitempty"`
 	Quando   string `json:"quando"`
 	Previa   bool   `json:"previa_no_celular"`
 	Proximo  string `json:"proximo"`
@@ -179,11 +180,24 @@ func (a *app) toolRequest(ctx context.Context, _ *mcp.CallToolRequest, in reques
 		return nil, out, nil
 	}
 	if _, chat := a.chatApprovers(); chat {
-		if err := a.saveTicket(a.ticketForPost(created)); err != nil {
+		ticket := a.ticketForPost(created)
+		if err := a.saveTicket(ticket); err != nil {
 			return nil, requestOutput{}, fmt.Errorf("pedido %s criado, mas não guardei o código de aprovação: %v", created.ID, err)
 		}
 		out.Codigo = codeOf(created.ID)
-		out.Proximo = "o Jairo decide pelo chat do CEO Collecta, nada vai ao celular. Mande ao CEO Collecta, na hora, o código " + out.Codigo + ", a prévia, a legenda e o horário, para ele mostrar ao Jairo. Anote o id e o código na seção Peças do seu arquivo do dia e não peça de novo a mesma peça."
+		byLote, why, err := a.approveByPostLote(ctx, created, &ticket)
+		if err != nil {
+			return nil, requestOutput{}, fmt.Errorf("pedido %s criado com o código %s, mas o lote de posts falhou: %v", created.ID, out.Codigo, err)
+		}
+		if byLote {
+			out.PeloLote = true
+			out.Proximo = "aprovado pelo lote de posts da semana, sem código: o Publicador posta no horário. Mande ao CEO Collecta, na hora, o código " + out.Codigo + ", a prévia, a legenda e o horário, para ele mostrar ao Jairo e poder tirar da fila. Anote na seção Peças do seu arquivo do dia e não peça de novo a mesma peça."
+			return nil, out, nil
+		}
+		if why != "" {
+			why = "fora do lote de posts (" + why + "): "
+		}
+		out.Proximo = why + "o Jairo decide pelo chat do CEO Collecta, nada vai ao celular. Mande ao CEO Collecta, na hora, o código " + out.Codigo + ", a prévia, a legenda e o horário, para ele mostrar ao Jairo. Anote o id e o código na seção Peças do seu arquivo do dia e não peça de novo a mesma peça."
 		return nil, out, nil
 	}
 	preview, err := a.askOwner(ctx, created)
@@ -449,12 +463,12 @@ func (a *app) call(ctx context.Context, method, path string, body, out any) erro
 	}
 	resp, err := a.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("dashboard fora do ar: %v", err)
+		return fmt.Errorf("dashboard fora do ar: %s", redactToken(err.Error()))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("dashboard respondeu %d em %s: %s", resp.StatusCode, path, strings.TrimSpace(string(msg)))
+		return fmt.Errorf("dashboard respondeu %d em %s: %s", resp.StatusCode, redactToken(path), redactToken(strings.TrimSpace(string(msg))))
 	}
 	if out == nil {
 		return nil

@@ -54,10 +54,12 @@ var (
 )
 
 type chatTicket struct {
-	Kind        string    `json:"tipo"`
-	ID          string    `json:"id"`
-	Code        string    `json:"codigo"`
-	Token       string    `json:"token"`
+	Kind string `json:"tipo"`
+	ID   string `json:"id"`
+	Code string `json:"codigo"`
+	// Token só existe em memória e em ticket antigo; no arquivo vai o selo (selo.go).
+	Token       string    `json:"token,omitempty"`
+	Sealed      string    `json:"selo,omitempty"`
 	CreatedAt   time.Time `json:"criado_em"`
 	BudgetReais int64     `json:"verba_reais,omitempty"`
 	Summary     string    `json:"resumo"`
@@ -69,6 +71,10 @@ type chatTicket struct {
 	DecidedAt   time.Time `json:"decidido_em,omitzero"`
 	// Lote é a semana (id do lote) que aprovou este teste sem código.
 	Lote string `json:"lote,omitempty"`
+	// PostLote é a semana do lote de posts que aprovou este post sem código;
+	// TikTokSlot, que a repetição no TikTok já gastou a vaga dela.
+	PostLote   string `json:"lote_posts,omitempty"`
+	TikTokSlot bool   `json:"vaga_tiktok,omitempty"`
 }
 
 func codeOf(id string) string {
@@ -105,11 +111,33 @@ func (a *app) saveTicket(t chatTicket) error {
 	if err := os.MkdirAll(filepath.Join(a.cfg.DataDir, chatTicketDir), 0o700); err != nil {
 		return err
 	}
+	// O token nunca vai ao arquivo em texto; pedido decidido não guarda nem o selo.
+	if t.Decided != "" {
+		t.Token, t.Sealed = "", ""
+	} else if t.Token != "" {
+		sealed, err := a.sealToken(t)
+		if err != nil {
+			return err
+		}
+		t.Token, t.Sealed = "", sealed
+	}
 	data, err := json.MarshalIndent(t, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(a.ticketPath(t.ID), data, 0o600)
+	tmp, err := os.CreateTemp(filepath.Join(a.cfg.DataDir, chatTicketDir), ".ticket-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.Write(data) // CreateTemp já nasce 600
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), a.ticketPath(t.ID))
 }
 
 func (a *app) loadTickets() ([]chatTicket, error) {
@@ -126,6 +154,19 @@ func (a *app) loadTickets() ([]chatTicket, error) {
 		var t chatTicket
 		if err := json.Unmarshal(data, &t); err != nil {
 			return nil, fmt.Errorf("%s: %v", filepath.Base(p), err)
+		}
+		if t.Token != "" || (t.Decided != "" && t.Sealed != "") {
+			// Ticket de antes do selo: converte na hora e só segue com a versão convertida.
+			if err := a.saveTicket(t); err != nil {
+				return nil, fmt.Errorf("%s: %v", filepath.Base(p), err)
+			}
+			if data, err = os.ReadFile(p); err != nil {
+				return nil, err
+			}
+			t = chatTicket{}
+			if err := json.Unmarshal(data, &t); err != nil {
+				return nil, fmt.Errorf("%s: %v", filepath.Base(p), err)
+			}
 		}
 		out = append(out, t)
 	}
@@ -388,12 +429,14 @@ type waitingItem struct {
 }
 
 type waitingOutput struct {
-	Ligado   bool          `json:"aprovacao_pelo_chat"`
-	Chats    []string      `json:"chats_que_valem"`
-	Itens    []waitingItem `json:"itens"`
-	Lote     *loteStatus   `json:"lote_da_semana,omitempty"`
-	PeloLote []waitingItem `json:"aprovados_pelo_lote,omitempty"`
-	Proximo  string        `json:"proximo"`
+	Ligado      bool             `json:"aprovacao_pelo_chat"`
+	Chats       []string         `json:"chats_que_valem"`
+	Itens       []waitingItem    `json:"itens"`
+	Lote        *loteStatus      `json:"lote_da_semana,omitempty"`
+	PeloLote    []waitingItem    `json:"aprovados_pelo_lote,omitempty"`
+	Proximo     string           `json:"proximo"`
+	LotePosts   []postLoteOutput `json:"lotes_de_posts,omitempty"`
+	PostsDoLote []waitingItem    `json:"posts_aprovados_pelo_lote,omitempty"`
 }
 
 func (a *app) addChatTools(s *mcp.Server) {
@@ -406,6 +449,7 @@ func (a *app) addChatTools(s *mcp.Server) {
 		Description: "Para o CEO Collecta. Aprova ou rejeita um pedido pelo código, só se o Jairo escreveu a decisão no chat logo depois da mensagem em que você mostrou o pedido com o código (ou citando o código). A ferramenta confere a frase dele no OpenBot; mensagem de agente, de rotina ou repassada não vale. Anúncio exige o valor da verba na frase dele.",
 	}, a.toolChatDecide)
 	a.addLoteTool(s)
+	a.addPostLoteTools(s)
 }
 
 func (a *app) pendingTickets(ctx context.Context) ([]chatTicket, error) {
@@ -454,6 +498,9 @@ func (a *app) toolWaiting(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 	}
 	for _, t := range pending {
 		out.Itens = append(out.Itens, waitingItem{Codigo: t.Code, ID: t.ID, Tipo: t.Kind, Resumo: t.Summary, Arquivos: t.Files, Pedido: t.CreatedAt.In(saoPaulo).Format("02/01 15:04")})
+	}
+	if err := a.fillPostLotes(&out); err != nil {
+		return nil, waitingOutput{}, err
 	}
 	if out.Lote, err = a.loteNow(); err != nil {
 		return nil, waitingOutput{}, err
@@ -533,7 +580,11 @@ func (a *app) toolChatDecide(ctx context.Context, _ *mcp.CallToolRequest, in cha
 	if target.Kind == kindAd {
 		path = "/api/aprovar-anuncio/"
 	}
-	q := url.Values{"acao": {action}, "t": {target.Token}}
+	token, err := a.openToken(*target)
+	if err != nil {
+		return nil, chatDecideOutput{}, fmt.Errorf("%s: %w", code, err)
+	}
+	q := url.Values{"acao": {action}, "t": {token}}
 	if err := a.call(ctx, http.MethodPost, path+url.PathEscape(target.ID)+"?"+q.Encode(), nil, nil); err != nil {
 		return nil, chatDecideOutput{}, err
 	}

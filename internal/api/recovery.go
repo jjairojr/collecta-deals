@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -19,6 +20,12 @@ import (
 // Atendente no WhatsApp. Fica desligada até RECUPERAR_PEDIDOS=1 e
 // RECUPERAR_PEDIDOS_TEXTO preenchido; desligada, a lista vem vazia e nada é
 // marcado como enviado.
+//
+// Lembrete do Pix ainda válido (pedido do Jairo de 30/11/2026): mesmo mecanismo,
+// com texto próprio em RECUPERAR_PEDIDOS_TEXTO_PIX; sem esse texto fica desligado.
+// A lista mostra o pedido sem a mensagem: ela só sai na conferência logo antes do
+// envio (handleRecoveryCheck), que pergunta ao Mercado Pago se o Pix já foi pago.
+// Um Atendente antigo, que não conhece a conferência, pula pedido sem mensagem.
 const (
 	recoveryMinDelay   = 15 * time.Minute   // dá tempo de o cliente tentar de novo sozinho
 	recoveryMaxAge     = 18 * time.Hour     // falha à noite ainda entra na manhã seguinte
@@ -30,16 +37,29 @@ const (
 	recoveryReasonPix  = "pix_expirado"
 	recoveryReasonLate = "expirou_sem_pagamento"
 	recoveryReasonFail = "pagamento_recusado"
+
+	recoveryEnvPixText      = "RECUPERAR_PEDIDOS_TEXTO_PIX"
+	recoveryReasonReminder  = "pix_pendente"
+	reminderMinAge          = 15 * time.Minute // depois de criado
+	reminderMinLeft         = 20 * time.Minute // que ainda faltam para vencer
+	reminderCheckTimeout    = 10 * time.Second
+	reminderMaxKnownCharges = 5 // cobranças já conhecidas que a conferência relê
 )
 
 type recoveryConfig struct {
-	On   bool
-	Text string
+	On      bool
+	Text    string
+	PixText string // vazio: lembrete do Pix válido desligado
 }
+
+func (c recoveryConfig) reminderOn() bool { return c.On && c.PixText != "" }
 
 func recoveryFromEnv() recoveryConfig {
 	text := strings.TrimSpace(os.Getenv(recoveryEnvText))
-	return recoveryConfig{On: os.Getenv(recoveryEnvFlag) == "1" && text != "", Text: text}
+	return recoveryConfig{
+		On: os.Getenv(recoveryEnvFlag) == "1" && text != "", Text: text,
+		PixText: strings.TrimSpace(os.Getenv(recoveryEnvPixText)),
+	}
 }
 
 type recoveryItem struct {
@@ -57,7 +77,9 @@ type recoveryOrder struct {
 	TotalBRL  float64        `json:"totalBRL"`
 	Items     []recoveryItem `json:"itens"`
 	Link      string         `json:"link"`
-	FailedAt  time.Time      `json:"falhouEm"`
+	FailedAt  time.Time      `json:"falhouEm,omitzero"`
+	ExpiresAt time.Time      `json:"venceEm,omitzero"`
+	Check     bool           `json:"conferir,omitempty"`
 	Message   string         `json:"mensagem"`
 }
 
@@ -72,7 +94,7 @@ type recoveryList struct {
 func failedAt(o orders.Order, now time.Time) (time.Time, string, bool) {
 	switch orders.EffectiveStatus(o, now) {
 	case orders.StatusExpired:
-		if o.PaymentMethod == orders.PaymentPix || o.MP.Method == "pix" || o.MP.Method == "bank_transfer" {
+		if isPixOrder(o) {
 			return o.ExpiresAt, recoveryReasonPix, true
 		}
 		return o.ExpiresAt, recoveryReasonLate, true
@@ -83,6 +105,23 @@ func failedAt(o orders.Order, now time.Time) (time.Time, string, bool) {
 		return o.UpdatedAt, recoveryReasonFail, true
 	}
 	return time.Time{}, "", false
+}
+
+func isPixOrder(o orders.Order) bool {
+	return o.PaymentMethod == orders.PaymentPix || o.MP.Method == "pix" || o.MP.Method == "bank_transfer"
+}
+
+// reminderDue diz se o pedido espera um Pix que ainda dá para pagar com folga.
+func reminderDue(o orders.Order, now time.Time) bool {
+	return orders.EffectiveStatus(o, now) == orders.StatusPending && isPixOrder(o) && o.MP.InitPoint != "" &&
+		now.Sub(o.CreatedAt) >= reminderMinAge && o.ExpiresAt.Sub(now) >= reminderMinLeft
+}
+
+func lastRecovery(o orders.Order) time.Time {
+	if o.RecoveryClaimedAt.After(o.RecoveryNotifiedAt) {
+		return o.RecoveryClaimedAt
+	}
+	return o.RecoveryNotifiedAt
 }
 
 func buyerKeys(b orders.Buyer) []string {
@@ -99,14 +138,17 @@ func buyerKeys(b orders.Buyer) []string {
 // recoveryCandidates aplica as regras: 15 min a 18 h depois da falha, nenhuma
 // mensagem antes para o pedido, nenhuma para o mesmo cliente em 7 dias, e
 // nenhum pedido mais novo do cliente (ele já tentou de novo ou comprou). Um
-// pedido por cliente, o mais recente.
-func recoveryCandidates(all []orders.Order, now time.Time) []orders.Order {
-	lastNotified := map[string]time.Time{}
+// pedido por cliente, o mais recente. Com reminder, entra também o Pix ainda válido.
+func recoveryCandidates(all []orders.Order, now time.Time, reminder bool) []orders.Order {
+	notified := map[string]map[string]time.Time{} // cliente → pedido → mensagem
 	newest := map[string]time.Time{}
 	for _, o := range all {
 		for _, k := range buyerKeys(o.Buyer) {
-			if o.RecoveryNotifiedAt.After(lastNotified[k]) {
-				lastNotified[k] = o.RecoveryNotifiedAt
+			if at := lastRecovery(o); !at.IsZero() {
+				if notified[k] == nil {
+					notified[k] = map[string]time.Time{}
+				}
+				notified[k][o.ID] = at
 			}
 			if o.CreatedAt.After(newest[k]) {
 				newest[k] = o.CreatedAt
@@ -119,15 +161,20 @@ func recoveryCandidates(all []orders.Order, now time.Time) []orders.Order {
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].CreatedAt.After(sorted[j].CreatedAt) })
 next:
 	for _, o := range sorted {
-		at, _, ok := failedAt(o, now)
-		if !ok || !o.RecoveryNotifiedAt.IsZero() || len(o.Lines) == 0 || whatsapp.PhoneKey(o.Buyer.Phone) == "" {
+		if !o.RecoveryNotifiedAt.IsZero() || len(o.Lines) == 0 || whatsapp.PhoneKey(o.Buyer.Phone) == "" {
 			continue
 		}
-		if age := now.Sub(at); age < recoveryMinDelay || age > recoveryMaxAge {
-			continue
+		if !(reminder && reminderDue(o, now)) {
+			at, _, ok := failedAt(o, now)
+			if !ok || !o.RecoveryClaimedAt.IsZero() {
+				continue
+			}
+			if age := now.Sub(at); age < recoveryMinDelay || age > recoveryMaxAge {
+				continue
+			}
 		}
 		for _, k := range buyerKeys(o.Buyer) {
-			if taken[k] || newest[k].After(o.CreatedAt) || (!lastNotified[k].IsZero() && now.Sub(lastNotified[k]) < recoveryBuyerGap) {
+			if taken[k] || newest[k].After(o.CreatedAt) || messagedForAnother(notified[k], o.ID, now) {
 				continue next
 			}
 		}
@@ -137,6 +184,18 @@ next:
 		out = append(out, o)
 	}
 	return out
+}
+
+// messagedForAnother diz se o cliente recebeu mensagem de outro pedido no prazo. O
+// próprio pedido não conta: lembrete liberado e sem entrega confirmada volta à lista
+// para o Atendente confirmar, e quem já confirmou sai antes daqui.
+func messagedForAnother(byOrder map[string]time.Time, id string, now time.Time) bool {
+	for other, at := range byOrder {
+		if other != id && now.Sub(at) < recoveryBuyerGap {
+			return true
+		}
+	}
+	return false
 }
 
 func inRecoveryHours(now time.Time) bool {
@@ -168,19 +227,25 @@ func (s *Server) handleRecoveryList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	site := strings.TrimRight(s.Checkout.SiteURL, "/")
-	for _, o := range recoveryCandidates(all, now) {
-		at, reason, _ := failedAt(o, now)
+	for _, o := range recoveryCandidates(all, now, cfg.reminderOn()) {
+		at, reason, ok := failedAt(o, now)
 		first := postsale.FirstName(o.Buyer.Name)
 		link := site + "/pedido/" + o.ID
 		items := make([]recoveryItem, 0, len(o.Lines))
 		for _, l := range o.Lines {
 			items = append(items, recoveryItem{Name: l.Name, Qty: l.Qty})
 		}
-		out.Orders = append(out.Orders, recoveryOrder{
+		item := recoveryOrder{
 			ID: o.ID, Number: o.Number, FirstName: first, Phone: whatsapp.BrazilE164(o.Buyer.Phone),
 			Reason: reason, MPDetail: o.MP.StatusDetail, TotalBRL: o.Totals.TotalBRL, Items: items,
-			Link: link, FailedAt: at, Message: renderRecovery(cfg.Text, first, link, o.Number),
-		})
+			Link: link, FailedAt: at,
+		}
+		if ok {
+			item.Message = renderRecovery(cfg.Text, first, link, o.Number)
+		} else {
+			item.Reason, item.ExpiresAt, item.Check = recoveryReasonReminder, o.ExpiresAt, true
+		}
+		out.Orders = append(out.Orders, item)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, out)
@@ -214,4 +279,139 @@ func (s *Server) handleRecoverySent(w http.ResponseWriter, r *http.Request) {
 	}
 	s.logCheckout("recuperação: mensagem do pedido #%d marcada como enviada", o.Number)
 	writeJSON(w, map[string]any{"ok": true, "numero": o.Number, "enviadoEm": o.RecoveryNotifiedAt})
+}
+
+type recoveryCheck struct {
+	Send    bool   `json:"enviar"`
+	Why     string `json:"motivo,omitempty"`
+	Message string `json:"mensagem,omitempty"`
+}
+
+var errReminderGone = errors.New("o pedido mudou: não envie e siga para o próximo")
+
+// handleRecoveryCheck é a conferência logo antes de mandar o lembrete do Pix ainda
+// válido: relê o pedido, pergunta ao Mercado Pago se já há pagamento e, se puder
+// enviar, marca RecoveryClaimedAt e devolve a mensagem. Na dúvida, não libera.
+func (s *Server) handleRecoveryCheck(w http.ResponseWriter, r *http.Request) {
+	cfg := recoveryFromEnv()
+	if !cfg.reminderOn() {
+		http.Error(w, "lembrete do Pix desligado", http.StatusForbidden)
+		return
+	}
+	id := r.PathValue("id")
+	o, err := s.Checkout.Orders.Get(id)
+	if errors.Is(err, orders.ErrNotFound) {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if !inRecoveryHours(s.psNow()) {
+		writeJSON(w, recoveryCheck{Why: "fora do horário (9h às 21h): não envie"})
+		return
+	}
+	if !reminderDue(o, s.psNow()) {
+		writeJSON(w, recoveryCheck{Why: errReminderGone.Error()})
+		return
+	}
+	if why := s.reminderPayment(r.Context(), o); why != "" {
+		s.logCheckout("lembrete do Pix do pedido #%d não liberado: %s", o.Number, why)
+		writeJSON(w, recoveryCheck{Why: why})
+		return
+	}
+	// As regras de cliente (7 dias, pedido mais novo) precisam da lista inteira, lida
+	// depois da consulta; a situação do pedido é relida de novo dentro da trava.
+	all, err := s.Checkout.Orders.List()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	now := s.psNow()
+	if !containsOrder(recoveryCandidates(all, now, true), id) {
+		writeJSON(w, recoveryCheck{Why: errReminderGone.Error()})
+		return
+	}
+	o, err = s.Checkout.Orders.Transact(id, func(o *orders.Order) error {
+		if !o.RecoveryNotifiedAt.IsZero() || !reminderDue(*o, now) {
+			return errReminderGone
+		}
+		if o.RecoveryClaimedAt.IsZero() {
+			o.RecoveryClaimedAt = now
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, errReminderGone):
+		writeJSON(w, recoveryCheck{Why: err.Error()})
+		return
+	case err != nil:
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	link := strings.TrimRight(s.Checkout.SiteURL, "/") + "/pedido/" + o.ID
+	s.logCheckout("lembrete do Pix do pedido #%d liberado para envio", o.Number)
+	writeJSON(w, recoveryCheck{Send: true, Message: renderRecovery(cfg.PixText, postsale.FirstName(o.Buyer.Name), link, o.Number)})
+}
+
+func containsOrder(list []orders.Order, id string) bool {
+	for _, o := range list {
+		if o.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// reminderPayment devolve por que não lembrar, ou vazio quando o Mercado Pago diz
+// que ninguém pagou. Relê cada cobrança conhecida do pedido (situação na hora) e
+// busca pela referência (cobrança cujo aviso ainda não chegou). Só leitura. Erro na
+// consulta também não libera.
+func (s *Server) reminderPayment(ctx context.Context, o orders.Order) string {
+	const unknown = "não deu para conferir o pagamento agora: não envie, a próxima rodada tenta de novo"
+	if s.Checkout.Gateway == nil {
+		return unknown
+	}
+	ctx, cancel := context.WithTimeout(ctx, reminderCheckTimeout)
+	defer cancel()
+	found, err := s.Checkout.Gateway.PaymentsByReference(ctx, o.ID)
+	if err != nil {
+		return unknown
+	}
+	statuses := make([]string, 0, len(found)+1)
+	known := map[int64]bool{}
+	if o.MP.PaymentID != 0 {
+		known[o.MP.PaymentID] = true
+	}
+	for _, p := range found {
+		statuses = append(statuses, p.Status)
+		known[p.ID] = true
+	}
+	for _, a := range o.MP.Attempts {
+		known[a.PaymentID] = true
+	}
+	if len(known) > reminderMaxKnownCharges {
+		return "pedido com muitas cobranças: não envie"
+	}
+	for pid := range known {
+		pay, err := s.Checkout.Gateway.GetPayment(ctx, pid)
+		if err != nil {
+			return unknown
+		}
+		if pay.ExternalReference == o.ID {
+			statuses = append(statuses, pay.Status)
+		}
+	}
+	for _, st := range statuses {
+		// pending é o Pix gerado e não pago; recusa e cancelamento não são pagamento.
+		// Qualquer outra coisa (aprovado, em análise, estorno, desconhecido) não libera.
+		switch st {
+		case "pending", "rejected", "cancelled":
+		default:
+			return "o Mercado Pago já tem um pagamento deste pedido: não envie"
+		}
+	}
+	return ""
 }

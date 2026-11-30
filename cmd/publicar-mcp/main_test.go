@@ -130,6 +130,17 @@ func (f *fixture) serveDashboard(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(it)
+	case strings.HasSuffix(r.URL.Path, "/revoke"):
+		var in struct {
+			Reason string `json:"reason"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		it, err := f.store.Revoke(id, in.Reason)
+		if err != nil {
+			writeErr(err)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(it)
 	case strings.HasSuffix(r.URL.Path, "/published"):
 		var in struct {
 			Link string `json:"link"`

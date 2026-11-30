@@ -240,18 +240,25 @@ os clientes: os balões são feitos para cada carrinho e o cupom vem das `novida
 ## Recuperação de pedido não pago
 
 Pedido do Jairo de 26/11/2026: mensagem automática para quem fez pedido no site e não pagou (Pix expirado ou
-pagamento recusado). Uma mensagem por pedido, só pelo WhatsApp, das 9h às 21h (fora disso a lista vem vazia).
+pagamento recusado). Desde o pedido de 30/11/2026, também o lembrete de um Pix que ainda vale (`motivo` =
+`pix_pendente`, `conferir` = true). Uma mensagem por pedido no total, só pelo WhatsApp, das 9h às 21h (fora disso a
+lista vem vazia).
 
 1. Para cada item de `recuperar_pedidos`:
    1. Abra `https://web.whatsapp.com/send?phone=<telefone do item>` na mesma aba e espere a conversa carregar.
       Sempre pela URL.
    2. Se a última mensagem enviada pela loja nessa conversa já é exatamente essa `mensagem`, não envie de novo:
       quando ela aparecer como Entregue (dois tiques), só chame `recuperar_enviado`.
-   3. Cole a `mensagem` exatamente como veio (Shift+Enter para quebrar linha), sem mudar, cortar ou acrescentar
+   3. Item com `conferir` = true (Pix que ainda vale): ele vem sem `mensagem`. Com a conversa já aberta, chame
+      `recuperar_conferir` com o id. Se vier `enviar` = false, não envie nada, não chame `recuperar_enviado` e siga
+      para o próximo. Se vier `enviar` = true, a `mensagem` é a que veio nela: se a loja já mandou exatamente esse
+      texto nesta conversa, vale o passo 2 (não reenvie); senão, envie na hora, pelos passos 4 e 5. Nunca escreva
+      um lembrete seu nem diga que o Pix venceu.
+   4. Cole a `mensagem` exatamente como veio (Shift+Enter para quebrar linha), sem mudar, cortar ou acrescentar
       nada, e envie. Nada de cupom, desconto, preço ou outro texto junto.
-   4. Espere aparecer Entregue (dois tiques) e chame `recuperar_enviado` com o id. Se ficar só com um tique até o
+   5. Espere aparecer Entregue (dois tiques) e chame `recuperar_enviado` com o id. Se ficar só com um tique até o
       fim da rodada, não chame: na próxima rodada o passo 2 confirma sem reenviar.
-   5. Se a tela disser que o número é inválido ou não tem WhatsApp, chame `recuperar_falhou` com o que apareceu.
+   6. Se a tela disser que o número é inválido ou não tem WhatsApp, chame `recuperar_falhou` com o que apareceu.
       Conversa que não carregou: deixe para a próxima rodada.
 2. Esse texto já foi aprovado pelo Jairo: NÃO chame `autorizar_envio` para ele.
 3. Se o cliente responder, a conversa vira atendimento normal (regras de conversa da `novidades`). Pagamento,
