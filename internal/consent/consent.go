@@ -29,6 +29,8 @@ var Texts = map[string]string{
 	// Caixa do checkout de 02/11/2026 até a troca pelo checkout-2.
 	"checkout-1": "Quero receber ofertas da Collecta pelo WhatsApp",
 	"checkout-2": "Quero receber novidades e ofertas da Collecta no WhatsApp. Posso sair quando quiser.",
+	// Pergunta do Atendente na conversa.
+	"conversa-1": "Quer receber novidades e ofertas da Collecta por aqui? É só avisar quando quiser sair.",
 }
 
 // VersionBeforeTag é a versão de quem manda o aceite sem dizer o texto: o site
@@ -185,6 +187,24 @@ func (s *Store) Active(phone string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// Accepted lista quem aceitou e não saiu, na ordem em que entrou. Só para o servidor:
+// nunca vai para log, mensagem ou painel.
+func (s *Store) Accepted() ([]Contact, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	all, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Contact, 0, len(all))
+	for _, c := range all {
+		if c.Active() {
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 // Summary conta, sem listar ninguém.

@@ -122,3 +122,32 @@ func TestLeaveAndEarlierCount(t *testing.T) {
 		t.Fatalf("resumo sem token = %d", rec.Code)
 	}
 }
+
+func TestChatOptInIsOffAndNeedsAClearYes(t *testing.T) {
+	f, _ := consentServer(t)
+	const path = "/api/postsale/agent/consents/accept"
+	post := func(answer string, headers map[string]string) int {
+		return f.do(t, http.MethodPost, path, map[string]string{"telefone": "62 99999-0001", "resposta": answer}, headers).Code
+	}
+	if got := post("sim", agentAuth()); got != http.StatusForbidden {
+		t.Fatalf("desligado por padrão: %d", got)
+	}
+	t.Setenv(envChatOptIn, "1")
+	for answer, want := range map[string]int{"depois vejo": http.StatusConflict, "": http.StatusConflict, "ok": http.StatusConflict} {
+		if got := post(answer, agentAuth()); got != want {
+			t.Fatalf("%q = %d", answer, got)
+		}
+	}
+	if got := post("sim", nil); got != http.StatusUnauthorized {
+		t.Fatalf("sem token = %d", got)
+	}
+	if sum := f.consentSummary(t); sum.Active != 0 {
+		t.Fatalf("nada gravado até aqui: %+v", sum)
+	}
+	if got := post("Sim, quero", agentAuth()); got != http.StatusOK {
+		t.Fatalf("sim claro = %d", got)
+	}
+	if sum := f.consentSummary(t); sum.Active != 1 || sum.ByText["conversa-1"] != 1 {
+		t.Fatalf("%+v", sum)
+	}
+}
