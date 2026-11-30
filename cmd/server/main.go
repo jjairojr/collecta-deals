@@ -14,6 +14,7 @@ import (
 	"opdeals/internal/adtestq"
 	"opdeals/internal/api"
 	"opdeals/internal/cardimg"
+	"opdeals/internal/chatwoot"
 	"opdeals/internal/clearance"
 	"opdeals/internal/collecta"
 	"opdeals/internal/compare"
@@ -514,6 +515,7 @@ func run() error {
 	srv.Vitrine = vitrine.NewStore(*vitrinePath)
 	srv.Packs = packs.NewStore(*packsPath)
 	srv.Consents = consent.NewStore(*consentsPath)
+	srv.Chatwoot = chatwoot.NewInbox()
 	if checkout.Coupons != nil {
 		sweepCtx, stopSweep := context.WithCancel(context.Background())
 		defer stopSweep()

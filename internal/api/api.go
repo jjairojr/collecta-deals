@@ -18,6 +18,7 @@ import (
 
 	"opdeals/internal/adtestq"
 	"opdeals/internal/cardimg"
+	"opdeals/internal/chatwoot"
 	"opdeals/internal/collecta"
 	"opdeals/internal/compare"
 	"opdeals/internal/consent"
@@ -76,6 +77,7 @@ type Server struct {
 	Vitrine        *vitrine.Store
 	Packs          *packs.Store
 	Consents       *consent.Store
+	Chatwoot       *chatwoot.Inbox
 	Publish        *publishq.Store
 	AdTests        *adtestq.Store
 	JPImport       *JPImport
@@ -259,6 +261,7 @@ func (s *Server) Handler() http.Handler {
 	if s.Consents != nil && s.Checkout.Orders != nil {
 		s.consentRoutes(mux)
 	}
+	s.chatwootRoutes(mux)
 	if s.PostSaleEnabled() {
 		s.postSaleRoutes(mux)
 	}
