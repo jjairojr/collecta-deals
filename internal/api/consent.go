@@ -12,6 +12,7 @@ import (
 
 func (s *Server) consentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/consents/summary", s.adminOnly(s.handleConsentSummary))
+	mux.HandleFunc("POST /api/consents/import", s.adminOnly(s.handleConsentImport))
 	mux.HandleFunc("POST /api/consents/leave", s.adminOnly(s.handleConsentLeave(consent.SourcePanel)))
 	mux.HandleFunc("POST /api/postsale/agent/consents/leave", s.agentOnly(s.handleConsentLeave(consent.SourceChat)))
 }
@@ -97,6 +98,54 @@ func (s *Server) handleConsentSummary(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, out)
+}
+
+// oldBoxUntil é quando o site trocou o texto da caixa (deploy do #51, 30/11/2026).
+// Pedido de antes, sem versão guardada, só pode ter visto o texto antigo. Depois disso,
+// sem versão, não dá para saber o que a pessoa leu: fica fora.
+var oldBoxUntil = time.Date(2026, 11, 30, 13, 36, 0, 0, saoPaulo)
+
+// oldOptIns são os pedidos com a caixa marcada, com o texto que a pessoa leu.
+func oldOptIns(all []orders.Order) []consent.Old {
+	var out []consent.Old
+	for _, o := range all {
+		if !o.MarketingOptIn {
+			continue
+		}
+		version := o.MarketingText
+		if version == "" && o.CreatedAt.Before(oldBoxUntil) {
+			version = consent.VersionBeforeTag
+		}
+		out = append(out, consent.Old{Phone: o.Buyer.Phone, Version: version, Order: o.Number, At: o.CreatedAt})
+	}
+	return out
+}
+
+// handleConsentImport inclui quem marcou a caixa e não está no registro (decisão do
+// Jairo de 30/11/2026). Sem {"aplicar": true} só conta. Responde e registra só números.
+func (s *Server) handleConsentImport(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Apply bool `json:"aplicar"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, map[string]any{"error": "pedido inválido"})
+		return
+	}
+	all, err := s.Checkout.Orders.List()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	res, err := s.Consents.Import(oldOptIns(all), in.Apply)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if in.Apply {
+		s.logCheckout("aceites antigos: %d pessoas incluídas, %d ativos antes, %d depois", res.Added, res.Before, res.After)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, res)
 }
 
 func (s *Server) handleConsentLeave(source string) http.HandlerFunc {
