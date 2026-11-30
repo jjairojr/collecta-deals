@@ -1,4 +1,4 @@
-import { freeShippingSentence, pageShowsFreeShipping } from "@/lib/free-shipping";
+import { freeShippingProductSentence, pageShowsFreeShipping } from "@/lib/free-shipping";
 
 // The free PAC rule next to the price, from the server's limit (freeShippingMinBRL),
 // so the page confirms what the ads and the checkout say. Hidden when there is no
@@ -9,7 +9,7 @@ export default function FreeShippingNote({ minBRL, priceCents }: { minBRL: numbe
   }
   return (
     <p className="mt-3 rounded-[8px] border-[3px] border-royal bg-outline px-3 py-2 text-sm text-white">
-      <strong>Entrega:</strong> {freeShippingSentence(minBRL)}. As outras opções de envio continuam pagas.
+      <strong>Entrega:</strong> {freeShippingProductSentence(minBRL)}. As outras opções de envio continuam pagas.
     </p>
   );
 }
