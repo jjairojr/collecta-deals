@@ -320,7 +320,9 @@ type lineProblem struct {
 }
 
 type resolveResult struct {
-	lines      []orders.Line
+	lines []orders.Line
+	// pixBRL is the total of lines at the Pix price, whatever the payment method.
+	pixBRL     float64
 	priceDiffs []lineProblem
 	shortages  []lineProblem
 }
@@ -390,6 +392,7 @@ func resolveLines(in []orderLineInput, idx skuIndex, reserved map[string]int, me
 			line.StockSKU = stockSKU
 		}
 		res.lines = append(res.lines, line)
+		res.pixBRL = round2(res.pixBRL + float64(l.Qty)*round2(pix))
 	}
 	return res, nil
 }
@@ -402,11 +405,11 @@ func itemsTotal(lines []orders.Line) float64 {
 	return round2(sum)
 }
 
-// applyFreeShipping makes PAC free when the products reach min (FREE_SHIPPING_MIN_BRL),
-// keeping its quoted price so the order records what the store pays. The other
+// applyFreeShipping makes PAC free when the products, at the Pix price whatever the
+// payment method, reach min (FREE_SHIPPING_MIN_BRL), keeping its quoted price so the order records what the store pays. The other
 // services stay paid. A CEP without PAC gets no free option.
-func applyFreeShipping(services []shipping.Service, min, items float64) {
-	if min <= 0 || items < min {
+func applyFreeShipping(services []shipping.Service, min, pixItems float64) {
+	if min <= 0 || pixItems < min {
 		return
 	}
 	for i := range services {
@@ -419,7 +422,7 @@ func applyFreeShipping(services []shipping.Service, min, items float64) {
 	}
 }
 
-func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line) ([]shipping.Service, error) {
+func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) ([]shipping.Service, error) {
 	services := make([]shipping.Service, 0, 5)
 	if cep != "" && s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
 		items := make([]shipping.Item, 0, len(lines))
@@ -431,7 +434,7 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 			s.logCheckout("frete %s: %v", cep, err)
 		}
 		services = append(services, quoted...)
-		applyFreeShipping(services, s.Checkout.FreeShippingMin, itemsTotal(lines))
+		applyFreeShipping(services, s.Checkout.FreeShippingMin, pixItems)
 	}
 	services = append(services, shipping.Pickup(), shipping.Join())
 	return services, nil
@@ -527,7 +530,7 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": res.shortages})
 		return
 	}
-	services, err := s.quoteShipping(r.Context(), cep, res.lines)
+	services, err := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
 		return
@@ -619,7 +622,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": preview.shortages})
 		return
 	}
-	services, err := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines)
+	services, err := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
 		return
