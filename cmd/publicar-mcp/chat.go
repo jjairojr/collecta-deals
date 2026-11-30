@@ -499,7 +499,7 @@ func (a *app) toolWaiting(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 	for _, t := range pending {
 		out.Itens = append(out.Itens, waitingItem{Codigo: t.Code, ID: t.ID, Tipo: t.Kind, Resumo: t.Summary, Arquivos: t.Files, Pedido: t.CreatedAt.In(saoPaulo).Format("02/01 15:04")})
 	}
-	if err := a.fillPostLotes(&out); err != nil {
+	if err := a.fillPostLotes(ctx, &out); err != nil {
 		return nil, waitingOutput{}, err
 	}
 	if out.Lote, err = a.loteNow(); err != nil {
