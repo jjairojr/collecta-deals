@@ -157,3 +157,77 @@ func TestLateAcceptDoesNotUndoANewerLeave(t *testing.T) {
 		t.Fatal("aceite novo, depois da saída, volta")
 	}
 }
+
+func TestImportOldAcceptances(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.json")
+	s := NewStore(path)
+	day := func(n int) time.Time { return t0.Add(time.Duration(n-30) * 24 * time.Hour) }
+	_ = s.Accept("62999990001", SourceCheckout, "checkout-2", 20, day(30)) // já está, com texto novo
+	_ = s.Accept("62999990002", SourceCheckout, "checkout-2", 21, day(29))
+	_ = s.Leave("62999990002", SourceChat, day(30))  // aceitou e saiu
+	_ = s.Leave("62999990003", SourcePanel, day(28)) // saiu sem ter aceitado
+	list := []Old{
+		{"62999990004", "checkout-1", 9, day(12)}, // duas compras da mesma pessoa, fora de ordem
+		{"(62) 99999-0004", "checkout-1", 5, day(10)},
+		{"5562999990005", "checkout-1", 6, day(11)},
+		{"62999990001", "checkout-1", 4, day(9)}, // já ativo: entra só no histórico
+		{"62999990002", "checkout-1", 3, day(8)},
+		{"62999990003", "checkout-1", 7, day(29)}, // pedido mais novo que a saída: fica fora mesmo assim
+		{"123", "checkout-1", 8, day(12)},
+		{"62999990006", "checkout-1", 10, time.Time{}},
+		{"62999990007", "", 11, day(30)},
+		{"62999990008", "inventada", 12, day(30)},
+	}
+	before, _ := os.ReadFile(path)
+	dry, err := s.Import(list, false)
+	if after, _ := os.ReadFile(path); err != nil || string(after) != string(before) {
+		t.Fatalf("sem aplicar não grava: %v", err)
+	}
+	want := ImportResult{Before: 1, Orders: 10, Added: 2, Already: 1, LeftOut: 2, BadPhone: 1, NoDate: 1, NoText: 2, After: 3}
+	if dry != want {
+		t.Fatalf("contagem:\n%+v\n%+v", dry, want)
+	}
+	if got, err := s.Import(list, true); err != nil || got != want {
+		t.Fatalf("aplicada igual à prévia: %+v %v", got, err)
+	}
+	for phone, ok := range map[string]bool{"62999990001": true, "62999990002": false, "62999990003": false, "62999990004": true,
+		"62999990005": true, "62999990006": false, "62999990007": false, "62999990008": false} {
+		if active(t, s, phone) != ok {
+			t.Fatalf("%s ativo != %v", phone, ok)
+		}
+	}
+	all, _ := s.load()
+	for _, c := range all {
+		switch c.Key {
+		case "6299990004":
+			if len(c.Events) != 1 || !c.Events[0].At.Equal(day(10)) || c.Events[0].Order != 5 || c.Events[0].Version != "checkout-1" || c.Events[0].Source != SourceCheckout {
+				t.Fatalf("a data é a do pedido: %+v", c)
+			}
+		case "6299990001":
+			if len(c.Events) != 2 || c.last().Version != "checkout-2" {
+				t.Fatalf("o texto novo continua valendo: %+v", c)
+			}
+		}
+	}
+	once, _ := os.ReadFile(path)
+	again, err := s.Import(list, true)
+	if twice, _ := os.ReadFile(path); err != nil || string(twice) != string(once) || again.Added != 0 || again.Before != 3 || again.After != 3 {
+		t.Fatalf("rodar de novo não muda nada: %+v %v", again, err)
+	}
+	// Saiu depois de incluído: não volta.
+	_ = s.Leave("62999990004", SourceChat, t0.Add(time.Hour))
+	if _, err := s.Import(list, true); err != nil || active(t, s, "62999990004") {
+		t.Fatal("quem saiu nunca volta pela importação")
+	}
+}
+
+func TestImportBrokenFileChangesNothing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.json")
+	_ = os.WriteFile(path, []byte("{"), 0o600)
+	if _, err := NewStore(path).Import([]Old{{"62999990001", "checkout-1", 1, t0}}, true); err == nil {
+		t.Fatal("arquivo quebrado é erro")
+	}
+	if b, _ := os.ReadFile(path); string(b) != "{" {
+		t.Fatal("não grava por cima")
+	}
+}

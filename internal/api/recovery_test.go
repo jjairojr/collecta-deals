@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -539,5 +540,36 @@ func TestReminderNotClaimedKeepsExpiredMessage(t *testing.T) {
 	got := f.reminderList(t)
 	if len(got.Orders) != 1 || got.Orders[0].Reason != recoveryReasonPix || got.Orders[0].Check || got.Orders[0].Message != "Texto 1 "+itoaTest(o.Number) {
 		t.Fatalf("expirado = %+v", got.Orders)
+	}
+}
+
+// O texto aprovado pelo Jairo em 30/11/2026: três linhas, o link sozinho, sem ponto.
+func TestReminderTextKeepsItsThreeLines(t *testing.T) {
+	const approved = "Oi, {nome}! Vi que seu pedido #{numero} no site ainda tá esperando o Pix. Dá pra finalizar por aqui:\n{link}\nQualquer dúvida me chama 🩷"
+	for name, env := range map[string]string{
+		"com Enter":         approved,
+		"Enter do Windows":  strings.ReplaceAll(approved, "\n", "\r\n"),
+		"\\n escrito":       strings.ReplaceAll(approved, "\n", `\n`),
+		"espaço nas pontas": "\n " + strings.ReplaceAll(approved, "\n", " \n ") + " \n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, o := reminderFixture(t)
+			t.Setenv(recoveryEnvPixText, env)
+			link := "https://site.test/pedido/" + o.ID
+			want := "Oi, Cliente! Vi que seu pedido #" + itoaTest(o.Number) + " no site ainda tá esperando o Pix. Dá pra finalizar por aqui:\n" + link + "\nQualquer dúvida me chama 🩷"
+			got := f.reminderCheck(t, o.ID)
+			if got.Message != want {
+				t.Fatalf("mensagem:\n%q\nquero:\n%q", got.Message, want)
+			}
+			if lines := strings.Split(got.Message, "\n"); len(lines) != 3 || lines[1] != link {
+				t.Fatalf("link sozinho na linha: %q", lines)
+			}
+		})
+	}
+	// O Texto 1 continua como está na variável.
+	t.Setenv(recoveryEnvText, `linha 1\n{link}.`)
+	t.Setenv(recoveryEnvFlag, "1")
+	if got := recoveryFromEnv().Text; got != `linha 1\n{link}.` {
+		t.Fatalf("Texto 1 mudou: %q", got)
 	}
 }

@@ -54,11 +54,22 @@ type recoveryConfig struct {
 
 func (c recoveryConfig) reminderOn() bool { return c.On && c.PixText != "" }
 
+// multiline deixa o texto com quebras de linha simples, venha ele com Enter, com o
+// Enter do Windows ou com \n escrito.
+func multiline(s string) string {
+	s = strings.NewReplacer("\r\n", "\n", "\r", "\n", `\n`, "\n").Replace(s)
+	lines := strings.Split(s, "\n")
+	for i := range lines {
+		lines[i] = strings.TrimSpace(lines[i])
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
+
 func recoveryFromEnv() recoveryConfig {
 	text := strings.TrimSpace(os.Getenv(recoveryEnvText))
 	return recoveryConfig{
 		On: os.Getenv(recoveryEnvFlag) == "1" && text != "", Text: text,
-		PixText: strings.TrimSpace(os.Getenv(recoveryEnvPixText)),
+		PixText: multiline(os.Getenv(recoveryEnvPixText)),
 	}
 }
 
