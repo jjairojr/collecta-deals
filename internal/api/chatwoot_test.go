@@ -292,3 +292,21 @@ func TestChatwootReplyNeedsPostSale(t *testing.T) {
 		t.Fatal("sem pós-venda para conferir, não responde")
 	}
 }
+
+func TestChatwootWaitingOnlyOwnConversations(t *testing.T) {
+	f, now := checkoutServer(t), recoveryClock
+	fake := f.cwOn(t, &now)
+	t.Setenv(chatwoot.EnvSecret, cwSecret)
+	fake.AddConversation(9, chatwootfake.Inbox, "open", "+5562988887777", true, now.Unix())
+	for _, id := range []int64{7, 8, 9, 99} {
+		f.s.Chatwoot.Add("", id, now.Add(-time.Minute))
+	}
+	var w chatwootWaiting
+	if f.cwDo(t, http.MethodGet, "", nil, &w); w.Count != 1 {
+		t.Fatalf("só a do telefone de teste, em pending: %+v", w)
+	}
+	fake.Status = http.StatusBadGateway
+	if f.cwDo(t, http.MethodGet, "", nil, &w); w.Count != 1 {
+		t.Fatalf("sem resposta do Chatwoot, a espera continua: %+v", w)
+	}
+}

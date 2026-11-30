@@ -90,6 +90,9 @@ type rulesOutput struct {
 
 func (a *app) toolRules(_ context.Context, _ *mcp.CallToolRequest, in rulesInput) (*mcp.CallToolResult, rulesOutput, error) {
 	topic := strings.ToLower(strings.TrimSpace(in.Secao))
+	if topic == rulesChatwoot && a.chatwootOn() {
+		return nil, rulesOutput{Secao: topic, Regras: chatwootRules}, nil
+	}
 	groups, ok := rulesTopics[topic]
 	if !ok {
 		return nil, rulesOutput{}, fmt.Errorf("seção desconhecida: %q (use instagram, carrinhos, conversa ou posvenda)", in.Secao)
