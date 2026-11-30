@@ -18,8 +18,11 @@ export function addLine(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1)
   return [...lines, { ...line, qty: Math.min(qty, cap) }];
 }
 
-/** True when adding would leave more units in the cart, false at the stock cap. */
-export function cartGrows(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1): boolean {
+/**
+ * How many units adding really puts in the cart: less than qty when the stock
+ * cuts part of it, 0 at the cap. A kit counts as one unit of its line.
+ */
+export function addedUnits(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1): number {
   const units = (ls: CartLine[]) => ls.reduce((n, l) => n + l.qty, 0);
-  return units(addLine(lines, line, qty)) > units(lines);
+  return Math.max(0, units(addLine(lines, line, qty)) - units(lines));
 }

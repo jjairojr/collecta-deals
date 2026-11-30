@@ -27,7 +27,7 @@ export default function SingleCard({
     e.preventDefault();
     e.stopPropagation();
     // At the stock cap the tap changes nothing, so it is not an add to cart.
-    if (add(singleToCartLine(item))) {
+    if (add(singleToCartLine(item)) > 0) {
       trackAddToCart(singleItem(item));
     }
   };

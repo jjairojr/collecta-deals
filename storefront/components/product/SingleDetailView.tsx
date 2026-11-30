@@ -39,7 +39,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   }, [item]);
 
   const addMain = () => {
-    add(
+    const added = add(
       {
         slug: item.slug,
         sku: item.sku,
@@ -56,7 +56,10 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
       },
       qty,
     );
-    trackAddToCart(singleItem(item, qty));
+    // What went in the cart, not what was asked (the stock may cut it).
+    if (added > 0) {
+      trackAddToCart(singleItem(item, added));
+    }
   };
 
   return (

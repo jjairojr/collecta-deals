@@ -2,8 +2,9 @@ import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { addLine, cartGrows } = await import("../lib/cart-add.ts");
-const { singleToCartLine } = await import("../lib/cart-lines.ts");
+const { addLine, addedUnits } = await import("../lib/cart-add.ts");
+const { singleToCartLine, sealedToCartLine, kitToCartLine } = await import("../lib/cart-lines.ts");
+const cartGrows = (...a) => addedUnits(...a) > 0;
 
 const carta = (qty, slug = "carta-a") =>
   singleToCartLine({ slug, sku: slug, name: "Carta", set: "Set", number: "1", variant: "", condition: "NM", price: 1000, qty });
@@ -62,4 +63,40 @@ test("adicionar não muda o carrinho recebido", () => {
   const antes = [{ ...carta(3), qty: 1 }];
   addLine(antes, carta(3));
   assert.equal(antes[0].qty, 1);
+});
+
+const caixa = { slug: "caixa", sku: "caixa", kind: "sealed", name: "Caixa", set: "Set", price: 5000, meta: "" };
+const kit5 = { sku: "caixa|x5", units: 5, price: 20000 };
+
+test("quantidade 4 num clique: um evento com 4; o estoque corta para o que entrou", () => {
+  const linha = sealedToCartLine(caixa, 6);
+  assert.equal(addedUnits([], linha, 4), 4);
+  const com4 = addLine([], linha, 4);
+  assert.equal(addedUnits(com4, linha, 4), 2);
+  const cheio = addLine(com4, linha, 4);
+  assert.equal(cheio[0].qty, 6);
+  assert.equal(addedUnits(cheio, linha, 4), 0);
+});
+
+test("kit: conta kits, não unidades, e o limite é o de kits inteiros", () => {
+  const linha = kitToCartLine(caixa, kit5, 12);
+  assert.equal(linha.stock, 2);
+  assert.equal(addedUnits([], linha, 1), 1);
+  const um = addLine([], linha, 1);
+  assert.equal(addedUnits(um, linha, 2), 1);
+  assert.equal(addedUnits(addLine(um, linha, 2), linha, 1), 0);
+});
+
+test("kit e unidade do mesmo produto são linhas separadas", () => {
+  const cheio = addLine([], kitToCartLine(caixa, kit5, 5), 1);
+  assert.equal(addedUnits(cheio, sealedToCartLine(caixa, 5), 1), 1);
+});
+
+test("carta pela lista e pela página é a mesma linha quando os dados batem", () => {
+  const cheio = addLine([], carta(2), 2);
+  assert.equal(addedUnits(cheio, carta(2), 2), 0);
+});
+
+test("estoque que caiu nunca dá quantidade negativa", () => {
+  assert.equal(addedUnits([{ ...carta(5), qty: 4 }], carta(2), 3), 0);
 });

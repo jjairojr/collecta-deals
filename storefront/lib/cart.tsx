@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { addLine, cartGrows, lineKey } from "@/lib/cart-add";
+import { addLine, addedUnits, lineKey } from "@/lib/cart-add";
 import { resetBeginCheckout } from "@/lib/checkout-once";
 import type { CartLine } from "@/lib/types";
 
@@ -20,8 +20,8 @@ interface CartContext {
   count: number;
   total: number;
   lastAdded: LastAdded | null;
-  /** Adds up to the stock cap; true when the cart ended with more units. */
-  add: (line: Omit<CartLine, "qty">, qty?: number) => boolean;
+  /** Adds up to the stock cap and returns how many units really went in. */
+  add: (line: Omit<CartLine, "qty">, qty?: number) => number;
   setQty: (line: CartLine, qty: number) => void;
   remove: (line: CartLine) => void;
   clear: () => void;
@@ -44,7 +44,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lastAdded, setLastAdded] = useState<LastAdded | null>(null);
   const hydrated = useRef(false);
   // The cart as of the last tap: two taps before a render must not both see the
-  // old one. Only answers whether an add grew; the cart itself is `lines`.
+  // old one. Only answers how much an add grew; the cart itself is `lines`.
   const live = useRef<CartLine[]>([]);
 
   useEffect(() => {
@@ -78,7 +78,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [lines]);
 
   const add = useCallback((line: Omit<CartLine, "qty">, qty = 1) => {
-    const grew = cartGrows(live.current, line, qty);
+    const added = addedUnits(live.current, line, qty);
     live.current = addLine(live.current, line, qty);
     setLines((prev) => addLine(prev, line, qty));
     setLastAdded((prev) => ({
@@ -87,7 +87,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       kind: line.kind,
       nonce: (prev?.nonce ?? 0) + 1,
     }));
-    return grew;
+    return added;
   }, []);
 
   const setQty = useCallback((line: CartLine, qty: number) => {
