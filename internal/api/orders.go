@@ -84,6 +84,7 @@ type orderCreateInput struct {
 	CouponIDs      []string `json:"couponIds"`
 	PromoCode      string   `json:"promoCode"`
 	MarketingOptIn bool     `json:"marketingOptIn"`
+	MarketingText  string   `json:"marketingText"` // versão do texto da caixa (internal/consent)
 	PaymentMethod  string   `json:"paymentMethod"`
 	// Ads vem do site (navegador e cookies do Pixel), para a Conversions API.
 	Ads *orders.AdsContext `json:"ads"`
@@ -767,6 +768,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	s.recordOptIn(order, in.MarketingText)
 	writeJSON(w, map[string]any{
 		"id":        order.ID,
 		"number":    order.Number,

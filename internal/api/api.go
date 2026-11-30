@@ -20,6 +20,7 @@ import (
 	"opdeals/internal/cardimg"
 	"opdeals/internal/collecta"
 	"opdeals/internal/compare"
+	"opdeals/internal/consent"
 	"opdeals/internal/expenses"
 	"opdeals/internal/game"
 	"opdeals/internal/kits"
@@ -74,6 +75,7 @@ type Server struct {
 	Kits           *kits.Store
 	Vitrine        *vitrine.Store
 	Packs          *packs.Store
+	Consents       *consent.Store
 	Publish        *publishq.Store
 	AdTests        *adtestq.Store
 	JPImport       *JPImport
@@ -249,6 +251,9 @@ func (s *Server) Handler() http.Handler {
 		// (Authorization: Bearer POSTSALE_AGENT_TOKEN); ele não tem o token de admin.
 		mux.HandleFunc("GET /api/postsale/agent/recovery/orders", s.agentOnly(s.handleRecoveryList))
 		mux.HandleFunc("POST /api/postsale/agent/recovery/orders/{id}/sent", s.agentOnly(s.handleRecoverySent))
+	}
+	if s.Consents != nil && s.Checkout.Orders != nil {
+		s.consentRoutes(mux)
 	}
 	if s.PostSaleEnabled() {
 		s.postSaleRoutes(mux)
