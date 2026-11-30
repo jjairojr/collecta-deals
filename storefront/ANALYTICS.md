@@ -21,6 +21,9 @@ O código já dispara todos os eventos abaixo. Tudo fica **desligado** até `NEX
    | Sort | `sort_id` |
    | Contact origin | `origin` |
    | Lead source | `lead_source` |
+   | Etapa do checkout | `step_name` |
+   | Erro do checkout | `error_code` |
+   | Frete | `result` |
 6. **Retenção de dados**: Admin → Data settings → Data retention → **14 months**.
 7. **Google Signals** (opcional): Admin → Data settings → Data collection → ativar, para demografia/interesses e cross-device.
 8. **Search Console**: Admin → Product links → Search Console link, para ver queries orgânicas dentro do GA.
@@ -47,6 +50,9 @@ O código já dispara todos os eventos abaixo. Tudo fica **desligado** até `NEX
 | `view_cart` | abertura do carrinho com itens | `CartView` |
 | `begin_checkout` | uma vez por carrinho e por aba: no "FINALIZAR COMPRA", no "fechar pelo WhatsApp" do carrinho ou ao abrir o checkout, o que vier primeiro. Recarregar não conta; carrinho esvaziado conta de novo (`lib/checkout-once.ts`) | `CartView`, `CheckoutView` |
 | `generate_lead` | mesmo clique, com `value` = total e `lead_source=whatsapp_checkout` | `CartView` |
+| `checkout_step` | cada etapa do checkout aparece (1 entrega, 2 dados, 3 pagamento, 4 revisão), uma vez por visita; `step_number`, `step_name` | `CheckoutView` |
+| `checkout_error` | o que barrou a pessoa: nome do campo ou código do erro, nunca o que foi digitado; `error_code`, `step_number`, `step_name` | `CheckoutView` |
+| `shipping_options` | frete cotado: `result` (ok, nenhuma, erro), `options`, `cheapest`, `free`; o CEP não vai | `CheckoutView` |
 | `add_to_wishlist` | coração na página da carta | `SingleDetailView` |
 | `search` | busca no header | `Header` |
 
