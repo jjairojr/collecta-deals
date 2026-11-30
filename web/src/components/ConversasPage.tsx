@@ -34,6 +34,7 @@ import {
 } from "../api";
 import { brl2, fullStamp, hasTime, spClock, timeAgo, timeLeft } from "../format";
 import { cn } from "../lib/utils";
+import AceitesCard from "./AceitesCard";
 import EmptyState from "./EmptyState";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -271,6 +272,8 @@ export default function ConversasPage({ onOpenOrder }: { onOpenOrder: () => void
         <Kpi icon={<Coins className="h-5 w-5" />} label="Receita extra" value={brl2(metrics.revenueBRL)} sub="dos complementos" />
         <Kpi icon={<FilePen className="h-5 w-5" />} label="Rascunhos pendentes" value={String(metrics.pendingDrafts)} sub="esperando sua aprovação" />
       </div>
+
+      <AceitesCard />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup

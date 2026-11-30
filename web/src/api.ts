@@ -763,6 +763,20 @@ export interface Promo extends PromoInput {
   revenueBRL: number;
 }
 
+export interface ConsentSummary {
+  ativos: number;
+  sairam: number;
+  anterioresForaDaLista: number;
+}
+
+export function getConsentSummary(): Promise<ConsentSummary> {
+  return getJSON<ConsentSummary>(`${base}/consents/summary`, adminHeaders());
+}
+
+export function leaveConsent(telefone: string): Promise<{ ok: boolean }> {
+  return sendJSON<{ ok: boolean }>(`${base}/consents/leave`, "POST", { telefone }, adminHeaders());
+}
+
 export function listPromos(): Promise<{ promos: Promo[] }> {
   return getJSON<{ promos: Promo[] }>(`${base}/promos`);
 }

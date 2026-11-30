@@ -1,0 +1,224 @@
+// Package consent guarda quem aceitou receber novidades da Collecta no WhatsApp e
+// quem saiu. Só o telefone e o histórico de escolhas: sem nome, e-mail ou CPF. Comprar
+// não é aceite, e a última escolha vale.
+package consent
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"opdeals/internal/whatsapp"
+)
+
+const (
+	ActionAccept = "aceite"
+	ActionLeave  = "saida"
+
+	SourceCheckout = "checkout"
+	SourceChat     = "conversa"
+	SourcePanel    = "painel"
+)
+
+// Texts são os textos que já pediram o aceite. A versão gravada diz qual deles a
+// pessoa leu; texto mostrado ao cliente nunca muda sem versão nova.
+var Texts = map[string]string{
+	// Caixa do checkout de 02/11/2026 até a troca pelo checkout-2.
+	"checkout-1": "Quero receber ofertas da Collecta pelo WhatsApp",
+	"checkout-2": "Quero receber novidades e ofertas da Collecta no WhatsApp. Posso sair quando quiser.",
+}
+
+// VersionBeforeTag é a versão de quem manda o aceite sem dizer o texto: o site
+// antigo, aberto antes da troca.
+const VersionBeforeTag = "checkout-1"
+
+var (
+	ErrPhone   = errors.New("telefone inválido")
+	ErrVersion = errors.New("versão do texto desconhecida")
+	ErrSource  = errors.New("origem desconhecida")
+)
+
+type Event struct {
+	At     time.Time `json:"em"`
+	Action string    `json:"acao"`
+	Source string    `json:"origem"`
+	// Version é o texto aceito (só no aceite).
+	Version string `json:"versao,omitempty"`
+	// Order é o número do pedido em que a caixa foi marcada.
+	Order int `json:"pedido,omitempty"`
+}
+
+type Contact struct {
+	// Key junta o mesmo número com e sem 55 e com e sem o nono dígito.
+	Key    string  `json:"chave"`
+	Phone  string  `json:"telefone"`
+	Events []Event `json:"historico"`
+}
+
+func (c Contact) last() Event {
+	if len(c.Events) == 0 {
+		return Event{}
+	}
+	return c.Events[len(c.Events)-1]
+}
+
+// Active diz se a última escolha foi aceitar.
+func (c Contact) Active() bool { return c.last().Action == ActionAccept }
+
+type Summary struct {
+	Active   int            `json:"ativos"`
+	Left     int            `json:"sairam"`
+	BySource map[string]int `json:"ativosPorOrigem"`
+	ByText   map[string]int `json:"ativosPorTexto"`
+}
+
+type Store struct {
+	path string
+	mu   sync.RWMutex
+}
+
+func NewStore(path string) *Store { return &Store{path: path} }
+
+func (s *Store) load() ([]Contact, error) {
+	body, err := os.ReadFile(s.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []Contact
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (s *Store) persist(all []Contact) error {
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+		return err
+	}
+	body, err := json.MarshalIndent(all, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, body, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.path)
+}
+
+// Key devolve a chave do telefone, ou erro se não for um número brasileiro com DDD.
+func Key(phone string) (string, error) {
+	k := whatsapp.PhoneKey(phone)
+	if len(k) != 10 || k[0] == '0' {
+		return "", ErrPhone
+	}
+	return k, nil
+}
+
+// Accept registra um aceite. Repetir o mesmo aceite não cria linha nova.
+func (s *Store) Accept(phone, source, version string, order int, at time.Time) error {
+	if source != SourceCheckout && source != SourceChat {
+		return ErrSource
+	}
+	if _, ok := Texts[version]; !ok {
+		return ErrVersion
+	}
+	return s.record(phone, Event{At: at, Action: ActionAccept, Source: source, Version: version, Order: order})
+}
+
+// Leave registra a saída, também de quem nunca aceitou: fica fora até aceitar de novo.
+func (s *Store) Leave(phone, source string, at time.Time) error {
+	if source != SourceChat && source != SourcePanel {
+		return ErrSource
+	}
+	return s.record(phone, Event{At: at, Action: ActionLeave, Source: source})
+}
+
+func (s *Store) record(phone string, ev Event) error {
+	key, err := Key(phone)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.load()
+	if err != nil {
+		return err
+	}
+	for i := range all {
+		if all[i].Key != key {
+			continue
+		}
+		last := all[i].last()
+		if last.Action == ev.Action && last.Version == ev.Version {
+			return nil
+		}
+		all[i].Phone = whatsapp.BrazilE164(phone)
+		all[i].Events = append(all[i].Events, ev)
+		return s.persist(all)
+	}
+	all = append(all, Contact{Key: key, Phone: whatsapp.BrazilE164(phone), Events: []Event{ev}})
+	return s.persist(all)
+}
+
+// Active diz se o dono do telefone quer receber novidades agora.
+func (s *Store) Active(phone string) (bool, error) {
+	key, err := Key(phone)
+	if err != nil {
+		return false, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	all, err := s.load()
+	if err != nil {
+		return false, err
+	}
+	for _, c := range all {
+		if c.Key == key {
+			return c.Active(), nil
+		}
+	}
+	return false, nil
+}
+
+// Summary conta, sem listar ninguém.
+func (s *Store) Summary() (Summary, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := Summary{BySource: map[string]int{}, ByText: map[string]int{}}
+	all, err := s.load()
+	if err != nil {
+		return out, err
+	}
+	for _, c := range all {
+		if !c.Active() {
+			out.Left++
+			continue
+		}
+		out.Active++
+		out.BySource[c.last().Source]++
+		out.ByText[c.last().Version]++
+	}
+	return out, nil
+}
+
+// Known devolve as chaves que já escolheram alguma vez.
+func (s *Store) Known() (map[string]bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	all, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(all))
+	for _, c := range all {
+		out[c.Key] = true
+	}
+	return out, nil
+}

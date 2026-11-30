@@ -17,6 +17,7 @@ import (
 	"opdeals/internal/clearance"
 	"opdeals/internal/collecta"
 	"opdeals/internal/compare"
+	"opdeals/internal/consent"
 	"opdeals/internal/expenses"
 	"opdeals/internal/flaresolverr"
 	"opdeals/internal/game"
@@ -64,6 +65,7 @@ func run() error {
 	syncQueuePath := flag.String("syncqueue", "data/syncqueue.json", "path to the Liga/MyP propagation queue (saídas de estoque fora da Liga)")
 	publishPath := flag.String("publishq", "data/publishq.json", "path to the social posting approval queue (fila do Publicador)")
 	adTestsPath := flag.String("adtests", "data/adtests.json", "path to the Meta ad test approval queue (testes de anúncio do Social)")
+	consentsPath := flag.String("consents", "data/consents.json", "path to the WhatsApp news opt-in ledger (aceite de novidades)")
 	ordersPath := flag.String("orders", "data/orders.json", "path to the storefront order ledger (pedidos pagos pelo site)")
 	conversationsPath := flag.String("conversations", "data/conversations.json", "path to the post-sale WhatsApp conversation ledger (pós-venda)")
 	photoDir := flag.String("item-photos", "data/item-photos", "directory for photos uploaded to holdings (served under /api/item-photos/)")
@@ -511,6 +513,7 @@ func run() error {
 	srv.Kits = kits.NewStore(*kitsPath)
 	srv.Vitrine = vitrine.NewStore(*vitrinePath)
 	srv.Packs = packs.NewStore(*packsPath)
+	srv.Consents = consent.NewStore(*consentsPath)
 	if checkout.Coupons != nil {
 		sweepCtx, stopSweep := context.WithCancel(context.Background())
 		defer stopSweep()

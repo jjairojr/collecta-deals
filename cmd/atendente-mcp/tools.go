@@ -132,6 +132,7 @@ func (a *app) server() *mcp.Server {
 	if a.cfg.AgentToken != "" {
 		a.addPostSaleTools(s)
 		a.addRecoveryTools(s)
+		a.addConsentTools(s)
 	}
 	return s
 }
