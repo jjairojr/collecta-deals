@@ -23,7 +23,7 @@ const (
 	ReplyWindow    = 24*time.Hour - 10*time.Minute
 	BalloonsInARow = 2
 	PerHour        = 6  // por conversa
-	PerDay         = 40 // no canal todo
+	PerDay         = 30 // no canal todo: em 31 dias, 930, abaixo das 1.000 respostas grátis por mês da Meta
 	MaxText        = 1000
 )
 
