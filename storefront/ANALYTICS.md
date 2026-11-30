@@ -42,7 +42,7 @@ O código já dispara todos os eventos abaixo. Tudo fica **desligado** até `NEX
 | `view_item_list` | grade de singles/selados renderizada (browse, home, selados por jogo) | `SinglesBrowse`, `SealedGrid`, `TrackViewItemList` |
 | `select_item` | clique num card de produto | `SingleCard`, `SealedCard` |
 | `view_item` | abertura de página de produto | `SingleDetailView`, `SealedDetailView` |
-| `add_to_cart` | + ADD no card ou botão da página de produto (com quantidade) | `SingleCard`, `SingleDetailView`, `SealedDetailView` |
+| `add_to_cart` | + ADD no card (só quando o carrinho cresce) ou botão da página de produto (com quantidade) | `SingleCard`, `SingleDetailView`, `SealedDetailView` |
 | `remove_from_cart` | "remover" no carrinho | `CartView` |
 | `view_cart` | abertura do carrinho com itens | `CartView` |
 | `begin_checkout` | uma vez por carrinho e por aba: no "FINALIZAR COMPRA", no "fechar pelo WhatsApp" do carrinho ou ao abrir o checkout, o que vier primeiro. Recarregar não conta; carrinho esvaziado conta de novo (`lib/checkout-once.ts`) | `CartView`, `CheckoutView` |

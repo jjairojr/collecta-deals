@@ -26,8 +26,10 @@ export default function SingleCard({
   const onAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    add(singleToCartLine(item));
-    trackAddToCart(singleItem(item));
+    // At the stock cap the tap changes nothing, so it is not an add to cart.
+    if (add(singleToCartLine(item))) {
+      trackAddToCart(singleItem(item));
+    }
   };
 
   return (
