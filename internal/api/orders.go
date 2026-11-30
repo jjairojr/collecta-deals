@@ -1025,10 +1025,12 @@ func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.Checkout.WebhookSecret == "" {
+		s.logRefusedNotice(dataID, time.Now())
 		http.Error(w, "webhook secret not configured", http.StatusUnauthorized)
 		return
 	}
 	if err := mercadopago.ValidateSignature(r.Header.Get("x-signature"), r.Header.Get("x-request-id"), dataID, s.Checkout.WebhookSecret); err != nil {
+		s.logRefusedNotice(dataID, time.Now())
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}

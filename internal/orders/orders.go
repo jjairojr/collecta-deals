@@ -178,6 +178,9 @@ type MP struct {
 	// Attempts é cada pagamento que o Mercado Pago avisou para este pedido, com o
 	// resultado, inclusive o que não muda o pedido (recusa depois de cancelado).
 	Attempts []PaymentAttempt `json:"attempts,omitempty"`
+	// CheckedAt é a última vez que o Mercado Pago respondeu à consulta pela
+	// referência deste pedido, feita depois que ele venceu sem pagamento.
+	CheckedAt time.Time `json:"checkedAt,omitzero"`
 }
 
 // PaymentAttempt é um pagamento tentado. Sem dado de cartão nem de quem pagou:
@@ -215,6 +218,43 @@ func (m *MP) RecordAttempt(a PaymentAttempt, now time.Time) {
 	if over := len(m.Attempts) - MaxPaymentAttempts; over > 0 {
 		m.Attempts = append([]PaymentAttempt(nil), m.Attempts[over:]...)
 	}
+}
+
+// RecordFound guarda uma tentativa achada na consulta pela referência, não num
+// aviso. Só situação, motivo e hora. Nunca passa por cima de um resultado mais
+// novo: o de um aviso que chegou depois de asked (a hora da pergunta), nem um
+// resultado final por um provisório. Devolve se mudou algo.
+func (m *MP) RecordFound(a PaymentAttempt, asked, now time.Time) bool {
+	for i := range m.Attempts {
+		cur := &m.Attempts[i]
+		if cur.PaymentID != a.PaymentID {
+			continue
+		}
+		if cur.Status == a.Status && cur.StatusDetail == a.StatusDetail {
+			return false
+		}
+		if cur.LastSeenAt.After(asked) || (!provisional(cur.Status) && provisional(a.Status)) {
+			return false
+		}
+		cur.Status, cur.StatusDetail, cur.LastSeenAt = a.Status, a.StatusDetail, now
+		return true
+	}
+	if len(m.Attempts) >= MaxPaymentAttempts {
+		return false
+	}
+	m.RecordAttempt(PaymentAttempt{
+		PaymentID: a.PaymentID, Status: a.Status, StatusDetail: a.StatusDetail, OrderStatus: a.OrderStatus, CreatedAt: a.CreatedAt,
+	}, now)
+	return true
+}
+
+// provisional diz se o Mercado Pago ainda pode mudar esse resultado sozinho.
+func provisional(status string) bool {
+	switch status {
+	case "pending", "in_process", "authorized", "in_mediation", "":
+		return true
+	}
+	return false
 }
 
 type Order struct {

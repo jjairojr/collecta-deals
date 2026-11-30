@@ -2,11 +2,13 @@ package mercadopago
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/mercadopago/sdk-go/pkg/config"
+	"github.com/mercadopago/sdk-go/pkg/mperror"
 	"github.com/mercadopago/sdk-go/pkg/payment"
 	"github.com/mercadopago/sdk-go/pkg/preference"
 	"github.com/mercadopago/sdk-go/pkg/webhook"
@@ -62,10 +64,24 @@ type Payment struct {
 	CreatedAt         time.Time
 }
 
+// PaymentResult é o mínimo de um pagamento achado pela referência do pedido: sem
+// comprador, cartão, valor ou meio de pagamento.
+type PaymentResult struct {
+	ID           int64
+	Status       string
+	StatusDetail string
+	CreatedAt    time.Time
+}
+
 type Gateway interface {
 	CreatePreference(ctx context.Context, in PreferenceInput) (Preference, error)
 	GetPayment(ctx context.Context, id int64) (Payment, error)
+	// PaymentsByReference lista os pagamentos cuja referência é exatamente ref.
+	PaymentsByReference(ctx context.Context, ref string) ([]PaymentResult, error)
 }
+
+// searchLimit é quantos pagamentos (os mais novos) entram numa consulta.
+const searchLimit = 50
 
 type Client struct {
 	prefs    preference.Client
@@ -149,6 +165,46 @@ func (c *Client) GetPayment(ctx context.Context, id int64) (Payment, error) {
 		Installments:      resp.Installments,
 		CreatedAt:         resp.DateCreated,
 	}, nil
+}
+
+// PaymentsByReference consulta o Mercado Pago sem mudar nada lá. A resposta dele
+// traz comprador e cartão; daqui só sai PaymentResult. A referência é conferida de
+// novo em cada pagamento: se a busca ignorar o filtro, o que é de outro não entra.
+func (c *Client) PaymentsByReference(ctx context.Context, ref string) ([]PaymentResult, error) {
+	if ref == "" {
+		return nil, errors.New("mercadopago: referência vazia")
+	}
+	resp, err := c.payments.Search(ctx, payment.SearchRequest{
+		Limit:   searchLimit,
+		Filters: map[string]string{"external_reference": ref, "sort": "date_created", "criteria": "desc"},
+	})
+	if err != nil {
+		return nil, searchError(err)
+	}
+	if resp == nil {
+		return nil, errors.New("mercadopago: resposta vazia")
+	}
+	out := make([]PaymentResult, 0, len(resp.Results))
+	for _, r := range resp.Results {
+		if r.ExternalReference != ref || r.ID == 0 {
+			continue
+		}
+		out = append(out, PaymentResult{ID: int64(r.ID), Status: r.Status, StatusDetail: r.StatusDetail, CreatedAt: r.DateCreated})
+	}
+	return out, nil
+}
+
+// searchError tira o corpo da resposta do erro: ele pode ter dado do comprador e
+// iria para o log.
+func searchError(err error) error {
+	var api *mperror.ResponseError
+	switch {
+	case errors.As(err, &api):
+		return fmt.Errorf("mercadopago busca: HTTP %d", api.StatusCode)
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+		return fmt.Errorf("mercadopago busca: %w", context.DeadlineExceeded)
+	}
+	return errors.New("mercadopago busca: falha de rede ou de leitura da resposta")
 }
 
 func ValidateSignature(xSignature, xRequestID, dataID, secret string) error {

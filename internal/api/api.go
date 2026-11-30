@@ -80,6 +80,11 @@ type Server struct {
 	Arena          collecta.Arena
 	imports        *importsCache
 	releasing      sync.Map
+
+	// Teto por minuto das linhas de aviso recusado (paymentcheck.go).
+	refusedMu     sync.Mutex
+	refusedMinute time.Time
+	refusedCount  int
 }
 
 // New builds the API server. readOnly gates every scrape-triggering endpoint

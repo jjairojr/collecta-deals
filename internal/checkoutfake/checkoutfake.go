@@ -62,6 +62,12 @@ func (g *Gateway) GetPayment(_ context.Context, id int64) (mercadopago.Payment, 
 	return p, nil
 }
 
+// PaymentsByReference não acha nada: no checkout falso o pagamento existe desde a
+// criação do pedido, então não diz se a pessoa tentou pagar.
+func (g *Gateway) PaymentsByReference(context.Context, string) ([]mercadopago.PaymentResult, error) {
+	return nil, nil
+}
+
 type Quoter struct{}
 
 func (Quoter) Quote(_ context.Context, _, toCEP string, products []shipping.Product) ([]shipping.Service, error) {
