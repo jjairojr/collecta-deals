@@ -277,6 +277,9 @@ type Order struct {
 	Promo             *Promo    `json:"promo,omitempty"`
 
 	MarketingOptIn bool `json:"marketingOptIn,omitempty"`
+	// MarketingText é a versão do texto da caixa (internal/consent). Fica no pedido
+	// para o aceite não se perder se o registro dele falhar.
+	MarketingText string `json:"marketingText,omitempty"`
 
 	// Ads é o navegador e os cookies do Meta de quem fez o pedido, para a compra
 	// chegar ao Meta pelo servidor (Conversions API) e casar com o Pixel.

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"opdeals/internal/consent"
 	"opdeals/internal/orders"
@@ -15,18 +16,50 @@ func (s *Server) consentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/postsale/agent/consents/leave", s.agentOnly(s.handleConsentLeave(consent.SourceChat)))
 }
 
-// recordOptIn guarda o aceite da caixa do checkout. Nunca atrapalha a compra: se não
-// der para gravar, o log diz o pedido (sem telefone) e o pedido segue.
-func (s *Server) recordOptIn(o orders.Order, version string) {
+// optInSlow é quando uma gravação de aceite que não terminou vira linha no log.
+var optInSlow = 5 * time.Second
+
+// marketingText é a versão do texto que o pedido guarda. Quem manda o aceite sem
+// versão viu o texto antigo; versão que não existe fica vazia e o log avisa.
+func marketingText(optIn bool, version string) string {
+	if !optIn {
+		return ""
+	}
+	if version == "" {
+		return consent.VersionBeforeTag
+	}
+	if _, ok := consent.Texts[version]; !ok {
+		return ""
+	}
+	return version
+}
+
+// recordOptInLater guarda o aceite da caixa do checkout sem segurar a resposta da
+// compra: grava por fora, com a hora do pedido. Falha, demora ou panic vira linha no
+// log com o número do pedido (sem telefone); o pedido guarda a escolha e o texto.
+func (s *Server) recordOptInLater(o orders.Order) {
 	if s.Consents == nil || !o.MarketingOptIn {
 		return
 	}
-	if version == "" {
-		version = consent.VersionBeforeTag
+	store, at, logf := s.Consents, s.psNow(), s.logCheckout
+	if s.logOptIn != nil {
+		logf = s.logOptIn
 	}
-	if err := s.Consents.Accept(o.Buyer.Phone, consent.SourceCheckout, version, o.Number, s.psNow()); err != nil {
-		s.logCheckout("aceite de novidades do pedido #%d não foi gravado: %v", o.Number, err)
-	}
+	slow := time.AfterFunc(optInSlow, func() {
+		logf("aceite de novidades do pedido #%d ainda não foi gravado depois de %v", o.Number, optInSlow)
+	})
+	go func() {
+		defer slow.Stop()
+		// Um panic numa goroutine derruba o servidor inteiro.
+		defer func() {
+			if r := recover(); r != nil {
+				logf("aceite de novidades do pedido #%d não foi gravado: panic", o.Number)
+			}
+		}()
+		if err := store.Accept(o.Buyer.Phone, consent.SourceCheckout, o.MarketingText, o.Number, at); err != nil {
+			logf("aceite de novidades do pedido #%d não foi gravado: %v", o.Number, err)
+		}
+	}()
 }
 
 type consentSummary struct {

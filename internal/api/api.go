@@ -87,6 +87,9 @@ type Server struct {
 	refusedMu     sync.Mutex
 	refusedMinute time.Time
 	refusedCount  int
+
+	// logOptIn troca o destino do log do aceite nos testes (consent.go).
+	logOptIn func(format string, args ...any)
 }
 
 // New builds the API server. readOnly gates every scrape-triggering endpoint

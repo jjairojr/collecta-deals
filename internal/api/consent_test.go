@@ -2,11 +2,14 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"opdeals/internal/consent"
 )
@@ -33,6 +36,91 @@ func (f *checkoutFixture) consentSummary(t *testing.T) consentSummary {
 	return out
 }
 
+// waitSummary espera a gravação feita por fora da resposta.
+func (f *checkoutFixture) waitSummary(t *testing.T, ok func(consentSummary) bool) consentSummary {
+	t.Helper()
+	sum := f.consentSummary(t)
+	for deadline := time.Now().Add(2 * time.Second); !ok(sum) && time.Now().Before(deadline); sum = f.consentSummary(t) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	return sum
+}
+
+func (f *checkoutFixture) optInLog() chan string {
+	lines := make(chan string, 4)
+	f.s.logOptIn = func(format string, args ...any) { lines <- fmt.Sprintf(format, args...) }
+	return lines
+}
+
+func nextLine(t *testing.T, lines chan string) string {
+	t.Helper()
+	select {
+	case l := <-lines:
+		return l
+	case <-time.After(2 * time.Second):
+		t.Fatal("nada no log")
+		return ""
+	}
+}
+
+// Disco lento: o arquivo é um FIFO, e a leitura fica parada até alguém escrever. A
+// compra responde do mesmo jeito, e o aceite entra quando o disco volta, com a hora do
+// pedido e sem passar por cima de uma saída mais nova.
+func TestSlowDiskDoesNotHoldThePurchase(t *testing.T) {
+	f, path := consentServer(t)
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
+		t.Skip(err)
+	}
+	old := optInSlow
+	optInSlow = 50 * time.Millisecond
+	t.Cleanup(func() { optInSlow = old })
+	lines := f.optInLog()
+	body := validOrderBody(1, 25000)
+	body["marketingOptIn"], body["marketingText"] = true, "checkout-2"
+	start := time.Now()
+	rec := f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders())
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "https://mp.test/") || time.Since(start) > time.Second {
+		t.Fatalf("a compra esperou o aceite: %v %d %s", time.Since(start), rec.Code, rec.Body)
+	}
+	o := createdOrder(t, f, rec.Body.Bytes())
+	if !o.MarketingOptIn || o.MarketingText != "checkout-2" {
+		t.Fatalf("a escolha e o texto ficam no pedido: %+v %q", o.MarketingOptIn, o.MarketingText)
+	}
+	if got := nextLine(t, lines); !strings.Contains(got, "pedido #1 ainda não foi gravado") {
+		t.Fatalf("a demora não fica em silêncio: %q", got)
+	}
+	if err := os.WriteFile(path, []byte("[]"), 0o600); err != nil { // o disco volta
+		t.Fatal(err)
+	}
+	if sum := f.waitSummary(t, func(x consentSummary) bool { return x.Active == 1 }); sum.Active != 1 || sum.ByText["checkout-2"] != 1 {
+		t.Fatalf("o aceite não se perde: %+v", sum)
+	}
+}
+
+func TestOptInFailureIsInTheLogWithTheOrder(t *testing.T) {
+	for name, setup := range map[string]func(*checkoutFixture, string, map[string]interface{}){
+		"arquivo quebrado": func(_ *checkoutFixture, path string, _ map[string]interface{}) {
+			_ = os.WriteFile(path, []byte("{"), 0o600)
+		},
+		"versão inventada": func(_ *checkoutFixture, _ string, b map[string]interface{}) { b["marketingText"] = "outra" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, path := consentServer(t)
+			body := validOrderBody(1, 25000)
+			body["marketingOptIn"], body["marketingText"] = true, "checkout-2"
+			setup(f, path, body)
+			lines := f.optInLog()
+			if rec := f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders()); rec.Code != http.StatusOK {
+				t.Fatalf("a compra segue: %d %s", rec.Code, rec.Body)
+			}
+			log := nextLine(t, lines)
+			if !strings.Contains(log, "aceite de novidades do pedido #1 não foi gravado") || strings.Contains(log, "98888") || strings.Contains(log, "@") {
+				t.Fatalf("log com o pedido e sem dado de cliente: %q", log)
+			}
+		})
+	}
+}
+
 func TestCheckoutOptIn(t *testing.T) {
 	cases := map[string]struct {
 		change func(map[string]interface{})
@@ -52,11 +140,11 @@ func TestCheckoutOptIn(t *testing.T) {
 			if rec := f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders()); rec.Code != http.StatusOK {
 				t.Fatalf("a compra segue: %d %s", rec.Code, rec.Body)
 			}
-			sum := f.consentSummary(t)
 			want := 0
 			if c.text != "" {
 				want = 1
 			}
+			sum := f.waitSummary(t, func(x consentSummary) bool { return x.Active == want })
 			if sum.Active != want || sum.ByText[c.text] != want {
 				t.Fatalf("aceites = %+v, quero %d", sum, want)
 			}
@@ -94,7 +182,7 @@ func TestLeaveAndEarlierCount(t *testing.T) {
 	if rec := f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders()); rec.Code != http.StatusOK {
 		t.Fatal(rec.Body)
 	}
-	if sum := f.consentSummary(t); sum.Earlier != 1 || sum.Active != 0 {
+	if sum := f.waitSummary(t, func(x consentSummary) bool { return x.Earlier == 1 }); sum.Earlier != 1 || sum.Active != 0 {
 		t.Fatalf("caixa marcada sem registro conta como anterior e fica fora: %+v", sum)
 	}
 	phone, _ := body["buyer"].(map[string]string)
