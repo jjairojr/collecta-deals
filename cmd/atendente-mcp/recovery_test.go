@@ -16,6 +16,10 @@ type fakeRecovery struct {
 	html bool
 	sent []string
 	auth []string
+
+	reminder string // JSON de um item de lembrete, ou vazio
+	check    string // resposta da conferência
+	checked  []string
 }
 
 const recoveryMsg = "Oi, Ana! Aqui é da Collecta. Vi que o pagamento do pedido #77 não foi concluído. Se ainda quiser, os itens estão aqui: https://www.collectatcg.com.br/pedido/o77. Qualquer dúvida, me chama por aqui."
@@ -36,7 +40,16 @@ func (f *fakeRecovery) handler(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/api/postsale/agent/recovery/orders":
 		_, _ = io.WriteString(w, `{"ligado":true,"pedidos":[
 			{"id":"o77","numero":77,"primeiroNome":"Ana","telefone":"5562988887777","motivo":"pix_expirado","mensagem":"`+recoveryMsg+`"},
-			{"id":"o78","numero":78,"primeiroNome":"Bia","telefone":"5511999998888","motivo":"pagamento_recusado","mensagem":"Oi, Bia!"}]}`)
+			{"id":"o78","numero":78,"primeiroNome":"Bia","telefone":"5511999998888","motivo":"pagamento_recusado","mensagem":"Oi, Bia!"}`+f.reminder+`]}`)
+	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/check"):
+		f.mu.Lock()
+		f.checked = append(f.checked, r.URL.Path)
+		f.mu.Unlock()
+		if f.check == "" {
+			http.Error(w, "fora do ar", http.StatusInternalServerError)
+			return
+		}
+		_, _ = io.WriteString(w, f.check)
 	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/sent"):
 		f.mu.Lock()
 		f.sent = append(f.sent, r.URL.Path)
@@ -107,5 +120,82 @@ func TestRecoveryDraftAndTestModes(t *testing.T) {
 	out, _ = callWith[struct{}, recoveryListOut](t, test, "recuperar_pedidos", struct{}{})
 	if len(out.Pedidos) != 1 || !test.app.cfg.TestPhones[whatsapp.PhoneKey(out.Pedidos[0].Telefone)] {
 		t.Fatalf("modo teste só manda para telefone de teste: %+v", out.Pedidos)
+	}
+}
+
+const (
+	reminderItem = `,{"id":"o79","numero":79,"primeiroNome":"Caio","telefone":"5562977776666","motivo":"pix_pendente","conferir":true,"mensagem":""}`
+	reminderMsg  = "Oi, Caio! Vi que seu pedido #79 no site ainda tá esperando o Pix. Dá pra finalizar por aqui: https://www.collectatcg.com.br/pedido/o79"
+)
+
+func (f *fixture) historyOf(t *testing.T, phone string) []historyEntry {
+	t.Helper()
+	out, _ := callTool[historyOutput](t, f, "historico_bot", map[string]string{"telefone": phone})
+	return out.Mensagens
+}
+
+func TestReminderCheckedThenSent(t *testing.T) {
+	api := &fakeRecovery{reminder: reminderItem, check: `{"enviar":true,"mensagem":"` + reminderMsg + `"}`}
+	f := newFixtureWith(t, modeLive, testToken, api.handler)
+
+	early, _ := callWith[recoveryIDInput, recoveryCheckOut](t, f, "recuperar_conferir", recoveryIDInput{ID: "o79"})
+	if early.Enviar || len(api.checked) != 0 {
+		t.Fatalf("pedido fora da lista não é conferido: %+v %v", early, api.checked)
+	}
+	list, _ := callWith[struct{}, recoveryListOut](t, f, "recuperar_pedidos", struct{}{})
+	if len(list.Pedidos) != 3 || !list.Pedidos[2].Conferir || list.Pedidos[2].Mensagem != "" || list.Pedidos[2].Motivo != "pix_pendente" ||
+		!strings.Contains(list.Regras, "`recuperar_conferir`") {
+		t.Fatalf("lista = %+v", list)
+	}
+	if got := f.historyOf(t, "5562977776666"); len(got) != 0 {
+		t.Fatalf("só listar não registra: %+v", got)
+	}
+	for range 2 { // a segunda é a rodada seguinte, para confirmar a entrega
+		out, errText := callWith[recoveryIDInput, recoveryCheckOut](t, f, "recuperar_conferir", recoveryIDInput{ID: "o79"})
+		if errText != "" || !out.Enviar || out.Mensagem != reminderMsg {
+			t.Fatalf("liberado: %+v %q", out, errText)
+		}
+		f.now = f.now.Add(historyDedup * 2)
+	}
+	if api.checked[0] != "/api/postsale/agent/recovery/orders/o79/check" {
+		t.Fatalf("rota = %v", api.checked)
+	}
+	if _, errText := callWith[recoveryIDInput, okOutput](t, f, "recuperar_enviado", recoveryIDInput{ID: "o79"}); errText != "" {
+		t.Fatal(errText)
+	}
+	if got := f.historyOf(t, "5562977776666"); len(got) != 1 || got[0].Texto != reminderMsg {
+		t.Fatalf("uma linha no histórico: %+v", got)
+	}
+}
+
+func TestReminderNotSentUnlessReleased(t *testing.T) {
+	for name, answer := range map[string]string{
+		"pago":                `{"enviar":false,"motivo":"o Mercado Pago já tem um pagamento deste pedido: não envie","mensagem":"` + reminderMsg + `"}`,
+		"servidor com erro":   "",
+		"página do site":      "<!doctype html>",
+		"liberado sem texto":  `{"enviar":true}`,
+		"resposta sem enviar": `{}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			api := &fakeRecovery{reminder: reminderItem, check: answer}
+			f := newFixtureWith(t, modeLive, testToken, api.handler)
+			callWith[struct{}, recoveryListOut](t, f, "recuperar_pedidos", struct{}{})
+			out, errText := callWith[recoveryIDInput, recoveryCheckOut](t, f, "recuperar_conferir", recoveryIDInput{ID: "o79"})
+			if errText != "" || out.Enviar || out.Mensagem != "" || len(f.historyOf(t, "5562977776666")) != 0 {
+				t.Fatalf("não pode liberar: %+v %q", out, errText)
+			}
+		})
+	}
+}
+
+func TestReminderDraftAndTestModes(t *testing.T) {
+	for _, mode := range []string{modeDraft, modeTest} {
+		api := &fakeRecovery{reminder: reminderItem, check: `{"enviar":true,"mensagem":"x"}`}
+		f := newFixtureWith(t, mode, testToken, api.handler)
+		callWith[struct{}, recoveryListOut](t, f, "recuperar_pedidos", struct{}{})
+		out, _ := callWith[recoveryIDInput, recoveryCheckOut](t, f, "recuperar_conferir", recoveryIDInput{ID: "o79"})
+		if out.Enviar || len(api.checked) != 0 {
+			t.Fatalf("modo %s: telefone que não é de teste não é liberado nem marcado: %+v", mode, out)
+		}
 	}
 }

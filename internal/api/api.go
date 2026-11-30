@@ -251,6 +251,7 @@ func (s *Server) Handler() http.Handler {
 		// (Authorization: Bearer POSTSALE_AGENT_TOKEN); ele não tem o token de admin.
 		mux.HandleFunc("GET /api/postsale/agent/recovery/orders", s.agentOnly(s.handleRecoveryList))
 		mux.HandleFunc("POST /api/postsale/agent/recovery/orders/{id}/sent", s.agentOnly(s.handleRecoverySent))
+		mux.HandleFunc("POST /api/postsale/agent/recovery/orders/{id}/check", s.agentOnly(s.handleRecoveryCheck))
 	}
 	if s.Consents != nil && s.Checkout.Orders != nil {
 		s.consentRoutes(mux)
