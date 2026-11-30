@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"opdeals/internal/chatwoot"
+	"opdeals/internal/conversations"
+	"opdeals/internal/whatsapp"
 )
 
 // Recebimento dos avisos do Chatwoot (pedido do Jairo de 30/11/2026). Desligado: sem
@@ -21,6 +23,9 @@ func (s *Server) chatwootRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/postsale/agent/chatwoot/conversas", s.agentPeek(s.handleChatwootList))
 	mux.HandleFunc("GET /api/postsale/agent/chatwoot/conversas/{id}", s.agentPeek(s.handleChatwootRead))
 	mux.HandleFunc("POST /api/postsale/agent/chatwoot/conversas/{id}/nota", s.agentPeek(s.handleChatwootNote))
+	mux.HandleFunc("POST /api/postsale/agent/chatwoot/conversas/{id}/resposta", s.agentPeek(s.handleChatwootReply))
+	mux.HandleFunc("POST /api/postsale/agent/chatwoot/conversas/{id}/humano", s.agentPeek(s.handleChatwootHuman))
+	mux.HandleFunc("POST /api/postsale/agent/chatwoot/canal", s.agentPeek(s.handleChatwootChannel))
 }
 
 func (s *Server) handleChatwootWebhook(w http.ResponseWriter, r *http.Request) {
@@ -211,4 +216,73 @@ func (s *Server) handleChatwootNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleChatwootReply(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Text     string `json:"texto"`
+		LastSeen int64  `json:"ultima_mensagem"`
+	}
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		agentError(w, http.StatusBadRequest, "corpo inválido")
+		return
+	}
+	if s.ChatwootSent == nil {
+		chatwootFail(w, chatwoot.ErrOff)
+		return
+	}
+	s.chatwootSetup.Do(func() {
+		s.chatwootSender.Ledger, s.chatwootSender.Busy = s.ChatwootSent, s.postSaleHas
+	})
+	out, err := s.chatwootSender.Send(r.Context(), s.chatwootClient(), chatwoot.ChannelFrom(os.Getenv), os.Getenv(chatwoot.EnvMode),
+		chatwoot.SendInput{Conversation: chatwootID(r), LastSeen: in.LastSeen, Text: in.Text}, s.psNow())
+	if err != nil {
+		chatwootFail(w, err)
+		return
+	}
+	writeJSON(w, out)
+}
+
+// postSaleHas diz se o pós-venda, que segue no WhatsApp Web, está com este telefone:
+// mensagem na fila, esperando resposta ou com uma pessoa, na janela dele.
+func (s *Server) postSaleHas(key string, now time.Time) (bool, error) {
+	if s.PostSale.Conversations == nil {
+		return false, errors.New("pós-venda desligado")
+	}
+	all, err := s.PostSale.Conversations.List()
+	if err != nil {
+		return false, err
+	}
+	for _, c := range all {
+		switch c.State {
+		case conversations.StateQueued, conversations.StateWait, conversations.StateActive, conversations.StateHuman:
+			if whatsapp.PhoneKey(c.Phone) == key && (c.WindowEndsAt.IsZero() || now.Before(c.WindowEndsAt)) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+func (s *Server) handleChatwootHuman(w http.ResponseWriter, r *http.Request) {
+	if err := s.chatwootClient().Human(r.Context(), chatwootID(r)); err != nil {
+		chatwootFail(w, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// handleChatwootChannel diz ao WhatsApp Web se ele pode responder este telefone. O
+// telefone vem no corpo, para não aparecer em log de endereço.
+func (s *Server) handleChatwootChannel(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Phone string `json:"telefone"`
+	}
+	if json.NewDecoder(r.Body).Decode(&in) != nil {
+		agentError(w, http.StatusBadRequest, "corpo inválido")
+		return
+	}
+	channel := chatwoot.ChannelFrom(os.Getenv).For(whatsapp.PhoneKey(in.Phone), chatwoot.ConfigFrom(os.Getenv))
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, map[string]chatwoot.Channel{"canal": channel})
 }

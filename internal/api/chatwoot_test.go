@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 
 	"opdeals/internal/chatwoot"
 	"opdeals/internal/chatwootfake"
+	"opdeals/internal/conversations"
 )
 
 const cwSecret = "segredo-teste"
@@ -206,5 +208,87 @@ func TestChatwootReadAndNote(t *testing.T) {
 	}
 	if code := f.cwDo(t, http.MethodGet, "/conversas/7", nil, nil); code != http.StatusNotFound {
 		t.Fatal(code)
+	}
+}
+
+func TestChatwootReplyHumanAndChannel(t *testing.T) {
+	f, now := checkoutServer(t), recoveryClock
+	fake := f.cwOn(t, &now)
+	last := fake.AddMessage(7, 0, "oi", now.Add(-time.Minute).Unix())
+	body := map[string]any{"texto": "oi, tudo bem?", "ultima_mensagem": last}
+	var out chatwoot.Outcome
+	if code := f.cwDo(t, http.MethodPost, "/conversas/7/resposta", body, nil); code != http.StatusNotFound {
+		t.Fatal("sem registro não responde:", code)
+	}
+	f.s.ChatwootSent = chatwoot.NewLedger(filepath.Join(t.TempDir(), "e.json"))
+	f.s.PostSale.Conversations = conversations.NewStore(filepath.Join(t.TempDir(), "c.json"))
+	for _, env := range [][2]string{{"", ""}, {"", "teste"}, {"web", "teste"}, {"teste", ""}, {"teste", "ao_vivo"}, {"outro", "teste"}} {
+		t.Setenv(chatwoot.EnvChannel, env[0])
+		t.Setenv(chatwoot.EnvMode, env[1])
+		if code := f.cwDo(t, http.MethodPost, "/conversas/7/resposta", body, &out); code != http.StatusOK || out.Sent || out.Reason == "" {
+			t.Errorf("%v: %d %+v", env, code, out)
+		}
+	}
+	if len(fake.Writes()) != 0 {
+		t.Fatal("nada saiu")
+	}
+	t.Setenv(chatwoot.EnvChannel, "teste")
+	t.Setenv(chatwoot.EnvMode, "teste")
+	for _, p := range []string{"/resposta", "/humano"} {
+		if code := f.cwDo(t, http.MethodPost, "/conversas/8"+p, body, nil); code != http.StatusNotFound {
+			t.Errorf("8%s = %d", p, code)
+		}
+		if rec := f.do(t, http.MethodPost, "/api/postsale/agent/chatwoot/conversas/7"+p, body, nil); rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s sem token = %d", p, rec.Code)
+		}
+	}
+
+	conv, _, err := f.s.PostSale.Conversations.Create(func([]conversations.Conversation) (conversations.Conversation, bool) {
+		return conversations.Conversation{Phone: "(62) 98888-7777", State: conversations.StateWait, WindowEndsAt: now.Add(time.Hour)}, true
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.cwDo(t, http.MethodPost, "/conversas/7/resposta", body, &out); out.Sent || !strings.Contains(out.Reason, "pós-venda") {
+		t.Fatalf("%+v", out)
+	}
+	for state, want := range map[conversations.State]bool{conversations.StateQueued: true, conversations.StateActive: true, conversations.StateHuman: true,
+		conversations.StateWait: true, conversations.StateClosed: false, conversations.StateCompose: false} {
+		if _, err := f.s.PostSale.Conversations.Transact(conv.ID, func(c *conversations.Conversation) error { c.State = state; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := f.s.postSaleHas("6288887777", now); err != nil || got != want {
+			t.Errorf("%s = %v %v", state, got, err)
+		}
+		if got, _ := f.s.postSaleHas("6288887777", now.Add(2*time.Hour)); got {
+			t.Errorf("%s depois da janela", state)
+		}
+		if got, _ := f.s.postSaleHas("6288880000", now); got {
+			t.Errorf("%s outro telefone", state)
+		}
+	}
+	_, _ = f.s.PostSale.Conversations.Transact(conv.ID, func(c *conversations.Conversation) error { c.State = conversations.StateClosed; return nil })
+	if f.cwDo(t, http.MethodPost, "/conversas/7/resposta", body, &out); !out.Sent || len(fake.Writes()) != 1 {
+		t.Fatalf("%+v", out)
+	}
+	if code := f.cwDo(t, http.MethodPost, "/conversas/7/humano", nil, nil); code != http.StatusOK || len(fake.Writes()) != 2 {
+		t.Fatal(code)
+	}
+
+	for _, c := range [][3]string{{"", "62 98888-7777", "web"}, {"teste", "+55 62 98888-7777", "chatwoot"}, {"teste", "62 99999-0002", "web"},
+		{"teste", "ig:ana", "web"}, {"chatwoot", "62 99999-0002", "chatwoot"}, {"x", "62 98888-7777", "nenhum"}} {
+		t.Setenv(chatwoot.EnvChannel, c[0])
+		var got map[string]string
+		if code := f.cwDo(t, http.MethodPost, "/canal", map[string]string{"telefone": c[1]}, &got); code != http.StatusOK || got["canal"] != c[2] {
+			t.Errorf("%v = %v", c, got)
+		}
+	}
+}
+
+func TestChatwootReplyNeedsPostSale(t *testing.T) {
+	f := checkoutServer(t)
+	f.s.PostSale.Conversations = nil
+	if busy, err := f.s.postSaleHas("6288887777", recoveryClock); err == nil || busy {
+		t.Fatal("sem pós-venda para conferir, não responde")
 	}
 }
