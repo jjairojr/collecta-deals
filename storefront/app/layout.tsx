@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Baloo_2, DM_Sans, Press_Start_2P } from "next/font/google";
+import localFont from "next/font/local";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import "./globals.css";
 import { AccountProvider } from "@/lib/account";
@@ -22,18 +22,28 @@ import GAFlush from "@/components/chrome/GAFlush";
 import MetaPixel from "@/components/chrome/MetaPixel";
 import JsonLd from "@/components/seo/JsonLd";
 
-const baloo = Baloo_2({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+// The font files live in the repository (app/fonts, Google Fonts latin subset, OFL).
+// Downloading them in the build fails now and then: Google sometimes answers with an
+// address without the file extension, which next/font/google cannot read.
+// Baloo 2 and DM Sans are variable files: one file serves the listed weights.
+const baloo = localFont({
+  src: [
+    { path: "./fonts/baloo-2-latin.woff2", weight: "600" },
+    { path: "./fonts/baloo-2-latin.woff2", weight: "700" },
+    { path: "./fonts/baloo-2-latin.woff2", weight: "800" },
+  ],
   variable: "--font-baloo",
 });
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
+const dmSans = localFont({
+  src: [
+    { path: "./fonts/dm-sans-latin.woff2", weight: "400" },
+    { path: "./fonts/dm-sans-latin.woff2", weight: "500" },
+    { path: "./fonts/dm-sans-latin.woff2", weight: "700" },
+  ],
   variable: "--font-dm-sans",
 });
-const pressStart = Press_Start_2P({
-  subsets: ["latin"],
+const pressStart = localFont({
+  src: "./fonts/press-start-2p-latin.woff2",
   weight: "400",
   variable: "--font-press-start",
 });
