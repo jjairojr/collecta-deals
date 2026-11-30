@@ -108,7 +108,7 @@ func (a *app) tiktokFromInstagram(ctx context.Context, in requestInput) (request
 	if err != nil {
 		return requestOutput{}, err
 	}
-	if err := a.takeTikTokSlot(ticket, post.Format, when); err != nil {
+	if err := a.takeTikTokSlot(ctx, ticket, post.Format, when); err != nil {
 		return requestOutput{}, err
 	}
 	note := fmt.Sprintf("mesma peça do Instagram %s, aprovada pelo Jairo no chat", code)

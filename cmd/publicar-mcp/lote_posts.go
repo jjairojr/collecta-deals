@@ -60,6 +60,8 @@ type postLote struct {
 	SavedAt   time.Time `json:"gravado_em"`
 	StoppedAt time.Time `json:"parado_em,omitzero"`
 	StopWhy   string    `json:"parado_por,omitempty"`
+	// Continuous é a semana de um lote contínuo; nunca vai para o arquivo semanal.
+	Continuous bool `json:"-"`
 }
 
 func (l postLote) start() time.Time {
@@ -144,27 +146,13 @@ func parsePostLote(text string, now time.Time) (postLote, error) {
 	if n < 1 || n > postLoteMax {
 		return postLote{}, fmt.Errorf("o teto do lote vai de 1 a %d posts", postLoteMax)
 	}
-	f := postLoteFormats.FindStringSubmatch(text)
-	c := postLoteChans.FindStringSubmatch(text)
+	formats, channels, err := postLoteLists(text)
+	if err != nil {
+		return postLote{}, err
+	}
 	u := postLoteUntil.FindStringSubmatch(text)
-	switch {
-	case f == nil:
-		return postLote{}, errors.New(`falta "Formatos: ..." na frase`)
-	case c == nil:
-		return postLote{}, errors.New(`falta "Canais: ..." na frase`)
-	case u == nil:
+	if u == nil {
 		return postLote{}, errors.New(`falta "Prazo: até DD/MM às HHh" na frase`)
-	}
-	formats, err := wordsIn(f[1], map[string]string{"post": "post", "posts": "post", "carrossel": "carrossel", "carrosséis": "carrossel", "carrosseis": "carrossel", "reels": "reels"})
-	if err != nil {
-		return postLote{}, fmt.Errorf("formatos: %v", err)
-	}
-	channels, err := wordsIn(c[1], map[string]string{"instagram": "instagram", "tiktok": "tiktok"})
-	if err != nil {
-		return postLote{}, fmt.Errorf("canais: %v", err)
-	}
-	if !hasCode(channels, "instagram") {
-		return postLote{}, errors.New("o lote precisa do Instagram: o TikTok só repete peça do Instagram")
 	}
 	day, ok := nearestDay(u[1], u[2], now)
 	if !ok {
@@ -187,6 +175,30 @@ func parsePostLote(text string, now time.Time) (postLote, error) {
 	}
 	return postLote{ID: from.Format("2006-01-02"), From: from.Format("2006-01-02"), To: to.Format("2006-01-02"), Until: until,
 		Max: n, Formats: formats, Channels: channels}, nil
+}
+
+// postLoteLists lê os formatos e os canais da frase, iguais nas duas formas do lote.
+func postLoteLists(text string) (formats, channels []string, err error) {
+	f := postLoteFormats.FindStringSubmatch(text)
+	c := postLoteChans.FindStringSubmatch(text)
+	switch {
+	case f == nil:
+		return nil, nil, errors.New(`falta "Formatos: ..." na frase`)
+	case c == nil:
+		return nil, nil, errors.New(`falta "Canais: ..." na frase`)
+	}
+	formats, err = wordsIn(f[1], map[string]string{"post": "post", "posts": "post", "carrossel": "carrossel", "carrosséis": "carrossel", "carrosseis": "carrossel", "reels": "reels"})
+	if err != nil {
+		return nil, nil, fmt.Errorf("formatos: %v", err)
+	}
+	channels, err = wordsIn(c[1], map[string]string{"instagram": "instagram", "tiktok": "tiktok"})
+	if err != nil {
+		return nil, nil, fmt.Errorf("canais: %v", err)
+	}
+	if !hasCode(channels, "instagram") {
+		return nil, nil, errors.New("o lote precisa do Instagram: o TikTok só repete peça do Instagram")
+	}
+	return formats, channels, nil
 }
 
 // withPostLoteLock serializa quem grava lote ou gasta vaga: são vários processos.
@@ -232,18 +244,34 @@ func (a *app) savePostLotes(all []postLote) error {
 	return os.Rename(tmp, filepath.Join(a.cfg.DataDir, postLoteFile))
 }
 
-// postLoteFor é o lote da semana em que o post vai ao ar.
-func (a *app) postLoteFor(when time.Time) (*postLote, error) {
+// postLoteFor é o lote que vale para o horário do post. A frase da semana manda na
+// semana dela; sem ela, vale o contínuo. Semana parada só volta pelo contínuo se a
+// frase contínua é mais nova que a parada. why diz por que o contínuo não vale.
+func (a *app) postLoteFor(ctx context.Context, when time.Time) (l *postLote, why string, err error) {
 	all, err := a.loadPostLotes()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	for i := range all {
 		if from := all[i].start(); !when.Before(from) && when.Before(from.AddDate(0, 0, 7)) {
-			return &all[i], nil
+			l = &all[i]
 		}
 	}
-	return nil, nil
+	if l != nil && l.StoppedAt.IsZero() {
+		return l, "", nil
+	}
+	c, err := a.loadContLote()
+	if err != nil || c == nil {
+		return l, "", err
+	}
+	if l != nil && c.MessageAt <= l.StoppedAt.UTC().Format("2006-01-02T15:04:05.000Z") {
+		return l, "", nil
+	}
+	if why, err := a.contRefusal(ctx, c, when); err != nil || why != "" {
+		return nil, why, err
+	}
+	w := c.week(when)
+	return &w, "", nil
 }
 
 // postLoteUsed conta as vagas gastas: post do Instagram e repetição no TikTok.
@@ -296,8 +324,9 @@ func (a *app) postLoteRefusal(l *postLote, channel, format string, when time.Tim
 // gravada antes de aprovar: falha no meio gasta vaga, nunca passa do teto.
 func (a *app) approveByPostLote(ctx context.Context, created publishq.Item, ticket *chatTicket) (ok bool, why string, err error) {
 	err = a.withPostLoteLock(func() error {
-		l, err := a.postLoteFor(created.PostAt)
+		l, refused, err := a.postLoteFor(ctx, created.PostAt)
 		if err != nil || l == nil {
+			why = refused
 			return err
 		}
 		if why, err = a.postLoteRefusal(l, created.Channel, created.Format, created.PostAt, 0); err != nil || why != "" {
@@ -329,14 +358,17 @@ func (a *app) approveByPostLote(ctx context.Context, created publishq.Item, tick
 
 // takeTikTokSlot gasta a vaga do TikTok de uma peça que o lote aprovou. Peça
 // aprovada uma a uma pelo Jairo segue como antes, sem lote.
-func (a *app) takeTikTokSlot(ticket *chatTicket, format string, when time.Time) error {
+func (a *app) takeTikTokSlot(ctx context.Context, ticket *chatTicket, format string, when time.Time) error {
 	if ticket.PostLote == "" {
 		return nil
 	}
 	return a.withPostLoteLock(func() error {
-		l, err := a.postLoteFor(when)
+		l, refused, err := a.postLoteFor(ctx, when)
 		if err != nil {
 			return err
+		}
+		if refused != "" {
+			return fmt.Errorf("a peça %s foi aprovada pelo lote e o TikTok dela não cabe: %s", ticket.Code, refused)
 		}
 		if l != nil && l.ID != ticket.PostLote {
 			l = nil
@@ -364,6 +396,7 @@ type postLoteInput struct {
 
 type postLoteOutput struct {
 	Semana   string   `json:"semana"`
+	Continuo bool     `json:"continuo,omitempty"`
 	Teto     int      `json:"teto"`
 	Usados   int      `json:"usados"`
 	Formatos []string `json:"formatos"`
@@ -377,7 +410,7 @@ type postLoteOutput struct {
 
 func (a *app) postLoteView(l postLote) (postLoteOutput, error) {
 	used, err := a.postLoteUsed(l.ID)
-	out := postLoteOutput{Semana: l.label(), Teto: l.Max, Usados: used, Formatos: l.Formats, Canais: l.Channels,
+	out := postLoteOutput{Semana: l.label(), Continuo: l.Continuous, Teto: l.Max, Usados: used, Formatos: l.Formats, Canais: l.Channels,
 		Prazo: l.Until.In(saoPaulo).Format("02/01/2006 15:04"), Frase: l.Phrase}
 	if !l.StoppedAt.IsZero() {
 		out.Parado = l.StoppedAt.In(saoPaulo).Format("02/01 15:04") + ": " + l.StopWhy
@@ -389,11 +422,11 @@ func (a *app) addPostLoteTools(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "aprovar_lote_posts",
 		Description: "Para o CEO Collecta. Grava os posts da semana que o Jairo aprovou de uma vez, conferindo a frase dele no chat do OpenBot (agente, rotina ou repasse não vale). A mensagem precisa começar com: " + postLoteShape +
-			" A semana vai de segunda a domingo e o teto conta Instagram e TikTok. Post que cabe na frase sai aprovado sem código, com pelo menos 1 hora de antecedência; o resto continua com código. Não vale para anúncio nem story.",
+			" Ou, para valer até ele mandar parar, com teto por semana: " + contLoteShape + " A semana vai de segunda a domingo e o teto conta Instagram e TikTok. Post que cabe na frase sai aprovado sem código, com pelo menos 1 hora de antecedência; o resto continua com código. Não vale para anúncio nem story.",
 	}, a.toolPostLote)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "parar_lote_posts",
-		Description: "Para o CEO Collecta. Encerra o lote de posts da semana: nada novo sai sem código. Não mexe no que já foi aprovado (use rejeitar_post_do_lote). Só volta com uma frase nova do Jairo.",
+		Description: "Para o CEO Collecta. Encerra o lote de posts da semana e o contínuo: nada novo sai sem código. Não mexe no que já foi aprovado (use rejeitar_post_do_lote). Só volta com uma frase nova do Jairo.",
 	}, a.toolStopPostLote)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "rejeitar_post_do_lote",
@@ -413,17 +446,27 @@ func (a *app) toolPostLote(ctx context.Context, _ *mcp.CallToolRequest, in postL
 	var pick *chatMsg
 	for i := range msgs {
 		m := msgs[i]
-		if m.human() && postLoteHead.MatchString(m.Text) && (in.MensagemID == "" || m.ID == in.MensagemID) && (pick == nil || m.At >= pick.At) {
+		if m.human() && (postLoteHead.MatchString(m.Text) || contLoteHead.MatchString(m.Text)) && (in.MensagemID == "" || m.ID == in.MensagemID) && (pick == nil || m.At >= pick.At) {
 			pick = &msgs[i]
 		}
 	}
 	if pick == nil {
-		return nil, postLoteOutput{}, errors.New("não achei frase de lote de posts escrita pelo Jairo no chat do CEO nas últimas 72 horas. Formato: " + postLoteShape)
+		return nil, postLoteOutput{}, errors.New("não achei frase de lote de posts escrita pelo Jairo no chat do CEO nas últimas 72 horas. Formato: " + postLoteShape + " ou " + contLoteShape)
 	}
 	for _, m := range msgs {
-		if m.human() && m.At > pick.At && (postLoteHead.MatchString(m.Text) || (postLoteTalk.MatchString(m.Text) && negativeWords.MatchString(m.Text))) {
+		if m.human() && m.At > pick.At && (postLoteHead.MatchString(m.Text) || contLoteHead.MatchString(m.Text) || (postLoteTalk.MatchString(m.Text) && negativeWords.MatchString(m.Text))) {
 			return nil, postLoteOutput{}, fmt.Errorf("depois dessa frase o Jairo escreveu outra sobre o lote, e vale a última. Frase: %q", m.Text)
 		}
+	}
+	if contLoteHead.MatchString(pick.Text) {
+		var newer []chatMsg
+		for _, m := range msgs {
+			if m.At > pick.At {
+				newer = append(newer, m)
+			}
+		}
+		out, err := a.recordCont(ctx, *pick, newer, in.SoConferir)
+		return nil, out, err
 	}
 	l, err := parsePostLote(pick.Text, a.now())
 	if err != nil {
@@ -487,10 +530,26 @@ func (a *app) toolStopPostLote(_ context.Context, _ *mcp.CallToolRequest, in sto
 				stopped = append(stopped, all[i].label())
 			}
 		}
+		c, err := a.loadContLote()
+		if err != nil {
+			return err
+		}
+		if len(stopped) > 0 {
+			if err := a.savePostLotes(all); err != nil {
+				return err
+			}
+		}
+		if c != nil && c.StoppedAt.IsZero() {
+			c.StoppedAt, c.StopWhy = a.now(), why
+			if err := a.saveContLote(*c); err != nil {
+				return err
+			}
+			stopped = append(stopped, "contínuo")
+		}
 		if len(stopped) == 0 {
 			return errors.New("não há lote de posts valendo")
 		}
-		return a.savePostLotes(all)
+		return nil
 	})
 	if err != nil {
 		return nil, okOutput{}, err
@@ -570,6 +629,20 @@ func (a *app) fillPostLotes(out *waitingOutput) error {
 		v.Gravado = true
 		out.LotePosts = append(out.LotePosts, v)
 		live[l.ID] = true
+	}
+	c, err := a.loadContLote()
+	if err != nil {
+		return err
+	}
+	if c != nil {
+		w := c.week(a.now())
+		v, err := a.postLoteView(w)
+		if err != nil {
+			return err
+		}
+		v.Gravado = true
+		out.LotePosts = append(out.LotePosts, v)
+		live[w.ID], live[c.week(a.now().Add(contHorizon)).ID] = true, true
 	}
 	tickets, err := a.loadTickets()
 	if err != nil {
