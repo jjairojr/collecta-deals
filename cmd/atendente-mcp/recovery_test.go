@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -197,5 +200,67 @@ func TestReminderDraftAndTestModes(t *testing.T) {
 		if out.Enviar || len(api.checked) != 0 {
 			t.Fatalf("modo %s: telefone que não é de teste não é liberado nem marcado: %+v", mode, out)
 		}
+	}
+}
+
+const threeLines = "Oi, Caio! Vi que seu pedido #79 no site ainda tá esperando o Pix. Dá pra finalizar por aqui:\nhttps://www.collectatcg.com.br/pedido/o79\nQualquer dúvida me chama 🩷"
+
+// Mensagem de três linhas: chega inteira, entra uma vez no histórico e a rodada seguinte
+// não registra de novo por diferença de quebra de linha.
+func TestReminderWithThreeLines(t *testing.T) {
+	body, _ := json.Marshal(recoveryCheckOut{Enviar: true, Mensagem: threeLines})
+	api := &fakeRecovery{reminder: reminderItem, check: string(body)}
+	f := newFixtureWith(t, modeLive, testToken, api.handler)
+	check := func() recoveryCheckOut {
+		callWith[struct{}, recoveryListOut](t, f, "recuperar_pedidos", struct{}{})
+		out, errText := callWith[recoveryIDInput, recoveryCheckOut](t, f, "recuperar_conferir", recoveryIDInput{ID: "o79"})
+		if errText != "" {
+			t.Fatal(errText)
+		}
+		return out
+	}
+	if out := check(); out.Mensagem != threeLines || strings.Count(out.Mensagem, "\n") != 2 {
+		t.Fatalf("as três linhas chegam iguais: %q", out.Mensagem)
+	}
+	for _, other := range []string{strings.ReplaceAll(threeLines, "\n", " "), strings.ReplaceAll(threeLines, "\n", "\r\n"), strings.ReplaceAll(threeLines, "\n", "\n\n")} {
+		b, _ := json.Marshal(recoveryCheckOut{Enviar: true, Mensagem: other})
+		api.check = string(b)
+		f.now = f.now.Add(historyDedup * 2)
+		check()
+	}
+	if got := f.historyOf(t, "5562977776666"); len(got) != 1 || got[0].Texto != threeLines {
+		t.Fatalf("a mesma mensagem, uma vez só: %+v", got)
+	}
+	api.check = `{"enviar":true,"mensagem":"outro texto"}`
+	check()
+	if got := f.historyOf(t, "5562977776666"); len(got) != 2 {
+		t.Fatalf("texto diferente é outra mensagem: %+v", got)
+	}
+	for _, want := range []string{"Shift+Enter em cada quebra de linha", "sozinho na linha", "quebra de linha ou espaço é a mesma mensagem"} {
+		if !strings.Contains(rules[rulesRecovery], want) {
+			t.Errorf("regra sem %q", want)
+		}
+	}
+}
+
+func TestRecoveryFailureKeepsWhyAndOldMarks(t *testing.T) {
+	api := &fakeRecovery{}
+	f := newFixtureWith(t, modeLive, testToken, api.handler)
+	if err := os.MkdirAll(filepath.Dir(f.app.recoverySkipPath()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.app.recoverySkipPath(), []byte(`{"o77":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, errText := callWith[recoveryFailedInput, okOutput](t, f, "recuperar_falhou", recoveryFailedInput{ID: "o78", Erro: "O número +55 (11) 99999-8888 não está no WhatsApp"}); errText != "" {
+		t.Fatal(errText)
+	}
+	out, _ := callWith[struct{}, recoveryListOut](t, f, "recuperar_pedidos", struct{}{})
+	if len(out.Pedidos) != 0 {
+		t.Fatalf("marca antiga e nova valem: %+v", out.Pedidos)
+	}
+	raw, _ := os.ReadFile(f.app.recoverySkipPath())
+	if !strings.Contains(string(raw), `"o77": true`) || !strings.Contains(string(raw), "não está no WhatsApp") || !strings.Contains(string(raw), "2026-11-02T15:00:00-03:00") || strings.Contains(string(raw), "9999") {
+		t.Fatalf("motivo e hora, sem telefone: %s", raw)
 	}
 }

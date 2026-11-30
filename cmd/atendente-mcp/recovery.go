@@ -19,7 +19,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -84,8 +86,8 @@ func (a *app) recoverySkipPath() string {
 	return filepath.Join(filepath.Dir(a.history.path), "recuperacao-falhou.json")
 }
 
-func (a *app) recoverySkipped() map[string]bool {
-	out := map[string]bool{}
+func (a *app) recoverySkipped() map[string]json.RawMessage {
+	out := map[string]json.RawMessage{}
 	data, err := os.ReadFile(a.recoverySkipPath())
 	if err == nil {
 		_ = json.Unmarshal(data, &out)
@@ -114,7 +116,7 @@ func (a *app) toolRecoveryList(ctx context.Context, _ *mcp.CallToolRequest, _ no
 	out.Ligado, out.Fora = list.Ligado, list.Fora
 	skipped := a.recoverySkipped()
 	for _, p := range list.Pedidos {
-		if skipped[p.ID] || strings.TrimSpace(p.Telefone) == "" || (!p.Conferir && strings.TrimSpace(p.Mensagem) == "") {
+		if skipped[p.ID] != nil || strings.TrimSpace(p.Telefone) == "" || (!p.Conferir && strings.TrimSpace(p.Mensagem) == "") {
 			continue
 		}
 		if a.cfg.Mode == modeTest && !a.cfg.TestPhones[whatsapp.PhoneKey(p.Telefone)] {
@@ -136,6 +138,21 @@ func (a *app) toolRecoveryList(ctx context.Context, _ *mcp.CallToolRequest, _ no
 	}
 	return nil, out, nil
 }
+
+// sameMessage compara duas mensagens sem olhar quebra de linha nem espaço: o WhatsApp
+// pode mostrar a mesma mensagem com as linhas juntas.
+func sameMessage(a, b string) bool {
+	return strings.Join(strings.Fields(a), " ") == strings.Join(strings.Fields(b), " ")
+}
+
+// recoveryFailure é o motivo e a hora de uma marca "sem WhatsApp". Marca antiga, sem
+// motivo, é só true no arquivo e continua valendo.
+type recoveryFailure struct {
+	At  string `json:"em"`
+	Why string `json:"motivo"`
+}
+
+var longDigits = regexp.MustCompile(`\d[\d\s().+-]{6,}\d`)
 
 // toolRecoveryCheck libera o lembrete de um pedido que veio na lista desta rodada (e
 // que já passou pelo modo e pelos telefones de teste). O registro no histórico é antes
@@ -171,7 +188,7 @@ func (a *app) toolRecoveryCheck(ctx context.Context, _ *mcp.CallToolRequest, in 
 		return nil, recoveryCheckOut{}, err
 	}
 	for _, m := range sent {
-		if m.Text == out.Mensagem {
+		if sameMessage(m.Text, out.Mensagem) {
 			return nil, out, nil // já registrado numa rodada anterior
 		}
 	}
@@ -201,15 +218,20 @@ func (a *app) toolRecoverySent(ctx context.Context, _ *mcp.CallToolRequest, in r
 
 func (a *app) toolRecoveryFailed(_ context.Context, _ *mcp.CallToolRequest, in recoveryFailedInput) (*mcp.CallToolResult, okOutput, error) {
 	skipped := a.recoverySkipped()
-	skipped[in.ID] = true
-	data, err := json.Marshal(skipped)
+	// O motivo da tela costuma trazer o telefone: o número não fica gravado.
+	mark, err := json.Marshal(recoveryFailure{At: a.now().In(saoPaulo).Format(time.RFC3339), Why: longDigits.ReplaceAllString(strings.Join(strings.Fields(in.Erro), " "), "#")})
+	if err != nil {
+		return nil, okOutput{}, err
+	}
+	skipped[in.ID] = mark
+	data, err := json.MarshalIndent(skipped, "", "  ")
 	if err != nil {
 		return nil, okOutput{}, err
 	}
 	if err := os.MkdirAll(filepath.Dir(a.recoverySkipPath()), 0o755); err != nil {
 		return nil, okOutput{}, err
 	}
-	if err := os.WriteFile(a.recoverySkipPath(), data, 0o644); err != nil {
+	if err := os.WriteFile(a.recoverySkipPath(), data, 0o600); err != nil {
 		return nil, okOutput{}, err
 	}
 	return nil, okOutput{OK: true}, nil
