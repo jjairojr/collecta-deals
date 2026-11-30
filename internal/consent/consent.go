@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 
@@ -203,6 +204,100 @@ func (s *Store) Active(phone string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// Old é um aceite que o pedido guardou e o registro ainda não tem.
+type Old struct {
+	Phone   string
+	Version string
+	Order   int
+	At      time.Time
+}
+
+// ImportResult é só contagem.
+type ImportResult struct {
+	Before   int `json:"ativosAntes"`
+	Orders   int `json:"pedidosComAceite"`
+	Added    int `json:"pessoasIncluidas"`
+	Already  int `json:"pedidosJaRegistrados"`
+	LeftOut  int `json:"pedidosDeQuemSaiu"`
+	BadPhone int `json:"telefoneInvalido"`
+	NoDate   int `json:"semData"`
+	NoText   int `json:"semVersaoDoTexto"`
+	After    int `json:"ativosDepois"`
+}
+
+// Import inclui aceites antigos com a data, a origem e o texto do pedido. Quem já saiu
+// alguma vez fica fora, qualquer que seja a data. Rodar de novo não muda nada. Sem
+// apply, só conta. Grava tudo de uma vez: ou entra a lista inteira, ou nada.
+func (s *Store) Import(list []Old, apply bool) (ImportResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var r ImportResult
+	all, err := s.load()
+	if err != nil {
+		return r, err
+	}
+	index := make(map[string]int, len(all))
+	for i, c := range all {
+		index[c.Key] = i
+		if c.Active() {
+			r.Before++
+		}
+	}
+	sorted := append([]Old(nil), list...)
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.Before(sorted[j].At) })
+	changed := false
+	for _, o := range sorted {
+		r.Orders++
+		key, err := Key(o.Phone)
+		_, known := Texts[o.Version]
+		switch {
+		case err != nil:
+			r.BadPhone++
+			continue
+		case o.At.IsZero():
+			r.NoDate++
+			continue
+		case !known:
+			r.NoText++
+			continue
+		}
+		i, ok := index[key]
+		if ok && all[i].everLeft() {
+			r.LeftOut++
+			continue
+		}
+		if !ok {
+			i = len(all)
+			index[key] = i
+			all = append(all, Contact{Key: key, Phone: whatsapp.BrazilE164(o.Phone)})
+			r.Added++
+		}
+		if !all[i].insert(Event{At: o.At, Action: ActionAccept, Source: SourceCheckout, Version: o.Version, Order: o.Order}) {
+			r.Already++
+			continue
+		}
+		changed = true
+	}
+	for _, c := range all {
+		if c.Active() {
+			r.After++
+		}
+	}
+	if !apply || !changed {
+		return r, nil
+	}
+	return r, s.persist(all)
+}
+
+func (c Contact) everLeft() bool {
+	for _, e := range c.Events {
+		if e.Action == ActionLeave {
+			return true
+		}
+	}
+	return false
 }
 
 // Summary conta, sem listar ninguém.
