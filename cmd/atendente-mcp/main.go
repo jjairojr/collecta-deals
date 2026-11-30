@@ -33,6 +33,7 @@ type config struct {
 	DataDir    string
 	AgentToken string
 	NewsPath   string
+	Chatwoot   bool
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -44,6 +45,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		DataDir:    getenv("ATENDENTE_DADOS"),
 		AgentToken: getenv("POSTSALE_AGENT_TOKEN"),
 		NewsPath:   getenv("ATENDENTE_NOVIDADES"),
+		Chatwoot:   getenv("ATENDENTE_CHATWOOT") == "1",
 	}
 	switch {
 	case getenv("NTFY_URL") != "":

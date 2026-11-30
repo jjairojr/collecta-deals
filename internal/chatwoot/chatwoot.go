@@ -163,6 +163,19 @@ func (b *Inbox) dropOldest() {
 	delete(b.last, id)
 }
 
+// Settled são as conversas que esperam, depois de a pessoa parar de escrever.
+func (b *Inbox) Settled(now time.Time) []int64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := []int64{}
+	for c, at := range b.last {
+		if now.Sub(at) >= settle {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // Waiting diz quantas conversas esperam e desde quando a mais antiga, depois de a
 // pessoa parar de mandar mensagem por alguns segundos.
 func (b *Inbox) Waiting(now time.Time) (count int, oldest time.Time) {

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -68,13 +69,29 @@ type chatwootWaiting struct {
 }
 
 // handleChatwootWaiting é o que o gatilho do Mac pergunta: só quantidade e hora.
-func (s *Server) handleChatwootWaiting(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleChatwootWaiting(w http.ResponseWriter, r *http.Request) {
 	out := chatwootWaiting{On: os.Getenv(chatwoot.EnvSecret) != "" && s.Chatwoot != nil, Channel: chatwoot.ChannelFrom(os.Getenv)}
 	if out.On {
+		s.dropOthers(r.Context())
 		out.Count, out.OldestAt = s.Chatwoot.Waiting(s.psNow())
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, out)
+}
+
+// dropOthers tira da espera as conversas que este canal não atende, para o gatilho não
+// acordar o Atendente por cliente do WhatsApp Web. Só olha algumas por vez.
+func (s *Server) dropOthers(ctx context.Context) {
+	client, now := s.chatwootClient(), s.psNow()
+	for i, id := range s.Chatwoot.Settled(now) {
+		if i == 10 {
+			return
+		}
+		conv, err := client.Conversation(ctx, id)
+		if errors.Is(err, chatwoot.ErrNotFound) || (err == nil && conv.Status != "pending") {
+			s.Chatwoot.Done(id, now)
+		}
+	}
 }
 
 // Leitura e nota: só telefones de teste, só com as variáveis do Chatwoot no lugar. O

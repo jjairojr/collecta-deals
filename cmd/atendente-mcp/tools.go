@@ -85,10 +85,11 @@ type app struct {
 	catalog  catalog
 	loadedAt time.Time
 	pending  map[string]outboxItem
+	cwRead   map[int64]cwRead
 }
 
 func newApp(cfg config, client *http.Client, now func() time.Time) *app {
-	return &app{cfg: cfg, client: client, now: now, history: newHistory(cfg.DataDir), pending: map[string]outboxItem{}}
+	return &app{cfg: cfg, client: client, now: now, history: newHistory(cfg.DataDir), pending: map[string]outboxItem{}, cwRead: map[int64]cwRead{}}
 }
 
 func (a *app) server() *mcp.Server {
@@ -134,6 +135,9 @@ func (a *app) server() *mcp.Server {
 		a.addRecoveryTools(s)
 		a.addConsentTools(s)
 	}
+	if a.chatwootOn() {
+		a.addChatwootTools(s)
+	}
 	return s
 }
 
@@ -150,12 +154,17 @@ var weekdays = [...]string{"domingo", "segunda", "terça", "quarta", "quinta", "
 
 func (a *app) toolMode(_ context.Context, _ *mcp.CallToolRequest, _ noInput) (*mcp.CallToolResult, modeOutput, error) {
 	now := a.now().In(saoPaulo)
-	return nil, modeOutput{
+	out := modeOutput{
 		Versao: rulesVersion,
 		Modo:   a.cfg.Mode,
 		Agora:  fmt.Sprintf("%s %s", weekdays[now.Weekday()], now.Format("02/01 15:04")),
 		Regras: rules[rulesRound],
-	}, nil
+	}
+	if a.chatwootOn() {
+		out.Versao += "+cw"
+		out.Regras += "\n\n" + chatwootRules
+	}
+	return nil, out, nil
 }
 
 type searchInput struct {
@@ -389,6 +398,9 @@ func (a *app) toolAuthorize(ctx context.Context, _ *mcp.CallToolRequest, in auth
 	}
 	if strings.ContainsAny(text, "—–") {
 		return nil, authorizeOutput{Motivo: "troque o travessão por vírgula ou ponto e peça autorização de novo"}, nil
+	}
+	if refused := a.webRefusal(ctx, key); refused != "" {
+		return nil, authorizeOutput{Motivo: refused}, nil
 	}
 	kind := strings.ToLower(strings.TrimSpace(in.Tipo))
 	switch kind {
