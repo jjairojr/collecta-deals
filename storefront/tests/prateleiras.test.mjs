@@ -67,5 +67,6 @@ test("chineses disponíveis: sai quem tem data de envio, e volta quando a data s
 test("página de anúncio fica fora dos links, do sitemap e do llms.txt, e não cita o Vol.7", () => {
   assert.equal(naPrateleira("chines-disponiveis"), undefined);
   const { test: _t, ...texto } = shelfBySlug("pokemon", "chines-disponiveis");
-  assert.doesNotMatch(JSON.stringify(texto), /vol\.? ?7|pronta entrega|\bdias?\b|prazo/i);
+  assert.match(JSON.stringify(texto), /todas foil/);
+  assert.doesNotMatch(JSON.stringify(texto), /hologr|vol\.? ?7|pronta entrega|\bdias?\b|prazo/i);
 });
