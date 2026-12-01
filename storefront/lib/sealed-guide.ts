@@ -72,8 +72,8 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     short: "GEM Pack",
     match: /gem pack/i,
     summary:
-      "Linha de boosters do mercado chinês, impressa em chinês simplificado, com pacotes pequenos de 4 cartas, todas holográficas. Cada volume (Vol. 2, 3, 6, 7…) é uma caixa diferente, com sua própria seleção de artes.",
-    contents: [{ match: /gem pack/i, text: "Caixa lacrada com pacotes de 4 cartas, todas holográficas, em chinês simplificado." }],
+      "Linha de boosters do mercado chinês, impressa em chinês simplificado, com pacotes pequenos de 4 cartas, todas foil. Cada volume (Vol. 2, 3, 6, 7…) é uma caixa diferente, com sua própria seleção de artes.",
+    contents: [{ match: /gem pack/i, text: "Caixa lacrada com pacotes de 4 cartas, todas foil, em chinês simplificado." }],
   },
   {
     game: "pokemon",
@@ -374,7 +374,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     faq: [
       {
         q: "O que é o GEM Pack de Pokémon?",
-        a: "É uma linha de boosters do mercado chinês, em chinês simplificado, com pacotes pequenos de 4 cartas, todas holográficas. Cada volume é uma caixa diferente, com sua própria seleção de artes.",
+        a: "É uma linha de boosters do mercado chinês, em chinês simplificado, com pacotes pequenos de 4 cartas, todas foil. Cada volume é uma caixa diferente, com sua própria seleção de artes.",
       },
       {
         q: "Carta de Pokémon em chinês vale para jogar no Brasil?",
