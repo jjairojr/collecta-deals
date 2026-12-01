@@ -47,6 +47,7 @@ const (
 	// "a partir de 6x cobramos taxa da maquininha"). Pix é sempre 1x.
 	maxInstallments        = 6
 	cardPricedInstallments = maxInstallments
+	maxDeviceIDLen         = 512
 )
 
 var (
@@ -86,6 +87,7 @@ type orderCreateInput struct {
 	MarketingOptIn bool     `json:"marketingOptIn"`
 	MarketingText  string   `json:"marketingText"` // versão do texto da caixa (internal/consent)
 	PaymentMethod  string   `json:"paymentMethod"`
+	DeviceID       string   `json:"deviceId"`
 	// Ads vem do site (navegador e cookies do Pixel), para a Conversions API.
 	Ads *orders.AdsContext `json:"ads"`
 }
@@ -744,13 +746,16 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	if site == "" {
 		site = strings.TrimRight(s.Checkout.SiteURL, "/")
 	}
+	apiURL := strings.TrimRight(s.Checkout.APIURL, "/")
 	pref, err := s.Checkout.Gateway.CreatePreference(r.Context(), mercadopago.PreferenceInput{
 		OrderID:         order.ID,
 		Number:          order.Number,
-		Items:           preferenceItems(order),
-		Payer:           mercadopago.Payer{Name: order.Buyer.Name, Email: order.Buyer.Email, Phone: order.Buyer.Phone, CPF: order.Buyer.CPF},
+		Items:           preferenceItems(order, apiURL),
+		Payer:           s.preferencePayer(order),
+		Address:         preferenceAddress(order.Address),
+		DeviceID:        cleanDeviceID(in.DeviceID),
 		ReturnURL:       site + "/pedido/" + order.ID,
-		NotificationURL: strings.TrimRight(s.Checkout.APIURL, "/") + "/api/orders/mp-webhook",
+		NotificationURL: apiURL + "/api/orders/mp-webhook",
 		ExpiresAt:       order.ExpiresAt,
 		Method:          mercadopago.Method(order.PaymentMethod),
 		Installments:    installments(order),
@@ -781,8 +786,18 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func preferenceItems(o orders.Order) []mercadopago.Item {
+func preferenceItems(o orders.Order, apiURL string) []mercadopago.Item {
 	items := discountedItems(o.Lines, cents(o.Totals.DiscountBRL))
+	bySKU := make(map[string]orders.Line, len(o.Lines))
+	for _, l := range o.Lines {
+		bySKU[l.SKU] = l
+	}
+	for i := range items {
+		l := bySKU[items[i].ID]
+		items[i].Description = lineDescription(l)
+		items[i].PictureURL = absoluteImage(l.ImageURL, apiURL)
+		items[i].Category = mercadopago.CategoryCollectibles
+	}
 	if o.Shipping.PriceBRL > 0 {
 		items = append(items, mercadopago.Item{
 			ID:      "frete",
@@ -792,6 +807,73 @@ func preferenceItems(o orders.Order) []mercadopago.Item {
 		})
 	}
 	return items
+}
+
+func lineDescription(l orders.Line) string {
+	parts := make([]string, 0, 3)
+	for _, p := range []string{l.Kind, l.Game, l.Meta} {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+func absoluteImage(raw, apiURL string) string {
+	if !strings.HasPrefix(raw, "/") {
+		return raw
+	}
+	if apiURL == "" {
+		return ""
+	}
+	return apiURL + raw
+}
+
+func preferenceAddress(a orders.Address) mercadopago.Address {
+	return mercadopago.Address{
+		ZipCode:    a.CEP,
+		Street:     a.Street,
+		Number:     a.Number,
+		Complement: a.Complement,
+		City:       a.City,
+		State:      a.State,
+	}
+}
+
+func (s *Server) preferencePayer(o orders.Order) mercadopago.Payer {
+	payer := mercadopago.Payer{Name: o.Buyer.Name, Email: o.Buyer.Email, Phone: o.Buyer.Phone, CPF: o.Buyer.CPF}
+	all, err := s.Checkout.Orders.List()
+	if err != nil {
+		s.logCheckout("histórico do comprador pedido #%d: %v", o.Number, err)
+		return payer
+	}
+	payer.LastPurchase = lastPurchase(all, o.Buyer, time.Now())
+	payer.FirstPurchase = payer.LastPurchase.IsZero()
+	return payer
+}
+
+func lastPurchase(all []orders.Order, buyer orders.Buyer, now time.Time) time.Time {
+	var last time.Time
+	for _, o := range all {
+		if o.Buyer.CPF != buyer.CPF && o.Buyer.Email != buyer.Email {
+			continue
+		}
+		switch orders.EffectiveStatus(o, now) {
+		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+			if o.PaidAt.After(last) {
+				last = o.PaidAt
+			}
+		}
+	}
+	return last
+}
+
+func cleanDeviceID(raw string) string {
+	id := strings.TrimSpace(raw)
+	if len(id) > maxDeviceIDLen {
+		return ""
+	}
+	return id
 }
 
 func anyCardPriced(lines []orders.Line) bool {

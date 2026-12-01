@@ -313,8 +313,55 @@ func TestOrderCreateBuildsPreference(t *testing.T) {
 	if !pref.ExpiresAt.Equal(o.ExpiresAt) {
 		t.Fatalf("expires = %v want %v", pref.ExpiresAt, o.ExpiresAt)
 	}
+	if pref.Items[0].Category != mercadopago.CategoryCollectibles || pref.Items[0].Description != "single · onepiece · OP16 · OP16-080" || pref.Items[1].Category != "" {
+		t.Fatalf("item risk data = %+v", pref.Items)
+	}
+	want := mercadopago.Address{ZipCode: "04538132", Street: "Av. Faria Lima", Number: "1000", City: "São Paulo", State: "SP"}
+	if pref.Address != want {
+		t.Fatalf("address = %+v", pref.Address)
+	}
+	if !pref.Payer.FirstPurchase || !pref.Payer.LastPurchase.IsZero() || pref.DeviceID != "" {
+		t.Fatalf("payer = %+v device %q", pref.Payer, pref.DeviceID)
+	}
 	if len(f.quoter.products) != 1 || f.quoter.products[0].ID != "singles" || f.quoter.products[0].InsuranceValue != 500 {
 		t.Fatalf("packed products = %+v", f.quoter.products)
+	}
+}
+
+func TestPreferenceCarriesDeviceHistoryAndPicture(t *testing.T) {
+	f := checkoutServer(t)
+	if _, err := f.store.SetListings(map[string]trades.Listing{
+		f.newer.ID: {AskBRL: 250, Listed: true, ImageURL: "/api/item-photos/teach.jpg"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	first := validOrderBody(1, 25000)
+	first["deviceId"] = " device-1 "
+	if rec := f.do(t, http.MethodPost, "/api/orders", first, storefrontHeaders()); rec.Code != http.StatusOK {
+		t.Fatalf("first: %d %s", rec.Code, rec.Body.String())
+	}
+	pref := f.gw.prefs[0]
+	if pref.DeviceID != "device-1" || pref.Items[0].PictureURL != "https://api.test/api/item-photos/teach.jpg" {
+		t.Fatalf("pref = %+v", pref)
+	}
+	f.gw.payments[21] = mercadopago.Payment{ID: 21, Status: "approved", ExternalReference: pref.OrderID, AmountBRL: 262, Method: "pix"}
+	f.webhook(t, "21", testWebhookSecret)
+	paid, _ := f.s.Checkout.Orders.Get(pref.OrderID)
+	if paid.Status != orders.StatusPaid {
+		t.Fatalf("first order = %+v", paid)
+	}
+
+	second := validOrderBody(1, 25000)
+	second["deviceId"] = strings.Repeat("x", maxDeviceIDLen+1)
+	if rec := f.do(t, http.MethodPost, "/api/orders", second, storefrontHeaders()); rec.Code != http.StatusOK {
+		t.Fatalf("second: %d %s", rec.Code, rec.Body.String())
+	}
+	pref = f.gw.prefs[1]
+	if pref.Payer.FirstPurchase || !pref.Payer.LastPurchase.Equal(paid.PaidAt) {
+		t.Fatalf("returning buyer = %+v want last purchase %v", pref.Payer, paid.PaidAt)
+	}
+	if pref.DeviceID != "" {
+		t.Fatalf("oversized device id must be dropped: %q", pref.DeviceID)
 	}
 }
 
@@ -760,8 +807,12 @@ func TestPickupOption(t *testing.T) {
 	if all[0].Totals.TotalBRL != 250 || all[0].Shipping.ServiceName != "Retirar em mãos" || all[0].Address.CEP != "" {
 		t.Fatalf("order = %+v", all[0])
 	}
-	if items := f.gw.prefs[len(f.gw.prefs)-1].Items; len(items) != 1 {
-		t.Fatalf("pickup must not add a freight item: %+v", items)
+	pickup := f.gw.prefs[len(f.gw.prefs)-1]
+	if len(pickup.Items) != 1 {
+		t.Fatalf("pickup must not add a freight item: %+v", pickup.Items)
+	}
+	if pickup.Address != (mercadopago.Address{}) {
+		t.Fatalf("pickup must not send an address: %+v", pickup.Address)
 	}
 }
 

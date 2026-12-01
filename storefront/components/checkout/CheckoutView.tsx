@@ -39,6 +39,7 @@ import {
 } from "@/lib/checkout";
 import { couponsApplicable, promoDiscountCents, type CheckoutCoupon, type PromoCoupon } from "@/lib/coupons";
 import { brl } from "@/lib/format";
+import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
 import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, shipsFromLabel, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
@@ -144,6 +145,10 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       trackBeginCheckout(lines, itemsCents);
     }
   }, [lines, itemsCents]);
+
+  useEffect(() => {
+    loadDeviceScript();
+  }, []);
 
   useEffect(() => {
     document.body.classList.add("no-scanlines");
@@ -432,6 +437,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
           marketingOptIn,
           marketingText: MARKETING_TEXT_VERSION,
           paymentMethod: payment,
+          deviceId: deviceID(),
         }),
       });
       const data = (await res.json()) as CreateResponse & CheckoutError;

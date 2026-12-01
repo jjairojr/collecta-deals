@@ -14,18 +14,37 @@ import (
 	"github.com/mercadopago/sdk-go/pkg/webhook"
 )
 
+const (
+	CategoryCollectibles = "art"
+	categoryOther        = "others"
+)
+
 type Item struct {
-	ID      string
-	Title   string
-	Qty     int
-	UnitBRL float64
+	ID          string
+	Title       string
+	Description string
+	PictureURL  string
+	Category    string
+	Qty         int
+	UnitBRL     float64
 }
 
 type Payer struct {
-	Name  string
-	Email string
-	Phone string
-	CPF   string
+	Name          string
+	Email         string
+	Phone         string
+	CPF           string
+	FirstPurchase bool
+	LastPurchase  time.Time
+}
+
+type Address struct {
+	ZipCode    string
+	Street     string
+	Number     string
+	Complement string
+	City       string
+	State      string
 }
 
 type Method string
@@ -40,6 +59,8 @@ type PreferenceInput struct {
 	Number          int
 	Items           []Item
 	Payer           Payer
+	Address         Address
+	DeviceID        string
 	ReturnURL       string
 	NotificationURL string
 	ExpiresAt       time.Time
@@ -97,33 +118,36 @@ func New(accessToken string) (*Client, error) {
 }
 
 func (c *Client) CreatePreference(ctx context.Context, in PreferenceInput) (Preference, error) {
+	resp, err := c.prefs.Create(ctx, buildRequest(in, time.Now()))
+	if err != nil {
+		return Preference{}, fmt.Errorf("mercadopago preference: %w", err)
+	}
+	return Preference{ID: resp.ID, InitPoint: resp.InitPoint}, nil
+}
+
+func buildRequest(in PreferenceInput, from time.Time) preference.Request {
 	items := make([]preference.ItemRequest, 0, len(in.Items))
 	for _, it := range in.Items {
+		category := it.Category
+		if category == "" {
+			category = categoryOther
+		}
 		items = append(items, preference.ItemRequest{
-			ID:         it.ID,
-			Title:      it.Title,
-			Quantity:   it.Qty,
-			CurrencyID: "BRL",
-			UnitPrice:  it.UnitBRL,
-			CategoryID: "others",
+			ID:          it.ID,
+			Title:       it.Title,
+			Description: it.Description,
+			PictureURL:  it.PictureURL,
+			Quantity:    it.Qty,
+			CurrencyID:  "BRL",
+			UnitPrice:   it.UnitBRL,
+			CategoryID:  category,
 		})
 	}
-	first, last := splitName(in.Payer.Name)
-	area, number := splitPhone(in.Payer.Phone)
-	from := time.Now()
 	to := in.ExpiresAt
-	req := preference.Request{
-		Items: items,
-		Payer: &preference.PayerRequest{
-			Name:    first,
-			Surname: last,
-			Email:   in.Payer.Email,
-			Phone:   &preference.PhoneRequest{AreaCode: area, Number: number},
-			Identification: &preference.IdentificationRequest{
-				Type:   "CPF",
-				Number: in.Payer.CPF,
-			},
-		},
+	return preference.Request{
+		Items:     items,
+		Payer:     payer(in.Payer, in.Address),
+		Shipments: shipments(in.Address),
 		BackURLs: &preference.BackURLsRequest{
 			Success: in.ReturnURL + "?r=success",
 			Pending: in.ReturnURL + "?r=pending",
@@ -141,12 +165,48 @@ func (c *Client) CreatePreference(ctx context.Context, in PreferenceInput) (Pref
 		DateOfExpiration: &to,
 		PaymentMethods:   paymentMethods(in.Method, in.Installments),
 		Metadata:         map[string]any{"order_number": in.Number},
+		DeviceID:         in.DeviceID,
 	}
-	resp, err := c.prefs.Create(ctx, req)
-	if err != nil {
-		return Preference{}, fmt.Errorf("mercadopago preference: %w", err)
+}
+
+func payer(p Payer, a Address) *preference.PayerRequest {
+	first, last := splitName(p.Name)
+	area, number := splitPhone(p.Phone)
+	out := &preference.PayerRequest{
+		Name:    first,
+		Surname: last,
+		Email:   p.Email,
+		Phone:   &preference.PhoneRequest{AreaCode: area, Number: number},
+		Identification: &preference.IdentificationRequest{
+			Type:   "CPF",
+			Number: p.CPF,
+		},
+		IsFirstPurchaseOnline: p.FirstPurchase,
 	}
-	return Preference{ID: resp.ID, InitPoint: resp.InitPoint}, nil
+	if !p.LastPurchase.IsZero() {
+		purchased := p.LastPurchase
+		out.LastPurchase = &purchased
+	}
+	if a.ZipCode != "" {
+		out.Address = &preference.AddressRequest{ZipCode: a.ZipCode, StreetName: a.Street, StreetNumber: a.Number}
+	}
+	return out
+}
+
+func shipments(a Address) *preference.ShipmentsRequest {
+	if a.ZipCode == "" {
+		return nil
+	}
+	return &preference.ShipmentsRequest{
+		ReceiverAddress: &preference.ReceiverAddressRequest{
+			ZipCode:      a.ZipCode,
+			StreetName:   a.Street,
+			StreetNumber: a.Number,
+			Apartment:    a.Complement,
+			CityName:     a.City,
+			StateName:    a.State,
+		},
+	}
 }
 
 func (c *Client) GetPayment(ctx context.Context, id int64) (Payment, error) {
