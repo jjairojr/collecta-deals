@@ -12,7 +12,7 @@ import { cartLineItem } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { brl, pixelText } from "@/lib/format";
 import { gameArtHue } from "@/lib/games";
-import { PREORDER_TBD, promisedDate, shipsFromLabel } from "@/lib/preorder";
+import { preorderBadge } from "@/lib/preorder";
 import type { HeroImageSlide, HeroProductSlide, HeroSlideView } from "@/lib/hero";
 import { trackAddToCartFrom, trackSelectPromotion, trackViewPromotion, type Promotion } from "@/lib/promo-analytics";
 import type { HeroStyle } from "@/lib/vitrine";
@@ -238,7 +238,7 @@ function ProductSlide({ slide, index, theme, inCart, onBuy, onView }: ProductPro
       <div className="order-2 min-w-0 md:order-1">
         <div className="flex flex-wrap items-center gap-3">
           {slide.badge && <Badge text={slide.badge} className={theme.badge} />}
-          {slide.preorderFrom && <Badge text={promisedDate(slide.preorderFrom) ? `Pré-venda · envio ${shipsFromLabel(slide.preorderFrom)}` : PREORDER_TBD} className="bg-white text-outline" />}
+          {slide.preorderFrom && <Badge text={preorderBadge({ sku: slide.line.sku, shipsFrom: slide.preorderFrom })} className="bg-white text-outline" />}
           <span className={`font-pixel text-[9px] ${theme.accent}`}>{pixelText(slide.gameLabel.toUpperCase())}</span>
         </div>
         <h2 style={{ textShadow: theme.shadow }} className="font-display mt-4 line-clamp-3 text-[28px] font-bold leading-[1.02] text-white sm:text-[42px] lg:text-[50px]">

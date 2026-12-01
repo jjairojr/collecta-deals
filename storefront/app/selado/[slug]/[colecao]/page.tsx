@@ -14,7 +14,7 @@ import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
 import { GAME_NAMES, gamePixel } from "@/lib/games";
 import { guidesFor } from "@/lib/guides";
-import { stockCount } from "@/lib/preorder";
+import { shipsByPromise, stockCount } from "@/lib/preorder";
 import {
   collectionBySlug,
   collectionItems,
@@ -121,6 +121,7 @@ function PriceTable({ title, items }: { title: string; items: Sealed[] }) {
                   {s.headline ?? s.name}
                 </Link>
                 {s.language ? <span className="block text-[12px] text-muted">{s.language}</span> : null}
+                {shipsByPromise(s) ? <span className="mt-1 block text-[12px] text-brand">{shipsByPromise(s)}</span> : null}
               </td>
               <td className="py-3 pr-4 text-muted">{contentsOf(s) ?? "Produto lacrado de fábrica."}</td>
               <td className="py-3 font-bold">{brl(s.price)}</td>
