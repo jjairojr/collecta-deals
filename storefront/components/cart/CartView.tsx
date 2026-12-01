@@ -16,7 +16,8 @@ import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { freeShippingMinLabel } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
-import { installmentsFor, shipsFromLabel, unitPriceFor, SEM_JUROS } from "@/lib/payment";
+import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
+import { preorderLine } from "@/lib/preorder";
 import type { CartLine } from "@/lib/types";
 import type { BoosterKitOffer } from "@/lib/offers";
 import CartKitOffer from "@/components/cart/CartKitOffer";
@@ -167,7 +168,7 @@ export default function CartView({
                 <div className="truncate text-xs text-muted">{l.meta}</div>
                 {l.shipsFrom && (
                   <div className="mt-1 text-xs font-bold text-brand">
-                    Pré-venda · envio a partir de {shipsFromLabel(l.shipsFrom)}
+                    {preorderLine(l.shipsFrom)}
                   </div>
                 )}
                 <div className="mt-1 truncate font-pixel text-[8px] text-brand-soft">

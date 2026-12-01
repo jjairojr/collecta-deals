@@ -12,7 +12,8 @@ import { useCart } from "@/lib/cart";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
-import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, shipsFromLabel, SEM_JUROS } from "@/lib/payment";
+import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
+import { promisedDate, shipsFromLabel } from "@/lib/preorder";
 import { kitFromSearch, stockLine } from "@/lib/stock";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
 
@@ -230,7 +231,15 @@ export default function SealedDetailView({
               <FreeShippingNote minBRL={freeShippingMinBRL} priceCents={item.price} />
               {item.shipsFrom && (
                 <p className="mt-4 rounded-[8px] border-[3px] border-brand bg-outline px-3 py-2 text-sm text-white">
-                  <strong>Pré-venda:</strong> envio e retirada a partir de {shipsFromLabel(item.shipsFrom)}.
+                  {promisedDate(item.shipsFrom) ? (
+                    <>
+                      <strong>Pré-venda:</strong> envio e retirada a partir de {shipsFromLabel(item.shipsFrom)}.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Pré-venda</strong>, data de envio a confirmar.
+                    </>
+                  )}
                 </p>
               )}
               {!preorder && (

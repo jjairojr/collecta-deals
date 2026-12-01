@@ -27,7 +27,8 @@ async function shelfOf(hub: GameHub) {
   return { sealed, boxes, cards, sets: setsOf(singles, hub.game), live };
 }
 
-function stockLine(boxes: { price: number }[], cards: { price: number }[]): string {
+function stockLine(all: { price: number; shipsFrom?: string }[], cards: { price: number }[]): string {
+  const boxes = all.filter((s) => !s.shipsFrom); // a pre-order item is not in stock
   const parts = [
     boxes.length > 0
       ? `${boxes.length} produtos selados a partir de ${brl(Math.min(...boxes.map((s) => s.price)))}`

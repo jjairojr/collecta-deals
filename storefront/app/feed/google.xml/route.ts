@@ -1,4 +1,5 @@
 import { buildFeed, type FeedItem } from "@/lib/feed";
+import { promisedDate } from "@/lib/preorder";
 import { siteURL } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -24,7 +25,7 @@ function itemXML(it: FeedItem): string {
     tag("g:id", it.id),
     tag("g:image_link", it.imageLink),
     tag("g:availability", !it.inStock ? "out_of_stock" : it.shipsFrom ? "preorder" : "in_stock"),
-    ...(it.inStock && it.shipsFrom ? [tag("g:availability_date", `${it.shipsFrom}T00:00-03:00`)] : []),
+    ...(it.inStock && promisedDate(it.shipsFrom) ? [tag("g:availability_date", `${it.shipsFrom}T00:00-03:00`)] : []),
     tag("g:price", it.price),
     tag("g:condition", it.condition),
     ...(it.freeShipping
