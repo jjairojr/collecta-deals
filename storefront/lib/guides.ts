@@ -221,17 +221,17 @@ export const GUIDES: Guide[] = [
     title: "GEM Pack: o booster chinês de Pokémon",
     metaTitle: "GEM Pack Pokémon: o que é o booster chinês e como são os volumes",
     description:
-      "O que é o GEM Pack de Pokémon, a linha de boosters em chinês simplificado com pacotes de 4 cartas holográficas, e como funcionam os volumes.",
+      "O que é o GEM Pack de Pokémon, a linha de boosters em chinês simplificado com pacotes de 4 cartas foil, e como funcionam os volumes.",
     eyebrow: "GUIA DE SELADOS",
     games: ["pokemon"],
     answer:
-      "O GEM Pack é uma linha de boosters de Pokémon feita para o mercado chinês, impressa em chinês simplificado. Os pacotes são pequenos, com 4 cartas, todas holográficas, e cada volume (Vol. 2, 3, 6, 7 e assim por diante) é uma caixa diferente, com sua própria seleção de artes.",
+      "O GEM Pack é uma linha de boosters de Pokémon feita para o mercado chinês, impressa em chinês simplificado. Os pacotes são pequenos, com 4 cartas, todas foil, e cada volume (Vol. 2, 3, 6, 7 e assim por diante) é uma caixa diferente, com sua própria seleção de artes.",
     sections: [
       {
         title: "Por que colecionadores procuram",
         body: [
           "A linha só existe em chinês, então as versões das cartas não saem em português, inglês ou japonês.",
-          "Como todo pacote é holográfico, a abertura rende mais cartas de exibição por pacote do que um booster comum.",
+          "Como todo pacote é foil, a abertura rende mais cartas de exibição por pacote do que um booster comum.",
         ],
       },
       {
@@ -244,7 +244,7 @@ export const GUIDES: Guide[] = [
     faq: [
       {
         q: "Quantas cartas vêm num pacote de GEM Pack?",
-        a: "4 cartas por pacote, todas holográficas.",
+        a: "4 cartas por pacote, todas foil.",
       },
       {
         q: "Qual a diferença entre os volumes do GEM Pack?",

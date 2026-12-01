@@ -70,3 +70,18 @@ test("página de anúncio fica fora dos links, do sitemap e do llms.txt, e não 
   assert.match(JSON.stringify(texto), /todas foil/);
   assert.doesNotMatch(JSON.stringify(texto), /hologr|vol\.? ?7|pronta entrega|\bdias?\b|prazo/i);
 });
+
+// Regra do Jairo de 22/11/2026: foil, e não holográfico, nas cartas do Gem Pack.
+test("textos do Gem Pack dizem foil", async () => {
+  const { SEALED_COLLECTIONS, SEALED_SHELVES } = await import("../lib/sealed-guide.ts");
+  const { guideBySlug } = await import("../lib/guides.ts");
+  const gemPack = SEALED_COLLECTIONS.find((c) => c.match.test("GEM Pack Vol.2"));
+  for (const [onde, texto] of [
+    ["coleção", JSON.stringify(gemPack)],
+    ["prateleiras", JSON.stringify(SEALED_SHELVES)],
+    ["guia", JSON.stringify(guideBySlug("gem-pack-pokemon-chines"))],
+  ]) {
+    assert.match(texto, /\bfoil\b/, onde);
+    assert.doesNotMatch(texto, /hologr/i, onde);
+  }
+});
