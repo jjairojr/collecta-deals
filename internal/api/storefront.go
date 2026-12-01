@@ -355,8 +355,22 @@ func (s *Server) handleTradesListings(w http.ResponseWriter, r *http.Request) {
 	}
 	// The Estoque tab saves the game's cards and the shared accessories in one
 	// batch, so the write goes to both ledgers; each ignores the ids it doesn't own.
+	refused := []string{}
 	updated := 0
 	for _, st := range s.ledgersFor(gs) {
+		held, err := st.List()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, t := range held {
+			// A save that also sends the card price comes from someone who looked at
+			// both; a batch that only sends the Pix one may be a raw-card reprice.
+			if u, ok := updates[t.ID]; ok && u.CardBRL == nil && rawPriceOnSlab(t, u.AskBRL) {
+				delete(updates, t.ID)
+				refused = append(refused, t.ID)
+			}
+		}
 		n, err := st.SetListings(updates)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -364,7 +378,25 @@ func (s *Server) handleTradesListings(w http.ResponseWriter, r *http.Request) {
 		}
 		updated += n
 	}
-	writeJSON(w, map[string]int{"updated": updated})
+	writeListingsResult(w, updated, refused)
+}
+
+// rawPriceOnSlab reports a price for a graded slab so far below its current
+// asking price that it must be the raw card's: on 01/12/2026 the Liga reprice put
+// R$ 429,99 on a R$ 3.100 slab. Zero (no price, or off the Liga) is always fine.
+func rawPriceOnSlab(t trades.Trade, price float64) bool {
+	return price > 0 && trades.IsGraded(t.Condition) && price < t.AskBRL/2
+}
+
+// writeListingsResult answers how many holdings changed and, when there are any,
+// the ids left untouched because of rawPriceOnSlab.
+func writeListingsResult(w http.ResponseWriter, updated int, refused []string) {
+	out := map[string]any{"updated": updated}
+	if len(refused) > 0 {
+		out["refused"] = refused
+		out["message"] = "preço de carta crua não grava em carta graduada"
+	}
+	writeJSON(w, out)
 }
 
 type ligaInput struct {
@@ -407,8 +439,20 @@ func (s *Server) handleTradesLiga(w http.ResponseWriter, r *http.Request) {
 	}
 	// Same batching as the listings write: cards and the shared accessories ledger
 	// are saved together, and each store ignores the ids it doesn't own.
+	refused := []string{}
 	updated := 0
 	for _, st := range s.ledgersFor(gs) {
+		held, err := st.List()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, t := range held {
+			if u, ok := updates[t.ID]; ok && rawPriceOnSlab(t, u.PriceBRL) {
+				delete(updates, t.ID)
+				refused = append(refused, t.ID)
+			}
+		}
 		n, err := st.SetLigaState(updates)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -416,7 +460,7 @@ func (s *Server) handleTradesLiga(w http.ResponseWriter, r *http.Request) {
 		}
 		updated += n
 	}
-	writeJSON(w, map[string]int{"updated": updated})
+	writeListingsResult(w, updated, refused)
 }
 
 var productIDRe = regexp.MustCompile(`/product/(\d+)`)
