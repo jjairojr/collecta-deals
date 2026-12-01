@@ -549,18 +549,18 @@ export const GUIDES: Guide[] = [
     eyebrow: "COMPRAR NA COLLECTA",
     games: ["pokemon", "onepiece", "riftbound"],
     answer:
-      "Na pré-venda você compra o produto antes de ele chegar ao estoque. O pagamento é feito no pedido, por Pix ou cartão, e garante a sua unidade. O envio e a retirada na loja começam na data indicada na página do produto.",
+      "Na pré-venda você compra o produto antes de ele chegar ao estoque. O pagamento é feito no pedido, por Pix ou cartão, e garante a sua unidade. A página de cada produto traz a data e o que ela significa: envio e retirada a partir dela, ou prazo máximo de envio quando diz “até”.",
     sections: [
       {
         title: "Como identificar",
         body: [
-          "Produto em pré-venda aparece com o selo PRÉ-VENDA e com a data de início do envio na página dele. Se a data ainda não está confirmada, a página avisa.",
+          "Produto em pré-venda aparece com o selo PRÉ-VENDA. A página dele traz a data e o que ela significa: envio e retirada a partir dela, ou prazo máximo de envio quando diz “até”. Se a data ainda não está confirmada, a página avisa.",
         ],
       },
       {
         title: "Entrega e retirada",
         body: [
-          "A partir da data indicada, o pedido segue pelos Correios com código de rastreio ou fica disponível para retirada na loja em Goiânia.",
+          "Conforme a data da página do produto, o pedido segue pelos Correios com código de rastreio ou fica disponível para retirada na loja em Goiânia.",
         ],
       },
     ],

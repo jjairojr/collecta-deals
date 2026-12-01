@@ -5,11 +5,13 @@ import "./globals.css";
 import { AccountProvider } from "@/lib/account";
 import { CartProvider } from "@/lib/cart";
 import { gradedGames, loadCatalog } from "@/lib/catalog";
+import { barConflicts } from "@/lib/deadline-bar";
 import { loadVitrine, popupProduct } from "@/lib/vitrine";
 import { organizationJsonLd, storeJsonLd, webSiteJsonLd } from "@/lib/seo";
 import { siteURL } from "@/lib/site";
 import { measureBootScript, measuredHosts } from "@/lib/measure";
 import AnnouncementBar from "@/components/chrome/AnnouncementBar";
+import DeadlineBar from "@/components/promo/DeadlineBar";
 import PromoImage from "@/components/promo/PromoImage";
 import ExitPopup from "@/components/promo/ExitPopup";
 import Header from "@/components/chrome/Header";
@@ -92,6 +94,7 @@ export default async function RootLayout({
   const graded = gradedGames(catalog);
   const games = navGames.map((g) => ({ id: g.id, name: g.name, graded: graded.has(g.id) }));
   const showAccessories = accessories.length > 0;
+  const conflicts = barConflicts(catalog.sealed, { imageAlt: vitrine.barImage?.alt, phrases: vitrine.phrases });
   return (
     <html
       lang="pt-BR"
@@ -107,19 +110,21 @@ export default async function RootLayout({
         <AccountProvider>
         <CartProvider>
           <Scanlines />
-          {vitrine.barImage ? (
-            <div className="overflow-hidden border-b-4 border-outline bg-royal">
-              <PromoImage
-                image={vitrine.barImage}
-                href={vitrine.barImage.href}
-                slot="faixa_topo"
-                priority
-                imgClassName="h-auto sm:h-[60px] sm:object-cover sm:object-center"
-              />
-            </div>
-          ) : (
-            <AnnouncementBar extra={vitrine.phrases} freeShippingMinBRL={catalog.freeShippingMinBRL} />
-          )}
+          <DeadlineBar conflicts={conflicts}>
+            {vitrine.barImage ? (
+              <div className="overflow-hidden border-b-4 border-outline bg-royal">
+                <PromoImage
+                  image={vitrine.barImage}
+                  href={vitrine.barImage.href}
+                  slot="faixa_topo"
+                  priority
+                  imgClassName="h-auto sm:h-[60px] sm:object-cover sm:object-center"
+                />
+              </div>
+            ) : (
+              <AnnouncementBar extra={vitrine.phrases} freeShippingMinBRL={catalog.freeShippingMinBRL} />
+            )}
+          </DeadlineBar>
           <Header />
           <TabBar games={games} showAccessories={showAccessories} />
           <main className="min-h-[60vh]">{children}</main>

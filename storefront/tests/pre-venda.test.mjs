@@ -2,7 +2,7 @@ import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { storeToday, promisedDate, shipsBy, shipsByPromise, preorderAnswer, preorderCard, preorderBadge, preorderLine, orderLine, preorderNote, orderPreorder, checkoutNote, orderNote, stockCount, PREORDER_TBD } = await import("../lib/preorder.ts");
+const { storeToday, promisedDate, shipsBy, shipsByPromise, preorderAnswer, preorderCard, preorderBadge, preorderLine, orderLine, preorderNote, orderPreorder, checkoutNote, cartNote, orderNote, stockCount, PREORDER_TBD } = await import("../lib/preorder.ts");
 const { productFaq } = await import("../lib/sealed-faq.ts");
 const { sealedProductJsonLd } = await import("../lib/seo.ts");
 
@@ -69,6 +69,7 @@ test("dados estruturados: PreOrder sempre, availabilityStarts só com data que v
 
 const VOL7 = { slug: "pokemon-gem-pack-vol-07", sku: "sealed|pokemon|(chn) caixa de booster - gem pack vol.7|||", name: "(CHN) Caixa de Booster - GEM Pack Vol.7", shipsFrom: "2026-12-15" };
 const VOL2 = { slug: "pokemon-gem-pack-vol-2-booster-box-cn-cn-nm", sku: "sealed|pokemon|(chn) caixa de booster - gem pack vol.2||cn|nm", name: "(CHN) Caixa de Booster - Gem Pack Vol.2", shipsFrom: "2026-12-15" };
+const JUNTO = "O pedido todo, com os itens em estoque, sai junto, até 15/12/2026.";
 const ANTES = "2026-12-02";
 const DEPOIS = "2026-12-16";
 const ATE = "Pré-venda · envio até 15/12";
@@ -95,7 +96,7 @@ test("prazo do Vol.7: textos com 15/12 no painel", () => {
   assert.equal(shipsByPromise(VOL7, ANTES), FRASE);
   assert.equal(preorderAnswer(VOL7, ANTES), FRASE);
   assert.equal(preorderNote(VOL7, ANTES), FRASE);
-  assert.equal(checkoutNote([VOL7, {}], ANTES), `${FRASE} O envio ou a retirada acontece junto com o restante do pedido.`);
+  assert.equal(checkoutNote([VOL7], ANTES), `${FRASE} O envio ou a retirada acontece junto com o restante do pedido.`);
 });
 
 test("prazo do Vol.7: com 30/11 no painel ou depois de 15/12, a confirmar", () => {
@@ -122,7 +123,8 @@ test("pedido guarda a promessa do Vol.7, mesmo depois do prazo; enviado não fal
   const linha = { name: VOL7.name, shipsFrom: VOL7.shipsFrom };
   for (const dia of [ANTES, DEPOIS]) {
     assert.equal(orderLine(linha, false, dia), FRASE);
-    assert.equal(orderNote([linha, {}], false, dia), FRASE);
+    assert.equal(orderNote([linha], false, dia), FRASE);
+    assert.equal(orderNote([linha, {}], false, dia), `${FRASE} ${JUNTO}`);
   }
   assert.equal(orderLine(linha, true), ATE);
   assert.doesNotMatch(orderNote([linha], true), /devolvemos/);
@@ -136,4 +138,26 @@ test("Vol.7 junto com outra pré-venda: o aviso do pedido não promete uma data 
   assert.match(checkoutNote([VOL7, VOL2], ANTES), /datas diferentes/);
   assert.equal(checkoutNote([{}], ANTES), null);
   assert.equal(orderNote([{}], false, ANTES), null);
+});
+
+test("Vol.7 com item em estoque: sai tudo junto, até o prazo, no carrinho, no checkout e no pedido", () => {
+  assert.equal(cartNote([VOL7, {}], ANTES), JUNTO);
+  assert.equal(checkoutNote([VOL7, {}], ANTES), `${FRASE} ${JUNTO}`);
+  // Só o Vol.7, sem o prazo, outra pré-venda ou pedido já enviado: como antes.
+  assert.equal(cartNote([VOL7], ANTES), null);
+  assert.equal(cartNote([{}], ANTES), null);
+  assert.equal(cartNote([VOL7, {}], DEPOIS), null);
+  assert.equal(cartNote([{ ...VOL7, shipsFrom: "2026-11-30" }, {}], ANTES), null);
+  assert.equal(cartNote([VOL7, VOL2, {}], ANTES), null);
+  assert.equal(cartNote([VOL2, {}], ANTES), null);
+  for (const t of [checkoutNote([{ ...VOL7, shipsFrom: "2026-11-30" }, {}], ANTES), checkoutNote([VOL2, {}], ANTES), checkoutNote([VOL7, VOL2, {}], ANTES), orderNote([{ name: VOL7.name, shipsFrom: VOL7.shipsFrom }, {}], true)]) {
+    assert.doesNotMatch(t, /sai junto/);
+  }
+});
+
+test("guia de pré-venda vale para os dois tipos de data", async () => {
+  const { guideBySlug } = await import("../lib/guides.ts");
+  const texto = JSON.stringify(guideBySlug("pre-venda-como-funciona"));
+  assert.match(texto, /prazo máximo de envio quando diz “até”/);
+  assert.doesNotMatch(texto, /começam? na data|data de início do envio|[Aa] partir da data indicada/);
 });

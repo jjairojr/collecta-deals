@@ -17,7 +17,7 @@ import { useCart } from "@/lib/cart";
 import { freeShippingMinLabel } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
-import { preorderLine } from "@/lib/preorder";
+import { cartNote, preorderLine } from "@/lib/preorder";
 import type { CartLine } from "@/lib/types";
 import type { BoosterKitOffer } from "@/lib/offers";
 import CartKitOffer from "@/components/cart/CartKitOffer";
@@ -125,6 +125,7 @@ export default function CartView({
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const cardTotal = lines.reduce((s, l) => s + unitPriceFor(l, "card") * l.qty, 0);
   const installments = installmentsFor(lines);
+  const note = cartNote(lines);
 
   const whatsapp = () => {
     trackBeginCheckout(lines, total);
@@ -252,6 +253,10 @@ export default function CartView({
               ? `sem o frete · no Pix · ${brl(cardTotal)} no cartão em até ${installments}x${SEM_JUROS}`
               : `sem o frete · Pix ou cartão em até ${installments}x${SEM_JUROS}`}
           </p>
+
+          {note && (
+            <p className="mt-3 rounded-[8px] border-[3px] border-brand px-3 py-2 text-xs text-white">{note}</p>
+          )}
 
           <Link
             href="/checkout"
