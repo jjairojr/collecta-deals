@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"opdeals/internal/pricing"
@@ -134,6 +135,7 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 		}
 		lookup, _ := s.priceLookup(gs)
 		for _, t := range all {
+			s.logHiddenPrice(gs.Game.ID, t)
 			if item, ok := storefrontItemFor(t, gs.Game.ID, gs.Game.Name, fx, lookup); ok {
 				resp.Items = append(resp.Items, item)
 			}
@@ -149,6 +151,7 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, t := range all {
+			s.logHiddenPrice(accessoryGameID, t)
 			if item, ok := storefrontItemFor(t, accessoryGameID, accessoryGameLabel, fx, nil); ok {
 				resp.Items = append(resp.Items, item)
 			}
@@ -192,6 +195,19 @@ func storefrontItemFor(t trades.Trade, gameID, gameLabel string, fx float64, loo
 		qty = 1
 	}
 	return publicItem(t, gameID, gameLabel, qty, fx, lookup), true
+}
+
+// logHiddenPrice says, once per price, which listed holding the price check is
+// keeping off the site, so no product disappears in silence.
+func (s *Server) logHiddenPrice(gameID string, t trades.Trade) {
+	if s.Checkout.Log == nil || t.Status != "holding" || !t.Listed || t.AskBRL <= 0 || !pricing.Incoherent(t.AskBRL, t.CardBRL) {
+		return
+	}
+	key := fmt.Sprintf("%s|%.2f|%.2f", t.ID, t.AskBRL, t.CardBRL)
+	if _, seen := s.hiddenPrices.LoadOrStore(key, true); seen {
+		return
+	}
+	s.Checkout.Log.Printf("PRECO fora da venda: %s (Pix R$ %.2f, cartão R$ %.2f): Pix menor que a metade do cartão", trades.SKU(gameID, t), t.AskBRL, t.CardBRL)
 }
 
 func soldOutItemFor(t trades.Trade, gameID, gameLabel string, fx float64, lookup trades.PriceLookup) (storefrontItem, bool) {
