@@ -157,13 +157,25 @@ export function orderPreorder(lines: PreorderItem[], today?: string, byToday: st
   return dates.every((d) => promisedDate(d, today)) ? { kind: "from", date: dates[dates.length - 1] } : { kind: "tbd" };
 }
 
+/** With the deadline item and something in stock, all of it leaves together, until the deadline. */
+function allTogether(lines: PreorderItem[], date: string): string | undefined {
+  return lines.some((l) => !l.shipsFrom) ? `O pedido todo, com os itens em estoque, sai junto, até ${fullDate(date)}.` : undefined;
+}
+
+/** The note of the cart, only for the deadline item with something in stock; or null. */
+export function cartNote(lines: PreorderItem[], today?: string): string | null {
+  const p = orderPreorder(lines, today);
+  const all = p?.kind === "by" ? allTogether(lines, p.date) : undefined;
+  return all ?? null;
+}
+
 /** The note under the total of the checkout, or null. */
 export function checkoutNote(lines: PreorderItem[], today?: string): string | null {
   const p = orderPreorder(lines, today);
   const together = "O envio ou a retirada acontece junto com o restante do pedido.";
   switch (p?.kind) {
     case "by":
-      return `${byPromise(p.date)} ${together}`;
+      return `${byPromise(p.date)} ${allTogether(lines, p.date) ?? together}`;
     case "from":
       return `Este pedido tem item de pré-venda: o envio ou a retirada acontece a partir de ${shipsFromLabel(p.date)}, junto com o restante do pedido.`;
     case "tbd":
@@ -180,7 +192,7 @@ export function orderNote(lines: PreorderItem[], sent: boolean, today?: string):
   const p = orderPreorder(lines, sent ? "" : today, "");
   switch (p?.kind) {
     case "by":
-      return sent ? `Pré-venda: envio até ${fullDate(p.date)}.` : byPromise(p.date);
+      return sent ? `Pré-venda: envio até ${fullDate(p.date)}.` : [byPromise(p.date), allTogether(lines, p.date)].filter(Boolean).join(" ");
     case "from":
       return `Seu pedido tem item de pré-venda: o envio ou a retirada acontece a partir de ${shipsFromLabel(p.date)}.`;
     case "tbd":
