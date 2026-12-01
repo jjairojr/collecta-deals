@@ -187,6 +187,15 @@ export function checkoutNote(lines: PreorderItem[], today?: string): string | nu
   }
 }
 
+/** The note above PAGAR on the phone, where the summary is below the fold: only with the deadline item. */
+export function payNote(lines: PreorderItem[], today?: string): string | null {
+  const p = orderPreorder(lines, today);
+  if (p?.kind === "by") {
+    return [byPromise(p.date), allTogether(lines, p.date)].filter(Boolean).join(" ");
+  }
+  return p?.kind === "mixed" ? checkoutNote(lines, today) : null;
+}
+
 /** The note of an order page, or null. `sent`: shipped or delivered. */
 export function orderNote(lines: PreorderItem[], sent: boolean, today?: string): string | null {
   const p = orderPreorder(lines, sent ? "" : today, "");

@@ -2,7 +2,7 @@ import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { storeToday, promisedDate, shipsBy, shipsByPromise, preorderAnswer, preorderCard, preorderBadge, preorderLine, orderLine, preorderNote, orderPreorder, checkoutNote, cartNote, orderNote, stockCount, PREORDER_TBD } = await import("../lib/preorder.ts");
+const { storeToday, promisedDate, shipsBy, shipsByPromise, preorderAnswer, preorderCard, preorderBadge, preorderLine, orderLine, preorderNote, orderPreorder, checkoutNote, cartNote, payNote, orderNote, stockCount, PREORDER_TBD } = await import("../lib/preorder.ts");
 const { productFaq } = await import("../lib/sealed-faq.ts");
 const { sealedProductJsonLd } = await import("../lib/seo.ts");
 
@@ -160,4 +160,14 @@ test("guia de pré-venda vale para os dois tipos de data", async () => {
   const texto = JSON.stringify(guideBySlug("pre-venda-como-funciona"));
   assert.match(texto, /prazo máximo de envio quando diz “até”/);
   assert.doesNotMatch(texto, /começam? na data|data de início do envio|[Aa] partir da data indicada/);
+});
+
+test("acima do PAGAR no celular: só com o Vol.7 e a promessa", () => {
+  assert.equal(payNote([VOL7], ANTES), FRASE);
+  assert.equal(payNote([VOL7, {}], ANTES), `${FRASE} ${JUNTO}`);
+  assert.match(payNote([VOL7, VOL2], ANTES), /datas diferentes/);
+  for (const linhas of [[{}], [VOL2], [VOL2, {}], [{ ...VOL7, shipsFrom: "2026-11-30" }, {}], [{ shipsFrom: "2026-11-30" }]]) {
+    assert.equal(payNote(linhas, ANTES), null);
+  }
+  assert.equal(payNote([VOL7, {}], DEPOIS), null);
 });

@@ -32,3 +32,16 @@ export function hidesBar(pathname: string, cart: { slug: string }[], slugs: stri
   }
   return (pathname === "/carrinho" || pathname === "/checkout") && cart.some((l) => slugs.includes(l.slug));
 }
+
+/** Where the cart is kept in the browser (lib/cart.tsx). */
+export const CART_KEY = "collecta.cart.v2";
+export const HIDDEN_ATTR = "data-sem-faixa";
+
+/**
+ * The cart is only read after the page is on screen, so opening the cart or the
+ * checkout directly showed the bar and took it away (a 62 px jump). This runs before
+ * the bar is painted and hides it by CSS; DeadlineBar then takes over.
+ */
+export function barBootScript(slugs: string[]): string {
+  return `(function(d){try{var p=location.pathname;if(p!=="/carrinho"&&p!=="/checkout")return;var s=${JSON.stringify(slugs)},l=JSON.parse(localStorage.getItem(${JSON.stringify(CART_KEY)})||"[]");if(l.some(function(x){return s.indexOf(x.slug)>=0}))d.documentElement.setAttribute(${JSON.stringify(HIDDEN_ATTR)},"")}catch(e){}})(document);`;
+}

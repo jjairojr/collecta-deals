@@ -42,7 +42,7 @@ import { brl } from "@/lib/format";
 import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
 import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
-import { checkoutNote, preorderLine } from "@/lib/preorder";
+import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 
 const EMPTY_BUYER: Buyer = { name: "", email: "", phone: "", cpf: "" };
@@ -111,6 +111,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const itemsCents = payment === "card" ? cardCents : pixCents;
   const installments = installmentsFor(lines);
   const preorder = checkoutNote(lines);
+  const beforePaying = payNote(lines);
   const { status: accountStatus, user } = useAccount();
   const [buyer, setBuyer] = useState<Buyer>(EMPTY_BUYER);
   const [coupons, setCoupons] = useState<CheckoutCoupon[] | null>(null);
@@ -1099,6 +1100,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
           {notice && (
             <p role="alert" className="mb-2 rounded-[8px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline">
               {notice}
+            </p>
+          )}
+          {step === 4 && beforePaying && (
+            <p className="mb-2 rounded-[8px] border-2 border-brand px-2.5 py-1.5 text-[11px] leading-snug text-white">
+              {beforePaying}
             </p>
           )}
           <div className="flex items-center gap-3">

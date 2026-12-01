@@ -86,3 +86,8 @@ body {
 body.no-scanlines .scanlines {
   display: none;
 }
+
+/* Set before the first paint by barBootScript (lib/deadline-bar.ts). */
+html[data-sem-faixa] [data-faixa] {
+  display: none;
+}
