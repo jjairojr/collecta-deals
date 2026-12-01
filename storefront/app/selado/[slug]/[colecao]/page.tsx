@@ -225,7 +225,9 @@ export default async function SealedCollectionPage({
               <SealedGrid list={sorted} listId={`prateleira_${colecao}`} listName={name} />
             </div>
             <PriceTable title={`Preços de ${short} hoje`} items={sorted} />
-            <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
+            {!found.shelf.adOnly && (
+              <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
+            )}
             <FaqSection items={[shelfPriceFaq(found.shelf, sorted), ...found.shelf.faq, SEALED_ORIGINAL, SEALED_SHIPPING]} />
           </>
         )}
