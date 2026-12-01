@@ -51,6 +51,9 @@ type GameStack struct {
 }
 
 type Server struct {
+	// hiddenPrices remembers which wrong prices were already logged.
+	hiddenPrices sync.Map
+
 	webDir      string
 	games       map[string]*GameStack
 	defaultGame string

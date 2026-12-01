@@ -106,6 +106,12 @@ function ligaSync(t: TradeView): LigaSync {
   return qtyDrift || priceDrift ? "stale" : "sync";
 }
 
+// priceHidden: the site does not sell a unit whose Pix price is under half of its
+// registered card price (internal/pricing Incoherent). Keep the two in step.
+function priceHidden(askBRL: number, cardBRL: number): boolean {
+  return askBRL > 0 && cardBRL > 0 && askBRL < cardBRL * 0.5;
+}
+
 // refBRL is a card's per-unit market reference in reais: for deals games the live
 // TCGplayer price converted at the FX rate, for BR-only games the Liga floor
 // (already in BRL, fx = 1), or the manual estimate for sealed products.
@@ -402,6 +408,9 @@ export default function StockPage() {
 
   const dirty = Boolean(data) && (ligaChanged.length > 0 || listingChanged.length > 0);
 
+  // Saved prices, not the draft: these are off the site right now.
+  const hidden = useMemo(() => holdings.filter((t) => t.listed && priceHidden(t.askBRL ?? 0, t.cardBRL ?? 0)), [holdings]);
+
   const stats = useMemo(() => {
     let onSale = 0;
     let value = 0;
@@ -409,7 +418,7 @@ export default function StockPage() {
     let staleOnLiga = 0;
     for (const t of holdings) {
       const r = rows[t.id];
-      if (r?.listed && r.askBRL > 0) {
+      if (r?.listed && r.askBRL > 0 && !priceHidden(r.askBRL, r.cardBRL)) {
         onSale += 1;
         value += r.askBRL * Math.max(t.qty, 1);
       }
@@ -598,6 +607,20 @@ export default function StockPage() {
 
       {error && (
         <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">{error}</div>
+      )}
+
+      {hidden.length > 0 && (
+        <div role="alert" className="rounded-[14px] border-2 border-amber-900/50 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+          {hidden.length === 1 ? "1 item está fora da venda no site" : `${hidden.length} itens estão fora da venda no site`}: o
+          preço no Pix é menor que a metade do preço no cartão. Corrija um dos dois.
+          <ul className="mt-1 list-disc pl-5">
+            {hidden.map((t) => (
+              <li key={t.id}>
+                {displayName(t)} · {rowMeta(t)}: Pix {brl(t.askBRL ?? 0)}, cartão {brl(t.cardBRL ?? 0)}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -982,7 +1005,8 @@ function StockRow({
   const featured = Boolean(row?.featured);
   const terms = Boolean(row?.shipsFrom) || (row?.cardBRL ?? 0) > 0;
   const ref = refBRL(t, fx);
-  const live = listed && ask > 0;
+  const wrongPrice = listed && priceHidden(ask, row?.cardBRL ?? 0);
+  const live = listed && ask > 0 && !wrongPrice;
   // The Liga chip follows the draft flag so a click reacts immediately, but the
   // "needs reimport" state can only come from saved data — it compares the ledger
   // against what was actually sent to the store.
@@ -1109,7 +1133,15 @@ function StockRow({
         <div className="inline-flex items-center gap-1">
           <button
             onClick={() => onPatch(t.id, { listed: !listed })}
-            title={live ? "Na vitrine — clique para ocultar" : listed ? "À venda, mas falta preço" : "Oculta — clique para colocar à venda"}
+            title={
+              live
+                ? "Na vitrine — clique para ocultar"
+                : wrongPrice
+                  ? "Fora da venda: Pix menor que a metade do cartão"
+                  : listed
+                    ? "À venda, mas falta preço"
+                    : "Oculta — clique para colocar à venda"
+            }
             className={`inline-flex items-center gap-1 rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold ${
               live
                 ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
@@ -1119,7 +1151,7 @@ function StockRow({
             }`}
           >
             {live ? <Check className="h-3 w-3" /> : <Store className="h-3 w-3" />}
-            {live ? "À venda" : listed ? "Sem preço" : "Oculta"}
+            {live ? "À venda" : wrongPrice ? "Preço errado" : listed ? "Sem preço" : "Oculta"}
           </button>
           {(t.kind === "sealed" || t.kind === "accessory") && (
             <button
