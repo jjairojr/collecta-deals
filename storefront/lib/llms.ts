@@ -21,7 +21,7 @@ function productLine(p: Sealed | Accessory, base: string): string {
     `${brl(p.price)} no Pix`,
     p.cardPrice !== undefined ? `${brl(p.cardPrice)} no cartão` : "",
     p.language ?? "",
-    p.shipsFrom ? preorderNote(p.shipsFrom) : "",
+    p.shipsFrom ? preorderNote({ ...p, shipsFrom: p.shipsFrom }) : "",
   ].filter(Boolean);
   return link(p.headline ?? p.name, `/${base}/${p.slug}`, notes.join(" · "));
 }

@@ -12,6 +12,7 @@ import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
 import { GUIDES, guideBySlug, guidePath, shelfProducts } from "@/lib/guides";
+import { shipsByPromise } from "@/lib/preorder";
 import { articleJsonLd, breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
 
 export const revalidate = 300;
@@ -104,7 +105,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
                   <Link href={`/${base}/${p.slug}`} className="text-white underline-offset-4 hover:underline">
                     {p.headline ?? p.name}
                   </Link>
-                  : {brl(p.price)} no Pix
+                  : {brl(p.price)} no Pix{shipsByPromise(p) ? ` · ${shipsByPromise(p)}` : ""}
                 </li>
               ))}
             </ul>

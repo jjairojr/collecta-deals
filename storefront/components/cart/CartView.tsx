@@ -168,7 +168,7 @@ export default function CartView({
                 <div className="truncate text-xs text-muted">{l.meta}</div>
                 {l.shipsFrom && (
                   <div className="mt-1 text-xs font-bold text-brand">
-                    {preorderLine(l.shipsFrom)}
+                    {preorderLine({ ...l, shipsFrom: l.shipsFrom })}
                   </div>
                 )}
                 <div className="mt-1 truncate font-pixel text-[8px] text-brand-soft">
