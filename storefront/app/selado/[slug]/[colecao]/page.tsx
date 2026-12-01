@@ -86,7 +86,7 @@ export async function generateMetadata({
       title: found.shelf.title,
       description: `${items.length} produtos de ${found.shelf.name} em estoque na Collecta, a partir de ${brl(lowest(items))}. Lacre original, Pix ou cartão, envio para todo o Brasil e retirada na loja em Goiânia.`,
       alternates: { canonical: shelfPath(found.shelf) },
-      robots: live ? undefined : { index: false },
+      robots: live && !found.shelf.adOnly ? undefined : { index: false },
     };
   }
   const { collection } = found;
@@ -229,11 +229,15 @@ export default async function SealedCollectionPage({
             <FaqSection items={[shelfPriceFaq(found.shelf, sorted), ...found.shelf.faq, SEALED_ORIGINAL, SEALED_SHIPPING]} />
           </>
         )}
-        <SealedShelfLinks
-          title={`Selados de ${gameName} por formato e idioma`}
-          shelves={liveShelves(sealed, slug).filter(({ shelf }) => shelf.slug !== colecao)}
-        />
-        <GuideLinks guides={guidesFor(slug)} />
+        {found.kind === "shelf" && found.shelf.adOnly ? null : (
+          <>
+            <SealedShelfLinks
+              title={`Selados de ${gameName} por formato e idioma`}
+              shelves={liveShelves(sealed, slug).filter(({ shelf }) => shelf.slug !== colecao)}
+            />
+            <GuideLinks guides={guidesFor(slug)} />
+          </>
+        )}
         <BackLinks game={slug} gameName={gameName} />
       </Container>
     </>
