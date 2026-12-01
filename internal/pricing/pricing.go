@@ -27,3 +27,15 @@ func CardFloor(pix float64) float64 {
 func Card(pix, registered float64) float64 {
 	return math.Max(registered, CardFloor(pix))
 }
+
+// minPixShare is the lowest Pix price, as a share of the registered card price,
+// that still looks like a real price. The normal share is 1/1,15 (87%).
+const minPixShare = 0.5
+
+// Incoherent reports a Pix price so far below the registered card price that one
+// of the two must be wrong: on 01/12/2026 a PSA 10 slab (card R$ 3.565) was
+// saved with the raw card's Pix price (R$ 429,99). Such a unit is not sold until
+// someone fixes it. No registered card price means nothing to compare with.
+func Incoherent(pix, registeredCard float64) bool {
+	return registeredCard > 0 && pix < registeredCard*minPixShare
+}

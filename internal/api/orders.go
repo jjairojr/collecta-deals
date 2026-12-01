@@ -21,6 +21,7 @@ import (
 	"opdeals/internal/logx"
 	"opdeals/internal/mercadopago"
 	"opdeals/internal/orders"
+	"opdeals/internal/pricing"
 	"opdeals/internal/promos"
 	"opdeals/internal/shipping"
 	"opdeals/internal/trades"
@@ -132,7 +133,7 @@ func (s *Server) buildSKUIndex() (skuIndex, error) {
 	idx := make(skuIndex)
 	add := func(gameID string, all []trades.Trade, lookup trades.PriceLookup) {
 		for _, t := range all {
-			if t.Status != "holding" || !t.Listed || t.AskBRL <= 0 {
+			if t.Status != "holding" || !t.Listed || t.AskBRL <= 0 || pricing.Incoherent(t.AskBRL, t.CardBRL) {
 				continue
 			}
 			key := trades.SKU(gameID, t)

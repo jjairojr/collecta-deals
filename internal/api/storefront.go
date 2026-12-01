@@ -181,10 +181,10 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 }
 
 // storefrontItemFor maps one holding to its public catalog entry. It reports
-// false for anything the buyer must not see: sold, unlisted, or without an
-// asking price.
+// false for anything the buyer must not see: sold, unlisted, without an asking
+// price, or with a Pix price that cannot be right next to its card price.
 func storefrontItemFor(t trades.Trade, gameID, gameLabel string, fx float64, lookup trades.PriceLookup) (storefrontItem, bool) {
-	if t.Status != "holding" || !t.Listed || t.AskBRL <= 0 {
+	if t.Status != "holding" || !t.Listed || t.AskBRL <= 0 || pricing.Incoherent(t.AskBRL, t.CardBRL) {
 		return storefrontItem{}, false
 	}
 	qty := t.Qty
