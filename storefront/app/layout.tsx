@@ -5,7 +5,7 @@ import "./globals.css";
 import { AccountProvider } from "@/lib/account";
 import { CartProvider } from "@/lib/cart";
 import { gradedGames, loadCatalog } from "@/lib/catalog";
-import { barConflicts } from "@/lib/deadline-bar";
+import { barBootScript, barConflicts } from "@/lib/deadline-bar";
 import { loadVitrine, popupProduct } from "@/lib/vitrine";
 import { organizationJsonLd, storeJsonLd, webSiteJsonLd } from "@/lib/seo";
 import { siteURL } from "@/lib/site";
@@ -98,6 +98,7 @@ export default async function RootLayout({
   return (
     <html
       lang="pt-BR"
+      suppressHydrationWarning
       className={`${baloo.variable} ${dmSans.variable} ${pressStart.variable}`}
     >
       <body>
@@ -110,6 +111,7 @@ export default async function RootLayout({
         <AccountProvider>
         <CartProvider>
           <Scanlines />
+          {conflicts.length > 0 && <script dangerouslySetInnerHTML={{ __html: barBootScript(conflicts) }} />}
           <DeadlineBar conflicts={conflicts}>
             {vitrine.barImage ? (
               <div className="overflow-hidden border-b-4 border-outline bg-royal">
