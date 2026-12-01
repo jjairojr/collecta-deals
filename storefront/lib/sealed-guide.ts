@@ -219,6 +219,16 @@ export interface SealedShelf {
 
 const named = (re: RegExp) => (s: Sealed) => re.test(s.name);
 
+// The Liga tag ("(JAP)", "(ING)") fills s.language, but some products are registered
+// without it: the name says "Japonês"/"Japonesa", or the set only exists in Japanese
+// (Mega Dream ex, M2a). Only the shelf reads this; s.language stays as it was, because
+// it also goes into the feed, the product text and the analytics.
+const JAPANESE_NAME = /japon[eê]s(a|as|es)?(?![a-zà-ú])/i;
+const JAPANESE_ONLY_SET = /\bmega dream\b/i;
+
+const isJapanese = (s: Sealed) =>
+  s.language === "Japonês" || (!s.language && (JAPANESE_NAME.test(s.name) || JAPANESE_ONLY_SET.test(s.name)));
+
 export const SEALED_SHELVES: SealedShelf[] = [
   {
     game: "pokemon",
@@ -314,13 +324,33 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Selados Pokémon em japonês",
     short: "Japonês",
     title: "Pokémon japonês selado: booster box e boxes do Pokémon Center",
-    test: (s) => s.language === "Japonês",
+    test: isJapanese,
     summary:
       "Produtos selados de Pokémon impressos em japonês, importados lacrados de origem. O Japão recebe coleções e boxes que não saem em português, como as boxes das lojas Pokémon Center.",
     faq: [
       {
         q: "Carta de Pokémon em japonês vale para jogar no Brasil?",
         a: "Não em torneio oficial: fora da Ásia, cartas em japonês não são aceitas, e no Brasil se joga com português e inglês. Produto japonês é comprado para coleção.",
+      },
+    ],
+  },
+  {
+    game: "pokemon",
+    slug: "ingles",
+    name: "Selados Pokémon em inglês",
+    short: "Inglês",
+    title: "Pokémon em inglês selado: Elite Trainer Box e Pokémon Center",
+    test: (s) => s.language === "Inglês",
+    summary:
+      "Produtos selados de Pokémon impressos em inglês, importados lacrados de origem. Aqui ficam as Elite Trainer Box (no Brasil, Coleção Treinador Avançado) em inglês, incluindo as versões das lojas Pokémon Center.",
+    faq: [
+      {
+        q: "Elite Trainer Box em inglês e Coleção Treinador Avançado são a mesma coisa?",
+        a: "É o mesmo tipo de produto: Coleção Treinador Avançado é o nome em português da Elite Trainer Box, ou ETB. Nesta página, todas têm as cartas impressas em inglês.",
+      },
+      {
+        q: "Carta de Pokémon em inglês vale para jogar no Brasil?",
+        a: "Sim. No Brasil se joga com cartas em português e em inglês.",
       },
     ],
   },
