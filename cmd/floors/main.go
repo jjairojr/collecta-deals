@@ -17,6 +17,7 @@ import (
 	"opdeals/internal/liga"
 	"opdeals/internal/logx"
 	"opdeals/internal/model"
+	"opdeals/internal/trades"
 )
 
 type trade struct {
@@ -206,7 +207,9 @@ func fetchHeld(base, gameID, adminToken string) ([]trade, error) {
 		if t.Kind != "" && t.Kind != "single" {
 			continue
 		}
-		if t.Number == "" {
+		// A slab shares the number with the raw card, and the Liga page only prices
+		// the raw one.
+		if t.Number == "" || trades.IsGraded(t.Condition) {
 			continue
 		}
 		out = append(out, t)

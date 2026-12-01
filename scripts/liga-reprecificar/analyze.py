@@ -9,6 +9,10 @@ FLOOR_ALL='--floor-all' in sys.argv
 TODAY=datetime.date.today().isoformat()
 short={'pokemon':'pkm','riftbound':'rft','onepiece':'op'}[g]
 rows=json.load(open(f'{S}/floors-{g}.json'))
+GRADED=re.compile(r'\s*(PSA|BGS|CGC|SGC|TAG)\s*\d',re.I)
+slabs=[r['trade'] for r in rows if GRADED.match(r['trade'].get('condition') or '')]
+rows=[r for r in rows if not GRADED.match(r['trade'].get('condition') or '')]
+print('graduadas fora da reprecificação:',len(slabs),[(t['name'],t['number']) for t in slabs])
 COLLECTA=866280
 FEE=0.0499
 LANG={'2':'EN','6':'JP','8':'PT','11':'PT/EN'}
