@@ -86,7 +86,7 @@ export async function generateMetadata({
       title: found.shelf.title,
       description: `${items.length} produtos de ${found.shelf.name} em estoque na Collecta, a partir de ${brl(lowest(items))}. Lacre original, Pix ou cartão, envio para todo o Brasil e retirada na loja em Goiânia.`,
       alternates: { canonical: shelfPath(found.shelf) },
-      robots: live ? undefined : { index: false },
+      robots: live && !found.shelf.adOnly ? undefined : { index: false },
     };
   }
   const { collection } = found;
@@ -100,7 +100,7 @@ export async function generateMetadata({
   };
 }
 
-function PriceTable({ title, items }: { title: string; items: Sealed[] }) {
+function PriceTable({ title, items, foil = false }: { title: string; items: Sealed[]; foil?: boolean }) {
   return (
     <section className="sticker mt-10 overflow-x-auto rounded-[14px] bg-surface p-6 sm:p-8 [--sh:6px]">
       <h2 className="font-display text-3xl font-bold leading-none text-white">{title}</h2>
@@ -121,7 +121,7 @@ function PriceTable({ title, items }: { title: string; items: Sealed[] }) {
                 </Link>
                 {s.language ? <span className="block text-[12px] text-muted">{s.language}</span> : null}
               </td>
-              <td className="py-3 pr-4 text-muted">{contentsOf(s) ?? "Produto lacrado de fábrica."}</td>
+              <td className="py-3 pr-4 text-muted">{(foil ? contentsOf(s)?.replace("holográficas", "foil") : contentsOf(s)) ?? "Produto lacrado de fábrica."}</td>
               <td className="py-3 font-bold">{brl(s.price)}</td>
             </tr>
           ))}
@@ -224,16 +224,22 @@ export default async function SealedCollectionPage({
             <div className="mt-8">
               <SealedGrid list={sorted} listId={`prateleira_${colecao}`} listName={name} />
             </div>
-            <PriceTable title={`Preços de ${short} hoje`} items={sorted} />
-            <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
+            <PriceTable title={`Preços de ${short} hoje`} items={sorted} foil={found.shelf.adOnly} />
+            {!found.shelf.adOnly && (
+              <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
+            )}
             <FaqSection items={[shelfPriceFaq(found.shelf, sorted), ...found.shelf.faq, SEALED_ORIGINAL, SEALED_SHIPPING]} />
           </>
         )}
-        <SealedShelfLinks
-          title={`Selados de ${gameName} por formato e idioma`}
-          shelves={liveShelves(sealed, slug).filter(({ shelf }) => shelf.slug !== colecao)}
-        />
-        <GuideLinks guides={guidesFor(slug)} />
+        {found.kind === "shelf" && found.shelf.adOnly ? null : (
+          <>
+            <SealedShelfLinks
+              title={`Selados de ${gameName} por formato e idioma`}
+              shelves={liveShelves(sealed, slug).filter(({ shelf }) => shelf.slug !== colecao)}
+            />
+            <GuideLinks guides={guidesFor(slug)} />
+          </>
+        )}
         <BackLinks game={slug} gameName={gameName} />
       </Container>
     </>

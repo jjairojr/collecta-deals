@@ -54,3 +54,19 @@ test("idioma da etiqueta vence a palavra no nome", () => {
   const s = item("Caixa - versão da coleção japonesa", "Português");
   assert.equal(shelfBySlug("pokemon", "japones").test(s), false);
 });
+
+test("chineses disponíveis: sai quem tem data de envio, e volta quando a data sai", () => {
+  const shelf = shelfBySlug("pokemon", "chines-disponiveis");
+  const preVenda = { ...item("(CHN) Caixa de Booster - GEM Pack Vol.9"), shipsFrom: "2026-11-30" };
+  assert.deepEqual([...TODOS, preVenda].filter((s) => s.game === shelf.game && shelf.test(s)), CHINESES);
+  assert.equal(shelf.test({ ...preVenda, shipsFrom: undefined }), true);
+  // A prateleira completa continua com a pré-venda.
+  assert.equal(shelfBySlug("pokemon", "chines").test(preVenda), true);
+});
+
+test("página de anúncio fica fora dos links, do sitemap e do llms.txt, e não cita o Vol.7", () => {
+  assert.equal(naPrateleira("chines-disponiveis"), undefined);
+  const { test: _t, ...texto } = shelfBySlug("pokemon", "chines-disponiveis");
+  assert.match(JSON.stringify(texto), /todas foil/);
+  assert.doesNotMatch(JSON.stringify(texto), /hologr|vol\.? ?7|pronta entrega|\bdias?\b|prazo/i);
+});

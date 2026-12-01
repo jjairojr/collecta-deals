@@ -215,6 +215,12 @@ export interface SealedShelf {
   test: (s: Sealed) => boolean;
   summary: string;
   faq: { q: string; a: string }[];
+  /**
+   * Landing page of an ad, a cut of another shelf: it opens by its address only.
+   * It stays out of the links, the sitemap and llms.txt (liveShelves), and out of
+   * search (noindex), so it does not compete with the full shelf.
+   */
+  adOnly?: boolean;
 }
 
 const named = (re: RegExp) => (s: Sealed) => re.test(s.name);
@@ -228,6 +234,8 @@ const JAPANESE_ONLY_SET = /\bmega dream\b/i;
 
 const isJapanese = (s: Sealed) =>
   s.language === "Japonês" || (!s.language && (JAPANESE_NAME.test(s.name) || JAPANESE_ONLY_SET.test(s.name)));
+
+const isChinese = named(/\(CHN\)|gem pack|\bCSV\d/i);
 
 export const SEALED_SHELVES: SealedShelf[] = [
   {
@@ -360,7 +368,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Selados Pokémon em chinês",
     short: "Chinês",
     title: "Pokémon chinês selado: GEM Pack e kits em chinês simplificado",
-    test: named(/\(CHN\)|gem pack|\bCSV\d/i),
+    test: isChinese,
     summary:
       "Produtos selados de Pokémon impressos em chinês simplificado, feitos para o mercado chinês e importados lacrados. Inclui linhas que só existem nesse idioma, como os GEM Pack.",
     faq: [
@@ -373,6 +381,27 @@ export const SEALED_SHELVES: SealedShelf[] = [
         a: "Não em torneio oficial: no Brasil se joga com cartas em português e inglês. Produto chinês é comprado para coleção.",
       },
     ],
+  },
+  {
+    game: "pokemon",
+    slug: "chines-disponiveis",
+    name: "Selados Pokémon em chinês, disponíveis agora",
+    short: "Chinês",
+    title: "Selados Pokémon em chinês, disponíveis agora",
+    test: (s) => isChinese(s) && !s.shipsFrom,
+    summary:
+      "Produtos selados de Pokémon impressos em chinês simplificado, feitos para o mercado chinês, importados lacrados e em estoque agora.",
+    faq: [
+      {
+        q: "O que é o GEM Pack de Pokémon?",
+        a: "É uma linha de boosters do mercado chinês, em chinês simplificado, com pacotes pequenos de 4 cartas, todas foil. Cada volume é uma caixa diferente, com sua própria seleção de artes.",
+      },
+      {
+        q: "Carta de Pokémon em chinês vale para jogar no Brasil?",
+        a: "Não em torneio oficial: no Brasil se joga com cartas em português e inglês. Produto chinês é comprado para coleção.",
+      },
+    ],
+    adOnly: true,
   },
   {
     game: "onepiece",
@@ -396,7 +425,7 @@ export function shelfPath(shelf: SealedShelf): string {
 }
 
 export function liveShelves(sealed: Sealed[], game?: string): { shelf: SealedShelf; items: Sealed[] }[] {
-  return SEALED_SHELVES.filter((s) => !game || s.game === game)
+  return SEALED_SHELVES.filter((s) => !s.adOnly && (!game || s.game === game))
     .map((shelf) => ({ shelf, items: sealed.filter((s) => s.game === shelf.game && shelf.test(s)) }))
     .filter((s) => s.items.length >= MIN_COLLECTION_ITEMS);
 }
