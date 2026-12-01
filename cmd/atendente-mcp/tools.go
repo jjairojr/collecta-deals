@@ -69,6 +69,7 @@ type catalogItem struct {
 	Condition string  `json:"condition"`
 	Qty       int     `json:"qty"`
 	AskBRL    float64 `json:"askBRL"`
+	ShipsFrom string  `json:"shipsFrom"`
 }
 
 type catalog struct {
@@ -171,9 +172,12 @@ type product struct {
 	Variante   string `json:"variante,omitempty"`
 	Condicao   string `json:"condicao,omitempty"`
 	Preco      string `json:"preco"`
-	Disponivel int    `json:"disponivel"`
-	Envelope   bool   `json:"cabe_no_envelope"`
-	Link       string `json:"link"`
+	Disponivel int    `json:"disponivel" jsonschema:"unidades de pronta-entrega; pré-venda não conta aqui"`
+	// PreVenda e QtdPreVenda só vêm em produto à venda que ainda não chegou.
+	PreVenda    string `json:"pre_venda,omitempty" jsonschema:"à venda em pré-venda: não é pronta-entrega"`
+	QtdPreVenda int    `json:"quantidade_pre_venda,omitempty" jsonschema:"unidades à venda em pré-venda"`
+	Envelope    bool   `json:"cabe_no_envelope"`
+	Link        string `json:"link"`
 }
 
 type searchOutput struct {
@@ -258,21 +262,45 @@ func (a *app) products(items []postsale.Item, bySKU map[string]catalogItem) []pr
 	out := make([]product, 0, len(items))
 	for _, it := range items {
 		c := bySKU[it.SKU]
+		ready, preorder := c.Qty, 0
+		label := ""
+		if c.preorder() {
+			ready, preorder = 0, c.Qty
+			label = preorderLabel(c.ShipsFrom, a.now())
+		}
 		out = append(out, product{
-			SKU:        c.SKU,
-			Nome:       c.Name,
-			Jogo:       c.GameLabel,
-			Colecao:    c.Set,
-			Numero:     c.Number,
-			Variante:   c.Variant,
-			Condicao:   c.Condition,
-			Preco:      "R$ " + postsale.FormatBRL(c.AskBRL),
-			Disponivel: c.Qty,
-			Envelope:   c.Kind == "",
-			Link:       a.link(c),
+			SKU:         c.SKU,
+			Nome:        c.Name,
+			Jogo:        c.GameLabel,
+			Colecao:     c.Set,
+			Numero:      c.Number,
+			Variante:    c.Variant,
+			Condicao:    c.Condition,
+			Preco:       "R$ " + postsale.FormatBRL(c.AskBRL),
+			Disponivel:  ready,
+			PreVenda:    label,
+			QtdPreVenda: preorder,
+			Envelope:    c.Kind == "",
+			Link:        a.link(c),
 		})
 	}
 	return out
+}
+
+// preorder: on sale with a shipping date on the dashboard, so it is not here yet.
+func (c catalogItem) preorder() bool {
+	return c.ShipsFrom != "" && c.Qty > 0
+}
+
+// preorderLabel says when a pre-order ships, as the site does: a date that already
+// went by (in Goiânia) promises nothing. It never says "a partir de" or "até": what
+// the date means is on the product page.
+func preorderLabel(shipsFrom string, now time.Time) string {
+	day, err := time.Parse(time.DateOnly, shipsFrom)
+	if err != nil || shipsFrom < now.In(saoPaulo).Format(time.DateOnly) {
+		return "pré-venda, data de envio a confirmar (não é pronta-entrega)"
+	}
+	return "pré-venda, data de envio " + day.Format("02/01/2006") + ", condição no link (não é pronta-entrega)"
 }
 
 func (a *app) link(it catalogItem) string {
@@ -326,7 +354,8 @@ func (a *app) toolHighlights(ctx context.Context, _ *mcp.CallToolRequest, in hig
 		}
 		if it.Featured {
 			featured = append(featured, it)
-		} else {
+		} else if !it.preorder() { // "chegou agora" não vale para o que ainda não chegou
+
 			rest = append(rest, it)
 		}
 	}
