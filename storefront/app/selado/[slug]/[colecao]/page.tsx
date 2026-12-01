@@ -14,6 +14,7 @@ import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
 import { GAME_NAMES, gamePixel } from "@/lib/games";
 import { guidesFor } from "@/lib/guides";
+import { stockCount } from "@/lib/preorder";
 import {
   collectionBySlug,
   collectionItems,
@@ -84,7 +85,7 @@ export async function generateMetadata({
   if (found.kind === "shelf") {
     return {
       title: found.shelf.title,
-      description: `${items.length} produtos de ${found.shelf.name} em estoque na Collecta, a partir de ${brl(lowest(items))}. Lacre original, Pix ou cartão, envio para todo o Brasil e retirada na loja em Goiânia.`,
+      description: `${stockCount(items, "produto", "produtos", ` de ${found.shelf.name}`)} na Collecta, a partir de ${brl(lowest(items))}. Lacre original, Pix ou cartão, envio para todo o Brasil e retirada na loja em Goiânia.`,
       alternates: { canonical: shelfPath(found.shelf) },
       robots: live && !found.shelf.adOnly ? undefined : { index: false },
     };
@@ -92,7 +93,7 @@ export async function generateMetadata({
   const { collection } = found;
   return {
     title: `${collection.name}: selados, preços e o que vem`,
-    description: `${items.length} produtos selados de ${collection.short} em estoque na Collecta, a partir de ${brl(lowest(items))}: ${formatsIn(items)
+    description: `${stockCount(items, "produto selado", "produtos selados", ` de ${collection.short}`)} na Collecta, a partir de ${brl(lowest(items))}: ${formatsIn(items)
       .map((f) => f.label.replace(/\s*\(.*\)$/, ""))
       .join(", ")}. Lacre original, Pix ou cartão e envio para todo o Brasil.`,
     alternates: { canonical: collectionPath(collection) },
@@ -197,7 +198,7 @@ export default async function SealedCollectionPage({
             </div>
             <CategoryIntro>{found.collection.summary}</CategoryIntro>
             <CategoryIntro>
-              {items.length} produtos selados de {short} em estoque na Collecta, a partir de {brl(lowest(items))}, com
+              {stockCount(items, "produto selado", "produtos selados", ` de ${short}`)} na Collecta, a partir de {brl(lowest(items))}, com
               lacre original e conferidos antes do envio. Pix ou cartão, envio para todo o Brasil ou retirada na loja em
               Goiânia.
               {found.collection.nameEN && found.collection.nameEN !== short
@@ -217,7 +218,7 @@ export default async function SealedCollectionPage({
             </div>
             <CategoryIntro>{found.shelf.summary}</CategoryIntro>
             <CategoryIntro>
-              Hoje são {items.length} produtos em estoque na Collecta, de {brl(lowest(items))} a{" "}
+              Hoje são {stockCount(items, "produto", "produtos")} na Collecta, de {brl(lowest(items))} a{" "}
               {brl(Math.max(...items.map((s) => s.price)))} no Pix, com lacre original e conferidos antes do envio. Envio
               para todo o Brasil ou retirada na loja em Goiânia.
             </CategoryIntro>

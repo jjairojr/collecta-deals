@@ -104,7 +104,7 @@ export function SealedShelfLinks({
   return (
     <section className={panel}>
       <h2 className="font-display text-3xl font-bold leading-none text-white">{title}</h2>
-      <p className="mt-3 text-sm text-muted">Quantidade em estoque e menor preço de cada tipo de produto:</p>
+      <p className="mt-3 text-sm text-muted">Produtos à venda e menor preço de cada tipo:</p>
       <div className="mt-5 flex flex-wrap gap-3">
         {shelves.map(({ shelf, items }) => (
           <Link

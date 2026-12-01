@@ -1,6 +1,7 @@
 import { brl } from "@/lib/format";
 import { freeShippingProductSentence, freeShippingSentence, pageShowsFreeShipping } from "@/lib/free-shipping";
-import { MAX_INSTALLMENTS, shipsFromLabel, SEM_JUROS } from "@/lib/payment";
+import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
+import { PREORDER_TBD, promisedDate, shipsFromLabel } from "@/lib/preorder";
 import { contentsOf, releaseLabel, type SealedCollection, type SealedShelf } from "@/lib/sealed-guide";
 import type { FaqItem } from "@/lib/seo";
 import type { Sealed } from "@/lib/types";
@@ -81,7 +82,9 @@ export function productFaq(item: Sealed, collection: SealedCollection | undefine
   if (item.shipsFrom) {
     out.push({
       q: "Quando a pré-venda é enviada?",
-      a: `O envio e a retirada na loja começam em ${shipsFromLabel(item.shipsFrom)}.`,
+      a: promisedDate(item.shipsFrom)
+        ? `O envio e a retirada na loja começam em ${shipsFromLabel(item.shipsFrom)}.`
+        : `${PREORDER_TBD}. Quando for confirmada, a data aparece na página do produto.`,
     });
   }
   if (collection?.released) {

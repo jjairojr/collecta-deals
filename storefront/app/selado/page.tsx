@@ -14,6 +14,7 @@ import { loadCatalog } from "@/lib/catalog";
 import { pixelText } from "@/lib/format";
 import { GAME_NAMES, isGameId } from "@/lib/games";
 import { GUIDES } from "@/lib/guides";
+import { stockCount } from "@/lib/preorder";
 import { liveCollections, liveShelves } from "@/lib/sealed-guide";
 import { SEALED_GENERAL } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
@@ -62,7 +63,7 @@ export default async function SeladoPage({
         />
         <KindToggle singlesHref="/singles" />
         <CategoryIntro>
-          {sealed.length > 0 ? `${sealed.length} produtos selados em estoque: ` : "Produtos selados: "}
+          {sealed.length > 0 ? `${stockCount(sealed, "produto selado", "produtos selados")}: ` : "Produtos selados: "}
           booster box, ETB, blister, boxes de coleção e decks de card games com lacre original de fábrica, conferidos
           antes do envio. Pix ou cartão, envio para todo o Brasil ou retirada na loja em Goiânia.
         </CategoryIntro>

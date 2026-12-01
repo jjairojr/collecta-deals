@@ -7,7 +7,7 @@ import { trackPurchase, trackViewOrder, trackViewOrderArt } from "@/lib/analytic
 import { useCart } from "@/lib/cart";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
-import { shipsFromLabel } from "@/lib/payment";
+import { orderPreorder, preorderLine, shipsFromLabel } from "@/lib/preorder";
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 60;
@@ -267,14 +267,22 @@ function Shell({
   );
 }
 
+// An order already on its way keeps the date it was sold with: nothing is left to
+// confirm. "" is earlier than any date, so none of them counts as gone by.
+function preorderToday(order: PublicOrder): string | undefined {
+  return order.status === "shipped" || order.status === "delivered" ? "" : undefined;
+}
+
 function PreorderNote({ order }: { order: PublicOrder }) {
-  const date = order.lines.reduce((latest, l) => (l.shipsFrom && l.shipsFrom > latest ? l.shipsFrom : latest), "");
-  if (!date) {
+  const preorder = orderPreorder(order.lines, preorderToday(order));
+  if (!preorder) {
     return null;
   }
   return (
     <p className="mt-3 rounded-[8px] border-[3px] border-brand px-3 py-2 text-sm text-white">
-      Seu pedido tem item de pré-venda: o envio ou a retirada acontece a partir de {shipsFromLabel(date)}.
+      {preorder.date
+        ? `Seu pedido tem item de pré-venda: o envio ou a retirada acontece a partir de ${shipsFromLabel(preorder.date)}.`
+        : "Seu pedido tem item de pré-venda, data de envio a confirmar."}
     </p>
   );
 }
@@ -303,7 +311,7 @@ function OrderLines({ order }: { order: PublicOrder }) {
                 {l.meta && <span className="block truncate text-xs text-muted">{l.meta}</span>}
                 {l.shipsFrom && (
                   <span className="block text-xs font-bold text-brand">
-                    Pré-venda · envio a partir de {shipsFromLabel(l.shipsFrom)}
+                    {preorderLine(l.shipsFrom, preorderToday(order))}
                   </span>
                 )}
               </span>

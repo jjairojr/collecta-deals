@@ -41,7 +41,8 @@ import { couponsApplicable, promoDiscountCents, type CheckoutCoupon, type PromoC
 import { brl } from "@/lib/format";
 import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
 import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
-import { INTEREST_FREE, installmentsFor, shipsFromLabel, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
+import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
+import { orderPreorder, preorderLine, shipsFromLabel } from "@/lib/preorder";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 
 const EMPTY_BUYER: Buyer = { name: "", email: "", phone: "", cpf: "" };
@@ -109,7 +110,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const cardCents = lines.reduce((s, l) => s + unitPriceFor(l, "card") * l.qty, 0);
   const itemsCents = payment === "card" ? cardCents : pixCents;
   const installments = installmentsFor(lines);
-  const shipsFrom = lines.reduce((latest, l) => (l.shipsFrom && l.shipsFrom > latest ? l.shipsFrom : latest), "");
+  const preorder = orderPreorder(lines);
   const { status: accountStatus, user } = useAccount();
   const [buyer, setBuyer] = useState<Buyer>(EMPTY_BUYER);
   const [coupons, setCoupons] = useState<CheckoutCoupon[] | null>(null);
@@ -1011,7 +1012,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                   <span className="block truncate text-xs text-muted">{l.meta}</span>
                   {l.shipsFrom && (
                     <span className="block text-xs font-bold text-brand">
-                      Pré-venda · envio a partir de {shipsFromLabel(l.shipsFrom)}
+                      {preorderLine(l.shipsFrom)}
                     </span>
                   )}
                 </span>
@@ -1043,10 +1044,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
             <span className="font-pixel text-[18px] text-brand sm:text-[22px]">{brl(totalCents)}</span>
           </div>
           <p className="mt-2 text-xs text-muted">{methodNote}</p>
-          {shipsFrom && (
+          {preorder && (
             <p className="mt-3 rounded-[8px] border-[3px] border-brand px-3 py-2 text-xs text-white">
-              Este pedido tem item de pré-venda: o envio ou a retirada acontece a partir de{" "}
-              {shipsFromLabel(shipsFrom)}, junto com o restante do pedido.
+              {preorder.date
+                ? `Este pedido tem item de pré-venda: o envio ou a retirada acontece a partir de ${shipsFromLabel(preorder.date)}, junto com o restante do pedido.`
+                : "Este pedido tem item de pré-venda, data de envio a confirmar. O envio ou a retirada acontece junto com o restante do pedido."}
             </p>
           )}
 

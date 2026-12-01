@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { sealedItem, trackSelectItem } from "@/lib/analytics";
 import { brl } from "@/lib/format";
-import { CARD_PRICED_INSTALLMENTS, shipsFromLabel, SEM_JUROS } from "@/lib/payment";
+import { CARD_PRICED_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
+import { PREORDER_TBD, promisedDate, shipsFromLabel } from "@/lib/preorder";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import { stockLabel } from "@/lib/stock";
 import type { Accessory, Sealed } from "@/lib/types";
@@ -47,7 +48,9 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
         </h3>
         <p className="text-xs text-on-soft">{item.meta}</p>
         {item.shipsFrom && (
-          <p className="text-xs font-bold text-royal">Envio a partir de {shipsFromLabel(item.shipsFrom)}</p>
+          <p className="text-xs font-bold text-royal">
+            {promisedDate(item.shipsFrom) ? `Envio a partir de ${shipsFromLabel(item.shipsFrom)}` : PREORDER_TBD}
+          </p>
         )}
         <span className="mt-auto pt-1 font-pixel text-[10px] leading-relaxed text-royal sm:text-[12px]">
           {brl(item.price)}

@@ -14,6 +14,9 @@ registerHooks({
     if (spec === "@next/third-parties/google") {
       return { url: GA_STUB, shortCircuit: true };
     }
+    if (spec === "server-only") {
+      return { url: "data:text/javascript,export {}", shortCircuit: true };
+    }
     if (spec.startsWith("@/")) {
       for (const ext of [".ts", ".tsx"]) {
         const file = path.join(root, spec.slice(2) + ext);

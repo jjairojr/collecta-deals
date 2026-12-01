@@ -34,8 +34,3 @@ export function installmentPlan(cents: number, max = MAX_INSTALLMENTS): { count:
   }
   return { count, each: Math.round(cents / count) };
 }
-
-export function shipsFromLabel(date: string): string {
-  const [, month, day] = date.split("-");
-  return day && month ? `${day}/${month}` : date;
-}

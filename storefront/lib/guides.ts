@@ -554,7 +554,7 @@ export const GUIDES: Guide[] = [
       {
         title: "Como identificar",
         body: [
-          "Produto em pré-venda aparece com o selo PRÉ-VENDA e com a data de início do envio na página dele.",
+          "Produto em pré-venda aparece com o selo PRÉ-VENDA e com a data de início do envio na página dele. Se a data ainda não está confirmada, a página avisa.",
         ],
       },
       {

@@ -1,4 +1,5 @@
 import { absoluteURL, siteURL } from "@/lib/site";
+import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
 import { SHIPPING, STORE, STORE_MAPS_URL, STORE_PHOTOS, STORE_PROFILES } from "@/lib/store";
@@ -146,7 +147,7 @@ function offerJsonLd(
     priceCurrency: "BRL",
     price: (priceCents / 100).toFixed(2),
     availability: availability(soldOut, shipsFrom),
-    availabilityStarts: shipsFrom,
+    availabilityStarts: promisedDate(shipsFrom),
     itemCondition,
     seller: { "@id": ORGANIZATION_ID },
     shippingDetails: shippingDetails(priceCents, freeShippingMinBRL),

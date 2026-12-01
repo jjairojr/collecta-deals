@@ -1,7 +1,8 @@
 import { gradedGames, scopeToGraded, type Catalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
 import { GAME_NAMES, isGameId } from "@/lib/games";
-import { MAX_INSTALLMENTS, shipsFromLabel, SEM_JUROS } from "@/lib/payment";
+import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
+import { preorderNote } from "@/lib/preorder";
 import { categoryPath, liveCategories } from "@/lib/accessory-guide";
 import { GAME_HUBS } from "@/lib/game-hubs";
 import { GUIDES, guidePath } from "@/lib/guides";
@@ -20,7 +21,7 @@ function productLine(p: Sealed | Accessory, base: string): string {
     `${brl(p.price)} no Pix`,
     p.cardPrice !== undefined ? `${brl(p.cardPrice)} no cartão` : "",
     p.language ?? "",
-    p.shipsFrom ? `pré-venda, envio a partir de ${shipsFromLabel(p.shipsFrom)}` : "",
+    p.shipsFrom ? preorderNote(p.shipsFrom) : "",
   ].filter(Boolean);
   return link(p.headline ?? p.name, `/${base}/${p.slug}`, notes.join(" · "));
 }
@@ -80,7 +81,7 @@ export function llmsLines(catalog: Catalog): string[] {
     "## Guias",
     ...GUIDES.map((g) => link(g.title, guidePath(g), g.answer)),
     "",
-    "## Selados em estoque",
+    sealed.some((s) => s.shipsFrom) ? "## Selados em estoque e em pré-venda" : "## Selados em estoque",
     ...sealed.map((s) => productLine(s, "selado")),
   ];
   if (accessories.length > 0) {
