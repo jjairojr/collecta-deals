@@ -18,3 +18,25 @@ func TestCard(t *testing.T) {
 		}
 	}
 }
+
+func TestIncoherent(t *testing.T) {
+	cases := []struct {
+		name            string
+		pix, registered float64
+		want            bool
+	}{
+		{"slab com o Pix da carta crua", 429.99, 3565, true},
+		{"slab certa", 3100, 3565, false},
+		{"sem cartão cadastrado", 24.99, 0, false},
+		{"cartão desatualizado depois de baixar o Pix", 150, 247.25, false},
+		{"centavos", 0.10, 0.12, false},
+		{"exatamente metade", 50, 100, false},
+		{"um centavo abaixo da metade", 49.99, 100, true},
+		{"cartão abaixo do Pix", 100, 90, false},
+	}
+	for _, c := range cases {
+		if got := Incoherent(c.pix, c.registered); got != c.want {
+			t.Errorf("%s: Incoherent(%v, %v) = %v", c.name, c.pix, c.registered, got)
+		}
+	}
+}
