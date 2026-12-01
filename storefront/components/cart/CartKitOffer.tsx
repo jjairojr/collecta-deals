@@ -32,8 +32,9 @@ export default function CartKitOffer({ offer }: { offer?: BoosterKitOffer }) {
 
   const onAdd = () => {
     const line = kitToCartLine(item, kit, item.qty);
-    add(line);
-    trackAddToCart(cartLineItem({ ...line, qty: 1 }), OFFER_LIST);
+    if (add(line) > 0) {
+      trackAddToCart(cartLineItem({ ...line, qty: 1 }), OFFER_LIST);
+    }
   };
 
   return (

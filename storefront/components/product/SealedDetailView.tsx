@@ -72,18 +72,24 @@ export default function SealedDetailView({
     setQty(1);
   };
 
+  // The event carries what went in the cart, not what was asked: nothing at the
+  // stock cap, and only the part that fit when the stock cuts the rest.
   const addToCart = () => {
     if (kit) {
-      add(kitToCartLine(item, kit, item.stockLeft), qty);
-      trackAddToCart({
-        ...sealedItem(item, qty),
-        item_name: `${item.name} · ${kitLabel(kit.units)}`,
-        price: kit.price / 100,
-      });
+      const added = add(kitToCartLine(item, kit, item.stockLeft), qty);
+      if (added > 0) {
+        trackAddToCart({
+          ...sealedItem(item, added),
+          item_name: `${item.name} · ${kitLabel(kit.units)}`,
+          price: kit.price / 100,
+        });
+      }
       return;
     }
-    add(sealedToCartLine(item, item.stockLeft), qty);
-    trackAddToCart(sealedItem(item, qty));
+    const added = add(sealedToCartLine(item, item.stockLeft), qty);
+    if (added > 0) {
+      trackAddToCart(sealedItem(item, added));
+    }
   };
 
   return (

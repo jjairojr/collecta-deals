@@ -9,23 +9,19 @@ import {
   useRef,
   useState,
 } from "react";
+import { addLine, addedUnits, lineKey } from "@/lib/cart-add";
 import { resetBeginCheckout } from "@/lib/checkout-once";
 import type { CartLine } from "@/lib/types";
 
 const STORAGE_KEY = "collecta.cart.v2";
-
-// A line is identified by product + seller + condition, so the same card from
-// two sellers stays as two lines.
-function lineKey(l: Pick<CartLine, "slug" | "seller" | "meta">): string {
-  return `${l.slug}|${l.seller}|${l.meta}`;
-}
 
 interface CartContext {
   lines: CartLine[];
   count: number;
   total: number;
   lastAdded: LastAdded | null;
-  add: (line: Omit<CartLine, "qty">, qty?: number) => void;
+  /** Adds up to the stock cap and returns how many units really went in. */
+  add: (line: Omit<CartLine, "qty">, qty?: number) => number;
   setQty: (line: CartLine, qty: number) => void;
   remove: (line: CartLine) => void;
   clear: () => void;
@@ -47,6 +43,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [lastAdded, setLastAdded] = useState<LastAdded | null>(null);
   const hydrated = useRef(false);
+  // The cart as of the last tap: two taps before a render must not both see the
+  // old one. Only answers how much an add grew; the cart itself is `lines`.
+  const live = useRef<CartLine[]>([]);
 
   useEffect(() => {
     try {
@@ -74,26 +73,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [lines]);
 
+  useEffect(() => {
+    live.current = lines;
+  }, [lines]);
+
   const add = useCallback((line: Omit<CartLine, "qty">, qty = 1) => {
-    setLines((prev) => {
-      const key = lineKey(line);
-      const cap = line.stock ?? Infinity;
-      const found = prev.find((l) => lineKey(l) === key);
-      if (found) {
-        return prev.map((l) =>
-          lineKey(l) === key
-            ? { ...l, stock: line.stock, qty: Math.min(l.qty + qty, cap) }
-            : l,
-        );
-      }
-      return [...prev, { ...line, qty: Math.min(qty, cap) }];
-    });
+    const added = addedUnits(live.current, line, qty);
+    live.current = addLine(live.current, line, qty);
+    setLines((prev) => addLine(prev, line, qty));
     setLastAdded((prev) => ({
       name: line.name,
       sku: line.sku,
       kind: line.kind,
       nonce: (prev?.nonce ?? 0) + 1,
     }));
+    return added;
   }, []);
 
   const setQty = useCallback((line: CartLine, qty: number) => {
