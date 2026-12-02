@@ -23,3 +23,26 @@ func TestRulesInUseAreInTheRepository(t *testing.T) {
 		t.Error("sem a regra do mesmo cliente nos dois canais")
 	}
 }
+
+// Valor de compra de cartas (Jairo, 02/12/2026): a regra embutida tem de bater com a
+// seção "A Collecta compra cartas" das novidades, sem a proibição antiga de porcentagem.
+func TestBuyCardsRuleHasCurrentValue(t *testing.T) {
+	conv := rules[rulesConversation]
+	for _, want := range []string{
+		"50% do valor da Liga no Pix ou 60% em crédito na loja",
+		"Nunca dê valor em reais",
+		"o valor final é da equipe, depois de conferir as cartas",
+		"qual preço da Liga vale",
+		"Só compra carta original",
+		"não compra slab nem selado",
+	} {
+		if !strings.Contains(conv, want) {
+			t.Errorf("regra de compra de cartas sem %q", want)
+		}
+	}
+	for _, old := range []string{"TCGplayer", "nunca dê preço, porcentagem ou referência de preço"} {
+		if strings.Contains(instructions, old) {
+			t.Errorf("regra antiga de compra de cartas ainda presente: %q", old)
+		}
+	}
+}
