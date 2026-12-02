@@ -375,7 +375,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     faq: [
       {
         q: "Carta de Pokémon em português vale para jogar no Brasil?",
-        a: "Sim. No Brasil se joga com cartas em português e em inglês, inclusive em torneio oficial.",
+        a: "Sim. No Brasil se joga com cartas em português e em inglês.",
       },
     ],
   },
