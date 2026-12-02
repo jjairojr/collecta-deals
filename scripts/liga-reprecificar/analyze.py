@@ -13,6 +13,16 @@ GRADED=re.compile(r'\s*(PSA|BGS|CGC|SGC|TAG)\s*\d',re.I)
 slabs=[r['trade'] for r in rows if GRADED.match(r['trade'].get('condition') or '')]
 rows=[r for r in rows if not GRADED.match(r['trade'].get('condition') or '')]
 print('graduadas fora da reprecificação:',len(slabs),[(t['name'],t['number']) for t in slabs])
+# Preço de ação com data de fim: não reprecificar na Liga até acabar.
+# Ação de Natal, Jairo, 02/12/2026: booster 30 anos japonês a R$ 55,90 "no site e
+# na liga tbm", até 24/12/2026 23:59 (Brasília). Depois volta à reprecificação normal.
+BRT=datetime.timezone(datetime.timedelta(hours=-3))
+HOLD=[('pokemon','sealed','booster coleção de 30 anos japonês',datetime.datetime(2026,12,25,0,0,tzinfo=BRT))]
+NOW=datetime.datetime.now(BRT)
+def held(t): return any(g==hg and (t.get('kind') or '')==k and (t.get('name') or '').strip().lower()==n and NOW<until for hg,k,n,until in HOLD)
+hold=[r['trade'] for r in rows if held(r['trade'])]
+rows=[r for r in rows if not held(r['trade'])]
+print('em ação de preço, fora da reprecificação:',len(hold),[(t['name'],t['number']) for t in hold])
 COLLECTA=866280
 FEE=0.0499
 LANG={'2':'EN','6':'JP','8':'PT','11':'PT/EN'}
