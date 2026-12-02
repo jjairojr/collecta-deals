@@ -19,14 +19,18 @@ const INGLESES = [
   item("Elite Trainer Box Pitch Black", "Inglês"),
 ];
 const CHINESES = [item("(CHN) Caixa de Booster - Gem Pack Vol.2"), item("(CHN) Caixa de Booster - CSV9.5 Terastal Gathering")];
-const OUTROS = [
+const PORTUGUESES = [
   item("Caixa de Booster - Megaevolução 6 - Reinado Delta", "Português"),
   item("Box Coleção Mega Forças - Mega Darkrai", "Português"),
+  item("Blister Triplo Megaevolução 4 - Caos Ascendente - Charmeleon", "Português"),
+  item("Baralho Pré Construído - Baralho Batalha de Celebração de 30 Anos - Espeon ex", "Português"),
+];
+const OUTROS = [
   item("Booster Box One Piece OP18 The Dominance of God", undefined, "onepiece"),
   item("Deck Inicial - ST-36", "Inglês", "onepiece"),
   item("Meat Luffy Shonen Jump Promo", "Japonês", "onepiece"),
 ];
-const TODOS = [...JAPONESES, ...INGLESES, ...CHINESES, ...OUTROS];
+const TODOS = [...JAPONESES, ...INGLESES, ...PORTUGUESES, ...CHINESES, ...OUTROS];
 
 const naPrateleira = (slug) => liveShelves(TODOS, "pokemon").find((s) => s.shelf.slug === slug)?.items;
 
@@ -39,13 +43,26 @@ test("inglês: só os Pokémon em inglês", () => {
   assert.deepEqual(naPrateleira("ingles"), INGLESES);
 });
 
+test("português: só os Pokémon com a etiqueta (PT-BR)", () => {
+  assert.equal(shelfBySlug("pokemon", "portugues").short, "Português");
+  assert.deepEqual(naPrateleira("portugues"), PORTUGUESES);
+  // Sem etiqueta não entra, nem se o nome falar em português.
+  assert.equal(shelfBySlug("pokemon", "portugues").test(item("Booster Box versão em português")), false);
+});
+
+test("português entra nos links e no sitemap, sem noindex", () => {
+  const shelf = shelfBySlug("pokemon", "portugues");
+  assert.notEqual(shelf.adOnly, true);
+  assert.ok(liveShelves(TODOS).some((s) => s.shelf === shelf));
+});
+
 test("chinês continua igual", () => {
   assert.deepEqual(naPrateleira("chines"), CHINESES);
 });
 
 test("nenhum produto em duas prateleiras de idioma", () => {
   for (const s of TODOS) {
-    const em = ["japones", "ingles", "chines"].filter((slug) => naPrateleira(slug).includes(s));
+    const em = ["japones", "ingles", "portugues", "chines"].filter((slug) => naPrateleira(slug).includes(s));
     assert.ok(em.length <= 1, `${s.name}: ${em}`);
   }
 });
