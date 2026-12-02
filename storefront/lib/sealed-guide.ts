@@ -13,6 +13,13 @@ export interface SealedCollection {
   nameEN?: string;
   released?: string;
   match: RegExp;
+  /** Only items in this language (s.language, from the Liga tag) belong here. */
+  language?: string;
+  /**
+   * Only the "Sobre" box on the product page: no collection page, so it stays out
+   * of the links, the sitemap and llms.txt, and its address does not open.
+   */
+  aboutOnly?: boolean;
   summary: string;
   contents: BoxContents[];
 }
@@ -81,8 +88,20 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     name: "Box Coleção Pokémon Center (Japão)",
     short: "Pokémon Center Japão",
     match: /pok[eé]mon center/i,
+    language: "Japonês",
     summary:
       "Boxes de coleção das lojas Pokémon Center do Japão, cada uma dedicada a uma unidade (Fukuoka, Hiroshima, Tohoku), com produto em japonês. Saem pouco do Japão, por isso chegam ao Brasil em quantidade pequena.",
+    contents: [],
+  },
+  {
+    game: "pokemon",
+    slug: "pokemon-center-ingles",
+    name: "Pokémon Center (inglês)",
+    short: "Pokémon Center",
+    match: /pok[eé]mon center/i,
+    language: "Inglês",
+    aboutOnly: true,
+    summary: "Versões das lojas Pokémon Center, em inglês.",
     contents: [],
   },
   {
@@ -178,20 +197,31 @@ export const FORMAT_GUIDE: FormatInfo[] = [
   },
 ];
 
-export function collectionOf(item: { game: string; name: string }): SealedCollection | undefined {
-  return SEALED_COLLECTIONS.find((c) => c.game === item.game && c.match.test(item.name));
+type CollectionItem = { game: string; name: string; language?: string };
+
+function belongs(c: SealedCollection, item: CollectionItem): boolean {
+  return c.game === item.game && c.match.test(item.name) && (!c.language || item.language === c.language);
 }
 
+export function collectionOf(item: CollectionItem): SealedCollection | undefined {
+  return SEALED_COLLECTIONS.find((c) => belongs(c, item));
+}
+
+/** Collections with a page of their own; an aboutOnly one does not open. */
 export function collectionBySlug(game: string, slug: string): SealedCollection | undefined {
-  return SEALED_COLLECTIONS.find((c) => c.game === game && c.slug === slug);
+  return SEALED_COLLECTIONS.find((c) => !c.aboutOnly && c.game === game && c.slug === slug);
 }
 
-export function contentsOf(item: { game: string; name: string }): string | undefined {
+export function hasCollectionPage(collection: SealedCollection, siblings: number): boolean {
+  return !collection.aboutOnly && siblings >= MIN_COLLECTION_ITEMS;
+}
+
+export function contentsOf(item: CollectionItem): string | undefined {
   return collectionOf(item)?.contents.find((c) => c.match.test(item.name))?.text;
 }
 
 export function collectionItems(collection: SealedCollection, sealed: Sealed[]): Sealed[] {
-  return sealed.filter((s) => s.game === collection.game && collection.match.test(s.name));
+  return sealed.filter((s) => belongs(collection, s));
 }
 
 export const MIN_COLLECTION_ITEMS = 2;
@@ -201,7 +231,7 @@ export function collectionPath(collection: SealedCollection): string {
 }
 
 export function liveCollections(sealed: Sealed[], game?: string): { collection: SealedCollection; items: Sealed[] }[] {
-  return SEALED_COLLECTIONS.filter((c) => !game || c.game === game)
+  return SEALED_COLLECTIONS.filter((c) => !c.aboutOnly && (!game || c.game === game))
     .map((collection) => ({ collection, items: collectionItems(collection, sealed) }))
     .filter((c) => c.items.length >= MIN_COLLECTION_ITEMS);
 }

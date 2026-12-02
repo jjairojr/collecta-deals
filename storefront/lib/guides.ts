@@ -299,7 +299,8 @@ export const GUIDES: Guide[] = [
       title: "Boxes do Pokémon Center em estoque",
       kind: "sealed",
       game: "pokemon",
-      test: named(/pok[eé]mon center/i),
+      // Only the Japanese ones: the Pokémon Center ETBs in English have their own language.
+      test: (p) => named(/pok[eé]mon center/i)(p) && p.language === "Japonês",
       href: "/selado/pokemon/pokemon-center-japao",
       hrefLabel: "VER AS BOXES ›",
     },
