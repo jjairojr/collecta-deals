@@ -94,6 +94,10 @@ export interface Sealed {
   cardPrice?: number;
   // Pre-order: the date (YYYY-MM-DD) shipping starts.
   shipsFrom?: string;
+  // Price action (internal/api/price_actions.go): the panel Pix price in cents,
+  // struck through ("de R$ 74,90 por"), and the seal. Both vanish with the action.
+  wasPrice?: number;
+  promo?: string;
   qty: number;
   badge?: string;
   imageURL?: string;

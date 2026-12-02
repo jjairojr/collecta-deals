@@ -14,7 +14,7 @@ func TestChristmasBoosterAction(t *testing.T) {
 	const sku = "sealed|pokemon|booster coleção de 30 anos japonês|||"
 	last := time.Date(2026, 12, 24, 23, 59, 59, 0, saoPaulo)
 	a, ok := activePriceAction(sku, last)
-	if !ok || a.Pix != 55.90 || a.Card != 64.29 {
+	if !ok || a.Pix != 55.90 || a.Card != 64.29 || a.Label != "Promoção de Natal até 24/12" {
 		t.Fatalf("ação de Natal em 24/12 23:59:59 = %+v, %v", a, ok)
 	}
 	if a.Card != pricing.CardFloor(a.Pix) {
@@ -54,14 +54,14 @@ func TestPriceActionOnSiteAndCheckoutNotOnPanel(t *testing.T) {
 	k := kitServer(t)
 	k.createKit(t, 5, 100)
 	now := time.Date(2026, 12, 2, 15, 0, 0, 0, saoPaulo)
-	setPriceAction(t, priceAction{SKU: packSKU, Pix: 25, Card: 28.75, Until: time.Date(2026, 12, 25, 0, 0, 0, 0, saoPaulo)}, &now)
+	setPriceAction(t, priceAction{SKU: packSKU, Pix: 25, Card: 28.75, Until: time.Date(2026, 12, 25, 0, 0, 0, 0, saoPaulo), Label: "Promoção de Natal até 24/12"}, &now)
 
 	sf := storefrontOf(t, k)
 	var units int
 	for _, it := range sf.Items {
 		if it.SKU == packSKU {
 			units += it.Qty
-			if it.AskBRL != 25 || it.CardBRL != 28.75 {
+			if it.AskBRL != 25 || it.CardBRL != 28.75 || it.WasBRL != 30 || it.Promo != "Promoção de Natal até 24/12" {
 				t.Fatalf("site na ação = %+v", it)
 			}
 		}
@@ -115,7 +115,7 @@ func TestPriceActionOnSiteAndCheckoutNotOnPanel(t *testing.T) {
 		t.Fatal("depois da ação os kits voltam")
 	}
 	for _, it := range after.Items {
-		if it.SKU == packSKU && (it.AskBRL != 30 || it.CardBRL != 34.5) {
+		if it.SKU == packSKU && (it.AskBRL != 30 || it.CardBRL != 34.5 || it.WasBRL != 0 || it.Promo != "") {
 			t.Fatalf("depois da ação o site devia voltar a 30 / 34,50: %+v", it)
 		}
 	}

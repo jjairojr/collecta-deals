@@ -18,6 +18,9 @@ type priceAction struct {
 	Pix   float64
 	Card  float64
 	Until time.Time // first instant the action no longer applies (São Paulo time)
+	// Label is the seal the product page shows while the action runs, next to the
+	// panel price struck through ("de R$ 74,90 por R$ 55,90").
+	Label string
 }
 
 // priceActions are the actions on sale. Only the owner decides one.
@@ -31,6 +34,7 @@ var priceActions = []priceAction{
 		Pix:   55.90,
 		Card:  64.29,
 		Until: time.Date(2026, 12, 25, 0, 0, 0, 0, saoPaulo),
+		Label: "Promoção de Natal até 24/12",
 	},
 }
 
@@ -78,4 +82,34 @@ func withPriceActions(gameID string, all []trades.Trade, now time.Time) []trades
 func kitOnSale(k kits.Kit, now time.Time) bool {
 	a, ok := activePriceAction(k.BaseSKU, now)
 	return !ok || k.AskBRL < round2(float64(k.Units)*a.Pix)
+}
+
+// panelPrices maps each listed product of a ledger to its panel Pix price (the
+// highest among its lots), read before the actions change it: it is the "de" of
+// "de R$ 74,90 por R$ 55,90".
+func panelPrices(gameID string, all []trades.Trade) map[string]float64 {
+	out := map[string]float64{}
+	for _, t := range all {
+		if t.Status != "holding" || !t.Listed || t.AskBRL <= 0 {
+			continue
+		}
+		if _, ok := activePriceAction(trades.SKU(gameID, t), priceActionNow()); !ok {
+			continue
+		}
+		sku := trades.SKU(gameID, t)
+		out[sku] = max(out[sku], t.AskBRL)
+	}
+	return out
+}
+
+// withActionSeal puts the action's seal and the panel price on a catalog item on
+// action, only when the panel price is really higher than the action price.
+func withActionSeal(item storefrontItem, panel map[string]float64, now time.Time) storefrontItem {
+	a, ok := activePriceAction(item.SKU, now)
+	if !ok || panel[item.SKU] <= a.Pix {
+		return item
+	}
+	item.WasBRL = round2(panel[item.SKU])
+	item.Promo = a.Label
+	return item
 }

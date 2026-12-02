@@ -1,4 +1,5 @@
 import "server-only";
+import { promoOf } from "@/lib/promo";
 import {
   CATALOG,
   SEALED,
@@ -46,6 +47,8 @@ interface RawItem {
   askBRL: number;
   askUSD?: number;
   cardBRL?: number;
+  wasBRL?: number;
+  promo?: string;
   shipsFrom?: string;
   featured?: boolean;
   addedAt?: string;
@@ -292,6 +295,7 @@ function mapSealed(it: RawItem, version: string): Sealed {
     price: Math.round(it.askBRL * 100),
     cardPrice: it.cardBRL ? Math.round(it.cardBRL * 100) : undefined,
     shipsFrom: it.shipsFrom || undefined,
+    ...promoOf(it),
     qty: Math.max(it.qty, 0),
     badge: it.shipsFrom ? "PRE-VENDA" : "LACRADO",
     imageURL: ownPhotoURL(resolveImage(it, version)),

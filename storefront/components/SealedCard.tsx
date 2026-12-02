@@ -13,6 +13,10 @@ import type { Accessory, Sealed } from "@/lib/types";
 // blue box-art block. Links to the product page for its kind.
 export default function SealedCard({ item }: { item: Sealed | Accessory }) {
   const sealed = item.kind === "sealed";
+  const promo =
+    item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price
+      ? { was: item.wasPrice, label: item.promo }
+      : undefined;
   const kits = item.kits ?? [];
   const bestUnit = kits.reduce((min, k) => Math.min(min, Math.round(k.price / k.units)), item.price);
   const bestSaving = item.price > 0 ? Math.round(((item.price - bestUnit) / item.price) * 100) : 0;
@@ -52,7 +56,15 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
             {preorderCard({ ...item, shipsFrom: item.shipsFrom })}
           </p>
         )}
-        <span className="mt-auto pt-1 font-pixel text-[10px] leading-relaxed text-royal sm:text-[12px]">
+        {promo?.label && <p className="text-xs font-bold text-royal">{promo.label}</p>}
+        {promo && (
+          <span className="mt-auto pt-1 text-xs text-on-soft">
+            de <span className="line-through">{brl(promo.was)}</span> por
+          </span>
+        )}
+        <span
+          className={`${promo ? "" : "mt-auto pt-1 "}font-pixel text-[10px] leading-relaxed text-royal sm:text-[12px]`}
+        >
           {brl(item.price)}
           {item.cardPrice !== undefined && <span className="ml-1.5 text-[8px] sm:text-[9px]">NO PIX</span>}
         </span>
