@@ -28,7 +28,7 @@ import {
   collectionPath,
   liveCollections,
   liveShelves,
-  MIN_COLLECTION_ITEMS,
+  hasCollectionPage,
 } from "@/lib/sealed-guide";
 import { productFaq, SEALED_GENERAL, SEALED_SHIPPING, sealedShipping } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
@@ -142,7 +142,7 @@ export default async function SeladoSlugPage({
   const collection = collectionOf(item);
   const siblings = collection ? collectionItems(collection, sealed) : [];
   const others = siblings.filter((s) => s.slug !== item.slug);
-  const hasCollectionPage = collection !== undefined && siblings.length >= MIN_COLLECTION_ITEMS;
+  const withPage = collection !== undefined && hasCollectionPage(collection, siblings.length);
   return (
     <>
       {live && <JsonLd data={sealedProductJsonLd(item, freeShippingMinBRL)} />}
@@ -151,7 +151,7 @@ export default async function SeladoSlugPage({
           data={breadcrumbJsonLd([
             { name: "Collecta", path: "/" },
             { name: `Selados ${item.gameLabel}`, path: `/selado/${item.game}` },
-            ...(collection && hasCollectionPage ? [{ name: collection.short, path: collectionPath(collection) }] : []),
+            ...(collection && withPage ? [{ name: collection.short, path: collectionPath(collection) }] : []),
             { name: item.name },
           ])}
         />
@@ -165,7 +165,7 @@ export default async function SeladoSlugPage({
               title={`Mais produtos de ${collection.short}`}
               eyebrow="MESMA COLECAO"
               size="md"
-              action={hasCollectionPage ? { label: "VER A COLECAO ›", href: collectionPath(collection) } : undefined}
+              action={withPage ? { label: "VER A COLECAO ›", href: collectionPath(collection) } : undefined}
             />
             <SealedGrid list={others} listId="selado_mesma_colecao" listName={`Mais produtos de ${collection.short}`} />
           </section>

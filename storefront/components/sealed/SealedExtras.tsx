@@ -4,7 +4,7 @@ import {
   collectionPath,
   contentsOf,
   formatsIn,
-  MIN_COLLECTION_ITEMS,
+  hasCollectionPage,
   releaseLabel,
   shelfPath,
   type SealedCollection,
@@ -50,7 +50,7 @@ export function SealedCollectionAbout({
           )}
         </dl>
       )}
-      {siblings >= MIN_COLLECTION_ITEMS && (
+      {hasCollectionPage(collection, siblings) && (
         <Link
           href={collectionPath(collection)}
           className="mt-6 inline-block font-pixel text-[9px] text-brand-soft underline-offset-4 hover:underline"
