@@ -364,6 +364,23 @@ export const SEALED_SHELVES: SealedShelf[] = [
   },
   {
     game: "pokemon",
+    slug: "portugues",
+    name: "Selados Pokémon em português",
+    short: "Português",
+    title: "Pokémon em português selado: booster box, blister e box de coleção",
+    // The "(PT-BR)" tag of the Liga is what fills s.language with "Português".
+    test: (s) => s.language === "Português",
+    summary:
+      "Produtos selados de Pokémon com as cartas impressas em português, a edição oficial vendida no Brasil: booster boxes, combos de pacotes, blisters, boxes de coleção e baralhos das coleções mais recentes, lacrados de fábrica.",
+    faq: [
+      {
+        q: "Carta de Pokémon em português vale para jogar no Brasil?",
+        a: "Sim. No Brasil se joga com cartas em português e em inglês, inclusive em torneio oficial.",
+      },
+    ],
+  },
+  {
+    game: "pokemon",
     slug: "chines",
     name: "Selados Pokémon em chinês",
     short: "Chinês",
