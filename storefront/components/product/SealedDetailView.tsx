@@ -29,6 +29,9 @@ export default function SealedDetailView({
   const [kitSKU, setKitSKU] = useState<string | null>(null);
 
   const sealed = item.kind === "sealed";
+  const wasPrice =
+    item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price ? item.wasPrice : undefined;
+  const promoLabel = item.kind === "sealed" ? item.promo : undefined;
   const preorder = item.badge === "PRE-VENDA";
   const promise = shipsByPromise(item);
   const kits = item.soldOut ? [] : (item.kits ?? []);
@@ -199,6 +202,16 @@ export default function SealedDetailView({
                     ))}
                   </div>
                 </div>
+              )}
+              {promoLabel && wasPrice !== undefined && (
+                <p className="mb-3 inline-block bg-brand px-2.5 py-1.5 font-display text-sm font-bold text-white">
+                  {promoLabel}
+                </p>
+              )}
+              {!kit && wasPrice !== undefined && (
+                <p className="mb-1 text-sm text-muted">
+                  de <span className="line-through">{brl(wasPrice)}</span> por
+                </p>
               )}
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-pixel text-[22px] text-brand sm:text-[32px]">{brl(price)}</span>

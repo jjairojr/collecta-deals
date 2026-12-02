@@ -36,6 +36,10 @@ type storefrontItem struct {
 	AskBRL    float64 `json:"askBRL"`
 	AskUSD    float64 `json:"askUSD,omitempty"`
 	CardBRL   float64 `json:"cardBRL,omitempty"`
+	// WasBRL and Promo are set only while a price action runs (price_actions.go):
+	// the panel Pix price, struck through on the site, and the action's seal.
+	WasBRL    float64 `json:"wasBRL,omitempty"`
+	Promo     string  `json:"promo,omitempty"`
 	ShipsFrom string  `json:"shipsFrom,omitempty"`
 	Featured  bool    `json:"featured,omitempty"`
 	AddedAt   string  `json:"addedAt,omitempty"`
@@ -128,16 +132,18 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
+		panel := panelPrices(gs.Game.ID, all)
 		all, _, err = s.expandStock(gs.Game.ID, all)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		lookup, _ := s.priceLookup(gs)
+		now := priceActionNow()
 		for _, t := range all {
 			s.logHiddenPrice(gs.Game.ID, t)
 			if item, ok := storefrontItemFor(t, gs.Game.ID, gs.Game.Name, fx, lookup); ok {
-				resp.Items = append(resp.Items, item)
+				resp.Items = append(resp.Items, withActionSeal(item, panel, now))
 			}
 			if item, ok := soldOutItemFor(t, gs.Game.ID, gs.Game.Name, fx, lookup); ok {
 				sold = append(sold, item)
