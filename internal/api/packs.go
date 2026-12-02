@@ -36,7 +36,7 @@ func (s *Server) expandStock(game string, all []trades.Trade) ([]trades.Trade, m
 		return nil, nil, err
 	}
 	stock, origins := packs.Expand(game, all, links)
-	return stock, origins, nil
+	return withPriceActions(game, stock, priceActionNow()), origins, nil
 }
 
 func (s *Server) packClaims(reserved map[string]int) (map[string]int, error) {

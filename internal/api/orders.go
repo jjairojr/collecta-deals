@@ -193,7 +193,7 @@ func (s *Server) listedKits() ([]kits.Kit, error) {
 	}
 	out := make([]kits.Kit, 0, len(all))
 	for _, k := range all {
-		if k.Listed && k.AskBRL > 0 {
+		if k.Listed && k.AskBRL > 0 && kitOnSale(k, priceActionNow()) {
 			out = append(out, k)
 		}
 	}
