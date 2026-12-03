@@ -389,4 +389,3 @@ export function trackViewStore(): void {
 export function trackViewOrderArt(name: string): void {
   send("view_order_art", { item_name: name });
 }
-
