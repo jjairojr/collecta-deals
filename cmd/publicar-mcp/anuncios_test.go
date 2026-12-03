@@ -23,7 +23,8 @@ func (f *fixture) serveAds(w http.ResponseWriter, r *http.Request) {
 	writeErr := func(err error) {
 		status := http.StatusInternalServerError
 		switch {
-		case errors.Is(err, adtestq.ErrOverBudget), errors.Is(err, adtestq.ErrWrongStatus):
+		case errors.Is(err, adtestq.ErrOverBudget), errors.Is(err, adtestq.ErrWrongStatus), errors.Is(err, adtestq.ErrTooManyAds),
+			errors.Is(err, adtestq.ErrLastAd), errors.Is(err, adtestq.ErrDuplicate):
 			status = http.StatusConflict
 		case errors.Is(err, adtestq.ErrInvalidInput):
 			status = http.StatusBadRequest
@@ -70,6 +71,17 @@ func (f *fixture) serveAds(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		out, err = f.ads.FinishedSpent(id, in.Summary, in.SpentCents)
+	case action == "creatives":
+		var in adtestq.Creative
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		out, err = f.ads.AddCreative(id, in)
+	case action == "pause":
+		var in struct {
+			Creative int    `json:"creative"`
+			Reason   string `json:"reason"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		out, err = f.ads.AskPause(id, in.Creative, in.Reason)
 	case action == "failed":
 		var in struct {
 			Error string        `json:"error"`
@@ -204,6 +216,11 @@ func (m *fakeMeta) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		readBack, readFails = &v, !ok
 	}
+	var effective *string
+	if o := m.object(path); r.Method == http.MethodGet && o != nil && r.URL.Query().Get("fields") == "effective_status" {
+		v := o.status
+		effective = &v
+	}
 	media := m.media[path]
 	var list []map[string]any
 	if r.Method == http.MethodGet && strings.HasSuffix(path, "/media") {
@@ -224,6 +241,8 @@ func (m *fakeMeta) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case readFails:
 		http.Error(w, `{"error":{"message":"Service temporarily unavailable","code":2}}`, http.StatusServiceUnavailable)
+	case effective != nil:
+		_ = json.NewEncoder(w).Encode(map[string]string{"id": path, "effective_status": *effective})
 	case readBack != nil:
 		_, _ = fmt.Fprintf(w, `{"id":%q,"targeting":%s}`, path, *readBack)
 	case listed != nil:

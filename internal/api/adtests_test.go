@@ -59,3 +59,44 @@ func TestAdTestFlow(t *testing.T) {
 		t.Fatalf("started = %d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestAdTestLiveSwapRoutes(t *testing.T) {
+	s, _, _ := purchaseServer(t)
+	s.adminToken = "segredo"
+	s.AdTests = adtestq.NewStore(filepath.Join(t.TempDir(), "adtests.json"))
+	h := s.Handler()
+	rec := call(t, h, http.MethodPost, "/api/adtests", adTestBody, true)
+	var created adtestq.Test
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	newCreative := `{"path":"/x/c.png","sha256":"c","size":1,"kind":"imagem","text":"oi","hook":"novo","review":"Revisão af84d1b1 APROVADO"}`
+	if rec := call(t, h, http.MethodPost, "/api/adtests/"+created.ID+"/creatives", newCreative, false); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("sem token = %d", rec.Code)
+	}
+	if rec := call(t, h, http.MethodPost, "/api/adtests/"+created.ID+"/creatives", newCreative, true); rec.Code != http.StatusConflict {
+		t.Fatalf("teste fora do ar = %d", rec.Code)
+	}
+	if _, err := s.AdTests.Decide(created.ID, created.Token, true); err != nil {
+		t.Fatal(err)
+	}
+	started := `{"meta":{"campaignId":"c","adSetId":"s","ads":[{"id":"a1","creative":0},{"id":"a2","creative":1}]},"endsAt":"2026-11-10T23:59:00-03:00"}`
+	if rec := call(t, h, http.MethodPost, "/api/adtests/"+created.ID+"/started", started, true); rec.Code != http.StatusOK {
+		t.Fatalf("started = %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(t, h, http.MethodPost, "/api/adtests/"+created.ID+"/creatives", `{"path":"/x/c.png","sha256":"c","size":1,"kind":"imagem","text":"oi","hook":"novo"}`, true); rec.Code != http.StatusBadRequest {
+		t.Fatalf("sem Revisão = %d", rec.Code)
+	}
+	if rec := call(t, h, http.MethodPost, "/api/adtests/"+created.ID+"/creatives", newCreative, true); rec.Code != http.StatusOK {
+		t.Fatalf("criativo = %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(t, h, http.MethodPost, "/api/adtests/"+created.ID+"/pause", `{"reason":"perdeu"}`, true); rec.Code != http.StatusBadRequest {
+		t.Fatalf("pausa sem criativo = %d", rec.Code)
+	}
+	if rec := call(t, h, http.MethodPost, "/api/adtests/"+created.ID+"/pause", `{"creative":0,"reason":"perdeu"}`, true); rec.Code != http.StatusOK {
+		t.Fatalf("pausa = %d %s", rec.Code, rec.Body)
+	}
+	if rec := call(t, h, http.MethodPost, "/api/adtests/"+created.ID+"/pause", `{"creative":1,"reason":"perdeu"}`, true); rec.Code != http.StatusConflict {
+		t.Fatalf("último ativo = %d", rec.Code)
+	}
+}

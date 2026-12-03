@@ -29,7 +29,7 @@ import (
 //go:embed instructions.md
 var instructions string
 
-const serverInstructions = "Fila de publicação da Collecta TCG. O Social Collecta usa criar_peca, pedir_aprovacao, situacao, propor_teste e testes_anuncio; o Estrategista só situacao e testes_anuncio. O Publicador Collecta começa toda rodada pela ferramenta inicio, que traz as regras completas: leia inteiras e siga todas. No Instagram nada é postado sem aprovação do dono: pelo chat do CEO Collecta quando a aprovação pelo chat está ligada (o CEO usa esperando_jairo e aprovar_pelo_chat), senão pelo celular; no TikTok só vai a mesma peça de um post do Instagram já aprovado pelo Jairo no chat (pedir_aprovacao com do_instagram), e ela sai aprovada."
+const serverInstructions = "Fila de publicação da Collecta TCG. O Social Collecta usa criar_peca, pedir_aprovacao, situacao, propor_teste e testes_anuncio; o Estrategista só situacao e testes_anuncio; o Tráfego, na troca diária, usa testes_anuncio, adicionar_criativo (criativo com registro da Revisão num teste no ar) e pausar_criativo (pausa 1 anúncio, deixando pelo menos 1 ativo), as duas só com a chave da troca ligada. O Publicador Collecta começa toda rodada pela ferramenta inicio, que traz as regras completas: leia inteiras e siga todas. No Instagram nada é postado sem aprovação do dono: pelo chat do CEO Collecta quando a aprovação pelo chat está ligada (o CEO usa esperando_jairo e aprovar_pelo_chat), senão pelo celular; no TikTok só vai a mesma peça de um post do Instagram já aprovado pelo Jairo no chat (pedir_aprovacao com do_instagram), e ela sai aprovada."
 
 const (
 	captionMax     = 2200
@@ -110,6 +110,7 @@ func (a *app) server() *mcp.Server {
 	a.addPecaTool(s)
 	a.addListaTool(s)
 	a.addAdTools(s)
+	a.addLiveSwapTools(s)
 	a.addChatTools(s)
 	return s
 }

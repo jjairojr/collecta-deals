@@ -24,6 +24,13 @@ var (
 	ErrWrongStatus  = errors.New("teste não está na situação certa para isso")
 	ErrInvalidInput = errors.New("teste de anúncio inválido")
 	ErrOverBudget   = errors.New("passa do teto de verba da semana")
+	// ErrTooManyAds: o teste no ar já tem o máximo de anúncios ativos (ou esperando
+	// subir), ou já recebeu o máximo de criativos.
+	ErrTooManyAds = errors.New("o teste já tem 5 anúncios ativos ou esperando subir (ou 15 criativos no total): pause um antes")
+	// ErrLastAd: pausar este anúncio deixaria o teste sem nenhum ativo.
+	ErrLastAd = errors.New("é o último anúncio ativo do teste: pelo menos 1 fica no ar (para parar tudo, a regra de pausa de campanha continua valendo)")
+	// ErrDuplicate: o mesmo arquivo ou post já está no teste.
+	ErrDuplicate = errors.New("este criativo já está no teste")
 )
 
 const (
@@ -49,6 +56,11 @@ const (
 	MaxDays                 = 7
 	MinCreatives            = 2
 	MaxCreatives            = 5
+	// MaxTotalCreatives é quantos criativos um teste pode receber somando os que
+	// entram com ele no ar (troca diária: até 2 por dia num teste de 7 dias).
+	MaxTotalCreatives = 15
+	reviewMax         = 300
+	pauseReasonMax    = 300
 )
 
 var (
@@ -77,6 +89,19 @@ type Creative struct {
 	// For a post, Path is only the preview image and Text the caption excerpt.
 	MediaID   string `json:"mediaId,omitempty"`
 	Permalink string `json:"permalink,omitempty"`
+	// Review é o registro da Revisão (o parecer que aprovou este criativo) de um
+	// criativo posto num teste que já está no ar; AddedAt, quando entrou. Os
+	// criativos que sobem com o teste não têm nenhum dos dois.
+	Review  string    `json:"review,omitempty"`
+	AddedAt time.Time `json:"addedAt,omitzero"`
+}
+
+// PauseAsk é o pedido do Tráfego para pausar um anúncio (pelo índice do criativo)
+// de um teste no ar; a rodada dos anúncios pausa no Meta e o pedido some.
+type PauseAsk struct {
+	Creative int       `json:"creative"`
+	Reason   string    `json:"reason"`
+	At       time.Time `json:"at"`
 }
 
 type MetaAd struct {
@@ -122,12 +147,15 @@ type Test struct {
 	Summary     string     `json:"summary,omitempty"`
 	// SpentCents é o gasto real no Meta, gravado ao terminar. Teste terminado
 	// conta no teto pelo que gastou, não pela verba aprovada.
-	SpentCents *int64    `json:"spentCents,omitempty"`
-	CreatedAt  time.Time `json:"createdAt"`
-	DecidedAt  time.Time `json:"decidedAt,omitzero"`
-	StartedAt  time.Time `json:"startedAt,omitzero"`
-	EndsAt     time.Time `json:"endsAt,omitzero"`
-	FinishedAt time.Time `json:"finishedAt,omitzero"`
+	SpentCents *int64 `json:"spentCents,omitempty"`
+	// PauseAsks são os anúncios que o Tráfego pediu para pausar e a rodada ainda
+	// não pausou.
+	PauseAsks  []PauseAsk `json:"pauseAsks,omitempty"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	DecidedAt  time.Time  `json:"decidedAt,omitzero"`
+	StartedAt  time.Time  `json:"startedAt,omitzero"`
+	EndsAt     time.Time  `json:"endsAt,omitzero"`
+	FinishedAt time.Time  `json:"finishedAt,omitzero"`
 }
 
 func (t Test) Public() Test {
@@ -149,17 +177,83 @@ func Valid(t Test) bool {
 		return false
 	}
 	for _, c := range t.Creatives {
-		if c.Kind == "post" {
-			if c.MediaID == "" {
-				return false
-			}
-			continue
-		}
-		if !kinds[c.Kind] || c.Path == "" || c.SHA256 == "" || c.Text == "" || (c.Kind == "video" && c.Thumb == "") {
+		if !validCreative(c) {
 			return false
 		}
 	}
 	return true
+}
+
+func validCreative(c Creative) bool {
+	if c.Kind == "post" {
+		return c.MediaID != ""
+	}
+	return kinds[c.Kind] && c.Path != "" && c.SHA256 != "" && c.Text != "" && (c.Kind != "video" || c.Thumb != "")
+}
+
+// inMeta diz se o criativo i já virou anúncio no Meta ou foi recusado por ele.
+func inMeta(m *Meta, i int) bool {
+	if m == nil {
+		return false
+	}
+	for _, ad := range m.Ads {
+		if ad.Creative == i {
+			return true
+		}
+	}
+	for _, r := range m.Refused {
+		if r.Creative == i {
+			return true
+		}
+	}
+	return false
+}
+
+// Pending são os criativos postos com o teste no ar que ainda não viraram anúncio
+// (nem foram recusados pelo Meta): a rodada dos anúncios sobe cada um.
+func Pending(t Test) []int {
+	var out []int
+	for i, c := range t.Creatives {
+		if !c.AddedAt.IsZero() && !inMeta(t.Meta, i) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func asked(t Test, creative int) bool {
+	for _, a := range t.PauseAsks {
+		if a.Creative == creative {
+			return true
+		}
+	}
+	return false
+}
+
+// activeAds conta os anúncios no ar que ninguém pediu para pausar.
+func activeAds(t Test) int {
+	n := 0
+	if t.Meta == nil {
+		return 0
+	}
+	for _, ad := range t.Meta.Ads {
+		if !ad.Paused && !asked(t, ad.Creative) {
+			n++
+		}
+	}
+	return n
+}
+
+func refused(t Test, i int) bool {
+	if t.Meta == nil {
+		return false
+	}
+	for _, r := range t.Meta.Refused {
+		if r.Creative == i {
+			return true
+		}
+	}
+	return false
 }
 
 type Store struct {
@@ -409,6 +503,88 @@ func (s *Store) SetMeta(id string, meta Meta) (Test, error) {
 			return ErrWrongStatus
 		}
 		t.Meta = &meta
+		// O pedido de pausa sai quando o anúncio já está pausado.
+		var left []PauseAsk
+		for _, a := range t.PauseAsks {
+			paused := false
+			for _, ad := range meta.Ads {
+				if ad.Creative == a.Creative && ad.Paused {
+					paused = true
+				}
+			}
+			if !paused {
+				left = append(left, a)
+			}
+		}
+		t.PauseAsks = left
+		return nil
+	})
+}
+
+// AddCreative põe um criativo já revisado num teste que está no ar, sem mudar
+// campanha, público, evento, verba nem datas: a rodada dos anúncios cria o anúncio
+// no mesmo conjunto. Fica no máximo MaxCreatives ativos (contando os que esperam
+// subir) e MaxTotalCreatives no total.
+func (s *Store) AddCreative(id string, c Creative) (Test, error) {
+	c.Review = strings.Join(strings.Fields(c.Review), " ")
+	if !validCreative(c) || c.Review == "" || len([]rune(c.Review)) > reviewMax {
+		return Test{}, ErrInvalidInput
+	}
+	return s.update(id, func(t *Test) error {
+		if t.Status != StatusRunning || t.Meta == nil {
+			return ErrWrongStatus
+		}
+		if c.Link != "" && t.Objective != "vendas" {
+			return ErrInvalidInput
+		}
+		for i, old := range t.Creatives {
+			if refused(*t, i) {
+				continue
+			}
+			if (c.Kind == "post" && old.MediaID == c.MediaID) || (c.Kind != "post" && old.Kind != "post" && old.SHA256 == c.SHA256) {
+				return ErrDuplicate
+			}
+		}
+		if len(t.Creatives) >= MaxTotalCreatives || activeAds(*t)+len(Pending(*t)) >= MaxCreatives {
+			return ErrTooManyAds
+		}
+		c.AddedAt = s.now()
+		t.Creatives = append(t.Creatives, c)
+		return nil
+	})
+}
+
+// AskPause pede a pausa de um anúncio (pelo índice do criativo) de um teste no ar,
+// deixando sempre pelo menos 1 anúncio ativo. A campanha continua no ar.
+func (s *Store) AskPause(id string, creative int, reason string) (Test, error) {
+	reason = strings.Join(strings.Fields(reason), " ")
+	if reason == "" || len([]rune(reason)) > pauseReasonMax {
+		return Test{}, ErrInvalidInput
+	}
+	return s.update(id, func(t *Test) error {
+		if t.Status != StatusRunning || t.Meta == nil {
+			return ErrWrongStatus
+		}
+		found := false
+		for _, ad := range t.Meta.Ads {
+			if ad.Creative != creative {
+				continue
+			}
+			if ad.Paused {
+				return ErrWrongStatus
+			}
+			found = true
+		}
+		if !found {
+			return ErrNotFound
+		}
+		if asked(*t, creative) {
+			return nil
+		}
+		if activeAds(*t) <= 1 {
+			return ErrLastAd
+		}
+		t.PauseAsks = append(t.PauseAsks, PauseAsk{Creative: creative, Reason: reason, At: s.now()})
 		return nil
 	})
 }

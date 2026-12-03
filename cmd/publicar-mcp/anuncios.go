@@ -46,7 +46,7 @@ func (a *app) addAdTools(s *mcp.Server) {
 	}, a.toolCheckAdTest)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "testes_anuncio",
-		Description: "Para o Social e o Estrategista. Só leitura: os testes de anúncio dos últimos 14 dias, a situação de cada um, o que foi pausado e por quê, o resumo com o vencedor dos que terminaram e a verba que ainda cabe na semana.",
+		Description: "Para o Social, o Estrategista e o Tráfego. Só leitura: os testes de anúncio dos últimos 14 dias, a situação de cada um, cada anúncio com seu número de criativo, gasto e resultado, o que foi pausado e por quê, pausas pedidas, criativos esperando subir, o resumo com o vencedor dos que terminaram e a verba que ainda cabe na semana.",
 	}, a.toolAdTests)
 }
 
@@ -500,12 +500,16 @@ func (a *app) askAdApproval(ctx context.Context, t adtestq.Test, left int64) err
 }
 
 type adStatusAd struct {
+	// Numero é o número do criativo no teste, o que pausar_criativo pede.
+	Numero    int    `json:"numero"`
 	Gancho    string `json:"gancho"`
 	Post      string `json:"post,omitempty"`
 	Gasto     string `json:"gasto,omitempty"`
 	Resultado string `json:"resultado,omitempty"`
 	Pausado   bool   `json:"pausado,omitempty"`
 	Motivo    string `json:"motivo,omitempty"`
+	// PausaPedida: o Tráfego pediu a pausa e a rodada ainda não pausou.
+	PausaPedida bool `json:"pausa_pedida,omitempty"`
 }
 
 type adStatusItem struct {
@@ -519,8 +523,11 @@ type adStatusItem struct {
 	Anuncios []adStatusAd `json:"anuncios,omitempty"`
 	// Recusados are the creatives Meta would not run; the test went live without them.
 	Recusados []string `json:"recusados,omitempty"`
-	Resumo    string   `json:"resumo,omitempty"`
-	Erro      string   `json:"erro,omitempty"`
+	// EsperandoSubir são os criativos postos com adicionar_criativo que a rodada
+	// ainda não subiu.
+	EsperandoSubir []string `json:"esperando_subir,omitempty"`
+	Resumo         string   `json:"resumo,omitempty"`
+	Erro           string   `json:"erro,omitempty"`
 }
 
 type adStatusOutput struct {
@@ -554,7 +561,12 @@ func (a *app) toolAdTests(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 		}
 		if t.Meta != nil {
 			for _, ad := range t.Meta.Ads {
-				row := adStatusAd{Pausado: ad.Paused, Motivo: ad.Reason}
+				row := adStatusAd{Numero: ad.Creative + 1, Pausado: ad.Paused, Motivo: ad.Reason}
+				for _, ask := range t.PauseAsks {
+					if ask.Creative == ad.Creative && !ad.Paused {
+						row.PausaPedida = true
+					}
+				}
 				if ad.Creative >= 0 && ad.Creative < len(t.Creatives) {
 					row.Gancho = t.Creatives[ad.Creative].Hook
 					row.Post = t.Creatives[ad.Creative].Permalink
@@ -571,6 +583,9 @@ func (a *app) toolAdTests(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 			for _, r := range t.Meta.Refused {
 				item.Recusados = append(item.Recusados, refusedLine(t, r))
 			}
+		}
+		for _, i := range adtestq.Pending(t) {
+			item.EsperandoSubir = append(item.EsperandoSubir, fmt.Sprintf("%d. %s", i+1, t.Creatives[i].Hook))
 		}
 		out.Testes = append(out.Testes, item)
 	}

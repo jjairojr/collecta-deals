@@ -268,3 +268,101 @@ func TestFinishedSpentRecordsSpend(t *testing.T) {
 		t.Fatalf("terminado = %+v %v", done, err)
 	}
 }
+
+func liveSample(t *testing.T, s *Store) Test {
+	t.Helper()
+	x, err := s.Add(sample(10000))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Decide(x.ID, x.Token, true); err != nil {
+		t.Fatal(err)
+	}
+	meta := Meta{CampaignID: "c", AdSetID: "s", Ads: []MetaAd{{ID: "a0", Creative: 0}, {ID: "a1", Creative: 1}, {ID: "a2", Creative: 2}}}
+	x, err = s.Started(x.ID, meta, s.now().Add(96*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return x
+}
+
+func TestAddCreativeRules(t *testing.T) {
+	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	s := newStore(t, &now)
+	x := liveSample(t, s)
+	c := Creative{Path: "/x/n.png", SHA256: "novo", Size: 1, Kind: "imagem", Text: "oi", Hook: "novo"}
+	if _, err := s.AddCreative(x.ID, c); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("sem Revisão: %v", err)
+	}
+	c.Review = "Revisão af84d1b1 APROVADO"
+	dup := c
+	dup.SHA256 = "abc" // o mesmo arquivo dos criativos do teste
+	if _, err := s.AddCreative(x.ID, dup); !errors.Is(err, ErrDuplicate) {
+		t.Fatalf("repetido: %v", err)
+	}
+	link := c
+	link.Link = "https://www.collectatcg.com.br/x"
+	if _, err := s.AddCreative(x.ID, link); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("link fora de vendas: %v", err)
+	}
+	got, err := s.AddCreative(x.ID, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Creatives) != 4 || got.Creatives[3].AddedAt.IsZero() || len(Pending(got)) != 1 || got.BudgetCents != x.BudgetCents || !got.EndsAt.Equal(x.EndsAt) {
+		t.Fatalf("teste = %+v", got)
+	}
+	c2 := c
+	c2.SHA256 = "novo2"
+	if _, err := s.AddCreative(x.ID, c2); err != nil {
+		t.Fatal(err)
+	}
+	c3 := c
+	c3.SHA256 = "novo3"
+	if _, err := s.AddCreative(x.ID, c3); !errors.Is(err, ErrTooManyAds) {
+		t.Fatalf("6 ativos: %v", err)
+	}
+	// Com o teste terminado, nada entra.
+	if _, err := s.FinishedSpent(x.ID, "fim", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddCreative(x.ID, c3); !errors.Is(err, ErrWrongStatus) {
+		t.Fatalf("terminado: %v", err)
+	}
+}
+
+func TestAskPauseKeepsOneAndClearsWhenPaused(t *testing.T) {
+	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	s := newStore(t, &now)
+	x := liveSample(t, s)
+	if _, err := s.AskPause(x.ID, 0, ""); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("sem motivo: %v", err)
+	}
+	if _, err := s.AskPause(x.ID, 7, "perdeu"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("inexistente: %v", err)
+	}
+	for _, i := range []int{0, 1} {
+		if _, err := s.AskPause(x.ID, i, "perdeu"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := s.AskPause(x.ID, 1, "perdeu"); err != nil || len(got.PauseAsks) != 2 {
+		t.Fatalf("pedir de novo não duplica: %v %+v", err, got.PauseAsks)
+	}
+	if _, err := s.AskPause(x.ID, 2, "perdeu"); !errors.Is(err, ErrLastAd) {
+		t.Fatalf("último: %v", err)
+	}
+	meta := *x.Meta
+	meta.Ads = append([]MetaAd(nil), x.Meta.Ads...)
+	meta.Ads[0].Paused = true
+	got, err := s.SetMeta(x.ID, meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.PauseAsks) != 1 || got.PauseAsks[0].Creative != 1 {
+		t.Fatalf("pedidos = %+v", got.PauseAsks)
+	}
+	if _, err := s.AskPause(x.ID, 0, "perdeu"); !errors.Is(err, ErrWrongStatus) {
+		t.Fatalf("já pausado: %v", err)
+	}
+}

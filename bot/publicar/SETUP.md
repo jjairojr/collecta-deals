@@ -83,6 +83,22 @@ O `com.collecta.anuncios` (launchd, a cada 30 min) roda `publicar-mcp anuncios`:
 - Teste no ar: lê os números por anúncio. Depois de R$ 15 gastos, pausa o criativo sem resultado ou com custo por
   resultado acima do dobro do melhor, sempre deixando 2 ligados. Nunca aumenta verba nem liga nada sozinho.
 - Uma hora depois do fim: grava o resumo com o vencedor (o Social lê em `testes_anuncio`) e avisa.
+- Campanha pausada no Meta por alguém (teste trocado no meio da semana): o teste encerra na rodada seguinte com o
+  gasto real, e no teto da semana passa a contar só esse gasto, não a verba inteira até a data de fim.
+
+### Troca diária de criativo (chave `troca-de-anuncio.ligada`)
+
+Com o arquivo `/Users/Shared/collecta-bot/publicar/troca-de-anuncio.ligada` (o conteúdo não importa; ligue só com a
+liberação do Jairo), o Tráfego usa:
+
+- `adicionar_criativo`: põe 1 criativo com o registro da Revisão (id do parecer e APROVADO) num teste no ar. A rodada
+  cria o anúncio no mesmo conjunto, já ativo: campanha, público, evento, verba e data de fim não mudam. No máximo 5
+  anúncios ativos por teste (contando os que esperam subir) e 15 criativos no total. Arquivo trocado depois da
+  Revisão ou recusa do Meta deixa o criativo de fora, sem mexer no resto.
+- `pausar_criativo`: pede a pausa de 1 anúncio (não da campanha), sempre deixando pelo menos 1 ativo; a rodada pausa
+  no Meta. O corte automático continua deixando 2.
+
+Sem o arquivo, as duas recusam e a rodada não sobe nem pausa nada pedido por elas. Para desligar, apague o arquivo.
 - Seguidores: `OUTCOME_TRAFFIC` com destino perfil do Instagram (`PROFILE_VISIT`), 30 km da loja, 18 a 45 anos,
   medido em cliques para o perfil. Vendas: `OUTCOME_SALES` com o Pixel em `PURCHASE`, Brasil com interesse em Pokémon,
   One Piece e card game, medido em compras, ou visitas à página enquanto não houver compra.

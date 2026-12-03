@@ -17,6 +17,8 @@ func (s *Server) adTestRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/adtests/{id}/meta", s.handleAdTestMeta)
 	mux.HandleFunc("POST /api/adtests/{id}/finished", s.handleAdTestFinished)
 	mux.HandleFunc("POST /api/adtests/{id}/failed", s.handleAdTestFailed)
+	mux.HandleFunc("POST /api/adtests/{id}/creatives", s.handleAdTestAddCreative)
+	mux.HandleFunc("POST /api/adtests/{id}/pause", s.handleAdTestPause)
 	mux.HandleFunc("POST /api/aprovar-anuncio/{id}", s.handleAdTestDecide)
 }
 
@@ -26,7 +28,8 @@ func adTestError(w http.ResponseWriter, err error) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, adtestq.ErrBadToken):
 		http.Error(w, err.Error(), http.StatusForbidden)
-	case errors.Is(err, adtestq.ErrNotPending), errors.Is(err, adtestq.ErrWrongStatus), errors.Is(err, adtestq.ErrOverBudget):
+	case errors.Is(err, adtestq.ErrNotPending), errors.Is(err, adtestq.ErrWrongStatus), errors.Is(err, adtestq.ErrOverBudget),
+		errors.Is(err, adtestq.ErrTooManyAds), errors.Is(err, adtestq.ErrLastAd), errors.Is(err, adtestq.ErrDuplicate):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case errors.Is(err, adtestq.ErrInvalidInput):
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -130,6 +133,39 @@ func (s *Server) handleAdTestFailed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t, err := s.AdTests.Failed(r.PathValue("id"), strings.TrimSpace(in.Error), in.Meta)
+	if err != nil {
+		adTestError(w, err)
+		return
+	}
+	writeJSON(w, t)
+}
+
+// handleAdTestAddCreative põe um criativo revisado num teste que já está no ar.
+func (s *Server) handleAdTestAddCreative(w http.ResponseWriter, r *http.Request) {
+	var in adtestq.Creative
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	t, err := s.AdTests.AddCreative(r.PathValue("id"), in)
+	if err != nil {
+		adTestError(w, err)
+		return
+	}
+	writeJSON(w, t)
+}
+
+// handleAdTestPause pede a pausa de um anúncio de um teste no ar.
+func (s *Server) handleAdTestPause(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Creative *int   `json:"creative"`
+		Reason   string `json:"reason"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Creative == nil || strings.TrimSpace(in.Reason) == "" {
+		http.Error(w, "informe o criativo e o motivo da pausa", http.StatusBadRequest)
+		return
+	}
+	t, err := s.AdTests.AskPause(r.PathValue("id"), *in.Creative, in.Reason)
 	if err != nil {
 		adTestError(w, err)
 		return
