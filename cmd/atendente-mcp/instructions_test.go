@@ -46,3 +46,35 @@ func TestBuyCardsRuleHasCurrentValue(t *testing.T) {
 		}
 	}
 }
+
+// Cliente da Liga também conhece o site (Jairo, 03/12/2026): pedido cancelado e
+// carrinho abandonado oferecem o nosso site junto com a Liga, e o cupom segue só da Liga.
+func TestLigaContactsOfferTheSite(t *testing.T) {
+	compose := oneLine(rules[rulesPostSaleCompose])
+	if !strings.Contains(compose, "lá na Liga ou direto no nosso site: https://www.collectatcg.com.br 🩷") {
+		t.Error("pedido cancelado: o balão 2 não oferece a Liga e o site")
+	}
+	if !strings.Contains(compose, "nosso site é esse aqui: https://www.collectatcg.com.br") {
+		t.Error("pedido pago da Liga perdeu o convite do site")
+	}
+	replies := oneLine(rules[rulesPostSaleResponses])
+	for _, want := range []string{"refazer o pedido na nossa loja da Liga, ou comprar direto no nosso site", "O cupom vale só na Liga", "não use `posvenda_link`", "nunca venda por Pix direto na conversa"} {
+		if !strings.Contains(replies, want) {
+			t.Errorf("respostas do pedido cancelado sem %q", want)
+		}
+	}
+	if strings.Contains(replies, "não mande o site nem gere link") {
+		t.Error("ainda proíbe o site no pedido cancelado")
+	}
+	carts := oneLine(rules[rulesCarts])
+	for _, want := range []string{"**no máximo 2 balões**", "CONTINUE5", "ele também tá no nosso site: <link>", "só se ele estiver em estoque no site", "https://www.collectatcg.com.br", "O cupom é só da Liga"} {
+		if !strings.Contains(carts, want) {
+			t.Errorf("carrinho abandonado sem %q", want)
+		}
+	}
+}
+
+// oneLine junta as linhas quebradas do markdown, para o teste não depender da quebra.
+func oneLine(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}

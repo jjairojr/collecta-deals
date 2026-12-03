@@ -140,7 +140,7 @@ Balão 2 (Liga, com envio): "E se quiser ver mais coisa, nosso site é esse aqui
 Balão 2 (site, com envio): "Se quiser aproveitar o mesmo frete e levar mais alguma coisa, me fala que eu adiciono no seu pedido 🩷"
 Balão 2 (retirada): "Se quiser, separo mais alguma coisa pra você pegar junto 🩷"
 Nunca: "aqui é da Collecta", "recebemos seu pedido", número do pedido, lista de cartas, quantidades, preço, passo a passo da Liga, travessão.
-Pedido cancelado (cancelled = true, a Liga cancelou porque não foi pago): nada de agradecer pela compra. Balão 1: "Oii [primeiro nome], tudo bem? Vi que seu pedido lá na nossa loja da Liga acabou cancelando antes do pagamento, aconteceu alguma coisa? 💙" (um produto: "o pedido do Jolteon"). Balão 2: "Se ainda quiser, me fala que eu te ajudo a fechar 🩷". Nunca: "por que cancelou", cupom, desconto, valor, pressa, prometer que ainda tem.`
+Pedido cancelado (cancelled = true, a Liga cancelou porque não foi pago): nada de agradecer pela compra. Balão 1: "Oii [primeiro nome], tudo bem? Vi que seu pedido lá na nossa loja da Liga acabou cancelando antes do pagamento, aconteceu alguma coisa? 💙" (um produto: "o pedido do Jolteon"). Balão 2: "Se ainda quiser, me fala que eu te ajudo a fechar, lá na Liga ou direto no nosso site: https://www.collectatcg.com.br 🩷". Nunca: "por que cancelou", cupom, desconto, valor, pressa, prometer que ainda tem.`
 
 func (a *app) addPostSaleTools(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{

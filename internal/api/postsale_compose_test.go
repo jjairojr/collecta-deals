@@ -405,3 +405,15 @@ func TestAgentSkipClosesOnlyUnwrittenConversation(t *testing.T) {
 		t.Fatalf("skipped conversation blocked a later paid order for the same phone: %+v", got)
 	}
 }
+
+// Pedido cancelado da Liga: o atendente oferece a Liga e o site (Jairo, 03/12/2026).
+func TestCancelHowOffersLigaAndSite(t *testing.T) {
+	for _, want := range []string{"nossa loja da Liga", "direto no nosso site", "https://www.collectatcg.com.br", "CONTINUE5 vale só na Liga", "sem Pix direto na conversa"} {
+		if !strings.Contains(cancelHow, want) {
+			t.Errorf("cancelHow sem %q", want)
+		}
+	}
+	if strings.Contains(cancelHow, "nem pelo site") {
+		t.Error("cancelHow ainda proíbe o site")
+	}
+}
