@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
 import Container from "@/components/ui/Container";
 import Field from "@/components/checkout/Field";
+import InAppCardNotice from "@/components/checkout/InAppCardNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
 import { useAccount } from "@/lib/account";
@@ -39,6 +40,7 @@ import {
 } from "@/lib/checkout";
 import { couponsApplicable, promoDiscountCents, type CheckoutCoupon, type PromoCoupon } from "@/lib/coupons";
 import { brl } from "@/lib/format";
+import { inAppBrowser, type InApp } from "@/lib/inapp";
 import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
 import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
@@ -151,6 +153,16 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   useEffect(() => {
     loadDeviceScript();
   }, []);
+
+  // Lido depois de montar: o servidor não sabe em que navegador a página abre.
+  const [inApp, setInApp] = useState<InApp | null>(null);
+  useEffect(() => {
+    setInApp(inAppBrowser(navigator.userAgent));
+  }, []);
+  const inAppNotice =
+    inApp && payment === "card" ? (
+      <InAppCardNotice app={inApp} lines={lines} onChoosePix={() => setPayment("pix")} />
+    ) : null;
 
   useEffect(() => {
     document.body.classList.add("no-scanlines");
@@ -840,6 +852,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                   onSelect={() => setPayment("card")}
                 />
               </div>
+              {inAppNotice}
               <p className="mt-4 text-sm text-muted">
                 {cardCents !== pixCents ? "O preço dos itens muda conforme a forma de pagamento. " : ""}
                 Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido.
@@ -957,6 +970,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
           {step === 4 && (
             <StepCard step={4} title="Revisão" headingRef={stepHeading}>
+              {inAppNotice && <div className="mb-4">{inAppNotice}</div>}
               <div className="grid gap-3">
                 <ReviewBlock title="Seus dados" onEdit={() => goTo(1)}>
                   <p>{buyer.name}</p>

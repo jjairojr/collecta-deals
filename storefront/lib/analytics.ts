@@ -359,3 +359,12 @@ export function trackViewStore(): void {
 export function trackViewOrderArt(name: string): void {
   send("view_order_art", { item_name: name });
 }
+
+/**
+ * Aviso do cartão dentro do navegador do Instagram ou do Facebook: `action` é
+ * `view` (apareceu), `open_browser` (tocou em abrir no navegador) ou
+ * `choose_pix` (tocou em pagar no Pix).
+ */
+export function trackInAppCardNotice(action: "view" | "open_browser" | "choose_pix", app: string): void {
+  send("inapp_card_notice", { action, app });
+}
