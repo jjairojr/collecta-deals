@@ -751,6 +751,12 @@ func (e *executor) review(ctx context.Context, t adtestq.Test) error {
 	}, &res); err != nil {
 		return err
 	}
+	// Campanha pausada no Meta por alguém = teste trocado: encerra agora, e no teto
+	// passa a contar só o que gastou (não a verba inteira até a data de fim).
+	stopped, err := e.campaignStopped(ctx, t)
+	if err != nil {
+		return err
+	}
 	metric, count := measureTest(t, res.Data)
 	byAd := map[string]insightRow{}
 	for _, r := range res.Data {
@@ -771,8 +777,20 @@ func (e *executor) review(ctx context.Context, t adtestq.Test) error {
 			changed = true
 		}
 	}
-	paused := e.pauseLosers(ctx, &meta, results, metric)
-	if changed || len(paused) > 0 {
+	var paused, added []string
+	if !stopped {
+		if e.app.liveSwapOn() {
+			paused = e.applyPauseAsks(ctx, t, &meta)
+		}
+		paused = append(paused, e.pauseLosers(ctx, &meta, results, metric)...)
+		if e.app.liveSwapOn() {
+			added = e.addPending(ctx, t, &meta)
+			for len(results) < len(meta.Ads) {
+				results = append(results, adResult{index: len(results)})
+			}
+		}
+	}
+	if changed || len(paused) > 0 || len(added) > 0 {
 		// Keeps each ad's numbers on the panel, so testes_anuncio shows them per post.
 		if err := e.app.call(ctx, http.MethodPost, "/api/adtests/"+url.PathEscape(t.ID)+"/meta", meta, nil); err != nil {
 			return err
@@ -784,10 +802,16 @@ func (e *executor) review(ctx context.Context, t adtestq.Test) error {
 		}
 		e.notify(ctx, "Criativo pausado", "default", "pause_button", strings.Join(paused, "\n"))
 	}
-	if e.app.now().Before(t.EndsAt.Add(finishGrace)) {
+	if len(added) > 0 {
+		e.notify(ctx, "Criativo novo no teste", "default", "new", strings.Join(added, "\n"))
+	}
+	if !stopped && e.app.now().Before(t.EndsAt.Add(finishGrace)) {
 		return nil
 	}
 	summary := summarize(t, meta, results, metric)
+	if stopped && e.app.now().Before(t.EndsAt) {
+		summary += "\nEncerrado antes do fim: a campanha foi pausada no Meta em " + e.app.now().In(saoPaulo).Format("02/01 15:04") + ". No teto da semana conta só o gasto real."
+	}
 	var spent float64
 	for _, r := range results {
 		spent += r.spend
