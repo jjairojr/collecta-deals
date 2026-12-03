@@ -268,7 +268,7 @@ func TestComposeListSkipsCancelledAlreadyMessaged(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, errText := callWith[struct{}, composeOutput](t, f, "posvenda_escrever", struct{}{})
-	if errText != "" || len(list.Items) != 1 || list.Items[0].ConversationID != "c11" || !list.Items[0].Cancelled || list.Items[0].CanAddHow != "liga, pedido cancelado sem pagamento" || !strings.Contains(list.ComoEscrever, "acabou cancelando") {
+	if errText != "" || len(list.Items) != 1 || list.Items[0].ConversationID != "c11" || !list.Items[0].Cancelled || list.Items[0].CanAddHow != "liga, pedido cancelado sem pagamento" || !strings.Contains(list.ComoEscrever, "acabou cancelando") || !strings.Contains(list.ComoEscrever, "lá na Liga ou direto no nosso site: https://www.collectatcg.com.br") {
 		t.Fatalf("compose list %+v %q", list, errText)
 	}
 	reqs := api.all()

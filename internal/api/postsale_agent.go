@@ -669,7 +669,7 @@ const (
 	ligaAddHint = "pedido da Liga: oriente a usar 'Adicionar a um pedido já existente' na Liga"
 	siteAddHow  = "site: dá pra adicionar no mesmo envio sem frete extra. Se o cliente quiser, gere o link com posvenda_link depois que ele responder"
 	ligaAddHow  = "liga: o cliente faz um novo pedido na Liga e escolhe 'Adicionar a um pedido já existente'. Nunca venda fora da Liga"
-	cancelHow   = "liga, pedido cancelado sem pagamento: se ainda quiser, ele refaz o pedido na nossa loja da Liga. Confira no buscar_estoque se ainda tem antes de dizer que tem. Nunca venda fora da Liga nem pelo site neste caso"
+	cancelHow   = "liga, pedido cancelado sem pagamento: se ainda quiser, ofereça as duas saídas, refazer o pedido na nossa loja da Liga ou comprar direto no nosso site pelo link do produto no buscar_estoque (sem estoque no site, só https://www.collectatcg.com.br). Confira no buscar_estoque se ainda tem antes de dizer que tem. O cupom CONTINUE5 vale só na Liga; no site é pedido novo, sem posvenda_link e sem Pix direto na conversa"
 )
 
 func channelOf(c conversations.Conversation) string {
