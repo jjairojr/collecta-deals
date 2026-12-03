@@ -25,8 +25,14 @@ import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 
 const HANDOFF_EXPIRED = "O link do app expirou. Volte ao app e toque em Pagar no site de novo.";
 
-function handoffNotice(count: number, missing: number): string {
-  const loaded = count === 0 ? "Nenhum item do app está disponível." : `Carrinho do app carregado: ${count} ${count === 1 ? "item" : "itens"}.`;
+const LINK_EXPIRED = "O carrinho não veio pelo link. Volte ao navegador anterior e toque em abrir no navegador de novo.";
+
+function handoffNotice(count: number, missing: number, fromLink = false): string {
+  const where = fromLink ? "" : " do app";
+  const loaded =
+    count === 0
+      ? `Nenhum item${where} está disponível.`
+      : `Carrinho${where} carregado: ${count} ${count === 1 ? "item" : "itens"}.`;
   if (missing === 0) {
     return loaded;
   }
@@ -41,7 +47,9 @@ export default function CartView({
   const { refresh } = useAccount();
   const router = useRouter();
   const params = useSearchParams();
-  const fromApp = params.get("origem") === "app";
+  const origin = params.get("origem");
+  const fromLink = origin === "link";
+  const fromApp = origin === "app" || fromLink;
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
   const viewed = useRef(false);
@@ -60,19 +68,24 @@ export default function CartView({
     fetch("/api/carrinho/app/linhas", { cache: "no-store" })
       .then((res) => res.json())
       .then((data: { lines: CartLine[]; missing: number }) => {
+        // Pelo link, sem nada para trazer, o carrinho deste navegador fica como está.
+        if (fromLink && data.lines.length === 0 && data.missing === 0) {
+          setNotice(LINK_EXPIRED);
+          return;
+        }
         clear();
         for (const line of data.lines) {
           const { qty, ...rest } = line;
           add(rest, qty);
         }
-        setNotice(handoffNotice(data.lines.length, data.missing));
+        setNotice(handoffNotice(data.lines.length, data.missing, fromLink));
       })
-      .catch(() => setNotice(HANDOFF_EXPIRED))
+      .catch(() => setNotice(fromLink ? LINK_EXPIRED : HANDOFF_EXPIRED))
       .finally(() => {
         void refresh();
         router.replace("/carrinho");
       });
-  }, [fromApp, handoffFailed, clear, add, refresh, router]);
+  }, [fromApp, fromLink, handoffFailed, clear, add, refresh, router]);
 
   useEffect(() => {
     if (!viewed.current && lines.length > 0) {

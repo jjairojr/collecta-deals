@@ -1,0 +1,92 @@
+// Navegador embutido do Instagram e do Facebook. De 14/11 a 03/12, os 4 pedidos
+// no cartão feitos dentro desses apps venceram sem nenhuma tentativa de
+// pagamento no Mercado Pago; os pagos pelo celular vieram do Safari ou do Chrome.
+// Aqui ficam a detecção, o carrinho que vai junto no link e o link que pede ao
+// celular para abrir fora do app.
+
+export type InApp = "instagram" | "facebook";
+
+export function inAppBrowser(ua: string): InApp | null {
+  if (/Instagram/i.test(ua)) {
+    return "instagram";
+  }
+  if (/FBAN|FBAV|FB_IAB|FBIOS|FB4A/.test(ua)) {
+    return "facebook";
+  }
+  return null;
+}
+
+export const IN_APP_NAME: Record<InApp, string> = {
+  instagram: "Instagram",
+  facebook: "Facebook",
+};
+
+export interface CartRef {
+  sku: string;
+  qty: number;
+}
+
+/** Linhas e unidades aceitas num link: o mesmo teto da passagem do app. */
+export const MAX_LINK_LINES = 20;
+const MAX_QTY = 99;
+
+function toBase64URL(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (const b of bytes) {
+    bin += String.fromCharCode(b);
+  }
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64URL(s: string): string {
+  const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+
+/** O carrinho no link: só SKU e quantidade; preço e estoque o servidor relê. */
+export function encodeCart(lines: CartRef[]): string {
+  return toBase64URL(JSON.stringify(lines.slice(0, MAX_LINK_LINES).map((l) => [l.sku, l.qty])));
+}
+
+/** Lê o carrinho do link; o que não for SKU e quantidade válidos fica de fora. */
+export function decodeCart(s: string): CartRef[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fromBase64URL(s));
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const out: CartRef[] = [];
+  for (const item of raw.slice(0, MAX_LINK_LINES)) {
+    if (!Array.isArray(item) || typeof item[0] !== "string" || item[0] === "" || item[0].length > 200) {
+      continue;
+    }
+    const qty = Number(item[1]);
+    if (!Number.isInteger(qty) || qty < 1) {
+      continue;
+    }
+    out.push({ sku: item[0], qty: Math.min(qty, MAX_QTY) });
+  }
+  return out;
+}
+
+/**
+ * Link que pede ao celular o navegador de fora: no Android, um intent sem
+ * pacote (abre o navegador padrão); no iPhone, o esquema do Safari. Fora disso,
+ * o próprio link.
+ */
+export function externalURL(url: string, ua: string): string {
+  const u = new URL(url);
+  if (/Android/i.test(ua)) {
+    return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+  }
+  if (/iPhone|iPad|iPod/i.test(ua)) {
+    return `x-safari-${url}`;
+  }
+  return url;
+}
