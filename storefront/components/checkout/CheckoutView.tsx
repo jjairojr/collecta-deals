@@ -9,6 +9,7 @@ import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
 import { useAccount } from "@/lib/account";
 import {
+  trackAddContactInfo,
   trackAddPaymentInfo,
   trackAddShippingInfo,
   trackApplyCoupon,
@@ -17,9 +18,11 @@ import {
   trackGenerateLead,
   trackLoginPrompt,
   trackRemoveCoupon,
+  trackShippingQuote,
 } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import {
+  carriersOf,
   cents,
   digits,
   isJoin,
@@ -29,6 +32,9 @@ import {
   maskCPF,
   maskPhone,
   orderLines,
+  quoteShipping as quote,
+  quoteSummary,
+  rememberedCEP,
   validateAddress,
   validateBuyer,
   type Address,
@@ -88,19 +94,6 @@ async function checkPromo(code: string): Promise<PromoCoupon> {
     throw new Error("Sua sessão expirou. Entre de novo para usar cupons.");
   }
   throw new Error(data.message ?? "Esse cupom não pôde ser aplicado.");
-}
-
-async function quote(cep: string, lines: OrderLineInput[], paymentMethod: PaymentMethod): Promise<ShippingOption[]> {
-  const res = await fetch("/api/frete", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cep, lines, paymentMethod }),
-  });
-  const data = (await res.json()) as { services?: ShippingOption[]; error?: string };
-  if (!res.ok) {
-    throw new Error(data.error ?? "frete indisponível");
-  }
-  return data.services ?? [];
 }
 
 export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: string }) {
@@ -195,6 +188,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   }, [accountStatus, couponsVersion]);
 
   const cepDigits = digits(address.cep);
+  const quotedCEP = useRef("");
   const payloadLines = useMemo(() => orderLines(lines), [lines]);
 
   useEffect(() => {
@@ -237,8 +231,12 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         if (cancelled) {
           return;
         }
-        const found = services.filter((s) => s.serviceID >= 0);
+        const found = carriersOf(services);
         setCarriers(found);
+        if (quotedCEP.current !== cepDigits) {
+          quotedCEP.current = cepDigits;
+          trackShippingQuote("checkout", found.length > 0 ? "ok" : "empty", quoteSummary(found), itemsCents);
+        }
         // Keep the customer's pick across re-quotes; never pick for them, unless
         // there is only one way to ship.
         setCarrierID((prev) =>
@@ -251,6 +249,10 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         }
         setCarriers([]);
         setQuoteError(err instanceof Error ? err.message : "frete indisponível");
+        if (quotedCEP.current !== cepDigits) {
+          quotedCEP.current = cepDigits;
+          trackShippingQuote("checkout", "error", quoteSummary([]), itemsCents);
+        }
       })
       .finally(() => {
         if (!cancelled) {
@@ -337,6 +339,21 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     }
     setPromo(null);
   };
+
+  // CEP que a pessoa já cotou no carrinho: preenche o endereço e cota de novo.
+  // Espera o carrinho carregar (antes disso a tela é a de carrinho vazio).
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || lines.length === 0) {
+      return;
+    }
+    prefilled.current = true;
+    const saved = rememberedCEP();
+    if (saved && !address.cep) {
+      void onCEP(saved);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines.length]);
 
   if (lines.length === 0) {
     return (
@@ -535,6 +552,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         setNotice("Confira os campos destacados.");
         return;
       }
+      trackAddContactInfo(lines, totalCents);
     } else if (step === 2) {
       const ae = mode === "ship" ? validateAddress(address) : {};
       setAddressErrors(ae);

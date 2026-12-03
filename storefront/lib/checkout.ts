@@ -248,3 +248,55 @@ export function cents(brl: number): number {
 }
 
 export const ORDER_STORAGE_PREFIX = "collecta.purchase.";
+
+/** Cotação do frete pela rota pública do site (sem login): a mesma do checkout. */
+export async function quoteShipping(
+  cep: string,
+  lines: OrderLineInput[],
+  paymentMethod: "pix" | "card",
+): Promise<ShippingOption[]> {
+  const res = await fetch("/api/frete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cep, lines, paymentMethod }),
+  });
+  const data = (await res.json()) as { services?: ShippingOption[]; error?: string };
+  if (!res.ok) {
+    throw new Error(data.error ?? "frete indisponível");
+  }
+  return data.services ?? [];
+}
+
+/** Só as transportadoras (sem retirada na loja nem "junto com outro pedido"). */
+export function carriersOf(services: ShippingOption[]): ShippingOption[] {
+  return services.filter((s) => s.serviceID >= 0);
+}
+
+/** O que a cotação mostrou, para medir onde a pessoa para no frete. */
+export function quoteSummary(carriers: ShippingOption[]): { options: number; cheapestBRL: number; free: boolean } {
+  if (carriers.length === 0) {
+    return { options: 0, cheapestBRL: 0, free: false };
+  }
+  const cheapest = Math.min(...carriers.map((c) => c.priceBRL));
+  return { options: carriers.length, cheapestBRL: cheapest, free: cheapest === 0 };
+}
+
+// CEP digitado no carrinho segue para o checkout (mesma aba).
+const CEP_KEY = "collecta.cep";
+
+export function rememberCEP(cep: string): void {
+  try {
+    sessionStorage.setItem(CEP_KEY, digits(cep));
+  } catch {
+    // sem armazenamento: o checkout pede o CEP de novo
+  }
+}
+
+export function rememberedCEP(): string {
+  try {
+    const d = digits(sessionStorage.getItem(CEP_KEY) ?? "");
+    return d.length === 8 ? d : "";
+  } catch {
+    return "";
+  }
+}

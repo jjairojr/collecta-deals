@@ -208,6 +208,36 @@ export function trackAddShippingInfo(lines: CartLine[], totalCents: number, tier
   });
 }
 
+/** Fim do passo 1 do checkout (dados válidos): separa quem para nos dados de quem para no frete. */
+export function trackAddContactInfo(lines: CartLine[], totalCents: number): void {
+  send("add_contact_info", {
+    currency: CURRENCY,
+    value: reais(totalCents),
+    items: lines.map(cartLineItem),
+  });
+}
+
+/**
+ * Frete cotado: `origin` é `checkout` ou `cart`; `quote_status` é `ok`, `empty`
+ * (nenhuma transportadora) ou `error`; `value` é o frete mais barato mostrado.
+ */
+export function trackShippingQuote(
+  origin: "checkout" | "cart",
+  status: "ok" | "empty" | "error",
+  quote: { options: number; cheapestBRL: number; free: boolean },
+  itemsCents: number,
+): void {
+  send("shipping_quote", {
+    origin,
+    quote_status: status,
+    currency: CURRENCY,
+    value: quote.cheapestBRL,
+    shipping_options: quote.options,
+    free_shipping: quote.free,
+    items_value: reais(itemsCents),
+  });
+}
+
 export function trackAddPaymentInfo(lines: CartLine[], totalCents: number, paymentType: string): void {
   send("add_payment_info", {
     currency: CURRENCY,
@@ -359,3 +389,4 @@ export function trackViewStore(): void {
 export function trackViewOrderArt(name: string): void {
   send("view_order_art", { item_name: name });
 }
+

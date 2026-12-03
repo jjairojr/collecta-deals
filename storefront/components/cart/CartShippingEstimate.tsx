@@ -1,0 +1,123 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { trackShippingQuote } from "@/lib/analytics";
+import {
+  carriersOf,
+  digits,
+  maskCEP,
+  orderLines,
+  quoteShipping,
+  quoteSummary,
+  rememberCEP,
+  rememberedCEP,
+  type ShippingOption,
+} from "@/lib/checkout";
+import { brl } from "@/lib/format";
+import type { CartLine } from "@/lib/types";
+
+// Frete estimado no carrinho, pelo CEP, antes do checkout: a mesma cotação do
+// passo 2 (rota pública, sem login). O CEP segue para o checkout nesta aba.
+export default function CartShippingEstimate({ lines, itemsCents }: { lines: CartLine[]; itemsCents: number }) {
+  const [cep, setCep] = useState("");
+  const [options, setOptions] = useState<ShippingOption[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const quoted = useRef("");
+  const payload = useMemo(() => orderLines(lines), [lines]);
+  const cepDigits = digits(cep);
+
+  useEffect(() => {
+    const saved = rememberedCEP();
+    if (saved) {
+      setCep(maskCEP(saved));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (cepDigits.length !== 8 || payload.length === 0) {
+      setOptions(null);
+      setError(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
+    rememberCEP(cepDigits);
+    // Frete grátis conta o preço do Pix seja qual for o pagamento: cotar no Pix.
+    quoteShipping(cepDigits, payload, "pix")
+      .then((services) => {
+        if (cancelled) {
+          return;
+        }
+        const found = carriersOf(services);
+        setOptions(found);
+        if (quoted.current !== cepDigits) {
+          quoted.current = cepDigits;
+          trackShippingQuote("cart", found.length > 0 ? "ok" : "empty", quoteSummary(found), itemsCents);
+        }
+      })
+      .catch(() => {
+        if (cancelled) {
+          return;
+        }
+        setOptions([]);
+        setError(true);
+        if (quoted.current !== cepDigits) {
+          quoted.current = cepDigits;
+          trackShippingQuote("cart", "error", quoteSummary([]), itemsCents);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+    // itemsCents só entra na medição; a cotação muda com o CEP e os itens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cepDigits, payload]);
+
+  return (
+    <div className="mt-4">
+      <label className="flex flex-wrap items-center gap-2 text-sm text-[#c9c9d1]">
+        <span>Calcular frete</span>
+        <input
+          type="text"
+          inputMode="numeric"
+          autoComplete="postal-code"
+          placeholder="00000-000"
+          aria-label="CEP para calcular o frete"
+          value={cep}
+          onChange={(e) => setCep(maskCEP(e.target.value))}
+          className="w-[120px] rounded-[8px] border-[3px] border-outline bg-surface px-2 py-1.5 text-white placeholder:text-faint"
+        />
+      </label>
+      {loading && <p className="mt-2 text-xs text-muted">Calculando...</p>}
+      {!loading && error && (
+        <p className="mt-2 text-xs text-muted">Não deu para cotar agora. O frete aparece no checkout.</p>
+      )}
+      {!loading && !error && options && options.length === 0 && (
+        <p className="mt-2 text-xs text-muted">Sem entrega pelos Correios para esse CEP. Veja as outras opções no checkout.</p>
+      )}
+      {!loading && options && options.length > 0 && (
+        <ul className="mt-2 space-y-1 text-xs text-white">
+          {options.map((o) => (
+            <li key={o.serviceID} className="flex justify-between gap-3">
+              <span>
+                {o.name}
+                {o.deliveryDays > 0 ? ` · até ${o.deliveryDays} ${o.deliveryDays === 1 ? "dia útil" : "dias úteis"}` : ""}
+              </span>
+              <span>{o.priceBRL === 0 ? "grátis" : brl(Math.round(o.priceBRL * 100))}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!loading && options && options.length > 0 && (
+        <p className="mt-1 text-[11px] text-muted">Prazo contado depois da postagem. Você escolhe o frete no checkout.</p>
+      )}
+    </div>
+  );
+}
