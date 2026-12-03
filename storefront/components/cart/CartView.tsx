@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Container from "@/components/ui/Container";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
+import CartShippingEstimate from "@/components/cart/CartShippingEstimate";
 import {
   trackBeginCheckout,
   trackGenerateLead,
@@ -252,6 +253,8 @@ export default function CartView({
             <Row label="Subtotal" value={brl(total)} />
             <Row label="Frete" value="Calculado no checkout" />
           </dl>
+
+          <CartShippingEstimate lines={lines} itemsCents={total} />
 
           <div className="my-5 border-t-[3px] border-brand" />
 
