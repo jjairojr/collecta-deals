@@ -666,9 +666,9 @@ func (s *Server) handleAgentLink(w http.ResponseWriter, r *http.Request) {
 }
 
 const (
-	ligaAddHint = "pedido da Liga: oriente a usar 'Adicionar a um pedido já existente' na Liga"
+	ligaAddHint = "pedido da Liga: posvenda_link é só do pedido do site. Mande o link do produto no nosso site (buscar_estoque), um pedido novo com frete próprio; 'Adicionar a um pedido já existente' na Liga só se ele quiser tudo no mesmo pacote"
 	siteAddHow  = "site: dá pra adicionar no mesmo envio sem frete extra. Se o cliente quiser, gere o link com posvenda_link depois que ele responder"
-	ligaAddHow  = "liga: o cliente faz um novo pedido na Liga e escolhe 'Adicionar a um pedido já existente'. Nunca venda fora da Liga"
+	ligaAddHow  = "liga: quando ele quiser mais alguma coisa, mande o link do produto no nosso site (buscar_estoque); é um pedido novo, com frete próprio. Só se ele quiser tudo no mesmo pacote do pedido da Liga, explique que pela Liga dá pra fazer um novo pedido escolhendo 'Adicionar a um pedido já existente'. Nunca venda por Pix direto na conversa"
 	cancelHow   = "liga, pedido cancelado sem pagamento: se ainda quiser, ofereça as duas saídas, refazer o pedido na nossa loja da Liga ou comprar direto no nosso site pelo link do produto no buscar_estoque (sem estoque no site, só https://www.collectatcg.com.br). Confira no buscar_estoque se ainda tem antes de dizer que tem. O cupom CONTINUE5 vale só na Liga; no site é pedido novo, sem posvenda_link e sem Pix direto na conversa"
 )
 

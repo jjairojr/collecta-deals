@@ -417,3 +417,21 @@ func TestCancelHowOffersLigaAndSite(t *testing.T) {
 		t.Error("cancelHow ainda proíbe o site")
 	}
 }
+
+// Pedido pago da Liga: o servidor segue a regra do atendente, site primeiro e a
+// opção da Liga só para ir tudo no mesmo pacote (Jairo, 03/12/2026).
+func TestLigaAddHowOffersTheSite(t *testing.T) {
+	for _, h := range []string{ligaAddHow, ligaAddHint} {
+		for _, want := range []string{"link do produto no nosso site", "frete próprio", "Adicionar a um pedido já existente", "mesmo pacote"} {
+			if !strings.Contains(h, want) {
+				t.Errorf("%q sem %q", h, want)
+			}
+		}
+		if strings.Contains(h, "Nunca venda fora da Liga") {
+			t.Errorf("%q ainda proíbe o site", h)
+		}
+	}
+	if !strings.Contains(ligaAddHow, "Nunca venda por Pix direto na conversa") {
+		t.Error("ligaAddHow sem a proibição do Pix na conversa")
+	}
+}
