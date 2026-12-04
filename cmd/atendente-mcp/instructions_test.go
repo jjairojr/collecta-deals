@@ -78,3 +78,36 @@ func TestLigaContactsOfferTheSite(t *testing.T) {
 func oneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
+
+// Lead de anúncio de clique para o WhatsApp (04/12/2026): um cliente do anúncio
+// "Compramos cartas de Riftbound" ficou 1h45 sem resposta. No WhatsApp Web a prévia
+// era "Aguardando mensagem" (mensagem ainda não baixada), que as rodadas pulavam.
+func TestUnsyncedAndAdLeadsAreNeverSkipped(t *testing.T) {
+	round := oneLine(rules[rulesRound])
+	for _, want := range []string{
+		`**Nunca pule:** a prévia "Aguardando mensagem"`,
+		`Olá! Posso ter mais informações sobre isso?`,
+		`São clientes, não propaganda nem conversa sem texto.`,
+		`espere 10 segundos e leia de novo`,
+		`chame ` + "`chamar_humano`" + ` ("mensagem não sincronizou"), ponha na lista "Humano"`,
+	} {
+		if !strings.Contains(round, want) {
+			t.Errorf("regra da rodada sem %q", want)
+		}
+	}
+	if strings.Contains(round, "ela ainda não sincronizou: marque como não lida e siga") {
+		t.Error("a regra antiga ainda deixa a mensagem não sincronizada sem resposta nem aviso")
+	}
+	// Travas de segurança que o corte de texto não pode levar (CEO Collecta, 04/12/2026).
+	for _, want := range []string{"não tente, cada tentativa fica no log do Jairo", "Use o navegador só para o WhatsApp Web e para a DM do Instagram."} {
+		if !strings.Contains(round, want) {
+			t.Errorf("regra da rodada perdeu a trava %q", want)
+		}
+	}
+	conv := oneLine(rules[rulesConversation])
+	for _, want := range []string{"**Lead de anúncio**", "segue a regra `quer_vender`", "Não pergunte como nos achou: veio do anúncio."} {
+		if !strings.Contains(conv, want) {
+			t.Errorf("regra de conversa sem %q", want)
+		}
+	}
+}
