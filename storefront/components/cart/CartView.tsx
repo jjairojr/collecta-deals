@@ -22,6 +22,7 @@ import { cartNote, preorderLine } from "@/lib/preorder";
 import type { CartLine } from "@/lib/types";
 import type { BoosterKitOffer } from "@/lib/offers";
 import CartKitOffer from "@/components/cart/CartKitOffer";
+import TrustBlock from "@/components/cart/TrustBlock";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 
 const HANDOFF_EXPIRED = "O link do app expirou. Volte ao app e toque em Pagar no site de novo.";
@@ -242,7 +243,7 @@ export default function CartView({
 
         {/* Summary */}
         <div
-          className="sticker sticker-5 min-w-0 rounded-[16px] border-brand bg-outline p-5 sm:p-[26px]"
+          className="sticker sticker-5 min-w-0 rounded-[16px] border-brand bg-outline p-5 sm:p-[26px] lg:row-span-2"
           style={{ ["--sh" as string]: "8px" }}
         >
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
@@ -294,7 +295,16 @@ export default function CartView({
             <br />
             FRETE CALCULADO PELO SEU CEP
           </p>
+          <a
+            href="#confianca"
+            className="mt-2 block rounded px-2 py-2 text-center text-xs text-muted underline-offset-4 hover:text-brand-soft hover:underline lg:hidden"
+          >
+            Com dúvida? Veja a loja e os vídeos ↓
+          </a>
         </div>
+
+        {/* Below the pay button on the phone; under the items on the desktop. */}
+        <TrustBlock origin="carrinho" className="lg:col-start-1 lg:row-start-2" />
       </div>
     </Container>
   );
