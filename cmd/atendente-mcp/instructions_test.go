@@ -98,6 +98,12 @@ func TestUnsyncedAndAdLeadsAreNeverSkipped(t *testing.T) {
 	if strings.Contains(round, "ela ainda não sincronizou: marque como não lida e siga") {
 		t.Error("a regra antiga ainda deixa a mensagem não sincronizada sem resposta nem aviso")
 	}
+	// Travas de segurança que o corte de texto não pode levar (CEO Collecta, 04/12/2026).
+	for _, want := range []string{"não tente, cada tentativa fica no log do Jairo", "Use o navegador só para o WhatsApp Web e para a DM do Instagram."} {
+		if !strings.Contains(round, want) {
+			t.Errorf("regra da rodada perdeu a trava %q", want)
+		}
+	}
 	conv := oneLine(rules[rulesConversation])
 	for _, want := range []string{"**Lead de anúncio**", "segue a regra `quer_vender`", "Não pergunte como nos achou: veio do anúncio."} {
 		if !strings.Contains(conv, want) {
