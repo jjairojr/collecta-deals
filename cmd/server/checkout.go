@@ -23,8 +23,10 @@ func buildCheckout(ordersPath, storefrontToken, collectaAPI, collectaToken strin
 		SiteURL:         os.Getenv("PUBLIC_SITE_URL"),
 		APIURL:          os.Getenv("PUBLIC_API_URL"),
 		FromCEP:         strings.TrimSpace(os.Getenv("SHIP_FROM_CEP")),
+		CardPublicKey:   strings.TrimSpace(os.Getenv("MP_PUBLIC_KEY")),
 		Log:             log,
 	}
+	c.CardInSite, _ = strconv.ParseBool(os.Getenv("MP_CARTAO_NO_SITE"))
 	if v := os.Getenv("FREE_SHIPPING_MIN_BRL"); v != "" {
 		min, err := strconv.ParseFloat(v, 64)
 		if err != nil {
@@ -67,6 +69,12 @@ func buildCheckout(ordersPath, storefrontToken, collectaAPI, collectaToken strin
 		log.Printf("COLLECTA_API and COLLECTA_STORE_TOKEN must both be set: coupons disabled")
 	default:
 		log.Printf("COLLECTA_API unset: coupons disabled")
+	}
+	switch {
+	case c.CardInSite && c.CardPublicKey == "":
+		log.Printf("MP_CARTAO_NO_SITE=1 sem MP_PUBLIC_KEY: cartão segue pela página do Mercado Pago")
+	case c.CardInSite:
+		log.Printf("MP_CARTAO_NO_SITE=1: cartão pago no próprio site, Checkout Pro como reserva")
 	}
 	if c.WebhookSecret == "" {
 		log.Printf("MP_WEBHOOK_SECRET unset: webhook notifications will be rejected")

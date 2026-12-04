@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -107,6 +108,10 @@ const searchLimit = 50
 type Client struct {
 	prefs    preference.Client
 	payments payment.Client
+	// token, http e apiBase servem ao pagamento com cartão no site (card.go).
+	token   string
+	http    *http.Client
+	apiBase string
 }
 
 func New(accessToken string) (*Client, error) {
@@ -114,7 +119,7 @@ func New(accessToken string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Client{prefs: preference.NewClient(cfg), payments: payment.NewClient(cfg)}, nil
+	return &Client{prefs: preference.NewClient(cfg), payments: payment.NewClient(cfg), token: accessToken}, nil
 }
 
 func (c *Client) CreatePreference(ctx context.Context, in PreferenceInput) (Preference, error) {

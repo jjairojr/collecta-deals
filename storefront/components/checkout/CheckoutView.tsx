@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
 import Container from "@/components/ui/Container";
+import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
 import UFSelect from "@/components/checkout/UFSelect";
@@ -46,6 +47,7 @@ import {
 } from "@/lib/checkout";
 import { couponsApplicable, promoDiscountCents, type CheckoutCoupon, type PromoCoupon } from "@/lib/coupons";
 import { brl } from "@/lib/format";
+import type { CardForm } from "@/lib/card-in-site";
 import { inAppBrowser, type InApp } from "@/lib/inapp";
 import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
 import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
@@ -70,7 +72,10 @@ type AddressErrors = Partial<Record<keyof Address, string>>;
 
 interface CreateResponse {
   id: string;
+  number?: number;
   initPoint: string;
+  // Só vem com a chave MP_CARTAO_NO_SITE ligada e pedido no cartão.
+  cardForm?: CardForm | null;
 }
 
 async function loadCoupons(): Promise<CheckoutCoupon[]> {
@@ -130,6 +135,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const [joinError, setJoinError] = useState<string | null>(null);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [cardPay, setCardPay] = useState<{ id: string; number: number; initPoint: string; form: CardForm } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [step, setStep] = useState<StepNumber>(1);
   const [reached, setReached] = useState<StepNumber>(1);
@@ -474,6 +480,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       const data = (await res.json()) as CreateResponse & CheckoutError;
       if (res.ok && data.initPoint) {
         trackGenerateLead(totalCents, "mercadopago");
+        if (data.cardForm) {
+          setCardPay({ id: data.id, number: data.number ?? 0, initPoint: data.initPoint, form: data.cardForm });
+          window.scrollTo({ top: 0 });
+          return;
+        }
         window.location.assign(data.initPoint);
         return;
       }
@@ -601,6 +612,20 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const methodNote =
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
+
+  if (cardPay) {
+    return (
+      <Container narrow className="pb-16 pt-9">
+        <CardPaymentPanel
+          orderId={cardPay.id}
+          number={cardPay.number}
+          form={cardPay.form}
+          email={buyer.email.trim()}
+          initPoint={cardPay.initPoint}
+        />
+      </Container>
+    );
+  }
 
   return (
     <Container narrow className="pb-32 pt-9 lg:pb-9">

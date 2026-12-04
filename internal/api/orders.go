@@ -39,7 +39,11 @@ type Checkout struct {
 	APIURL          string
 	FromCEP         string
 	FreeShippingMin float64
-	Log             *logx.Logger
+	// CardPublicKey (MP_PUBLIC_KEY) e CardInSite (MP_CARTAO_NO_SITE) ligam o
+	// cartão pago no próprio site; veja cardpay.go.
+	CardPublicKey string
+	CardInSite    bool
+	Log           *logx.Logger
 }
 
 const (
@@ -784,6 +788,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		"number":    order.Number,
 		"initPoint": order.MP.InitPoint,
 		"expiresAt": order.ExpiresAt,
+		"cardForm":  s.cardFormFor(order),
 	})
 }
 
