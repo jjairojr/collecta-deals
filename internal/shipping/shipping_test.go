@@ -39,6 +39,52 @@ func TestPackNoSingles(t *testing.T) {
 	}
 }
 
+func TestPackLooseBoosters(t *testing.T) {
+	for _, n := range []string{"Booster coleção de 30 Anos Japonês", "Booster One Piece OP18 The Dominance of God", "Booster coleção de 30 Anos Japonês · Kit 3 un"} {
+		if !looseBooster(n) {
+			t.Fatalf("%q devia ser booster solto", n)
+		}
+	}
+	for _, n := range []string{"Booster Box Coleção 30 Anos Japonesa", "(CHN) Caixa de Booster - GEM Pack Vol.7", "(PT-BR) Combo de Pacotes de Booster - Megaevolução 6", "Booster Bundle Destined Rivals", "Storm Emeralda Booster Box (JAP)", "Strong Pack Saikyo Jump"} {
+		if looseBooster(n) {
+			t.Fatalf("%q não é booster solto", n)
+		}
+	}
+
+	one := Pack([]Item{{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 1, UnitBRL: 55.9}})
+	if len(one) != 1 || one[0].ID != "boosters" || one[0].Width != 16 || one[0].Height != 4 || one[0].Length != 24 || math.Abs(one[0].Weight-0.14) > 1e-9 || one[0].InsuranceValue != 55.9 || one[0].Quantity != 1 {
+		t.Fatalf("1 booster = %+v", one)
+	}
+
+	// 2 de um e 1 de outro: 3 no mesmo envelope, dentro dos 300 g.
+	three := Pack([]Item{
+		{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 2, UnitBRL: 55.9},
+		{Kind: "sealed", Name: "Booster One Piece OP18 The Dominance of God", Qty: 1, UnitBRL: 40},
+		{Kind: "", Name: "Luffy", Qty: 1, UnitBRL: 10},
+	})
+	if len(three) != 2 || three[0].ID != "boosters" || math.Abs(three[0].Weight-0.22) > 1e-9 || math.Abs(three[0].InsuranceValue-151.8) > 1e-9 || three[1].ID != "singles" {
+		t.Fatalf("3 boosters = %+v", three)
+	}
+	if three[0].Weight > 0.3 {
+		t.Fatalf("envelope passa de 300 g: %v", three[0].Weight)
+	}
+
+	// 4 boosters: volta à caixa padrão, um por unidade, como antes.
+	four := Pack([]Item{{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 4, UnitBRL: 55.9}})
+	if len(four) != 1 || four[0].ID != "sealed-0" || four[0].Width != sealedDefault.width || four[0].Quantity != 4 {
+		t.Fatalf("4 boosters = %+v", four)
+	}
+
+	// Booster box no carrinho não entra no envelope.
+	mixed := Pack([]Item{
+		{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 1, UnitBRL: 55.9},
+		{Kind: "sealed", Name: "Booster Box Coleção 30 Anos Japonesa", Qty: 1, UnitBRL: 900},
+	})
+	if len(mixed) != 2 || mixed[0].ID != "sealed-1" || mixed[1].ID != "boosters" {
+		t.Fatalf("misto = %+v", mixed)
+	}
+}
+
 func TestParseServices(t *testing.T) {
 	raw := `[
 	 {"id":1,"name":"PAC","price":"21.50","custom_price":"19.90","delivery_time":8,"company":{"name":"Correios"}},
