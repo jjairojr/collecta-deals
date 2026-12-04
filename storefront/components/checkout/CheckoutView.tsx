@@ -54,6 +54,7 @@ import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
+import TrustBlock from "@/components/cart/TrustBlock";
 
 const EMPTY_BUYER: Buyer = { name: "", email: "", phone: "", cpf: "" };
 const EMPTY_ADDRESS: Address = {
@@ -1050,6 +1051,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
               </div>
             </StepCard>
           )}
+          {/* First step only, under the form: the pay bar stays fixed on the phone. */}
+          {step === 1 && <TrustBlock origin="checkout" />}
         </div>
 
         <div

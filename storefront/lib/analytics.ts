@@ -386,6 +386,20 @@ export function trackViewStore(): void {
   send("view_store", {});
 }
 
+/**
+ * Bloco "Tá com dúvida se somos confiáveis?": `trust_view` quando o bloco
+ * aparece na tela (uma vez por página), `trust_click` no toque num vídeo ou
+ * numa prova. `origin` é `carrinho` ou `checkout`; `trust_target` é o Reel
+ * (`reel_<código>`) ou a prova tocada (`loja`, `devolucao`, `whatsapp`, `instagram`).
+ */
+export function trackTrustView(origin: string): void {
+  send("trust_view", { origin });
+}
+
+export function trackTrustClick(origin: string, target: string): void {
+  send("trust_click", { origin, trust_target: target });
+}
+
 export function trackViewOrderArt(name: string): void {
   send("view_order_art", { item_name: name });
 }
