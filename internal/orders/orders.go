@@ -181,6 +181,8 @@ type MP struct {
 	// CheckedAt é a última vez que o Mercado Pago respondeu à consulta pela
 	// referência deste pedido, feita depois que ele venceu sem pagamento.
 	CheckedAt time.Time `json:"checkedAt,omitzero"`
+	// SiteCardTries conta os envios do formulário de cartão no próprio site.
+	SiteCardTries int `json:"siteCardTries,omitempty"`
 }
 
 // PaymentAttempt é um pagamento tentado. Sem dado de cartão nem de quem pagou:

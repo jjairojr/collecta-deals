@@ -1,0 +1,206 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+
+	"opdeals/internal/mercadopago"
+	"opdeals/internal/orders"
+)
+
+// Cartão pago no próprio site (Card Payment Brick do Mercado Pago), atrás da
+// chave MP_CARTAO_NO_SITE. Desligada, ou sem MP_PUBLIC_KEY, o cartão segue pelo
+// Checkout Pro (página do Mercado Pago), como antes. A preferência do Checkout
+// Pro é criada nos dois casos: é a reserva quando o formulário não abre.
+
+// maxSiteCardTries limita os envios do formulário por pedido (teste de cartão
+// roubado usa muitos envios seguidos).
+const maxSiteCardTries = 5
+
+var (
+	cardMethodRe = regexp.MustCompile(`^[a-z_]{2,30}$`)
+	issuerRe     = regexp.MustCompile(`^\d{1,12}$`)
+	docTypeRe    = regexp.MustCompile(`^[A-Z]{2,5}$`)
+
+	errNotCardOrder = errors.New("pedido não é no cartão")
+	errOrderPaid    = errors.New("pedido já pago")
+	errOrderClosed  = errors.New("pedido encerrado")
+	errTooManyTries = errors.New("tentativas esgotadas")
+)
+
+// cardForm vai ao site junto com o pedido criado, para abrir o formulário.
+type cardForm struct {
+	PublicKey       string  `json:"publicKey"`
+	AmountBRL       float64 `json:"amountBRL"`
+	MaxInstallments int     `json:"maxInstallments"`
+}
+
+func (s *Server) cardGateway() (mercadopago.CardGateway, bool) {
+	if !s.Checkout.CardInSite || s.Checkout.CardPublicKey == "" || s.Checkout.Gateway == nil {
+		return nil, false
+	}
+	gw, ok := s.Checkout.Gateway.(mercadopago.CardGateway)
+	return gw, ok
+}
+
+func (s *Server) cardFormFor(o orders.Order) *cardForm {
+	if o.PaymentMethod != orders.PaymentCard {
+		return nil
+	}
+	if _, ok := s.cardGateway(); !ok {
+		return nil
+	}
+	return &cardForm{PublicKey: s.Checkout.CardPublicKey, AmountBRL: o.Totals.TotalBRL, MaxInstallments: installments(o)}
+}
+
+type cardPayInput struct {
+	Token           string `json:"token"`
+	PaymentMethodID string `json:"paymentMethodId"`
+	IssuerID        string `json:"issuerId"`
+	Installments    int    `json:"installments"`
+	Identification  struct {
+		Type   string `json:"type"`
+		Number string `json:"number"`
+	} `json:"identification"`
+	DeviceID  string `json:"deviceId"`
+	IPAddress string `json:"ipAddress"`
+}
+
+func (in *cardPayInput) clean() string {
+	in.Token = strings.TrimSpace(in.Token)
+	in.PaymentMethodID = strings.TrimSpace(in.PaymentMethodID)
+	in.IssuerID = strings.TrimSpace(in.IssuerID)
+	in.Identification.Type = strings.ToUpper(strings.TrimSpace(in.Identification.Type))
+	in.Identification.Number = digits(in.Identification.Number)
+	switch {
+	case in.Token == "" || len(in.Token) > 256:
+		return "token do cartão inválido"
+	case !cardMethodRe.MatchString(in.PaymentMethodID):
+		return "bandeira inválida"
+	case in.IssuerID != "" && !issuerRe.MatchString(in.IssuerID):
+		return "emissor inválido"
+	case in.Identification.Type != "" && !docTypeRe.MatchString(in.Identification.Type):
+		return "documento inválido"
+	case len(in.Identification.Number) > 14:
+		return "documento inválido"
+	}
+	return ""
+}
+
+func cleanIP(raw string) string {
+	ip := net.ParseIP(strings.TrimSpace(raw))
+	if ip == nil {
+		return ""
+	}
+	return ip.String()
+}
+
+func (s *Server) handleOrderCard(w http.ResponseWriter, r *http.Request) {
+	if !s.requireStorefront(w, r) {
+		return
+	}
+	gw, ok := s.cardGateway()
+	if !ok {
+		writeError(w, http.StatusNotFound, map[string]any{"error": "cartao_no_site_desligado"})
+		return
+	}
+	var in cardPayInput
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, map[string]any{"error": "pedido inválido"})
+		return
+	}
+	if msg := in.clean(); msg != "" {
+		writeError(w, http.StatusBadRequest, map[string]any{"error": msg})
+		return
+	}
+	var try int
+	order, err := s.Checkout.Orders.Transact(r.PathValue("id"), func(o *orders.Order) error {
+		now := time.Now()
+		if o.PaymentMethod != orders.PaymentCard {
+			return errNotCardOrder
+		}
+		switch orders.EffectiveStatus(*o, now) {
+		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+			return errOrderPaid
+		case orders.StatusPending, orders.StatusFailed:
+		default:
+			return errOrderClosed
+		}
+		if !o.ExpiresAt.IsZero() && now.After(o.ExpiresAt) {
+			return errOrderClosed
+		}
+		if o.MP.SiteCardTries >= maxSiteCardTries {
+			return errTooManyTries
+		}
+		o.MP.SiteCardTries++
+		try = o.MP.SiteCardTries
+		return nil
+	})
+	switch {
+	case errors.Is(err, orders.ErrNotFound):
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	case errors.Is(err, errOrderPaid):
+		writeJSON(w, map[string]any{"status": "approved"})
+		return
+	case errors.Is(err, errNotCardOrder), errors.Is(err, errOrderClosed):
+		writeError(w, http.StatusConflict, map[string]any{"error": "pedido_encerrado"})
+		return
+	case errors.Is(err, errTooManyTries):
+		writeError(w, http.StatusTooManyRequests, map[string]any{"error": "tentativas_esgotadas"})
+		return
+	case err != nil:
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	n := in.Installments
+	if n < 1 {
+		n = 1
+	}
+	if max := installments(order); n > max {
+		n = max
+	}
+	apiURL := strings.TrimRight(s.Checkout.APIURL, "/")
+	pay, err := gw.CreateCardPayment(r.Context(), mercadopago.CardPaymentInput{
+		OrderID:         order.ID,
+		Number:          order.Number,
+		AmountBRL:       order.Totals.TotalBRL,
+		Token:           in.Token,
+		PaymentMethodID: in.PaymentMethodID,
+		IssuerID:        in.IssuerID,
+		Installments:    n,
+		DocType:         in.Identification.Type,
+		DocNumber:       in.Identification.Number,
+		Items:           preferenceItems(order, apiURL),
+		Payer:           s.preferencePayer(order),
+		Address:         preferenceAddress(order.Address),
+		DeviceID:        cleanDeviceID(in.DeviceID),
+		IPAddress:       cleanIP(in.IPAddress),
+		NotificationURL: apiURL + "/api/orders/mp-webhook",
+		IdempotencyKey:  fmt.Sprintf("%s-cartao-%d", order.ID, try),
+	})
+	if err != nil {
+		s.logCheckout("cartão no site pedido #%d: %v", order.Number, err)
+		if errors.Is(err, mercadopago.ErrCardRequest) {
+			writeError(w, http.StatusUnprocessableEntity, map[string]any{"error": "cartao_invalido"})
+			return
+		}
+		writeError(w, http.StatusBadGateway, map[string]any{"error": "pagamento indisponível no momento"})
+		return
+	}
+	if err := s.applyPayment(r.Context(), pay.Payment); err != nil {
+		s.logCheckout("cartão no site pagamento %d: %v", pay.ID, err)
+	}
+	s.logCheckout("cartão no site pagamento %d %s (%s) → pedido #%d", pay.ID, pay.Status, pay.StatusDetail, order.Number)
+	out := map[string]any{"status": pay.Status, "statusDetail": pay.StatusDetail, "paymentId": pay.ID}
+	if pay.ChallengeURL != "" && pay.ChallengeCreq != "" {
+		out["challenge"] = map[string]string{"url": pay.ChallengeURL, "creq": pay.ChallengeCreq}
+	}
+	writeJSON(w, out)
+}
