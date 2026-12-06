@@ -80,7 +80,18 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /gem pack/i,
     summary:
       "Linha de boosters do mercado chinês, impressa em chinês simplificado, com pacotes pequenos de 4 cartas, todas foil. Cada volume (Vol. 2, 3, 6, 7…) é uma caixa diferente, com sua própria seleção de artes.",
-    contents: [{ match: /gem pack/i, text: "Caixa lacrada com pacotes de 4 cartas, todas foil, em chinês simplificado." }],
+    contents: [
+      // Packs per box by volume, as the retailers list them (Target, Newegg), checked 06/12/2026.
+      {
+        match: /gem pack vol\.?\s*0?2\b/i,
+        text: "Caixa lacrada com 15 pacotes de 4 cartas, todas foil (60 cartas), em chinês simplificado.",
+      },
+      {
+        match: /gem pack vol\.?\s*0?3\b/i,
+        text: "Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado.",
+      },
+      { match: /gem pack/i, text: "Caixa lacrada com pacotes de 4 cartas, todas foil, em chinês simplificado." },
+    ],
   },
   {
     game: "pokemon",
