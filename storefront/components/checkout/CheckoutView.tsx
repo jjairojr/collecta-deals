@@ -9,6 +9,7 @@ import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
+import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
 import { useAccount } from "@/lib/account";
 import {
   trackAddContactInfo,
@@ -240,6 +241,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     if (mode !== "ship" || cepDigits.length !== 8 || payloadLines.length === 0) {
       setCarriers(null);
       setCarrierID(null);
+      // A cotação cancelada no meio (CEP apagado, retirada escolhida) não solta o botão sozinha.
+      setQuoting(false);
       return;
     }
     let cancelled = false;
@@ -512,7 +515,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         const found = data.services.filter((s) => s.serviceID >= 0);
         setCarriers(found);
         setCarrierID(null);
-        setStep(2);
+        setStep(STEP_DELIVERY);
         scrollToStep();
         setNotice("O valor do frete mudou. Escolha de novo a forma de envio.");
       } else if (data.error === "coupon_invalid") {
@@ -569,7 +572,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
   // Validates the current step and moves on; the last step pays.
   const next = () => {
-    if (step === 1) {
+    if (step === STEP_BUYER) {
       const be = validateBuyer(buyer);
       setBuyerErrors(be);
       if (Object.keys(be).length > 0) {
@@ -577,7 +580,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         return;
       }
       trackAddContactInfo(lines, totalCents);
-    } else if (step === 2) {
+    } else if (step === STEP_DELIVERY) {
       const ae = mode === "ship" ? validateAddress(address) : {};
       setAddressErrors(ae);
       if (Object.keys(ae).length > 0) {
@@ -594,7 +597,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         return;
       }
       trackAddShippingInfo(lines, totalCents, shippingLabel(mode, chosen, joinOrder));
-    } else if (step === 3) {
+    } else if (step === STEP_PAYMENT) {
       trackAddPaymentInfo(lines, totalCents, payment === "pix" ? "pix" : "credit_card");
     } else {
       void submit();
@@ -609,7 +612,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
   const actionLabel =
     step === 4 ? (submitting ? "ABRINDO PAGAMENTO..." : "PAGAR COM MERCADO PAGO") : "CONTINUAR";
-  const actionDisabled = submitting || (step >= 2 && quoting);
+  // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
+  const actionDisabled = submitting || quoting;
   const methodNote =
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
@@ -649,8 +653,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         }}
       >
         <div className="min-w-0 space-y-5">
-          {step === 1 && (
-            <StepCard step={1} title="Seus dados" headingRef={stepHeading}>
+          {step === STEP_BUYER && (
+            <StepCard step={STEP_BUYER} title="Seus dados" headingRef={stepHeading}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
                   label="Nome completo"
@@ -710,8 +714,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
             </StepCard>
           )}
 
-          {step === 2 && (
-            <StepCard step={2} title="Entrega" headingRef={stepHeading}>
+          {step === STEP_DELIVERY && (
+            <StepCard step={STEP_DELIVERY} title="Entrega" headingRef={stepHeading}>
               <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">COMO RECEBER</h3>
               <div className="grid gap-3" role="radiogroup" aria-label="Como receber">
                 {modes.map((m) => (
@@ -873,8 +877,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
             </StepCard>
           )}
 
-          {step === 3 && (
-            <StepCard step={3} title="Pagamento" headingRef={stepHeading}>
+          {step === STEP_PAYMENT && (
+            <StepCard step={STEP_PAYMENT} title="Pagamento" headingRef={stepHeading}>
               <div className="grid gap-3" role="radiogroup" aria-label="Forma de pagamento">
                 <ChoiceCard
                   title="Pix"
@@ -1012,8 +1016,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
             </StepCard>
           )}
 
-          {step === 4 && (
-            <StepCard step={4} title="Revisão" headingRef={stepHeading}>
+          {step === STEP_REVIEW && (
+            <StepCard step={STEP_REVIEW} title="Revisão" headingRef={stepHeading}>
               {inAppNotice && <div className="mb-4">{inAppNotice}</div>}
               <div className="grid gap-3">
                 <ReviewBlock title="Seus dados" onEdit={() => goTo(1)}>
@@ -1052,7 +1056,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
             </StepCard>
           )}
           {/* First step only, under the form: the pay bar stays fixed on the phone. */}
-          {step === 1 && <TrustBlock origin="checkout" />}
+          {step === STEP_DELIVERY && <TrustBlock origin="checkout" />}
         </div>
 
         <div
@@ -1088,7 +1092,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
             <Row label="Itens" value={brl(itemsCents)} />
             <Row
               label={shippingLabel(mode, chosen, joinOrder)}
-              value={chosen ? (shippingCents === 0 ? "Grátis" : brl(shippingCents)) : "escolha na etapa 2"}
+              value={chosen ? (shippingCents === 0 ? "Grátis" : brl(shippingCents)) : `escolha na etapa ${STEP_DELIVERY}`}
             />
             {discountCents > 0 && (
               <Row

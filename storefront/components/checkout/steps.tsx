@@ -2,15 +2,9 @@
 
 import { Check } from "lucide-react";
 import { pixelText } from "@/lib/format";
+import { STEPS, type StepNumber } from "@/lib/checkout-steps";
 
-export type StepNumber = 1 | 2 | 3 | 4;
-
-export const STEPS: { n: StepNumber; label: string }[] = [
-  { n: 1, label: "Dados" },
-  { n: 2, label: "Entrega" },
-  { n: 3, label: "Pagamento" },
-  { n: 4, label: "Revisão" },
-];
+export { STEPS, type StepNumber };
 
 // The four steps across the top. A finished step can be tapped to go back to it;
 // the ones ahead stay locked until the current step validates.
