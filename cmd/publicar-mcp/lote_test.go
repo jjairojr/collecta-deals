@@ -9,7 +9,7 @@ import (
 	"opdeals/internal/adtestq"
 )
 
-const lotePhrase = "Aprovo a verba da semana de 02/11 a 08/11: R$ 950. Venda só de Pokémon. CPA máximo: R$ 80 por compra (e R$ 15 por conversa na compra de cartas)"
+const lotePhrase = "Aprovo a verba da semana de 02/11 a 08/11: R$ 900. Venda só de Pokémon. CPA máximo: R$ 80 por compra (e R$ 15 por conversa na compra de cartas)"
 
 func TestParseLote(t *testing.T) {
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, saoPaulo) // sexta
@@ -17,7 +17,7 @@ func TestParseLote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l.From != "2026-11-02" || l.To != "2026-11-08" || l.BudgetReai != 950 || l.Product != "Pokémon" || l.CPAReais != 80 || l.ChatReais != 15 {
+	if l.From != "2026-11-02" || l.To != "2026-11-08" || l.BudgetReai != 900 || l.Product != "Pokémon" || l.CPAReais != 80 || l.ChatReais != 15 {
 		t.Fatalf("lote = %+v", l)
 	}
 	bad := map[string]string{
@@ -60,13 +60,13 @@ func TestLoteNeedsJairosOwnPhrase(t *testing.T) {
 	if _, errText := callTool[loteOutput](t, f, "aprovar_lote_semanal", nil); !strings.Contains(errText, "não achei frase de lote do Jairo") {
 		t.Fatalf("agente, rotina ou outro chat não valem: %s", errText)
 	}
-	db.jairo(t, strings.Replace(lotePhrase, "R$ 950", "R$ 1.200", 1))
+	db.jairo(t, strings.Replace(lotePhrase, "R$ 900", "R$ 1.200", 1))
 	if _, errText := callTool[loteOutput](t, f, "aprovar_lote_semanal", nil); !strings.Contains(errText, "teto da semana") {
 		t.Fatalf("acima do teto devia recusar: %s", errText)
 	}
 	db.jairo(t, lotePhrase)
 	chk, errText := callTool[loteOutput](t, f, "aprovar_lote_semanal", map[string]any{"so_conferir": true})
-	if errText != "" || chk.Gravado || chk.Verba != "R$ 950,00" {
+	if errText != "" || chk.Gravado || chk.Verba != "R$ 900,00" {
 		t.Fatalf("só conferir: %+v %s", chk, errText)
 	}
 	if l, _ := f.app.currentLote(); l != nil {
@@ -76,7 +76,7 @@ func TestLoteNeedsJairosOwnPhrase(t *testing.T) {
 		t.Fatalf("mensagem do agente pelo id não vale: %s", errText)
 	}
 	out := gravaLote(t, f, db, lotePhrase)
-	if !out.Gravado || out.Verba != "R$ 950,00" || out.Sobra != "R$ 950,00" || out.De != "02/11/2026" || out.Ate != "08/11/2026" || out.Produto != "Pokémon" {
+	if !out.Gravado || out.Verba != "R$ 900,00" || out.Sobra != "R$ 900,00" || out.De != "02/11/2026" || out.Ate != "08/11/2026" || out.Produto != "Pokémon" {
 		t.Fatalf("lote = %+v", out)
 	}
 }
@@ -84,7 +84,7 @@ func TestLoteNeedsJairosOwnPhrase(t *testing.T) {
 func TestLoteApprovesTestsThatFit(t *testing.T) {
 	f, _, _ := newAdFixture(t)
 	db := newChatDB(t, f)
-	gravaLote(t, f, db, strings.Replace(lotePhrase, "R$ 950", "R$ 500", 1))
+	gravaLote(t, f, db, strings.Replace(lotePhrase, "R$ 900", "R$ 500", 1))
 
 	first, errText := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), 150))
 	if errText != "" || !first.PeloLote || !strings.Contains(first.Proximo, "lote da semana") {
@@ -121,9 +121,9 @@ func TestLoteApprovesTestsThatFit(t *testing.T) {
 func TestLoteKeepsLimits(t *testing.T) {
 	f, _, _ := newAdFixture(t)
 	db := newChatDB(t, f)
-	gravaLote(t, f, db, lotePhrase) // R$ 950
-	for i := 0; i < 3; i++ {
-		if out, _ := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), 300)); !out.PeloLote {
+	gravaLote(t, f, db, lotePhrase) // R$ 900
+	for i := 0; i < 3; i++ {        // 3 de R$ 250: sobra verba, mas não vaga
+		if out, _ := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), 250)); !out.PeloLote {
 			t.Fatalf("teste %d devia caber: %+v", i+1, out)
 		}
 	}

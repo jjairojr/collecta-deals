@@ -29,7 +29,7 @@ func TestAdTestFlow(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
-	for i := 2; i <= 3; i++ { // 3 testes de R$ 300 cabem no teto de R$ 950
+	for i := 2; i <= 3; i++ { // 3 testes de R$ 300 cabem no teto de R$ 900
 		if rec := call(t, h, http.MethodPost, "/api/adtests", adTestBody, true); rec.Code != http.StatusOK {
 			t.Fatalf("teste %d = %d %s", i, rec.Code, rec.Body)
 		}

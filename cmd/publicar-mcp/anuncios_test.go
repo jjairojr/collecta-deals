@@ -391,7 +391,7 @@ func TestProposeAdTestAsksOwner(t *testing.T) {
 	if errText != "" {
 		t.Fatal(errText)
 	}
-	if out.ID == "" || out.SobraSemana != "R$ 650,00" {
+	if out.ID == "" || out.SobraSemana != "R$ 600,00" {
 		t.Fatalf("saída = %+v", out)
 	}
 	pushes := f.pushed()
@@ -413,7 +413,7 @@ func TestProposeAdTestAsksOwner(t *testing.T) {
 			t.Fatal(errText)
 		}
 	}
-	if _, errText = callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), 60)); !strings.Contains(errText, "cabem só R$ 50,00") {
+	if _, errText = callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), 60)); !strings.Contains(errText, "cabem só R$ 0,00") {
 		t.Fatalf("teto: %q", errText)
 	}
 }
@@ -848,7 +848,7 @@ func TestMessagesMeasuredByConversations(t *testing.T) {
 // mensagens passa mesmo com a semana de vendas cheia.
 func TestMessagesUseOwnBudget(t *testing.T) {
 	f, _, _ := newAdFixture(t)
-	for _, b := range []int{300, 300, 300, 50} { // vendas cheia: R$ 950
+	for _, b := range []int{300, 300, 300} { // vendas cheia: R$ 900
 		if _, errText := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), b)); errText != "" {
 			t.Fatal(errText)
 		}
