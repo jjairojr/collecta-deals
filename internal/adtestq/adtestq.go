@@ -43,7 +43,7 @@ const (
 )
 
 const (
-	WeeklyCapCents = 95000 // vendas, seguidores e remarketing (Jairo, 27/11: dezembro até R$ 900/semana)
+	WeeklyCapCents = 90000 // vendas, seguidores e remarketing (Jairo, 27/11: dezembro até R$ 900/semana; CEO, 07/12: igual ao plano e ao ads_projetos)
 	// Mensagens (compra de cartas, clique para WhatsApp) has its own budget,
 	// outside the sales one (Jairo, 27/11: "até R$ 1.000/mês"): R$ 250 a week
 	// (rolling 7 days) and R$ 1.000 a calendar month in Goiânia.

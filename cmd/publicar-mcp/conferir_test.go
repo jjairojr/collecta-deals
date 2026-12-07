@@ -109,7 +109,7 @@ func TestCheckToolShowsWhatWouldGo(t *testing.T) {
 		t.Fatal(errText)
 	}
 	const kit = "https://www.collectatcg.com.br/selado/pokemon-30th-booster-jp?kit=10"
-	if chk.Objetivo != "vendas" || chk.Publico != "aberto" || chk.Evento != "checkout" || chk.Link != kit || chk.Verba != "R$ 150,00 em 4 dias" || chk.SobraSemana != "R$ 800,00" {
+	if chk.Objetivo != "vendas" || chk.Publico != "aberto" || chk.Evento != "checkout" || chk.Link != kit || chk.Verba != "R$ 150,00 em 4 dias" || chk.SobraSemana != "R$ 750,00" {
 		t.Fatalf("conferência = %+v", chk)
 	}
 	if len(chk.Criativos) != 2 || chk.Criativos[0].Link != kit || chk.Criativos[1].Link != "https://www.collectatcg.com.br/selado/pokemon-30th-jap-booster-box" || chk.Criativos[0].Tipo != "video" || chk.Criativos[1].Tipo != "imagem" {
@@ -160,7 +160,7 @@ func TestCheckToolAgreesWithTheRealLote(t *testing.T) {
 		why               string
 	}{
 		"cabe":                {lotePhrase, "seguidores", nil, 300, true, ""},
-		"passa da verba":      {strings.Replace(lotePhrase, "R$ 950", "R$ 200", 1), "seguidores", []int{150}, 100, false, "passa do lote"},
+		"passa da verba":      {strings.Replace(lotePhrase, "R$ 900", "R$ 200", 1), "seguidores", []int{150}, 100, false, "passa do lote"},
 		"três ao mesmo tempo": {lotePhrase, "seguidores", []int{100, 100, 100}, 50, false, "3 testes"},
 		"mensagens":           {lotePhrase, "mensagens", nil, 100, false, "verba própria"},
 		"sem lote":            {"", "seguidores", nil, 100, false, "não há lote"},
@@ -219,7 +219,7 @@ func TestCheckToolRefusesTheSame(t *testing.T) {
 	}
 	// Sem sobra na semana também recusa.
 	f, _, _ := newAdFixture(t)
-	for _, b := range []int{300, 300, 300} {
+	for _, b := range []int{300, 300, 250} {
 		_, _ = callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), b))
 	}
 	if _, e := callTool[proposeOutput](t, f, "conferir_teste", proposeArgs(f.creatives(t), 60)); !strings.Contains(e, "cabem só R$ 50,00") {

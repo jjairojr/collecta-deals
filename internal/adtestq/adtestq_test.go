@@ -20,7 +20,7 @@ func newStore(t *testing.T, now *time.Time) *Store {
 func TestWeeklyCap(t *testing.T) {
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
 	s := newStore(t, &now)
-	// Teto de vendas/seguidores: R$ 950 por 7 dias (3 testes de R$ 300 cabem juntos).
+	// Teto de vendas/seguidores: R$ 900 por semana (3 testes de R$ 300 cabem juntos).
 	first, err := s.Add(sample(30000))
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +30,7 @@ func TestWeeklyCap(t *testing.T) {
 			t.Fatalf("3 testes de R$ 300 devem caber: %v", err)
 		}
 	}
-	if _, err := s.Add(sample(WeeklyCapCents - 90000 + 100)); !errors.Is(err, ErrOverBudget) {
+	if _, err := s.Add(sample(MinBudgetCents)); !errors.Is(err, ErrOverBudget) {
 		t.Fatalf("passou do teto: %v", err)
 	}
 	if _, err := s.Decide(first.ID, first.Token, false); err != nil {
@@ -123,7 +123,7 @@ func messages(budget int64) Test {
 func TestMessagesBudgetIsSeparateWeeklyAndMonthly(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, saoPaulo)
 	s := newStore(t, &now)
-	for _, b := range []int64{30000, 30000, 30000, WeeklyCapCents - 90000} { // vendas: semana cheia (R$ 950)
+	for _, b := range []int64{30000, 30000, 30000} { // vendas: semana cheia (R$ 900)
 		if _, err := s.Add(sample(b)); err != nil {
 			t.Fatal(err)
 		}
