@@ -373,12 +373,48 @@ func monthStart(now time.Time) time.Time {
 	return time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, saoPaulo)
 }
 
+// weekStart is the Monday 00:00 (São Paulo) of the week of `now`: the same
+// Monday-to-Sunday week as the weekly batch (lote) the Jairo approves.
+func weekStart(now time.Time) time.Time {
+	local := now.In(saoPaulo)
+	back := (int(local.Weekday()) + 6) % 7 // Monday = 0
+	return time.Date(local.Year(), local.Month(), local.Day()-back, 0, 0, 0, 0, saoPaulo)
+}
+
+// salesWeek sums what sales and followers tests hold in the calendar week of
+// `now` (CEO, 07/12/2026: a rolling 7 days kept last week's finished tests on
+// the new week and left R$ 179,88 of a R$ 510 batch). A test counts when it was
+// created this week, when it can still spend now (running, or pending/approved
+// for up to 7 days), or when it finished this week.
+func salesWeek(all []Test, now time.Time) int64 {
+	start := weekStart(now)
+	var sum int64
+	for _, t := range all {
+		if t.Status == StatusRejected || messagesPool(t.Objective) {
+			continue
+		}
+		counts := !t.CreatedAt.Before(start)
+		switch t.Status {
+		case StatusRunning:
+			counts = true
+		case StatusPending, StatusApproved:
+			counts = counts || !t.CreatedAt.Before(now.Add(-BudgetWindow))
+		case StatusDone:
+			counts = counts || !t.FinishedAt.IsZero() && !t.FinishedAt.Before(start)
+		}
+		if counts {
+			sum += Held(t)
+		}
+	}
+	return sum
+}
+
 // available is what a new test of `objective` can still spend.
 func available(all []Test, now time.Time, objective string) int64 {
-	week := committed(all, now.Add(-BudgetWindow), objective)
 	if !messagesPool(objective) {
-		return max(0, WeeklyCapCents-week)
+		return max(0, WeeklyCapCents-salesWeek(all, now))
 	}
+	week := committed(all, now.Add(-BudgetWindow), objective)
 	month := committed(all, monthStart(now), objective)
 	return max(0, min(MessagesWeeklyCapCents-week, MessagesMonthlyCapCents-month))
 }
