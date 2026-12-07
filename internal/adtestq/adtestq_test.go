@@ -249,6 +249,43 @@ func TestAvailableFreesBudgetOfFinishedTests(t *testing.T) {
 	}
 }
 
+// Caso de 07/12 (segunda): os testes de 30/11 a 06/12 terminados na semana
+// passada seguravam R$ 770,12 e só sobravam R$ 179,88 do teto na semana nova.
+// Agora contam só o BB3ED7, ainda no ar, e o 0CAB83, esperando o dono.
+func TestAvailableUsesCalendarWeek(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 12, 0, 0, saoPaulo)
+	day := func(d, h int) time.Time { return time.Date(2026, 12, d, h, 0, 0, 0, saoPaulo) }
+	spent := func(c int64) *int64 { return &c }
+	all := []Test{
+		{Objective: "vendas", Status: StatusDone, BudgetCents: 30000, SpentCents: spent(8234), CreatedAt: day(30, 9).AddDate(0, -1, 0), FinishedAt: day(2, 10)},
+		{Objective: "vendas", Status: StatusDone, BudgetCents: 28000, SpentCents: spent(27833), CreatedAt: day(1, 22), FinishedAt: day(5, 22)},
+		{Objective: "vendas", Status: StatusDone, BudgetCents: 17000, SpentCents: spent(16945), CreatedAt: day(2, 1), FinishedAt: day(6, 1)},
+		{Objective: "vendas", Status: StatusRunning, BudgetCents: 12000, CreatedAt: day(2, 15)},
+		{Objective: "vendas", Status: StatusPending, BudgetCents: 12000, CreatedAt: day(6, 20)},
+		{Objective: "vendas", Status: StatusPending, BudgetCents: 30000, CreatedAt: day(1, 8).AddDate(0, 0, -7)},
+		{Objective: "vendas", Status: StatusRejected, BudgetCents: 30000, CreatedAt: day(7, 0)},
+		{Objective: "mensagens", Status: StatusRunning, BudgetCents: 3000, CreatedAt: day(6, 23)},
+	}
+	if got, want := available(all, now, "vendas"), int64(WeeklyCapCents-24000); got != want {
+		t.Fatalf("sobra = %d, quer %d", got, want)
+	}
+	// Domingo 06/12 ainda é a semana de 30/11: todos contam.
+	if got, want := available(all, day(6, 12), "vendas"), int64(WeeklyCapCents-(8234+27833+16945+12000+12000)); got != want {
+		t.Fatalf("domingo: sobra = %d, quer %d", got, want)
+	}
+	// Teste terminado nesta semana conta o gasto real.
+	all = append(all, Test{Objective: "vendas", Status: StatusDone, BudgetCents: 15000, SpentCents: spent(5000), CreatedAt: day(3, 9), FinishedAt: day(7, 0)})
+	if got, want := available(all, now, "vendas"), int64(WeeklyCapCents-29000); got != want {
+		t.Fatalf("com terminado hoje: sobra = %d, quer %d", got, want)
+	}
+	if ws := weekStart(now); !ws.Equal(day(7, 0)) {
+		t.Fatalf("início da semana = %v", ws)
+	}
+	if ws := weekStart(day(6, 23)); !ws.Equal(day(30, 0).AddDate(0, -1, 0)) {
+		t.Fatalf("início da semana de domingo = %v", ws)
+	}
+}
+
 func TestFinishedSpentRecordsSpend(t *testing.T) {
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
 	s := newStore(t, &now)
