@@ -29,6 +29,7 @@ import (
 	"opdeals/internal/model"
 	"opdeals/internal/packs"
 	"opdeals/internal/pipeline"
+	"opdeals/internal/postsale"
 	"opdeals/internal/promos"
 	"opdeals/internal/publishq"
 	"opdeals/internal/purchases"
@@ -68,6 +69,7 @@ func run() error {
 	consentsPath := flag.String("consents", "data/consents.json", "path to the WhatsApp news opt-in ledger (aceite de novidades)")
 	ordersPath := flag.String("orders", "data/orders.json", "path to the storefront order ledger (pedidos pagos pelo site)")
 	conversationsPath := flag.String("conversations", "data/conversations.json", "path to the post-sale WhatsApp conversation ledger (pós-venda)")
+	reviewsPath := flag.String("reviews", "data/reviews.json", "path to the Google review request ledger (pedido de avaliação, um por telefone)")
 	photoDir := flag.String("item-photos", "data/item-photos", "directory for photos uploaded to holdings (served under /api/item-photos/)")
 	setsFlag := flag.String("sets", "", "comma-separated Liga set codes to limit (default all)")
 	fxOverride := flag.Float64("fx", 0, "BRL->USD rate override (0 = fetch live)")
@@ -525,6 +527,10 @@ func run() error {
 		go srv.RunPaymentCheck(checkCtx, time.Minute)
 	}
 	srv.PostSale = buildPostSale(*conversationsPath, *adminToken, logger)
+	if srv.PostSale.Outbox {
+		srv.PostSale.Reviews = postsale.NewReviewStore(*reviewsPath)
+		srv.PostSale.ReviewsLive = reviewsLive
+	}
 	if srv.PostSaleEnabled() {
 		postSaleCtx, stopPostSale := context.WithCancel(context.Background())
 		defer stopPostSale()

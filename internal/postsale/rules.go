@@ -200,6 +200,9 @@ func EligibleLigaOrder(orderID, phone string, at time.Time, existing []conversat
 func eligibleContact(orderID, phone string, existing []conversations.Conversation, now time.Time) bool {
 	key := whatsapp.PhoneKey(phone)
 	for _, c := range existing {
+		if c.IsReview() {
+			continue // o pedido de avaliação não segura a oferta de um pedido novo
+		}
 		if c.OrderID == orderID {
 			return false
 		}

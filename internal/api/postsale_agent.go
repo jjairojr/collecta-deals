@@ -166,6 +166,7 @@ func (s *Server) handleAgentClaim(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	}
+	out.Items = append(out.Items, s.claimReviews(now)...)
 	writeJSON(w, out)
 }
 
@@ -201,7 +202,7 @@ func messageIndex(c conversations.Conversation, msgID string) int {
 
 func parseOutboxID(id string) (string, string, string, bool) {
 	parts := strings.SplitN(id, ".", 3)
-	if len(parts) != 3 || parts[1] == "" || parts[2] == "" || (parts[0] != "m" && parts[0] != "t") {
+	if len(parts) != 3 || parts[1] == "" || parts[2] == "" || (parts[0] != "m" && parts[0] != "t" && parts[0] != "v") {
 		return "", "", "", false
 	}
 	return parts[0], parts[1], parts[2], true
@@ -221,6 +222,14 @@ func (s *Server) handleAgentDelivered(w http.ResponseWriter, r *http.Request) {
 			}
 		}); err != nil {
 			agentError(w, http.StatusNotFound, "pedido não encontrado")
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+		return
+	}
+	if kind == "v" {
+		if err := s.reviewDelivered(ref, sub, now); err != nil {
+			agentConversationError(w, err)
 			return
 		}
 		writeJSON(w, map[string]bool{"ok": true})
@@ -290,6 +299,14 @@ func (s *Server) handleAgentFailed(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]bool{"ok": true})
 		return
 	}
+	if kind == "v" {
+		if err := s.reviewFailed(ref, sub, reason, in.Permanent, s.psNow()); err != nil {
+			agentConversationError(w, err)
+			return
+		}
+		writeJSON(w, map[string]bool{"ok": true})
+		return
+	}
 	c, err := s.PostSale.Conversations.Transact(ref, func(cv *conversations.Conversation) error {
 		i := messageIndex(*cv, sub)
 		if i < 0 {
@@ -331,6 +348,7 @@ type watchMessage struct {
 
 type watchConversation struct {
 	ConversationID string              `json:"conversationId"`
+	Purpose        string              `json:"purpose,omitempty"`
 	Phone          string              `json:"phone"`
 	FirstName      string              `json:"firstName"`
 	OrderNumber    int                 `json:"orderNumber"`
@@ -365,6 +383,7 @@ func (s *Server) handleAgentWatch(w http.ResponseWriter, _ *http.Request) {
 		}
 		out.Conversations = append(out.Conversations, watchConversation{
 			ConversationID: c.ID,
+			Purpose:        c.Purpose,
 			Phone:          c.Phone,
 			FirstName:      postsale.FirstName(c.Name),
 			OrderNumber:    c.OrderNumber,
@@ -383,6 +402,7 @@ type agentTurn struct {
 
 type agentContext struct {
 	Channel     string                `json:"channel"`
+	Purpose     string                `json:"purpose,omitempty"`
 	FirstName   string                `json:"firstName"`
 	OrderNumber int                   `json:"orderNumber"`
 	Pickup      bool                  `json:"pickup,omitempty"`
@@ -548,6 +568,7 @@ func (s *Server) agentContextFor(c conversations.Conversation) (*agentContext, e
 	now := s.psNow()
 	ctx := &agentContext{
 		Channel:     channelOf(c),
+		Purpose:     c.Purpose,
 		FirstName:   postsale.FirstName(c.Name),
 		OrderNumber: c.OrderNumber,
 		Pickup:      c.Pickup,
@@ -644,6 +665,10 @@ func (s *Server) handleAgentLink(w http.ResponseWriter, r *http.Request) {
 		agentError(w, http.StatusConflict, ligaAddHint)
 		return
 	}
+	if c.IsReview() {
+		agentError(w, http.StatusConflict, reviewAddHow)
+		return
+	}
 	if c.State != conversations.StateWait && c.State != conversations.StateActive {
 		agentError(w, http.StatusConflict, "a conversa não está com o atendente")
 		return
@@ -666,10 +691,11 @@ func (s *Server) handleAgentLink(w http.ResponseWriter, r *http.Request) {
 }
 
 const (
-	ligaAddHint = "pedido da Liga: posvenda_link é só do pedido do site. Mande o link do produto no nosso site (buscar_estoque), um pedido novo com frete próprio; 'Adicionar a um pedido já existente' na Liga só se ele quiser tudo no mesmo pacote"
-	siteAddHow  = "site: dá pra adicionar no mesmo envio sem frete extra. Se o cliente quiser, gere o link com posvenda_link depois que ele responder"
-	ligaAddHow  = "liga: quando ele quiser mais alguma coisa, mande o link do produto no nosso site (buscar_estoque); é um pedido novo, com frete próprio. Só se ele quiser tudo no mesmo pacote do pedido da Liga, explique que pela Liga dá pra fazer um novo pedido escolhendo 'Adicionar a um pedido já existente'. Nunca venda por Pix direto na conversa"
-	cancelHow   = "liga, pedido cancelado sem pagamento: se ainda quiser, ofereça as duas saídas, refazer o pedido na nossa loja da Liga ou comprar direto no nosso site pelo link do produto no buscar_estoque (sem estoque no site, só https://www.collectatcg.com.br). Confira no buscar_estoque se ainda tem antes de dizer que tem. O cupom CONTINUE5 vale só na Liga; no site é pedido novo, sem posvenda_link e sem Pix direto na conversa"
+	ligaAddHint  = "pedido da Liga: posvenda_link é só do pedido do site. Mande o link do produto no nosso site (buscar_estoque), um pedido novo com frete próprio; 'Adicionar a um pedido já existente' na Liga só se ele quiser tudo no mesmo pacote"
+	siteAddHow   = "site: dá pra adicionar no mesmo envio sem frete extra. Se o cliente quiser, gere o link com posvenda_link depois que ele responder"
+	ligaAddHow   = "liga: quando ele quiser mais alguma coisa, mande o link do produto no nosso site (buscar_estoque); é um pedido novo, com frete próprio. Só se ele quiser tudo no mesmo pacote do pedido da Liga, explique que pela Liga dá pra fazer um novo pedido escolhendo 'Adicionar a um pedido já existente'. Nunca venda por Pix direto na conversa"
+	reviewAddHow = "pedido de avaliação: o pedido já foi entregue, não há complemento nem posvenda_link. Se ele quiser outro produto, mande o link do produto no nosso site (buscar_estoque), um pedido novo com frete próprio. Nunca ofereça cupom, brinde ou desconto em troca da avaliação"
+	cancelHow    = "liga, pedido cancelado sem pagamento: se ainda quiser, ofereça as duas saídas, refazer o pedido na nossa loja da Liga ou comprar direto no nosso site pelo link do produto no buscar_estoque (sem estoque no site, só https://www.collectatcg.com.br). Confira no buscar_estoque se ainda tem antes de dizer que tem. O cupom CONTINUE5 vale só na Liga; no site é pedido novo, sem posvenda_link e sem Pix direto na conversa"
 )
 
 func channelOf(c conversations.Conversation) string {
@@ -682,6 +708,9 @@ func channelOf(c conversations.Conversation) string {
 func canAddHow(c conversations.Conversation) string {
 	if c.Cancelled {
 		return cancelHow
+	}
+	if c.IsReview() {
+		return reviewAddHow
 	}
 	if c.IsLiga() {
 		return ligaAddHow

@@ -335,3 +335,20 @@ func (s *Store) Known() (map[string]bool, error) {
 	}
 	return out, nil
 }
+
+// Left devolve as chaves cuja última escolha foi sair.
+func (s *Store) Left() (map[string]bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	all, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, c := range all {
+		if c.last().Action == ActionLeave {
+			out[c.Key] = true
+		}
+	}
+	return out, nil
+}

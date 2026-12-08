@@ -45,6 +45,7 @@ type watchMessage struct {
 
 type watchConversation struct {
 	ConversationID string         `json:"conversationId"`
+	Purpose        string         `json:"purpose,omitempty"`
 	Phone          string         `json:"phone"`
 	FirstName      string         `json:"firstName"`
 	OrderNumber    int            `json:"orderNumber"`
@@ -79,6 +80,7 @@ type turn struct {
 
 type inboundContext struct {
 	Channel     string       `json:"channel"`
+	Purpose     string       `json:"purpose,omitempty"`
 	FirstName   string       `json:"firstName"`
 	OrderNumber int          `json:"orderNumber"`
 	Pickup      bool         `json:"pickup,omitempty"`
@@ -153,7 +155,7 @@ func (a *app) addPostSaleTools(s *mcp.Server) {
 	}, a.toolCompose)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "posvenda_envios",
-		Description: "Pega as mensagens de pós-venda que a loja precisa enviar agora (oferta aprovada, resposta aprovada, código de rastreio). Cada item fica reservado para você por 10 minutos: envie exatamente o texto e confirme com posvenda_confirmar, ou avise com posvenda_falhou.",
+		Description: "Pega as mensagens de pós-venda que a loja precisa enviar agora (oferta aprovada, resposta aprovada, código de rastreio, pedido de avaliação no Google). Cada item fica reservado para você por 10 minutos: envie exatamente o texto e confirme com posvenda_confirmar, ou avise com posvenda_falhou.",
 	}, a.toolClaim)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "posvenda_confirmar",
@@ -165,7 +167,7 @@ func (a *app) addPostSaleTools(s *mcp.Server) {
 	}, a.toolFailed)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "posvenda_conversas",
-		Description: "Lista as conversas de pós-venda abertas (oferta enviada e janela de 12h aberta), com o telefone e as últimas mensagens que a loja já conhece. Só olhe mensagens mais novas que essas.",
+		Description: "Lista as conversas de pós-venda abertas (oferta ou pedido de avaliação enviado, janela aberta), com o telefone e as últimas mensagens que a loja já conhece. Só olhe mensagens mais novas que essas.",
 	}, a.toolWatch)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "posvenda_registrar",

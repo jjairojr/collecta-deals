@@ -144,6 +144,14 @@ dos pedidos do site e chama quem teve o pedido da Liga cancelado por falta de pa
       para a próxima rodada tentar de novo.
    Esses textos já foram aprovados pela loja: NÃO chame `autorizar_envio` para eles. Ele grava no histórico antes do
    envio e duplica o registro.
+2. **Pedido de avaliação no Google (`kind = review`).** Vai uma vez por cliente, 2 dias depois que ele recebeu ou
+   retirou o pedido. O texto é fixo e aprovado pelo Jairo, em 2 balões com o link de avaliação da loja no Google:
+   cole exatamente o `text` do item, sem mudar nem uma palavra, emoji ou o link, e sem oferecer cupom, brinde ou
+   desconto em troca da avaliação (o Google proíbe). Antes de colar, olhe a conversa aberta:
+   - Se ela estiver na lista "Humano", ou se as últimas mensagens forem reclamação, troca, devolução ou problema com o
+     pedido ainda sem solução, NÃO envie: chame `posvenda_falhou` com `permanente = false` e o motivo (ex.: "conversa
+     no Humano"). O servidor tenta de novo em 3 dias.
+   - Se não, cole, envie e chame `posvenda_confirmar`.
 
 ## Pós-venda: respostas
 
@@ -155,7 +163,17 @@ dos pedidos do site e chama quem teve o pedido da Liga cancelado por falta de pa
       a resposta no WhatsApp: ela volta depois por `posvenda_envios`, já aprovada.
    4. Ação `handoff`: ponha a conversa na lista "Humano" e marque como não lida.
    5. Ação `none`: não faça nada.
-2. **Como responder no pós-venda.** Com as regras de conversa, que chegam junto com `posvenda_registrar` quando a
+2. **Resposta ao pedido de avaliação (`purpose = avaliacao`).** A conversa abriu com o pedido de avaliação no Google,
+   sem oferta.
+   - Cliente disse que chegou tudo certo, que vai avaliar ou que avaliou: agradeça curto e com carinho. Não ofereça
+     nada, não mande o link de novo e não peça nota.
+   - Cliente contou problema com o pedido (não chegou, chegou errado, carta danificada, faltou item) ou pediu troca
+     ou devolução: chame `posvenda_humano` e avise que o Jairo já continua o atendimento por aqui. Não peça a
+     avaliação de novo.
+   - Pergunta sobre outro produto: siga as regras de conversa com o `buscar_estoque`; não há complemento nem
+     `posvenda_link` nessa conversa (o pedido já foi entregue), mande o `link` do produto no site.
+   - Nunca ofereça cupom, brinde ou desconto em troca de avaliação.
+3. **Como responder no pós-venda.** Com as regras de conversa, que chegam junto com `posvenda_registrar` quando a
    ação é `answer`, e:
    - Não force a venda. Se o cliente não quiser, agradeça e encerre com simpatia.
    - Carta pedida: `buscar_estoque`. Só itens com `cabe_no_envelope = true` entram no complemento com frete grátis.

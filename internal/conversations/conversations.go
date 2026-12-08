@@ -55,9 +55,14 @@ const (
 )
 
 const (
-	KindOffer = "offer"
-	KindReply = "reply"
+	KindOffer  = "offer"
+	KindReply  = "reply"
+	KindReview = "review"
 )
+
+// PurposeReview marca a conversa aberta pelo pedido de avaliação no Google (sem
+// oferta). Conversa de oferta tem Purpose vazio.
+const PurposeReview = "avaliacao"
 
 type Message struct {
 	ID        string    `json:"id"`
@@ -92,6 +97,7 @@ type LinkLine struct {
 type Conversation struct {
 	ID          string `json:"id"`
 	Channel     string `json:"channel,omitempty"`
+	Purpose     string `json:"purpose,omitempty"`
 	Phone       string `json:"phone"`
 	Name        string `json:"name"`
 	OrderID     string `json:"orderID"`
@@ -123,6 +129,10 @@ type Conversation struct {
 
 func (c Conversation) IsLiga() bool {
 	return c.Channel == ChannelLiga
+}
+
+func (c Conversation) IsReview() bool {
+	return c.Purpose == PurposeReview
 }
 
 func (c Conversation) Unsent() bool {

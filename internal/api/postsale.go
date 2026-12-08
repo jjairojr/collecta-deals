@@ -35,6 +35,11 @@ type PostSale struct {
 	NtfyTopic        string
 	Outbox           bool
 	AgentToken       string
+	// Reviews guarda os pedidos de avaliação no Google, um por telefone.
+	Reviews *postsale.ReviewStore
+	// ReviewsLive põe os pedidos de avaliação na fila do Atendente. Desligado, só a
+	// conferência (GET /api/postsale/reviews) mostra quem receberia.
+	ReviewsLive bool
 }
 
 type postSaleState struct {
@@ -409,14 +414,18 @@ func (s *Server) sweepConversations(ctx context.Context, all []orders.Order, now
 			}
 		case conversations.StateWait, conversations.StateActive:
 			if !c.WindowEndsAt.IsZero() && now.After(c.WindowEndsAt) {
-				s.closeConversation(c.ID, conversations.OutcomeExpired, "janela de 12h encerrada")
+				note := "janela de 12h encerrada"
+				if c.IsReview() {
+					note = "janela de 48h do pedido de avaliação encerrada"
+				}
+				s.closeConversation(c.ID, conversations.OutcomeExpired, note)
 			}
 		case conversations.StateHuman:
 			if now.Sub(c.UpdatedAt) > humanIdleFor && now.Sub(c.LastInboundAt) > humanIdleFor {
 				s.closeConversation(c.ID, "", "encerrada por inatividade")
 			}
 		}
-		if !c.IsLiga() && c.ComplementOrder == 0 && c.OrderNumber > 0 && !c.SentAt.IsZero() && c.Outcome != conversations.OutcomeFailed {
+		if !c.IsLiga() && !c.IsReview() && c.ComplementOrder == 0 && c.OrderNumber > 0 && !c.SentAt.IsZero() && c.Outcome != conversations.OutcomeFailed {
 			s.detectComplement(c, all, now)
 		}
 	}
@@ -1266,6 +1275,7 @@ func (s *Server) postSaleRoutes(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("GET /api/postsale/link/{token}", s.handlePostSaleLink)
 	mux.HandleFunc("POST /api/postsale/liga-orders", s.adminOnly(s.handleLigaOrders))
+	mux.HandleFunc("GET /api/postsale/reviews", s.adminOnly(s.handleReviewPreview))
 	mux.HandleFunc("GET /api/conversations", s.handleConversationsList)
 	mux.HandleFunc("POST /api/conversations/{id}/approve", s.handleConversationApprove)
 	mux.HandleFunc("POST /api/conversations/{id}/discard", s.handleConversationDiscard)
