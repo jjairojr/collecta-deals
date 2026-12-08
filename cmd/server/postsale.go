@@ -14,9 +14,9 @@ import (
 const minAgentTokenLen = 32
 
 // reviewsLive põe o pedido de avaliação no Google na fila do Atendente. Ligado
-// em 08/12 depois de o CEO aprovar o caso de teste da conferência
+// em 08/12 e desligado no mesmo dia a pedido do Jairo (envio em massa). Não religar sem ordem nova dele
 // (GET /api/postsale/reviews).
-const reviewsLive = true
+const reviewsLive = false
 
 func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
