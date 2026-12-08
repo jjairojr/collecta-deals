@@ -31,9 +31,15 @@ const (
 	// ReviewLookback: pedidos que ficaram no prazo nos últimos 60 dias (rodada
 	// única dos clientes antigos e, depois, o dia a dia).
 	ReviewLookback = 60 * 24 * time.Hour
-	// ReviewMaxPerRound: no máximo 15 por rodada do Atendente, para o WhatsApp não
-	// bloquear o número.
-	ReviewMaxPerRound = 15
+	// ReviewMaxPerRound: 1 por rodada do Atendente. Em 08/12 a rodada de 15 de uma vez
+	// fez o Jairo mandar parar; ele religou com "Pode ligar com uns 5 por hora".
+	ReviewMaxPerRound = 1
+	// ReviewGap: no mínimo 12 minutos entre dois pedidos de avaliação, contados do
+	// último envio confirmado (no máximo 5 por hora), e não por rodada.
+	ReviewGap = 12 * time.Minute
+	// ReviewHoursStart e ReviewHoursEnd: pedidos de avaliação só das 9h às 21h.
+	ReviewHoursStart = 9
+	ReviewHoursEnd   = 21
 	// ReviewReplyWindow: quanto tempo a resposta do cliente cai em posvenda_conversas.
 	ReviewReplyWindow = 48 * time.Hour
 	// ReviewQuietAfterContact: não manda se a loja falou com o telefone pelo pós-venda
@@ -100,6 +106,34 @@ func ReviewDueAt(o orders.Order) (due, received time.Time, ok bool) {
 		return time.Time{}, time.Time{}, false
 	}
 	return due, received, !due.IsZero()
+}
+
+// ReviewHours diz se t está na janela de envio dos pedidos de avaliação (9h às 21h).
+func ReviewHours(t time.Time, loc *time.Location) bool {
+	h := t.In(loc).Hour()
+	return h >= ReviewHoursStart && h < ReviewHoursEnd
+}
+
+// ReviewNextSlot diz a partir de quando o próximo pedido de avaliação pode sair,
+// pelo último envio confirmado e por um item ainda com o Atendente. Zero: já pode.
+func ReviewNextSlot(asks map[string]ReviewAsk, now time.Time) time.Time {
+	var next time.Time
+	for _, a := range asks {
+		if !a.SentAt.IsZero() {
+			if t := a.SentAt.Add(ReviewGap); t.After(next) {
+				next = t
+			}
+		}
+		if a.Status == ReviewClaimed && a.Busy(now) {
+			if t := a.ClaimedAt.Add(ReviewLease); t.After(next) {
+				next = t
+			}
+		}
+	}
+	if !next.After(now) {
+		return time.Time{}
+	}
+	return next
 }
 
 // Pedidos de avaliação já feitos, um por telefone (chave de whatsapp.PhoneKey).

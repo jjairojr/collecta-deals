@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"opdeals/internal/consent"
@@ -227,10 +228,24 @@ func reviewItem(c reviewCandidate) outboxItem {
 	}
 }
 
+// reviewClaimMu impede duas rodadas simultâneas de furar o intervalo entre envios.
+var reviewClaimMu sync.Mutex
+
 // claimReviews reserva até ReviewMaxPerRound pedidos de avaliação, os mais recentes
-// primeiro. Fora do horário silencioso e só com ReviewsLive.
+// primeiro. Só com ReviewsLive, das 9h às 21h, e com ReviewGap desde o último envio
+// confirmado e nenhum outro com o Atendente.
 func (s *Server) claimReviews(now time.Time) []outboxItem {
-	if !s.PostSale.ReviewsLive || s.PostSale.Reviews == nil || postsale.Quiet(now, saoPaulo) {
+	if !s.PostSale.ReviewsLive || s.PostSale.Reviews == nil || postsale.Quiet(now, saoPaulo) || !postsale.ReviewHours(now, saoPaulo) {
+		return nil
+	}
+	reviewClaimMu.Lock()
+	defer reviewClaimMu.Unlock()
+	asks, err := s.PostSale.Reviews.List()
+	if err != nil {
+		s.logPostSale("avaliação: %v", err)
+		return nil
+	}
+	if !postsale.ReviewNextSlot(asks, now).IsZero() {
 		return nil
 	}
 	plan, err := s.reviewPlanNow(now)
@@ -353,6 +368,10 @@ type reviewPreview struct {
 	Link      string              `json:"link"`
 	Ready     int                 `json:"prontos"`
 	PerRound  int                 `json:"porRodada"`
+	GapMin    int                 `json:"intervaloMinutos"`
+	Hours     string              `json:"horario"`
+	LastSent  *time.Time          `json:"ultimoEnvio,omitempty"`
+	NextSlot  *time.Time          `json:"proximoEnvioPossivel,omitempty"`
 	Asked     int                 `json:"jaPedidos"`
 	NotYet    int                 `json:"aindaNoPrazo"`
 	LeftOut   int                 `json:"deFora"`
@@ -398,6 +417,8 @@ func (s *Server) handleReviewPreview(w http.ResponseWriter, _ *http.Request) {
 		Link:      postsale.ReviewLink,
 		Ready:     len(plan.Ready),
 		PerRound:  postsale.ReviewMaxPerRound,
+		GapMin:    int(postsale.ReviewGap / time.Minute),
+		Hours:     fmt.Sprintf("%02dh às %02dh", postsale.ReviewHoursStart, postsale.ReviewHoursEnd),
 		Asked:     plan.Asked,
 		NotYet:    plan.NotYet,
 		LeftOut:   len(plan.Skipped),
@@ -405,6 +426,32 @@ func (s *Server) handleReviewPreview(w http.ResponseWriter, _ *http.Request) {
 		Items:     []reviewPreviewItem{},
 		Skipped:   plan.Skipped,
 		Generated: now,
+	}
+	if asks, err := s.PostSale.Reviews.List(); err == nil {
+		var last time.Time
+		for _, a := range asks {
+			if a.SentAt.After(last) {
+				last = a.SentAt
+			}
+		}
+		if !last.IsZero() {
+			out.LastSent = &last
+		}
+		next := postsale.ReviewNextSlot(asks, now)
+		if next.IsZero() {
+			next = now
+		}
+		if !postsale.ReviewHours(next, saoPaulo) {
+			l := next.In(saoPaulo)
+			day := time.Date(l.Year(), l.Month(), l.Day(), postsale.ReviewHoursStart, 0, 0, 0, saoPaulo)
+			if l.Hour() >= postsale.ReviewHoursEnd {
+				day = day.AddDate(0, 0, 1)
+			}
+			next = day
+		}
+		if out.Live {
+			out.NextSlot = &next
+		}
 	}
 	if out.Skipped == nil {
 		out.Skipped = []reviewSkip{}

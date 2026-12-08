@@ -229,38 +229,118 @@ func TestReviewExclusions(t *testing.T) {
 	}
 }
 
+func reviewNames(items []outboxItem) []string {
+	var names []string
+	for _, it := range items {
+		names = append(names, it.FirstName)
+	}
+	return names
+}
+
 func TestReviewRoundCapAndFailures(t *testing.T) {
 	f := reviewServer(t, true)
 	for i := range 17 {
 		f.receivedOrder(t, fmt.Sprintf("Cliente%d", i), fmt.Sprintf("629999901%02d", i), time.Duration(3+i)*24*time.Hour)
 	}
+	// 1 por rodada, mesmo com 17 prontos.
 	items := reviewItems(f.claim(t))
-	if len(items) != postsale.ReviewMaxPerRound || items[0].FirstName != "Cliente0" {
-		t.Fatalf("rodada %d %+v", len(items), items[0])
+	if len(items) != 1 || items[0].FirstName != "Cliente0" {
+		t.Fatalf("rodada %v", reviewNames(items))
 	}
-	// Não mandou (conversa no Humano): volta em 3 dias. Número sem WhatsApp: nunca mais.
+	// Com um item ainda com o Atendente, a rodada seguinte não leva outro.
+	if got := reviewItems(f.claim(t)); len(got) != 0 {
+		t.Fatalf("segundo item com um em andamento: %v", reviewNames(got))
+	}
+	// Não mandou (conversa no Humano): volta em 3 dias, e não conta como envio.
 	if rec := f.agentPost(t, "/api/postsale/agent/outbox/"+items[0].ID+"/failed", map[string]any{"error": "conversa na lista Humano"}); rec.Code != http.StatusOK {
 		t.Fatalf("failed %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := f.agentPost(t, "/api/postsale/agent/outbox/"+items[1].ID+"/failed", map[string]any{"error": "sem WhatsApp", "permanent": true}); rec.Code != http.StatusOK {
+	next := reviewItems(f.claim(t))
+	if len(next) != 1 || next[0].FirstName != "Cliente1" {
+		t.Fatalf("depois do Humano %v", reviewNames(next))
+	}
+	// Número sem WhatsApp: nunca mais.
+	if rec := f.agentPost(t, "/api/postsale/agent/outbox/"+next[0].ID+"/failed", map[string]any{"error": "sem WhatsApp", "permanent": true}); rec.Code != http.StatusOK {
 		t.Fatalf("failed %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := f.agentPost(t, "/api/postsale/agent/outbox/v.nada.6299990000/delivered", nil); rec.Code == http.StatusOK {
 		t.Fatalf("id falso aceito")
 	}
-	next := reviewItems(f.claim(t))
-	if len(next) != 2 {
-		t.Fatalf("segunda rodada %+v", next)
+	if got := reviewItems(f.claim(t)); len(got) != 1 || got[0].FirstName != "Cliente2" {
+		t.Fatalf("terceira %v", reviewNames(got))
 	}
-	f.now = f.now.Add(postsale.ReviewHold + time.Hour)
-	f.now = time.Date(f.now.Year(), f.now.Month(), f.now.Day(), 14, 0, 0, 0, saoPaulo)
-	var names []string
-	for _, it := range reviewItems(f.claim(t)) {
-		names = append(names, it.FirstName)
+	if p := f.reviewPreview(t); p.PerRound != 1 || p.GapMin != 12 || p.Hours != "09h às 21h" {
+		t.Fatalf("ritmo %+v", p)
 	}
-	// Os reservados e não confirmados voltam depois de 10 min; o adiado volta; o sem
-	// WhatsApp, não. Ficam fora os que passaram dos 60 dias.
-	if strings.Contains(strings.Join(names, ","), "Cliente1,") || !strings.Contains(strings.Join(names, ","), "Cliente0") {
-		t.Fatalf("%v", names)
+}
+
+func TestReviewTwelveMinutesBetweenSends(t *testing.T) {
+	f := reviewServer(t, true)
+	for i := range 6 {
+		f.receivedOrder(t, fmt.Sprintf("Cliente%d", i), fmt.Sprintf("629999902%02d", i), time.Duration(3+i)*24*time.Hour)
+	}
+	start := f.now
+	sent := 0
+	var sentAt []time.Time
+	// Atendente a cada 10 min por 1 hora, confirmando cada envio: sai no máximo 1 a
+	// cada 12 min, contado do último envio confirmado.
+	for step := 0; step <= 6; step++ {
+		f.now = start.Add(time.Duration(step) * 10 * time.Minute)
+		items := reviewItems(f.claim(t))
+		if len(items) > 1 {
+			t.Fatalf("rodada com %d itens", len(items))
+		}
+		for _, it := range items {
+			if rec := f.agentPost(t, "/api/postsale/agent/outbox/"+it.ID+"/delivered", nil); rec.Code != http.StatusOK {
+				t.Fatalf("delivered %d", rec.Code)
+			}
+			sent++
+			sentAt = append(sentAt, f.now)
+		}
+	}
+	for i := 1; i < len(sentAt); i++ {
+		if gap := sentAt[i].Sub(sentAt[i-1]); gap < postsale.ReviewGap {
+			t.Fatalf("intervalo de %v entre envios %v", gap, sentAt)
+		}
+	}
+	// 14:00, 14:20, 14:40, 15:00 (rodadas de 10 min, 12 min mínimo).
+	if sent != 4 {
+		t.Fatalf("enviados %d em 1 hora: %v", sent, sentAt)
+	}
+	// Exato: 11 min depois do último envio, não; 12 min, sim.
+	last := sentAt[len(sentAt)-1]
+	f.now = last.Add(11 * time.Minute)
+	if got := reviewItems(f.claim(t)); len(got) != 0 {
+		t.Fatalf("11 min: %v", reviewNames(got))
+	}
+	p := f.reviewPreview(t)
+	if p.LastSent == nil || !p.LastSent.Equal(last) || p.NextSlot == nil || !p.NextSlot.Equal(last.Add(postsale.ReviewGap)) {
+		t.Fatalf("preview %+v", p)
+	}
+	f.now = last.Add(12 * time.Minute)
+	if got := reviewItems(f.claim(t)); len(got) != 1 {
+		t.Fatalf("12 min: %v", reviewNames(got))
+	}
+}
+
+func TestReviewOnlyNineToTwentyOne(t *testing.T) {
+	f := reviewServer(t, true)
+	f.receivedOrder(t, "Cliente", "62999990301", 3*24*time.Hour)
+	day := func(h, m int) time.Time {
+		return time.Date(f.now.Year(), f.now.Month(), f.now.Day(), h, m, 0, 0, saoPaulo)
+	}
+	for _, at := range []time.Time{day(8, 30), day(21, 0), day(21, 50)} {
+		f.now = at
+		if got := reviewItems(f.claim(t)); len(got) != 0 {
+			t.Fatalf("%s: %v", at.Format("15:04"), reviewNames(got))
+		}
+	}
+	f.now = day(21, 50)
+	if p := f.reviewPreview(t); p.NextSlot == nil || !p.NextSlot.Equal(day(9, 0).AddDate(0, 0, 1)) {
+		t.Fatalf("próximo %+v", p.NextSlot)
+	}
+	f.now = day(9, 0).AddDate(0, 0, 1)
+	if got := reviewItems(f.claim(t)); len(got) != 1 {
+		t.Fatalf("9h: %v", reviewNames(got))
 	}
 }
