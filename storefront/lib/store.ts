@@ -12,14 +12,45 @@ export const STORE = {
   country: "BR",
   phone: "+55 62 99339-9980",
   phoneDigits: "5562993399980",
-  opens: "12:00",
-  closes: "22:00",
   instagram: "https://www.instagram.com/tcgcollecta",
   instagramHandle: "@tcgcollecta",
   facebook: "https://www.facebook.com/profile.php?id=61594894131382",
   ligaStore: "https://www.ligacollectatcg.com.br/",
   mypcards: "https://mypcards.com/CollectaTCG",
 } as const;
+
+/**
+ * Horário da loja física, passado pelo Jairo em 09/12/2026: seg a sex 13h às 20h,
+ * sábado 13h às 22h, domingo 10h às 22h. Único lugar do site com o horário.
+ */
+export const STORE_HOURS = [
+  {
+    label: "Segunda a sexta",
+    short: "seg a sex",
+    days: ["Segunda", "Terça", "Quarta", "Quinta", "Sexta"],
+    schemaDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    opens: "13:00",
+    closes: "20:00",
+  },
+  { label: "Sábado", short: "sáb", days: ["Sábado"], schemaDays: ["Saturday"], opens: "13:00", closes: "22:00" },
+  { label: "Domingo", short: "dom", days: ["Domingo"], schemaDays: ["Sunday"], opens: "10:00", closes: "22:00" },
+] as const;
+
+/** "13:00" vira "13h"; "13:30" vira "13h30". */
+export function hourLabel(hhmm: string): string {
+  const [h, m] = hhmm.split(":");
+  return m === "00" ? `${Number(h)}h` : `${Number(h)}h${m}`;
+}
+
+/** "seg a sex, 13h às 20h; sáb, 13h às 22h; dom, 10h às 22h" */
+export const STORE_HOURS_TEXT = STORE_HOURS.map(
+  (h) => `${h.short}, ${hourLabel(h.opens)} às ${hourLabel(h.closes)}`,
+).join("; ");
+
+/** Uma linha por dia da semana, de segunda a domingo. */
+export const STORE_HOURS_BY_DAY = STORE_HOURS.flatMap((h) =>
+  h.days.map((day) => ({ day, opens: h.opens, closes: h.closes })),
+);
 
 export const STORE_PROFILES = [STORE.instagram, STORE.facebook, STORE.ligaStore, STORE.mypcards];
 

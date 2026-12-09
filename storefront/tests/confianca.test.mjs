@@ -30,7 +30,7 @@ test("bloco de confiança: provas vêm dos dados da loja, sem número inventado"
   assert.ok(TRUST_FACTS.company.includes(STORE.cnpj));
   assert.ok(TRUST_FACTS.company.includes(STORE.legalName));
   assert.ok(TRUST_FACTS.store.includes(STORE.street));
-  assert.ok(TRUST_FACTS.store.includes("12h às 22h"));
+  assert.ok(TRUST_FACTS.store.includes("seg a sex, 13h às 20h; sáb, 13h às 22h; dom, 10h às 22h"));
   // nada de frete grátis, nota, contagem de vendas ou prazo prometido no bloco
   const all = Object.values(TRUST_FACTS).join(" ");
   assert.doesNotMatch(all, /frete grátis|estrelas|avalia|\d+\s*(mil\s*)?(vendas|pedidos|clientes)/i);

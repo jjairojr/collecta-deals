@@ -8,7 +8,7 @@ import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { SEALED_GENERAL } from "@/lib/sealed-faq";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
-import { SHIPPING, STORE, STORE_ADDRESS_LINE } from "@/lib/store";
+import { SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
 
 // Versão longa do llms.txt: o mesmo índice, mais as políticas em texto, as
 // perguntas frequentes e um resumo das coleções de cartas avulsas (contagem e
@@ -49,7 +49,7 @@ export async function GET(): Promise<Response> {
     `Mais: ${absoluteURL("/termos")}`,
     "",
     "## Loja física",
-    `${STORE_ADDRESS_LINE}. Aberta todos os dias, das ${STORE.opens} às ${STORE.closes}. Telefone e WhatsApp: ${STORE.phone}. Torneios de card games toda semana (com premiação, gratuitos e 4fun) e mesas livres para jogar nos outros dias. A loja também compra cartas e coleções.`,
+    `${STORE_ADDRESS_LINE}. Horário: ${STORE_HOURS_TEXT}. Telefone e WhatsApp: ${STORE.phone}. Torneios de card games toda semana (com premiação, gratuitos e 4fun) e mesas livres para jogar nos outros dias. A loja também compra cartas e coleções.`,
     `Mais: ${absoluteURL("/loja")}`,
     "",
     "## Cartas graduadas",

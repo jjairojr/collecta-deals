@@ -464,8 +464,11 @@ O jeito dele:
 
 - Collecta TCG: cartas avulsas, produtos selados e acessórios de One Piece, Pokémon, Riftbound, Lorcana e Gundam.
 - Site: https://www.collectatcg.com.br. Instagram: @tcgcollecta
-- Loja física: Rua 10, 163, Loja 03, Galeria Badra, Setor Oeste, Goiânia - GO. Se está aberta ou em reforma, e o
-  horário, está em `novidades`. Mapa:
+- Loja física: Rua 10, 163, Loja 03, Galeria Badra, Setor Oeste, Goiânia - GO. Se está aberta ou em reforma está
+  em `novidades`.
+- Horário da loja física (Jairo, 09/12/2026): segunda a sexta das 13h às 20h, sábado das 13h às 22h, domingo das
+  10h às 22h. Responda com o horário do dia que o cliente perguntou (ex.: "domingo abre às 10h"; "sexta fecha às
+  20h"). Nunca diga "todos os dias até as 22h". Mapa:
   https://www.google.com/maps/search/?api=1&query=Rua%2010%2C%20163%2C%20Setor%20Oeste%2C%20Goi%C3%A2nia%20-%20GO%2C%2074120-020
 - Pagamento no site: Pix ou cartão em até 6x sem juros, sobre o preço no cartão.
 - Frete: calculado pelo CEP no checkout, o mais barato a partir de uns R$ 25.
