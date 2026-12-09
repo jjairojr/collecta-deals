@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import CheckoutView from "@/components/checkout/CheckoutView";
 
 export const metadata = {
@@ -11,6 +12,11 @@ export default async function CheckoutPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
+  // Checkout aberto pelo "⋯ › Abrir no navegador" do Instagram ou do Facebook: o
+  // endereço traz o carrinho (checkoutCartPath), que segue por /carrinho/levar.
+  if (typeof sp.l === "string" && /^[A-Za-z0-9_-]{1,4000}$/.test(sp.l)) {
+    redirect(`/carrinho/levar?l=${sp.l}`);
+  }
   const raw = sp.join;
   const joinOrder = typeof raw === "string" && /^\d+$/.test(raw) ? raw : undefined;
   return <CheckoutView joinOrder={joinOrder} />;

@@ -19,6 +19,7 @@ import {
   trackBeginCheckout,
   trackCouponError,
   trackGenerateLead,
+  trackInAppCardNotice,
   trackLoginPrompt,
   trackRemoveCoupon,
   trackShippingQuote,
@@ -49,7 +50,15 @@ import {
 import { couponsApplicable, promoDiscountCents, type CheckoutCoupon, type PromoCoupon } from "@/lib/coupons";
 import { brl } from "@/lib/format";
 import type { CardForm } from "@/lib/card-in-site";
-import { inAppBrowser, type InApp } from "@/lib/inapp";
+import {
+  cardGoesOutside,
+  cartLink,
+  checkoutCartPath,
+  externalURL,
+  inAppBrowser,
+  isIOS,
+  type InApp,
+} from "@/lib/inapp";
 import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
 import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
@@ -157,12 +166,72 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
   // Lido depois de montar: o servidor não sabe em que navegador a página abre.
   const [inApp, setInApp] = useState<InApp | null>(null);
+  const [ios, setIOS] = useState(false);
   useEffect(() => {
     setInApp(inAppBrowser(navigator.userAgent));
+    setIOS(isIOS(navigator.userAgent));
   }, []);
+  // Dentro do app, cartão não cria pedido: o pagamento vai para o navegador do
+  // celular com o carrinho junto (5 de 5 pedidos no cartão feitos no app
+  // venceram sem tentativa no Mercado Pago). O Pix segue aqui.
+  const cardOutside = cardGoesOutside(inApp, payment);
+  const [outsideTried, setOutsideTried] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const cartRefs = useMemo(() => lines.map((l) => ({ sku: l.sku, qty: l.qty })), [lines]);
+
+  // Com o cartão escolhido no app, a barra de endereço leva o carrinho: é o que o
+  // "⋯ › Abrir no navegador externo" do Instagram e do Facebook abre.
+  const firstURL = useRef<string | null>(null);
+  useEffect(() => {
+    if (!inApp) {
+      return;
+    }
+    const here = window.location.pathname + window.location.search;
+    firstURL.current ??= here;
+    const path = cardOutside ? checkoutCartPath(cartRefs) : firstURL.current;
+    if (here !== path) {
+      window.history.replaceState(window.history.state, "", path);
+    }
+  }, [inApp, cardOutside, cartRefs]);
+
+  const openOutside = () => {
+    if (!inApp) {
+      return;
+    }
+    trackInAppCardNotice("open_browser", inApp);
+    window.location.href = externalURL(cartLink(window.location.origin, cartRefs), navigator.userAgent);
+    // Se o app não deixar sair, a página continua aqui: mostra o caminho pelo ⋯.
+    window.setTimeout(() => {
+      if (document.visibilityState === "visible") {
+        setOutsideTried(true);
+        document.getElementById("inapp-card-notice")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 1500);
+  };
+
+  const copyCartLink = async () => {
+    if (inApp) {
+      trackInAppCardNotice("copy_link", inApp);
+    }
+    try {
+      await navigator.clipboard.writeText(cartLink(window.location.origin, cartRefs));
+      setLinkCopied(true);
+    } catch {
+      setLinkCopied(false);
+    }
+  };
+
   const inAppNotice =
-    inApp && payment === "card" ? (
-      <InAppCardNotice app={inApp} lines={lines} onChoosePix={() => setPayment("pix")} />
+    inApp && cardOutside ? (
+      <InAppCardNotice
+        app={inApp}
+        ios={ios}
+        tried={outsideTried}
+        copied={linkCopied}
+        onOpenBrowser={openOutside}
+        onCopy={() => void copyCartLink()}
+        onChoosePix={() => setPayment("pix")}
+      />
     ) : null;
 
   useEffect(() => {
@@ -458,6 +527,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       setNotice("Informe o número do pedido pago que vai junto.");
       return;
     }
+    if (cardOutside) {
+      // Cartão dentro do app: nenhum pedido é criado aqui.
+      openOutside();
+      return;
+    }
     setSubmitting(true);
     setNotice(null);
     try {
@@ -597,6 +671,10 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         return;
       }
       trackAddShippingInfo(lines, totalCents, shippingLabel(mode, chosen, joinOrder));
+    } else if (cardOutside) {
+      // Cartão dentro do app: não segue para a revisão nem cria o pedido.
+      openOutside();
+      return;
     } else if (step === STEP_PAYMENT) {
       trackAddPaymentInfo(lines, totalCents, payment === "pix" ? "pix" : "credit_card");
     } else {
@@ -611,7 +689,13 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   };
 
   const actionLabel =
-    step === 4 ? (submitting ? "ABRINDO PAGAMENTO..." : "PAGAR COM MERCADO PAGO") : "CONTINUAR";
+    cardOutside && step >= STEP_PAYMENT
+      ? "CARTÃO: ABRIR NO NAVEGADOR"
+      : step === 4
+        ? submitting
+          ? "ABRINDO PAGAMENTO..."
+          : "PAGAR COM MERCADO PAGO"
+        : "CONTINUAR";
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
   const actionDisabled = submitting || quoting;
   const methodNote =
@@ -1192,7 +1276,13 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
               disabled={actionDisabled}
               className="min-h-[48px] shrink-0 rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60"
             >
-              {step === 4 ? (submitting ? "ABRINDO..." : "PAGAR") : "CONTINUAR"}
+              {cardOutside && step >= STEP_PAYMENT
+                ? "ABRIR NAVEGADOR"
+                : step === 4
+                  ? submitting
+                    ? "ABRINDO..."
+                    : "PAGAR"
+                  : "CONTINUAR"}
             </button>
           </div>
         </div>

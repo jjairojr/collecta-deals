@@ -2,7 +2,8 @@ import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { inAppBrowser, encodeCart, decodeCart, externalURL } = await import("../lib/inapp.ts");
+const { inAppBrowser, encodeCart, decodeCart, externalURL, cardGoesOutside, cartLink, checkoutCartPath, isIOS } =
+  await import("../lib/inapp.ts");
 
 const IG_IOS =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 26_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/23H24 Instagram 456.0.0.36.62 (iPhone16,2; iOS 26_7; pt_BR; pt; scale=3.00; 1290x2796; IABMV/1; 1114925422) Safari/604.1";
@@ -50,4 +51,29 @@ test("abrir fora: intent no Android, Safari no iPhone, link puro no resto", () =
   );
   assert.equal(externalURL(url, IG_IOS), "x-safari-https://www.collectatcg.com.br/carrinho/levar?l=abc");
   assert.equal(externalURL(url, "Mozilla/5.0 (Windows NT 10.0)"), url);
+});
+
+test("no app, cartão vai para o navegador; Pix e navegador comum seguem aqui", () => {
+  assert.equal(cardGoesOutside(inAppBrowser(IG_IOS), "card"), true);
+  assert.equal(cardGoesOutside(inAppBrowser(IG_ANDROID), "card"), true);
+  assert.equal(cardGoesOutside(inAppBrowser(FB_IOS), "card"), true);
+  assert.equal(cardGoesOutside(inAppBrowser(IG_IOS), "pix"), false);
+  assert.equal(cardGoesOutside(inAppBrowser(SAFARI), "card"), false);
+  assert.equal(cardGoesOutside(inAppBrowser(CHROME_ANDROID), "card"), false);
+});
+
+test("o endereço do checkout e o link levam o mesmo carrinho", () => {
+  const lines = [{ sku: "sealed|pokemon|booster coleção de 30 anos japonês|||", qty: 2 }];
+  const path = checkoutCartPath(lines);
+  assert.match(path, /^\/checkout\?l=[A-Za-z0-9_-]+$/);
+  assert.deepEqual(decodeCart(path.split("l=")[1]), lines);
+  assert.equal(checkoutCartPath([]), "/checkout");
+  const link = cartLink("https://www.collectatcg.com.br", lines);
+  assert.equal(link, `https://www.collectatcg.com.br/carrinho/levar?l=${encodeCart(lines)}`);
+});
+
+test("iPhone mostra o caminho pelo ⋯ de saída; Android não", () => {
+  assert.equal(isIOS(IG_IOS), true);
+  assert.equal(isIOS(FB_IOS), true);
+  assert.equal(isIOS(IG_ANDROID), false);
 });
