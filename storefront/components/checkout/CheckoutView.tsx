@@ -204,6 +204,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     window.setTimeout(() => {
       if (document.visibilityState === "visible") {
         setOutsideTried(true);
+        document.getElementById("inapp-card-notice")?.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     }, 1500);
   };

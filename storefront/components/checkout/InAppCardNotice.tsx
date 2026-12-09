@@ -40,6 +40,7 @@ export default function InAppCardNotice({
 
   return (
     <div
+      id="inapp-card-notice"
       role="note"
       data-testid="inapp-card-notice"
       className="sticker mt-4 rounded-[12px] bg-royal px-4 py-4 text-[15px] leading-snug text-white [--sh:3px]"
