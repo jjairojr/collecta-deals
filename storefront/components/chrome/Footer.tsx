@@ -2,7 +2,7 @@ import Link from "next/link";
 import Container from "@/components/ui/Container";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
-import { STORE, STORE_ADDRESS_LINE, STORE_MAPS_URL, storeWhatsAppDigits } from "@/lib/store";
+import { STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT, STORE_MAPS_URL, storeWhatsAppDigits } from "@/lib/store";
 
 export default function Footer() {
   const whatsappHref = `https://wa.me/${storeWhatsAppDigits()}`;
@@ -27,7 +27,7 @@ export default function Footer() {
               {STORE_ADDRESS_LINE}
             </TrackedLink>
             <br />
-            Todos os dias, {STORE.opens} às {STORE.closes} · {STORE.phone}
+            Horário: {STORE_HOURS_TEXT} · {STORE.phone}
           </address>
         </div>
         <nav className="flex max-w-md flex-wrap items-center gap-x-7 gap-y-1">

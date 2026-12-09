@@ -2,7 +2,7 @@ import { absoluteURL, siteURL } from "@/lib/site";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
-import { SHIPPING, STORE, STORE_MAPS_URL, STORE_PHOTOS, STORE_PROFILES } from "@/lib/store";
+import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PHOTOS, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
@@ -59,14 +59,12 @@ export function storeJsonLd() {
     priceRange: "$$",
     currenciesAccepted: "BRL",
     paymentAccepted: "Pix, cartão de crédito, cartão de débito",
-    openingHoursSpecification: [
-      {
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-        opens: STORE.opens,
-        closes: STORE.closes,
-      },
-    ],
+    openingHoursSpecification: STORE_HOURS.map((h) => ({
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: [...h.schemaDays],
+      opens: h.opens,
+      closes: h.closes,
+    })),
     sameAs: STORE_PROFILES,
     parentOrganization: { "@id": ORGANIZATION_ID },
     areaServed: ["Goiânia", "Brasil"],

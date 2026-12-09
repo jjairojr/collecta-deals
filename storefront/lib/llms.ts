@@ -9,7 +9,7 @@ import { GUIDES, guidePath } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { absoluteURL } from "@/lib/site";
 import { freeShippingMinLabel } from "@/lib/free-shipping";
-import { SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_PROFILES } from "@/lib/store";
+import { SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, Sealed } from "@/lib/types";
 
 function link(label: string, path: string, note?: string): string {
@@ -39,7 +39,7 @@ export function llmsLines(catalog: Catalog): string[] {
     "",
     "## A loja",
     `- Endereço: ${STORE_ADDRESS_LINE}`,
-    `- Horário: todos os dias, das ${STORE.opens} às ${STORE.closes}`,
+    `- Horário: ${STORE_HOURS_TEXT}`,
     `- WhatsApp: ${STORE.phone}`,
     `- Empresa: ${STORE.legalName}, CNPJ ${STORE.cnpj}`,
     `- Pagamento: Pix ou cartão pelo Mercado Pago, no checkout do site; no cartão, em até ${MAX_INSTALLMENTS}x${SEM_JUROS}, sobre o preço no cartão`,

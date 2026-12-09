@@ -15,12 +15,12 @@ import { loadVitrine } from "@/lib/vitrine";
 import { pixelText } from "@/lib/format";
 import { SEALED_PAYMENT, SEALED_SHIPPING } from "@/lib/sealed-faq";
 import type { FaqItem } from "@/lib/seo";
-import { STORE, STORE_ADDRESS_LINE } from "@/lib/store";
+import { STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
 
 const HOME_FAQ: FaqItem[] = [
   {
     q: "A Collecta tem loja física?",
-    a: `Sim. Fica na ${STORE_ADDRESS_LINE}, aberta todos os dias das ${STORE.opens} às ${STORE.closes}. Dá para comprar na hora, retirar pedidos do site e jogar nas mesas da loja.`,
+    a: `Sim. Fica na ${STORE_ADDRESS_LINE}, aberta todos os dias (${STORE_HOURS_TEXT}). Dá para comprar na hora, retirar pedidos do site e jogar nas mesas da loja.`,
   },
   {
     q: "A Collecta tem torneios?",
@@ -177,8 +177,7 @@ export default async function HomePage() {
             loja ou recebe em todo o Brasil.
           </p>
           <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-muted">
-            Loja física na {STORE_ADDRESS_LINE}, aberta todos os dias das{" "}
-            {STORE.opens} às {STORE.closes}.{" "}
+            Loja física na {STORE_ADDRESS_LINE}, aberta todos os dias ({STORE_HOURS_TEXT}).{" "}
             <Link href="/loja" className="text-brand-soft underline-offset-4 hover:underline">
               Veja como chegar
             </Link>

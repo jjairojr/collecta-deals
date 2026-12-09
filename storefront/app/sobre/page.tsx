@@ -3,7 +3,7 @@ import Link from "next/link";
 import Container from "@/components/ui/Container";
 import Section from "@/components/ui/DocSection";
 import SectionHead from "@/components/ui/SectionHead";
-import { STORE, STORE_ADDRESS_LINE } from "@/lib/store";
+import { STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
 
 export const metadata: Metadata = {
   title: "Sobre a Collecta",
@@ -29,7 +29,7 @@ export default function SobrePage() {
         </Section>
         <Section title="Loja física">
           <p>
-            {STORE_ADDRESS_LINE}. Aberta todos os dias, das {STORE.opens} às {STORE.closes}.{" "}
+            {STORE_ADDRESS_LINE}. Horário: {STORE_HOURS_TEXT}.{" "}
             <Link href="/loja" className="text-brand-soft underline-offset-4 hover:underline">
               Ver mapa e fotos
             </Link>

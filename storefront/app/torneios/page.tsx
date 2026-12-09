@@ -9,7 +9,7 @@ import FaqSection from "@/components/ui/FaqSection";
 import SectionHead from "@/components/ui/SectionHead";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import { breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
-import { STORE, STORE_ADDRESS_LINE, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
+import { STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
 
 export const metadata: Metadata = {
   title: "Torneios de TCG em Goiânia: semanais, com premiação e gratuitos",
@@ -41,7 +41,7 @@ const FAQ: FaqItem[] = [
   },
   {
     q: "Dá para jogar na loja fora dos dias de torneio?",
-    a: `Sim. A loja tem mesas para jogar e abre todos os dias, das ${STORE.opens} às ${STORE.closes}.`,
+    a: `Sim. A loja tem mesas para jogar e abre todos os dias: ${STORE_HOURS_TEXT}.`,
   },
 ];
 
@@ -61,7 +61,7 @@ export default function TorneiosPage() {
         <CategoryIntro>
           A Collecta é loja e ponto de encontro de card games em Goiânia. Toda semana tem torneio na loja: torneios com
           premiação, torneios gratuitos e encontros 4fun, para quem quer jogar por diversão. Fica na Galeria Badra,
-          Setor Oeste, com mesas para jogar todos os dias, das {STORE.opens} às {STORE.closes}.
+          Setor Oeste, com mesas para jogar todos os dias ({STORE_HOURS_TEXT}).
         </CategoryIntro>
         <div className="mt-5 flex flex-wrap gap-3">
           <WhatsAppLink href={STORE_WHATSAPP_URL} origin="torneios" className={`${chip} bg-brand text-white`}>
@@ -109,7 +109,7 @@ export default function TorneiosPage() {
           <DocSection title="Onde fica">
             <p className="text-white">{STORE_ADDRESS_LINE}</p>
             <p>
-              Aberta todos os dias, das {STORE.opens} às {STORE.closes}. Veja mapa e fotos na página da{" "}
+              Horário: {STORE_HOURS_TEXT}. Veja mapa e fotos na página da{" "}
               <Link href="/loja" className="text-brand-soft underline-offset-4 hover:underline">
                 loja física
               </Link>

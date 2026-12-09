@@ -8,16 +8,16 @@ import JsonLd from "@/components/seo/JsonLd";
 import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
 import { breadcrumbJsonLd } from "@/lib/seo";
-import { STORE, STORE_ADDRESS_LINE, STORE_MAPS_EMBED_URL, STORE_MAPS_URL, STORE_PHOTOS, STORE_WHATSAPP_URL } from "@/lib/store";
+import { STORE, STORE_ADDRESS_LINE, STORE_HOURS_BY_DAY, STORE_MAPS_EMBED_URL, STORE_MAPS_URL, STORE_PHOTOS, STORE_WHATSAPP_URL } from "@/lib/store";
 
 export const metadata: Metadata = {
   title: "Loja de card games e cartinhas Pokémon em Goiânia",
   description:
-    "Loja de card games (TCG) na Galeria Badra, Setor Oeste, Goiânia: produto selado, cartas avulsas e acessórios de Pokémon, One Piece, Riftbound, Lorcana e Gundam, torneios semanais, mesas para jogar e compra de coleções. Aberta todos os dias das 12h às 22h.",
+    "Loja de card games (TCG) na Galeria Badra, Setor Oeste, Goiânia: produto selado, cartas avulsas e acessórios de Pokémon, One Piece, Riftbound, Lorcana e Gundam, torneios semanais, mesas para jogar e compra de coleções. Seg a sex 13h às 20h, sáb 13h às 22h, dom 10h às 22h.",
   alternates: { canonical: "/loja" },
   openGraph: {
     title: "Collecta TCG — loja de cartas em Goiânia",
-    description: "Galeria Badra, Setor Oeste. Todos os dias das 12h às 22h. Retire seu pedido na loja ou jogue com a gente.",
+    description: "Galeria Badra, Setor Oeste. Seg a sex 13h às 20h, sáb 13h às 22h, dom 10h às 22h. Retire seu pedido na loja ou jogue com a gente.",
     url: "/loja",
     type: "website",
     siteName: "Collecta",
@@ -89,11 +89,11 @@ export default function LojaPage() {
           <Panel title="Horário de funcionamento">
             <table className="w-full text-sm">
               <tbody>
-                {["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"].map((day) => (
+                {STORE_HOURS_BY_DAY.map(({ day, opens, closes }) => (
                   <tr key={day} className="border-b border-outline/60 last:border-0">
                     <th scope="row" className="py-1.5 text-left font-normal text-[#c9c9d1]">{day}</th>
                     <td className="py-1.5 text-right font-pixel text-[9px] text-white">
-                      {STORE.opens} – {STORE.closes}
+                      {opens} – {closes}
                     </td>
                   </tr>
                 ))}

@@ -1,4 +1,4 @@
-import { STORE } from "@/lib/store";
+import { STORE, STORE_HOURS_TEXT } from "@/lib/store";
 
 /**
  * Bloco "Tá com dúvida se somos confiáveis?" do carrinho e do checkout.
@@ -42,14 +42,10 @@ export const TRUST_STORE_PHOTO = {
 };
 
 export const TRUST_FACTS = {
-  store: `Loja física em ${STORE.city}: ${STORE.street}, ${STORE.building}, ${STORE.district}. Aberta todos os dias, das ${hour(STORE.opens)} às ${hour(STORE.closes)}.`,
+  store: `Loja física em ${STORE.city}: ${STORE.street}, ${STORE.building}, ${STORE.district}. Horário: ${STORE_HOURS_TEXT}.`,
   company: `Empresa registrada: ${STORE.legalName}, CNPJ ${STORE.cnpj}.`,
   payment: "Pagamento pelo Mercado Pago, no Pix ou no cartão.",
   shipping: "Envio pelos Correios com código de rastreio, ou retirada na loja sem frete.",
   returns: "7 dias para desistir depois de receber, com o valor devolvido.",
 } as const;
 
-function hour(hhmm: string): string {
-  const [h, m] = hhmm.split(":");
-  return m === "00" ? `${Number(h)}h` : `${Number(h)}h${m}`;
-}
