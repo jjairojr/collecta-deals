@@ -1,8 +1,9 @@
-// Navegador embutido do Instagram e do Facebook. De 14/11 a 03/12, os 4 pedidos
+// Navegador embutido do Instagram e do Facebook. De 14/11 a 09/12, os 5 pedidos
 // no cartão feitos dentro desses apps venceram sem nenhuma tentativa de
 // pagamento no Mercado Pago; os pagos pelo celular vieram do Safari ou do Chrome.
-// Aqui ficam a detecção, o carrinho que vai junto no link e o link que pede ao
-// celular para abrir fora do app.
+// Por isso, dentro do app, o cartão não cria pedido: leva o carrinho para o
+// navegador do celular. Aqui ficam a detecção, o carrinho que vai junto no link
+// e o link que pede ao celular para abrir fora do app.
 
 export type InApp = "instagram" | "facebook";
 
@@ -24,6 +25,19 @@ export const IN_APP_NAME: Record<InApp, string> = {
 export interface CartRef {
   sku: string;
   qty: number;
+}
+
+/** Dentro do app, o cartão vai para o navegador do celular em vez de criar o pedido. */
+export function cardGoesOutside(app: InApp | null, method: "pix" | "card"): boolean {
+  return app !== null && method === "card";
+}
+
+/**
+ * No iPhone, o atalho do Safari não funciona em todo app (05/12: 9 toques no
+ * Instagram 457 do iOS 26 e a página não saiu): lá o caminho certo é o menu ⋯.
+ */
+export function isIOS(ua: string): boolean {
+  return /iPhone|iPad|iPod/i.test(ua);
 }
 
 /** Linhas e unidades aceitas num link: o mesmo teto da passagem do app. */
@@ -73,6 +87,20 @@ export function decodeCart(s: string): CartRef[] {
     out.push({ sku: item[0], qty: Math.min(qty, MAX_QTY) });
   }
   return out;
+}
+
+/** Link que leva o carrinho para outro navegador. */
+export function cartLink(origin: string, lines: CartRef[]): string {
+  return `${origin}/carrinho/levar?l=${encodeCart(lines)}`;
+}
+
+/**
+ * Endereço do checkout com o carrinho. Fica na barra do app enquanto o cartão
+ * está escolhido: o "⋯ › Abrir no navegador" do Instagram e do Facebook abre esse
+ * endereço, e o checkout manda para /carrinho/levar com o carrinho junto.
+ */
+export function checkoutCartPath(lines: CartRef[]): string {
+  return lines.length > 0 ? `/checkout?l=${encodeCart(lines)}` : "/checkout";
 }
 
 /**

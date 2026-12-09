@@ -407,9 +407,13 @@ export function trackViewOrderArt(name: string): void {
 /**
  * Aviso do cartão dentro do navegador do Instagram ou do Facebook: `action` é
  * `view` (apareceu), `open_browser` (tocou em abrir no navegador) ou
- * `choose_pix` (tocou em pagar no Pix); `inapp_browser` é `instagram` ou `facebook`.
+ * `choose_pix` (tocou em pagar no Pix), `copy_link` (copiou o link do carrinho);
+ * `inapp_browser` é `instagram` ou `facebook`.
  */
-export function trackInAppCardNotice(action: "view" | "open_browser" | "choose_pix", app: string): void {
+export function trackInAppCardNotice(
+  action: "view" | "open_browser" | "choose_pix" | "copy_link",
+  app: string,
+): void {
   // "app" é reservado no GA (não vira dimensão): o navegador vai em inapp_browser.
   send("inapp_card_notice", { action, inapp_browser: app });
 }
