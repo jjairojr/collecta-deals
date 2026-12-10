@@ -107,7 +107,7 @@ test("kits 30th Celebration chineses dizem o que vem, cada um com o seu Pokémon
   const { contentsOf } = await import("../lib/sealed-guide.ts");
   const greninja = contentsOf(item("(CHN) Kit Colecionável - Card Display 30th Celebration - Greninja", "Chinês"));
   const sylveon = contentsOf(item("(CHN) Kit Colecionável - Card Display 30th Celebration - Sylveon", "Chinês"));
-  assert.match(greninja, /^3 boosters da coleção 30th Celebration \(6 cartas cada\), 1 carta foil promo Greninja ex/);
-  assert.match(sylveon, /promo Sylveon ex .* display de carta da Sylveon com argola de chaveiro\. Edição em chinês\.$/);
+  assert.equal(greninja, "3 pacotes de cartas da coleção de 30 anos, com 6 cartas sortidas em cada; 1 carta foil Greninja ex; 1 porta-carta temático em forma de chaveiro. Cartas em chinês.");
+  assert.equal(sylveon, "3 pacotes de cartas da coleção de 30 anos, com 6 cartas sortidas em cada; 1 carta foil Sylveon ex; 1 porta-carta temático em forma de chaveiro. Cartas em chinês.");
   assert.equal(contentsOf(item("(CHN) Kit Colecionável - Card Display 30th Celebration - Pikachu", "Chinês")), undefined);
 });
