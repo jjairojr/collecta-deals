@@ -504,7 +504,7 @@ func TestExecutorLaunchesOnlyApprovedTests(t *testing.T) {
 
 func TestExecutorPausesLosersKeepsTwoAndFinishes(t *testing.T) {
 	f, meta, ex := newAdFixture(t)
-	if _, errText := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), 100)); errText != "" {
+	if _, errText := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), 200)); errText != "" {
 		t.Fatal(errText)
 	}
 	approveAds(t, f)
@@ -514,16 +514,16 @@ func TestExecutorPausesLosersKeepsTwoAndFinishes(t *testing.T) {
 	running, _ := f.ads.List(adtestq.StatusRunning)
 	ads := running[0].Meta.Ads
 	meta.insights = []insightRow{
-		{AdID: ads[0].ID, Spend: "20.00", Clicks: "20"},
-		{AdID: ads[1].ID, Spend: "20.00", Clicks: "5"},
-		{AdID: ads[2].ID, Spend: "16.00", Clicks: "0"},
+		{AdID: ads[0].ID, Spend: "55.00", Clicks: "20"},
+		{AdID: ads[1].ID, Spend: "55.00", Clicks: "5"},
+		{AdID: ads[2].ID, Spend: "52.00", Clicks: "0"},
 	}
 	if err := ex.run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	running, _ = f.ads.List(adtestq.StatusRunning)
 	got := running[0].Meta.Ads
-	if got[0].Paused || got[1].Paused || !got[2].Paused || !strings.Contains(got[2].Reason, "nenhuma") {
+	if got[0].Paused || got[1].Paused || !got[2].Paused || !strings.Contains(got[2].Reason, "sem visitas ao perfil") {
 		t.Fatalf("pausas = %+v", got)
 	}
 	if meta.statusPosts("PAUSED") != 1 {
@@ -534,11 +534,11 @@ func TestExecutorPausesLosersKeepsTwoAndFinishes(t *testing.T) {
 		t.Fatal(err)
 	}
 	done, _ := f.ads.List(adtestq.StatusDone)
-	if len(done) != 1 || !strings.Contains(done[0].Summary, "Vencedor: 1. preço no Pix") || !strings.Contains(done[0].Summary, "R$ 56.00 gastos") {
+	if len(done) != 1 || !strings.Contains(done[0].Summary, "Vencedor: 1. preço no Pix") || !strings.Contains(done[0].Summary, "R$ 162.00 gastos") {
 		t.Fatalf("resumo = %+v", done)
 	}
 	// O gasto real vai junto, e é ele que conta no teto daqui em diante.
-	if done[0].SpentCents == nil || *done[0].SpentCents != 5600 || adtestq.Held(done[0]) != 5600 {
+	if done[0].SpentCents == nil || *done[0].SpentCents != 16200 || adtestq.Held(done[0]) != 16200 {
 		t.Fatalf("gasto gravado = %v", done[0].SpentCents)
 	}
 }

@@ -46,7 +46,7 @@ func (a *app) addLiveSwapTools(s *mcp.Server) {
 	}, a.toolAddCreative)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "pausar_criativo",
-		Description: "Para o Tráfego, no corte diário. Pausa 1 anúncio (não a campanha) de um teste no ar, pelo número do criativo em testes_anuncio, sempre deixando pelo menos 1 anúncio ativo. Pausa na próxima rodada dos anúncios (até 30 min); a verba do teste continua a mesma e vai para os anúncios que ficam. Só funciona com a chave da troca ligada.",
+		Description: "Para o Tráfego, no corte diário. Pausa 1 anúncio (não a campanha) de um teste no ar, pelo número do criativo em testes_anuncio, sempre deixando pelo menos 1 anúncio ativo. Corte por desempenho segue o piso do teste (campo corte de testes_anuncio; padrão R$ 50 gastos sem checkout); motivo que não é desempenho (direito de imagem, prazo) pode ser antes. Pausa na próxima rodada dos anúncios (até 30 min); a verba do teste continua a mesma e vai para os anúncios que ficam. Só funciona com a chave da troca ligada.",
 	}, a.toolPauseCreative)
 }
 
