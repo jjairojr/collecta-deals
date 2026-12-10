@@ -42,7 +42,7 @@ var (
 func (a *app) addLiveSwapTools(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "adicionar_criativo",
-		Description: "Para o Tráfego, na troca diária. Põe 1 criativo novo, já aprovado pela Revisão, num teste de anúncio que já está no ar: vira um anúncio no mesmo conjunto, com a mesma campanha, público, evento, verba e data de fim (nada disso muda e a verba da semana não aumenta). Sobe na próxima rodada dos anúncios (até 30 min). No máximo 5 anúncios ativos por teste (contando os que esperam subir) e 15 criativos no total. Precisa do registro da Revisão (id do parecer e APROVADO). Só funciona com a chave da troca ligada.",
+		Description: "Para o Tráfego, na troca diária. Põe 1 criativo novo, já aprovado pela Revisão, num teste de anúncio que já está no ar: vira um anúncio no mesmo conjunto, com a mesma campanha, público, evento, verba e data de fim (nada disso muda e a verba da semana não aumenta). Sobe na próxima rodada dos anúncios (até 30 min). No máximo 5 anúncios ativos por teste (contando os que esperam subir) e 15 criativos no total; na campanha consolidada, 20 ativos e 40 no total. Precisa do registro da Revisão (id do parecer e APROVADO). Só funciona com a chave da troca ligada.",
 	}, a.toolAddCreative)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "pausar_criativo",

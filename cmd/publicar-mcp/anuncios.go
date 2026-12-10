@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -37,7 +38,7 @@ var adStatusLabel = map[string]string{
 func (a *app) addAdTools(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "propor_teste",
-		Description: "Só para o Social Collecta. Propõe um teste de anúncio no Meta (Instagram e Facebook) com 2 a 5 criativos diferentes, para o dono aprovar pelo chat do CEO Collecta (a saída traz o código; a frase dele precisa ter o valor) ou, com o chat desligado, pelo celular. Depois da aprovação, o teste sobe sozinho com a verba total aprovada e para na data de fim; os criativos que perdem são pausados sozinhos, nunca antes do piso do corte (padrão R$ 50 gastos; em teste de checkout, julgado sempre por checkout iniciado). Até R$ 300 por teste e teto de R$ 900 por semana (segunda a domingo) somando vendas, seguidores e remarketing (mensagens tem verba à parte: R$ 250 por semana e R$ 1.000 por mês).",
+		Description: "Só para o Social Collecta. Propõe um teste de anúncio no Meta (Instagram e Facebook) com 2 a 5 criativos diferentes, para o dono aprovar pelo chat do CEO Collecta (a saída traz o código; a frase dele precisa ter o valor) ou, com o chat desligado, pelo celular. Depois da aprovação, o teste sobe sozinho com a verba total aprovada e para na data de fim; os criativos que perdem são pausados sozinhos, nunca antes do piso do corte (padrão R$ 50 gastos; em teste de checkout, julgado sempre por checkout iniciado). Até R$ 300 por teste e teto de R$ 900 por semana (segunda a domingo) somando vendas, seguidores e remarketing (mensagens tem verba à parte: R$ 250 por semana e R$ 1.000 por mês). Com consolidado (só vendas), a verba é de uma semana da campanha consolidada: até R$ 900, vai até domingo 23h59 e continua o mesmo conjunto da semana anterior (anúncios ativos e aprendizado mantidos, criativos novos somados até 20 ativos); a verba da semana que vem (semana=proxima) conta no teto da semana que vem.",
 	}, a.toolProposeAdTest)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "conferir_teste",
@@ -46,7 +47,7 @@ func (a *app) addAdTools(s *mcp.Server) {
 	}, a.toolCheckAdTest)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "testes_anuncio",
-		Description: "Para o Social, o Estrategista e o Tráfego. Só leitura: os testes de anúncio dos últimos 14 dias, a situação de cada um, cada anúncio com seu número de criativo, gasto e resultado, o que foi pausado e por quê, pausas pedidas, criativos esperando subir, o resumo com o vencedor dos que terminaram e a verba que ainda cabe na semana.",
+		Description: "Para o Social, o Estrategista e o Tráfego. Só leitura: os testes de anúncio dos últimos 14 dias, a situação de cada um, cada anúncio com seu número de criativo, gasto e resultado, o que foi pausado e por quê, pausas pedidas, criativos esperando subir, o resumo com o vencedor dos que terminaram, a soma por produto (página do site) nos testes de vendas, a semana e o teste anterior da campanha consolidada, e a verba que ainda cabe na semana.",
 	}, a.toolAdTests)
 }
 
@@ -71,6 +72,9 @@ type proposeInput struct {
 	// Corte automático (Jairo, 10/12/2026).
 	CorteMinimoReais int   `json:"corte_minimo_reais,omitempty" jsonschema:"opcional: piso do corte automático em reais, de 15 a 150 (padrão 50). Nenhum anúncio é pausado pelo desempenho antes de gastar isso. Passado o piso, sai quem está sem resultado (em teste de checkout: sem checkout iniciado) ou custa mais que o dobro do melhor que também passou do piso; ficam sempre 2 ativos"`
 	CortePorAnuncio  *bool `json:"corte_por_anuncio,omitempty" jsonschema:"opcional, padrão true: false desliga o corte automático por anúncio e deixa o Meta distribuir a verba dentro do conjunto. A pausa manual do Tráfego continua valendo"`
+	// Campanha consolidada (Jairo, 10/12/2026).
+	Consolidado bool   `json:"consolidado,omitempty" jsonschema:"opcional, só vendas: verba de uma semana da campanha consolidada (1 campanha e 1 conjunto que continuam de semana em semana). Vai do início até o fim da semana (domingo 23h59), então dias é ignorado; até R$ 900; de 1 a 5 criativos novos, que se somam aos anúncios ativos da semana anterior (até 20 ativos). Se houver um consolidado no ar, continua o mesmo conjunto (verba somada, data estendida, anúncios e aprendizado mantidos); senão cria a campanha, e aí precisa de pelo menos 2 criativos"`
+	Semana      string `json:"semana,omitempty" jsonschema:"só com consolidado: esta (padrão) ou proxima. A verba da semana que vem conta no teto da semana que vem e continua o conjunto a partir de 1 hora antes de ela começar; sem ela aprovada, o conjunto para no fim da semana"`
 }
 
 // proposedCreative é o que cada criativo vai testar e para onde leva.
@@ -93,6 +97,7 @@ type proposeOutput struct {
 	Link            string             `json:"link,omitempty"`
 	Criativos       []proposedCreative `json:"criativos"`
 	Corte           string             `json:"corte"`
+	Consolidada     string             `json:"consolidada,omitempty"`
 
 	Codigo      string `json:"codigo,omitempty"`
 	PeloLote    bool   `json:"aprovado_pelo_lote,omitempty"`
@@ -110,7 +115,7 @@ func (a *app) proposed(t adtestq.Test, left int64) proposeOutput {
 	out := proposeOutput{
 		Objetivo: t.Objective, Publico: t.Audience, Link: t.Link, Criativos: []proposedCreative{},
 		Verba: fmt.Sprintf("%s em %d dias", reais(t.BudgetCents), t.Days), SobraSemana: reais(left),
-		Corte: cutLabel(t),
+		Corte: cutLabel(t), Consolidada: consolidatedLabel(t),
 	}
 	dest := t.Link
 	switch t.Objective {
@@ -153,17 +158,30 @@ func (a *app) proposeAdTest(ctx context.Context, in proposeInput, checkOnly bool
 	if in.CortePorAnuncio != nil && !*in.CortePorAnuncio {
 		t.NoAdCut = true
 	}
+	if in.Consolidado {
+		if err := a.consolidatedWeek(&t, in.Semana); err != nil {
+			return nil, proposeOutput{}, err
+		}
+	} else if strings.TrimSpace(in.Semana) != "" {
+		return nil, proposeOutput{}, errors.New("semana só existe com consolidado")
+	}
+	maxBudget, minCreatives := int64(adtestq.MaxBudgetCents), adtestq.MinCreatives
+	if t.Consolidated {
+		maxBudget, minCreatives = adtestq.MaxConsolidatedBudgetCents, 1
+	}
 	switch {
 	case t.Objective != "seguidores" && t.Objective != "vendas" && t.Objective != "mensagens":
 		return nil, proposeOutput{}, fmt.Errorf("objetivo %q não existe: seguidores, vendas ou mensagens", in.Objetivo)
 	case audienceLabel[t.Audience] == "":
 		return nil, proposeOutput{}, fmt.Errorf("publico %q não existe: goiania, brasil, remarketing, semelhante, clientes ou aberto", in.Publico)
-	case t.BudgetCents < adtestq.MinBudgetCents || t.BudgetCents > adtestq.MaxBudgetCents:
-		return nil, proposeOutput{}, fmt.Errorf("verba_reais vai de %d a %d", adtestq.MinBudgetCents/100, adtestq.MaxBudgetCents/100)
-	case t.Days < adtestq.MinDays || t.Days > adtestq.MaxDays:
+	case t.Consolidated && t.Objective != "vendas":
+		return nil, proposeOutput{}, errors.New("consolidado só existe em vendas")
+	case t.BudgetCents < adtestq.MinBudgetCents || t.BudgetCents > maxBudget:
+		return nil, proposeOutput{}, fmt.Errorf("verba_reais vai de %d a %d", adtestq.MinBudgetCents/100, maxBudget/100)
+	case !t.Consolidated && (t.Days < adtestq.MinDays || t.Days > adtestq.MaxDays):
 		return nil, proposeOutput{}, fmt.Errorf("dias vai de %d a %d", adtestq.MinDays, adtestq.MaxDays)
-	case len(in.Criativos) < adtestq.MinCreatives || len(in.Criativos) > adtestq.MaxCreatives:
-		return nil, proposeOutput{}, fmt.Errorf("de %d a %d criativos", adtestq.MinCreatives, adtestq.MaxCreatives)
+	case len(in.Criativos) < minCreatives || len(in.Criativos) > adtestq.MaxCreatives:
+		return nil, proposeOutput{}, fmt.Errorf("de %d a %d criativos", minCreatives, adtestq.MaxCreatives)
 	case t.Note == "":
 		return nil, proposeOutput{}, errors.New("motivo vazio")
 	case t.CutFloorCents != 0 && (t.CutFloorCents < adtestq.MinCutFloorCents || t.CutFloorCents > adtestq.MaxCutFloorCents):
@@ -205,7 +223,7 @@ func (a *app) proposeAdTest(ctx context.Context, in proposeInput, checkOnly bool
 			}
 		}
 	}
-	available, err := a.adBudgetLeft(ctx, t.Objective)
+	available, err := a.adBudgetLeftFor(ctx, t)
 	if err != nil {
 		return nil, proposeOutput{}, err
 	}
@@ -355,6 +373,53 @@ func siteLink(raw string) (string, error) {
 
 // adBudgetLeft is what a new test of this objective can still spend: mensagens
 // (compra de cartas) has its own budget on the dashboard, apart from sales.
+// adBudgetLeftFor é a sobra que vale para o teste: a da semana dele, num
+// consolidado da semana que vem; senão, a de agora.
+func (a *app) adBudgetLeftFor(ctx context.Context, t adtestq.Test) (int64, error) {
+	if !t.Consolidated || t.Week == adtestq.WeekOf(a.now()) {
+		return a.adBudgetLeft(ctx, t.Objective)
+	}
+	var list struct {
+		WeekAvailableCents int64 `json:"weekAvailableCents"`
+	}
+	if err := a.call(ctx, http.MethodGet, "/api/adtests?status="+adtestq.StatusRunning+"&week="+url.QueryEscape(t.Week), nil, &list); err != nil {
+		return 0, err
+	}
+	return list.WeekAvailableCents, nil
+}
+
+// consolidatedWeek marca o teste como a verba de uma semana da consolidada e
+// calcula os dias até o fim dela.
+func (a *app) consolidatedWeek(t *adtestq.Test, semana string) error {
+	now := a.now()
+	week := adtestq.WeekOf(now)
+	switch strings.ToLower(strings.TrimSpace(semana)) {
+	case "", "esta":
+	case "proxima", "próxima":
+		start, _ := adtestq.WeekStart(week)
+		week = start.AddDate(0, 0, 7).Format(time.DateOnly)
+	default:
+		return fmt.Errorf("semana %q não existe: esta ou proxima", semana)
+	}
+	start, _ := adtestq.WeekStart(week)
+	from := start
+	if from.Before(now) {
+		from = now
+	}
+	t.Consolidated, t.Week = true, week
+	t.Days = max(1, int(math.Ceil(adtestq.WeekEnd(week).Sub(from).Hours()/24)))
+	return nil
+}
+
+// consolidatedLabel diz em uma linha a semana de um consolidado.
+func consolidatedLabel(t adtestq.Test) string {
+	if !t.Consolidated {
+		return ""
+	}
+	start, _ := adtestq.WeekStart(t.Week)
+	return fmt.Sprintf("verba da semana de %s a %s; continua o conjunto consolidado no ar (ou cria a campanha, se não houver)", start.Format("02/01"), start.AddDate(0, 0, 6).Format("02/01"))
+}
+
 func (a *app) adBudgetLeft(ctx context.Context, objective string) (int64, error) {
 	var list struct {
 		AvailableCents         int64 `json:"availableCents"`
@@ -491,6 +556,9 @@ func (a *app) askAdApproval(ctx context.Context, t adtestq.Test, left int64) err
 	if t.Objective == "vendas" {
 		fmt.Fprintf(&b, "Otimiza: %s\n", salesEventLabel[t.Event])
 	}
+	if t.Consolidated {
+		fmt.Fprintf(&b, "Campanha consolidada: %s\n", consolidatedLabel(t))
+	}
 	fmt.Fprintf(&b, "Corte: %s\n", cutLabel(t))
 	fmt.Fprintf(&b, "Por quê: %s\n", t.Note)
 	for i, c := range t.Creatives {
@@ -515,9 +583,13 @@ func (a *app) askAdApproval(ctx context.Context, t adtestq.Test, left int64) err
 
 type adStatusAd struct {
 	// Numero é o número do criativo no teste, o que pausar_criativo pede.
-	Numero    int    `json:"numero"`
-	Gancho    string `json:"gancho"`
-	Post      string `json:"post,omitempty"`
+	Numero int    `json:"numero"`
+	Gancho string `json:"gancho"`
+	Post   string `json:"post,omitempty"`
+	// Link é a página do site para onde o anúncio leva (vendas).
+	Link string `json:"link,omitempty"`
+	// VeioDe: o anúncio veio ativo da semana anterior da consolidada.
+	VeioDe    string `json:"veio_de,omitempty"`
 	Gasto     string `json:"gasto,omitempty"`
 	Resultado string `json:"resultado,omitempty"`
 	// Corte é o que o corte automático conta (em teste de checkout, checkouts,
@@ -530,15 +602,20 @@ type adStatusAd struct {
 }
 
 type adStatusItem struct {
-	ID       string       `json:"id"`
-	Objetivo string       `json:"objetivo"`
-	Publico  string       `json:"publico"`
-	Verba    string       `json:"verba"`
-	Situacao string       `json:"situacao"`
-	Motivo   string       `json:"motivo,omitempty"`
-	Termina  string       `json:"termina,omitempty"`
-	Corte    string       `json:"corte"`
-	Anuncios []adStatusAd `json:"anuncios,omitempty"`
+	ID       string `json:"id"`
+	Objetivo string `json:"objetivo"`
+	Publico  string `json:"publico"`
+	Verba    string `json:"verba"`
+	Situacao string `json:"situacao"`
+	Motivo   string `json:"motivo,omitempty"`
+	Termina  string `json:"termina,omitempty"`
+	Corte    string `json:"corte"`
+	// Consolidada: a semana da campanha consolidada e o teste que ela continua.
+	Consolidada string       `json:"consolidada,omitempty"`
+	Continua    string       `json:"continua,omitempty"`
+	Anuncios    []adStatusAd `json:"anuncios,omitempty"`
+	// Produtos soma os anúncios por página do site (vendas).
+	Produtos []adStatusProduct `json:"produtos,omitempty"`
 	// Recusados are the creatives Meta would not run; the test went live without them.
 	Recusados []string `json:"recusados,omitempty"`
 	// EsperandoSubir são os criativos postos com adicionar_criativo que a rodada
@@ -546,6 +623,15 @@ type adStatusItem struct {
 	EsperandoSubir []string `json:"esperando_subir,omitempty"`
 	Resumo         string   `json:"resumo,omitempty"`
 	Erro           string   `json:"erro,omitempty"`
+}
+
+type adStatusProduct struct {
+	Link      string `json:"link"`
+	Anuncios  int    `json:"anuncios"`
+	Ativos    int    `json:"ativos"`
+	Gasto     string `json:"gasto"`
+	Resultado string `json:"resultado"`
+	Corte     string `json:"corte,omitempty"`
 }
 
 type adStatusOutput struct {
@@ -573,6 +659,10 @@ func (a *app) toolAdTests(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 		item := adStatusItem{
 			ID: t.ID, Objetivo: t.Objective, Publico: t.Audience, Verba: fmt.Sprintf("%s em %d dias", reais(t.BudgetCents), t.Days),
 			Situacao: adStatusLabel[t.Status], Motivo: t.Note, Resumo: t.Summary, Erro: t.Error, Corte: cutLabel(t),
+			Consolidada: consolidatedLabel(t),
+		}
+		if t.Meta != nil {
+			item.Continua = t.Meta.ContinuesFrom
 		}
 		if !t.EndsAt.IsZero() {
 			item.Termina = t.EndsAt.In(saoPaulo).Format("02/01 15:04")
@@ -588,6 +678,10 @@ func (a *app) toolAdTests(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 				if ad.Creative >= 0 && ad.Creative < len(t.Creatives) {
 					row.Gancho = t.Creatives[ad.Creative].Hook
 					row.Post = t.Creatives[ad.Creative].Permalink
+					row.VeioDe = t.Creatives[ad.Creative].CarriedFrom
+					if t.Objective == "vendas" {
+						row.Link = cmp.Or(t.Creatives[ad.Creative].Link, t.Link)
+					}
 				}
 				if t.Meta.Metric != "" {
 					row.Gasto = fmt.Sprintf("R$ %.2f", ad.Spend)
@@ -604,6 +698,7 @@ func (a *app) toolAdTests(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 			for _, r := range t.Meta.Refused {
 				item.Recusados = append(item.Recusados, refusedLine(t, r))
 			}
+			item.Produtos = productTotals(t, item.Anuncios)
 		}
 		for _, i := range adtestq.Pending(t) {
 			item.EsperandoSubir = append(item.EsperandoSubir, fmt.Sprintf("%d. %s", i+1, t.Creatives[i].Hook))
@@ -611,6 +706,48 @@ func (a *app) toolAdTests(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 		out.Testes = append(out.Testes, item)
 	}
 	return nil, out, nil
+}
+
+// productTotals soma gasto e resultado dos anúncios de um teste de vendas por
+// página do site, na ordem em que cada página aparece.
+func productTotals(t adtestq.Test, rows []adStatusAd) []adStatusProduct {
+	if t.Objective != "vendas" || t.Meta == nil || t.Meta.Metric == "" {
+		return nil
+	}
+	type sum struct {
+		ads, active          int
+		spend, results, judg float64
+	}
+	var order []string
+	by := map[string]*sum{}
+	for i, ad := range t.Meta.Ads {
+		link := rows[i].Link
+		if by[link] == nil {
+			by[link] = &sum{}
+			order = append(order, link)
+		}
+		s := by[link]
+		s.ads++
+		if !ad.Paused {
+			s.active++
+		}
+		s.spend += ad.Spend
+		s.results += ad.Results
+		s.judg += ad.Judged
+	}
+	out := make([]adStatusProduct, 0, len(order))
+	for _, link := range order {
+		s := by[link]
+		p := adStatusProduct{Link: link, Anuncios: s.ads, Ativos: s.active, Gasto: fmt.Sprintf("R$ %.2f", s.spend), Resultado: fmt.Sprintf("%.0f %s", s.results, t.Meta.Metric)}
+		if s.results > 0 {
+			p.Resultado += fmt.Sprintf(", R$ %.2f cada", s.spend/s.results)
+		}
+		if t.Meta.CutMetric != "" && t.Meta.CutMetric != t.Meta.Metric {
+			p.Corte = fmt.Sprintf("%.0f %s", s.judg, t.Meta.CutMetric)
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // cutLabel diz em uma linha como o corte automático trata o teste.

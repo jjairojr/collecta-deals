@@ -31,6 +31,11 @@ var (
 	ErrLastAd = errors.New("é o último anúncio ativo do teste: pelo menos 1 fica no ar (para parar tudo, a regra de pausa de campanha continua valendo)")
 	// ErrDuplicate: o mesmo arquivo ou post já está no teste.
 	ErrDuplicate = errors.New("este criativo já está no teste")
+	// ErrTooManyAdsConsolidated: o mesmo, com os limites da campanha consolidada.
+	// ErrDuplicateWeek: já há uma verba da consolidada esperando aprovação ou subida
+	// para a mesma semana.
+	ErrDuplicateWeek          = errors.New("já há uma verba da campanha consolidada pendente ou aprovada para essa semana")
+	ErrTooManyAdsConsolidated = errors.New("a campanha consolidada já tem 20 anúncios ativos ou esperando subir (ou 40 criativos no total): pause um antes")
 )
 
 const (
@@ -50,12 +55,19 @@ const (
 	MessagesWeeklyCapCents  = 25000
 	MessagesMonthlyCapCents = 100000
 	MaxBudgetCents          = 30000
-	BudgetWindow            = 7 * 24 * time.Hour
-	MinBudgetCents          = 3000
-	MinDays                 = 3
-	MaxDays                 = 7
-	MinCreatives            = 2
-	MaxCreatives            = 5
+	// Campanha consolidada (Jairo, 10/12/2026: "Pode fazer a 1 e a 2 ai"; CEO e
+	// Coordenação Tráfego no mesmo dia): 1 campanha e 1 conjunto de vendas que
+	// continuam de semana em semana. Cada semana é um teste consolidado com a sua
+	// verba aprovada, até o teto da semana; os criativos se somam até 20 ativos.
+	MaxConsolidatedBudgetCents = WeeklyCapCents
+	MaxConsolidatedActive      = 20
+	MaxConsolidatedTotal       = 40
+	BudgetWindow               = 7 * 24 * time.Hour
+	MinBudgetCents             = 3000
+	MinDays                    = 3
+	MaxDays                    = 7
+	MinCreatives               = 2
+	MaxCreatives               = 5
 	// MaxTotalCreatives é quantos criativos um teste pode receber somando os que
 	// entram com ele no ar (troca diária: até 2 por dia num teste de 7 dias).
 	MaxTotalCreatives = 15
@@ -101,6 +113,9 @@ type Creative struct {
 	// criativos que sobem com o teste não têm nenhum dos dois.
 	Review  string    `json:"review,omitempty"`
 	AddedAt time.Time `json:"addedAt,omitzero"`
+	// CarriedFrom: anúncio que veio ativo do teste consolidado anterior (o mesmo
+	// anúncio no Meta, com o aprendizado dele).
+	CarriedFrom string `json:"carriedFrom,omitempty"`
 }
 
 // PauseAsk é o pedido do Tráfego para pausar um anúncio (pelo índice do criativo)
@@ -132,12 +147,17 @@ type Refused struct {
 }
 
 type Meta struct {
-	CampaignID string    `json:"campaignId"`
-	AdSetID    string    `json:"adSetId"`
-	Ads        []MetaAd  `json:"ads"`
-	Metric     string    `json:"metric,omitempty"`
-	CutMetric  string    `json:"cutMetric,omitempty"`
-	Refused    []Refused `json:"refused,omitempty"`
+	CampaignID string   `json:"campaignId"`
+	AdSetID    string   `json:"adSetId"`
+	Ads        []MetaAd `json:"ads"`
+	Metric     string   `json:"metric,omitempty"`
+	CutMetric  string   `json:"cutMetric,omitempty"`
+	// Só na campanha consolidada: o teste que este continua (mesma campanha e
+	// conjunto) e quanto o conjunto já tinha gastado quando ele começou. O gasto
+	// deste teste é o do conjunto menos BaseSpentCents.
+	ContinuesFrom  string    `json:"continuesFrom,omitempty"`
+	BaseSpentCents int64     `json:"baseSpentCents,omitempty"`
+	Refused        []Refused `json:"refused,omitempty"`
 }
 
 type Test struct {
@@ -157,13 +177,19 @@ type Test struct {
 	// dentro do conjunto (Coordenação Tráfego, 10/12/2026: "cortar no nível do
 	// conjunto"). Pausa manual do Tráfego continua valendo; parar o conjunto
 	// inteiro continua sendo decisão do CEO.
-	NoAdCut bool   `json:"noAdCut,omitempty"`
-	Note    string `json:"note,omitempty"`
-	Status  string `json:"status"`
-	Token   string `json:"token,omitempty"`
-	Error   string `json:"error,omitempty"`
-	Meta    *Meta  `json:"meta,omitempty"`
-	Summary string `json:"summary,omitempty"`
+	NoAdCut bool `json:"noAdCut,omitempty"`
+	// Consolidated marca a verba de uma semana da campanha consolidada de vendas;
+	// Week é a segunda-feira (AAAA-MM-DD, São Paulo) da semana que ela paga. O teste
+	// vai até o fim dessa semana e, se houver um consolidado no ar, continua o
+	// mesmo conjunto em vez de criar campanha nova.
+	Consolidated bool   `json:"consolidated,omitempty"`
+	Week         string `json:"week,omitempty"`
+	Note         string `json:"note,omitempty"`
+	Status       string `json:"status"`
+	Token        string `json:"token,omitempty"`
+	Error        string `json:"error,omitempty"`
+	Meta         *Meta  `json:"meta,omitempty"`
+	Summary      string `json:"summary,omitempty"`
 	// SpentCents é o gasto real no Meta, gravado ao terminar. Teste terminado
 	// conta no teto pelo que gastou, não pela verba aprovada.
 	SpentCents *int64 `json:"spentCents,omitempty"`
@@ -183,10 +209,17 @@ func (t Test) Public() Test {
 }
 
 func Valid(t Test) bool {
-	if !objectives[t.Objective] || !audiences[t.Audience] || t.BudgetCents < MinBudgetCents || t.BudgetCents > MaxBudgetCents || t.Days < MinDays || t.Days > MaxDays {
+	if !objectives[t.Objective] || !audiences[t.Audience] || t.BudgetCents < MinBudgetCents {
 		return false
 	}
-	if len(t.Creatives) < MinCreatives || len(t.Creatives) > MaxCreatives {
+	if t.Consolidated {
+		// Uma semana da campanha consolidada: vendas, até o teto da semana, do
+		// início até o fim da semana dela (1 a 7 dias), com 1 a 5 criativos novos
+		// (os ativos da semana anterior continuam).
+		if t.Objective != "vendas" || !ValidWeek(t.Week) || t.BudgetCents > MaxConsolidatedBudgetCents || t.Days < 1 || t.Days > MaxDays || len(t.Creatives) < 1 || len(t.Creatives) > MaxCreatives {
+			return false
+		}
+	} else if t.Week != "" || t.BudgetCents > MaxBudgetCents || t.Days < MinDays || t.Days > MaxDays || len(t.Creatives) < MinCreatives || len(t.Creatives) > MaxCreatives {
 		return false
 	}
 	if t.CutFloorCents != 0 && (t.CutFloorCents < MinCutFloorCents || t.CutFloorCents > MaxCutFloorCents) {
@@ -211,6 +244,31 @@ func validCreative(c Creative) bool {
 		return c.MediaID != ""
 	}
 	return kinds[c.Kind] && c.Path != "" && c.SHA256 != "" && c.Text != "" && (c.Kind != "video" || c.Thumb != "")
+}
+
+// WeekOf é a segunda-feira (AAAA-MM-DD) da semana de `now` em São Paulo.
+func WeekOf(now time.Time) string {
+	return weekStart(now).Format(time.DateOnly)
+}
+
+// WeekStart é o começo (segunda 00:00, São Paulo) da semana AAAA-MM-DD.
+func WeekStart(week string) (time.Time, bool) {
+	d, err := time.ParseInLocation(time.DateOnly, week, saoPaulo)
+	if err != nil || d.Weekday() != time.Monday {
+		return time.Time{}, false
+	}
+	return d, true
+}
+
+// WeekEnd é o fim da semana AAAA-MM-DD: a segunda seguinte, 00:00.
+func WeekEnd(week string) time.Time {
+	start, _ := WeekStart(week)
+	return start.AddDate(0, 0, 7)
+}
+
+func ValidWeek(week string) bool {
+	_, ok := WeekStart(week)
+	return ok
 }
 
 // CutFloor é o piso do corte automático do teste, em centavos.
@@ -419,8 +477,18 @@ func weekStart(now time.Time) time.Time {
 func salesWeek(all []Test, now time.Time) int64 {
 	start := weekStart(now)
 	var sum int64
+	week := start.Format(time.DateOnly)
 	for _, t := range all {
 		if t.Status == StatusRejected || messagesPool(t.Objective) {
+			continue
+		}
+		if t.Consolidated {
+			// A verba de uma semana da consolidada conta só na semana dela: o conjunto
+			// continua na semana seguinte com outra verba aprovada, e o que já foi gasto
+			// não entra de novo (Coordenação Tráfego, 10/12/2026).
+			if t.Week == week {
+				sum += Held(t)
+			}
 			continue
 		}
 		counts := !t.CreatedAt.Before(start)
@@ -447,6 +515,27 @@ func available(all []Test, now time.Time, objective string) int64 {
 	week := committed(all, now.Add(-BudgetWindow), objective)
 	month := committed(all, monthStart(now), objective)
 	return max(0, min(MessagesWeeklyCapCents-week, MessagesMonthlyCapCents-month))
+}
+
+// budgetMoment é o instante em que a verba de um teste é conferida: agora, ou o
+// começo da semana de um consolidado proposto para a semana que vem.
+func budgetMoment(t Test, now time.Time) time.Time {
+	if start, ok := WeekStart(t.Week); ok && t.Consolidated && start.After(now) {
+		return start
+	}
+	return now
+}
+
+// AvailableInWeek é o que sobra para vendas e seguidores na semana AAAA-MM-DD
+// (a de agora, ou uma futura, para a verba da consolidada da semana que vem).
+func (s *Store) AvailableInWeek(week string) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.load()
+	if err != nil {
+		return 0, err
+	}
+	return available(all, budgetMoment(Test{Consolidated: true, Week: week}, s.now()), "vendas"), nil
 }
 
 // Available is what is left this week for sales and followers tests.
@@ -476,8 +565,15 @@ func (s *Store) Add(t Test) (Test, error) {
 	if err != nil {
 		return Test{}, err
 	}
-	if t.BudgetCents > available(all, s.now(), t.Objective) {
+	if t.BudgetCents > available(all, budgetMoment(t, s.now()), t.Objective) {
 		return Test{}, ErrOverBudget
+	}
+	if t.Consolidated {
+		for _, x := range all {
+			if x.Consolidated && x.Week == t.Week && (x.Status == StatusPending || x.Status == StatusApproved) {
+				return Test{}, ErrDuplicateWeek
+			}
+		}
 	}
 	t.ID = randomHex(8)
 	t.Token = randomHex(16)
@@ -550,9 +646,42 @@ func (s *Store) Decide(id, token string, approve bool) (Test, error) {
 }
 
 func (s *Store) Started(id string, meta Meta, endsAt time.Time) (Test, error) {
+	return s.StartedCarrying(id, meta, endsAt, nil)
+}
+
+// StartedCarrying põe o teste no ar. Numa semana da consolidada que continua o
+// conjunto de outra (meta.ContinuesFrom), carried são os criativos dos anúncios
+// que vieram ativos: entram depois dos criativos do teste, e os criativos novos
+// do teste ficam esperando subir no mesmo conjunto.
+func (s *Store) StartedCarrying(id string, meta Meta, endsAt time.Time, carried []Creative) (Test, error) {
 	return s.update(id, func(t *Test) error {
 		if t.Status != StatusApproved || meta.CampaignID == "" || meta.AdSetID == "" || len(meta.Ads) == 0 || endsAt.IsZero() {
 			return ErrWrongStatus
+		}
+		if (meta.ContinuesFrom != "" || len(carried) > 0) && !t.Consolidated {
+			return ErrWrongStatus
+		}
+		if len(t.Creatives)+len(carried) > MaxConsolidatedTotal {
+			return ErrTooManyAdsConsolidated
+		}
+		own := len(t.Creatives)
+		for _, c := range carried {
+			if c.CarriedFrom == "" {
+				return ErrInvalidInput
+			}
+			t.Creatives = append(t.Creatives, c)
+		}
+		for _, ad := range meta.Ads {
+			if ad.Creative < 0 || ad.Creative >= len(t.Creatives) {
+				return ErrInvalidInput
+			}
+		}
+		if meta.ContinuesFrom != "" {
+			for i := 0; i < own; i++ {
+				if !inMeta(&meta, i) {
+					t.Creatives[i].AddedAt = s.now()
+				}
+			}
 		}
 		t.Status = StatusRunning
 		t.Meta = &meta
@@ -611,7 +740,11 @@ func (s *Store) AddCreative(id string, c Creative) (Test, error) {
 				return ErrDuplicate
 			}
 		}
-		if len(t.Creatives) >= MaxTotalCreatives || activeAds(*t)+len(Pending(*t)) >= MaxCreatives {
+		if t.Consolidated {
+			if len(t.Creatives) >= MaxConsolidatedTotal || activeAds(*t)+len(Pending(*t)) >= MaxConsolidatedActive {
+				return ErrTooManyAdsConsolidated
+			}
+		} else if len(t.Creatives) >= MaxTotalCreatives || activeAds(*t)+len(Pending(*t)) >= MaxCreatives {
 			return ErrTooManyAds
 		}
 		c.AddedAt = s.now()

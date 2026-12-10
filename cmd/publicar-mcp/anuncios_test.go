@@ -24,7 +24,8 @@ func (f *fixture) serveAds(w http.ResponseWriter, r *http.Request) {
 		status := http.StatusInternalServerError
 		switch {
 		case errors.Is(err, adtestq.ErrOverBudget), errors.Is(err, adtestq.ErrWrongStatus), errors.Is(err, adtestq.ErrTooManyAds),
-			errors.Is(err, adtestq.ErrLastAd), errors.Is(err, adtestq.ErrDuplicate):
+			errors.Is(err, adtestq.ErrLastAd), errors.Is(err, adtestq.ErrDuplicate),
+			errors.Is(err, adtestq.ErrTooManyAdsConsolidated), errors.Is(err, adtestq.ErrDuplicateWeek):
 			status = http.StatusConflict
 		case errors.Is(err, adtestq.ErrInvalidInput):
 			status = http.StatusBadRequest
@@ -51,15 +52,25 @@ func (f *fixture) serveAds(w http.ResponseWriter, r *http.Request) {
 			writeErr(errors.Join(lerr, aerr, merr))
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"items": all, "availableCents": avail, "availableMessagesCents": msgs})
+		body := map[string]any{"items": all, "availableCents": avail, "availableMessagesCents": msgs}
+		if week := r.URL.Query().Get("week"); week != "" {
+			left, werr := f.ads.AvailableInWeek(week)
+			if werr != nil {
+				writeErr(werr)
+				return
+			}
+			body["weekAvailableCents"] = left
+		}
+		_ = json.NewEncoder(w).Encode(body)
 		return
 	case action == "started":
 		var in struct {
-			Meta   adtestq.Meta `json:"meta"`
-			EndsAt time.Time    `json:"endsAt"`
+			Meta    adtestq.Meta       `json:"meta"`
+			EndsAt  time.Time          `json:"endsAt"`
+			Carried []adtestq.Creative `json:"carried"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&in)
-		out, err = f.ads.Started(id, in.Meta, in.EndsAt)
+		out, err = f.ads.StartedCarrying(id, in.Meta, in.EndsAt, in.Carried)
 	case action == "meta":
 		var in adtestq.Meta
 		_ = json.NewDecoder(r.Body).Decode(&in)
