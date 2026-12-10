@@ -29,7 +29,8 @@ func adTestError(w http.ResponseWriter, err error) {
 	case errors.Is(err, adtestq.ErrBadToken):
 		http.Error(w, err.Error(), http.StatusForbidden)
 	case errors.Is(err, adtestq.ErrNotPending), errors.Is(err, adtestq.ErrWrongStatus), errors.Is(err, adtestq.ErrOverBudget),
-		errors.Is(err, adtestq.ErrTooManyAds), errors.Is(err, adtestq.ErrLastAd), errors.Is(err, adtestq.ErrDuplicate):
+		errors.Is(err, adtestq.ErrTooManyAds), errors.Is(err, adtestq.ErrLastAd), errors.Is(err, adtestq.ErrDuplicate),
+		errors.Is(err, adtestq.ErrTooManyAdsConsolidated), errors.Is(err, adtestq.ErrDuplicateWeek):
 		http.Error(w, err.Error(), http.StatusConflict)
 	case errors.Is(err, adtestq.ErrInvalidInput):
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -68,23 +69,39 @@ func (s *Server) handleAdTestList(w http.ResponseWriter, r *http.Request) {
 		adTestError(w, err)
 		return
 	}
-	writeJSON(w, map[string]any{
+	out := map[string]any{
 		"items": all, "availableCents": available, "weeklyCapCents": adtestq.WeeklyCapCents,
 		"availableMessagesCents": messages, "messagesWeeklyCapCents": adtestq.MessagesWeeklyCapCents,
 		"messagesMonthlyCapCents": adtestq.MessagesMonthlyCapCents,
-	})
+	}
+	// ?week=AAAA-MM-DD: a sobra de vendas nessa semana (verba da consolidada da
+	// semana que vem).
+	if week := r.URL.Query().Get("week"); week != "" {
+		if !adtestq.ValidWeek(week) {
+			http.Error(w, "week precisa ser uma segunda-feira AAAA-MM-DD", http.StatusBadRequest)
+			return
+		}
+		left, err := s.AdTests.AvailableInWeek(week)
+		if err != nil {
+			adTestError(w, err)
+			return
+		}
+		out["week"], out["weekAvailableCents"] = week, left
+	}
+	writeJSON(w, out)
 }
 
 func (s *Server) handleAdTestStarted(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Meta   adtestq.Meta `json:"meta"`
-		EndsAt time.Time    `json:"endsAt"`
+		Meta    adtestq.Meta       `json:"meta"`
+		EndsAt  time.Time          `json:"endsAt"`
+		Carried []adtestq.Creative `json:"carried"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	t, err := s.AdTests.Started(r.PathValue("id"), in.Meta, in.EndsAt)
+	t, err := s.AdTests.StartedCarrying(r.PathValue("id"), in.Meta, in.EndsAt, in.Carried)
 	if err != nil {
 		adTestError(w, err)
 		return

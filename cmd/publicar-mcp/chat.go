@@ -185,6 +185,9 @@ func (a *app) ticketForPost(it publishq.Item) chatTicket {
 func (a *app) ticketForAd(t adtestq.Test, left int64) chatTicket {
 	files := make([]string, 0, len(t.Creatives))
 	summary := fmt.Sprintf("Teste de anúncio %s, público %s, %s em %d dias (sobra %s na semana).\nCorte: %s.\nPor quê: %s", t.Objective, t.Audience, reais(t.BudgetCents), t.Days, reais(left), cutLabel(t), t.Note)
+	if t.Consolidated {
+		summary += "\nCampanha consolidada: " + consolidatedLabel(t) + "."
+	}
 	if t.Link != "" {
 		summary += "\nLink: " + t.Link
 	}

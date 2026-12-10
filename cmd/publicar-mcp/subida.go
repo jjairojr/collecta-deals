@@ -25,6 +25,9 @@ import (
 const startedTries = 3
 
 func campaignName(t adtestq.Test) string {
+	if t.Consolidated {
+		return fmt.Sprintf("Collecta consolidada %s %s", t.ID, t.Objective)
+	}
 	return fmt.Sprintf("Collecta teste %s %s", t.ID, t.Objective)
 }
 

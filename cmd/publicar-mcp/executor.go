@@ -272,7 +272,12 @@ func (e *executor) run(ctx context.Context) error {
 	if err != nil {
 		return errors.Join(append(errs, err)...)
 	}
+	closed, cerrs := e.closeContinued(ctx, running)
+	errs = append(errs, cerrs...)
 	for _, t := range running {
+		if closed[t.ID] || continuedBy(running, t.ID) {
+			continue // a semana seguinte da consolidada já continuou este conjunto
+		}
 		if err := e.review(ctx, t); err != nil {
 			errs = append(errs, fmt.Errorf("teste %s: %w", t.ID, err))
 		}
@@ -287,6 +292,11 @@ func (e *executor) notify(ctx context.Context, title, priority, tags, text strin
 }
 
 func (e *executor) launch(ctx context.Context, t adtestq.Test) error {
+	if t.Consolidated {
+		if done, err := e.launchConsolidated(ctx, t); done || err != nil {
+			return err
+		}
+	}
 	// Antes de criar: o teste pode já ter subido numa rodada em que o painel não
 	// registrou. Sem conseguir conferir, não cria (melhor esperar que duplicar).
 	found, foundEnd, leftovers, err := e.recoverLaunched(ctx, t)
@@ -403,7 +413,7 @@ func (e *executor) create(ctx context.Context, t adtestq.Test, meta *adtestq.Met
 	}
 	meta.CampaignID = created.ID
 	start := e.app.now().Add(launchDelay).Truncate(time.Minute)
-	endsAt := start.Add(time.Duration(t.Days) * 24 * time.Hour)
+	endsAt := testEnd(t, start)
 	if err := e.g.post(ctx, act+"/adsets", url.Values{
 		"name": {name}, "campaign_id": {meta.CampaignID}, "status": {"PAUSED"},
 		"lifetime_budget": {strconv.FormatInt(t.BudgetCents, 10)},
@@ -823,7 +833,8 @@ func (e *executor) review(ctx context.Context, t adtestq.Test) error {
 		if !t.NoAdCut {
 			paused = append(paused, e.pauseLosers(ctx, &meta, results, cutMetric, adtestq.CutFloor(t))...)
 		}
-		if e.app.liveSwapOn() {
+		if e.app.liveSwapOn() || t.Consolidated {
+			// Na consolidada, os criativos novos de cada semana sobem por aqui.
 			added = e.addPending(ctx, t, &meta)
 			for len(results) < len(meta.Ads) {
 				results = append(results, adResult{index: len(results)})
@@ -848,13 +859,22 @@ func (e *executor) review(ctx context.Context, t adtestq.Test) error {
 	if !stopped && e.app.now().Before(t.EndsAt.Add(finishGrace)) {
 		return nil
 	}
-	summary := summarize(t, meta, results, metric)
-	if stopped && e.app.now().Before(t.EndsAt) {
-		summary += "\nEncerrado antes do fim: a campanha foi pausada no Meta em " + e.app.now().In(saoPaulo).Format("02/01 15:04") + ". No teto da semana conta só o gasto real."
-	}
 	var spent float64
 	for _, r := range results {
 		spent += r.spend
+	}
+	if t.Consolidated {
+		// O conjunto vem de semanas anteriores: o gasto desta semana é o do conjunto
+		// menos o que ele já tinha quando ela começou.
+		var total float64
+		for _, r := range res.Data {
+			total += number(r.Spend)
+		}
+		spent = max(0, total-float64(meta.BaseSpentCents)/100)
+	}
+	summary := summarizeSpent(t, meta, results, metric, spent)
+	if stopped && e.app.now().Before(t.EndsAt) {
+		summary += "\nEncerrado antes do fim: a campanha foi pausada no Meta em " + e.app.now().In(saoPaulo).Format("02/01 15:04") + ". No teto da semana conta só o gasto real."
 	}
 	spentCents := int64(math.Round(spent * 100))
 	if err := e.app.call(ctx, http.MethodPost, "/api/adtests/"+url.PathEscape(t.ID)+"/finished", map[string]any{"summary": summary, "spentCents": spentCents}, nil); err != nil {
@@ -946,11 +966,19 @@ func worseReach(a, b adResult) bool {
 }
 
 func summarize(t adtestq.Test, meta adtestq.Meta, results []adResult, metric string) string {
-	var b strings.Builder
 	var spent float64
+	for _, r := range results {
+		spent += r.spend
+	}
+	return summarizeSpent(t, meta, results, metric, spent)
+}
+
+// summarizeSpent is summarize with the test's own spend given (in a consolidated
+// week, the ad set's spend since the week began, not the ads' running totals).
+func summarizeSpent(t adtestq.Test, meta adtestq.Meta, results []adResult, metric string, spent float64) string {
+	var b strings.Builder
 	winner := -1
 	for i, r := range results {
-		spent += r.spend
 		if r.results > 0 && (winner < 0 || r.cost() < results[winner].cost()) {
 			winner = i
 		}

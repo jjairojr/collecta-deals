@@ -242,6 +242,10 @@ func (a *app) loteVerdict(ctx context.Context, t adtestq.Test) (loteVerdict, err
 		v.why = "compra de cartas (mensagens) tem verba própria e não entra no lote"
 		return v, nil
 	}
+	if t.Consolidated && t.Week != adtestq.WeekOf(a.now()) {
+		v.why = "é verba da campanha consolidada para a semana que vem, que o lote desta semana não cobre"
+		return v, nil
+	}
 	if v.used, err = a.loteUsed(*l); err != nil {
 		return loteVerdict{}, err
 	}
