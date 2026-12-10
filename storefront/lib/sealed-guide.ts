@@ -123,7 +123,16 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /30th celebration/i,
     summary:
       "Kits colecionáveis em chinês da celebração de 30 anos de Pokémon, cada um com um Pokémon de destaque, como Sylveon e Greninja.",
-    contents: [],
+    contents: [
+      {
+        match: /greninja/i,
+        text: "3 boosters da coleção 30th Celebration (6 cartas cada), 1 carta foil promo Greninja ex com ilustração nova e 1 display de carta do Greninja com argola de chaveiro. Edição em chinês.",
+      },
+      {
+        match: /sylveon/i,
+        text: "3 boosters da coleção 30th Celebration (6 cartas cada), 1 carta foil promo Sylveon ex com ilustração nova e 1 display de carta da Sylveon com argola de chaveiro. Edição em chinês.",
+      },
+    ],
   },
   {
     game: "pokemon",

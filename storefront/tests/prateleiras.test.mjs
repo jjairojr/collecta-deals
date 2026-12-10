@@ -102,3 +102,12 @@ test("textos do Gem Pack dizem foil", async () => {
     assert.doesNotMatch(texto, /hologr/i, onde);
   }
 });
+
+test("kits 30th Celebration chineses dizem o que vem, cada um com o seu Pokémon", async () => {
+  const { contentsOf } = await import("../lib/sealed-guide.ts");
+  const greninja = contentsOf(item("(CHN) Kit Colecionável - Card Display 30th Celebration - Greninja", "Chinês"));
+  const sylveon = contentsOf(item("(CHN) Kit Colecionável - Card Display 30th Celebration - Sylveon", "Chinês"));
+  assert.match(greninja, /^3 boosters da coleção 30th Celebration \(6 cartas cada\), 1 carta foil promo Greninja ex/);
+  assert.match(sylveon, /promo Sylveon ex .* display de carta da Sylveon com argola de chaveiro\. Edição em chinês\.$/);
+  assert.equal(contentsOf(item("(CHN) Kit Colecionável - Card Display 30th Celebration - Pikachu", "Chinês")), undefined);
+});
