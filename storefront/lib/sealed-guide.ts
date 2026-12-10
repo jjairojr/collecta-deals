@@ -126,11 +126,11 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     contents: [
       {
         match: /greninja/i,
-        text: "3 boosters da coleção 30th Celebration (6 cartas cada), 1 carta foil promo Greninja ex com ilustração nova e 1 display de carta do Greninja com argola de chaveiro. Edição em chinês.",
+        text: "3 pacotes de cartas da coleção de 30 anos, com 6 cartas sortidas em cada; 1 carta foil Greninja ex; 1 porta-carta temático em forma de chaveiro. Cartas em chinês.",
       },
       {
         match: /sylveon/i,
-        text: "3 boosters da coleção 30th Celebration (6 cartas cada), 1 carta foil promo Sylveon ex com ilustração nova e 1 display de carta da Sylveon com argola de chaveiro. Edição em chinês.",
+        text: "3 pacotes de cartas da coleção de 30 anos, com 6 cartas sortidas em cada; 1 carta foil Sylveon ex; 1 porta-carta temático em forma de chaveiro. Cartas em chinês.",
       },
     ],
   },
