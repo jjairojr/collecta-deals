@@ -24,7 +24,6 @@ import (
 )
 
 const (
-	pauseMinSpend   = 15.0
 	pauseRatio      = 2.0
 	minActiveAds    = 2
 	finishGrace     = time.Hour
@@ -647,6 +646,14 @@ type adResult struct {
 	spend     float64
 	results   float64
 	purchases float64
+	// judged is what the automatic cut counts: in a vendas test optimizing for
+	// checkout (or cart), always that event, even when the summary falls back to
+	// page views because nobody reached it yet.
+	judged float64
+	// visits and clicks only choose which ads stay on when every ad that is left
+	// would be cut; they are never what an ad is cut by in a checkout test.
+	visits float64
+	clicks float64
 }
 
 // pixelEventType is the Pixel event a vendas test optimizes for.
@@ -672,6 +679,33 @@ func measureTest(t adtestq.Test, rows []insightRow) (string, func(insightRow) fl
 		}
 	}
 	return measure(t.Objective, rows)
+}
+
+// cutMeasure is what the automatic cut judges a test by: the event a vendas
+// test optimizes for (checkout or cart), with no fallback, so an ad is never cut
+// for page views while the test is asking Meta for checkouts; otherwise the
+// same metric as the summary.
+func cutMeasure(t adtestq.Test, rows []insightRow) (string, func(insightRow) float64) {
+	if t.Objective == "vendas" {
+		switch t.Event {
+		case "checkout":
+			return "checkout iniciado", func(r insightRow) float64 {
+				return r.action("omni_initiated_checkout", "offsite_conversion.fb_pixel_initiate_checkout")
+			}
+		case "carrinho":
+			return "adição ao carrinho", func(r insightRow) float64 {
+				return r.action("omni_add_to_cart", "offsite_conversion.fb_pixel_add_to_cart")
+			}
+		}
+	}
+	return measureTest(t, rows)
+}
+
+func (r adResult) judgedCost() float64 {
+	if r.judged == 0 {
+		return 0
+	}
+	return r.spend / r.judged
 }
 
 func (r adResult) cost() float64 {
@@ -758,6 +792,7 @@ func (e *executor) review(ctx context.Context, t adtestq.Test) error {
 		return err
 	}
 	metric, count := measureTest(t, res.Data)
+	cutMetric, cutCount := cutMeasure(t, res.Data)
 	byAd := map[string]insightRow{}
 	for _, r := range res.Data {
 		byAd[r.AdID] = r
@@ -765,15 +800,18 @@ func (e *executor) review(ctx context.Context, t adtestq.Test) error {
 	results := make([]adResult, len(t.Meta.Ads))
 	for i, ad := range t.Meta.Ads {
 		r := byAd[ad.ID]
-		results[i] = adResult{index: i, spend: number(r.Spend), results: count(r), purchases: purchasesOf(r)}
+		results[i] = adResult{
+			index: i, spend: number(r.Spend), results: count(r), purchases: purchasesOf(r), judged: cutCount(r),
+			visits: r.action("landing_page_view"), clicks: max(number(r.InlineLinkClicks), number(r.Clicks)),
+		}
 	}
 	meta := *t.Meta
 	meta.Ads = append([]adtestq.MetaAd(nil), t.Meta.Ads...)
-	changed := meta.Metric != metric
-	meta.Metric = metric
+	changed := meta.Metric != metric || meta.CutMetric != cutMetric
+	meta.Metric, meta.CutMetric = metric, cutMetric
 	for i, r := range results {
-		if meta.Ads[i].Spend != r.spend || meta.Ads[i].Results != r.results {
-			meta.Ads[i].Spend, meta.Ads[i].Results = r.spend, r.results
+		if meta.Ads[i].Spend != r.spend || meta.Ads[i].Results != r.results || meta.Ads[i].Judged != r.judged {
+			meta.Ads[i].Spend, meta.Ads[i].Results, meta.Ads[i].Judged = r.spend, r.results, r.judged
 			changed = true
 		}
 	}
@@ -782,7 +820,9 @@ func (e *executor) review(ctx context.Context, t adtestq.Test) error {
 		if e.app.liveSwapOn() {
 			paused = e.applyPauseAsks(ctx, t, &meta)
 		}
-		paused = append(paused, e.pauseLosers(ctx, &meta, results, metric)...)
+		if !t.NoAdCut {
+			paused = append(paused, e.pauseLosers(ctx, &meta, results, cutMetric, adtestq.CutFloor(t))...)
+		}
 		if e.app.liveSwapOn() {
 			added = e.addPending(ctx, t, &meta)
 			for len(results) < len(meta.Ads) {
@@ -825,7 +865,16 @@ func (e *executor) review(ctx context.Context, t adtestq.Test) error {
 	return nil
 }
 
-func (e *executor) pauseLosers(ctx context.Context, meta *adtestq.Meta, results []adResult, metric string) []string {
+// pauseLosers pauses the ads that lost, judged by the cut metric (see
+// cutMeasure). Nothing is cut before spending the test's floor (Jairo,
+// 10/12/2026: about R$ 50 without a checkout). Past the floor, an ad loses when
+// it has no result, even if no other ad has one yet, or when it costs more than
+// twice the best ad that also spent the floor (the "double" rule only compares
+// ads that both passed it). At least minActiveAds stay on: the ads still under
+// the floor are never cut, and when the losers would leave fewer, the losers
+// that stay are those with results, then the cheapest per page view (or click).
+func (e *executor) pauseLosers(ctx context.Context, meta *adtestq.Meta, results []adResult, metric string, floorCents int64) []string {
+	floor := float64(floorCents) / 100
 	active := 0
 	best := 0.0
 	for i, r := range results {
@@ -833,28 +882,31 @@ func (e *executor) pauseLosers(ctx context.Context, meta *adtestq.Meta, results 
 			continue
 		}
 		active++
-		if r.spend >= pauseMinSpend && r.results > 0 && (best == 0 || r.cost() < best) {
-			best = r.cost()
+		if r.spend >= floor && r.judged > 0 && (best == 0 || r.judgedCost() < best) {
+			best = r.judgedCost()
 		}
-	}
-	if best == 0 {
-		return nil
 	}
 	var losers []adResult
 	for i, r := range results {
-		if meta.Ads[i].Paused || r.spend < pauseMinSpend {
+		if meta.Ads[i].Paused || r.spend < floor {
 			continue
 		}
-		if r.results == 0 || r.cost() > pauseRatio*best {
+		if r.judged == 0 || r.judgedCost() > pauseRatio*best {
 			losers = append(losers, r)
 		}
 	}
-	sort.Slice(losers, func(i, j int) bool {
-		ci, cj := losers[i].cost(), losers[j].cost()
-		if ci == 0 || cj == 0 {
-			return ci == 0 && cj != 0
+	// Worst first: no result before an expensive one; among those without a
+	// result, the dearest per page view (then per click); among the expensive, the
+	// dearest per result.
+	sort.SliceStable(losers, func(i, j int) bool {
+		a, b := losers[i], losers[j]
+		if (a.judged == 0) != (b.judged == 0) {
+			return a.judged == 0
 		}
-		return ci > cj
+		if a.judged > 0 {
+			return a.judgedCost() > b.judgedCost()
+		}
+		return worseReach(a, b)
 	})
 	var lines []string
 	for _, r := range losers {
@@ -866,9 +918,9 @@ func (e *executor) pauseLosers(ctx context.Context, meta *adtestq.Meta, results 
 			e.app.adLog(fmt.Sprintf("não pausou %s: %v", ad.ID, err))
 			continue
 		}
-		reason := fmt.Sprintf("R$ %.2f gastos e nenhuma %s", r.spend, metric)
-		if r.results > 0 {
-			reason = fmt.Sprintf("R$ %.2f por resultado (%s), mais que o dobro do melhor (R$ %.2f)", r.cost(), metric, best)
+		reason := fmt.Sprintf("R$ %.2f gastos sem %s (piso do corte: R$ %.2f)", r.spend, metric, floor)
+		if r.judged > 0 {
+			reason = fmt.Sprintf("R$ %.2f por resultado (%s), mais que o dobro do melhor (R$ %.2f); os dois passaram do piso de R$ %.2f", r.judgedCost(), metric, best, floor)
 		}
 		ad.Paused = true
 		ad.Reason = reason
@@ -876,6 +928,21 @@ func (e *executor) pauseLosers(ctx context.Context, meta *adtestq.Meta, results 
 		lines = append(lines, fmt.Sprintf("criativo %d: %s", r.index+1, reason))
 	}
 	return lines
+}
+
+// worseReach says whether a reached people at a higher cost than b: per page
+// view, then per click; an ad with none of them is the worst.
+func worseReach(a, b adResult) bool {
+	per := func(spend, n float64) float64 {
+		if n == 0 {
+			return math.Inf(1)
+		}
+		return spend / n
+	}
+	if va, vb := per(a.spend, a.visits), per(b.spend, b.visits); va != vb {
+		return va > vb
+	}
+	return per(a.spend, a.clicks) > per(b.spend, b.clicks)
 }
 
 func summarize(t adtestq.Test, meta adtestq.Meta, results []adResult, metric string) string {

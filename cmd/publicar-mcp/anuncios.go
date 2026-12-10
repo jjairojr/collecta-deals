@@ -37,7 +37,7 @@ var adStatusLabel = map[string]string{
 func (a *app) addAdTools(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "propor_teste",
-		Description: "Só para o Social Collecta. Propõe um teste de anúncio no Meta (Instagram e Facebook) com 2 a 5 criativos diferentes, para o dono aprovar pelo chat do CEO Collecta (a saída traz o código; a frase dele precisa ter o valor) ou, com o chat desligado, pelo celular. Depois da aprovação, o teste sobe sozinho com a verba total aprovada e para na data de fim; os criativos que perdem são pausados sozinhos. Até R$ 300 por teste e teto de R$ 900 por semana (segunda a domingo) somando vendas, seguidores e remarketing (mensagens tem verba à parte: R$ 250 por semana e R$ 1.000 por mês).",
+		Description: "Só para o Social Collecta. Propõe um teste de anúncio no Meta (Instagram e Facebook) com 2 a 5 criativos diferentes, para o dono aprovar pelo chat do CEO Collecta (a saída traz o código; a frase dele precisa ter o valor) ou, com o chat desligado, pelo celular. Depois da aprovação, o teste sobe sozinho com a verba total aprovada e para na data de fim; os criativos que perdem são pausados sozinhos, nunca antes do piso do corte (padrão R$ 50 gastos; em teste de checkout, julgado sempre por checkout iniciado). Até R$ 300 por teste e teto de R$ 900 por semana (segunda a domingo) somando vendas, seguidores e remarketing (mensagens tem verba à parte: R$ 250 por semana e R$ 1.000 por mês).",
 	}, a.toolProposeAdTest)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "conferir_teste",
@@ -68,6 +68,9 @@ type proposeInput struct {
 	VerbaReais int               `json:"verba_reais" jsonschema:"verba total do teste em reais, de 30 a 300, dentro do que cabe na semana"`
 	Dias       int               `json:"dias" jsonschema:"duração, de 3 a 7 dias"`
 	Motivo     string            `json:"motivo" jsonschema:"uma linha para o dono decidir: o que o teste quer descobrir"`
+	// Corte automático (Jairo, 10/12/2026).
+	CorteMinimoReais int   `json:"corte_minimo_reais,omitempty" jsonschema:"opcional: piso do corte automático em reais, de 15 a 150 (padrão 50). Nenhum anúncio é pausado pelo desempenho antes de gastar isso. Passado o piso, sai quem está sem resultado (em teste de checkout: sem checkout iniciado) ou custa mais que o dobro do melhor que também passou do piso; ficam sempre 2 ativos"`
+	CortePorAnuncio  *bool `json:"corte_por_anuncio,omitempty" jsonschema:"opcional, padrão true: false desliga o corte automático por anúncio e deixa o Meta distribuir a verba dentro do conjunto. A pausa manual do Tráfego continua valendo"`
 }
 
 // proposedCreative é o que cada criativo vai testar e para onde leva.
@@ -89,6 +92,7 @@ type proposeOutput struct {
 	Evento          string             `json:"evento,omitempty"`
 	Link            string             `json:"link,omitempty"`
 	Criativos       []proposedCreative `json:"criativos"`
+	Corte           string             `json:"corte"`
 
 	Codigo      string `json:"codigo,omitempty"`
 	PeloLote    bool   `json:"aprovado_pelo_lote,omitempty"`
@@ -106,6 +110,7 @@ func (a *app) proposed(t adtestq.Test, left int64) proposeOutput {
 	out := proposeOutput{
 		Objetivo: t.Objective, Publico: t.Audience, Link: t.Link, Criativos: []proposedCreative{},
 		Verba: fmt.Sprintf("%s em %d dias", reais(t.BudgetCents), t.Days), SobraSemana: reais(left),
+		Corte: cutLabel(t),
 	}
 	dest := t.Link
 	switch t.Objective {
@@ -142,6 +147,12 @@ func (a *app) proposeAdTest(ctx context.Context, in proposeInput, checkOnly bool
 		Days:        in.Dias,
 		Note:        cleanLine(in.Motivo),
 	}
+	if in.CorteMinimoReais != 0 {
+		t.CutFloorCents = int64(in.CorteMinimoReais) * 100
+	}
+	if in.CortePorAnuncio != nil && !*in.CortePorAnuncio {
+		t.NoAdCut = true
+	}
 	switch {
 	case t.Objective != "seguidores" && t.Objective != "vendas" && t.Objective != "mensagens":
 		return nil, proposeOutput{}, fmt.Errorf("objetivo %q não existe: seguidores, vendas ou mensagens", in.Objetivo)
@@ -155,6 +166,8 @@ func (a *app) proposeAdTest(ctx context.Context, in proposeInput, checkOnly bool
 		return nil, proposeOutput{}, fmt.Errorf("de %d a %d criativos", adtestq.MinCreatives, adtestq.MaxCreatives)
 	case t.Note == "":
 		return nil, proposeOutput{}, errors.New("motivo vazio")
+	case t.CutFloorCents != 0 && (t.CutFloorCents < adtestq.MinCutFloorCents || t.CutFloorCents > adtestq.MaxCutFloorCents):
+		return nil, proposeOutput{}, fmt.Errorf("corte_minimo_reais vai de %d a %d", adtestq.MinCutFloorCents/100, adtestq.MaxCutFloorCents/100)
 	}
 	if ev := strings.ToLower(strings.TrimSpace(in.Evento)); ev != "" {
 		switch {
@@ -478,6 +491,7 @@ func (a *app) askAdApproval(ctx context.Context, t adtestq.Test, left int64) err
 	if t.Objective == "vendas" {
 		fmt.Fprintf(&b, "Otimiza: %s\n", salesEventLabel[t.Event])
 	}
+	fmt.Fprintf(&b, "Corte: %s\n", cutLabel(t))
 	fmt.Fprintf(&b, "Por quê: %s\n", t.Note)
 	for i, c := range t.Creatives {
 		text := []rune(c.Text)
@@ -506,8 +520,11 @@ type adStatusAd struct {
 	Post      string `json:"post,omitempty"`
 	Gasto     string `json:"gasto,omitempty"`
 	Resultado string `json:"resultado,omitempty"`
-	Pausado   bool   `json:"pausado,omitempty"`
-	Motivo    string `json:"motivo,omitempty"`
+	// Corte é o que o corte automático conta (em teste de checkout, checkouts,
+	// mesmo quando o resultado ainda mostra visitas).
+	Corte   string `json:"corte,omitempty"`
+	Pausado bool   `json:"pausado,omitempty"`
+	Motivo  string `json:"motivo,omitempty"`
 	// PausaPedida: o Tráfego pediu a pausa e a rodada ainda não pausou.
 	PausaPedida bool `json:"pausa_pedida,omitempty"`
 }
@@ -520,6 +537,7 @@ type adStatusItem struct {
 	Situacao string       `json:"situacao"`
 	Motivo   string       `json:"motivo,omitempty"`
 	Termina  string       `json:"termina,omitempty"`
+	Corte    string       `json:"corte"`
 	Anuncios []adStatusAd `json:"anuncios,omitempty"`
 	// Recusados are the creatives Meta would not run; the test went live without them.
 	Recusados []string `json:"recusados,omitempty"`
@@ -554,7 +572,7 @@ func (a *app) toolAdTests(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 		}
 		item := adStatusItem{
 			ID: t.ID, Objetivo: t.Objective, Publico: t.Audience, Verba: fmt.Sprintf("%s em %d dias", reais(t.BudgetCents), t.Days),
-			Situacao: adStatusLabel[t.Status], Motivo: t.Note, Resumo: t.Summary, Erro: t.Error,
+			Situacao: adStatusLabel[t.Status], Motivo: t.Note, Resumo: t.Summary, Erro: t.Error, Corte: cutLabel(t),
 		}
 		if !t.EndsAt.IsZero() {
 			item.Termina = t.EndsAt.In(saoPaulo).Format("02/01 15:04")
@@ -578,6 +596,9 @@ func (a *app) toolAdTests(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 						row.Resultado += fmt.Sprintf(", R$ %.2f cada", ad.Spend/ad.Results)
 					}
 				}
+				if t.Meta.CutMetric != "" && t.Meta.CutMetric != t.Meta.Metric {
+					row.Corte = fmt.Sprintf("%.0f %s", ad.Judged, t.Meta.CutMetric)
+				}
 				item.Anuncios = append(item.Anuncios, row)
 			}
 			for _, r := range t.Meta.Refused {
@@ -590,6 +611,14 @@ func (a *app) toolAdTests(ctx context.Context, _ *mcp.CallToolRequest, _ noInput
 		out.Testes = append(out.Testes, item)
 	}
 	return nil, out, nil
+}
+
+// cutLabel diz em uma linha como o corte automático trata o teste.
+func cutLabel(t adtestq.Test) string {
+	if t.NoAdCut {
+		return "sem corte automático por anúncio: o Meta distribui dentro do conjunto"
+	}
+	return fmt.Sprintf("por anúncio, só depois de %s gastos", reais(adtestq.CutFloor(t)))
 }
 
 func (a *app) adLog(line string) {

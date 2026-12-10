@@ -61,6 +61,13 @@ const (
 	MaxTotalCreatives = 15
 	reviewMax         = 300
 	pauseReasonMax    = 300
+	// O corte automático não pausa anúncio que gastou menos que o piso do teste
+	// (Jairo, 10/12/2026: "nenhum criativo é cortado antes de cerca de R$ 50 gastos
+	// sem checkout"). Cada teste pode trazer o seu piso, dentro da faixa; sem ele,
+	// vale o padrão, inclusive nos testes que já estavam no ar.
+	DefaultCutFloorCents = 5000
+	MinCutFloorCents     = 1500
+	MaxCutFloorCents     = 15000
 )
 
 var (
@@ -112,6 +119,9 @@ type MetaAd struct {
 	// Spend and Results are this ad's numbers at the last review, measured in Meta.Metric.
 	Spend   float64 `json:"spend,omitempty"`
 	Results float64 `json:"results,omitempty"`
+	// Judged is what the automatic cut counted at the last review, in Meta.CutMetric
+	// (in a checkout test, checkouts, even while Metric falls back to page views).
+	Judged float64 `json:"judged,omitempty"`
 }
 
 // Refused is a creative Meta would not run (for a post: licensed music, a
@@ -126,6 +136,7 @@ type Meta struct {
 	AdSetID    string    `json:"adSetId"`
 	Ads        []MetaAd  `json:"ads"`
 	Metric     string    `json:"metric,omitempty"`
+	CutMetric  string    `json:"cutMetric,omitempty"`
 	Refused    []Refused `json:"refused,omitempty"`
 }
 
@@ -139,12 +150,20 @@ type Test struct {
 	Creatives   []Creative `json:"creatives"`
 	BudgetCents int64      `json:"budgetCents"`
 	Days        int        `json:"days"`
-	Note        string     `json:"note,omitempty"`
-	Status      string     `json:"status"`
-	Token       string     `json:"token,omitempty"`
-	Error       string     `json:"error,omitempty"`
-	Meta        *Meta      `json:"meta,omitempty"`
-	Summary     string     `json:"summary,omitempty"`
+	// CutFloorCents é o piso do corte automático deste teste: nenhum anúncio é
+	// pausado pelo desempenho antes de gastar isso. Zero = DefaultCutFloorCents.
+	CutFloorCents int64 `json:"cutFloorCents,omitempty"`
+	// NoAdCut desliga o corte automático por anúncio: o Meta distribui a verba
+	// dentro do conjunto (Coordenação Tráfego, 10/12/2026: "cortar no nível do
+	// conjunto"). Pausa manual do Tráfego continua valendo; parar o conjunto
+	// inteiro continua sendo decisão do CEO.
+	NoAdCut bool   `json:"noAdCut,omitempty"`
+	Note    string `json:"note,omitempty"`
+	Status  string `json:"status"`
+	Token   string `json:"token,omitempty"`
+	Error   string `json:"error,omitempty"`
+	Meta    *Meta  `json:"meta,omitempty"`
+	Summary string `json:"summary,omitempty"`
 	// SpentCents é o gasto real no Meta, gravado ao terminar. Teste terminado
 	// conta no teto pelo que gastou, não pela verba aprovada.
 	SpentCents *int64 `json:"spentCents,omitempty"`
@@ -170,6 +189,9 @@ func Valid(t Test) bool {
 	if len(t.Creatives) < MinCreatives || len(t.Creatives) > MaxCreatives {
 		return false
 	}
+	if t.CutFloorCents != 0 && (t.CutFloorCents < MinCutFloorCents || t.CutFloorCents > MaxCutFloorCents) {
+		return false
+	}
 	if t.Objective == "vendas" && t.Link == "" {
 		return false
 	}
@@ -189,6 +211,14 @@ func validCreative(c Creative) bool {
 		return c.MediaID != ""
 	}
 	return kinds[c.Kind] && c.Path != "" && c.SHA256 != "" && c.Text != "" && (c.Kind != "video" || c.Thumb != "")
+}
+
+// CutFloor é o piso do corte automático do teste, em centavos.
+func CutFloor(t Test) int64 {
+	if t.CutFloorCents == 0 {
+		return DefaultCutFloorCents
+	}
+	return t.CutFloorCents
 }
 
 // inMeta diz se o criativo i já virou anúncio no Meta ou foi recusado por ele.
