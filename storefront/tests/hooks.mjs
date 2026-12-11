@@ -17,6 +17,10 @@ registerHooks({
     if (spec === "server-only") {
       return { url: "data:text/javascript,export {}", shortCircuit: true };
     }
+    if (spec.startsWith("@/") && spec.endsWith(".json")) {
+      const url = pathToFileURL(path.join(root, spec.slice(2))).href;
+      return { url, format: "json", importAttributes: { type: "json" }, shortCircuit: true };
+    }
     if (spec.startsWith("@/")) {
       for (const ext of [".ts", ".tsx"]) {
         const file = path.join(root, spec.slice(2) + ext);

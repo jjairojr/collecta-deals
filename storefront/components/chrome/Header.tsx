@@ -2,29 +2,22 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { User } from "lucide-react";
 import { useAccount } from "@/lib/account";
-import { trackSearch } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { pixelText } from "@/lib/format";
+import { SEARCH_PATH } from "@/lib/search-path";
+import { SEARCH_PLACEHOLDER, useSearchedTerm, useSiteSearch } from "@/lib/use-site-search";
 import Container from "@/components/ui/Container";
 
 export default function Header() {
   const { count } = useCart();
   const { status, user } = useAccount();
-  const router = useRouter();
+  const search = useSiteSearch();
+  const searched = useSearchedTerm();
   const [q, setQ] = useState("");
-
-  const search = (e: React.FormEvent) => {
-    e.preventDefault();
-    const term = q.trim();
-    if (term) {
-      trackSearch(term);
-    }
-    router.push(term ? `/singles?q=${encodeURIComponent(term)}` : "/singles");
-  };
+  useEffect(() => setQ(searched), [searched]);
 
   return (
     <header className="sticky top-0 z-40 border-b-[6px] border-outline bg-brand">
@@ -53,15 +46,20 @@ export default function Header() {
         </Link>
 
         <form
-          onSubmit={search}
+          action={SEARCH_PATH}
+          onSubmit={(e) => {
+            e.preventDefault();
+            search(q);
+          }}
           className="sticker order-last flex w-full min-w-0 items-stretch overflow-hidden rounded-[10px] bg-white sm:order-none sm:w-auto sm:max-w-[520px] sm:flex-1"
           style={{ ["--sh" as string]: "4px" }}
         >
           <input
+            name="q"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar carta, set ou número…"
-            aria-label="Buscar"
+            placeholder={SEARCH_PLACEHOLDER}
+            aria-label="Buscar no site"
             className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-base text-outline outline-none placeholder:text-faint sm:text-sm"
           />
           <button

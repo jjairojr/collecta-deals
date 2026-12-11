@@ -202,6 +202,8 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
 
 export interface FormatInfo {
   label: string;
+  /** Como o formato entra numa frase: "booster box, deck e case". Sem ela, ver FORMAT_WORDS. */
+  word?: string;
   match: RegExp;
   text: string;
 }
@@ -209,16 +211,19 @@ export interface FormatInfo {
 export const FORMAT_GUIDE: FormatInfo[] = [
   {
     label: "Booster Box",
+    word: "booster box",
     match: /caixa de booster|booster box|box display/i,
     text: "A caixa display fechada com os pacotes de booster da coleção. É o menor preço por pacote e a escolha de quem quer abrir em quantidade ou guardar lacrado.",
   },
   {
     label: "Elite Trainer Box (Coleção Treinador Avançado)",
+    word: "ETB",
     match: /\betb\b|elite trainer|treinador avan[cç]ado/i,
     text: "Caixa de colecionador com pacotes de booster, carta promocional, sleeves, cartas de energia, dados e marcadores. Boa para presentear e para quem está montando a primeira coleção.",
   },
   {
     label: "Blister",
+    word: "blister",
     match: /blister/i,
     text: "Pacotes de booster lacrados numa cartela, em geral com uma carta promocional. A entrada mais barata para abrir boosters ou dar de presente.",
   },
@@ -229,11 +234,13 @@ export const FORMAT_GUIDE: FormatInfo[] = [
   },
   {
     label: "Combo de pacotes",
+    word: "combo de pacotes",
     match: /combo de pacotes|booster bundle/i,
     text: "Vários pacotes de booster da mesma coleção vendidos juntos numa só embalagem, sem acessórios.",
   },
   {
     label: "Deck",
+    word: "deck",
     match: /\bdeck\b/i,
     text: "Baralho pronto para jogar, montado em torno de um líder ou tema. O jeito mais simples de aprender o jogo e já sentar na mesa.",
   },
@@ -284,6 +291,8 @@ export interface SealedShelf {
   game: string;
   slug: string;
   name: string;
+  /** Um e vários, para contar: "6 selados Pokémon em japonês". */
+  count: [string, string];
   short: string;
   title: string;
   test: (s: Sealed) => boolean;
@@ -316,6 +325,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     game: "pokemon",
     slug: "booster-box",
     name: "Booster Box Pokémon",
+    count: ["booster box Pokémon", "booster boxes Pokémon"],
     short: "Booster Box",
     title: "Booster Box Pokémon: caixas de booster lacradas e preços",
     test: named(/caixa de booster|booster box|box display/i),
@@ -336,6 +346,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     game: "pokemon",
     slug: "elite-trainer-box",
     name: "Elite Trainer Box (ETB) Pokémon",
+    count: ["Elite Trainer Box (ETB) Pokémon", "Elite Trainer Boxes (ETB) Pokémon"],
     short: "Elite Trainer Box",
     title: "ETB Pokémon: Elite Trainer Box e Coleção Treinador Avançado",
     test: named(/\betb\b|elite trainer|treinador avan[cç]ado/i),
@@ -356,6 +367,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     game: "pokemon",
     slug: "blister",
     name: "Blister Pokémon",
+    count: ["blister Pokémon", "blisters Pokémon"],
     short: "Blister",
     title: "Blister Pokémon: triplo, quádruplo e duplo com carta promocional",
     test: named(/blister/i),
@@ -372,6 +384,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     game: "pokemon",
     slug: "combo-de-pacotes",
     name: "Combo de Pacotes de Booster Pokémon",
+    count: ["combo de pacotes de booster Pokémon", "combos de pacotes de booster Pokémon"],
     short: "Combo de Pacotes",
     title: "Combo de Pacotes Pokémon: vários boosters numa só embalagem",
     test: named(/combo de pacotes|booster bundle/i),
@@ -388,6 +401,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     game: "pokemon",
     slug: "box-de-colecao",
     name: "Box de Coleção e Kits Pokémon",
+    count: ["box de coleção ou kit Pokémon", "boxes de coleção e kits Pokémon"],
     short: "Box de Coleção",
     title: "Box de Coleção Pokémon: boxes temáticos e kits colecionáveis",
     test: named(/box cole[cç][aã]o|kit colecion|cole[cç][aã]o com p[oô]ster/i),
@@ -404,6 +418,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     game: "pokemon",
     slug: "japones",
     name: "Selados Pokémon em japonês",
+    count: ["selado Pokémon em japonês", "selados Pokémon em japonês"],
     short: "Japonês",
     title: "Pokémon japonês selado: booster box e boxes do Pokémon Center",
     test: isJapanese,
@@ -420,6 +435,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     game: "pokemon",
     slug: "ingles",
     name: "Selados Pokémon em inglês",
+    count: ["selado Pokémon em inglês", "selados Pokémon em inglês"],
     short: "Inglês",
     title: "Pokémon em inglês selado: Elite Trainer Box e Pokémon Center",
     test: (s) => s.language === "Inglês",
@@ -440,6 +456,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     game: "pokemon",
     slug: "portugues",
     name: "Selados Pokémon em português",
+    count: ["selado Pokémon em português", "selados Pokémon em português"],
     short: "Português",
     title: "Pokémon em português selado: booster box, blister e box de coleção",
     // The "(PT-BR)" tag of the Liga is what fills s.language with "Português".
@@ -457,6 +474,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     game: "pokemon",
     slug: "chines",
     name: "Selados Pokémon em chinês",
+    count: ["selado Pokémon em chinês", "selados Pokémon em chinês"],
     short: "Chinês",
     title: "Pokémon chinês selado: GEM Pack e kits em chinês simplificado",
     test: isChinese,
@@ -477,6 +495,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     game: "pokemon",
     slug: "chines-disponiveis",
     name: "Selados Pokémon em chinês, disponíveis agora",
+    count: ["selado Pokémon em chinês", "selados Pokémon em chinês"],
     short: "Chinês",
     title: "Selados Pokémon em chinês, disponíveis agora",
     test: (s) => isChinese(s) && !s.shipsFrom,
@@ -498,6 +517,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     game: "onepiece",
     slug: "promos-japonesas",
     name: "Promos e itens japoneses de One Piece",
+    count: ["item japonês ou promo de One Piece", "promos e itens japoneses de One Piece"],
     short: "Promos japonesas",
     title: "One Piece Card Game: promos japonesas e itens Base Shop",
     test: named(/promo|base shop/i),
@@ -545,6 +565,24 @@ export function sealedShortcuts(sealed: Sealed[]): { label: string; href: string
 
 export function formatsIn(list: { name: string }[]): FormatInfo[] {
   return FORMAT_GUIDE.filter((f) => list.some((s) => f.match.test(s.name)));
+}
+
+// As palavras do guia e as que ele não separa: box de coleção e kit têm um texto
+// só, mas uma loja com kit e sem box não pode prometer box.
+const FORMAT_WORDS: { word: string; match: RegExp }[] = [
+  ...FORMAT_GUIDE.flatMap((f) => (f.word ? [{ word: f.word, match: f.match }] : [])),
+  { word: "box de coleção", match: /box cole[cç][aã]o/i },
+  { word: "kit colecionável", match: /kit colecion/i },
+  { word: "booster", match: /^booster\b(?! (box|bundle|display)\b)/i },
+  { word: "case", match: /\bcase\b/i },
+];
+
+/** Os formatos à venda, em palavras de frase: ["booster box", "deck"]. `rest` diz se sobrou produto sem palavra. */
+export function formatWords(list: { name: string }[]): { words: string[]; rest: boolean } {
+  return {
+    words: FORMAT_WORDS.filter((f) => list.some((s) => f.match.test(s.name))).map((f) => f.word),
+    rest: list.some((s) => !FORMAT_WORDS.some((f) => f.match.test(s.name))),
+  };
 }
 
 export function releaseLabel(date: string): string {

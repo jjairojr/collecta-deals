@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
 import Container from "@/components/ui/Container";
@@ -413,11 +413,18 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     return Math.max(items + shippingCents - off, 0);
   };
   const headingTimer = useRef(0);
-  const scrollToStep = useCallback(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  // Mostra o começo da etapa só depois que ela está na tela, e sem rolagem suave: no
+  // iPhone, a rolagem se perdia quando a etapa nova era mais curta, e sobrava o rodapé.
+  const [stepShown, setStepShown] = useState(0);
+  const scrollToStep = useCallback(() => setStepShown((n) => n + 1), []);
+  useLayoutEffect(() => {
+    if (stepShown === 0) {
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
     window.clearTimeout(headingTimer.current);
     headingTimer.current = window.setTimeout(() => stepHeading.current?.focus({ preventScroll: true }), 250);
-  }, []);
+  }, [stepShown]);
 
   // Diz o que falta e leva até lá. O cursor entra já no toque (o iPhone só abre o
   // teclado assim); a rolagem espera a tela redesenhar, às vezes em outra etapa.

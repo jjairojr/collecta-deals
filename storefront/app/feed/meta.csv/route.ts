@@ -37,7 +37,8 @@ function row(it: FeedItem): string {
     it.price,
     it.link,
     it.imageLink,
-    it.brand,
+    // Meta asks for a brand (or GTIN/MPN) on every row, so an unknown maker still goes out as the store.
+    it.brand ?? "Collecta",
     String(it.quantity),
     it.googleCategory,
     it.productType,

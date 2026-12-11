@@ -265,14 +265,23 @@ function withKitOffers(
 
 // Accessory makers, matched at the start of the product name. Unknown maker: no
 // brand at all, rather than naming the store as the brand of a third-party product.
-const ACCESSORY_BRANDS = ["Central", "The One", "Ultra Pro", "Dragon Shield", "KMC", "Gamegenic", "Ultimate Guard", "BCW", "Katana"];
+const ACCESSORY_BRANDS = ["Central", "The One", "Ultra Pro", "Dragon Shield", "KMC", "Gamegenic", "Ultimate Guard", "BCW", "Katana", "GEM"];
 
-export function accessoryBrand(name: string): string | undefined {
-  const n = name.trim().toLowerCase();
-  return ACCESSORY_BRANDS.find((b) => n.startsWith(b.toLowerCase() + " ") || n === b.toLowerCase());
+// The product name says only "GEM"; the maker's own site uses the full name.
+const FULL_BRAND: Record<string, string> = { GEM: "GEM Acessórios" };
+
+/** Accessories only: "GEM Pack" and "Gem Badge" are sealed Pokémon products, not from this maker. */
+export function accessoryBrand(item: { kind: string; name: string }): string | undefined {
+  if (item.kind !== "accessory") {
+    return undefined;
+  }
+  const n = item.name.trim().toLowerCase();
+  const brand = ACCESSORY_BRANDS.find((b) => n.startsWith(b.toLowerCase() + " ") || n === b.toLowerCase());
+  return brand && (FULL_BRAND[brand] ?? brand);
 }
 
 export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0) {
+  const brand = accessoryBrand(item);
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -281,7 +290,7 @@ export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0) 
     gtin: item.gtin,
     description: `${item.name} — acessório para TCG, produto novo, serve para qualquer jogo.`,
     image: item.imageURL ? absoluteURL(item.imageURL) : undefined,
-    brand: accessoryBrand(item.name) ? { "@type": "Brand", name: accessoryBrand(item.name) } : undefined,
+    brand: brand ? { "@type": "Brand", name: brand } : undefined,
     category: "Trading Card Game",
     offers: offerJsonLd(
       `/acessorio/${item.slug}`,
