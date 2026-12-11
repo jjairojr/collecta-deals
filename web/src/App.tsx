@@ -11,35 +11,41 @@ import {
   type Status,
 } from "./api";
 import { brandFor, iconOf, isView, ligaLabels, scopeOf, type View } from "./brand";
-import DealsPage from "./components/DealsPage";
-import TrackingPage from "./components/TrackingPage";
-import LigaSalesPage from "./components/LigaSalesPage";
-import PedidosPage, { TokenCard } from "./components/PedidosPage";
-import PurchasesPage from "./components/PurchasesPage";
-import ImportsPage from "./components/ImportsPage";
-import JpImportPage from "./components/JpImportPage";
-import FinanceiroPage from "./components/FinanceiroPage";
-import StockPage from "./components/StockPage";
-import ExpensesPage from "./components/ExpensesPage";
-import BuyoutPage from "./components/BuyoutPage";
-import BrowsePage from "./components/BrowsePage";
-import QuotePage from "./components/QuotePage";
-import GuiaLigaPage from "./components/GuiaLigaPage";
-import LigaExportPage from "./components/LigaExportPage";
-import SyncQueuePage, { useSyncPending } from "./components/SyncQueuePage";
-import PromosPage from "./components/PromosPage";
-import VitrinePage from "./components/VitrinePage";
-import ArenaPage from "./components/ArenaPage";
-import ConversasPage from "./components/ConversasPage";
 import SelectionTray from "./components/SelectionTray";
 import AppSidebar from "./components/AppSidebar";
 import TopBar from "./components/TopBar";
 import NoStockAlert from "./components/NoStockAlert";
 import PageHeader from "./components/PageHeader";
+import ScreenBoundary from "./components/ScreenBoundary";
+import TokenCard from "./components/TokenCard";
 import { SelectionProvider } from "./selection";
+import { lazyScreen } from "./lazyScreen";
 import { useOrderAlerts } from "./orderAlerts";
+import { useSyncPending } from "./useSyncPending";
 import { SidebarInset, SidebarProvider } from "./components/ui/sidebar";
 import { Button } from "./components/ui/button";
+
+// Cada tela vem do servidor só quando abre.
+const DealsPage = lazyScreen(() => import("./components/DealsPage"));
+const TrackingPage = lazyScreen(() => import("./components/TrackingPage"));
+const LigaSalesPage = lazyScreen(() => import("./components/LigaSalesPage"));
+const PurchasesPage = lazyScreen(() => import("./components/PurchasesPage"));
+const ImportsPage = lazyScreen(() => import("./components/ImportsPage"));
+const JpImportPage = lazyScreen(() => import("./components/JpImportPage"));
+const FinanceiroPage = lazyScreen(() => import("./components/FinanceiroPage"));
+const StockPage = lazyScreen(() => import("./components/StockPage"));
+const ExpensesPage = lazyScreen(() => import("./components/ExpensesPage"));
+const BuyoutPage = lazyScreen(() => import("./components/BuyoutPage"));
+const BrowsePage = lazyScreen(() => import("./components/BrowsePage"));
+const QuotePage = lazyScreen(() => import("./components/QuotePage"));
+const GuiaLigaPage = lazyScreen(() => import("./components/GuiaLigaPage"));
+const LigaExportPage = lazyScreen(() => import("./components/LigaExportPage"));
+const PromosPage = lazyScreen(() => import("./components/PromosPage"));
+const VitrinePage = lazyScreen(() => import("./components/VitrinePage"));
+const ArenaPage = lazyScreen(() => import("./components/ArenaPage"));
+const ConversasPage = lazyScreen(() => import("./components/ConversasPage"));
+const PedidosPage = lazyScreen(() => import("./components/PedidosPage"));
+const SyncQueuePage = lazyScreen(() => import("./components/SyncQueuePage"));
 
 const pageMeta: Record<View, { title: string; description: string }> = {
   deals: {
@@ -137,6 +143,7 @@ export default function App() {
   const [view, setView] = useView();
   const [game, setGameState] = useState<string>(getGame());
   const [games, setGames] = useState<GameInfo[]>([]);
+  const [gamesFailed, setGamesFailed] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const needsToken = useUnauthorized();
 
@@ -154,11 +161,18 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [refreshStatus, game]);
 
-  useEffect(() => {
-    getGames()
-      .then((data) => setGames(data.games))
-      .catch(() => setGames([]));
+  const loadGames = useCallback(async () => {
+    try {
+      setGames((await getGames()).games);
+      setGamesFailed(false);
+    } catch {
+      setGamesFailed(true);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadGames();
+  }, [loadGames]);
 
   const activeGame = games.find((g) => g.id === game);
   const dealsEnabled = activeGame ? activeGame.hasDeals : game !== "pokemon";
@@ -211,6 +225,7 @@ export default function App() {
         <AppSidebar
           game={game}
           games={games}
+          onRetryGames={gamesFailed ? loadGames : undefined}
           view={activeView}
           onChangeView={setView}
           onChangeGame={changeGame}
@@ -236,93 +251,95 @@ export default function App() {
 
               <PageHeader title={meta.title} description={meta.description} icon={ViewIcon} badge={scopeBadge} />
 
-              {needsToken ? (
-                <div className="mt-6">
-                  <TokenCard onSaved={() => window.location.reload()} />
-                </div>
-              ) : activeView === "buyout" ? (
-                <div className="mt-6">
-                  <BuyoutPage />
-                </div>
-              ) : activeView === "browse" ? (
-                <div className="mt-6">
-                  <BrowsePage />
-                </div>
-              ) : activeView === "tracking" ? (
-                <div className="mt-6">
-                  <TrackingPage key="singles" mode="singles" />
-                </div>
-              ) : activeView === "sealed" ? (
-                <div className="mt-6">
-                  <TrackingPage key="sealed" mode="sealed" />
-                </div>
-              ) : activeView === "vendas" ? (
-                <div className="mt-6">
-                  <LigaSalesPage />
-                </div>
-              ) : activeView === "pedidos" ? (
-                <div className="mt-6">
-                  <PedidosPage since={orderAlerts.since} onChanged={orderAlerts.refresh} />
-                </div>
-              ) : activeView === "conversas" ? (
-                <div className="mt-6">
-                  <ConversasPage onOpenOrder={() => setView("pedidos")} />
-                </div>
-              ) : activeView === "compras" ? (
-                <div className="mt-6">
-                  <PurchasesPage />
-                </div>
-              ) : activeView === "importar" ? (
-                <div className="mt-6">
-                  <ImportsPage />
-                </div>
-              ) : activeView === "importarjp" ? (
-                <div className="mt-6">
-                  <JpImportPage />
-                </div>
-              ) : activeView === "financeiro" ? (
-                <div className="mt-6">
-                  <FinanceiroPage />
-                </div>
-              ) : activeView === "despesas" ? (
-                <div className="mt-6">
-                  <ExpensesPage />
-                </div>
-              ) : activeView === "estoque" ? (
-                <div className="mt-6">
-                  <StockPage />
-                </div>
-              ) : activeView === "orcamento" ? (
-                <div className="mt-6">
-                  <QuotePage />
-                </div>
-              ) : activeView === "ligaexport" ? (
-                <div className="mt-6">
-                  <LigaExportPage />
-                </div>
-              ) : activeView === "cupons" ? (
-                <div className="mt-6">
-                  <PromosPage />
-                </div>
-              ) : activeView === "vitrine" ? (
-                <div className="mt-6">
-                  <VitrinePage />
-                </div>
-              ) : activeView === "arena" ? (
-                <div className="mt-6">
-                  <ArenaPage />
-                </div>
-              ) : activeView === "sincronizar" ? (
-                <div className="mt-6">
-                  <SyncQueuePage />
-                </div>
-              ) : activeView === "guialiga" ? (
-                <div className="mt-6">
-                  <GuiaLigaPage />
-                </div>
-              ) : (
-                <DealsPage game={game} status={status} hasMyP={activeGame?.hasMyP ?? false} />
-              )}
+              <ScreenBoundary>
+                {needsToken ? (
+                  <div className="mt-6">
+                    <TokenCard onSaved={() => window.location.reload()} />
+                  </div>
+                ) : activeView === "buyout" ? (
+                  <div className="mt-6">
+                    <BuyoutPage />
+                  </div>
+                ) : activeView === "browse" ? (
+                  <div className="mt-6">
+                    <BrowsePage />
+                  </div>
+                ) : activeView === "tracking" ? (
+                  <div className="mt-6">
+                    <TrackingPage key="singles" mode="singles" />
+                  </div>
+                ) : activeView === "sealed" ? (
+                  <div className="mt-6">
+                    <TrackingPage key="sealed" mode="sealed" />
+                  </div>
+                ) : activeView === "vendas" ? (
+                  <div className="mt-6">
+                    <LigaSalesPage />
+                  </div>
+                ) : activeView === "pedidos" ? (
+                  <div className="mt-6">
+                    <PedidosPage since={orderAlerts.since} onChanged={orderAlerts.refresh} />
+                  </div>
+                ) : activeView === "conversas" ? (
+                  <div className="mt-6">
+                    <ConversasPage onOpenOrder={() => setView("pedidos")} />
+                  </div>
+                ) : activeView === "compras" ? (
+                  <div className="mt-6">
+                    <PurchasesPage />
+                  </div>
+                ) : activeView === "importar" ? (
+                  <div className="mt-6">
+                    <ImportsPage />
+                  </div>
+                ) : activeView === "importarjp" ? (
+                  <div className="mt-6">
+                    <JpImportPage />
+                  </div>
+                ) : activeView === "financeiro" ? (
+                  <div className="mt-6">
+                    <FinanceiroPage />
+                  </div>
+                ) : activeView === "despesas" ? (
+                  <div className="mt-6">
+                    <ExpensesPage />
+                  </div>
+                ) : activeView === "estoque" ? (
+                  <div className="mt-6">
+                    <StockPage />
+                  </div>
+                ) : activeView === "orcamento" ? (
+                  <div className="mt-6">
+                    <QuotePage />
+                  </div>
+                ) : activeView === "ligaexport" ? (
+                  <div className="mt-6">
+                    <LigaExportPage />
+                  </div>
+                ) : activeView === "cupons" ? (
+                  <div className="mt-6">
+                    <PromosPage />
+                  </div>
+                ) : activeView === "vitrine" ? (
+                  <div className="mt-6">
+                    <VitrinePage />
+                  </div>
+                ) : activeView === "arena" ? (
+                  <div className="mt-6">
+                    <ArenaPage />
+                  </div>
+                ) : activeView === "sincronizar" ? (
+                  <div className="mt-6">
+                    <SyncQueuePage />
+                  </div>
+                ) : activeView === "guialiga" ? (
+                  <div className="mt-6">
+                    <GuiaLigaPage />
+                  </div>
+                ) : (
+                  <DealsPage game={game} status={status} hasMyP={activeGame?.hasMyP ?? false} />
+                )}
+              </ScreenBoundary>
             </main>
             <Footer game={game} hasDeals={dealsEnabled} />
           </div>

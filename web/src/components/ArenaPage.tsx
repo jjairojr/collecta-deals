@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Baby,
   Ban,
@@ -62,7 +62,9 @@ import {
 } from "../api";
 import { brl2, fullStamp } from "../format";
 import { readMoney } from "../money";
+import { StaleContext, useListReader, useStale } from "../staleList";
 import EmptyState from "./EmptyState";
+import StaleNotice, { StaleRow } from "./StaleNotice";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -236,29 +238,31 @@ function useDebounced(value: string, ms: number): string {
   return debounced;
 }
 
+// arenaReader lê do servidor do app Collecta com a mensagem de erro da Arena.
+export function arenaReader<T>(fetcher: () => Promise<T>, fallback: string): () => Promise<T> {
+  return async () => {
+    try {
+      return await fetcher();
+    } catch (err: unknown) {
+      throw new Error(errorText(err, fallback));
+    }
+  };
+}
+
+// useLoad lê uma lista da Arena e relê quando o filtro muda. Depois de gravar, saved(at)
+// relê; se a releitura falhar, stale marca a lista como velha no item gravado e os botões
+// que gravam ficam desligados até atualizar. Sem isso a linha mostrava o estado antigo e
+// dava para aprovar, estornar ou decidir de novo.
 function useLoad<T>(fetcher: () => Promise<T>, fallback: string) {
   const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const seq = useRef(0);
-  const load = useCallback(async () => {
-    seq.current += 1;
-    const id = seq.current;
-    try {
-      const next = await fetcher();
-      if (id === seq.current) {
-        setData(next);
-        setError(null);
-      }
-    } catch (err: unknown) {
-      if (id === seq.current) {
-        setError(errorText(err, fallback));
-      }
-    }
-  }, [fetcher, fallback]);
+  const latest = useRef(fetcher);
+  latest.current = fetcher;
+  const [read] = useState(() => arenaReader(() => latest.current(), fallback));
+  const { error, stale, load, saved } = useListReader(read, setData, fallback);
   useEffect(() => {
     load();
-  }, [load]);
-  return { data, error, load };
+  }, [fetcher, load]);
+  return { data, error, stale, load, saved };
 }
 
 function useRunner() {
@@ -411,12 +415,12 @@ function OverviewSection({ overview, failed }: { overview: ArenaOverview | null;
 }
 
 function PendingSection({ onChanged }: { onChanged: () => void }) {
-  const { data: pending, error: loadError, load } = useLoad(listArenaPending, "falha ao carregar os pedidos");
+  const { data: pending, error: loadError, stale, saved } = useLoad(listArenaPending, "falha ao carregar os pedidos");
   const { busy, error, run } = useRunner();
 
   const act = async (id: string, work: () => Promise<unknown>) => {
     if (await run(id, work)) {
-      await load();
+      await saved(id);
       onChanged();
     }
   };
@@ -432,6 +436,7 @@ function PendingSection({ onChanged }: { onChanged: () => void }) {
   }
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-4">
       {(error || loadError) && <ErrorBox>{error ?? loadError}</ErrorBox>}
       {pending.length === 0 ? (
@@ -464,10 +469,11 @@ function PendingSection({ onChanged }: { onChanged: () => void }) {
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 
-function PendingRow({
+export function PendingRow({
   player,
   busy,
   onApprove,
@@ -480,6 +486,7 @@ function PendingRow({
 }) {
   const [minor, setMinor] = useState(player.arenaMinor);
   return (
+    <>
     <TableRow>
       <TableCell>
         <PlayerName player={player} />
@@ -506,6 +513,8 @@ function PendingRow({
         </div>
       </TableCell>
     </TableRow>
+    <StaleRow at={player.id} colSpan={6} />
+    </>
   );
 }
 
@@ -513,24 +522,28 @@ function MembersSection({ onChanged }: { onChanged: () => void }) {
   const [q, setQ] = useState("");
   const query = useDebounced(q, SEARCH_DELAY_MS);
   const fetcher = useCallback(() => listArenaMembers(query), [query]);
-  const { data: members, error: loadError, load } = useLoad(fetcher, "falha ao carregar os membros");
+  const { data: members, error: loadError, stale, saved } = useLoad(fetcher, "falha ao carregar os membros");
   const { busy, error, run } = useRunner();
   const [open, setOpen] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
 
-  const changed = useCallback(async () => {
-    await load();
-    onChanged();
-  }, [load, onChanged]);
+  const changed = useCallback(
+    async (id: string) => {
+      await saved(id);
+      onChanged();
+    },
+    [saved, onChanged],
+  );
 
   const act = async (id: string, work: () => Promise<unknown>) => {
     if (await run(id, work)) {
       setRemoving(null);
-      await changed();
+      await changed(id);
     }
   };
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Buscar jogador">
@@ -569,7 +582,7 @@ function MembersSection({ onChanged }: { onChanged: () => void }) {
                   onAskRemove={() => setRemoving((k) => (k === m.id ? null : m.id))}
                   onRemove={(reason) => act(m.id, () => removeArenaMember(m.id, reason))}
                   onCancelRemove={() => setRemoving(null)}
-                  onChanged={changed}
+                  onChanged={() => changed(m.id)}
                 />
               ))}
             </TableBody>
@@ -577,10 +590,11 @@ function MembersSection({ onChanged }: { onChanged: () => void }) {
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 
-function MemberRow({
+export function MemberRow({
   member,
   busy,
   open,
@@ -604,6 +618,7 @@ function MemberRow({
   onChanged: () => Promise<void>;
 }) {
   const removed = member.arenaStatus === "REMOVED";
+  const stale = useStale();
   return (
     <>
       <TableRow className={removed ? "opacity-60" : undefined}>
@@ -620,13 +635,13 @@ function MemberRow({
         <TableCell className="whitespace-nowrap text-[11px] text-slate-400">{dateLabel(member.arenaApprovedAt)}</TableCell>
         <TableCell>
           <label className="flex items-center gap-2 whitespace-nowrap text-xs text-slate-300">
-            <Checkbox checked={member.arenaMinor} disabled={busy} onChange={(e) => onMinor(e.target.checked)} />
+            <Checkbox checked={member.arenaMinor} disabled={busy || stale} onChange={(e) => onMinor(e.target.checked)} />
             menor de idade
           </label>
         </TableCell>
         <TableCell className="text-right">
           <div className="flex items-center justify-end gap-1">
-            <Button variant="outline" size="sm" onClick={onToggle}>
+            <Button variant="outline" size="sm" onClick={onToggle} whileStale>
               {open ? <ChevronDown /> : <ChevronRight />} Extrato
             </Button>
             {!removed && (
@@ -637,6 +652,7 @@ function MemberRow({
           </div>
         </TableCell>
       </TableRow>
+      <StaleRow at={member.id} colSpan={7} />
       {removing && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
@@ -661,36 +677,48 @@ function MemberRow({
 function StatementPanel({ member, onChanged }: { member: ArenaMember; onChanged: () => Promise<void> }) {
   const [entries, setEntries] = useState<ArenaEntry[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [more, setMore] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const [reversing, setReversing] = useState<string | null>(null);
   const { busy, error, run } = useRunner();
+  // Membros com lista velha também desligam o estorno aqui dentro.
+  const outer = useContext(StaleContext);
 
-  const loadPage = useCallback(
-    async (after: string | null) => {
-      setLoading(true);
-      try {
-        const page = await getArenaStatement(member.id, after ?? undefined);
-        setEntries((prev) => (after ? [...prev, ...page.entries] : page.entries));
-        setCursor(page.nextCursor);
-        setLoadError(null);
-      } catch (err: unknown) {
-        setLoadError(errorText(err, "falha ao carregar o extrato"));
-      } finally {
-        setLoading(false);
-      }
+  const [read] = useState(() => arenaReader(() => getArenaStatement(member.id), "falha ao carregar o extrato"));
+  const {
+    error: loadError,
+    loading,
+    stale,
+    load,
+    saved,
+  } = useListReader(
+    read,
+    (page) => {
+      setEntries(page.entries);
+      setCursor(page.nextCursor);
     },
-    [member.id],
+    "falha ao carregar o extrato",
   );
 
   useEffect(() => {
-    loadPage(null);
-  }, [loadPage]);
+    load();
+  }, [load]);
+
+  const loadMore = async (after: string) => {
+    setMore({ busy: true, error: null });
+    try {
+      const page = await getArenaStatement(member.id, after);
+      setEntries((prev) => [...prev, ...page.entries]);
+      setCursor(page.nextCursor);
+      setMore({ busy: false, error: null });
+    } catch (err: unknown) {
+      setMore({ busy: false, error: errorText(err, "falha ao carregar o extrato") });
+    }
+  };
 
   const reverse = async (entry: ArenaEntry, reason: string) => {
     if (await run(entry.id, () => reverseArenaEntry(entry.id, reason))) {
       setReversing(null);
-      await loadPage(null);
+      await saved(entry.id);
       await onChanged();
     }
   };
@@ -698,6 +726,7 @@ function StatementPanel({ member, onChanged }: { member: ArenaMember; onChanged:
   const reversed = new Set(entries.flatMap((e) => (e.reversedEntryId ? [e.reversedEntryId] : [])));
 
   return (
+    <StaleContext.Provider value={stale ?? outer}>
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-pixel text-[8px] uppercase text-brand-label">Extrato de {playerLabel(member)}</h3>
@@ -705,7 +734,7 @@ function StatementPanel({ member, onChanged }: { member: ArenaMember; onChanged:
           Saldo atual <span className="font-semibold tabular-nums text-slate-100">{collectas(member.pointsBalance)}</span>
         </span>
       </div>
-      {(error || loadError) && <ErrorBox>{error ?? loadError}</ErrorBox>}
+      {(error || loadError || more.error) && <ErrorBox>{error ?? loadError ?? more.error}</ErrorBox>}
       {entries.length === 0 ? (
         <p className="text-sm text-slate-500">{loading ? "Carregando extrato…" : "Nenhum lançamento ainda."}</p>
       ) : (
@@ -744,15 +773,16 @@ function StatementPanel({ member, onChanged }: { member: ArenaMember; onChanged:
         </div>
       )}
       {cursor && (
-        <Button variant="outline" size="sm" disabled={loading} onClick={() => loadPage(cursor)}>
-          {loading ? "Carregando…" : "Carregar mais"}
+        <Button variant="outline" size="sm" disabled={more.busy} onClick={() => loadMore(cursor)}>
+          {more.busy ? "Carregando…" : "Carregar mais"}
         </Button>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 
-function StatementRow({
+export function StatementRow({
   entry,
   reversed,
   canReverse,
@@ -802,6 +832,7 @@ function StatementRow({
           )}
         </TableCell>
       </TableRow>
+      <StaleRow at={entry.id} colSpan={7} />
       {reversing && (
         <TableRow className="hover:bg-transparent">
           <TableCell colSpan={7} className="p-3">
@@ -820,23 +851,24 @@ function StatementRow({
 }
 
 function EventsSection({ onChanged }: { onChanged: () => void }) {
-  const { data: events, error: loadError, load } = useLoad(listArenaEvents, "falha ao carregar os torneios");
+  const { data: events, error: loadError, stale, saved } = useLoad(listArenaEvents, "falha ao carregar os torneios");
   const { busy, error, run } = useRunner();
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
-  const changed = async () => {
-    await load();
+  const changed = async (at: string) => {
+    await saved(at);
     onChanged();
   };
 
   const toggleCheckin = async (id: string, next: boolean) => {
     if (await run(id, () => setArenaCheckin(id, next))) {
-      await changed();
+      await changed(id);
     }
   };
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         {(error || loadError) && <p className="text-[11px] text-rose-300">{error ?? loadError}</p>}
@@ -855,10 +887,11 @@ function EventsSection({ onChanged }: { onChanged: () => void }) {
           onCancel={() => setCreating(false)}
           onCreated={async () => {
             setCreating(false);
-            await changed();
+            await changed("novo-torneio");
           }}
         />
       )}
+      <StaleNotice at="novo-torneio" />
 
       {!events ? (
         !loadError && <EmptyState>Carregando torneios…</EmptyState>
@@ -888,7 +921,7 @@ function EventsSection({ onChanged }: { onChanged: () => void }) {
                   busy={busy === ev.id}
                   onToggle={() => setOpen((k) => (k === ev.id ? null : ev.id))}
                   onCheckin={() => toggleCheckin(ev.id, !ev.checkinOpen)}
-                  onChanged={changed}
+                  onChanged={() => changed(ev.id)}
                 />
               ))}
             </TableBody>
@@ -896,10 +929,11 @@ function EventsSection({ onChanged }: { onChanged: () => void }) {
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 
-function EventRow({
+export function EventRow({
   event,
   open,
   busy,
@@ -935,6 +969,7 @@ function EventRow({
           {open ? <ChevronDown className="h-4 w-4 text-slate-500" /> : <ChevronRight className="h-4 w-4 text-slate-500" />}
         </TableCell>
       </TableRow>
+      <StaleRow at={event.id} colSpan={8} />
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
@@ -955,10 +990,11 @@ function podiumLine(podium: ArenaPodiumEntry[]): string {
 }
 
 function OpenToggle({ open, disabled, onToggle }: { open: boolean; disabled: boolean; onToggle: () => void }) {
+  const stale = useStale();
   return (
     <button
       type="button"
-      disabled={disabled}
+      disabled={disabled || stale}
       onClick={(e) => {
         e.stopPropagation();
         onToggle();
@@ -1049,7 +1085,7 @@ function CheckinCodeBox({ name, code, open }: { name: string; code: string; open
             : "Check-in fechado: o código não funciona até você abrir o check-in."}
         </div>
       </div>
-      <Button variant="primary" size="sm" onClick={() => setBig(true)}>
+      <Button variant="primary" size="sm" onClick={() => setBig(true)} whileStale>
         <Maximize2 /> Mostrar em tela cheia
       </Button>
       {big && (
@@ -1071,14 +1107,17 @@ function CheckinCodeBox({ name, code, open }: { name: string; code: string; open
 
 function EventDetailPanel({ eventId, onChanged }: { eventId: string; onChanged: () => Promise<void> }) {
   const fetcher = useCallback(() => getArenaEvent(eventId), [eventId]);
-  const { data: event, error, load } = useLoad(fetcher, "falha ao carregar o torneio");
+  const { data: event, error, stale, saved } = useLoad(fetcher, "falha ao carregar o torneio");
   const [notice, setNotice] = useState<string | null>(null);
+  // Torneios com lista velha também desligam o pódio aqui dentro.
+  const outer = useContext(StaleContext);
 
   if (!event) {
     return error ? <ErrorBox>{error}</ErrorBox> : <p className="text-sm text-slate-500">Carregando check-ins…</p>;
   }
   const paid = event.checkins.filter((c) => c.paidWithPoints).length;
   return (
+    <StaleContext.Provider value={stale ?? outer}>
     <div className="space-y-3">
       {event.endedAt ? (
         <div className="rounded-[12px] border-2 border-outline bg-panel px-4 py-3 text-sm text-slate-300">
@@ -1094,10 +1133,11 @@ function EventDetailPanel({ eventId, onChanged }: { eventId: string; onChanged: 
         onEdit={() => setNotice(null)}
         onDone={async (message) => {
           setNotice(message);
-          await load();
+          await saved("podio");
           await onChanged();
         }}
       />
+      <StaleNotice at="podio" />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-pixel text-[8px] uppercase text-brand-label">Check-ins de {event.name}</h3>
         <span className="text-xs text-slate-400">
@@ -1133,6 +1173,7 @@ function EventDetailPanel({ eventId, onChanged }: { eventId: string; onChanged: 
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 
@@ -1227,7 +1268,7 @@ function EndEventBox({
           </Button>
         ) : confirming ? (
           <>
-            <Button variant="ghost" onClick={() => setConfirming(false)} disabled={busy !== null}>
+            <Button variant="ghost" onClick={() => setConfirming(false)} disabled={busy !== null} whileStale>
               <X /> Voltar
             </Button>
             <Button variant="primary" onClick={submit} disabled={busy !== null || repeated}>
@@ -1439,14 +1480,14 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
 function DuelsSection({ onChanged }: { onChanged: () => void }) {
   const [filter, setFilter] = useState<ArenaDuelFilter>("OPEN");
   const fetcher = useCallback(() => listArenaDuels(filter), [filter]);
-  const { data: duels, error: loadError, load } = useLoad(fetcher, "falha ao carregar os X1");
+  const { data: duels, error: loadError, stale, saved } = useLoad(fetcher, "falha ao carregar os X1");
   const { busy, error, run } = useRunner();
   const [action, setAction] = useState<{ id: string; kind: "resolve" | "annul" } | null>(null);
 
   const act = async (id: string, work: () => Promise<unknown>) => {
     if (await run(id, work)) {
       setAction(null);
-      await load();
+      await saved(id);
       onChanged();
     }
   };
@@ -1455,6 +1496,7 @@ function DuelsSection({ onChanged }: { onChanged: () => void }) {
     setAction((cur) => (cur && cur.id === id && cur.kind === kind ? null : { id, kind }));
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-4">
       <ToggleGroup
         value={filter}
@@ -1502,10 +1544,11 @@ function DuelsSection({ onChanged }: { onChanged: () => void }) {
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 
-function DuelRow({
+export function DuelRow({
   duel,
   busy,
   action,
@@ -1578,6 +1621,7 @@ function DuelRow({
           </div>
         </TableCell>
       </TableRow>
+      <StaleRow at={duel.id} colSpan={7} />
       {action && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
@@ -1662,7 +1706,7 @@ function ReasonForm({
       <Button variant="primary" size="sm" disabled={!ready} onClick={() => onSubmit(reason.trim())}>
         {busy ? "Salvando…" : confirm}
       </Button>
-      <Button variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
+      <Button variant="ghost" size="sm" disabled={busy} onClick={onCancel} whileStale>
         <X /> Cancelar
       </Button>
     </div>

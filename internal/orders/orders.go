@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"opdeals/internal/logx"
 )
@@ -132,6 +134,29 @@ type Address struct {
 	District   string `json:"district"`
 	City       string `json:"city"`
 	State      string `json:"state"`
+	// Recipient é quem recebe o pacote quando não é quem comprou (presente).
+	// Vazio: recebe quem comprou. Só para o painel e a página do pedido: não vai
+	// para Mercado Pago, Meta, GA4 nem log.
+	Recipient string `json:"recipient,omitempty"`
+}
+
+// MaxRecipientLen é o tamanho máximo, em letras, do nome de quem recebe.
+const MaxRecipientLen = 80
+
+// CleanRecipient tira caracteres de controle e junta os espaços, como no nome de
+// quem comprou. ok é falso quando passa de MaxRecipientLen letras.
+func CleanRecipient(s string) (out string, ok bool) {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, s)
+	out = strings.Join(strings.Fields(s), " ")
+	return out, utf8.RuneCountInString(out) <= MaxRecipientLen
 }
 
 type Shipping struct {

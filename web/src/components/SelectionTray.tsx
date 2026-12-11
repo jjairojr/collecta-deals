@@ -24,7 +24,7 @@ export default function SelectionTray() {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "export failed");
+      setError(err instanceof Error ? err.message : "Não deu para gerar a imagem. Tente de novo.");
     } finally {
       setBusy(false);
     }
@@ -36,7 +36,7 @@ export default function SelectionTray() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError("could not copy — clipboard blocked");
+      setError("Não deu para copiar. Libere a área de transferência no navegador.");
     }
   }, [items]);
 
