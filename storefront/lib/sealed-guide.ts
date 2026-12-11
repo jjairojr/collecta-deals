@@ -615,6 +615,11 @@ export const SEALED_SHELVES: SealedShelf[] = [
   },
 ];
 
+/** O idioma do produto, também quando a loja cadastrou sem a etiqueta e ele está no nome. */
+export function languageOf(s: Sealed): string | undefined {
+  return s.language ?? (isJapanese(s) ? "Japonês" : isChinese(s) ? "Chinês" : undefined);
+}
+
 export function shelfBySlug(game: string, slug: string): SealedShelf | undefined {
   return SEALED_SHELVES.find((s) => s.game === game && s.slug === slug);
 }
