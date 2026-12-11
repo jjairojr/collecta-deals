@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -460,6 +461,81 @@ func TestWebhookAmountMismatchFails(t *testing.T) {
 	if sold := f.soldTrades(t); len(sold) != 0 {
 		t.Fatalf("must not sell: %+v", sold)
 	}
+}
+
+// O painel avisa o pagamento com valor diferente lendo o que esta rota já entrega: a
+// situação continua "failed" e o valor aprovado fica na tentativa.
+func TestOrdersListShowsMispaidAmount(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.createOrder(t)
+	f.gw.payments[5] = mercadopago.Payment{ID: 5, Status: "approved", ExternalReference: o.ID, AmountBRL: 500}
+	f.webhook(t, "5", testWebhookSecret)
+	read := func() orders.Order {
+		rec := f.do(t, http.MethodGet, "/api/orders", nil, map[string]string{"X-Admin-Token": "admin"})
+		var all []orders.Order
+		if err := json.Unmarshal(rec.Body.Bytes(), &all); err != nil || len(all) != 1 {
+			t.Fatalf("list = %s (%v)", rec.Body, err)
+		}
+		return all[0]
+	}
+	got := read()
+	if got.Status != orders.StatusFailed || len(got.MP.Attempts) != 1 ||
+		got.MP.Attempts[0].Status != "approved" || got.MP.Attempts[0].AmountBRL != 500 {
+		t.Fatalf("order = %+v", got)
+	}
+
+	// Devolvido no Mercado Pago, a tentativa muda e o aviso sai. A situação do pedido não.
+	f.gw.payments[5] = mercadopago.Payment{ID: 5, Status: "refunded", ExternalReference: o.ID, AmountBRL: 500}
+	f.webhook(t, "5", testWebhookSecret)
+	got = read()
+	if got.Status != orders.StatusFailed || len(got.MP.Attempts) != 1 || got.MP.Attempts[0].Status != "refunded" {
+		t.Fatalf("refunded order = %+v", got)
+	}
+}
+
+// O painel avisa o segundo pagamento pela tentativa solta. Devolver só ele, ou escrever nas
+// notas que está resolvido, tira o aviso sem mexer na situação do pedido nem no estoque.
+func TestOrdersListShowsExtraPayment(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.createOrder(t)
+	admin := map[string]string{"X-Admin-Token": "admin"}
+	check := func(step, second string) orders.Order {
+		t.Helper()
+		rec := f.do(t, http.MethodGet, "/api/orders", nil, admin)
+		var all []orders.Order
+		if err := json.Unmarshal(rec.Body.Bytes(), &all); err != nil || len(all) != 1 {
+			t.Fatalf("%s: list = %s (%v)", step, rec.Body, err)
+		}
+		got := all[0]
+		if got.Status != orders.StatusPaid || got.MP.PaymentID != 1 || len(got.MP.Attempts) != 2 ||
+			got.MP.Attempts[0].Status != "approved" || got.MP.Attempts[1].Status != second || got.MP.Attempts[1].AmountBRL != 512 {
+			t.Fatalf("%s: order = %+v", step, got)
+		}
+		if sold := f.soldTrades(t); len(sold) != 2 {
+			t.Fatalf("%s: sold = %+v", step, sold)
+		}
+		return got
+	}
+	for _, id := range []int64{1, 2} {
+		f.gw.payments[id] = mercadopago.Payment{ID: id, Status: "approved", ExternalReference: o.ID, AmountBRL: 512}
+		f.webhook(t, strconv.FormatInt(id, 10), testWebhookSecret)
+	}
+	got := check("second payment", "approved")
+	if !strings.Contains(got.Notes, "pagamento duplicado 2") {
+		t.Fatalf("notes = %q", got.Notes)
+	}
+
+	body := map[string]string{"notes": got.Notes + "; pagamento 2 resolvido"}
+	if rec := f.do(t, http.MethodPatch, "/api/orders/"+o.ID, body, admin); rec.Code != http.StatusOK {
+		t.Fatalf("patch = %d %s", rec.Code, rec.Body)
+	}
+	if got := check("settled in notes", "approved"); got.Notes != body["notes"] {
+		t.Fatalf("notes = %q", got.Notes)
+	}
+
+	f.gw.payments[2] = mercadopago.Payment{ID: 2, Status: "refunded", ExternalReference: o.ID, AmountBRL: 512}
+	f.webhook(t, "2", testWebhookSecret)
+	check("refunded", "refunded")
 }
 
 func TestWebhookStockGoneOversold(t *testing.T) {

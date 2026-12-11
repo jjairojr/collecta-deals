@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -23,6 +24,23 @@ func validGame(g string) bool {
 		}
 	}
 	return false
+}
+
+type statusError struct {
+	code int
+	path string
+	msg  string
+}
+
+func (e *statusError) Error() string {
+	return fmt.Sprintf("dashboard respondeu %d em %s: %s", e.code, e.path, e.msg)
+}
+
+// refused diz se o dashboard recusou o pedido sem gravar nada. Queda de rede,
+// resposta cortada e erro 5xx podem chegar depois da gravação.
+func refused(err error) bool {
+	var status *statusError
+	return errors.As(err, &status) && status.code >= 400 && status.code < 500
 }
 
 func (a *app) call(ctx context.Context, method, path string, query url.Values, body, out any) error {
@@ -53,7 +71,7 @@ func (a *app) call(ctx context.Context, method, path string, query url.Values, b
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("dashboard respondeu %d em %s: %s", resp.StatusCode, path, strings.TrimSpace(string(msg)))
+		return &statusError{code: resp.StatusCode, path: path, msg: strings.TrimSpace(string(msg))}
 	}
 	if out == nil {
 		return nil

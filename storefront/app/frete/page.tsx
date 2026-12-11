@@ -5,7 +5,7 @@ import Section from "@/components/ui/DocSection";
 import SectionHead from "@/components/ui/SectionHead";
 import { loadCatalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
-import { freeShippingMinLabel, PAC_MAX_ITEMS_BRL } from "@/lib/free-shipping";
+import { freeShippingRange, PAC_MAX_LABEL } from "@/lib/free-shipping";
 import { HANDLING_LABEL, SHIPPING, STORE_ADDRESS_LINE } from "@/lib/store";
 
 export const metadata: Metadata = {
@@ -29,18 +29,18 @@ export default async function FretePage() {
           </p>
           {freeShippingMinBRL > 0 && (
             <p>
-              <strong>Frete grátis no PAC para todo o Brasil</strong> em compras a partir de{" "}
-              {freeShippingMinLabel(freeShippingMinBRL)} em produtos: no checkout, a opção PAC dos Correios sai de
-              graça. As outras opções de envio continuam pagas. O valor conta sempre o preço dos produtos no Pix,
+              <strong>Frete grátis no PAC para todo o Brasil</strong> em compras{" "}
+              {freeShippingRange(freeShippingMinBRL)} em produtos: no checkout, a opção PAC dos Correios sai de graça.
+              As outras opções de envio continuam pagas. O valor conta sempre o preço dos produtos no Pix,
               também quando você paga no cartão, sem o frete. Se o PAC não atender o seu CEP, ou se a compra passar de{" "}
-              {brl(PAC_MAX_ITEMS_BRL * 100)} em produtos (acima disso os Correios não oferecem o PAC), não há opção grátis.
+              {PAC_MAX_LABEL} em produtos (acima disso os Correios não oferecem o PAC), não há opção grátis.
             </p>
           )}
         </Section>
         <Section title="Prazo">
           <p>
             Postamos o pedido em até {HANDLING_LABEL} depois da confirmação do pagamento. O prazo de transporte depende
-            da opção escolhida e do CEP, e aparece no carrinho e no checkout antes de você pagar.
+            da opção escolhida e do CEP, e aparece no checkout antes de você pagar.
           </p>
           <p>Todo envio tem código de rastreio, que mandamos assim que o pedido é postado.</p>
         </Section>

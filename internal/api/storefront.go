@@ -349,6 +349,21 @@ func (s *Server) handleTradesListings(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	changes := make(map[string]trades.Trade, len(in.Items))
+	for _, it := range in.Items {
+		next := trades.Trade{AskBRL: it.AskBRL}
+		if it.CardBRL != nil {
+			next.CardBRL = *it.CardBRL
+		}
+		changes[it.ID] = next
+	}
+	if refused, err := s.refuseNegativeWrite(gs, changes); refused != nil {
+		http.Error(w, refused.Error(), http.StatusBadRequest)
+		return
+	} else if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	updates := make(map[string]trades.Listing, len(in.Items))
 	for _, it := range in.Items {
 		if it.ID == "" {
@@ -442,6 +457,17 @@ func (s *Server) handleTradesLiga(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	changes := make(map[string]trades.Trade, len(in.Items))
+	for _, it := range in.Items {
+		changes[it.ID] = trades.Trade{LigaQty: it.Qty, LigaPriceBRL: it.PriceBRL}
+	}
+	if refused, err := s.refuseNegativeWrite(gs, changes); refused != nil {
+		http.Error(w, refused.Error(), http.StatusBadRequest)
+		return
+	} else if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	updates := make(map[string]trades.LigaState, len(in.Items))

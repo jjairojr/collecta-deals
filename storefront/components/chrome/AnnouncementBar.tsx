@@ -1,6 +1,6 @@
 import Container from "@/components/ui/Container";
 import { pixelText } from "@/lib/format";
-import { freeShippingMinLabel } from "@/lib/free-shipping";
+import { freeShippingBarNote } from "@/lib/free-shipping";
 
 const NOTES = [
   "A LOJA DE CARTAS MAIS RÁPIDA DO BRASIL",
@@ -41,7 +41,7 @@ export default function AnnouncementBar({
 }) {
   const notes = [
     ...extra,
-    ...(freeShippingMinBRL > 0 ? [`FRETE GRATIS NO PAC A PARTIR DE ${freeShippingMinLabel(freeShippingMinBRL)} (VALOR NO PIX)`] : []),
+    ...(freeShippingMinBRL > 0 ? [freeShippingBarNote(freeShippingMinBRL)] : []),
     ...NOTES,
   ];
   return (

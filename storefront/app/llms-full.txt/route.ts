@@ -1,6 +1,6 @@
 import { loadCatalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
-import { freeShippingMinLabel } from "@/lib/free-shipping";
+import { freeShippingRange, PAC_MAX_LABEL } from "@/lib/free-shipping";
 import { GAME_NAMES, isGameId } from "@/lib/games";
 import { GUIDES } from "@/lib/guides";
 import { llmsLines } from "@/lib/llms";
@@ -26,10 +26,10 @@ export async function GET(): Promise<Response> {
     `O frete é calculado pelo CEP no checkout, com as opções de entrega disponíveis para o endereço e o preço de cada uma. O envio mais barato começa em cerca de ${brl(SHIPPING.minBRL * 100)}.`,
     ...(freeShippingMinBRL > 0
       ? [
-          `Frete grátis no PAC para todo o Brasil em compras a partir de ${freeShippingMinLabel(freeShippingMinBRL)} em produtos: no checkout, a opção PAC dos Correios sai de graça e as outras opções continuam pagas. O valor conta sempre o preço dos produtos no Pix, também quando o pagamento é no cartão, sem o frete. Se o PAC não atender o CEP, não há opção grátis.`,
+          `Frete grátis no PAC para todo o Brasil em compras ${freeShippingRange(freeShippingMinBRL)} em produtos: no checkout, a opção PAC dos Correios sai de graça e as outras opções continuam pagas. O valor conta sempre o preço dos produtos no Pix, também quando o pagamento é no cartão, sem o frete. Se o PAC não atender o CEP, ou se a compra passar de ${PAC_MAX_LABEL} em produtos (acima disso os Correios não oferecem o PAC), não há opção grátis.`,
         ]
       : []),
-    `A loja posta o pedido em até ${HANDLING_LABEL} depois da confirmação do pagamento. O prazo de transporte depende da opção e do CEP, e aparece no carrinho e no checkout antes do pagamento. Todo envio tem código de rastreio.`,
+    `A loja posta o pedido em até ${HANDLING_LABEL} depois da confirmação do pagamento. O prazo de transporte depende da opção e do CEP, e aparece no checkout antes do pagamento. Todo envio tem código de rastreio.`,
     "Cada carta vai em sleeve e toploader, dentro de embalagem rígida; produto selado segue com proteção extra para não amassar a caixa nem o lacre.",
     `Em Goiânia dá para retirar na loja, sem frete: ${STORE_ADDRESS_LINE}. Depois do pagamento, o dia é combinado pelo WhatsApp.`,
     `Mais: ${absoluteURL("/frete")}`,
