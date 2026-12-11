@@ -27,6 +27,8 @@ const regra = await import("../lib/free-shipping.ts");
 const { shippingDetails, sealedProductJsonLd } = await import("../lib/seo.ts");
 const { buildFeed } = await import("../lib/feed.ts");
 const google = await import("../app/feed/google.xml/route.ts");
+const robos = await import("../app/llms.txt/route.ts");
+const robosCompleto = await import("../app/llms-full.txt/route.ts");
 const meta = await import("../app/feed/meta.csv/route.ts");
 
 const GRATIS = ["acessorio-medio", "carta-no-limite", "carta-no-minimo", "selado-no-limite"];
@@ -72,4 +74,11 @@ test("feed do Google: só quem está entre o mínimo e o limite sai com PAC grá
 test("catálogo do Meta não fala de frete", async () => {
   const csv = await (await meta.GET()).text();
   assert.doesNotMatch(csv, /shipping|frete|PAC/i);
+});
+
+test("texto para robôs: diz de quanto a quanto o PAC é grátis", async () => {
+  assert.match(await (await robos.GET()).text(), /PAC grátis em compras de R\$ 600 a R\$ 4\.200 em produtos, pelo preço no Pix/);
+  const completo = await (await robosCompleto.GET()).text();
+  assert.match(completo, /Frete grátis no PAC para todo o Brasil em compras de R\$ 600 a R\$ 4\.200 em produtos/);
+  assert.match(completo, /se a compra passar de R\$ 4\.200 em produtos/);
 });
