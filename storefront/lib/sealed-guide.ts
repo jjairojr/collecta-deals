@@ -214,7 +214,7 @@ export const FORMAT_GUIDE: FormatInfo[] = [
   {
     label: "Box de coleção e kits",
     match: /box cole[cç][aã]o|kit colecion/i,
-    text: "Produtos especiais com boosters e cartas promocionais ou de exibição de um Pokémon ou tema específico. Procurados por colecionadores.",
+    text: "Produtos especiais de um Pokémon ou tema, procurados por colecionadores. Nem toda box traz pacotes de booster: o conteúdo muda de produto para produto e está na página de cada um.",
   },
   {
     label: "Combo de pacotes",
@@ -379,7 +379,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     title: "Box de Coleção Pokémon: boxes temáticos e kits colecionáveis",
     test: named(/box cole[cç][aã]o|kit colecion|cole[cç][aã]o com p[oô]ster/i),
     summary:
-      "Boxes de coleção e kits são produtos especiais dedicados a um Pokémon ou a um tema, com pacotes de booster e cartas promocionais ou de exibição. São procurados por colecionadores e para presente.",
+      "Boxes de coleção e kits são produtos especiais dedicados a um Pokémon ou a um tema, procurados por colecionadores e para presente. Nem toda box traz pacotes de booster: o conteúdo muda de produto para produto e está na página de cada um.",
     faq: [
       {
         q: "O que vem num box de coleção de Pokémon?",

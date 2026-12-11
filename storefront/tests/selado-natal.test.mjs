@@ -51,7 +51,7 @@ test("atalho de página que não abre some sozinho", () => {
   assert.deepEqual(sealedShortcuts([]), []);
 });
 
-const { collectionOf, contentsOf } = await import("../lib/sealed-guide.ts");
+const { collectionOf, contentsOf, FORMAT_GUIDE, shelfBySlug } = await import("../lib/sealed-guide.ts");
 const { productFaq } = await import("../lib/sealed-faq.ts");
 const { sealedProductJsonLd } = await import("../lib/seo.ts");
 
@@ -75,4 +75,11 @@ for (const cidade of ["Hiroshima", "Tohoku"]) {
 
 test("a box Fukuoka, que ninguém conferiu, continua sem texto", () => {
   assert.equal(contentsOf(box("Fukuoka")), undefined);
+});
+
+test("o guia e a página de Box de Coleção não prometem booster em toda box", () => {
+  const guia = FORMAT_GUIDE.find((f) => f.label === "Box de coleção e kits").text;
+  for (const texto of [guia, shelfBySlug("pokemon", "box-de-colecao").summary]) {
+    assert.match(texto, /Nem toda box traz pacotes de booster/);
+  }
 });
