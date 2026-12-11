@@ -45,7 +45,7 @@ export default function AccountView({ user, referral }: { user: SessionUser; ref
       </div>
 
       <div className="mt-7 grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-start">
-        <section className="sticker sticker-5 rounded-[16px] border-brand bg-outline p-5 sm:p-7 [--sh:8px]">
+        <section className="sticker sticker-5 rounded-[16px] bg-outline p-5 sm:p-7 [--sh:8px]">
           <div className="font-pixel text-[11px] text-brand-soft">INDIQUE E GANHE</div>
           {referral ? (
             <>

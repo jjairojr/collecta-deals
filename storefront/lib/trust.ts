@@ -36,11 +36,6 @@ export const TRUST_VIDEOS: TrustVideo[] = [
   reel("DczAeW2TaUH", "Exclusivos de One Piece no estoque"),
 ];
 
-export const TRUST_STORE_PHOTO = {
-  src: "/confianca/loja-fachada.jpg",
-  alt: "Fachada da Collecta TCG na Galeria Badra, em Goiânia",
-};
-
 export const TRUST_FACTS = {
   store: `Loja física em ${STORE.city}: ${STORE.street}, ${STORE.building}, ${STORE.district}. Horário: ${STORE_HOURS_TEXT}.`,
   company: `Empresa registrada: ${STORE.legalName}, CNPJ ${STORE.cnpj}.`,

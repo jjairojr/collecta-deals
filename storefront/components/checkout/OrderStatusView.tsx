@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import CopyButton from "@/components/account/CopyButton";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
+import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
@@ -26,7 +27,7 @@ export default function OrderStatusView({
   id: string;
   paymentID?: string;
 }) {
-  const { clear } = useCart();
+  const { settle } = useCart();
   const [order, setOrder] = useState<PublicOrder | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [polls, setPolls] = useState(0);
@@ -86,7 +87,7 @@ export default function OrderStatusView({
       return;
     }
     settled.current = true;
-    clear();
+    settle(order.id);
     purchaseOnce(ORDER_STORAGE_PREFIX + order.id, (sent) =>
       trackPurchase(
         order.id,
@@ -102,7 +103,7 @@ export default function OrderStatusView({
         sent,
       ),
     );
-  }, [order, clear]);
+  }, [order, settle]);
 
   if (phase === "missing") {
     return (
@@ -397,36 +398,6 @@ function LineArt({ src, alt, onOpen }: { src?: string; alt: string; onOpen: () =
         className="h-32 w-[92px] object-cover"
       />
     </button>
-  );
-}
-
-function ArtViewer({ src, onClose }: { src: string; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-outline/90 p-6" onClick={onClose}>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Fechar"
-        className="sticker absolute right-5 top-5 rounded-[10px] bg-brand px-3 py-2 font-pixel text-[9px] text-white [--sh:3px]"
-      >
-        FECHAR
-      </button>
-      <img
-        src={src}
-        alt=""
-        onClick={(e) => e.stopPropagation()}
-        className="sticker sticker-5 max-h-[90vh] max-w-[92vw] rounded-[14px] bg-royal object-contain [--sh:8px]"
-      />
-    </div>
   );
 }
 

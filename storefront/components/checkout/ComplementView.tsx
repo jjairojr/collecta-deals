@@ -71,7 +71,7 @@ export default function ComplementView({ token }: { token: string }) {
   return (
     <Container narrow className="py-16">
       <div
-        className="sticker sticker-5 mx-auto flex max-w-md flex-col items-center gap-5 rounded-[18px] border-brand bg-outline px-8 py-14 text-center [--sh:8px]"
+        className="sticker sticker-5 mx-auto flex max-w-md flex-col items-center gap-5 rounded-[18px] bg-outline px-8 py-14 text-center [--sh:8px]"
       >
         <h1 className="font-display text-4xl font-bold text-white">{title}</h1>
         <p className="text-sm text-[#c9c9d1]">{message}</p>

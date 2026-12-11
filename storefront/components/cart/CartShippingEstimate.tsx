@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { trackShippingQuote } from "@/lib/analytics";
+import { useCart } from "@/lib/cart";
 import {
   carriersOf,
   digits,
+  isOutOfStock,
   maskCEP,
   orderLines,
   quoteShipping,
@@ -21,10 +23,12 @@ import type { CartLine } from "@/lib/types";
 // Frete estimado no carrinho, pelo CEP, antes do checkout: a mesma cotação do
 // passo 2 (rota pública, sem login). O CEP segue para o checkout nesta aba.
 export default function CartShippingEstimate({ lines, itemsCents }: { lines: CartLine[]; itemsCents: number }) {
+  const { cap } = useCart();
   const [cep, setCep] = useState("");
   const [options, setOptions] = useState<ShippingOption[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [tries, setTries] = useState(0);
   const quoted = useRef("");
   const payload = useMemo(() => orderLines(lines), [lines]);
   const cepDigits = digits(cep);
@@ -59,8 +63,12 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
           trackShippingQuote("cart", found.length > 0 ? "ok" : "empty", quoteSummary(found), itemsCents);
         }
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (cancelled) {
+          return;
+        }
+        if (isOutOfStock(err)) {
+          cap(err.stock);
           return;
         }
         setOptions([]);
@@ -80,7 +88,7 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
     };
     // itemsCents só entra na medição; a cotação muda com o CEP e os itens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cepDigits, payload]);
+  }, [cepDigits, payload, tries]);
 
   return (
     <div className="mt-4">
@@ -99,7 +107,16 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
       </label>
       {loading && <p className="mt-2 text-xs text-muted">Calculando...</p>}
       {!loading && error && (
-        <p className="mt-2 text-xs text-muted">Não deu para cotar agora. O frete aparece no checkout.</p>
+        <p className="mt-2 text-xs text-muted">
+          Não conseguimos cotar o frete agora.{" "}
+          <button
+            type="button"
+            onClick={() => setTries((n) => n + 1)}
+            className="min-h-[44px] px-1 font-semibold text-brand-soft underline underline-offset-4"
+          >
+            Tentar de novo
+          </button>
+        </p>
       )}
       {!loading && !error && options && options.length === 0 && (
         <p className="mt-2 text-xs text-white">

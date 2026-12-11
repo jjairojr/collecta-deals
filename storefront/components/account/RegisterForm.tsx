@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Field from "@/components/checkout/Field";
+import FieldError from "@/components/checkout/FieldError";
 import { PasswordField } from "@/components/account/LoginForm";
 import { useAccount } from "@/lib/account";
 import { trackSignUp } from "@/lib/analytics";
 import { validEmail } from "@/lib/checkout";
-import { pixelText } from "@/lib/format";
 
 type Check = { state: "idle" } | { state: "checking" } | { state: "ok"; owner: string } | { state: "bad"; reason: string };
 
@@ -153,14 +153,12 @@ export default function RegisterForm({ next, initialCode }: { next: string; init
           placeholder="ABC234"
         />
         {check.state === "checking" && (
-          <p className="mt-1 font-pixel text-[7px] text-brand-soft animate-blink">CONFERINDO...</p>
+          <p className="mt-1 text-[13px] text-brand-soft">Conferindo...</p>
         )}
         {check.state === "ok" && (
-          <p className="mt-1 font-pixel text-[7px] text-brand-soft">{pixelText(`INDICADO POR @${check.owner}`)}</p>
+          <p className="mt-1 text-[13px] text-brand-soft">Indicado por @{check.owner}</p>
         )}
-        {check.state === "bad" && !errors.referralCode && (
-          <p className="mt-1 font-pixel text-[7px] text-brand">{pixelText(check.reason)}</p>
-        )}
+        {check.state === "bad" && !errors.referralCode && <FieldError>{check.reason}</FieldError>}
       </div>
       {notice && (
         <p role="alert" className="sticker rounded-[10px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline [--sh:3px]">

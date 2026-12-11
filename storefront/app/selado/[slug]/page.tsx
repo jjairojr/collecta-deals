@@ -11,10 +11,12 @@ import SealedDetailView from "@/components/product/SealedDetailView";
 import {
   SealedCollectionAbout,
   SealedCollectionLinks,
+  SealedContents,
   SealedFormatGuide,
   SealedShelfLinks,
 } from "@/components/sealed/SealedExtras";
 import SortableSealedGrid from "@/components/sealed/SortableSealedGrid";
+import SealedNotice from "@/components/sealed/SealedNotice";
 import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog, loadSealedDetail } from "@/lib/catalog";
@@ -29,6 +31,7 @@ import {
   liveCollections,
   liveShelves,
   hasCollectionPage,
+  noticeOf,
 } from "@/lib/sealed-guide";
 import { productFaq, SEALED_GENERAL, SEALED_SHIPPING, sealedShipping } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
@@ -137,6 +140,7 @@ export default async function SeladoSlugPage({
   const collection = collectionOf(item);
   const siblings = collection ? collectionItems(collection, sealed) : [];
   const others = siblings.filter((s) => s.slug !== item.slug);
+  const notice = noticeOf(item);
   const withPage = collection !== undefined && hasCollectionPage(collection, siblings.length);
   return (
     <>
@@ -151,9 +155,17 @@ export default async function SeladoSlugPage({
           ])}
         />
       )}
-      <SealedDetailView item={item} freeShippingMinBRL={freeShippingMinBRL} />
+      <SealedDetailView
+        item={item}
+        freeShippingMinBRL={freeShippingMinBRL}
+        notice={notice ? <SealedNotice text={notice} /> : undefined}
+      />
       <Container className="pb-6">
-        {collection && <SealedCollectionAbout collection={collection} item={item} siblings={siblings.length} />}
+        {collection ? (
+          <SealedCollectionAbout collection={collection} item={item} siblings={siblings.length} />
+        ) : (
+          <SealedContents item={item} />
+        )}
         {others.length > 0 && collection && (
           <section className="mt-10">
             <SectionHead

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { BadgeCheck, CreditCard, Play, RotateCcw, Store, Truck } from "lucide-react";
 import { trackTrustClick, trackTrustView, trackWhatsAppContact } from "@/lib/analytics";
 import { STORE, storeWhatsAppDigits } from "@/lib/store";
-import { TRUST_FACTS, TRUST_STORE_PHOTO, TRUST_VIDEOS } from "@/lib/trust";
+import { TRUST_FACTS, TRUST_VIDEOS } from "@/lib/trust";
 
 /**
  * "Tá com dúvida se somos confiáveis?": vídeos reais da loja no Instagram e
@@ -63,30 +63,7 @@ export default function TrustBlock({ origin, className = "" }: { origin: "carrin
         Normal comprar com medo pela internet. Veja a loja e quem está do outro lado.
       </p>
 
-      <ul className="relative -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] sm:-mx-5 sm:px-5" aria-label="Vídeos e fotos da loja">
-        <li className="shrink-0 snap-start">
-          <Link
-            href="/loja"
-            onClick={click("loja")}
-            className="group block w-[96px] sm:w-[108px]"
-          >
-            <span className="relative block aspect-[9/16] overflow-hidden rounded-[10px] border-[3px] border-outline">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={TRUST_STORE_PHOTO.src}
-                alt={TRUST_STORE_PHOTO.alt}
-                loading="lazy"
-                decoding="async"
-                width={216}
-                height={384}
-                className="h-full w-full object-cover"
-              />
-            </span>
-            <span className="mt-1.5 block text-[11px] leading-tight text-white group-hover:text-brand-soft">
-              Nossa loja em {STORE.city}
-            </span>
-          </Link>
-        </li>
+      <ul className="-mx-4 mt-4 relative flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] sm:-mx-5 sm:scroll-px-5 sm:px-5" aria-label="Vídeos da loja">
         {TRUST_VIDEOS.map((v) => (
           <li key={v.id} className="shrink-0 snap-start">
             <a
@@ -126,7 +103,7 @@ export default function TrustBlock({ origin, className = "" }: { origin: "carrin
         <Fact icon={<Store size={18} aria-hidden />}>
           {TRUST_FACTS.store}{" "}
           <Link href="/loja" onClick={click("loja")} className="text-brand-soft underline underline-offset-2">
-            Ver fotos e mapa
+            Ver endereço e mapa
           </Link>
         </Fact>
         <Fact icon={<BadgeCheck size={18} aria-hidden />}>{TRUST_FACTS.company}</Fact>

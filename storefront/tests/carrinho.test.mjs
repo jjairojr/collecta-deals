@@ -2,7 +2,7 @@ import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { addLine, addedUnits, lineCap, MAX_LINE_QTY } = await import("../lib/cart-add.ts");
+const { addLine, addedUnits, lineCap, savedCart, MAX_LINE_QTY } = await import("../lib/cart-add.ts");
 const { singleToCartLine, sealedToCartLine, kitToCartLine } = await import("../lib/cart-lines.ts");
 const cartGrows = (...a) => addedUnits(...a) > 0;
 
@@ -114,4 +114,65 @@ test("o teto do carrinho é o mesmo do servidor", async () => {
   const { readFile } = await import("node:fs/promises");
   const go = await readFile(new URL("../../internal/api/orders.go", import.meta.url), "utf8");
   assert.equal(Number(/maxLineQty\s*=\s*(\d+)/.exec(go)[1]), MAX_LINE_QTY);
+});
+
+test("a loja corrigiu a coleção: a mesma carta soma na linha, com os dados novos", () => {
+  const antes = addLine([], { ...carta(3), meta: "MEW · 1 · NM" }, 2);
+  const depois = addLine(antes, { ...carta(3), slug: "carta-a-151", meta: "151 · 1 · NM", price: 1200 }, 2);
+  assert.equal(depois.length, 1);
+  assert.equal(depois[0].qty, 3);
+  assert.equal(depois[0].meta, "151 · 1 · NM");
+  assert.equal(depois[0].slug, "carta-a-151");
+  assert.equal(depois[0].price, 1200);
+});
+
+test("carrinho salvo com o item em duas linhas abre com uma, no limite do estoque", () => {
+  const raw = JSON.stringify([
+    { ...carta(5), meta: "MEW", qty: 2 },
+    { ...carta(1, "carta-b"), qty: 1 },
+    { ...carta(3), meta: "151", qty: 2 },
+  ]);
+  const lines = savedCart(raw);
+  assert.deepEqual(lines.map((l) => [l.sku, l.meta, l.qty]), [
+    ["carta-a", "151", 3],
+    ["carta-b", "Set · 1 · NM", 1],
+  ]);
+});
+
+test("carrinho salvo bom abre igual", () => {
+  const linhas = [
+    { ...carta(2), qty: 1 },
+    { ...sealedToCartLine({ ...caixa, shipsFrom: "2026-12-20" }, 6), qty: 4 },
+    { ...kitToCartLine(caixa, kit5, 12), qty: 2 },
+  ];
+  assert.deepEqual(savedCart(JSON.stringify(linhas)), JSON.parse(JSON.stringify(linhas)));
+});
+
+test("linha salva quebrada fica de fora e o resto do carrinho abre", () => {
+  const boa = { ...carta(2), qty: 1 };
+  const ruins = [
+    null,
+    7,
+    "carta",
+    [],
+    {},
+    { ...boa, sku: "" },
+    { ...boa, sku: undefined },
+    { ...boa, name: null },
+    { ...boa, price: "10,00" },
+    { ...boa, price: null },
+    { ...boa, qty: 0 },
+    { ...boa, qty: -1 },
+    { ...boa, qty: 1.5 },
+    { ...boa, qty: "2" },
+    { ...boa, stock: "muito" },
+    { ...boa, kind: "outro" },
+    { ...boa, seller: undefined },
+  ];
+  for (const ruim of ruins) {
+    assert.deepEqual(savedCart(JSON.stringify([ruim, boa])).map((l) => l.qty), [1], JSON.stringify(ruim));
+  }
+  for (const raw of [null, "", "{", "null", "{}", "3"]) {
+    assert.deepEqual(savedCart(raw), []);
+  }
 });
