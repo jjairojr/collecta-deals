@@ -70,6 +70,7 @@ import {
   type Typed,
 } from "../sameProduct";
 import { itemTraits } from "../itemLabel";
+import { finds } from "../search";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import CardArt from "./CardArt";
@@ -235,13 +236,7 @@ function askOf(item: PurchaseItem): number {
 }
 
 function matchesOrder(order: PurchaseView, q: string): boolean {
-  if (!q) {
-    return true;
-  }
-  if (`${order.store ?? ""} ${order.notes ?? ""} ${order.date}`.toLowerCase().includes(q)) {
-    return true;
-  }
-  return order.items.some((it) => matchesItem(it, q));
+  return finds(`${order.store ?? ""} ${order.notes ?? ""} ${order.date}`, q) || order.items.some((it) => matchesItem(it, q));
 }
 
 export default function PurchasesPage({ onPublish }: { onPublish: (game?: string) => void }) {
@@ -360,7 +355,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
     void loadGames();
   }, [loadGames]);
 
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   // One filter set drives both tabs: an item is shown when its game, category,
   // status and the search all match. Orders keep their own totals, which stay the
   // full order — a filter narrows what is listed, never what was paid.

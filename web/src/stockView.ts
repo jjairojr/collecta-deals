@@ -1,4 +1,5 @@
 import type { PurchaseItem } from "./api";
+import { finds } from "./search";
 import type { Look } from "./useWrite";
 
 // Acessório é de um estoque só, para todos os jogos: o servidor o guarda pelo tipo.
@@ -9,7 +10,7 @@ export type ItemKind = "single" | "sealed" | "accessory";
 // Vender não tira o item da compra, então o status é um filtro e não outra tela.
 export type StatusFilter = "holding" | "sold" | "all";
 
-// O que está ligado em cima da lista de Estoque e Compras. q já vem sem espaço e em minúscula.
+// O que está ligado em cima da lista de Estoque e Compras. q já vem sem espaço nas pontas.
 export interface StockFilter {
   q: string;
   game: string;
@@ -31,12 +32,7 @@ export function noCost(item: Pick<Listed, "buyBRL" | "writeOff">): boolean {
 }
 
 export function matchesItem(item: Listed, q: string): boolean {
-  if (!q) {
-    return true;
-  }
-  return `${item.name} ${item.number} ${item.set} ${item.store ?? ""} ${item.gameName}`
-    .toLowerCase()
-    .includes(q);
+  return finds(`${item.name} ${item.number} ${item.set} ${item.store ?? ""} ${item.gameName}`, q);
 }
 
 export function keepItem(item: Listed, f: StockFilter): boolean {

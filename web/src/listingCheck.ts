@@ -1,5 +1,6 @@
 import type { TradeView } from "./api";
 import { brl2, shipsFromLabel } from "./format";
+import { plain } from "./search";
 import type { RowState } from "./stockDraft";
 
 type Listing = Pick<RowState, "askBRL" | "cardBRL" | "listed" | "shipsFrom">;
@@ -42,10 +43,6 @@ export function missingLanguage(t: Pick<TradeView, "kind" | "name" | "variant">,
   }
   const tags = [t.variant ?? "", ...[...t.name.matchAll(/\(([^)]*)\)/g)].map((m) => m[1])];
   return !tags.some((tag) => LANGUAGE_CODE.test(plain(tag))) && !LANGUAGE_WORD.test(plain(`${t.name} ${t.variant ?? ""}`));
-}
-
-function plain(s: string): string {
-  return s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
 export function missingLabel(photo: boolean, language: boolean): string {

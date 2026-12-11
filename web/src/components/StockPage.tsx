@@ -68,6 +68,7 @@ import { brl, brl0, brl2, shipsFromLabel, usd } from "../format";
 import CardArt from "./CardArt";
 import { unsavedLabel, useUnsaved } from "../unsaved";
 import type { OpenedNote } from "../packOpening";
+import { finds } from "../search";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import CopyByHand from "./CopyByHand";
@@ -397,13 +398,13 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
     setSort(on ? NEWEST : BY_TOTAL);
   };
 
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   const visible = useMemo(
     () =>
       sortStock(
         (onlyOffSite ? offSiteItems : holdings).filter(
           (t) =>
-            `${t.name} ${t.number} ${t.store ?? ""}`.toLowerCase().includes(q) &&
+            finds(`${t.name} ${t.number} ${t.store ?? ""}`, q) &&
             (!onlyMissingOnLiga || ligaSync(t) !== "sync"),
         ),
         sort,
