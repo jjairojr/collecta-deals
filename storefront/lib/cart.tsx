@@ -55,9 +55,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lastAdded, setLastAdded] = useState<LastAdded | null>(null);
   const [storage] = useState(cartStorage);
   const hydrated = useRef(false);
-  // The cart as of the last tap: two taps before a render must not both see the
-  // old one. Only answers how much an add grew; the cart itself is `all`.
-  const live = useRef<CartLine[]>([]);
 
   // O carrinho guardado entra ao abrir e sempre que outra página mexeu nele: o pedido
   // pago numa outra aba, ou a página que o Safari devolve da memória no voltar. Na
@@ -66,7 +63,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const sync = () => {
       const saved = storage.changed();
       if (saved && (hydrated.current || saved.length > 0)) {
-        live.current = saved;
         setLines(saved);
       }
     };
@@ -94,30 +90,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (all.length === 0) {
       resetBeginCheckout();
     }
-    const newer = storage.save(all);
-    if (newer) {
-      setLines(newer);
-    }
-  }, [all, storage]);
-
-  useEffect(() => {
-    live.current = all;
   }, [all]);
 
-  // Toda mudança parte do carrinho guardado, se outra página mexeu nele.
+  // Toda mudança parte do carrinho guardado e é gravada na hora, antes do desenho: dois
+  // toques seguidos não partem do mesmo carrinho. Devolve o carrinho de antes dela.
   const change = useCallback(
     (next: (cart: CartLine[]) => CartLine[]) => {
-      const saved = storage.changed();
-      setLines((prev) => next(saved ?? prev));
-      return saved;
+      const { before, after } = storage.change(next);
+      setLines(after);
+      return before;
     },
     [storage],
   );
 
   const add = useCallback((line: Omit<CartLine, "qty">, qty = 1) => {
-    live.current = change((cart) => addLine(cart, line, qty)) ?? live.current;
-    const added = addedUnits(live.current, line, qty);
-    live.current = addLine(live.current, line, qty);
+    const added = addedUnits(change((cart) => addLine(cart, line, qty)), line, qty);
     setLastAdded((prev) => ({
       key: lineKey(line),
       entered: added > 0,

@@ -28,10 +28,7 @@ function pagina() {
   const p = {
     cart: storage.changed() ?? [],
     volta: () => void (p.cart = storage.changed() ?? p.cart),
-    muda: (f) => {
-      p.cart = f(storage.changed() ?? p.cart);
-      p.cart = storage.save(p.cart) ?? p.cart;
-    },
+    muda: (f) => void (p.cart = storage.change(f).after),
     poe: (sku, qty = 1) => p.muda((c) => addLine(c, item(sku), qty)),
     estoque: (stock) => p.muda((c) => capLines(c, stock)),
     pedido: (id) => rememberCartOrder(id, p.cart),
@@ -127,13 +124,45 @@ test("sem espaço para gravar, vale o carrinho da tela", () => {
   assert.deepEqual(resumo(a.cart), [["caixa", 2], ["sleeve", 1]]);
 });
 
+test("várias abas: quem só recebe a mudança de outra nunca grava", () => {
+  const a = pagina();
+  a.poe("caixa", 1);
+  const outras = [pagina(), pagina(), pagina()];
+  let gravou = 0;
+  const { setItem } = globalThis.localStorage;
+  globalThis.localStorage.setItem = (k, v) => {
+    gravou++;
+    setItem(k, v);
+  };
+  try {
+    for (let n = 0; n < 5; n++) {
+      a.poe("caixa", 1);
+      outras.forEach((p) => p.volta());
+    }
+    assert.equal(gravou, 5, "uma gravação por toque");
+    outras.forEach((p) => p.estoque({ caixa: 9 }));
+    assert.equal(gravou, 5, "estoque igual não grava");
+  } finally {
+    globalThis.localStorage.setItem = setItem;
+  }
+  for (const p of [a, ...outras]) {
+    assert.deepEqual(resumo(p.cart), [["caixa", 6]]);
+  }
+});
+
+test("a tela não grava ao desenhar: só change() grava", () => {
+  const tela = readFileSync(new URL("../lib/cart.tsx", import.meta.url), "utf8");
+  assert.equal(tela.match(/storage\.change\(/g).length, 1);
+  assert.doesNotMatch(tela, /storage\.save|setLines\(\(/);
+});
+
 test("a tela lê o guardado ao voltar da memória, ao voltar para a aba e quando outra aba grava", () => {
   const tela = readFileSync(new URL("../lib/cart.tsx", import.meta.url), "utf8");
   // na captura: antes de lib/cart-stock.ts conferir o estoque do carrinho velho
   assert.match(tela, /addEventListener\("pageshow", sync, true\)/);
   assert.match(tela, /addEventListener\("visibilitychange", onVisible, true\)/);
   assert.match(tela, /addEventListener\("storage", sync\)/);
-  // fora do abrir, do voltar e do gravar, todo setLines passa por change()
-  assert.equal(tela.match(/setLines\(/g).length, 3);
+  // fora do abrir e do voltar, todo setLines passa por change()
+  assert.equal(tela.match(/setLines\(/g).length, 2);
   assert.doesNotMatch(tela, /localStorage/);
 });

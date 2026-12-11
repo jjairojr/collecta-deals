@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import "./hooks.mjs";
+
+const ler = (arquivo) => readFileSync(new URL(`../${arquivo}`, import.meta.url), "utf8");
+const selado = ler("components/product/SealedDetailView.tsx");
+const carta = ler("components/product/SingleDetailView.tsx");
+const toast = ler("components/cart/CartToast.tsx");
+const checkout = ler("components/checkout/CheckoutView.tsx");
+
+test("COMPRAR AGORA fica logo abaixo do ADICIONAR, no bloco que o esgotado troca pelo PERGUNTAR", () => {
+  const s = (t) => selado.indexOf(t);
+  assert.ok(s("<SoldOutBox") < s('{preorder ? "GARANTIR" : "ADICIONAR"}'));
+  assert.ok(s('{preorder ? "GARANTIR" : "ADICIONAR"}') < s("COMPRAR AGORA\n"));
+  assert.ok(s("COMPRAR AGORA\n") < s("{/* Specs */}"));
+  // Na pré-venda, o de cima diz GARANTIR e o de baixo também diz COMPRAR AGORA (CEO, 11/12).
+  assert.doesNotMatch(selado, /GARANTIR AGORA/);
+  const c = (t) => carta.indexOf(t);
+  assert.ok(c("{item.soldOut ? (") < c("ADICIONAR AO CARRINHO"));
+  assert.ok(c("ADICIONAR AO CARRINHO") < c("COMPRAR AGORA\n"));
+  assert.ok(c("COMPRAR AGORA\n") < c("{/* Seller bar */}"));
+  // A barra fixa do celular continua só com o ADICIONAR.
+  assert.doesNotMatch(selado.match(/<BuyBar[\s\S]*<\/BuyBar>/g).join(""), /AGORA/);
+});
+
+test("soma como o ADICIONAR, sem apagar o carrinho, e só então abre o checkout, uma vez", () => {
+  for (const [nome, f, soma] of [["selado", selado, "addToCart"], ["carta", carta, "addMain"]]) {
+    const compra = f.match(/const buyNow = \(\) => \{[\s\S]*?\n  \};/)[0];
+    assert.match(compra, new RegExp(`if \\(${soma}\\(BUY_NOW_LIST\\)\\) \\{\\s+going\\.current = true;\\s+router\\.push\\("/checkout"\\);`), nome);
+    assert.match(compra, /if \(going\.current\) \{\s+return;/, nome);
+    assert.doesNotMatch(compra, /clear|remove|setQty|trackBeginCheckout|trackAddToCart/, nome);
+    assert.match(f, /return added > 0 \|\| (inCart\(line\)|lines\.some\(\(l\) => lineKey\(l\) === lineKey\(line\)\));/, nome);
+  }
+});
+
+test("eventos: um AddToCart na página e o InitiateCheckout só no checkout, uma vez por carrinho", () => {
+  assert.doesNotMatch(checkout, /trackAddToCart/);
+  assert.match(checkout, /if \(!begun\.current && lines\.length > 0\) \{\s+begun\.current = true;\s+trackBeginCheckout/);
+  // selado: um para o kit, outro para a unidade, em ramos que se excluem
+  assert.equal((selado.match(/trackAddToCart\(/g) ?? []).length, 2);
+  assert.equal((carta.match(/trackAddToCart\(/g) ?? []).length, 1);
+});
+
+test("o aviso de item no carrinho não aparece no checkout", () => {
+  assert.match(toast, /const onCheckout = usePathname\(\) === "\/checkout";/);
+  assert.match(toast, /const shown = visible && qty > 0 && !onCheckout \? lastAdded : null;/);
+});

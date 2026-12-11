@@ -998,7 +998,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                   label="Celular / WhatsApp"
                   name="phone"
                   value={buyer.phone}
-                  onChange={(v) => setBuyerField("phone", maskPhone(v))}
+                  onChange={(v) => setBuyerField("phone", maskPhone(v, buyer.phone))}
                   error={buyerErrors.phone}
                   inputMode="tel"
                   autoComplete="tel-national"
