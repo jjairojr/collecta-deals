@@ -6,6 +6,7 @@ import { CartProvider } from "@/lib/cart";
 import { gradedGames, loadCatalog } from "@/lib/catalog";
 import { barBootScript, barConflicts } from "@/lib/deadline-bar";
 import { fontVariables } from "@/lib/fonts";
+import { inGameOrder } from "@/lib/games";
 import { loadVitrine, popupProduct } from "@/lib/vitrine";
 import { organizationJsonLd, storeJsonLd, webSiteJsonLd } from "@/lib/seo";
 import { siteURL } from "@/lib/site";
@@ -67,7 +68,9 @@ export default async function RootLayout({
   const [catalog, vitrine] = await Promise.all([loadCatalog(), loadVitrine()]);
   const { navGames, accessories } = catalog;
   const graded = gradedGames(catalog);
-  const games = navGames.map((g) => ({ id: g.id, name: g.name, graded: graded.has(g.id) }));
+  const games = inGameOrder(
+    navGames.map((g) => ({ id: g.id, game: g.id, name: g.name, graded: graded.has(g.id) })),
+  );
   const showAccessories = accessories.length > 0;
   const conflicts = barConflicts(catalog.sealed, { imageAlt: vitrine.barImage?.alt, phrases: vitrine.phrases });
   return (

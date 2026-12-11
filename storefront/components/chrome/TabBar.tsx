@@ -6,14 +6,19 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import Container from "@/components/ui/Container";
 import { gamePixel } from "@/lib/games";
+import {
+  gameLinks,
+  hasPhoneButton,
+  isMenuItemOpen,
+  moreLinks,
+  type MenuItem,
+  type NavGame,
+} from "@/lib/menu";
 
-interface NavGame {
-  id: string;
-  name: string;
-  /** Has graded slabs in stock: shows the GRADUADAS entry. */
-  graded?: boolean;
-}
-
+/**
+ * No celular, três botões que cabem na tela: Pokémon, One Piece e MAIS, que guarda o
+ * resto. De 640px para cima, todas as entradas lado a lado, sem o MAIS.
+ */
 export default function TabBar({
   games,
   showAccessories,
@@ -22,36 +27,11 @@ export default function TabBar({
   showAccessories?: boolean;
 }) {
   const pathname = usePathname();
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
-  const [fade, setFade] = useState({ left: false, right: false });
-
-  useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) {
-      return;
-    }
-    const update = () => {
-      setFade({
-        left: el.scrollLeft > 4,
-        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
-      });
-    };
-    update();
-    el.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      el.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
-  }, []);
 
   return (
     <nav className="relative z-30 border-b-4 border-royal bg-outline">
       <Container className="relative flex items-stretch">
-        <div
-          ref={scrollerRef}
-          className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:overflow-x-visible"
-        >
+        <div className="flex min-w-0 flex-1 items-stretch">
           <TabLink href="/" label="HOME" active={pathname === "/"} />
           {games.map((g) => (
             <GameMenu key={g.id} game={g} />
@@ -65,23 +45,8 @@ export default function TabBar({
           )}
           <TabLink href="/torneios" label="TORNEIOS" active={pathname === "/torneios"} />
           <TabLink href="/loja" label="A LOJA" active={pathname === "/loja"} />
+          <MoreMenu items={moreLinks(games, showAccessories)} pathname={pathname} />
         </div>
-        {fade.left && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-outline to-transparent sm:hidden"
-          />
-        )}
-        {fade.right && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 flex w-14 items-center justify-end bg-gradient-to-l from-outline to-transparent pr-1 sm:hidden"
-          >
-            <span className="font-pixel text-[10px] text-brand animate-blink">
-              ›
-            </span>
-          </div>
-        )}
         <span className="hidden shrink-0 items-center px-5 font-pixel text-[10px] text-brand animate-blink sm:flex">
           INSERT COIN
         </span>
@@ -89,6 +54,10 @@ export default function TabBar({
     </nav>
   );
 }
+
+/** Os três botões cabem até em 320px. Em rem: o Tailwind só põe em ordem larguras da mesma unidade. */
+const TAB_SIZE =
+  "text-[10px] max-sm:min-h-11 max-sm:px-3 max-[23.4rem]:px-2 max-[21.2rem]:px-1.5 max-[21.2rem]:text-[9px] sm:px-5 sm:py-4";
 
 function TabLink({
   href,
@@ -103,7 +72,7 @@ function TabLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex items-center whitespace-nowrap border-r-2 border-ink px-4 font-pixel text-[10px] max-sm:min-h-11 sm:py-4 transition-colors sm:px-5 ${
+      className={`flex items-center whitespace-nowrap border-r-2 border-ink px-5 py-4 font-pixel text-[10px] transition-colors max-sm:hidden ${
         active ? "bg-brand text-white" : "text-[#8a8a92] hover:text-white"
       }`}
     >
@@ -112,29 +81,101 @@ function TabLink({
   );
 }
 
-function GameMenu({ game }: { game: NavGame }) {
-  const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
+/** A caixa que abre ao toque, só no celular. Fecha ao tocar fora, ao rolar, com Esc e ao sair dela pelo teclado. */
+function usePhoneBox(width: number, align: "left" | "right" = "left") {
+  const [box, setBox] = useState<{ left: number; top: number } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const open = box !== null;
 
   useEffect(() => {
-    if (!menu) {
+    if (!open) {
       return;
     }
+    const inside = (target: EventTarget | null) =>
+      target instanceof Node && rootRef.current?.contains(target);
     const close = (e: Event) => {
-      if (e.target instanceof Node && rootRef.current?.contains(e.target)) {
-        return;
+      if (!inside(e.target)) {
+        setBox(null);
       }
-      setMenu(null);
     };
+    const onFocusOut = (e: FocusEvent) => {
+      if (e.relatedTarget && !inside(e.relatedTarget)) {
+        setBox(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        rootRef.current?.querySelector<HTMLElement>("[aria-haspopup]")?.focus();
+        setBox(null);
+      }
+    };
+    const root = rootRef.current;
     document.addEventListener("pointerdown", close);
     document.addEventListener("scroll", close, true);
+    document.addEventListener("keydown", onKeyDown);
     window.addEventListener("resize", close);
+    root?.addEventListener("focusout", onFocusOut);
     return () => {
       document.removeEventListener("pointerdown", close);
       document.removeEventListener("scroll", close, true);
+      document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", close);
+      root?.removeEventListener("focusout", onFocusOut);
     };
-  }, [menu]);
+  }, [open]);
+
+  const toggle = (trigger: HTMLElement) => {
+    if (open) {
+      setBox(null);
+      return;
+    }
+    const r = trigger.getBoundingClientRect();
+    const start = align === "right" ? window.innerWidth - 20 - width : r.left;
+    setBox({
+      left: Math.max(8, Math.min(start, window.innerWidth - width - 8)),
+      top: r.bottom + 4,
+    });
+  };
+
+  return { rootRef, box, open, toggle, close: () => setBox(null) };
+}
+
+function PhoneBox({
+  box,
+  width,
+  items,
+  pathname,
+  onNavigate,
+}: {
+  box: { left: number; top: number };
+  width: number;
+  items: MenuItem[];
+  pathname?: string;
+  onNavigate: () => void;
+}) {
+  return (
+    <div className="fixed z-50 sm:hidden" style={{ left: box.left, top: box.top, width }}>
+      <div
+        role="menu"
+        className="sticker overflow-y-auto rounded-[10px] bg-surface [--sh:5px]"
+        style={{ maxHeight: `calc(100dvh - ${box.top + 12}px)` }}
+      >
+        {items.map((item) => (
+          <MenuLink
+            key={item.href}
+            {...item}
+            current={pathname !== undefined && isMenuItemOpen(item.href, pathname)}
+            onNavigate={onNavigate}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function GameMenu({ game }: { game: NavGame }) {
+  const { rootRef, box, open, toggle, close } = usePhoneBox(188);
+  const items = gameLinks(game);
 
   const onTabTap = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (window.matchMedia("(min-width: 640px)").matches) {
@@ -142,30 +183,25 @@ function GameMenu({ game }: { game: NavGame }) {
       return;
     }
     e.preventDefault();
-    if (menu) {
-      setMenu(null);
-      return;
-    }
-    const r = e.currentTarget.getBoundingClientRect();
-    setMenu({
-      left: Math.max(8, Math.min(r.left, window.innerWidth - 196)),
-      top: r.bottom + 4,
-    });
+    toggle(e.currentTarget);
   };
 
   return (
-    <div ref={rootRef} className="group relative flex items-stretch">
+    <div
+      ref={rootRef}
+      className={`group relative flex items-stretch ${hasPhoneButton(game) ? "" : "max-sm:hidden"}`}
+    >
       <Link
         href={`/singles/${game.id}`}
         aria-haspopup="menu"
-        aria-expanded={menu !== null}
+        aria-expanded={open}
         onClick={onTabTap}
-        className="flex items-center gap-1.5 whitespace-nowrap border-r-2 border-ink px-4 font-pixel text-[10px] max-sm:min-h-11 sm:py-4 text-[#8a8a92] transition-colors group-hover:bg-brand group-hover:text-white group-focus-within:bg-brand group-focus-within:text-white sm:px-5"
+        className={`flex items-center gap-1.5 whitespace-nowrap border-r-2 border-ink font-pixel text-[#8a8a92] transition-colors group-hover:bg-brand group-hover:text-white group-focus-within:bg-brand group-focus-within:text-white ${TAB_SIZE}`}
       >
         {gamePixel(game.id, game.name)}
         <ChevronDown
           className={`h-3 w-3 transition-transform group-hover:rotate-180 ${
-            menu ? "rotate-180" : ""
+            open ? "rotate-180" : ""
           }`}
         />
       </Link>
@@ -175,40 +211,36 @@ function GameMenu({ game }: { game: NavGame }) {
           role="menu"
           className="sticker mt-1 overflow-hidden rounded-[10px] bg-surface [--sh:5px]"
         >
-          <MenuLink href={`/singles/${game.id}`} label="SINGLES" />
-          <MenuLink href={`/selado/${game.id}`} label="SELADOS" />
-          {game.graded && <MenuLink href={`/graduadas/${game.id}`} label="GRADUADAS" />}
+          {items.map((item) => (
+            <MenuLink key={item.href} {...item} />
+          ))}
         </div>
       </div>
 
-      {menu && (
-        <div
-          className="fixed z-50 sm:hidden"
-          style={{ left: menu.left, top: menu.top }}
-        >
-          <div
-            role="menu"
-            className="sticker w-[188px] overflow-hidden rounded-[10px] bg-surface [--sh:5px]"
-          >
-            <MenuLink
-              href={`/singles/${game.id}`}
-              label="SINGLES"
-              onNavigate={() => setMenu(null)}
-            />
-            <MenuLink
-              href={`/selado/${game.id}`}
-              label="SELADOS"
-              onNavigate={() => setMenu(null)}
-            />
-            {game.graded && (
-              <MenuLink
-                href={`/graduadas/${game.id}`}
-                label="GRADUADAS"
-                onNavigate={() => setMenu(null)}
-              />
-            )}
-          </div>
-        </div>
+      {box && <PhoneBox box={box} width={188} items={items} onNavigate={close} />}
+    </div>
+  );
+}
+
+function MoreMenu({ items, pathname }: { items: MenuItem[]; pathname: string }) {
+  const { rootRef, box, open, toggle, close } = usePhoneBox(212, "right");
+  const active = open || items.some((item) => isMenuItemOpen(item.href, pathname));
+
+  return (
+    <div ref={rootRef} className="flex items-stretch sm:hidden">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => toggle(e.currentTarget)}
+        className={`flex items-center whitespace-nowrap border-r-2 border-ink font-pixel transition-colors ${TAB_SIZE} ${
+          active ? "bg-brand text-white" : "text-[#8a8a92]"
+        }`}
+      >
+        MAIS&nbsp;<span aria-hidden>+</span>
+      </button>
+      {box && (
+        <PhoneBox box={box} width={212} items={items} pathname={pathname} onNavigate={close} />
       )}
     </div>
   );
@@ -217,21 +249,22 @@ function GameMenu({ game }: { game: NavGame }) {
 function MenuLink({
   href,
   label,
+  current,
   onNavigate,
-}: {
-  href: string;
-  label: string;
+}: MenuItem & {
+  current?: boolean;
   onNavigate?: () => void;
 }) {
   return (
     <Link
       role="menuitem"
       href={href}
+      aria-current={current ? "page" : undefined}
       onClick={(e) => {
         e.currentTarget.blur();
         onNavigate?.();
       }}
-      className="block whitespace-nowrap border-b-2 border-outline px-4 py-3.5 font-pixel text-[9px] text-[#c9c9d1] transition-colors last:border-b-0 hover:bg-brand hover:text-white"
+      className="block whitespace-nowrap border-b-2 border-outline px-4 py-3.5 font-pixel text-[9px] text-[#c9c9d1] transition-colors last:border-b-0 hover:bg-brand hover:text-white max-sm:flex max-sm:min-h-12 max-sm:items-center max-sm:py-0"
     >
       {label}
     </Link>
