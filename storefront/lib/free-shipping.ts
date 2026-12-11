@@ -8,7 +8,7 @@ export function freeShippingMinLabel(minBRL: number): string {
 // The Correios stop offering PAC above a declared value (insurance = product value).
 // Quoting on the live store to São Paulo (11/12/2026), PAC came back up to R$ 4.461,30
 // in products and not at R$ 4.477,39. This stays a little below: nothing the store says
-// about the free PAC goes past this value.
+// about the free PAC goes past this value, except a cart whose own quote brought PAC.
 export const PAC_MAX_ITEMS_BRL = 4400;
 
 /** "R$ 4.400" */
@@ -50,4 +50,39 @@ export function freeShippingProductSentence(minBRL: number): string {
 /** Whether a product page priced at `priceCents` (Pix) can show the free PAC rule. */
 export function pageShowsFreeShipping(minBRL: number, priceCents: number): boolean {
   return minBRL > 0 && !abovePacLimit(priceCents);
+}
+
+/** What the carriers answered for the cart: whether PAC came, and whether the items
+ * quoted are the ones in the cart now. Null without a CEP, on error or on an empty quote. */
+export interface PacQuote {
+  pac: boolean;
+  sameItems: boolean;
+}
+
+/**
+ * What the cart says about the free PAC:
+ *   off       the server has no free shipping
+ *   above     over the PAC limit: not available
+ *   quoted    over the limit, but the quote for these very items brought PAC
+ *   no-pac    this CEP gets no PAC
+ *   free      from the minimum to the limit
+ *   missing   below the minimum
+ * Over the limit only an answer for the items in the cart now counts: a smaller cart
+ * may ship by PAC while this one does not.
+ */
+export function cartFreeShipping(
+  minBRL: number,
+  pixCents: number,
+  quote: PacQuote | null,
+): "off" | "above" | "quoted" | "no-pac" | "free" | "missing" {
+  if (minBRL <= 0) {
+    return "off";
+  }
+  if (abovePacLimit(pixCents)) {
+    return quote?.pac && quote.sameItems && pixCents >= Math.round(minBRL * 100) ? "quoted" : "above";
+  }
+  if (quote && !quote.pac) {
+    return "no-pac";
+  }
+  return shipsFreeByPac(minBRL, pixCents) ? "free" : "missing";
 }

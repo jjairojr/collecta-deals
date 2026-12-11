@@ -108,3 +108,30 @@ test("o limite fica entre os valores que a cotação de São Paulo mostrou em 11
   assert.equal(regra.PAC_MAX_ITEMS_BRL <= 4461.3, true); // o último valor com PAC
   assert.equal(regra.abovePacLimit(447739), true); // aqui já não veio
 });
+
+test("carrinho acima do limite: só a cotação dos itens de agora libera", () => {
+  const diz = (cents, pac, sameItems = true) => regra.cartFreeShipping(MIN, cents, pac === null ? null : { pac, sameItems });
+  assert.equal(diz(LIMITE, null), "free");
+  assert.equal(diz(LIMITE + 1, null), "above"); // sem CEP, com erro ou lista vazia
+  assert.equal(diz(445000, true), "quoted");
+  assert.equal(diz(900000, true, false), "above"); // a resposta é do carrinho menor
+  assert.equal(diz(900000, false), "above");
+});
+
+test("carrinho até o limite: a cotação sem PAC vale também enquanto a nova não chega", () => {
+  const diz = (cents, quote) => regra.cartFreeShipping(MIN, cents, quote);
+  for (const sameItems of [true, false]) {
+    assert.equal(diz(438990, { pac: false, sameItems }), "no-pac"); // Goiânia
+    assert.equal(diz(45000, { pac: false, sameItems }), "no-pac");
+    assert.equal(diz(438990, { pac: true, sameItems }), "free"); // São Paulo
+    assert.equal(diz(45000, { pac: true, sameItems }), "missing");
+  }
+  assert.equal(regra.cartFreeShipping(0, 900000, null), "off");
+  assert.equal(regra.cartFreeShipping(5000, 445000, { pac: true, sameItems: true }), "above"); // abaixo do mínimo do servidor não é grátis
+});
+
+test("a resposta da cotação anda junto com os itens cotados", () => {
+  const le = (f) => readFileSync(new URL(`../components/cart/${f}.tsx`, import.meta.url), "utf8");
+  assert.match(le("CartView"), /sameItems: pacAnswer\.lines === lines \}/);
+  assert.match(le("CartView"), /\{state !== "quoted" && \([\s\S]{0,120}Para todo o Brasil/); // sem a linha que cita o limite
+});

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Container from "@/components/ui/Container";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
-import CartShippingEstimate from "@/components/cart/CartShippingEstimate";
+import CartShippingEstimate, { type PacAnswer } from "@/components/cart/CartShippingEstimate";
 import SoldOutLines from "@/components/cart/SoldOutLines";
 import {
   trackBeginCheckout,
@@ -18,7 +18,7 @@ import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { useStockCheck } from "@/lib/cart-stock";
-import { abovePacLimit, freeShippingRange, PAC_MAX_LABEL, shipsFreeByPac } from "@/lib/free-shipping";
+import { cartFreeShipping, freeShippingRange, PAC_MAX_LABEL, type PacQuote } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
 import { cartNote, preorderLine } from "@/lib/preorder";
@@ -58,7 +58,8 @@ export default function CartView({
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
   useStockCheck({ onCut: setNotice });
-  const [noPac, setNoPac] = useState(false);
+  const [pacAnswer, setPacAnswer] = useState<PacAnswer | null>(null);
+  const pacQuote = pacAnswer && { pac: pacAnswer.pac, sameItems: pacAnswer.lines === lines };
   const viewed = useRef(false);
   const imported = useRef(false);
 
@@ -268,14 +269,14 @@ export default function CartView({
         >
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
 
-          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} noPac={noPac} />
+          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} quote={pacQuote} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />
             <Row label="Frete" value="Calculado no checkout" />
           </dl>
 
-          <CartShippingEstimate lines={lines} itemsCents={total} onNoPac={setNoPac} />
+          <CartShippingEstimate lines={lines} itemsCents={total} onAnswer={setPacAnswer} />
 
           <div className="my-5 border-t-[3px] border-brand" />
 
@@ -364,11 +365,22 @@ function Row({ label, value }: { label: string; value: string }) {
 // counts the Pix total too. Above the PAC limit the Correios do not offer it: the
 // cart says so instead of showing the free shipping as reached. Some CEPs get no PAC
 // at any value (Goiânia, where the store is): once the quote says so, so does the cart.
-function FreeShippingProgress({ minBRL, pixCents, noPac }: { minBRL: number; pixCents: number; noPac: boolean }) {
-  if (minBRL <= 0) {
+// Near the limit the quote also has the last word: if it brought PAC for these items,
+// the cart does not say PAC is unavailable (cartFreeShipping).
+function FreeShippingProgress({
+  minBRL,
+  pixCents,
+  quote,
+}: {
+  minBRL: number;
+  pixCents: number;
+  quote: PacQuote | null;
+}) {
+  const state = cartFreeShipping(minBRL, pixCents, quote);
+  if (state === "off") {
     return null;
   }
-  if (abovePacLimit(pixCents)) {
+  if (state === "above") {
     return (
       <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
         <p className="text-[13px] text-white">
@@ -380,7 +392,7 @@ function FreeShippingProgress({ minBRL, pixCents, noPac }: { minBRL: number; pix
       </div>
     );
   }
-  if (noPac) {
+  if (state === "no-pac") {
     return (
       <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
         <p className="text-[13px] text-white">A cotação deste CEP não trouxe PAC. Veja as opções abaixo.</p>
@@ -388,13 +400,12 @@ function FreeShippingProgress({ minBRL, pixCents, noPac }: { minBRL: number; pix
     );
   }
   const minCents = Math.round(minBRL * 100);
-  const reached = shipsFreeByPac(minBRL, pixCents);
   const pct = Math.min(100, Math.round((pixCents / minCents) * 100));
   const missing = brl(minCents - pixCents);
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
       <p className="text-[13px] text-white">
-        {reached
+        {state !== "missing"
           ? "Frete grátis no PAC liberado: no checkout, a opção PAC sai de graça."
           : `Faltam ${missing} para o frete grátis no PAC.`}
       </p>
@@ -408,10 +419,12 @@ function FreeShippingProgress({ minBRL, pixCents, noPac }: { minBRL: number; pix
       >
         <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-2 text-[11px] text-muted">
-        Para todo o Brasil, em compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix. As outras opções de
-        envio continuam pagas.
-      </p>
+      {state !== "quoted" && (
+        <p className="mt-2 text-[11px] text-muted">
+          Para todo o Brasil, em compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix. As outras opções de
+          envio continuam pagas.
+        </p>
+      )}
     </div>
   );
 }

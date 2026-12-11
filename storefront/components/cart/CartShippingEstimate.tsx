@@ -23,16 +23,22 @@ import type { CartLine } from "@/lib/types";
 
 // Frete estimado no carrinho, pelo CEP, antes do checkout: a mesma cotação do
 // passo 2 (rota pública, sem login). O CEP segue para o checkout nesta aba.
-// `onNoPac` diz ao carrinho se a cotação deste CEP veio sem PAC; sem CEP ou com
-// erro é falso. Ao mudar só os itens, a resposta anterior vale até a nova chegar.
+// `onAnswer` diz ao carrinho se a cotação trouxe PAC e para quais itens; sem CEP, com
+// erro ou com a lista vazia é null. Ao mudar só os itens, a resposta anterior fica até a
+// nova chegar, e o carrinho vê pelos itens que ela é de antes.
+export interface PacAnswer {
+  pac: boolean;
+  lines: CartLine[];
+}
+
 export default function CartShippingEstimate({
   lines,
   itemsCents,
-  onNoPac,
+  onAnswer,
 }: {
   lines: CartLine[];
   itemsCents: number;
-  onNoPac: (noPac: boolean) => void;
+  onAnswer: (answer: PacAnswer | null) => void;
 }) {
   const { cap } = useCart();
   const [cep, setCep] = useState("");
@@ -54,7 +60,7 @@ export default function CartShippingEstimate({
 
   useEffect(() => {
     if (answeredCEP.current !== cepDigits) {
-      onNoPac(false);
+      onAnswer(null);
     }
     if (cepDigits.length !== 8 || payload.length === 0) {
       setOptions(null);
@@ -74,7 +80,7 @@ export default function CartShippingEstimate({
         const found = carriersOf(services);
         setOptions(found);
         answeredCEP.current = cepDigits;
-        onNoPac(found.length > 0 && !hasPac(found));
+        onAnswer(found.length > 0 ? { pac: hasPac(found), lines } : null);
         if (quoted.current !== cepDigits) {
           quoted.current = cepDigits;
           trackShippingQuote("cart", found.length > 0 ? "ok" : "empty", quoteSummary(found), itemsCents);
@@ -90,7 +96,7 @@ export default function CartShippingEstimate({
         }
         setOptions([]);
         setError(true);
-        onNoPac(false);
+        onAnswer(null);
         if (quoted.current !== cepDigits) {
           quoted.current = cepDigits;
           trackShippingQuote("cart", "error", quoteSummary([]), itemsCents);
