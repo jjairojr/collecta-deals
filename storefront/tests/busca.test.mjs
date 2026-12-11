@@ -72,6 +72,16 @@ test("booster, sleeve, deck box e chinês acham selados e acessórios", () => {
   assert.ok(find("chinês").sealed.length >= 8);
 });
 
+test("português é o idioma, e não o começo de outra palavra", () => {
+  for (const termo of ["portugues", "português", "portuguesa", "pt"]) {
+    const r = find(termo);
+    assert.equal(r.sealed.length, 21, termo);
+    assert.deepEqual(names([...r.singles, ...r.accessories]).filter((n) => /Portgas|Porta Playmat/.test(n)), [], termo);
+  }
+  assert.equal(names(find("portgas").singles).filter((n) => /Portgas/.test(n)).length, 5);
+  assert.deepEqual(names(find("porta playmat").accessories), ["Central Tube - Prisma: Porta Playmat"]);
+});
+
 test("30 anos traz selados e cartas, com os selados na frente", () => {
   const r = find("30 anos");
   assert.deepEqual(r.order, ["sealed", "single"]);

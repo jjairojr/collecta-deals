@@ -123,5 +123,5 @@ test("o teto do site é o do servidor, e nenhuma tela promete só o PAC", () => 
     assert.doesNotMatch(le(f), /gr[áa]tis no PAC|PAC grátis|não trouxe PAC|o PAC não está disponível/i, f);
   }
   assert.match(le("app/frete/page.tsx"), /Se o PAC não atender o seu CEP, sai de graça a opção mais barata/);
-  assert.match(le("components/cart/CartView.tsx"), /<FreeShippingProgress minBRL=\{freeShippingMinBRL\} pixCents=\{total\} \/>/);
+  assert.match(le("components/cart/CartView.tsx"), /<FreeShippingProgress minBRL=\{freeShippingMinBRL\} pixCents=\{total\} lines=\{lines\} \/>/);
 });

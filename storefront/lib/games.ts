@@ -73,9 +73,9 @@ export function gamePixel(game: string, label: string): string {
 /** Só jogo com produto no site: o texto diz o que a loja tem. Sem ele, a página mostra o resto da frase. */
 export const GAME_BLURB: Record<string, string> = {
   pokemon:
-    "Cartas Pokémon avulsas e produto selado lacrado: boosters, booster boxes, bundles e decks das coleções mais recentes, além de singles raras, full art e illustration rare conferidas uma a uma.",
+    "Cartas Pokémon avulsas: singles raras, full art e illustration rare, conferidas uma a uma.",
   onepiece:
-    "One Piece Card Game: leaders, alternate arts, mangas e secret rares avulsas, mais booster boxes e decks lacrados de cada OP, com condição descrita carta por carta.",
+    "One Piece Card Game: leaders, alternate arts, mangas e secret rares avulsas, com condição descrita carta por carta.",
   riftbound:
-    "Riftbound, o TCG de League of Legends: singles de Origins e das coleções seguintes, incluindo foils e alternate arts, além de boosters e boxes lacrados.",
+    "Riftbound, o TCG de League of Legends: singles de Origins e das coleções seguintes, incluindo foils e alternate arts.",
 };
