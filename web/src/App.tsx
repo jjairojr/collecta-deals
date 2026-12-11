@@ -423,7 +423,7 @@ export default function App() {
                 )}
               </ScreenBoundary>
             </main>
-            <Footer game={game} hasDeals={dealsEnabled} />
+            <Footer view={activeView} game={game} hasDeals={dealsEnabled} />
           </div>
         </SidebarInset>
         <SelectionTray />
@@ -556,7 +556,13 @@ function NewOrdersBanner({ count, onOpen }: { count: number; onOpen: () => void 
   );
 }
 
-function Footer({ game, hasDeals }: { game: string; hasDeals: boolean }) {
+// De onde vêm os preços só interessa nas telas de mercado.
+const MARKET_VIEWS: View[] = ["deals", "browse", "tracking"];
+
+function Footer({ view, game, hasDeals }: { view: View; game: string; hasDeals: boolean }) {
+  if (!MARKET_VIEWS.includes(view) && (hasDeals || view !== "sealed")) {
+    return null;
+  }
   const liga = ligaLabels[game] ?? "Liga";
   return (
     <footer
