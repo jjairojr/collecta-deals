@@ -12,7 +12,7 @@ export interface MenuItem {
   label: string;
 }
 
-/** Os jogos com botão próprio no celular. Os outros com produto entram no MAIS. */
+/** Os jogos com botão próprio na tela estreita. Os outros com produto entram no MAIS. */
 const PHONE_GAMES = ["pokemon", "onepiece"];
 
 export function hasPhoneButton(game: NavGame): boolean {
@@ -27,7 +27,7 @@ export function gameLinks(game: NavGame): MenuItem[] {
   ];
 }
 
-/** A caixa do botão MAIS, só no celular: o que o computador mostra aberto, e o frete. */
+/** A caixa do botão MAIS, até 930px: o que o computador mostra aberto, e o frete. */
 export function moreLinks(games: NavGame[], showAccessories?: boolean): MenuItem[] {
   return [
     ...games

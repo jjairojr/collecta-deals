@@ -16,8 +16,9 @@ import {
 } from "@/lib/menu";
 
 /**
- * No celular, três botões que cabem na tela: Pokémon, One Piece e MAIS, que guarda o
- * resto. De 640px para cima, todas as entradas lado a lado, sem o MAIS.
+ * Na tela estreita, três botões que cabem nela: Pokémon, One Piece e MAIS, que guarda o
+ * resto. Vale até 930px (menu, em globals.css), para as entradas não saírem da tela no
+ * tablet e no celular deitado. Acima disso, todas lado a lado, sem o MAIS.
  */
 export default function TabBar({
   games,
@@ -72,7 +73,7 @@ function TabLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex items-center whitespace-nowrap border-r-2 border-ink px-5 py-4 font-pixel text-[10px] transition-colors max-sm:hidden ${
+      className={`flex items-center whitespace-nowrap border-r-2 border-ink px-5 py-4 font-pixel text-[10px] transition-colors max-menu:hidden ${
         active ? "bg-brand text-white" : "text-[#8a8a92] hover:text-white"
       }`}
     >
@@ -81,8 +82,8 @@ function TabLink({
   );
 }
 
-/** A caixa que abre ao toque, só no celular. Fecha ao tocar fora, ao rolar, com Esc e ao sair dela pelo teclado. */
-function usePhoneBox(width: number, align: "left" | "right" = "left") {
+/** A caixa que abre ao toque ou clique, até 930px. Fecha ao tocar fora, ao rolar, com Esc e ao sair dela pelo teclado. */
+function usePhoneBox(width: number, margin = 8) {
   const [box, setBox] = useState<{ left: number; top: number } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const open = box !== null;
@@ -130,9 +131,8 @@ function usePhoneBox(width: number, align: "left" | "right" = "left") {
       return;
     }
     const r = trigger.getBoundingClientRect();
-    const start = align === "right" ? window.innerWidth - 20 - width : r.left;
     setBox({
-      left: Math.max(8, Math.min(start, window.innerWidth - width - 8)),
+      left: Math.max(8, Math.min(r.left, window.innerWidth - width - margin)),
       top: r.bottom + 4,
     });
   };
@@ -154,7 +154,7 @@ function PhoneBox({
   onNavigate: () => void;
 }) {
   return (
-    <div className="fixed z-50 sm:hidden" style={{ left: box.left, top: box.top, width }}>
+    <div className="fixed z-50 menu:hidden" style={{ left: box.left, top: box.top, width }}>
       <div
         role="menu"
         className="sticker overflow-y-auto rounded-[10px] bg-surface [--sh:5px]"
@@ -174,7 +174,7 @@ function PhoneBox({
 }
 
 function isWide(): boolean {
-  return window.matchMedia("(min-width: 640px)").matches;
+  return window.matchMedia("(min-width: 58.15rem)").matches;
 }
 
 /**
@@ -241,7 +241,7 @@ function GameMenu({ game }: { game: NavGame }) {
     <div
       ref={rootRef}
       {...wide.handlers}
-      className={`group relative flex items-stretch ${hasPhoneButton(game) ? "" : "max-sm:hidden"}`}
+      className={`group relative flex items-stretch ${hasPhoneButton(game) ? "" : "max-menu:hidden"}`}
     >
       <Link
         href={`/singles/${game.id}`}
@@ -259,7 +259,7 @@ function GameMenu({ game }: { game: NavGame }) {
       </Link>
 
       <div
-        className={`invisible absolute left-0 top-full hidden min-w-[160px] translate-y-1 opacity-0 transition-all duration-150 sm:block ${
+        className={`invisible absolute left-0 top-full hidden min-w-[160px] translate-y-1 opacity-0 transition-all duration-150 menu:block ${
           wide.dismissed
             ? ""
             : "group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100"
@@ -281,11 +281,11 @@ function GameMenu({ game }: { game: NavGame }) {
 }
 
 function MoreMenu({ items, pathname }: { items: MenuItem[]; pathname: string }) {
-  const { rootRef, box, open, toggle, close } = usePhoneBox(212, "right");
+  const { rootRef, box, open, toggle, close } = usePhoneBox(212, 20);
   const active = open || items.some((item) => isMenuItemOpen(item.href, pathname));
 
   return (
-    <div ref={rootRef} className="flex items-stretch sm:hidden">
+    <div ref={rootRef} className="flex items-stretch menu:hidden">
       <button
         type="button"
         aria-haspopup="menu"
@@ -322,7 +322,7 @@ function MenuLink({
         e.currentTarget.blur();
         onNavigate?.();
       }}
-      className="block whitespace-nowrap border-b-2 border-outline px-4 py-3.5 font-pixel text-[9px] text-[#c9c9d1] transition-colors last:border-b-0 hover:bg-brand hover:text-white focus-visible:outline-offset-[-3px]! max-sm:flex max-sm:min-h-12 max-sm:items-center max-sm:py-0"
+      className="block whitespace-nowrap border-b-2 border-outline px-4 py-3.5 font-pixel text-[9px] text-[#c9c9d1] transition-colors last:border-b-0 hover:bg-brand hover:text-white focus-visible:outline-offset-[-3px]! max-menu:flex max-menu:min-h-12 max-menu:items-center max-menu:py-0"
     >
       {label}
     </Link>

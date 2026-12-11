@@ -63,6 +63,12 @@ test("o MAIS fica rosa na página de um item dele", () => {
   }
 });
 
+test("o MAIS vale até 930px, no CSS e no toque", () => {
+  assert.match(ler("app/globals.css"), /--breakpoint-menu: 58\.15rem;/);
+  assert.match(menu, /matchMedia\("\(min-width: 58\.15rem\)"\)/);
+  assert.match(menu, /flex items-stretch menu:hidden/);
+});
+
 test("o menu segue a ordem da loja: Pokémon primeiro", () => {
   assert.match(ler("app/layout.tsx"), /const games = inGameOrder\(/);
 });
