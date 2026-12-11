@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from "react";
-import { Doubt, doubtAdvice, formCode, type DoubtKind, type FormCode } from "./formCode";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { agedAdvice, Doubt, doubtAdvice, formCode, type DoubtKind, type FormCode } from "./formCode";
 import { useStale } from "./staleList";
 
 // Uma gravação de cada vez, com o erro guardado para aparecer ao lado do botão.
@@ -48,6 +48,7 @@ export function useFormWrite<T = void>(reread: () => Promise<void>, lookFor?: (s
   const [code] = useState(() => formCode());
   const [doubt, setDoubt] = useState<DoubtKind | null>(null);
   const contents = useRef(new Map<string, T>());
+  const lastSent = useRef<string | null>(null);
   // O que pode ter entrado. Uma recusa que não fala do envio anterior não tira a dúvida dele.
   const [unsure, setUnsure] = useState<T[]>([]);
   const listOld = useStale();
@@ -60,6 +61,7 @@ export function useFormWrite<T = void>(reread: () => Promise<void>, lookFor?: (s
           ...code,
           send: (content, post) => {
             last = content;
+            lastSent.current = content;
             contents.current.set(content, sent);
             return code.send(content, post);
           },
@@ -90,16 +92,33 @@ export function useFormWrite<T = void>(reread: () => Promise<void>, lookFor?: (s
     setFailed(null);
   }, [code, setFailed]);
 
-  const listRead = doubt !== null && !busy && !listOld;
+  // O prazo pode passar com o aviso na tela, e o temporizador para quando o computador dorme.
+  const [, recheck] = useState(0);
+  useEffect(() => {
+    if (doubt === null) {
+      return;
+    }
+    const check = () => recheck((n) => n + 1);
+    const timer = setInterval(check, 30_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [doubt]);
+  // Com a lista velha o botão está desligado, e quem orienta é o aviso dela.
+  const current = doubt !== null && !busy && !listOld;
+  const aged = current && lastSent.current !== null && code.aged(lastSent.current);
+  const listRead = current && !aged;
   // "lost" não manda conferir nada: tocar de novo não grava outra vez.
   const places = listRead && doubt !== "lost" && lookFor ? unsure.flatMap((sent) => lookFor(sent) ?? []) : [];
   const looks = places.filter((l, i) => places.findIndex((o) => o.text === l.text) === i);
   return {
     busy,
-    failed: failed && listRead ? `${failed} ${doubtAdvice[doubt]}` : failed,
+    failed: failed && (aged || listRead) ? `${failed} ${aged ? agedAdvice : doubtAdvice[doubt]}` : failed,
     write,
     inDoubt: unsure.length > 0,
     looks,
-    release: listRead && doubt === "unknown" && looks.length === 0 ? release : undefined,
+    release: listRead && (doubt === "unknown" || doubt === "expired") && looks.length === 0 ? release : undefined,
   };
 }
