@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
@@ -366,36 +367,6 @@ function LineArt({ src, alt, onOpen }: { src?: string; alt: string; onOpen: () =
         className="h-32 w-[92px] object-cover"
       />
     </button>
-  );
-}
-
-function ArtViewer({ src, onClose }: { src: string; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-outline/90 p-6" onClick={onClose}>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Fechar"
-        className="sticker absolute right-5 top-5 rounded-[10px] bg-brand px-3 py-2 font-pixel text-[9px] text-white [--sh:3px]"
-      >
-        FECHAR
-      </button>
-      <img
-        src={src}
-        alt=""
-        onClick={(e) => e.stopPropagation()}
-        className="sticker sticker-5 max-h-[90vh] max-w-[92vw] rounded-[14px] bg-royal object-contain [--sh:8px]"
-      />
-    </div>
   );
 }
 
