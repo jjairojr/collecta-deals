@@ -41,6 +41,10 @@ type fixture struct {
 	tasks    []syncqueue.Task
 	requests []request
 	pushes   []ntfyCall
+
+	opened      int
+	openRefusal int
+	openAnswer  func(http.ResponseWriter)
 }
 
 func baseLedgers(now time.Time) map[string][]trades.Trade {
@@ -128,6 +132,17 @@ func (f *fixture) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		http.NotFound(w, r)
+	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/open"):
+		if f.openRefusal != 0 {
+			http.Error(w, "recusado", f.openRefusal)
+			return
+		}
+		f.opened++
+		if f.openAnswer != nil {
+			f.openAnswer(w)
+			return
+		}
+		writeJSON(w, openResult{Child: trades.Trade{ID: "b1", Name: "Caixa de Booster", Qty: 12, Status: "holding"}})
 	case r.Method == http.MethodPost && r.URL.Path == "/api/trades":
 		var in trades.Trade
 		_ = json.Unmarshal(body, &in)
@@ -321,6 +336,76 @@ func TestSellSameOrderOtherCardIsAllowed(t *testing.T) {
 	f := newFixture(t)
 	if _, errText := callTool[sellOutput](t, f, "dar_baixa", sellArgs("h2", "12000001", 1)); errText != "" {
 		t.Fatalf("outro item do mesmo pedido devia passar: %s", errText)
+	}
+}
+
+func (f *fixture) answerOpen(refusal int, answer func(http.ResponseWriter)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.openRefusal, f.openAnswer = refusal, answer
+}
+
+func (f *fixture) openings() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.opened
+}
+
+func openArgs(id string) map[string]any {
+	return map[string]any{"jogo": "onepiece", "id": id, "qty": 1}
+}
+
+func TestOpenWithoutAnswerIsNotRepeated(t *testing.T) {
+	cut := func(w http.ResponseWriter) { panic(http.ErrAbortHandler) }
+	cases := map[string]func(http.ResponseWriter){
+		"conexão derrubada": cut,
+		"resposta cortada": func(w http.ResponseWriter) {
+			w.Header().Set("Content-Length", "500")
+			_, _ = io.WriteString(w, `{"child":{"id":"b`)
+			_ = http.NewResponseController(w).Flush()
+			cut(w)
+		},
+		"erro 500 depois de gravar": func(w http.ResponseWriter) { http.Error(w, "frete não dividido", http.StatusInternalServerError) },
+		"erro 502 do proxy":         func(w http.ResponseWriter) { http.Error(w, "bad gateway", http.StatusBadGateway) },
+	}
+	for name, answer := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.answerOpen(0, answer)
+			_, msg := callTool[openOutput](t, f, "abrir_embalagem", openArgs("c1"))
+			if !strings.Contains(msg, "não dá para saber se abriu, confira o estoque") || strings.Contains(msg, "não abriu") {
+				t.Fatalf("mensagem = %q", msg)
+			}
+			f.answerOpen(0, nil)
+			for _, id := range []string{"c1", "c2"} {
+				if _, msg := callTool[openOutput](t, f, "abrir_embalagem", openArgs(id)); !strings.Contains(msg, "esta não foi enviada") {
+					t.Fatalf("%s: mensagem = %q", id, msg)
+				}
+			}
+			if f.openings() != 1 || len(f.writes()) != 1 {
+				t.Fatalf("aberturas = %d, pedidos = %d; queria 1 e 1", f.openings(), len(f.writes()))
+			}
+			callTool[startOutput](t, f, "inicio", nil)
+			if _, msg := callTool[openOutput](t, f, "abrir_embalagem", openArgs("c2")); msg != "" {
+				t.Fatalf("rodada nova devia poder abrir: %q", msg)
+			}
+		})
+	}
+}
+
+func TestOpenRefusedStillSaysNotOpened(t *testing.T) {
+	for _, code := range []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict} {
+		f := newFixture(t)
+		f.answerOpen(code, nil)
+		_, msg := callTool[openOutput](t, f, "abrir_embalagem", openArgs("c1"))
+		if !strings.HasPrefix(msg, "não abriu") || strings.Contains(msg, "não dá para saber") {
+			t.Fatalf("%d: mensagem = %q", code, msg)
+		}
+		f.answerOpen(0, nil)
+		out, msg := callTool[openOutput](t, f, "abrir_embalagem", openArgs("c1"))
+		if msg != "" || out.Conteudo.ID != "b1" || f.openings() != 1 {
+			t.Fatalf("%d: recusa não devia travar a próxima: %q %+v", code, msg, out)
+		}
 	}
 }
 

@@ -8,6 +8,8 @@ import {
   type TradeView,
 } from "../api";
 import { brl0, pct as pctFmt, usd } from "../format";
+import { useCopy } from "../useCopy";
+import CopyByHand from "./CopyByHand";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
@@ -55,8 +57,10 @@ export default function ShareList({
     }),
   );
   const [previewMode, setPreviewMode] = useState<PreviewMode>("image");
-  const [copied, setCopied] = useState(false);
+  const { copied, refused, copy } = useCopy();
   const [copiedImg, setCopiedImg] = useState(false);
+  // O texto da lista cuja imagem não copiou: se a lista mudar, o aviso sai.
+  const [refusedImg, setRefusedImg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
 
@@ -124,8 +128,8 @@ export default function ShareList({
   const setRowPct = (t: TradeView, p: number) =>
     setRow(t.id, { pct: p, ask: askFromMarket(t, p, currency, fxRate) });
 
-  const setRowAsk = (t: TradeView, ask: number) =>
-    setRow(t.id, Number.isNaN(ask) ? { ask } : { ask, pct: pctFromMarket(t, ask, currency, fxRate) });
+  const setRowAsk = (t: TradeView, ask: number, askText: string) =>
+    setRow(t.id, Number.isNaN(ask) ? { ask, askText } : { ask, pct: pctFromMarket(t, ask, currency, fxRate) });
 
   // Re-pricing at a new % overwrites asking values (including manual edits) from
   // the live TCG price, while preserving which cards are selected.
@@ -165,17 +169,6 @@ export default function ShareList({
     });
   };
 
-  const copyText = async () => {
-    const text = buildText(selected, rows, opts, currency);
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-    }
-  };
-
   // A long list is several PNGs and every one of them has to land on disk, so
   // they are saved one at a time and the button stays busy until the last one.
   const downloadImage = async () => {
@@ -196,16 +189,16 @@ export default function ShareList({
   // to Download / Share for the remaining pages.
   const copyImage = async () => {
     setBusy(true);
+    setRefusedImg(null);
     try {
-      const blobs = await buildImages(selected, rows, opts, currency);
-      if (blobs.length === 0 || typeof ClipboardItem === "undefined") {
-        return;
-      }
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blobs[0] })]);
+      // Navegador sem cópia de imagem cai no catch, igual à permissão negada.
+      const [first] = await buildImages(selected, rows, opts, currency);
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": first })]);
       setCopiedImg(true);
       window.setTimeout(() => setCopiedImg(false), 1800);
     } catch {
       setCopiedImg(false);
+      setRefusedImg(preview);
     } finally {
       setBusy(false);
     }
@@ -394,7 +387,8 @@ export default function ShareList({
                         <div className="w-24">
                           <PriceInput
                             value={row?.ask ?? 0}
-                            onChange={(ask) => setRowAsk(t, ask)}
+                            unread={row?.askText}
+                            onChange={(ask, askText) => setRowAsk(t, ask, askText)}
                             unit={currency === "USD" ? "US$" : "R$"}
                             zeroText="0"
                             className="w-full text-right"
@@ -466,7 +460,7 @@ export default function ShareList({
         {selected.length > 0 && pageCount > 1 && (
           <span className="mr-auto text-xs text-slate-500">{L.multiPage(pageCount)}</span>
         )}
-        <Button variant="outline" onClick={copyText} disabled={!ready}>
+        <Button variant="outline" onClick={() => copy(preview)} disabled={!ready}>
           {copied ? <Check /> : <Copy />} {copied ? L.copied : L.copyText}
         </Button>
         <Button variant="outline" onClick={copyImage} disabled={!ready || busy}>
@@ -480,6 +474,12 @@ export default function ShareList({
           <Send /> {sharing ? L.sharingNow : L.share}
         </Button>
       </div>
+      {ready && refusedImg === preview && (
+        <p role="alert" className="text-right text-sm text-rose-300">
+          Não copiou a imagem. Use “{L.download}” e mande o arquivo.
+        </p>
+      )}
+      {ready && refused === preview && <CopyByHand text={refused} />}
     </Card>
   );
 }
@@ -505,6 +505,7 @@ type PreviewMode = "image" | "text";
 interface RowState {
   include: boolean;
   ask: number;
+  askText?: string;
   pct: number;
 }
 
