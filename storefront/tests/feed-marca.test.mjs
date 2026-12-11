@@ -70,3 +70,14 @@ test("a página do acessório diz a marca ao Google, e sem fabricante conhecido 
   assert.deepEqual(ld("GEM Commander Box - Preto / Azul").brand, { "@type": "Brand", name: "GEM Acessórios" });
   assert.equal(ld("Toploader 35pt").brand, undefined);
 });
+
+test("feed: acessório vai na categoria de acessórios; carta e selado continuam na deles", async () => {
+  const categorias = Object.fromEntries((await buildFeed()).map((i) => [i.id, i.googleCategory]));
+  const acessorios = ["central-shield", "gem-box", "sem-fabricante"];
+  for (const [id, categoria] of Object.entries(categorias)) {
+    // 6853 e 6997 na lista de categorias do Google.
+    assert.equal(categoria, acessorios.includes(id)
+      ? "Toys & Games > Games > Card Game Accessories"
+      : "Arts & Entertainment > Hobbies & Creative Arts > Collectibles > Collectible Trading Cards", id);
+  }
+});
