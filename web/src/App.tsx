@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Truck } from "lucide-react";
 import {
+  authorizedEvent,
   getGame,
   getGames,
   getStatus,
@@ -10,6 +11,7 @@ import {
   type GameInfo,
   type Status,
 } from "./api";
+import { isUnauthorized } from "./errors";
 import { brandFor, iconOf, isView, ligaLabels, scopeOf, type View } from "./brand";
 import SelectionTray from "./components/SelectionTray";
 import AppSidebar from "./components/AppSidebar";
@@ -159,7 +161,6 @@ export default function App() {
   const [gamesFailed, setGamesFailed] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [statusFailed, setStatusFailed] = useState(false);
-  const needsToken = useUnauthorized();
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -222,6 +223,25 @@ export default function App() {
   }, [refreshStatus]);
 
   const activeView: View = view === "deals" && !dealsEnabled ? "tracking" : view;
+  const { needsToken, keepsDraft, onType, unlock } = useTokenLock(`${game} ${activeView}`);
+  const [refused, setRefused] = useState<string | null>(null);
+  // Com rascunho na tela, entra sem recarregar a página, e só depois de o servidor aceitar.
+  const enter = async () => {
+    if (!keepsDraft) {
+      window.location.reload();
+      return;
+    }
+    setRefused(null);
+    try {
+      setStatus(await getStatus());
+      setStatusFailed(false);
+      unlock();
+    } catch (err: unknown) {
+      setRefused(
+        isUnauthorized(err) || !(err instanceof Error) ? "O servidor não aceitou esse token. Confira e tente de novo." : err.message,
+      );
+    }
+  };
   const openView = (next: View) => (next === activeView ? setView(next) : leave(() => setView(next)));
   const changeGame = (next: string) => {
     if (next !== game) {
@@ -257,6 +277,7 @@ export default function App() {
           <div key={game} className="bg-grid flex flex-1 flex-col">
             <main
               key={activeView}
+              onInput={onType}
               className={`animate-fade-in mx-auto w-full flex-1 px-4 py-7 sm:px-6 lg:px-8 ${pageWidth}`}
             >
               {orderAlerts.noStock > 0 && activeView !== "pedidos" && (
@@ -270,12 +291,17 @@ export default function App() {
 
               <PageHeader title={meta.title} description={meta.description} icon={ViewIcon} badge={scopeBadge} />
 
-              <ScreenBoundary>
-                {needsToken ? (
-                  <div className="mt-6">
-                    <TokenCard onSaved={() => window.location.reload()} />
-                  </div>
-                ) : activeView === "buyout" ? (
+              {needsToken && (
+                <div className="mt-6">
+                  <TokenCard
+                    onSaved={enter}
+                    note={keepsDraft ? "O que você digitou está guardado e volta quando você entrar." : undefined}
+                    failed={refused}
+                  />
+                </div>
+              )}
+              <ScreenBoundary hidden={needsToken}>
+                {needsToken && !keepsDraft ? null : activeView === "buyout" ? (
                   <div className="mt-6">
                     <BuyoutPage />
                   </div>
@@ -388,14 +414,37 @@ export default function App() {
   );
 }
 
-function useUnauthorized(): boolean {
-  const [hit, setHit] = useState(false);
+// Senha do painel vencida. Se a pessoa já mexeu na tela aberta, a tela fica montada por
+// baixo do pedido de token, com o rascunho; senão, entrar recarrega a página. Trocar de
+// tela com o token vencido abre uma tela que não leu nada: essa também recarrega.
+function useTokenLock(screen: string) {
+  const [lockedOn, setLockedOn] = useState<string | null>(null);
+  const open = useRef(screen);
+  const typedOn = useRef("");
   useEffect(() => {
-    const onHit = () => setHit(true);
+    open.current = screen;
+    typedOn.current = "";
+    setLockedOn((locked) => (locked === null || locked === screen ? locked : ""));
+  }, [screen]);
+
+  useEffect(() => {
+    const onHit = () => {
+      const draft = unsavedCount() > 0 || typedOn.current === open.current;
+      setLockedOn((locked) => locked ?? (draft ? open.current : ""));
+    };
     window.addEventListener(unauthorizedEvent, onHit);
     return () => window.removeEventListener(unauthorizedEvent, onHit);
   }, []);
-  return hit;
+
+  const unlock = useCallback(() => {
+    setLockedOn(null);
+    window.dispatchEvent(new Event(authorizedEvent));
+  }, []);
+  const onType = useCallback(() => {
+    typedOn.current = open.current;
+  }, []);
+
+  return { needsToken: lockedOn !== null, keepsDraft: lockedOn === screen, onType, unlock };
 }
 
 const legacyViews: Record<string, { view: View; jogo?: string }> = {

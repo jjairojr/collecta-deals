@@ -15,9 +15,12 @@ import {
   type VitrineProduct,
   type VitrineTier,
 } from "../api";
+import { hasTime } from "../format";
 import { unsavedLabel, useUnsaved } from "../unsaved";
+import { useLoad } from "../useLoad";
 import { useWrite } from "../useWrite";
 import { vitrineChanges } from "../vitrineChanges";
+import LoadError from "./LoadError";
 import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -115,17 +118,17 @@ export default function VitrinePage() {
   const [config, setConfig] = useState<VitrineConfig | null>(null);
   // O que está gravado, para contar o que mudou.
   const [stored, setStored] = useState<VitrineConfig | null>(null);
-  const [products, setProducts] = useState<VitrineProduct[]>([]);
+  // Lida à parte: sem ela dá para editar todo o resto da tela.
+  const { data: products, error: productsError, load: loadProducts } = useLoad(listVitrineProducts);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const { busy: saving, failed, write } = useWrite();
 
   const load = useCallback(async () => {
     try {
-      const [c, list] = await Promise.all([getVitrine(), listVitrineProducts().catch(() => [] as VitrineProduct[])]);
+      const c = await getVitrine();
       setConfig(editable(c));
       setStored(editable(c));
-      setProducts(list);
       setError(null);
     } catch (err: unknown) {
       setError(errorText(err));
@@ -182,6 +185,12 @@ export default function VitrinePage() {
   const bannerImage: VitrineImage = banner.image ?? { desktop: "", mobile: "", alt: "" };
   const setBannerImage = (im: Partial<VitrineImage>) => setBanner({ image: { ...bannerImage, ...im } });
 
+  const productsNotice = productsError && (
+    <LoadError onRetry={loadProducts}>
+      {`Não carregou a lista de produtos. Dá para editar o resto, mas não para escolher produto. ${productsError}`}
+    </LoadError>
+  );
+
   return (
     <div className="space-y-4">
       <Card className="space-y-3 p-4">
@@ -189,6 +198,7 @@ export default function VitrinePage() {
           title="Carrossel do topo da home"
           hint="Substitui o topo da home enquanto houver um slide valendo. Produto: foto, nome, preço no Pix e parcela vêm do catálogo; some sozinho se sair de estoque ou da data. Imagem: a arte enviada (computador 2720×800, celular 1080×1080), com link. A ordem da lista é a ordem do carrossel. Sem slide valendo, volta o topo de sempre."
         />
+        {productsNotice}
         <div className="flex flex-wrap gap-4 text-sm text-slate-300">
           {([
             ["rosa", "Rosa: fundo rosa da marca, cartão azul"],
@@ -228,7 +238,7 @@ export default function VitrinePage() {
             </div>
             {slide.kind === "produto" ? (
               <Field label="Produto (kits aparecem como “Kit N”)">
-                <ProductPicker products={products} value={slide.sku ?? ""} onChange={(sku) => setSlide(i, { sku })} />
+                <ProductPicker products={products} failed={productsError !== null} value={slide.sku ?? ""} onChange={(sku) => setSlide(i, { sku })} />
               </Field>
             ) : (
               <div className="space-y-2">
@@ -393,6 +403,7 @@ export default function VitrinePage() {
           title="Pop-ups de saída"
           hint="Só na página do produto e no carrinho, depois de 20 s, 1 vez por visita, quando a pessoa vai sair. Um produto, sem cupom. Vale o primeiro ligado, dentro das datas e com o produto à venda: agende vários e o site troca sozinho."
         />
+        {popups.length > 0 && productsNotice}
         {popups.map((popup, i) => (
           <div key={i} className="space-y-2 rounded-md border border-slate-800 p-3">
             <div className="flex items-center justify-between">
@@ -406,7 +417,7 @@ export default function VitrinePage() {
             </div>
             <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
               <Field label="Produto">
-                <ProductPicker products={products} value={popup.sku} onChange={(sku) => setPopup(i, { sku })} />
+                <ProductPicker products={products} failed={productsError !== null} value={popup.sku} onChange={(sku) => setPopup(i, { sku })} />
               </Field>
               <Field label="Título">
                 <Input value={popup.title} maxLength={60} placeholder="ex.: Leve o kit 3 do booster" onChange={(e) => setPopup(i, { title: e.target.value })} />
@@ -430,7 +441,11 @@ export default function VitrinePage() {
       </Card>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        {config.updatedAt && <span className="text-[11px] text-slate-500">última mudança: {new Date(config.updatedAt).toLocaleString("pt-BR")}</span>}
+        <span className="text-[11px] text-slate-500">
+          {hasTime(config.updatedAt ?? "")
+            ? `última mudança: ${new Date(config.updatedAt ?? "").toLocaleString("pt-BR")}`
+            : "Ainda não houve mudança"}
+        </span>
         {changes > 0 ? (
           <span className="text-[11px] font-semibold text-amber-300">{unsavedLabel(changes)}</span>
         ) : (
@@ -445,12 +460,22 @@ export default function VitrinePage() {
   );
 }
 
-function ProductPicker({ products, value, onChange }: { products: VitrineProduct[]; value: string; onChange: (sku: string) => void }) {
+function ProductPicker({
+  products,
+  failed,
+  value,
+  onChange,
+}: {
+  products: VitrineProduct[] | null;
+  failed: boolean;
+  value: string;
+  onChange: (sku: string) => void;
+}) {
   const [query, setQuery] = useState("");
-  const current = products.find((p) => p.sku === value);
+  const current = products?.find((p) => p.sku === value);
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (q.length < 2) {
+    if (!products || q.length < 2) {
       return [];
     }
     return products.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 8);
@@ -476,7 +501,13 @@ function ProductPicker({ products, value, onChange }: { products: VitrineProduct
         </div>
       )}
       <p className="text-[11px] text-slate-500">
-        {current ? `Escolhido: ${current.name} (${current.detail})` : value ? `SKU ${value} (não está à venda agora)` : "Nenhum produto escolhido"}
+        {current
+          ? `Escolhido: ${current.name} (${current.detail})`
+          : !value
+            ? "Nenhum produto escolhido"
+            : products
+              ? `SKU ${value} (não está à venda agora)`
+              : `SKU ${value} (${failed ? "a lista de produtos não carregou" : "carregando o nome…"})`}
       </p>
     </div>
   );

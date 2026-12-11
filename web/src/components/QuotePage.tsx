@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import EmptyState from "./EmptyState";
 import { ArrowLeft, Check, Copy, ExternalLink, FileText, Plus, Trash2 } from "lucide-react";
 import {
@@ -16,17 +16,26 @@ import {
   type QuoteMatch,
 } from "../api";
 import { brl0, brl2, timeAgo, usd } from "../format";
+import { percentText } from "../percent";
+import { quoteChanges } from "../quoteChanges";
 import { StaleContext, useListReader, useStale } from "../staleList";
+import { unsavedLabel, useUnsaved } from "../unsaved";
+import { useCardSearch } from "../useCardSearch";
+import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import CardArt from "./CardArt";
+import CopyByHand from "./CopyByHand";
 import LoadError from "./LoadError";
+import SearchNotice from "./SearchNotice";
 import StaleNotice from "./StaleNotice";
 import WriteError from "./WriteError";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { ConfirmDialog } from "./ui/confirm";
 import { Input } from "./ui/input";
 import { PriceInput } from "./ui/money-input";
+import { PercentInput } from "./ui/percent-input";
 import { ToggleGroup } from "./ui/toggle-group";
 
 const isBRGame = () => !gameHasDeals(getGame());
@@ -48,7 +57,8 @@ function quoteTotal(items: QuoteItem[]): number {
 }
 
 function effPct(it: QuoteItem, pct: number): number {
-  return it.pct && it.pct > 0 ? it.pct : pct;
+  const own = it.pct ?? 0;
+  return own === 0 ? pct : own;
 }
 
 function quoteOffer(items: QuoteItem[], pct: number): number {
@@ -82,9 +92,9 @@ export function buildQuoteText(q: Quote): string {
     const pct = effPct(it, q.pct);
     const offerUnit = Math.round((it.unitBRL * pct) / 100);
     if (it.qty > 1) {
-      lines.push(`• ${label} ×${it.qty} — ${brl0(offerUnit)}/un = ${brl0(offerUnit * it.qty)} (${pct}%)`);
+      lines.push(`• ${label} ×${it.qty} — ${brl0(offerUnit)}/un = ${brl0(offerUnit * it.qty)} (${percentText(pct)}%)`);
     } else {
-      lines.push(`• ${label} — ${brl0(offerUnit)} (${pct}%)`);
+      lines.push(`• ${label} — ${brl0(offerUnit)} (${percentText(pct)}%)`);
     }
   }
   const total = quoteTotal(q.items);
@@ -266,18 +276,22 @@ function QuoteEditor({
   const brOnlyGame = isBRGame();
   const [name, setName] = useState(quote.name);
   const [pct, setPct] = useState(quote.pct);
-  const [market, setMarket] = useState<QuoteMarket>(
-    brOnlyGame ? "liga" : quote.market === "liga" ? "liga" : "tcg",
-  );
+  const savedMarket: QuoteMarket = brOnlyGame || quote.market === "liga" ? "liga" : "tcg";
+  const [market, setMarket] = useState<QuoteMarket>(savedMarket);
   const [items, setItems] = useState<QuoteItem[]>(quote.items);
   const [fxRate, setFxRate] = useState(quote.fxRate ?? 0);
   const { busy: saving, failed, write } = useWrite();
-  const [copied, setCopied] = useState(false);
+  const { copied, refused, copy } = useCopy();
+  const changes = quoteChanges({ ...quote, market: savedMarket }, { name, pct, market, items });
+  useUnsaved(changes);
+  const [leaving, setLeaving] = useState(false);
+  const stay = useCallback(() => setLeaving(false), []);
 
   const total = quoteTotal(items);
   const offer = quoteOffer(items, pct);
-  // Enquanto um preço não dá para entender, não há total: nem salva nem copia.
-  const unreadable = items.some((it) => Number.isNaN(it.unitBRL));
+  // Enquanto um preço ou uma porcentagem não dá para entender, não há total: nem salva
+  // nem copia.
+  const unreadable = Number.isNaN(pct) || items.some((it) => Number.isNaN(it.unitBRL * effPct(it, pct)));
   const brOnly = brOnlyGame;
 
   useEffect(() => {
@@ -318,15 +332,13 @@ function QuoteEditor({
   const save = () =>
     write(async () => {
       const body = { name, pct, market, fxRate, items, notes: quote.notes };
-      onSaved(quote.id ? await updateQuote(quote.id, body) : await createQuote(body));
+      const saved = quote.id ? await updateQuote(quote.id, body) : await createQuote(body);
+      // Sem nome, o servidor põe a data.
+      setName((typed) => (typed === name ? saved.name : typed));
+      onSaved(saved);
     });
 
-  const copy = async () => {
-    const q: Quote = { ...quote, name: name || "lote", pct, items };
-    await navigator.clipboard.writeText(buildQuoteText(q));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
-  };
+  const offerText = buildQuoteText({ ...quote, name: name || "lote", pct, items });
 
   const addItem = (m: QuoteMatch, fx: number) => {
     setFxRate(fx);
@@ -376,7 +388,7 @@ function QuoteEditor({
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-start gap-3">
-          <Button variant="ghost" className="sm:mt-5" onClick={onBack} title="Voltar pra lista">
+          <Button variant="ghost" className="sm:mt-5" onClick={() => (changes > 0 ? setLeaving(true) : onBack())} title="Voltar pra lista">
             <ArrowLeft /> Voltar
           </Button>
           <Field label="Nome do orçamento">
@@ -389,21 +401,11 @@ function QuoteEditor({
           </Field>
           <Field label="Quanto pagar (% do mercado)">
             <div className="flex items-center gap-2">
-              <div className="relative">
-                <Input
-                  type="number"
-                  value={pct}
-                  onChange={(e) => setPct(Number(e.target.value))}
-                  className="w-20 pr-7"
-                />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
-                  %
-                </span>
-              </div>
+              <PercentInput value={pct} onChange={setPct} label="Quanto pagar, em % do mercado" className="w-20" />
               <ToggleGroup value={String(pct)} onChange={(v) => setPct(Number(v))} options={pctPresets} />
             </div>
             <span className="text-xs text-slate-400">
-              Pagando {Number.isInteger(pct) ? brl0(pct) : brl2(pct)} a cada R$ 100
+              Pagando {Number.isNaN(pct) ? "—" : Number.isInteger(pct) ? brl0(pct) : brl2(pct)} a cada R$ 100
             </span>
           </Field>
           {!brOnly && (
@@ -495,24 +497,21 @@ function QuoteEditor({
                     </div>
                   </td>
                   <td className="px-3 py-2 text-right">
-                    <div className="relative ml-auto w-20">
-                      <Input
-                        type="number"
-                        min={0}
-                        value={effPct(it, pct)}
-                        onChange={(e) => patchItem(idx, { pct: Math.max(0, Number(e.target.value) || 0) })}
-                        className="w-20 pr-7 text-right"
+                    <div className="ml-auto w-20">
+                      <PercentInput
+                        value={it.pct ?? 0}
+                        onChange={(own) => patchItem(idx, { pct: own })}
+                        follows={pct}
+                        label={`Porcentagem de ${it.name}`}
+                        className="w-20 text-right"
                       />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
-                        %
-                      </span>
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums text-slate-200">
                     {Number.isNaN(it.unitBRL) ? "—" : brl0(it.unitBRL * it.qty)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-emerald-300">
-                    {Number.isNaN(it.unitBRL) ? "—" : brl0((it.unitBRL * it.qty * effPct(it, pct)) / 100)}
+                    {Number.isNaN(it.unitBRL * effPct(it, pct)) ? "—" : brl0((it.unitBRL * it.qty * effPct(it, pct)) / 100)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">
                     <div className="flex items-center justify-end gap-1">
@@ -570,11 +569,24 @@ function QuoteEditor({
               <div className="text-lg font-bold tabular-nums text-emerald-300">{unreadable ? "—" : brl0(offer)}</div>
             </div>
           </div>
-          <Button variant="outline" onClick={copy} disabled={unreadable}>
+          <Button variant="outline" onClick={() => copy(offerText)} disabled={unreadable}>
             {copied ? <Check className="text-emerald-300" /> : <Copy />}
             {copied ? "Copiado!" : "Copiar WhatsApp"}
           </Button>
+          {refused === offerText && <CopyByHand text={refused} className="w-full" />}
         </Card>
+      )}
+
+      {leaving && (
+        <ConfirmDialog
+          title={unsavedLabel(changes)}
+          confirm="Sair sem salvar"
+          cancel="Ficar aqui"
+          onCancel={stay}
+          onConfirm={onBack}
+        >
+          <p>Se você voltar para a lista agora, o que mudou neste orçamento se perde.</p>
+        </ConfirmDialog>
       )}
     </div>
   );
@@ -588,30 +600,7 @@ function CardSearch({
   brOnly: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [matches, setMatches] = useState<QuoteMatch[]>([]);
-  const [fx, setFx] = useState(0);
-
-  useEffect(() => {
-    if (query.trim().length < 2) {
-      setMatches([]);
-      return;
-    }
-    let current = true;
-    const h = window.setTimeout(() => {
-      getQuote(query, 50)
-        .then((r) => {
-          if (current) {
-            setMatches(r.matches);
-            setFx(r.fxRate);
-          }
-        })
-        .catch(() => current && setMatches([]));
-    }, 250);
-    return () => {
-      current = false;
-      window.clearTimeout(h);
-    };
-  }, [query]);
+  const { matches, fxRate, nothing, error, retry } = useCardSearch(query, { limit: 50 });
 
   return (
     <div className="relative">
@@ -630,9 +619,8 @@ function CardSearch({
               <button
                 type="button"
                 onClick={() => {
-                  onPick(m, fx);
+                  onPick(m, fxRate);
                   setQuery("");
-                  setMatches([]);
                 }}
                 className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-raised"
               >
@@ -665,6 +653,11 @@ function CardSearch({
           ))}
         </ul>
       )}
+      <SearchNotice
+        error={error}
+        nothing={nothing ? `Nenhuma carta encontrada com “${query.trim()}”.` : null}
+        onRetry={retry}
+      />
     </div>
   );
 }

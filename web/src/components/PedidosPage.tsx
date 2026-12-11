@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  authorizedEvent,
   listOrders,
   returnOrderStock,
   updateOrder,
@@ -27,8 +28,10 @@ import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { isNewOrder } from "../orderAlerts";
 import { addressLabel, phoneLabel, recipientOf } from "../orderAddress";
 import { HalfwayError, halfway, leftBehind, riderLabel, ridersOf, togetherTitle } from "../orderShipping";
+import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import { useOrderFollowUps } from "./ConversasPage";
+import CopyByHand from "./CopyByHand";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import NoStockAlert from "./NoStockAlert";
@@ -160,6 +163,8 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
 
   useEffect(() => {
     load();
+    window.addEventListener(authorizedEvent, load);
+    return () => window.removeEventListener(authorizedEvent, load);
   }, [load]);
 
   const replace = useCallback(
@@ -194,7 +199,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
 
   const filter: Filter = picked ?? (counts.byStatus.paid > 0 ? "paid" : "all");
 
-  const followUps = useOrderFollowUps(counts.byStatus.paid > 0);
+  const { followUps, followUpsError, reloadFollowUps } = useOrderFollowUps(counts.byStatus.paid > 0);
 
   const visible = useMemo(
     () => orders.filter((o) => filterStatuses[filter].includes(o.status)),
@@ -285,7 +290,13 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
 
       {error && <LoadError onRetry={load}>{`Não carregou os pedidos. ${error}`}</LoadError>}
 
-      {unauthorized ? (
+      {followUpsError && (
+        <LoadError onRetry={reloadFollowUps}>
+          {`Não carregou as etiquetas do pós-venda. Antes de postar, veja em Conversas se algum pedido está esperando. ${followUpsError}`}
+        </LoadError>
+      )}
+
+      {unauthorized && !loaded ? (
         <EmptyState hint="informe o token acima">Os pedidos pedem o token de administrador.</EmptyState>
       ) : missing ? (
         missing === "loading" && <EmptyState>Carregando pedidos…</EmptyState>
@@ -362,7 +373,7 @@ function OrderRow({
   const [notes, setNotes] = useState(order.notes ?? "");
   const { busy, failed, write } = useWrite();
   const [halted, setHalted] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { copied, refused, copy } = useCopy();
   const [viewing, setViewing] = useState<string | null>(null);
   const [target, setTarget] = useState<OrderStatus>(order.status);
 
@@ -450,12 +461,6 @@ function OrderRow({
     ) {
       run(() => returnOrderStock(order.id));
     }
-  };
-
-  const copyAddress = async () => {
-    await navigator.clipboard.writeText(addressLabel(order));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
   };
 
   const changeStatus = () => {
@@ -649,7 +654,7 @@ function OrderRow({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <SectionTitle>Endereço</SectionTitle>
-                    <Button variant="outline" size="sm" onClick={copyAddress}>
+                    <Button variant="outline" size="sm" onClick={() => copy(addressLabel(order))}>
                       <Copy className="h-3 w-3" /> {copied ? "Copiado" : "Copiar endereço"}
                     </Button>
                   </div>
@@ -658,7 +663,11 @@ function OrderRow({
                       Outra pessoa recebe. Quem comprou está em Contato.
                     </p>
                   )}
-                  <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
+                  {refused ? (
+                    <CopyByHand text={refused} className="ml-auto max-w-[320px]" />
+                  ) : (
+                    <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <SectionTitle>Contato</SectionTitle>

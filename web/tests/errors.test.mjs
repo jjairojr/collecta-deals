@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ApiError, errorMessage, isUnauthorized, networkError, reasonOf, unreadableError } from "../src/errors.ts";
+import { ApiError, errorMessage, isSwitchedOff, isUnauthorized, networkError, reasonOf, unreadableError } from "../src/errors.ts";
 
 const english = /\b(failed|request|not found|unavailable|required|already|cannot|must|unknown|still|unauthorized|fetch)\b/i;
 
@@ -98,6 +98,10 @@ test("gravação sem resposta manda conferir antes de repetir; leitura só tenta
   assert.match(errorMessage(503, "", true), /Antes de repetir/);
   assert.match(unreadableError(200, false, false).message, /Tente de novo/);
   assert.match(unreadableError(200, true, false).message, /desligada/);
+  assert.equal(isSwitchedOff(unreadableError(200, true, false)), true);
+  assert.equal(isSwitchedOff(new ApiError(404, errorMessage(404, "404 page not found\n", false))), true);
+  assert.equal(isSwitchedOff(new ApiError(500, errorMessage(500, "boom", false))), false);
+  assert.equal(isSwitchedOff(networkError(false)), false);
 });
 
 test("401 continua reconhecido, agora pelo status", () => {
