@@ -3,6 +3,7 @@ import { listReader, type ReadState } from "./listReader";
 
 export interface StaleList {
   at: string;
+  unsure?: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -40,15 +41,15 @@ export function useListReader<T>(fetch: () => Promise<T>, apply: (value: T) => v
     );
     return {
       load,
-      saved: (at: string) => {
+      saved: (at: string, unsure?: boolean) => {
         setRereading(true);
-        return saved(at);
+        return saved(at, unsure);
       },
     };
   });
   const stale = useMemo<StaleList | null>(
-    () => (state.staleAt === null ? null : { at: state.staleAt, refresh: reader.load }),
-    [state.staleAt, reader],
+    () => (state.staleAt === null ? null : { at: state.staleAt, unsure: state.unsure, refresh: reader.load }),
+    [state.staleAt, state.unsure, reader],
   );
   return { error: state.error, loading: state.loading, stale, rereading, load: reader.load, saved: reader.saved };
 }

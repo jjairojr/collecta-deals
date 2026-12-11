@@ -8,12 +8,14 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { formCode, WRITE_ENTERED, WRITE_UNKNOWN } = await vite.ssrLoadModule("/src/formCode.ts");
+const { formCode: pageFormCode, Doubt, doubtAdvice, WRITE_ENTERED, WRITE_UNKNOWN } = await vite.ssrLoadModule("/src/formCode.ts");
 const { ApiError, errorMessage, networkError } = await vite.ssrLoadModule("/src/errors.ts");
 const api = await vite.ssrLoadModule("/src/api.ts");
 const { default: WriteError } = await vite.ssrLoadModule("/src/components/WriteError.tsx");
 
 const sale = "venda de 1";
+// Cada teste tem a própria página: os envios em dúvida são dela, e não de um formulário só.
+const formCode = (newId, tries = []) => pageFormCode(newId, tries);
 const maker = () => {
   let n = 0;
   return () => `codigo-${(n += 1)}`;
@@ -45,10 +47,7 @@ test("resposta perdida: tentar de novo com os mesmos dados leva o mesmo código 
   const server = guard();
   const form = formCode(maker());
   server.then("lose");
-  await assert.rejects(form.send(sale, server.post), {
-    message: "A conexão caiu. Toque no botão de novo: se já tiver entrado, não grava outra vez.",
-  });
-  assert.equal(form.unknown(), false);
+  await assert.rejects(form.send(sale, server.post), { kind: "lost", message: "A conexão caiu." });
   assert.deepEqual(await form.send(sale, server.post), { id: 1 });
   assert.deepEqual(server.sent, [["codigo-1", "1"], ["codigo-1", "2"]]);
   assert.equal(server.entered.size, 1);
@@ -57,10 +56,12 @@ test("resposta perdida: tentar de novo com os mesmos dados leva o mesmo código 
 test("depois do sucesso, ou em outro formulário, dados iguais são outra gravação", async () => {
   const server = guard();
   const newId = maker();
-  const form = formCode(newId);
+  const page = [];
+  const form = formCode(newId, page);
   await form.send(sale, server.post);
   await form.send(sale, server.post);
-  await formCode(newId).send(sale, server.post);
+  await formCode(newId, page).send(sale, server.post);
+  assert.equal(page.length, 0);
   assert.equal(server.entered.size, 3);
 });
 
@@ -69,7 +70,7 @@ test("dado mudado depois de resposta perdida: avisa uma vez, e o toque seguinte 
   const form = formCode(maker());
   server.then("lose");
   await assert.rejects(form.send(sale, server.post));
-  await assert.rejects(form.send("venda de 2", server.post), /pode ter entrado\. Confira a lista antes/);
+  await assert.rejects(form.send("venda de 2", server.post), { kind: "changed", message: "A gravação anterior ficou sem resposta e pode ter entrado." });
   assert.equal(server.sent.length, 1, "o aviso não envia nada");
   await form.send("venda de 2", server.post);
   assert.deepEqual(server.sent[1], ["codigo-2", "1"]);
@@ -99,19 +100,94 @@ test("o servidor não sabe se entrou: só sai código novo depois de a pessoa co
     const server = guard();
     const form = formCode(maker());
     server.then(err);
-    await assert.rejects(form.send(sale, server.post), { message: err.message });
-    assert.equal(form.unknown(), true);
+    await assert.rejects(form.send(sale, server.post), { kind: "unknown", message: /Não dá para saber se entrou\.$/ });
     server.then(new ApiError(409, WRITE_UNKNOWN));
-    await assert.rejects(form.send(sale, server.post), { message: WRITE_UNKNOWN });
+    await assert.rejects(form.send(sale, server.post), { kind: "unknown", message: "Não dá para saber se entrou." });
     assert.deepEqual(server.sent, [["codigo-1", "1"], ["codigo-1", "2"]]);
     form.release();
-    assert.equal(form.unknown(), false);
     await form.send(sale, server.post);
     assert.deepEqual(server.sent[2], ["codigo-2", "1"]);
   }
   const card = (onRelease) => renderToStaticMarkup(h(WriteError, { onRelease, children: WRITE_UNKNOWN }));
   assert.ok(card(() => {}).includes("Conferi a lista e não entrou"));
   assert.ok(!card().includes("Conferi"));
+});
+
+test("A sem resposta, muda para B, B é recusado, volta para A: o código continua o de A", async () => {
+  const server = guard();
+  const form = formCode(maker());
+  server.then("lose");
+  await assert.rejects(form.send(sale, server.post), { kind: "lost" });
+  await assert.rejects(form.send("venda de 2", server.post), { kind: "changed" });
+  server.then(new ApiError(400, "Preencha o valor."));
+  await assert.rejects(form.send("venda de 2", server.post), { message: "Preencha o valor." });
+  assert.deepEqual(await form.send(sale, server.post), { id: 1 });
+  assert.deepEqual(server.sent.at(-1), ["codigo-1", "2"]);
+  assert.equal(server.entered.size, 1);
+});
+
+test("A sem resposta e B gravado: lançar A outra vez no mesmo formulário avisa antes", async () => {
+  const server = guard();
+  const form = formCode(maker());
+  server.then("lose");
+  await assert.rejects(form.send(sale, server.post), { kind: "lost" });
+  await assert.rejects(form.send("venda de 2", server.post), { kind: "changed" });
+  await form.send("venda de 2", server.post);
+  await assert.rejects(form.send(sale, server.post), { kind: "repeated" });
+  await form.send("outra venda", server.post);
+});
+
+test("formulário fechado sem resposta: lançar igual em outro avisa uma vez, e o toque seguinte grava", async () => {
+  const server = guard();
+  const [newId, page] = [maker(), []];
+  server.then("lose");
+  await assert.rejects(formCode(newId, page).send(sale, server.post), { kind: "lost" });
+  const other = formCode(newId, page);
+  await other.send("venda de 2", server.post);
+  await assert.rejects(other.send(sale, server.post), {
+    kind: "repeated",
+    message: "Uma gravação igual a esta ficou sem resposta e pode ter entrado.",
+  });
+  assert.equal(server.sent.length, 2, "o aviso não envia nada");
+  await other.send(sale, server.post);
+  assert.deepEqual(server.sent.at(-1), ["codigo-3", "1"]);
+  assert.equal(page.length, 0);
+});
+
+test("formulário fechado no meio do envio também conta como sem resposta", async () => {
+  const [newId, page] = [maker(), []];
+  void formCode(newId, page).send(sale, () => new Promise(() => {}));
+  await assert.rejects(formCode(newId, page).send(sale, guard().post), { kind: "repeated" });
+});
+
+test("sem resposta e depois senha vencida: a dúvida continua, e entrar de novo leva o mesmo código", async () => {
+  const server = guard();
+  const form = formCode(maker());
+  server.then("lose");
+  await assert.rejects(form.send(sale, server.post), { kind: "lost" });
+  server.then(new ApiError(401, "Entre de novo."));
+  await assert.rejects(form.send(sale, server.post), { message: "Entre de novo." });
+  await assert.rejects(form.send("venda de 2", server.post), { kind: "changed" });
+  await form.send(sale, server.post);
+  assert.deepEqual(server.sent.at(-1), ["codigo-1", "3"]);
+  assert.equal(server.entered.size, 1);
+});
+
+test("recusa repetida com os mesmos dados leva o mesmo código: o servidor pode ter gravado uma parte", async () => {
+  const server = guard();
+  const form = formCode(maker());
+  for (const _ of [1, 2]) {
+    server.then(new ApiError(409, "Abertura falhou. Não repita."));
+    await assert.rejects(form.send(sale, server.post), { message: "Abertura falhou. Não repita." });
+  }
+  assert.deepEqual(server.sent, [["codigo-1", "1"], ["codigo-1", "2"]]);
+});
+
+test("só quem manda conferir fala da lista, e diz que ela foi atualizada", () => {
+  for (const kind of ["unknown", "changed", "repeated"]) {
+    assert.match(doubtAdvice[kind], /^A lista acabou de ser atualizada: confira/);
+  }
+  assert.ok(new Doubt("lost", "x") instanceof Error);
 });
 
 test("o servidor diz que já entrou: conta como sucesso, sem resposta para ler", async () => {

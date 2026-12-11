@@ -184,7 +184,7 @@ export default function ExpensesPage() {
             </button>
           )}
         </div>
-        <Button onClick={() => setAdding((a) => !a)}>
+        <Button onClick={() => setAdding((a) => !a)} whileStale={adding}>
           <Plus /> {adding ? "Fechar" : "Nova despesa"}
         </Button>
       </div>
@@ -229,6 +229,7 @@ export default function ExpensesPage() {
             setAdding(false);
             void saved("new");
           }}
+          reread={() => saved("new", true)}
         />
       )}
       <StaleNotice at="new" />
@@ -289,7 +290,7 @@ function ExpenseTable({
   expenses: Expense[];
   month: string;
   recurring?: boolean;
-  onChanged: (at: string) => Promise<void>;
+  onChanged: (at: string, unsure?: boolean) => Promise<void>;
 }) {
   return (
     <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel">
@@ -310,7 +311,7 @@ function ExpenseTable({
               key={e.id}
               e={e}
               month={month}
-              onChanged={() => onChanged(e.id)}
+              onChanged={(unsure) => onChanged(e.id, unsure)}
             />
           ))}
         </tbody>
@@ -326,7 +327,7 @@ function ExpenseRow({
 }: {
   e: Expense;
   month: string;
-  onChanged: () => Promise<void>;
+  onChanged: (unsure?: boolean) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const { busy, failed, write } = useWrite();
@@ -421,6 +422,7 @@ function ExpenseRow({
                 setEditing(false);
                 onChanged();
               }}
+              reread={() => onChanged(true)}
             />
           </td>
         </tr>
@@ -433,9 +435,11 @@ function ExpenseRow({
 function AddExpenseForm({
   month,
   onAdded,
+  reread,
 }: {
   month: string;
   onAdded: () => void;
+  reread: () => Promise<void>;
 }) {
   const defaultDate =
     month === currentMonth()
@@ -446,6 +450,7 @@ function AddExpenseForm({
       <ExpenseForm
         initial={{ date: defaultDate }}
         onDone={onAdded}
+        reread={reread}
       />
     </Card>
   );
@@ -456,9 +461,11 @@ function AddExpenseForm({
 function ExpenseForm({
   initial,
   onDone,
+  reread,
 }: {
   initial: Partial<Expense>;
   onDone: () => void;
+  reread: () => Promise<void>;
 }) {
   const listId = useId();
   const [recurring, setRecurring] = useState(Boolean(initial.recurring));
@@ -471,7 +478,7 @@ function ExpenseForm({
   );
   const [store, setStore] = useState(initial.store ?? "");
   const [notes, setNotes] = useState(initial.notes ?? "");
-  const { busy: saving, failed, write, release } = useFormWrite();
+  const { busy: saving, failed, write, release } = useFormWrite(reread);
 
   const read = readMoney(amount);
   const valid = description.trim() !== "" && read.kind === "ok" && read.value > 0 && date !== "";

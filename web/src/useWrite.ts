@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
-import { formCode, type FormCode } from "./formCode";
+import { Doubt, doubtAdvice, formCode, type DoubtKind, type FormCode } from "./formCode";
+import { useStale } from "./staleList";
 
 // Uma gravação de cada vez, com o erro guardado para aparecer ao lado do botão.
 // A trava é uma ref: o segundo clique chega antes de o botão desligar na tela.
@@ -32,25 +33,42 @@ export function useWrite() {
 
 // useFormWrite é a gravação de um formulário em que repetir grava em dobro: venda, item,
 // abertura de embalagem, compra e despesa. Tentar de novo com os mesmos dados é seguro.
-export function useFormWrite() {
+// Quando pode ter entrado, reread lê a lista de novo antes de a tela mandar conferir; se
+// não der para ler, ela marca a lista como velha e os botões que gravam ficam desligados.
+export function useFormWrite(reread: () => Promise<void>) {
   const { busy, failed, setFailed, write: writeOnce } = useWrite();
   const [code] = useState(() => formCode());
-  const [unknown, setUnknown] = useState(false);
+  const [doubt, setDoubt] = useState<DoubtKind | null>(null);
+  const listOld = useStale();
 
   const write = useCallback(
-    async (work: (code: FormCode) => Promise<unknown>): Promise<boolean> => {
-      const saved = await writeOnce(() => work(code));
-      setUnknown(!saved && code.unknown());
-      return saved;
-    },
-    [code, writeOnce],
+    (work: (code: FormCode) => Promise<unknown>): Promise<boolean> =>
+      writeOnce(async () => {
+        try {
+          await work(code);
+          setDoubt(null);
+        } catch (err: unknown) {
+          if (err instanceof Doubt) {
+            await reread();
+          }
+          setDoubt(err instanceof Doubt ? err.kind : null);
+          throw err;
+        }
+      }),
+    [code, reread, writeOnce],
   );
-  // A pessoa conferiu a lista e não entrou: o próximo toque é uma gravação nova.
   const release = useCallback(() => {
     code.release();
-    setUnknown(false);
+    setDoubt(null);
     setFailed(null);
   }, [code, setFailed]);
 
-  return { busy, failed, write, release: unknown && !busy ? release : undefined };
+  const listRead = doubt !== null && !busy && !listOld;
+  return {
+    busy,
+    failed: failed && listRead ? `${failed} ${doubtAdvice[doubt]}` : failed,
+    write,
+    inDoubt: doubt !== null,
+    release: listRead && doubt === "unknown" ? release : undefined,
+  };
 }

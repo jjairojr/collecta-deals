@@ -37,7 +37,7 @@ const (
 	writeBigBody  = "O envio passou do tamanho máximo. Nada foi gravado."
 	writeReused   = "Esse código de envio já foi usado em outra gravação. Atualize a lista e confira."
 	writeEntered  = "Esta gravação já entrou. Atualize a lista."
-	writeUnknown  = "Não dá para saber se entrou. Confira a lista."
+	writeUnknown  = "Não dá para saber se entrou. Atualize a página e confira a lista."
 	writeRefused  = "Esta gravação foi recusada. Atualize a lista e tente de novo."
 	writeNotNoted = "Nada foi gravado: o servidor não conseguiu anotar o envio. Se continuar, avise quem cuida do painel."
 )

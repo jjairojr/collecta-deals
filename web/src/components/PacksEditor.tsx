@@ -25,7 +25,7 @@ export default function PacksEditor({
   asParent: PackLink | undefined;
   asChild: PackLink | undefined;
   candidates: TradeView[];
-  onChanged: () => Promise<void>;
+  onChanged: (unsure?: boolean) => Promise<void>;
 }) {
   const stale = useStale();
   const [parentID, setParentID] = useState("");
@@ -33,7 +33,7 @@ export default function PacksEditor({
   const [openQty, setOpenQty] = useState("1");
   const [childName, setChildName] = useState("");
   const [childUnits, setChildUnits] = useState("");
-  const { busy, failed, write, release } = useFormWrite();
+  const { busy, failed, write, release } = useFormWrite(() => onChanged(true));
 
   const run = (action: (code: FormCode) => Promise<unknown>) =>
     write(async (code) => {
