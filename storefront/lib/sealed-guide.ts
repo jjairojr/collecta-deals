@@ -497,6 +497,28 @@ export function liveShelves(sealed: Sealed[], game?: string): { shelf: SealedShe
     .filter((s) => s.items.length >= MIN_COLLECTION_ITEMS);
 }
 
+/**
+ * Atalhos do alto de /selado, para páginas que já existem. Os da frente são o que mais
+ * se procura para presente. Página com menos de MIN_COLLECTION_ITEMS produtos não abre,
+ * e o atalho some junto.
+ */
+const SHORTCUTS = [
+  { label: "30 ANOS", slug: "celebracao-30-anos" },
+  { label: "BLISTERS", slug: "blister" },
+  { label: "ETB", slug: "elite-trainer-box" },
+];
+
+export function sealedShortcuts(sealed: Sealed[]): { label: string; href: string }[] {
+  const open = new Map([
+    ...liveCollections(sealed, "pokemon").map((c) => [c.collection.slug, collectionPath(c.collection)] as const),
+    ...liveShelves(sealed, "pokemon").map((s) => [s.shelf.slug, shelfPath(s.shelf)] as const),
+  ]);
+  return SHORTCUTS.flatMap(({ label, slug }) => {
+    const href = open.get(slug);
+    return href ? [{ label, href }] : [];
+  });
+}
+
 export function formatsIn(list: { name: string }[]): FormatInfo[] {
   return FORMAT_GUIDE.filter((f) => list.some((s) => f.match.test(s.name)));
 }

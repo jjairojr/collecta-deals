@@ -30,3 +30,23 @@ test("a lista, os botões de jogo e os dados do Google saem da mesma lista em or
   assert.match(pagina, /const sealed = inGameOrder\(catalog\.sealed\)/);
   assert.doesNotMatch(pagina, /catalog\.sealed(?!\))/);
 });
+
+const { sealedShortcuts } = await import("../lib/sealed-guide.ts");
+
+const TRINTA = [item("pokemon", "Mini Lata - Celebração de 30 Anos", "Português"), item("pokemon", "Combo de Pacotes - Celebração de 30 Anos", "Português")];
+const BLISTERS = [item("pokemon", "Blister Triplo Megaevolução 6", "Português"), item("pokemon", "Blister Unitário Megaevolução 6", "Português")];
+const ETBS = [item("pokemon", "Elite Trainer Box Pitch Black", "Inglês"), item("pokemon", "Coleção Treinador Avançado - Escarlate e Violeta 8.5", "Inglês")];
+
+test("atalhos do alto: 30 anos, blisters e ETB, nos endereços que já existem", () => {
+  assert.deepEqual(sealedShortcuts([...ETBS, ...BLISTERS, ...TRINTA]), [
+    { label: "30 ANOS", href: "/selado/pokemon/celebracao-30-anos" },
+    { label: "BLISTERS", href: "/selado/pokemon/blister" },
+    { label: "ETB", href: "/selado/pokemon/elite-trainer-box" },
+  ]);
+});
+
+test("atalho de página que não abre some sozinho", () => {
+  assert.deepEqual(sealedShortcuts([...TRINTA, ...BLISTERS]).map((s) => s.label), ["30 ANOS", "BLISTERS"]);
+  assert.deepEqual(sealedShortcuts([...TRINTA, ETBS[0]]).map((s) => s.label), ["30 ANOS"], "com 1 só a página não existe");
+  assert.deepEqual(sealedShortcuts([]), []);
+});
