@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"sync"
 	"testing"
@@ -20,13 +22,14 @@ type cardGatewayFake struct {
 	counter int64
 }
 
-func (g *cardGatewayFake) CreateCardPayment(_ context.Context, in mercadopago.CardPaymentInput) (mercadopago.CardPayment, error) {
+func (g *cardGatewayFake) CreateCardPayment(ctx context.Context, in mercadopago.CardPaymentInput) (mercadopago.CardPayment, error) {
 	g.cmu.Lock()
 	defer g.cmu.Unlock()
 	g.inputs = append(g.inputs, in)
 	g.counter++
 	if g.reply != nil {
-		return g.reply(in)
+		pay, err := g.reply(in)
+		return pay, errors.Join(err, ctx.Err())
 	}
 	return mercadopago.CardPayment{Payment: mercadopago.Payment{
 		ID: 900 + g.counter, Status: "approved", StatusDetail: "accredited", ExternalReference: in.OrderID,
@@ -72,8 +75,12 @@ func createCardOrder(t *testing.T, f *checkoutFixture, body map[string]interface
 }
 
 func payBody(installments int) map[string]interface{} {
+	return payToken("tok-1", installments)
+}
+
+func payToken(token string, installments int) map[string]interface{} {
 	return map[string]interface{}{
-		"token": "tok-1", "paymentMethodId": "master", "issuerId": "24", "installments": installments,
+		"token": token, "paymentMethodId": "master", "issuerId": "24", "installments": installments,
 		"identification": map[string]string{"type": "CPF", "number": "123.456.789-09"},
 		"deviceId":       "armor.device", "ipAddress": "200.1.2.3",
 	}
@@ -118,7 +125,7 @@ func TestCardInSiteApprovedSellsOnce(t *testing.T) {
 		t.Fatalf("reply = %v", reply)
 	}
 	in := gw.inputs[0]
-	if in.AmountBRL != 587 || in.Installments != 6 || in.IdempotencyKey != out.ID+"-cartao-1" || in.DeviceID != "armor.device" || in.IPAddress != "200.1.2.3" {
+	if in.AmountBRL != 587 || in.Installments != 6 || in.IdempotencyKey != cardKey(out.ID, "tok-1") || in.DeviceID != "armor.device" || in.IPAddress != "200.1.2.3" {
 		t.Fatalf("input = %+v", in)
 	}
 	if in.Payer.Email != "ana@example.com" || in.Payer.CPF != "52998224725" || in.DocType != "CPF" || in.DocNumber != "12345678909" {
@@ -134,8 +141,8 @@ func TestCardInSiteApprovedSellsOnce(t *testing.T) {
 	if sold := f.soldTrades(t); len(sold) == 0 {
 		t.Fatal("estoque não baixou")
 	}
-	// Já pago: novo envio não cobra de novo.
-	rec = f.do(t, http.MethodPost, "/api/orders/"+out.ID+"/card", payBody(1), storefrontHeaders())
+	// Já pago: outro toque não cobra de novo.
+	rec = f.do(t, http.MethodPost, "/api/orders/"+out.ID+"/card", payToken("tok-2", 1), storefrontHeaders())
 	if rec.Code != http.StatusOK || len(gw.inputs) != 1 {
 		t.Fatalf("segundo envio: %d %s, chamadas %d", rec.Code, rec.Body.String(), len(gw.inputs))
 	}
@@ -160,8 +167,8 @@ func TestCardInSiteRejectedThenApproved(t *testing.T) {
 	if o, _ := f.s.Checkout.Orders.Get(out.ID); o.Status != orders.StatusFailed {
 		t.Fatalf("depois da recusa = %s", o.Status)
 	}
-	rec = f.do(t, http.MethodPost, "/api/orders/"+out.ID+"/card", payBody(1), storefrontHeaders())
-	if rec.Code != http.StatusOK || gw.inputs[1].IdempotencyKey != out.ID+"-cartao-2" {
+	rec = f.do(t, http.MethodPost, "/api/orders/"+out.ID+"/card", payToken("tok-2", 1), storefrontHeaders())
+	if rec.Code != http.StatusOK || len(gw.inputs) != 2 || gw.inputs[1].IdempotencyKey == gw.inputs[0].IdempotencyKey {
 		t.Fatalf("segunda: %d %s", rec.Code, rec.Body.String())
 	}
 	if o, _ := f.s.Checkout.Orders.Get(out.ID); o.Status != orders.StatusPaid || len(o.MP.Attempts) != 2 {
@@ -199,11 +206,11 @@ func TestCardInSiteLimitsAndRejections(t *testing.T) {
 	}
 	out := createCardOrder(t, f, cardOrderBody())
 	for i := 0; i < maxSiteCardTries; i++ {
-		if rec := f.do(t, http.MethodPost, "/api/orders/"+out.ID+"/card", payBody(1), storefrontHeaders()); rec.Code != http.StatusOK {
+		if rec := f.do(t, http.MethodPost, "/api/orders/"+out.ID+"/card", payToken(fmt.Sprint("tok-", i), 1), storefrontHeaders()); rec.Code != http.StatusOK {
 			t.Fatalf("envio %d: %d", i+1, rec.Code)
 		}
 	}
-	if rec := f.do(t, http.MethodPost, "/api/orders/"+out.ID+"/card", payBody(1), storefrontHeaders()); rec.Code != http.StatusTooManyRequests || len(gw.inputs) != maxSiteCardTries {
+	if rec := f.do(t, http.MethodPost, "/api/orders/"+out.ID+"/card", payToken("tok-a-mais", 1), storefrontHeaders()); rec.Code != http.StatusTooManyRequests || len(gw.inputs) != maxSiteCardTries {
 		t.Fatalf("acima do limite: %d, chamadas %d", rec.Code, len(gw.inputs))
 	}
 

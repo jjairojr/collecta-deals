@@ -130,8 +130,8 @@ test("carrinho até o limite: a cotação sem PAC vale também enquanto a nova n
   assert.equal(regra.cartFreeShipping(5000, 445000, { pac: true, sameItems: true }), "above"); // abaixo do mínimo do servidor não é grátis
 });
 
-test("a resposta da cotação anda junto com os itens cotados", () => {
+test("o carrinho não cota o frete: a regra do PAC grátis vale sem cotação", () => {
   const le = (f) => readFileSync(new URL(`../components/cart/${f}.tsx`, import.meta.url), "utf8");
-  assert.match(le("CartView"), /sameItems: pacAnswer\.lines === lines \}/);
+  assert.match(le("CartView"), /<FreeShippingProgress minBRL=\{freeShippingMinBRL\} pixCents=\{total\} quote=\{null\} \/>/);
   assert.match(le("CartView"), /\{state !== "quoted" && \([\s\S]{0,120}Para todo o Brasil/); // sem a linha que cita o limite
 });
