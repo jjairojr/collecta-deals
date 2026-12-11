@@ -167,6 +167,47 @@ func TestCreateTellsTheOpenOrderOfTheSameBuyer(t *testing.T) {
 	}
 }
 
+// cardPixGateway junta o cartão e o Pix do site no mesmo Mercado Pago falso.
+type cardPixGateway struct {
+	*cardGatewayFake
+	pix *pixGatewayFake
+}
+
+func (g cardPixGateway) CreatePixPayment(ctx context.Context, in mercadopago.PixPaymentInput) (mercadopago.PixPayment, error) {
+	return g.pix.CreatePixPayment(ctx, in)
+}
+
+// O Pix repetido (o #170 devolve o mesmo pedido) também traz o aviso do pedido aberto,
+// para o checkout do outro aparelho avisar.
+func TestReusedPixTellsTheOpenOrder(t *testing.T) {
+	d := newCardDesk(t)
+	moreStock(t, d.f)
+	openUnanswered(t, d, "approved")
+	old := keptStatus(t, d, d.id)
+	d.f.s.Checkout.Gateway = cardPixGateway{cardGatewayFake: d.gw, pix: &pixGatewayFake{fakeGateway: d.gw.fakeGateway}}
+	d.f.s.Checkout.PixInSite = true
+	create := func() map[string]any {
+		rec := d.f.do(t, http.MethodPost, "/api/orders", pixOrderBody(), storefrontHeaders())
+		var out map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+		}
+		return out
+	}
+	first, again := create(), create()
+	if again["id"] != first["id"] {
+		t.Fatalf("o Pix repetido criou outro pedido: %v e %v", first["id"], again["id"])
+	}
+	for name, rec := range map[string]map[string]any{"primeiro": first, "repetido": again} {
+		if got := rec["openOrder"]; got != float64(old.Number) {
+			t.Fatalf("%s: openOrder = %v, quer %d", name, got, old.Number)
+		}
+	}
+	if got := keptStatus(t, d, d.id).Status; got != orders.StatusPending {
+		t.Fatalf("pedido aberto virou %s", got)
+	}
+}
+
 // pixPayment é o Pix do pedido o, aprovado, como o aviso do Mercado Pago traz.
 func pixPayment(o orders.Order, id int64) mercadopago.Payment {
 	return mercadopago.Payment{ID: id, Status: "approved", ExternalReference: o.ID, AmountBRL: o.Totals.TotalBRL, Method: "pix", Type: "bank_transfer"}

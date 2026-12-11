@@ -10,7 +10,6 @@ const {
   goesIn,
   halfway,
   leftBehind,
-  packingLabel,
   riderLabel,
   ridersOf,
   ridersToMark,
@@ -170,11 +169,6 @@ test("pedido já enviado: só um código novo pergunta", () => {
   assert.equal(trackingDoubt(o, { status: "delivered" }, [o]), null);
   assert.equal(trackingDoubt(o, { trackingCode: "outro" }, [o]).confirm, "Gravar assim");
   assert.equal(trackingDoubt(o, { trackingCode: "AA123456789BR" }, [o]), null);
-});
-
-test("unidades e produtos no título", () => {
-  assert.equal(packingLabel(order(1)), "1 unidade, 1 produto");
-  assert.equal(packingLabel({ lines: [{ qty: 4 }, { qty: 11 }] }), "15 unidades, 2 produtos");
 });
 
 test("junto marcado como enviado e base desfeito sem sair: avisa para conferir", () => {

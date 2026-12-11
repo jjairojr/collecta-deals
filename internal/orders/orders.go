@@ -66,6 +66,8 @@ type Line struct {
 	ShipsFrom  string   `json:"shipsFrom,omitempty"`
 
 	ReturnedTradeIDs []string `json:"returnedTradeIDs,omitempty"`
+	// Returns é cada devolução de parte desta linha, escolhida no painel.
+	Returns []Return `json:"returns,omitempty"`
 
 	Units    int    `json:"units,omitempty"`
 	StockSKU string `json:"stockSKU,omitempty"`
@@ -214,6 +216,7 @@ type MP struct {
 	// SiteCardOpen é o envio que ainda pode cobrar: em andamento ou sem resposta certa.
 	// Enquanto existe, o pedido não faz outra cobrança.
 	SiteCardOpen *SiteCardSend `json:"siteCardOpen,omitempty"`
+	Pix          *PixCharge    `json:"pix,omitempty"`
 }
 
 // SiteCardSend é um envio do formulário de cartão. PaymentID só existe quando o Mercado
@@ -224,6 +227,13 @@ type SiteCardSend struct {
 	PaymentID int64     `json:"paymentID,omitempty"`
 	// CheckedAt é a última consulta que o servidor fez sozinho, sem outro envio.
 	CheckedAt time.Time `json:"checkedAt,omitzero"`
+}
+
+type PixCharge struct {
+	PaymentID int64     `json:"paymentID"`
+	Code      string    `json:"code,omitempty"`
+	QRBase64  string    `json:"qrBase64,omitempty"`
+	ExpiresAt time.Time `json:"expiresAt"`
 }
 
 // PaymentAttempt é um pagamento tentado. Sem dado de cartão nem de quem pagou:
@@ -370,6 +380,19 @@ func EffectiveStatus(o Order, now time.Time) Status {
 		return StatusExpired
 	}
 	return o.Status
+}
+
+func (o Order) PixPayable(now time.Time) bool {
+	pix := o.MP.Pix
+	if pix == nil || pix.Code == "" || !now.Before(pix.ExpiresAt) || EffectiveStatus(o, now) != StatusPending {
+		return false
+	}
+	for _, a := range o.MP.Attempts {
+		if a.PaymentID == pix.PaymentID {
+			return a.Status == "pending"
+		}
+	}
+	return true
 }
 
 var ErrTransition = errors.New("status transition not allowed")

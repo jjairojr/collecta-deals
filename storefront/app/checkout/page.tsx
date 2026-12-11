@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import CheckoutView from "@/components/checkout/CheckoutView";
+import { loadCatalog } from "@/lib/catalog";
 
 export const metadata = {
   title: "Checkout",
@@ -19,5 +20,10 @@ export default async function CheckoutPage({
   }
   const raw = sp.join;
   const joinOrder = typeof raw === "string" && /^\d+$/.test(raw) ? raw : undefined;
-  return <CheckoutView joinOrder={joinOrder} />;
+  // Só muda três frases: sem o catálogo, o checkout abre com as de sempre.
+  const { cardInSite, pixInSite } = await loadCatalog().then(
+    (c) => ({ cardInSite: c.cardInSite, pixInSite: c.pixInSite }),
+    () => ({ cardInSite: false, pixInSite: false }),
+  );
+  return <CheckoutView joinOrder={joinOrder} cardInSite={cardInSite} pixInSite={pixInSite} />;
 }

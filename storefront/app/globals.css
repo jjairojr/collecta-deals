@@ -113,3 +113,20 @@ body.no-scanlines .scanlines {
 html[data-sem-faixa] [data-faixa] {
   display: none;
 }
+
+/* Formulário do cartão, do Mercado Pago: só por elemento, porque as classes dele mudam. */
+#collecta-card-brick label,
+#collecta-card-brick h1,
+#collecta-card-brick h2 {
+  color: #fff;
+}
+#collecta-card-brick div:has(> button[type="submit"]) {
+  width: 100%;
+  max-width: none;
+}
+#collecta-card-brick button[type="submit"] {
+  min-height: 52px;
+  box-shadow: 0 4px 0 #0b0b0c;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+}

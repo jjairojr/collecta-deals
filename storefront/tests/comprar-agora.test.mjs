@@ -24,7 +24,7 @@ test("COMPRAR AGORA fica logo abaixo do ADICIONAR, no bloco que o esgotado troca
   assert.doesNotMatch(selado.match(/<BuyBar[\s\S]*<\/BuyBar>/g).join(""), /AGORA/);
 });
 
-test("soma como o ADICIONAR, sem apagar o carrinho, e só então abre o checkout, uma vez", () => {
+test("não apaga o carrinho e só então abre o checkout, uma vez", () => {
   for (const [nome, f, soma] of [["selado", selado, "addToCart"], ["carta", carta, "addMain"]]) {
     const compra = f.match(/const buyNow = \(\) => \{[\s\S]*?\n  \};/)[0];
     assert.match(compra, new RegExp(`if \\(${soma}\\(BUY_NOW_LIST\\)\\) \\{\\s+going\\.current = true;\\s+router\\.push\\("/checkout"\\);`), nome);
@@ -45,4 +45,10 @@ test("eventos: um AddToCart na página e o InitiateCheckout só no checkout, uma
 test("o aviso de item no carrinho não aparece no checkout", () => {
   assert.match(toast, /const onCheckout = usePathname\(\) === "\/checkout";/);
   assert.match(toast, /const shown = visible && qty > 0 && !onCheckout \? lastAdded : null;/);
+});
+
+test("lote 111: COMPRAR AGORA usa ensure (maior quantidade), ADICIONAR segue somando", () => {
+  assert.match(selado, /const put = origin === BUY_NOW_LIST \? ensure : add;/);
+  assert.equal((selado.match(/= put\(line, qty\)/g) ?? []).length, 2);
+  assert.match(carta, /\(origin === BUY_NOW_LIST \? ensure : add\)\(line, qty\)/);
 });
