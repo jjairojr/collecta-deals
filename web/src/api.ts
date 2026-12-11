@@ -1440,6 +1440,8 @@ export function setAdminToken(token: string): void {
 }
 
 export const unauthorizedEvent = "collecta:unauthorized";
+// A pessoa entrou de novo sem recarregar a página.
+export const authorizedEvent = "collecta:authorized";
 
 function requestPath(input: RequestInfo | URL): string {
   const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -1547,6 +1549,7 @@ export interface OrderPayment {
   paymentID?: number;
   status?: string;
   method?: string;
+  attempts?: { paymentID: number; status: string; amountBRL?: number }[];
 }
 
 export interface Order {

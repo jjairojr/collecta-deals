@@ -5,7 +5,7 @@ import { Button } from "./ui/button";
 
 // Segura a tela aberta: avisa enquanto o arquivo dela chega e, se algo falha,
 // oferece recarregar em vez de deixar o painel em branco. O menu continua de pé.
-export default class ScreenBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
+export default class ScreenBoundary extends Component<{ children: ReactNode; hidden?: boolean }, { error: unknown }> {
   state: { error: unknown } = { error: null };
 
   static getDerivedStateFromError(error: unknown) {
@@ -40,7 +40,7 @@ export default class ScreenBoundary extends Component<{ children: ReactNode }, {
           </p>
         }
       >
-        {this.props.children}
+        <div hidden={this.props.hidden}>{this.props.children}</div>
       </Suspense>
     );
   }
