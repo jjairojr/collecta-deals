@@ -24,6 +24,8 @@ export interface RefusedOrder {
   siteRefusal?: boolean;
   /** Lote 121: dá para tentar o cartão do site de novo nesta página. */
   cardForm?: unknown;
+  /** A página do Mercado Pago, para TENTAR DE NOVO depois de recusa lá. */
+  initPoint?: string;
 }
 
 /** The paragraph under "O pagamento não foi aprovado". */
@@ -32,7 +34,12 @@ export function refusedText(order: RefusedOrder): string {
   if (order.held) {
     const hour = storeHour(order.expiresAt);
     const until = hour ? `até ${hour}` : "até o fim do prazo do pedido";
-    const next = card ? "tente outro cartão, ou volte ao carrinho e escolha Pix." : "tente de novo ou volte ao carrinho para pagar de outro jeito.";
+    // Sem a página do Mercado Pago, a tela só mostra VOLTAR AO CARRINHO (decisão do Lead, G382).
+    const next = !order.initPoint
+      ? "volte ao carrinho para pagar no Pix ou fazer um novo pedido."
+      : card
+        ? "tente outro cartão, ou volte ao carrinho e escolha Pix."
+        : "tente de novo ou volte ao carrinho para pagar de outro jeito.";
     return `O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados ${until}: ${next}`;
   }
   // G382: recusa no site sem nova tentativa aqui (só VOLTAR AO CARRINHO), sem prometer outro cartão.
