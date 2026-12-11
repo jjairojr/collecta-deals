@@ -6,6 +6,7 @@ const vite = await createServer({ server: { middlewareMode: true, hmr: false }, 
 after(() => vite.close());
 
 const {
+  cleanTracking,
   goesIn,
   halfway,
   leftBehind,
@@ -115,6 +116,19 @@ test("rastreio repetido diz em qual pedido está, em qualquer transportadora", (
   const o = order(2, { shipping: jadlog });
   const all = [o, order(7, { status: "shipped", trackingCode: "ABC 123" }), order(5, { trackingCode: "" })];
   assert.deepEqual(trackingDoubt(o, marking("abc123"), all).reasons, ["O pedido #7, de Gina Exemplo, já usa este código."]);
+});
+
+test("código dos Correios com espaço ou minúscula é gravado limpo; os outros, como foram digitados", () => {
+  const all = [order(1), order(7, { status: "shipped", trackingCode: "AA123456785BR" })];
+  assert.equal(cleanTracking(" aa 123 456 785 br "), "AA123456785BR");
+  assert.equal(trackingDoubt(all[0], marking(cleanTracking("aa 123 456 789 br")), all), null);
+  assert.deepEqual(trackingDoubt(all[0], marking(cleanTracking("aa 123 456 785 br")), all).reasons, [
+    "O pedido #7, de Gina Exemplo, já usa este código.",
+  ]);
+  for (const typed of ["errado 123", "1234 5678 901234", "jad 12ab", "aa12345678br", "aa 123 456 785"]) {
+    assert.equal(cleanTracking(` ${typed} `), typed);
+  }
+  assert.equal(cleanTracking("  "), "");
 });
 
 test("retirada e juntar não perguntam rastreio", () => {

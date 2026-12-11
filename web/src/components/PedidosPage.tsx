@@ -28,6 +28,7 @@ import { mispaidOf, mispaidOrders } from "../mispaid";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import {
   HalfwayError,
+  cleanTracking,
   goesIn,
   halfway,
   leftBehind,
@@ -604,7 +605,7 @@ function OrderRow({
     ) {
       return;
     }
-    const code = tracking.trim();
+    const code = cleanTracking(tracking);
     ask(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
   };
 
@@ -894,7 +895,7 @@ function OrderRow({
                 size="sm"
                 disabled={busy || !(canShip || shipped)}
                 onClick={() =>
-                  ask(shipped ? { trackingCode: tracking.trim() } : { status: "shipped", trackingCode: tracking.trim() })
+                  ask(shipped ? { trackingCode: cleanTracking(tracking) } : { status: "shipped", trackingCode: cleanTracking(tracking) })
                 }
               >
                 <Truck className="h-4 w-4" /> {shipped ? "Atualizar rastreio" : "Marcar enviado"}

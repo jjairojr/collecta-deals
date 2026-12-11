@@ -112,6 +112,17 @@ export function goesIn<T extends Shipped>(order: T, orders: T[]): string | null 
   return box.id !== order.id && waiting.includes(box.status) ? `Vai na caixa do #${box.number}` : null;
 }
 
+const correiosCode = /^[A-Z]{2}\d{9}[A-Z]{2}$/;
+
+const compact = (code: string) => code.replace(/\s/g, "").toUpperCase();
+
+// cleanTracking arruma o código dos Correios digitado com espaço ou minúscula. Outro
+// código, de outra transportadora ou errado, fica como foi digitado.
+export function cleanTracking(typed: string): string {
+  const code = compact(typed);
+  return correiosCode.test(code) ? code : typed.trim();
+}
+
 export interface TrackingDoubt {
   title: string;
   reasons: string[];
@@ -136,10 +147,9 @@ export function trackingDoubt<T extends Shipped>(order: T, sent: OrderPatch, ord
       ? { title: "Enviar sem rastreio?", reasons: ["O cliente não recebe o código para acompanhar."], confirm: "Enviar sem rastreio", fix: false }
       : null;
   }
-  const same = (a: string) => a.replace(/\s/g, "").toUpperCase();
-  const usedBy = orders.filter((o) => o.id !== order.id && o.trackingCode && same(o.trackingCode) === same(code));
+  const usedBy = orders.filter((o) => o.id !== order.id && o.trackingCode && compact(o.trackingCode) === compact(code));
   const reasons = usedBy.map((o) => `O pedido #${o.number}, de ${o.buyer.name}, já usa este código.`);
-  if (/correios/i.test(order.shipping.company) && !/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(code)) {
+  if (/correios/i.test(order.shipping.company) && !correiosCode.test(code)) {
     reasons.unshift(`“${code}” não tem o formato dos Correios, que é como AA123456789BR.`);
   }
   return reasons.length > 0 ? { title: "Confira o código. Gravar assim?", reasons, confirm: "Gravar assim", fix: true } : null;
