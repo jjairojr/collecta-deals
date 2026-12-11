@@ -134,7 +134,7 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
 const LANGUAGES: { match: RegExp; words: string }[] = [
   { match: /\bjp\b|\bjap|\bjapon/, words: "japones japonesa japao jap jp" },
   { match: /\ben\b|\bing\b|\bingles/, words: "ingles inglesa ing en" },
-  { match: /\bpt\b|\bport/, words: "portugues portuguesa port pt br" },
+  { match: /\bpt\b|\bport\b|\bportug/, words: "portugues portuguesa port pt br" },
 ];
 
 // "Reinado Delta" e "Delta Reign" são a mesma coleção: o nome nas duas línguas.

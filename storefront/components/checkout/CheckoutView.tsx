@@ -850,11 +850,18 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         setJoinError("Não encontrado");
         setNotice("Não achamos um pedido pago com esse número no seu CPF ou e-mail, ou ele já foi enviado.");
       } else if (data.error === "shipping_changed" && data.services) {
-        setCarriers(cheapestFirst(carriersOf(data.services)));
+        // Sem resposta da transportadora: a mesma tela da cotação que falhou, com o tentar de novo.
+        const failed = data.carriersFailed === true;
+        setCarriers(failed ? [] : cheapestFirst(carriersOf(data.services)));
+        setQuoteError(failed);
         setCarrierID(null);
         setStep(STEP_DELIVERY);
         scrollToStep();
-        setNotice("O valor do frete mudou. Escolha de novo a forma de envio.");
+        setNotice(
+          failed
+            ? "Não conseguimos cotar o frete agora. Tente de novo em instantes."
+            : "O valor do frete mudou. Escolha de novo a forma de envio.",
+        );
       } else if (data.error === "coupon_invalid") {
         trackCouponError(data.message ?? "coupon_invalid");
         setSelectedCoupons([]);
@@ -1457,7 +1464,16 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
           }`}
           style={{ ["--sh" as string]: "8px" }}
         >
-          <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
+            {/* No celular a lista só aparece na Revisão, longe do "Voltar ao carrinho" do topo. */}
+            <Link
+              href="/carrinho"
+              className="-my-3 inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+            >
+              Editar carrinho
+            </Link>
+          </div>
 
           <ul className="mt-4 space-y-2 text-sm">
             {lines.map((l) => (

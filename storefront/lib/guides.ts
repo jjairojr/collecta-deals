@@ -10,7 +10,12 @@ export interface GuideShelf {
   test: (p: Product) => boolean;
   href: string;
   hrefLabel: string;
+  /** Botão logo abaixo da resposta que desce até a prateleira. Só aparece com a prateleira. */
+  jump?: string;
 }
+
+/** Endereço da prateleira dentro da página do guia. */
+export const SHELF_ID = "prateleira";
 
 /** Parágrafo simples, ou um que abre com o assunto em destaque e pode levar a uma página. */
 export type GuideText = string | { lead: string; text: string; link?: { label: string; href: string } };
@@ -84,6 +89,7 @@ export const GUIDES: Guide[] = [
           {
             lead: "De R$ 60 a R$ 125.",
             text: "Aqui já há produto com cara de presente: Baralho Batalha, box com carta promocional, 1 mini lata e blister com adesivos. A foto da Mini Lata mostra o expositor; o preço é de 1 lata.",
+            link: { label: "Ver os presentes desta faixa", href: `#${SHELF_ID}` },
           },
           {
             lead: "De R$ 125 a R$ 300.",
@@ -143,6 +149,7 @@ export const GUIDES: Guide[] = [
         !/baralho batalha de liga|desafio estrat/i.test(p.name),
       href: "/selado/pokemon",
       hrefLabel: "VER TODOS OS SELADOS ›",
+      jump: "Ver os presentes",
     },
     links: [
       { label: "Blisters de Pokémon", href: "/selado/pokemon/blister" },

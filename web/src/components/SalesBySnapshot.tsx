@@ -48,7 +48,7 @@ function SnapshotRow({ snap, set }: { snap: SnapshotSales; set: string }) {
             {snapStamp(snap.capturedAt, snap.date)}
           </div>
           <div className="text-[11px] text-slate-500">
-            since {snapStamp(snap.prevCapturedAt, snap.prevDate)}
+            desde {snapStamp(snap.prevCapturedAt, snap.prevDate)}
           </div>
         </div>
         {hasSales ? (
@@ -57,18 +57,18 @@ function SnapshotRow({ snap, set }: { snap: SnapshotSales; set: string }) {
               <div className="text-sm font-semibold tabular-nums text-emerald-300">
                 {brl0(snap.revenueBRL)}
               </div>
-              <div className="text-[10px] uppercase tracking-wide text-slate-500">moved</div>
+              <div className="text-[10px] uppercase tracking-wide text-slate-500">vendido</div>
             </div>
             <div>
               <div className="text-sm font-semibold tabular-nums text-sky-300">{snap.units}</div>
-              <div className="text-[10px] uppercase tracking-wide text-slate-500">units</div>
+              <div className="text-[10px] uppercase tracking-wide text-slate-500">unidades</div>
             </div>
             <div className="hidden text-xs text-slate-500 sm:block">
-              {snap.cards.length} card{snap.cards.length === 1 ? "" : "s"}
+              {snap.cards.length} carta{snap.cards.length === 1 ? "" : "s"}
             </div>
           </div>
         ) : (
-          <span className="text-xs text-slate-600">no sales</span>
+          <span className="text-xs text-slate-600">sem vendas</span>
         )}
       </button>
       {open && hasSales && (
@@ -94,7 +94,7 @@ export default function SalesBySnapshot({
   if (snapshots.length === 0) {
     return (
       <div className="sticker sticker-sm rounded-[12px] bg-panel px-4 py-8 text-center text-sm text-slate-500">
-        No snapshot intervals in this range yet.
+        Ainda não há duas leituras neste período.
       </div>
     );
   }

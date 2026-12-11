@@ -113,13 +113,18 @@ export function Sidebar({ className, children }: { className?: string; children:
   );
 }
 
+// insetOf é o espaço do menu lateral no computador, para quem fica fixo na tela.
+export function insetOf(collapsed: boolean): string {
+  return collapsed ? INSET_COLLAPSED : INSET_EXPANDED;
+}
+
 export function SidebarInset({ className, children }: { className?: string; children: ReactNode }) {
   const { collapsed } = useSidebar();
   return (
     <div
       className={cn(
         "flex min-h-screen flex-col transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
-        collapsed ? INSET_COLLAPSED : INSET_EXPANDED,
+        insetOf(collapsed),
         className,
       )}
     >
@@ -221,7 +226,7 @@ export function SidebarTrigger({ className }: { className?: string }) {
     <button
       type="button"
       onClick={toggleCollapsed}
-      aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      aria-label={collapsed ? "Abrir o menu lateral" : "Recolher o menu lateral"}
       className={cn(
         "font-pixel hidden h-9 items-center gap-2 rounded-full border-2 border-transparent px-3 text-[9px] uppercase text-slate-400 transition-colors hover:border-outline hover:bg-raised hover:text-fg lg:flex",
         collapsed && "justify-center px-0",
@@ -240,7 +245,7 @@ export function SidebarMobileTrigger({ className }: { className?: string }) {
     <button
       type="button"
       onClick={() => setMobileOpen(true)}
-      aria-label="Open navigation"
+      aria-label="Abrir o menu"
       className={cn(
         "pill pill-sm arcade-press inline-flex h-9 w-9 items-center justify-center bg-panel text-fg transition-colors hover:bg-raised lg:hidden",
         className,

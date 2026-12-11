@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import Container from "@/components/ui/Container";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
@@ -17,6 +18,7 @@ import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { useStockCheck } from "@/lib/cart-stock";
+import { ENVELOPE_NOTE, showsEnvelopeNote } from "@/lib/cards-envelope";
 import { cartFreeShipping, FREE_OPTION, freeShippingRange, PAC_MAX_LABEL } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
@@ -159,6 +161,12 @@ export default function CartView({
 
   const startCheckout = () => trackBeginCheckout(lines, total);
 
+  // Lixeira do "−" e botão Tirar: o mesmo caminho, um evento por item tirado.
+  const take = (l: CartLine) => {
+    trackRemoveFromCart(l);
+    remove(l);
+  };
+
   const whatsapp = () => {
     trackBeginCheckout(lines, total);
     trackGenerateLead(total);
@@ -210,28 +218,25 @@ export default function CartView({
                 </div>
               </div>
 
-              <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:col-span-1 sm:block">
+              <div className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-2 sm:col-span-1 sm:flex-col sm:items-end">
                 <Stepper
                   value={l.qty}
                   onChange={(n) => setQty(l, n)}
                   max={lineCap(l.stock)}
                   size="sm"
+                  onRemove={() => take(l)}
+                  removeLabel={`Tirar ${l.name} do carrinho`}
                 />
-                <div className="text-right sm:mt-0">
-                  <div className="font-pixel text-[13px] text-brand">
-                    {brl(l.price * l.qty)}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      trackRemoveFromCart(l);
-                      remove(l);
-                    }}
-                    className="-mr-2 mt-0.5 rounded px-2 py-1.5 text-xs text-faint hover:text-brand"
-                  >
-                    remover
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => take(l)}
+                  aria-label={`Tirar ${l.name} do carrinho`}
+                  className="sticker inline-flex min-h-11 items-center gap-1.5 rounded-[10px] bg-white px-3 text-sm font-bold text-outline [--sh:3px] hover:bg-brand-soft sm:order-last"
+                >
+                  <Trash2 size={16} strokeWidth={2.6} aria-hidden />
+                  Tirar
+                </button>
+                <div className="ml-auto font-pixel text-[13px] text-brand sm:ml-0">{brl(l.price * l.qty)}</div>
               </div>
             </div>
           ))}
@@ -267,7 +272,7 @@ export default function CartView({
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
 
           {/* Sem CEP no carrinho: o frete é cotado só na etapa 1 do checkout, que começa pelo CEP. */}
-          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} />
+          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} lines={lines} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />
@@ -366,7 +371,7 @@ function Row({ label, value }: { label: string; value: string }) {
 // products reach the minimum at the Pix price, whatever the payment
 // (internal/api/orders.go, applyFreeShipping), so the cart counts the Pix total too.
 // Above the limit nothing is free, and the cart says so.
-function FreeShippingProgress({ minBRL, pixCents }: { minBRL: number; pixCents: number }) {
+function FreeShippingProgress({ minBRL, pixCents, lines }: { minBRL: number; pixCents: number; lines: CartLine[] }) {
   const state = cartFreeShipping(minBRL, pixCents);
   if (state === "off") {
     return null;
@@ -384,6 +389,16 @@ function FreeShippingProgress({ minBRL, pixCents }: { minBRL: number; pixCents: 
   const minCents = Math.round(minBRL * 100);
   const pct = Math.min(100, Math.round((pixCents / minCents) * 100));
   const missing = brl(minCents - pixCents);
+  if (state === "missing" && showsEnvelopeNote(lines, minCents - pixCents)) {
+    return (
+      <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
+        <p className="text-[13px] text-white">{ENVELOPE_NOTE}</p>
+        <p className="mt-2 text-[11px] text-muted">
+          O frete grátis vale para compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
       <p className="text-[13px] text-white">

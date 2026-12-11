@@ -27,6 +27,8 @@ const RETRIES = 3;
 const GIVE_UP_MS = 14000;
 // Depois do limite, só a página que espera a resposta do cartão segue conferindo.
 const SLOW_POLL_MS = 15000;
+// Com a página aberta, a próxima consulta espera esta responder, falhar ou passar disto.
+const ANSWER_MS = 10000;
 
 type Phase = "loading" | "missing" | "unreachable" | "ready";
 
@@ -41,6 +43,8 @@ export default function OrderStatusView({
   const [order, setOrder] = useState<PublicOrder | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [polls, setPolls] = useState(0);
+  // Consultas sem resposta com a página aberta.
+  const [misses, setMisses] = useState(0);
   const [opening, setOpening] = useState({ round: 0, left: RETRIES });
   const opened = useRef(false);
   const settled = useRef(false);
@@ -50,7 +54,9 @@ export default function OrderStatusView({
     let cancelled = false;
     let retry = 0;
     const query = paymentID && !opened.current ? `?payment_id=${paymentID}` : "";
-    fetch(`/api/pedido/${id}${query}`, { cache: "no-store" })
+    const giveUp = new AbortController();
+    const late = opened.current ? window.setTimeout(() => giveUp.abort(), ANSWER_MS) : 0;
+    fetch(`/api/pedido/${id}${query}`, { cache: "no-store", signal: giveUp.signal })
       .then(async (res) => {
         if (res.status === 404) {
           throw new Error("missing");
@@ -79,7 +85,7 @@ export default function OrderStatusView({
         if (err instanceof Error && err.message === "missing") {
           setPhase("missing");
         } else if (opened.current) {
-          return;
+          setMisses((n) => n + 1);
         } else if (opening.left > 0) {
           retry = window.setTimeout(() => setOpening((o) => ({ ...o, left: o.left - 1 })), RETRY_MS);
         } else {
@@ -89,6 +95,7 @@ export default function OrderStatusView({
     return () => {
       cancelled = true;
       window.clearTimeout(retry);
+      window.clearTimeout(late);
     };
   }, [id, paymentID, polls, opening]);
 
@@ -97,7 +104,7 @@ export default function OrderStatusView({
     return () => clearTimeout(t);
   }, [opening.round]);
 
-  const confirming = order !== null && awaitingCard(order.id, order.status);
+  const confirming = order !== null && awaitingCard(order.id, order.status, order.cardOpen);
 
   useEffect(() => {
     if (order && !confirming) {
@@ -111,7 +118,9 @@ export default function OrderStatusView({
     }
     const t = setTimeout(() => setPolls((n) => n + 1), polls < POLL_LIMIT ? POLL_MS : SLOW_POLL_MS);
     return () => clearTimeout(t);
-  }, [order, confirming, polls]);
+    // Sem polls na lista: o tempo conta da resposta. Contado da pergunta, uma resposta que
+    // demorasse mais que ele era descartada, e a página nunca chegava em pago.
+  }, [order, confirming, misses]);
 
   useEffect(() => {
     if (!order || settled.current) {
@@ -190,13 +199,25 @@ export default function OrderStatusView({
   const number = `#${order.number}`;
 
   if (confirming) {
+    const closed = order.status === "expired" || order.status === "cancelled";
     return (
       <Shell title="Estamos confirmando o seu pagamento" eyebrow={pixelText(`PEDIDO ${number} · CONFIRMANDO`)}>
         <p className="text-sm text-[#c9c9d1]">
-          O cartão foi enviado, mas ainda não recebemos a resposta do Mercado Pago.{" "}
-          <strong className="text-white">Não pague de novo:</strong> esta página atualiza sozinha.
+          {order.cardReview
+            ? "O Mercado Pago está analisando o pagamento."
+            : "O cartão foi enviado, mas ainda não recebemos a resposta do Mercado Pago."}{" "}
+          {closed ? (
+            <>
+              O prazo deste pedido acabou.{" "}
+              <strong className="text-white">Não pague de novo nem faça outro pedido:</strong> fale com a gente.
+            </>
+          ) : (
+            <>
+              <strong className="text-white">Não pague de novo:</strong> esta página atualiza sozinha.
+            </>
+          )}
         </p>
-        {polls >= POLL_LIMIT && (
+        {!closed && polls >= POLL_LIMIT && (
           <p className="mt-3 text-sm text-brand">
             Está demorando mais que o normal. Fale com a gente antes de tentar outro pagamento.
           </p>

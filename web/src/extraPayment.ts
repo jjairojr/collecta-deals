@@ -26,6 +26,13 @@ export function withSettled(notes: string, paymentID: number): string {
   return text === "" ? settledNote(paymentID) : `${text}; ${settledNote(paymentID)}`;
 }
 
+// settledDraft é o que fica no campo de notas depois de marcar como resolvido. O que estava
+// digitado e não salvo continua lá, já com o "resolvido": sem ele, salvar a nota depois
+// apagaria a marca e o aviso voltaria.
+export function settledDraft(typed: string | null, saved: string, paymentID: number): string | null {
+  return typed === null || typed.trim() === saved.trim() ? null : withSettled(typed, paymentID);
+}
+
 function isSettled(notes: string | undefined, paymentID: number): boolean {
   return new RegExp(`pagamento ${paymentID} resolvido`, "i").test(notes ?? "");
 }

@@ -117,9 +117,58 @@ test("número que o Mercado Pago não reconhece não tira o formulário da tela"
   assert.equal(brickBroke(undefined), true);
 });
 
+test("quem diz se o envio está em aberto é o servidor", () => {
+  const kept = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => kept.get(k) ?? null,
+    setItem: (k, v) => void kept.set(k, v),
+    removeItem: (k) => void kept.delete(k),
+  };
+  const now = Date.now;
+  try {
+    // Sem marca neste navegador: outro aparelho, ou a página aberta pelo link.
+    for (const status of ["pending", "failed", "expired", "cancelled"]) {
+      assert.equal(awaitingCard("a", status, true), true, status);
+      assert.equal(awaitingCard("a", status, false), false, status);
+    }
+    // Recusado, e o segundo envio ainda pode não ter chegado ao servidor.
+    markCardSent("a", true);
+    assert.equal(awaitingCard("a", "failed", false), true);
+    Date.now = () => now() + 61_000;
+    assert.equal(awaitingCard("a", "failed", false), false);
+    assert.equal(awaitingCard("a", "pending", false), false);
+    // O servidor antigo não diz: a marca segue valendo.
+    assert.equal(awaitingCard("a", "failed"), true);
+    // Marca da versão anterior do site, sem a hora.
+    kept.set("collecta.card-sent.a", "rejected");
+    assert.equal(awaitingCard("a", "failed", false), false);
+    assert.equal(awaitingCard("a", "failed"), true);
+  } finally {
+    Date.now = now;
+    globalThis.localStorage = undefined;
+  }
+});
+
 test("fim do 3DS só com status COMPLETE", () => {
   assert.equal(challengeDone({ status: "COMPLETE" }), true);
   assert.equal(challengeDone({ status: "x" }), false);
   assert.equal(challengeDone("COMPLETE"), false);
   assert.equal(challengeDone(null), false);
+});
+
+test("item vendido depois da recusa: tela própria, sem cobrar e sem botão de pagar", async () => {
+  assert.deepEqual(cardOutcome(409, { error: "esgotado", mayHaveCharged: false }), { kind: "soldout" });
+  // Servidor antigo, ou sem a certeza de que não cobrou: segue a regra de antes.
+  assert.equal(cardOutcome(409, { error: "esgotado" }).kind, "check");
+  const unread = cardOutcome(503, { error: "estoque_indisponivel", mayHaveCharged: false });
+  assert.equal(unread.kind, "retry");
+  assert.match(unread.message, /Nada foi cobrado/);
+  assert.equal(cardOutcome(503, { error: "estoque_indisponivel" }).kind, "check");
+
+  const { readFileSync } = await import("node:fs");
+  const panel = readFileSync(new URL("../components/checkout/CardPaymentPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /Este item acabou de ser vendido\. Nada foi cobrado agora\./);
+  assert.match(panel, /href="\/carrinho"/);
+  // Depois de uma recusa a tela não promete mais a reserva.
+  assert.match(panel, /refused\s*\?\s*"Depois da recusa, o item não fica mais reservado/);
 });

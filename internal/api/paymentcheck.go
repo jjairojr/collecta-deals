@@ -16,7 +16,8 @@ import (
 // uma recusa não depender só do aviso assinado.
 //
 // Só registra. Não muda situação, estoque, cupom nem mensagem do pedido, também
-// quando acha um pagamento aprovado: nesse caso avisa no log. Roda fora do
+// quando acha um pagamento aprovado: nesse caso avisa no log. A exceção é o envio de
+// cartão em aberto, que a mesma rodada resolve (checkOpenCard). Roda fora do
 // checkout: o vencimento é uma conta de hora (orders.EffectiveStatus) e não espera
 // esta consulta, e nenhuma trava do arquivo de pedidos fica presa durante a chamada.
 const (
@@ -88,14 +89,18 @@ func (s *Server) paymentCheckTick(ctx context.Context) (err error) {
 		if ctx.Err() != nil || asked == paymentCheckPerTick {
 			break
 		}
-		if !paymentCheckDue(o, time.Now()) {
+		now := time.Now()
+		check := s.checkExpiredOrder
+		if openCardDue(o, now) {
+			check = s.checkOpenCard
+		} else if !paymentCheckDue(o, now) {
 			continue
 		}
 		asked++
 		// Uma falha não impede os outros da rodada: um pedido que sempre falha
 		// travaria a consulta dos mais antigos.
-		if e := s.checkExpiredOrder(ctx, o); e != nil {
-			s.logCheckout("consulta do pedido vencido #%d: %v", o.Number, e)
+		if e := check(ctx, o); e != nil {
+			s.logCheckout("consulta do pedido #%d: %v", o.Number, e)
 			err = e
 		}
 	}

@@ -10,7 +10,7 @@ globalThis.localStorage = {
   removeItem: (k) => guardado.delete(k),
 };
 
-const { RECENT_KEY, RECENT_MS, boughtFor, markRecentPaid, recentKind, recentOrders, rememberRecentOrder } = await import(
+const { RECENT_KEY, RECENT_MS, UNANSWERED_MS, boughtFor, markRecentPaid, recentKind, recentOrders, rememberRecentOrder } = await import(
   "../lib/recent-order.ts"
 );
 const { clearCardSent, markCardSent } = await import("../lib/card-sent.ts");
@@ -106,6 +106,27 @@ test("cartão enviado e sem resposta: o aviso não convida a pagar de novo", () 
   const texto = checkout.slice(checkout.indexOf("  confirming: {"), checkout.indexOf("  paid: {"));
   assert.match(texto, /Não pague de novo: confira o pedido\./);
   assert.doesNotMatch(texto, /seguir por aqui/);
+});
+
+test("pedido vencido com o cartão sem resposta: o aviso segue dizendo para não pagar de novo", () => {
+  rememberRecentOrder(A, 1234);
+  for (const s of ["expired", "cancelled", "pending", "failed"]) {
+    assert.equal(recentKind(recentOrder(), s, true), "confirming", s);
+  }
+  for (const s of ["expired", "cancelled"]) assert.equal(recentKind(recentOrder(), s, false), null, s);
+  assert.equal(recentKind(recentOrder(), "paid", false), "paid");
+
+  // O pedido vence nas mesmas 2 horas em que o aviso sairia do navegador.
+  const [salvo] = recentOrders();
+  const idade = (ms) => guardado.set(RECENT_KEY, JSON.stringify([{ ...salvo, at: Date.now() - ms }]));
+  idade(RECENT_MS + 1000);
+  assert.equal(recentOrder(), null, "sem cartão enviado, sai em 2 horas");
+  markCardSent(A, false);
+  assert.equal(recentKind(recentOrder(), "expired", true), "confirming");
+  assert.equal(recentKind(recentOrder(), undefined), "confirming", "loja sem resposta");
+  assert.equal(recentKind(recentOrder(), "failed", false), null, "já recusado: não volta a convidar depois de 2 horas");
+  idade(UNANSWERED_MS);
+  assert.equal(recentOrder(), null);
 });
 
 test("a espera da resposta do cartão vem antes das telas que oferecem pagar", () => {
