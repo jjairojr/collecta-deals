@@ -14,6 +14,9 @@ export type OrderStatus =
 export const PICKUP_SERVICE_ID = -1;
 export const JOIN_SERVICE_ID = -2;
 
+// O nome da retirada no GA. Não é texto de tela: trocar parte o histórico em dois.
+export const PICKUP_TIER = "Retirada em mãos";
+
 export function isPickup(serviceID: number): boolean {
   return serviceID === PICKUP_SERVICE_ID;
 }
@@ -270,6 +273,11 @@ export async function quoteShipping(
 /** Só as transportadoras (sem retirada na loja nem "junto com outro pedido"). */
 export function carriersOf(services: ShippingOption[]): ShippingOption[] {
   return services.filter((s) => s.serviceID >= 0);
+}
+
+/** Do frete mais barato ao mais caro, a ordem em que a tela mostra. */
+export function cheapestFirst(carriers: ShippingOption[]): ShippingOption[] {
+  return [...carriers].sort((a, b) => a.priceBRL - b.priceBRL);
 }
 
 /** O que a cotação mostrou, para medir onde a pessoa para no frete. */

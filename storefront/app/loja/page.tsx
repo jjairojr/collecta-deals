@@ -121,7 +121,7 @@ export default function LojaPage() {
             </p>
             <p>
               Compramos cartas e coleções, e a loja tem mesas para jogar. Pedidos feitos no site podem ser retirados
-              em mãos sem frete.
+              na loja sem frete.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <Link href="/singles" className="arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[9px] text-white [--sh:4px]">

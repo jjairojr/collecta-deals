@@ -143,7 +143,7 @@ export default function OrderStatusView({
           {isPickup(order.shipping.serviceID) ? (
             <p className="text-sm text-[#c9c9d1]">
               Recebemos seu pagamento. Vamos combinar a{" "}
-              <strong className="text-white">retirada em {order.shipping.company}</strong>{" "}
+              <strong className="text-white">retirada na loja</strong>{" "}
               pelo WhatsApp.
             </p>
           ) : isJoin(order.shipping.serviceID) ? (
@@ -317,7 +317,7 @@ function OrderLines({ order }: { order: PublicOrder }) {
         <div className="flex justify-between text-[#c9c9d1]">
           <dt>
             {isPickup(order.shipping.serviceID)
-              ? "Retirada em mãos"
+              ? "Retirada na loja"
               : isJoin(order.shipping.serviceID)
                 ? `Junto com o ${order.shipping.company}`
                 : `Frete · ${order.shipping.serviceName}`}
