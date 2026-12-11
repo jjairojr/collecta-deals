@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { listSyncQueue, markSyncDone, retrySync, type SyncStatus, type SyncTask } from "../api";
 import { dayLabel } from "../format";
+import { StaleContext, useListReader } from "../staleList";
 import { useWrite } from "../useWrite";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
+import { StaleRow } from "./StaleNotice";
 import WriteError from "./WriteError";
 import { Chip } from "./ui/chip";
 import { Button } from "./ui/button";
@@ -30,18 +32,14 @@ export default function SyncQueuePage() {
   const [tasks, setTasks] = useState<SyncTask[]>([]);
   const [status, setStatus] = useState<SyncStatus>("pending");
   const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const r = await listSyncQueue();
+  const { error, stale, load, saved } = useListReader(
+    listSyncQueue,
+    (r) => {
       setTasks(r.tasks);
       setLoaded(true);
-      setError(null);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Tente de novo em instantes.");
-    }
-  }, []);
+    },
+    "Tente de novo em instantes.",
+  );
 
   useEffect(() => {
     load();
@@ -59,6 +57,7 @@ export default function SyncQueuePage() {
   const visible = tasks.filter((t) => t.status === status);
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-4">
       <p className="max-w-2xl text-sm text-slate-400">
         Toda saída de estoque fora da Liga (balcão, site, MyP, baixa sem venda) de um item que está na Liga vira uma
@@ -93,13 +92,17 @@ export default function SyncQueuePage() {
             </TableHeader>
             <TableBody>
               {visible.map((t) => (
-                <TaskRow key={t.id} task={t} onChanged={load} />
+                <Fragment key={t.id}>
+                  <TaskRow task={t} onChanged={() => saved(t.id)} />
+                  <StaleRow at={t.id} colSpan={7} />
+                </Fragment>
               ))}
             </TableBody>
           </Table>
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 
