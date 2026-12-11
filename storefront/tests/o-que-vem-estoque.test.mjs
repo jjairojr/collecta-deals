@@ -115,3 +115,10 @@ test("produto sem coleção no guia não ganha coleção nem página nova", () =
     assert.equal(collectionOf(s), undefined, s.name);
   }
 });
+
+test("a pergunta da Box de Coleção não dá a entender que toda box traz booster", async () => {
+  const { SEALED_SHELVES } = await import("../lib/sealed-guide.ts");
+  const { faq } = SEALED_SHELVES.find((s) => s.slug === "box-de-colecao");
+  const { a } = faq.find((f) => /O que vem/.test(f.q));
+  assert.equal(a, "Varia de uma box para outra, e nem toda box traz pacotes de booster. O conteúdo de cada uma está na página do produto.");
+});

@@ -636,8 +636,8 @@ export const SEALED_SHELVES: SealedShelf[] = [
       "Boxes de coleção e kits são produtos especiais dedicados a um Pokémon ou a um tema, procurados por colecionadores e para presente. Nem toda box traz pacotes de booster: o conteúdo muda de produto para produto e está na página de cada um.",
     faq: [
       {
-        q: "O que vem num box de coleção de Pokémon?",
-        a: "Varia de um box para outro: em geral, pacotes de booster e cartas promocionais do Pokémon de destaque. O conteúdo de cada um está na página do produto.",
+        q: "O que vem numa box de coleção de Pokémon?",
+        a: "Varia de uma box para outra, e nem toda box traz pacotes de booster. O conteúdo de cada uma está na página do produto.",
       },
     ],
   },
