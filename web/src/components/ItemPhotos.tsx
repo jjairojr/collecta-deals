@@ -15,21 +15,16 @@ export function photosOf(item: TradeView): string[] {
   return list;
 }
 
-export function PhotoButton({
-  item,
-  game,
-  label,
-  variant = "ghost",
-  onChanged,
-  onFailed,
-}: {
+interface PhotoUpload {
   item: TradeView;
   game?: string;
-  label?: string;
-  variant?: "ghost" | "outline" | "primary";
   onChanged: () => Promise<void> | void;
   onFailed: (message: string | null) => void;
-}) {
+}
+
+// O campo de arquivo precisa continuar na página até a pessoa escolher as fotos: quem
+// usa põe o `field` fora do menu que abre a escolha.
+export function usePhotoUpload({ item, game, onChanged, onFailed }: PhotoUpload) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -53,22 +48,34 @@ export function PhotoButton({
     }
   };
 
+  const field = (
+    <input
+      ref={input}
+      type="file"
+      accept="image/*"
+      multiple
+      className="hidden"
+      onChange={(e) => upload(e.target.files)}
+    />
+  );
+  return { field, busy, choose: () => input.current?.click() };
+}
+
+export function PhotoButton({
+  label,
+  variant = "ghost",
+  ...upload
+}: PhotoUpload & { label?: string; variant?: "ghost" | "outline" | "primary" }) {
+  const { field, busy, choose } = usePhotoUpload(upload);
   return (
     <>
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        multiple
-        className="hidden"
-        onChange={(e) => upload(e.target.files)}
-      />
+      {field}
       <Button
         variant={variant}
         size="sm"
         disabled={busy}
         title="Enviar fotos do item (pode escolher várias)"
-        onClick={() => input.current?.click()}
+        onClick={choose}
       >
         <Camera className="h-4 w-4" />
         {label ? (busy ? "Enviando…" : label) : null}
