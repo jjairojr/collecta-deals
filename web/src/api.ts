@@ -1826,9 +1826,10 @@ export interface ArenaEventInput {
   checkinOpen: boolean;
 }
 
+// requestId: um código por lançamento, o mesmo em toda nova tentativa dele.
 export type ArenaCreditInput =
-  | { kind: "PURCHASE"; userId: string; cents: number; reason: string }
-  | { kind: "ADJUST"; userId: string; amount: number; reason: string };
+  | { kind: "PURCHASE"; userId: string; cents: number; reason: string; requestId: string }
+  | { kind: "ADJUST"; userId: string; amount: number; reason: string; requestId: string };
 
 export interface ArenaCreditEntry {
   id: string;
