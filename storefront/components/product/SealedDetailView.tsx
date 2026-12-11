@@ -23,6 +23,7 @@ import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
 
 // Até 1023px a ordem da compra é outra: nome, preço, quantidade e botão cabem na
 // primeira tela, e o resto vem depois (classes max-lg). No computador nada muda.
+// A primeira tela que vale é a do iPhone com a barra do Safari à vista: 390x699.
 /** A partir destas letras o nome desce de 28px para 24px no celular, para caber em menos linhas. */
 const LONG_NAME = 45;
 
@@ -111,7 +112,7 @@ export default function SealedDetailView({
   };
 
   return (
-    <Container className="pb-9 pt-4 lg:pt-9">
+    <Container className="pb-9 pt-3 lg:pt-9">
       <Breadcrumb
         items={
           sealed
@@ -130,18 +131,14 @@ export default function SealedDetailView({
         }
       />
 
-      <div className="mt-3 grid gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-10">
+      <div className="mt-2 grid gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-10">
         {/* Left — gallery */}
         <div className="min-w-0">
           <div
             className="sticker sticker-5 rounded-[18px] bg-brand-soft p-2.5 lg:p-[26px]"
             style={{ ["--sh" as string]: "8px" }}
           >
-            <div
-              className={`relative overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto ${
-                item.soldOut ? "h-[clamp(140px,19svh,200px)]" : "h-[clamp(180px,26svh,260px)]"
-              }`}
-            >
+            <div className="relative h-[clamp(140px,19svh,200px)] overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto">
               <ArtPlaceholder
                 hue="royal"
                 angle="45"
@@ -288,18 +285,18 @@ export default function SealedDetailView({
                 <FreeShippingNote minBRL={freeShippingMinBRL} priceCents={item.price} preorder={preorder} />
               </div>
               {item.shipsFrom && (
-                <p className="mt-4 rounded-[8px] border-[3px] border-brand bg-outline px-3 py-2 text-sm text-white">
+                <p className="mt-2 text-sm text-white lg:mt-4 lg:rounded-[8px] lg:border-[3px] lg:border-brand lg:bg-outline lg:px-3 lg:py-2">
                   {promise ? (
                     <>
                       {promise} Pode não chegar antes do Natal.
                     </>
                   ) : promisedDate(item.shipsFrom) ? (
                     <>
-                      <strong>Pré-venda:</strong> envio e retirada a partir de {shipsFromLabel(item.shipsFrom)}.
+                      <strong className="max-lg:text-brand-soft">Pré-venda:</strong> envio e retirada a partir de {shipsFromLabel(item.shipsFrom)}.
                     </>
                   ) : (
                     <>
-                      <strong>Pré-venda</strong>, data de envio a confirmar.
+                      <strong className="max-lg:text-brand-soft">Pré-venda</strong>, data de envio a confirmar.
                     </>
                   )}
                 </p>
