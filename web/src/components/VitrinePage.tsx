@@ -15,6 +15,7 @@ import {
   type VitrineProduct,
   type VitrineTier,
 } from "../api";
+import { hasTime } from "../format";
 import { unsavedLabel, useUnsaved } from "../unsaved";
 import { useLoad } from "../useLoad";
 import { useWrite } from "../useWrite";
@@ -440,7 +441,11 @@ export default function VitrinePage() {
       </Card>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        {config.updatedAt && <span className="text-[11px] text-slate-500">última mudança: {new Date(config.updatedAt).toLocaleString("pt-BR")}</span>}
+        <span className="text-[11px] text-slate-500">
+          {hasTime(config.updatedAt ?? "")
+            ? `última mudança: ${new Date(config.updatedAt ?? "").toLocaleString("pt-BR")}`
+            : "Ainda não houve mudança"}
+        </span>
         {changes > 0 ? (
           <span className="text-[11px] font-semibold text-amber-300">{unsavedLabel(changes)}</span>
         ) : (
