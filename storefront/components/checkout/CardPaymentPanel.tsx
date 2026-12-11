@@ -7,7 +7,7 @@ import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { brl } from "@/lib/format";
 import {
   MP_SDK,
-  TO_CART,
+  brokenFormText,
   brickBroke,
   cardOutcome,
   cardPayBody,
@@ -412,8 +412,7 @@ export default function CardPaymentPanel({
           <div className="mt-4">
             {broken && (!message || refused) && (
               <p className="text-[15px] text-white">
-                Não conseguimos abrir o formulário do cartão aqui.{!sent.current && " Nada foi cobrado."}
-                {refused && ` ${TO_CART}`}
+                {brokenFormText({ sent: sent.current, refused, pixHere: pix && !afterRefusal })}
               </p>
             )}
             {/* Com PAGAR NO PIX na tela, o carrinho já está no link de baixo dele. */}

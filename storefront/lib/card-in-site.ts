@@ -111,6 +111,15 @@ export type CardOutcome =
  * novo. A tela põe VOLTAR AO CARRINHO logo abaixo.
  */
 export const TO_CART = "Volte ao carrinho para pagar no Pix ou fazer um novo pedido.";
+/**
+ * Texto do formulário do cartão que não abre. No checkout, depois de uma recusa, o PAGAR NO PIX
+ * e o link do carrinho já estão na tela (pixHere): a frase aponta para eles, sem botão novo
+ * (lote 125, ajuste do Designer). Na página do pedido e antes de recusa, nada muda.
+ */
+export function brokenFormText({ sent, refused, pixHere }: { sent: boolean; refused: boolean; pixHere: boolean }): string {
+  if (refused && pixHere) return "Não conseguimos abrir o formulário do cartão de novo. Pague no Pix ou volte ao carrinho.";
+  return `Não conseguimos abrir o formulário do cartão aqui.${sent ? "" : " Nada foi cobrado."}${refused ? ` ${TO_CART}` : ""}`;
+}
 /** Na recusa certa, a tela mostra o botão PAGAR NO PIX logo abaixo. */
 const OTHER_WAY = "Tente outro cartão ou pague no Pix.";
 

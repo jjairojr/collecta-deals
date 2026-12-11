@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 // Pedido do CEO: o formulário que não abre depois de uma recusa também leva ao carrinho; antes de
 // qualquer recusa, a saída pela página continua.
 const painel = readFileSync(new URL("../components/checkout/CardPaymentPanel.tsx", import.meta.url), "utf8");
-const { TO_CART, cardOutcome } = await import("../lib/card-in-site.ts");
+const { TO_CART, brokenFormText, cardOutcome } = await import("../lib/card-in-site.ts");
 
 const bloco = painel.match(/\{!challenge && closed && \(([\s\S]*?)\n\s{8}\)\}/)?.[1] ?? "";
 
@@ -87,8 +87,35 @@ test("125: antes de qualquer recusa, o formulário que não abre segue com a pá
 test("125: o texto do formulário que não abre ganha o carrinho só depois da recusa", () => {
   assert.match(
     bloco,
-    /\{broken && \(!message \|\| refused\) && \(\s*<p className="text-\[15px\] text-white">\s*Não conseguimos abrir o formulário do cartão aqui\.\{!sent\.current && " Nada foi cobrado\."\}\s*\{refused && ` \$\{TO_CART\}`\}\s*<\/p>/,
+    /\{broken && \(!message \|\| refused\) && \(\s*<p className="text-\[15px\] text-white">\s*\{brokenFormText\(\{ sent: sent\.current, refused, pixHere: pix && !afterRefusal \}\)\}\s*<\/p>/,
   );
+  // Antes de qualquer recusa: igual a hoje, com ou sem envio.
+  assert.equal(brokenFormText({ sent: false, refused: false, pixHere: false }), "Não conseguimos abrir o formulário do cartão aqui. Nada foi cobrado.");
+  assert.equal(brokenFormText({ sent: true, refused: false, pixHere: false }), "Não conseguimos abrir o formulário do cartão aqui.");
+  // Página do pedido depois da recusa (afterRefusal: pixHere falso): a frase do carrinho não muda.
+  assert.equal(
+    brokenFormText({ sent: false, refused: true, pixHere: false }),
+    "Não conseguimos abrir o formulário do cartão aqui. Nada foi cobrado. Volte ao carrinho para pagar no Pix ou fazer um novo pedido.",
+  );
+  assert.equal(
+    brokenFormText({ sent: true, refused: true, pixHere: false }),
+    "Não conseguimos abrir o formulário do cartão aqui. Volte ao carrinho para pagar no Pix ou fazer um novo pedido.",
+  );
+});
+
+test("125 (Designer): no checkout, depois da recusa, o formulário que não volta aponta para o Pix, sem 'Nada foi cobrado'", () => {
+  const nova = "Não conseguimos abrir o formulário do cartão de novo. Pague no Pix ou volte ao carrinho.";
+  for (const sent of [false, true]) {
+    assert.equal(brokenFormText({ sent, refused: true, pixHere: true }), nova);
+  }
+  assert.doesNotMatch(nova, /Nada foi cobrado/);
+  // Sem botão novo: com o PIX na tela, o bloco não mostra VOLTAR AO CARRINHO (o link fica embaixo do PIX).
+  assert.match(painel, /\{message && pix && \(\s*<div>\s*<button type="button" onClick=\{onPix\} className=\{BUTTON\}>\s*PAGAR NO PIX/);
+  // O checkout não passa afterRefusal; a página do pedido passa.
+  const checkout = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8");
+  const pedido = readFileSync(new URL("../components/checkout/OrderStatusView.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(checkout.match(/<CardPaymentPanel[\s\S]*?\/>/)?.[0] ?? "x", /afterRefusal/);
+  assert.match(pedido.match(/<CardPaymentPanel[\s\S]*?\/>/)?.[0] ?? "", /afterRefusal/);
 });
 
 test("125: o link repetido embaixo do aviso saiu", () => {

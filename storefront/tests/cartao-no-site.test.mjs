@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const painel = readFileSync(new URL("../components/checkout/CardPaymentPanel.tsx", import.meta.url), "utf8");
 
-const { TO_CART, binChanged, brickBroke, cardPayBody, cardOutcome, challengeDone, offersPix, unknownCard } = await import("../lib/card-in-site.ts");
+const { TO_CART, binChanged, brickBroke, brokenFormText, cardPayBody, cardOutcome, challengeDone, offersPix, unknownCard } = await import("../lib/card-in-site.ts");
 const { awaitingCard, clearCardSent, markCardSent } = await import("../lib/card-sent.ts");
 
 test("o envio leva só o token e o que o servidor usa", () => {
@@ -214,7 +214,10 @@ test("depois de uma recusa a tela não promete a reserva; o quadro é h2, abaixo
 
 test("formulário parado só vira 'nada foi cobrado' se nenhum cartão saiu", () => {
   assert.match(painel, /setTimeout\(\(\) => \{\s*if \(!sent\.current\) \{\s*setBroken\(true\);\s*\}\s*\}, LOAD_TIMEOUT_MS\)/);
-  assert.match(painel, /\{!sent\.current && " Nada foi cobrado\."\}/);
+  // O texto mora em brokenFormText (lote 125): "Nada foi cobrado" só sem envio.
+  assert.match(painel, /brokenFormText\(\{ sent: sent\.current,/);
+  assert.match(brokenFormText({ sent: false, refused: false, pixHere: false }), / Nada foi cobrado\.$/);
+  assert.doesNotMatch(brokenFormText({ sent: true, refused: false, pixHere: false }), /Nada foi cobrado/);
 });
 
 test("no pagamento, as provas da loja abrem em outra aba: sair perde o que foi digitado", () => {
