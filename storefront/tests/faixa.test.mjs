@@ -51,6 +51,6 @@ test("script antes da tela: esconde só no carrinho e no checkout com o Vol.7 sa
   for (const p of ["/", "/selado", "/pedido/0000000000000000"]) assert.equal(roda(p, com), false);
   // Mesma chave do carrinho e mesmo atributo do CSS.
   const { readFileSync } = await import("node:fs");
-  assert.ok(readFileSync(new URL("../lib/cart.tsx", import.meta.url), "utf8").includes(`STORAGE_KEY = "${CART_KEY}"`));
+  assert.ok(readFileSync(new URL("../lib/cart-storage.ts", import.meta.url), "utf8").includes(`STORAGE_KEY = "${CART_KEY}"`));
   assert.ok(readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").includes(`html[${HIDDEN_ATTR}] [data-faixa]`));
 });
