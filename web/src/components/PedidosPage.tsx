@@ -23,7 +23,7 @@ import {
 } from "../api";
 import { isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
-import { extraPayments, extraPaymentsOf, withSettled, type ExtraPayment } from "../extraPayment";
+import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import {
@@ -624,6 +624,15 @@ function OrderRow({
   const extra = extraPaymentsOf(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
+
+  // Grava só o "resolvido", por cima da nota que já estava salva.
+  const settle = (paymentID: number) =>
+    run(async () => {
+      const saved = order.notes ?? "";
+      const updated = await updateOrder(order.id, { notes: withSettled(saved, paymentID) });
+      setNotes(settledDraft(typedNotes, saved, paymentID));
+      return updated;
+    });
   const boxNotes = (riders.length > 0 || box || stranded) && (
     <>
       {riders.map((r) => (
@@ -1029,7 +1038,7 @@ function OrderRow({
                 onCancel={keepAlert}
                 onConfirm={() => {
                   setSettling(null);
-                  patch({ notes: withSettled(notes, settling.paymentID) });
+                  settle(settling.paymentID);
                 }}
               >
                 <p>O aviso sai e fica escrito nas notas do pedido. Isto não devolve dinheiro nem muda o pedido.</p>
