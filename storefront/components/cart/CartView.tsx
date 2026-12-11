@@ -143,6 +143,8 @@ export default function CartView({
   const installments = installmentsFor(lines);
   const note = cartNote(lines);
 
+  const startCheckout = () => trackBeginCheckout(lines, total);
+
   const whatsapp = () => {
     trackBeginCheckout(lines, total);
     trackGenerateLead(total);
@@ -276,10 +278,11 @@ export default function CartView({
             <p className="mt-3 rounded-[8px] border-[3px] border-brand px-3 py-2 text-xs text-white">{note}</p>
           )}
 
+          {/* No celular este botão é o da barra fixa, no fim da página. */}
           <Link
             href="/checkout"
-            onClick={() => trackBeginCheckout(lines, total)}
-            className="mt-5 block w-full rounded-[10px] border-4 border-white bg-brand px-6 py-3.5 text-center font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5"
+            onClick={startCheckout}
+            className="mt-5 hidden w-full rounded-[10px] border-4 border-white bg-brand px-6 py-3.5 text-center font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5 lg:block"
             style={{ boxShadow: "0 0 0 4px #0b0b0c" }}
           >
             FINALIZAR COMPRA
@@ -306,6 +309,25 @@ export default function CartView({
 
         {/* Below the pay button on the phone; under the items on the desktop. */}
         <TrustBlock origin="carrinho" className="lg:col-start-1 lg:row-start-2" />
+      </div>
+
+      {/* Celular: o total e o próximo passo sempre à vista, como no checkout. A classe
+          barra-fixa (globals.css) abre o espaço no fim da página. */}
+      <div className="barra-fixa fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs text-[#c9c9d1]">Total sem o frete</div>
+            <div className="mt-1 whitespace-nowrap font-pixel text-[13px] text-brand">{brl(total)}</div>
+            <div className="text-[11px] text-muted">no Pix</div>
+          </div>
+          <Link
+            href="/checkout"
+            onClick={startCheckout}
+            className="flex min-h-[48px] shrink-0 items-center rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white"
+          >
+            FINALIZAR
+          </Link>
+        </div>
       </div>
     </Container>
   );

@@ -64,7 +64,7 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
 
   return (
     <div
-      className="fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:right-6 sm:w-[360px]"
+      className="fixed inset-x-4 bottom-[calc(1rem+var(--barra-fixa,0px))] z-50 sm:inset-x-auto sm:right-6 sm:w-[360px]"
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
