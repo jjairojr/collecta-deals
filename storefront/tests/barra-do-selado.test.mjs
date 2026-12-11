@@ -60,7 +60,7 @@ test("pré-venda: a data entra no lugar do nome, embaixo do kit, e nunca é cort
   assert.match(barra, /truncate[^"]*">\{title\}<\/div>\}\s+\{shipping && <div className="(?![^"]*(truncate|nowrap))[^"]*">\{shipping\}<\/div>\}/);
 });
 
-test("esgotado: sem preço, com o mesmo pedido de aviso da página", async () => {
+test("esgotado: sem preço, com a mesma pergunta da página", async () => {
   const esgotado = barras[0];
   assert.match(esgotado, /price="Esgotado"/);
   assert.doesNotMatch(esgotado, /addToCart|brl\(/);
@@ -68,7 +68,7 @@ test("esgotado: sem preço, com o mesmo pedido de aviso da página", async () =>
   assert.match(ler("components/product/SoldOutBox.tsx"), /href=\{restockURL\(name, path\)\}/);
   const { restockURL } = await import("../lib/whatsapp.ts");
   const texto = new URL(restockURL("Booster Exemplo", "/selado/booster-exemplo")).searchParams.get("text");
-  assert.match(texto, /^Olá! Quero ser avisado quando Booster Exemplo voltar ao estoque: https?:\/\/\S+\/selado\/booster-exemplo$/);
+  assert.match(texto, /^Olá! Vocês vão ter de novo Booster Exemplo\? https?:\/\/\S+\/selado\/booster-exemplo$/);
 });
 
 test("o espaço no fim da página e o aviso NO CARRINHO usam o caminho da barra do carrinho", () => {

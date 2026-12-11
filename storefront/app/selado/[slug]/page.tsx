@@ -73,7 +73,7 @@ export async function generateMetadata({
   return {
     title: `${item.headline ?? item.name} · ${item.gameLabel}`,
     description: item.soldOut
-      ? `${item.name} está esgotado na Collecta. Último preço ${brl(item.price)}. Peça pelo WhatsApp e avisamos quando voltar ao estoque.`
+      ? `${item.name} está esgotado na Collecta. Último preço ${brl(item.price)}. Pergunte pelo WhatsApp se vai voltar ao estoque.`
       : `Comprar ${item.name} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original, por ${brl(item.price)}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
     alternates: { canonical: `/selado/${slug}` },
     robots: live ? undefined : { index: false },

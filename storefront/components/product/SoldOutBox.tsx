@@ -40,8 +40,7 @@ export default function SoldOutBox({
         <span className="text-[13px] text-muted">último preço na loja</span>
       </div>
       <p className={`text-[14px] leading-relaxed text-muted ${compact ? "max-lg:order-1 max-lg:mt-3.5 lg:mt-3" : "mt-3"}`}>
-        Acabou o nosso estoque. Chama no WhatsApp que a gente avisa assim que chegar de novo, ou procura outra
-        versão logo abaixo.
+        Acabou o nosso estoque. Pergunte no WhatsApp se vai chegar de novo.
       </p>
       {notice}
       <a
@@ -50,11 +49,11 @@ export default function SoldOutBox({
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => trackWhatsAppContact("avise_me")}
-        className={`arcade-press sticker flex min-w-[220px] items-center justify-center rounded-[10px] bg-brand px-6 font-pixel text-[11px] text-white [--sh:6px] ${
+        className={`arcade-press sticker flex min-w-[220px] items-center justify-center rounded-[10px] bg-brand px-2 font-pixel text-[11px] text-white [--sh:6px] ${
           compact ? "max-lg:mt-3.5 max-lg:h-[52px] lg:mt-5 lg:py-3.5" : "mt-5 py-3.5"
         }`}
       >
-        AVISE-ME NO WHATSAPP
+        PERGUNTAR NO WHATSAPP
       </a>
     </div>
   );

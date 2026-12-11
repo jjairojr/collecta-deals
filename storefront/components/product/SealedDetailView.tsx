@@ -53,7 +53,7 @@ export default function SealedDetailView({
 
   const sealed = item.kind === "sealed";
   const path = `/${sealed ? "selado" : "acessorio"}/${item.slug}`;
-  // O botão da página: comprar, ou o AVISE-ME do esgotado. Fora da tela, a barra assume.
+  // O botão da página: comprar, ou o PERGUNTAR do esgotado. Fora da tela, a barra assume.
   const pageButton = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   const barOpen = useOutOfView(pageButton, `${item.slug}:${item.soldOut}`) && sealed;
   const wasPrice =
@@ -401,10 +401,10 @@ export default function SealedDetailView({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackWhatsAppContact("avise_me")}
-              aria-label="Avise-me no WhatsApp"
+              aria-label="Perguntar no WhatsApp"
               className={BUY_BAR_BUTTON}
             >
-              AVISE-ME
+              PERGUNTAR
             </a>
           </BuyBar>
         ) : (

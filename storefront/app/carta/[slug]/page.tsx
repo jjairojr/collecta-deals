@@ -48,7 +48,7 @@ export async function generateMetadata({
         : `${label} – Preço ${brl(item.price)} | Collecta`,
     },
     description: item.soldOut
-      ? `${label} de ${item.gameLabel} (${collection}) está esgotada na Collecta. Último preço ${brl(item.price)}. Peça pelo WhatsApp e avisamos quando voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`
+      ? `${label} de ${item.gameLabel} (${collection}) está esgotada na Collecta. Último preço ${brl(item.price)}. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`
       : `${label} de ${item.gameLabel}, coleção ${collection}, condição ${item.condition}, por ${brl(item.price)}. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`,
     alternates: { canonical: `/carta/${slug}` },
     robots: live ? undefined : { index: false },
