@@ -1311,6 +1311,15 @@ export async function uploadTradePhotos(id: string, photos: Blob[], game?: strin
   return readJSON<Trade>(res);
 }
 
+// A foto que já está no painel, para mandar de novo como arquivo de outro lote.
+export async function getItemPhoto(url: string): Promise<Blob> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new ApiError(res.status, "A foto do outro lote não abriu.");
+  }
+  return res.blob();
+}
+
 export async function deleteTradePhoto(id: string, url: string, game?: string): Promise<Trade> {
   const params = gp(new URLSearchParams({ url }));
   if (game) {
