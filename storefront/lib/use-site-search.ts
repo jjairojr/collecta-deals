@@ -7,6 +7,14 @@ import { cleanTerm, searchPath } from "@/lib/search-path";
 
 export const SEARCH_PLACEHOLDER = "Carta, booster ou sleeve";
 
+/** No celular o teclado continuava aberto, por cima dos resultados. Com mouse, o cursor fica onde está. */
+function closePhoneKeyboard(): void {
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement && window.matchMedia("(pointer: coarse)").matches) {
+    field.blur();
+  }
+}
+
 /** O que a busca do topo e a do corpo da página fazem com o termo. */
 export function useSiteSearch(): (term: string) => void {
   const router = useRouter();
@@ -15,6 +23,7 @@ export function useSiteSearch(): (term: string) => void {
     if (term) {
       trackSearch(term);
     }
+    closePhoneKeyboard();
     router.push(term ? searchPath(term) : "/singles");
   };
 }
