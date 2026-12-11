@@ -13,6 +13,7 @@ globalThis.localStorage = {
 const { RECENT_KEY, RECENT_MS, boughtFor, markRecentPaid, recentKind, recentOrders, rememberRecentOrder } = await import(
   "../lib/recent-order.ts"
 );
+const { clearCardSent, markCardSent } = await import("../lib/card-sent.ts");
 const { forgetCartOrder, rememberCartOrder } = await import("../lib/cart-order.ts");
 
 const A = "0123456789abcdef";
@@ -86,6 +87,32 @@ test("loja sem resposta: vale o que já se sabia, e nada sai do carrinho", () =>
   markRecentPaid(A);
   assert.equal(recentKind(recentOrder(), undefined), "paid");
   assert.equal(boughtFor(undefined), false);
+});
+
+test("cartão enviado e sem resposta: o aviso não convida a pagar de novo", () => {
+  const order = { id: A, number: 1234, at: Date.now() };
+  markCardSent(A, false);
+  for (const s of ["pending", undefined]) assert.equal(recentKind(order, s), "confirming", String(s));
+  assert.equal(recentKind({ ...order, id: B }, "pending"), "open", "outro pedido");
+  assert.equal(recentKind(order, "failed"), "open", "um envio só: a recusa é dele");
+  for (const s of ["paid", "shipped", "delivered", "oversold"]) assert.equal(recentKind(order, s), "paid", s);
+  for (const s of ["cancelled", "expired", "refunded", "missing"]) assert.equal(recentKind(order, s), null, s);
+  markCardSent(A, true);
+  assert.equal(recentKind(order, "failed"), "confirming", "a recusa pode ser a da tentativa anterior");
+  clearCardSent(A);
+  assert.equal(recentKind(order, "pending"), "open");
+
+  const checkout = le("../components/checkout/CheckoutView.tsx");
+  const texto = checkout.slice(checkout.indexOf("  confirming: {"), checkout.indexOf("  paid: {"));
+  assert.match(texto, /Não pague de novo: confira o pedido\./);
+  assert.doesNotMatch(texto, /seguir por aqui/);
+});
+
+test("a espera da resposta do cartão vem antes das telas que oferecem pagar", () => {
+  const tela = le("../components/checkout/OrderStatusView.tsx");
+  const espera = tela.indexOf("if (confirming) {");
+  assert.ok(espera > 0 && espera < tela.indexOf("switch (order.status)"));
+  assert.doesNotMatch(tela.slice(espera, tela.indexOf("switch (order.status)")), /initPoint|\/carrinho/);
 });
 
 test("textos do desenho, e o código só no link do pedido", () => {

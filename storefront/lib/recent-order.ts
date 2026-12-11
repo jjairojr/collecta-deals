@@ -3,6 +3,7 @@
 // aqui. Não vão para a medição, para o registro nem para o endereço do checkout.
 // Separado de lib/cart-order.ts: lá os itens saem quando a pessoa mexe no carrinho ou
 // quando o pedido é pago, e o aviso continua valendo.
+import { awaitingCard } from "@/lib/card-sent";
 import type { OrderStatus } from "@/lib/checkout";
 
 export const RECENT_KEY = "collecta.recent-orders";
@@ -17,8 +18,11 @@ export interface RecentOrder {
   paid?: true;
 }
 
-/** "open": pode ter sido pago ou não. "paid": o pagamento entrou. */
-export type RecentKind = "open" | "paid";
+/**
+ * "open": pode ter sido pago ou não. "confirming": o cartão saiu deste navegador e falta a
+ * resposta, então pode ter cobrado. "paid": o pagamento entrou.
+ */
+export type RecentKind = "open" | "confirming" | "paid";
 
 function valid(o: Partial<RecentOrder> | null): o is RecentOrder {
   if (!o || !/^[a-f0-9]{16}$/.test(String(o.id)) || !Number.isInteger(o.number) || typeof o.at !== "number") {
@@ -68,10 +72,10 @@ export function markRecentPaid(id: string): void {
 export function recentKind(order: RecentOrder, status: OrderStatus | "missing" | undefined): RecentKind | null {
   switch (status) {
     case undefined:
-      return order.paid ? "paid" : "open";
+      return order.paid ? "paid" : awaitingCard(order.id, "pending") ? "confirming" : "open";
     case "pending":
     case "failed":
-      return "open";
+      return awaitingCard(order.id, status) ? "confirming" : "open";
     case "paid":
     case "shipped":
     case "delivered":
