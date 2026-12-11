@@ -9,7 +9,7 @@ import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
-import { CEP_IDLE, cepHandler, type CEPStatus } from "@/lib/checkout-address";
+import { CEP_IDLE, cepHandler, manualAddressNote, type CEPStatus } from "@/lib/checkout-address";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
 import { useAccount } from "@/lib/account";
 import {
@@ -644,6 +644,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     });
   }
 
+  // Sem frete para o CEP, o recado é conferir o CEP; o de preencher só confunde.
+  const addressNote = !quoteError && carriers?.length === 0 ? null : manualAddressNote(cepStatus);
+
   const goTo = (n: StepNumber) => {
     setNotice(null);
     setStep(n);
@@ -908,6 +911,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
                   <div className="mt-6 border-t-[3px] border-outline pt-5">
                     <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">ENDERECO DE ENTREGA</h3>
+                    {addressNote && (
+                      <p role="status" className="mb-4 rounded-[8px] border-[3px] border-brand px-3 py-2 text-sm text-white">
+                        {addressNote}
+                      </p>
+                    )}
                     <div className="grid gap-4 sm:grid-cols-6">
                       <Field
                         label="Rua"

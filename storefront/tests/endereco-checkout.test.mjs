@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const { addressForCEP, cepHandler } = await import("../lib/checkout-address.ts");
+const { addressForCEP, cepHandler, manualAddressNote } = await import("../lib/checkout-address.ts");
 
 const SP = { street: "Avenida Paulista", district: "Bela Vista", city: "São Paulo", state: "SP" };
 const MOSSAMEDES = { street: "", district: "", city: "Mossâmedes", state: "GO" };
@@ -95,6 +95,19 @@ test("no primeiro CEP, o que já estava escrito fica", async () => {
   assert.equal(s.address.street, "Rua das Flores");
   assert.equal(s.address.number, "7");
   assert.equal(s.address.city, "Mossâmedes");
+});
+
+test("aviso para preencher à mão diz só o que a busca não trouxe", async () => {
+  const s = screen();
+  await s.type("40020-000");
+  assert.equal(
+    manualAddressNote(s.status),
+    "Não achamos o endereço desse CEP. Preencha rua, bairro, cidade e estado à mão.",
+  );
+  await s.type("76150-000");
+  assert.equal(manualAddressNote(s.status), "Esse CEP não informa rua e bairro. Preencha à mão.");
+  await s.type("01310-100");
+  assert.equal(manualAddressNote(s.status), null);
 });
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
