@@ -98,6 +98,8 @@ export type CardOutcome =
   | { kind: "waiting"; paymentId: number }
   | { kind: "retry"; message: string; rejected: boolean }
   | { kind: "fallback"; message: string }
+  /** O item foi vendido depois de uma recusa; nada foi cobrado. */
+  | { kind: "soldout" }
   /** Nenhum botão de pagar. sent: pode ter cobrado. */
   | { kind: "check"; title: string; message: string; sent: boolean };
 
@@ -136,6 +138,12 @@ export function cardOutcome(httpStatus: number, reply: CardPayReply): CardOutcom
   const notCharged = reply.mayHaveCharged === false;
   if (httpStatus === 429) {
     return { kind: "fallback", message: `Muitas tentativas neste pedido. Pague na página do Mercado Pago ou ${BACK_TO_CART}` };
+  }
+  if (httpStatus === 409 && reply.error === "esgotado" && notCharged) {
+    return { kind: "soldout" };
+  }
+  if (httpStatus === 503 && reply.error === "estoque_indisponivel" && notCharged) {
+    return { kind: "retry", message: "Não conseguimos conferir o estoque agora. Nada foi cobrado. Tente de novo em instantes.", rejected: false };
   }
   if (httpStatus === 409) {
     return {

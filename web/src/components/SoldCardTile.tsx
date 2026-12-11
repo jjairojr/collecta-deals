@@ -20,9 +20,9 @@ function LanguageSplit({ languages }: { languages: LangSale[] }) {
       {languages.map((l) => (
         <span
           key={l.code}
-          title={`${l.units} sold in ${langLabel(l.code)} · ${brl0(l.revenueBRL)} total · ${brl0(
+          title={`${l.units} vendidas em ${langLabel(l.code)} · ${brl0(l.revenueBRL)} no total · ${brl0(
             l.units > 0 ? l.revenueBRL / l.units : 0,
-          )} avg`}
+          )} em média`}
           className={`rounded px-1 py-px text-[10px] font-medium tabular-nums ring-1 ring-inset ${langTone(l.code)}`}
         >
           {langLabel(l.code)} ×{l.units}
@@ -74,7 +74,7 @@ export default function SoldCardTile({ card, set }: { card: CardSale; set: strin
               className="flex w-full items-center justify-between rounded-[6px] border-2 border-outline bg-slate-800/60 px-2 py-1 text-[11px] text-slate-300 transition-colors hover:bg-raised"
             >
               <span>
-                {storeCount} store{storeCount === 1 ? "" : "s"}
+                {storeCount} loja{storeCount === 1 ? "" : "s"}
               </span>
               <ChevronDown className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} />
             </button>
@@ -92,13 +92,13 @@ export default function SoldCardTile({ card, set }: { card: CardSale; set: strin
                       {multiLang && s.language && (
                         <span
                           className={`rounded px-1 text-[9px] font-medium ring-1 ring-inset ${langTone(s.language)}`}
-                          title={`sold in ${langLabel(s.language)}`}
+                          title={`vendida em ${langLabel(s.language)}`}
                         >
                           {langLabel(s.language)}
                         </span>
                       )}
                       {s.priceBRL > 0 && (
-                        <span className="text-emerald-300" title="price this store sold at">
+                        <span className="text-emerald-300" title="preço em que esta loja vendeu">
                           {brl0(s.priceBRL)}
                         </span>
                       )}

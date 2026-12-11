@@ -109,6 +109,8 @@ export interface CheckoutError {
   message?: string;
   lines?: LineProblem[];
   services?: ShippingOption[];
+  /** A transportadora não respondeu (lote 37): os fretes vêm sem ela, só com retirada e juntar. */
+  carriersFailed?: boolean;
 }
 
 export const UFS = [
@@ -316,6 +318,17 @@ export class OutOfStock extends Error {
   }
 }
 
+/**
+ * A transportadora não respondeu: o servidor devolve 200 só com retirada e juntar e
+ * carriersFailed. A tela trata como falha da cotação ("tentar de novo"), não como CEP
+ * sem frete, que culparia o cliente.
+ */
+export class CarriersFailed extends Error {
+  constructor() {
+    super("carriers_failed");
+  }
+}
+
 export function isOutOfStock(err: unknown): err is OutOfStock {
   return err instanceof OutOfStock;
 }
@@ -361,6 +374,9 @@ export async function quoteShipping(
   }
   if (!res.ok) {
     throw new Error(data.error ?? "frete indisponível");
+  }
+  if (data.carriersFailed === true) {
+    throw new CarriersFailed();
   }
   return data.services ?? [];
 }

@@ -30,14 +30,17 @@ function Kpi({
   missing?: Missing;
 }) {
   return (
-    <div className="sticker flex items-center gap-3 rounded-[14px] bg-panel p-4">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border-2 border-outline bg-brand text-white">
+    // No celular o ícone fica na linha do nome: ao lado do valor, ele cortava o dinheiro.
+    <div className="sticker grid grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-2 rounded-[14px] bg-panel p-3 sm:flex sm:gap-3 sm:p-4">
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border-2 border-outline bg-brand text-white max-sm:[&>svg]:size-4 sm:h-10 sm:w-10">
         {icon}
       </div>
-      <div className="min-w-0">
+      <div className="min-w-0 max-sm:contents">
         <div className="font-pixel text-[8px] uppercase leading-[1.5] text-brand-label">{label}</div>
-        <KpiValue value={value} missing={missing} className="mt-1 text-lg font-bold text-fg xl:text-xl" />
-        {sub && !missing && <div className="truncate text-[11px] text-slate-500">{sub}</div>}
+        <div className="min-w-0 max-sm:col-span-2">
+          <KpiValue value={value} missing={missing} className="mt-1 text-[15px] font-bold text-fg sm:text-lg xl:text-xl" />
+        </div>
+        {sub && !missing && <div className="truncate text-[11px] text-slate-500 max-sm:col-span-2">{sub}</div>}
       </div>
     </div>
   );

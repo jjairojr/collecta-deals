@@ -34,12 +34,12 @@ export default function SnapshotIndicator() {
       <button
         type="button"
         onClick={toggle}
-        aria-label={`Snapshot: ${stamp}${capturedAt ? `, ${timeAgo(capturedAt)}` : ""}`}
+        aria-label={`Leitura${/^\d/.test(stamp) ? " de " : ": "}${stamp}${capturedAt ? `, ${timeAgo(capturedAt)}` : ""}`}
         className="flex whitespace-nowrap items-center gap-2 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 transition-colors hover:bg-raised"
       >
         <Clock className="h-3.5 w-3.5 text-brand-label" />
         <span className="hidden font-pixel text-[9px] uppercase text-brand-label sm:inline">
-          Snapshot
+          Leitura
         </span>
         <span className={cn("text-sm font-semibold tabular-nums text-slate-200", capturedAt && "hidden sm:inline")}>
           {stamp}
@@ -60,11 +60,11 @@ export default function SnapshotIndicator() {
           />
           <div className="absolute right-0 z-20 mt-1 w-56 sticker sticker-sm rounded-[12px] bg-panel">
             <div className="border-b-2 border-outline px-3 py-2 font-pixel text-[9px] uppercase text-brand-label">
-              Snapshots recentes
+              Leituras recentes
             </div>
             {dates.length === 0 ? (
               <div className="px-3 py-3 text-sm text-slate-500">
-                {recents.data ? "Nenhum snapshot ainda" : recents.error ? "Não carregou os snapshots." : "Carregando…"}
+                {recents.data ? "Nenhuma leitura ainda" : recents.error ? "Não carregou as leituras." : "Carregando…"}
               </div>
             ) : (
               <ul className="max-h-72 overflow-y-auto py-1">

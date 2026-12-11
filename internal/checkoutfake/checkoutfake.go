@@ -2,6 +2,7 @@ package checkoutfake
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -71,6 +72,9 @@ func (g *Gateway) PaymentsByReference(context.Context, string) ([]mercadopago.Pa
 type Quoter struct{}
 
 func (Quoter) Quote(_ context.Context, _, toCEP string, products []shipping.Product) ([]shipping.Service, error) {
+	if strings.HasPrefix(toCEP, "98") {
+		return nil, errors.New("transportadora de teste fora do ar")
+	}
 	if strings.HasPrefix(toCEP, "99") {
 		return nil, nil
 	}

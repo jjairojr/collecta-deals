@@ -52,7 +52,7 @@ export default function TopBar({
           {dealsEnabled && status && (
             <>
               <div className="hidden sm:block">
-                <StatPill label="FX" value={status.fxRate ? status.fxRate.toFixed(4) : "—"} sub="BRL→USD" />
+                <StatPill label="Câmbio" value={status.fxRate ? status.fxRate.toFixed(4) : "—"} sub="BRL→USD" />
               </div>
               <div className="hidden md:block">
                 <StatPill

@@ -163,7 +163,7 @@ test("com o cartão pago aqui, o checkout não promete a tela do Mercado Pago; n
 });
 
 test("depois de uma recusa a tela não promete a reserva; o quadro é h2, abaixo do título da página", () => {
-  assert.match(painel, /\{!rejected\.current && <p className="text-xs text-muted">Seus itens ficam reservados por 2 horas\.<\/p>\}/);
+  assert.match(painel, /<p className="text-xs text-muted">\s*\{refused\s*\?\s*"Depois da recusa[^"]*"\s*:\s*"Seus itens ficam reservados por 2 horas\."\}/);
   assert.doesNotMatch(painel, /<h1/);
 });
 
@@ -214,4 +214,29 @@ test("fim do 3DS só com status COMPLETE", () => {
   assert.equal(challengeDone({ status: "x" }), false);
   assert.equal(challengeDone("COMPLETE"), false);
   assert.equal(challengeDone(null), false);
+});
+
+test("item vendido depois da recusa: tela própria, sem cobrar e sem botão de pagar", async () => {
+  assert.deepEqual(cardOutcome(409, { error: "esgotado", mayHaveCharged: false }), { kind: "soldout" });
+  // Servidor antigo, ou sem a certeza de que não cobrou: segue a regra de antes.
+  assert.equal(cardOutcome(409, { error: "esgotado" }).kind, "check");
+  const unread = cardOutcome(503, { error: "estoque_indisponivel", mayHaveCharged: false });
+  assert.equal(unread.kind, "retry");
+  assert.match(unread.message, /Nada foi cobrado/);
+  assert.equal(cardOutcome(503, { error: "estoque_indisponivel" }).kind, "check");
+
+  const { readFileSync } = await import("node:fs");
+  const panel = readFileSync(new URL("../components/checkout/CardPaymentPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /Este item acabou de ser vendido\. Nada foi cobrado agora\./);
+  assert.match(panel, /href="\/carrinho"/);
+  // Depois de uma recusa a tela não promete mais a reserva.
+  assert.match(panel, /refused\s*\?\s*"Depois da recusa, o item não fica mais reservado/);
+});
+
+test("item vendido depois da recusa: carrinho e WhatsApp, sem pagar, e o envio sai da lembrança", () => {
+  const vendido = painel.slice(painel.indexOf("  if (soldOut) {"), painel.indexOf("  if (check) {"));
+  assert.match(vendido, /<a href="\/carrinho" className=\{BUTTON\}>\s*VOLTAR AO CARRINHO/);
+  assert.match(vendido, /<WhatsAppLink/);
+  assert.doesNotMatch(vendido, /initPoint|TrustBlock|PAGAR/);
+  assert.match(painel, /outcome\.kind === "soldout" \|\| \(outcome\.kind === "check" && !outcome\.sent\)\) \{\s*clearCardSent\(orderId\);/);
 });

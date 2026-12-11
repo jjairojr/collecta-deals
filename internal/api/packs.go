@@ -284,6 +284,7 @@ func (s *Server) handleTradesOpen(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if created {
 			if delErr := s.Packs.Delete(link.ID); delErr != nil {
+				halfWritten(w)
 				fmt.Printf("[PACKS] vínculo %s ficou sem conteúdo: %v\n", link.ID, delErr)
 			}
 		}

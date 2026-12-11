@@ -93,6 +93,8 @@ export default function CardPaymentPanel({
   const [blocked, setBlocked] = useState(false);
   const [challenge, setChallenge] = useState<{ url: string; creq: string; paymentId: number } | null>(null);
   const [check, setCheck] = useState<{ title: string; message: string } | null>(null);
+  const [soldOut, setSoldOut] = useState(false);
+  const [refused, setRefused] = useState(false);
   const [sending, setSending] = useState(false);
   const [unknown, setUnknown] = useState(false);
   const busy = useRef(false);
@@ -179,11 +181,11 @@ export default function CardPaymentPanel({
 
   // Quem tocou em PAGAR está no fim da tela, e toda resposta aparece no começo do quadro.
   useEffect(() => {
-    if (sending || message || check || challenge) {
+    if (sending || message || check || challenge || soldOut) {
       notice.current?.focus({ preventScroll: true });
       panel.current?.scrollIntoView({ block: "start", behavior: "instant" });
     }
-  }, [sending, message, round, check, challenge]);
+  }, [sending, message, round, check, challenge, soldOut]);
 
   useEffect(() => {
     if (!challenge) {
@@ -223,7 +225,7 @@ export default function CardPaymentPanel({
       status = 599;
     }
     const outcome = cardOutcome(status, reply);
-    if (outcome.kind === "retry" || outcome.kind === "fallback" || (outcome.kind === "check" && !outcome.sent)) {
+    if (outcome.kind === "retry" || outcome.kind === "fallback" || outcome.kind === "soldout" || (outcome.kind === "check" && !outcome.sent)) {
       clearCardSent(orderId);
       busy.current = false;
       setSending(false);
@@ -245,13 +247,45 @@ export default function CardPaymentPanel({
       case "check":
         setCheck({ title: outcome.title, message: outcome.message });
         return;
+      case "soldout":
+        setSoldOut(true);
+        return;
       case "retry":
         rejected.current = rejected.current || outcome.rejected;
+        if (outcome.rejected) {
+          setRefused(true);
+        }
         setMessage(outcome.message);
         setRound((n) => n + 1);
         return;
     }
   };
+
+  if (soldOut) {
+    return (
+      <div ref={panel} className={`${CARD} mx-auto max-w-[560px]`}>
+        <p className={EYEBROW}>PEDIDO #{number} · CARTÃO</p>
+        <h2 className={TITLE}>Este item acabou de ser vendido</h2>
+        <p role="alert" className={NOTICE}>
+          Este item acabou de ser vendido. Nada foi cobrado agora.
+        </p>
+        <p className="mt-4 text-[15px] text-[#c9c9d1]">
+          Depois da recusa do cartão, o item voltou para a loja e outra pessoa comprou. Volte ao carrinho para ver o que
+          ainda tem.
+        </p>
+        <a href="/carrinho" className={BUTTON}>
+          VOLTAR AO CARRINHO
+        </a>
+        <WhatsAppLink
+          href={STORE_WHATSAPP_URL}
+          origin="cartao"
+          className="mt-3 inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+        >
+          Falar no WhatsApp
+        </WhatsAppLink>
+      </div>
+    );
+  }
 
   if (check) {
     return (
@@ -381,8 +415,12 @@ export default function CardPaymentPanel({
               >
                 Prefere pagar na página do Mercado Pago?
               </a>
-              {/* A recusa solta a reserva no servidor: depois dela a frase não vale. */}
-              {!rejected.current && <p className="text-xs text-muted">Seus itens ficam reservados por 2 horas.</p>}
+              {/* A recusa solta a reserva no servidor: depois dela a frase muda. */}
+              <p className="text-xs text-muted">
+                {refused
+                  ? "Depois da recusa, o item não fica mais reservado: conferimos o estoque antes de cobrar de novo."
+                  : "Seus itens ficam reservados por 2 horas."}
+              </p>
             </div>
           </div>
         )}
