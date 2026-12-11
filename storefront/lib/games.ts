@@ -44,6 +44,16 @@ export function isGameId(id: string): boolean {
   return id in GAME_NAMES;
 }
 
+/**
+ * Os produtos jogo a jogo, na ordem de GAME_NAMES: Pokémon primeiro. O servidor manda
+ * antes o jogo padrão do painel, One Piece; não é uma ordem de venda. Dentro de cada
+ * jogo a ordem não muda, e jogo fora da lista vai para o fim.
+ */
+export function inGameOrder<T extends { game: string }>(list: T[]): T[] {
+  const place = (id: string) => (isGameId(id) ? GAME_IDS.indexOf(id) : GAME_IDS.length);
+  return [...list].sort((a, b) => place(a.game) - place(b.game));
+}
+
 // Card/box art fill color.
 export function gameArtHue(game: string): ArtHue {
   return ART_HUE[game] ?? "royal";

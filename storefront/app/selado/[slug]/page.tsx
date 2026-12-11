@@ -14,6 +14,7 @@ import {
   SealedFormatGuide,
   SealedShelfLinks,
 } from "@/components/sealed/SealedExtras";
+import SortableSealedGrid from "@/components/sealed/SortableSealedGrid";
 import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog, loadSealedDetail } from "@/lib/catalog";
@@ -116,11 +117,9 @@ export default async function SeladoSlugPage({
             cartão em até 6x{SEM_JUROS}, envio para todo o Brasil ou retirada na loja em Goiânia.
           </CategoryIntro>
           <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
-          <SealedGrid
-            list={list}
-            listId={`selado_${slug}`}
-            listName={`${gameName} · Selado`}
-          />
+          <div className="mt-5">
+            <SortableSealedGrid list={list} listId={`selado_${slug}`} listName={`${gameName} · Selado`} />
+          </div>
           <SealedShelfLinks title={`Selados de ${gameName} por formato e idioma`} shelves={liveShelves(sealed, slug)} />
           <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
           <SealedFormatGuide title={`Qual selado de ${gameName} comprar?`} list={list} />

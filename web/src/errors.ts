@@ -21,6 +21,14 @@ const checkFirst = "Antes de repetir, atualize a página e veja se a mudança j�
 
 const next = (write: boolean) => (write ? checkFirst : readAgain);
 
+// O motivo sem o conselho de conferir antes, para quando repetir é seguro.
+export function reasonOf(err: unknown): string {
+  if (err instanceof ApiError && err.status === 0) {
+    return "A conexão caiu.";
+  }
+  return err instanceof Error ? err.message.replace(checkFirst, "").trim() : "";
+}
+
 export function networkError(write: boolean): ApiError {
   return new ApiError(0, `Sem resposta do servidor. Confira a internet. ${next(write)}`);
 }

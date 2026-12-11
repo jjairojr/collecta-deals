@@ -75,12 +75,14 @@ export function StepCard({
 }
 
 // A large tap target for one choice in a radio group (shipping, payment). Price
-// sits on the right, an optional struck-through "was" price under it.
+// sits on the right, an optional struck-through "was" price under it. A note goes
+// below, in the whole width of the card.
 export function ChoiceCard({
   title,
   lines,
   price,
   was,
+  note,
   selected,
   onSelect,
 }: {
@@ -88,6 +90,7 @@ export function ChoiceCard({
   lines: React.ReactNode[];
   price?: string;
   was?: string;
+  note?: string;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -97,30 +100,41 @@ export function ChoiceCard({
       role="radio"
       aria-checked={selected}
       onClick={onSelect}
-      className={`sticker flex min-h-[64px] w-full items-center gap-3 rounded-[12px] px-4 py-3 text-left transition-colors [--sh:3px] ${
+      className={`sticker flex min-h-[64px] w-full flex-col items-stretch justify-center rounded-[12px] px-4 py-3 text-left transition-colors [--sh:3px] ${
         selected ? "bg-brand text-white" : "bg-outline text-[#c9c9d1] hover:text-white"
       }`}
     >
-      <span
-        aria-hidden
-        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[3px] ${
-          selected ? "border-white bg-white text-brand" : "border-[#6b6b74]"
-        }`}
-      >
-        {selected && <span className="h-2.5 w-2.5 rounded-full bg-brand" />}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-pixel text-[9px] leading-relaxed">{pixelText(title)}</span>
-        {lines.map((l, i) => (
-          <span key={i} className={`block text-[13px] leading-snug ${selected ? "text-white/90" : "text-muted"}`}>
-            {l}
+      <span className="flex w-full items-center gap-3">
+        <span
+          aria-hidden
+          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[3px] ${
+            selected ? "border-white bg-white text-brand" : "border-[#6b6b74]"
+          }`}
+        >
+          {selected && <span className="h-2.5 w-2.5 rounded-full bg-brand" />}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-pixel text-[9px] leading-relaxed">{pixelText(title)}</span>
+          {lines.map((l, i) => (
+            <span key={i} className={`block text-[13px] leading-snug ${selected ? "text-white/90" : "text-muted"}`}>
+              {l}
+            </span>
+          ))}
+        </span>
+        {price && (
+          <span className="flex shrink-0 flex-col items-end">
+            <span className="font-pixel text-[12px]">{price}</span>
+            {was && <span className={`text-xs line-through ${selected ? "text-white/70" : "text-faint"}`}>{was}</span>}
           </span>
-        ))}
+        )}
       </span>
-      {price && (
-        <span className="flex shrink-0 flex-col items-end">
-          <span className="font-pixel text-[12px]">{price}</span>
-          {was && <span className={`text-xs line-through ${selected ? "text-white/70" : "text-faint"}`}>{was}</span>}
+      {note && (
+        <span
+          className={`mt-2.5 block border-t-2 pt-2 text-[13px] font-bold leading-snug text-white ${
+            selected ? "border-white/35" : "border-white/10"
+          }`}
+        >
+          {note}
         </span>
       )}
     </button>

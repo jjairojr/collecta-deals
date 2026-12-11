@@ -161,17 +161,17 @@ export function validEmail(s: string): boolean {
 export function validateBuyer(b: Buyer): Partial<Record<keyof Buyer, string>> {
   const errors: Partial<Record<keyof Buyer, string>> = {};
   if (b.name.trim().split(/\s+/).filter(Boolean).length < 2) {
-    errors.name = "Nome e sobrenome";
+    errors.name = "Digite nome e sobrenome";
   }
   if (!validEmail(b.email)) {
-    errors.email = "E-mail inválido";
+    errors.email = "E-mail incompleto";
   }
   const phone = digits(b.phone);
   if (phone.length < 10 || phone.length > 11) {
-    errors.phone = "DDD + número";
+    errors.phone = "Celular com DDD";
   }
   if (!validCPF(b.cpf)) {
-    errors.cpf = "CPF inválido";
+    errors.cpf = "CPF não confere";
   }
   return errors;
 }
@@ -179,22 +179,22 @@ export function validateBuyer(b: Buyer): Partial<Record<keyof Buyer, string>> {
 export function validateAddress(a: Address): Partial<Record<keyof Address, string>> {
   const errors: Partial<Record<keyof Address, string>> = {};
   if (digits(a.cep).length !== 8) {
-    errors.cep = "CEP com 8 dígitos";
+    errors.cep = "Digite o CEP, com 8 números";
   }
   if (!a.street.trim()) {
-    errors.street = "Obrigatório";
+    errors.street = "Falta a rua";
   }
   if (!a.number.trim()) {
-    errors.number = "Obrigatório";
+    errors.number = "Falta o número";
   }
   if (!a.district.trim()) {
-    errors.district = "Obrigatório";
+    errors.district = "Falta o bairro";
   }
   if (!a.city.trim()) {
-    errors.city = "Obrigatório";
+    errors.city = "Falta a cidade";
   }
   if (!UFS.includes(a.state)) {
-    errors.state = "UF";
+    errors.state = "Escolha o estado";
   }
   return errors;
 }
@@ -265,6 +265,11 @@ export async function quoteShipping(
     throw new Error(data.error ?? "frete indisponível");
   }
   return data.services ?? [];
+}
+
+/** Transportadora e serviço, sempre juntos: só ".Package" não diz que é a Jadlog. */
+export function serviceLabel(company: string, service: string): string {
+  return `${company} ${service}`.trim();
 }
 
 /** Só as transportadoras (sem retirada na loja nem "junto com outro pedido"). */

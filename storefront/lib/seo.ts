@@ -119,7 +119,8 @@ export function shippingDetails(priceCents: number, freeShippingMinBRL: number) 
     deliveryTime: {
       "@type": "ShippingDeliveryTime",
       handlingTime: days(SHIPPING.handlingDays),
-      transitTime: days(SHIPPING.transitDays),
+      // No transitTime: it depends on the buyer's CEP (PAC quotes go from 4 to 20 days),
+      // and Google only recommends it.
     },
   };
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ApiError, errorMessage, isUnauthorized, networkError, unreadableError } from "../src/errors.ts";
+import { ApiError, errorMessage, isUnauthorized, networkError, reasonOf, unreadableError } from "../src/errors.ts";
 
 const english = /\b(failed|request|not found|unavailable|required|already|cannot|must|unknown|still|unauthorized|fetch)\b/i;
 
@@ -104,4 +104,12 @@ test("401 continua reconhecido, agora pelo status", () => {
   assert.equal(isUnauthorized(new ApiError(401, errorMessage(401, "unauthorized", false))), true);
   assert.equal(isUnauthorized(new Error("unauthorized")), false);
   assert.equal(isUnauthorized(networkError(false)), false);
+});
+
+test("motivo sem o conselho de conferir antes, quando repetir é seguro", () => {
+  assert.equal(reasonOf(networkError(true)), "A conexão caiu.");
+  const down = new ApiError(502, errorMessage(502, "", true));
+  assert.equal(reasonOf(down), "O servidor está fora do ar ou reiniciando. Espere um minuto.");
+  assert.equal(reasonOf(new Error("Falta estoque.")), "Falta estoque.");
+  assert.equal(reasonOf("x"), "");
 });
