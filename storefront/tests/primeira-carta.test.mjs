@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 
 const { ENVELOPE_NOTE, MAX_ENVELOPE_CARDS, shipsInOneEnvelope, showsEnvelopeNote } = await import("../lib/cards-envelope.ts");
 const { isJapanese, manyJapanese, variantWithoutLanguage } = await import("../lib/card-language.ts");
+const { GAME_BLURB } = await import("../lib/games.ts");
 const { singleToCartLine } = await import("../lib/cart-lines.ts");
 const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
@@ -69,4 +70,11 @@ test("idioma: a abertura só avisa quando há muitas em japonês", () => {
 test("idioma: a medição, o carrinho e o feed continuam com a versão do cadastro", () => {
   assert.equal(carta().meta, "M1L · 074 · Foil JP · NM");
   assert.match(le("lib/analytics.ts"), /item_variant: \[item\.variant, item\.condition, item\.language\]/);
+});
+
+test("a abertura das listas de cartas não promete selado", () => {
+  assert.deepEqual(Object.keys(GAME_BLURB).sort(), ["onepiece", "pokemon", "riftbound"]);
+  for (const [jogo, texto] of Object.entries(GAME_BLURB)) {
+    assert.doesNotMatch(texto, /selad|lacrad|booster|box|bundle|deck/i, jogo);
+  }
 });
