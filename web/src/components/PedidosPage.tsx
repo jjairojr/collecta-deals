@@ -27,6 +27,7 @@ import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { extraPayments, extraPaymentsOf, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
 import { isNewOrder } from "../orderAlerts";
+import { halfway, leftBehind, riderLabel, ridersOf, togetherTitle } from "../orderShipping";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import { useOrderFollowUps } from "./ConversasPage";
@@ -375,6 +376,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
                 <OrderRow
                   key={o.id}
                   order={o}
+                  orders={orders}
                   fresh={isNewOrder(o, since)}
                   followUp={o.status === "paid" ? followUps[o.id] : undefined}
                   open={open === o.id}
@@ -391,8 +393,14 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
   );
 }
 
+interface RidersQuestion {
+  sent: OrderPatch;
+  riders: Order[];
+}
+
 function OrderRow({
   order,
+  orders,
   fresh,
   followUp,
   open,
@@ -401,6 +409,7 @@ function OrderRow({
   onUnauthorized,
 }: {
   order: Order;
+  orders: Order[];
   fresh: boolean;
   followUp?: string;
   open: boolean;
@@ -442,6 +451,54 @@ function OrderRow({
 
   const patch = (body: OrderPatch) => run(() => updateOrder(order.id, body), body);
 
+  const riders = ridersOf(order, orders);
+  const stranded = leftBehind(order, orders);
+  const [question, setQuestion] = useState<RidersQuestion | null>(null);
+  const dropQuestion = useCallback(() => setQuestion(null), []);
+
+  // Relê os pedidos antes de perguntar: o Pix de quem vai junto pode ter caído agora. Se
+  // a leitura falhar, vale o que está na tela.
+  const askRiders = async (sent: OrderPatch) => {
+    setQuestion(null);
+    let ready: Order[] = [];
+    if ((sent.status === "shipped" || sent.status === "delivered") && !shipped) {
+      await write(async () => {
+        const now = await listOrders().catch(() => orders);
+        ready = ridersOf(order, now).filter((o) => o.status === "paid");
+      });
+    }
+    if (ready.length > 0) {
+      setQuestion({ sent, riders: ready });
+    } else {
+      patch(sent);
+    }
+  };
+
+  // Quem vai junto é gravado antes: se algum falhar, este pedido ainda está na tela para
+  // dizer qual foi, e tentar de novo só repete o que faltou.
+  const patchTogether = (sent: OrderPatch, together: Order[]) =>
+    run(async () => {
+      const left = [...together, order];
+      const done: number[] = [];
+      for (;;) {
+        const next = left[0];
+        try {
+          const updated = await updateOrder(next.id, next.id === order.id ? sent : { status: sent.status });
+          if (next.id === order.id) {
+            return updated;
+          }
+          onChanged(updated);
+        } catch (err: unknown) {
+          if (isUnauthorized(err)) {
+            throw err;
+          }
+          throw new Error(halfway(done, left.map((o) => o.number), err instanceof Error ? err.message : ""));
+        }
+        done.push(next.number);
+        left.shift();
+      }
+    }, sent);
+
   const returnStock = () => {
     if (
       window.confirm(
@@ -466,7 +523,7 @@ function OrderRow({
       return;
     }
     const code = tracking.trim();
-    patch(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
+    askRiders(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
   };
 
   const targets = manualTargets[order.status];
@@ -524,6 +581,12 @@ function OrderRow({
             </div>
           ))}
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
+          {riders.map((r) => (
+            <div key={r.id} className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">
+              Vai junto: {riderLabel(r)}
+            </div>
+          ))}
+          {stranded && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">{stranded}</div>}
         </TableCell>
         <TableCell className="text-right font-semibold tabular-nums text-slate-200">
           {brl2(order.totals.totalBRL)}
@@ -543,6 +606,24 @@ function OrderRow({
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
+            {stranded && (
+              <div className="mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg">
+                {stranded}
+              </div>
+            )}
+            {riders.map((r) => (
+              <div key={r.id} className="mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2">
+                <div className="text-sm font-semibold text-amber-300">Vai junto: {riderLabel(r)}</div>
+                <ul className="mt-1 space-y-0.5 text-sm text-slate-200">
+                  {r.lines.map((l) => (
+                    <li key={l.sku}>
+                      {l.qty}× {l.name}
+                      {l.meta && <span className="text-xs text-slate-400"> · {l.meta}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
             <div className="grid gap-4 lg:grid-cols-3">
               <section className="space-y-2 lg:col-span-2">
                 <SectionTitle>Itens</SectionTitle>
@@ -681,7 +762,7 @@ function OrderRow({
                 size="sm"
                 disabled={busy || !(canShip || shipped)}
                 onClick={() =>
-                  patch(shipped ? { trackingCode: tracking.trim() } : { status: "shipped", trackingCode: tracking.trim() })
+                  askRiders(shipped ? { trackingCode: tracking.trim() } : { status: "shipped", trackingCode: tracking.trim() })
                 }
               >
                 <Truck className="h-4 w-4" /> {shipped ? "Atualizar rastreio" : "Marcar enviado"}
@@ -757,6 +838,30 @@ function OrderRow({
               </div>
             )}
             <WriteError className="mt-2">{failed}</WriteError>
+            {question && (
+              <ConfirmDialog
+                title={togetherTitle(question.riders.map((r) => r.number))}
+                confirm={question.riders.length === 1 ? "Marcar os dois" : `Marcar os ${question.riders.length + 1}`}
+                other={{
+                  label: "Só este",
+                  onClick: () => {
+                    setQuestion(null);
+                    patch(question.sent);
+                  },
+                }}
+                onCancel={dropQuestion}
+                onConfirm={() => {
+                  setQuestion(null);
+                  patchTogether(question.sent, question.riders);
+                }}
+              >
+                {question.riders.map((r) => (
+                  <p key={r.id}>
+                    {riderLabel(r)}: {r.lines.map((l) => `${l.qty}× ${l.name}`).join(", ")}
+                  </p>
+                ))}
+              </ConfirmDialog>
+            )}
             {settling && (
               <ConfirmDialog
                 title={`O pagamento ${settling.paymentID} está resolvido?`}

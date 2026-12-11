@@ -9,6 +9,7 @@ export function ConfirmDialog({
   children,
   confirm,
   cancel = "Cancelar",
+  other,
   stayFirst = false,
   onConfirm,
   onCancel,
@@ -18,6 +19,8 @@ export function ConfirmDialog({
   // Sem texto, a janela só informa e fecha.
   confirm?: string;
   cancel?: string;
+  // Segunda saída que também grava, entre Cancelar e a principal.
+  other?: { label: string; onClick: () => void };
   // Sair sem salvar perde trabalho: o botão principal (rosa) passa a ser o de ficar, e o
   // de confirmar fica só com contorno.
   stayFirst?: boolean;
@@ -49,6 +52,11 @@ export function ConfirmDialog({
           <Button variant={stayFirst ? "primary" : "outline"} autoFocus onClick={onCancel}>
             {confirm ? cancel : "Fechar"}
           </Button>
+          {other && (
+            <Button variant="outline" onClick={other.onClick}>
+              {other.label}
+            </Button>
+          )}
           {confirm && (
             <Button variant={stayFirst ? "outline" : "primary"} onClick={onConfirm}>
               {confirm}
