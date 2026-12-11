@@ -5,13 +5,13 @@ export function freeShippingMinLabel(minBRL: number): string {
   return Number.isInteger(minBRL) ? `R$ ${minBRL}` : brl(Math.round(minBRL * 100));
 }
 
-// The Correios stop offering PAC above a declared value: quoting through Melhor
-// Envio (27/11/2026) PAC came back for R$ 4.200 in products and not for R$ 4.500
-// (insurance = product value). Above this, the free PAC rule cannot apply, so
-// nothing the store says about it goes past this value.
-export const PAC_MAX_ITEMS_BRL = 4200;
+// The Correios stop offering PAC above a declared value (insurance = product value).
+// Quoting on the live store to São Paulo (11/12/2026), PAC came back up to R$ 4.461,30
+// in products and not at R$ 4.477,39. This stays a little below: nothing the store says
+// about the free PAC goes past this value.
+export const PAC_MAX_ITEMS_BRL = 4400;
 
-/** "R$ 4.200" */
+/** "R$ 4.400" */
 export const PAC_MAX_LABEL = `R$ ${PAC_MAX_ITEMS_BRL.toLocaleString("pt-BR")}`;
 
 /** Whether products worth `pixCents` (Pix price) are above what the PAC takes. */
@@ -25,7 +25,7 @@ export function shipsFreeByPac(minBRL: number, pixCents: number): boolean {
   return minBRL > 0 && pixCents >= Math.round(minBRL * 100) && !abovePacLimit(pixCents);
 }
 
-/** "de R$ 600 a R$ 4.200": the products total (Pix price) that gets the free PAC. */
+/** "de R$ 600 a R$ 4.400": the products total (Pix price) that gets the free PAC. */
 export function freeShippingRange(minBRL: number): string {
   return `de ${freeShippingMinLabel(minBRL)} a ${PAC_MAX_LABEL}`;
 }
@@ -36,7 +36,7 @@ export function freeShippingBarNote(minBRL: number): string {
   return `FRETE GRATIS NO PAC DE ${freeShippingMinLabel(minBRL)} A ${PAC_MAX_LABEL.replace("R$ ", "")} (VALOR NO PIX)`;
 }
 
-/** "frete grátis no PAC para todo o Brasil em compras de R$ 600 a R$ 4.200" */
+/** "frete grátis no PAC para todo o Brasil em compras de R$ 600 a R$ 4.400" */
 export function freeShippingSentence(minBRL: number): string {
   return `frete grátis no PAC para todo o Brasil em compras ${freeShippingRange(minBRL)}`;
 }
@@ -51,4 +51,3 @@ export function freeShippingProductSentence(minBRL: number): string {
 export function pageShowsFreeShipping(minBRL: number, priceCents: number): boolean {
   return minBRL > 0 && !abovePacLimit(priceCents);
 }
-
