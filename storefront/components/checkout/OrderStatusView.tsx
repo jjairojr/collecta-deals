@@ -17,8 +17,13 @@ import { STORE_WHATSAPP_URL } from "@/lib/store";
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 60;
+// Abrir a página: a primeira consulta e mais três. Se a loja demorar em vez de errar, o
+// aviso aparece do mesmo jeito, e a resposta que chegar depois ainda abre o pedido.
+const RETRY_MS = 3000;
+const RETRIES = 3;
+const GIVE_UP_MS = 14000;
 
-type Phase = "loading" | "missing" | "ready";
+type Phase = "loading" | "missing" | "unreachable" | "ready";
 
 export default function OrderStatusView({
   id,
@@ -31,12 +36,15 @@ export default function OrderStatusView({
   const [order, setOrder] = useState<PublicOrder | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [polls, setPolls] = useState(0);
+  const [opening, setOpening] = useState({ round: 0, left: RETRIES });
+  const opened = useRef(false);
   const settled = useRef(false);
   const viewed = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
-    const query = paymentID && polls === 0 ? `?payment_id=${paymentID}` : "";
+    let retry = 0;
+    const query = paymentID && !opened.current ? `?payment_id=${paymentID}` : "";
     fetch(`/api/pedido/${id}${query}`, { cache: "no-store" })
       .then(async (res) => {
         if (res.status === 404) {
@@ -51,6 +59,7 @@ export default function OrderStatusView({
         if (cancelled) {
           return;
         }
+        opened.current = true;
         setOrder(o);
         setPhase("ready");
         if (!viewed.current) {
@@ -64,12 +73,24 @@ export default function OrderStatusView({
         }
         if (err instanceof Error && err.message === "missing") {
           setPhase("missing");
+        } else if (opened.current) {
+          return;
+        } else if (opening.left > 0) {
+          retry = window.setTimeout(() => setOpening((o) => ({ ...o, left: o.left - 1 })), RETRY_MS);
+        } else {
+          setPhase("unreachable");
         }
       });
     return () => {
       cancelled = true;
+      window.clearTimeout(retry);
     };
-  }, [id, paymentID, polls]);
+  }, [id, paymentID, polls, opening]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setPhase((p) => (p === "loading" ? "unreachable" : p)), GIVE_UP_MS);
+    return () => clearTimeout(t);
+  }, [opening.round]);
 
   useEffect(() => {
     if (!order || order.status !== "pending" || polls >= POLL_LIMIT) {
@@ -113,6 +134,32 @@ export default function OrderStatusView({
           com a gente no WhatsApp com o comprovante.
         </p>
         <Actions primary={{ href: "/", label: "VOLTAR PARA A LOJA" }} />
+      </Shell>
+    );
+  }
+
+  if (phase === "unreachable") {
+    return (
+      <Shell title="Não conseguimos abrir seu pedido" eyebrow="SEM RESPOSTA DA LOJA" role="alert">
+        <p className="text-sm text-[#c9c9d1]">
+          <strong className="text-white">Se você já pagou, não pague de novo.</strong> Guarde este endereço e tente
+          abrir a página outra vez em instantes.
+        </p>
+        <div className="mt-6 flex flex-col items-start gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setPhase("loading");
+              setOpening((o) => ({ round: o.round + 1, left: RETRIES }));
+            }}
+            className={`${BUTTON} min-h-12`}
+          >
+            TENTAR DE NOVO
+          </button>
+          <WhatsAppLink href={STORE_WHATSAPP_URL} origin="pedido" className={`${TEXT_LINK} text-brand-soft`}>
+            Falar no WhatsApp
+          </WhatsAppLink>
+        </div>
       </Shell>
     );
   }
@@ -211,20 +258,27 @@ export default function OrderStatusView({
   }
 }
 
+const BUTTON =
+  "arcade-press sticker inline-block rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
+const TEXT_LINK = "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
+
 function Shell({
   title,
   eyebrow,
   tone = "neutral",
+  role,
   children,
 }: {
   title: string;
   eyebrow: string;
   tone?: "neutral" | "win";
+  role?: "alert";
   children: React.ReactNode;
 }) {
   return (
     <Container narrow className="py-12">
       <div
+        role={role}
         className={`sticker sticker-5 mx-auto max-w-2xl rounded-[18px] p-6 sm:p-9 ${
           tone === "win" ? "border-brand bg-outline" : "bg-surface"
         }`}
@@ -408,17 +462,15 @@ function Actions({
   primary?: { href: string; label: string; external?: boolean };
   secondary?: { href: string; label: string };
 }) {
-  const cls =
-    "arcade-press sticker inline-block rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
   return (
     <div className="mt-6 flex flex-wrap items-center gap-4">
       {primary &&
         (primary.external ? (
-          <a href={primary.href} className={cls}>
+          <a href={primary.href} className={BUTTON}>
             {primary.label}
           </a>
         ) : (
-          <Link href={primary.href} className={cls}>
+          <Link href={primary.href} className={BUTTON}>
             {primary.label}
           </Link>
         ))}
