@@ -74,12 +74,15 @@ import {
   type CreditTrace,
   type CreditPlayer,
 } from "../arenaCredit";
+import { decidedText, payoutText } from "../arenaDuel";
+import { reverseOnce, type ReversalCalls } from "../arenaReversal";
 import { actorLabel, newestFirst } from "../arenaView";
 import { brl2, fullStamp, spClock } from "../format";
 import { creditKey, isHigh, tapCredit, type Asked } from "../highCredit";
 import { cn } from "../lib/utils";
 import { readMoney } from "../money";
 import { oneWrite } from "../oneWrite";
+import { SOLD_MS } from "../soldNote";
 import { holdWhile, StaleContext, useListReader, useStale } from "../staleList";
 import DoneNotice from "./DoneNotice";
 import EmptyState from "./EmptyState";
@@ -549,18 +552,23 @@ function PendingSection({ onChanged }: { onChanged: () => void }) {
       {pending.length === 0 ? (
         <EmptyState>Nenhum pedido para entrar na Arena agora.</EmptyState>
       ) : (
-        <CardTable columns={PENDING_COLUMNS} className="md:min-w-[820px]">
-          {pending.map((p) => (
-            <CardItem key={p.id}>
-              <PendingRow
-                player={p}
-                busy={busy === p.id}
-                onApprove={(minor) => act(p.id, () => approveArenaMember(p.id, minor))}
-                onReject={() => reject(p)}
-              />
-            </CardItem>
-          ))}
-        </CardTable>
+        <>
+          <p className="text-xs text-slate-400">
+            Confira a idade antes de aprovar: o app não pergunta. Quem a loja marca como menor não pode começar X1.
+          </p>
+          <CardTable columns={PENDING_COLUMNS} className="md:min-w-[900px]">
+            {pending.map((p) => (
+              <CardItem key={p.id}>
+                <PendingRow
+                  player={p}
+                  busy={busy === p.id}
+                  onApprove={(minor) => act(p.id, () => approveArenaMember(p.id, minor))}
+                  onReject={() => reject(p)}
+                />
+              </CardItem>
+            ))}
+          </CardTable>
+        </>
       )}
     </div>
     </StaleContext.Provider>
@@ -594,10 +602,10 @@ export function PendingRow({
       <CardCell label="Saldo" className="whitespace-nowrap tabular-nums md:text-right text-slate-200">
         {collectas(player.pointsBalance)}
       </CardCell>
-      <CardCell className="max-md:self-end">
+      <CardCell wide>
         <label className="flex items-center gap-2 max-md:min-h-11 whitespace-nowrap text-xs text-slate-300">
           <Checkbox checked={minor} disabled={busy} onChange={(e) => setMinor(e.target.checked)} />
-          menor de idade
+          menor de idade (não pode começar X1)
         </label>
       </CardCell>
       <CardCell wide className="text-right">
@@ -759,6 +767,12 @@ export function MemberRow({
   );
 }
 
+const reversalCalls: ReversalCalls = {
+  reverse: reverseArenaEntry,
+  statement: getArenaStatement,
+  balance: async (player) => (await listArenaMembers(player.username)).find((m) => m.id === player.id)?.pointsBalance,
+};
+
 function StatementPanel({ member, onChanged }: { member: ArenaMember; onChanged: () => Promise<void> }) {
   const [entries, setEntries] = useState<ArenaEntry[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -803,7 +817,7 @@ function StatementPanel({ member, onChanged }: { member: ArenaMember; onChanged:
 
   const reverse = async (entry: ArenaEntry, reason: string) => {
     await run(entry.id, async () => {
-      await reverseArenaEntry(entry.id, reason);
+      await reverseOnce(reversalCalls, member, entry.id, reason);
       setReversing(null);
       await Promise.all([saved(entry.id), onChanged()]);
     });
@@ -1561,7 +1575,9 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
   const [adjust, setAdjust] = useState("");
   const [reason, setReason] = useState("");
   const reasonField = useRef<HTMLInputElement>(null);
-  const [result, setResult] = useState<{ entry: ArenaCreditEntry; player: CreditPlayer } | null>(null);
+  const [result, setResult] = useState<{ entry: ArenaCreditEntry; player: CreditPlayer; reversed?: string } | null>(null);
+  const [reversing, setReversing] = useState(false);
+  const undo = useRunner();
   const { busy, error, clearError, run } = useRunner();
   // O crédito que preencheu o formulário e não teve sucesso: o envio dos mesmos dados leva o código dele.
   const [bound, setBound] = useState<CreditAttempt | null>(null);
@@ -1666,6 +1682,8 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
     const player = member;
     setAsked(null);
     setResult(null);
+    setReversing(false);
+    undo.clearError();
     setNotice(null);
     const ok = await run("credit", async () => {
       const entry = await credits.send(player, data, creditArena, { bound, bind: setBound });
@@ -1678,6 +1696,18 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
     } else if (credits.list().some((a) => a.state === "open" && a.player.id === player.id)) {
       // O aviso do extrato já diz tudo, e o erro não pode voltar depois que alguém responder.
       clearError();
+    }
+  };
+
+  const reverse = async ({ entry, player }: { entry: ArenaCreditEntry; player: CreditPlayer }, why: string) => {
+    const ok = await undo.run("reverse", async () => {
+      await reverseOnce(reversalCalls, player, entry.id, why);
+      setReversing(false);
+      setResult({ entry, player: { ...player, pointsBalance: player.pointsBalance - entry.amount }, reversed: why });
+      await load();
+    });
+    if (ok) {
+      onChanged();
     }
   };
 
@@ -1713,7 +1743,7 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
   };
 
   return (
-    <StaleContext.Provider value={holdWhile(null, busy !== null)}>
+    <StaleContext.Provider value={holdWhile(null, busy !== null || undo.busy !== null)}>
     <div className="space-y-4">
       {open.map((a) =>
         credits.isSending(a.requestId) ? (
@@ -1728,16 +1758,47 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
       )}
       {result && (
         <DoneNotice
-          detail={`${kindLabels[result.entry.kind]} · ${result.entry.reason || "sem motivo"} · ${fullStamp(result.entry.createdAt)}`}
+          detail={
+            result.reversed
+              ? `Motivo: ${result.reversed}`
+              : `${kindLabels[result.entry.kind]} · ${result.entry.reason || "sem motivo"} · ${fullStamp(result.entry.createdAt)}`
+          }
           action={
-            member === null && (
-              <Button variant="ghost" size="sm" onClick={() => setMember(result.player)}>
-                Lançar outro para {playerLabel(result.player)}
-              </Button>
-            )
+            <>
+              {member === null && (
+                <Button variant="ghost" size="sm" onClick={() => setMember(result.player)}>
+                  Lançar outro para {playerLabel(result.player)}
+                </Button>
+              )}
+              {!result.reversed && !reversing && (
+                <Button variant="ghost" size="sm" onClick={() => setReversing(true)}>
+                  <Undo2 /> Estornar este lançamento
+                </Button>
+              )}
+              {reversing && (
+                <div className="basis-full space-y-2">
+                  <ReasonForm
+                    label={`Motivo do estorno de ${signedCollectas(result.entry.amount)}`}
+                    confirm="Estornar"
+                    busy={undo.busy !== null}
+                    onSubmit={(why) => reverse(result, why)}
+                    onCancel={() => {
+                      setReversing(false);
+                      undo.clearError();
+                    }}
+                  />
+                  {undo.error && (
+                    <p role="alert" className="text-sm text-rose-300">
+                      {undo.error}
+                    </p>
+                  )}
+                </div>
+              )}
+            </>
           }
         >
-          Lançado {signedCollectas(result.entry.amount)} para {playerLabel(result.player)}.
+          {result.reversed ? "Estornado" : "Lançado"} {signedCollectas(result.entry.amount)} {result.reversed ? "de" : "para"}{" "}
+          {playerLabel(result.player)}.
         </DoneNotice>
       )}
 
@@ -1761,7 +1822,7 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="buscar por nome ou @usuário"
-                className="w-80"
+                className="w-80 max-w-full"
                 autoFocus
               />
               {searchError && q.trim() && (
@@ -1910,6 +1971,13 @@ function DuelsSection({ onChanged }: { onChanged: () => void }) {
   const { data: duels, error: loadError, stale, rereading, saved } = useLoad(fetcher, "falha ao carregar os X1");
   const { busy, error, run } = useRunner();
   const [action, setAction] = useState<{ id: string; kind: "resolve" | "annul" } | null>(null);
+  const [decided, setDecided] = useState<string | null>(null);
+  useEffect(() => {
+    if (decided) {
+      const id = window.setTimeout(() => setDecided(null), SOLD_MS);
+      return () => window.clearTimeout(id);
+    }
+  }, [decided]);
 
   const act = async (id: string, work: () => Promise<unknown>) => {
     const ok = await run(id, async () => {
@@ -1937,6 +2005,12 @@ function DuelsSection({ onChanged }: { onChanged: () => void }) {
         }}
         options={DUEL_FILTERS.map((f) => ({ value: f, label: duelFilterLabels[f] }))}
       />
+      {decided && (
+        <DoneNotice>
+          {decided}
+          {filter !== "ALL" && ` Está em ${duelFilterLabels.ALL}.`}
+        </DoneNotice>
+      )}
       {(error || loadError) && <ErrorBox>{error ?? loadError}</ErrorBox>}
       {!duels ? (
         !loadError && <EmptyState>Carregando X1…</EmptyState>
@@ -1952,7 +2026,13 @@ function DuelsSection({ onChanged }: { onChanged: () => void }) {
                 action={action && action.id === d.id ? action.kind : null}
                 onAsk={(kind) => ask(d.id, kind)}
                 onCancel={() => setAction(null)}
-                onResolve={(outcome, reason) => act(d.id, () => resolveArenaDuel(d.id, outcome, reason))}
+                onResolve={(outcome, reason) =>
+                    act(d.id, async () => {
+                      setDecided(null);
+                      const { feeBurned } = await resolveArenaDuel(d.id, outcome, reason);
+                      setDecided(decidedText(d, outcome, feeBurned));
+                    })
+                  }
                 onAnnul={(reason) => act(d.id, () => annulArenaDuel(d.id, reason))}
               />
             </CardItem>
@@ -2028,7 +2108,12 @@ export function DuelRow({
           {open && (
             <CardActions>
               {decidable && (
-                <Button variant="primary" size="sm" disabled={busy} onClick={() => onAsk("resolve")}>
+                <Button
+                  variant={duel.status === "DISPUTED" ? "primary" : "outline"}
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => onAsk("resolve")}
+                >
                   <Gavel /> Decidir
                 </Button>
               )}
@@ -2067,6 +2152,11 @@ export function DuelRow({
                   </Select>
                 </div>
               </Field>
+              {isOutcome(outcome) && (
+                <p aria-live="polite" className="basis-full text-xs text-slate-200 md:order-last">
+                  {payoutText(duel, outcome)}
+                </p>
+              )}
             </ReasonForm>
           ) : (
             <>
