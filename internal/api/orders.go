@@ -708,7 +708,14 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		Lines: preview.lines, Buyer: in.Buyer, Address: in.Address, Shipping: ship, PaymentMethod: method,
 		CollectaUserID: in.CollectaUserID, MarketingOptIn: in.MarketingOptIn,
 	}, in.PromoCode, couponIDs); ok {
-		writeJSON(w, s.orderCreated(same, site))
+		// O Pix reaproveitado também leva o aviso do pedido com cartão sem resposta (117).
+		openOrder := 0
+		if all, err := s.Checkout.Orders.List(); err == nil {
+			if n := openCardOrder(all, in.Buyer, time.Now()); n != same.Number {
+				openOrder = n
+			}
+		}
+		writeJSON(w, withOpenOrder(s.orderCreated(same, site), openOrder))
 		return
 	}
 
