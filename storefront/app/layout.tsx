@@ -10,6 +10,8 @@ import { loadVitrine, popupProduct } from "@/lib/vitrine";
 import { organizationJsonLd, storeJsonLd, webSiteJsonLd } from "@/lib/seo";
 import { siteURL } from "@/lib/site";
 import { measureBootScript, measuredHosts } from "@/lib/measure";
+import { privateURLBootScript } from "@/lib/private-url";
+import PrivateURLGuard from "@/components/chrome/PrivateURLGuard";
 import AnnouncementBar from "@/components/chrome/AnnouncementBar";
 import DeadlineBar from "@/components/promo/DeadlineBar";
 import PromoImage from "@/components/promo/PromoImage";
@@ -80,6 +82,7 @@ export default async function RootLayout({
         <script
           dangerouslySetInnerHTML={{ __html: measureBootScript(measuredHosts(), process.env.NEXT_PUBLIC_GA_ID) }}
         />
+        <script dangerouslySetInnerHTML={{ __html: privateURLBootScript() }} />
         <JsonLd data={organizationJsonLd()} />
         <JsonLd data={webSiteJsonLd()} />
         <JsonLd data={storeJsonLd()} />
@@ -117,6 +120,7 @@ export default async function RootLayout({
           <>
             <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />
             <GAFlush />
+            <PrivateURLGuard />
           </>
         )}
       </body>

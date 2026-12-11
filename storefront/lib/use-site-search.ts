@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { trackSearch } from "@/lib/analytics";
 import { cleanTerm, searchPath } from "@/lib/search-path";
+import { isPrivatePath } from "@/lib/private-url";
 
 export const SEARCH_PLACEHOLDER = "Carta, booster ou sleeve";
 
@@ -24,7 +25,14 @@ export function useSiteSearch(): (term: string) => void {
       trackSearch(term);
     }
     closePhoneKeyboard();
-    router.push(term ? searchPath(term) : "/singles");
+    const to = term ? searchPath(term) : "/singles";
+    // Da página do pedido ou do complemento, sai carregando a página inteira
+    // (ver lib/private-url.ts).
+    if (isPrivatePath(window.location.pathname)) {
+      window.location.assign(to);
+      return;
+    }
+    router.push(to);
   };
 }
 

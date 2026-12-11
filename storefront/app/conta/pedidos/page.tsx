@@ -107,12 +107,13 @@ export default async function PedidosPage() {
                   </li>
                 ))}
               </ul>
-              <Link
+              {/* <a>, não <Link>: a página do pedido abre carregando inteira (lib/private-url.ts) */}
+              <a
                 href={`/pedido/${o.id}`}
                 className="arcade-press sticker mt-4 inline-block rounded-[10px] bg-outline px-4 py-2 font-pixel text-[8px] text-white [--sh:3px]"
               >
                 VER PEDIDO
-              </Link>
+              </a>
             </li>
           ))}
         </ul>

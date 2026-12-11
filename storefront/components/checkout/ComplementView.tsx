@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import Container from "@/components/ui/Container";
 import { trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
@@ -15,11 +14,14 @@ interface ComplementResponse {
   error?: string;
 }
 
-type State = { kind: "loading" } | { kind: "expired"; orderNumber?: number } | { kind: "soldout"; orderNumber: number };
+type State =
+  | { kind: "loading" }
+  | { kind: "joining"; to: string }
+  | { kind: "expired"; orderNumber?: number }
+  | { kind: "soldout"; orderNumber: number };
 
 export default function ComplementView({ token }: { token: string }) {
   const { add, setQty } = useCart();
-  const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
   const started = useRef(false);
 
@@ -45,12 +47,21 @@ export default function ComplementView({ token }: { token: string }) {
           add(rest, qty);
           setQty(line, qty);
         }
-        router.replace(`/checkout?join=${orderNumber}`);
+        setState({ kind: "joining", to: `/checkout?join=${orderNumber}` });
       })
       .catch(() => setState({ kind: "expired" }));
-  }, [token, add, setQty, router]);
+  }, [token, add, setQty]);
 
-  if (state.kind === "loading") {
+  // Sai carregando a página inteira, para o GA não levar o endereço com o código
+  // (lib/private-url.ts). Roda depois de o carrinho novo ser desenhado, no mesmo
+  // passo em que o carrinho é gravado no navegador.
+  useEffect(() => {
+    if (state.kind === "joining") {
+      window.location.replace(state.to);
+    }
+  }, [state]);
+
+  if (state.kind === "loading" || state.kind === "joining") {
     return (
       <Container narrow className="py-16">
         <p className="text-center font-pixel text-[10px] text-brand-soft animate-blink">

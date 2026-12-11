@@ -25,6 +25,11 @@ const SECURITY_HEADERS = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
 ];
 
+// Na página do pedido e na do complemento, que têm código no endereço, a
+// página seguinte (e quem ela chama) recebe só o domínio da loja como origem.
+// Ver lib/private-url.ts.
+const PRIVATE_PAGE_HEADERS = [{ key: "Referrer-Policy", value: "strict-origin" }];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -36,7 +41,11 @@ const nextConfig = {
     remotePatterns: photoHosts.map((hostname) => ({ protocol: "https", hostname, pathname: "/api/item-photos/**" })),
   },
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      { source: "/pedido/:path*", headers: PRIVATE_PAGE_HEADERS },
+      { source: "/complemento/:path*", headers: PRIVATE_PAGE_HEADERS },
+    ];
   },
   async redirects() {
     return [
