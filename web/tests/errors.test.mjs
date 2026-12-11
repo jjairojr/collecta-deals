@@ -41,6 +41,7 @@ test("mensagem que já vem em português passa inteira", () => {
     "Mr. Mime: sem estoque para Mr. Mime x1",
     "código precisa ter de 3 a 30 letras ou números, sem espaço",
     "embalagem Booster Box sem vínculo",
+    "O preço pago não pode ser negativo.",
   ]) {
     assert.equal(errorMessage(409, text, true), text);
   }
