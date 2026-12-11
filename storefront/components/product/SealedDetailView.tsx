@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder, { isItemPhoto } from "@/components/ui/ArtPlaceholder";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Stepper from "@/components/ui/Stepper";
+import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
-import { sealedItem, trackAddToCart, trackViewItem } from "@/lib/analytics";
+import { sealedItem, trackAddToCart, trackViewItem, trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineCap } from "@/lib/cart-add";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
@@ -19,6 +20,8 @@ import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
 import { kitFromSearch, stockLine } from "@/lib/stock";
+import { useOutOfView } from "@/lib/use-out-of-view";
+import { restockURL } from "@/lib/whatsapp";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
 
 // Até 1023px a ordem da compra é outra: nome, preço, quantidade e botão cabem na
@@ -43,6 +46,10 @@ export default function SealedDetailView({
   const [photoOpen, setPhotoOpen] = useState(false);
 
   const sealed = item.kind === "sealed";
+  const path = `/${sealed ? "selado" : "acessorio"}/${item.slug}`;
+  // O botão da página: comprar, ou o AVISE-ME do esgotado. Fora da tela, a barra assume.
+  const pageButton = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
+  const barOpen = useOutOfView(pageButton, `${item.slug}:${item.soldOut}`) && sealed;
   const wasPrice =
     item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price ? item.wasPrice : undefined;
   const promoLabel = item.kind === "sealed" ? item.promo : undefined;
@@ -196,9 +203,10 @@ export default function SealedDetailView({
             <SoldOutBox
               name={item.name}
               price={item.price}
-              path={`/${sealed ? "selado" : "acessorio"}/${item.slug}`}
+              path={path}
               notice={notice}
               compact
+              buttonRef={pageButton}
             />
           ) : (
             <div
@@ -323,6 +331,7 @@ export default function SealedDetailView({
               <div className={`mt-3.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "" : "lg:mt-5"}`}>
                 <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} touch />
                 <button
+                  ref={pageButton}
                   type="button"
                   onClick={addToCart}
                   aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
@@ -374,6 +383,36 @@ export default function SealedDetailView({
           </p>
         </div>
       </div>
+      {barOpen &&
+        (item.soldOut ? (
+          <BuyBar title={item.name} price="Esgotado">
+            <a
+              href={restockURL(item.name, path)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackWhatsAppContact("avise_me")}
+              aria-label="Avise-me no WhatsApp"
+              className={BUY_BAR_BUTTON}
+            >
+              AVISE-ME
+            </a>
+          </BuyBar>
+        ) : (
+          <BuyBar
+            title={kit ? `Kit ${kit.units} unidades` : item.name}
+            price={brl(price)}
+            priceNote={cardPrice !== undefined ? "no Pix" : undefined}
+          >
+            <button
+              type="button"
+              onClick={addToCart}
+              aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
+              className={BUY_BAR_BUTTON}
+            >
+              {preorder ? "GARANTIR" : "ADICIONAR"}
+            </button>
+          </BuyBar>
+        ))}
       {photoOpen && item.imageURL && (
         <ArtViewer src={fullPhoto(item.imageURL)} alt={item.name} onClose={() => setPhotoOpen(false)} />
       )}
