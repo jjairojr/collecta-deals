@@ -87,7 +87,7 @@ export async function generateMetadata({
   if (found.kind === "shelf") {
     return {
       title: found.shelf.title,
-      description: `${stockCount(items, "produto", "produtos", ` de ${found.shelf.name}`)} na Collecta, a partir de ${brl(lowest(items))}. Lacre original, Pix ou cartão, envio para todo o Brasil e retirada na loja em Goiânia.`,
+      description: `${stockCount(items, ...found.shelf.count)} na Collecta, a partir de ${brl(lowest(items))}. Lacre original, Pix ou cartão, envio para todo o Brasil e retirada na loja em Goiânia.`,
       alternates: { canonical: shelfPath(found.shelf) },
       robots: live && !found.shelf.adOnly ? undefined : { index: false },
     };

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import Container from "@/components/ui/Container";
 import FilterChip from "@/components/ui/FilterChip";
+import ScrollRow from "@/components/ui/ScrollRow";
 import SingleCard from "@/components/SingleCard";
 import {
   singleItem,
@@ -16,16 +17,11 @@ import {
 import { brl } from "@/lib/format";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { type PackedSingle, unpackSingles } from "@/lib/singles-pack";
+import { SORTS, sortProducts } from "@/lib/sort";
 import type { Single } from "@/lib/types";
 import { announceQuery, useUrlQuery } from "@/lib/url-query";
 
 const IDIOMA_OPTS = ["EN", "JP", "PT"];
-const SORTS = [
-  { id: "relevancia", label: "RELEVANCIA" },
-  { id: "menor-preco", label: "MENOR PRECO" },
-  { id: "maior-preco", label: "MAIOR PRECO" },
-  { id: "novidades", label: "NOVIDADES" },
-];
 
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value)
@@ -41,7 +37,7 @@ export default function SinglesBrowse({
   initialSet = null,
   initialPage = 1,
   basePath = null,
-  query = "",
+  searchTerm,
   filtersOnTop = false,
   setLabels = {},
   intro,
@@ -55,7 +51,9 @@ export default function SinglesBrowse({
   initialSet?: string | null;
   initialPage?: number;
   basePath?: string | null;
-  query?: string;
+  /** Resultado de uma busca: `catalog` já vem filtrado e na ordem do mais parecido,
+   *  e o título com a contagem é da página. */
+  searchTerm?: string;
   filtersOnTop?: boolean;
   setLabels?: Record<string, string>;
   intro?: React.ReactNode;
@@ -65,7 +63,6 @@ export default function SinglesBrowse({
 }) {
   const catalog = useMemo(() => unpackSingles(packed), [packed]);
   const router = useRouter();
-  const q = query.trim().toLowerCase();
 
   // Price bounds come from the real catalog (cents), snapped outward to whole
   // reais so both slider ends land exactly on the R$1 step grid. The range
@@ -248,7 +245,7 @@ export default function SinglesBrowse({
   );
 
   const filtered = useMemo(() => {
-    let list = catalog.filter((c) => {
+    const list = catalog.filter((c) => {
       if (gameSel.length && !gameSel.includes(c.game)) return false;
       if (estado.length && !estado.includes(c.condition)) return false;
       // Language filter only bites cards that carry a language.
@@ -256,21 +253,10 @@ export default function SinglesBrowse({
         return false;
       if (colecaoSel.length && !colecaoSel.includes(c.set)) return false;
       if (c.price < priceMin || c.price > priceMax) return false;
-      if (q && !`${c.name} ${c.number} ${c.set}`.toLowerCase().includes(q))
-        return false;
       return true;
     });
-    if (sort === "menor-preco") {
-      list = [...list].sort((a, b) => a.price - b.price);
-    } else if (sort === "maior-preco") {
-      list = [...list].sort((a, b) => b.price - a.price);
-    } else if (sort === "novidades") {
-      list = [...list].sort((a, b) =>
-        (b.addedAt ?? "").localeCompare(a.addedAt ?? ""),
-      );
-    }
-    return list;
-  }, [catalog, gameSel, estado, idioma, colecaoSel, priceMin, priceMax, q, sort]);
+    return sortProducts(list, sort);
+  }, [catalog, gameSel, estado, idioma, colecaoSel, priceMin, priceMax, sort]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / SINGLES_PAGE_SIZE));
   const current = Math.min(page, pages);
@@ -294,9 +280,10 @@ export default function SinglesBrowse({
 
   useEffect(() => {
     if (shown.length > 0) {
-      trackViewItemList(shown.map((s) => singleItem(s)), "singles_browse", title);
+      const [listId, listName] = searchTerm ? ["busca", "Busca do site"] : ["singles_browse", title];
+      trackViewItemList(shown.map((s) => singleItem(s)), listId, listName);
     }
-  }, [shown, title]);
+  }, [shown, title, searchTerm]);
 
   const activeFilters =
     gameSel.length +
@@ -324,7 +311,6 @@ export default function SinglesBrowse({
     estado.length === 0 &&
     idioma.length === 0 &&
     sort === "relevancia" &&
-    !q &&
     (!hasPriceRange || (priceMin === priceFloor && priceMax === priceCeil))
       ? basePath
       : null;
@@ -336,7 +322,7 @@ export default function SinglesBrowse({
     setPriceMin(priceFloor);
     setPriceMax(priceCeil);
     setSheetOpen(false);
-    if (q || initialGame) {
+    if (initialGame) {
       router.push("/singles");
     } else {
       patch({
@@ -372,23 +358,25 @@ export default function SinglesBrowse({
         </FilterGroup>
       )}
 
-      <FilterGroup heading="TIPO">
-        <FilterChip active onClick={() => {}}>
-          {kindLabel}
-        </FilterChip>
-        <FilterChip
-          active={false}
-          onClick={() =>
-            router.push(
-              gameSel.length === 1
-                ? `/selado/${gameSel[0]}`
-                : "/selado",
-            )
-          }
-        >
-          Selados
-        </FilterChip>
-      </FilterGroup>
+      {!searchTerm && (
+        <FilterGroup heading="TIPO">
+          <FilterChip active onClick={() => {}}>
+            {kindLabel}
+          </FilterChip>
+          <FilterChip
+            active={false}
+            onClick={() =>
+              router.push(
+                gameSel.length === 1
+                  ? `/selado/${gameSel[0]}`
+                  : "/selado",
+              )
+            }
+          >
+            Selados
+          </FilterChip>
+        </FilterGroup>
+      )}
 
       {colecaoOpts.length > 1 && (
         <div className="mb-6">
@@ -502,7 +490,7 @@ export default function SinglesBrowse({
     <Container
       className={
         filtersOnTop
-          ? "py-9"
+          ? searchTerm ? "pb-9 pt-5" : "py-9"
           : "grid gap-7 py-9 md:grid-cols-[270px_1fr] md:items-start"
       }
     >
@@ -516,21 +504,40 @@ export default function SinglesBrowse({
 
       <div className="min-w-0">
         {/* Toolbar */}
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="font-display text-3xl font-bold leading-none text-white sm:text-[38px]">
-              {heading}
-            </h1>
-            <div className="mt-2 font-pixel text-[9px] text-faint">
-              {filtered.length.toLocaleString("pt-BR")}{" "}
-              {filtered.length === 1 ? "RESULTADO" : "RESULTADOS"}
-            </div>
+        {/* Na busca não há título aqui: os botões ficam à esquerda, como na aba de selados. */}
+        <div className={`mb-6 flex flex-wrap items-end justify-between gap-4 ${searchTerm ? "sm:flex-row-reverse" : ""}`}>
+          <div className="max-sm:empty:hidden">
+            {!searchTerm && (
+              <h1 className="font-display text-3xl font-bold leading-none text-white sm:text-[38px]">
+                {heading}
+              </h1>
+            )}
+            {(!searchTerm || activeFilters > 0) && (
+              <div className="mt-2 font-pixel text-[9px] text-faint">
+                {filtered.length.toLocaleString("pt-BR")}{" "}
+                {filtered.length === 1 ? "RESULTADO" : "RESULTADOS"}
+              </div>
+            )}
             {intro}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <ScrollRow label="Filtrar e ordenar">
+            {/* Always visible in top mode, mobile-only otherwise. */}
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-[8px] border-[3px] border-outline bg-surface px-3 font-pixel text-[10px] text-white ${filtersOnTop ? "" : "md:hidden"}`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" /> FILTROS
+              {activeFilters > 0 && (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full border-2 border-outline bg-brand-soft px-1 font-pixel text-[9px] text-outline">
+                  {activeFilters}
+                </span>
+              )}
+            </button>
             {SORTS.map((s) => (
               <FilterChip
                 key={s.id}
+                large
                 active={sort === s.id}
                 onClick={() => {
                   if (sort !== s.id) {
@@ -545,22 +552,9 @@ export default function SinglesBrowse({
                 {s.label}
               </FilterChip>
             ))}
-          </div>
+          </ScrollRow>
         </div>
 
-        {/* Filters toggle: always visible in top mode, mobile-only otherwise */}
-        <button
-          type="button"
-          onClick={() => setSheetOpen(true)}
-          className={`arcade-press sticker mb-5 flex items-center gap-2 rounded-[10px] bg-surface px-4 py-2.5 font-pixel text-[10px] text-white [--sh:4px] ${filtersOnTop ? "" : "md:hidden"}`}
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" /> FILTROS
-          {activeFilters > 0 && (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full border-2 border-outline bg-brand-soft px-1 font-pixel text-[9px] text-outline">
-              {activeFilters}
-            </span>
-          )}
-        </button>
         {sheetOpen && (
           <div
             className={`fixed inset-0 z-50 flex flex-col justify-end ${filtersOnTop ? "" : "md:hidden"}`}
@@ -601,16 +595,18 @@ export default function SinglesBrowse({
               >
                 LIMPAR FILTROS
               </button>
-              <Link
-                href={
-                  gameSel.length === 1
-                    ? `/selado/${gameSel[0]}`
-                    : "/selado"
-                }
-                className="arcade-press sticker rounded-[10px] bg-brand-soft px-5 py-3 font-pixel text-[10px] text-outline [--sh:4px]"
-              >
-                VER SELADOS
-              </Link>
+              {!searchTerm && (
+                <Link
+                  href={
+                    gameSel.length === 1
+                      ? `/selado/${gameSel[0]}`
+                      : "/selado"
+                  }
+                  className="arcade-press sticker rounded-[10px] bg-brand-soft px-5 py-3 font-pixel text-[10px] text-outline [--sh:4px]"
+                >
+                  VER SELADOS
+                </Link>
+              )}
             </div>
           </div>
         ) : (

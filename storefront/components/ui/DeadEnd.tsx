@@ -14,7 +14,11 @@ export default function DeadEnd({
 }) {
   return (
     <Container narrow className="py-12 sm:py-16">
-      <div className="sticker sticker-5 mx-auto flex max-w-xl flex-col items-center gap-5 rounded-[18px] border-brand bg-outline px-5 py-8 text-center [--sh:8px] sm:px-10 sm:py-12">
+      {/* A borda vai no style: a regra de .sticker vence a classe border-brand. */}
+      <div
+        className="sticker sticker-5 mx-auto flex max-w-xl flex-col items-center gap-5 rounded-[18px] bg-surface px-4 py-8 text-center [--sh:8px] sm:px-10 sm:py-12"
+        style={{ borderColor: "var(--color-brand)" }}
+      >
         <Image
           unoptimized
           src="/mascot.png"
@@ -32,7 +36,7 @@ export default function DeadEnd({
 }
 
 const BUTTON =
-  "arcade-press sticker inline-flex min-h-11 items-center justify-center rounded-[10px] px-5 py-3 font-pixel text-[10px] [--sh:4px]";
+  "arcade-press sticker inline-flex min-h-12 w-full max-w-md items-center justify-center rounded-[10px] px-5 py-3 font-pixel text-[10px] [--sh:4px] sm:w-auto";
 
 export const DEAD_END_BUTTON = {
   main: `${BUTTON} bg-brand text-outline`,

@@ -15,15 +15,15 @@ export default function NotFound() {
   return (
     <DeadEnd
       title="Página não encontrada"
-      text="Este endereço não existe ou o produto saiu do site. Busque a carta pelo nome ou escolha por onde continuar."
+      text="O link está errado ou o produto saiu do site. Busque de novo ou escolha por onde continuar."
     >
-      <SearchBox label="Buscar carta no site" />
-      <nav aria-label="Continuar no site" className="flex flex-wrap justify-center gap-3">
-        <Link href="/singles" className={DEAD_END_BUTTON.link}>
-          SINGLES
-        </Link>
+      <SearchBox />
+      <nav aria-label="Continuar no site" className="grid w-full max-w-md grid-cols-1 gap-3 sm:flex sm:justify-center">
         <Link href="/selado" className={DEAD_END_BUTTON.link}>
           SELADOS
+        </Link>
+        <Link href="/singles" className={DEAD_END_BUTTON.link}>
+          SINGLES
         </Link>
         <Link href="/acessorios" className={DEAD_END_BUTTON.link}>
           ACESSORIOS

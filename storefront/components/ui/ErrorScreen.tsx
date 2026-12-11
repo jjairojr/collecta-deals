@@ -13,7 +13,7 @@ export default function ErrorScreen() {
       title="Esta página não abriu"
       text="Tivemos uma falha no site. Espere alguns segundos e tente de novo. Seu carrinho continua salvo neste aparelho."
     >
-      <div className="flex flex-wrap justify-center gap-3">
+      <div className="grid w-full max-w-md grid-cols-1 gap-3 sm:flex sm:justify-center">
         <button type="button" onClick={() => window.location.reload()} className={DEAD_END_BUTTON.main}>
           TENTAR DE NOVO
         </button>
