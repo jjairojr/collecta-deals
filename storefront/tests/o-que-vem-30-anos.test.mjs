@@ -110,3 +110,14 @@ test("só os decks ST-33 a ST-36 trazem o pacote OP-16", () => {
     assert.equal(deck(n, resto), "Deck pronto para jogar, montado em torno do líder da cor indicada no nome.");
   }
 });
+
+test("aviso acima do botão só nas boxes Hiroshima e Tohoku", async () => {
+  const { noticeOf } = await import("../lib/sealed-guide.ts");
+  const aviso = "Não traz pacotes de booster. Vem com 1 carta, caixa, 64 sleeves e deck case.";
+  assert.equal(noticeOf(item("Box Coleção - Pokémon Center Hiroshima", "Japonês")), aviso);
+  assert.equal(noticeOf(item("Box Coleção - Pokémon Center Tohoku", "Japonês")), aviso);
+  // Fukuoka não foi conferida, e os baralhos já dizem no nome o que são.
+  assert.equal(noticeOf(item("Box Coleção - Pokémon Center Fukuoka", "Japonês")), undefined);
+  for (const [s] of ESPERADO) assert.equal(noticeOf(s), undefined, s.name);
+  assert.equal(noticeOf(ETB_PC), undefined);
+});

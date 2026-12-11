@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ContentsText from "@/components/sealed/ContentsText";
 import { brl, pixelText } from "@/lib/format";
 import {
   collectionPath,
@@ -30,7 +31,9 @@ export function SealedCollectionAbout({
       {contents && (
         <div className="mt-5">
           <h3 className="font-pixel text-[10px] text-brand-soft">O QUE VEM</h3>
-          <p className="mt-2 text-[15px] leading-relaxed text-white">{contents}</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-white">
+            <ContentsText text={contents} />
+          </p>
         </div>
       )}
       <p className="mt-5 max-w-3xl text-[15px] leading-relaxed text-muted">{collection.summary}</p>

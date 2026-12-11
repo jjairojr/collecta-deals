@@ -6,6 +6,7 @@ import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutBox from "@/components/product/SoldOutBox";
+import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import { sealedItem, trackAddToCart, trackViewItem } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
@@ -21,9 +22,12 @@ import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
 export default function SealedDetailView({
   item,
   freeShippingMinBRL = 0,
+  notice,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
+  /** O aviso do produto (SealedNotice), logo acima de comprar. */
+  notice?: React.ReactNode;
 }) {
   const { add } = useCart();
   const [qty, setQty] = useState(1);
@@ -161,6 +165,7 @@ export default function SealedDetailView({
               name={item.name}
               price={item.price}
               path={`/${sealed ? "selado" : "acessorio"}/${item.slug}`}
+              notice={notice}
             />
           ) : (
             <div
@@ -279,11 +284,13 @@ export default function SealedDetailView({
                 </div>
               )}
 
-              <div className="mt-5 flex flex-wrap items-stretch gap-3">
+              {notice}
+              <div className={`${notice ? "mt-3.5" : "mt-5"} flex flex-wrap items-stretch gap-3`}>
                 <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} />
                 <button
                   type="button"
                   onClick={addToCart}
+                  aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
                   className="arcade-press sticker min-w-[220px] flex-1 rounded-[10px] bg-royal px-6 py-3.5 font-pixel text-[11px] text-white"
                   style={{ ["--sh" as string]: "6px" }}
                 >

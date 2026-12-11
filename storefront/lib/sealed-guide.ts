@@ -338,6 +338,27 @@ export function contentsOf(item: CollectionItem): string | undefined {
   )?.text;
 }
 
+/** Frase que o texto de "o que vem" e o aviso põem em destaque. */
+export const NO_BOOSTER = "Não traz pacotes de booster.";
+
+// Aviso acima do botão de comprar, só onde o nome engana: "Box Coleção" parece trazer
+// booster. Conferido no Pokémon Center Online do Japão em 11/12/2026. Os baralhos
+// também não trazem, mas o nome deles já diz que são baralho.
+const NOTICES: BoxContents[] = [
+  {
+    match: /pok[eé]mon center (hiroshima|tohoku)/i,
+    language: "Japonês",
+    text: `${NO_BOOSTER} Vem com 1 carta, caixa, 64 sleeves e deck case.`,
+  },
+];
+
+export function noticeOf(item: CollectionItem): string | undefined {
+  if (item.game !== "pokemon") {
+    return undefined;
+  }
+  return NOTICES.find((n) => n.match.test(item.name) && n.language === item.language)?.text;
+}
+
 export function collectionItems(collection: SealedCollection, sealed: Sealed[]): Sealed[] {
   return sealed.filter((s) => belongs(collection, s));
 }
