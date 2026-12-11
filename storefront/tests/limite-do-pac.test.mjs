@@ -5,7 +5,31 @@ import "./hooks.mjs";
 const MIN = 600;
 const LIMITE = 420000; // R$ 4.200,00 no Pix
 
+// O mesmo catálogo serve o feed e os textos: carta, selado com kit e acessório em volta do mínimo e do limite.
+const produto = (id, kind, askBRL, extra = {}) => ({
+  sku: id, slug: id, game: kind === "accessory" ? "" : "pokemon", gameLabel: kind === "accessory" ? "" : "Pokémon", kind,
+  number: kind ? "" : "4/102", name: id, set: !kind ? "Base Set" : "SEALED", qty: 5,
+  imageURL: `https://exemplo.test/${id}.jpg`, askBRL, askUSD: 0, cardBRL: askBRL * 1.1, ...extra,
+});
+const PRECOS = { "carta-barata": 50, "carta-no-minimo": 600, "carta-no-limite": 4200, "carta-um-centavo-acima": 4200.01, "carta-cara": 9000 };
+const itens = [
+  ...Object.entries(PRECOS).map(([id, p]) => produto(id, "", p)),
+  produto("selado-no-limite", "sealed", 4200), produto("selado-caro", "sealed", 4389.9),
+  produto("acessorio-medio", "accessory", 700),
+];
+process.env.STOREFRONT_API = "https://api.exemplo.test";
+globalThis.fetch = async () =>
+  new Response(JSON.stringify({ fxRate: 5, count: itens.length, soldOut: [], kits: [], freeShippingMinBRL: MIN, items: itens }), {
+    headers: { "content-type": "application/json" },
+  });
+
 const regra = await import("../lib/free-shipping.ts");
+const { shippingDetails, sealedProductJsonLd } = await import("../lib/seo.ts");
+const { buildFeed } = await import("../lib/feed.ts");
+const google = await import("../app/feed/google.xml/route.ts");
+const meta = await import("../app/feed/meta.csv/route.ts");
+
+const GRATIS = ["acessorio-medio", "carta-no-limite", "carta-no-minimo", "selado-no-limite"];
 
 test("a regra: do mínimo até R$ 4.200,00, e um centavo acima já não vale", () => {
   const vale = (cents, min = MIN) => regra.shipsFreeByPac(min, cents);
@@ -15,4 +39,37 @@ test("a regra: do mínimo até R$ 4.200,00, e um centavo acima já não vale", (
   assert.deepEqual([LIMITE, LIMITE + 1].map(regra.abovePacLimit), [false, true]);
   assert.deepEqual([LIMITE, LIMITE + 1].map((c) => regra.pageShowsFreeShipping(MIN, c)), [true, false]);
   assert.equal(regra.freeShippingRange(MIN), "de R$ 600 a R$ 4.200");
+});
+
+test("dados para o Google: sem frete grátis acima do limite, igual abaixo", () => {
+  assert.equal(shippingDetails(900000, MIN), undefined);
+  assert.equal(shippingDetails(LIMITE + 1, MIN), undefined);
+  for (const cents of [60000, 140000, LIMITE]) {
+    assert.equal(shippingDetails(cents, MIN).shippingRate.value, 0, cents);
+  }
+  assert.equal(shippingDetails(59999, MIN), undefined);
+});
+
+test("dados para o Google: cada kit conta o próprio preço", () => {
+  const box = {
+    slug: "box", name: "Booster Box", headline: "", kind: "sealed", game: "pokemon", gameLabel: "Pokémon", format: "", language: "",
+    price: 150000, cardPrice: 165000, qty: 10, kits: [{ units: 2, price: 290000, cardPrice: 320000 }, { units: 3, price: 430000, cardPrice: 470000 }],
+  };
+  const ofertas = sealedProductJsonLd(box, MIN).offers;
+  assert.deepEqual(ofertas.map((o) => Boolean(o.shippingDetails)), [true, true, false]);
+});
+
+test("feed do Google: só quem está entre o mínimo e o limite sai com PAC grátis", async () => {
+  const feed = await buildFeed();
+  assert.equal(feed.length, itens.length);
+  assert.deepEqual(feed.filter((i) => i.freeShipping).map((i) => i.id).sort(), GRATIS);
+  const blocos = (await (await google.GET()).text()).split("<item>").slice(1);
+  assert.equal(blocos.length, itens.length);
+  const comFrete = blocos.filter((b) => b.includes("<g:shipping>")).map((b) => b.match(/<g:id>([^<]+)/)[1]);
+  assert.deepEqual(comFrete.sort(), GRATIS);
+});
+
+test("catálogo do Meta não fala de frete", async () => {
+  const csv = await (await meta.GET()).text();
+  assert.doesNotMatch(csv, /shipping|frete|PAC/i);
 });
