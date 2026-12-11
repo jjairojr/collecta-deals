@@ -64,7 +64,7 @@ import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleE
 import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
 import { useCardSearch } from "../useCardSearch";
-import { useWrite } from "../useWrite";
+import { useFormWrite, useWrite } from "../useWrite";
 import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
@@ -709,18 +709,18 @@ function PurchaseForm({
   const [store, setStore] = useState(initial?.store ?? "");
   const [shipping, setShipping] = useState(initial?.shippingBRL ? moneyText(initial.shippingBRL) : "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const { busy: saving, failed, write } = useWrite();
+  const { busy: saving, failed, write, release } = useFormWrite();
 
   const submit = async () => {
-    await write(async () => {
+    await write(async (code) => {
       const body = {
         date,
         store: store.trim(),
         shippingBRL: optionalMoneyOf("Frete do pedido", shipping, initial?.shippingBRL),
         notes: notes.trim(),
       };
-      const saved = initial ? await updatePurchase(initial.id, body) : await createPurchase(body);
-      onSaved(saved.id);
+      const saved = initial ? await updatePurchase(initial.id, body) : await createPurchase(body, code);
+      onSaved(saved?.id ?? "");
     });
   };
 
@@ -744,7 +744,7 @@ function PurchaseForm({
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="opcional" />
         </Field>
       </div>
-      <WriteError>{failed}</WriteError>
+      <WriteError onRelease={release}>{failed}</WriteError>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Cancelar
@@ -1658,7 +1658,7 @@ function SellItemForm({
   const [date, setDate] = useState(today());
   const [buyer, setBuyer] = useState("");
   const [exit, setExit] = useState<SaleExit>(DEFAULT_EXIT);
-  const { busy: saving, failed, write } = useWrite();
+  const { busy: saving, failed, write, release } = useFormWrite();
 
   const writeOff = exit.kind === "writeOff";
   const units = unitsToSell(qty, item.qty);
@@ -1672,7 +1672,7 @@ function SellItemForm({
     if (units === null) {
       return;
     }
-    await write(async () => {
+    await write(async (code) => {
       await sellTrade(
         item.id,
         {
@@ -1684,6 +1684,7 @@ function SellItemForm({
           ...exitFields(exit),
         },
         tradeGame(item),
+        code,
       );
       await onSold();
     });
@@ -1754,7 +1755,7 @@ function SellItemForm({
           : `${price.kind !== "ok" || units === null ? "—" : currency === "USD" ? usd(total) : brl2(total)} no total`}
         {partial && units !== null ? ` · ${item.qty - units} ficam em estoque` : ""}.
       </p>
-      <WriteError>{failed}</WriteError>
+      <WriteError onRelease={release}>{failed}</WriteError>
     </div>
   );
 }
@@ -1837,7 +1838,7 @@ function AddItemForm({
   const [buyBRL, setBuyBRL] = useState("");
   const [shipping, setShipping] = useState("");
   const [refValue, setRefValue] = useState("");
-  const { busy: saving, failed, write } = useWrite();
+  const { busy: saving, failed, write, release } = useFormWrite();
 
   // Accessories have no catalog to search and belong to no game, so picking them
   // both locks the game picker and drops the search box.
@@ -1881,7 +1882,7 @@ function AddItemForm({
   };
 
   const submit = async () => {
-    await write(async () => {
+    await write(async (code) => {
       const manual = kind !== "single";
       const ref = optionalMoneyOf(manual ? "Valor atual" : "Referência de mercado", refValue);
       const body: Partial<Trade> = {
@@ -1899,11 +1900,12 @@ function AddItemForm({
         status: "holding",
       };
       if (target) {
-        await addPurchaseItem(target, game, body);
+        await addPurchaseItem(target, game, body, code);
       } else {
         await createTrade(
           { ...body, store: store.trim(), buyDate },
           game === ACCESSORIES ? undefined : game,
+          code,
         );
       }
       reset();
@@ -2050,7 +2052,7 @@ function AddItemForm({
         )}
       </div>
 
-      <WriteError>{failed}</WriteError>
+      <WriteError onRelease={release}>{failed}</WriteError>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Fechar

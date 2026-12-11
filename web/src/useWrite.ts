@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { formCode, type FormCode } from "./formCode";
 
 // Uma gravação de cada vez, com o erro guardado para aparecer ao lado do botão.
 // A trava é uma ref: o segundo clique chega antes de o botão desligar na tela.
@@ -27,4 +28,29 @@ export function useWrite() {
   }, []);
 
   return { busy, failed, setFailed, write };
+}
+
+// useFormWrite é a gravação de um formulário em que repetir grava em dobro: venda, item,
+// abertura de embalagem, compra e despesa. Tentar de novo com os mesmos dados é seguro.
+export function useFormWrite() {
+  const { busy, failed, setFailed, write: writeOnce } = useWrite();
+  const [code] = useState(() => formCode());
+  const [unknown, setUnknown] = useState(false);
+
+  const write = useCallback(
+    async (work: (code: FormCode) => Promise<unknown>): Promise<boolean> => {
+      const saved = await writeOnce(() => work(code));
+      setUnknown(!saved && code.unknown());
+      return saved;
+    },
+    [code, writeOnce],
+  );
+  // A pessoa conferiu a lista e não entrou: o próximo toque é uma gravação nova.
+  const release = useCallback(() => {
+    code.release();
+    setUnknown(false);
+    setFailed(null);
+  }, [code, setFailed]);
+
+  return { busy, failed, write, release: unknown && !busy ? release : undefined };
 }

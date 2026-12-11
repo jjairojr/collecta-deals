@@ -25,7 +25,7 @@ import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import StaleNotice, { StaleRow } from "./StaleNotice";
 import WriteError from "./WriteError";
-import { useWrite } from "../useWrite";
+import { useFormWrite, useWrite } from "../useWrite";
 import { Kpi, missingOf } from "./ui/kpi";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -471,14 +471,14 @@ function ExpenseForm({
   );
   const [store, setStore] = useState(initial.store ?? "");
   const [notes, setNotes] = useState(initial.notes ?? "");
-  const { busy: saving, failed, write } = useWrite();
+  const { busy: saving, failed, write, release } = useFormWrite();
 
   const read = readMoney(amount);
   const valid = description.trim() !== "" && read.kind === "ok" && read.value > 0 && date !== "";
 
   const submit = async () => {
     const id = initial.id;
-    const saved = await write(async () => {
+    const saved = await write(async (code) => {
       const body = {
         date,
         recurring,
@@ -489,7 +489,7 @@ function ExpenseForm({
         store: store.trim(),
         notes: notes.trim(),
       };
-      await (id ? updateExpense(id, body) : createExpense(body));
+      await (id ? updateExpense(id, body) : createExpense(body, code));
     });
     if (saved) {
       onDone();
@@ -574,7 +574,9 @@ function ExpenseForm({
       <Button onClick={submit} disabled={!valid || saving}>
         {saving ? "Salvando…" : initial.id ? "Salvar" : "Adicionar"}
       </Button>
-      <WriteError className="w-full">{failed}</WriteError>
+      <WriteError className="w-full" onRelease={release}>
+        {failed}
+      </WriteError>
     </div>
   );
 }

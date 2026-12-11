@@ -12,6 +12,6 @@ export function addWriteCode(headers: Headers, method: string, newId: (() => str
 }
 
 // Fora de https e de localhost o navegador não oferece randomUUID.
-function codeMaker(): (() => string) | undefined {
+export function codeMaker(): (() => string) | undefined {
   return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? () => crypto.randomUUID() : undefined;
 }
