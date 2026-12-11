@@ -78,6 +78,31 @@ func TestSendConversionsOncePerPurchase(t *testing.T) {
 	}
 }
 
+// A resposta do Meta vai inteira para o log, uma linha por compra: sem ela não dá
+// para saber se o Pixel recebeu a compra que a campanha não mostra.
+func TestSendConversionsLogsMetaAnswer(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("{\n  \"events_received\": 1,\n  \"messages\": [\"aviso\"],\n  \"fbtrace_id\": \"AbC\"\n}"))
+	}))
+	t.Cleanup(srv.Close)
+	_, _, ex := newAdFixture(t)
+	ex.g.cfg.BaseURL = srv.URL
+	a := panelStub(t, someEvents(), nil)
+	if res, err := sendConversions(context.Background(), a, ex.g, ""); err != nil || res.Sent != 2 {
+		t.Fatalf("envio = %+v %v", res, err)
+	}
+	log, err := os.ReadFile(filepath.Join(a.cfg.DataDir, "anuncios.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"liga-111", "pedido-abc"} {
+		want := "conversão " + id + `: resposta do Meta: {"events_received":1,"messages":["aviso"],"fbtrace_id":"AbC"}`
+		if !strings.Contains(string(log), want) {
+			t.Errorf("falta %q no log:\n%s", want, log)
+		}
+	}
+}
+
 func TestSendConversionsTestCodeDoesNotCount(t *testing.T) {
 	_, meta, ex := newAdFixture(t)
 	a := panelStub(t, someEvents(), nil)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"opdeals/internal/metaevents"
@@ -70,14 +72,15 @@ func sendConversions(ctx context.Context, a *app, g *graph, testCode string) (ca
 		if testCode != "" {
 			params.Set("test_event_code", testCode)
 		}
-		var out struct {
-			EventsReceived int `json:"events_received"`
-		}
-		if err := g.post(ctx, g.cfg.PixelID+"/events", params, &out); err != nil {
+		var answer json.RawMessage
+		if err := g.post(ctx, g.cfg.PixelID+"/events", params, &answer); err != nil {
 			res.Failed++
 			errs = append(errs, fmt.Errorf("compra %s: %v", ev.EventID, err))
 			continue
 		}
+		// A resposta inteira (events_received, messages, fbtrace_id) não traz dado
+		// de cliente e é o que o suporte do Meta pede para achar o evento.
+		a.adLog(fmt.Sprintf("conversão %s: resposta do Meta: %s", ev.EventID, oneLine(answer)))
 		res.Sent++
 		if testCode == "" {
 			sent[ev.EventID] = now
@@ -101,6 +104,15 @@ func sendConversions(ctx context.Context, a *app, g *graph, testCode string) (ca
 		a.adLog("conversão não enviada: " + err.Error())
 	}
 	return res, errors.Join(errs...)
+}
+
+// oneLine deixa o JSON em uma linha só, para caber no log.
+func oneLine(raw json.RawMessage) string {
+	var b bytes.Buffer
+	if err := json.Compact(&b, raw); err != nil {
+		return strings.Join(strings.Fields(string(raw)), " ")
+	}
+	return b.String()
 }
 
 func loadSent(path string) map[string]time.Time {
