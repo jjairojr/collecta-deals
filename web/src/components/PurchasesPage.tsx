@@ -53,6 +53,7 @@ import {
 import { toCSV, downloadCSV } from "../csv";
 import { brl2, dayLabel, usd } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf, readMoney } from "../money";
+import { qtyOf } from "../quantity";
 import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
@@ -70,6 +71,7 @@ import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { Menu } from "./ui/menu";
 import { MoneyInput, moneyRow } from "./ui/money-input";
+import { QtyInput } from "./ui/qty-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -1464,6 +1466,7 @@ function EditItemForm({
       const nextCost = moneyOf("Preço pago", buyBRL, item.buyBRL);
       const nextShipping = optionalMoneyOf("Frete do item", shipping, item.shippingBRL || 0);
       const nextRef = optionalMoneyOf(single ? "Referência de mercado" : "Valor atual", refValue, savedRef);
+      const nextQty = item.realized ? item.qty : qtyOf(qty, item.qty);
       const at = movedTo ?? item.game;
       let moved = movedTo !== null;
       if (!accessory && game !== at) {
@@ -1490,8 +1493,7 @@ function EditItemForm({
       if (condition !== (item.condition ?? "")) {
         patch.condition = condition;
       }
-      const nextQty = Number(qty) || 1;
-      if (!item.realized && nextQty !== item.qty) {
+      if (nextQty !== item.qty) {
         patch.qty = nextQty;
       }
       if (nextCost !== item.buyBRL) {
@@ -1581,7 +1583,7 @@ function EditItemForm({
         )}
         {!item.realized && (
           <Field label="Un.">
-            <Input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" />
+            <QtyInput value={qty} onChange={setQty} saved={item.qty} />
           </Field>
         )}
         <Field label="Preço pago R$ (un.)">
@@ -1881,7 +1883,7 @@ function AddItemForm({
         set: kind === "sealed" ? "SEALED" : kind === "accessory" ? "ACESSORIO" : set,
         variant,
         condition: kind === "single" ? condition : undefined,
-        qty: Number(qty) || 1,
+        qty: qtyOf(qty),
         buyBRL: moneyOf("Preço pago", buyBRL),
         shippingBRL: optionalMoneyOf("Frete do item", shipping),
         refUSD: manual ? 0 : ref,
@@ -2012,7 +2014,7 @@ function AddItemForm({
           </>
         )}
         <Field label="Un.">
-          <Input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" />
+          <QtyInput value={qty} onChange={setQty} />
         </Field>
         <Field label="Preço pago R$ (un.)">
           <MoneyInput value={buyBRL} onChange={setBuyBRL} placeholder="0,00" />
