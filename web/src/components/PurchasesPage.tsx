@@ -69,7 +69,7 @@ import {
   type Lang,
   type Typed,
 } from "../sameProduct";
-import { itemTraits } from "../itemLabel";
+import { itemTraits, soldTraits } from "../itemLabel";
 import { finds } from "../search";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
@@ -1204,6 +1204,30 @@ function ItemRow({
     </Button>
   );
 
+  const traits = itemTraits(item);
+
+  const undoButton = (className: string, variant: "ghost" | "outline") => (
+    <Button
+      variant={variant}
+      size="sm"
+      className={className}
+      disabled={busy || item.channel === "site"}
+      title={
+        item.channel === "site"
+          ? "Venda do site: desfaça pelo pedido em Pedidos"
+          : "Desfazer venda: o lote volta para o estoque"
+      }
+      onClick={() => {
+        if (confirm(`Desfazer a venda de ${item.name}? O lote volta para o estoque.`)) {
+          run(() => unsellTrade(item.id, tradeGame(item)));
+        }
+      }}
+    >
+      <Undo2 className="h-4 w-4" />
+      Desfazer
+    </Button>
+  );
+
   const startOpening = () => {
     onOpened(null);
     openPanel("open");
@@ -1323,7 +1347,20 @@ function ItemRow({
                 </span>
               )}
             </div>
-            <div className="text-[10px] text-slate-500 sm:truncate">
+            <div className="sm:hidden">
+              {traits && <p className="text-xs text-slate-300">{traits}</p>}
+              <p className="text-[11px] text-slate-400">
+                {[
+                  kindLabels[kindOf(item)],
+                  `${item.qty} un.`,
+                  showOrigin && item.buyDate ? dayLabel(item.buyDate) : "",
+                  showOrigin ? item.store : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            <div className="hidden truncate text-[10px] text-slate-500 sm:block">
               {[
                 item.number,
                 item.set,
@@ -1337,7 +1374,7 @@ function ItemRow({
                 .join(" · ")}
             </div>
             <div className="flex flex-wrap gap-2 sm:hidden">
-              {!item.realized && sellButton("mt-1.5 h-11", "outline")}
+              {(item.realized ? undoButton : sellButton)("mt-1.5 h-11", "outline")}
               {pack && (
                 <Button variant="outline" size="sm" className="mt-1.5 h-11" disabled={busy} onClick={startOpening}>
                   <PackageOpen /> Abrir caixa
@@ -1376,29 +1413,7 @@ function ItemRow({
               Abrir caixa
             </Button>
           )}
-          {item.realized ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="px-2.5"
-              disabled={busy || item.channel === "site"}
-              title={
-                item.channel === "site"
-                  ? "Venda do site: desfaça pelo pedido em Pedidos"
-                  : "Desfazer venda: o lote volta para o estoque"
-              }
-              onClick={() => {
-                if (confirm(`Desfazer a venda de ${item.name}? O lote volta para o estoque.`)) {
-                  run(() => unsellTrade(item.id, tradeGame(item)));
-                }
-              }}
-            >
-              <Undo2 className="h-4 w-4" />
-              Desfazer
-            </Button>
-          ) : (
-            sellButton("hidden px-2.5 sm:inline-flex", "ghost")
-          )}
+          {(item.realized ? undoButton : sellButton)("hidden px-2.5 sm:inline-flex", "ghost")}
           <Button
             variant="ghost"
             size="sm"
@@ -1865,12 +1880,15 @@ function SellItemForm({
         tradeGame(item),
         code,
       );
-      await onSold({ name: item.name, number: item.kind ? undefined : item.number, units, total, currency, exit });
+      await onSold({ name: item.name, traits: soldTraits(item), units, total, currency, exit });
     });
   };
 
   return (
-    <EnterForm onSubmit={submit} className="space-y-2">
+    <EnterForm
+      onSubmit={submit}
+      className="space-y-2 max-sm:[&_:is(button,input,select)]:h-11 max-sm:[&_:is(input,select)]:text-base"
+    >
       <div className={`flex flex-wrap gap-2 ${moneyRow}`}>
         <div className="flex w-full items-center gap-3">
           {!noArt && (
@@ -1944,7 +1962,8 @@ function SellItemForm({
           {saving ? "Salvando…" : `${writeOff ? "Dar baixa" : "Vender"}${howMany}`}
         </Button>
         <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving} whileStale>
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4 max-sm:hidden" />
+          <span className="sm:hidden">Cancelar</span>
         </Button>
       </div>
       <WriteError onRelease={release}>{failed}</WriteError>

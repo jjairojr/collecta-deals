@@ -5,7 +5,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { itemTraits, shortName } = await vite.ssrLoadModule("/src/itemLabel.ts");
+const { itemTraits, shortName, soldTraits } = await vite.ssrLoadModule("/src/itemLabel.ts");
 
 test("nomes compridos que só mudam no começo ou no fim continuam diferentes", () => {
   const names = ["Triplo", "Quádruplo"].flatMap((size) =>
@@ -34,4 +34,12 @@ test("o que falta no item não deixa buraco", () => {
   assert.equal(itemTraits({ name: "Slowpoke", number: "", set: "" }), "");
   assert.equal(itemTraits({ name: "(PT-BR) Blister", number: "136637", set: "SEALED", kind: "sealed" }), "136637 · Português");
   assert.equal(itemTraits({ name: "Sleeve Azul", number: "", set: "ACESSORIO", kind: "accessory" }), "");
+});
+
+test("a linha da venda separa duas cartas de mesmo número e idioma diferente", () => {
+  const card = { number: "079/198", variant: "Reverse Foil PT" };
+  assert.equal(soldTraits(card), "079/198 Reverse Foil PT");
+  assert.equal(soldTraits({ ...card, variant: "Reverse Foil EN" }), "079/198 Reverse Foil EN");
+  assert.equal(soldTraits({ number: "", variant: "Foil" }), "Foil");
+  assert.equal(soldTraits({ number: "136637", variant: "", kind: "sealed" }), "");
 });

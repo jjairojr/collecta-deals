@@ -30,3 +30,9 @@ export function itemTraits(item: Pick<PurchaseItem, "name" | "number" | "set" | 
     .filter(Boolean)
     .join(" · ");
 }
+
+// soldTraits é o que a linha da venda diz depois do nome da carta. Selado e acessório já
+// trazem tudo no nome.
+export function soldTraits(item: Pick<PurchaseItem, "kind" | "number" | "variant">): string {
+  return kindOf(item) === "single" ? [item.number, item.variant].filter(Boolean).join(" ") : "";
+}
