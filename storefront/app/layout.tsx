@@ -91,6 +91,12 @@ export default async function RootLayout({
           <Scanlines />
           {conflicts.length > 0 && <script dangerouslySetInnerHTML={{ __html: barBootScript(conflicts) }} />}
           <ShopTop>
+            <a
+              href="#conteudo"
+              className="sr-only font-bold text-white focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:flex focus:h-11 focus:items-center focus:rounded-[8px] focus:bg-outline focus:px-4"
+            >
+              Pular para o conteúdo
+            </a>
             <DeadlineBar conflicts={conflicts}>
               {vitrine.barImage ? (
                 <div className="overflow-hidden border-b-4 border-outline bg-royal">
@@ -109,7 +115,7 @@ export default async function RootLayout({
             <Header />
             <TabBar games={games} showAccessories={showAccessories} />
           </ShopTop>
-          <main className="min-h-[60vh]">{children}</main>
+          <main id="conteudo" tabIndex={-1} className="min-h-[60vh] outline-none! max-sm:scroll-mt-[77px]">{children}</main>
           <Footer />
           <CartToast accessory={pickCardAccessory(accessories)} />
           <ExitPopup product={popupProduct(catalog, vitrine.popup)} />

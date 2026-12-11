@@ -66,3 +66,17 @@ test("o MAIS fica rosa na página de um item dele", () => {
 test("o menu segue a ordem da loja: Pokémon primeiro", () => {
   assert.match(ler("app/layout.tsx"), /const games = inGameOrder\(/);
 });
+
+test("o primeiro Tab pula para o conteúdo, só onde há o menu da loja", () => {
+  const layout = ler("app/layout.tsx");
+  const topo = layout.slice(layout.indexOf("<ShopTop>"), layout.indexOf("</ShopTop>"));
+  assert.ok(topo.indexOf('href="#conteudo"') > 0 && topo.indexOf('href="#conteudo"') < topo.indexOf("<DeadlineBar"));
+  assert.match(layout, /<main id="conteudo" tabIndex=\{-1\}/);
+});
+
+test("no computador, o menu diz se está aberto e o Esc fecha", () => {
+  assert.match(menu, /aria-expanded=\{open \|\| wide\.open\}/);
+  assert.match(menu, /wide\.dismissed\s+\? ""\s+: "group-hover:visible/);
+  // o contorno de shared/arcade.css não tem camada: sem o ! ele sai cortado
+  assert.match(menu, /focus-visible:outline-offset-\[-3px\]!/);
+});

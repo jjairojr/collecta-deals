@@ -173,12 +173,63 @@ function PhoneBox({
   );
 }
 
+function isWide(): boolean {
+  return window.matchMedia("(min-width: 640px)").matches;
+}
+
+/**
+ * A caixa do computador abre por CSS, com o mouse ou o foco. Aqui fica só o que o CSS não
+ * faz: saber se ela está aberta, para o leitor de tela, e fechar com Esc até o mouse ou o
+ * foco sair e voltar.
+ */
+function useWideBox(rootRef: React.RefObject<HTMLDivElement | null>) {
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const open = (hover || focus) && !dismissed;
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") {
+        return;
+      }
+      if (rootRef.current?.contains(document.activeElement)) {
+        rootRef.current.querySelector<HTMLElement>("[aria-haspopup]")?.focus();
+      }
+      setDismissed(true);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, rootRef]);
+
+  const handlers = {
+    onMouseEnter: () => {
+      setHover(isWide());
+      setDismissed(false);
+    },
+    onMouseLeave: () => setHover(false),
+    onFocus: () => setFocus(isWide()),
+    onBlur: (e: React.FocusEvent<HTMLDivElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) {
+        setFocus(false);
+        setDismissed(false);
+      }
+    },
+  };
+
+  return { open, dismissed, handlers };
+}
+
 function GameMenu({ game }: { game: NavGame }) {
   const { rootRef, box, open, toggle, close } = usePhoneBox(188);
+  const wide = useWideBox(rootRef);
   const items = gameLinks(game);
 
   const onTabTap = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (window.matchMedia("(min-width: 640px)").matches) {
+    if (isWide()) {
       e.currentTarget.blur();
       return;
     }
@@ -189,12 +240,13 @@ function GameMenu({ game }: { game: NavGame }) {
   return (
     <div
       ref={rootRef}
+      {...wide.handlers}
       className={`group relative flex items-stretch ${hasPhoneButton(game) ? "" : "max-sm:hidden"}`}
     >
       <Link
         href={`/singles/${game.id}`}
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={open || wide.open}
         onClick={onTabTap}
         className={`flex items-center gap-1.5 whitespace-nowrap border-r-2 border-ink font-pixel text-[#8a8a92] transition-colors group-hover:bg-brand group-hover:text-white group-focus-within:bg-brand group-focus-within:text-white ${TAB_SIZE}`}
       >
@@ -206,7 +258,13 @@ function GameMenu({ game }: { game: NavGame }) {
         />
       </Link>
 
-      <div className="invisible absolute left-0 top-full hidden min-w-[160px] translate-y-1 opacity-0 transition-all duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 sm:block">
+      <div
+        className={`invisible absolute left-0 top-full hidden min-w-[160px] translate-y-1 opacity-0 transition-all duration-150 sm:block ${
+          wide.dismissed
+            ? ""
+            : "group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100"
+        }`}
+      >
         <div
           role="menu"
           className="sticker mt-1 overflow-hidden rounded-[10px] bg-surface [--sh:5px]"
@@ -264,7 +322,7 @@ function MenuLink({
         e.currentTarget.blur();
         onNavigate?.();
       }}
-      className="block whitespace-nowrap border-b-2 border-outline px-4 py-3.5 font-pixel text-[9px] text-[#c9c9d1] transition-colors last:border-b-0 hover:bg-brand hover:text-white max-sm:flex max-sm:min-h-12 max-sm:items-center max-sm:py-0"
+      className="block whitespace-nowrap border-b-2 border-outline px-4 py-3.5 font-pixel text-[9px] text-[#c9c9d1] transition-colors last:border-b-0 hover:bg-brand hover:text-white focus-visible:outline-offset-[-3px]! max-sm:flex max-sm:min-h-12 max-sm:items-center max-sm:py-0"
     >
       {label}
     </Link>
