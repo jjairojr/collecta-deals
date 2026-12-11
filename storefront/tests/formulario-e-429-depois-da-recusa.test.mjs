@@ -29,12 +29,38 @@ test("125: 429 diz que nada foi cobrado e leva ao carrinho, não à página", ()
   assert.deepEqual(cardOutcome(429, { error: "tentativas_esgotadas" }), out);
 });
 
-test("125: cartão fora do ar continua com a página do Mercado Pago (fora do lote)", () => {
-  for (const out of [cardOutcome(404, {}), cardOutcome(400, {}), cardOutcome(401, {}), cardOutcome(502, { mayHaveCharged: false })]) {
+const foraDoAr = (depois) =>
+  [400, 401, 404].map((c) => cardOutcome(c, {}, depois)).concat([cardOutcome(502, { mayHaveCharged: false }, depois)]);
+
+test("125: cartão fora do ar antes de uma recusa continua com a página do Mercado Pago", () => {
+  for (const out of foraDoAr(false)) {
     assert.equal(out.kind, "fallback");
     assert.equal(out.toCart, false);
-    assert.match(out.message, /Pague na página do Mercado Pago\.$/);
+    assert.equal(out.message, "O pagamento com cartão aqui está fora do ar. Nada foi cobrado. Pague na página do Mercado Pago.");
   }
+  // Sem dizer nada, vale o antes da recusa.
+  assert.deepEqual(cardOutcome(404, {}), cardOutcome(404, {}, false));
+});
+
+test("125 (G386): cartão fora do ar depois de uma recusa leva ao carrinho", () => {
+  for (const out of foraDoAr(true)) {
+    assert.equal(out.kind, "fallback");
+    assert.equal(out.toCart, true);
+    assert.equal(
+      out.message,
+      "O pagamento com cartão aqui está fora do ar. Nada foi cobrado. Volte ao carrinho para pagar no Pix ou fazer um novo pedido.",
+    );
+  }
+  // Sem a certeza de que não cobrou, continua o "confira o pedido", com ou sem recusa.
+  assert.equal(cardOutcome(502, {}, true).kind, "check");
+  // O 429 não depende da recusa.
+  assert.deepEqual(cardOutcome(429, {}, true), cardOutcome(429, {}, false));
+});
+
+test("125 (G386): o envio passa a recusa ao cardOutcome, também na página do pedido", () => {
+  assert.match(painel, /const refusedNow = useRef\(afterRefusal\);/);
+  assert.match(painel, /cardOutcome\(status, reply, refusedNow\.current\)/);
+  assert.match(painel, /if \(outcome\.rejected\) \{\s*setRefused\(true\);\s*refusedNow\.current = true;/);
 });
 
 test("125: a tela troca a página pelo carrinho no 429 e no formulário que não abre depois da recusa", () => {

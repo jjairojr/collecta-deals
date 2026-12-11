@@ -111,6 +111,8 @@ export default function CardPaymentPanel({
   const [toCart, setToCart] = useState(false);
   const busy = useRef(false);
   const rejected = useRef(false);
+  // O mesmo que refused, lido na hora do envio, sem depender de quando o formulário foi montado.
+  const refusedNow = useRef(afterRefusal);
   const sent = useRef(false);
   const notice = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -237,7 +239,7 @@ export default function CardPaymentPanel({
     } catch {
       status = 599;
     }
-    const outcome = cardOutcome(status, reply);
+    const outcome = cardOutcome(status, reply, refusedNow.current);
     if (outcome.kind === "retry" || outcome.kind === "fallback" || outcome.kind === "soldout" || outcome.kind === "couponGone" || (outcome.kind === "check" && !outcome.sent)) {
       clearCardSent(orderId);
       busy.current = false;
@@ -271,6 +273,7 @@ export default function CardPaymentPanel({
         rejected.current = rejected.current || outcome.rejected;
         if (outcome.rejected) {
           setRefused(true);
+          refusedNow.current = true;
         }
         setPix(offersPix(outcome));
         setMessage(outcome.message);

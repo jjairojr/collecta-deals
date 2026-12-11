@@ -143,8 +143,9 @@ const UNSURE: CardOutcome = {
 /**
  * O que fazer com a resposta do servidor ao envio do cartão. Sem a certeza de que não
  * cobrou (resposta perdida, erro, servidor antigo que não diz), a tela não oferece pagar.
+ * afterRefusal: já houve recusa no cartão do site, e a reserva foi solta.
  */
-export function cardOutcome(httpStatus: number, reply: CardPayReply): CardOutcome {
+export function cardOutcome(httpStatus: number, reply: CardPayReply, afterRefusal = false): CardOutcome {
   const notCharged = reply.mayHaveCharged === false;
   // Cinco tentativas: em geral vêm depois de recusas, com a reserva já solta, e a página do
   // Mercado Pago cobraria sem conferir o estoque. O 429 sai antes de qualquer envio ao
@@ -173,7 +174,10 @@ export function cardOutcome(httpStatus: number, reply: CardPayReply): CardOutcom
     return { kind: "retry", message: "Confira os dados do cartão e tente de novo.", rejected: false };
   }
   if (httpStatus === 400 || httpStatus === 401 || httpStatus === 404 || (httpStatus >= 500 && notCharged)) {
-    return { kind: "fallback", message: "O pagamento com cartão aqui está fora do ar. Nada foi cobrado. Pague na página do Mercado Pago.", toCart: false };
+    // Depois de uma recusa, a página do Mercado Pago cobraria sem conferir o estoque (lote 125, G386).
+    return afterRefusal
+      ? { kind: "fallback", message: `O pagamento com cartão aqui está fora do ar. Nada foi cobrado. ${TO_CART}`, toCart: true }
+      : { kind: "fallback", message: "O pagamento com cartão aqui está fora do ar. Nada foi cobrado. Pague na página do Mercado Pago.", toCart: false };
   }
   if (httpStatus !== 200) {
     return UNSURE;
