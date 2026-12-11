@@ -18,6 +18,7 @@ import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { useStockCheck } from "@/lib/cart-stock";
+import { ENVELOPE_NOTE, showsEnvelopeNote } from "@/lib/cards-envelope";
 import { cartFreeShipping, freeShippingRange, PAC_MAX_LABEL, type PacQuote } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
@@ -269,7 +270,7 @@ export default function CartView({
         >
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
 
-          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} quote={pacQuote} />
+          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} quote={pacQuote} lines={lines} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />
@@ -371,10 +372,12 @@ function FreeShippingProgress({
   minBRL,
   pixCents,
   quote,
+  lines,
 }: {
   minBRL: number;
   pixCents: number;
   quote: PacQuote | null;
+  lines: CartLine[];
 }) {
   const state = cartFreeShipping(minBRL, pixCents, quote);
   if (state === "off") {
@@ -402,6 +405,16 @@ function FreeShippingProgress({
   const minCents = Math.round(minBRL * 100);
   const pct = Math.min(100, Math.round((pixCents / minCents) * 100));
   const missing = brl(minCents - pixCents);
+  if (state === "missing" && showsEnvelopeNote(lines, minCents - pixCents)) {
+    return (
+      <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
+        <p className="text-[13px] text-white">{ENVELOPE_NOTE}</p>
+        <p className="mt-2 text-[11px] text-muted">
+          O frete grátis no PAC vale para compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
       <p className="text-[13px] text-white">

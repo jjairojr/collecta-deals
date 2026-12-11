@@ -1,0 +1,43 @@
+import "./hooks.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const { ENVELOPE_NOTE, MAX_ENVELOPE_CARDS, shipsInOneEnvelope, showsEnvelopeNote } = await import("../lib/cards-envelope.ts");
+const { singleToCartLine } = await import("../lib/cart-lines.ts");
+const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+
+const carta = (qty = 1, condition = "NM") => ({
+  ...singleToCartLine({ kind: "single", slug: "a", sku: "a", name: "Carta", set: "M1L", number: "074", variant: "Foil JP", condition, price: 1049, qty: 30 }),
+  qty,
+});
+const selado = { ...carta(), kind: "sealed", meta: "Pokémon" };
+const acessorio = { ...carta(), kind: "accessory", meta: "ACESSORIO" };
+
+test("envelope: só cartas avulsas comuns, até 20", () => {
+  assert.equal(MAX_ENVELOPE_CARDS, 20);
+  assert.equal(shipsInOneEnvelope([carta()]), true);
+  assert.equal(shipsInOneEnvelope([carta(12), carta(8)]), true);
+  assert.equal(shipsInOneEnvelope([carta(12), carta(9)]), false);
+  assert.equal(shipsInOneEnvelope([carta(), selado]), false);
+  assert.equal(shipsInOneEnvelope([carta(), acessorio]), false);
+  for (const nota of ["PSA 10", "BGS 9.5", "CGC 10", "SGC 10", "TAG 10"]) {
+    assert.equal(shipsInOneEnvelope([carta(), carta(1, nota)]), false, nota);
+  }
+  assert.equal(shipsInOneEnvelope([]), false);
+});
+
+test("envelope: faltando menos de R$ 200, continua quanto falta para o frete grátis", () => {
+  assert.equal(showsEnvelopeNote([carta()], 58951), true);
+  assert.equal(showsEnvelopeNote([carta()], 20000), true);
+  assert.equal(showsEnvelopeNote([carta()], 19999), false);
+  assert.equal(showsEnvelopeNote([carta(), selado], 58951), false);
+});
+
+test("envelope: o servidor põe as cartas num envelope só, e a frase não promete quanto o frete muda", () => {
+  assert.match(le("../internal/shipping/packaging.go"), /if singles > 0 \{\s*b := singlesEnvelope/);
+  assert.equal(ENVELOPE_NOTE, "As cartas vão juntas, com um frete só.");
+  const resposta = le("components/singles/CategoryExtras.tsx").replace(/\s+/g, " ");
+  assert.match(resposta, /As cartas avulsas comuns vão juntas, com um frete só\./);
+  assert.doesNotMatch(ENVELOPE_NOTE + resposta, /mesmo (preço|valor|frete)|muda pouco/i);
+});
