@@ -26,10 +26,9 @@ export default async function SinglesPage({
 }) {
   const params = await searchParams;
   const jogo = typeof params.jogo === "string" ? params.jogo : undefined;
-  const q = typeof params.q === "string" ? params.q : undefined;
   if (jogo && isGameId(jogo)) {
-    // Forward shareable filter params, but not q: /singles/[jogo] is static
-    // and does not apply a search query.
+    // Forward shareable filter params. A search (q) never gets here: next.config.mjs
+    // sends it to /buscar.
     const rest = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) {
       if (key === "jogo" || key === "q" || value === undefined) {
@@ -47,20 +46,17 @@ export default async function SinglesPage({
   const navOpts = navGames.map((g) => ({ id: g.id, label: g.name }));
   return (
     <>
-      {!q && (
-        <ListPageJsonLd
-          name="Cartas avulsas de TCG"
-          crumbs={[{ name: "Collecta", path: "/" }, { name: "Singles" }]}
-          slugs={singles.map((s) => s.slug)}
-        />
-      )}
-    <SinglesBrowse
-      catalog={packSingles(singles)}
-      games={gameOpts}
-      navGames={navOpts}
-      query={q ?? ""}
-      basePath={q ? null : "/singles"}
-    />
+      <ListPageJsonLd
+        name="Cartas avulsas de TCG"
+        crumbs={[{ name: "Collecta", path: "/" }, { name: "Singles" }]}
+        slugs={singles.map((s) => s.slug)}
+      />
+      <SinglesBrowse
+        catalog={packSingles(singles)}
+        games={gameOpts}
+        navGames={navOpts}
+        basePath="/singles"
+      />
     </>
   );
 }

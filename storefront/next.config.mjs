@@ -39,7 +39,13 @@ const nextConfig = {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
   async redirects() {
-    return [{ source: "/jogo/:jogo", destination: "/singles/:jogo", permanent: true }];
+    return [
+      { source: "/jogo/:jogo", destination: "/singles/:jogo", permanent: true },
+      // A busca mora em /buscar. Estes endereços já foram usados ou são os que se
+      // tenta primeiro; o termo e o resto do endereço (utm, gclid) vão junto.
+      { source: "/search", destination: "/buscar", permanent: true },
+      { source: "/singles", has: [{ type: "query", key: "q", value: ".+" }], destination: "/buscar", permanent: false },
+    ];
   },
 };
 

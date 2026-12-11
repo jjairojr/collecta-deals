@@ -53,6 +53,7 @@ export function llmsLines(catalog: Catalog): string[] {
     ...sealedGames.map((g) => link(`Selados ${GAME_NAMES[g]}`, `/selado/${g}`)),
     link("Cartinhas Pokémon", "/cartinhas-pokemon", "guia de onde comprar cartinhas Pokémon originais"),
     link("Cartas avulsas", "/singles"),
+    `- Busca do site: ${absoluteURL("/buscar?q=")} seguido do nome, do número ou da coleção; acha cartas, selados e acessórios`,
     ...graded.map((g) =>
       link(
         `Cartas ${GAME_NAMES[g]} graduadas`,
