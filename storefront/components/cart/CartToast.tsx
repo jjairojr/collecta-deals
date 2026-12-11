@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { sealedItem, trackAddToCart, trackViewItemList } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
@@ -19,6 +20,8 @@ const OFFER_LIST = "oferta_toast_acessorio";
 // and pauses while the pointer is over it.
 export default function CartToast({ accessory }: { accessory?: Accessory }) {
   const { lastAdded, lines, add } = useCart();
+  // O COMPRAR AGORA põe no carrinho e abre o checkout: lá o aviso só atrapalharia.
+  const onCheckout = usePathname() === "/checkout";
   const [visible, setVisible] = useState(false);
   const [hover, setHover] = useState(false);
   const seen = useRef<number | null>(null);
@@ -54,7 +57,7 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
   }, [visible, offer, lastAdded]);
 
   const qty = lines.find((l) => lineKey(l) === lastAdded?.key)?.qty ?? 0;
-  const shown = visible && qty > 0 ? lastAdded : null;
+  const shown = visible && qty > 0 && !onCheckout ? lastAdded : null;
 
   const addOffer = () => {
     if (!offer) {
