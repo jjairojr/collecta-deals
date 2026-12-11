@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { percentText, readPercent } from "../src/percent.ts";
+import { blendedPercent, percentText, readPercent } from "../src/percent.ts";
 
 test("vírgula e ponto valem a mesma porcentagem", () => {
   for (const [text, value] of [["62,5", 62.5], ["62.5", 62.5], ["60", 60], ["100", 100], [" 62,5 % ", 62.5], ["7,25", 7.25]]) {
@@ -25,4 +25,19 @@ test("gravar e reabrir dá o mesmo texto e o mesmo valor", () => {
     assert.deepEqual(readPercent(percentText(value)), { kind: "ok", value });
   }
   assert.equal(percentText(62.5), "62,5");
+});
+
+test("total da oferta: porcentagem igual em tudo sai como foi digitada", () => {
+  const parts = (...list) => list.map(([value, pct]) => ({ value, pct }));
+  assert.equal(percentText(blendedPercent(parts([100, 62.5], [33.33, 62.5]), 62.5)), "62,5");
+  assert.equal(percentText(blendedPercent(parts([7, 33.33], [13, 33.33]), 60)), "33,33");
+  assert.equal(percentText(blendedPercent(parts([10, 60], [90, 60]), 60)), "60");
+  assert.equal(percentText(blendedPercent([], 62.5)), "62,5");
+});
+
+test("total da oferta: porcentagens misturadas mostram 1 casa quando não é inteira", () => {
+  const parts = (...list) => list.map(([value, pct]) => ({ value, pct }));
+  assert.equal(percentText(blendedPercent(parts([100, 60], [50, 70]), 60)), "63,3");
+  assert.equal(percentText(blendedPercent(parts([100, 50], [100, 70]), 60)), "60");
+  assert.equal(percentText(blendedPercent(parts([0, 50], [0, 70]), 60)), "60");
 });
