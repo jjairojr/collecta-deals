@@ -1295,7 +1295,7 @@ function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Prom
   return (
     <div className="mb-2 flex flex-wrap items-center gap-2 rounded-[10px] border-2 border-outline bg-panel px-3 py-2">
       <span className="text-xs text-slate-400">{items.length} selecionados</span>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {!canMerge && <span className="text-[11px] text-slate-500">{why}</span>}
         <Button variant="primary" size="sm" onClick={merge} disabled={busy || !canMerge}>
           <Merge className="h-4 w-4" />
@@ -2144,7 +2144,7 @@ function ItemsList({
         <span className="text-xs text-slate-500">
           {picked.size > 0 ? `${picked.size} selecionados` : "Selecione itens para vincular a uma compra"}
         </span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <div className="w-64">
             <Select value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="">Escolha a compra…</option>

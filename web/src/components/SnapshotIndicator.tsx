@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, Clock } from "lucide-react";
 import { getLatestSnapshot, getRecentSnapshots } from "../api";
 import { fullStamp, hasTime, stampLabel, timeAgo } from "../format";
+import { cn } from "../lib/utils";
 import { useLoad } from "../useLoad";
 
 const recent = () => getRecentSnapshots(12);
@@ -33,16 +34,17 @@ export default function SnapshotIndicator() {
       <button
         type="button"
         onClick={toggle}
-        className="flex items-center gap-2 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 transition-colors hover:bg-raised"
+        aria-label={`Snapshot: ${stamp}${capturedAt ? `, ${timeAgo(capturedAt)}` : ""}`}
+        className="flex whitespace-nowrap items-center gap-2 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 transition-colors hover:bg-raised"
       >
         <Clock className="h-3.5 w-3.5 text-brand-label" />
-        <span className="font-pixel text-[9px] uppercase text-brand-label">
+        <span className="hidden font-pixel text-[9px] uppercase text-brand-label sm:inline">
           Snapshot
         </span>
-        <span className="text-sm font-semibold tabular-nums text-slate-200">
+        <span className={cn("text-sm font-semibold tabular-nums text-slate-200", capturedAt && "hidden sm:inline")}>
           {stamp}
         </span>
-        {capturedAt && <span className="text-[10px] text-slate-500">{timeAgo(capturedAt)}</span>}
+        {capturedAt && <span className="text-xs text-slate-400 sm:text-[10px] sm:text-slate-500">{timeAgo(capturedAt)}</span>}
         <ChevronDown
           className={`h-3 w-3 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}
         />
