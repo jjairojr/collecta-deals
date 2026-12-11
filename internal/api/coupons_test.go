@@ -419,15 +419,33 @@ func TestUserOrdersList(t *testing.T) {
 	if strings.TrimSpace(rec.Body.String()) != "[]" {
 		t.Fatalf("unknown user = %s", rec.Body.String())
 	}
-	rec = f.do(t, http.MethodGet, "/api/orders?collectaUserId=u2&email=Bruno%40Example.com", nil, storefrontHeaders())
-	if rec.Code != http.StatusOK {
-		t.Fatalf("guest by email: %d %s", rec.Code, rec.Body.String())
+	// Só o id da conta escolhe os pedidos; outros parâmetros não mudam a lista.
+	for _, c := range []struct{ query, want string }{
+		{"collectaUserId=u1&email=bruno%40example.com", mine.ID},
+		{"collectaUserId=u2&email=Bruno%40Example.com", ""},
+		{"collectaUserId=u2&email=ana%40example.com", ""},
+	} {
+		rec = f.do(t, http.MethodGet, "/api/orders?"+c.query, nil, storefrontHeaders())
+		list = nil
+		if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %v %s", c.query, rec.Code, err, rec.Body.String())
+		}
+		got := make([]string, 0, 1)
+		for _, o := range list {
+			got = append(got, o.ID)
+		}
+		if strings.Join(got, ",") != c.want {
+			t.Errorf("%s: pedidos %v, esperado %q", c.query, got, c.want)
+		}
 	}
-	list = nil
-	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
-		t.Fatal(err)
+	for _, query := range []string{"email=bruno%40example.com", "collectaUserId=&email=bruno%40example.com", "collectaUserId=%20"} {
+		if rec := f.do(t, http.MethodGet, "/api/orders?"+query, nil, storefrontHeaders()); rec.Code != http.StatusUnauthorized {
+			t.Errorf("sem id (%s): %d, esperado a senha do painel", query, rec.Code)
+		}
 	}
-	if len(list) != 1 || list[0].FirstName != "Bruno" {
-		t.Fatalf("guest order by email = %+v", list)
+	rec = f.do(t, http.MethodGet, "/api/orders", nil, map[string]string{"X-Admin-Token": "admin"})
+	var all []orders.Order
+	if err := json.Unmarshal(rec.Body.Bytes(), &all); err != nil || rec.Code != http.StatusOK || len(all) != 2 {
+		t.Errorf("painel: %d %v, %d pedidos", rec.Code, err, len(all))
 	}
 }
