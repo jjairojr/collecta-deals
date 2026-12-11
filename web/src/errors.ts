@@ -25,6 +25,14 @@ export function networkError(write: boolean): ApiError {
   return new ApiError(0, `Sem resposta do servidor. Confira a internet. ${next(write)}`);
 }
 
+// O motivo sem o conselho de conferir antes, para quando repetir é seguro.
+export function reasonOf(err: unknown): string {
+  if (err instanceof ApiError && err.status === 0) {
+    return "A conexão caiu.";
+  }
+  return err instanceof Error ? err.message.replace(checkFirst, "").trim() : "";
+}
+
 // O servidor devolve a página do painel quando o endereço pedido não existe nele.
 export function unreadableError(status: number, html: boolean, write: boolean): ApiError {
   if (html) {
