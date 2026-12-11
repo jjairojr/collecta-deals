@@ -70,7 +70,7 @@ test("carrinho: sem cotação, a retirada fica na linha do frete, com a frase da
   assert.match(le("components/cart/CartView.tsx"), frase);
   assert.match(le("components/product/FreeShippingNote.tsx"), frase);
   // A frase não depende de CEP porque o servidor oferece a retirada em toda cotação.
-  assert.match(le("../internal/api/orders.go"), /services = append\(services, shipping\.Pickup\(\), shipping\.Join\(\)\)/);
+  assert.match(le("../internal/api/orders.go"), /append\(services, shipping\.Pickup\(\), shipping\.Join\(\)\)/);
 });
 
 test("nada de prazo, documento ou outra pessoa na retirada sem a resposta da loja", () => {
