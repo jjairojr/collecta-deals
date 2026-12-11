@@ -202,18 +202,18 @@ export default function OrderStatusView({
     const closed = order.status === "expired" || order.status === "cancelled";
     return (
       <Shell title="Estamos confirmando o seu pagamento" eyebrow={pixelText(`PEDIDO ${number} · CONFIRMANDO`)}>
-        <p className="text-sm text-[#c9c9d1]">
+        <p className="rounded-[10px] bg-brand-soft px-4 py-3 text-[15px] font-semibold leading-snug text-outline">
           {order.cardReview
             ? "O Mercado Pago está analisando o pagamento."
             : "O cartão foi enviado, mas ainda não recebemos a resposta do Mercado Pago."}{" "}
           {closed ? (
             <>
               O prazo deste pedido acabou.{" "}
-              <strong className="text-white">Não pague de novo nem faça outro pedido:</strong> fale com a gente.
+              <strong>Não pague de novo nem faça outro pedido:</strong> fale com a gente.
             </>
           ) : (
             <>
-              <strong className="text-white">Não pague de novo:</strong> esta página atualiza sozinha.
+              <strong>Não pague de novo:</strong> esta página atualiza sozinha.
             </>
           )}
         </p>

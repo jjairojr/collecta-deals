@@ -58,6 +58,9 @@ type storefrontResponse struct {
 	// FreeShippingMinBRL is the products total from which PAC is free; 0 when
 	// there is no free shipping. The site shows the rule only when it is on here.
 	FreeShippingMinBRL float64 `json:"freeShippingMinBRL,omitempty"`
+	// CardInSite says the card is paid on the site itself, so the checkout does
+	// not announce a Mercado Pago page that will not open.
+	CardInSite bool `json:"cardInSite,omitempty"`
 }
 
 type storefrontKit struct {
@@ -101,6 +104,7 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 	if s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
 		resp.FreeShippingMinBRL = s.Checkout.FreeShippingMin
 	}
+	_, resp.CardInSite = s.cardGateway()
 	var sold []storefrontItem
 	fx := s.storefrontFX()
 	resp.FXRate = fx
