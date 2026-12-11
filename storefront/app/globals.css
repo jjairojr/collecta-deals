@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @import "../../shared/arcade.css";
 
+/* De 931px para cima o menu mostra todas as entradas; até aí, o resto fica no MAIS (TabBar). */
+@theme {
+  --breakpoint-menu: 58.15rem;
+}
+
 /* The arcade tokens, helpers and keyframes live in shared/arcade.css (shared
    with the internal dashboard). Only this app's base reset lives here. The
    raw --font-* families are injected on <html> by next/font (see layout.tsx). */
