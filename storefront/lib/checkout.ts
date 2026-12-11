@@ -129,8 +129,7 @@ export function maskCEP(s: string): string {
   return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
 }
 
-export function maskPhone(s: string): string {
-  const d = digits(s).slice(0, 11);
+function nationalPhone(d: string): string {
   if (d.length <= 2) {
     return d;
   }
@@ -141,6 +140,46 @@ export function maskPhone(s: string): string {
     return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
   }
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
+/** `next` é `prev` com um número a mais: a pessoa digitou, não colou. */
+function oneMoreDigit(prev: string, next: string): boolean {
+  if (next.length !== prev.length + 1) {
+    return false;
+  }
+  let i = 0;
+  while (i < prev.length && prev[i] === next[i]) {
+    i++;
+  }
+  return next.slice(i + 1) === prev.slice(i);
+}
+
+/**
+ * O celular com DDD, sem o 55 do país. `prev` é o que estava no campo.
+ *
+ * O 55 também é DDD (Santa Maria, RS). Colado ou vindo da conta, 12 ou 13 números
+ * começando por 55 são país + DDD + número. Digitado, um a um, "(55) 99345-6789" com um
+ * número a mais parece o fixo de outro DDD: aí o campo mostra o número a mais e espera,
+ * sem trocar o que a pessoa escreveu. Com "+" não há dúvida, e o +55 fica à vista até
+ * o número terminar.
+ */
+export function maskPhone(s: string, prev = ""): string {
+  const all = digits(s);
+  const plus = s.trim().startsWith("+") && "55".startsWith(all.slice(0, 2));
+  if (!plus && !all.startsWith("55")) {
+    return nationalPhone(all.slice(0, 11));
+  }
+  const d = all.slice(0, 13);
+  const rest = d.slice(2);
+  const landline = /^..[2-5]/.test(rest);
+  const typed = oneMoreDigit(digits(prev), d);
+  if (d.length === 13 || (d.length === 12 && (!typed || (landline && (plus || d[2] !== "9"))))) {
+    return nationalPhone(rest);
+  }
+  if (plus) {
+    return `+${d.slice(0, 2)}${rest ? ` ${nationalPhone(rest)}` : ""}`;
+  }
+  return nationalPhone(d);
 }
 
 export function validCPF(s: string): boolean {
@@ -172,8 +211,12 @@ export function validateBuyer(b: Buyer): Partial<Record<keyof Buyer, string>> {
     errors.email = "E-mail incompleto";
   }
   const phone = digits(b.phone);
-  if (phone.length < 10 || phone.length > 11) {
+  if (phone.length < 10) {
     errors.phone = "Celular com DDD";
+  } else if (phone.length > 11 || (phone.length === 11 && phone[2] !== "9")) {
+    // Com 11 números é celular, e o primeiro depois do DDD é 9. Pega o número que já
+    // ficou cortado no preenchimento automático do navegador: "(55) 62999-9988".
+    errors.phone = "Confira o celular";
   }
   if (!validCPF(b.cpf)) {
     errors.cpf = "CPF não confere";
