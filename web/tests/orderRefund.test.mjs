@@ -87,3 +87,21 @@ test("devolver ao estoque avisa do dinheiro até o Mercado Pago avisar que ele v
     "Pagamento contestado no cartão. Confira no Mercado Pago, pagamento 77.",
   );
 });
+
+test("com parte já devolvida, nenhuma pergunta manda devolver de novo", () => {
+  const text = "Parte do dinheiro já foi devolvida no Mercado Pago, pagamento 77. Confira o valor antes de devolver mais.";
+  const part = { paymentID: 77, status: "approved", statusDetail: "partially_refunded" };
+  for (const mp of [{ statusDetail: "partially_refunded" }, { attempts: [part] }]) {
+    assert.equal(stockOnly(order("delivered", mp)), text);
+    assert.equal(moneyWarning(order("delivered", mp), "refunded"), text);
+    assert.equal(moneyWarning(order("oversold", mp), "cancelled"), text);
+    // Contestado ou devolvido inteiro continua mandando.
+    assert.match(stockOnly(order("delivered", { ...mp, status: "charged_back" })), /^Pagamento contestado no cartão/);
+    assert.equal(stockOnly(order("refunded", { ...mp, status: "refunded" })), null);
+  }
+  assert.equal(
+    stockOnly(order("paid", { paymentID: undefined, statusDetail: "partially_refunded" })),
+    "Parte do dinheiro já foi devolvida no Mercado Pago. Confira o valor antes de devolver mais.",
+  );
+  assert.equal(stockOnly(order("delivered", { attempts: [{ ...part, paymentID: 78 }] })), warning);
+});

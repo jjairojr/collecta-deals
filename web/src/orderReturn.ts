@@ -1,6 +1,7 @@
 import type { Order, OrderLine, OrderReturn, OrderStatus, ReturnChoice } from "./api";
 import { dayOf } from "./format";
 import { isPickup } from "./orderAddress";
+import { partlyBack } from "./orderRefund";
 
 // Devolver ao estoque só uma parte do pedido. As contas são em unidades soltas, como no
 // estoque: um kit de 4 são 4. Quem decide o que pode voltar é o servidor.
@@ -313,12 +314,17 @@ export function wholeQuestion(order: Pick<Order, "number"> & Lines): string {
 
 export const wholeAdvice = `Só se já chegou e dá para vender de novo. ${resale}`;
 
-// partialMoney lembra que o painel não vê devolução de parte do dinheiro.
-export function partialMoney(order: Pick<Order, "status"> & Lines): string | null {
+// partialMoney lembra de conferir o dinheiro, quando o Mercado Pago não avisou de devolução de
+// parte. Com o aviso, quem fala do dinheiro é moneyStatus.
+export function partialMoney(order: Pick<Order, "status" | "mp"> & Lines): string | null {
   const removed = removedUnits(order);
-  return removed > 0 && isLive(order)
-    ? `${plural(removed, "unidade voltou", "unidades voltaram")} ao estoque. O painel não vê devolução de parte do dinheiro: confira este pagamento no Mercado Pago.`
-    : null;
+  if (removed === 0 || !isLive(order)) {
+    return null;
+  }
+  const back = `${plural(removed, "unidade voltou", "unidades voltaram")} ao estoque.`;
+  return partlyBack(order)
+    ? back
+    : `${back} O painel não viu devolução de parte do dinheiro: confira este pagamento no Mercado Pago.`;
 }
 
 // closingText é o que a pergunta de Reembolsado ou Cancelado diz do estoque, quando ele volta.

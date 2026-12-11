@@ -18,7 +18,7 @@ function ownAttempts(mp: Order["mp"]) {
 
 // O pagamento devolvido em parte continua "approved" no Mercado Pago: só o detalhe muda, e
 // depois de pago ele fica só nas tentativas.
-function partlyBack({ mp }: Pick<Order, "mp">): boolean {
+export function partlyBack({ mp }: Pick<Order, "mp">): boolean {
   return [mp.statusDetail, ...ownAttempts(mp).map((a) => a.statusDetail)].includes("partially_refunded");
 }
 
@@ -40,6 +40,9 @@ export function stockOnly(order: Pick<Order, "mp">): string | null {
     case "charged_back":
       return contested(order);
     default:
+      if (partlyBack(order)) {
+        return `Parte do dinheiro já foi devolvida no Mercado Pago${payment(order)}. Confira o valor antes de devolver mais.`;
+      }
       return `Isto não devolve o dinheiro. Devolva no Mercado Pago${payment(order)}.`;
   }
 }

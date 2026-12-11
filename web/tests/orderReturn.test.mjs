@@ -194,7 +194,21 @@ test("a pergunta do Reembolsado aponta o caminho de tirar um item só", () => {
   // "Sem estoque" não tem o botão de tirar item.
   assert.equal(r.closingText(order("oversold")), "Todos os itens já baixados voltam para o estoque, e não só um.");
   assert.equal(r.partialMoney(took("refunded", true)), null);
-  assert.match(r.partialMoney(took("delivered", true)), /^1 unidade voltou ao estoque\. O painel não vê/);
+  const unseen = "1 unidade voltou ao estoque. O painel não viu devolução de parte do dinheiro: confira este pagamento no Mercado Pago.";
+  assert.equal(r.partialMoney(took("delivered", true)), unseen);
+});
+
+test("com o aviso de devolução de parte, a linha das unidades não fala do dinheiro", () => {
+  const part = { paymentID: 77, status: "approved", statusDetail: "partially_refunded" };
+  const unseen = /O painel não viu devolução de parte/;
+  const line = (mp) => r.partialMoney({ ...took("delivered", true), mp: { paymentID: 77, status: "approved", ...mp } });
+  for (const status of ["approved", "charged_back"]) {
+    assert.equal(line({ status, statusDetail: "partially_refunded" }), "1 unidade voltou ao estoque.");
+    assert.equal(line({ status, attempts: [part] }), "1 unidade voltou ao estoque.");
+    assert.match(line({ status }), unseen);
+  }
+  // O aviso de outro pagamento não é o deste.
+  assert.match(line({ attempts: [{ ...part, paymentID: 78 }] }), unseen);
 });
 
 test("a devolução que parou no meio chega inteira à tela, sem detalhe de programa", () => {
