@@ -17,6 +17,14 @@ const photoHosts = (() => {
   return [...hosts];
 })();
 
+// nosniff: o navegador respeita o tipo do arquivo e não adivinha outro.
+// frame-ancestors: nenhum outro site abre a loja dentro dele, para enganar o clique
+// do cliente. Não limita o que a loja carrega: pagamento, mapa, Google e Meta seguem.
+const SECURITY_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -26,6 +34,9 @@ const nextConfig = {
     deviceSizes: [640, 828, 1080],
     imageSizes: [256, 384],
     remotePatterns: photoHosts.map((hostname) => ({ protocol: "https", hostname, pathname: "/api/item-photos/**" })),
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
   async redirects() {
     return [{ source: "/jogo/:jogo", destination: "/singles/:jogo", permanent: true }];
