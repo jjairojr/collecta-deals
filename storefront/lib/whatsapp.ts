@@ -8,7 +8,7 @@ export interface OrderCoupon {
   valueCents: number;
 }
 
-export function buildOrder(lines: CartLine[], total: number, coupons: OrderCoupon[] = []): string {
+export function buildOrder(lines: CartLine[], total: number, coupons: OrderCoupon[] = [], pickup = false): string {
   const out: string[] = ["Olá! Quero fechar este pedido na Collecta:", ""];
   for (const l of lines) {
     out.push(`• ${l.name} (${l.meta}) — ${l.qty}x ${brl(l.price)}`);
@@ -22,7 +22,7 @@ export function buildOrder(lines: CartLine[], total: number, coupons: OrderCoupo
   } else {
     out.push(`Total: ${brl(total)}`);
   }
-  out.push("Frete: a combinar");
+  out.push(pickup ? "Entrega: retirar na loja, em Goiânia" : "Frete: a combinar");
   return out.join("\n");
 }
 
@@ -42,4 +42,12 @@ export function openOrderWhatsApp(orderNumber: number): void {
 
 export function whatsappURL(text: string): string {
   return `https://wa.me/${storeWhatsAppDigits()}?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * Avisa a loja que o cliente vai buscar o pedido. É chamado por um botão, nunca por um
+ * link: o GA4 registra o endereço de todo link externo tocado, e o número iria junto.
+ */
+export function openPickupWhatsApp(orderNumber: number): void {
+  window.open(whatsappURL(`Oi! Paguei o pedido #${orderNumber} e quero retirar na loja.`), "_blank", "noopener,noreferrer");
 }

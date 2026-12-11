@@ -282,6 +282,7 @@ export default function CartView({
             <Link href="/frete" className="text-brand-soft underline underline-offset-4">
               Frete e prazos
             </Link>
+            . Em Goiânia, retire na loja sem frete.
           </p>
 
           <div className="my-5 border-t-[3px] border-brand" />

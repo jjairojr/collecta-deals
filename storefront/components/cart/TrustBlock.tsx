@@ -14,7 +14,7 @@ import { TRUST_FACTS, TRUST_VIDEOS } from "@/lib/trust";
  * Instagram, sem player embutido. Fica abaixo do botão de pagar no celular,
  * para não empurrar o botão.
  */
-export default function TrustBlock({ origin, className = "" }: { origin: "carrinho" | "checkout"; className?: string }) {
+export default function TrustBlock({ origin, className = "" }: { origin: "carrinho" | "checkout" | "pagamento"; className?: string }) {
   const ref = useRef<HTMLElement>(null);
   const seen = useRef(false);
 
@@ -46,6 +46,8 @@ export default function TrustBlock({ origin, className = "" }: { origin: "carrin
     return () => io.disconnect();
   }, [origin]);
 
+  // Com o formulário do cartão aberto, sair desta aba perde o que já foi digitado.
+  const newTab = origin === "pagamento" ? { target: "_blank", rel: "noopener noreferrer" } : {};
   const click = (target: string) => () => trackTrustClick(origin, target);
 
   return (
@@ -102,7 +104,7 @@ export default function TrustBlock({ origin, className = "" }: { origin: "carrin
       <ul className="mt-4 space-y-2.5 text-[14px] leading-snug text-[#c9c9d1]">
         <Fact icon={<Store size={18} aria-hidden />}>
           {TRUST_FACTS.store}{" "}
-          <Link href="/loja" onClick={click("loja")} className="text-brand-soft underline underline-offset-2">
+          <Link href="/loja" {...newTab} onClick={click("loja")} className="text-brand-soft underline underline-offset-2">
             Ver endereço e mapa
           </Link>
         </Fact>
@@ -113,6 +115,7 @@ export default function TrustBlock({ origin, className = "" }: { origin: "carrin
           {TRUST_FACTS.returns}{" "}
           <Link
             href="/politica-de-devolucao"
+            {...newTab}
             onClick={click("devolucao")}
             className="text-brand-soft underline underline-offset-2"
           >
