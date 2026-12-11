@@ -6,6 +6,7 @@ MARGIN=next((float(a.split('=')[1]) for a in sys.argv if a.startswith('--min-mar
 HI=next((float(a.split('=')[1]) for a in sys.argv if a.startswith('--hi=')),None)
 ONLY=next((a.split('=')[1] for a in sys.argv if a.startswith('--lang=')),None)
 FLOOR_ALL='--floor-all' in sys.argv
+BELOW_COST='--abaixo-custo' in sys.argv
 TODAY=datetime.date.today().isoformat()
 short={'pokemon':'pkm','riftbound':'rft','onepiece':'op'}[g]
 rows=json.load(open(f'{S}/floors-{g}.json'))
@@ -94,7 +95,9 @@ for r in rows:
         if abs(target-price)<0.005: rec['acao']='igual'
         else:
             rec['preco_novo']=target; rec['acao']='subir' if target>price else 'abaixar'
-            if cost and net(target)<cost: rec['motivo']=f'liquido {net(target):.2f} < custo {cost:.2f}'
+            if cost and net(target)<cost:
+                rec['motivo']=f'liquido {net(target):.2f} < custo {cost:.2f}'
+                if target<price and not BELOW_COST: rec['acao']='abaixo_custo'
     else:
         floor=comp[0]['priceBRL']; rec['piso']=floor; rec['piso_qty']=comp[0]['qty']; rec['piso_idioma']=LANG.get(comp[0]['language'],comp[0]['language'])
         rec['rank']=1+sum(1 for c in (sorted(same+pt,key=lambda c:c['priceBRL']) if xl else same) if c['priceBRL']<price)
