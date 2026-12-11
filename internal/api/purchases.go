@@ -130,6 +130,10 @@ func (s *Server) handlePurchasesCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if err := refuseNegative(amount{in.ShippingBRL, 0, "O frete da compra não pode ser negativo."}); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	created, err := s.purchases.Add(in)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -147,6 +151,13 @@ func (s *Server) handlePurchasesUpdate(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
+	}
+	stored, err := s.purchaseByID(r.PathValue("id"))
+	if err == nil {
+		if err := refuseNegative(amount{in.ShippingBRL, stored.ShippingBRL, "O frete da compra não pode ser negativo."}); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 	}
 	updated, err := s.purchases.Update(r.PathValue("id"), in)
 	if errors.Is(err, purchases.ErrNotFound) {
@@ -217,6 +228,10 @@ func (s *Server) handlePurchaseItemCreate(w http.ResponseWriter, r *http.Request
 	}
 	var t trades.Trade
 	if err := json.NewDecoder(r.Body).Decode(&t); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if err := refuseNegativeTrade(t, trades.Trade{}); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

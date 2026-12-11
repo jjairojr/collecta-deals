@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  authorizedEvent,
   listOrders,
   returnOrderStock,
   updateOrder,
@@ -24,14 +25,18 @@ import {
 import { isUnauthorized, reasonOf } from "../errors";
 import { cn } from "../lib/utils";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
+import { extraPayments, extraPaymentsOf, withSettled, type ExtraPayment } from "../extraPayment";
+import { mispaidOf, mispaidOrders } from "../mispaid";
 import { isNewOrder } from "../orderAlerts";
 import { addressLabel, phoneLabel, recipientOf } from "../orderAddress";
 import { HalfwayError, halfway, leftBehind, riderLabel, ridersOf, togetherTitle } from "../orderShipping";
+import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import { useOrderFollowUps } from "./ConversasPage";
+import CopyByHand from "./CopyByHand";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
-import NoStockAlert from "./NoStockAlert";
+import { ExtraPaymentAlert, MispaidAlert, NoStockAlert } from "./OrderAlert";
 import TokenCard from "./TokenCard";
 import WriteError from "./WriteError";
 import { Kpi, missingOf } from "./ui/kpi";
@@ -54,6 +59,11 @@ const filterStatuses: Record<Filter, OrderStatus[]> = {
   problems: ["oversold", "failed", "refunded"],
   closed: ["expired", "cancelled"],
 };
+
+// Pagamento a mais é problema também em pedido pago, enviado ou entregue.
+function inFilter(o: Order, f: Filter): boolean {
+  return filterStatuses[f].includes(o.status) || (f === "problems" && extraPaymentsOf(o).length > 0);
+}
 
 const filterLabels: Record<Filter, string> = {
   all: "Todos",
@@ -160,6 +170,8 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
 
   useEffect(() => {
     load();
+    window.addEventListener(authorizedEvent, load);
+    return () => window.removeEventListener(authorizedEvent, load);
   }, [load]);
 
   const replace = useCallback(
@@ -194,15 +206,14 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
 
   const filter: Filter = picked ?? (counts.byStatus.paid > 0 ? "paid" : "all");
 
-  const followUps = useOrderFollowUps(counts.byStatus.paid > 0);
+  const { followUps, followUpsError, reloadFollowUps } = useOrderFollowUps(counts.byStatus.paid > 0);
 
-  const visible = useMemo(
-    () => orders.filter((o) => filterStatuses[filter].includes(o.status)),
-    [orders, filter],
-  );
+  const visible = useMemo(() => orders.filter((o) => inFilter(o, filter)), [orders, filter]);
 
-  const countOf = (f: Filter) =>
-    filterStatuses[f].reduce((sum, s) => sum + counts.byStatus[s], 0);
+  const mispaid = useMemo(() => mispaidOrders(orders), [orders]);
+  const extra = useMemo(() => extraPayments(orders), [orders]);
+
+  const countOf = (f: Filter) => orders.filter((o) => inFilter(o, f)).length;
 
   const missing = missingOf(loaded, error !== null || unauthorized);
 
@@ -283,9 +294,31 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
         <NoStockAlert count={counts.byStatus.oversold} action="Ver quais são" onOpen={() => setPicked("problems")} />
       )}
 
+      {mispaid.length > 0 && (
+        <MispaidAlert
+          orders={mispaid}
+          action="Ver quais são"
+          onOpen={filter === "problems" ? undefined : () => setPicked("problems")}
+        />
+      )}
+
+      {extra.length > 0 && (
+        <ExtraPaymentAlert
+          payments={extra}
+          action="Ver quais são"
+          onOpen={filter === "problems" ? undefined : () => setPicked("problems")}
+        />
+      )}
+
       {error && <LoadError onRetry={load}>{`Não carregou os pedidos. ${error}`}</LoadError>}
 
-      {unauthorized ? (
+      {followUpsError && (
+        <LoadError onRetry={reloadFollowUps}>
+          {`Não carregou as etiquetas do pós-venda. Antes de postar, veja em Conversas se algum pedido está esperando. ${followUpsError}`}
+        </LoadError>
+      )}
+
+      {unauthorized && !loaded ? (
         <EmptyState hint="informe o token acima">Os pedidos pedem o token de administrador.</EmptyState>
       ) : missing ? (
         missing === "loading" && <EmptyState>Carregando pedidos…</EmptyState>
@@ -358,28 +391,32 @@ function OrderRow({
   onChanged: (o: Order) => void;
   onUnauthorized: () => void;
 }) {
-  const [tracking, setTracking] = useState(order.trackingCode ?? "");
-  const [notes, setNotes] = useState(order.notes ?? "");
+  // null: nada digitado, o campo mostra o que está gravado. Gravar um não mexe no outro.
+  const [typedTracking, setTracking] = useState<string | null>(null);
+  const [typedNotes, setNotes] = useState<string | null>(null);
+  const tracking = typedTracking ?? order.trackingCode ?? "";
+  const notes = typedNotes ?? order.notes ?? "";
   const { busy, failed, write } = useWrite();
   const [halted, setHalted] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { copied, refused, copy } = useCopy();
   const [viewing, setViewing] = useState<string | null>(null);
   const [target, setTarget] = useState<OrderStatus>(order.status);
-
-  useEffect(() => {
-    setTracking(order.trackingCode ?? "");
-    setNotes(order.notes ?? "");
-  }, [order.trackingCode, order.notes]);
 
   useEffect(() => {
     setTarget(order.status);
   }, [order.status]);
 
-  const run = (call: () => Promise<Order>) =>
+  const run = (call: () => Promise<Order>, sent: OrderPatch = {}) =>
     write(async () => {
       setHalted(null);
       try {
         onChanged(await call());
+        if (sent.trackingCode !== undefined) {
+          setTracking(null);
+        }
+        if (sent.notes !== undefined) {
+          setNotes(null);
+        }
       } catch (err: unknown) {
         if (isUnauthorized(err)) {
           onUnauthorized();
@@ -391,7 +428,7 @@ function OrderRow({
       }
     });
 
-  const patch = (body: OrderPatch) => run(() => updateOrder(order.id, body));
+  const patch = (body: OrderPatch) => run(() => updateOrder(order.id, body), body);
 
   const riders = ridersOf(order, orders);
   const stranded = leftBehind(order, orders);
@@ -440,7 +477,7 @@ function OrderRow({
         done.push(next.number);
         left.shift();
       }
-    });
+    }, sent);
 
   const returnStock = () => {
     if (
@@ -450,12 +487,6 @@ function OrderRow({
     ) {
       run(() => returnOrderStock(order.id));
     }
-  };
-
-  const copyAddress = async () => {
-    await navigator.clipboard.writeText(addressLabel(order));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
   };
 
   const changeStatus = () => {
@@ -503,6 +534,10 @@ function OrderRow({
       )}
     </>
   );
+  const mispaid = mispaidOf(order);
+  const extra = extraPaymentsOf(order);
+  const [settling, setSettling] = useState<ExtraPayment | null>(null);
+  const keepAlert = useCallback(() => setSettling(null), []);
 
   return (
     <>
@@ -536,6 +571,16 @@ function OrderRow({
               Pré-venda · {shipsFromLabel(preorder)}
             </Badge>
           )}
+          {mispaid && (
+            <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
+              {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
+            </div>
+          )}
+          {extra.map((p) => (
+            <div key={p.paymentID} className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
+              {p.amount === null ? "Pagamento a mais" : `Entrou mais ${brl2(p.amount)}`}
+            </div>
+          ))}
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
           {boxNotes && <div className="hidden sm:block">{boxNotes}</div>}
         </TableCell>
@@ -649,7 +694,7 @@ function OrderRow({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <SectionTitle>Endereço</SectionTitle>
-                    <Button variant="outline" size="sm" onClick={copyAddress}>
+                    <Button variant="outline" size="sm" onClick={() => copy(addressLabel(order))}>
                       <Copy className="h-3 w-3" /> {copied ? "Copiado" : "Copiar endereço"}
                     </Button>
                   </div>
@@ -658,7 +703,11 @@ function OrderRow({
                       Outra pessoa recebe. Quem comprou está em Contato.
                     </p>
                   )}
-                  <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
+                  {refused ? (
+                    <CopyByHand text={refused} className="ml-auto max-w-[320px]" />
+                  ) : (
+                    <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <SectionTitle>Contato</SectionTitle>
@@ -701,6 +750,22 @@ function OrderRow({
                       .filter(Boolean)
                       .join(" · ") || "—"}
                   </div>
+                  {extra.map((p) => (
+                    <div key={p.paymentID} className="space-y-2 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 p-3">
+                      <div className="text-sm font-semibold text-fg">
+                        Pagamento a mais: {p.amount === null ? "valor não registrado" : brl2(p.amount)}, nº {p.paymentID}
+                      </div>
+                      <p className="text-[11px] text-rose-200">
+                        Devolva o {p.paymentID} no Mercado Pago.
+                        {order.mp.paymentID && fulfilled.includes(order.status)
+                          ? ` Não devolva o ${order.mp.paymentID}: ele é o do pedido, e devolver muda o pedido para “Reembolsado”.`
+                          : ""}
+                      </p>
+                      <Button variant="outline" size="sm" disabled={busy} onClick={() => setSettling(p)}>
+                        Já resolvi
+                      </Button>
+                    </div>
+                  ))}
                 </div>
               </section>
             </div>
@@ -829,6 +894,20 @@ function OrderRow({
                     {riderLabel(r)}: {r.lines.map((l) => `${l.qty}× ${l.name}`).join(", ")}
                   </p>
                 ))}
+              </ConfirmDialog>
+            )}
+            {settling && (
+              <ConfirmDialog
+                title={`O pagamento ${settling.paymentID} está resolvido?`}
+                confirm="Está resolvido"
+                cancel="Ainda não"
+                onCancel={keepAlert}
+                onConfirm={() => {
+                  setSettling(null);
+                  patch({ notes: withSettled(notes, settling.paymentID) });
+                }}
+              >
+                <p>O aviso sai e fica escrito nas notas do pedido. Isto não devolve dinheiro nem muda o pedido.</p>
               </ConfirmDialog>
             )}
             {viewing && <ArtViewer src={viewing} onClose={() => setViewing(null)} />}

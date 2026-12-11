@@ -651,6 +651,7 @@ function PackageItemRow({ s, onSaved }: { s: SaleRow; onSaved: () => void }) {
 
 function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void; onSaved: () => void }) {
   const savedTotal = s.sellPrice ?? s.valueBRL;
+  const unit = s.sellCurrency === "USD" ? "US$" : "R$";
   const [price, setPrice] = useState(moneyText(savedTotal));
   const [date, setDate] = useState(s.sellDate ?? "");
   const [buyer, setBuyer] = useState(s.buyer ?? "");
@@ -706,8 +707,8 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
           </div>
         </div>
         <label className="w-[7.5rem]">
-          <FieldLabel>Venda total</FieldLabel>
-          <MoneyInput value={price} onChange={setPrice} />
+          <FieldLabel>Venda total{unit === "US$" && " US$"}</FieldLabel>
+          <MoneyInput value={price} onChange={setPrice} unit={unit} />
         </label>
         <label className="w-[9.5rem]">
           <FieldLabel>Data</FieldLabel>

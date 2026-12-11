@@ -32,8 +32,10 @@ import {
   type ConversationState,
   type ConversationTransport,
 } from "../api";
+import { isSwitchedOff } from "../errors";
 import { brl2, fullStamp, hasTime, spClock, timeAgo, timeLeft } from "../format";
 import { cn } from "../lib/utils";
+import { useLoad } from "../useLoad";
 import { useWrite } from "../useWrite";
 import AceitesCard from "./AceitesCard";
 import EmptyState from "./EmptyState";
@@ -812,19 +814,22 @@ function DraftActions({
   );
 }
 
-export function useOrderFollowUps(enabled: boolean): Record<string, string> {
-  const [labels, setLabels] = useState<Record<string, string>>({});
+// Etiquetas do pós-venda na lista de pedidos, com o aviso quando elas não carregam.
+export function useOrderFollowUps(enabled: boolean) {
+  const { data, error, load } = useLoad(enabled ? readFollowUps : null);
+  return { followUps: data ?? {}, followUpsError: error, reloadFollowUps: load };
+}
 
-  useEffect(() => {
-    if (!enabled) {
-      return;
+async function readFollowUps(): Promise<Record<string, string>> {
+  try {
+    return followUpLabels((await listConversations()).conversations ?? [], Date.now());
+  } catch (err: unknown) {
+    // Servidor sem o pós-venda ligado não tem etiqueta nenhuma: não é falha.
+    if (isSwitchedOff(err)) {
+      return {};
     }
-    listConversations()
-      .then((r) => setLabels(followUpLabels(r.conversations ?? [], Date.now())))
-      .catch(() => setLabels({}));
-  }, [enabled]);
-
-  return labels;
+    throw err;
+  }
 }
 
 const holdStates: ConversationState[] = ["queued", "waiting", "active", "human"];
