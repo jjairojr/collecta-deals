@@ -17,7 +17,7 @@ import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { useStockCheck } from "@/lib/cart-stock";
-import { cartFreeShipping, freeShippingRange, PAC_MAX_LABEL, type PacQuote } from "@/lib/free-shipping";
+import { cartFreeShipping, FREE_OPTION, freeShippingRange, PAC_MAX_LABEL } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
 import { cartNote, preorderLine } from "@/lib/preorder";
@@ -267,7 +267,7 @@ export default function CartView({
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
 
           {/* Sem CEP no carrinho: o frete é cotado só na etapa 1 do checkout, que começa pelo CEP. */}
-          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} quote={null} />
+          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />
@@ -362,34 +362,21 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-// The checkout makes PAC free when the products reach the minimum at the Pix price,
-// whatever the payment (internal/api/orders.go, applyFreeShipping), so the cart
-// counts the Pix total too. Above the PAC limit the Correios do not offer it: the
-// cart says so instead of showing the free shipping as reached. Some CEPs get no PAC
-// at any value (Goiânia, where the store is): once the quote says so, so does the cart.
-// Near the limit the quote also has the last word: if it brought PAC for these items,
-// the cart does not say PAC is unavailable (cartFreeShipping).
-function FreeShippingProgress({
-  minBRL,
-  pixCents,
-  quote,
-}: {
-  minBRL: number;
-  pixCents: number;
-  quote: PacQuote | null;
-}) {
-  const state = cartFreeShipping(minBRL, pixCents, quote);
+// The checkout makes PAC free (or the cheapest option, when the CEP gets no PAC) once the
+// products reach the minimum at the Pix price, whatever the payment
+// (internal/api/orders.go, applyFreeShipping), so the cart counts the Pix total too.
+// Above the limit nothing is free, and the cart says so.
+function FreeShippingProgress({ minBRL, pixCents }: { minBRL: number; pixCents: number }) {
+  const state = cartFreeShipping(minBRL, pixCents);
   if (state === "off") {
     return null;
   }
   if (state === "above") {
     return (
       <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
-        <p className="text-[13px] text-white">
-          Acima de {PAC_MAX_LABEL} em produtos, o PAC não está disponível. Veja as opções pelo CEP.
-        </p>
+        <p className="text-[13px] text-white">Acima de {PAC_MAX_LABEL} em produtos, não há opção de frete grátis.</p>
         <p className="mt-2 text-[11px] text-muted">
-          O frete grátis no PAC vale para compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix.
+          O frete grátis vale para compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix.
         </p>
       </div>
     );
@@ -400,9 +387,7 @@ function FreeShippingProgress({
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
       <p className="text-[13px] text-white">
-        {state !== "missing"
-          ? "Frete grátis no PAC liberado: no checkout, a opção PAC sai de graça."
-          : `Faltam ${missing} para o frete grátis no PAC.`}
+        {state === "free" ? `Frete grátis liberado: ${FREE_OPTION}.` : `Faltam ${missing} para o frete grátis.`}
       </p>
       <div
         className="mt-2 h-2 overflow-hidden rounded-full bg-outline"
@@ -410,16 +395,14 @@ function FreeShippingProgress({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        aria-label="Progresso para o frete grátis no PAC"
+        aria-label="Progresso para o frete grátis"
       >
         <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
       </div>
-      {state !== "quoted" && (
-        <p className="mt-2 text-[11px] text-muted">
-          Para todo o Brasil, em compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix. As outras opções de
-          envio continuam pagas.
-        </p>
-      )}
+      <p className="mt-2 text-[11px] text-muted">
+        Para todo o Brasil, em compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix
+        {state === "free" ? "" : `: ${FREE_OPTION}`}. As outras opções de envio continuam pagas.
+      </p>
     </div>
   );
 }
