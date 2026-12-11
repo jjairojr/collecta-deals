@@ -236,7 +236,7 @@ function matchesOrder(order: PurchaseView, q: string): boolean {
   return order.items.some((it) => matchesItem(it, q));
 }
 
-export default function PurchasesPage() {
+export default function PurchasesPage({ onPublish }: { onPublish: (game?: string) => void }) {
   const [orders, setOrders] = useState<PurchaseView[]>([]);
   const [loose, setLoose] = useState<PurchaseItem[]>([]);
   const [games, setGames] = useState<GameInfo[]>([]);
@@ -571,6 +571,7 @@ export default function PurchasesPage() {
           games={gameOptions}
           onCancel={() => setAddingLoose(false)}
           onSaved={() => saved("new")}
+          onPublish={onPublish}
           reread={() => saved("new", true)}
         />
       )}
@@ -602,6 +603,7 @@ export default function PurchasesPage() {
                 onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
                 onChanged={saved}
                 onSold={setSold}
+                onPublish={onPublish}
               />
             ))}
           </div>
@@ -802,6 +804,7 @@ function OrderCard({
   onToggle,
   onChanged,
   onSold,
+  onPublish,
 }: {
   order: PurchaseView;
   // Every order, so an item can be moved from this one into another.
@@ -811,6 +814,7 @@ function OrderCard({
   onToggle: () => void;
   onChanged: (at: string, unsure?: boolean) => Promise<void>;
   onSold: (sold: Sold) => void;
+  onPublish: (game?: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -1049,6 +1053,7 @@ function OrderCard({
               games={games}
               onCancel={() => setAdding(false)}
               onSaved={() => onChanged(`add:${order.id}`)}
+              onPublish={onPublish}
               reread={() => onChanged(`add:${order.id}`, true)}
             />
           ) : (
@@ -1876,6 +1881,7 @@ function AddItemForm({
   games,
   onCancel,
   onSaved,
+  onPublish,
   reread,
 }: {
   defaultTarget: string;
@@ -1884,6 +1890,8 @@ function AddItemForm({
   games: { id: string; name: string }[];
   onCancel: () => void;
   onSaved: () => Promise<void> | void;
+  // Abre Anúncios no jogo do item. Sem jogo: acessório, que aparece em todos.
+  onPublish: (game?: string) => void;
   reread: () => Promise<void>;
 }) {
   // The item lands in the order it was opened from, but a lot bought in one go
@@ -1905,6 +1913,7 @@ function AddItemForm({
   const [shipping, setShipping] = useState("");
   const [refValue, setRefValue] = useState("");
   const { busy: saving, failed, write, release } = useFormWrite(reread);
+  const [entered, setEntered] = useState<{ name: string; game?: string } | null>(null);
 
   // Accessories have no catalog to search and belong to no game, so picking them
   // both locks the game picker and drops the search box.
@@ -1948,6 +1957,7 @@ function AddItemForm({
   };
 
   const submit = async () => {
+    setEntered(null);
     await write(async (code) => {
       const manual = kind !== "single";
       const ref = optionalMoneyOf(manual ? "Valor atual" : "Referência de mercado", refValue);
@@ -1975,6 +1985,7 @@ function AddItemForm({
         );
       }
       reset();
+      setEntered({ name: name || number, game: kind === "accessory" ? undefined : game });
       await onSaved();
     });
   };
@@ -2119,6 +2130,18 @@ function AddItemForm({
       </div>
 
       <WriteError onRelease={release}>{failed}</WriteError>
+      {entered && (
+        <DoneNotice
+          detail={entered.name}
+          action={
+            <Button variant="outline" size="sm" onClick={() => onPublish(entered.game)} whileStale>
+              Abrir em Anúncios
+            </Button>
+          }
+        >
+          Entrou no estoque. Falta preço e publicar.
+        </DoneNotice>
+      )}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={saving} whileStale>
           Fechar
