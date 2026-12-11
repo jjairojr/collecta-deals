@@ -1004,7 +1004,10 @@ function OrderRow({
                   )}
                   {partial && <p className={cn("text-[11px] font-medium text-amber-300", PHONE_WIDTH)}>{partial}</p>}
                   {extra.map((p) => (
-                    <div key={p.paymentID} className="space-y-2 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 p-3">
+                    <div
+                      key={p.paymentID}
+                      className={cn("space-y-2 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 p-3", PHONE_WIDTH)}
+                    >
                       <div className="text-sm font-semibold text-fg">
                         Pagamento a mais: {p.amount === null ? "valor não registrado" : brl2(p.amount)}, nº {p.paymentID}
                       </div>

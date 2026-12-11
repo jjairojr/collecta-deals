@@ -563,7 +563,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
       <StaleNotice at="new" />
       {sold && (
         <DoneNotice
-          className="sticky top-20 z-20 bg-panel"
+          className="fixed inset-x-4 bottom-4 z-[45] bg-panel sm:left-auto sm:max-w-md"
           action={
             <Button variant="ghost" size="sm" onClick={showSold} whileStale>
               Ver em Vendidos
