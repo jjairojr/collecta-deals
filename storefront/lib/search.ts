@@ -143,11 +143,22 @@ const LANGUAGES: { match: RegExp; words: string }[] = [
   { match: /\bpt\b|\bport\b|\bportug/, words: "portugues portuguesa port pt br" },
 ];
 
+// Coleções sem página própria que o cliente busca pelo nome em inglês (lojas de fora,
+// vídeos). Só o nome oficial nas duas línguas (G404).
+const SEALED_NAMES_EN: [pt: string, en: string][] = [
+  ["Evoluções Prismáticas", "Prismatic Evolutions"],
+  ["Fogo Fantasmagórico", "Phantasmal Flames"],
+  ["Heróis Excelsos", "Ascended Heroes"],
+];
+
 // "Reinado Delta" e "Delta Reign" são a mesma coleção: o nome nas duas línguas.
-const BILINGUAL = SEALED_COLLECTIONS.filter((c) => c.nameEN).map((c) => {
-  const en = plain(c.nameEN!).split("—").pop()!.trim();
-  return { names: [plain(c.short), en], words: `${c.short} ${en}` };
-});
+const BILINGUAL = [
+  ...SEALED_COLLECTIONS.filter((c) => c.nameEN).map((c) => {
+    const en = plain(c.nameEN!).split("—").pop()!.trim();
+    return { names: [plain(c.short), en], words: `${c.short} ${en}` };
+  }),
+  ...SEALED_NAMES_EN.map(([pt, en]) => ({ names: [plain(pt), plain(en)], words: `${pt} ${en}` })),
+];
 
 /* ── Índice ────────────────────────────────────────────────────── */
 

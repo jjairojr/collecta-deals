@@ -155,6 +155,22 @@ test("\"alt art\" é a Alternate Art, do nome ou da variante (G391)", () => {
   assert.equal(find("alt").corrected, undefined);
 });
 
+test("selado importado acha pelo nome em inglês (G404)", () => {
+  const sealed = (term) => names(find(term).sealed);
+  for (const [en, pt] of [
+    ["prismatic evolutions", "Evoluções Prismáticas"],
+    ["phantasmal flames", "Fogo Fantasmagórico"],
+    ["ascended heroes", "Heróis Excelsos"],
+  ]) {
+    const found = sealed(en);
+    assert.ok(found.length > 0, en);
+    assert.ok(found.every((n) => n.includes(pt)), `${en}: ${found}`);
+    assert.deepEqual(found, sealed(pt), en);
+  }
+  assert.ok(sealed("phantasmal flames etb").length > 0);
+  assert.ok(sealed("ascended heroes etb").length > 0);
+});
+
 test("código colado acha a carta como com hífen (G391)", () => {
   for (const [glued, spaced] of [["op17080", "op17-080"], ["OP16118", "OP16-118"], ["op12015", "op12-015"]]) {
     const a = find(glued);
