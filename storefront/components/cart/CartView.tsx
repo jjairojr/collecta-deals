@@ -259,7 +259,7 @@ export default function CartView({
                 Pix ou cartão
               </strong>{" "}
               pelo Mercado Pago. O frete é calculado pelo seu CEP na próxima
-              etapa, e enviamos pelos Correios com código de rastreio.
+              etapa, e enviamos para todo o Brasil com código de rastreio.
             </p>
           </div>
         </div>
@@ -282,6 +282,7 @@ export default function CartView({
             <Link href="/frete" className="text-brand-soft underline underline-offset-4">
               Frete e prazos
             </Link>
+            . Em Goiânia, retire na loja sem frete.
           </p>
 
           <div className="my-5 border-t-[3px] border-brand" />

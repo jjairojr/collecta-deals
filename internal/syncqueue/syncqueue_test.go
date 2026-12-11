@@ -88,3 +88,47 @@ func TestSetStatusRejectsUnknownStatus(t *testing.T) {
 		t.Fatal("unknown status accepted")
 	}
 }
+
+func TestReduceOpenTakesUnitsAndClosesWhatIsLeftEmpty(t *testing.T) {
+	s := newStore(t)
+	add := func(trade, action string, qty int) Task {
+		task, err := s.Add(Task{Game: "onepiece", TradeID: trade, Name: "Nami", Target: TargetLiga, Action: action, Qty: qty, Reason: "venda"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	done := add("t1", ActionRemove, 5)
+	if _, err := s.SetStatus(done.ID, StatusDone, ""); err != nil {
+		t.Fatal(err)
+	}
+	failed := add("t1", ActionRemove, 3)
+	if _, err := s.SetStatus(failed.ID, StatusError, "caiu"); err != nil {
+		t.Fatal(err)
+	}
+	add("t1", ActionRestore, 2)
+	add("t2", ActionRemove, 2)
+
+	for _, step := range []struct{ ask, got, left int }{{1, 1, 2}, {5, 2, 0}, {1, 0, 0}} {
+		n, err := s.ReduceOpen("t1", ActionRemove, step.ask, "menos")
+		if err != nil || n != step.got {
+			t.Fatalf("ReduceOpen(%d) = %d, %v, want %d", step.ask, n, err, step.got)
+		}
+		all, err := s.List("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		open := map[string]int{}
+		for _, task := range all {
+			if task.ID == done.ID && task.Qty != 5 {
+				t.Fatalf("mexeu numa pendência feita: %+v", task)
+			}
+			if task.Status != StatusDone {
+				open[task.TradeID+task.Action] += task.Qty
+			}
+		}
+		if open["t1"+ActionRemove] != step.left || open["t1"+ActionRestore] != 2 || open["t2"+ActionRemove] != 2 {
+			t.Fatalf("depois de %d: %v", step.ask, open)
+		}
+	}
+}

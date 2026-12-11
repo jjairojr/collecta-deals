@@ -43,6 +43,7 @@ type Checkout struct {
 	// cartão pago no próprio site; veja cardpay.go.
 	CardPublicKey string
 	CardInSite    bool
+	PixInSite     bool
 	Log           *logx.Logger
 }
 
@@ -699,6 +700,18 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		in.Address = base.Address
 	}
 
+	site := strings.TrimRight(in.BackURLBase, "/")
+	if site == "" {
+		site = strings.TrimRight(s.Checkout.SiteURL, "/")
+	}
+	if same, ok := s.samePixOrder(orders.Order{
+		Lines: preview.lines, Buyer: in.Buyer, Address: in.Address, Shipping: ship, PaymentMethod: method,
+		CollectaUserID: in.CollectaUserID, MarketingOptIn: in.MarketingOptIn,
+	}, in.PromoCode, couponIDs); ok {
+		writeJSON(w, s.orderCreated(same, site))
+		return
+	}
+
 	// O pedido com envio de cartão do site em aberto fica: a aprovação ainda pode chegar, e
 	// ele precisa continuar valendo, com o estoque reservado. O checkout já avisa dele.
 	// A decisão roda na trava do arquivo de pedidos, a mesma que registra o envio.
@@ -782,20 +795,20 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	site := strings.TrimRight(in.BackURLBase, "/")
-	if site == "" {
-		site = strings.TrimRight(s.Checkout.SiteURL, "/")
-	}
 	apiURL := strings.TrimRight(s.Checkout.APIURL, "/")
+	items := preferenceItems(order, apiURL)
+	payer := s.preferencePayer(order)
+	deviceID := cleanDeviceID(in.DeviceID)
+	notificationURL := apiURL + "/api/orders/mp-webhook"
 	pref, err := s.Checkout.Gateway.CreatePreference(r.Context(), mercadopago.PreferenceInput{
 		OrderID:         order.ID,
 		Number:          order.Number,
-		Items:           preferenceItems(order, apiURL),
-		Payer:           s.preferencePayer(order),
+		Items:           items,
+		Payer:           payer,
 		Address:         preferenceAddress(order.Address),
-		DeviceID:        cleanDeviceID(in.DeviceID),
+		DeviceID:        deviceID,
 		ReturnURL:       site + "/pedido/" + order.ID,
-		NotificationURL: apiURL + "/api/orders/mp-webhook",
+		NotificationURL: notificationURL,
 		ExpiresAt:       order.ExpiresAt,
 		Method:          mercadopago.Method(order.PaymentMethod),
 		Installments:    installments(order),
@@ -817,20 +830,19 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	order = s.createSitePix(r.Context(), order, items, payer, deviceID, notificationURL)
 	s.recordOptInLater(order)
-	out := map[string]any{
-		"id":        order.ID,
-		"number":    order.Number,
-		"initPoint": order.MP.InitPoint,
-		"expiresAt": order.ExpiresAt,
-		"cardForm":  s.cardFormFor(order),
-	}
-	// openOrder: pedido anterior do mesmo comprador com cartão ainda sem resposta. O
-	// checkout avisa dele em qualquer aparelho (lote 117). Ausente quando não há.
+	writeJSON(w, withOpenOrder(s.orderCreated(order, site), openOrder))
+}
+
+// withOpenOrder põe no retorno da criação o pedido anterior do mesmo comprador com cartão
+// ainda sem resposta. O checkout avisa dele em qualquer aparelho (lote 117). Ausente
+// quando não há.
+func withOpenOrder(out map[string]any, openOrder int) map[string]any {
 	if openOrder != 0 {
 		out["openOrder"] = openOrder
 	}
-	writeJSON(w, out)
+	return out
 }
 
 // openCardOrder é o número do pedido mais recente do mesmo comprador com envio de cartão
@@ -1084,6 +1096,8 @@ type publicOrder struct {
 	CreatedAt          time.Time `json:"createdAt"`
 
 	PaymentMethod orders.PaymentMethod `json:"paymentMethod,omitempty"`
+
+	Pix *publicPix `json:"pix,omitempty"`
 }
 
 func publicView(o orders.Order, now time.Time, art map[string]string) publicOrder {
@@ -1129,7 +1143,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 			ShipsFrom: l.ShipsFrom,
 		})
 	}
-	if status == orders.StatusPending || status == orders.StatusFailed {
+	if (status == orders.StatusPending || status == orders.StatusFailed) && o.MP.Pix == nil {
 		out.InitPoint = o.MP.InitPoint
 	}
 	return out
@@ -1175,8 +1189,11 @@ func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	now := time.Now()
+	out := withPhotoBase(publicView(o, now, s.listingArt()), publicBase(r))
+	out.Pix = pixView(o, now)
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, withPhotoBase(publicView(o, time.Now(), s.listingArt()), publicBase(r)))
+	writeJSON(w, out)
 }
 
 func (s *Server) logCheckout(format string, args ...any) {
@@ -1309,6 +1326,9 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			}
 			return nil
 		case "rejected", "cancelled":
+			if pixRanOut(o, pay, now) {
+				return nil
+			}
 			o.Status = orders.StatusFailed
 		}
 		return nil
@@ -1381,36 +1401,6 @@ func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time)
 	return nil
 }
 
-func (s *Server) handleOrderReturnStock(w http.ResponseWriter, r *http.Request) {
-	if !s.requireAdmin(w, r) {
-		return
-	}
-	var bad string
-	o, err := s.Checkout.Orders.Transact(r.PathValue("id"), func(o *orders.Order) error {
-		now := time.Now()
-		status := orders.EffectiveStatus(*o, now)
-		if !releasesStock(status) || !o.HoldsStock() {
-			bad = "nada a devolver: só pedido reembolsado ou cancelado que ainda segura estoque"
-			return errors.New(bad)
-		}
-		s.returnStock(o, now)
-		return nil
-	})
-	if errors.Is(err, orders.ErrNotFound) {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		if bad != "" {
-			http.Error(w, bad, http.StatusConflict)
-			return
-		}
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, o)
-}
-
 func bySKU(all []trades.Trade, game, sku string) []trades.Trade {
 	out := make([]trades.Trade, 0, 2)
 	for _, t := range all {
@@ -1438,11 +1428,12 @@ func (s *Server) handleOrdersList(w http.ResponseWriter, r *http.Request) {
 	art := s.listingArt()
 	for i := range all {
 		all[i].Status = orders.EffectiveStatus(all[i], now)
+		all[i].MP.Pix = nil
 		for j := range all[i].Lines {
 			all[i].Lines[j].ImageURL = orderLineImage(all[i].Lines[j], art)
 		}
 	}
-	writeJSON(w, all)
+	writeJSON(w, s.adminOrders(all))
 }
 
 // handleUserOrders lista os pedidos feitos com a conta uid.
@@ -1515,6 +1506,7 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 				return nil
 			}
 			o.StockReturnedAt = time.Time{}
+			o.DropClosedReturns()
 		}
 		if err := orders.SetStatus(o, to, now); err != nil {
 			return err
@@ -1547,5 +1539,5 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, partial, http.StatusConflict)
 		return
 	}
-	writeJSON(w, o)
+	writeJSON(w, s.adminOrder(o))
 }

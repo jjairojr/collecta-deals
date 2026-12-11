@@ -8,6 +8,10 @@ import WriteError from "./WriteError";
 import { useStale } from "../staleList";
 import { Button } from "./ui/button";
 
+export function isOwnPhoto(url: string | undefined): boolean {
+  return Boolean(url?.startsWith("/api/item-photos/"));
+}
+
 export function photosOf(item: TradeView): string[] {
   const list = item.photos ?? [];
   if (item.imageURL && !list.includes(item.imageURL)) {
@@ -130,7 +134,7 @@ export function PhotoViewer({
       await onChanged();
     });
 
-  const ownPhoto = current?.startsWith("/api/item-photos/");
+  const ownPhoto = isOwnPhoto(current);
 
   return createPortal(
     <div
@@ -228,7 +232,7 @@ export function PhotoStrip({
           <button type="button" className="h-full w-full" onClick={() => setViewing(i)} title="Ver em tamanho grande">
             <img src={p} alt="" className="h-full w-full object-cover" />
           </button>
-          {p.startsWith("/api/item-photos/") && (
+          {isOwnPhoto(p) && (
             <button
               type="button"
               onClick={() => remove(p)}

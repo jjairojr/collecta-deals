@@ -326,53 +326,51 @@ func (s *Store) Sell(id string, sale Sale) (Trade, error) {
 		if all[i].Status == "sold" {
 			return Trade{}, ErrAlreadySold
 		}
-		now := time.Now()
-		orig := &all[i]
-		if orig.Qty <= 0 {
-			orig.Qty = 1
-		}
-		if sale.Qty <= 0 || sale.Qty >= orig.Qty {
-			orig.Status = "sold"
-			orig.SellPrice = sale.SellPrice
-			orig.SellCurrency = sale.SellCurrency
-			orig.SellDate = sale.SellDate
-			orig.Buyer = sale.Buyer
-			orig.Channel = sale.Channel
-			orig.WriteOff = sale.WriteOff
-			orig.UpdatedAt = now
-			result := *orig
-			if err := s.persist(all); err != nil {
-				return Trade{}, err
-			}
-			return result, nil
-		}
-		soldShip := round2(orig.ShippingBRL * float64(sale.Qty) / float64(orig.Qty))
-		soldOrderShip := round2(orig.OrderShippingBRL * float64(sale.Qty) / float64(orig.Qty))
-		sold := *orig
-		sold.ID = newID()
-		sold.Qty = sale.Qty
-		sold.ShippingBRL = soldShip
-		sold.OrderShippingBRL = soldOrderShip
-		sold.Status = "sold"
-		sold.SellPrice = sale.SellPrice
-		sold.SellCurrency = sale.SellCurrency
-		sold.SellDate = sale.SellDate
-		sold.Buyer = sale.Buyer
-		sold.Channel = sale.Channel
-		sold.WriteOff = sale.WriteOff
-		sold.SplitFrom = orig.ID
-		sold.UpdatedAt = now
-		orig.Qty -= sale.Qty
-		orig.ShippingBRL = round2(orig.ShippingBRL - soldShip)
-		orig.OrderShippingBRL = round2(orig.OrderShippingBRL - soldOrderShip)
-		orig.UpdatedAt = now
-		all = append(all, sold)
+		all, sold := sellAt(all, i, sale, time.Now())
 		if err := s.persist(all); err != nil {
 			return Trade{}, err
 		}
 		return sold, nil
 	}
 	return Trade{}, ErrNotFound
+}
+
+// sellAt sells from the holding at i, splitting it when units remain.
+func sellAt(all []Trade, i int, sale Sale, now time.Time) ([]Trade, Trade) {
+	orig := &all[i]
+	if orig.Qty <= 0 {
+		orig.Qty = 1
+	}
+	if sale.Qty <= 0 || sale.Qty >= orig.Qty {
+		orig.Status = "sold"
+		orig.SellPrice = sale.SellPrice
+		orig.SellCurrency = sale.SellCurrency
+		orig.SellDate = sale.SellDate
+		orig.Buyer = sale.Buyer
+		orig.Channel = sale.Channel
+		orig.WriteOff = sale.WriteOff
+		orig.UpdatedAt = now
+		return all, *orig
+	}
+	sold := *orig
+	sold.ID = newID()
+	sold.Qty = sale.Qty
+	sold.ShippingBRL = round2(orig.ShippingBRL * float64(sale.Qty) / float64(orig.Qty))
+	sold.OrderShippingBRL = round2(orig.OrderShippingBRL * float64(sale.Qty) / float64(orig.Qty))
+	sold.Status = "sold"
+	sold.SellPrice = sale.SellPrice
+	sold.SellCurrency = sale.SellCurrency
+	sold.SellDate = sale.SellDate
+	sold.Buyer = sale.Buyer
+	sold.Channel = sale.Channel
+	sold.WriteOff = sale.WriteOff
+	sold.SplitFrom = orig.ID
+	sold.UpdatedAt = now
+	orig.Qty -= sale.Qty
+	orig.ShippingBRL = round2(orig.ShippingBRL - sold.ShippingBRL)
+	orig.OrderShippingBRL = round2(orig.OrderShippingBRL - sold.OrderShippingBRL)
+	orig.UpdatedAt = now
+	return append(all, sold), sold
 }
 
 type Unsold struct {
@@ -412,7 +410,17 @@ func (s *Store) unsell(id string, allowSite bool) (Unsold, error) {
 	if ChannelOf(sale) == ChannelSite && !allowSite {
 		return Unsold{}, ErrSiteSale
 	}
-	now := time.Now()
+	out, restored := unsellAt(all, at, time.Now())
+	if err := s.persist(out); err != nil {
+		return Unsold{}, err
+	}
+	return Unsold{Sale: sale, Restored: restored}, nil
+}
+
+// unsellAt puts the sale at i back in the lot it was split from, or turns it into a
+// lot of its own when that one is gone.
+func unsellAt(all []Trade, at int, now time.Time) ([]Trade, Trade) {
+	sale := all[at]
 	back := sale
 	back.Status = "holding"
 	back.SellPrice = 0
@@ -431,10 +439,7 @@ func (s *Store) unsell(id string, allowSite bool) (Unsold, error) {
 	origin := originOf(all, sale)
 	if origin < 0 {
 		all[at] = back
-		if err := s.persist(all); err != nil {
-			return Unsold{}, err
-		}
-		return Unsold{Sale: sale, Restored: back}, nil
+		return all, back
 	}
 	o := &all[origin]
 	qty := o.Qty + back.Qty
@@ -444,11 +449,7 @@ func (s *Store) unsell(id string, allowSite bool) (Unsold, error) {
 	o.OrderShippingBRL = round2(o.OrderShippingBRL + back.OrderShippingBRL)
 	o.UpdatedAt = now
 	restored := *o
-	out := append(all[:at:at], all[at+1:]...)
-	if err := s.persist(out); err != nil {
-		return Unsold{}, err
-	}
-	return Unsold{Sale: sale, Restored: restored}, nil
+	return append(all[:at:at], all[at+1:]...), restored
 }
 
 func originOf(all []Trade, sale Trade) int {

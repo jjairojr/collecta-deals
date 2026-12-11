@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"opdeals/internal/collecta"
 	"opdeals/internal/mercadopago"
@@ -16,10 +17,17 @@ type Gateway struct {
 	mu       sync.Mutex
 	next     int64
 	payments map[int64]mercadopago.Payment
+	pix      map[int64]fakePix
+}
+
+type fakePix struct {
+	key       string
+	code      string
+	expiresAt time.Time
 }
 
 func NewGateway() *Gateway {
-	return &Gateway{next: 1000, payments: map[int64]mercadopago.Payment{}}
+	return &Gateway{next: 1000, payments: map[int64]mercadopago.Payment{}, pix: map[int64]fakePix{}}
 }
 
 func (g *Gateway) CreatePreference(_ context.Context, in mercadopago.PreferenceInput) (mercadopago.Preference, error) {
@@ -56,6 +64,7 @@ func (g *Gateway) CreatePreference(_ context.Context, in mercadopago.PreferenceI
 func (g *Gateway) GetPayment(_ context.Context, id int64) (mercadopago.Payment, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.settlePix(id)
 	p, ok := g.payments[id]
 	if !ok {
 		return mercadopago.Payment{}, fmt.Errorf("fake payment %d not found", id)

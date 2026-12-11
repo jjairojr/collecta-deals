@@ -46,7 +46,8 @@ test("valor alto só lança no segundo toque, e só para o mesmo jogador e valor
 
 test("a linha da venda diz quantas, o quê, por quanto e por onde", () => {
   const sale = { name: "(PT-BR) Blister Triplo Megaevolução 4 Escuridão Absoluta", units: 1, total: 39.9, currency: "BRL", exit: { kind: "sale", channel: "balcao" } };
-  assert.equal(plain(soldNote(sale)), "Vendido: 1 × (PT-BR) Blister Triplo Megaevolução 4 Es… por R$ 39,90 · Balcão.");
+  assert.equal(plain(soldNote(sale)), "Vendido: 1 × (PT-BR) Blister Triplo … 4 Escuridão Absoluta por R$ 39,90 · Balcão.");
+  assert.equal(plain(soldNote({ ...sale, name: "Luffy", traits: "OP01-001 Parallel EN" })), "Vendido: 1 × Luffy OP01-001 Parallel EN por R$ 39,90 · Balcão.");
   assert.equal(plain(soldNote({ ...sale, name: "Luffy", units: 3, total: 1250 })), "Vendido: 3 × Luffy por R$ 1.250,00 · Balcão.");
   assert.equal(soldNote({ ...sale, name: "Luffy", currency: "USD", exit: { kind: "sale", channel: "outros" } }), "Vendido: 1 × Luffy por $39.90 · Outros.");
   assert.equal(soldNote({ ...sale, name: "Luffy", units: 2, total: 0, exit: { kind: "writeOff", reason: "brinde" } }), "Baixa sem venda: 2 × Luffy · Brinde.");
