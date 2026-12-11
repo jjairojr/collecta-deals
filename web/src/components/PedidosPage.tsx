@@ -29,7 +29,16 @@ import { ApiError, isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
-import { CARD_BOX, CARD_CANCEL, CARD_LINE, cardConfirming, notesRows, replacedOf } from "../orderWatch";
+import {
+  CARD_BOX,
+  CARD_CANCEL,
+  CARD_LINE,
+  PAID_AFTER_CANCEL_LINE,
+  cardConfirming,
+  notesRows,
+  paidAfterCancel,
+  replacedOf,
+} from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
@@ -101,9 +110,13 @@ const filterStatuses: Record<Filter, OrderStatus[]> = {
   closed: ["expired", "cancelled"],
 };
 
-// Pagamento a mais é problema também em pedido pago, enviado ou entregue.
+// Pagamento a mais é problema também em pedido pago, enviado ou entregue. Pago depois de
+// cancelado também: o cliente pagou duas vezes.
 function inFilter(o: Order, f: Filter): boolean {
-  return filterStatuses[f].includes(o.status) || (f === "problems" && extraPaymentsOf(o).length > 0);
+  return (
+    filterStatuses[f].includes(o.status) ||
+    (f === "problems" && (extraPaymentsOf(o).length > 0 || paidAfterCancel(o, false) !== null))
+  );
 }
 
 const filterLabels: Record<Filter, string> = {
@@ -530,7 +543,8 @@ function OrderRow({
   const riders = ridersOf(order, orders);
   const stranded = leftBehind(order, orders);
   const box = goesIn(order, orders);
-  const repeat = repeatOf(order, orders);
+  // Com o aviso de pago depois de cancelado, o de compra repetida não aparece.
+  const repeat = paidAfterCancel(order, false) ? null : repeatOf(order, orders);
   const [question, setQuestion] = useState<Question | null>(null);
   const dropQuestion = useCallback(() => setQuestion(null), []);
   const trackingField = useRef<HTMLInputElement>(null);
@@ -691,6 +705,7 @@ function OrderRow({
   const extra = extraPaymentsOf(order);
   const confirming = cardConfirming(order);
   const replaced = replacedOf(order, Date.now());
+  const doublePaid = paidAfterCancel(order, pickup);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
 
@@ -708,6 +723,9 @@ function OrderRow({
     <>
       {confirming && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{CARD_LINE}</div>}
       {replaced?.qr && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{replaced.line}</div>}
+      {doublePaid && (
+        <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">{PAID_AFTER_CANCEL_LINE}</div>
+      )}
       {mispaid && (
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
           {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
@@ -811,6 +829,16 @@ function OrderRow({
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
+            {doublePaid && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                  PHONE_WIDTH,
+                )}
+              >
+                {doublePaid}
+              </div>
+            )}
             {confirming && (
               <div
                 className={cn(

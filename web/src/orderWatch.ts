@@ -1,8 +1,9 @@
 import type { Order } from "./api";
 import { hasTime } from "./format";
 
-// Avisos da tela Pedidos para o balcão (lote 131). Os textos são os do design.md,
-// "Pedidos no balcão".
+// Avisos da tela Pedidos para o balcão (lote 131): o que fazer com o cartão em
+// confirmação, com o cancelado cujo QR do Pix ainda pode ser pago e com o pedido pago
+// depois de cancelado. Os textos são os do design.md, "Pedidos no balcão".
 
 type Source = Pick<Order, "status" | "paymentMethod" | "mp" | "notes" | "expiresAt" | "replacedBy">;
 
@@ -63,6 +64,19 @@ export function replacedOf(o: Source, now: number): Replaced | null {
     };
   }
   return { qr: false, box: `${why} Nada a fazer.` };
+}
+
+export const PAID_AFTER_CANCEL_LINE = "Pago depois de cancelado";
+
+// paidAfterCancel: o pedido foi cancelado porque o anterior foi pago, e depois o cliente
+// pagou o Pix deste também. O painel só avisa: quem devolve o dinheiro é a loja.
+export function paidAfterCancel(o: Source, pickup: boolean): string | null {
+  if (o.status !== "paid" || !o.replacedBy) {
+    return null;
+  }
+  const keep = `${pickup ? "entregue" : "envie"} só o #${o.replacedBy}`;
+  const refund = o.mp.paymentID ? `devolva o pagamento ${o.mp.paymentID}` : "devolva o pagamento deste pedido";
+  return `O cliente pagou duas vezes: este pedido foi cancelado porque o #${o.replacedBy} foi pago, e depois ele pagou o Pix deste. Pergunte no WhatsApp se quer os dois. Se não, ${keep} e ${refund} no Mercado Pago.`;
 }
 
 // notesRows: a nota longa aparece inteira na caixa de notas.

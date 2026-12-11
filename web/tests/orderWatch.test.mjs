@@ -83,3 +83,21 @@ test("B1: a nota longa abre com 4 linhas", () => {
   assert.equal(watch.notesRows(MAY), 4);
   assert.equal(watch.notesRows("curta"), 1);
 });
+
+const paidTwice = (over = {}) => order({ status: "paid", paymentMethod: "pix", replacedBy: 9, mp: { paymentID: 1097, status: "approved" }, ...over });
+
+test("B2: pago depois de cancelado manda devolver o pagamento certo", () => {
+  assert.equal(watch.PAID_AFTER_CANCEL_LINE, "Pago depois de cancelado");
+  assert.equal(
+    watch.paidAfterCancel(paidTwice(), true),
+    "O cliente pagou duas vezes: este pedido foi cancelado porque o #9 foi pago, e depois ele pagou o Pix deste. Pergunte no WhatsApp se quer os dois. Se não, entregue só o #9 e devolva o pagamento 1097 no Mercado Pago.",
+  );
+  assert.ok(watch.paidAfterCancel(paidTwice(), false).includes("Se não, envie só o #9 e devolva o pagamento 1097"));
+});
+
+test("B2: some quando o status sai de Pago, e não vale sem replacedBy", () => {
+  for (const status of ["shipped", "delivered", "refunded", "cancelled", "pending"]) {
+    assert.equal(watch.paidAfterCancel(paidTwice({ status }), false), null, status);
+  }
+  assert.equal(watch.paidAfterCancel(paidTwice({ replacedBy: undefined }), false), null);
+});
