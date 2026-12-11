@@ -79,7 +79,7 @@ import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
 import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
-import { rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
+import { forgetRecentOrder, rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
 import { useRecentOrder } from "@/lib/use-recent-order";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import SoldOutLines from "@/components/cart/SoldOutLines";
@@ -643,6 +643,20 @@ export default function CheckoutView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines.length]);
 
+  // Cartão recusado com certeza: volta ao pagamento com o Pix marcado e tudo o que a
+  // pessoa preencheu, que só existe nesta tela. O pedido novo segue o caminho de sempre,
+  // e o servidor cancela o recusado. O aviso do pedido aberto não vale para ele.
+  const payByPix = () => {
+    if (cardPay) {
+      forgetRecentOrder(cardPay.id);
+    }
+    setCardPay(null);
+    setPayment("pix");
+    setNotice(null);
+    setStep(STEP_PAYMENT);
+    scrollToStep();
+  };
+
   // Antes das telas sem item: com o formulário do cartão aberto, o pedido já existe.
   if (cardPay) {
     return (
@@ -653,6 +667,7 @@ export default function CheckoutView({
           form={cardPay.form}
           email={buyer.email.trim()}
           initPoint={cardPay.initPoint}
+          onPix={payByPix}
         />
       </Container>
     );
