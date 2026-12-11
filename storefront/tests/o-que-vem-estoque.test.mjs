@@ -13,6 +13,7 @@ const DARKRAI = item("Box Coleção Mega Forças - Mega Darkrai", "Português");
 const ZERAORA = item("Box Coleção Mega Forças - Mega Zeraora", "Português");
 const TORNEIOS = item("Box Coleção de Torneios - Mega Rayquaza ex", "Português");
 const GRENINJA = item("Baralho Pré Construído - Baralho Batalha de Liga - Mega Greninja ex", "Português");
+const PARCEIRO = item("Box Coleção Ilustração Parceiro Inicial - Serie 3", "Português");
 const UNITARIO = item("Blister Unitário - Megaevolução 6 - Reinado Delta", "Português");
 const MEGA_DREAM = item("Mega Dream BB");
 const STORM = item("Storm Emeralda Booster Box", "Japonês");
@@ -34,6 +35,7 @@ const ESPERADO = [
   [DARKRAI, "8 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Mega Darkrai ex e 1 carta-código. São 49 cartas no total."],
   [ZERAORA, "8 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Mega Zeraora ex e 1 carta-código. São 49 cartas no total."],
   [TORNEIOS, "10 pacotes de booster com 6 cartas cada e 6 cartas promocionais. São 66 cartas no total."],
+  [PARCEIRO, "21 cartas no total, 3 delas promocionais."],
   [GRENINJA, "Baralho pronto de 60 cartas, caixa de baralho e contadores de dano. Não traz pacotes de booster."],
   [UNITARIO, "1 pacote de booster com 6 cartas, sem carta promocional."],
   [MEGA_DREAM, "10 pacotes com 10 cartas cada, 100 no total. Em japonês."],
@@ -52,7 +54,7 @@ const ESPERADO = [
   [RADIANCE, "24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 2 foil raras ou melhores, 1 foil de qualquer raridade e 1 ficha."],
 ];
 
-test("os 19 selados confirmados do estoque dizem o que vem, cada um com o seu texto", () => {
+test("os 20 selados confirmados do estoque dizem o que vem, cada um com o seu texto", () => {
   for (const [s, texto] of ESPERADO) {
     assert.equal(contentsOf(s), texto, s.name);
   }
@@ -73,7 +75,8 @@ test("o texto vale só para o idioma conferido", () => {
 
 test("o que a loja ainda vai conferir fica sem texto novo", () => {
   const espera = [
-    item("Box Coleção Ilustração Parceiro Inicial - Serie 3", "Português"),
+    item("Box Coleção Ilustração Parceiro Inicial - Serie 2", "Português"),
+    item("Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle (3 cartas)", "Japonês"),
     item("Desafio Estratégico - Megaevolução 6 - Reinado Delta (Kit Pré-Lançamento)", "Português"),
     item("(CHN) Caixa de Booster - CSV9.5 Terastal Gathering"),
     item("(CHN) Caixa de Booster Slim - Collect 151 Gathering"),
@@ -101,6 +104,7 @@ test("o que falta na fonte não aparece no texto", () => {
   for (const s of [DP_12, HEROINES, PRISMATIC]) assert.doesNotMatch(contentsOf(s), /cartas cada|de \d+ cartas/, s.name);
   assert.doesNotMatch(contentsOf(GRENINJA), /guia|c[oó]digo/i);
   assert.doesNotMatch(contentsOf(PRISMATIC), /sleeves|energia|dados/i);
+  assert.doesNotMatch(contentsOf(PARCEIRO), /pacote|booster|adesivo/i);
   // O endereço do DP-13 diz "case", e o preço é de 1 unidade.
   assert.match(contentsOf(DP_13), /^1 Double Pack:/);
   assert.doesNotMatch(contentsOf(DP_13), /case|caixa/i);

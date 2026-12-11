@@ -314,6 +314,12 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
       language: "Português",
       text: "10 pacotes de booster com 6 cartas cada e 6 cartas promocionais. São 66 cartas no total.",
     },
+    // Os pacotes e os adesivos ficam de fora até a loja olhar a embalagem.
+    {
+      match: /ilustra[cç][aã]o parceiro inicial - s[eé]rie 3\b/i,
+      language: "Português",
+      text: "21 cartas no total, 3 delas promocionais.",
+    },
     {
       match: /\bmega dream bb\b/i,
       language: "Japonês",
