@@ -37,7 +37,7 @@ function itemXML(it: FeedItem): string {
           "    </g:shipping>",
         ]
       : []),
-    tag("g:brand", it.brand),
+    ...(it.brand ? [tag("g:brand", it.brand)] : []),
     // Trading cards carry no GTIN or MPN. Without this Merchant Center rejects
     // every item for a missing unique identifier.
     it.gtin ? tag("g:gtin", it.gtin) : tag("g:identifier_exists", "no"),

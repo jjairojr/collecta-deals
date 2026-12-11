@@ -26,13 +26,14 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
       onClick={() => trackSelectItem(sealedItem(item))}
       className="arcade-press sticker animate-rise flex flex-col overflow-hidden rounded-[14px] bg-brand-soft"
     >
-      <div className="relative h-[196px] border-b-4 border-outline">
+      <div className={`relative h-[196px] border-b-4 border-outline ${item.imageURL ? "bg-white p-2" : ""}`}>
         <ArtPlaceholder
           hue="royal"
           angle="45"
           label={sealed ? "FOTO DA CAIXA" : "FOTO DO PRODUTO"}
           imageURL={item.imageURL}
           alt={item.name}
+          fit="contain"
         />
         {item.badge && (
           <span className="absolute left-2 top-2 bg-brand px-1.5 py-1 font-pixel text-[8px] text-white">
@@ -47,7 +48,7 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
       </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <h3 className="font-display line-clamp-3 text-base font-bold leading-tight text-outline sm:text-xl">
+        <h3 className="font-display line-clamp-6 text-base font-bold leading-tight text-outline sm:line-clamp-4 sm:text-xl">
           {item.name}
         </h3>
         <p className="text-xs text-on-soft">{item.meta}</p>
@@ -65,8 +66,8 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
         <span
           className={`${promo ? "" : "mt-auto pt-1 "}font-pixel text-[10px] leading-relaxed text-royal sm:text-[12px]`}
         >
-          {brl(item.price)}
-          {item.cardPrice !== undefined && <span className="ml-1.5 text-[8px] sm:text-[9px]">NO PIX</span>}
+          <span className="whitespace-nowrap">{brl(item.price)}</span>
+          {item.cardPrice !== undefined && <span className="block text-[8px] sm:text-[9px]">NO PIX</span>}
         </span>
         {item.cardPrice !== undefined && (
           <span className="text-xs text-on-soft">

@@ -38,9 +38,9 @@ export const ACCESSORY_CATEGORIES: AccessoryCategory[] = [
     name: "Deck Box",
     short: "Deck Box",
     title: "Deck box para TCG: caixas para guardar o deck",
-    match: /central box|deck ?box/i,
+    match: /central box|deck ?box|commander box|dice box/i,
     summary:
-      "Deck box é a caixa rígida para guardar e transportar o deck já com sleeves, sem amassar as cartas na mochila.",
+      "Deck box é a caixa para guardar e transportar o deck sem amassar as cartas na mochila. Commander Box e Dice Box também entram nesta categoria.",
     faq: [],
   },
   {
@@ -60,12 +60,12 @@ export const ACCESSORY_CATEGORIES: AccessoryCategory[] = [
   },
   {
     slug: "album-e-toploader",
-    name: "Álbuns e Toploaders",
+    name: "Álbuns, Fichários e Toploaders",
     short: "Álbum e Toploader",
-    title: "Álbum e toploader para cartas de TCG",
-    match: /album|[aá]lbum|toploader/i,
+    title: "Álbum, fichário e toploader para cartas de TCG",
+    match: /[aá]lbum|fich[aá]rio|\bpasta\b|toploader/i,
     summary:
-      "Álbum para organizar a coleção em páginas e toploader rígido para guardar ou enviar carta avulsa com segurança.",
+      "Álbum ou fichário para organizar a coleção em páginas e toploader rígido para guardar ou enviar carta avulsa com segurança.",
     faq: [
       {
         q: "A carta vai direto no toploader?",
