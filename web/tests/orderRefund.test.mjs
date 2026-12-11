@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { moneyStatus, moneyWarning, returnsSeveral } from "../src/orderRefund.ts";
+import { moneyStatus, moneyWarning, stockOnly } from "../src/orderRefund.ts";
 
 const order = (status, mp = {}) => ({ status, mp: { paymentID: 77, status: "approved", ...mp } });
 const warning = "Isto não devolve o dinheiro. Devolva no Mercado Pago, pagamento 77.";
@@ -64,10 +64,11 @@ test("contestação no cartão não é devolução, na situação ou nas tentati
   assert.equal(moneyWarning(order("oversold", both), "refunded"), null);
 });
 
-test("“todos os itens” só com mais de uma unidade já baixada", () => {
-  const line = (qty, tradeIDs) => ({ sku: "a", game: "pokemon", name: "a", unitBRL: 1, qty, tradeIDs });
-  assert.equal(returnsSeveral({ lines: [line(1, ["x"])] }), false);
-  assert.equal(returnsSeveral({ lines: [line(2, ["x"])] }), true);
-  assert.equal(returnsSeveral({ lines: [line(1, ["x"]), line(1, ["y"])] }), true);
-  assert.equal(returnsSeveral({ lines: [line(1, ["x"]), line(3)] }), false);
+test("devolver ao estoque avisa do dinheiro até o Mercado Pago avisar que ele voltou", () => {
+  assert.equal(stockOnly(order("delivered")), warning);
+  assert.equal(stockOnly(order("refunded", { status: "refunded" })), null);
+  assert.equal(
+    stockOnly(order("refunded", { status: "charged_back" })),
+    "Pagamento contestado no cartão. Confira no Mercado Pago, pagamento 77.",
+  );
 });
