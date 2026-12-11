@@ -12,7 +12,7 @@ import { stockLabel } from "@/lib/stock";
 import type { Single } from "@/lib/types";
 
 // Grid item used across Home (featured) and Browse. The whole card links to the
-// product page; the + ADD chip adds to the cart without navigating.
+// product page; the + ADICIONAR chip adds to the cart without navigating.
 export default function SingleCard({
   item,
   showLanguage = false,
@@ -63,7 +63,7 @@ export default function SingleCard({
 
       <div className="flex flex-1 flex-col gap-2 p-3.5">
         <div className="min-w-0">
-          <h3 className="font-display truncate text-[19px] font-bold leading-tight text-white">
+          <h3 className="font-display line-clamp-3 min-h-[2.4em] text-[17px] font-bold leading-[1.2] text-white sm:line-clamp-2 sm:text-[19px]">
             {item.name}
           </h3>
           <p className="truncate text-xs text-muted">
@@ -72,9 +72,9 @@ export default function SingleCard({
         </div>
 
         <div className="mt-auto flex flex-col gap-2 pt-1">
-          <span className="truncate font-pixel text-[10px] leading-relaxed text-brand sm:text-[12px]">
-            {brl(item.price)}
-            {item.cardPrice !== undefined && <span className="ml-1 text-[7px] sm:text-[8px]">PIX</span>}
+          <span className="font-pixel text-[10px] leading-relaxed text-brand sm:text-[12px]">
+            <span className="whitespace-nowrap">{brl(item.price)}</span>
+            {item.cardPrice !== undefined && <span className="block text-[8px] sm:text-[9px]">NO PIX</span>}
           </span>
           {plan && INTEREST_FREE ? (
             <span className="-mt-1 truncate text-[11px] text-muted">
@@ -89,9 +89,9 @@ export default function SingleCard({
             type="button"
             onClick={onAdd}
             aria-label={`Adicionar ${item.name} ao carrinho`}
-            className="arcade-press sticker flex w-full items-center justify-center gap-1 rounded-[8px] bg-royal px-2.5 py-1.5 font-pixel text-[9px] text-white [--sh:3px]"
+            className="arcade-press sticker flex min-h-[44px] w-full items-center justify-center gap-1 rounded-[8px] bg-royal px-1 py-1.5 font-pixel text-[9px] text-white [--sh:3px]"
           >
-            + ADD
+            + ADICIONAR
           </button>
         </div>
       </div>
