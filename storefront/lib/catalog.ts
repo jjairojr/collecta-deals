@@ -367,6 +367,7 @@ interface Product {
   featured?: boolean;
   addedAt?: string;
   imageURL?: string;
+  gtin?: string;
 }
 
 // The photo a group shows: the newest one a lot really has. A restock registered
@@ -396,18 +397,23 @@ function cardOf(p: Product): number {
 }
 
 function dedupProducts<T extends Product>(items: T[], aliases: Map<string, string>): T[] {
-  const bySKU = new Map<string, { item: T; firstAdded?: string; photo: Photo }>();
+  const bySKU = new Map<string, { item: T; firstAdded?: string; photo: Photo; gtinAdded?: string }>();
   for (const s of items) {
     const group = bySKU.get(s.sku);
     const photo = { url: s.imageURL, addedAt: s.addedAt };
     if (!group) {
-      bySKU.set(s.sku, { item: { ...s }, firstAdded: s.addedAt, photo });
+      bySKU.set(s.sku, { item: { ...s }, firstAdded: s.addedAt, photo, gtinAdded: s.addedAt });
       continue;
     }
     const cur = group.item;
     cur.qty += s.qty;
     group.photo = newestPhoto(group.photo, photo);
     cur.imageURL = group.photo.url;
+    // Same for the barcode: the newest lot that has one.
+    if (s.gtin && (!cur.gtin || (s.addedAt ?? "") > (group.gtinAdded ?? ""))) {
+      cur.gtin = s.gtin;
+      group.gtinAdded = s.addedAt;
+    }
     if (cur.cardPrice !== undefined || s.cardPrice !== undefined) {
       cur.cardPrice = Math.min(cardOf(cur), cardOf(s));
     }
