@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { cn } from "../../lib/utils";
 import { readQty } from "../../quantity";
 import { Input } from "./input";
@@ -11,12 +12,14 @@ export function QtyInput({
   saved,
   max,
   className,
+  label,
 }: {
   value: string;
   onChange: (text: string) => void;
   saved?: number;
   max?: number;
   className?: string;
+  label?: string;
 }) {
   const r = readQty(value);
   const bad = r.kind === "bad" && value !== String(saved);
@@ -28,6 +31,7 @@ export function QtyInput({
         onChange={(e) => onChange(e.target.value)}
         inputMode="numeric"
         autoComplete="off"
+        aria-label={label}
         aria-invalid={bad || undefined}
         className={cn(className, bad && "border-rose-500")}
       />
@@ -47,5 +51,36 @@ export function QtyInput({
         </span>
       )}
     </>
+  );
+}
+
+// CountInput é o QtyInput de quem guarda número. O que não vale sai como NaN e fica
+// escrito no campo: quem grava tem que barrar.
+export function CountInput({
+  value,
+  onChange,
+  className,
+  label,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  className?: string;
+  label: string;
+}) {
+  const [draft, setDraft] = useState<{ text: string; value: number } | null>(null);
+  // O valor mudou por fora (a mesma carta somada de novo): o rascunho não vale mais.
+  const typing = draft && Object.is(draft.value, value);
+  return (
+    <QtyInput
+      value={typing ? draft.text : Number.isNaN(value) ? "" : String(value)}
+      onChange={(text) => {
+        const r = readQty(text);
+        const read = r.kind === "ok" ? r.value : Number.NaN;
+        setDraft({ text, value: read });
+        onChange(read);
+      }}
+      className={className}
+      label={label}
+    />
   );
 }

@@ -34,6 +34,7 @@ import { ConfirmDialog } from "./ui/confirm";
 import { Input } from "./ui/input";
 import { PriceInput } from "./ui/money-input";
 import { PercentInput } from "./ui/percent-input";
+import { CountInput } from "./ui/qty-input";
 import { ToggleGroup } from "./ui/toggle-group";
 
 const isBRGame = () => !gameHasDeals(getGame());
@@ -281,9 +282,9 @@ function QuoteEditor({
 
   const total = quoteTotal(items);
   const offer = quoteOffer(items, pct);
-  // Enquanto um preço ou uma porcentagem não dá para entender, não há total: nem salva
-  // nem copia.
-  const unreadable = Number.isNaN(pct) || items.some((it) => Number.isNaN(it.unitBRL * effPct(it, pct)));
+  // Enquanto uma quantidade, um preço ou uma porcentagem não dá para entender, não há
+  // total: nem salva nem copia.
+  const unreadable = Number.isNaN(pct) || items.some((it) => Number.isNaN(it.qty * it.unitBRL * effPct(it, pct)));
   const brOnly = brOnlyGame;
 
   useEffect(() => {
@@ -337,7 +338,7 @@ function QuoteEditor({
     setItems((prev) => {
       const idx = prev.findIndex((it) => it.number === m.number && it.name === m.name);
       if (idx >= 0) {
-        return prev.map((it, i) => (i === idx ? { ...it, qty: it.qty + 1 } : it));
+        return prev.map((it, i) => (i === idx ? { ...it, qty: (it.qty || 0) + 1 } : it));
       }
       return [
         ...prev,
@@ -455,13 +456,14 @@ function QuoteEditor({
                     </div>
                   </td>
                   <td className="px-3 py-2 text-right">
-                    <Input
-                      type="number"
-                      min={1}
-                      value={it.qty}
-                      onChange={(e) => patchItem(idx, { qty: Math.max(1, Number(e.target.value) || 1) })}
-                      className="ml-auto w-16 text-right"
-                    />
+                    <div className="ml-auto w-20">
+                      <CountInput
+                        value={it.qty}
+                        onChange={(qty) => patchItem(idx, { qty })}
+                        label={`Quantidade de ${it.name}`}
+                        className="w-full text-right"
+                      />
+                    </div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-300">
                     {it.ligaLowBRL ? brl0(it.ligaLowBRL) : "—"}
@@ -500,10 +502,10 @@ function QuoteEditor({
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums text-slate-200">
-                    {Number.isNaN(it.unitBRL) ? "—" : brl0(it.unitBRL * it.qty)}
+                    {Number.isNaN(it.qty * it.unitBRL) ? "—" : brl0(it.unitBRL * it.qty)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-emerald-300">
-                    {Number.isNaN(it.unitBRL * effPct(it, pct)) ? "—" : brl0((it.unitBRL * it.qty * effPct(it, pct)) / 100)}
+                    {Number.isNaN(it.qty * it.unitBRL * effPct(it, pct)) ? "—" : brl0((it.unitBRL * it.qty * effPct(it, pct)) / 100)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">
                     <div className="flex items-center justify-end gap-1">
