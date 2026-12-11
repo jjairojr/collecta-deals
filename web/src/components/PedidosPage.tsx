@@ -42,6 +42,7 @@ import {
   trackingDoubt,
   type TrackingDoubt,
 } from "../orderShipping";
+import { repeatLabel, repeatOf } from "../repeatPurchase";
 import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
@@ -482,6 +483,7 @@ function OrderRow({
   const riders = ridersOf(order, orders);
   const stranded = leftBehind(order, orders);
   const box = goesIn(order, orders);
+  const repeat = repeatOf(order, orders);
   const [question, setQuestion] = useState<Question | null>(null);
   const dropQuestion = useCallback(() => setQuestion(null), []);
   const trackingField = useRef<HTMLInputElement>(null);
@@ -594,8 +596,9 @@ function OrderRow({
       setDraft((d) => ({ ...d, notes: settledDraft(d.notes, saved, paymentID) }));
       return updated;
     });
-  const boxNotes = (riders.length > 0 || box || stranded) && (
+  const rowNotes = (repeat || riders.length > 0 || box || stranded) && (
     <>
+      {repeat && <BoxNote className="text-amber-300">{repeatLabel(repeat)}</BoxNote>}
       {riders.map((r) => (
         <BoxNote key={r.id} className={r.status === "pending" ? "text-slate-400" : "text-amber-300"}>
           Vai junto: {riderLabel(r)}
@@ -608,7 +611,7 @@ function OrderRow({
 
   return (
     <>
-      <TableRow ref={rowRef} className={cn("cursor-pointer", boxNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
+      <TableRow ref={rowRef} className={cn("cursor-pointer", rowNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
         <TableCell className="whitespace-nowrap font-semibold tabular-nums text-slate-100">
           {/* A coluna guarda o lugar do selo: pedido novo não empurra as outras. */}
           <div className="sm:min-w-[88px]">
@@ -652,7 +655,7 @@ function OrderRow({
             </div>
           ))}
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
-          {boxNotes && <div className="hidden sm:block">{boxNotes}</div>}
+          {rowNotes && <div className="hidden sm:block">{rowNotes}</div>}
         </TableCell>
         <TableCell className="text-right font-semibold tabular-nums text-slate-200">
           {brl2(order.totals.totalBRL)}
@@ -669,16 +672,26 @@ function OrderRow({
           )}
         </TableCell>
       </TableRow>
-      {boxNotes && (
+      {rowNotes && (
         <TableRow className="cursor-pointer sm:hidden" onClick={onToggle}>
           <TableCell colSpan={8} className="pb-3 pt-0">
-            <div className="-mt-1 max-w-[calc(100vw-81px)]">{boxNotes}</div>
+            <div className="-mt-1 max-w-[calc(100vw-81px)]">{rowNotes}</div>
           </TableCell>
         </TableRow>
       )}
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
+            {repeat && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                  PHONE_WIDTH,
+                )}
+              >
+                {repeatLabel(repeat)}. Confirme antes de enviar.
+              </div>
+            )}
             {stranded && (
               <div
                 className={cn(
