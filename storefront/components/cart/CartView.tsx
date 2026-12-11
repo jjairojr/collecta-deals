@@ -17,6 +17,7 @@ import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { useStockCheck } from "@/lib/cart-stock";
+import { ENVELOPE_NOTE, showsEnvelopeNote } from "@/lib/cards-envelope";
 import { cartFreeShipping, FREE_OPTION, freeShippingRange, PAC_MAX_LABEL } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
@@ -267,7 +268,7 @@ export default function CartView({
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
 
           {/* Sem CEP no carrinho: o frete é cotado só na etapa 1 do checkout, que começa pelo CEP. */}
-          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} />
+          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} lines={lines} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />
@@ -365,7 +366,7 @@ function Row({ label, value }: { label: string; value: string }) {
 // products reach the minimum at the Pix price, whatever the payment
 // (internal/api/orders.go, applyFreeShipping), so the cart counts the Pix total too.
 // Above the limit nothing is free, and the cart says so.
-function FreeShippingProgress({ minBRL, pixCents }: { minBRL: number; pixCents: number }) {
+function FreeShippingProgress({ minBRL, pixCents, lines }: { minBRL: number; pixCents: number; lines: CartLine[] }) {
   const state = cartFreeShipping(minBRL, pixCents);
   if (state === "off") {
     return null;
@@ -383,6 +384,16 @@ function FreeShippingProgress({ minBRL, pixCents }: { minBRL: number; pixCents: 
   const minCents = Math.round(minBRL * 100);
   const pct = Math.min(100, Math.round((pixCents / minCents) * 100));
   const missing = brl(minCents - pixCents);
+  if (state === "missing" && showsEnvelopeNote(lines, minCents - pixCents)) {
+    return (
+      <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
+        <p className="text-[13px] text-white">{ENVELOPE_NOTE}</p>
+        <p className="mt-2 text-[11px] text-muted">
+          O frete grátis vale para compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
       <p className="text-[13px] text-white">
