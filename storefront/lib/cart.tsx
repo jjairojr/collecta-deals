@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { addLine, addedUnits, lineCap, lineKey, savedCart } from "@/lib/cart-add";
+import { forgetCartOrder, takeCartOrder, withoutBought } from "@/lib/cart-order";
 import { resetBeginCheckout } from "@/lib/checkout-once";
 import type { CartLine } from "@/lib/types";
 
@@ -25,6 +26,8 @@ interface CartContext {
   setQty: (line: CartLine, qty: number) => void;
   remove: (line: CartLine) => void;
   clear: () => void;
+  /** O pedido foi pago: tira do carrinho só o que foi comprado nele. */
+  settle: (orderID: string) => void;
   reprice: (prices: Record<string, { price: number; cardPrice: number }>) => void;
   cap: (stock: Record<string, number>) => void;
 }
@@ -93,6 +96,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const setQty = useCallback((line: CartLine, qty: number) => {
     const key = lineKey(line);
     const capped = Math.min(qty, lineCap(line.stock));
+    if (capped <= 0) {
+      forgetCartOrder(line.sku);
+    }
     setLines((prev) =>
       capped <= 0
         ? prev.filter((l) => lineKey(l) !== key)
@@ -102,10 +108,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const remove = useCallback((line: CartLine) => {
     const key = lineKey(line);
+    forgetCartOrder(line.sku);
     setLines((prev) => prev.filter((l) => lineKey(l) !== key));
   }, []);
 
-  const clear = useCallback(() => setLines([]), []);
+  const clear = useCallback(() => {
+    forgetCartOrder();
+    setLines([]);
+  }, []);
+
+  const settle = useCallback((orderID: string) => {
+    const bought = takeCartOrder(orderID);
+    if (bought.length > 0) {
+      setLines((prev) => withoutBought(prev, bought));
+      resetBeginCheckout();
+    }
+  }, []);
 
   const reprice = useCallback((prices: Record<string, { price: number; cardPrice: number }>) => {
     setLines((prev) =>
@@ -134,8 +152,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<CartContext>(() => {
     const count = lines.reduce((n, l) => n + l.qty, 0);
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
-    return { lines, count, total, lastAdded, add, setQty, remove, clear, reprice, cap };
-  }, [lines, lastAdded, add, setQty, remove, clear, reprice, cap]);
+    return { lines, count, total, lastAdded, add, setQty, remove, clear, settle, reprice, cap };
+  }, [lines, lastAdded, add, setQty, remove, clear, settle, reprice, cap]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

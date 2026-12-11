@@ -29,6 +29,7 @@ import {
   trackShippingQuote,
 } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import { rememberCartOrder } from "@/lib/cart-order";
 import {
   carriersOf,
   cents,
@@ -671,6 +672,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       });
       const data = (await res.json()) as CreateResponse & CheckoutError;
       if (res.ok && data.initPoint) {
+        rememberCartOrder(data.id, payloadLines);
         trackGenerateLead(totalCents, "mercadopago");
         if (data.cardForm) {
           setCardPay({ id: data.id, number: data.number ?? 0, initPoint: data.initPoint, form: data.cardForm });
