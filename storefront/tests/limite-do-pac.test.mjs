@@ -35,7 +35,7 @@ const meta = await import("../app/feed/meta.csv/route.ts");
 const GRATIS = ["acessorio-medio", "carta-no-limite", "carta-no-minimo", "case-radiance", "selado-no-limite"];
 
 test("a regra: do mínimo até R$ 4.400,00, e um centavo acima já não vale", () => {
-  const vale = (cents, min = MIN) => regra.shipsFreeByPac(min, cents);
+  const vale = (cents, min = MIN) => regra.shipsFree(min, cents);
   assert.deepEqual([59999, 60000, LIMITE, LIMITE + 1, 900000].map((c) => vale(c)), [false, true, true, false, false]);
   assert.equal(vale(LIMITE, 0), false); // sem frete grátis no servidor, nada é grátis
   assert.equal(vale(59990, 599.9), true);
@@ -62,7 +62,7 @@ test("dados para o Google: cada kit conta o próprio preço", () => {
   assert.deepEqual(ofertas.map((o) => Boolean(o.shippingDetails)), [true, true, false]);
 });
 
-test("feed do Google: só quem está entre o mínimo e o limite sai com PAC grátis", async () => {
+test("feed do Google: só quem está entre o mínimo e o limite sai com frete grátis", async () => {
   const feed = await buildFeed();
   assert.equal(feed.length, itens.length);
   assert.deepEqual(feed.filter((i) => i.freeShipping).map((i) => i.id).sort(), GRATIS);
@@ -77,22 +77,23 @@ test("catálogo do Meta não fala de frete", async () => {
   assert.doesNotMatch(csv, /shipping|frete|PAC/i);
 });
 
-test("texto para robôs: diz de quanto a quanto o PAC é grátis", async () => {
-  assert.match(await (await robos.GET()).text(), /PAC grátis em compras de R\$ 600 a R\$ 4\.400 em produtos, pelo preço no Pix/);
+test("texto para robôs: diz de quanto a quanto o frete é grátis e em qual opção", async () => {
+  assert.match(await (await robos.GET()).text(), /frete grátis em compras de R\$ 600 a R\$ 4\.400 em produtos, pelo preço no Pix: no PAC ou, se ele não atender o CEP, na opção mais barata/);
   const completo = await (await robosCompleto.GET()).text();
-  assert.match(completo, /Frete grátis no PAC para todo o Brasil em compras de R\$ 600 a R\$ 4\.400 em produtos/);
-  assert.match(completo, /se a compra passar de R\$ 4\.400 em produtos/);
+  assert.match(completo, /Frete grátis para todo o Brasil em compras de R\$ 600 a R\$ 4\.400 em produtos/);
+  assert.match(completo, /Se o PAC não atender o CEP, sai de graça a opção mais barata/);
+  assert.match(completo, /Se a compra passar de R\$ 4\.400 em produtos, não há opção grátis/);
 });
 
 test("o site todo diz a mesma faixa", async () => {
   const { sealedShipping } = await import("../lib/sealed-faq.ts");
   const faixa = /em compras de R\$ 600 a R\$ 4\.400/;
   assert.match(regra.freeShippingSentence(MIN), faixa);
-  assert.match(regra.freeShippingProductSentence(MIN), /de R\$ 600 a R\$ 4\.400 \(valor no Pix\)$/);
+  assert.match(regra.freeShippingProductSentence(MIN), /de R\$ 600 a R\$ 4\.400 \(valor no Pix\): no PAC ou, se ele não atender o CEP, na opção mais barata$/);
   assert.match(sealedShipping(MIN).a, faixa);
   assert.match(sealedShipping(MIN, LIMITE).a, faixa);
   assert.doesNotMatch(sealedShipping(MIN, LIMITE + 1).a, /grátis/);
-  assert.equal(regra.freeShippingBarNote(MIN), "FRETE GRATIS NO PAC DE R$ 600 A 4.400 (VALOR NO PIX)");
+  assert.equal(regra.freeShippingBarNote(MIN), "FRETE GRATIS DE R$ 600 A 4.400 (VALOR NO PIX)");
   const topo = readFileSync(new URL("../components/chrome/AnnouncementBar.tsx", import.meta.url), "utf8");
   assert.match(topo, /freeShippingBarNote\(freeShippingMinBRL\)/);
   // Linha do frete, /frete e carrinho usam a mesma faixa, nunca só o mínimo.
@@ -109,29 +110,18 @@ test("o limite fica entre os valores que a cotação de São Paulo mostrou em 11
   assert.equal(regra.abovePacLimit(447739), true); // aqui já não veio
 });
 
-test("carrinho acima do limite: só a cotação dos itens de agora libera", () => {
-  const diz = (cents, pac, sameItems = true) => regra.cartFreeShipping(MIN, cents, pac === null ? null : { pac, sameItems });
-  assert.equal(diz(LIMITE, null), "free");
-  assert.equal(diz(LIMITE + 1, null), "above"); // sem CEP, com erro ou lista vazia
-  assert.equal(diz(445000, true), "quoted");
-  assert.equal(diz(900000, true, false), "above"); // a resposta é do carrinho menor
-  assert.equal(diz(900000, false), "above");
+test("carrinho: do mínimo ao limite é grátis, sem depender do CEP", () => {
+  const diz = (cents, min = MIN) => regra.cartFreeShipping(min, cents);
+  assert.deepEqual([59999, 60000, LIMITE, LIMITE + 1].map((c) => diz(c)), ["missing", "free", "free", "above"]);
+  assert.equal(diz(900000, 0), "off");
 });
 
-test("carrinho até o limite: a cotação sem PAC vale também enquanto a nova não chega", () => {
-  const diz = (cents, quote) => regra.cartFreeShipping(MIN, cents, quote);
-  for (const sameItems of [true, false]) {
-    assert.equal(diz(438990, { pac: false, sameItems }), "no-pac"); // Goiânia
-    assert.equal(diz(45000, { pac: false, sameItems }), "no-pac");
-    assert.equal(diz(438990, { pac: true, sameItems }), "free"); // São Paulo
-    assert.equal(diz(45000, { pac: true, sameItems }), "missing");
+test("o teto do site é o do servidor, e nenhuma tela promete só o PAC", () => {
+  const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  assert.equal(Number(le("../internal/shipping/shipping.go").match(/const FreeMaxItemsBRL = (\d+)/)[1]), regra.PAC_MAX_ITEMS_BRL);
+  for (const f of ["components/cart/CartView.tsx", "components/ui/ShippingFacts.tsx", "app/frete/page.tsx", "app/llms-full.txt/route.ts", "lib/llms.ts", "lib/free-shipping.ts"]) {
+    assert.doesNotMatch(le(f), /gr[áa]tis no PAC|PAC grátis|não trouxe PAC|o PAC não está disponível/i, f);
   }
-  assert.equal(regra.cartFreeShipping(0, 900000, null), "off");
-  assert.equal(regra.cartFreeShipping(5000, 445000, { pac: true, sameItems: true }), "above"); // abaixo do mínimo do servidor não é grátis
-});
-
-test("o carrinho não cota o frete: a regra do PAC grátis vale sem cotação", () => {
-  const le = (f) => readFileSync(new URL(`../components/cart/${f}.tsx`, import.meta.url), "utf8");
-  assert.match(le("CartView"), /<FreeShippingProgress minBRL=\{freeShippingMinBRL\} pixCents=\{total\} quote=\{null\} \/>/);
-  assert.match(le("CartView"), /\{state !== "quoted" && \([\s\S]{0,120}Para todo o Brasil/); // sem a linha que cita o limite
+  assert.match(le("app/frete/page.tsx"), /Se o PAC não atender o seu CEP, sai de graça a opção mais barata/);
+  assert.match(le("components/cart/CartView.tsx"), /<FreeShippingProgress minBRL=\{freeShippingMinBRL\} pixCents=\{total\} \/>/);
 });
