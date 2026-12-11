@@ -21,8 +21,8 @@ function isBuyoutSort(v: string): v is BuyoutSort {
 }
 
 const mainCharHints: Record<string, string> = {
-  onepiece: "(Straw Hats + Hancock + Law)",
-  pokemon: "(Pikachu, Charizard, Eeveelutions…)",
+  onepiece: "(bando do Chapéu de Palha + Hancock + Law)",
+  pokemon: "(Pikachu, Charizard, evoluções do Eevee…)",
   riftbound: "(Jinx, Ahri, Yasuo, Viktor…)",
   lorcana: "(Mickey, Elsa, Stitch, Maleficent…)",
   gundam: "(RX-78, Char, Unicorn, Barbatos…)",
@@ -105,16 +105,16 @@ export default function BuyoutPage() {
           <p className="mt-1 max-w-2xl text-sm text-slate-400">
             {snipe ? (
               <>
-                Cards where the cheapest NM listing is at least your{" "}
-                <span className="text-slate-200">min gap</span> below the next price — a seller
-                mispriced a copy. Buy every copy at that floor and flip near the next listing. Ranked
-                by biggest gap; shipping is subtracted from profit.
+                Cartas em que o anúncio NM mais barato está pelo menos{" "}
+                <span className="text-slate-200">a diferença mínima</span> abaixo do próximo preço: um
+                vendedor errou o preço. Compre todas as cópias nesse piso e revenda perto do próximo anúncio.
+                Ordenado pela maior diferença; o frete sai do lucro.
               </>
             ) : (
               <>
-                Cards where clearing the cheapest NM listings pushes the floor up the most for
-                your budget. A thick cluster of cheap copies scores low — it eats the budget for little
-                lift. Each distinct store you buy from adds one shipping fee, subtracted from profit.
+                Cartas em que comprar os anúncios NM mais baratos mais sobe o piso para o seu orçamento.
+                Muitas cópias baratas juntas pontuam pouco: gastam o orçamento e sobem pouco o piso. Cada
+                loja diferente em que você compra soma um frete, que sai do lucro.
               </>
             )}
           </p>
@@ -124,7 +124,7 @@ export default function BuyoutPage() {
           onChange={(v) => switchMode(v === "snipe" ? "snipe" : "buyout")}
           options={[
             { value: "buyout", label: "Buyout" },
-            { value: "snipe", label: "Sniper" },
+            { value: "snipe", label: "Preço errado" },
           ]}
         />
       </div>
@@ -132,7 +132,7 @@ export default function BuyoutPage() {
       <Card className={`flex flex-wrap gap-4 p-4 ${moneyRow}`}>
         <SetSelect source={source} sets={sets} value={set} onChange={setSet} allowAll />
         {snipe ? (
-          <ControlField label="Min gap (%)">
+          <ControlField label="Diferença mínima (%)">
             <Input
               type="number"
               value={minGap}
@@ -143,7 +143,7 @@ export default function BuyoutPage() {
             />
           </ControlField>
         ) : (
-          <ControlField label="Buyout budget (R$)">
+          <ControlField label="Orçamento do buyout (R$)">
             <FilterPriceInput
               value={budget}
               onChange={setBudget}
@@ -151,21 +151,21 @@ export default function BuyoutPage() {
             />
           </ControlField>
         )}
-        <ControlField label="Min floor (R$)">
+        <ControlField label="Piso mínimo (R$)">
           <FilterPriceInput
             value={minFloor}
             onChange={setMinFloor}
             className="w-28"
           />
         </ControlField>
-        <ControlField label="Shipping / store (R$)">
+        <ControlField label="Frete por loja (R$)">
           <FilterPriceInput
             value={shipping}
             onChange={setShipping}
             className="w-32"
           />
         </ControlField>
-        <ControlField label="Order by">
+        <ControlField label="Ordenar por">
           <Select
             value={sort}
             onChange={(e) => {
@@ -175,11 +175,11 @@ export default function BuyoutPage() {
             }}
             className="w-60"
           >
-            <option value="best">Best (few copies · high lift/profit)</option>
-            <option value="score">Corner score</option>
-            <option value="lift">Highest lift %</option>
-            <option value="profit">Highest profit</option>
-            <option value="copies">Fewest copies</option>
+            <option value="best">Melhores (poucas cópias)</option>
+            <option value="score">Nota de controle do piso</option>
+            <option value="lift">Maior alta %</option>
+            <option value="profit">Maior lucro</option>
+            <option value="copies">Menos cópias</option>
           </Select>
         </ControlField>
         <label className="no-label flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
@@ -188,14 +188,14 @@ export default function BuyoutPage() {
             checked={mainChars}
             onChange={(e) => setMainChars(e.target.checked)}
           />
-          Main characters only
+          Só personagens principais
           <span className="text-slate-500">{mainCharHints[getGame()] ?? mainCharHints.onepiece}</span>
         </label>
         {isOnePiece && (
           <label className="no-label flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
             <Checkbox accent="emerald" checked={spOnly} onChange={(e) => setSpOnly(e.target.checked)} />
-            SP only
-            <span className="text-slate-500">(special parallel art)</span>
+            Só SP
+            <span className="text-slate-500">(arte paralela especial)</span>
           </label>
         )}
       </Card>
@@ -203,26 +203,26 @@ export default function BuyoutPage() {
       {error ? (
         <Panel>Não deu para carregar. {error}</Panel>
       ) : !ready ? (
-        <Panel>No priced snapshot yet — this needs a capture that includes the price ladder.</Panel>
+        <Panel>Ainda não há leitura com preços: falta uma leitura com a escada de preços de cada carta.</Panel>
       ) : rows.length === 0 ? (
         <Panel>
           {snipe
-            ? "No snipes at this gap and floor. Try lowering the min gap %."
-            : "No buyout candidates for this budget and floor. Try raising the budget."}
+            ? "Nenhum preço errado com esta diferença e este piso. Tente baixar a diferença mínima."
+            : "Nenhuma carta para buyout com este orçamento e este piso. Tente subir o orçamento."}
         </Panel>
       ) : (
         <>
           <div className="flex items-center justify-between text-sm text-slate-400">
             <span>
-              <span className="font-medium text-slate-200">{rows.length}</span> candidate
+              <span className="font-medium text-slate-200">{rows.length}</span> carta
               {rows.length === 1 ? "" : "s"}
-              {date && <span className="ml-2 text-xs text-slate-500">snapshot {date}</span>}
-              {loading && <span className="ml-2 text-xs text-slate-500">updating…</span>}
+              {date && <span className="ml-2 text-xs text-slate-500">leitura {date}</span>}
+              {loading && <span className="ml-2 text-xs text-slate-500">atualizando…</span>}
             </span>
             <div className="inline-flex rounded-[8px] border-2 border-outline bg-panel p-0.5">
               <button
                 onClick={() => setLayout("grid")}
-                aria-label="Grid view"
+                aria-label="Ver em grade"
                 className={`rounded-[6px] p-1.5 transition-colors ${
                   layout === "grid"
                     ? "bg-brand/20 text-brand-label"
@@ -233,7 +233,7 @@ export default function BuyoutPage() {
               </button>
               <button
                 onClick={() => setLayout("table")}
-                aria-label="Table view"
+                aria-label="Ver em tabela"
                 className={`rounded-[6px] p-1.5 transition-colors ${
                   layout === "table"
                     ? "bg-brand/20 text-brand-label"
@@ -255,19 +255,19 @@ export default function BuyoutPage() {
       <p className="text-xs text-slate-500">
         {snipe ? (
           <>
-            "Next" is the second-cheapest NM price — the market ceiling proven by another
-            listing. Others can relist below you, so treat it as a realistic target, not a guaranteed
-            price. Profit assumes you buy every copy at the floor and resell near the next price, net
-            of one shipping fee per store. TCG sell is the current lowest US listing (Near Mint).
+            "Próximo" é o segundo preço NM mais barato: o teto que outro anúncio já mostra. Outros podem
+            anunciar abaixo de você, então trate como meta realista, não como preço garantido. O lucro
+            supõe comprar todas as cópias no piso e revender perto do próximo preço, já tirado um frete
+            por loja. "Venda TCG" é o menor anúncio atual nos EUA, em NM.
           </>
         ) : (
           <>
-            "New floor" is the next NM listing after clearing the cheap ones — others can still relist
-            below you, so treat it as the realistic ceiling, not a guaranteed price. Profit assumes you
-            resell every cleared copy at the new floor. TCG sell is the current lowest US listing (Near
-            Mint) — headroom compares it against the cornered floor in dollars. Demand isn't fully
-            modeled yet (sellers used as a liquidity proxy); day-over-day sales velocity will sharpen
-            the score once there are 2+ days.
+            "Novo piso" é o próximo anúncio NM depois de comprar os baratos. Outros ainda podem anunciar
+            abaixo de você, então trate como teto realista, não como preço garantido. O lucro supõe
+            revender cada cópia comprada no novo piso. "Venda TCG" é o menor anúncio atual nos EUA, em NM,
+            e a "folga" compara com o piso comprado, em dólar. A procura ainda não entra toda na conta
+            (o número de vendedores faz as vezes dela); a velocidade de venda dia a dia vai melhorar a
+            nota quando houver 2 dias ou mais.
           </>
         )}
       </p>
@@ -303,20 +303,20 @@ function BuyoutTable({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="px-3"></TableHead>
-            {set === ALL_SETS && <TableHead className="px-3">Set</TableHead>}
-            <TableHead className="px-3">Card</TableHead>
-            <TableHead className="px-3">Name</TableHead>
-            <TableHead className="px-3 text-right">Floor → next</TableHead>
-            <TableHead className="px-3 text-right">Lift</TableHead>
-            {fxRate > 0 && <TableHead className="px-3 text-right">TCG sell</TableHead>}
-            <TableHead className="px-3 text-right">Cards</TableHead>
-            <TableHead className="px-3 text-right">Ship</TableHead>
-            <TableHead className="px-3 text-right">Copies</TableHead>
-            <TableHead className="px-3 text-right">Stores</TableHead>
-            <TableHead className="px-3 text-right">Net profit</TableHead>
-            <TableHead className="px-3 text-right">NM supply</TableHead>
-            <TableHead className="px-3 text-right">Sellers</TableHead>
-            <TableHead className="px-3 text-right">Link</TableHead>
+            {set === ALL_SETS && <TableHead className="px-3">Coleção</TableHead>}
+            <TableHead className="px-3">Número</TableHead>
+            <TableHead className="px-3">Nome</TableHead>
+            <TableHead className="px-3 text-right">Piso → próximo</TableHead>
+            <TableHead className="px-3 text-right">Alta</TableHead>
+            {fxRate > 0 && <TableHead className="px-3 text-right">Venda TCG</TableHead>}
+            <TableHead className="px-3 text-right">Custo</TableHead>
+            <TableHead className="px-3 text-right">Frete</TableHead>
+            <TableHead className="px-3 text-right">Cópias</TableHead>
+            <TableHead className="px-3 text-right">Lojas</TableHead>
+            <TableHead className="px-3 text-right">Lucro líquido</TableHead>
+            <TableHead className="px-3 text-right">Estoque NM</TableHead>
+            <TableHead className="px-3 text-right">Vendedores</TableHead>
+            <TableHead className="px-3 text-right">Abrir</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

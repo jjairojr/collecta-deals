@@ -221,7 +221,7 @@ export function SidebarTrigger({ className }: { className?: string }) {
     <button
       type="button"
       onClick={toggleCollapsed}
-      aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      aria-label={collapsed ? "Abrir o menu lateral" : "Recolher o menu lateral"}
       className={cn(
         "font-pixel hidden h-9 items-center gap-2 rounded-full border-2 border-transparent px-3 text-[9px] uppercase text-slate-400 transition-colors hover:border-outline hover:bg-raised hover:text-fg lg:flex",
         collapsed && "justify-center px-0",
@@ -240,7 +240,7 @@ export function SidebarMobileTrigger({ className }: { className?: string }) {
     <button
       type="button"
       onClick={() => setMobileOpen(true)}
-      aria-label="Open navigation"
+      aria-label="Abrir o menu"
       className={cn(
         "pill pill-sm arcade-press inline-flex h-9 w-9 items-center justify-center bg-panel text-fg transition-colors hover:bg-raised lg:hidden",
         className,

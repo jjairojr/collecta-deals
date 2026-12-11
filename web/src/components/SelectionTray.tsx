@@ -48,22 +48,22 @@ export default function SelectionTray() {
     <div className="fixed inset-x-0 bottom-0 z-40 border-t-[3px] border-outline bg-panel/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
         <span className="text-sm text-slate-200">
-          <span className="font-semibold text-sky-300">{count}</span> card{count === 1 ? "" : "s"}{" "}
-          selected
+          <span className="font-semibold text-sky-300">{count}</span> carta{count === 1 ? "" : "s"}{" "}
+          escolhida{count === 1 ? "" : "s"}
         </span>
         {error && <span className="text-xs text-rose-300">{error}</span>}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <Button variant="outline" onClick={onCopy}>
             {copied ? <Check className="text-emerald-400" /> : <Copy />}
-            {copied ? "Copied" : "Copy message"}
+            {copied ? "Copiado" : "Copiar mensagem"}
           </Button>
           <Button variant="ghost" onClick={clear}>
             <Trash2 />
-            Clear
+            Limpar
           </Button>
           <Button variant="primary" onClick={onExport} disabled={busy}>
             <ImageDown />
-            {busy ? "Building…" : "Export image"}
+            {busy ? "Gerando…" : "Baixar imagem"}
           </Button>
         </div>
       </div>

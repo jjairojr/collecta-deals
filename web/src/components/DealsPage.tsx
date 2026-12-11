@@ -141,8 +141,8 @@ export default function DealsPage({
         )}
         <span className="text-xs text-slate-500">
           {showDepth
-            ? "Brazil floor from Liga, live-verified against current sellers."
-            : "Brazil floor from mypcards.com, stock read inline from the listing."}
+            ? "Piso do Brasil pela Liga, conferido ao vivo nos vendedores de agora."
+            : "Piso do Brasil pela mypcards.com, com o estoque lido no próprio anúncio."}
         </span>
       </div>
 
@@ -152,14 +152,14 @@ export default function DealsPage({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Search any card by name or number — e.g. ${searchHints[game] ?? searchHints.onepiece}`}
+          placeholder={`Busque qualquer carta por nome ou número — ex.: ${searchHints[game] ?? searchHints.onepiece}`}
           className="h-12 rounded-[12px] pl-11 pr-10 text-base [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery("")}
-            aria-label="Clear search"
+            aria-label="Limpar a busca"
             className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-500 transition-colors hover:bg-raised hover:text-slate-200"
           >
             <X className="h-4 w-4" />
@@ -173,8 +173,8 @@ export default function DealsPage({
 
       {ready && updatedAt && (
         <p className="mt-4 text-xs text-slate-500">
-          Prices as of <span className="font-medium text-slate-400">{fullStamp(updatedAt)}</span>
-          {status?.refreshing && <span className="ml-1 text-amber-400">· refreshing…</span>}
+          Preços de <span className="font-medium text-slate-400">{fullStamp(updatedAt)}</span>
+          {status?.refreshing && <span className="ml-1 text-amber-400">· atualizando…</span>}
         </p>
       )}
 
@@ -221,13 +221,13 @@ function Filters({
 }) {
   return (
     <Card className={`mt-4 flex flex-wrap gap-5 p-4 ${moneyRow}`}>
-      <FilterField label="Set">
+      <FilterField label="Coleção">
         <Select
           value={filters.set}
           onChange={(e) => onChange({ ...filters, set: e.target.value })}
           className="w-36"
         >
-          <option value="">All sets</option>
+          <option value="">Todas as coleções</option>
           {sets.map((s) => (
             <option key={s} value={s}>
               {s}
@@ -236,7 +236,7 @@ function Filters({
         </Select>
       </FilterField>
 
-      <FilterField label="Min margin">
+      <FilterField label="Margem mínima">
         <div className={`flex items-center gap-2 ${filters.ignoreMinMargin ? "pointer-events-none opacity-40" : ""}`}>
           <div className="relative">
             <Input
@@ -269,7 +269,7 @@ function Filters({
         </div>
       </FilterField>
 
-      <FilterField label="Min sell price">
+      <FilterField label="Venda mínima">
         <div className="relative">
           <span className="pointer-events-none absolute left-3 top-[18px] -translate-y-1/2 text-xs text-slate-500">
             US$
@@ -283,18 +283,18 @@ function Filters({
         </div>
       </FilterField>
 
-      <FilterField label="Sort by">
+      <FilterField label="Ordenar por">
         <ToggleGroup
           value={filters.sort}
           onChange={(v) => onChange({ ...filters, sort: v })}
           options={[
-            { value: "margin", label: "Margin %" },
-            { value: "profit", label: "Profit US$" },
+            { value: "margin", label: "Margem %" },
+            { value: "profit", label: "Lucro US$" },
           ]}
         />
       </FilterField>
 
-      <FilterField label="Show">
+      <FilterField label="Mostrar">
         <ToggleGroup
           value={String(filters.limit)}
           onChange={(v) => onChange({ ...filters, limit: Number(v) })}
@@ -314,8 +314,8 @@ function Filters({
             onChange={(e) => onChange({ ...filters, verifiedOnly: e.target.checked })}
             className="h-4 w-4 cursor-pointer accent-emerald-500"
           />
-          Verified stock only
-          <span className="text-slate-500">(live-checked, high value)</span>
+          Só estoque conferido
+          <span className="text-slate-500">(conferido ao vivo, valor alto)</span>
         </label>
       )}
 
@@ -326,8 +326,8 @@ function Filters({
           onChange={(e) => onChange({ ...filters, spOnly: e.target.checked })}
           className="h-4 w-4 cursor-pointer accent-brand"
         />
-        SP only
-        <span className="text-slate-500">(special parallel art)</span>
+        Só SP
+        <span className="text-slate-500">(arte paralela especial)</span>
       </label>
 
       <label className="no-label flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
@@ -337,8 +337,8 @@ function Filters({
           onChange={(e) => onChange({ ...filters, ignoreMinMargin: e.target.checked })}
           className="h-4 w-4 cursor-pointer accent-rose-500"
         />
-        Include losses
-        <span className="text-slate-500">(ignore min margin)</span>
+        Incluir prejuízo
+        <span className="text-slate-500">(ignora a margem mínima)</span>
       </label>
     </Card>
   );
@@ -366,20 +366,20 @@ function Results({
     return <Panel>Não deu para carregar. {error}</Panel>;
   }
   if (!resp && loading) {
-    return <Panel>Loading…</Panel>;
+    return <Panel>Carregando…</Panel>;
   }
   if (!resp) {
-    return <Panel>No data yet.</Panel>;
+    return <Panel>Ainda sem dados.</Panel>;
   }
   if (resp.deals.length === 0) {
     if (searching) {
-      return <Panel>No cards match "{query}".</Panel>;
+      return <Panel>Nenhuma carta encontrada para "{query}".</Panel>;
     }
     return (
       <Panel>
         {source === "mypcards"
-          ? "No MyP Cards deals. This source is opt-in — the server must run with -mypcards for it to be scanned."
-          : "No deals match these filters. Try lowering the minimum margin."}
+          ? "Nenhuma oferta da MyP Cards. Esta fonte é opcional: o servidor precisa rodar com -mypcards para ler esse site."
+          : "Nenhuma oferta com estes filtros. Tente baixar a margem mínima."}
       </Panel>
     );
   }
@@ -389,21 +389,21 @@ function Results({
         <span>
           {searching ? (
             <>
-              <span className="font-medium text-slate-200">{resp.count}</span> result
-              {resp.count === 1 ? "" : "s"} for "{query}"
+              <span className="font-medium text-slate-200">{resp.count}</span> resultado
+              {resp.count === 1 ? "" : "s"} para "{query}"
             </>
           ) : (
             <>
-              <span className="font-medium text-slate-200">{resp.count}</span> best deals
+              <span className="font-medium text-slate-200">{resp.count}</span> melhores ofertas
             </>
           )}
         </span>
         <div className="flex items-center gap-3">
-          {loading && <span className="text-xs text-slate-500">updating…</span>}
+          {loading && <span className="text-xs text-slate-500">atualizando…</span>}
           <div className="inline-flex rounded-[8px] border-2 border-outline bg-panel p-0.5">
             <button
               onClick={() => setLayout("grid")}
-              aria-label="Grid view"
+              aria-label="Ver em grade"
               className={`rounded-[6px] p-1.5 transition-colors ${
                 layout === "grid" ? "bg-brand/20 text-brand-label" : "text-slate-400 hover:text-slate-200"
               }`}
@@ -412,7 +412,7 @@ function Results({
             </button>
             <button
               onClick={() => setLayout("table")}
-              aria-label="Table view"
+              aria-label="Ver em tabela"
               className={`rounded-[6px] p-1.5 transition-colors ${
                 layout === "table" ? "bg-brand/20 text-brand-label" : "text-slate-400 hover:text-slate-200"
               }`}
@@ -437,10 +437,10 @@ function FirstRun({ refreshing }: { refreshing: boolean }) {
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-outline border-t-brand" />
       <div>
         <p className="font-medium text-slate-200">
-          {refreshing ? "Scanning marketplaces…" : "Waiting for first scan…"}
+          {refreshing ? "Lendo os sites de venda…" : "Esperando a primeira leitura…"}
         </p>
         <p className="mt-1 text-sm text-slate-400">
-          The first run fetches every set from Liga (rate-limited) — this can take 1–2 minutes.
+          A primeira leitura busca todas as coleções na Liga, devagar para não ser bloqueada, e pode levar de 1 a 2 minutos.
         </p>
       </div>
     </Card>

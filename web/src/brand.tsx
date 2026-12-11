@@ -141,7 +141,7 @@ export const brands: Record<string, Brand> = {
       </>
     ),
     short: "OP",
-    sub: "One Piece TCG · buy in Brazil, sell in the US",
+    sub: "One Piece TCG · compra no Brasil, vende nos EUA",
     icon: Anchor,
   },
   pokemon: {
@@ -161,7 +161,7 @@ export const brands: Record<string, Brand> = {
       </>
     ),
     short: "RB",
-    sub: "Riftbound TCG · buy in Brazil, sell in the US",
+    sub: "Riftbound TCG · compra no Brasil, vende nos EUA",
     icon: Swords,
   },
   lorcana: {
@@ -171,7 +171,7 @@ export const brands: Record<string, Brand> = {
       </>
     ),
     short: "LOR",
-    sub: "Disney Lorcana · buy in Brazil, sell in the US",
+    sub: "Disney Lorcana · compra no Brasil, vende nos EUA",
     icon: Wand2,
   },
   gundam: {
@@ -181,7 +181,7 @@ export const brands: Record<string, Brand> = {
       </>
     ),
     short: "GND",
-    sub: "Gundam Card Game · buy in Brazil, sell in the US",
+    sub: "Gundam Card Game · compra no Brasil, vende nos EUA",
     icon: Bot,
   },
 };

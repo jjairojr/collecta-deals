@@ -43,25 +43,25 @@ export default function BrowsePage() {
     <div className="space-y-4 pb-24">
       <div>
         <p className="mt-1 max-w-2xl text-sm text-slate-400">
-          Tap cards you want to buy, then export a flyer image and copy the message from the bar
-          below to post in your WhatsApp group.
+          Toque nas cartas que você quer comprar, depois baixe a imagem do anúncio e copie a mensagem da
+          barra de baixo para postar no seu grupo de WhatsApp.
         </p>
       </div>
 
       <Card className="flex flex-wrap items-end gap-4 p-4">
         <SetSelect source={source} sets={sets} value={set} onChange={setSet} />
         <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs text-slate-400">
-          Search
+          Buscar
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="name or number — e.g. Luffy, OP16-056"
+            placeholder="nome ou número — ex.: Luffy, OP16-056"
           />
         </label>
         <div className="text-xs text-slate-500">
           {data && !loading
-            ? `${filtered.length} card${filtered.length === 1 ? "" : "s"}`
-            : !error && !source.failed && "loading…"}
+            ? `${filtered.length} carta${filtered.length === 1 ? "" : "s"}`
+            : !error && !source.failed && "carregando…"}
         </div>
       </Card>
 

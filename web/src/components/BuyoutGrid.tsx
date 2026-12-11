@@ -72,14 +72,14 @@ function BuyoutCard({
           <div className="flex items-center justify-between text-sm">
             <div>
               <div className="text-[10px] uppercase tracking-wide text-slate-500">
-                {mode === "snipe" ? "Cheapest" : "Floor now"}
+                {mode === "snipe" ? "Mais barato" : "Piso hoje"}
               </div>
               <div className="font-semibold tabular-nums text-slate-100">{brl(cand.floor)}</div>
             </div>
             <ArrowRight className={`h-4 w-4 ${tier.text}`} />
             <div className="text-right">
               <div className="text-[10px] uppercase tracking-wide text-slate-500">
-                {mode === "snipe" ? "Next price" : "New floor"}
+                {mode === "snipe" ? "Próximo preço" : "Novo piso"}
               </div>
               <div className={`font-semibold tabular-nums ${tier.text}`}>{brl(cand.nextFloor)}</div>
             </div>
@@ -93,18 +93,18 @@ function BuyoutCard({
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
               <Package className="h-3.5 w-3.5" />
-              {cand.copiesToClear} {cand.copiesToClear === 1 ? "copy" : "copies"}
+              {cand.copiesToClear} {cand.copiesToClear === 1 ? "cópia" : "cópias"}
             </span>
             <span className="flex items-center gap-1">
               <Store className="h-3.5 w-3.5" />
-              {cand.storeCount} {cand.storeCount === 1 ? "store" : "stores"}
+              {cand.storeCount} {cand.storeCount === 1 ? "loja" : "lojas"}
             </span>
           </div>
           <div className="mt-1.5 flex items-baseline justify-between">
             <span>
               {brl(totalCost)}{" "}
               <span className="text-[11px] text-slate-500">
-                ({brl(cand.buyoutCost)} + {brl(cand.shippingCost)} ship)
+                ({brl(cand.buyoutCost)} + {brl(cand.shippingCost)} de frete)
               </span>
             </span>
             <span
@@ -119,22 +119,22 @@ function BuyoutCard({
         {fxRate > 0 && (
           <div className="flex items-center justify-between rounded-[8px] border-2 border-outline bg-sky-500/10 px-2.5 py-2 text-xs">
             <div>
-              <div className="text-[10px] uppercase tracking-wide text-slate-500">TCG sell</div>
+              <div className="text-[10px] uppercase tracking-wide text-slate-500">Venda TCG</div>
               {cand.sellUSD ? (
                 <div className="font-semibold tabular-nums text-sky-200">{usd(cand.sellUSD)}</div>
               ) : (
-                <div className="text-slate-500">no US match</div>
+                <div className="text-slate-500">sem anúncio nos EUA</div>
               )}
             </div>
             {floorUSD > 0 && (
               <div className="text-right">
-                <div className="text-[10px] uppercase tracking-wide text-slate-500">Floor ≈</div>
+                <div className="text-[10px] uppercase tracking-wide text-slate-500">Piso ≈</div>
                 <div className="tabular-nums text-slate-300">{usd(floorUSD)}</div>
               </div>
             )}
             {headroom > 0 && (
               <div className="text-right">
-                <div className="text-[10px] uppercase tracking-wide text-slate-500">Headroom</div>
+                <div className="text-[10px] uppercase tracking-wide text-slate-500">Folga</div>
                 <div className="font-medium tabular-nums text-emerald-300">+{usd(headroom)}</div>
               </div>
             )}
@@ -143,7 +143,7 @@ function BuyoutCard({
 
         <div className="flex items-center justify-between text-[11px] text-slate-500">
           <span>
-            {cand.nmSupply} NM in stock · {cand.sellers} sellers
+            {cand.nmSupply} NM em estoque · {cand.sellers} vendedores
           </span>
         </div>
 
@@ -154,7 +154,7 @@ function BuyoutCard({
             rel="noreferrer"
             className="flex flex-1 items-center justify-center gap-1 rounded-[8px] border-2 border-outline bg-emerald-500/15 px-2 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25"
           >
-            Buy · Liga
+            Comprar · Liga
           </a>
           {cand.tcgUrl && (
             <a

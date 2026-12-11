@@ -58,30 +58,30 @@ export default function KpiStrip({
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Kpi
         icon={<Coins className="h-5 w-5" />}
-        label="Revenue moved"
+        label="Valor vendido"
         value={brl0(revenueBRL)}
-        sub="est. from stock drops"
+        sub="estimado"
         missing={salesMissing}
         tone="emerald"
       />
       <Kpi
         icon={<ShoppingBag className="h-5 w-5" />}
-        label="Units sold"
+        label="Unidades vendidas"
         value={units.toLocaleString("pt-BR")}
         missing={salesMissing}
         tone="sky"
       />
       <Kpi
         icon={<Store className="h-5 w-5" />}
-        label="Stores selling"
+        label="Lojas vendendo"
         value={storesSelling.toLocaleString("pt-BR")}
         missing={salesMissing}
       />
       <Kpi
         icon={up ? <TrendingUp className="h-5 w-5" /> : <TrendingDown className="h-5 w-5" />}
-        label="Top mover"
+        label="Maior variação"
         value={topMover ? `${up ? "+" : ""}${Math.round(topMover.deltaPct)}%` : "—"}
-        sub={topMover ? cleanName(topMover.name) : "no price moves"}
+        sub={topMover ? cleanName(topMover.name) : "preço parado"}
         missing={moversMissing}
         tone={topMover ? (up ? "emerald" : "slate") : "slate"}
       />
