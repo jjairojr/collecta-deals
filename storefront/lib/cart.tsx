@@ -13,6 +13,7 @@ import { addLine, addedUnits, capLines, isSoldOut, lineCap, lineKey } from "@/li
 import { forgetCartOrder, takeCartOrder, withoutBought } from "@/lib/cart-order";
 import { cartStorage } from "@/lib/cart-storage";
 import { resetBeginCheckout } from "@/lib/checkout-once";
+import { markRecentPaid } from "@/lib/recent-order";
 import type { CartLine } from "@/lib/types";
 
 interface CartContext {
@@ -154,6 +155,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [change]);
 
   const settle = useCallback((orderID: string) => {
+    markRecentPaid(orderID);
     const bought = takeCartOrder(orderID);
     if (bought.length > 0) {
       change((prev) => withoutBought(prev, bought));
