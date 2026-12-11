@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import "./hooks.mjs";
 
@@ -81,4 +82,23 @@ test("texto para robôs: diz de quanto a quanto o PAC é grátis", async () => {
   const completo = await (await robosCompleto.GET()).text();
   assert.match(completo, /Frete grátis no PAC para todo o Brasil em compras de R\$ 600 a R\$ 4\.200 em produtos/);
   assert.match(completo, /se a compra passar de R\$ 4\.200 em produtos/);
+});
+
+test("o site todo diz a mesma faixa", async () => {
+  const { sealedShipping } = await import("../lib/sealed-faq.ts");
+  const faixa = /em compras de R\$ 600 a R\$ 4\.200/;
+  assert.match(regra.freeShippingSentence(MIN), faixa);
+  assert.match(regra.freeShippingProductSentence(MIN), /de R\$ 600 a R\$ 4\.200 \(valor no Pix\)$/);
+  assert.match(sealedShipping(MIN).a, faixa);
+  assert.match(sealedShipping(MIN, LIMITE).a, faixa);
+  assert.doesNotMatch(sealedShipping(MIN, LIMITE + 1).a, /grátis/);
+  assert.equal(regra.freeShippingBarNote(MIN), "FRETE GRATIS NO PAC DE R$ 600 A 4.200 (VALOR NO PIX)");
+  const topo = readFileSync(new URL("../components/chrome/AnnouncementBar.tsx", import.meta.url), "utf8");
+  assert.match(topo, /freeShippingBarNote\(freeShippingMinBRL\)/);
+  // Linha do frete, /frete e carrinho usam a mesma faixa, nunca só o mínimo.
+  for (const f of ["components/ui/ShippingFacts", "app/frete/page", "components/cart/CartView"]) {
+    const tela = readFileSync(new URL(`../${f}.tsx`, import.meta.url), "utf8");
+    assert.match(tela, /freeShippingRange\(/, f);
+    assert.doesNotMatch(tela, /freeShippingMinLabel/, f);
+  }
 });

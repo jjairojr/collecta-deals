@@ -30,9 +30,15 @@ export function freeShippingRange(minBRL: number): string {
   return `de ${freeShippingMinLabel(minBRL)} a ${PAC_MAX_LABEL}`;
 }
 
-/** "frete grátis no PAC para todo o Brasil em compras a partir de R$ 600" */
+/** The top bar's line. The second "R$" is left out so the bar keeps the width it had:
+ * at 1280px the longer text would push the buyer's name out of the screen. */
+export function freeShippingBarNote(minBRL: number): string {
+  return `FRETE GRATIS NO PAC DE ${freeShippingMinLabel(minBRL)} A ${PAC_MAX_LABEL.replace("R$ ", "")} (VALOR NO PIX)`;
+}
+
+/** "frete grátis no PAC para todo o Brasil em compras de R$ 600 a R$ 4.200" */
 export function freeShippingSentence(minBRL: number): string {
-  return `frete grátis no PAC para todo o Brasil em compras a partir de ${freeShippingMinLabel(minBRL)}`;
+  return `frete grátis no PAC para todo o Brasil em compras ${freeShippingRange(minBRL)}`;
 }
 
 /** The sentence above plus "(valor no Pix)", for the product page: the card price on
