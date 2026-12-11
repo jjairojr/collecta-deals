@@ -6,6 +6,8 @@ import Link from "next/link";
 export interface Crumb {
   label: string;
   href?: string;
+  /** Fora da trilha no celular: o nome do produto, que o h1 logo abaixo já diz. */
+  desktopOnly?: boolean;
 }
 
 export default function Breadcrumb({ items }: { items: Crumb[] }) {
@@ -14,7 +16,7 @@ export default function Breadcrumb({ items }: { items: Crumb[] }) {
       {items.map((it, i) => {
         const last = i === items.length - 1;
         return (
-          <span key={it.label}>
+          <span key={it.label} className={it.desktopOnly ? "max-lg:hidden" : undefined}>
             {i > 0 && <span className="mx-1.5 text-faint">{">"}</span>}
             {it.href && !last ? (
               <Link href={it.href} className="text-faint transition-colors hover:text-brand">
