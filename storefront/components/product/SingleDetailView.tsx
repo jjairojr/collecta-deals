@@ -20,7 +20,13 @@ import {
 } from "@/lib/analytics";
 import { watchButton } from "@/lib/card-button";
 import { useCart } from "@/lib/cart";
-import { isJapanese, JAPANESE, variantWithoutLanguage } from "@/lib/card-language";
+import {
+  isJapanese,
+  JAPANESE,
+  JAPANESE_TOURNAMENT_NOTE,
+  showsJapaneseNote,
+  variantWithoutLanguage,
+} from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
 import { brl, pixelText } from "@/lib/format";
 import { gameArtHue, gamePixel } from "@/lib/games";
@@ -151,6 +157,9 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             {meta}
             {japanese && <strong className="text-white"> · {JAPANESE}</strong>}
           </p>
+          {showsJapaneseNote(item) && (
+            <p className="mt-1 text-sm leading-6 text-muted">{JAPANESE_TOURNAMENT_NOTE}</p>
+          )}
 
           {item.soldOut ? (
             <SoldOutBox

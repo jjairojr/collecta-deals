@@ -5,6 +5,15 @@ const JP = /\(JP\)|\bJP\b/;
 
 export const JAPANESE = "Japonês";
 
+/** Linha da página da carta Pokémon japonesa (G405, texto do Designer). Só Pokémon:
+ * a regra de torneio dos outros jogos não foi confirmada. */
+export const JAPANESE_TOURNAMENT_NOTE =
+  "Para coleção. Não vale em torneio oficial no Brasil, onde se joga com cartas em português e inglês.";
+
+export function showsJapaneseNote(item: { game: string; variant?: string }): boolean {
+  return item.game === "pokemon" && isJapanese(item.variant);
+}
+
 export function isJapanese(variant: string | undefined): boolean {
   return JP.test(variant ?? "");
 }
