@@ -21,7 +21,7 @@ test("a data da pré-venda é uma linha no celular e a caixa de sempre no comput
 });
 
 test("a data vem antes do botão de comprar", () => {
-  assert.ok(pagina.indexOf("{item.shipsFrom && (") < pagina.indexOf("onClick={addToCart}"));
+  assert.ok(pagina.indexOf("{item.shipsFrom && (") < pagina.indexOf("ref={pageButton}"));
   assert.match(pagina, /Pré-venda:<\/strong> envio e retirada a partir de/);
   assert.match(pagina, /Pré-venda<\/strong>, data de envio a confirmar\./);
 });

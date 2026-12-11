@@ -73,3 +73,12 @@ test("Hiroshima e Tohoku: a barra diz que não traz booster; nenhum outro produt
   assert.match(barras[1], /title=\{barTitle \?\? /);
   assert.doesNotMatch(barras[0], /barTitle/);
 });
+
+test("medição: o mesmo add_to_cart, e só o da barra leva a marca", () => {
+  assert.match(pagina, /const BAR_LIST = "barra_selado";/);
+  assert.match(barras[1], /onClick=\{\(\) => addToCart\(BAR_LIST\)\}/);
+  assert.match(pagina, /ref=\{pageButton\}\s+type="button"\s+onClick=\{\(\) => addToCart\(\)\}/);
+  // o kit e a unidade passam a marca adiante
+  assert.match(pagina, /price: kit\.price \/ 100,\s+\},\s+origin,\s+\);/);
+  assert.match(pagina, /trackAddToCart\(sealedItem\(item, added\), origin\);/);
+});

@@ -30,6 +30,9 @@ import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
 /** A partir destas letras o nome desce de 28px para 24px no celular, para caber em menos linhas. */
 const LONG_NAME = 45;
 
+/** O add_to_cart que veio da barra do celular (GA4 item_list_name, Meta content_category). */
+const BAR_LIST = "barra_selado";
+
 export default function SealedDetailView({
   item,
   freeShippingMinBRL = 0,
@@ -103,21 +106,25 @@ export default function SealedDetailView({
 
   // The event carries what went in the cart, not what was asked: nothing at the
   // stock cap, and only the part that fit when the stock cuts the rest.
-  const addToCart = () => {
+  // `origin` says it came from the phone bar; the page button sends none, as always.
+  const addToCart = (origin?: string) => {
     if (kit) {
       const added = add(kitToCartLine(item, kit, item.stockLeft), qty);
       if (added > 0) {
-        trackAddToCart({
-          ...sealedItem(item, added),
-          item_name: `${item.name} · ${kitLabel(kit.units)}`,
-          price: kit.price / 100,
-        });
+        trackAddToCart(
+          {
+            ...sealedItem(item, added),
+            item_name: `${item.name} · ${kitLabel(kit.units)}`,
+            price: kit.price / 100,
+          },
+          origin,
+        );
       }
       return;
     }
     const added = add(sealedToCartLine(item, item.stockLeft), qty);
     if (added > 0) {
-      trackAddToCart(sealedItem(item, added));
+      trackAddToCart(sealedItem(item, added), origin);
     }
   };
 
@@ -336,7 +343,7 @@ export default function SealedDetailView({
                 <button
                   ref={pageButton}
                   type="button"
-                  onClick={addToCart}
+                  onClick={() => addToCart()}
                   aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
                   aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
                   className="arcade-press sticker h-[52px] min-w-0 flex-1 rounded-[10px] bg-royal px-2 font-pixel text-[11px] text-white lg:h-auto lg:min-w-[220px] lg:px-6 lg:py-3.5"
@@ -408,7 +415,7 @@ export default function SealedDetailView({
           >
             <button
               type="button"
-              onClick={addToCart}
+              onClick={() => addToCart(BAR_LIST)}
               aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
               aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
               className={BUY_BAR_BUTTON}
