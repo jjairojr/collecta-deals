@@ -692,7 +692,7 @@ export const GUIDES: Guide[] = [
       {
         title: "Entrega e retirada",
         body: [
-          "Conforme a data da página do produto, o pedido segue pelos Correios com código de rastreio ou fica disponível para retirada na loja em Goiânia.",
+          "Conforme a data da página do produto, o pedido é enviado com código de rastreio ou fica disponível para retirada na loja em Goiânia.",
         ],
       },
     ],

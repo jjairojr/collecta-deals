@@ -49,10 +49,16 @@ export function hourLabel(hhmm: string): string {
   return m === "00" ? `${Number(h)}h` : `${Number(h)}h${m}`;
 }
 
+/** "13h às 20h" */
+export function openRange(h: { opens: string; closes: string }): string {
+  return `${hourLabel(h.opens)} às ${hourLabel(h.closes)}`;
+}
+
+/** "seg a sex, 13h às 20h", "sáb, 13h às 22h", "dom, 10h às 22h" */
+export const STORE_HOURS_PARTS = STORE_HOURS.map((h) => `${h.short}, ${openRange(h)}`);
+
 /** "seg a sex, 13h às 20h; sáb, 13h às 22h; dom, 10h às 22h" */
-export const STORE_HOURS_TEXT = STORE_HOURS.map(
-  (h) => `${h.short}, ${hourLabel(h.opens)} às ${hourLabel(h.closes)}`,
-).join("; ");
+export const STORE_HOURS_TEXT = STORE_HOURS_PARTS.join("; ");
 
 /** Uma linha por dia da semana, de segunda a domingo. */
 export const STORE_HOURS_BY_DAY = STORE_HOURS.flatMap((h) =>
@@ -69,11 +75,17 @@ export const SHIPPING = {
 /** "1 dia útil": o prazo para postar. O da entrega não tem número fixo: só a cotação do CEP diz. */
 export const HANDLING_LABEL = `${SHIPPING.handlingDays[1]} ${Number(SHIPPING.handlingDays[1]) === 1 ? "dia útil" : "dias úteis"}`;
 
-export const STORE_ADDRESS_LINE = `${STORE.street}, ${STORE.building}, ${STORE.district}, ${STORE.city} - ${STORE.state}, CEP ${STORE.cep}`;
+/** O endereço sem o CEP, para conferir e não para chegar. */
+export const STORE_ADDRESS_SHORT = `${STORE.street}, ${STORE.building}, ${STORE.district}, ${STORE.city} - ${STORE.state}`;
+export const STORE_ADDRESS_LINE = `${STORE_ADDRESS_SHORT}, CEP ${STORE.cep}`;
 
 const mapsQuery = encodeURIComponent(`Rua 10, 163, ${STORE.district}, ${STORE.city} - ${STORE.state}, ${STORE.cep}`);
 
-export const STORE_MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
+// O perfil da loja no Google, e não o prédio: pelo endereço o mapa abre uma lista de vizinhos.
+// É o mesmo código do pedido de avaliação (internal/postsale/review.go).
+const GOOGLE_PLACE_ID = "ChIJX--oWxLxXpMRphppk_hcU48";
+
+export const STORE_MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(STORE.name)}&query_place_id=${GOOGLE_PLACE_ID}`;
 export const STORE_MAPS_EMBED_URL = `https://www.google.com/maps?q=${mapsQuery}&output=embed`;
 export const STORE_WHATSAPP_URL = `https://wa.me/${STORE.phoneDigits}`;
 

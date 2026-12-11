@@ -44,6 +44,24 @@ export function addLine(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1)
   return [...lines, { ...line, qty: Math.min(qty, cap) }];
 }
 
+/**
+ * COMPRAR AGORA (lote 111): a linha fica com a maior entre o que já está no carrinho e
+ * qty, dentro do estoque. Não soma e não diminui; os outros itens ficam como estão.
+ */
+export function atLeastLine(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1): CartLine[] {
+  const key = lineKey(line);
+  const cap = lineCap(line.stock);
+  if (cap === 0) {
+    return lines.map((l) => (lineKey(l) === key ? { ...line, qty: l.qty } : l));
+  }
+  if (lines.some((l) => lineKey(l) === key)) {
+    return lines.map((l) =>
+      lineKey(l) === key ? { ...line, qty: Math.min(Math.max(unitsIn(l), qty), cap) } : l,
+    );
+  }
+  return [...lines, { ...line, qty: Math.min(qty, cap) }];
+}
+
 /** O carrinho com o estoque conferido agora: quem acabou fica marcado, o resto desce ao que há. */
 export function capLines(lines: CartLine[], stock: Record<string, number>): CartLine[] {
   const next = lines.map((l) => {
@@ -75,9 +93,15 @@ export function stockNotice(lines: CartLine[], stock: Record<string, number>): s
  * cuts part of it, 0 at the cap. A kit counts as one unit of its line.
  */
 export function addedUnits(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1): number {
-  const units = (ls: CartLine[]) => ls.reduce((n, l) => n + unitsIn(l), 0);
   return Math.max(0, units(addLine(lines, line, qty)) - units(lines));
 }
+
+/** O mesmo para o COMPRAR AGORA (atLeastLine): 0 quando o carrinho já tinha o bastante. */
+export function ensuredUnits(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1): number {
+  return Math.max(0, units(atLeastLine(lines, line, qty)) - units(lines));
+}
+
+const units = (ls: CartLine[]) => ls.reduce((n, l) => n + unitsIn(l), 0);
 
 const KINDS = ["single", "sealed", "accessory"];
 
