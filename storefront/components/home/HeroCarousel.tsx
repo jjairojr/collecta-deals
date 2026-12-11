@@ -6,10 +6,12 @@
 // Colours follow the store's own palette (pink header, royal blue, black
 // outlines with hard shadows), in two variants: "rosa" and "azul".
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import { cartLineItem } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import { lineCap } from "@/lib/cart-add";
 import { brl, pixelText } from "@/lib/format";
 import { gameArtHue } from "@/lib/games";
 import { preorderBadge } from "@/lib/preorder";
@@ -62,6 +64,7 @@ export default function HeroCarousel({ slides, variant }: { slides: HeroSlideVie
   const [reduced, setReduced] = useState(false);
   const seen = useRef(new Set<number>());
   const { add, lines } = useCart();
+  const router = useRouter();
   const many = slides.length > 1;
   const theme = THEME[variant] ?? THEME.rosa;
 
@@ -120,7 +123,15 @@ export default function HeroCarousel({ slides, variant }: { slides: HeroSlideVie
     return () => window.clearInterval(id);
   }, [many, paused, reduced, active, goTo]);
 
+  const inCart = (slide: HeroProductSlide) => lines.find((l) => l.sku === slide.line.sku)?.qty ?? 0;
+  // Nada mais cabe no carrinho: o botão só abre o carrinho.
+  const allInCart = (slide: HeroProductSlide) => inCart(slide) >= lineCap(slide.line.stock);
+
   const onBuy = (slide: HeroProductSlide, index: number) => {
+    if (allInCart(slide)) {
+      router.push("/carrinho");
+      return;
+    }
     const item = cartLineItem({ ...slide.line, qty: 1 });
     const added = add(slide.line, 1);
     trackSelectPromotion(promoOf(slide, index), [item]);
@@ -166,7 +177,8 @@ export default function HeroCarousel({ slides, variant }: { slides: HeroSlideVie
                 slide={slide}
                 index={i}
                 theme={theme}
-                inCart={lines.some((l) => l.sku === slide.line.sku)}
+                inCart={inCart(slide) > 0}
+                allInCart={allInCart(slide)}
                 onBuy={onBuy}
                 onView={onView}
               />
@@ -222,6 +234,7 @@ type ProductProps = {
   index: number;
   theme: Theme;
   inCart: boolean;
+  allInCart: boolean;
   onBuy: (slide: HeroProductSlide, index: number) => void;
   onView: (slide: HeroSlideView, index: number) => void;
 };
@@ -234,7 +247,7 @@ function Badge({ text, className }: { text: string; className: string }) {
   );
 }
 
-function ProductSlide({ slide, index, theme, inCart, onBuy, onView }: ProductProps) {
+function ProductSlide({ slide, index, theme, inCart, allInCart, onBuy, onView }: ProductProps) {
   return (
     <div className="mx-auto grid min-h-[540px] max-w-[1360px] items-center gap-5 px-5 pb-20 pt-6 sm:px-7 md:min-h-[470px] md:grid-cols-[1.05fr_.95fr] md:gap-10 md:pb-16">
       <div className="order-2 min-w-0 md:order-1">
@@ -270,7 +283,7 @@ function ProductSlide({ slide, index, theme, inCart, onBuy, onView }: ProductPro
             className={`arcade-press sticker min-h-11 rounded-[10px] px-6 py-4 font-pixel text-[11px] ${theme.buy}`}
             style={{ ["--sh" as string]: "5px" }}
           >
-            {inCart ? "+1 NO CARRINHO" : slide.preorderFrom ? "GARANTIR" : "COMPRAR"}
+            {allInCart ? "JÁ NO CARRINHO" : inCart ? "+1 NO CARRINHO" : slide.preorderFrom ? "GARANTIR" : "COMPRAR"}
           </button>
           <Link
             href={slide.href}
