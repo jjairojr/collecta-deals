@@ -408,26 +408,30 @@ function OrderRow({
   onChanged: (o: Order) => void;
   onUnauthorized: () => void;
 }) {
-  const [tracking, setTracking] = useState(order.trackingCode ?? "");
-  const [notes, setNotes] = useState(order.notes ?? "");
+  // null: nada digitado, o campo mostra o que está gravado. Gravar um não mexe no outro.
+  const [typedTracking, setTracking] = useState<string | null>(null);
+  const [typedNotes, setNotes] = useState<string | null>(null);
+  const tracking = typedTracking ?? order.trackingCode ?? "";
+  const notes = typedNotes ?? order.notes ?? "";
   const { busy, failed, write } = useWrite();
   const { copied, refused, copy } = useCopy();
   const [viewing, setViewing] = useState<string | null>(null);
   const [target, setTarget] = useState<OrderStatus>(order.status);
 
   useEffect(() => {
-    setTracking(order.trackingCode ?? "");
-    setNotes(order.notes ?? "");
-  }, [order.trackingCode, order.notes]);
-
-  useEffect(() => {
     setTarget(order.status);
   }, [order.status]);
 
-  const run = (call: () => Promise<Order>) =>
+  const run = (call: () => Promise<Order>, sent: OrderPatch = {}) =>
     write(async () => {
       try {
         onChanged(await call());
+        if (sent.trackingCode !== undefined) {
+          setTracking(null);
+        }
+        if (sent.notes !== undefined) {
+          setNotes(null);
+        }
       } catch (err: unknown) {
         if (!isUnauthorized(err)) {
           throw err;
@@ -436,7 +440,7 @@ function OrderRow({
       }
     });
 
-  const patch = (body: OrderPatch) => run(() => updateOrder(order.id, body));
+  const patch = (body: OrderPatch) => run(() => updateOrder(order.id, body), body);
 
   const returnStock = () => {
     if (
