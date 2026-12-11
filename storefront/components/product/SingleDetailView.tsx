@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
@@ -9,6 +10,7 @@ import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
+import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
 import {
   singleItem,
   trackAddToCart,
@@ -18,6 +20,7 @@ import {
 } from "@/lib/analytics";
 import { watchButton } from "@/lib/card-button";
 import { useCart } from "@/lib/cart";
+import { lineKey } from "@/lib/cart-add";
 import { brl, pixelText } from "@/lib/format";
 import { gameArtHue, gamePixel } from "@/lib/games";
 import { graderOf } from "@/lib/grade";
@@ -27,7 +30,9 @@ import { setLabel, setPath } from "@/lib/sets";
 import type { SingleDetail } from "@/lib/types";
 
 export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { item: SingleDetail; freeShippingMinBRL?: number }) {
-  const { add } = useCart();
+  const { add, lines } = useCart();
+  const router = useRouter();
+  const going = useRef(false);
   const plan = installmentPlan(unitPriceFor(item, "card"));
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
@@ -43,27 +48,38 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   const addButton = useRef<HTMLButtonElement>(null);
   useEffect(() => watchButton(addButton.current, trackCardButtonView), [item.slug]);
 
-  const addMain = () => {
-    const added = add(
-      {
-        slug: item.slug,
-        sku: item.sku,
-        kind: "single",
-        name: item.name,
-        meta: [item.set, item.number, item.variant, item.condition]
-          .filter(Boolean)
-          .join(" · "),
-        seller: item.seller.name,
-        price: item.price,
-        cardPrice: item.cardPrice,
-        stock: item.qty,
-        imageURL: item.imageURL,
-      },
-      qty,
-    );
+  // Devolve se a carta está no carrinho depois do toque (entrou agora ou já estava no limite).
+  const addMain = (origin?: string): boolean => {
+    const line = {
+      slug: item.slug,
+      sku: item.sku,
+      kind: "single" as const,
+      name: item.name,
+      meta: [item.set, item.number, item.variant, item.condition]
+        .filter(Boolean)
+        .join(" · "),
+      seller: item.seller.name,
+      price: item.price,
+      cardPrice: item.cardPrice,
+      stock: item.qty,
+      imageURL: item.imageURL,
+    };
+    const added = add(line, qty);
     // What went in the cart, not what was asked (the stock may cut it).
     if (added > 0) {
-      trackAddToCart(singleItem(item, added));
+      trackAddToCart(singleItem(item, added), origin);
+    }
+    return added > 0 || lines.some((l) => lineKey(l) === lineKey(line));
+  };
+
+  // COMPRAR AGORA: soma como o ADICIONAR e abre o checkout, que conta o InitiateCheckout.
+  const buyNow = () => {
+    if (going.current) {
+      return;
+    }
+    if (addMain(BUY_NOW_LIST)) {
+      going.current = true;
+      router.push("/checkout");
     }
   };
 
@@ -173,7 +189,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 <button
                   ref={addButton}
                   type="button"
-                  onClick={addMain}
+                  onClick={() => addMain()}
                   className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
                 >
                   ADICIONAR AO CARRINHO
@@ -191,6 +207,15 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                   className="order-2 grid w-14 place-items-center rounded-[10px] border-4 border-brand-soft py-2.5 text-brand-soft sm:order-3"
                 >
                   <Heart className={`h-5 w-5 ${wished ? "fill-brand-soft" : ""}`} />
+                </button>
+                <button
+                  type="button"
+                  onClick={buyNow}
+                  aria-label="Comprar agora e ir para o checkout"
+                  className={`order-4 basis-full ${BUY_NOW_BUTTON}`}
+                  style={{ ["--sh" as string]: "6px" }}
+                >
+                  COMPRAR AGORA
                 </button>
               </div>
             </div>
