@@ -296,7 +296,7 @@ test("pedido recusado só diz que os itens seguem reservados quando o servidor d
 test("frases do pedido recusado (G375): reserva com a hora de Brasília, sem reserva avisa que outra pessoa pode comprar", async () => {
   const { refusedText, storeHour } = await import("../lib/refused-text.ts");
   assert.equal(
-    refusedText({ held: true, expiresAt: "2026-12-11T18:40:00Z", paymentMethod: "card" }),
+    refusedText({ held: true, initPoint: "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1", expiresAt: "2026-12-11T18:40:00Z", paymentMethod: "card" }),
     "O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados até 15h40: tente outro cartão, ou volte ao carrinho e escolha Pix.",
   );
   assert.equal(
@@ -306,13 +306,13 @@ test("frases do pedido recusado (G375): reserva com a hora de Brasília, sem res
   // Sem hora válida, a frase do #188.
   for (const expiresAt of [undefined, "", "amanhã"]) {
     assert.equal(
-      refusedText({ held: true, expiresAt, paymentMethod: "card" }),
+      refusedText({ held: true, initPoint: "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1", expiresAt, paymentMethod: "card" }),
       "O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados até o fim do prazo do pedido: tente outro cartão, ou volte ao carrinho e escolha Pix.",
     );
   }
   // Fora do cartão, o final de hoje.
   assert.equal(
-    refusedText({ held: true, expiresAt: "2026-12-11T18:40:00Z", paymentMethod: "pix" }),
+    refusedText({ held: true, initPoint: "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1", expiresAt: "2026-12-11T18:40:00Z", paymentMethod: "pix" }),
     "O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados até 15h40: tente de novo ou volte ao carrinho para pagar de outro jeito.",
   );
   assert.equal(

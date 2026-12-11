@@ -55,7 +55,14 @@ test("G382: recusa no site sem nova tentativa não promete outro cartão; com te
   const base = "O Mercado Pago recusou o pagamento. Nada foi cobrado. Os itens não estão mais reservados e outra pessoa pode comprá-los. ";
   assert.equal(refusedText({ paymentMethod: "card", siteRefusal: true }), base + "Volte ao carrinho para pagar no Pix ou fazer um novo pedido.");
   assert.equal(refusedText({ paymentMethod: "card", siteRefusal: true, cardForm: FORM }), base + "Tente outro cartão, ou volte ao carrinho e escolha Pix.");
-  // Recusa na página do Mercado Pago e Pix: sem mudança.
-  assert.match(refusedText({ paymentMethod: "card", held: true }), /reservados até o fim do prazo do pedido: tente outro cartão/);
+  // Recusa na página do Mercado Pago com a página: sem mudança. Sem a página (só VOLTAR AO CARRINHO): frase nova.
+  assert.equal(
+    refusedText({ paymentMethod: "card", held: true, initPoint: MP }),
+    "O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados até o fim do prazo do pedido: tente outro cartão, ou volte ao carrinho e escolha Pix.",
+  );
+  assert.equal(
+    refusedText({ paymentMethod: "card", held: true }),
+    "O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados até o fim do prazo do pedido: volte ao carrinho para pagar no Pix ou fazer um novo pedido.",
+  );
   assert.equal(refusedText({ paymentMethod: "pix" }), base + "Tente de novo ou volte ao carrinho para pagar de outro jeito.");
 });
