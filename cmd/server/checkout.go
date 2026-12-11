@@ -27,6 +27,7 @@ func buildCheckout(ordersPath, storefrontToken, collectaAPI, collectaToken strin
 		Log:             log,
 	}
 	c.CardInSite, _ = strconv.ParseBool(os.Getenv("MP_CARTAO_NO_SITE"))
+	c.PixInSite, _ = strconv.ParseBool(os.Getenv("MP_PIX_NO_SITE"))
 	if v := os.Getenv("FREE_SHIPPING_MIN_BRL"); v != "" {
 		min, err := strconv.ParseFloat(v, 64)
 		if err != nil {
@@ -75,6 +76,9 @@ func buildCheckout(ordersPath, storefrontToken, collectaAPI, collectaToken strin
 		log.Printf("MP_CARTAO_NO_SITE=1 sem MP_PUBLIC_KEY: cartão segue pela página do Mercado Pago")
 	case c.CardInSite:
 		log.Printf("MP_CARTAO_NO_SITE=1: cartão pago no próprio site, Checkout Pro como reserva")
+	}
+	if c.PixInSite {
+		log.Printf("MP_PIX_NO_SITE=1: Pix pago na página do pedido, Checkout Pro como reserva")
 	}
 	if c.WebhookSecret == "" {
 		log.Printf("MP_WEBHOOK_SECRET unset: webhook notifications will be rejected")

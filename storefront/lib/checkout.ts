@@ -1,3 +1,4 @@
+import type { SitePix } from "@/lib/pix-in-site";
 import type { CartLine, ProductKind } from "@/lib/types";
 
 export type OrderStatus =
@@ -93,6 +94,7 @@ export interface PublicOrder {
   recipientFirstName?: string;
   createdAt: string;
   paymentMethod?: "pix" | "card";
+  pix?: SitePix;
 }
 
 export interface LineProblem {

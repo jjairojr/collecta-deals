@@ -124,7 +124,7 @@ func isPixOrder(o orders.Order) bool {
 
 // reminderDue diz se o pedido espera um Pix que ainda dá para pagar com folga.
 func reminderDue(o orders.Order, now time.Time) bool {
-	return orders.EffectiveStatus(o, now) == orders.StatusPending && isPixOrder(o) && o.MP.InitPoint != "" &&
+	return orders.EffectiveStatus(o, now) == orders.StatusPending && isPixOrder(o) && (o.MP.InitPoint != "" || o.MP.Pix != nil) &&
 		now.Sub(o.CreatedAt) >= reminderMinAge && o.ExpiresAt.Sub(now) >= reminderMinLeft
 }
 

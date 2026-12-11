@@ -134,9 +134,10 @@ async function checkPromo(code: string): Promise<PromoCoupon> {
   throw new Error(data.message ?? "Esse cupom não pôde ser aplicado.");
 }
 
-export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: string }) {
+export default function CheckoutView({ joinOrder: initialJoin, pixInSite = false }: { joinOrder?: string; pixInSite?: boolean }) {
   const { lines, soldOut, reprice, cap } = useCart();
   const [payment, setPayment] = useState<PaymentMethod>("pix");
+  const pixHere = pixInSite && payment === "pix";
   const pixCents = lines.reduce((s, l) => s + unitPriceFor(l, "pix") * l.qty, 0);
   const cardCents = lines.reduce((s, l) => s + unitPriceFor(l, "card") * l.qty, 0);
   const itemsCents = payment === "card" ? cardCents : pixCents;
@@ -190,6 +191,16 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   useEffect(() => {
     loadDeviceScript();
   }, []);
+
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted && pixInSite) {
+        setSubmitting(false);
+      }
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [pixInSite]);
 
   // Lido depois de montar: o servidor não sabe em que navegador a página abre.
   const [inApp, setInApp] = useState<InApp | null>(null);
@@ -736,6 +747,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     }
     setSubmitting(true);
     setNotice(null);
+    let leaving = false;
     try {
       const res = await fetch("/api/pedido", {
         method: "POST",
@@ -766,6 +778,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
           window.scrollTo({ top: 0 });
           return;
         }
+        leaving = pixHere;
         window.location.assign(data.initPoint);
         return;
       }
@@ -808,7 +821,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     } catch {
       setNotice("Sem conexão com a loja. Tente de novo em instantes.");
     } finally {
-      setSubmitting(false);
+      if (!leaving) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -877,8 +892,12 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       ? "CARTÃO: ABRIR NO NAVEGADOR"
       : step === 4
         ? submitting
-          ? "ABRINDO PAGAMENTO..."
-          : "PAGAR COM MERCADO PAGO"
+          ? pixHere
+            ? "GERANDO O PIX..."
+            : "ABRINDO PAGAMENTO..."
+          : pixHere
+            ? "PAGAR COM PIX"
+            : "PAGAR COM MERCADO PAGO"
         : "CONTINUAR";
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
   const actionDisabled = submitting || (quoting && mode === "ship");
@@ -1374,7 +1393,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                   <p>{payment === "pix" ? "Pix · aprovação na hora" : `Cartão de crédito · em até ${installments}x${SEM_JUROS}`}</p>
                   <p className="text-muted">
                     {payment === "pix"
-                      ? "O QR code do Pix aparece na tela do Mercado Pago."
+                      ? pixHere
+                        ? "O QR Code e o código copia e cola aparecem na próxima tela, aqui no site."
+                        : "O QR code do Pix aparece na tela do Mercado Pago."
                       : "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma."}
                   </p>
                 </ReviewBlock>
@@ -1477,7 +1498,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                 ou feche o pedido pelo WhatsApp
               </button>
               <p className="mt-3 text-center font-pixel text-[8px] leading-relaxed text-faint">
-                VOCE SERA REDIRECIONADO AO MERCADO PAGO
+                {pixHere ? "O QR CODE APARECE NA PROXIMA TELA" : "VOCE SERA REDIRECIONADO AO MERCADO PAGO"}
                 <br />
                 ESTOQUE RESERVADO POR 2 HORAS
               </p>

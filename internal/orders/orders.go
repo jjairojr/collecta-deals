@@ -207,7 +207,15 @@ type MP struct {
 	// referência deste pedido, feita depois que ele venceu sem pagamento.
 	CheckedAt time.Time `json:"checkedAt,omitzero"`
 	// SiteCardTries conta os envios do formulário de cartão no próprio site.
-	SiteCardTries int `json:"siteCardTries,omitempty"`
+	SiteCardTries int        `json:"siteCardTries,omitempty"`
+	Pix           *PixCharge `json:"pix,omitempty"`
+}
+
+type PixCharge struct {
+	PaymentID int64     `json:"paymentID"`
+	Code      string    `json:"code,omitempty"`
+	QRBase64  string    `json:"qrBase64,omitempty"`
+	ExpiresAt time.Time `json:"expiresAt"`
 }
 
 // PaymentAttempt é um pagamento tentado. Sem dado de cartão nem de quem pagou:
@@ -350,6 +358,19 @@ func EffectiveStatus(o Order, now time.Time) Status {
 		return StatusExpired
 	}
 	return o.Status
+}
+
+func (o Order) PixPayable(now time.Time) bool {
+	pix := o.MP.Pix
+	if pix == nil || pix.Code == "" || !now.Before(pix.ExpiresAt) || EffectiveStatus(o, now) != StatusPending {
+		return false
+	}
+	for _, a := range o.MP.Attempts {
+		if a.PaymentID == pix.PaymentID {
+			return a.Status == "pending"
+		}
+	}
+	return true
 }
 
 var ErrTransition = errors.New("status transition not allowed")

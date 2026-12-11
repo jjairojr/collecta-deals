@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import CopyButton from "@/components/account/CopyButton";
+import PixPanel from "@/components/checkout/PixPanel";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
@@ -12,6 +13,7 @@ import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
+import { paymentToAsk, pixStage } from "@/lib/pix-in-site";
 import { orderLine, orderNote } from "@/lib/preorder";
 import { STORE_WHATSAPP_URL } from "@/lib/store";
 
@@ -31,12 +33,19 @@ export default function OrderStatusView({
   const [order, setOrder] = useState<PublicOrder | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [polls, setPolls] = useState(0);
+  const [pollsFrom, setPollsFrom] = useState(0);
+  const [deadline, setDeadline] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const askPayment = useRef(false);
+  const pixPayment = useRef<number | undefined>(undefined);
   const settled = useRef(false);
   const viewed = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
-    const query = paymentID && polls === 0 ? `?payment_id=${paymentID}` : "";
+    const payment = paymentToAsk(polls, askPayment.current, paymentID, pixPayment.current);
+    askPayment.current = false;
+    const query = payment ? `?payment_id=${payment}` : "";
     fetch(`/api/pedido/${id}${query}`, { cache: "no-store" })
       .then(async (res) => {
         if (res.status === 404) {
@@ -51,6 +60,8 @@ export default function OrderStatusView({
         if (cancelled) {
           return;
         }
+        pixPayment.current = o.pix?.paymentId;
+        setDeadline(Date.now() + (o.pix?.secondsLeft ?? 0) * 1000);
         setOrder(o);
         setPhase("ready");
         if (!viewed.current) {
@@ -65,6 +76,11 @@ export default function OrderStatusView({
         if (err instanceof Error && err.message === "missing") {
           setPhase("missing");
         }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setChecking(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -72,12 +88,35 @@ export default function OrderStatusView({
   }, [id, paymentID, polls]);
 
   useEffect(() => {
-    if (!order || order.status !== "pending" || polls >= POLL_LIMIT) {
+    if (!order || order.status !== "pending" || polls - pollsFrom >= POLL_LIMIT) {
       return;
     }
     const t = setTimeout(() => setPolls((n) => n + 1), POLL_MS);
     return () => clearTimeout(t);
-  }, [order, polls]);
+  }, [order, polls, pollsFrom]);
+
+  const checkNow = useCallback(() => {
+    askPayment.current = true;
+    setChecking(true);
+    setPollsFrom(polls + 1);
+    setPolls(polls + 1);
+  }, [polls]);
+
+  const pix = order ? pixStage(order) : { kind: "none" as const };
+  const waitingPix = pix.kind !== "none";
+
+  useEffect(() => {
+    if (!waitingPix) {
+      return;
+    }
+    const onBack = () => {
+      if (document.visibilityState === "visible") {
+        checkNow();
+      }
+    };
+    document.addEventListener("visibilitychange", onBack);
+    return () => document.removeEventListener("visibilitychange", onBack);
+  }, [waitingPix, checkNow]);
 
   useEffect(() => {
     if (!order || settled.current) {
@@ -128,6 +167,30 @@ export default function OrderStatusView({
   }
 
   const number = `#${order.number}`;
+
+  if (pix.kind === "pay") {
+    return (
+      <Shell title="Pague com Pix" eyebrow={pixelText(`PEDIDO ${number} · AGUARDANDO O PIX`)}>
+        <PixPanel pix={pix} totalCents={cents(order.totals.totalBRL)} deadline={deadline} onTimeUp={checkNow} />
+        <AlreadyPaid checking={checking} onClick={checkNow} />
+        <OrderLines order={order} />
+      </Shell>
+    );
+  }
+
+  if (pix.kind === "over") {
+    return (
+      <Shell title="Este Pix não vale mais" eyebrow={pixelText(`PEDIDO ${number} · ${order.status === "cancelled" ? "CANCELADO" : "PIX VENCIDO"}`)}>
+        <p className="text-sm text-[#c9c9d1]">
+          {order.status === "cancelled"
+            ? "Este pedido foi cancelado ou trocado por outro mais novo. Não pague com o código antigo."
+            : "O prazo de 2 horas acabou e os itens voltaram para a loja. Não pague com o código antigo: faça um pedido novo."}
+        </p>
+        <Actions primary={{ href: "/carrinho", label: "FAZER PEDIDO NOVO" }} />
+        <AlreadyPaid checking={checking} onClick={checkNow} />
+      </Shell>
+    );
+  }
 
   switch (order.status) {
     case "paid":
@@ -237,6 +300,32 @@ function Shell({
         <div className="mt-4">{children}</div>
       </div>
     </Container>
+  );
+}
+
+function AlreadyPaid({ checking, onClick }: { checking: boolean; onClick: () => void }) {
+  return (
+    <div className="mt-5">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={checking}
+        className="arcade-press sticker min-h-[48px] w-full rounded-[10px] bg-royal px-5 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 sm:w-auto [--sh:4px]"
+      >
+        {checking ? "CONFERINDO..." : "JA PAGUEI, ATUALIZAR"}
+      </button>
+      <p className="mt-3 text-[13px] text-muted">
+        Pagou e a página não mudou? Pode levar alguns segundos. Não pague de novo:{" "}
+        <WhatsAppLink
+          href={STORE_WHATSAPP_URL}
+          origin="pedido"
+          className="font-bold text-white underline underline-offset-4"
+        >
+          fale com a gente no WhatsApp
+        </WhatsAppLink>
+        .
+      </p>
+    </div>
   );
 }
 
