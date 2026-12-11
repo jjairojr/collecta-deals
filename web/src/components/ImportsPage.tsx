@@ -16,7 +16,9 @@ import {
 } from "../api";
 import { brl, pct, stampLabel, usd } from "../format";
 import { brandFor } from "../brand";
+import { useCopy } from "../useCopy";
 import CardArt from "./CardArt";
+import CopyByHand from "./CopyByHand";
 import { BrSupply, UsTrust } from "./DealDepth";
 import { Kpi } from "./ui/kpi";
 import { Badge } from "./ui/badge";
@@ -450,25 +452,20 @@ function buyListLines(deals: ExportDeal[]): string[] {
 }
 
 function BuyListButton({ label, deals }: { label: string; deals: ExportDeal[] }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(buyListLines(deals).join("\n"));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setCopied(false);
-    }
-  };
+  const { copied, refused, copy } = useCopy();
+  const text = buyListLines(deals).join("\n");
   return (
-    <button
-      type="button"
-      onClick={copy}
-      className="inline-flex items-center gap-1.5 rounded-[8px] border-2 border-outline bg-panel px-2.5 py-1.5 text-xs font-bold text-slate-200 transition-colors hover:bg-raised"
-    >
-      <Copy className="h-3.5 w-3.5" />
-      {copied ? "Copiado" : `Lista de compra ${label}`}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => copy(text)}
+        className="inline-flex items-center gap-1.5 rounded-[8px] border-2 border-outline bg-panel px-2.5 py-1.5 text-xs font-bold text-slate-200 transition-colors hover:bg-raised"
+      >
+        <Copy className="h-3.5 w-3.5" />
+        {copied ? "Copiado" : `Lista de compra ${label}`}
+      </button>
+      {refused === text && <CopyByHand text={refused} className="w-full" />}
+    </>
   );
 }
 
@@ -602,36 +599,31 @@ function massEntryURL(game: string, lines: string[]): string {
 }
 
 function MassEntryButton({ game, label, deals }: { game: string; label: string; deals: ImportDeal[] }) {
-  const [copied, setCopied] = useState(false);
+  const { copied, refused, copy } = useCopy();
   const lines = massEntryLines(deals);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(lines.join("\n"));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setCopied(false);
-    }
-  };
+  const text = lines.join("\n");
   return (
-    <div className="flex items-center gap-1.5">
-      <button
-        type="button"
-        onClick={copy}
-        className="inline-flex items-center gap-1.5 rounded-[8px] border-2 border-outline bg-panel px-2.5 py-1.5 text-xs font-bold text-slate-200 transition-colors hover:bg-raised"
-      >
-        <Copy className="h-3.5 w-3.5" />
-        {copied ? "Copiado" : `Mass Entry ${label}`}
-      </button>
-      <a
-        href={massEntryURL(game, lines)}
-        target="_blank"
-        rel="noreferrer"
-        className="rounded-[8px] border-2 border-outline bg-sky-500/15 px-2 py-1.5 text-xs font-bold text-sky-300 hover:bg-sky-500/25"
-      >
-        abrir
-      </a>
-    </div>
+    <>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => copy(text)}
+          className="inline-flex items-center gap-1.5 rounded-[8px] border-2 border-outline bg-panel px-2.5 py-1.5 text-xs font-bold text-slate-200 transition-colors hover:bg-raised"
+        >
+          <Copy className="h-3.5 w-3.5" />
+          {copied ? "Copiado" : `Mass Entry ${label}`}
+        </button>
+        <a
+          href={massEntryURL(game, lines)}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-[8px] border-2 border-outline bg-sky-500/15 px-2 py-1.5 text-xs font-bold text-sky-300 hover:bg-sky-500/25"
+        >
+          abrir
+        </a>
+      </div>
+      {refused === text && <CopyByHand text={refused} className="w-full" />}
+    </>
   );
 }
 

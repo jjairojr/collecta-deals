@@ -53,17 +53,25 @@ export function MoneyInput({
 
 // PriceInput é o MoneyInput de quem guarda número. Enquanto a pessoa digita, o campo
 // mostra o texto dela, e "34,0" não vira "34" no meio de 34,05. Texto que não dá para
-// entender sai como NaN: quem grava tem que barrar.
+// entender sai como NaN: quem grava tem que barrar. O texto vai junto no onChange: numa
+// lista com filtro o campo sai da tela e volta, e quem guarda o devolve em unread.
 export function PriceInput({
   value,
   onChange,
   zeroText = "",
+  unread = "",
   ...props
-}: InputProps & { value: number; onChange: (value: number) => void; unit?: "R$" | "US$"; zeroText?: string }) {
+}: InputProps & {
+  value: number;
+  onChange: (value: number, text: string) => void;
+  unit?: "R$" | "US$";
+  zeroText?: string;
+  unread?: string;
+}) {
   const [draft, setDraft] = useState<{ text: string; value: number } | null>(null);
   // O valor mudou por fora (sugestão de preço, dados relidos): o rascunho não vale mais.
   const typing = draft && Object.is(draft.value, value);
-  const text = typing ? draft.text : value ? moneyText(value) : zeroText;
+  const text = typing ? draft.text : Number.isNaN(value) ? unread : value ? moneyText(value) : zeroText;
   return (
     <MoneyInput
       {...props}
@@ -72,7 +80,7 @@ export function PriceInput({
         const r = readMoney(next);
         const read = r.kind === "ok" ? r.value : r.kind === "empty" ? 0 : Number.NaN;
         setDraft({ text: next, value: read });
-        onChange(read);
+        onChange(read, next);
       }}
       onBlur={(e) => {
         if (!Number.isNaN(value)) {

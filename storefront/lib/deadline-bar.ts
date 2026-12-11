@@ -33,7 +33,7 @@ export function hidesBar(pathname: string, cart: { slug: string }[], slugs: stri
   return (pathname === "/carrinho" || pathname === "/checkout") && cart.some((l) => slugs.includes(l.slug));
 }
 
-/** Where the cart is kept in the browser (lib/cart.tsx). */
+/** Where the cart is kept in the browser (lib/cart-storage.ts). */
 export const CART_KEY = "collecta.cart.v2";
 export const HIDDEN_ATTR = "data-sem-faixa";
 

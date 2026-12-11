@@ -26,9 +26,10 @@ export function buildOrder(lines: CartLine[], total: number, coupons: OrderCoupo
   return out.join("\n");
 }
 
-/** O pedido de aviso de quem achou o produto esgotado. */
+/** A pergunta de quem achou o produto esgotado. A loja não guarda pedido de aviso, então o
+ * site não promete avisar. */
 export function restockURL(name: string, path: string): string {
-  return whatsappURL(`Olá! Quero ser avisado quando ${name} voltar ao estoque: ${absoluteURL(path)}`);
+  return whatsappURL(`Olá! Vocês vão ter de novo ${name}? ${absoluteURL(path)}`);
 }
 
 export function whatsappURL(text: string): string {

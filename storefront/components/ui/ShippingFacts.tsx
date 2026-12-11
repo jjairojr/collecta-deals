@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { brl } from "@/lib/format";
-import { freeShippingMinLabel } from "@/lib/free-shipping";
+import { freeShippingRange } from "@/lib/free-shipping";
 import { HANDLING_LABEL, SHIPPING } from "@/lib/store";
 
 // Frete e prazo em uma linha, perto do topo das páginas de entrada (/selado/<jogo>,
@@ -10,7 +10,7 @@ import { HANDLING_LABEL, SHIPPING } from "@/lib/store";
 export default function ShippingFacts({ freeShippingMinBRL }: { freeShippingMinBRL: number }) {
   const facts = [
     `Frete pelo CEP, a partir de uns ${brl(SHIPPING.minBRL * 100)}`,
-    ...(freeShippingMinBRL > 0 ? [`PAC grátis a partir de ${freeShippingMinLabel(freeShippingMinBRL)} em produtos`] : []),
+    ...(freeShippingMinBRL > 0 ? [`PAC grátis ${freeShippingRange(freeShippingMinBRL)} em produtos`] : []),
     `Postagem em até ${HANDLING_LABEL}`,
     "O prazo de entrega depende do CEP e aparece no carrinho",
     "Retirada grátis em Goiânia",

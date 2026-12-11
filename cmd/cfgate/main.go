@@ -62,14 +62,20 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	source, err := resolveSource(*sourceFlag)
+	ip, err := resolveSource(*sourceFlag)
 	if err != nil {
 		return err
 	}
-	if source == nil {
+	// The ISP changes the prefix now and then and the pinned address goes away. An
+	// address given by hand is never replaced.
+	source := &egress{ip: ip, log: log}
+	if strings.TrimSpace(*sourceFlag) == "" {
+		source.pick = func() (net.IP, error) { return resolveSource("") }
+	}
+	if ip == nil {
 		log.Printf("no stable IPv6 address found; egress will follow the system default and clearance will expire whenever it rotates")
 	} else {
-		log.Printf("pinning egress to %s", source)
+		log.Printf("pinning egress to %s", ip)
 	}
 
 	// The browser goes through the same pinned source as the scraper, so the
@@ -90,7 +96,7 @@ func run() error {
 		return ref.all(ctx, solveProxy)
 	}
 
-	gw, err := newGateway(*listen, hosts, *network, source, log)
+	gw, err := listenGateway(ctx, *listen, portWait, hosts, *network, source, log)
 	if err != nil {
 		return fmt.Errorf("gateway: %w", err)
 	}

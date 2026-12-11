@@ -1,5 +1,6 @@
 import "server-only";
 import { loadCatalog } from "@/lib/catalog";
+import { shipsFreeByPac } from "@/lib/free-shipping";
 import { feedID, maker } from "@/lib/product-id";
 import { accessoryBrand } from "@/lib/seo";
 import { absoluteURL } from "@/lib/site";
@@ -24,7 +25,7 @@ export interface FeedItem {
   brand?: string;
   gtin?: string;
   // Ships free by PAC on its own: the price (Pix, the lowest) reaches the
-  // checkout's freeShippingMinBRL. Other items carry no shipping in the feed and
+  // checkout's freeShippingMinBRL and is within the PAC limit. Other items carry no shipping in the feed and
   // Merchant Center uses the account's shipping settings.
   freeShipping?: boolean;
   productType: string;
@@ -188,9 +189,8 @@ export async function buildFeed(): Promise<FeedItem[] | null> {
   if (!live) {
     return null;
   }
-  const freeCents = freeShippingMinBRL > 0 ? Math.round(freeShippingMinBRL * 100) : 0;
   const ships = (it: FeedItem | null, cents: number): FeedItem | null =>
-    it && freeCents > 0 && cents >= freeCents ? { ...it, freeShipping: true } : it;
+    it && shipsFreeByPac(freeShippingMinBRL, cents) ? { ...it, freeShipping: true } : it;
   const boxed = await Promise.all([
     ...sealed.map(async (s) => ships(await sealedRow(s), s.price)),
     ...accessories.map(async (a) => ships(await accessoryRow(a), a.price)),
