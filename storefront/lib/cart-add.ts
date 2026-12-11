@@ -1,9 +1,10 @@
 import type { CartLine } from "@/lib/types";
 
-// A line is identified by product + seller + condition, so the same card from
-// two sellers stays as two lines.
-export function lineKey(l: Pick<CartLine, "slug" | "seller" | "meta">): string {
-  return `${l.slug}|${l.seller}|${l.meta}`;
+// A linha é o item do estoque (sku), como o servidor confere o pedido
+// (internal/api/orders.go, resolveLines). O texto da carta não entra: quando a
+// loja corrige a coleção, a mesma carta virava duas linhas e travava o checkout.
+export function lineKey(l: Pick<CartLine, "sku">): string {
+  return l.sku;
 }
 
 /**
@@ -17,16 +18,56 @@ export function lineCap(stock?: number): number {
   return Math.min(stock ?? MAX_LINE_QTY, MAX_LINE_QTY);
 }
 
+/**
+ * Item que esgotou dentro do carrinho. A linha fica guardada com estoque 0 e a
+ * quantidade pedida: a tela diz qual é, e ela volta se o estoque voltar. Fora do
+ * total, do frete e do pedido.
+ */
+export function isSoldOut(l: Pick<CartLine, "stock">): boolean {
+  return l.stock === 0;
+}
+
+const unitsIn = (l: CartLine) => (isSoldOut(l) ? 0 : l.qty);
+
 /** The cart after adding qty of a line, capped by its stock and by MAX_LINE_QTY. */
 export function addLine(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1): CartLine[] {
   const key = lineKey(line);
   const cap = lineCap(line.stock);
+  if (cap === 0) {
+    return lines.map((l) => (lineKey(l) === key ? { ...line, qty: l.qty } : l));
+  }
   if (lines.some((l) => lineKey(l) === key)) {
     return lines.map((l) =>
-      lineKey(l) === key ? { ...l, stock: line.stock, qty: Math.min(l.qty + qty, cap) } : l,
+      lineKey(l) === key ? { ...line, qty: Math.min(unitsIn(l) + qty, cap) } : l,
     );
   }
   return [...lines, { ...line, qty: Math.min(qty, cap) }];
+}
+
+/** O carrinho com o estoque conferido agora: quem acabou fica marcado, o resto desce ao que há. */
+export function capLines(lines: CartLine[], stock: Record<string, number>): CartLine[] {
+  const next = lines.map((l) => {
+    const left = stock[l.sku];
+    if (left === undefined) {
+      return l;
+    }
+    const qty = left > 0 ? Math.min(l.qty, left) : l.qty;
+    return left === l.stock && qty === l.qty ? l : { ...l, stock: left, qty };
+  });
+  // Nada mudou: o mesmo carrinho, para não cotar o frete de novo.
+  return next.some((l, i) => l !== lines[i]) ? next : lines;
+}
+
+/** O que mudou no carrinho com esse estoque, em uma frase por item. Nulo se nada mudou. */
+export function stockNotice(lines: CartLine[], stock: Record<string, number>): string | null {
+  const gone = lines.filter((l) => stock[l.sku] === 0);
+  const cut = lines.filter((l) => stock[l.sku] > 0 && stock[l.sku] < l.qty);
+  const parts = [
+    ...(gone.length === 1 ? [`${gone[0].name} esgotou e saiu do total.`] : []),
+    ...(gone.length > 1 ? [`${gone.length} itens esgotaram e saíram do total.`] : []),
+    ...cut.map((l) => `Só ${stock[l.sku] === 1 ? "restou" : "restaram"} ${stock[l.sku]} de ${l.name}. Ajustamos a quantidade.`),
+  ];
+  return parts.length > 0 ? parts.join(" ") : null;
 }
 
 /**
@@ -34,6 +75,58 @@ export function addLine(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1)
  * cuts part of it, 0 at the cap. A kit counts as one unit of its line.
  */
 export function addedUnits(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1): number {
-  const units = (ls: CartLine[]) => ls.reduce((n, l) => n + l.qty, 0);
+  const units = (ls: CartLine[]) => ls.reduce((n, l) => n + unitsIn(l), 0);
   return Math.max(0, units(addLine(lines, line, qty)) - units(lines));
+}
+
+const KINDS = ["single", "sealed", "accessory"];
+
+function isSavedLine(l: unknown): l is CartLine {
+  if (typeof l !== "object" || l === null) {
+    return false;
+  }
+  const line = l as Record<string, unknown>;
+  const text = (v: unknown) => typeof v === "string" && v !== "";
+  const whole = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
+  const optional = (v: unknown, ok: (v: unknown) => boolean) => v === undefined || ok(v);
+  return (
+    text(line.sku) &&
+    text(line.name) &&
+    typeof line.slug === "string" &&
+    typeof line.meta === "string" &&
+    typeof line.seller === "string" &&
+    KINDS.includes(line.kind as string) &&
+    whole(line.price) &&
+    whole(line.qty) &&
+    line.qty !== 0 &&
+    optional(line.stock, whole) &&
+    optional(line.cardPrice, whole) &&
+    optional(line.shipsFrom, (v) => typeof v === "string") &&
+    optional(line.imageURL, (v) => typeof v === "string")
+  );
+}
+
+/**
+ * O carrinho guardado no navegador. Linha quebrada fica de fora, sem derrubar a
+ * página, e o mesmo item em duas linhas vira uma, com os dados da mais nova.
+ */
+export function savedCart(raw: string | null): CartLine[] {
+  let saved: unknown;
+  try {
+    saved = JSON.parse(raw ?? "[]");
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(saved)) {
+    return [];
+  }
+  return saved
+    .filter(isSavedLine)
+    .reduce<CartLine[]>((lines, { qty, ...line }) => {
+      if (isSoldOut(line)) {
+        return [...lines.filter((l) => lineKey(l) !== lineKey(line)), { ...line, qty }];
+      }
+      return addLine(lines, line, qty);
+    }, [])
+    .filter((l) => l.qty > 0);
 }

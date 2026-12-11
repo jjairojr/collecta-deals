@@ -259,6 +259,42 @@ export function cents(brl: number): number {
   return Math.round(brl * 100);
 }
 
+/** Nenhum item do carrinho tem estoque. `stock` é o que o servidor achou de cada um. */
+export class OutOfStock extends Error {
+  readonly stock: Record<string, number>;
+
+  constructor(lines: LineProblem[]) {
+    super("out_of_stock");
+    this.stock = stockFromLines(lines);
+  }
+}
+
+export function isOutOfStock(err: unknown): err is OutOfStock {
+  return err instanceof OutOfStock;
+}
+
+export function stockFromLines(lines: LineProblem[]): Record<string, number> {
+  return Object.fromEntries(lines.map((l) => [l.sku, l.available]));
+}
+
+// O que o servidor diz ao recusar o pedido (internal/api/orders.go), em texto de
+// tela. O que não está aqui é recado de sistema e não aparece para o cliente.
+const ORDER_ERRORS: Record<string, string> = {
+  "nome inválido": "Confira o nome em Seus dados.",
+  "e-mail inválido": "Confira o e-mail em Seus dados.",
+  "telefone inválido": "Confira o celular em Seus dados.",
+  "cpf inválido": "Confira o CPF em Seus dados.",
+  "cep inválido": "Confira o CEP da entrega.",
+  "endereço incompleto": "Complete o endereço de entrega.",
+  "uf inválida": "Confira o estado da entrega.",
+  "cupom exige login": "Entre na sua conta para usar cupons.",
+  "pagamento indisponível no momento": "O pagamento está fora do ar agora. Tente de novo em instantes ou feche pelo WhatsApp.",
+};
+
+export function orderErrorText(error?: string): string {
+  return ORDER_ERRORS[error ?? ""] ?? "Não foi possível criar o pedido. Tente de novo em instantes.";
+}
+
 export const ORDER_STORAGE_PREFIX = "collecta.purchase.";
 
 /** Cotação do frete pela rota pública do site (sem login): a mesma do checkout. */
@@ -272,7 +308,10 @@ export async function quoteShipping(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ cep, lines, paymentMethod }),
   });
-  const data = (await res.json()) as { services?: ShippingOption[]; error?: string };
+  const data = (await res.json()) as { services?: ShippingOption[] } & Partial<CheckoutError>;
+  if (data.error === "out_of_stock" && data.lines) {
+    throw new OutOfStock(data.lines);
+  }
   if (!res.ok) {
     throw new Error(data.error ?? "frete indisponível");
   }

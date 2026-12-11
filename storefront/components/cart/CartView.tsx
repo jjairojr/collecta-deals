@@ -7,6 +7,7 @@ import Container from "@/components/ui/Container";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import CartShippingEstimate from "@/components/cart/CartShippingEstimate";
+import SoldOutLines from "@/components/cart/SoldOutLines";
 import {
   trackBeginCheckout,
   trackGenerateLead,
@@ -15,7 +16,8 @@ import {
 } from "@/lib/analytics";
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
-import { lineCap } from "@/lib/cart-add";
+import { lineCap, lineKey } from "@/lib/cart-add";
+import { useStockCheck } from "@/lib/cart-stock";
 import { freeShippingMinLabel } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
@@ -46,7 +48,7 @@ export default function CartView({
   kitOffer,
   freeShippingMinBRL = 0,
 }: { kitOffer?: BoosterKitOffer; freeShippingMinBRL?: number } = {}) {
-  const { lines, total, setQty, remove, clear, add } = useCart();
+  const { lines, soldOut, total, setQty, remove, clear, add } = useCart();
   const { refresh } = useAccount();
   const router = useRouter();
   const params = useSearchParams();
@@ -55,6 +57,7 @@ export default function CartView({
   const fromApp = origin === "app" || fromLink;
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
+  useStockCheck({ onCut: setNotice });
   const viewed = useRef(false);
   const imported = useRef(false);
 
@@ -106,12 +109,24 @@ export default function CartView({
     </div>
   ) : null;
 
+  if (lines.length === 0 && soldOut.length > 0) {
+    return (
+      <Container narrow className="py-9">
+        <h1 className="mb-7 font-display text-4xl font-bold leading-none text-white sm:text-[52px]">Carrinho</h1>
+        {banner}
+        <div className="max-w-xl">
+          <SoldOutLines />
+        </div>
+      </Container>
+    );
+  }
+
   if (lines.length === 0) {
     return (
       <Container narrow className="py-16">
         {banner}
         <div
-          className="sticker sticker-5 mx-auto flex max-w-md flex-col items-center gap-5 rounded-[18px] border-brand bg-outline px-8 py-14 text-center"
+          className="sticker sticker-5 mx-auto flex max-w-md flex-col items-center gap-5 rounded-[18px] bg-outline px-8 py-14 text-center"
           style={{ ["--sh" as string]: "8px" }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -164,9 +179,10 @@ export default function CartView({
       <div className="mt-7 grid gap-7 lg:grid-cols-[1.4fr_.6fr] lg:items-start">
         {/* Line items */}
         <div className="min-w-0 space-y-4">
+          <SoldOutLines />
           {lines.map((l) => (
             <div
-              key={`${l.slug}|${l.seller}|${l.meta}`}
+              key={lineKey(l)}
               className="sticker grid grid-cols-[64px_1fr] items-center gap-4 rounded-[14px] bg-surface p-4 sm:grid-cols-[78px_1fr_auto_auto] sm:gap-[18px]"
               style={{ ["--sh" as string]: "5px" }}
             >
@@ -246,7 +262,7 @@ export default function CartView({
 
         {/* Summary */}
         <div
-          className="sticker sticker-5 min-w-0 rounded-[16px] border-brand bg-outline p-5 sm:p-[26px] lg:row-span-2"
+          className="sticker sticker-5 min-w-0 rounded-[16px] bg-outline p-5 sm:p-[26px] lg:row-span-2"
           style={{ ["--sh" as string]: "8px" }}
         >
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>

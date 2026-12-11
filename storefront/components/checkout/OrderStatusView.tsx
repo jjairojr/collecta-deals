@@ -26,7 +26,7 @@ export default function OrderStatusView({
   id: string;
   paymentID?: string;
 }) {
-  const { clear } = useCart();
+  const { settle } = useCart();
   const [order, setOrder] = useState<PublicOrder | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [polls, setPolls] = useState(0);
@@ -86,7 +86,7 @@ export default function OrderStatusView({
       return;
     }
     settled.current = true;
-    clear();
+    settle(order.id);
     purchaseOnce(ORDER_STORAGE_PREFIX + order.id, (sent) =>
       trackPurchase(
         order.id,
@@ -102,7 +102,7 @@ export default function OrderStatusView({
         sent,
       ),
     );
-  }, [order, clear]);
+  }, [order, settle]);
 
   if (phase === "missing") {
     return (
