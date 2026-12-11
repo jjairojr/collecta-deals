@@ -1280,7 +1280,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
           <ul className="mt-4 space-y-2 text-sm">
             {lines.map((l) => (
-              <li key={`${l.sku}|${l.meta}`} className="flex items-start justify-between gap-3">
+              <li key={l.sku} className="flex items-start justify-between gap-3">
                 <span className="min-w-0">
                   <span className="block truncate text-white">
                     {l.qty}× {l.name}

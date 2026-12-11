@@ -15,7 +15,7 @@ import {
 } from "@/lib/analytics";
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
-import { lineCap } from "@/lib/cart-add";
+import { lineCap, lineKey } from "@/lib/cart-add";
 import { freeShippingMinLabel } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
@@ -166,7 +166,7 @@ export default function CartView({
         <div className="min-w-0 space-y-4">
           {lines.map((l) => (
             <div
-              key={`${l.slug}|${l.seller}|${l.meta}`}
+              key={lineKey(l)}
               className="sticker grid grid-cols-[64px_1fr] items-center gap-4 rounded-[14px] bg-surface p-4 sm:grid-cols-[78px_1fr_auto_auto] sm:gap-[18px]"
               style={{ ["--sh" as string]: "5px" }}
             >

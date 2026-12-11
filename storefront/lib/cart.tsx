@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { addLine, addedUnits, lineCap, lineKey } from "@/lib/cart-add";
+import { addLine, addedUnits, lineCap, lineKey, savedCart } from "@/lib/cart-add";
 import { resetBeginCheckout } from "@/lib/checkout-once";
 import type { CartLine } from "@/lib/types";
 
@@ -49,12 +49,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        setLines(JSON.parse(raw) as CartLine[]);
+      const saved = savedCart(localStorage.getItem(STORAGE_KEY));
+      if (saved.length > 0) {
+        setLines(saved);
       }
     } catch {
-      // ignore corrupt storage
+      // sem armazenamento: carrinho vazio
     }
   }, []);
 
