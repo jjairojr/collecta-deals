@@ -63,7 +63,7 @@ export function shelfPriceFaq(shelf: SealedShelf, items: Sealed[]): FaqItem {
   };
 }
 
-/** The shipping answer, with the free PAC rule when it applies to this price. With a
+/** The shipping answer, with the free shipping rule when it applies to this price. With a
  * price it is the answer of that product's page. */
 export function sealedShipping(minBRL: number, priceCents?: number): FaqItem {
   const free = priceCents === undefined ? minBRL > 0 : pageShowsFreeShipping(minBRL, priceCents);
