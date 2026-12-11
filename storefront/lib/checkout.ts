@@ -351,8 +351,8 @@ const ORDER_ERRORS: Record<string, string> = {
   "pagamento indisponível no momento": "O pagamento está fora do ar agora. Tente de novo em instantes ou feche pelo WhatsApp.",
   // Lote 122: o servidor responde com estes códigos em vez de texto puro. Criar o
   // pedido nunca cobra: "Nada foi cobrado" vale nos dois.
-  checkout_indisponivel: "O checkout está fora do ar agora. Nada foi cobrado. Tente de novo em instantes ou feche pelo WhatsApp.",
-  erro_interno: "Não conseguimos criar o pedido agora. Nada foi cobrado. Tente de novo em instantes.",
+  checkout_indisponivel: "Os pedidos pelo site estão pausados. Nada foi cobrado. Feche pelo WhatsApp ou volte depois.",
+  erro_interno: "Não conseguimos criar o pedido. Nada foi cobrado. Tente de novo ou feche pelo WhatsApp.",
 };
 
 /**

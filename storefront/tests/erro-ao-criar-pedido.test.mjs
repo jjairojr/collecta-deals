@@ -22,8 +22,9 @@ test("resposta que não é JSON vira corpo vazio, e não erro de conexão", asyn
 });
 
 test("os códigos novos do servidor têm texto próprio, e nenhum promete conexão", () => {
-  assert.match(orderErrorText("checkout_indisponivel"), /fora do ar agora\. Nada foi cobrado\./);
-  assert.match(orderErrorText("erro_interno"), /^Não conseguimos criar o pedido agora\. Nada foi cobrado\./);
+  // Textos do Designer (lote-122.md, "Designer, textos").
+  assert.equal(orderErrorText("checkout_indisponivel"), "Os pedidos pelo site estão pausados. Nada foi cobrado. Feche pelo WhatsApp ou volte depois.");
+  assert.equal(orderErrorText("erro_interno"), "Não conseguimos criar o pedido. Nada foi cobrado. Tente de novo ou feche pelo WhatsApp.");
   for (const code of ["checkout_indisponivel", "erro_interno"]) {
     assert.notEqual(orderErrorText(code), GENERICO, code);
     assert.doesNotMatch(orderErrorText(code), /conexão/, code);
