@@ -352,14 +352,20 @@ export function contentsOf(item: CollectionItem): string | undefined {
 /** Frase que o texto de "o que vem" e o aviso põem em destaque. */
 export const NO_BOOSTER = "Não traz pacotes de booster.";
 
-// Aviso acima do botão de comprar, só onde o nome engana: "Box Coleção" parece trazer
-// booster. Conferido no Pokémon Center Online do Japão em 11/12/2026. Os baralhos
-// também não trazem, mas o nome deles já diz que são baralho.
+// Aviso acima do botão de comprar, só onde o nome ou a foto engana. "Box Coleção"
+// parece trazer booster (conferido no Pokémon Center Online do Japão em 11/12/2026); os
+// baralhos também não trazem, mas o nome deles já diz que são baralho. A foto da Mini
+// Lata é do expositor com 10, e o quadro "O que vem" fica bem abaixo do botão no celular.
 const NOTICES: BoxContents[] = [
   {
     match: /pok[eé]mon center (hiroshima|tohoku)/i,
     language: "Japonês",
     text: `${NO_BOOSTER} Vem com 1 carta, caixa, 64 sleeves e deck case.`,
+  },
+  {
+    match: /mini lata.*celebra[cç][aã]o de 30 anos/i,
+    language: "Português",
+    text: "O preço é de 1 lata. A foto mostra o expositor.",
   },
 ];
 

@@ -133,15 +133,29 @@ test("a página da Celebração mostra os outros selados de 30 anos à venda, o 
   assert.equal(alsoInCollection(collectionBySlug("pokemon", "reinado-delta"), [box, booster]), undefined);
 });
 
-test("aviso acima do botão só nas boxes Hiroshima e Tohoku", async () => {
+test("aviso acima do botão só nas boxes Hiroshima e Tohoku e na Mini Lata", async () => {
   const { noticeOf } = await import("../lib/sealed-guide.ts");
   const aviso = "Não traz pacotes de booster. Vem com 1 carta, caixa, 64 sleeves e deck case.";
   assert.equal(noticeOf(item("Box Coleção - Pokémon Center Hiroshima", "Japonês")), aviso);
   assert.equal(noticeOf(item("Box Coleção - Pokémon Center Tohoku", "Japonês")), aviso);
   // Fukuoka não foi conferida, e os baralhos já dizem no nome o que são.
   assert.equal(noticeOf(item("Box Coleção - Pokémon Center Fukuoka", "Japonês")), undefined);
-  for (const [s] of ESPERADO) assert.equal(noticeOf(s), undefined, s.name);
-  assert.equal(noticeOf(ETB_PC), undefined);
+  const outros = ESPERADO.map(([s]) => s).filter((s) => !s.name.startsWith("Mini Lata"));
+  assert.equal(outros.length, ESPERADO.length - 1);
+  for (const s of [...outros, ETB_PC]) assert.equal(noticeOf(s), undefined, s.name);
+});
+
+test("Mini Lata: o aviso diz o preço de 1 lata e a foto do expositor, só em português, sem número de pacotes", async () => {
+  const { noticeOf } = await import("../lib/sealed-guide.ts");
+  const lata = item("Mini Lata - Celebração de 30 Anos", "Português");
+  assert.equal(noticeOf(lata), "O preço é de 1 lata. A foto mostra o expositor.");
+  assert.doesNotMatch(noticeOf(lata), /pacote/i);
+  for (const parte of [/1 lata/, /foto mostra o expositor/]) assert.match(contentsOf(lata), parte);
+  assert.equal(noticeOf({ ...lata, language: "Inglês" }), undefined);
+  assert.equal(noticeOf({ ...lata, language: undefined }), undefined);
+  assert.equal(noticeOf({ ...lata, game: "onepiece" }), undefined);
+  // Lata de outra linha: a foto ainda não foi conferida.
+  assert.equal(noticeOf(item("Mini Lata - Megaevolução 6 - Reinado Delta", "Português")), undefined);
 });
 
 // O aviso (lote 10) é o resumo do quadro "O que vem" (lote 18): mudar um pede mudar o outro.
