@@ -63,6 +63,7 @@ import {
 } from "@/lib/checkout";
 import { couponsApplicable, promoDiscountCents, promoFrom, promoLabel, type CheckoutCoupon, type PromoCoupon } from "@/lib/coupons";
 import { brl } from "@/lib/format";
+import { keyboardLift } from "@/lib/keyboard-lift";
 import type { CardForm } from "@/lib/card-in-site";
 import {
   cardGoesOutside,
@@ -437,6 +438,27 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     const off = promo ? promoDiscountCents(items, promo) : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
     return Math.max(items + shippingCents - off, 0);
   };
+  // Com o teclado do iPhone aberto, a barra do total sobe e fica logo acima dele.
+  const payBar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) {
+      return;
+    }
+    const place = () => {
+      const up = keyboardLift(window.innerHeight, vv);
+      if (payBar.current) {
+        payBar.current.style.transform = up ? `translateY(-${up}px)` : "";
+      }
+    };
+    place();
+    vv.addEventListener("resize", place);
+    vv.addEventListener("scroll", place);
+    return () => {
+      vv.removeEventListener("resize", place);
+      vv.removeEventListener("scroll", place);
+    };
+  }, []);
   const headingTimer = useRef(0);
   // Mostra o começo da etapa só depois que ela está na tela, e sem rolagem suave: no
   // iPhone, a rolagem se perdia quando a etapa nova era mais curta, e sobrava o rodapé.
@@ -1464,7 +1486,10 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         </div>
 
         {/* Phone: the total and the next action always visible at the bottom. */}
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+        <div
+          ref={payBar}
+          className="fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden"
+        >
           {notice && (
             <p role="alert" className="mb-2 rounded-[8px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline">
               {notice}
