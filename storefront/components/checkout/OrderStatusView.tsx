@@ -316,31 +316,32 @@ function OrderLines({ order, sent = false }: { order: PublicOrder; sent?: boolea
       {viewing && <ArtViewer src={viewing} onClose={() => setViewing(null)} />}
       <ul className="space-y-3 text-sm">
         {order.lines.map((l, i) => (
-          <li key={`${l.name}-${i}`} className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-4">
-              <LineArt
-                src={l.imageURL}
-                alt={l.name}
-                onOpen={() => {
-                  trackViewOrderArt(l.name);
-                  setViewing(l.imageURL ?? null);
-                }}
-              />
-              <span className="min-w-0">
-                <span className="block font-display text-lg font-bold leading-tight text-white">
+          <li key={`${l.name}-${i}`} className="flex items-center gap-4">
+            <LineArt
+              src={l.imageURL}
+              alt={l.name}
+              onOpen={() => {
+                trackViewOrderArt(l.name);
+                setViewing(l.imageURL ?? null);
+              }}
+            />
+            {/* No celular, o preço fica embaixo do nome: lado a lado, os dois se cruzam. */}
+            <div className="min-w-0 flex-1 sm:flex sm:items-center sm:justify-between sm:gap-3">
+              <div className="min-w-0">
+                <span className="block font-display text-base font-bold leading-tight text-white [overflow-wrap:anywhere] sm:text-lg">
                   {l.qty}× {l.name}
                 </span>
-                {l.meta && <span className="block truncate text-xs text-muted">{l.meta}</span>}
+                {l.meta && <span className="block text-xs text-muted">{l.meta}</span>}
                 {l.shipsFrom && (
                   <span className="block text-xs font-bold text-brand">
                     {orderLine({ ...l, shipsFrom: l.shipsFrom }, sent)}
                   </span>
                 )}
+              </div>
+              <span className="mt-2 block shrink-0 font-pixel text-[10px] text-white sm:mt-0">
+                {brl(cents(l.unitBRL * l.qty))}
               </span>
-            </span>
-            <span className="shrink-0 font-pixel text-[10px] text-white">
-              {brl(cents(l.unitBRL * l.qty))}
-            </span>
+            </div>
           </li>
         ))}
       </ul>
