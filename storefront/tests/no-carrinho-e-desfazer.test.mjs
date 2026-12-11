@@ -67,7 +67,9 @@ test("119.5: WhatsApp do carrinho e \"Ver endereço e mapa\" com 44 px de toque"
   const v = le("components/cart/CartView.tsx");
   assert.match(v, /className="[^"]*\bmin-h-11\b[^"]*"\s*>\s*ou feche o pedido pelo WhatsApp/);
   const t = le("components/cart/TrustBlock.tsx");
-  assert.match(t, /className="inline-flex min-h-11 items-center[^"]*">\s*Ver endereço e mapa/);
+  // Sem inline-flex nem min-h-11 dentro do parágrafo: a linha do horário não pode abrir.
+  assert.match(t, /className="relative inline-block py-\[13px\] -my-\[13px\][^"]*">\s*Ver endereço e mapa/);
+  assert.doesNotMatch(t, /min-h-11[^"]*">\s*Ver endereço e mapa/);
 });
 
 test("119.6: embaixo do carrinho fica só o pagamento seguro, sem a linha do frete pelo CEP", () => {
