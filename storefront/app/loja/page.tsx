@@ -8,12 +8,11 @@ import JsonLd from "@/components/seo/JsonLd";
 import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
 import { breadcrumbJsonLd } from "@/lib/seo";
-import { STORE, STORE_ADDRESS_LINE, STORE_HOURS_BY_DAY, STORE_MAPS_EMBED_URL, STORE_MAPS_URL, STORE_PHOTOS, STORE_WHATSAPP_URL } from "@/lib/store";
+import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_BY_DAY, STORE_MAPS_EMBED_URL, STORE_MAPS_URL, STORE_PHOTOS, STORE_WHATSAPP_URL } from "@/lib/store";
 
 export const metadata: Metadata = {
   title: "Loja de card games e cartinhas Pokémon em Goiânia",
-  description:
-    "Loja de card games (TCG) na Galeria Badra, Setor Oeste, Goiânia: produto selado, cartas avulsas e acessórios de Pokémon, One Piece, Riftbound, Lorcana e Gundam, torneios semanais, mesas para jogar e compra de coleções. Seg a sex 13h às 20h, sáb 13h às 22h, dom 10h às 22h.",
+  description: `Loja de card games (TCG) na Galeria Badra, Setor Oeste, Goiânia: produto selado, cartas avulsas e acessórios de ${STORE_GAMES}, torneios semanais, mesas para jogar e compra de coleções. Seg a sex 13h às 20h, sáb 13h às 22h, dom 10h às 22h.`,
   alternates: { canonical: "/loja" },
   openGraph: {
     title: "Collecta TCG — loja de cartas em Goiânia",
@@ -25,8 +24,6 @@ export const metadata: Metadata = {
     images: [STORE_PHOTOS[0].src],
   },
 };
-
-const GAMES = ["Pokémon", "One Piece", "Riftbound", "Lorcana", "Gundam"];
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -117,7 +114,7 @@ export default function LojaPage() {
           <Panel title="O que você encontra">
             <p>
               Singles conferidas carta por carta, produto selado lacrado (boosters, booster boxes, decks e bundles) e
-              acessórios como sleeves, deckboxes, toploaders e playmats de {GAMES.slice(0, -1).join(", ")} e {GAMES.at(-1)}.
+              acessórios como sleeves, deckboxes, toploaders e playmats de {STORE_GAMES}.
             </p>
             <p>
               Compramos cartas e coleções, e a loja tem mesas para jogar. Pedidos feitos no site podem ser retirados
