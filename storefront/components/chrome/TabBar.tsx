@@ -48,7 +48,8 @@ export default function TabBar({
           <TabLink href="/loja" label="A LOJA" active={pathname === "/loja"} />
           <MoreMenu items={moreLinks(games, showAccessories)} pathname={pathname} />
         </div>
-        <span className="hidden shrink-0 items-center px-5 font-pixel text-[10px] text-brand animate-blink sm:flex">
+        {/* De 931 a 1089px não cabe ao lado das entradas: piscava em cima de A LOJA. */}
+        <span className="hidden shrink-0 items-center px-5 font-pixel text-[10px] text-brand animate-blink sm:flex menu:hidden min-[68.125rem]:flex">
           INSERT COIN
         </span>
       </Container>

@@ -69,6 +69,10 @@ test("o MAIS vale até 930px, no CSS e no toque", () => {
   assert.match(menu, /flex items-stretch menu:hidden/);
 });
 
+test("o INSERT COIN some de 931 a 1089px, onde ficaria em cima de A LOJA", () => {
+  assert.match(menu, /sm:flex menu:hidden min-\[68\.125rem\]:flex">\s+INSERT COIN/);
+});
+
 test("o menu segue a ordem da loja: Pokémon primeiro", () => {
   assert.match(ler("app/layout.tsx"), /const games = inGameOrder\(/);
 });
