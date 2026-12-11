@@ -34,12 +34,15 @@ import {
 } from "../api";
 import { brl2, fullStamp, hasTime, spClock, timeAgo, timeLeft } from "../format";
 import { cn } from "../lib/utils";
+import { useWrite } from "../useWrite";
 import AceitesCard from "./AceitesCard";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
+import WriteError from "./WriteError";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { Kpi } from "./ui/kpi";
+import { Kpi, missingOf } from "./ui/kpi";
 import { ToggleGroup } from "./ui/toggle-group";
 
 type Tab = "pending" | "active" | "closed";
@@ -207,7 +210,7 @@ function deliveryNote(m: ConversationMessage, openBot: boolean, now: number): st
 export default function ConversasPage({ onOpenOrder }: { onOpenOrder: () => void }) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [metrics, setMetrics] = useState<ConversationMetrics>(emptyMetrics);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<Tab | null>(null);
@@ -224,12 +227,12 @@ export default function ConversasPage({ onOpenOrder }: { onOpenOrder: () => void
       setMetrics(r.metrics ?? emptyMetrics);
       setTransport(r.transport ?? "cloud");
       setAgentSeenAt(r.agentSeenAt ?? "");
+      setLoaded(true);
       setError(null);
     } catch (err: unknown) {
       setError(errorText(err, "falha ao carregar as conversas"));
     } finally {
       setNow(Date.now());
-      setLoading(false);
       setRefreshing(false);
     }
   }, []);
@@ -263,14 +266,16 @@ export default function ConversasPage({ onOpenOrder }: { onOpenOrder: () => void
     [load],
   );
 
+  const missing = missingOf(loaded, error !== null);
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Kpi icon={<Send className="h-5 w-5" />} label="Ofertas enviadas" value={String(metrics.offersSent)} sub="pós-venda no WhatsApp" />
-        <Kpi icon={<Reply className="h-5 w-5" />} label="Respostas" value={String(metrics.replies)} sub="clientes que responderam" />
-        <Kpi icon={<Check className="h-5 w-5" />} label="Complementos" value={String(metrics.complements)} sub="pedidos extras fechados" />
-        <Kpi icon={<Coins className="h-5 w-5" />} label="Receita extra" value={brl2(metrics.revenueBRL)} sub="dos complementos" />
-        <Kpi icon={<FilePen className="h-5 w-5" />} label="Rascunhos pendentes" value={String(metrics.pendingDrafts)} sub="esperando sua aprovação" />
+        <Kpi icon={<Send className="h-5 w-5" />} label="Ofertas enviadas" value={String(metrics.offersSent)} missing={missing} sub="pós-venda no WhatsApp" />
+        <Kpi icon={<Reply className="h-5 w-5" />} label="Respostas" value={String(metrics.replies)} missing={missing} sub="clientes que responderam" />
+        <Kpi icon={<Check className="h-5 w-5" />} label="Complementos" value={String(metrics.complements)} missing={missing} sub="pedidos extras fechados" />
+        <Kpi icon={<Coins className="h-5 w-5" />} label="Receita extra" value={brl2(metrics.revenueBRL)} missing={missing} sub="dos complementos" />
+        <Kpi icon={<FilePen className="h-5 w-5" />} label="Rascunhos pendentes" value={String(metrics.pendingDrafts)} missing={missing} sub="esperando sua aprovação" />
       </div>
 
       <AceitesCard />
@@ -284,7 +289,7 @@ export default function ConversasPage({ onOpenOrder }: { onOpenOrder: () => void
               setSelected(null);
             }
           }}
-          options={TABS.map((t) => ({ value: t, label: `${tabLabels[t]} · ${counts[t]}` }))}
+          options={TABS.map((t) => ({ value: t, label: missing ? tabLabels[t] : `${tabLabels[t]} · ${counts[t]}` }))}
         />
         <div className="flex flex-wrap items-center gap-2">
           {transport === "openbot" && (
@@ -298,14 +303,10 @@ export default function ConversasPage({ onOpenOrder }: { onOpenOrder: () => void
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
-      )}
+      {error && <LoadError onRetry={load}>{`Não carregou as conversas. ${error}`}</LoadError>}
 
-      {loading ? (
-        <EmptyState>Carregando conversas…</EmptyState>
+      {missing ? (
+        missing === "loading" && <EmptyState>Carregando conversas…</EmptyState>
       ) : conversations.length === 0 ? (
         <EmptyState hint="aparecem quando um pedido é pago">Nenhuma conversa de pós-venda ainda.</EmptyState>
       ) : (
@@ -388,23 +389,10 @@ function ConversationDetail({
   onChanged: (c: Conversation) => void;
   onOpenOrder: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy, failed, write } = useWrite();
   const [reply, setReply] = useState("");
 
-  const run = async (call: () => Promise<Conversation>): Promise<boolean> => {
-    setBusy(true);
-    setFailed(null);
-    try {
-      onChanged(await call());
-      return true;
-    } catch (err: unknown) {
-      setFailed(errorText(err, "falha ao salvar"));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
+  const run = (call: () => Promise<Conversation>) => write(async () => onChanged(await call()));
 
   const draft = pendingDraft(c);
   const opening = isOpeningDraft(c);
@@ -525,7 +513,7 @@ function ConversationDetail({
           </div>
         )}
 
-        {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
+        <WriteError>{failed}</WriteError>
       </div>
 
       {!closed && (

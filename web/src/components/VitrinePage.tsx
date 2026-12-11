@@ -15,6 +15,10 @@ import {
   type VitrineProduct,
   type VitrineTier,
 } from "../api";
+import { unsavedLabel, useUnsaved } from "../unsaved";
+import { useWrite } from "../useWrite";
+import { vitrineChanges } from "../vitrineChanges";
+import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
@@ -109,15 +113,18 @@ function editable(c: VitrineConfig): VitrineConfig {
  */
 export default function VitrinePage() {
   const [config, setConfig] = useState<VitrineConfig | null>(null);
+  // O que está gravado, para contar o que mudou.
+  const [stored, setStored] = useState<VitrineConfig | null>(null);
   const [products, setProducts] = useState<VitrineProduct[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { busy: saving, failed, write } = useWrite();
 
   const load = useCallback(async () => {
     try {
       const [c, list] = await Promise.all([getVitrine(), listVitrineProducts().catch(() => [] as VitrineProduct[])]);
       setConfig(editable(c));
+      setStored(editable(c));
       setProducts(list);
       setError(null);
     } catch (err: unknown) {
@@ -129,22 +136,20 @@ export default function VitrinePage() {
     load();
   }, [load]);
 
+  const changes = useMemo(() => (stored && config ? vitrineChanges(stored, config) : 0), [stored, config]);
+  useUnsaved(changes);
+
   const save = async () => {
     if (!config) {
       return;
     }
-    setSaving(true);
-    setError(null);
     setSaved(null);
-    try {
-      const out = await saveVitrine(clean(config));
-      setConfig(editable(out));
+    await write(async () => {
+      const now = editable(await saveVitrine(clean(config)));
+      setConfig(now);
+      setStored(now);
       setSaved("Salvo. O site mostra em até 1 minuto, dentro das datas.");
-    } catch (err: unknown) {
-      setError(errorText(err));
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   if (!config) {
@@ -426,8 +431,12 @@ export default function VitrinePage() {
 
       <div className="flex flex-wrap items-center justify-end gap-3">
         {config.updatedAt && <span className="text-[11px] text-slate-500">última mudança: {new Date(config.updatedAt).toLocaleString("pt-BR")}</span>}
-        {saved && <span className="text-[11px] text-emerald-300">{saved}</span>}
-        {error && <span className="text-[11px] text-rose-300">{error}</span>}
+        {changes > 0 ? (
+          <span className="text-[11px] font-semibold text-amber-300">{unsavedLabel(changes)}</span>
+        ) : (
+          saved && <span className="text-[11px] text-emerald-300">{saved}</span>
+        )}
+        <WriteError>{failed}</WriteError>
         <Button variant="primary" onClick={save} disabled={saving}>
           {saving ? "Salvando…" : "Salvar vitrine"}
         </Button>

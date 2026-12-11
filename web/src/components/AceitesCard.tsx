@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { getConsentSummary, leaveConsent, type ConsentSummary } from "../api";
+import { useWrite } from "../useWrite";
 import LoadError from "./LoadError";
+import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
@@ -11,6 +13,7 @@ export default function AceitesCard() {
   const [failed, setFailed] = useState(false);
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
+  const { busy, failed: writeFailed, write } = useWrite();
 
   const load = useCallback(async () => {
     try {
@@ -26,24 +29,23 @@ export default function AceitesCard() {
   }, [load]);
 
   const leave = async () => {
-    try {
-      await leaveConsent(phone);
+    setNote("");
+    if (await write(() => leaveConsent(phone))) {
       setPhone("");
       setNote("Saída registrada.");
       void load();
-    } catch {
-      setNote("Não gravei: confira o telefone com DDD.");
     }
   };
 
-  if (failed) {
-    return <LoadError onRetry={load}>Não carregou a contagem de quem aceitou novidades no WhatsApp.</LoadError>;
-  }
+  const loadError = failed && (
+    <LoadError onRetry={load}>Não carregou a contagem de quem aceitou novidades no WhatsApp.</LoadError>
+  );
   if (!data) {
-    return null;
+    return loadError || null;
   }
   return (
     <Card className="space-y-3 p-4 text-sm text-slate-300">
+      {loadError}
       <p>
         <strong className="text-slate-100">Novidades no WhatsApp:</strong> {data.ativos} aceitaram · {data.sairam} fora
         {data.anterioresForaDaLista > 0 &&
@@ -63,10 +65,11 @@ export default function AceitesCard() {
           placeholder="Telefone de quem pediu para sair"
           aria-label="Telefone de quem pediu para sair"
         />
-        <Button type="submit" variant="outline" size="sm" disabled={phone.trim() === ""}>
+        <Button type="submit" variant="outline" size="sm" disabled={busy || phone.trim() === ""}>
           Registrar saída
         </Button>
         {note && <span role="status">{note}</span>}
+        <WriteError className="w-full">{writeFailed}</WriteError>
       </form>
     </Card>
   );

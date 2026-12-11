@@ -1,29 +1,30 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronDown, Clock } from "lucide-react";
-import { getLatestSnapshot, getRecentSnapshots, type LatestSnapshot } from "../api";
-import { fullStamp, stampLabel, timeAgo } from "../format";
+import { getLatestSnapshot, getRecentSnapshots } from "../api";
+import { fullStamp, hasTime, stampLabel, timeAgo } from "../format";
+import { cn } from "../lib/utils";
+import { useLoad } from "../useLoad";
+
+const recent = () => getRecentSnapshots(12);
 
 export default function SnapshotIndicator() {
-  const [latest, setLatest] = useState<LatestSnapshot | null>(null);
-  const [dates, setDates] = useState<string[]>([]);
+  const latest = useLoad(getLatestSnapshot);
+  const recents = useLoad(recent);
   const [open, setOpen] = useState(false);
-
-  const load = useCallback(() => {
-    getLatestSnapshot()
-      .then((l) => setLatest(l.capturedAt ? l : null))
-      .catch(() => setLatest(null));
-    getRecentSnapshots(12)
-      .then((r) => setDates(r.dates))
-      .catch(() => setDates([]));
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const dates = recents.data?.dates ?? [];
+  const capturedAt = latest.data && hasTime(latest.data.capturedAt) ? latest.data.capturedAt : "";
+  const stamp = capturedAt
+    ? fullStamp(capturedAt)
+    : latest.data
+      ? stampLabel(latest.data.date) || "nunca"
+      : latest.error
+        ? "não carregou"
+        : "…";
 
   const toggle = () => {
     if (!open) {
-      load();
+      void latest.load();
+      void recents.load();
     }
     setOpen((o) => !o);
   };
@@ -33,16 +34,17 @@ export default function SnapshotIndicator() {
       <button
         type="button"
         onClick={toggle}
-        className="flex items-center gap-2 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 transition-colors hover:bg-raised"
+        aria-label={`Snapshot: ${stamp}${capturedAt ? `, ${timeAgo(capturedAt)}` : ""}`}
+        className="flex whitespace-nowrap items-center gap-2 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 transition-colors hover:bg-raised"
       >
         <Clock className="h-3.5 w-3.5 text-brand-label" />
-        <span className="font-pixel text-[9px] uppercase text-brand-label">
+        <span className="hidden font-pixel text-[9px] uppercase text-brand-label sm:inline">
           Snapshot
         </span>
-        <span className="text-sm font-semibold tabular-nums text-slate-200">
-          {latest ? fullStamp(latest.capturedAt) : "nunca"}
+        <span className={cn("text-sm font-semibold tabular-nums text-slate-200", capturedAt && "hidden sm:inline")}>
+          {stamp}
         </span>
-        {latest && <span className="text-[10px] text-slate-500">{timeAgo(latest.capturedAt)}</span>}
+        {capturedAt && <span className="text-xs text-slate-400 sm:text-[10px] sm:text-slate-500">{timeAgo(capturedAt)}</span>}
         <ChevronDown
           className={`h-3 w-3 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}
         />
@@ -61,7 +63,9 @@ export default function SnapshotIndicator() {
               Snapshots recentes
             </div>
             {dates.length === 0 ? (
-              <div className="px-3 py-3 text-sm text-slate-500">Nenhum snapshot ainda</div>
+              <div className="px-3 py-3 text-sm text-slate-500">
+                {recents.data ? "Nenhum snapshot ainda" : recents.error ? "Não carregou os snapshots." : "Carregando…"}
+              </div>
             ) : (
               <ul className="max-h-72 overflow-y-auto py-1">
                 {dates.map((d, i) => (
