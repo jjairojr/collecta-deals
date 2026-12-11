@@ -25,6 +25,11 @@ export function offSite(trades: TradeView[]): TradeView[] {
   return trades.filter((t) => !t.realized && !onSite(savedListing(t)));
 }
 
+// Com o filtro ligado, a busca vazia parece dizer que o produto não existe.
+export function onlyOnSiteNote(query: string, onSite: number): string {
+  return `Nada fora do site com “${query}”. Há ${onSite} no site.`;
+}
+
 // Selado e acessório só têm a foto da loja. A carta usa a arte do catálogo, então quem diz
 // que falta é a imagem que não abriu.
 export function missingPhoto(t: TradeView, imageURL: string | undefined, artFailed: boolean): boolean {

@@ -792,7 +792,7 @@ function OrderRow({
                   PHONE_WIDTH,
                 )}
               >
-                {repeatLabel(repeat)}. Confirme antes de enviar.
+                {repeatLabel(repeat)}. Confirme antes de {pickup ? "entregar" : "enviar"}.
               </div>
             )}
             {stranded && (
@@ -1026,7 +1026,13 @@ function OrderRow({
             <div className={cn("mt-4 flex flex-wrap items-end gap-2 border-t-2 border-outline/20 pt-4", PHONE_WIDTH)}>
               {pickup ? (
                 (canShip || order.status === "shipped") && (
-                  <Button variant="primary" size="sm" disabled={busy} onClick={() => ask({ status: "delivered" })}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="max-md:h-11"
+                    disabled={busy}
+                    onClick={() => ask({ status: "delivered" })}
+                  >
                     <PackageCheck className="h-4 w-4" /> Marcar retirado
                   </Button>
                 )
@@ -1086,7 +1092,10 @@ function OrderRow({
                   onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
                   rows={1}
                   disabled={busy}
-                  className="flex min-h-9 w-72 rounded-[8px] sm:w-64 border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className={cn(
+                    "flex min-h-9 w-72 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50 sm:w-64",
+                    PHONE_WIDTH,
+                  )}
                 />
               </Field>
               <Button

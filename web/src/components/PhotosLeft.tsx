@@ -12,6 +12,8 @@ export interface PhotoJob {
   id?: string;
   name: string;
   game?: string;
+  // O jogo em que o item aparece em Anúncios. Vazio: acessório, que aparece em todos.
+  shopGame?: string;
   files: File[];
   copies: string[];
 }
@@ -72,7 +74,17 @@ export function usePhotosLeft(stock: PurchaseItem[], reread: () => Promise<void>
   return { left, busy, send, retry };
 }
 
-export default function PhotoLeftNotice({ job, busy, onSend }: { job: LeftJob; busy: boolean; onSend: () => void }) {
+export default function PhotoLeftNotice({
+  job,
+  busy,
+  onSend,
+  onPublish,
+}: {
+  job: LeftJob;
+  busy: boolean;
+  onSend: () => void;
+  onPublish: () => void;
+}) {
   return (
     <div
       role="alert"
@@ -89,6 +101,9 @@ export default function PhotoLeftNotice({ job, busy, onSend }: { job: LeftJob; b
           {busy ? "Mandando…" : "Mandar a foto de novo"}
         </Button>
       )}
+      <Button variant="outline" size="sm" className="max-sm:h-11" disabled={busy} onClick={onPublish} whileStale>
+        Abrir em Anúncios
+      </Button>
     </div>
   );
 }

@@ -65,12 +65,12 @@ export default function OpenPackForm({
         </label>
       )}
       {opening && !short && <p className="text-sm text-slate-100">{openingText(opening)}</p>}
-      {!trade.delivered && <p className="text-xs text-amber-300">Esta caixa não está marcada como entregue.</p>}
+      {!trade.delivered && <p className="text-xs text-amber-300">Esta caixa está sem marca de entregue.</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" size="sm" disabled={busy || !opening || short}>
+        <Button type="submit" variant="primary" size="sm" className="max-md:h-11" disabled={busy || !opening || short}>
           <PackageOpen /> {busy ? "Abrindo…" : "Confirmar abertura"}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy} whileStale>
+        <Button variant="ghost" size="sm" className="max-md:h-11" onClick={onCancel} disabled={busy} whileStale>
           Cancelar
         </Button>
       </div>

@@ -10,6 +10,7 @@ const {
   missingLanguage,
   missingPhoto,
   offSite,
+  onlyOnSiteNote,
   otherLots,
   otherLotsNote,
   pricedButHidden,
@@ -223,4 +224,8 @@ test("preço salvo em item oculto", () => {
     pricedButHidden(trades, rows).map((t) => t.id),
     ["a"],
   );
+});
+
+test("com o filtro ligado, a busca vazia diz que o produto está no site", () => {
+  assert.equal(onlyOnSiteNote("Toxel", 2), "Nada fora do site com “Toxel”. Há 2 no site.");
 });
