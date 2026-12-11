@@ -28,6 +28,11 @@ export function languageOf(kind: FormKind, text: string): Lang | "" {
   return kind === "accessory" ? "" : (LANGS.find((l) => tagIn(kind, l.codes).test(text))?.id ?? "");
 }
 
+export function languageName(kind: FormKind, text: string): string {
+  const lang = languageOf(kind, text);
+  return LANGS.find((l) => l.id === lang)?.label ?? "";
+}
+
 function withoutLanguage(kind: FormKind, text: string): string {
   return LANGS.filter((l) => kind !== "single" || l.card)
     .reduce((s, l) => s.replace(tagIn(kind, l.codes), " "), text)

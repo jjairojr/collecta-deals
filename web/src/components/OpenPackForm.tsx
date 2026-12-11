@@ -3,6 +3,7 @@ import { PackageOpen } from "lucide-react";
 import { openPack, type TradeView } from "../api";
 import { openedNote, openingText, type OpenedNote, type Opening } from "../packOpening";
 import { unitsToSell } from "../quantity";
+import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
 import { useFormWrite } from "../useWrite";
 import StaleNotice from "./StaleNotice";
 import WriteError from "./WriteError";
@@ -37,20 +38,18 @@ export default function OpenPackForm({
   const lot = Math.max(trade.qty, 1);
   const [text, setText] = useState("1");
   const { busy, failed, write, release, inDoubt } = useFormWrite(reread);
-  // O lote na hora do envio: com a resposta perdida, a lista relida pode já mostrar menos, e
-  // repetir ainda é a mesma abertura.
-  const [sent, setSent] = useState<{ text: string; lot: number } | null>(null);
-  const before = inDoubt && sent?.text === text ? sent.lot : lot;
+  const [sent, setSent] = useState<SentLot[]>([]);
+  const before = lotFor(sent, text, lot, inDoubt);
   const qty = fresh ? 1 : unitsToSell(text, before);
+  const short = lotShort(qty, lot, busy || inDoubt);
   const opening: Opening | null = qty === null ? null : { box: trade.name, lot: before, qty, content, units, fresh };
+  const change = lotChange(sent, text, lot);
 
   const submit = async () => {
-    if (!opening) {
+    if (!opening || short) {
       return;
     }
-    if (!inDoubt) {
-      setSent({ text, lot });
-    }
+    setSent((all) => noteSent(all, text, lot));
     await write(async (code) => {
       const saved = await openPack(trade.id, fresh ? { qty: 1, units, childName: content } : { qty: opening.qty }, code, game);
       await onOpened(openedNote(opening, saved));
@@ -59,16 +58,16 @@ export default function OpenPackForm({
 
   return (
     <EnterForm onSubmit={submit} className="space-y-2">
-      {!fresh && before > 1 && (
+      {!fresh && (lot > 1 || sent.some((s) => s.lot > 1)) && (
         <label className="flex w-36 flex-col gap-1">
-          <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500">Caixas (de {before})</span>
-          <QtyInput value={text} onChange={setText} max={before} label="Quantas caixas abrir" />
+          <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500">Caixas (de {short ? lot : before})</span>
+          <QtyInput value={text} onChange={setText} max={short ? lot : before} label="Quantas caixas abrir" />
         </label>
       )}
-      {opening && <p className="text-sm text-slate-100">{openingText(opening)}</p>}
+      {opening && !short && <p className="text-sm text-slate-100">{openingText(opening)}</p>}
       {!trade.delivered && <p className="text-xs text-amber-300">Esta caixa não está marcada como entregue.</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" size="sm" disabled={busy || !opening}>
+        <Button type="submit" variant="primary" size="sm" disabled={busy || !opening || short}>
           <PackageOpen /> {busy ? "Abrindo…" : "Confirmar abertura"}
         </Button>
         <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy} whileStale>
@@ -76,12 +75,8 @@ export default function OpenPackForm({
         </Button>
       </div>
       <WriteError onRelease={release}>{failed}</WriteError>
-      {!busy && <Missing>{opening ? null : "quantidade de caixas"}</Missing>}
-      {inDoubt && !busy && sent && sent.lot !== lot && (
-        <p className="text-[11px] text-slate-300">
-          Antes do envio havia {sent.lot} no lote; agora há {lot}.
-        </p>
-      )}
+      {!busy && <Missing>{short ? "quantidade que caiba no lote" : opening ? null : "quantidade de caixas"}</Missing>}
+      {!busy && change && <p className="text-[11px] text-slate-300">{change}</p>}
       {staleAt && <StaleNotice at={staleAt} />}
     </EnterForm>
   );

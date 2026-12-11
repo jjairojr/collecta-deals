@@ -42,6 +42,7 @@ import {
   trackingDoubt,
   type TrackingDoubt,
 } from "../orderShipping";
+import { moneyStatus, moneyWarning, returnsSeveral } from "../orderRefund";
 import { repeatLabel, repeatOf } from "../repeatPurchase";
 import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
@@ -560,11 +561,16 @@ function OrderRow({
     if (
       (target === "cancelled" || target === "refunded") &&
       !window.confirm(
-        returnsStock
-          ? `Mudar o pedido #${order.number} para "${statusLabels[target]}"? Os itens vendidos voltam para o estoque.`
-          : keepsStock
-            ? `Mudar o pedido #${order.number} para "${statusLabels[target]}"? O pedido já foi enviado: os itens não voltam ao estoque sozinhos, use "Devolver ao estoque" quando o produto voltar.`
-            : `Mudar o pedido #${order.number} para "${statusLabels[target]}"?`,
+        [
+          returnsStock
+            ? `Mudar o pedido #${order.number} para "${statusLabels[target]}"? ${several ? "Todos os itens já baixados voltam para o estoque, e não só um." : "Os itens vendidos voltam para o estoque."}`
+            : keepsStock
+              ? `Mudar o pedido #${order.number} para "${statusLabels[target]}"? O pedido já foi enviado: os itens não voltam ao estoque sozinhos, use "Devolver ao estoque" quando o produto voltar.`
+              : `Mudar o pedido #${order.number} para "${statusLabels[target]}"?`,
+          warning,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
       )
     ) {
       return;
@@ -586,6 +592,9 @@ function OrderRow({
   const whatsapp = `https://wa.me/55${order.buyer.phone}`;
   const preorder = preorderDate(order);
   const mispaid = mispaidOf(order);
+  const several = returnsSeveral(order);
+  const warning = moneyWarning(order, target);
+  const money = moneyStatus(order);
   const extra = extraPaymentsOf(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
@@ -859,6 +868,11 @@ function OrderRow({
                       .filter(Boolean)
                       .join(" · ") || "—"}
                   </div>
+                  {money && (
+                    <p className={cn("text-[11px] font-medium", PHONE_WIDTH, money.returned ? "text-emerald-300" : "text-amber-300")}>
+                      {money.text}
+                    </p>
+                  )}
                   {extra.map((p) => (
                     <div key={p.paymentID} className="space-y-2 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 p-3">
                       <div className="text-sm font-semibold text-fg">
@@ -960,13 +974,16 @@ function OrderRow({
                 muda.
               </p>
             )}
-            {returnsStock && (
-              <p className="mt-2 text-[11px] text-amber-300">
-                Mudar o status devolve ao estoque os itens já baixados deste pedido.
+            {warning && <p className={cn("mt-2 text-[11px] font-semibold text-amber-300", PHONE_WIDTH)}>{warning}</p>}
+            {returnsStock && target !== order.status && (
+              <p className={cn("mt-2 text-[11px] text-amber-300", PHONE_WIDTH)}>
+                {several
+                  ? "Mudar o status devolve ao estoque todos os itens já baixados deste pedido, e não só um."
+                  : "Mudar o status devolve ao estoque os itens já baixados deste pedido."}
               </p>
             )}
             {keepsStock && (
-              <p className="mt-2 text-[11px] text-amber-300">
+              <p className={cn("mt-2 text-[11px] text-amber-300", PHONE_WIDTH)}>
                 O pedido já foi enviado: mudar o status não devolve os itens ao estoque.
               </p>
             )}
