@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { BadgeCheck } from "lucide-react";
-import { dealSelection, type Deal } from "../api";
+import { dealKey, dealSelection, type Deal } from "../api";
 import { brl, pct, usd } from "../format";
 import { useSelection } from "../selection";
 import { Badge, type BadgeProps } from "./ui/badge";
@@ -63,7 +63,7 @@ export default function DealsTable({ deals, showDepth = true }: { deals: Deal[];
           {deals.map((d) => {
             const pick = dealSelection(d);
             return (
-            <TableRow key={`${d.number}-${d.tcgUrl}`}>
+            <TableRow key={dealKey(d)}>
               <TableCell className="px-3 py-2.5">
                 {pick && (
                   <Checkbox

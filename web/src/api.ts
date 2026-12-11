@@ -543,6 +543,12 @@ function dealCardKey(deal: Deal): { set: string; number: string } | null {
   return { set, number };
 }
 
+// dealKey identifica a linha da oferta: a mesma página da TCGplayer pode servir a mais de
+// um anúncio do Brasil, e cada anúncio aparece uma vez só.
+export function dealKey(deal: Deal): string {
+  return [deal.source, deal.buyUrl, deal.number, deal.tcgUrl].join("|");
+}
+
 export function dealSelection(deal: Deal): PickedCard | null {
   const key = dealCardKey(deal);
   if (!key) {

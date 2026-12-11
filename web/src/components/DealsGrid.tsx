@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { BadgeCheck, ExternalLink, TrendingUp } from "lucide-react";
-import { dealImageURL, dealSelection, type Deal } from "../api";
+import { dealImageURL, dealKey, dealSelection, type Deal } from "../api";
 import { brl, usd } from "../format";
 import { useSelection } from "../selection";
 import { Badge, type BadgeProps } from "./ui/badge";
@@ -169,7 +169,7 @@ export default function DealsGrid({ deals, showDepth = true }: { deals: Deal[]; 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {deals.map((d) => (
-        <DealCard key={`${d.number}-${d.tcgUrl}`} deal={d} showDepth={showDepth} />
+        <DealCard key={dealKey(d)} deal={d} showDepth={showDepth} />
       ))}
     </div>
   );
