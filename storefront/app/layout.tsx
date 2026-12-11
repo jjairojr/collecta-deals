@@ -15,6 +15,7 @@ import DeadlineBar from "@/components/promo/DeadlineBar";
 import PromoImage from "@/components/promo/PromoImage";
 import ExitPopup from "@/components/promo/ExitPopup";
 import Header from "@/components/chrome/Header";
+import ShopTop from "@/components/chrome/ShopTop";
 import TabBar from "@/components/chrome/TabBar";
 import Footer from "@/components/chrome/Footer";
 import Scanlines from "@/components/chrome/Scanlines";
@@ -86,23 +87,25 @@ export default async function RootLayout({
         <CartProvider>
           <Scanlines />
           {conflicts.length > 0 && <script dangerouslySetInnerHTML={{ __html: barBootScript(conflicts) }} />}
-          <DeadlineBar conflicts={conflicts}>
-            {vitrine.barImage ? (
-              <div className="overflow-hidden border-b-4 border-outline bg-royal">
-                <PromoImage
-                  image={vitrine.barImage}
-                  href={vitrine.barImage.href}
-                  slot="faixa_topo"
-                  priority
-                  imgClassName="h-auto sm:h-[60px] sm:object-cover sm:object-center"
-                />
-              </div>
-            ) : (
-              <AnnouncementBar extra={vitrine.phrases} freeShippingMinBRL={catalog.freeShippingMinBRL} />
-            )}
-          </DeadlineBar>
-          <Header />
-          <TabBar games={games} showAccessories={showAccessories} />
+          <ShopTop>
+            <DeadlineBar conflicts={conflicts}>
+              {vitrine.barImage ? (
+                <div className="overflow-hidden border-b-4 border-outline bg-royal">
+                  <PromoImage
+                    image={vitrine.barImage}
+                    href={vitrine.barImage.href}
+                    slot="faixa_topo"
+                    priority
+                    imgClassName="h-auto sm:h-[60px] sm:object-cover sm:object-center"
+                  />
+                </div>
+              ) : (
+                <AnnouncementBar extra={vitrine.phrases} freeShippingMinBRL={catalog.freeShippingMinBRL} />
+              )}
+            </DeadlineBar>
+            <Header />
+            <TabBar games={games} showAccessories={showAccessories} />
+          </ShopTop>
           <main className="min-h-[60vh]">{children}</main>
           <Footer />
           <CartToast accessory={pickCardAccessory(accessories)} />
