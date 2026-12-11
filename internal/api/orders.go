@@ -582,7 +582,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.Checkout.Gateway == nil {
-		http.Error(w, "checkout desligado", http.StatusServiceUnavailable)
+		writeError(w, http.StatusServiceUnavailable, map[string]any{"error": errCheckoutUnavailable})
 		return
 	}
 	var in orderCreateInput
@@ -645,7 +645,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	idx, err := s.buildSKUIndex()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		s.internalOrderError(w, "estoque", err)
 		return
 	}
 	preview, err := resolveLines(in.Lines, idx, map[string]int{}, method)
@@ -703,7 +703,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		return o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email
 	}, "substituído por uma nova tentativa do mesmo comprador")
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		s.internalOrderError(w, "cancelar tentativa anterior", err)
 		return
 	}
 	for _, o := range superseded {
@@ -796,22 +796,19 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		Installments:    installments(order),
 	})
 	if err != nil {
-		cancelled, _ := s.Checkout.Orders.Update(order.ID, func(o *orders.Order) {
-			o.Status = orders.StatusCancelled
-			o.Notes = appendNote(o.Notes, "preferência MP falhou: "+err.Error())
-		})
-		s.releaseLater(r.Context(), cancelled)
+		s.abandonOrder(r.Context(), order, "preferência MP falhou: "+err.Error())
 		writeError(w, http.StatusBadGateway, map[string]any{"error": "pagamento indisponível no momento"})
 		return
 	}
-	order, err = s.Checkout.Orders.Update(order.ID, func(o *orders.Order) {
-		o.MP.PreferenceID = pref.ID
-		o.MP.InitPoint = pref.InitPoint
-	})
+	saved, err := attachPreference(s.Checkout.Orders, order.ID, pref)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		// O comprador não recebe o link do Mercado Pago: o pedido não pode ficar
+		// pendente segurando estoque e cupom até vencer.
+		s.abandonOrder(r.Context(), order, "falha ao gravar a preferência MP")
+		s.internalOrderError(w, fmt.Sprintf("gravar preferência pedido #%d", order.Number), err)
 		return
 	}
+	order = saved
 	s.recordOptInLater(order)
 	writeJSON(w, map[string]any{
 		"id":        order.ID,
@@ -820,6 +817,45 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		"expiresAt": order.ExpiresAt,
 		"cardForm":  s.cardFormFor(order),
 	})
+}
+
+// Códigos de erro do POST /api/orders que o site traduz (lote 122). O texto do erro
+// vai só ao log, nunca à resposta.
+const (
+	errCheckoutUnavailable = "checkout_indisponivel"
+	errInternal            = "erro_interno"
+)
+
+func (s *Server) internalOrderError(w http.ResponseWriter, step string, err error) {
+	s.logCheckout("criar pedido, %s: %v", step, err)
+	writeError(w, http.StatusInternalServerError, map[string]any{"error": errInternal})
+}
+
+// attachPreference grava no pedido a preferência criada. É variável só para o teste
+// simular a falha na gravação.
+var attachPreference = func(st *orders.Store, id string, pref mercadopago.Preference) (orders.Order, error) {
+	return st.Update(id, func(o *orders.Order) {
+		o.MP.PreferenceID = pref.ID
+		o.MP.InitPoint = pref.InitPoint
+	})
+}
+
+// abandonOrder cancela um pedido que acabou de ser criado e não chegou ao comprador,
+// e solta os cupons. O estoque volta porque pedido cancelado não reserva. Só mexe no
+// pedido que ainda está pendente.
+func (s *Server) abandonOrder(ctx context.Context, order orders.Order, note string) {
+	cancelled, err := s.Checkout.Orders.Update(order.ID, func(o *orders.Order) {
+		if o.Status != orders.StatusPending {
+			return
+		}
+		o.Status = orders.StatusCancelled
+		o.Notes = appendNote(o.Notes, note)
+	})
+	if err != nil {
+		s.logCheckout("cancelar pedido #%d (%s): %v", order.Number, note, err)
+		return
+	}
+	s.releaseLater(ctx, cancelled)
 }
 
 func preferenceItems(o orders.Order, apiURL string) []mercadopago.Item {
