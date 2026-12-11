@@ -4,6 +4,8 @@ export interface BoxContents {
   match: RegExp;
   /** Só para o produto neste idioma: a quantidade muda de um idioma para outro. */
   language?: string;
+  /** A loja cadastrou sem a etiqueta de idioma: vale também quando o produto não diz qual é. */
+  untagged?: boolean;
   text: string;
 }
 
@@ -101,7 +103,10 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /reinado delta/i,
     summary:
       "Sexta expansão da série Megaevolução de Pokémon Estampas Ilustradas, com lançamento mundial em 6 de novembro de 2026. A carta de destaque é Mega Rayquaza ex, de volta ao jogo pela primeira vez desde a era XY, e a coleção estreia os Estádios Lendários, formados pela combinação de duas cartas de Estádio.",
-    contents: POKEMON_MAIN_SET,
+    contents: [
+      { match: /blister unit[aá]rio/i, language: "Português", text: "1 pacote de booster com 6 cartas, sem carta promocional." },
+      ...POKEMON_MAIN_SET,
+    ],
   },
   {
     game: "pokemon",
@@ -143,6 +148,11 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
       },
       {
         match: /gem pack vol\.?\s*0?3\b/i,
+        text: "Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado.",
+      },
+      // 18: nas regras de venda da Pokémon China, 36 pacotes são 2 caixas (11/12/2026).
+      {
+        match: /gem pack vol\.?\s*0?4\b/i,
         text: "Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado.",
       },
       { match: /gem pack/i, text: "Caixa lacrada com pacotes de 4 cartas, todas foil, em chinês simplificado." },
@@ -244,7 +254,18 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /mega for[cç]as/i,
     summary:
       "Boxes de coleção em português da linha Mega Forças, uma para cada Pokémon de destaque, como Mega Darkrai e Mega Zeraora.",
-    contents: [],
+    contents: [
+      {
+        match: /mega darkrai/i,
+        language: "Português",
+        text: "8 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Mega Darkrai ex e 1 carta-código. São 49 cartas no total.",
+      },
+      {
+        match: /mega zeraora/i,
+        language: "Português",
+        text: "8 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Mega Zeraora ex e 1 carta-código. São 49 cartas no total.",
+      },
+    ],
   },
   {
     game: "onepiece",
@@ -277,6 +298,98 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     contents: [{ match: /caixa de booster|booster box/i, text: "24 pacotes de booster de 14 cartas cada." }],
   },
 ];
+
+// O que vem nos produtos que não são de nenhuma coleção acima. Cada linha foi conferida
+// na página do fabricante ou na embalagem em 11/12/2026 e vale só para aquele produto e
+// idioma. O que a fonte não diz (cartas por pacote, acessórios) fica de fora do texto.
+const OTHER_CONTENTS: Record<string, BoxContents[]> = {
+  pokemon: [
+    {
+      match: /batalha de liga.*mega greninja ex/i,
+      language: "Português",
+      text: "Baralho pronto de 60 cartas, caixa de baralho e contadores de dano. Não traz pacotes de booster.",
+    },
+    {
+      match: /cole[cç][aã]o de torneios.*mega rayquaza ex/i,
+      language: "Português",
+      text: "10 pacotes de booster com 6 cartas cada e 6 cartas promocionais. São 66 cartas no total.",
+    },
+    {
+      match: /\bmega dream bb\b/i,
+      language: "Japonês",
+      untagged: true,
+      text: "10 pacotes com 10 cartas cada, 100 no total. Em japonês.",
+    },
+    {
+      match: /storm emeralda booster box/i,
+      language: "Japonês",
+      text: "30 pacotes com 5 cartas cada, 150 no total. Em japonês.",
+    },
+    {
+      match: /^\(CHN\) gem badge vol\.?\s*0?2\b/i,
+      text: "3 pacotes de 4 cartas, um de cada GEM Pack (Vol.4, Vol.5 e Vol.6), e 1 broche sortido, entre 52 modelos. Cartas em chinês simplificado.",
+    },
+    {
+      match: /^(?!.*pok[eé]mon center).*treinador avan[cç]ado.*evolu[cç][oõ]es prism[aá]ticas/i,
+      language: "Inglês",
+      text: "9 pacotes de booster e 1 carta promocional do Eevee.",
+    },
+  ],
+  onepiece: [
+    {
+      match: /double pack.*\bDP-?13\b/i,
+      language: "Inglês",
+      text: "1 Double Pack: 2 pacotes OP-18 com 12 cartas cada e 1 carta DON!!, de 2 modelos. Cartas em inglês.",
+    },
+    {
+      match: /double pack.*\bDP-?12\b/i,
+      language: "Inglês",
+      text: "1 Double Pack: 2 pacotes OP-17 e 1 carta DON!!, de 2 modelos. Cartas em inglês.",
+    },
+    {
+      match: /gift collection.*heroines/i,
+      language: "Inglês",
+      untagged: true,
+      text: "2 pacotes EB-05, 70 sleeves especiais e 10 cartas promocionais, uma de cada modelo.",
+    },
+    {
+      match: /base shop limited card collection vol\.?\s*1\b/i,
+      language: "Japonês",
+      text: "6 cartas: Luffy ST21-001, Enel OP05-098, Perona OP08-021, Chopper OP08-001, Sugar OP10-003 e Usopp OP10-042. Não traz pacotes de booster.",
+    },
+    {
+      match: /playmat base shop limited vol\.?\s*2\b.*five elders/i,
+      language: "Japonês",
+      untagged: true,
+      text: '1 playmat e 1 carta de Estágio "The Empty Throne".',
+    },
+    {
+      match: /playmat oficial edi[cç][aã]o limitada vol\.?\s*5\b.*luffy/i,
+      language: "Inglês",
+      untagged: true,
+      text: "1 playmat e 1 carta do Luffy.",
+    },
+    {
+      match: /strong pack saikyo jump/i,
+      language: "Japonês",
+      untagged: true,
+      text: "1 pacote com 3 cartas, em japonês. São 3 modelos de carta ao todo.",
+    },
+    {
+      match: /meat luffy shonen jump/i,
+      language: "Japonês",
+      text: "1 carta Monkey D. Luffy P-159, em japonês. Foi brinde da revista Weekly Shonen Jump nº 33, de 13/07/2026.",
+    },
+  ],
+  riftbound: [
+    {
+      match: /^booster box radiance\b/i,
+      language: "Inglês",
+      untagged: true,
+      text: "24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 2 foil raras ou melhores, 1 foil de qualquer raridade e 1 ficha.",
+    },
+  ],
+};
 
 export interface FormatInfo {
   label: string;
@@ -344,8 +457,11 @@ export function hasCollectionPage(collection: SealedCollection, siblings: number
 }
 
 export function contentsOf(item: CollectionItem): string | undefined {
-  return collectionOf(item)?.contents.find(
-    (c) => c.match.test(item.name) && (!c.language || c.language === item.language),
+  const lines = collectionOf(item)?.contents ?? OTHER_CONTENTS[item.game] ?? [];
+  return lines.find(
+    (c) =>
+      c.match.test(item.name) &&
+      (!c.language || c.language === item.language || (c.untagged === true && !item.language)),
   )?.text;
 }
 

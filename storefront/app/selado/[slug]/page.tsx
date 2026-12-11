@@ -11,6 +11,7 @@ import SealedDetailView from "@/components/product/SealedDetailView";
 import {
   SealedCollectionAbout,
   SealedCollectionLinks,
+  SealedContents,
   SealedFormatGuide,
   SealedShelfLinks,
 } from "@/components/sealed/SealedExtras";
@@ -161,7 +162,11 @@ export default async function SeladoSlugPage({
         notice={notice ? <SealedNotice text={notice} /> : undefined}
       />
       <Container className="pb-6">
-        {collection && <SealedCollectionAbout collection={collection} item={item} siblings={siblings.length} />}
+        {collection ? (
+          <SealedCollectionAbout collection={collection} item={item} siblings={siblings.length} />
+        ) : (
+          <SealedContents item={item} />
+        )}
         {others.length > 0 && collection && (
           <section className="mt-10">
             <SectionHead
