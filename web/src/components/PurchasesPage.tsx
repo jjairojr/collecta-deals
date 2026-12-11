@@ -54,9 +54,11 @@ import {
 import { toCSV, downloadCSV } from "../csv";
 import { brl2, dayLabel, usd } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf, readMoney } from "../money";
+import { StaleContext, useListReader, useStale } from "../staleList";
 import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
+import StaleNotice, { StaleRow } from "./StaleNotice";
 import { PhotoStrip, PhotoViewer, photosOf, usePhotoUpload } from "./ItemPhotos";
 import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleExitSelect";
 import { Chip } from "./ui/chip";
@@ -234,8 +236,15 @@ export default function PurchasesPage() {
   const [games, setGames] = useState<GameInfo[]>([]);
   const [gamesFailed, setGamesFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { error, loading, stale, load, saved } = useListReader(
+    listPurchases,
+    (r) => {
+      setOrders(r.purchases);
+      setLoose(r.unassigned);
+      setLoaded(true);
+    },
+    "falha ao carregar as compras",
+  );
   const [tab, setTab] = useState<"orders" | "items" | "loose">("orders");
   const [query, setQuery] = useState("");
   const [gameFilter, setGameFilter] = useState<string>(
@@ -259,20 +268,6 @@ export default function PurchasesPage() {
       }
       return next;
     });
-
-  const load = useCallback(async () => {
-    try {
-      const r = await listPurchases();
-      setOrders(r.purchases);
-      setLoose(r.unassigned);
-      setLoaded(true);
-      setError(null);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "falha ao carregar as compras");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     load();
@@ -394,6 +389,7 @@ export default function PurchasesPage() {
   return (
     <div className="space-y-6">
       {loadError}
+      <StaleContext.Provider value={stale}>
       <p className="max-w-2xl text-sm text-slate-400">
         Cada compra é um pedido: você abre com a data, o vendedor e o frete, e vai lançando os itens dentro
         dela — de qualquer jogo. O item entra no estoque do jogo que você escolher, e o frete do pedido é
@@ -520,12 +516,13 @@ export default function PurchasesPage() {
         </span>
       </div>
 
+      <StaleNotice at="new" />
       {tab === "orders" && creating && (
         <PurchaseForm
           onCancel={() => setCreating(false)}
           onSaved={async (id) => {
             setCreating(false);
-            await load();
+            await saved("new");
             setOpen(id);
           }}
         />
@@ -538,7 +535,7 @@ export default function PurchasesPage() {
           orders={orders}
           games={gameOptions}
           onCancel={() => setAddingLoose(false)}
-          onSaved={load}
+          onSaved={() => saved("new")}
         />
       )}
 
@@ -548,7 +545,7 @@ export default function PurchasesPage() {
           orders={orders}
           games={gameOptions}
           total={allItems.length}
-          onChanged={load}
+          onChanged={saved}
           empty="Nada em estoque ainda — lance a primeira compra."
         />
       ) : tab === "orders" ? (
@@ -566,14 +563,15 @@ export default function PurchasesPage() {
                 games={gameOptions}
                 open={open === o.id}
                 onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
-                onChanged={load}
+                onChanged={saved}
               />
             ))}
           </div>
         )
       ) : (
-        <ItemsList items={visibleLoose} orders={orders} games={gameOptions} total={loose.length} onChanged={load} />
+        <ItemsList items={visibleLoose} orders={orders} games={gameOptions} total={loose.length} onChanged={saved} />
       )}
+      </StaleContext.Provider>
     </div>
   );
 }
@@ -770,7 +768,7 @@ function OrderCard({
   games: { id: string; name: string }[];
   open: boolean;
   onToggle: () => void;
-  onChanged: () => Promise<void> | void;
+  onChanged: (at: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -830,7 +828,7 @@ function OrderCard({
     if (confirm(`Excluir a compra ${order.store || "sem vendedor"}?`)) {
       write(async () => {
         await deletePurchase(order.id);
-        await onChanged();
+        await onChanged(order.id);
       });
     }
   };
@@ -881,6 +879,7 @@ function OrderCard({
       </div>
 
       <WriteError className="px-4 pb-2">{failed}</WriteError>
+      <StaleNotice at={order.id} className="m-3" />
 
       {editing && (
         <div className="border-t-2 border-outline/20 p-3">
@@ -889,7 +888,7 @@ function OrderCard({
             onCancel={() => setEditing(false)}
             onSaved={async () => {
               setEditing(false);
-              await onChanged();
+              await onChanged(order.id);
             }}
           />
         </div>
@@ -905,9 +904,10 @@ function OrderCard({
                 items={order.items.filter((it) => picked.has(it.id))}
                 onDone={async () => {
                   setPicked(new Set());
-                  await onChanged();
+                  await onChanged(`merge:${order.id}`);
                 }}
               />
+              <StaleNotice at={`merge:${order.id}`} />
               <div className="@container overflow-x-auto">
                 <Table className={`min-w-[720px] ${itemCells}`}>
                   <TableHeader>
@@ -997,13 +997,14 @@ function OrderCard({
             </>
           )}
 
+          <StaleNotice at={`add:${order.id}`} />
           {adding ? (
             <AddItemForm
               defaultTarget={order.id}
               orders={orders}
               games={games}
               onCancel={() => setAdding(false)}
-              onSaved={onChanged}
+              onSaved={() => onChanged(`add:${order.id}`)}
             />
           ) : (
             <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
@@ -1037,8 +1038,9 @@ function ItemRow({
   // Outside a purchase card there is no header saying when and from whom the item
   // came, so the row carries it.
   showOrigin?: boolean;
-  onChanged: () => Promise<void> | void;
+  onChanged: (at: string) => Promise<void>;
 }) {
+  const changed = () => onChanged(item.id);
   const { busy, failed, setFailed, write } = useWrite();
   const [panel, setPanel] = useState<"none" | "move" | "edit" | "sell">("none");
   const [viewing, setViewing] = useState(false);
@@ -1050,10 +1052,10 @@ function ItemRow({
   const run = (fn: () => Promise<unknown>) =>
     write(async () => {
       await fn();
-      await onChanged();
+      await changed();
     });
 
-  const photoUpload = usePhotoUpload({ item, game: tradeGame(item), onChanged, onFailed: setFailed });
+  const photoUpload = usePhotoUpload({ item, game: tradeGame(item), onChanged: changed, onFailed: setFailed });
 
   const openPanel = (next: "none" | "move" | "edit" | "sell") => {
     setFailed(null);
@@ -1085,10 +1087,10 @@ function ItemRow({
                 item={item}
                 games={games}
                 onCancel={() => setPanel("none")}
-                onReload={onChanged}
+                onReload={changed}
                 onSaved={async () => {
                   setPanel("none");
-                  await onChanged();
+                  await changed();
                 }}
               />
             )}
@@ -1098,10 +1100,11 @@ function ItemRow({
                 onCancel={() => setPanel("none")}
                 onSold={async () => {
                   setPanel("none");
-                  await onChanged();
+                  await changed();
                 }}
               />
             )}
+            <StaleNotice at={item.id} className="mt-2" />
           </div>
         </TableCell>
       </TableRow>
@@ -1109,6 +1112,7 @@ function ItemRow({
   }
 
   return (
+    <>
     <TableRow className={item.realized ? "opacity-70" : undefined}>
       {onSelect && (
         <TableCell>
@@ -1140,7 +1144,7 @@ function ItemRow({
             )}
           </button>
           {viewing && (
-            <PhotoViewer item={item} game={tradeGame(item)} onClose={() => setViewing(false)} onChanged={onChanged} />
+            <PhotoViewer item={item} game={tradeGame(item)} onClose={() => setViewing(false)} onChanged={changed} />
           )}
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -1172,7 +1176,7 @@ function ItemRow({
       <TableCell className="whitespace-nowrap text-[11px] text-slate-400">{item.gameName}</TableCell>
       <TableCell className="text-right tabular-nums text-slate-400">{item.qty}</TableCell>
       <TableCell className="text-right tabular-nums text-slate-400">
-        {noCost(item) ? <CostInput item={item} onChanged={onChanged} /> : brl2(unit)}
+        {noCost(item) ? <CostInput item={item} onChanged={changed} /> : brl2(unit)}
       </TableCell>
       <TableCell className="text-right font-semibold tabular-nums text-slate-200">
         {brl2(item.costBRL)}
@@ -1186,7 +1190,7 @@ function ItemRow({
             ) : null}
           </span>
         ) : (
-          <DeliveryToggle item={item} onChanged={onChanged} />
+          <DeliveryToggle item={item} onChanged={changed} />
         )}
       </TableCell>
       <TableCell className="text-right">
@@ -1286,6 +1290,8 @@ function ItemRow({
         <WriteError className="ml-auto mt-1 max-w-[260px]">{failed}</WriteError>
       </TableCell>
     </TableRow>
+    <StaleRow at={item.id} colSpan={columns} />
+    </>
   );
 }
 
@@ -1335,11 +1341,12 @@ function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Prom
 function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => Promise<void> | void }) {
   const [value, setValue] = useState("");
   const { busy, failed, write } = useWrite();
+  const stale = useStale();
 
   const save = () => {
     // O que não dá para entender já aparece em vermelho embaixo do campo.
     const read = readMoney(value);
-    if (read.kind !== "ok" || read.value <= 0) {
+    if (read.kind !== "ok" || read.value <= 0 || stale) {
       return;
     }
     const cost = read.value;
@@ -1360,7 +1367,7 @@ function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => P
             save();
           }
         }}
-        disabled={busy}
+        disabled={busy || stale}
         placeholder="custo un."
         title="Custo pago por unidade; Enter salva"
         className={`ml-auto h-8 w-24 text-right ${failed ? "border-rose-500" : ""}`}
@@ -1374,6 +1381,7 @@ function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => P
 // so "em trânsito" is the state most of a purchase sits in.
 function DeliveryToggle({ item, onChanged }: { item: PurchaseItem; onChanged: () => Promise<void> | void }) {
   const { busy, failed, write } = useWrite();
+  const stale = useStale();
   const toggle = () =>
     write(async () => {
       await updateTrade(item.id, { delivered: !item.delivered }, tradeGame(item));
@@ -1384,7 +1392,7 @@ function DeliveryToggle({ item, onChanged }: { item: PurchaseItem; onChanged: ()
       <button
         type="button"
         onClick={toggle}
-        disabled={busy}
+        disabled={busy || stale}
         title={
           item.delivered
             ? "Entregue — clique para marcar em trânsito"
@@ -2072,7 +2080,7 @@ function ItemsList({
   orders: PurchaseView[];
   games: { id: string; name: string }[];
   total: number;
-  onChanged: () => Promise<void> | void;
+  onChanged: (at: string) => Promise<void>;
   empty?: string;
 }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -2132,7 +2140,7 @@ function ItemsList({
         .map((it) => ({ id: it.id, game: it.game }));
       await attachPurchaseItems(target, refs);
       setPicked(new Set());
-      await onChanged();
+      await onChanged("bulk");
     });
   };
 
@@ -2166,7 +2174,7 @@ function ItemsList({
         items={items.filter((it) => picked.has(it.id))}
         onDone={async () => {
           setPicked(new Set());
-          await onChanged();
+          await onChanged("bulk");
         }}
       />
       <div className="flex flex-wrap items-center gap-2">
@@ -2191,6 +2199,7 @@ function ItemsList({
         </div>
       </div>
       <WriteError>{failed}</WriteError>
+      <StaleNotice at="bulk" />
 
       <div className="sticker sticker-sm @container overflow-x-auto rounded-[12px] bg-panel">
         <Table className={`min-w-[760px] ${itemCells}`}>

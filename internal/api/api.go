@@ -1405,6 +1405,13 @@ func (s *Server) spaHandler() http.Handler {
 			fs.ServeHTTP(w, r)
 			return
 		}
+		// Guardada, a página velha pede arquivos que a versão nova já apagou; e a página
+		// respondida no lugar de um arquivo faz a tela falhar mesmo depois de recarregar.
+		w.Header().Set("Cache-Control", "no-store")
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			http.NotFound(w, r)
+			return
+		}
 		http.ServeFile(w, r, index)
 	})
 }
