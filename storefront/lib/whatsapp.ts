@@ -34,3 +34,11 @@ export function restockURL(name: string, path: string): string {
 export function whatsappURL(text: string): string {
   return `https://wa.me/${storeWhatsAppDigits()}?text=${encodeURIComponent(text)}`;
 }
+
+/**
+ * Avisa a loja que o cliente vai buscar o pedido. É chamado por um botão, nunca por um
+ * link: o GA4 registra o endereço de todo link externo tocado, e o número iria junto.
+ */
+export function openPickupWhatsApp(orderNumber: number): void {
+  window.open(whatsappURL(`Oi! Paguei o pedido #${orderNumber} e quero retirar na loja.`), "_blank", "noopener,noreferrer");
+}
