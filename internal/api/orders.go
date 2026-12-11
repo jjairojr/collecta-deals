@@ -1044,7 +1044,14 @@ type publicOrder struct {
 	// CardReview: o Mercado Pago respondeu que está analisando esse envio.
 	CardReview bool `json:"cardReview,omitempty"`
 	// Held: recusado, e os itens continuam reservados até ExpiresAt.
-	Held      bool      `json:"held,omitempty"`
+	Held bool `json:"held,omitempty"`
+	// SiteRefusal: a última recusa foi do cartão no site, que soltou a reserva (lote 110).
+	// A nova tentativa tem de passar pelo cartão do site, que confere o estoque antes de
+	// cobrar; a página do Mercado Pago não confere (lote 121).
+	SiteRefusal bool `json:"siteRefusal,omitempty"`
+	// CardForm abre o cartão do site de novo na página do pedido, só com SiteRefusal e
+	// enquanto ele ainda aceita tentativa. Vai só na página do pedido.
+	CardForm  *cardForm `json:"cardForm,omitempty"`
 	ExpiresAt time.Time `json:"expiresAt"`
 	FirstName string    `json:"firstName"`
 	// RecipientFirstName é o primeiro nome de quem recebe, quando é outra pessoa.
@@ -1073,6 +1080,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 	}
 	out.CardReview = out.CardOpen && o.MP.Status == "in_process"
 	out.Held = status == orders.StatusFailed && o.Reserves(now)
+	out.SiteRefusal = status == orders.StatusFailed && o.MP.SiteCardTries > 0 && !o.MP.HeldAfterRefusal
 	if parts := strings.Fields(o.Buyer.Name); len(parts) > 0 {
 		out.FirstName = parts[0]
 	}
@@ -1143,7 +1151,20 @@ func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, withPhotoBase(publicView(o, time.Now(), s.listingArt()), publicBase(r)))
+	now := time.Now()
+	view := publicView(o, now, s.listingArt())
+	view.CardForm = s.siteCardRetry(o, view)
+	writeJSON(w, withPhotoBase(view, publicBase(r)))
+}
+
+// siteCardRetry é o formulário do cartão para tentar de novo depois de uma recusa no site.
+// Sem ele (chave do cartão desligada, tentativas esgotadas, cupom liberado), a página manda
+// ao carrinho, e não à página do Mercado Pago, que cobraria sem conferir o estoque.
+func (s *Server) siteCardRetry(o orders.Order, view publicOrder) *cardForm {
+	if !view.SiteRefusal || o.MP.SiteCardTries >= maxSiteCardTries || !o.CouponsReleasedAt.IsZero() {
+		return nil
+	}
+	return s.cardFormFor(o)
 }
 
 func (s *Server) logCheckout(format string, args ...any) {

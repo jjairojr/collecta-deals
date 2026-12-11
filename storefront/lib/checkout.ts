@@ -1,3 +1,4 @@
+import type { CardForm } from "@/lib/card-in-site";
 import type { CartLine, ProductKind } from "@/lib/types";
 
 export type OrderStatus =
@@ -91,6 +92,11 @@ export interface PublicOrder {
   cardReview?: boolean;
   /** Recusado, e os itens continuam reservados até o prazo do pedido. */
   held?: boolean;
+  /** A última recusa foi do cartão no site, que soltou a reserva: tentar de novo só pelo
+   *  cartão do site, que confere o estoque antes de cobrar (lote 121). */
+  siteRefusal?: boolean;
+  /** O cartão do site para tentar de novo nesta página; sem ele, a página manda ao carrinho. */
+  cardForm?: CardForm;
   expiresAt: string;
   firstName: string;
   /** Só o primeiro nome de quem recebe, quando é outra pessoa: a página abre só com o link. */

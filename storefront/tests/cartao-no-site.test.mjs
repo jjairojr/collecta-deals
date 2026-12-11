@@ -315,5 +315,6 @@ test("a página do pedido recusado tem o segundo botão para o carrinho", () => 
   const pedido = readFileSync(new URL("../components/checkout/OrderStatusView.tsx", import.meta.url), "utf8");
   const recusado = pedido.slice(pedido.indexOf('    case "failed":'), pedido.indexOf('    case "expired":'));
   assert.match(recusado, /label: "TENTAR DE NOVO"/);
-  assert.match(recusado, /secondary=\{order\.initPoint \? \{ href: "\/carrinho", label: "VOLTAR AO CARRINHO", button: true \} : undefined\}/);
+  // Com TENTAR DE NOVO (no site ou na página do Mercado Pago), o carrinho vem como segundo botão (lote 121).
+  assert.match(recusado, /secondary=\{retry\.kind === "cart" \? undefined : \{ href: "\/carrinho", label: "VOLTAR AO CARRINHO", button: true \}\}/);
 });

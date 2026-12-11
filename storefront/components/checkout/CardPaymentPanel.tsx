@@ -82,6 +82,7 @@ export default function CardPaymentPanel({
   email,
   initPoint,
   onPix,
+  afterRefusal = false,
 }: {
   orderId: string;
   number: number;
@@ -90,6 +91,8 @@ export default function CardPaymentPanel({
   initPoint: string;
   /** Volta à etapa do pagamento com o Pix marcado. */
   onPix: () => void;
+  /** Aberto de novo na página do pedido depois de uma recusa no site: a reserva já foi solta. */
+  afterRefusal?: boolean;
 }) {
   const [round, setRound] = useState(0);
   const [ready, setReady] = useState(false);
@@ -100,7 +103,7 @@ export default function CardPaymentPanel({
   const [check, setCheck] = useState<{ title: string; message: string } | null>(null);
   const [soldOut, setSoldOut] = useState(false);
   const [couponGone, setCouponGone] = useState(false);
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState(afterRefusal);
   const [sending, setSending] = useState(false);
   const [unknown, setUnknown] = useState(false);
   const [pix, setPix] = useState(false);
