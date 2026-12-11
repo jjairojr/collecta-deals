@@ -1,13 +1,17 @@
 package api
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"opdeals/internal/mercadopago"
@@ -23,6 +27,13 @@ import (
 // roubado usa muitos envios seguidos).
 const maxSiteCardTries = 5
 
+const (
+	// cardKeep é quanto tempo a resposta de um envio fica na memória para a repetição.
+	cardKeep = time.Hour
+	// cardTimeout passa do tempo máximo da chamada ao Mercado Pago.
+	cardTimeout = 60 * time.Second
+)
+
 var (
 	cardMethodRe = regexp.MustCompile(`^[a-z_]{2,30}$`)
 	issuerRe     = regexp.MustCompile(`^\d{1,12}$`)
@@ -32,7 +43,48 @@ var (
 	errOrderPaid    = errors.New("pedido já pago")
 	errOrderClosed  = errors.New("pedido encerrado")
 	errTooManyTries = errors.New("tentativas esgotadas")
+	errCardSent     = errors.New("este envio já foi feito")
+	errCardOpen     = errors.New("outro envio ainda pode cobrar")
 )
+
+// cardKey é a chave da cobrança. O token do cartão é novo a cada toque em pagar e vale
+// uma vez só, então o mesmo toque dá a mesma chave. Vai só o resumo, nunca o token.
+func cardKey(orderID, token string) string {
+	sum := sha256.Sum256([]byte(orderID + "\n" + token))
+	return orderID + "-cartao-" + hex.EncodeToString(sum[:16])
+}
+
+type cardSend struct {
+	done  chan struct{}
+	at    time.Time
+	reply *writeReply
+}
+
+// cardSends junta os envios repetidos do mesmo toque: só o primeiro cobra, e os outros
+// recebem a resposta dele.
+type cardSends struct {
+	mu   sync.Mutex
+	sent map[string]*cardSend
+}
+
+func (c *cardSends) open(key string, now time.Time) (send *cardSend, first bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if send = c.sent[key]; send != nil {
+		return send, false
+	}
+	for k, old := range c.sent {
+		if now.Sub(old.at) >= cardKeep {
+			delete(c.sent, k)
+		}
+	}
+	if c.sent == nil {
+		c.sent = map[string]*cardSend{}
+	}
+	send = &cardSend{done: make(chan struct{}), at: now}
+	c.sent[key] = send
+	return send, true
+}
 
 // cardForm vai ao site junto com o pedido criado, para abrir o formulário.
 type cardForm struct {
@@ -119,35 +171,107 @@ func (s *Server) handleOrderCard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, map[string]any{"error": msg})
 		return
 	}
-	var try int
-	order, err := s.Checkout.Orders.Transact(r.PathValue("id"), func(o *orders.Order) error {
+	key := cardKey(r.PathValue("id"), in.Token)
+	send, first := s.cards.open(key, time.Now())
+	if first {
+		s.runCard(send, w, r, gw, in, key)
+	}
+	select {
+	case <-send.done:
+		send.reply.send(w)
+	case <-r.Context().Done():
+	}
+}
+
+// runCard cobra e guarda a resposta. Quem soltou a conexão pode já estar repetindo o
+// envio, então a cobrança segue até o fim.
+func (s *Server) runCard(send *cardSend, w http.ResponseWriter, r *http.Request, gw mercadopago.CardGateway, in cardPayInput, key string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), cardTimeout)
+	defer cancel()
+	defer close(send.done)
+	rec := &replyRecorder{ResponseWriter: w, header: http.Header{}}
+	defer func() {
+		if p := recover(); p != nil {
+			s.logCheckout("cartão no site: erro interno: %v", p)
+			rec = &replyRecorder{ResponseWriter: w, header: http.Header{}}
+			cardUnknown(rec)
+		}
+		send.reply = rec.reply()
+	}()
+	s.payCard(rec, r.WithContext(ctx), gw, in, key)
+}
+
+// cardUnknown responde que o pagamento não terminou e pode ter cobrado.
+func cardUnknown(w http.ResponseWriter) {
+	writeError(w, http.StatusBadGateway, map[string]any{"error": "pagamento indisponível no momento", "mayHaveCharged": true})
+}
+
+// cardBlock diz por que o pedido não recebe pagamento com cartão, ou nil.
+func cardBlock(o orders.Order, key string, now time.Time) error {
+	if o.PaymentMethod != orders.PaymentCard {
+		return errNotCardOrder
+	}
+	switch orders.EffectiveStatus(o, now) {
+	case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+		return errOrderPaid
+	case orders.StatusPending, orders.StatusFailed:
+	default:
+		return errOrderClosed
+	}
+	// Só chega aqui se o servidor reiniciou depois do primeiro envio.
+	if slices.Contains(o.MP.SiteCardKeys, key) {
+		return errCardSent
+	}
+	if !o.ExpiresAt.IsZero() && now.After(o.ExpiresAt) {
+		return errOrderClosed
+	}
+	return nil
+}
+
+// claimCard confere o que já existe no Mercado Pago e reserva o envio. A reserva vai ao
+// disco antes da cobrança, então vale também depois de o servidor reiniciar.
+func (s *Server) claimCard(ctx context.Context, id, key string) (orders.Order, error) {
+	order, err := s.Checkout.Orders.Get(id)
+	if err != nil {
+		return orders.Order{}, err
+	}
+	if err := cardBlock(order, key, time.Now()); err != nil && !errors.Is(err, errCardSent) {
+		return orders.Order{}, err
+	}
+	check := s.checkCard(ctx, order)
+	if check.paid {
+		return orders.Order{}, errOrderPaid
+	}
+	return s.Checkout.Orders.Transact(id, func(o *orders.Order) error {
 		now := time.Now()
-		if o.PaymentMethod != orders.PaymentCard {
-			return errNotCardOrder
+		if err := cardBlock(*o, key, now); err != nil {
+			return err
 		}
-		switch orders.EffectiveStatus(*o, now) {
-		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
-			return errOrderPaid
-		case orders.StatusPending, orders.StatusFailed:
-		default:
-			return errOrderClosed
-		}
-		if !o.ExpiresAt.IsZero() && now.After(o.ExpiresAt) {
-			return errOrderClosed
+		// Antes do limite: quem passa dele vai pagar na página do Mercado Pago.
+		if check.blocks(o.MP.SiteCardOpen) {
+			return errCardOpen
 		}
 		if o.MP.SiteCardTries >= maxSiteCardTries {
 			return errTooManyTries
 		}
 		o.MP.SiteCardTries++
-		try = o.MP.SiteCardTries
+		o.MP.SiteCardKeys = append(o.MP.SiteCardKeys, key)
+		o.MP.SiteCardOpen = &orders.SiteCardSend{Key: key, At: now}
 		return nil
 	})
+}
+
+func (s *Server) payCard(w http.ResponseWriter, r *http.Request, gw mercadopago.CardGateway, in cardPayInput, key string) {
+	order, err := s.claimCard(r.Context(), r.PathValue("id"), key)
 	switch {
 	case errors.Is(err, orders.ErrNotFound):
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	case errors.Is(err, errOrderPaid):
 		writeJSON(w, map[string]any{"status": "approved"})
+		return
+	case errors.Is(err, errCardSent), errors.Is(err, errCardOpen):
+		cardUnknown(w)
 		return
 	case errors.Is(err, errNotCardOrder), errors.Is(err, errOrderClosed):
 		writeError(w, http.StatusConflict, map[string]any{"error": "pedido_encerrado"})
@@ -183,8 +307,11 @@ func (s *Server) handleOrderCard(w http.ResponseWriter, r *http.Request) {
 		DeviceID:        cleanDeviceID(in.DeviceID),
 		IPAddress:       cleanIP(in.IPAddress),
 		NotificationURL: apiURL + "/api/orders/mp-webhook",
-		IdempotencyKey:  fmt.Sprintf("%s-cartao-%d", order.ID, try),
+		IdempotencyKey:  key,
 	})
+	if errors.Is(err, mercadopago.ErrNotCharged) {
+		s.closeCard(order.ID, key)
+	}
 	if err != nil {
 		s.logCheckout("cartão no site pedido #%d: %v", order.Number, err)
 		// mayHaveCharged fala deste envio: só é falso quando com certeza não cobrou.
@@ -200,6 +327,11 @@ func (s *Server) handleOrderCard(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.applyPayment(r.Context(), pay.Payment); err != nil {
 		s.logCheckout("cartão no site pagamento %d: %v", pay.ID, err)
+	}
+	if refusedPayment(pay.Status) {
+		s.closeCard(order.ID, key)
+	} else {
+		s.keepCardPayment(order.ID, key, pay.ID)
 	}
 	s.logCheckout("cartão no site pagamento %d %s (%s) → pedido #%d", pay.ID, pay.Status, pay.StatusDetail, order.Number)
 	out := map[string]any{"status": pay.Status, "statusDetail": pay.StatusDetail, "paymentId": pay.ID}

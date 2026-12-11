@@ -83,6 +83,12 @@ func (Quoter) Quote(_ context.Context, _, toCEP string, products []shipping.Prod
 		weight += p.Weight * float64(p.Quantity)
 	}
 	extra := weight * 10
+	if strings.HasPrefix(toCEP, "74") { // Goiânia, sem PAC, como no Melhor Envio
+		return []shipping.Service{
+			{ID: 3, Name: ".Package", Company: "Jadlog", PriceBRL: 22.4 + extra, DeliveryDays: 4},
+			{ID: 2, Name: "SEDEX", Company: "Correios", PriceBRL: 27.9 + extra, DeliveryDays: 1},
+		}, nil
+	}
 	return []shipping.Service{
 		{ID: 17, Name: "Mini Envios", Company: "Correios", PriceBRL: 12.5 + extra, DeliveryDays: 9},
 		{ID: 1, Name: "PAC", Company: "Correios", PriceBRL: 21.9 + extra, DeliveryDays: 7},

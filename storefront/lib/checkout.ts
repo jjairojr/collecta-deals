@@ -13,8 +13,6 @@ export type OrderStatus =
 
 export const PICKUP_SERVICE_ID = -1;
 export const JOIN_SERVICE_ID = -2;
-/** Correios PAC, the only service the store makes free (shipping.PACServiceID in the server). */
-export const PAC_SERVICE_ID = 1;
 
 // O nome da retirada no GA. Não é texto de tela: trocar parte o histórico em dois.
 export const PICKUP_TIER = "Retirada em mãos";
@@ -33,7 +31,7 @@ export interface ShippingOption {
   company: string;
   priceBRL: number;
   deliveryDays: number;
-  /** What the carrier charges when the store pays the freight (free PAC). */
+  /** What the carrier charges when the store pays the freight. */
   quotedBRL?: number;
 }
 
@@ -371,10 +369,6 @@ export function serviceLabel(company: string, service: string): string {
 /** Só as transportadoras (sem retirada na loja nem "junto com outro pedido"). */
 export function carriersOf(services: ShippingOption[]): ShippingOption[] {
   return services.filter((s) => s.serviceID >= 0);
-}
-
-export function hasPac(services: ShippingOption[]): boolean {
-  return services.some((s) => s.serviceID === PAC_SERVICE_ID);
 }
 
 /** Do frete mais barato ao mais caro, a ordem em que a tela mostra. */

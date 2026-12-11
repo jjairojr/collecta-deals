@@ -101,3 +101,12 @@ func TestPaymentsByReferenceTimeout(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestGetPaymentReadsSiteKey(t *testing.T) {
+	c := clientWith(t, func(r *http.Request) (*http.Response, error) {
+		return reply(200, `{"id":7,"status":"rejected","external_reference":"abc","metadata":{"site_key":"abc-cartao-1"}}`)(r)
+	})
+	if pay, err := c.GetPayment(context.Background(), 7); err != nil || pay.SiteKey != "abc-cartao-1" {
+		t.Fatalf("%+v %v", pay, err)
+	}
+}
