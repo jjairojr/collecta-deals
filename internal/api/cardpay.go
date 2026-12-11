@@ -187,11 +187,15 @@ func (s *Server) handleOrderCard(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		s.logCheckout("cartão no site pedido #%d: %v", order.Number, err)
+		// mayHaveCharged fala deste envio: só é falso quando com certeza não cobrou.
 		if errors.Is(err, mercadopago.ErrCardRequest) {
-			writeError(w, http.StatusUnprocessableEntity, map[string]any{"error": "cartao_invalido"})
+			writeError(w, http.StatusUnprocessableEntity, map[string]any{"error": "cartao_invalido", "mayHaveCharged": false})
 			return
 		}
-		writeError(w, http.StatusBadGateway, map[string]any{"error": "pagamento indisponível no momento"})
+		writeError(w, http.StatusBadGateway, map[string]any{
+			"error":          "pagamento indisponível no momento",
+			"mayHaveCharged": !errors.Is(err, mercadopago.ErrNotCharged),
+		})
 		return
 	}
 	if err := s.applyPayment(r.Context(), pay.Payment); err != nil {

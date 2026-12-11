@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { extraPayments, extraPaymentsOf, withSettled } from "../src/extraPayment.ts";
+import { extraPayments, extraPaymentsOf, settledDraft, withSettled } from "../src/extraPayment.ts";
 
 const first = { paymentID: 1, status: "approved", amountBRL: 54.05 };
 const second = { paymentID: 2, status: "approved", amountBRL: 54.05 };
@@ -52,6 +52,14 @@ test("sai quando a loja marca como resolvido, sem perder as notas", () => {
   assert.equal(notes, "ligar amanhã; pagamento duplicado 2; pagamento 2 resolvido");
   assert.deepEqual(extraPaymentsOf(order({ notes })), []);
   assert.equal(withSettled("", 2), "pagamento 2 resolvido");
+});
+
+test("a nota digitada e não salva continua no campo, sem apagar a marca quando for salva", () => {
+  assert.equal(settledDraft(null, "ligar amanhã", 2), null);
+  assert.equal(settledDraft("ligar amanhã ", "ligar amanhã", 2), null);
+  assert.equal(settledDraft("ligar hoje", "ligar amanhã", 2), "ligar hoje; pagamento 2 resolvido");
+  const later = settledDraft("pagamento duplicado 2; ligar hoje", "pagamento duplicado 2", 2);
+  assert.deepEqual(extraPaymentsOf(order({ notes: later })), []);
 });
 
 test("resolver um não esconde o outro, nem um número parecido", () => {

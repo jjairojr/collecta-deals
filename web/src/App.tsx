@@ -553,7 +553,7 @@ function Footer({ game, hasDeals }: { game: string; hasDeals: boolean }) {
       ) : (
         <>
           Dados do mercado brasileiro via {liga}. Os preços são o piso atual por loja; preços e quantidades são
-          decodificados a cada snapshot. As vendas são inferidas pela queda de estoque de um dia para o outro. Sem
+          decodificados a cada leitura. As vendas são inferidas pela queda de estoque de um dia para o outro. Sem
           vínculo com a {liga}.
         </>
       )}
