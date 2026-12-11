@@ -579,7 +579,7 @@ export function dealImageURL(deal: Deal): string | null {
   return `${base}/card-image?${params.toString()}`;
 }
 
-export async function exportImage(cards: { set: string; number: string }[]): Promise<Blob> {
+export async function exportImage(cards: { game?: string; set: string; number: string }[]): Promise<Blob> {
   const res = await fetch(`${base}/export/image?${gp(new URLSearchParams()).toString()}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
