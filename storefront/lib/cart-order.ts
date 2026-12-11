@@ -12,6 +12,8 @@ interface CartOrder {
   lines: OrderedLine[];
   /** Quando foi criado. Não existe nos guardados antes do lote 07. */
   at?: number;
+  /** Recusado e sem reserva (lote 123): os itens voltaram para a loja. */
+  released?: boolean;
 }
 
 // Quanto tempo o servidor segura o estoque de um pedido sem pagamento
@@ -51,10 +53,37 @@ export function rememberCartOrder(id: string, lines: OrderedLine[]): void {
  */
 export function heldSKUs(): string[] {
   const saved = read();
-  if (!saved?.at || Date.now() - saved.at >= HOLD_MS) {
+  if (!saved?.at || saved.released || Date.now() - saved.at >= HOLD_MS) {
     return [];
   }
   return saved.lines.map((l) => l.sku);
+}
+
+/**
+ * Tira do estoque consultado a falta que vem do próprio pedido deste navegador,
+ * enquanto ele segura os itens: ali não é para dizer que esgotou.
+ */
+export function dropOwnShortage(lines: OrderedLine[], stock: Record<string, number>): void {
+  const mine = new Set(heldSKUs());
+  for (const l of lines) {
+    if (mine.has(l.sku) && stock[l.sku] < l.qty) {
+      delete stock[l.sku];
+    }
+  }
+}
+
+/**
+ * O pedido recusado deixou de segurar os itens (held falso) ou voltou a segurar
+ * (cartão de novo em análise, ou recusa na página do Mercado Pago, lote 116). Sem
+ * reserva, o carrinho volta a avisar quando outra pessoa compra o item. Os itens
+ * continuam guardados: se o próximo cartão passar, eles saem do carrinho como sempre.
+ * Só vale para o último pedido deste navegador; abrir um pedido antigo não mexe nele.
+ */
+export function markCartOrderHeld(id: string, held: boolean): void {
+  const saved = read();
+  if (saved?.id === id && !saved.released !== held) {
+    write({ ...saved, released: !held });
+  }
 }
 
 /** O cliente tirou o item (ou todos): o que ele puser depois não é daquele pedido. */

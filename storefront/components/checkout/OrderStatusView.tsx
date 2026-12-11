@@ -10,6 +10,7 @@ import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
 import { awaitingCard, clearCardSent } from "@/lib/card-sent";
 import { useCart } from "@/lib/cart";
+import { markCartOrderHeld } from "@/lib/cart-order";
 import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
@@ -110,6 +111,14 @@ export default function OrderStatusView({
   useEffect(() => {
     if (order && !confirming) {
       clearCardSent(order.id);
+    }
+  }, [order, confirming]);
+
+  // Recusado: o carrinho volta a avisar o esgotado só quando o servidor diz que o pedido
+  // não segura mais os itens. Recusa na página do Mercado Pago segura até o prazo (lote 116).
+  useEffect(() => {
+    if (order?.status === "failed" && !confirming) {
+      markCartOrderHeld(order.id, order.held === true);
     }
   }, [order, confirming]);
 

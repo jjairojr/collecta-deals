@@ -21,6 +21,7 @@ import {
   type CardPayReply,
 } from "@/lib/card-in-site";
 import { clearCardSent, markCardSent } from "@/lib/card-sent";
+import { markCartOrderHeld } from "@/lib/cart-order";
 import { CARD_BRICK_VISUAL } from "@/lib/card-brick-visual";
 import { deviceID } from "@/lib/mercadopago-device";
 import { SEM_JUROS } from "@/lib/payment";
@@ -237,6 +238,12 @@ export default function CardPaymentPanel({
       clearCardSent(orderId);
       busy.current = false;
       setSending(false);
+    }
+    // O carrinho só ignora a falta do item enquanto este pedido o segura (lote 123).
+    if ((outcome.kind === "retry" && outcome.rejected) || outcome.kind === "soldout" || outcome.kind === "couponGone") {
+      markCartOrderHeld(orderId, false);
+    } else if (outcome.kind === "waiting" || outcome.kind === "challenge" || (outcome.kind === "check" && outcome.sent)) {
+      markCartOrderHeld(orderId, true);
     }
     switch (outcome.kind) {
       case "paid":
