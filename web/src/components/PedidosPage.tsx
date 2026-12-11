@@ -1042,9 +1042,10 @@ function OrderRow({
   );
 }
 
-// BoxNote é o aviso de envio em conjunto na linha do pedido.
+// BoxNote é o aviso de envio em conjunto na linha do pedido. Quebra a linha quando falta
+// espaço, para a tabela não passar da largura da tela.
 function BoxNote({ className, children }: { className: string; children: ReactNode }) {
-  return <div className={cn("mt-1 text-[11px] font-semibold leading-tight sm:whitespace-nowrap", className)}>{children}</div>;
+  return <div className={cn("mt-1 text-[11px] font-semibold leading-tight", className)}>{children}</div>;
 }
 
 function LineArt({ src, alt, onOpen }: { src?: string; alt: string; onOpen: () => void }) {
