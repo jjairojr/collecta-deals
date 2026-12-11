@@ -74,10 +74,14 @@ func (g *fakeGateway) GetPayment(_ context.Context, id int64) (mercadopago.Payme
 type fakeQuoter struct {
 	products []shipping.Product
 	list     []shipping.Service // when set, returned instead of the default two
+	err      error
 }
 
 func (q *fakeQuoter) Quote(_ context.Context, _, _ string, products []shipping.Product) ([]shipping.Service, error) {
 	q.products = products
+	if q.err != nil {
+		return nil, q.err
+	}
 	if q.list != nil {
 		return append([]shipping.Service(nil), q.list...), nil
 	}

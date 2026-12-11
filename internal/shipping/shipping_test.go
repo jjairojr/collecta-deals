@@ -1,8 +1,13 @@
 package shipping
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -105,5 +110,34 @@ func TestParseServices(t *testing.T) {
 	}
 	if got[1].Company != "Correios" || got[1].DeliveryDays != 8 {
 		t.Fatalf("pac = %+v", got[1])
+	}
+}
+
+func TestQuoteTellsCarrierFailureFromBadCEP(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		cep    bool
+		fails  bool
+	}{
+		{"não entrega no cep", 200, `[{"id":1,"name":"PAC","error":"Serviço indisponível para o trecho."}]`, false, false},
+		{"cep recusado", 422, `{"message":"inválido","errors":{"to.postal_code":["inválido"]}}`, true, true},
+		{"outra recusa", 422, `{"errors":{"products":["inválido"]}}`, false, true},
+		{"chave vencida", 401, `{"message":"Unauthenticated."}`, false, true},
+		{"fora do ar", 503, `<html>`, false, true},
+		{"resposta ilegível", 200, `<html>`, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer srv.Close()
+			got, err := NewMelhorEnvio(srv.URL, "t", "loja@example.com").Quote(context.Background(), "74000000", "00000000", nil)
+			if len(got) != 0 || (err != nil) != tc.fails || errors.Is(err, ErrCEP) != tc.cep {
+				t.Fatalf("got %v, err %v", got, err)
+			}
+		})
 	}
 }

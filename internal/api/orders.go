@@ -430,8 +430,10 @@ func applyFreeShipping(services []shipping.Service, min, pixItems float64) {
 	}
 }
 
-func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) ([]shipping.Service, error) {
-	services := make([]shipping.Service, 0, 5)
+// quoteShipping sempre devolve retirada e juntar. carriersFailed diz que a transportadora
+// não respondeu: sem ele, a falta de entrega pareceria culpa do CEP.
+func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) (services []shipping.Service, carriersFailed bool) {
+	services = make([]shipping.Service, 0, 5)
 	if cep != "" && s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
 		items := make([]shipping.Item, 0, len(lines))
 		for _, l := range lines {
@@ -440,12 +442,21 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(items))
 		if err != nil {
 			s.logCheckout("frete %s: %v", cep, err)
+			carriersFailed = !errors.Is(err, shipping.ErrCEP)
 		}
 		services = append(services, quoted...)
 		applyFreeShipping(services, s.Checkout.FreeShippingMin, pixItems)
 	}
-	services = append(services, shipping.Pickup(), shipping.Join())
-	return services, nil
+	return append(services, shipping.Pickup(), shipping.Join()), carriersFailed
+}
+
+// withServices põe os fretes na resposta; carriersFailed só entra quando é verdade.
+func withServices(body map[string]any, services []shipping.Service, carriersFailed bool) map[string]any {
+	body["services"] = services
+	if carriersFailed {
+		body["carriersFailed"] = true
+	}
+	return body
 }
 
 func (s *Server) joinableOrder(number int, buyer orders.Buyer) (orders.Order, bool) {
@@ -538,12 +549,8 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": res.shortages})
 		return
 	}
-	services, err := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
-		return
-	}
-	writeJSON(w, map[string]any{"services": services})
+	services, carriersFailed := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
+	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
 }
 
 func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
@@ -630,11 +637,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": preview.shortages})
 		return
 	}
-	services, err := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
-		return
-	}
+	services, carriersFailed := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
 	var chosen *shipping.Service
 	for i := range services {
 		if services[i].ID == in.Shipping.ServiceID {
@@ -643,7 +646,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if chosen == nil || math.Abs(chosen.PriceBRL-in.Shipping.PriceBRL) > 0.5 {
-		writeError(w, http.StatusConflict, map[string]any{"error": "shipping_changed", "services": services})
+		writeError(w, http.StatusConflict, withServices(map[string]any{"error": "shipping_changed"}, services, carriersFailed))
 		return
 	}
 	ship := orders.Shipping{
