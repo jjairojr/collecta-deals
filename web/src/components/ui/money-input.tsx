@@ -1,0 +1,108 @@
+import { useState, type InputHTMLAttributes } from "react";
+import { cn } from "../../lib/utils";
+import { moneyText, readMoney } from "../../money";
+import { Input } from "./input";
+
+type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">;
+
+function money(value: number, unit: string): string {
+  return `${unit} ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+// Linha de formulário alinhada por baixo: quando um campo ganha o aviso, a linha passa
+// a alinhar por cima, para o campo não subir e sair do lugar dos vizinhos.
+export const moneyRow =
+  "items-end has-[.money-note]:items-start has-[.money-note]:[&>button]:mt-5 has-[.money-note]:[&>.no-label]:mt-5";
+
+// MoneyInput é o campo de dinheiro do painel: guarda o texto do jeito que foi
+// digitado e mostra embaixo o que não entendeu, ou o valor entendido quando o texto
+// pode ser lido de dois jeitos.
+export function MoneyInput({
+  value,
+  onChange,
+  unit = "R$",
+  className,
+  ...props
+}: InputProps & { value: string; onChange: (text: string) => void; unit?: "R$" | "US$" }) {
+  const r = readMoney(value);
+  const bad = r.kind === "bad";
+  return (
+    <>
+      <Input
+        {...props}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        inputMode="decimal"
+        autoComplete="off"
+        aria-invalid={bad || undefined}
+        className={cn(className, bad && "border-rose-500")}
+      />
+      {bad && (
+        <span role="alert" className="money-note mt-1.5 block text-[10px] normal-case tracking-normal text-rose-300">
+          {r.reason}
+        </span>
+      )}
+      {r.kind === "ok" && r.guessed && (
+        <span role="status" className="money-note mt-1.5 block text-[10px] normal-case tracking-normal text-amber-300">
+          Vale {money(r.value, unit)}
+        </span>
+      )}
+    </>
+  );
+}
+
+// PriceInput é o MoneyInput de quem guarda número. Enquanto a pessoa digita, o campo
+// mostra o texto dela, e "34,0" não vira "34" no meio de 34,05. Texto que não dá para
+// entender sai como NaN: quem grava tem que barrar.
+export function PriceInput({
+  value,
+  onChange,
+  zeroText = "",
+  ...props
+}: InputProps & { value: number; onChange: (value: number) => void; unit?: "R$" | "US$"; zeroText?: string }) {
+  const [draft, setDraft] = useState<{ text: string; value: number } | null>(null);
+  // O valor mudou por fora (sugestão de preço, dados relidos): o rascunho não vale mais.
+  const typing = draft && Object.is(draft.value, value);
+  const text = typing ? draft.text : value ? moneyText(value) : zeroText;
+  return (
+    <MoneyInput
+      {...props}
+      value={text}
+      onChange={(next) => {
+        const r = readMoney(next);
+        const read = r.kind === "ok" ? r.value : r.kind === "empty" ? 0 : Number.NaN;
+        setDraft({ text: next, value: read });
+        onChange(read);
+      }}
+      onBlur={(e) => {
+        if (!Number.isNaN(value)) {
+          setDraft(null);
+        }
+        props.onBlur?.(e);
+      }}
+    />
+  );
+}
+
+// FilterPriceInput alimenta um filtro de tela: enquanto o texto não faz sentido, a
+// lista fica com o último valor bom.
+export function FilterPriceInput({
+  value,
+  onChange,
+  ...props
+}: InputProps & { value: number; onChange: (value: number) => void; unit?: "R$" | "US$" }) {
+  const [own, setOwn] = useState(value);
+  return (
+    <PriceInput
+      zeroText="0"
+      {...props}
+      value={own}
+      onChange={(next) => {
+        setOwn(next);
+        if (!Number.isNaN(next)) {
+          onChange(next);
+        }
+      }}
+    />
+  );
+}

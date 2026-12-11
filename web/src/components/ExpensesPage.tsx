@@ -19,11 +19,13 @@ import {
   type Expense,
 } from "../api";
 import { brl2, dayLabel } from "../format";
+import { moneyOf, moneyText, readMoney } from "../money";
 import EmptyState from "./EmptyState";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
+import { MoneyInput, moneyRow } from "./ui/money-input";
 import { ToggleGroup } from "./ui/toggle-group";
 
 const CATEGORY_SUGGESTIONS = [
@@ -448,13 +450,14 @@ function ExpenseForm({
   const [description, setDescription] = useState(initial.description ?? "");
   const [category, setCategory] = useState(initial.category ?? "");
   const [amount, setAmount] = useState(
-    initial.amountBRL ? String(initial.amountBRL) : "",
+    initial.amountBRL ? moneyText(initial.amountBRL) : "",
   );
   const [store, setStore] = useState(initial.store ?? "");
   const [notes, setNotes] = useState(initial.notes ?? "");
   const [saving, setSaving] = useState(false);
 
-  const valid = description.trim() !== "" && Number(amount) > 0 && date !== "";
+  const read = readMoney(amount);
+  const valid = description.trim() !== "" && read.kind === "ok" && read.value > 0 && date !== "";
 
   const submit = async () => {
     setSaving(true);
@@ -465,7 +468,7 @@ function ExpenseForm({
         endDate: recurring ? endDate : "",
         description: description.trim(),
         category: category.trim(),
-        amountBRL: Number(amount),
+        amountBRL: moneyOf("Valor", amount, initial.amountBRL),
         store: store.trim(),
         notes: notes.trim(),
       };
@@ -481,7 +484,7 @@ function ExpenseForm({
   };
 
   return (
-    <div className="flex flex-wrap items-end gap-2">
+    <div className={`flex flex-wrap gap-2 ${moneyRow}`}>
       <Field label="Tipo">
         <ToggleGroup
           value={recurring ? "fixed" : "single"}
@@ -533,10 +536,9 @@ function ExpenseForm({
         </datalist>
       </Field>
       <Field label={recurring ? "Valor R$ / mês" : "Valor R$"}>
-        <Input
-          type="number"
+        <MoneyInput
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={setAmount}
           placeholder="0,00"
           className="w-32"
         />
