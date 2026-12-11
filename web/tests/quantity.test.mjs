@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { qtyOf, readQty } from "../src/quantity.ts";
+import { qtyOf, readQty, unitsToSell } from "../src/quantity.ts";
 
 const ok = (text, value, dotted = false) => assert.deepEqual(readQty(text), { kind: "ok", value, dotted }, text);
 
@@ -32,4 +32,18 @@ test("campo que ninguém mexeu devolve o gravado; mexeu, vale a regra", () => {
   assert.equal(qtyOf("-2", -2), -2);
   assert.equal(qtyOf("3", -2), 3);
   assert.throws(() => qtyOf("", 4), /Quantidade: Escreva quantas unidades/);
+});
+
+test("dar baixa: quantidade que não vale não tira nada do estoque", () => {
+  for (const text of ["", " ", "abc", "2x", "0", "-3", "1,5", "1."]) {
+    assert.equal(unitsToSell(text, 20), null, JSON.stringify(text));
+  }
+});
+
+test("dar baixa: sai o que foi digitado, no máximo o que há no lote", () => {
+  assert.equal(unitsToSell("1", 20), 1);
+  assert.equal(unitsToSell("20", 20), 20);
+  assert.equal(unitsToSell("21", 20), 20);
+  assert.equal(unitsToSell("1.000", 20), 20);
+  assert.equal(unitsToSell("1.000", 2500), 1000);
 });

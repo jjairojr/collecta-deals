@@ -31,3 +31,10 @@ export function qtyOf(text: string, saved?: number): number {
   }
   return r.value;
 }
+
+// unitsToSell diz quantas unidades saem do lote: o que foi digitado, no máximo o que há
+// nele. null quando o texto não vale, e aí nada sai do estoque.
+export function unitsToSell(text: string, lot: number): number | null {
+  const r = readQty(text);
+  return r.kind === "ok" ? Math.min(r.value, lot) : null;
+}
