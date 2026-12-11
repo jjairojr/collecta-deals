@@ -8,6 +8,7 @@ import {
   type RowState,
 } from "../stockDraft";
 import {
+  missingLabel,
   missingLanguage,
   missingPhoto,
   offSite,
@@ -17,6 +18,8 @@ import {
   priceHidden,
   saveDoubts,
   savedListing,
+  siteNote,
+  type OtherLots,
   type SaveDoubts,
 } from "../listingCheck";
 import DoneNotice from "./DoneNotice";
@@ -44,6 +47,7 @@ import {
 } from "lucide-react";
 import {
   gameHasDeals,
+  gameIsMultiLang,
   getGame,
   getKits,
   getPacks,
@@ -59,7 +63,7 @@ import {
   type PortfolioResponse,
   type TradeView,
 } from "../api";
-import { brl, brl0, shipsFromLabel, usd } from "../format";
+import { brl, brl0, brl2, shipsFromLabel, usd } from "../format";
 import CardArt from "./CardArt";
 import { unsavedLabel, useUnsaved } from "../unsaved";
 import { useCopy } from "../useCopy";
@@ -649,7 +653,7 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
 
   const askAndSave = (then: () => void = () => {}) => {
     const doubts = saveDoubts(holdings, rows, displayName);
-    if (doubts.prices.length > 0 || doubts.inTransit.length > 0) {
+    if (doubts.prices.length > 0 || doubts.undelivered.length > 0) {
       setAsking({ doubts, then });
     } else {
       void saveAnd(then);
@@ -829,7 +833,7 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
         </Panel>
       ) : (
         <fieldset disabled={stale !== null} className="sticker sticker-sm min-w-0 overflow-x-auto rounded-[12px] bg-panel disabled:opacity-60">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full min-w-[720px] text-sm md:min-w-[900px] md:max-[1400px]:[&_td]:px-2 md:max-[1400px]:[&_th]:px-2">
             <thead>
               <tr className="font-pixel border-b-2 border-outline bg-raised text-left text-[8px] uppercase text-brand-label">
                 <th className="w-8 px-3 py-2">
@@ -865,7 +869,7 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
                   onToggle={toggleSelect}
                   onEditImage={setImgEditId}
                   kits={kitsByTrade[t.id]}
-                  lotsNote={lots.has(t.id) ? otherLotsNote(lots.get(t.id)!) : ""}
+                  others={lots.get(t.id)}
                   packNote={packNote(packsByTrade.parent[t.id], packsByTrade.child[t.id])}
                 />
               ))}
@@ -1166,7 +1170,7 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
 }
 
 function SaveQuestions({
-  doubts: { prices, inTransit },
+  doubts: { prices, undelivered },
   onDate,
   onConfirm,
   onCancel,
@@ -1176,45 +1180,51 @@ function SaveQuestions({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const priceCount = prices.reduce((n, p) => n + p.count, 0);
+  const noMark =
+    undelivered.length === 1 ? "Este item não está marcado como entregue" : `${undelivered.length} itens não estão marcados como entregues`;
+  const rightPrice = priceCount === 1 ? "Este preço está certo?" : `Estes ${priceCount} preços estão certos?`;
+  const both = priceCount > 0 && undelivered.length > 0;
+  // Um item só: "Pôr data" fica com os outros botões. Senão, ao lado do nome de cada um.
+  const onlyOne = undelivered.length === 1 && !both;
   return (
-    <ConfirmDialog title="Confira antes de salvar" cancel="Voltar" confirm="Salvar assim" onCancel={onCancel} onConfirm={onConfirm}>
-      <div className="max-h-[50vh] space-y-3 overflow-y-auto pb-1 pr-1.5">
-        {prices.length === 1 && (
-          <p>
-            <strong className="text-fg">{prices[0].name}</strong>: {prices[0].text}. Está certo?
-          </p>
-        )}
-        {prices.length > 1 && (
-          <>
-            <ul className="list-disc space-y-1 pl-5">
-              {prices.map((p) => (
-                <li key={p.id + p.text}>
-                  <strong className="text-fg">{p.name}</strong>: {p.text}.
-                </li>
-              ))}
-            </ul>
-            <p>Estes preços estão certos?</p>
-          </>
-        )}
-        {inTransit.length > 0 && (
-          <div className="space-y-2">
-            <p>
-              Ainda não {inTransit.length === 1 ? "chegou" : "chegaram"}. O site vai prometer envio em 1 dia útil. Pôr data de
-              pré-venda?
-            </p>
-            <ul className="space-y-1">
-              {inTransit.map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-2">
-                  <strong className="min-w-0 text-fg">{t.name}</strong>
+    <ConfirmDialog
+      title={both ? "Confira antes de salvar" : priceCount > 0 ? rightPrice : noMark}
+      cancel={priceCount > 0 ? "Voltar e corrigir" : "Voltar"}
+      stayFirst={priceCount > 0}
+      other={onlyOne ? { label: "Pôr data", onClick: () => onDate(undelivered[0].id) } : undefined}
+      confirm={priceCount > 0 ? "Está certo, salvar" : "Salvar sem data"}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    >
+      {priceCount > 0 && (
+        <ul className="max-h-64 space-y-2 overflow-y-auto">
+          {prices.map((p) => (
+            <li key={p.id}>
+              <div className="line-clamp-2 font-semibold text-fg">{p.name}</div>
+              <div className="tabular-nums">{p.text}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {undelivered.length > 0 && (
+        <div className={both ? "mt-4 border-t-2 border-outline pt-3" : ""}>
+          {both && <div className="font-semibold text-amber-300">{noMark}</div>}
+          <p>Já está na loja? Se ainda não chegou, ponha a data: sem ela, o site promete envio em 1 dia útil.</p>
+          <ul className="mt-2 max-h-56 space-y-2 overflow-y-auto pb-1 pr-1.5">
+            {undelivered.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-2">
+                <span className="line-clamp-2 font-semibold text-fg">{t.name}</span>
+                {!onlyOne && (
                   <Button variant="outline" size="sm" className="shrink-0" onClick={() => onDate(t.id)}>
                     <CalendarClock /> Pôr data
                   </Button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </ConfirmDialog>
   );
 }
@@ -1242,6 +1252,9 @@ function packNote(asParent: PackLink | undefined, asChild: PackLink | undefined)
   return notes.join(" · ");
 }
 
+const TAG =
+  "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[6px] border-2 border-outline px-1.5 text-[10px] font-bold";
+
 function StockRow({
   t,
   fx,
@@ -1251,7 +1264,7 @@ function StockRow({
   onToggle,
   onEditImage,
   kits,
-  lotsNote,
+  others,
   packNote,
 }: {
   t: TradeView;
@@ -1262,7 +1275,7 @@ function StockRow({
   onToggle: (id: string) => void;
   onEditImage: (id: string) => void;
   kits: Kit[] | undefined;
-  lotsNote: string;
+  others: OtherLots | undefined;
   packNote: string;
 }) {
   const ask = row?.askBRL ?? 0;
@@ -1282,8 +1295,10 @@ function StockRow({
   const [preview, setPreview] = useState<{ x: number; y: number } | null>(null);
   const { copied, refused, copy } = useCopy();
   const [artFailed, setArtFailed] = useState(false);
-  const noPhoto = missingPhoto(t, row?.imageURL, artFailed);
-  const noLanguage = missingLanguage(t);
+  const lacks = missingLabel(missingPhoto(t, row?.imageURL, artFailed), missingLanguage(t, gameIsMultiLang(getGame())));
+  const siteUses = others ? siteNote(others) : "";
+
+  const meta = rowMeta(t);
 
   const openPreview = (e: React.SyntheticEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -1300,7 +1315,7 @@ function StockRow({
       <td className="px-3 py-2 text-center">
         <Checkbox checked={selected} onChange={() => onToggle(t.id)} aria-label={`Selecionar ${t.name}`} />
       </td>
-      <td className="px-3 py-2">
+      <td className="px-3 py-2 md:w-full md:max-w-0">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -1327,50 +1342,49 @@ function StockRow({
           </button>
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1">
-              <div className="truncate font-medium text-slate-100" title={t.name}>
+              <div className="font-medium text-slate-100 max-md:truncate md:line-clamp-2 md:leading-tight" title={t.name}>
                 {displayName(t)}
               </div>
               <CopyButton copied={copied} text={displayName(t)} onCopy={copy} />
             </div>
-            <div className="font-mono text-[10px] text-slate-500">{rowMeta(t)}</div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              {meta && <span className="font-mono text-[10px] text-slate-400">{meta}</span>}
+              {row?.shipsFrom ? (
+                <span className={`${TAG} bg-brand/20 text-brand-label`}>Pré-venda · envio {shipsFromLabel(row.shipsFrom)}</span>
+              ) : (
+                !t.delivered && <span className={`${TAG} bg-amber-500/10 text-amber-300`}>Sem marca de entregue</span>
+              )}
+              {lacks && <span className={`${TAG} bg-raised text-slate-300`}>{lacks}</span>}
+              {kits && kits.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onEditImage(t.id)}
+                  title={`${kits.map((k) => `${k.units} un. ${brl2(k.askBRL)}${k.listed ? "" : " (oculto)"}`).join(" · ")} — clique para editar`}
+                  className={`${TAG} bg-brand/20 text-brand-label hover:bg-brand/30`}
+                >
+                  <Layers className="h-3 w-3" /> {kits.length === 1 ? "1 kit" : `${kits.length} kits`}
+                </button>
+              )}
+              {packNote && (
+                <button
+                  type="button"
+                  onClick={() => onEditImage(t.id)}
+                  title={`${packNote} — clique para editar`}
+                  className={`${TAG} bg-brand/20 text-brand-label hover:bg-brand/30`}
+                >
+                  <PackageOpen className="h-3 w-3" /> Embalagem
+                </button>
+              )}
+            </div>
+            {others && (
+              <p className="mt-1 text-[11px] leading-tight text-slate-400 max-md:max-w-[340px]">
+                {otherLotsNote(others)}
+                {siteUses && <strong className="font-semibold text-amber-300"> {siteUses}</strong>}
+              </p>
+            )}
             {refused && <CopyByHand text={refused} className="my-1.5 w-60 px-3 py-2 text-xs" />}
-            {(!t.delivered || noPhoto || noLanguage) && (
-              <div className="mt-0.5 flex flex-wrap gap-1 text-[10px] font-bold">
-                {!t.delivered && <span className="rounded bg-amber-500/10 px-1.5 text-amber-300">Em trânsito</span>}
-                {noPhoto && <span className="rounded bg-amber-500/10 px-1.5 text-amber-300">sem foto</span>}
-                {noLanguage && <span className="rounded bg-raised px-1.5 text-slate-400">sem idioma</span>}
-              </div>
-            )}
-            {row?.shipsFrom && (
-              <div className="mt-0.5 inline-block rounded bg-brand/20 px-1.5 text-[10px] font-bold text-brand-label">
-                Pré-venda · envio {shipsFromLabel(row.shipsFrom)}
-              </div>
-            )}
-            {kits && kits.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onEditImage(t.id)}
-                title="Kits deste produto na vitrine — clique para editar"
-                className="mt-0.5 flex items-center gap-1 rounded bg-brand/20 px-1.5 text-[10px] font-bold text-brand-label hover:bg-brand/30"
-              >
-                <Layers className="h-3 w-3" />
-                Kits: {kits.map((k) => `${k.units} un ${brl(k.askBRL)}${k.listed ? "" : " (oculto)"}`).join(" · ")}
-              </button>
-            )}
-            {packNote && (
-              <button
-                type="button"
-                onClick={() => onEditImage(t.id)}
-                title="Vínculo de embalagem — clique para editar"
-                className="mt-0.5 flex items-center gap-1 rounded bg-brand/20 px-1.5 text-[10px] font-bold text-brand-label hover:bg-brand/30"
-              >
-                <PackageOpen className="h-3 w-3" />
-                {packNote}
-              </button>
-            )}
           </div>
         </div>
-        {lotsNote && <p className="mt-1 max-w-[340px] text-[11px] leading-snug text-amber-300">{lotsNote}</p>}
         {preview && (
           <div
             className="pointer-events-none fixed z-40 overflow-hidden rounded-[12px] border-[3px] border-outline bg-panel shadow-2xl shadow-black/60"
@@ -1403,15 +1417,17 @@ function StockRow({
             />
           </div>
         </div>
-        {ask > 0 && fx > 0 && (
-          <div className="mt-0.5 text-[10px] tabular-nums text-slate-500">≈ {usd(askUSD)}</div>
+        {ask > 0 && fx > 0 && !isBRGame() && (
+          <div className="mt-0.5 text-[10px] leading-tight tabular-nums text-slate-500">≈ {usd(askUSD)}</div>
+        )}
+        {t.buyBRL > 0 && (
+          <div className="mt-0.5 whitespace-nowrap text-[11px] leading-tight tabular-nums text-slate-400">custou {brl2(t.buyBRL)}</div>
         )}
         {(row?.cardBRL ?? 0) > 0 && (
-          <div className="mt-0.5 text-[10px] tabular-nums text-slate-400">cartão {brl(row?.cardBRL ?? 0)}</div>
+          <div className="mt-0.5 whitespace-nowrap text-[11px] leading-tight tabular-nums text-slate-400">cartão {brl2(row?.cardBRL ?? 0)}</div>
         )}
-        {t.buyBRL > 0 && <div className="mt-0.5 text-[10px] tabular-nums text-slate-500">custo {brl(t.buyBRL)}</div>}
       </td>
-      <td className="px-3 py-2 text-right tabular-nums text-slate-300">{ask > 0 ? brl0(total) : "—"}</td>
+      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-300">{ask > 0 ? brl0(total) : "—"}</td>
       <td className="px-3 py-2 text-center">
         <div className="inline-flex items-center gap-1">
           <button
@@ -1425,7 +1441,7 @@ function StockRow({
                     ? "À venda, mas falta preço"
                     : "Oculta — clique para colocar à venda"
             }
-            className={`inline-flex items-center gap-1 rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold ${
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold ${
               live
                 ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
                 : listed
@@ -1474,7 +1490,7 @@ function StockRow({
                 ? "Cadastrada na LigaMagic — clique para desmarcar"
                 : "Fora da LigaMagic — clique para marcar como cadastrada"
           }
-          className={`inline-flex items-center gap-1 rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold ${
+          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold ${
             sync === "sync"
               ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
               : sync === "stale"
