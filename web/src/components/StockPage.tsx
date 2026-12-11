@@ -329,7 +329,11 @@ export default function StockPage() {
     const old = [stockList.stale, kitsList.stale, packsList.stale].filter((s) => s !== null);
     return old.length === 0
       ? null
-      : { at: old[0].at, refresh: async () => void (await Promise.all(old.map((s) => s.refresh()))) };
+      : {
+          at: old[0].at,
+          unsure: old.some((s) => s.unsure),
+          refresh: async () => void (await Promise.all(old.map((s) => s.refresh()))),
+        };
   }, [stockList.stale, kitsList.stale, packsList.stale]);
 
   const loadStock = stockList.load;
@@ -341,8 +345,8 @@ export default function StockPage() {
     void loadPacks();
   }, [loadStock, loadKits, loadPacks]);
 
-  const packsChanged = async () => {
-    await Promise.all([stockList.saved("packs"), packsList.saved("packs")]);
+  const packsChanged = async (unsure?: boolean) => {
+    await Promise.all([stockList.saved("packs", unsure), packsList.saved("packs", unsure)]);
   };
 
   const fx = data?.fxRate ?? 0;

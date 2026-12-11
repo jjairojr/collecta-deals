@@ -1164,6 +1164,8 @@ func (s *Server) handleConversationApprove(w http.ResponseWriter, r *http.Reques
 			return nil
 		})
 		if err == nil && !postsale.Quiet(s.psNow(), saoPaulo) {
+			// A oferta já está aprovada: se o envio falhar, não é recusa.
+			halfWritten(w)
 			c, err = s.sendOffer(r.Context(), id)
 		}
 		s.writeConversation(w, c, err)
@@ -1190,6 +1192,7 @@ func (s *Server) handleConversationApprove(w http.ResponseWriter, r *http.Reques
 		s.writeConversation(w, c, err)
 		return
 	}
+	halfWritten(w)
 	c, err = s.sendText(r.Context(), id, conversations.RoleAssistant, text)
 	s.writeConversation(w, c, err)
 }
@@ -1234,6 +1237,8 @@ func (s *Server) handleConversationReply(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "a oferta ainda não foi enviada: aprove ou descarte primeiro", http.StatusConflict)
 		return
 	}
+	// A mensagem pode ter saído para o cliente mesmo com erro.
+	halfWritten(w)
 	c, err = s.sendText(r.Context(), id, conversations.RoleOwner, text)
 	if err != nil {
 		s.writeConversation(w, c, err)

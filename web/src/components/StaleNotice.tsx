@@ -3,8 +3,8 @@ import { StaleContext } from "../staleList";
 import LoadError from "./LoadError";
 import { TableCell, TableRow } from "./ui/table";
 
-// StaleNotice aparece onde a gravação foi feita quando ela entrou mas a lista não foi
-// relida. at é o mesmo texto passado a saved().
+// StaleNotice aparece onde a gravação foi feita quando ela entrou, ou pode ter entrado, mas
+// a lista não foi relida. at é o mesmo texto passado a saved().
 export default function StaleNotice({ at, className }: { at: string; className?: string }) {
   const stale = useContext(StaleContext);
   if (stale?.at !== at) {
@@ -12,7 +12,9 @@ export default function StaleNotice({ at, className }: { at: string; className?:
   }
   return (
     <LoadError className={className} onRetry={stale.refresh} retry="Atualizar a lista" retrying="Atualizando…">
-      A gravação entrou, mas a lista está desatualizada. Atualize antes de mudar de novo.
+      {stale.unsure
+        ? "A última gravação pode ter entrado, e a lista está desatualizada. Atualize antes de repetir."
+        : "A gravação entrou, mas a lista está desatualizada. Atualize antes de mudar de novo."}
     </LoadError>
   );
 }

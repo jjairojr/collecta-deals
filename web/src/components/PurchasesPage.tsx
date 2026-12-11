@@ -64,7 +64,7 @@ import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleE
 import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
 import { useCardSearch } from "../useCardSearch";
-import { useWrite } from "../useWrite";
+import { useFormWrite, useWrite } from "../useWrite";
 import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
@@ -528,6 +528,7 @@ export default function PurchasesPage() {
             await saved("new");
             setOpen(id);
           }}
+          reread={() => saved("new", true)}
         />
       )}
 
@@ -539,6 +540,7 @@ export default function PurchasesPage() {
           games={gameOptions}
           onCancel={() => setAddingLoose(false)}
           onSaved={() => saved("new")}
+          reread={() => saved("new", true)}
         />
       )}
 
@@ -700,27 +702,29 @@ function PurchaseForm({
   initial,
   onCancel,
   onSaved,
+  reread,
 }: {
   initial?: PurchaseView;
   onCancel: () => void;
   onSaved: (id: string) => void;
+  reread: () => Promise<void>;
 }) {
   const [date, setDate] = useState(initial?.date ?? today());
   const [store, setStore] = useState(initial?.store ?? "");
   const [shipping, setShipping] = useState(initial?.shippingBRL ? moneyText(initial.shippingBRL) : "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const { busy: saving, failed, write } = useWrite();
+  const { busy: saving, failed, write, release } = useFormWrite(reread);
 
   const submit = async () => {
-    await write(async () => {
+    await write(async (code) => {
       const body = {
         date,
         store: store.trim(),
         shippingBRL: optionalMoneyOf("Frete do pedido", shipping, initial?.shippingBRL),
         notes: notes.trim(),
       };
-      const saved = initial ? await updatePurchase(initial.id, body) : await createPurchase(body);
-      onSaved(saved.id);
+      const saved = initial ? await updatePurchase(initial.id, body) : await createPurchase(body, code);
+      onSaved(saved?.id ?? "");
     });
   };
 
@@ -744,9 +748,9 @@ function PurchaseForm({
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="opcional" />
         </Field>
       </div>
-      <WriteError>{failed}</WriteError>
+      <WriteError onRelease={release}>{failed}</WriteError>
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel} disabled={saving}>
+        <Button variant="ghost" onClick={onCancel} disabled={saving} whileStale>
           Cancelar
         </Button>
         <Button variant="primary" onClick={submit} disabled={saving}>
@@ -771,7 +775,7 @@ function OrderCard({
   games: { id: string; name: string }[];
   open: boolean;
   onToggle: () => void;
-  onChanged: (at: string) => Promise<void>;
+  onChanged: (at: string, unsure?: boolean) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -893,6 +897,7 @@ function OrderCard({
               setEditing(false);
               await onChanged(order.id);
             }}
+            reread={() => onChanged(order.id, true)}
           />
         </div>
       )}
@@ -1008,6 +1013,7 @@ function OrderCard({
               games={games}
               onCancel={() => setAdding(false)}
               onSaved={() => onChanged(`add:${order.id}`)}
+              reread={() => onChanged(`add:${order.id}`, true)}
             />
           ) : (
             <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
@@ -1041,7 +1047,7 @@ function ItemRow({
   // Outside a purchase card there is no header saying when and from whom the item
   // came, so the row carries it.
   showOrigin?: boolean;
-  onChanged: (at: string) => Promise<void>;
+  onChanged: (at: string, unsure?: boolean) => Promise<void>;
 }) {
   const changed = () => onChanged(item.id);
   const { busy, failed, setFailed, write } = useWrite();
@@ -1105,6 +1111,7 @@ function ItemRow({
                   setPanel("none");
                   await changed();
                 }}
+                reread={() => onChanged(item.id, true)}
               />
             )}
             <StaleNotice at={item.id} className="mt-2" />
@@ -1646,10 +1653,12 @@ function SellItemForm({
   item,
   onCancel,
   onSold,
+  reread,
 }: {
   item: PurchaseItem;
   onCancel: () => void;
   onSold: () => Promise<void> | void;
+  reread: () => Promise<void>;
 }) {
   // Começa em 1: com o lote inteiro no campo, um clique vendia tudo e zerava no site.
   const [qty, setQty] = useState("1");
@@ -1658,10 +1667,13 @@ function SellItemForm({
   const [date, setDate] = useState(today());
   const [buyer, setBuyer] = useState("");
   const [exit, setExit] = useState<SaleExit>(DEFAULT_EXIT);
-  const { busy: saving, failed, write } = useWrite();
+  const { busy: saving, failed, write, release, inDoubt } = useFormWrite(reread);
+  // O lote na hora do envio. Se a resposta se perdeu e a lista relida já mostra menos, repetir
+  // ainda é o mesmo envio: recortar pelo que sobrou viraria outra venda.
+  const [sent, setSent] = useState<{ qty: string; lot: number } | null>(null);
 
   const writeOff = exit.kind === "writeOff";
-  const units = unitsToSell(qty, item.qty);
+  const units = unitsToSell(qty, inDoubt && sent?.qty === qty ? sent.lot : item.qty);
   const price = readMoney(priceEach);
   const each = price.kind === "ok" ? price.value : 0;
   const total = each * (units ?? 0);
@@ -1672,7 +1684,10 @@ function SellItemForm({
     if (units === null) {
       return;
     }
-    await write(async () => {
+    if (!inDoubt) {
+      setSent({ qty, lot: item.qty });
+    }
+    await write(async (code) => {
       await sellTrade(
         item.id,
         {
@@ -1684,6 +1699,7 @@ function SellItemForm({
           ...exitFields(exit),
         },
         tradeGame(item),
+        code,
       );
       await onSold();
     });
@@ -1744,7 +1760,7 @@ function SellItemForm({
         <Button variant="primary" size="sm" onClick={submit} disabled={saving || units === null || (!writeOff && each <= 0)}>
           {saving ? "Salvando…" : `${writeOff ? "Dar baixa" : "Vender"}${howMany}`}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
+        <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving} whileStale>
           <X className="h-4 w-4" />
         </Button>
       </div>
@@ -1754,7 +1770,12 @@ function SellItemForm({
           : `${price.kind !== "ok" || units === null ? "—" : currency === "USD" ? usd(total) : brl2(total)} no total`}
         {partial && units !== null ? ` · ${item.qty - units} ficam em estoque` : ""}.
       </p>
-      <WriteError>{failed}</WriteError>
+      <WriteError onRelease={release}>{failed}</WriteError>
+      {inDoubt && !saving && sent && sent.lot !== item.qty && (
+        <p className="text-[11px] text-slate-300">
+          Antes do envio havia {sent.lot} no lote; agora há {item.qty}.
+        </p>
+      )}
     </div>
   );
 }
@@ -1811,6 +1832,7 @@ function AddItemForm({
   games,
   onCancel,
   onSaved,
+  reread,
 }: {
   defaultTarget: string;
   defaultGame?: string;
@@ -1818,6 +1840,7 @@ function AddItemForm({
   games: { id: string; name: string }[];
   onCancel: () => void;
   onSaved: () => Promise<void> | void;
+  reread: () => Promise<void>;
 }) {
   // The item lands in the order it was opened from, but a lot bought in one go
   // often gets typed in from another order's card — so the target is a field.
@@ -1837,7 +1860,7 @@ function AddItemForm({
   const [buyBRL, setBuyBRL] = useState("");
   const [shipping, setShipping] = useState("");
   const [refValue, setRefValue] = useState("");
-  const { busy: saving, failed, write } = useWrite();
+  const { busy: saving, failed, write, release } = useFormWrite(reread);
 
   // Accessories have no catalog to search and belong to no game, so picking them
   // both locks the game picker and drops the search box.
@@ -1881,7 +1904,7 @@ function AddItemForm({
   };
 
   const submit = async () => {
-    await write(async () => {
+    await write(async (code) => {
       const manual = kind !== "single";
       const ref = optionalMoneyOf(manual ? "Valor atual" : "Referência de mercado", refValue);
       const body: Partial<Trade> = {
@@ -1899,11 +1922,12 @@ function AddItemForm({
         status: "holding",
       };
       if (target) {
-        await addPurchaseItem(target, game, body);
+        await addPurchaseItem(target, game, body, code);
       } else {
         await createTrade(
           { ...body, store: store.trim(), buyDate },
           game === ACCESSORIES ? undefined : game,
+          code,
         );
       }
       reset();
@@ -2050,9 +2074,9 @@ function AddItemForm({
         )}
       </div>
 
-      <WriteError>{failed}</WriteError>
+      <WriteError onRelease={release}>{failed}</WriteError>
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel} disabled={saving}>
+        <Button variant="ghost" onClick={onCancel} disabled={saving} whileStale>
           Fechar
         </Button>
         <Button variant="primary" onClick={submit} disabled={!valid || saving}>
@@ -2084,7 +2108,7 @@ function ItemsList({
   orders: PurchaseView[];
   games: { id: string; name: string }[];
   total: number;
-  onChanged: (at: string) => Promise<void>;
+  onChanged: (at: string, unsure?: boolean) => Promise<void>;
   empty?: string;
 }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
