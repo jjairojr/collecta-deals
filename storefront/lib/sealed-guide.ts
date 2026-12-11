@@ -26,12 +26,51 @@ export interface SealedCollection {
   contents: BoxContents[];
 }
 
+// 30 anos. Cada linha foi conferida na página do fabricante ou na embalagem em
+// 11/12/2026 e vale só para aquele produto e idioma. A ETB Pokémon Center fica sem
+// texto até a loja olhar a caixa.
 const POKEMON_30_YEARS: BoxContents[] = [
   // O cadastro chama de mini lata e a foto é do expositor com 10; o preço é de 1.
   {
     match: /mini lata/i,
     language: "Português",
     text: "1 mini lata lacrada. A foto mostra o expositor; o preço é de 1 lata.",
+  },
+  // Nas coleções principais o combo tem outra quantidade.
+  {
+    match: /combo de pacotes/i,
+    language: "Português",
+    text: "6 pacotes de booster com 6 cartas cada, 36 no total. Só os pacotes, sem acessórios.",
+  },
+  {
+    match: /cole[cç][aã]o com p[oô]ster/i,
+    language: "Português",
+    text: "3 pacotes de booster com 6 cartas cada, 3 cartas promocionais (Articuno, Zapdos e Moltres) e 1 pôster impresso dos dois lados.",
+  },
+  {
+    match: /blister triplo.*adesivos.*exeggutor de alola/i,
+    language: "Português",
+    text: "3 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Exeggutor de Alola e 1 folha de adesivos.",
+  },
+  {
+    match: /blister triplo.*adesivos.*lucario/i,
+    language: "Português",
+    text: "3 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Lucario e 1 folha de adesivos.",
+  },
+  {
+    match: /baralho batalha.*espeon ex/i,
+    language: "Português",
+    text: "Baralho pronto de 60 cartas, 1 carta promocional do Victini, caixa de baralho, contadores de dano e moeda. Não traz pacotes de booster.",
+  },
+  {
+    match: /baralho batalha.*umbreon ex/i,
+    language: "Português",
+    text: "Baralho pronto de 60 cartas, 1 carta promocional do Zeraora, caixa de baralho, contadores de dano e moeda. Não traz pacotes de booster.",
+  },
+  {
+    match: /^(?!.*pok[eé]mon center).*(\betb\b|treinador avan[cç]ado|elite trainer)/i,
+    language: "Inglês",
+    text: "9 pacotes de booster, 1 carta promocional da Nidorina, 16 energias foil, 65 sleeves, guia da coleção, dados, moeda e caixa com 6 divisórias.",
   },
 ];
 
@@ -158,6 +197,26 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
   },
   {
     game: "pokemon",
+    slug: "30-anos-japao",
+    name: "Coleção de 30 anos (japonês)",
+    short: "30 anos (Japão)",
+    // A loja cadastrou sem a etiqueta "(JAP)": o idioma está no nome.
+    match: /30 anos japon[eê]s/i,
+    aboutOnly: true,
+    summary: "Coleção de 30 anos de Pokémon, com as cartas impressas em japonês.",
+    contents: [
+      {
+        match: /booster box/i,
+        text: "20 pacotes com 6 cartas cada, 120 no total, todas foil. Em japonês.",
+      },
+      {
+        match: /^booster\b/i,
+        text: "1 pacote com 6 cartas, todas foil: 1 é um Pikachu especial dos 30 anos e 1 é Energia Básica. Em japonês.",
+      },
+    ],
+  },
+  {
+    game: "pokemon",
     slug: "celebracao-30-anos",
     name: "Celebração de 30 Anos",
     short: "Celebração de 30 Anos",
@@ -184,7 +243,15 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /\bST-?3[1-6]\b/i,
     summary:
       "Seis decks iniciais do One Piece Card Game lançados juntos em inglês, um para cada líder: ST-31 Monkey.D.Luffy (vermelho), ST-32 Roronoa Zoro (verde), ST-33 Kuzan (azul), ST-34 Charlotte Katakuri (roxo), ST-35 Sabo (vermelho/preto) e ST-36 Eustass \"Captain\" Kid (amarelo). É o jeito mais barato de começar a jogar com um deck pronto.",
-    contents: [{ match: /deck/i, text: "Deck pronto para jogar, montado em torno do líder da cor indicada no nome." }],
+    contents: [
+      // Só estes quatro trazem o pacote: conferido na página da Bandai em 11/12/2026.
+      {
+        match: /\bST-?3[3-6]\b/i,
+        language: "Inglês",
+        text: "Deck pronto para jogar, com 51 cartas (1 líder e 50), 10 cartas DON!!, 1 tapete de jogo e 1 pacote OP-16. Cartas em inglês.",
+      },
+      { match: /deck/i, text: "Deck pronto para jogar, montado em torno do líder da cor indicada no nome." },
+    ],
   },
   {
     game: "riftbound",
