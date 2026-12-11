@@ -24,10 +24,12 @@ import {
 import { isUnauthorized } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { isNewOrder } from "../orderAlerts";
+import { useWrite } from "../useWrite";
 import { useOrderFollowUps } from "./ConversasPage";
 import EmptyState from "./EmptyState";
 import NoStockAlert from "./NoStockAlert";
 import TokenCard from "./TokenCard";
+import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -370,8 +372,7 @@ function OrderRow({
 }) {
   const [tracking, setTracking] = useState(order.trackingCode ?? "");
   const [notes, setNotes] = useState(order.notes ?? "");
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy, failed, write } = useWrite();
   const [copied, setCopied] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const [target, setTarget] = useState<OrderStatus>(order.status);
@@ -385,21 +386,17 @@ function OrderRow({
     setTarget(order.status);
   }, [order.status]);
 
-  const run = async (call: () => Promise<Order>) => {
-    setBusy(true);
-    setFailed(null);
-    try {
-      onChanged(await call());
-    } catch (err: unknown) {
-      if (isUnauthorized(err)) {
+  const run = (call: () => Promise<Order>) =>
+    write(async () => {
+      try {
+        onChanged(await call());
+      } catch (err: unknown) {
+        if (!isUnauthorized(err)) {
+          throw err;
+        }
         onUnauthorized();
-      } else {
-        setFailed(err instanceof Error ? err.message : "falha ao salvar");
       }
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
   const patch = (body: OrderPatch) => run(() => updateOrder(order.id, body));
 
@@ -689,7 +686,7 @@ function OrderRow({
                 </span>
               </div>
             )}
-            {failed && <p className="mt-2 text-[11px] text-rose-300">{failed}</p>}
+            <WriteError className="mt-2">{failed}</WriteError>
             {viewing && <ArtViewer src={viewing} onClose={() => setViewing(null)} />}
           </TableCell>
         </TableRow>

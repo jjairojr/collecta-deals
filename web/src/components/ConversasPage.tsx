@@ -34,8 +34,10 @@ import {
 } from "../api";
 import { brl2, fullStamp, hasTime, spClock, timeAgo, timeLeft } from "../format";
 import { cn } from "../lib/utils";
+import { useWrite } from "../useWrite";
 import AceitesCard from "./AceitesCard";
 import EmptyState from "./EmptyState";
+import WriteError from "./WriteError";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -388,23 +390,10 @@ function ConversationDetail({
   onChanged: (c: Conversation) => void;
   onOpenOrder: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy, failed, write } = useWrite();
   const [reply, setReply] = useState("");
 
-  const run = async (call: () => Promise<Conversation>): Promise<boolean> => {
-    setBusy(true);
-    setFailed(null);
-    try {
-      onChanged(await call());
-      return true;
-    } catch (err: unknown) {
-      setFailed(errorText(err, "falha ao salvar"));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
+  const run = (call: () => Promise<Conversation>) => write(async () => onChanged(await call()));
 
   const draft = pendingDraft(c);
   const opening = isOpeningDraft(c);
@@ -525,7 +514,7 @@ function ConversationDetail({
           </div>
         )}
 
-        {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
+        <WriteError>{failed}</WriteError>
       </div>
 
       {!closed && (

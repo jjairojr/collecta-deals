@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { Camera, ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
 import { deleteTradePhoto, uploadTradePhotos, type TradeView } from "../api";
 import { shrinkPhoto } from "../photo";
+import { useWrite } from "../useWrite";
+import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 
 export function photosOf(item: TradeView): string[] {
@@ -26,7 +28,7 @@ export function PhotoButton({
   label?: string;
   variant?: "ghost" | "outline" | "primary";
   onChanged: () => Promise<void> | void;
-  onFailed?: (message: string) => void;
+  onFailed: (message: string | null) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -36,12 +38,13 @@ export function PhotoButton({
       return;
     }
     setBusy(true);
+    onFailed(null);
     try {
       const blobs = await Promise.all(Array.from(files).map(shrinkPhoto));
       await uploadTradePhotos(item.id, blobs, game);
       await onChanged();
     } catch (err: unknown) {
-      onFailed?.(err instanceof Error ? err.message : "falha ao enviar as fotos");
+      onFailed(err instanceof Error ? err.message : "falha ao enviar as fotos");
     } finally {
       setBusy(false);
       if (input.current) {
@@ -89,8 +92,7 @@ export function PhotoViewer({
 }) {
   const photos = photosOf(item);
   const [index, setIndex] = useState(Math.min(start, Math.max(photos.length - 1, 0)));
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy, failed, setFailed, write } = useWrite();
   const current = photos[Math.min(index, photos.length - 1)];
 
   useEffect(() => {
@@ -113,22 +115,12 @@ export function PhotoViewer({
     }
   }, [photos.length, onClose]);
 
-  const remove = async () => {
-    if (!current) {
-      return;
-    }
-    setBusy(true);
-    setFailed(null);
-    try {
+  const remove = () =>
+    write(async () => {
       await deleteTradePhoto(item.id, current, game);
       setIndex((i) => Math.max(0, Math.min(i, photos.length - 2)));
       await onChanged();
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao apagar a foto");
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
   const ownPhoto = current?.startsWith("/api/item-photos/");
 
@@ -154,7 +146,7 @@ export function PhotoViewer({
           <X className="h-4 w-4" />
         </Button>
       </div>
-      {failed && <p className="mt-1 text-[11px] text-rose-300">{failed}</p>}
+      <WriteError className="mt-1">{failed}</WriteError>
       <div className="relative flex min-h-0 flex-1 items-center justify-center" onClick={(e) => e.stopPropagation()}>
         {photos.length > 1 && (
           <button
@@ -205,24 +197,20 @@ export function PhotoStrip({
   item,
   game,
   onChanged,
-  onFailed,
 }: {
   item: TradeView;
   game?: string;
   onChanged: () => Promise<void> | void;
-  onFailed?: (message: string) => void;
 }) {
   const photos = photosOf(item);
   const [viewing, setViewing] = useState<number | null>(null);
+  const { busy, failed, setFailed, write } = useWrite();
 
-  const remove = async (url: string) => {
-    try {
+  const remove = (url: string) =>
+    write(async () => {
       await deleteTradePhoto(item.id, url, game);
       await onChanged();
-    } catch (err: unknown) {
-      onFailed?.(err instanceof Error ? err.message : "falha ao apagar a foto");
-    }
-  };
+    });
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -235,8 +223,9 @@ export function PhotoStrip({
             <button
               type="button"
               onClick={() => remove(p)}
+              disabled={busy}
               title="Apagar esta foto"
-              className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
+              className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
             >
               <Trash2 className="h-3 w-3" />
             </button>
@@ -249,11 +238,12 @@ export function PhotoStrip({
         label={photos.length > 0 ? "Adicionar fotos" : "Enviar fotos"}
         variant="outline"
         onChanged={onChanged}
-        onFailed={onFailed}
+        onFailed={setFailed}
       />
       <span className="text-[10px] text-slate-500">
         A primeira foto vira a imagem do item no estoque, na vitrine e na lista de venda.
       </span>
+      <WriteError className="w-full">{failed}</WriteError>
       {viewing !== null && (
         <PhotoViewer item={item} game={game} start={viewing} onClose={() => setViewing(null)} onChanged={onChanged} />
       )}

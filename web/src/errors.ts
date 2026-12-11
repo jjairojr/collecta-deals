@@ -54,6 +54,7 @@ const known: Record<string, string> = {
   "photo must be jpeg, png or webp": "A foto precisa ser JPG, PNG ou WebP.",
   "url of an uploaded photo required": "Essa foto não foi enviada pelo painel e não dá para apagar por aqui.",
   "no cards selected": "Nenhuma carta escolhida.",
+  "telefone inválido": "Telefone inválido. Confira o número com DDD.",
   "image export unavailable": "Gerar imagem está desligado neste servidor.",
 };
 

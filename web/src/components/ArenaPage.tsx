@@ -264,7 +264,12 @@ function useLoad<T>(fetcher: () => Promise<T>, fallback: string) {
 function useRunner() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const running = useRef(false);
   const run = useCallback(async (key: string, work: () => Promise<unknown>): Promise<boolean> => {
+    if (running.current) {
+      return false;
+    }
+    running.current = true;
     setBusy(key);
     setError(null);
     try {
@@ -274,6 +279,7 @@ function useRunner() {
       setError(errorText(err, "falha ao salvar"));
       return false;
     } finally {
+      running.current = false;
       setBusy(null);
     }
   }, []);

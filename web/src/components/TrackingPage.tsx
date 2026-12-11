@@ -19,6 +19,8 @@ import StoreLeaderboard from "./StoreLeaderboard";
 import InventoryPanel from "./InventoryPanel";
 import SetSelect, { ALL_SETS } from "./SetSelect";
 import { useSets } from "../useSets";
+import { useWrite } from "../useWrite";
+import WriteError from "./WriteError";
 import { salesTotals } from "../salesutil";
 import { fullStamp, timeAgo } from "../format";
 import { Button } from "./ui/button";
@@ -79,7 +81,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
   const [stores, setStores] = useState<StoreStat[]>([]);
   const [sort, setSort] = useState<"units" | "revenue">("revenue");
   const [error, setError] = useState<string | null>(null);
-  const [capturing, setCapturing] = useState(false);
+  const { busy: capturing, failed: captureFailed, write } = useWrite();
 
   const isAll = !isSealed && set === ALL_SETS;
   const latestDate = snapshot?.date ?? "";
@@ -151,17 +153,12 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
     };
   }, [set, isAll, sort, from]);
 
-  const onCapture = useCallback(async () => {
-    setCapturing(true);
-    try {
+  const onCapture = () =>
+    write(async () => {
       await triggerCapture(isSealed);
-    } finally {
-      window.setTimeout(() => {
-        setCapturing(false);
-        loadLatest();
-      }, 2000);
-    }
-  }, [loadLatest, isSealed]);
+      await new Promise((done) => window.setTimeout(done, 2000));
+      await loadLatest();
+    });
 
   const totals = useMemo(() => salesTotals(snapshots), [snapshots]);
   const topMover = useMemo(() => {
@@ -229,6 +226,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
             {capturing ? "Capturing…" : "Capture"}
           </Button>
         </div>
+        <WriteError className="w-full text-right">{captureFailed}</WriteError>
       </Card>
 
       {error && (

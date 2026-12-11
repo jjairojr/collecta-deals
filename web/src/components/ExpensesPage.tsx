@@ -21,6 +21,8 @@ import {
 import { brl2, dayLabel } from "../format";
 import { moneyOf, moneyText, readMoney } from "../money";
 import EmptyState from "./EmptyState";
+import WriteError from "./WriteError";
+import { useWrite } from "../useWrite";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -285,7 +287,7 @@ function ExpenseTable({
   expenses: Expense[];
   month: string;
   recurring?: boolean;
-  onChanged: () => void;
+  onChanged: () => Promise<void>;
 }) {
   return (
     <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel">
@@ -322,16 +324,27 @@ function ExpenseRow({
 }: {
   e: Expense;
   month: string;
-  onChanged: () => void;
+  onChanged: () => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
+  const { busy, failed, write } = useWrite();
 
-  const endRecurring = async () => {
-    if (!confirm(`Encerrar "${e.description}" em ${monthLabel(month)}?`)) {
-      return;
+  const run = (work: () => Promise<unknown>) =>
+    write(async () => {
+      await work();
+      await onChanged();
+    });
+
+  const endRecurring = () => {
+    if (confirm(`Encerrar "${e.description}" em ${monthLabel(month)}?`)) {
+      run(() => updateExpense(e.id, { ...e, endDate: lastDayOfMonth(month) }));
     }
-    await updateExpense(e.id, { ...e, endDate: lastDayOfMonth(month) });
-    onChanged();
+  };
+
+  const remove = () => {
+    if (confirm(`Apagar a despesa "${e.description}"?`)) {
+      run(() => deleteExpense(e.id));
+    }
   };
 
   return (
@@ -370,7 +383,8 @@ function ExpenseRow({
             {e.recurring && !e.endDate && (
               <button
                 onClick={endRecurring}
-                className="rounded-[8px] border-2 border-outline bg-amber-500/10 px-2 py-1 text-xs font-bold text-amber-300 hover:bg-amber-500/20"
+                disabled={busy}
+                className="rounded-[8px] border-2 border-outline bg-amber-500/10 px-2 py-1 text-xs font-bold text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
                 title="Parar de contar esta despesa a partir do mês seguinte"
               >
                 Encerrar
@@ -383,17 +397,15 @@ function ExpenseRow({
               <Pencil className="h-3 w-3" /> Editar
             </button>
             <button
-              onClick={() => {
-                if (confirm("Apagar esta despesa?")) {
-                  deleteExpense(e.id).then(onChanged);
-                }
-              }}
-              className="rounded-[8px] border-2 border-outline bg-panel p-1.5 text-slate-400 hover:bg-rose-950/40 hover:text-rose-300"
+              onClick={remove}
+              disabled={busy}
+              className="rounded-[8px] border-2 border-outline bg-panel p-1.5 text-slate-400 hover:bg-rose-950/40 hover:text-rose-300 disabled:opacity-50"
               title="Apagar"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           </div>
+          <WriteError className="ml-auto mt-1 max-w-[260px] text-right">{failed}</WriteError>
         </td>
       </tr>
       {editing && (
@@ -454,14 +466,14 @@ function ExpenseForm({
   );
   const [store, setStore] = useState(initial.store ?? "");
   const [notes, setNotes] = useState(initial.notes ?? "");
-  const [saving, setSaving] = useState(false);
+  const { busy: saving, failed, write } = useWrite();
 
   const read = readMoney(amount);
   const valid = description.trim() !== "" && read.kind === "ok" && read.value > 0 && date !== "";
 
   const submit = async () => {
-    setSaving(true);
-    try {
+    const id = initial.id;
+    const saved = await write(async () => {
       const body = {
         date,
         recurring,
@@ -472,14 +484,10 @@ function ExpenseForm({
         store: store.trim(),
         notes: notes.trim(),
       };
-      if (initial.id) {
-        await updateExpense(initial.id, body);
-      } else {
-        await createExpense(body);
-      }
+      await (id ? updateExpense(id, body) : createExpense(body));
+    });
+    if (saved) {
       onDone();
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -561,6 +569,7 @@ function ExpenseForm({
       <Button onClick={submit} disabled={!valid || saving}>
         {saving ? "Salvando…" : initial.id ? "Salvar" : "Adicionar"}
       </Button>
+      <WriteError className="w-full">{failed}</WriteError>
     </div>
   );
 }

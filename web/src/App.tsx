@@ -205,7 +205,7 @@ export default function App() {
 
   const onRefresh = useCallback(async () => {
     await triggerRefresh();
-    refreshStatus();
+    await refreshStatus();
   }, [refreshStatus]);
 
   const activeView: View = view === "deals" && !dealsEnabled ? "tracking" : view;

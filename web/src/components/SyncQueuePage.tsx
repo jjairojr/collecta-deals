@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { listSyncQueue, markSyncDone, retrySync, type SyncStatus, type SyncTask } from "../api";
 import { dayLabel } from "../format";
+import { useWrite } from "../useWrite";
 import EmptyState from "./EmptyState";
+import WriteError from "./WriteError";
 import { Chip } from "./ui/chip";
 import { Button } from "./ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -28,7 +30,6 @@ export default function SyncQueuePage() {
   const [status, setStatus] = useState<SyncStatus>("pending");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -45,18 +46,6 @@ export default function SyncQueuePage() {
   useEffect(() => {
     load();
   }, [load]);
-
-  const act = async (id: string, fn: (id: string) => Promise<SyncTask>) => {
-    setBusy(id);
-    try {
-      await fn(id);
-      await load();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "falha ao atualizar");
-    } finally {
-      setBusy(null);
-    }
-  };
 
   if (loading) {
     return <EmptyState>Carregando a fila…</EmptyState>;
@@ -103,56 +92,70 @@ export default function SyncQueuePage() {
             </TableHeader>
             <TableBody>
               {visible.map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell>
-                    <div className="truncate text-slate-100">{t.name}</div>
-                    <div className="truncate text-[10px] text-slate-500">
-                      {[t.number, t.variant, t.condition].filter(Boolean).join(" · ")}
-                    </div>
-                    {t.error && <div className="text-[10px] text-rose-300">{t.error}</div>}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-[11px] text-slate-400">{t.game}</TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-slate-200">
-                    {actionLabels[t.action]} da {targetLabels[t.target]}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-slate-200">{t.qty}</TableCell>
-                  <TableCell className="text-[11px] text-slate-400">{t.reason}</TableCell>
-                  <TableCell className="whitespace-nowrap text-[11px] text-slate-500">
-                    {dayLabel(t.createdAt.slice(0, 10))}
-                    {t.doneAt && t.status === "done" ? ` · feita ${dayLabel(t.doneAt.slice(0, 10))}` : ""}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {t.status !== "done" && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy === t.id}
-                          title="Marcar como feita (acertei na Liga na mão)"
-                          onClick={() => act(t.id, markSyncDone)}
-                        >
-                          <Check className="h-4 w-4" />
-                        </Button>
-                      )}
-                      {t.status !== "pending" && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy === t.id}
-                          title="Voltar para pendente"
-                          onClick={() => act(t.id, retrySync)}
-                        >
-                          <RotateCcw className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
+                <TaskRow key={t.id} task={t} onChanged={load} />
               ))}
             </TableBody>
           </Table>
         </div>
       )}
     </div>
+  );
+}
+
+function TaskRow({ task: t, onChanged }: { task: SyncTask; onChanged: () => Promise<void> }) {
+  const { busy, failed, write } = useWrite();
+  const act = (fn: (id: string) => Promise<SyncTask>) =>
+    write(async () => {
+      await fn(t.id);
+      await onChanged();
+    });
+
+  return (
+    <TableRow>
+      <TableCell>
+        <div className="truncate text-slate-100">{t.name}</div>
+        <div className="truncate text-[10px] text-slate-500">
+          {[t.number, t.variant, t.condition].filter(Boolean).join(" · ")}
+        </div>
+        {t.error && <div className="text-[10px] text-rose-300">{t.error}</div>}
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-[11px] text-slate-400">{t.game}</TableCell>
+      <TableCell className="whitespace-nowrap text-xs text-slate-200">
+        {actionLabels[t.action]} da {targetLabels[t.target]}
+      </TableCell>
+      <TableCell className="text-right tabular-nums text-slate-200">{t.qty}</TableCell>
+      <TableCell className="text-[11px] text-slate-400">{t.reason}</TableCell>
+      <TableCell className="whitespace-nowrap text-[11px] text-slate-500">
+        {dayLabel(t.createdAt.slice(0, 10))}
+        {t.doneAt && t.status === "done" ? ` · feita ${dayLabel(t.doneAt.slice(0, 10))}` : ""}
+      </TableCell>
+      <TableCell className="text-right">
+        <div className="flex items-center justify-end gap-1">
+          {t.status !== "done" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              title="Marcar como feita (acertei na Liga na mão)"
+              onClick={() => act(markSyncDone)}
+            >
+              <Check className="h-4 w-4" />
+            </Button>
+          )}
+          {t.status !== "pending" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              title="Voltar para pendente"
+              onClick={() => act(retrySync)}
+            >
+              <RotateCcw className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+        <WriteError className="ml-auto mt-1 w-[220px]">{failed}</WriteError>
+      </TableCell>
+    </TableRow>
   );
 }

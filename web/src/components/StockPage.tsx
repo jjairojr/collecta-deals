@@ -40,9 +40,11 @@ import {
 } from "../api";
 import { brl, brl0, shipsFromLabel, usd } from "../format";
 import CardArt from "./CardArt";
+import { useWrite } from "../useWrite";
 import KitsEditor from "./KitsEditor";
 import PacksEditor, { packStockNote } from "./PacksEditor";
 import ShareList from "./ShareList";
+import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
@@ -248,11 +250,11 @@ export default function StockPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Record<string, RowState>>({});
-  const [saving, setSaving] = useState(false);
+  const { busy: saving, failed: saveFailed, write: writeSave } = useWrite();
+  const { busy: merging, failed: mergeFailed, setFailed: setMergeFailed, write: writeMerge } = useWrite();
   const [savedAt, setSavedAt] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmMerge, setConfirmMerge] = useState(false);
-  const [merging, setMerging] = useState(false);
   const [imgEditId, setImgEditId] = useState<string | null>(null);
   const [sort, setSort] = useState<SortState>({ key: "total", dir: "desc" });
   const [onlyMissingOnLiga, setOnlyMissingOnLiga] = useState(false);
@@ -499,15 +501,9 @@ export default function StockPage() {
     if (!mergePreview) {
       return;
     }
-    setMerging(true);
-    try {
-      await mergeTrades(selectedTrades.map((t) => t.id));
+    if (await writeMerge(() => mergeTrades(selectedTrades.map((t) => t.id)))) {
       setConfirmMerge(false);
       await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para juntar os itens. Atualize a página e tente de novo.");
-    } finally {
-      setMerging(false);
     }
   };
 
@@ -536,12 +532,9 @@ export default function StockPage() {
     });
   };
 
-  const save = async () => {
-    if (unreadable.length > 0) {
-      return;
-    }
-    setSaving(true);
-    try {
+  const save = async () =>
+    unreadable.length === 0 &&
+    writeSave(async () => {
       const items: ListingInput[] = listingChanged.map((t) => ({
         id: t.id,
         askBRL: rows[t.id]?.askBRL ?? 0,
@@ -565,12 +558,7 @@ export default function StockPage() {
       }
       setSavedAt(Date.now());
       await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para salvar. Atualize a página e tente de novo.");
-    } finally {
-      setSaving(false);
-    }
-  };
+    });
 
   const imgEditTrade = imgEditId
     ? holdings.find((h) => h.id === imgEditId) ?? null
@@ -786,7 +774,10 @@ export default function StockPage() {
               <>
                 <Button
                   variant="outline"
-                  onClick={() => setConfirmMerge(true)}
+                  onClick={() => {
+                    setMergeFailed(null);
+                    setConfirmMerge(true);
+                  }}
                   disabled={selected.size < 2}
                 >
                   <Combine /> Combinar ({selected.size})
@@ -801,6 +792,7 @@ export default function StockPage() {
               <Save /> {saving ? "Salvando…" : dirty ? "Salvar alterações" : savedAt ? "Salvo" : "Salvar"}
             </Button>
           </div>
+          <WriteError className="w-full text-right">{saveFailed}</WriteError>
         </div>
       </div>
 
@@ -850,6 +842,7 @@ export default function StockPage() {
                 <Combine /> {merging ? "Combinando…" : "Combinar"}
               </Button>
             </div>
+            <WriteError className="mt-2 text-right">{mergeFailed}</WriteError>
             </div>
           </div>
         </div>
@@ -967,9 +960,10 @@ export default function StockPage() {
                 </Button>
                 <Button
                   variant="accent"
-                  onClick={() => {
-                    setImgEditId(null);
-                    void save();
+                  onClick={async () => {
+                    if (await save()) {
+                      setImgEditId(null);
+                    }
                   }}
                   disabled={saving || unreadable.length > 0}
                 >
@@ -977,6 +971,7 @@ export default function StockPage() {
                 </Button>
               </div>
             </div>
+            <WriteError className="mt-2 text-right">{saveFailed}</WriteError>
             </div>
           </div>
         </div>
