@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const painel = readFileSync(new URL("../components/checkout/CardPaymentPanel.tsx", import.meta.url), "utf8");
 
-const { BACK_TO_CART, brickBroke, cardPayBody, cardOutcome, challengeDone, unknownCard } = await import("../lib/card-in-site.ts");
+const { BACK_TO_CART, binChanged, brickBroke, cardPayBody, cardOutcome, challengeDone, unknownCard } = await import("../lib/card-in-site.ts");
 const { awaitingCard, clearCardSent, markCardSent } = await import("../lib/card-sent.ts");
 
 test("o envio leva só o token e o que o servidor usa", () => {
@@ -118,6 +118,18 @@ test("número que o Mercado Pago não reconhece não tira o formulário da tela"
   assert.equal(brickBroke({ type: "critical", cause: "fields_setup_failed" }), true);
   assert.equal(brickBroke({}), true);
   assert.equal(brickBroke(undefined), true);
+});
+
+test("apagar o número tira o aviso: o campo do Mercado Pago avisa com o número vazio", () => {
+  const mp = "https://secure-fields.mercadopago.com";
+  const apagou = { message: "binChange", data: { field: "cardNumber", bin: null, group: "" } };
+  assert.equal(binChanged(mp, apagou), true);
+  assert.equal(binChanged(mp, JSON.stringify(apagou)), true);
+  assert.equal(binChanged("https://exemplo.invalid", apagou), false, "só do Mercado Pago");
+  assert.equal(binChanged(mp, { message: "change", data: { field: "cardNumber" } }), false);
+  assert.equal(binChanged(mp, { message: "binChange", data: { field: "securityCode" } }), false);
+  assert.equal(binChanged(mp, "{"), false);
+  assert.equal(binChanged(mp, null), false);
 });
 
 test("a recusa diz como ir para o Pix, e a tela mostra o caminho", () => {

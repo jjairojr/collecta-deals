@@ -11,6 +11,7 @@ import {
   brickBroke,
   cardOutcome,
   cardPayBody,
+  binChanged,
   challengeDone,
   unknownCard,
   type BrickError,
@@ -161,6 +162,20 @@ export default function CardPaymentPanel({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round, blocked, challenge, check]);
+
+  // O aviso do número sai quando o número muda, inclusive apagado.
+  useEffect(() => {
+    if (!unknown) {
+      return;
+    }
+    const onMessage = (e: MessageEvent) => {
+      if (binChanged(e.origin, e.data)) {
+        setUnknown(false);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [unknown]);
 
   // Quem tocou em PAGAR está no fim da tela, e toda resposta aparece no começo do quadro.
   useEffect(() => {

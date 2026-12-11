@@ -32,6 +32,28 @@ export function brickBroke(err: BrickError | undefined): boolean {
   return err?.type !== "non_critical";
 }
 
+const SECURE_FIELDS = "https://secure-fields.mercadopago.com";
+
+/**
+ * O campo do número (um quadro do Mercado Pago) avisa a página quando o começo do número
+ * muda, também quando ele é apagado. O onBinChange do formulário só repassa os números.
+ */
+export function binChanged(origin: string, data: unknown): boolean {
+  if (origin !== SECURE_FIELDS) {
+    return false;
+  }
+  let msg: unknown = data;
+  if (typeof data === "string") {
+    try {
+      msg = JSON.parse(data);
+    } catch {
+      return false;
+    }
+  }
+  const m = msg as { message?: unknown; data?: { field?: unknown } } | null;
+  return m?.message === "binChange" && m.data?.field === "cardNumber";
+}
+
 /** O começo do número digitado não é de nenhum cartão que o Mercado Pago aceita. */
 export function unknownCard(err: BrickError | undefined): boolean {
   return err?.message === "no_payment_method_for_provided_bin";
