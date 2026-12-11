@@ -12,7 +12,7 @@ import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { pixelText } from "@/lib/format";
-import { GAME_NAMES, isGameId } from "@/lib/games";
+import { GAME_NAMES, inGameOrder, isGameId } from "@/lib/games";
 import { GUIDES } from "@/lib/guides";
 import { stockCount } from "@/lib/preorder";
 import { liveCollections, liveShelves } from "@/lib/sealed-guide";
@@ -41,7 +41,8 @@ export default async function SeladoPage({
   if (jogo && isGameId(jogo)) {
     permanentRedirect(`/selado/${jogo}`);
   }
-  const { sealed } = await loadCatalog();
+  const catalog = await loadCatalog();
+  const sealed = inGameOrder(catalog.sealed);
   const games = [...new Set(sealed.map((s) => s.game))].filter(isGameId);
   return (
     <>
