@@ -14,3 +14,10 @@ test("COMO CHEGAR abre o perfil da loja, com o mesmo código do pedido de avalia
   // O mapa desenhado em /loja continua pelo endereço.
   assert.match(decodeURIComponent(loja.STORE_MAPS_EMBED_URL), /q=Rua 10, 163, Setor Oeste, Goiânia - GO, 74120-020&output=embed$/);
 });
+
+test("carrinho: a retirada entra na lista, mas não na medição da cotação", () => {
+  const tela = le("components/cart/CartShippingEstimate.tsx");
+  assert.match(tela, /Retirar na loja, em Goiânia/);
+  assert.match(tela, /const found = carriersOf\(services\);/);
+  assert.match(tela, /trackShippingQuote\("cart", found\.length > 0 \? "ok" : "empty", quoteSummary\(found\), itemsCents\)/);
+});

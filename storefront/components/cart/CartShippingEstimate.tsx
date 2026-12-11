@@ -7,6 +7,7 @@ import {
   carriersOf,
   digits,
   isOutOfStock,
+  isPickup,
   maskCEP,
   orderLines,
   quoteShipping,
@@ -26,6 +27,7 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
   const { cap } = useCart();
   const [cep, setCep] = useState("");
   const [options, setOptions] = useState<ShippingOption[] | null>(null);
+  const [pickup, setPickup] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [tries, setTries] = useState(0);
@@ -56,6 +58,7 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
         if (cancelled) {
           return;
         }
+        setPickup(services.some((s) => isPickup(s.serviceID)));
         const found = carriersOf(services);
         setOptions(found);
         if (quoted.current !== cepDigits) {
@@ -124,7 +127,7 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
           as outras opções no checkout.
         </p>
       )}
-      {!loading && options && options.length > 0 && (
+      {!loading && !error && options && (options.length > 0 || pickup) && (
         <ul className="mt-2 space-y-2 text-xs text-white">
           {options.map((o) => (
             <li key={o.serviceID} className="flex justify-between gap-3">
@@ -138,6 +141,13 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
               <span>{o.priceBRL === 0 ? "grátis" : brl(Math.round(o.priceBRL * 100))}</span>
             </li>
           ))}
+          {/* Fica fora da medição da cotação, que só conta as transportadoras. */}
+          {pickup && (
+            <li className="flex justify-between gap-3">
+              <span>Retirar na loja, em Goiânia</span>
+              <span>grátis</span>
+            </li>
+          )}
         </ul>
       )}
       {!loading && options && options.length > 0 && (
