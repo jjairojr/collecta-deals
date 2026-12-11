@@ -63,7 +63,7 @@ export default function TrustBlock({ origin, className = "" }: { origin: "carrin
         Normal comprar com medo pela internet. Veja a loja e quem está do outro lado.
       </p>
 
-      <ul className="-mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] sm:-mx-5 sm:px-5" aria-label="Vídeos e fotos da loja">
+      <ul className="relative -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] sm:-mx-5 sm:px-5" aria-label="Vídeos e fotos da loja">
         <li className="shrink-0 snap-start">
           <Link
             href="/loja"
