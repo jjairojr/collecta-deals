@@ -13,6 +13,7 @@ import { freeShippingProductSentence, pageShowsFreeShipping } from "@/lib/free-s
 import { breadcrumbJsonLd, productOpenGraph, singleProductJsonLd } from "@/lib/seo";
 import { brl } from "@/lib/format";
 import { loadMarket } from "@/lib/market";
+import { relatedCards } from "@/lib/related-cards";
 import { baseCardName, setLabel, setPath } from "@/lib/sets";
 import type { Single } from "@/lib/types";
 import { SEM_JUROS } from "@/lib/payment";
@@ -70,16 +71,8 @@ export default async function CartaPage({
   }
   const { item, live } = res;
   const [{ singles, freeShippingMinBRL }, market] = await Promise.all([loadCatalog(), loadMarket(item)]);
-  const others = singles.filter((s) => s.game === item.game && s.slug !== item.slug);
   const base = baseCardName(item.name);
-  const versions = others.filter((s) => s.number === item.number);
-  const sameName = others
-    .filter((s) => s.number !== item.number && baseCardName(s.name) === base)
-    .slice(0, 8);
-  const sameSet = others
-    .filter((s) => s.set === item.set && s.number !== item.number && baseCardName(s.name) !== base)
-    .sort((a, b) => b.price - a.price)
-    .slice(0, 8);
+  const { versions, sameName, sameSet } = relatedCards(item, singles);
   const collection = setLabel(item.game, item.set);
   return (
     <>
