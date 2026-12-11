@@ -173,3 +173,44 @@ func TestPixCancelLeavesPaidOrderAlone(t *testing.T) {
 		t.Fatalf("cancelou em pedido pago: %v", got)
 	}
 }
+
+// sitePixCancelFake junta o cancelamento do 120 e o Pix gerado no próprio site (#170).
+type sitePixCancelFake struct {
+	*pixCancelFake
+	pix *pixGatewayFake
+}
+
+func (g sitePixCancelFake) CreatePixPayment(ctx context.Context, in mercadopago.PixPaymentInput) (mercadopago.PixPayment, error) {
+	return g.pix.CreatePixPayment(ctx, in)
+}
+
+// Pix gerado no próprio site (#170), sem aviso e com a busca do Mercado Pago fora: o #170
+// já guarda o Pix como tentativa pendente do pedido, e o 120 cancela por ela.
+func TestCancelledOrderCancelsSitePixNotYetSearchable(t *testing.T) {
+	d := newCardDesk(t)
+	px := &pixCancelFake{cardGatewayFake: d.gw}
+	d.f.s.Checkout.Gateway = sitePixCancelFake{pixCancelFake: px, pix: &pixGatewayFake{fakeGateway: d.gw.fakeGateway}}
+	d.f.s.Checkout.PixInSite = true
+	openUnanswered(t, d, "approved")
+	old := keptStatus(t, d, d.id)
+	body := validOrderBody(1, 25000)
+	body["paymentMethod"] = "pix"
+	body["deviceId"] = "armor.device"
+	pix := keptStatus(t, d, createCardOrder(t, d.f, body).ID)
+	if pix.MP.Pix == nil || pix.MP.Pix.PaymentID == 0 {
+		t.Fatal("pedido novo sem o Pix do site")
+	}
+	d.searchFails() // a busca ainda não acha o Pix recém-gerado
+	approveLate(t, d, old)
+	n := wantKept(t, d, pix.ID, "novo no Pix do site", orders.StatusCancelled)
+	if got := px.tried(); !slices.Equal(got, []int64{pix.MP.Pix.PaymentID}) {
+		t.Fatalf("cancelados %v, quer %d", got, pix.MP.Pix.PaymentID)
+	}
+	if s := paymentStatus(d, pix.MP.Pix.PaymentID); s != "cancelled" {
+		t.Fatalf("Pix no Mercado Pago: %s", s)
+	}
+	if !strings.Contains(n.Notes, "cancelado no Mercado Pago") {
+		t.Fatalf("notas %q", n.Notes)
+	}
+	wantKept(t, d, old.ID, "antigo", orders.StatusPaid)
+}
