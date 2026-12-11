@@ -66,6 +66,7 @@ import {
 import { brl, brl0, brl2, shipsFromLabel, usd } from "../format";
 import CardArt from "./CardArt";
 import { unsavedLabel, useUnsaved } from "../unsaved";
+import type { OpenedNote } from "../packOpening";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import CopyByHand from "./CopyByHand";
@@ -307,7 +308,9 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
   const kitsList = useListReader(getKits, setKits, "Tente de novo em instantes.");
 
   const [packs, setPacks] = useState<PackLink[]>([]);
-  const packsList = useListReader(getPacks, setPacks, "Tente de novo em instantes.");
+  const packsList = useListReader(() => getPacks(), setPacks, "Tente de novo em instantes.");
+
+  const [opened, setOpened] = useState<OpenedNote | null>(null);
 
   const packsByTrade = useMemo(() => {
     const parent: Record<string, PackLink> = {};
@@ -665,6 +668,14 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
   const imgEditTrade = imgEditId
     ? holdings.find((h) => h.id === imgEditId) ?? null
     : null;
+  const openEditor = (id: string) => {
+    setOpened(null);
+    setImgEditId(id);
+  };
+  const closeEditor = () => {
+    setOpened(null);
+    setImgEditId(null);
+  };
   const othersChanged = imgEditId && changed.has(imgEditId) ? changed.size - 1 : changed.size;
 
   return (
@@ -867,7 +878,7 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
                   onPatch={patch}
                   selected={selected.has(t.id)}
                   onToggle={toggleSelect}
-                  onEditImage={setImgEditId}
+                  onEditImage={openEditor}
                   kits={kitsByTrade[t.id]}
                   others={lots.get(t.id)}
                   packNote={packNote(packsByTrade.parent[t.id], packsByTrade.child[t.id])}
@@ -938,6 +949,20 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
           </div>
           <WriteError className="w-full text-right">{saveFailed}</WriteError>
         </div>
+        {/* Abrir a última caixa fecha a janela do produto: o resumo passa para cá. */}
+        {opened && !imgEditTrade && (
+          <DoneNotice
+            className="mt-3"
+            detail={opened.detail}
+            action={
+              <Button variant="ghost" size="sm" onClick={() => setOpened(null)} whileStale>
+                Fechar
+              </Button>
+            }
+          >
+            {opened.title}
+          </DoneNotice>
+        )}
       </div>
 
       {bulk && (
@@ -962,7 +987,7 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
           onCancel={closeAsking}
           onDate={(id) => {
             closeAsking();
-            setImgEditId(id);
+            openEditor(id);
           }}
           onConfirm={() => {
             closeAsking();
@@ -1026,7 +1051,7 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
       {imgEditId && imgEditTrade && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-outline/60 p-4"
-          onClick={() => setImgEditId(null)}
+          onClick={closeEditor}
         >
           <div
             className="win sticker-5 max-h-[92vh] w-full max-w-lg overflow-y-auto"
@@ -1034,7 +1059,7 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
           >
             <div className="win-bar">
               <span className="win-title font-pixel !text-[9px] uppercase text-brand-label">
-                Produto na vitrine
+                Produto: foto, preço, kits e embalagem
               </span>
             </div>
             <div className="p-6">
@@ -1128,6 +1153,8 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
                   asParent={packsByTrade.parent[imgEditId]}
                   asChild={packsByTrade.child[imgEditId]}
                   candidates={holdings.filter((h) => h.kind === "sealed" && h.id !== imgEditId)}
+                  opened={opened}
+                  onOpened={setOpened}
                   onChanged={packsChanged}
                 />
               ))}
@@ -1142,12 +1169,12 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
               </Button>
               <div className="flex items-center gap-2">
                 <UnreadableNote items={unreadable} />
-                <Button variant="ghost" onClick={() => setImgEditId(null)} whileStale>
+                <Button variant="ghost" onClick={closeEditor} whileStale>
                   Fechar
                 </Button>
                 <Button
                   variant="accent"
-                  onClick={() => askAndSave(() => setImgEditId(null))}
+                  onClick={() => askAndSave(closeEditor)}
                   disabled={saving || unreadable.length > 0}
                 >
                   <Save /> {saving ? "Salvando…" : dirty ? `Salvar ${itemCount(changed.size)}` : "Salvar"}
