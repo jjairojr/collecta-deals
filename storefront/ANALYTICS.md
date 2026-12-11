@@ -74,7 +74,7 @@ Itens carregam: `item_id` (slug), `item_name`, `item_category` (jogo), `item_cat
 | `view_store` | — | abertura de `/loja` |
 | `get_directions` | `origin` (loja/footer) | clique no endereço / "Como chegar" |
 | `social_click` | `network` (instagram), `origin` (loja/footer) | clique no Instagram |
-| `whatsapp_contact` | `origin` (footer/loja/politica_devolucao) | clique em "Fale no WhatsApp" |
+| `whatsapp_contact` | `origin` (footer/loja/politica_devolucao/checkout_sem_frete) | clique em "Fale no WhatsApp" |
 | `trust_view` | `origin` (carrinho/checkout) | bloco "Tá com dúvida se somos confiáveis?" aparece na tela, uma vez por página (`TrustBlock`) |
 | `trust_click` | `origin`, `trust_target` (`reel_<código>`, `loja`, `devolucao`, `whatsapp`, `instagram`) | toque num vídeo ou numa prova do bloco |
 

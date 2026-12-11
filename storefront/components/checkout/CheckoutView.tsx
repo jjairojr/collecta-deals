@@ -9,6 +9,7 @@ import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
+import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { CEP_IDLE, cepHandler, manualAddressNote, type CEPStatus } from "@/lib/checkout-address";
 import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
@@ -567,6 +568,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
   // O que falta na Entrega, com o frete na ordem em que a tela mostra.
   const deliveryProblem = (errors: AddressErrors): Problem | null => {
+    if (!errors.cep && !quoteError && carriers?.length === 0) {
+      return { field: "cep", notice: "Não achamos frete para esse CEP. Confira se ele está certo." };
+    }
     const shipping = chosen
       ? undefined
       : quoteError
@@ -951,9 +955,39 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                         Não conseguimos cotar o frete agora ({quoteError}). Tente de novo ou feche pelo WhatsApp.
                       </p>
                     ) : carriers && carriers.length === 0 ? (
-                      <p className="text-sm text-brand">
-                        Nenhuma transportadora atende esse CEP com esse pacote. Fale com a gente no WhatsApp.
-                      </p>
+                      <div className="text-sm text-white">
+                        <p>
+                          Não achamos frete para o CEP <strong>{address.cep}</strong>. Confira se ele está certo.
+                        </p>
+                        <p className="mt-2 text-muted">
+                          Se estiver,{" "}
+                          {pickupOption ? "retire na loja em Goiânia ou fale com a gente." : "fale com a gente."}
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-3">
+                          {pickupOption && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMode("pickup");
+                                setNotice(null);
+                                scrollToStep();
+                              }}
+                              className="arcade-press sticker min-h-[48px] rounded-[10px] bg-royal px-4 py-3 font-pixel text-[9px] text-white [--sh:3px]"
+                            >
+                              RETIRAR NA LOJA
+                            </button>
+                          )}
+                          <WhatsAppLink
+                            href={whatsappURL(
+                              `${buildOrder(lines, itemsCents)}\nCEP: ${address.cep} (o site não achou frete)`,
+                            )}
+                            origin="checkout_sem_frete"
+                            className="flex min-h-[48px] items-center px-2 text-brand-soft underline underline-offset-4"
+                          >
+                            Falar no WhatsApp
+                          </WhatsAppLink>
+                        </div>
+                      </div>
                     ) : (
                       <div className="grid gap-3" role="radiogroup" aria-label="Opções de frete">
                         {carriers?.map((s) => {
