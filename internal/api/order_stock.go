@@ -40,21 +40,22 @@ type packOpening struct {
 	need   int
 }
 
-func (s *Server) planStock(o orders.Order) ([][]orders.Pick, string, error) {
+// planStock diz também se abriu embalagem: aí o estoque já mudou, mesmo que falte item.
+func (s *Server) planStock(o orders.Order) (plan [][]orders.Pick, opened bool, short string, err error) {
 	plan, openings, short, err := s.planStockOnce(o)
 	if err != nil || short != "" || len(openings) == 0 {
-		return plan, short, err
+		return plan, false, short, err
 	}
 	for _, op := range openings {
 		if failed := s.openForOrder(op); failed != "" {
-			return nil, failed, nil
+			return nil, true, failed, nil
 		}
 	}
 	plan, openings, short, err = s.planStockOnce(o)
 	if err == nil && short == "" && len(openings) > 0 {
 		short = "estoque mudou durante a abertura da embalagem"
 	}
-	return plan, short, err
+	return plan, true, short, err
 }
 
 func (s *Server) openForOrder(op packOpening) string {

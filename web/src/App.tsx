@@ -242,7 +242,26 @@ export default function App() {
       );
     }
   };
-  const openView = (next: View) => (next === activeView ? setView(next) : leave(() => setView(next)));
+  const [startOffSite, setStartOffSite] = useState(false);
+  const openView = (next: View) => {
+    if (next === activeView) {
+      setView(next);
+      return;
+    }
+    leave(() => {
+      setStartOffSite(false);
+      setView(next);
+    });
+  };
+  // Do cadastro direto para Anúncios, no jogo do item e já filtrado no que falta publicar.
+  const openOffSite = (itemGame?: string) =>
+    leave(() => {
+      setStartOffSite(true);
+      setView("estoque");
+      if (itemGame && itemGame !== game) {
+        switchGame(itemGame);
+      }
+    });
   const changeGame = (next: string) => {
     if (next !== game) {
       leave(() => switchGame(next));
@@ -344,7 +363,7 @@ export default function App() {
                   </div>
                 ) : activeView === "compras" ? (
                   <div className="mt-6">
-                    <PurchasesPage />
+                    <PurchasesPage onPublish={openOffSite} />
                   </div>
                 ) : activeView === "importar" ? (
                   <div className="mt-6">
@@ -364,7 +383,7 @@ export default function App() {
                   </div>
                 ) : activeView === "estoque" ? (
                   <div className="mt-6">
-                    <StockPage />
+                    <StockPage startOffSite={startOffSite} />
                   </div>
                 ) : activeView === "orcamento" ? (
                   <div className="mt-6">
@@ -404,7 +423,7 @@ export default function App() {
                 )}
               </ScreenBoundary>
             </main>
-            <Footer game={game} hasDeals={dealsEnabled} />
+            <Footer view={activeView} game={game} hasDeals={dealsEnabled} />
           </div>
         </SidebarInset>
         <SelectionTray />
@@ -537,7 +556,13 @@ function NewOrdersBanner({ count, onOpen }: { count: number; onOpen: () => void 
   );
 }
 
-function Footer({ game, hasDeals }: { game: string; hasDeals: boolean }) {
+// De onde vêm os preços só interessa nas telas de mercado.
+const MARKET_VIEWS: View[] = ["deals", "browse", "tracking"];
+
+function Footer({ view, game, hasDeals }: { view: View; game: string; hasDeals: boolean }) {
+  if (!MARKET_VIEWS.includes(view) && (hasDeals || view !== "sealed")) {
+    return null;
+  }
   const liga = ligaLabels[game] ?? "Liga";
   return (
     <footer

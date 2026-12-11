@@ -364,6 +364,7 @@ func (d *cardDesk) wantPage(t *testing.T, what string, status orders.Status, ope
 }
 
 // A primeira foi recusada; a segunda vai ao banco ou fica em análise e também é recusada.
+// Com o 110, o segundo envio volta a reservar: o pedido fica pendente até a resposta.
 func TestCardPageIsFreedByTheRefusalOfTheLastSend(t *testing.T) {
 	for _, status := range []string{"pending", "in_process"} {
 		t.Run(status, func(t *testing.T) {
@@ -373,12 +374,12 @@ func TestCardPageIsFreedByTheRefusalOfTheLastSend(t *testing.T) {
 			d.wantPage(t, "primeira recusada", orders.StatusFailed, false)
 			d.answers(status, false)
 			d.touch(t)
-			d.wantPage(t, "segunda sem resposta", orders.StatusFailed, true)
+			d.wantPage(t, "segunda sem resposta", orders.StatusPending, true)
 			if d.review != (status == "in_process") {
 				t.Fatalf("%s: em análise %v", status, d.review)
 			}
 			d.notice(t, mercadopago.Payment{ID: 901, Status: "rejected", ExternalReference: d.id})
-			d.wantPage(t, "aviso repetido da primeira", orders.StatusFailed, true)
+			d.wantPage(t, "aviso repetido da primeira", orders.StatusPending, true)
 			d.notice(t, mercadopago.Payment{ID: 902, Status: "rejected", ExternalReference: d.id})
 			d.wantPage(t, "segunda recusada", orders.StatusFailed, false)
 			if d.review {

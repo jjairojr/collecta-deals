@@ -38,3 +38,10 @@ test("lista em dia: sem aviso e com Vender ligado", () => {
   assert.doesNotMatch(html, /desatualizada/);
   assert.ok(!disabled(html, "Vender"));
 });
+
+test("a gravação pode não ter entrado: o aviso não afirma que entrou", () => {
+  const html = item({ at: "item-1", unsure: true, refresh: async () => {} });
+  assert.match(html, /A última gravação pode ter entrado, e a lista está desatualizada/);
+  assert.doesNotMatch(html, /A gravação entrou/);
+  assert.ok(disabled(html, "Vender"));
+});

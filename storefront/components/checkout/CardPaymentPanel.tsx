@@ -80,6 +80,8 @@ export default function CardPaymentPanel({
   const [blocked, setBlocked] = useState(false);
   const [challenge, setChallenge] = useState<{ url: string; creq: string; paymentId: number } | null>(null);
   const [check, setCheck] = useState<{ title: string; message: string } | null>(null);
+  const [soldOut, setSoldOut] = useState(false);
+  const [refused, setRefused] = useState(false);
   const [sending, setSending] = useState(false);
   const [unknown, setUnknown] = useState(false);
   const busy = useRef(false);
@@ -173,7 +175,7 @@ export default function CardPaymentPanel({
       status = 599;
     }
     const outcome = cardOutcome(status, reply);
-    if (outcome.kind === "retry" || outcome.kind === "fallback" || (outcome.kind === "check" && !outcome.sent)) {
+    if (outcome.kind === "retry" || outcome.kind === "fallback" || outcome.kind === "soldout" || (outcome.kind === "check" && !outcome.sent)) {
       clearCardSent(orderId);
       busy.current = false;
       setSending(false);
@@ -195,13 +197,48 @@ export default function CardPaymentPanel({
       case "check":
         setCheck({ title: outcome.title, message: outcome.message });
         return;
+      case "soldout":
+        setSoldOut(true);
+        return;
       case "retry":
         rejected.current = rejected.current || outcome.rejected;
+        if (outcome.rejected) {
+          setRefused(true);
+        }
         setMessage(outcome.message);
         setRound((n) => n + 1);
         return;
     }
   };
+
+  if (soldOut) {
+    return (
+      <div className="sticker rounded-[14px] bg-surface p-5 sm:p-6 [--sh:5px]">
+        <p className="font-pixel text-[9px] text-brand">PEDIDO #{number} · PAGAMENTO COM CARTÃO</p>
+        <h2 className="mt-2 font-display text-2xl font-bold text-white">Este item acabou de ser vendido</h2>
+        <p role="alert" className="mt-4 rounded-[10px] bg-[#3a1020] px-4 py-3 text-[15px] text-white">
+          Este item acabou de ser vendido. Nada foi cobrado agora.
+        </p>
+        <p className="mt-4 text-[15px] text-[#c9c9d1]">
+          Depois da recusa do cartão, o item voltou para a loja e outra pessoa comprou. Volte ao carrinho para ver o que
+          ainda tem.
+        </p>
+        <a
+          href="/carrinho"
+          className="arcade-press sticker mt-4 flex min-h-[48px] w-full items-center justify-center rounded-[10px] bg-brand px-4 py-2 font-pixel text-[10px] text-white [--sh:3px]"
+        >
+          VOLTAR AO CARRINHO
+        </a>
+        <WhatsAppLink
+          href={STORE_WHATSAPP_URL}
+          origin="cartao"
+          className="mt-3 inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+        >
+          Falar no WhatsApp
+        </WhatsAppLink>
+      </div>
+    );
+  }
 
   if (check) {
     return (
@@ -237,7 +274,10 @@ export default function CardPaymentPanel({
       <h2 className="mt-2 font-display text-2xl font-bold text-white">Pague aqui mesmo</h2>
       <p className="mt-2 text-[15px] text-[#c9c9d1]">
         Total {brl(Math.round(form.amountBRL * 100))}, em até {form.maxInstallments}x. Os dados do cartão vão direto
-        para o Mercado Pago, que processa o pagamento. Seu estoque está reservado por 2 horas.
+        para o Mercado Pago, que processa o pagamento.{" "}
+        {refused
+          ? "Depois da recusa, o item não fica mais reservado: conferimos o estoque antes de cobrar de novo."
+          : "Seu estoque está reservado por 2 horas."}
       </p>
 
       {message && (

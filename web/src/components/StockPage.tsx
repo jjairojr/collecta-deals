@@ -7,6 +7,22 @@ import {
   withWritten,
   type RowState,
 } from "../stockDraft";
+import {
+  missingLabel,
+  missingLanguage,
+  missingPhoto,
+  offSite,
+  otherLots,
+  otherLotsNote,
+  pricedButHidden,
+  priceHidden,
+  saveDoubts,
+  savedListing,
+  siteNote,
+  type OtherLots,
+  type SaveDoubts,
+} from "../listingCheck";
+import DoneNotice from "./DoneNotice";
 import EmptyState from "./EmptyState";
 import {
   AlertTriangle,
@@ -31,6 +47,7 @@ import {
 } from "lucide-react";
 import {
   gameHasDeals,
+  gameIsMultiLang,
   getGame,
   getKits,
   getPacks,
@@ -46,9 +63,10 @@ import {
   type PortfolioResponse,
   type TradeView,
 } from "../api";
-import { brl, brl0, shipsFromLabel, usd } from "../format";
+import { brl, brl0, brl2, shipsFromLabel, usd } from "../format";
 import CardArt from "./CardArt";
 import { unsavedLabel, useUnsaved } from "../unsaved";
+import type { OpenedNote } from "../packOpening";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import CopyByHand from "./CopyByHand";
@@ -107,6 +125,13 @@ interface BulkChange {
   rows: Record<string, RowState>;
 }
 
+const NAMES_SHOWN = 4;
+
+function firstNames(items: TradeView[]): string {
+  const names = items.slice(0, NAMES_SHOWN).map(displayName).join(", ");
+  return items.length > NAMES_SHOWN ? `${names} e mais ${items.length - NAMES_SHOWN}` : names;
+}
+
 const itemCount = (n: number) => (n === 1 ? "1 item" : `${n} itens`);
 
 // LigaSync says where a holding stands on the LigaMagic store. "stale" means it
@@ -123,12 +148,6 @@ function ligaSync(t: TradeView): LigaSync {
   const qtyDrift = t.qty !== (t.ligaQty ?? 0);
   const priceDrift = round2(t.askBRL ?? 0) !== round2(t.ligaPriceBRL ?? 0);
   return qtyDrift || priceDrift ? "stale" : "sync";
-}
-
-// priceHidden: the site does not sell a unit whose Pix price is under half of its
-// registered card price (internal/pricing Incoherent). Keep the two in step.
-function priceHidden(askBRL: number, cardBRL: number): boolean {
-  return askBRL > 0 && cardBRL > 0 && askBRL < cardBRL * 0.5;
 }
 
 // refBRL is a card's per-unit market reference in reais: for deals games the live
@@ -153,7 +172,7 @@ function draftPrice(draft: number | undefined, saved: number | undefined): numbe
 const PREVIEW_W = 240;
 const PREVIEW_H = 336;
 
-type SortKey = "name" | "qty" | "ref" | "ask" | "total" | "listed" | "liga";
+type SortKey = "added" | "name" | "qty" | "ref" | "ask" | "total" | "listed" | "liga";
 interface SortState {
   key: SortKey;
   dir: "asc" | "desc";
@@ -188,6 +207,8 @@ function sortValue(
   row: RowState | undefined,
 ): number | string {
   switch (key) {
+    case "added":
+      return Date.parse(t.createdAt);
     case "name":
       return displayName(t).toLowerCase();
     case "qty":
@@ -259,7 +280,11 @@ function SortableTh({
   );
 }
 
-export default function StockPage() {
+const BY_TOTAL: SortState = { key: "total", dir: "desc" };
+const NEWEST: SortState = { key: "added", dir: "desc" };
+
+// startOffSite abre já filtrada no que está em estoque e fora do site.
+export default function StockPage({ startOffSite = false }: { startOffSite?: boolean }) {
   const [data, setData] = useState<PortfolioResponse | null>(null);
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Record<string, RowState>>({});
@@ -269,17 +294,23 @@ export default function StockPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmMerge, setConfirmMerge] = useState(false);
   const [imgEditId, setImgEditId] = useState<string | null>(null);
-  const [sort, setSort] = useState<SortState>({ key: "total", dir: "desc" });
+  const [sort, setSort] = useState<SortState>(startOffSite ? NEWEST : BY_TOTAL);
+  const [onlyOffSite, setOnlyOffSite] = useState(startOffSite);
   const [onlyMissingOnLiga, setOnlyMissingOnLiga] = useState(false);
   const [bulk, setBulk] = useState<BulkChange | null>(null);
   const closeBulk = useCallback(() => setBulk(null), []);
+  const [asking, setAsking] = useState<{ doubts: SaveDoubts; then: () => void } | null>(null);
+  const closeAsking = useCallback(() => setAsking(null), []);
+  const [savedHidden, setSavedHidden] = useState<TradeView[]>([]);
   const [sharing, setSharing] = useState<"none" | "stock" | "us">("none");
   const [kits, setKits] = useState<Kit[]>([]);
 
   const kitsList = useListReader(getKits, setKits, "Tente de novo em instantes.");
 
   const [packs, setPacks] = useState<PackLink[]>([]);
-  const packsList = useListReader(getPacks, setPacks, "Tente de novo em instantes.");
+  const packsList = useListReader(() => getPacks(), setPacks, "Tente de novo em instantes.");
+
+  const [opened, setOpened] = useState<OpenedNote | null>(null);
 
   const packsByTrade = useMemo(() => {
     const parent: Record<string, PackLink> = {};
@@ -329,7 +360,11 @@ export default function StockPage() {
     const old = [stockList.stale, kitsList.stale, packsList.stale].filter((s) => s !== null);
     return old.length === 0
       ? null
-      : { at: old[0].at, refresh: async () => void (await Promise.all(old.map((s) => s.refresh()))) };
+      : {
+          at: old[0].at,
+          unsure: old.some((s) => s.unsure),
+          refresh: async () => void (await Promise.all(old.map((s) => s.refresh()))),
+        };
   }, [stockList.stale, kitsList.stale, packsList.stale]);
 
   const loadStock = stockList.load;
@@ -341,8 +376,8 @@ export default function StockPage() {
     void loadPacks();
   }, [loadStock, loadKits, loadPacks]);
 
-  const packsChanged = async () => {
-    await Promise.all([stockList.saved("packs"), packsList.saved("packs")]);
+  const packsChanged = async (unsure?: boolean) => {
+    await Promise.all([stockList.saved("packs", unsure), packsList.saved("packs", unsure)]);
   };
 
   const fx = data?.fxRate ?? 0;
@@ -354,11 +389,18 @@ export default function StockPage() {
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
 
+  const offSiteItems = useMemo(() => offSite(holdings), [holdings]);
+  const lots = useMemo(() => otherLots(holdings, savedListing), [holdings]);
+  const showOffSite = (on: boolean) => {
+    setOnlyOffSite(on);
+    setSort(on ? NEWEST : BY_TOTAL);
+  };
+
   const q = query.trim().toLowerCase();
   const visible = useMemo(
     () =>
       sortStock(
-        holdings.filter(
+        (onlyOffSite ? offSiteItems : holdings).filter(
           (t) =>
             `${t.name} ${t.number} ${t.store ?? ""}`.toLowerCase().includes(q) &&
             (!onlyMissingOnLiga || ligaSync(t) !== "sync"),
@@ -367,7 +409,7 @@ export default function StockPage() {
         fx,
         rowsRef.current,
       ),
-    [holdings, q, sort, fx, onlyMissingOnLiga],
+    [holdings, offSiteItems, onlyOffSite, q, sort, fx, onlyMissingOnLiga],
   );
 
   // The share panel posts exactly what is on screen, priced with the draft
@@ -576,6 +618,8 @@ export default function StockPage() {
   const save = async () =>
     unreadable.length === 0 &&
     writeSave(async () => {
+      setSavedHidden([]);
+      const stillHidden = pricedButHidden(listingChanged, rows);
       const items: ListingInput[] = listingChanged.map((t) => ({
         id: t.id,
         askBRL: rows[t.id]?.askBRL ?? 0,
@@ -600,14 +644,38 @@ export default function StockPage() {
         written(ligaItems);
       }
       setSavedAt(Date.now());
+      setSavedHidden(stillHidden);
       await stockList.saved("save");
     });
+
+  const saveAnd = async (then: () => void) => {
+    if (await save()) {
+      then();
+    }
+  };
+
+  const askAndSave = (then: () => void = () => {}) => {
+    const doubts = saveDoubts(holdings, rows, displayName);
+    if (doubts.prices.length > 0 || doubts.undelivered.length > 0) {
+      setAsking({ doubts, then });
+    } else {
+      void saveAnd(then);
+    }
+  };
 
   const missing = missingOf(data !== null, error !== null);
 
   const imgEditTrade = imgEditId
     ? holdings.find((h) => h.id === imgEditId) ?? null
     : null;
+  const openEditor = (id: string) => {
+    setOpened(null);
+    setImgEditId(id);
+  };
+  const closeEditor = () => {
+    setOpened(null);
+    setImgEditId(null);
+  };
   const othersChanged = imgEditId && changed.has(imgEditId) ? changed.size - 1 : changed.size;
 
   return (
@@ -672,6 +740,20 @@ export default function StockPage() {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {(offSiteItems.length > 0 || onlyOffSite) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border-2 border-outline bg-panel px-4 py-3 text-sm">
+          <span className="font-semibold text-fg">{offSiteItems.length} em estoque fora do site</span>
+          <Button variant={onlyOffSite ? "accent" : "outline"} size="sm" onClick={() => showOffSite(!onlyOffSite)} whileStale>
+            {onlyOffSite ? "Ver todos" : "Ver só estes"}
+          </Button>
+          {onlyOffSite && (
+            <span className="text-xs text-slate-400">
+              Do mais novo para o mais velho. Ocultos, sem preço ou com preço errado.
+            </span>
+          )}
         </div>
       )}
 
@@ -755,10 +837,14 @@ export default function StockPage() {
       ) : missing ? null : holdings.length === 0 ? (
         <Panel>Nenhuma carta em estoque. Lance as compras em Estoque e Compras para vê-las aqui.</Panel>
       ) : visible.length === 0 ? (
-        <Panel>Nenhuma carta corresponde à busca.</Panel>
+        <Panel>
+          {onlyOffSite && offSiteItems.length === 0
+            ? "Tudo o que está em estoque está no site."
+            : "Nenhuma carta corresponde à busca."}
+        </Panel>
       ) : (
         <fieldset disabled={stale !== null} className="sticker sticker-sm min-w-0 overflow-x-auto rounded-[12px] bg-panel disabled:opacity-60">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="w-full min-w-[720px] text-sm md:min-w-[900px] md:max-[1400px]:[&_td]:px-2 md:max-[1400px]:[&_th]:px-2">
             <thead>
               <tr className="font-pixel border-b-2 border-outline bg-raised text-left text-[8px] uppercase text-brand-label">
                 <th className="w-8 px-3 py-2">
@@ -792,8 +878,9 @@ export default function StockPage() {
                   onPatch={patch}
                   selected={selected.has(t.id)}
                   onToggle={toggleSelect}
-                  onEditImage={setImgEditId}
+                  onEditImage={openEditor}
                   kits={kitsByTrade[t.id]}
+                  others={lots.get(t.id)}
                   packNote={packNote(packsByTrade.parent[t.id], packsByTrade.child[t.id])}
                 />
               ))}
@@ -804,6 +891,21 @@ export default function StockPage() {
 
       <div className="sticky bottom-0 z-30 -mx-4 border-t-[3px] border-outline bg-panel/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         {stale && !imgEditId && <StaleNotice at={stale.at} className="mb-3" />}
+        {savedHidden.length > 0 && !dirty && (
+          <DoneNotice
+            className="mb-3 py-2"
+            action={
+              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setSavedHidden([])} whileStale>
+                Fechar
+              </Button>
+            }
+            detail={firstNames(savedHidden)}
+          >
+            {savedHidden.length === 1
+              ? "Salvo. Este item está oculto: não aparece no site."
+              : `Salvo. ${savedHidden.length} destes itens estão ocultos: não aparecem no site.`}
+          </DoneNotice>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           {selected.size > 0 ? (
             <>
@@ -841,12 +943,26 @@ export default function StockPage() {
               </>
             )}
             <UnreadableNote items={unreadable} />
-            <Button variant="accent" onClick={save} disabled={!dirty || saving || unreadable.length > 0}>
+            <Button variant="accent" onClick={() => askAndSave()} disabled={!dirty || saving || unreadable.length > 0}>
               <Save /> {saving ? "Salvando…" : dirty ? `Salvar ${itemCount(changed.size)}` : savedAt ? "Salvo" : "Salvar"}
             </Button>
           </div>
           <WriteError className="w-full text-right">{saveFailed}</WriteError>
         </div>
+        {/* Abrir a última caixa fecha a janela do produto: o resumo passa para cá. */}
+        {opened && !imgEditTrade && (
+          <DoneNotice
+            className="mt-3"
+            detail={opened.detail}
+            action={
+              <Button variant="ghost" size="sm" onClick={() => setOpened(null)} whileStale>
+                Fechar
+              </Button>
+            }
+          >
+            {opened.title}
+          </DoneNotice>
+        )}
       </div>
 
       {bulk && (
@@ -863,6 +979,21 @@ export default function StockPage() {
             <p key={n}>{n}</p>
           ))}
         </ConfirmDialog>
+      )}
+
+      {asking && (
+        <SaveQuestions
+          doubts={asking.doubts}
+          onCancel={closeAsking}
+          onDate={(id) => {
+            closeAsking();
+            openEditor(id);
+          }}
+          onConfirm={() => {
+            closeAsking();
+            void saveAnd(asking.then);
+          }}
+        />
       )}
 
       {confirmMerge && mergePreview && (
@@ -920,7 +1051,7 @@ export default function StockPage() {
       {imgEditId && imgEditTrade && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-outline/60 p-4"
-          onClick={() => setImgEditId(null)}
+          onClick={closeEditor}
         >
           <div
             className="win sticker-5 max-h-[92vh] w-full max-w-lg overflow-y-auto"
@@ -928,7 +1059,7 @@ export default function StockPage() {
           >
             <div className="win-bar">
               <span className="win-title font-pixel !text-[9px] uppercase text-brand-label">
-                Produto na vitrine
+                Produto: foto, preço, kits e embalagem
               </span>
             </div>
             <div className="p-6">
@@ -1022,6 +1153,8 @@ export default function StockPage() {
                   asParent={packsByTrade.parent[imgEditId]}
                   asChild={packsByTrade.child[imgEditId]}
                   candidates={holdings.filter((h) => h.kind === "sealed" && h.id !== imgEditId)}
+                  opened={opened}
+                  onOpened={setOpened}
                   onChanged={packsChanged}
                 />
               ))}
@@ -1036,16 +1169,12 @@ export default function StockPage() {
               </Button>
               <div className="flex items-center gap-2">
                 <UnreadableNote items={unreadable} />
-                <Button variant="ghost" onClick={() => setImgEditId(null)} whileStale>
+                <Button variant="ghost" onClick={closeEditor} whileStale>
                   Fechar
                 </Button>
                 <Button
                   variant="accent"
-                  onClick={async () => {
-                    if (await save()) {
-                      setImgEditId(null);
-                    }
-                  }}
+                  onClick={() => askAndSave(closeEditor)}
                   disabled={saving || unreadable.length > 0}
                 >
                   <Save /> {saving ? "Salvando…" : dirty ? `Salvar ${itemCount(changed.size)}` : "Salvar"}
@@ -1064,6 +1193,66 @@ export default function StockPage() {
       )}
     </div>
     </StaleContext.Provider>
+  );
+}
+
+function SaveQuestions({
+  doubts: { prices, undelivered },
+  onDate,
+  onConfirm,
+  onCancel,
+}: {
+  doubts: SaveDoubts;
+  onDate: (id: string) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const priceCount = prices.reduce((n, p) => n + p.count, 0);
+  const noMark =
+    undelivered.length === 1 ? "Este item não está marcado como entregue" : `${undelivered.length} itens não estão marcados como entregues`;
+  const rightPrice = priceCount === 1 ? "Este preço está certo?" : `Estes ${priceCount} preços estão certos?`;
+  const both = priceCount > 0 && undelivered.length > 0;
+  // Um item só: "Pôr data" fica com os outros botões. Senão, ao lado do nome de cada um.
+  const onlyOne = undelivered.length === 1 && !both;
+  return (
+    <ConfirmDialog
+      title={both ? "Confira antes de salvar" : priceCount > 0 ? rightPrice : noMark}
+      cancel={priceCount > 0 ? "Voltar e corrigir" : "Voltar"}
+      stayFirst={priceCount > 0}
+      other={onlyOne ? { label: "Pôr data", onClick: () => onDate(undelivered[0].id) } : undefined}
+      confirm={priceCount > 0 ? "Está certo, salvar" : "Salvar sem data"}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    >
+      {priceCount > 0 && (
+        <ul className="max-h-64 space-y-2 overflow-y-auto">
+          {prices.map((p) => (
+            <li key={p.id}>
+              <div className="line-clamp-2 font-semibold text-fg">{p.name}</div>
+              <div className="tabular-nums">{p.text}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {undelivered.length > 0 && (
+        <div className={both ? "mt-4 border-t-2 border-outline pt-3" : ""}>
+          {both && <div className="font-semibold text-amber-300">{noMark}</div>}
+          <p>Já está na loja? Se ainda não chegou, ponha a data: sem ela, o site promete envio em 1 dia útil.</p>
+          <ul className="mt-2 max-h-56 space-y-2 overflow-y-auto pb-1 pr-1.5">
+            {undelivered.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-2">
+                <span className="line-clamp-2 font-semibold text-fg">{t.name}</span>
+                {!onlyOne && (
+                  <Button variant="outline" size="sm" className="shrink-0" onClick={() => onDate(t.id)}>
+                    <CalendarClock /> Pôr data
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </ConfirmDialog>
   );
 }
 
@@ -1090,6 +1279,9 @@ function packNote(asParent: PackLink | undefined, asChild: PackLink | undefined)
   return notes.join(" · ");
 }
 
+const TAG =
+  "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[6px] border-2 border-outline px-1.5 text-[10px] font-bold";
+
 function StockRow({
   t,
   fx,
@@ -1099,6 +1291,7 @@ function StockRow({
   onToggle,
   onEditImage,
   kits,
+  others,
   packNote,
 }: {
   t: TradeView;
@@ -1109,6 +1302,7 @@ function StockRow({
   onToggle: (id: string) => void;
   onEditImage: (id: string) => void;
   kits: Kit[] | undefined;
+  others: OtherLots | undefined;
   packNote: string;
 }) {
   const ask = row?.askBRL ?? 0;
@@ -1127,6 +1321,11 @@ function StockRow({
   const askUSD = fx > 0 ? ask * fx : 0;
   const [preview, setPreview] = useState<{ x: number; y: number } | null>(null);
   const { copied, refused, copy } = useCopy();
+  const [artFailed, setArtFailed] = useState(false);
+  const lacks = missingLabel(missingPhoto(t, row?.imageURL, artFailed), missingLanguage(t, gameIsMultiLang(getGame())));
+  const siteUses = others ? siteNote(others) : "";
+
+  const meta = rowMeta(t);
 
   const openPreview = (e: React.SyntheticEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -1143,7 +1342,7 @@ function StockRow({
       <td className="px-3 py-2 text-center">
         <Checkbox checked={selected} onChange={() => onToggle(t.id)} aria-label={`Selecionar ${t.name}`} />
       </td>
-      <td className="px-3 py-2">
+      <td className="px-3 py-2 md:w-full md:max-w-0">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -1161,6 +1360,7 @@ function StockRow({
               name={t.name}
               productID={productIDFromTcgURL(t.tcgUrl)}
               imageURL={row?.imageURL}
+              onMissing={setArtFailed}
               className="h-12 w-[34px] rounded"
             />
             <span className="absolute inset-0 flex items-center justify-center bg-outline/55 opacity-0 transition-opacity group-hover:opacity-100">
@@ -1169,40 +1369,47 @@ function StockRow({
           </button>
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1">
-              <div className="truncate font-medium text-slate-100" title={t.name}>
+              <div className="font-medium text-slate-100 max-md:truncate md:line-clamp-2 md:leading-tight" title={t.name}>
                 {displayName(t)}
               </div>
               <CopyButton copied={copied} text={displayName(t)} onCopy={copy} />
             </div>
-            <div className="font-mono text-[10px] text-slate-500">{rowMeta(t)}</div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              {meta && <span className="font-mono text-[10px] text-slate-400">{meta}</span>}
+              {row?.shipsFrom ? (
+                <span className={`${TAG} bg-brand/20 text-brand-label`}>Pré-venda · envio {shipsFromLabel(row.shipsFrom)}</span>
+              ) : (
+                !t.delivered && <span className={`${TAG} bg-amber-500/10 text-amber-300`}>Sem marca de entregue</span>
+              )}
+              {lacks && <span className={`${TAG} bg-raised text-slate-300`}>{lacks}</span>}
+              {kits && kits.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onEditImage(t.id)}
+                  title={`${kits.map((k) => `${k.units} un. ${brl2(k.askBRL)}${k.listed ? "" : " (oculto)"}`).join(" · ")} — clique para editar`}
+                  className={`${TAG} bg-brand/20 text-brand-label hover:bg-brand/30`}
+                >
+                  <Layers className="h-3 w-3" /> {kits.length === 1 ? "1 kit" : `${kits.length} kits`}
+                </button>
+              )}
+              {packNote && (
+                <button
+                  type="button"
+                  onClick={() => onEditImage(t.id)}
+                  title={`${packNote} — clique para editar`}
+                  className={`${TAG} bg-brand/20 text-brand-label hover:bg-brand/30`}
+                >
+                  <PackageOpen className="h-3 w-3" /> Embalagem
+                </button>
+              )}
+            </div>
+            {others && (
+              <p className="mt-1 text-[11px] leading-tight text-slate-400 max-md:max-w-[340px]">
+                {otherLotsNote(others)}
+                {siteUses && <strong className="font-semibold text-amber-300"> {siteUses}</strong>}
+              </p>
+            )}
             {refused && <CopyByHand text={refused} className="my-1.5 w-60 px-3 py-2 text-xs" />}
-            {row?.shipsFrom && (
-              <div className="mt-0.5 inline-block rounded bg-brand/20 px-1.5 text-[10px] font-bold text-brand-label">
-                Pré-venda · envio {shipsFromLabel(row.shipsFrom)}
-              </div>
-            )}
-            {kits && kits.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onEditImage(t.id)}
-                title="Kits deste produto na vitrine — clique para editar"
-                className="mt-0.5 flex items-center gap-1 rounded bg-brand/20 px-1.5 text-[10px] font-bold text-brand-label hover:bg-brand/30"
-              >
-                <Layers className="h-3 w-3" />
-                Kits: {kits.map((k) => `${k.units} un ${brl(k.askBRL)}${k.listed ? "" : " (oculto)"}`).join(" · ")}
-              </button>
-            )}
-            {packNote && (
-              <button
-                type="button"
-                onClick={() => onEditImage(t.id)}
-                title="Vínculo de embalagem — clique para editar"
-                className="mt-0.5 flex items-center gap-1 rounded bg-brand/20 px-1.5 text-[10px] font-bold text-brand-label hover:bg-brand/30"
-              >
-                <PackageOpen className="h-3 w-3" />
-                {packNote}
-              </button>
-            )}
           </div>
         </div>
         {preview && (
@@ -1237,14 +1444,17 @@ function StockRow({
             />
           </div>
         </div>
-        {ask > 0 && fx > 0 && (
-          <div className="mt-0.5 text-[10px] tabular-nums text-slate-500">≈ {usd(askUSD)}</div>
+        {ask > 0 && fx > 0 && !isBRGame() && (
+          <div className="mt-0.5 text-[10px] leading-tight tabular-nums text-slate-500">≈ {usd(askUSD)}</div>
+        )}
+        {t.buyBRL > 0 && (
+          <div className="mt-0.5 whitespace-nowrap text-[11px] leading-tight tabular-nums text-slate-400">custou {brl2(t.buyBRL)}</div>
         )}
         {(row?.cardBRL ?? 0) > 0 && (
-          <div className="mt-0.5 text-[10px] tabular-nums text-slate-400">cartão {brl(row?.cardBRL ?? 0)}</div>
+          <div className="mt-0.5 whitespace-nowrap text-[11px] leading-tight tabular-nums text-slate-400">cartão {brl2(row?.cardBRL ?? 0)}</div>
         )}
       </td>
-      <td className="px-3 py-2 text-right tabular-nums text-slate-300">{ask > 0 ? brl0(total) : "—"}</td>
+      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-300">{ask > 0 ? brl0(total) : "—"}</td>
       <td className="px-3 py-2 text-center">
         <div className="inline-flex items-center gap-1">
           <button
@@ -1258,7 +1468,7 @@ function StockRow({
                     ? "À venda, mas falta preço"
                     : "Oculta — clique para colocar à venda"
             }
-            className={`inline-flex items-center gap-1 rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold ${
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold ${
               live
                 ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
                 : listed
@@ -1307,7 +1517,7 @@ function StockRow({
                 ? "Cadastrada na LigaMagic — clique para desmarcar"
                 : "Fora da LigaMagic — clique para marcar como cadastrada"
           }
-          className={`inline-flex items-center gap-1 rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold ${
+          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold ${
             sync === "sync"
               ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
               : sync === "stale"

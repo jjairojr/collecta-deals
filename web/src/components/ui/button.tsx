@@ -11,6 +11,7 @@ const buttonVariants = cva(
         default: "arcade-press pill bg-panel text-fg hover:bg-raised",
         primary: "arcade-press pill bg-brand text-white",
         accent: "arcade-press pill bg-brand text-white",
+        warn: "arcade-press pill bg-amber-400 text-slate-950",
         royal: "arcade-press pill bg-royal text-white",
         ghost: "text-slate-400 hover:bg-raised hover:text-fg",
         outline: "arcade-press pill bg-transparent text-fg hover:bg-raised",
@@ -38,11 +39,12 @@ export interface ButtonProps
 }
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, whileStale, disabled, ...props }, ref) => {
+  ({ className, variant, size, whileStale, disabled, type = "button", ...props }, ref) => {
     const stale = useStale();
     return (
       <button
         ref={ref}
+        type={type}
         className={cn(buttonVariants({ variant, size, className }))}
         disabled={disabled || (stale && !whileStale)}
         {...props}
