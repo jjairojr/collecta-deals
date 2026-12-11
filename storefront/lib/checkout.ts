@@ -349,7 +349,20 @@ const ORDER_ERRORS: Record<string, string> = {
   "uf inválida": "Confira o estado da entrega.",
   "cupom exige login": "Entre na sua conta para usar cupons.",
   "pagamento indisponível no momento": "O pagamento está fora do ar agora. Tente de novo em instantes ou feche pelo WhatsApp.",
+  // Lote 122: o servidor responde com estes códigos em vez de texto puro. Criar o
+  // pedido nunca cobra: "Nada foi cobrado" vale nos dois.
+  checkout_indisponivel: "O checkout está fora do ar agora. Nada foi cobrado. Tente de novo em instantes ou feche pelo WhatsApp.",
+  erro_interno: "Não conseguimos criar o pedido agora. Nada foi cobrado. Tente de novo em instantes.",
 };
+
+/**
+ * O corpo da resposta da loja, ou vazio quando ele não é JSON (servidor antigo com texto
+ * puro, página de erro da Vercel). Só um fetch que falhou de verdade é "sem conexão".
+ */
+export async function replyBody(res: Response): Promise<object> {
+  const body: unknown = await res.json().catch(() => ({}));
+  return body !== null && typeof body === "object" ? body : {};
+}
 
 export function orderErrorText(error?: string): string {
   return ORDER_ERRORS[error ?? ""] ?? "Não foi possível criar o pedido. Tente de novo em instantes.";
