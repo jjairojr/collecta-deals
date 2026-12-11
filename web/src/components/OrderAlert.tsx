@@ -1,5 +1,6 @@
-import { CircleDollarSign, PackageX, type LucideIcon } from "lucide-react";
+import { CircleDollarSign, Copy, PackageX, type LucideIcon } from "lucide-react";
 import { brl2 } from "../format";
+import type { ExtraPayment } from "../extraPayment";
 import type { Mispaid } from "../mispaid";
 import { Button } from "./ui/button";
 
@@ -76,6 +77,41 @@ export function MispaidAlert({ orders, action, onOpen }: { orders: Mispaid[]; ac
       <p className="mt-1">
         O dinheiro entrou, mas o pedido ficou como “Pagamento falhou” e o estoque não baixou. O aviso sai quando o pedido for
         cancelado ou o dinheiro for devolvido no Mercado Pago. Cancelar aqui não devolve o dinheiro.
+      </p>
+    </OrderAlert>
+  );
+}
+
+export function ExtraPaymentAlert({
+  payments,
+  action,
+  onOpen,
+}: {
+  payments: ExtraPayment[];
+  action: string;
+  onOpen?: () => void;
+}) {
+  const orders = new Set(payments.map((p) => p.number)).size;
+  const rest = payments.length - MAX_LISTED;
+  return (
+    <OrderAlert
+      icon={Copy}
+      title={`${orders} ${orders > 1 ? "pedidos com pagamento a mais" : "pedido com pagamento a mais"}`}
+      action={action}
+      onOpen={onOpen}
+    >
+      <ul className="font-semibold text-fg">
+        {payments.slice(0, MAX_LISTED).map((p) => (
+          <li key={p.paymentID}>
+            Pedido #{p.number}: {p.amount === null ? "valor não registrado" : `entrou mais ${brl2(p.amount)}`}, pagamento{" "}
+            {p.paymentID}
+          </li>
+        ))}
+        {rest > 0 && <li>e mais {rest}</li>}
+      </ul>
+      <p className="mt-1">
+        O cliente pagou mais de uma vez. Devolva esse pagamento no Mercado Pago, e o aviso sai sozinho. Se resolveu de
+        outro jeito, abra o pedido e use “Já resolvi”.
       </p>
     </OrderAlert>
   );

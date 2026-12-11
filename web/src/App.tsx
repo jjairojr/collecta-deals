@@ -16,7 +16,7 @@ import { brandFor, iconOf, isView, ligaLabels, scopeOf, type View } from "./bran
 import SelectionTray from "./components/SelectionTray";
 import AppSidebar from "./components/AppSidebar";
 import TopBar from "./components/TopBar";
-import { MispaidAlert, NoStockAlert } from "./components/OrderAlert";
+import { ExtraPaymentAlert, MispaidAlert, NoStockAlert } from "./components/OrderAlert";
 import PageHeader from "./components/PageHeader";
 import ScreenBoundary from "./components/ScreenBoundary";
 import TokenCard from "./components/TokenCard";
@@ -271,7 +271,7 @@ export default function App() {
           dealsEnabled={dealsEnabled}
           status={status}
           counts={{
-            pedidos: orderAlerts.toShip + orderAlerts.noStock + orderAlerts.mispaid.length,
+            pedidos: orderAlerts.pending,
             sincronizar: syncPending,
           }}
         />
@@ -291,6 +291,11 @@ export default function App() {
               {orderAlerts.mispaid.length > 0 && activeView !== "pedidos" && (
                 <div className="mb-6">
                   <MispaidAlert orders={orderAlerts.mispaid} action="Ver pedidos" onOpen={() => openView("pedidos")} />
+                </div>
+              )}
+              {orderAlerts.extra.length > 0 && activeView !== "pedidos" && (
+                <div className="mb-6">
+                  <ExtraPaymentAlert payments={orderAlerts.extra} action="Ver pedidos" onOpen={() => openView("pedidos")} />
                 </div>
               )}
               {orderAlerts.fresh > 0 && activeView !== "pedidos" && (

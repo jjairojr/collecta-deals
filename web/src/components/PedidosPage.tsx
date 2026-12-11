@@ -24,6 +24,7 @@ import {
 } from "../api";
 import { isUnauthorized } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
+import { extraPayments, extraPaymentsOf, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
 import { isNewOrder } from "../orderAlerts";
 import { useCopy } from "../useCopy";
@@ -32,12 +33,13 @@ import { useOrderFollowUps } from "./ConversasPage";
 import CopyByHand from "./CopyByHand";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
-import { MispaidAlert, NoStockAlert } from "./OrderAlert";
+import { ExtraPaymentAlert, MispaidAlert, NoStockAlert } from "./OrderAlert";
 import TokenCard from "./TokenCard";
 import WriteError from "./WriteError";
 import { Kpi, missingOf } from "./ui/kpi";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
+import { ConfirmDialog } from "./ui/confirm";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -54,6 +56,11 @@ const filterStatuses: Record<Filter, OrderStatus[]> = {
   problems: ["oversold", "failed", "refunded"],
   closed: ["expired", "cancelled"],
 };
+
+// Pagamento a mais é problema também em pedido pago, enviado ou entregue.
+function inFilter(o: Order, f: Filter): boolean {
+  return filterStatuses[f].includes(o.status) || (f === "problems" && extraPaymentsOf(o).length > 0);
+}
 
 const filterLabels: Record<Filter, string> = {
   all: "Todos",
@@ -230,15 +237,12 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
 
   const { followUps, followUpsError, reloadFollowUps } = useOrderFollowUps(counts.byStatus.paid > 0);
 
-  const visible = useMemo(
-    () => orders.filter((o) => filterStatuses[filter].includes(o.status)),
-    [orders, filter],
-  );
+  const visible = useMemo(() => orders.filter((o) => inFilter(o, filter)), [orders, filter]);
 
   const mispaid = useMemo(() => mispaidOrders(orders), [orders]);
+  const extra = useMemo(() => extraPayments(orders), [orders]);
 
-  const countOf = (f: Filter) =>
-    filterStatuses[f].reduce((sum, s) => sum + counts.byStatus[s], 0);
+  const countOf = (f: Filter) => orders.filter((o) => inFilter(o, f)).length;
 
   const missing = missingOf(loaded, error !== null || unauthorized);
 
@@ -322,6 +326,14 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
       {mispaid.length > 0 && (
         <MispaidAlert
           orders={mispaid}
+          action="Ver quais são"
+          onOpen={filter === "problems" ? undefined : () => setPicked("problems")}
+        />
+      )}
+
+      {extra.length > 0 && (
+        <ExtraPaymentAlert
+          payments={extra}
           action="Ver quais são"
           onOpen={filter === "problems" ? undefined : () => setPicked("problems")}
         />
@@ -464,6 +476,9 @@ function OrderRow({
   const whatsapp = `https://wa.me/55${order.buyer.phone}`;
   const preorder = preorderDate(order);
   const mispaid = mispaidOf(order);
+  const extra = extraPaymentsOf(order);
+  const [settling, setSettling] = useState<ExtraPayment | null>(null);
+  const keepAlert = useCallback(() => setSettling(null), []);
 
   return (
     <>
@@ -499,6 +514,11 @@ function OrderRow({
               {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
             </div>
           )}
+          {extra.map((p) => (
+            <div key={p.paymentID} className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
+              {p.amount === null ? "Pagamento a mais" : `Entrou mais ${brl2(p.amount)}`}
+            </div>
+          ))}
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
         </TableCell>
         <TableCell className="text-right font-semibold tabular-nums text-slate-200">
@@ -622,6 +642,22 @@ function OrderRow({
                       .filter(Boolean)
                       .join(" · ") || "—"}
                   </div>
+                  {extra.map((p) => (
+                    <div key={p.paymentID} className="space-y-2 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 p-3">
+                      <div className="text-sm font-semibold text-fg">
+                        Pagamento a mais: {p.amount === null ? "valor não registrado" : brl2(p.amount)}, nº {p.paymentID}
+                      </div>
+                      <p className="text-[11px] text-rose-200">
+                        Devolva o {p.paymentID} no Mercado Pago.
+                        {order.mp.paymentID && fulfilled.includes(order.status)
+                          ? ` Não devolva o ${order.mp.paymentID}: ele é o do pedido, e devolver muda o pedido para “Reembolsado”.`
+                          : ""}
+                      </p>
+                      <Button variant="outline" size="sm" disabled={busy} onClick={() => setSettling(p)}>
+                        Já resolvi
+                      </Button>
+                    </div>
+                  ))}
                 </div>
               </section>
             </div>
@@ -717,6 +753,20 @@ function OrderRow({
               </div>
             )}
             <WriteError className="mt-2">{failed}</WriteError>
+            {settling && (
+              <ConfirmDialog
+                title={`O pagamento ${settling.paymentID} está resolvido?`}
+                confirm="Está resolvido"
+                cancel="Ainda não"
+                onCancel={keepAlert}
+                onConfirm={() => {
+                  setSettling(null);
+                  patch({ notes: withSettled(notes, settling.paymentID) });
+                }}
+              >
+                <p>O aviso sai e fica escrito nas notas do pedido. Isto não devolve dinheiro nem muda o pedido.</p>
+              </ConfirmDialog>
+            )}
             {viewing && <ArtViewer src={viewing} onClose={() => setViewing(null)} />}
           </TableCell>
         </TableRow>
