@@ -9,7 +9,7 @@ require (
 	github.com/mercadopago/sdk-go v1.14.0
 	github.com/modelcontextprotocol/go-sdk v1.4.0
 	golang.org/x/sync v0.21.0
-	golang.org/x/text v0.36.0
+	golang.org/x/text v0.39.0
 )
 
 require (
@@ -20,8 +20,7 @@ require (
 	github.com/go-logr/logr v1.4.2 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/gobwas/httphead v0.1.0 // indirect
-	github.com/gobwas/pool v0.2.1 // indirect
-	github.com/gobwas/ws v1.4.0 // indirect
+	github.com/gobwas/ws v1.5.0 // indirect
 	github.com/google/jsonschema-go v0.4.2 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
