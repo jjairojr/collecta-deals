@@ -366,6 +366,29 @@ interface Product {
   shipsFrom?: string;
   featured?: boolean;
   addedAt?: string;
+  imageURL?: string;
+}
+
+// The photo a group shows: the newest one a lot really has. A restock registered
+// without a photo used to wipe the one already on air. A card without its own photo
+// carries the print art instead, so a real photo beats it whatever the date.
+function isOwnPhoto(url: string): boolean {
+  return !url.startsWith("/img?");
+}
+
+interface Photo {
+  url?: string;
+  addedAt?: string;
+}
+
+function newestPhoto(cur: Photo, next: Photo): Photo {
+  if (!cur.url || !next.url) {
+    return cur.url ? cur : next;
+  }
+  if (isOwnPhoto(cur.url) !== isOwnPhoto(next.url)) {
+    return isOwnPhoto(cur.url) ? cur : next;
+  }
+  return (next.addedAt ?? "") > (cur.addedAt ?? "") ? next : cur;
 }
 
 function cardOf(p: Product): number {
@@ -373,15 +396,18 @@ function cardOf(p: Product): number {
 }
 
 function dedupProducts<T extends Product>(items: T[], aliases: Map<string, string>): T[] {
-  const bySKU = new Map<string, { item: T; firstAdded?: string }>();
+  const bySKU = new Map<string, { item: T; firstAdded?: string; photo: Photo }>();
   for (const s of items) {
     const group = bySKU.get(s.sku);
+    const photo = { url: s.imageURL, addedAt: s.addedAt };
     if (!group) {
-      bySKU.set(s.sku, { item: { ...s }, firstAdded: s.addedAt });
+      bySKU.set(s.sku, { item: { ...s }, firstAdded: s.addedAt, photo });
       continue;
     }
     const cur = group.item;
     cur.qty += s.qty;
+    group.photo = newestPhoto(group.photo, photo);
+    cur.imageURL = group.photo.url;
     if (cur.cardPrice !== undefined || s.cardPrice !== undefined) {
       cur.cardPrice = Math.min(cardOf(cur), cardOf(s));
     }
