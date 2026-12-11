@@ -31,6 +31,7 @@ import {
   deletePurchase,
   deleteTrade,
   detachPurchaseItems,
+  gameIsMultiLang,
   getAllPortfolio,
   getGames,
   getPacks,
@@ -58,6 +59,16 @@ import { brl2, dayLabel, usd } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf, readMoney } from "../money";
 import type { OpenedNote } from "../packOpening";
 import { qtyOf, unitsToSell } from "../quantity";
+import {
+  knownProducts,
+  languageOf,
+  languageOptions,
+  stillSame,
+  withLanguage,
+  type Known,
+  type Lang,
+  type Typed,
+} from "../sameProduct";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import CardArt from "./CardArt";
@@ -66,7 +77,10 @@ import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import OpenPackForm from "./OpenPackForm";
 import StaleNotice, { StaleRow } from "./StaleNotice";
-import { PhotoStrip, PhotoViewer, photosOf, usePhotoUpload } from "./ItemPhotos";
+import { PhotoStrip, PhotoViewer, isOwnPhoto, photosOf, usePhotoUpload } from "./ItemPhotos";
+import KnownProducts from "./KnownProducts";
+import PhotoLeftNotice, { usePhotosLeft } from "./PhotosLeft";
+import PhotoPick from "./PhotoPick";
 import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleExitSelect";
 import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
@@ -616,6 +630,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
         <AddItemForm
           defaultTarget=""
           defaultGame={gameFilter === "all" ? undefined : gameFilter}
+          stock={allItems}
           orders={orders}
           games={gameOptions}
           onCancel={() => setAddingLoose(false)}
@@ -649,6 +664,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
                 key={o.id}
                 order={o}
                 orders={orders}
+                stock={allItems}
                 games={gameOptions}
                 open={open === o.id}
                 onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
@@ -861,6 +877,7 @@ function PurchaseForm({
 function OrderCard({
   order,
   orders,
+  stock,
   games,
   open,
   onToggle,
@@ -873,6 +890,7 @@ function OrderCard({
   order: PurchaseView;
   // Every order, so an item can be moved from this one into another.
   orders: PurchaseView[];
+  stock: PurchaseItem[];
   games: { id: string; name: string }[];
   open: boolean;
   onToggle: () => void;
@@ -1117,6 +1135,7 @@ function OrderCard({
           {adding ? (
             <AddItemForm
               defaultTarget={order.id}
+              stock={stock}
               orders={orders}
               games={games}
               onCancel={() => setAdding(false)}
@@ -1983,6 +2002,7 @@ function MoveItem({
 function AddItemForm({
   defaultTarget,
   defaultGame,
+  stock,
   orders,
   games,
   onCancel,
@@ -1992,6 +2012,8 @@ function AddItemForm({
 }: {
   defaultTarget: string;
   defaultGame?: string;
+  // Tudo o que já entrou, vendido também: é onde o formulário procura o mesmo produto.
+  stock: PurchaseItem[];
   orders: PurchaseView[];
   games: { id: string; name: string }[];
   onCancel: () => void;
@@ -2019,7 +2041,40 @@ function AddItemForm({
   const [shipping, setShipping] = useState("");
   const [refValue, setRefValue] = useState("");
   const { busy: saving, failed, write, release } = useFormWrite(reread);
-  const [entered, setEntered] = useState<{ name: string; game?: string } | null>(null);
+  const [entered, setEntered] = useState<{ name: string; game?: string; priced: boolean } | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [chosen, setChosen] = useState<Known | null>(null);
+  const [samePrice, setSamePrice] = useState(false);
+  const [gtin, setGtin] = useState("");
+  const photos = usePhotosLeft(stock, onSaved);
+
+  const typed = useMemo<Typed>(
+    () => ({ kind, game, name, number, variant, condition }),
+    [kind, game, name, number, variant, condition],
+  );
+  const found = useMemo(() => knownProducts(stock, typed), [stock, typed]);
+  const same = chosen && stillSame(chosen, typed) ? chosen : null;
+  const copied = same ? photosOf(same.ref) : [];
+
+  const choose = (k: Known) => {
+    setName(k.ref.name);
+    if (kind === "single") {
+      setNumber(k.ref.number);
+      setSet(k.ref.set);
+      setVariant(k.ref.variant ?? "");
+      setCondition(k.ref.condition ?? "");
+    }
+    setChosen(k);
+    setSamePrice(false);
+    setGtin(k.gtin);
+  };
+
+  const language = languageOf(kind, kind === "single" ? variant : name);
+  const languages = languageOptions(kind, gameIsMultiLang(game));
+  const changeLanguage = (next: Lang | "") =>
+    kind === "single" ? setVariant(withLanguage(kind, variant, next)) : setName(withLanguage(kind, name, next));
+  // O que vem da busca não diz o idioma: fica o que a pessoa já escolheu.
+  const keepLanguage = (text: string) => (language && !languageOf(kind, text) ? withLanguage(kind, text, language) : text);
 
   // Accessories have no catalog to search and belong to no game, so picking them
   // both locks the game picker and drops the search box.
@@ -2031,6 +2086,13 @@ function AddItemForm({
     }
   }, [game]);
 
+  // Coleção, número e variante são de um tipo só, e no selado nem aparecem na tela.
+  useEffect(() => {
+    setNumber("");
+    setSet("");
+    setVariant("");
+  }, [kind]);
+
   // Depois de escolher, o campo mostra o item escolhido: não há o que buscar.
   const { matches, nothing, error, retry } = useCardSearch(query, {
     limit: 25,
@@ -2041,25 +2103,28 @@ function AddItemForm({
 
   const pick = (m: QuoteMatch) => {
     setNumber(m.number);
-    setName(m.name);
+    setName(kind === "sealed" ? keepLanguage(m.name) : m.name);
     setSet(m.set);
-    setVariant(m.variant ?? "");
+    setVariant(kind === "single" ? keepLanguage(m.variant ?? "") : (m.variant ?? ""));
     setRefValue(m.marketUSD ? moneyText(m.marketUSD) : "");
-    const chosen = m.number ? `${m.number} · ${m.name}` : m.name;
-    setQuery(chosen);
-    setPicked(chosen);
+    const label = m.number ? `${m.number} · ${m.name}` : m.name;
+    setQuery(label);
+    setPicked(label);
   };
 
   const reset = () => {
     setQuery("");
     setNumber("");
     setName("");
-    setSet(kind === "sealed" ? "SEALED" : "");
+    setSet("");
     setVariant("");
     setQty("1");
     setBuyBRL("");
     setShipping("");
     setRefValue("");
+    setFiles([]);
+    setChosen(null);
+    setSamePrice(false);
   };
 
   const submit = async () => {
@@ -2067,37 +2132,45 @@ function AddItemForm({
     await write(async (code) => {
       const manual = kind !== "single";
       const ref = optionalMoneyOf(manual ? "Valor atual" : "Referência de mercado", refValue);
+      const own = files.length > 0 ? [] : copied.filter(isOwnPhoto);
+      const outside = copied.find((url) => !isOwnPhoto(url));
       const body: Partial<Trade> = {
         kind: kind === "single" ? undefined : kind === "sealed" ? "sealed" : "accessory",
-        number,
-        name,
+        // O lote novo fica no mesmo produto só com o texto igual, letra por letra.
+        number: same ? same.ref.number : number,
+        name: same ? same.ref.name : name.trim(),
         set: kind === "sealed" ? "SEALED" : kind === "accessory" ? "ACESSORIO" : set,
-        variant,
-        condition: kind === "single" ? condition : undefined,
+        variant: same ? same.ref.variant : variant,
+        condition: same ? same.ref.condition : kind === "single" ? condition : undefined,
         qty: qtyOf(qty),
         buyBRL: moneyOf("Preço pago", buyBRL),
         shippingBRL: optionalMoneyOf("Frete do item", shipping),
         refUSD: manual ? 0 : ref,
         manualBRL: manual ? ref : 0,
         status: "holding",
+        // Foto de fora vai pelo endereço: o navegador não deixa baixar.
+        ...(files.length === 0 && outside ? { imageURL: outside } : {}),
+        ...(same?.gtin ? { gtin: gtin.replace(/\D/g, "") || undefined } : {}),
+        ...(same && samePrice ? { askBRL: same.askBRL, cardBRL: same.cardBRL || undefined } : {}),
       };
-      if (target) {
-        await addPurchaseItem(target, game, body, code);
-      } else {
-        await createTrade(
-          { ...body, store: store.trim(), buyDate },
-          game === ACCESSORIES ? undefined : game,
-          code,
-        );
-      }
+      const ledger = game === ACCESSORIES ? undefined : game;
+      const made = target
+        ? await addPurchaseItem(target, game, body, code)
+        : await createTrade({ ...body, store: store.trim(), buyDate }, ledger, code);
+      // O item já entrou: daqui para baixo nada pode parecer que ele falhou.
       reset();
-      setEntered({ name: name || number, game: kind === "accessory" ? undefined : game });
+      const label = body.name || number;
+      setEntered({ name: label, game: kind === "accessory" ? undefined : game, priced: Boolean(body.askBRL) });
+      if (files.length > 0 || own.length > 0) {
+        await photos.send({ id: made?.id, name: label, game: ledger, files, copies: own });
+      }
       await onSaved();
     });
   };
 
   const cost = readMoney(buyBRL);
-  const valid = (number || name) && cost.kind !== "empty" && !(cost.kind === "ok" && cost.value <= 0);
+  const named = kind === "sealed" ? withLanguage(kind, name, "") : name.trim();
+  const valid = (number || named) && cost.kind !== "empty" && !(cost.kind === "ok" && cost.value <= 0);
 
   return (
     <Card className="space-y-3 p-4">
@@ -2186,10 +2259,21 @@ function AddItemForm({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <Field label="Nome">
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do item" />
-        </Field>
+      <div className="grid grid-flow-row-dense grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="col-span-2">
+          <Field label="Nome">
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do item" />
+          </Field>
+        </div>
+        <KnownProducts
+          kind={kind}
+          found={found}
+          chosen={same}
+          onChoose={choose}
+          samePrice={samePrice}
+          onSamePrice={setSamePrice}
+          paidBRL={cost.kind === "ok" ? cost.value : 0}
+        />
         {kind === "single" && (
           <>
             <Field label="Número">
@@ -2205,6 +2289,18 @@ function AddItemForm({
               <Input value={condition} onChange={(e) => setCondition(e.target.value)} placeholder="NM" />
             </Field>
           </>
+        )}
+        {kind !== "accessory" && (
+          <Field label="Idioma">
+            <Select value={language} onChange={(e) => changeLanguage(e.target.value as Lang | "")}>
+              <option value="">Não informado</option>
+              {languages.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
         )}
         <Field label="Un.">
           <QtyInput value={qty} onChange={setQty} />
@@ -2223,6 +2319,11 @@ function AddItemForm({
             placeholder="0,00"
           />
         </Field>
+        {same?.gtin && (
+          <Field label="GTIN / código de barras">
+            <Input value={gtin} onChange={(e) => setGtin(e.target.value)} inputMode="numeric" />
+          </Field>
+        )}
         {!target && (
           <>
             <Field label="Vendedor / loja">
@@ -2233,9 +2334,18 @@ function AddItemForm({
             </Field>
           </>
         )}
+        <PhotoPick
+          files={files}
+          onFiles={setFiles}
+          copied={copied}
+          empty={kind === "single" ? "Sem foto, o site usa a arte da carta." : "Sem foto, o site mostra um quadro vazio."}
+        />
       </div>
 
       <WriteError onRelease={release}>{failed}</WriteError>
+      {photos.left.map((job) => (
+        <PhotoLeftNotice key={job.key} job={job} busy={photos.busy} onSend={() => void photos.retry(job)} />
+      ))}
       {entered && (
         <DoneNotice
           detail={entered.name}
@@ -2245,7 +2355,7 @@ function AddItemForm({
             </Button>
           }
         >
-          Entrou no estoque. Falta preço e publicar.
+          {entered.priced ? "Entrou no estoque com preço. Falta publicar." : "Entrou no estoque. Falta preço e publicar."}
         </DoneNotice>
       )}
       <div className="flex justify-end gap-2">

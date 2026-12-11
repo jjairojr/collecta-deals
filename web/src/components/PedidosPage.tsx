@@ -26,7 +26,7 @@ import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
-import { addressLabel, phoneLabel, recipientOf } from "../orderAddress";
+import { addressLabel, isPickup, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
   HalfwayError,
@@ -576,6 +576,8 @@ function OrderRow({
   const targets = manualTargets[order.status];
   const shipped = order.status === "shipped" || order.status === "delivered";
   const canShip = order.status === "paid";
+  const pickup = isPickup(order);
+  const waiting = pickupWait(order, new Date());
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
   const returnsStock = releasing && !shipped;
@@ -633,8 +635,10 @@ function OrderRow({
               <div className="truncate text-[10px] font-medium text-amber-300">Recebe: {recipientOf(order)}</div>
             )}
             <div className="truncate text-[10px] text-slate-500">
-              {order.address.city ? `${order.address.city} - ${order.address.state}` : order.shipping.serviceName}
+              {order.address.city ? `${order.address.city} - ${order.address.state}` : serviceLabel(order)}
             </div>
+            {/* No celular a coluna Status fica fora da tela. */}
+            {waiting && <div className="whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:hidden">{waiting}</div>}
           </div>
         </TableCell>
         <TableCell>
@@ -643,6 +647,9 @@ function OrderRow({
             <Badge variant="amber" className="ml-1">
               Pré-venda · {shipsFromLabel(preorder)}
             </Badge>
+          )}
+          {waiting && (
+            <div className="mt-1 hidden whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:block">{waiting}</div>
           )}
           {mispaid && (
             <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
@@ -661,7 +668,7 @@ function OrderRow({
           {brl2(order.totals.totalBRL)}
         </TableCell>
         <TableCell className="whitespace-nowrap text-[11px] text-slate-400">
-          {[order.shipping.company, order.shipping.serviceName].filter(Boolean).join(" · ") || "—"}
+          {[order.shipping.company, serviceLabel(order)].filter(Boolean).join(" · ") || "—"}
         </TableCell>
         <TableCell className="font-mono text-[11px] text-slate-300">{order.trackingCode || "—"}</TableCell>
         <TableCell className="text-right">
@@ -873,26 +880,36 @@ function OrderRow({
             </div>
 
             <div className="mt-4 flex flex-wrap items-end gap-2 border-t-2 border-outline/20 pt-4">
-              <Field label="Rastreio">
-                <Input
-                  ref={trackingField}
-                  value={tracking}
-                  onChange={(e) => setDraft({ ...draft, trackingCode: e.target.value })}
-                  placeholder="AA123456789BR"
-                  className="w-48 font-mono"
-                  disabled={busy || !(canShip || shipped)}
-                />
-              </Field>
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={busy || !(canShip || shipped)}
-                onClick={() =>
-                  ask(shipped ? { trackingCode: cleanTracking(tracking) } : { status: "shipped", trackingCode: cleanTracking(tracking) })
-                }
-              >
-                <Truck className="h-4 w-4" /> {shipped ? "Atualizar rastreio" : "Marcar enviado"}
-              </Button>
+              {pickup ? (
+                (canShip || order.status === "shipped") && (
+                  <Button variant="primary" size="sm" disabled={busy} onClick={() => ask({ status: "delivered" })}>
+                    <PackageCheck className="h-4 w-4" /> Marcar retirado
+                  </Button>
+                )
+              ) : (
+                <>
+                  <Field label="Rastreio">
+                    <Input
+                      ref={trackingField}
+                      value={tracking}
+                      onChange={(e) => setDraft({ ...draft, trackingCode: e.target.value })}
+                      placeholder="AA123456789BR"
+                      className="w-48 font-mono"
+                      disabled={busy || !(canShip || shipped)}
+                    />
+                  </Field>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={busy || !(canShip || shipped)}
+                    onClick={() =>
+                      ask(shipped ? { trackingCode: cleanTracking(tracking) } : { status: "shipped", trackingCode: cleanTracking(tracking) })
+                    }
+                  >
+                    <Truck className="h-4 w-4" /> {shipped ? "Atualizar rastreio" : "Marcar enviado"}
+                  </Button>
+                </>
+              )}
               {targets.length > 0 && (
                 <>
                   <Field label="Status">

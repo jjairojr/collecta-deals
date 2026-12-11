@@ -168,8 +168,9 @@ function oddText(pix: string, card: string, oddPix: Against | null, oddCard: Aga
 export interface SaveDoubts {
   // count é quantos preços do item estão estranhos: Pix, cartão ou os dois.
   prices: { id: string; name: string; text: string; count: number }[];
-  // Entram à venda neste Salvar, sem a marca de entregue e sem data.
-  undelivered: { id: string; name: string }[];
+  // Entram à venda neste Salvar, sem a marca de entregue e sem data. others é quantos
+  // outros lotes do mesmo produto estão à venda.
+  undelivered: { id: string; name: string; others: number }[];
 }
 
 // O que perguntar antes de gravar. Só pergunta: confirmar grava o que foi digitado.
@@ -195,10 +196,20 @@ export function saveDoubts(trades: TradeView[], rows: Rows, nameOf: (t: TradeVie
     }
     const promises = (l: Listing) => onSite(l) && !l.shipsFrom;
     if (!t.delivered && promises(row) && !promises(before)) {
-      doubts.undelivered.push({ id: t.id, name: nameOf(t) });
+      doubts.undelivered.push({ id: t.id, name: nameOf(t), others: other?.count ?? 0 });
     }
   }
   return doubts;
+}
+
+// A data vale para o produto todo: o site usa a maior entre os lotes.
+export function dateSpreadsNote(others: number): string {
+  if (others === 0) {
+    return "";
+  }
+  return others === 1
+    ? "Já há outro lote à venda. Com data, o site trata os dois como pré-venda."
+    : `Já há outros ${others} lotes à venda. Com data, o site trata todos como pré-venda.`;
 }
 
 // Itens que ganharam preço neste Salvar e seguem ocultos.
