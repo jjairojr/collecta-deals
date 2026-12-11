@@ -65,6 +65,8 @@ type Line struct {
 	ShipsFrom  string   `json:"shipsFrom,omitempty"`
 
 	ReturnedTradeIDs []string `json:"returnedTradeIDs,omitempty"`
+	// Returns é cada devolução de parte desta linha, escolhida no painel.
+	Returns []Return `json:"returns,omitempty"`
 
 	Units    int    `json:"units,omitempty"`
 	StockSKU string `json:"stockSKU,omitempty"`
