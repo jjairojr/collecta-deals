@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StaleContext, useListReader, type StaleList } from "../staleList";
+import {
+  ligaChanged as ligaRowChanged,
+  listingChanged as listingRowChanged,
+  rowsAfterRead,
+  withWritten,
+  type RowState,
+} from "../stockDraft";
 import EmptyState from "./EmptyState";
 import {
   AlertTriangle,
@@ -91,32 +98,6 @@ const suggestOptions = [
   { value: "90", label: "90%" },
   { value: "100", label: "100%" },
 ];
-
-// askBRL e cardBRL ficam NaN enquanto o texto do campo não dá para entender. askText e
-// cardText guardam esse texto, para o campo voltar com ele depois de filtrar a lista.
-interface RowState {
-  askBRL: number;
-  askText?: string;
-  listed: boolean;
-  imageURL: string;
-  featured: boolean;
-  ligaListed: boolean;
-  cardBRL: number;
-  cardText?: string;
-  shipsFrom: string;
-}
-
-function savedRow(t: TradeView): RowState {
-  return {
-    askBRL: t.askBRL ?? 0,
-    listed: Boolean(t.listed),
-    imageURL: t.imageURL ?? "",
-    featured: Boolean(t.featured),
-    ligaListed: Boolean(t.ligaListed),
-    cardBRL: t.cardBRL ?? 0,
-    shipsFrom: t.shipsFrom ?? "",
-  };
-}
 
 // Um botão que muda muitas linhas de uma vez, à espera do sim da pessoa.
 interface BulkChange {
@@ -324,24 +305,15 @@ export default function StockPage() {
     return out;
   }, [kits]);
 
-  // Reler o estoque depois de combinar ou vincular embalagem guarda o rascunho dos outros
-  // itens. Depois de salvar não há o que guardar: vale o que o servidor gravou.
-  const draftsRef = useRef<Record<string, RowState>>({});
-  const savedRows = useRef(false);
+  // O estoque como a tela acha que está gravado: o último lido, com o que já foi salvo.
+  const known = useRef<TradeView[]>([]);
   const stockList = useListReader(
     getStock,
     (r) => {
-      const keepDrafts = !savedRows.current;
-      savedRows.current = false;
+      const before = known.current;
+      known.current = r.trades;
       setData(r);
-      const seeded: Record<string, RowState> = {};
-      for (const t of r.trades) {
-        if (t.realized) {
-          continue;
-        }
-        seeded[t.id] = (keepDrafts && draftsRef.current[t.id]) || savedRow(t);
-      }
-      setRows(seeded);
+      setRows((prev) => rowsAfterRead(r.trades, before, prev));
       setSelected(new Set());
     },
     "Tente de novo em instantes.",
@@ -424,26 +396,11 @@ export default function StockPage() {
   // edit would refresh the recorded Liga quantity and silently clear a "needs
   // reimport" warning without anything having been sent to the store.
   const ligaChanged = useMemo(
-    () => holdings.filter((t) => Boolean(rows[t.id]?.ligaListed) !== Boolean(t.ligaListed)),
+    () => holdings.filter((t) => ligaRowChanged(t, rows[t.id])),
     [holdings, rows],
   );
 
-  const listingChanged = useMemo(
-    () =>
-      holdings.filter((t) => {
-        const r = rows[t.id];
-        return (
-          r &&
-          (round2(r.askBRL) !== round2(t.askBRL ?? 0) ||
-            r.listed !== Boolean(t.listed) ||
-            (r.imageURL ?? "") !== (t.imageURL ?? "") ||
-            r.featured !== Boolean(t.featured) ||
-            round2(r.cardBRL) !== round2(t.cardBRL ?? 0) ||
-            r.shipsFrom !== (t.shipsFrom ?? ""))
-        );
-      }),
-    [holdings, rows],
-  );
+  const listingChanged = useMemo(() => holdings.filter((t) => listingRowChanged(t, rows[t.id])), [holdings, rows]);
 
   const unreadable = useMemo(
     () => holdings.filter((t) => Number.isNaN(rows[t.id]?.askBRL) || Number.isNaN(rows[t.id]?.cardBRL)),
@@ -451,11 +408,8 @@ export default function StockPage() {
   );
 
   const changed = useMemo(() => new Set([...ligaChanged, ...listingChanged].map((t) => t.id)), [ligaChanged, listingChanged]);
-  draftsRef.current = Object.fromEntries([...changed].map((id) => [id, rows[id]]));
-  // Salvou e a lista não foi relida: a conta ainda compara com o preço antigo.
-  const unsaved = stale?.at === "save" ? 0 : changed.size;
-  const dirty = unsaved > 0;
-  useUnsaved(unsaved);
+  const dirty = changed.size > 0;
+  useUnsaved(changed.size);
 
   // Saved prices, not the draft: these are off the site right now.
   const hidden = useMemo(() => holdings.filter((t) => t.listed && priceHidden(t.askBRL ?? 0, t.cardBRL ?? 0)), [holdings]);
@@ -612,6 +566,13 @@ export default function StockPage() {
     );
   };
 
+  const written = (sent: (ListingInput | LigaInput)[]) => {
+    known.current = withWritten(known.current, sent);
+    const trades = known.current;
+    setData((d) => d && { ...d, trades });
+  };
+
+  // Dá para digitar enquanto salva: o que mudou depois do envio continua sem salvar.
   const save = async () =>
     unreadable.length === 0 &&
     writeSave(async () => {
@@ -626,6 +587,7 @@ export default function StockPage() {
       }));
       if (items.length > 0) {
         await setListings(items);
+        written(items);
       }
       if (ligaChanged.length > 0) {
         const ligaItems: LigaInput[] = ligaChanged.map((t) => ({
@@ -635,9 +597,9 @@ export default function StockPage() {
           ligaPriceBRL: rows[t.id]?.askBRL ?? 0,
         }));
         await setLigaState(ligaItems);
+        written(ligaItems);
       }
       setSavedAt(Date.now());
-      savedRows.current = true;
       await stockList.saved("save");
     });
 
