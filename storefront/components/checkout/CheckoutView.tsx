@@ -1000,12 +1000,10 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                               lines={[
                                 `chega em até ${s.deliveryDays} ${s.deliveryDays === 1 ? "dia útil" : "dias úteis"} depois da postagem`,
                                 ...(free ? ["frete grátis nesta compra"] : []),
-                                ...(mayMissChristmas(s.deliveryDays, lines)
-                                  ? [<strong key="natal" className="text-white">{CHRISTMAS_NOTE}</strong>]
-                                  : []),
                               ]}
                               price={free ? "GRATIS" : brl(cents(s.priceBRL))}
                               was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
+                              note={mayMissChristmas(s.deliveryDays, lines) ? CHRISTMAS_NOTE : undefined}
                               selected={s.serviceID === carrierID}
                               onSelect={() => {
                                 setCarrierID(s.serviceID);

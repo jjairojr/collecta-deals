@@ -107,11 +107,11 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
         </p>
       )}
       {!loading && options && options.length > 0 && (
-        <ul className="mt-2 space-y-1 text-xs text-white">
+        <ul className="mt-2 space-y-2 text-xs text-white">
           {options.map((o) => (
             <li key={o.serviceID} className="flex justify-between gap-3">
               <span>
-                {o.name}
+                {o.company} {o.name}
                 {o.deliveryDays > 0 ? ` · até ${o.deliveryDays} ${o.deliveryDays === 1 ? "dia útil" : "dias úteis"}` : ""}
                 {mayMissChristmas(o.deliveryDays, lines) && (
                   <strong className="block text-brand-soft">{CHRISTMAS_NOTE}</strong>
