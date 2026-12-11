@@ -164,7 +164,7 @@ export default function SealedDetailView({
             />
           ) : (
             <div
-              className="sticker mt-6 rounded-[14px] bg-surface p-6"
+              className="sticker mt-6 rounded-[14px] bg-surface p-6 max-lg:flex max-lg:flex-col"
               style={{ ["--sh" as string]: "6px" }}
             >
               {kits.length > 0 && (
@@ -243,7 +243,9 @@ export default function SealedDetailView({
                   .
                 </p>
               )}
-              <FreeShippingNote minBRL={freeShippingMinBRL} priceCents={item.price} />
+              <div className="max-lg:order-1 max-lg:mt-2">
+                <FreeShippingNote minBRL={freeShippingMinBRL} priceCents={item.price} preorder={preorder} />
+              </div>
               {item.shipsFrom && (
                 <p className="mt-4 rounded-[8px] border-[3px] border-brand bg-outline px-3 py-2 text-sm text-white">
                   {promise ? (

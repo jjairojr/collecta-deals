@@ -47,6 +47,10 @@ test("o texto não traz preço de produto nem promessa de prazo, de carta ou de 
   assert.doesNotMatch(tudo, /em até \d+ dias úteis|\d+ ?h(oras)?\b|últim[ao]s|poucas unidades|garanti|corre|mais rápid/i);
 });
 
+test("presente para outra pessoa: o guia diz onde pôr o nome de quem recebe", () => {
+  assert.match(JSON.stringify(guia.sections), /Presente para outra pessoa\? Escreva \\"aos cuidados de\\" e o nome dela/);
+});
+
 test("o guia aparece em /selado/pokemon", () => {
   assert.ok(guidesFor("pokemon").includes(guia));
 });

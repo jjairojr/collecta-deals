@@ -267,6 +267,11 @@ export async function quoteShipping(
   return data.services ?? [];
 }
 
+/** Transportadora e serviço, sempre juntos: só ".Package" não diz que é a Jadlog. */
+export function serviceLabel(company: string, service: string): string {
+  return `${company} ${service}`.trim();
+}
+
 /** Só as transportadoras (sem retirada na loja nem "junto com outro pedido"). */
 export function carriersOf(services: ShippingOption[]): ShippingOption[] {
   return services.filter((s) => s.serviceID >= 0);
