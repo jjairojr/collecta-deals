@@ -9,6 +9,9 @@ import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
+import WhatsAppLink from "@/components/chrome/WhatsAppLink";
+import { CEP_IDLE, cepHandler, manualAddressNote, type CEPStatus } from "@/lib/checkout-address";
+import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
 import { useAccount } from "@/lib/account";
 import {
@@ -32,7 +35,6 @@ import {
   isJoin,
   isPickup,
   lookupCEP,
-  maskCEP,
   maskCPF,
   maskPhone,
   orderLines,
@@ -76,6 +78,9 @@ const EMPTY_ADDRESS: Address = {
   city: "",
   state: "",
 };
+
+// Folga entre o topo da tela e o campo que falta.
+const FIELD_GAP = 24;
 
 type Mode = "ship" | "pickup" | "join";
 type BuyerErrors = Partial<Record<keyof Buyer, string>>;
@@ -135,7 +140,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const [address, setAddress] = useState<Address>(EMPTY_ADDRESS);
   const [buyerErrors, setBuyerErrors] = useState<BuyerErrors>({});
   const [addressErrors, setAddressErrors] = useState<AddressErrors>({});
-  const [cepLoading, setCepLoading] = useState(false);
+  const [cepStatus, setCepStatus] = useState<CEPStatus>(CEP_IDLE);
   const [mode, setMode] = useState<Mode>(initialJoin ? "join" : "ship");
   const [local, setLocal] = useState<ShippingOption[]>([]);
   const [carriers, setCarriers] = useState<ShippingOption[] | null>(null);
@@ -151,6 +156,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const [step, setStep] = useState<StepNumber>(1);
   const [reached, setReached] = useState<StepNumber>(1);
   const stepHeading = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const begun = useRef(false);
 
   useEffect(() => {
@@ -276,6 +282,28 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     };
   }, [accountStatus, couponsVersion]);
 
+  // Um só para a vida da tela: ele guarda qual foi o último CEP digitado.
+  const [handleCEP] = useState(() =>
+    cepHandler(
+      lookupCEP,
+      (change) => {
+        setAddress(change);
+      },
+      (status) => {
+        setCepStatus(status);
+        if (status.state === "done") {
+          setAddressErrors((e) => {
+            const left: AddressErrors = {};
+            for (const key of status.missing) {
+              left[key] = e[key];
+            }
+            return { number: e.number, ...left };
+          });
+        }
+      },
+    ),
+  );
+
   const cepDigits = digits(address.cep);
   const quotedCEP = useRef("");
   const payloadLines = useMemo(() => orderLines(lines), [lines]);
@@ -378,10 +406,52 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     const off = promo ? promoDiscountCents(items, promo.percentBps) : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
     return Math.max(items + shippingCents - off, 0);
   };
+  const headingTimer = useRef(0);
   const scrollToStep = useCallback(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
-    window.setTimeout(() => stepHeading.current?.focus({ preventScroll: true }), 250);
+    window.clearTimeout(headingTimer.current);
+    headingTimer.current = window.setTimeout(() => stepHeading.current?.focus({ preventScroll: true }), 250);
   }, []);
+
+  // Diz o que falta e leva até lá. O cursor entra já no toque (o iPhone só abre o
+  // teclado assim); a rolagem espera a tela redesenhar, às vezes em outra etapa.
+  const fieldAt = (name: string) =>
+    formRef.current?.querySelector<HTMLElement>(`[name="${name}"], [data-field="${name}"]`);
+  const [pointed, setPointed] = useState<{ field: string } | null>(null);
+  const showProblem = (at: StepNumber, p: Problem) => {
+    setNotice(p.notice);
+    setStep(at);
+    setPointed({ field: p.field });
+    fieldAt(p.field)?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    const el = pointed && fieldAt(pointed.field);
+    if (!el) {
+      return;
+    }
+    // A troca de etapa ainda pode estar rolando para o topo e levar o cursor ao título.
+    window.clearTimeout(headingTimer.current);
+    const target = el.querySelector<HTMLElement>('[role="radio"]') ?? el;
+    const block = el.closest("label, [data-field]") ?? el.parentElement ?? el;
+    const reveal = () => {
+      const top = block.getBoundingClientRect().top;
+      window.scrollTo({ top: window.scrollY + top - FIELD_GAP, behavior: "instant" });
+      // Só desconta o menu do topo onde ele fica preso na tela.
+      const menu = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      if (menu > 0) {
+        window.scrollBy({ top: -menu, behavior: "instant" });
+      }
+    };
+    target.focus({ preventScroll: true });
+    reveal();
+    const again = window.setTimeout(() => {
+      const { top, bottom } = target.getBoundingClientRect();
+      if (top < 0 || bottom > window.innerHeight / 2) {
+        reveal();
+      }
+    }, 400);
+    return () => window.clearTimeout(again);
+  }, [pointed]);
 
   const toggleCoupon = (c: CheckoutCoupon) => {
     setSelectedCoupons((prev) => {
@@ -441,7 +511,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     prefilled.current = true;
     const saved = rememberedCEP();
     if (saved && !address.cep) {
-      void onCEP(saved);
+      void handleCEP(saved);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines.length]);
@@ -475,6 +545,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const setBuyerField = (key: keyof Buyer, value: string) => {
     setBuyer((b) => ({ ...b, [key]: value }));
     if (buyerErrors[key]) {
+      setNotice(null);
       setBuyerErrors((e) => ({ ...e, [key]: undefined }));
     }
   };
@@ -482,31 +553,30 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const setAddressField = (key: keyof Address, value: string) => {
     setAddress((a) => ({ ...a, [key]: value }));
     if (addressErrors[key]) {
+      setNotice(null);
       setAddressErrors((e) => ({ ...e, [key]: undefined }));
     }
   };
 
-  const onCEP = async (raw: string) => {
-    const masked = maskCEP(raw);
-    setAddressField("cep", masked);
-    if (digits(masked).length !== 8) {
-      return;
+  const onCEP = (raw: string) => {
+    setNotice(null);
+    if (addressErrors.cep) {
+      setAddressErrors((e) => ({ ...e, cep: undefined }));
     }
-    setCepLoading(true);
-    const found = await lookupCEP(masked);
-    setCepLoading(false);
-    if (!found) {
-      return;
+    void handleCEP(raw);
+  };
+
+  // O que falta na Entrega, com o frete na ordem em que a tela mostra.
+  const deliveryProblem = (errors: AddressErrors): Problem | null => {
+    if (!errors.cep && !quoteError && carriers?.length === 0) {
+      return { field: "cep", notice: "Não achamos frete para esse CEP. Confira se ele está certo." };
     }
-    setAddress((a) => ({
-      ...a,
-      cep: masked,
-      street: found.street || a.street,
-      district: found.district || a.district,
-      city: found.city || a.city,
-      state: found.state || a.state,
-    }));
-    setAddressErrors((e) => ({ ...e, street: undefined, district: undefined, city: undefined, state: undefined }));
+    const shipping = chosen
+      ? undefined
+      : quoteError
+        ? "Não conseguimos cotar o frete agora"
+        : "Escolha uma opção de frete";
+    return addressProblem(address, errors, shipping);
   };
 
   const submit = async () => {
@@ -514,12 +584,20 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     const ae = mode === "ship" ? validateAddress(address) : {};
     setBuyerErrors(be);
     setAddressErrors(ae);
-    if (Object.keys(be).length > 0 || Object.keys(ae).length > 0) {
-      setNotice("Confira os campos destacados.");
+    // Os campos ficam em outra etapa: volta para ela, já no que falta. Acontece com
+    // quem volta, troca o CEP e pula para a Revisão pelos números do topo.
+    const delivery = mode === "ship" ? deliveryProblem(ae) : null;
+    if (delivery) {
+      showProblem(STEP_DELIVERY, delivery);
+      return;
+    }
+    const data = buyerProblem(buyer, be);
+    if (data) {
+      showProblem(STEP_BUYER, data);
       return;
     }
     if (!chosen) {
-      setNotice(mode === "ship" ? "Escolha uma opção de frete." : "Escolha como quer receber.");
+      setNotice("Escolha como quer receber.");
       return;
     }
     if (mode === "join" && !/^\d+$/.test(joinOrder.trim())) {
@@ -638,6 +716,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     });
   }
 
+  // Sem frete para o CEP, o recado é conferir o CEP; o de preencher só confunde.
+  const addressNote = !quoteError && carriers?.length === 0 ? null : manualAddressNote(cepStatus);
+
   const goTo = (n: StepNumber) => {
     setNotice(null);
     setStep(n);
@@ -649,25 +730,27 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     if (step === STEP_BUYER) {
       const be = validateBuyer(buyer);
       setBuyerErrors(be);
-      if (Object.keys(be).length > 0) {
-        setNotice("Confira os campos destacados.");
+      const problem = buyerProblem(buyer, be);
+      if (problem) {
+        showProblem(STEP_BUYER, problem);
         return;
       }
       trackAddContactInfo(lines, totalCents);
     } else if (step === STEP_DELIVERY) {
       const ae = mode === "ship" ? validateAddress(address) : {};
       setAddressErrors(ae);
-      if (Object.keys(ae).length > 0) {
-        setNotice("Confira o endereço.");
+      const problem = mode === "ship" ? deliveryProblem(ae) : null;
+      if (problem) {
+        showProblem(STEP_DELIVERY, problem);
         return;
       }
       if (mode === "join" && !/^\d+$/.test(joinOrder.trim())) {
         setJoinError("Número do pedido");
-        setNotice("Informe o número do pedido pago que vai junto.");
+        showProblem(STEP_DELIVERY, { field: "joinOrder", notice: "Informe o número do pedido pago que vai junto." });
         return;
       }
       if (!chosen) {
-        setNotice(mode === "ship" ? "Escolha uma opção de frete." : "Escolha como quer receber.");
+        setNotice("Escolha como quer receber.");
         return;
       }
       trackAddShippingInfo(lines, totalCents, shippingLabel(mode, chosen, joinOrder));
@@ -728,6 +811,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       </div>
 
       <form
+        ref={formRef}
         className="mt-6 grid gap-7 lg:grid-cols-[1.4fr_.6fr] lg:items-start"
         autoComplete="on"
         noValidate
@@ -845,10 +929,10 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                 <>
                   <div className="mt-6 grid gap-4 sm:grid-cols-6">
                     <Field
-                      label={cepLoading ? "CEP · buscando" : "CEP"}
+                      label={cepStatus.state === "loading" ? "CEP · buscando" : "CEP"}
                       name="cep"
                       value={address.cep}
-                      onChange={(v) => void onCEP(v)}
+                      onChange={onCEP}
                       error={addressErrors.cep}
                       inputMode="numeric"
                       autoComplete="postal-code"
@@ -860,7 +944,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                     </p>
                   </div>
 
-                  <div className="mt-5">
+                  <div className="mt-5" data-field="shipping">
                     <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">ESCOLHA O FRETE</h3>
                     {cepDigits.length !== 8 ? (
                       <p className="text-sm text-muted">Digite o CEP para ver as opções, o preço e o prazo de cada uma.</p>
@@ -871,9 +955,39 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                         Não conseguimos cotar o frete agora ({quoteError}). Tente de novo ou feche pelo WhatsApp.
                       </p>
                     ) : carriers && carriers.length === 0 ? (
-                      <p className="text-sm text-brand">
-                        Nenhuma transportadora atende esse CEP com esse pacote. Fale com a gente no WhatsApp.
-                      </p>
+                      <div className="text-sm text-white">
+                        <p>
+                          Não achamos frete para o CEP <strong>{address.cep}</strong>. Confira se ele está certo.
+                        </p>
+                        <p className="mt-2 text-muted">
+                          Se estiver,{" "}
+                          {pickupOption ? "retire na loja em Goiânia ou fale com a gente." : "fale com a gente."}
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-3">
+                          {pickupOption && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMode("pickup");
+                                setNotice(null);
+                                scrollToStep();
+                              }}
+                              className="arcade-press sticker min-h-[48px] rounded-[10px] bg-royal px-4 py-3 font-pixel text-[9px] text-white [--sh:3px]"
+                            >
+                              RETIRAR NA LOJA
+                            </button>
+                          )}
+                          <WhatsAppLink
+                            href={whatsappURL(
+                              `${buildOrder(lines, itemsCents)}\nCEP: ${address.cep} (o site não achou frete)`,
+                            )}
+                            origin="checkout_sem_frete"
+                            className="flex min-h-[48px] items-center px-2 text-brand-soft underline underline-offset-4"
+                          >
+                            Falar no WhatsApp
+                          </WhatsAppLink>
+                        </div>
+                      </div>
                     ) : (
                       <div className="grid gap-3" role="radiogroup" aria-label="Opções de frete">
                         {carriers?.map((s) => {
@@ -902,6 +1016,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
                   <div className="mt-6 border-t-[3px] border-outline pt-5">
                     <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">ENDERECO DE ENTREGA</h3>
+                    {addressNote && (
+                      <p role="status" className="mb-4 rounded-[8px] border-[3px] border-brand px-3 py-2 text-sm text-white">
+                        {addressNote}
+                      </p>
+                    )}
                     <div className="grid gap-4 sm:grid-cols-6">
                       <Field
                         label="Rua"
@@ -1104,13 +1223,13 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
             <StepCard step={STEP_REVIEW} title="Revisão" headingRef={stepHeading}>
               {inAppNotice && <div className="mb-4">{inAppNotice}</div>}
               <div className="grid gap-3">
-                <ReviewBlock title="Seus dados" onEdit={() => goTo(1)}>
+                <ReviewBlock title="Seus dados" onEdit={() => goTo(STEP_BUYER)}>
                   <p>{buyer.name}</p>
                   <p className="text-muted">
                     {buyer.email} · {buyer.phone}
                   </p>
                 </ReviewBlock>
-                <ReviewBlock title="Entrega" onEdit={() => goTo(2)}>
+                <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
                   <p>
                     {shippingLabel(mode, chosen, joinOrder)} ·{" "}
                     {chosen ? (shippingCents === 0 ? "grátis" : brl(shippingCents)) : "—"}
@@ -1128,7 +1247,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                     </p>
                   )}
                 </ReviewBlock>
-                <ReviewBlock title="Pagamento" onEdit={() => goTo(3)}>
+                <ReviewBlock title="Pagamento" onEdit={() => goTo(STEP_PAYMENT)}>
                   <p>{payment === "pix" ? "Pix · aprovação na hora" : `Cartão de crédito · em até ${installments}x${SEM_JUROS}`}</p>
                   <p className="text-muted">
                     {payment === "pix"
