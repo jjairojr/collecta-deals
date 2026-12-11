@@ -9,6 +9,7 @@ import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
+import { CEP_IDLE, cepHandler, type CEPStatus } from "@/lib/checkout-address";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
 import { useAccount } from "@/lib/account";
 import {
@@ -32,7 +33,6 @@ import {
   isJoin,
   isPickup,
   lookupCEP,
-  maskCEP,
   maskCPF,
   maskPhone,
   orderLines,
@@ -135,7 +135,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const [address, setAddress] = useState<Address>(EMPTY_ADDRESS);
   const [buyerErrors, setBuyerErrors] = useState<BuyerErrors>({});
   const [addressErrors, setAddressErrors] = useState<AddressErrors>({});
-  const [cepLoading, setCepLoading] = useState(false);
+  const [cepStatus, setCepStatus] = useState<CEPStatus>(CEP_IDLE);
   const [mode, setMode] = useState<Mode>(initialJoin ? "join" : "ship");
   const [local, setLocal] = useState<ShippingOption[]>([]);
   const [carriers, setCarriers] = useState<ShippingOption[] | null>(null);
@@ -275,6 +275,28 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       cancelled = true;
     };
   }, [accountStatus, couponsVersion]);
+
+  // Um só para a vida da tela: ele guarda qual foi o último CEP digitado.
+  const [handleCEP] = useState(() =>
+    cepHandler(
+      lookupCEP,
+      (change) => {
+        setAddress(change);
+      },
+      (status) => {
+        setCepStatus(status);
+        if (status.state === "done") {
+          setAddressErrors((e) => {
+            const left: AddressErrors = {};
+            for (const key of status.missing) {
+              left[key] = e[key];
+            }
+            return { number: e.number, ...left };
+          });
+        }
+      },
+    ),
+  );
 
   const cepDigits = digits(address.cep);
   const quotedCEP = useRef("");
@@ -441,7 +463,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     prefilled.current = true;
     const saved = rememberedCEP();
     if (saved && !address.cep) {
-      void onCEP(saved);
+      void handleCEP(saved);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines.length]);
@@ -486,27 +508,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     }
   };
 
-  const onCEP = async (raw: string) => {
-    const masked = maskCEP(raw);
-    setAddressField("cep", masked);
-    if (digits(masked).length !== 8) {
-      return;
+  const onCEP = (raw: string) => {
+    if (addressErrors.cep) {
+      setAddressErrors((e) => ({ ...e, cep: undefined }));
     }
-    setCepLoading(true);
-    const found = await lookupCEP(masked);
-    setCepLoading(false);
-    if (!found) {
-      return;
-    }
-    setAddress((a) => ({
-      ...a,
-      cep: masked,
-      street: found.street || a.street,
-      district: found.district || a.district,
-      city: found.city || a.city,
-      state: found.state || a.state,
-    }));
-    setAddressErrors((e) => ({ ...e, street: undefined, district: undefined, city: undefined, state: undefined }));
+    void handleCEP(raw);
   };
 
   const submit = async () => {
@@ -845,10 +851,10 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                 <>
                   <div className="mt-6 grid gap-4 sm:grid-cols-6">
                     <Field
-                      label={cepLoading ? "CEP · buscando" : "CEP"}
+                      label={cepStatus.state === "loading" ? "CEP · buscando" : "CEP"}
                       name="cep"
                       value={address.cep}
-                      onChange={(v) => void onCEP(v)}
+                      onChange={onCEP}
                       error={addressErrors.cep}
                       inputMode="numeric"
                       autoComplete="postal-code"
