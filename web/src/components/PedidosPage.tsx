@@ -27,6 +27,7 @@ import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { isNewOrder } from "../orderAlerts";
 import { useOrderFollowUps } from "./ConversasPage";
 import EmptyState from "./EmptyState";
+import NoStockAlert from "./NoStockAlert";
 import { Kpi } from "./ui/kpi";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -300,6 +301,10 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
       </div>
 
       {tokenCard}
+
+      {counts.byStatus.oversold > 0 && filter !== "problems" && (
+        <NoStockAlert count={counts.byStatus.oversold} action="Ver quais são" onOpen={() => setPicked("problems")} />
+      )}
 
       {error && (
         <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">

@@ -34,6 +34,7 @@ import ConversasPage from "./components/ConversasPage";
 import SelectionTray from "./components/SelectionTray";
 import AppSidebar from "./components/AppSidebar";
 import TopBar from "./components/TopBar";
+import NoStockAlert from "./components/NoStockAlert";
 import PageHeader from "./components/PageHeader";
 import { SelectionProvider } from "./selection";
 import { useOrderAlerts } from "./orderAlerts";
@@ -215,7 +216,7 @@ export default function App() {
           onChangeGame={changeGame}
           dealsEnabled={dealsEnabled}
           status={status}
-          counts={{ pedidos: orderAlerts.toShip, sincronizar: syncPending }}
+          counts={{ pedidos: orderAlerts.toShip + orderAlerts.noStock, sincronizar: syncPending }}
         />
         <SidebarInset>
           <TopBar game={game} status={status} onRefresh={onRefresh} dealsEnabled={dealsEnabled} />
@@ -224,6 +225,11 @@ export default function App() {
               key={activeView}
               className={`animate-fade-in mx-auto w-full flex-1 px-4 py-7 sm:px-6 lg:px-8 ${pageWidth}`}
             >
+              {orderAlerts.noStock > 0 && activeView !== "pedidos" && (
+                <div className="mb-6">
+                  <NoStockAlert count={orderAlerts.noStock} action="Ver pedidos" onOpen={() => setView("pedidos")} />
+                </div>
+              )}
               {orderAlerts.fresh > 0 && activeView !== "pedidos" && (
                 <NewOrdersBanner count={orderAlerts.fresh} onOpen={() => setView("pedidos")} />
               )}
