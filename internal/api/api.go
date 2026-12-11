@@ -83,6 +83,7 @@ type Server struct {
 	AdTests        *adtestq.Store
 	JPImport       *JPImport
 	Arena          collecta.Arena
+	credits        creditGuard
 	imports        *importsCache
 	releasing      sync.Map
 

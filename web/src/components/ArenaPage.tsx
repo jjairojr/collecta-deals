@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   Baby,
   Ban,
@@ -60,10 +60,22 @@ import {
   type ArenaPointKind,
   type ArenaReport,
 } from "../api";
+import {
+  creditLedger,
+  ENTERED_ELSEWHERE,
+  looksLike,
+  retryAt,
+  sameCredit,
+  type CreditAttempt,
+  type CreditData,
+  type CreditPlayer,
+} from "../arenaCredit";
 import { brl2, fullStamp } from "../format";
 import { readMoney } from "../money";
-import { StaleContext, useListReader, useStale } from "../staleList";
+import { oneWrite } from "../oneWrite";
+import { holdWhile, StaleContext, useListReader, useStale } from "../staleList";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
 import StaleNotice, { StaleRow } from "./StaleNotice";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -258,30 +270,30 @@ function useLoad<T>(fetcher: () => Promise<T>, fallback: string) {
   const latest = useRef(fetcher);
   latest.current = fetcher;
   const [read] = useState(() => arenaReader(() => latest.current(), fallback));
-  const { error, stale, load, saved } = useListReader(read, setData, fallback);
+  const { error, stale, rereading, load, saved } = useListReader(read, setData, fallback);
   useEffect(() => {
     load();
   }, [fetcher, load]);
-  return { data, error, stale, load, saved };
+  return { data, error, stale, rereading, load, saved };
 }
 
+// work inclui reler a lista: os botões só voltam com ela na tela.
 function useRunner() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const run = useCallback(async (key: string, work: () => Promise<unknown>): Promise<boolean> => {
-    setBusy(key);
-    setError(null);
-    try {
-      await work();
-      return true;
-    } catch (err: unknown) {
-      setError(errorText(err, "falha ao salvar"));
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  }, []);
-  return { busy, error, run };
+  const [run] = useState(() =>
+    oneWrite(
+      (key) => {
+        setBusy(key);
+        if (key !== null) {
+          setError(null);
+        }
+      },
+      (err) => setError(errorText(err, "falha ao salvar")),
+    ),
+  );
+  const [clearError] = useState(() => () => setError(null));
+  return { busy, error, clearError, run };
 }
 
 export default function ArenaPage() {
@@ -415,12 +427,15 @@ function OverviewSection({ overview, failed }: { overview: ArenaOverview | null;
 }
 
 function PendingSection({ onChanged }: { onChanged: () => void }) {
-  const { data: pending, error: loadError, stale, saved } = useLoad(listArenaPending, "falha ao carregar os pedidos");
+  const { data: pending, error: loadError, stale, rereading, saved } = useLoad(listArenaPending, "falha ao carregar os pedidos");
   const { busy, error, run } = useRunner();
 
   const act = async (id: string, work: () => Promise<unknown>) => {
-    if (await run(id, work)) {
+    const ok = await run(id, async () => {
+      await work();
       await saved(id);
+    });
+    if (ok) {
       onChanged();
     }
   };
@@ -436,7 +451,7 @@ function PendingSection({ onChanged }: { onChanged: () => void }) {
   }
 
   return (
-    <StaleContext.Provider value={stale}>
+    <StaleContext.Provider value={holdWhile(stale, rereading || busy !== null)}>
     <div className="space-y-4">
       {(error || loadError) && <ErrorBox>{error ?? loadError}</ErrorBox>}
       {pending.length === 0 ? (
@@ -522,7 +537,7 @@ function MembersSection({ onChanged }: { onChanged: () => void }) {
   const [q, setQ] = useState("");
   const query = useDebounced(q, SEARCH_DELAY_MS);
   const fetcher = useCallback(() => listArenaMembers(query), [query]);
-  const { data: members, error: loadError, stale, saved } = useLoad(fetcher, "falha ao carregar os membros");
+  const { data: members, error: loadError, stale, rereading, saved } = useLoad(fetcher, "falha ao carregar os membros");
   const { busy, error, run } = useRunner();
   const [open, setOpen] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -536,14 +551,15 @@ function MembersSection({ onChanged }: { onChanged: () => void }) {
   );
 
   const act = async (id: string, work: () => Promise<unknown>) => {
-    if (await run(id, work)) {
+    await run(id, async () => {
+      await work();
       setRemoving(null);
       await changed(id);
-    }
+    });
   };
 
   return (
-    <StaleContext.Provider value={stale}>
+    <StaleContext.Provider value={holdWhile(stale, rereading || busy !== null)}>
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Buscar jogador">
@@ -688,6 +704,7 @@ function StatementPanel({ member, onChanged }: { member: ArenaMember; onChanged:
     error: loadError,
     loading,
     stale,
+    rereading,
     load,
     saved,
   } = useListReader(
@@ -716,17 +733,17 @@ function StatementPanel({ member, onChanged }: { member: ArenaMember; onChanged:
   };
 
   const reverse = async (entry: ArenaEntry, reason: string) => {
-    if (await run(entry.id, () => reverseArenaEntry(entry.id, reason))) {
+    await run(entry.id, async () => {
+      await reverseArenaEntry(entry.id, reason);
       setReversing(null);
-      await saved(entry.id);
-      await onChanged();
-    }
+      await Promise.all([saved(entry.id), onChanged()]);
+    });
   };
 
   const reversed = new Set(entries.flatMap((e) => (e.reversedEntryId ? [e.reversedEntryId] : [])));
 
   return (
-    <StaleContext.Provider value={stale ?? outer}>
+    <StaleContext.Provider value={holdWhile(stale, rereading || busy !== null) ?? outer}>
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-pixel text-[8px] uppercase text-brand-label">Extrato de {playerLabel(member)}</h3>
@@ -851,7 +868,7 @@ export function StatementRow({
 }
 
 function EventsSection({ onChanged }: { onChanged: () => void }) {
-  const { data: events, error: loadError, stale, saved } = useLoad(listArenaEvents, "falha ao carregar os torneios");
+  const { data: events, error: loadError, stale, rereading, saved } = useLoad(listArenaEvents, "falha ao carregar os torneios");
   const { busy, error, run } = useRunner();
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -862,13 +879,14 @@ function EventsSection({ onChanged }: { onChanged: () => void }) {
   };
 
   const toggleCheckin = async (id: string, next: boolean) => {
-    if (await run(id, () => setArenaCheckin(id, next))) {
+    await run(id, async () => {
+      await setArenaCheckin(id, next);
       await changed(id);
-    }
+    });
   };
 
   return (
-    <StaleContext.Provider value={stale}>
+    <StaleContext.Provider value={holdWhile(stale, rereading || busy !== null)}>
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         {(error || loadError) && <p className="text-[11px] text-rose-300">{error ?? loadError}</p>}
@@ -1107,7 +1125,7 @@ function CheckinCodeBox({ name, code, open }: { name: string; code: string; open
 
 function EventDetailPanel({ eventId, onChanged }: { eventId: string; onChanged: () => Promise<void> }) {
   const fetcher = useCallback(() => getArenaEvent(eventId), [eventId]);
-  const { data: event, error, stale, saved } = useLoad(fetcher, "falha ao carregar o torneio");
+  const { data: event, error, stale, rereading, saved } = useLoad(fetcher, "falha ao carregar o torneio");
   const [notice, setNotice] = useState<string | null>(null);
   // Torneios com lista velha também desligam o pódio aqui dentro.
   const outer = useContext(StaleContext);
@@ -1117,7 +1135,7 @@ function EventDetailPanel({ eventId, onChanged }: { eventId: string; onChanged: 
   }
   const paid = event.checkins.filter((c) => c.paidWithPoints).length;
   return (
-    <StaleContext.Provider value={stale ?? outer}>
+    <StaleContext.Provider value={holdWhile(stale, rereading) ?? outer}>
     <div className="space-y-3">
       {event.endedAt ? (
         <div className="rounded-[12px] border-2 border-outline bg-panel px-4 py-3 text-sm text-slate-300">
@@ -1133,8 +1151,7 @@ function EventDetailPanel({ eventId, onChanged }: { eventId: string; onChanged: 
         onEdit={() => setNotice(null)}
         onDone={async (message) => {
           setNotice(message);
-          await saved("podio");
-          await onChanged();
+          await Promise.all([saved("podio"), onChanged()]);
         }}
       />
       <StaleNotice at="podio" />
@@ -1208,19 +1225,15 @@ function EndEventBox({
   };
 
   const submit = async () => {
-    let annulled = 0;
-    const ok = await run("end", async () => {
-      const result = await endArenaEvent(event.id, {
+    await run("end", async () => {
+      const { annulled } = await endArenaEvent(event.id, {
         first: picks[0] || null,
         second: picks[1] || null,
         third: picks[2] || null,
       });
-      annulled = result.annulled;
-    });
-    if (ok) {
       setConfirming(false);
       await onDone(ended ? "Pódio salvo." : annulled > 0 ? `Torneio encerrado. ${points(annulled)} X1 ${annulled === 1 ? "anulado" : "anulados"}, Collectas devolvidos.` : "Torneio encerrado.");
-    }
+    });
   };
 
   return (
@@ -1285,6 +1298,138 @@ function EndEventBox({
   );
 }
 
+function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+// Fora da tela de propósito: a trava de um crédito sem resposta não some ao trocar de tela.
+const credits = creditLedger(typeof window === "undefined" ? null : browserStorage());
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", credits.refresh);
+}
+
+function creditPoints(data: CreditData): number {
+  return data.kind === "PURCHASE" ? purchasePoints(data.cents) : data.amount;
+}
+
+// UnansweredCredit segura o crédito que saiu e ficou sem resposta até a pessoa ler o
+// extrato do jogador e dizer se ele entrou.
+export function UnansweredCredit({
+  attempt,
+  entries,
+  reading,
+  wait,
+  error,
+  onRead,
+  onEntered,
+  onMissing,
+}: {
+  attempt: CreditAttempt;
+  entries: ArenaEntry[] | null;
+  reading: boolean;
+  // Segundos até poder lançar de novo. 0: já pode, com o extrato lido depois da espera.
+  wait: number;
+  error: string | null;
+  onRead: () => Promise<void>;
+  onEntered: () => void;
+  onMissing: () => void;
+}) {
+  const amount = creditPoints(attempt.data);
+  return (
+    <div role="alert" className="space-y-3 rounded-[14px] border-2 border-amber-900/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
+      <div>
+        <div className="font-semibold">Não sabemos se o crédito entrou. Confira o extrato antes de tentar de novo.</div>
+        <div className="text-[11px] text-amber-300">
+          {signedCollectas(amount)} para {playerLabel(attempt.player)} (@{attempt.player.username}) · {kindLabels[attempt.data.kind]} ·{" "}
+          {attempt.data.reason} · {fullStamp(new Date(attempt.at).toISOString())}
+        </div>
+      </div>
+      {error ? (
+        <LoadError onRetry={onRead}>{`Não carregou o extrato. ${error}`}</LoadError>
+      ) : entries === null ? (
+        <p>Carregando extrato…</p>
+      ) : (
+        <>
+          <ul className="space-y-1 text-xs text-slate-300">
+            {entries.length === 0 && <li>Nenhum lançamento no extrato.</li>}
+            {entries.slice(0, 5).map((e) => (
+              <li key={e.id}>
+                {fullStamp(e.createdAt)} · {kindLabels[e.kind]} ·{" "}
+                <span className="font-semibold tabular-nums text-slate-100">{signedCollectas(e.amount)}</span>
+                {e.reason && ` · ${e.reason}`}
+                {looksLike(e, attempt, amount) && (
+                  <Badge variant="amber" className="ml-2">
+                    Igual a este
+                  </Badge>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" size="sm" disabled={reading} onClick={onEntered}>
+              Já entrou
+            </Button>
+            <Button variant="outline" size="sm" disabled={reading || wait > 0} onClick={onMissing}>
+              Não entrou, lançar de novo
+            </Button>
+            <Button variant="ghost" size="sm" disabled={reading} onClick={onRead}>
+              <RefreshCw /> {reading ? "Lendo…" : "Ler o extrato de novo"}
+            </Button>
+          </div>
+          {wait > 0 && <p className="text-[11px] text-amber-300">Dá para lançar de novo em {wait} s.</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function UnansweredCheck({ attempt, onEntered, onMissing }: { attempt: CreditAttempt; onEntered: () => void; onMissing: () => void }) {
+  const [entries, setEntries] = useState<ArenaEntry[] | null>(null);
+  const [reading, setReading] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const left = Math.max(0, Math.ceil((retryAt(attempt) - now) / 1000));
+  const waiting = left > 0;
+  useEffect(() => {
+    if (waiting) {
+      const id = window.setTimeout(() => setNow(Date.now()), 1000);
+      return () => window.clearTimeout(id);
+    }
+  }, [waiting, now]);
+  // O extrato lido durante a espera pode não mostrar um crédito que entrou atrasado.
+  const started = useRef(0);
+  const [readAt, setReadAt] = useState(0);
+  const [read] = useState(() => arenaReader(() => getArenaStatement(attempt.player.id), "Tente de novo em instantes."));
+  const { error, load } = useListReader(read, (page) => {
+    setEntries(page.entries);
+    setReadAt(started.current);
+  }, "Tente de novo em instantes.");
+  const reread = useCallback(async () => {
+    started.current = Date.now();
+    setReading(true);
+    await load();
+    setReading(false);
+  }, [load]);
+  useEffect(() => {
+    reread();
+  }, [reread, waiting]);
+  return (
+    <UnansweredCredit
+      attempt={attempt}
+      entries={entries}
+      reading={reading}
+      wait={readAt >= retryAt(attempt) ? 0 : Math.max(left, 1)}
+      error={error}
+      onRead={reread}
+      onEntered={onEntered}
+      onMissing={onMissing}
+    />
+  );
+}
+
 function CreditSection({ onChanged }: { onChanged: () => void }) {
   const [q, setQ] = useState("");
   const query = useDebounced(q, SEARCH_DELAY_MS);
@@ -1292,14 +1437,19 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
     () => (query.trim() ? listArenaMembers(query) : Promise.resolve<ArenaMember[]>([])),
     [query],
   );
-  const { data: found, error: searchError } = useLoad(fetcher, "falha ao buscar jogadores");
-  const [member, setMember] = useState<ArenaMember | null>(null);
+  const { data: found, error: searchError, stale, rereading, load, saved } = useLoad(fetcher, "falha ao buscar jogadores");
+  const [member, setMember] = useState<CreditPlayer | null>(null);
   const [kind, setKind] = useState<CreditKind>("PURCHASE");
   const [value, setValue] = useState("");
   const [adjust, setAdjust] = useState("");
   const [reason, setReason] = useState("");
-  const [result, setResult] = useState<{ entry: ArenaCreditEntry; player: ArenaMember } | null>(null);
-  const { busy, error, run } = useRunner();
+  const [result, setResult] = useState<{ entry: ArenaCreditEntry; player: CreditPlayer } | null>(null);
+  const { busy, error, clearError, run } = useRunner();
+  // O crédito que preencheu o formulário e não teve sucesso: o envio dos mesmos dados leva o código dele.
+  const [bound, setBound] = useState<CreditAttempt | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const boundEntered = useSyncExternalStore(credits.subscribe, () => bound !== null && credits.hasEntered(bound.requestId));
+  const open = useSyncExternalStore(credits.subscribe, credits.list).filter((a) => a.state === "open");
 
   const purchase = readMoney(value);
   const cents = purchase.kind === "ok" ? Math.round(purchase.value * 100) : 0;
@@ -1309,33 +1459,123 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
     kind === "PURCHASE"
       ? cents >= MIN_PURCHASE_CENTS && cents <= MAX_PURCHASE_CENTS
       : amount !== 0 && Math.abs(amount) <= MAX_ADJUST;
-  const ready = member !== null && amountReady && validReason(reason);
+  const fresh = busy === null && !rereading && !stale ? found?.find((m) => m.id === member?.id) : undefined;
+  const balance = (fresh ?? member)?.pointsBalance ?? 0;
+  const unanswered = open.some((a) => a.player.id === member?.id);
+  const ready = member !== null && amountReady && validReason(reason) && !unanswered;
   const candidates = (found ?? []).filter((m) => m.arenaStatus === "MEMBER");
+  const data: CreditData =
+    kind === "PURCHASE" ? { kind, cents, reason: reason.trim() } : { kind, amount, reason: reason.trim() };
+  const tied = sameCredit(bound, member, data);
+
+  const clearFields = () => {
+    setValue("");
+    setAdjust("");
+    setReason("");
+  };
+
+  const enteredElsewhere = () => {
+    setBound(null);
+    clearFields();
+    clearError();
+    setResult(null);
+    setNotice(ENTERED_ELSEWHERE);
+    load();
+    onChanged();
+  };
+  // Outra aba disse que o crédito deste formulário entrou. Com dados já mudados é outro
+  // lançamento: o formulário fica, com o aviso ao lado do botão.
+  useEffect(() => {
+    if (!boundEntered || busy !== null) {
+      return;
+    }
+    if (tied) {
+      enteredElsewhere();
+    } else {
+      load();
+      onChanged();
+    }
+    // Só quando a notícia chega: quem está digitando não pode perder o formulário no meio.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boundEntered, busy]);
 
   const submit = async () => {
     if (!member) {
       return;
     }
+    // O toque pode chegar antes do aviso da outra aba: aí ele só mostra o aviso.
+    if (bound && credits.hasEntered(bound.requestId) && (tied || !boundEntered)) {
+      if (tied) {
+        enteredElsewhere();
+      }
+      credits.refresh();
+      return;
+    }
     const player = member;
-    const input =
-      kind === "PURCHASE"
-        ? { kind, userId: player.id, cents, reason: reason.trim() }
-        : { kind, userId: player.id, amount, reason: reason.trim() };
+    setResult(null);
+    setNotice(null);
     const ok = await run("credit", async () => {
-      const entry = await creditArena(input);
+      const entry = await credits.send(player, data, creditArena, { bound, bind: setBound });
+      setBound(null);
       setResult({ entry, player });
       setMember({ ...player, pointsBalance: player.pointsBalance + entry.amount });
+      clearFields();
+      await saved("credito");
     });
     if (ok) {
-      setValue("");
-      setAdjust("");
-      setReason("");
       onChanged();
+    } else if (credits.list().some((a) => a.state === "open" && a.player.id === player.id)) {
+      // O aviso do extrato já diz tudo, e o erro não pode voltar depois que alguém responder.
+      clearError();
+    }
+  };
+
+  const entered = (attempt: CreditAttempt) => {
+    if (bound?.requestId === attempt.requestId) {
+      setBound(null);
+    }
+    clearError();
+    setNotice(null);
+    credits.entered(attempt);
+    if (member?.id === attempt.player.id) {
+      setMember(null);
+      clearFields();
+    }
+    load();
+    onChanged();
+  };
+
+  const missing = (attempt: CreditAttempt) => {
+    setBound(attempt);
+    clearError();
+    setNotice(null);
+    credits.missing(attempt);
+    setMember(attempt.player);
+    load();
+    setQ(attempt.player.username);
+    setKind(attempt.data.kind);
+    setReason(attempt.data.reason);
+    if (attempt.data.kind === "PURCHASE") {
+      setValue((attempt.data.cents / 100).toFixed(2).replace(".", ","));
+    } else {
+      setAdjust(String(attempt.data.amount));
     }
   };
 
   return (
+    <StaleContext.Provider value={holdWhile(stale, rereading || busy !== null)}>
     <div className="space-y-4">
+      {open.map((a) =>
+        credits.isSending(a.requestId) ? (
+          busy === null && (
+            <p key={a.requestId} className="text-sm text-slate-400">
+              Lançando {signedCollectas(creditPoints(a.data))} para {playerLabel(a.player)}…
+            </p>
+          )
+        ) : (
+          <UnansweredCheck key={a.requestId} attempt={a} onEntered={() => entered(a)} onMissing={() => missing(a)} />
+        ),
+      )}
       {result && (
         <div className="rounded-[14px] border-2 border-emerald-900/50 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200">
           <div className="font-semibold">
@@ -1354,7 +1594,7 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
             <div className="flex flex-wrap items-center gap-3">
               <PlayerName player={member} minor={member.arenaMinor} />
               <span className="text-xs text-slate-400">
-                saldo <span className="font-semibold tabular-nums text-slate-100">{collectas(member.pointsBalance)}</span>
+                saldo <span className="font-semibold tabular-nums text-slate-100">{collectas(balance)}</span>
               </span>
               <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setMember(null)}>
                 Trocar jogador
@@ -1465,7 +1705,23 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
           </Field>
         </div>
 
-        {error && <p className="text-[11px] text-rose-300">{error}</p>}
+        {error && !unanswered && <p className="text-[11px] text-rose-300">{error}</p>}
+        {unanswered && busy === null && (
+          <p className="text-[11px] text-amber-300">
+            O último crédito deste jogador ficou sem resposta. Confira o extrato aqui em cima antes de lançar outro.
+          </p>
+        )}
+        {notice && value + adjust + reason === "" && (
+          <p role="status" className="text-[11px] text-amber-300">
+            {notice}
+          </p>
+        )}
+        {boundEntered && busy === null && !tied && bound?.player.id === member?.id && (
+          <p role="status" className="text-[11px] text-amber-300">
+            O crédito anterior deste jogador já entrou. Confira o extrato: se você lançar agora, será mais um.
+          </p>
+        )}
+        <StaleNotice at="credito" />
         <div className="flex justify-end">
           <Button variant="primary" onClick={submit} disabled={busy !== null || !ready}>
             <Coins className="h-4 w-4" />
@@ -1474,20 +1730,24 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
         </div>
       </Card>
     </div>
+    </StaleContext.Provider>
   );
 }
 
 function DuelsSection({ onChanged }: { onChanged: () => void }) {
   const [filter, setFilter] = useState<ArenaDuelFilter>("OPEN");
   const fetcher = useCallback(() => listArenaDuels(filter), [filter]);
-  const { data: duels, error: loadError, stale, saved } = useLoad(fetcher, "falha ao carregar os X1");
+  const { data: duels, error: loadError, stale, rereading, saved } = useLoad(fetcher, "falha ao carregar os X1");
   const { busy, error, run } = useRunner();
   const [action, setAction] = useState<{ id: string; kind: "resolve" | "annul" } | null>(null);
 
   const act = async (id: string, work: () => Promise<unknown>) => {
-    if (await run(id, work)) {
+    const ok = await run(id, async () => {
+      await work();
       setAction(null);
       await saved(id);
+    });
+    if (ok) {
       onChanged();
     }
   };
@@ -1496,7 +1756,7 @@ function DuelsSection({ onChanged }: { onChanged: () => void }) {
     setAction((cur) => (cur && cur.id === id && cur.kind === kind ? null : { id, kind }));
 
   return (
-    <StaleContext.Provider value={stale}>
+    <StaleContext.Provider value={holdWhile(stale, rereading || busy !== null)}>
     <div className="space-y-4">
       <ToggleGroup
         value={filter}
