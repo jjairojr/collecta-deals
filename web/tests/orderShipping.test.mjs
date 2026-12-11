@@ -13,6 +13,7 @@ const {
   packingLabel,
   riderLabel,
   ridersOf,
+  ridersToMark,
   togetherTitle,
   trackingDoubt,
 } = await vite.ssrLoadModule("/src/orderShipping.ts");
@@ -46,6 +47,31 @@ test("dois pedidos juntos, um deles junto com o outro, vão na mesma caixa", () 
   assert.equal(riderLabel(riders[1]), "#11 (2 itens, aguardando pagamento)");
   assert.equal(togetherTitle([10]), "O #10 vai no mesmo pacote. Marcar os dois?");
   assert.equal(togetherTitle([10, 12]), "#10 e #12 vão no mesmo pacote. Marcar os 3?");
+});
+
+test("marcar entregue leva junto quem foi na caixa", () => {
+  const sent = { status: "shipped" };
+  const base = order(4, { ...sent, trackingCode: "AA123456789BR" });
+  const all = [
+    base,
+    join(5, 4, sent),
+    join(6, 5, { ...sent, trackingCode: "aa 123 456 789 br" }),
+    join(7, 4, { ...sent, trackingCode: "BB123456789BR" }),
+    join(8, 4),
+    join(9, 4, { status: "delivered" }),
+    join(10, 4, { status: "refunded" }),
+  ];
+  assert.deepEqual(numbers(ridersToMark(base, "delivered", all)), [5, 6]);
+  assert.deepEqual(ridersToMark(base, "shipped", all), []);
+  assert.deepEqual(ridersToMark({ ...base, status: "delivered" }, "shipped", all), []);
+  assert.equal(togetherTitle([5], true), "O #5 foi no mesmo pacote. Marcar os dois?");
+  assert.equal(togetherTitle([5, 6], true), "#5 e #6 foram no mesmo pacote. Marcar os 3?");
+});
+
+test("base ainda na loja: enviado pergunta por quem está pago; entregue, também por quem já saiu", () => {
+  const all = [order(4), join(5, 4), join(6, 4, { status: "shipped" }), join(7, 4, { status: "pending" })];
+  assert.deepEqual(numbers(ridersToMark(all[0], "shipped", all)), [5]);
+  assert.deepEqual(numbers(ridersToMark(all[0], "delivered", all)), [5, 6]);
 });
 
 test("o junto já marcado continua no base até o base sair", () => {

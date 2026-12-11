@@ -35,6 +35,7 @@ import {
   packingLabel,
   riderLabel,
   ridersOf,
+  ridersToMark,
   togetherTitle,
   trackingDoubt,
   type TrackingDoubt,
@@ -543,11 +544,11 @@ function OrderRow({
   const askRiders = async (sent: OrderPatch) => {
     setQuestion(null);
     const { status } = sent;
-    if ((status === "shipped" || status === "delivered") && !shipped) {
+    if (status === "shipped" || status === "delivered") {
       let ready: Order[] = [];
       await write(async () => {
         const now = await listOrders().catch(() => orders);
-        ready = ridersOf(order, now).filter((o) => o.status === "paid");
+        ready = ridersToMark(order, status, now);
       });
       if (ready.length > 0) {
         setQuestion({ about: "riders", sent, status, riders: ready });
@@ -998,7 +999,7 @@ function OrderRow({
             )}
             {question?.about === "riders" && (
               <ConfirmDialog
-                title={togetherTitle(question.riders.map((r) => r.number))}
+                title={togetherTitle(question.riders.map((r) => r.number), shipped)}
                 confirm={question.riders.length === 1 ? "Marcar os dois" : `Marcar os ${question.riders.length + 1}`}
                 other={{
                   label: `Só o #${order.number}`,

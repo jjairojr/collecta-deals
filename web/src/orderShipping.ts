@@ -43,13 +43,8 @@ function boxOf<T extends Shipped>(order: T, orders: T[]): T {
   return box;
 }
 
-// ridersOf são os pedidos que vão na caixa deste, contando os que juntaram com um dos
-// juntos. Enquanto este não sai, quem já foi marcado como enviado continua aqui: os itens
-// dele ainda precisam entrar na caixa.
-export function ridersOf<T extends Shipped>(base: T, orders: T[]): T[] {
-  if (!waiting.includes(base.status)) {
-    return [];
-  }
+// joinedTo são os pedidos que juntaram com este, contando os que juntaram com um dos juntos.
+function joinedTo<T extends Shipped>(base: T, orders: T[]): T[] {
   const inside = new Set([base.number]);
   for (let before = 0; before !== inside.size; ) {
     before = inside.size;
@@ -60,8 +55,27 @@ export function ridersOf<T extends Shipped>(base: T, orders: T[]): T[] {
     }
   }
   return orders
-    .filter((o) => o.number !== base.number && inside.has(o.number) && inTheBox.includes(o.status))
+    .filter((o) => o.number !== base.number && inside.has(o.number))
     .sort((a, b) => a.number - b.number);
+}
+
+// ridersOf são os pedidos que vão na caixa deste. Enquanto este não sai, quem já foi marcado
+// como enviado continua aqui: os itens dele ainda precisam entrar na caixa.
+export function ridersOf<T extends Shipped>(base: T, orders: T[]): T[] {
+  return waiting.includes(base.status) ? joinedTo(base, orders).filter((o) => inTheBox.includes(o.status)) : [];
+}
+
+// ridersToMark são os juntos que mudam de situação com este. Depois que a caixa saiu, só
+// quem foi dentro dela: o pago ficou na loja, e o que tem outro rastreio foi em outra caixa.
+export function ridersToMark<T extends Shipped>(base: T, status: "shipped" | "delivered", orders: T[]): T[] {
+  if (waiting.includes(base.status)) {
+    return ridersOf(base, orders).filter((o) => o.status === "paid" || (status === "delivered" && o.status === "shipped"));
+  }
+  if (base.status !== "shipped" || status !== "delivered") {
+    return [];
+  }
+  const sameBox = (o: T) => !o.trackingCode || compact(o.trackingCode) === compact(base.trackingCode ?? "");
+  return joinedTo(base, orders).filter((o) => o.status === "shipped" && sameBox(o));
 }
 
 const riderStates: Partial<Record<OrderStatus, string>> = {
@@ -160,10 +174,10 @@ function names(numbers: number[]): string {
   return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} e ${all[all.length - 1]}`;
 }
 
-export function togetherTitle(riders: number[]): string {
+export function togetherTitle(riders: number[], left = false): string {
   return riders.length === 1
-    ? `O ${names(riders)} vai no mesmo pacote. Marcar os dois?`
-    : `${names(riders)} vão no mesmo pacote. Marcar os ${riders.length + 1}?`;
+    ? `O ${names(riders)} ${left ? "foi" : "vai"} no mesmo pacote. Marcar os dois?`
+    : `${names(riders)} ${left ? "foram" : "vão"} no mesmo pacote. Marcar os ${riders.length + 1}?`;
 }
 
 // HalfwayError é a marcação em conjunto que parou no meio.
