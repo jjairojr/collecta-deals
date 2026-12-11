@@ -2,18 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
+import { useRouter } from "next/navigation";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder, { isItemPhoto } from "@/components/ui/ArtPlaceholder";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Stepper from "@/components/ui/Stepper";
 import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
+import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import { sealedItem, trackAddToCart, trackViewItem, trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
-import { lineCap } from "@/lib/cart-add";
+import { lineCap, lineKey } from "@/lib/cart-add";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
@@ -46,7 +48,9 @@ export default function SealedDetailView({
   /** O que a barra do celular diz no lugar do nome (barTitleOf). */
   barTitle?: string;
 }) {
-  const { add } = useCart();
+  const { add, lines } = useCart();
+  const router = useRouter();
+  const going = useRef(false);
   const [qty, setQty] = useState(1);
   const [kitSKU, setKitSKU] = useState<string | null>(null);
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -107,9 +111,12 @@ export default function SealedDetailView({
   // The event carries what went in the cart, not what was asked: nothing at the
   // stock cap, and only the part that fit when the stock cuts the rest.
   // `origin` says it came from the phone bar; the page button sends none, as always.
-  const addToCart = (origin?: string) => {
+  // Devolve se o produto está no carrinho depois do toque (entrou agora ou já estava no limite).
+  const addToCart = (origin?: string): boolean => {
+    const inCart = (line: { slug: string; sku: string }) => lines.some((l) => lineKey(l) === lineKey(line));
     if (kit) {
-      const added = add(kitToCartLine(item, kit, item.stockLeft), qty);
+      const line = kitToCartLine(item, kit, item.stockLeft);
+      const added = add(line, qty);
       if (added > 0) {
         trackAddToCart(
           {
@@ -120,11 +127,25 @@ export default function SealedDetailView({
           origin,
         );
       }
-      return;
+      return added > 0 || inCart(line);
     }
-    const added = add(sealedToCartLine(item, item.stockLeft), qty);
+    const line = sealedToCartLine(item, item.stockLeft);
+    const added = add(line, qty);
     if (added > 0) {
       trackAddToCart(sealedItem(item, added), origin);
+    }
+    return added > 0 || inCart(line);
+  };
+
+  // COMPRAR AGORA: soma ao carrinho como o ADICIONAR (sem apagar o resto) e abre o
+  // checkout, que conta o InitiateCheckout. Um toque só: o segundo não soma de novo.
+  const buyNow = () => {
+    if (going.current) {
+      return;
+    }
+    if (addToCart(BUY_NOW_LIST)) {
+      going.current = true;
+      router.push("/checkout");
     }
   };
 
@@ -353,6 +374,15 @@ export default function SealedDetailView({
                   <span className="max-lg:hidden">{preorder ? " PRE-VENDA" : " AO CARRINHO"}</span>
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={buyNow}
+                aria-label={preorder ? "Garantir agora e ir para o checkout" : "Comprar agora e ir para o checkout"}
+                className={`mt-3 w-full max-lg:shrink-0 ${BUY_NOW_BUTTON}`}
+                style={{ ["--sh" as string]: "6px" }}
+              >
+                {preorder ? "GARANTIR AGORA" : "COMPRAR AGORA"}
+              </button>
             </div>
           )}
 
