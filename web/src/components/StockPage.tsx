@@ -41,7 +41,9 @@ import {
 import { brl, brl0, shipsFromLabel, usd } from "../format";
 import CardArt from "./CardArt";
 import { unsavedLabel, useUnsaved } from "../unsaved";
+import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
+import CopyByHand from "./CopyByHand";
 import KitsEditor from "./KitsEditor";
 import LoadError from "./LoadError";
 import PacksEditor, { packStockNote } from "./PacksEditor";
@@ -1157,6 +1159,7 @@ function StockRow({
   const total = ask * Math.max(t.qty, 1);
   const askUSD = fx > 0 ? ask * fx : 0;
   const [preview, setPreview] = useState<{ x: number; y: number } | null>(null);
+  const { copied, refused, copy } = useCopy();
 
   const openPreview = (e: React.SyntheticEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -1202,9 +1205,10 @@ function StockRow({
               <div className="truncate font-medium text-slate-100" title={t.name}>
                 {displayName(t)}
               </div>
-              <CopyButton text={displayName(t)} />
+              <CopyButton copied={copied} text={displayName(t)} onCopy={copy} />
             </div>
             <div className="font-mono text-[10px] text-slate-500">{rowMeta(t)}</div>
+            {refused && <CopyByHand text={refused} className="my-1.5 w-60 px-3 py-2 text-xs" />}
             {row?.shipsFrom && (
               <div className="mt-0.5 inline-block rounded bg-brand/20 px-1.5 text-[10px] font-bold text-brand-label">
                 Pré-venda · envio {shipsFromLabel(row.shipsFrom)}
@@ -1357,23 +1361,11 @@ function StockRow({
   );
 }
 
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-
-  const onCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1400);
-    } catch {
-      setCopied(false);
-    }
-  };
-
+function CopyButton({ text, copied, onCopy }: { text: string; copied: boolean; onCopy: (text: string) => void }) {
   return (
     <button
       type="button"
-      onClick={onCopy}
+      onClick={() => onCopy(text)}
       title={copied ? "Copiado" : "Copiar nome"}
       aria-label={`Copiar nome ${text}`}
       className="shrink-0 rounded p-1 text-slate-500 hover:bg-raised hover:text-slate-200"
