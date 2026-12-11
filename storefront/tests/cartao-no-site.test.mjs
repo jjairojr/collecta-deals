@@ -159,6 +159,7 @@ test("com o cartão pago aqui, o checkout não promete a tela do Mercado Pago; n
   ]) {
     assert.ok(checkout.includes(`${quando} ? "${novo}" : "${antigo}"`), antigo);
   }
+  assert.ok(checkout.includes('juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}'));
 });
 
 test("formulário parado só vira 'nada foi cobrado' se nenhum cartão saiu", () => {

@@ -1281,7 +1281,7 @@ export default function CheckoutView({
                   lines={[
                     INTEREST_FREE
                       ? `em até ${installments}x de ${brl(Math.round(totalFor("card") / installments))} sem juros`
-                      : `em até ${installments}x · juros, se houver, na tela do Mercado Pago`,
+                      : `em até ${installments}x · juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}`,
                     `itens ${brl(cardCents)}${chosen ? ` + frete ${shippingCents === 0 ? "grátis" : brl(shippingCents)}` : ""}`,
                   ]}
                   price={brl(totalFor("card"))}
