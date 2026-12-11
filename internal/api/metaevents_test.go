@@ -97,9 +97,14 @@ func TestMetaEventsLastWeek(t *testing.T) {
 		t.Fatalf("eventos = %+v", resp.Events)
 	}
 	site := byID["pedido-"+f.ids["pago"]]
-	if site.ActionSource != "website" || site.EventName != "Purchase" || site.CustomData.Value != 650 || site.EventSourceURL != "https://www.collectatcg.com.br/pedido/"+f.ids["pago"] ||
+	if site.ActionSource != "website" || site.EventName != "Purchase" || site.CustomData.Value != 650 || site.EventSourceURL != "https://www.collectatcg.com.br/pedido" || !strings.HasPrefix(site.CustomData.OrderID, "site-") ||
 		site.UserData.UserAgent != "Mozilla/5.0 teste" || site.UserData.FBP != "fb.1.1700000000.123" || site.UserData.Email[0] != metaevents.Hash("maria@x.com") {
 		t.Fatalf("site = %+v", site)
+	}
+	// O id do pedido sai só no event_id, como antes;
+	// o endereço da compra vai sem ele.
+	if n := strings.Count(body, f.ids["pago"]); n != 1 || !strings.Contains(body, `"event_id":"pedido-`+f.ids["pago"]+`"`) {
+		t.Fatalf("id do pedido aparece %d vezes na resposta: %s", n, body)
 	}
 	liga := byID["liga-111"]
 	if liga.ActionSource != "other" || liga.CustomData.Value != 150 || liga.CustomData.NumItems != 2 || liga.UserData.Phone[0] != metaevents.Hash("5562977776666") {

@@ -152,3 +152,22 @@ func TestUploadCustomers(t *testing.T) {
 		t.Fatalf("envio da lista = %+v", calls)
 	}
 }
+
+// A compra já mandada com o endereço antigo (/pedido/<id>) não sai de novo
+// quando o painel passa a mandar o endereço sem o id: quem decide é o event_id.
+func TestSendConversionsIgnoresURLChange(t *testing.T) {
+	_, meta, ex := newAdFixture(t)
+	ex.g.cfg.PixelID = "959341777245828"
+	a := panelStub(t, someEvents(), nil)
+	if _, err := sendConversions(context.Background(), a, ex.g, ""); err != nil {
+		t.Fatal(err)
+	}
+	newURL := someEvents()
+	newURL[1].EventSourceURL = "https://www.collectatcg.com.br/pedido"
+	b := panelStub(t, newURL, nil)
+	b.cfg.DataDir = a.cfg.DataDir
+	res, err := sendConversions(context.Background(), b, ex.g, "")
+	if err != nil || res.Sent != 0 || res.Already != 2 || len(meta.find("959341777245828/events")) != 2 {
+		t.Fatalf("a mesma compra com o endereço novo saiu de novo: %+v %v", res, err)
+	}
+}

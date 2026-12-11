@@ -44,7 +44,7 @@ type metaSale struct {
 	items  int
 	person metaevents.Person
 	order  string
-	url    string
+	url    string // página da compra, sem o id do pedido
 	ads    *orders.AdsContext
 }
 
@@ -82,7 +82,7 @@ func (s *Server) metaSales(since, now time.Time) ([]metaSale, metaSkipped, error
 			out = append(out, metaSale{
 				id: "pedido-" + o.ID, source: metaevents.SourceWebsite, at: o.PaidAt, value: o.Totals.TotalBRL, items: items,
 				person: metaevents.Person{Name: o.Buyer.Name, Email: o.Buyer.Email, Phone: o.Buyer.Phone, City: o.Address.City, State: o.Address.State, Zip: o.Address.CEP},
-				order:  "site-" + strconv.Itoa(o.Number), url: metaSiteURL + "/pedido/" + o.ID, ads: o.Ads,
+				order:  "site-" + strconv.Itoa(o.Number), url: metaSiteURL + "/pedido", ads: o.Ads,
 			})
 		}
 	}
