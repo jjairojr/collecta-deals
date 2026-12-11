@@ -207,8 +207,10 @@ type MP struct {
 	// referência deste pedido, feita depois que ele venceu sem pagamento.
 	CheckedAt time.Time `json:"checkedAt,omitzero"`
 	// SiteCardTries conta os envios do formulário de cartão no próprio site.
-	SiteCardTries int        `json:"siteCardTries,omitempty"`
-	Pix           *PixCharge `json:"pix,omitempty"`
+	SiteCardTries int `json:"siteCardTries,omitempty"`
+	// SiteCardKeys são as chaves de cobrança já usadas nesses envios.
+	SiteCardKeys []string   `json:"siteCardKeys,omitempty"`
+	Pix          *PixCharge `json:"pix,omitempty"`
 }
 
 type PixCharge struct {

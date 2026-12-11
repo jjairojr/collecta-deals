@@ -121,3 +121,11 @@ test("a compra é medida num lugar só, no pedido pago", () => {
   assert.equal(pedido.match(/trackPurchase\(/g).length, 1);
   assert.doesNotMatch(source("components/checkout/PixPanel.tsx"), /track/);
 });
+
+test("com o cartão em confirmação, a página não mostra nenhum jeito de pagar, nem o Pix", () => {
+  const pedido = source("components/checkout/OrderStatusView.tsx");
+  const cartao = pedido.indexOf("if (confirming) {");
+  assert.ok(cartao > 0);
+  assert.ok(cartao < pedido.indexOf('if (pix.kind === "pay")'));
+  assert.ok(cartao < pedido.indexOf('if (pix.kind === "over")'));
+});
