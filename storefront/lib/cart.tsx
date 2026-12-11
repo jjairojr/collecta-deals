@@ -9,12 +9,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { addLine, addedUnits, capLines, isSoldOut, lineCap, lineKey, savedCart } from "@/lib/cart-add";
+import { addLine, addedUnits, capLines, isSoldOut, lineCap, lineKey } from "@/lib/cart-add";
 import { forgetCartOrder, takeCartOrder, withoutBought } from "@/lib/cart-order";
+import { cartStorage } from "@/lib/cart-storage";
 import { resetBeginCheckout } from "@/lib/checkout-once";
 import type { CartLine } from "@/lib/types";
-
-const STORAGE_KEY = "collecta.cart.v2";
 
 interface CartContext {
   /** O que dá para comprar. Total, frete, pedido e medição saem só daqui. */
@@ -53,21 +52,34 @@ const Ctx = createContext<CartContext | null>(null);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [all, setLines] = useState<CartLine[]>([]);
   const [lastAdded, setLastAdded] = useState<LastAdded | null>(null);
+  const [storage] = useState(cartStorage);
   const hydrated = useRef(false);
-  // The cart as of the last tap: two taps before a render must not both see the
-  // old one. Only answers how much an add grew; the cart itself is `all`.
-  const live = useRef<CartLine[]>([]);
 
+  // O carrinho guardado entra ao abrir e sempre que outra página mexeu nele: o pedido
+  // pago numa outra aba, ou a página que o Safari devolve da memória no voltar. Na
+  // captura, para vir antes de quem confere o estoque (lib/cart-stock.ts).
   useEffect(() => {
-    try {
-      const saved = savedCart(localStorage.getItem(STORAGE_KEY));
-      if (saved.length > 0) {
+    const sync = () => {
+      const saved = storage.changed();
+      if (saved && (hydrated.current || saved.length > 0)) {
         setLines(saved);
       }
-    } catch {
-      // sem armazenamento: carrinho vazio
-    }
-  }, []);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        sync();
+      }
+    };
+    sync();
+    window.addEventListener("pageshow", sync, true);
+    window.addEventListener("storage", sync);
+    document.addEventListener("visibilitychange", onVisible, true);
+    return () => {
+      window.removeEventListener("pageshow", sync, true);
+      window.removeEventListener("storage", sync);
+      document.removeEventListener("visibilitychange", onVisible, true);
+    };
+  }, [storage]);
 
   useEffect(() => {
     if (!hydrated.current) {
@@ -77,21 +89,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (all.length === 0) {
       resetBeginCheckout();
     }
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
-    } catch {
-      // ignore quota / private-mode failures
-    }
   }, [all]);
 
-  useEffect(() => {
-    live.current = all;
-  }, [all]);
+  // Toda mudança parte do carrinho guardado e é gravada na hora, antes do desenho: dois
+  // toques seguidos não partem do mesmo carrinho. Devolve o carrinho de antes dela.
+  const change = useCallback(
+    (next: (cart: CartLine[]) => CartLine[]) => {
+      const { before, after } = storage.change(next);
+      setLines(after);
+      return before;
+    },
+    [storage],
+  );
 
   const add = useCallback((line: Omit<CartLine, "qty">, qty = 1) => {
-    const added = addedUnits(live.current, line, qty);
-    live.current = addLine(live.current, line, qty);
-    setLines((prev) => addLine(prev, line, qty));
+    const added = addedUnits(change((cart) => addLine(cart, line, qty)), line, qty);
     setLastAdded((prev) => ({
       key: lineKey(line),
       entered: added > 0,
@@ -102,7 +114,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       nonce: (prev?.nonce ?? 0) + 1,
     }));
     return added;
-  }, []);
+  }, [change]);
 
   const setQty = useCallback((line: CartLine, qty: number) => {
     const key = lineKey(line);
@@ -110,34 +122,34 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (capped <= 0) {
       forgetCartOrder(line.sku);
     }
-    setLines((prev) =>
+    change((prev) =>
       capped <= 0
         ? prev.filter((l) => lineKey(l) !== key)
         : prev.map((l) => (lineKey(l) === key ? { ...l, qty: capped } : l)),
     );
-  }, []);
+  }, [change]);
 
   const remove = useCallback((line: CartLine) => {
     const key = lineKey(line);
     forgetCartOrder(line.sku);
-    setLines((prev) => prev.filter((l) => lineKey(l) !== key));
-  }, []);
+    change((prev) => prev.filter((l) => lineKey(l) !== key));
+  }, [change]);
 
   const clear = useCallback(() => {
     forgetCartOrder();
-    setLines([]);
-  }, []);
+    change(() => []);
+  }, [change]);
 
   const settle = useCallback((orderID: string) => {
     const bought = takeCartOrder(orderID);
     if (bought.length > 0) {
-      setLines((prev) => withoutBought(prev, bought));
+      change((prev) => withoutBought(prev, bought));
       resetBeginCheckout();
     }
-  }, []);
+  }, [change]);
 
   const reprice = useCallback((prices: Record<string, { price: number; cardPrice: number }>) => {
-    setLines((prev) =>
+    change((prev) =>
       prev.map((l) => {
         const next = prices[l.sku];
         if (!next) {
@@ -146,11 +158,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return { ...l, price: next.price, cardPrice: next.cardPrice !== next.price ? next.cardPrice : undefined };
       }),
     );
-  }, []);
+  }, [change]);
 
   const cap = useCallback((stock: Record<string, number>) => {
-    setLines((prev) => capLines(prev, stock));
-  }, []);
+    change((prev) => capLines(prev, stock));
+  }, [change]);
 
   const { lines, soldOut } = useMemo(
     () => ({ lines: all.filter((l) => !isSoldOut(l)), soldOut: all.filter(isSoldOut) }),
