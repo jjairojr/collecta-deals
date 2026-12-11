@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import "./globals.css";
 import { AccountProvider } from "@/lib/account";
 import { CartProvider } from "@/lib/cart";
 import { gradedGames, loadCatalog } from "@/lib/catalog";
 import { barBootScript, barConflicts } from "@/lib/deadline-bar";
+import { fontVariables } from "@/lib/fonts";
 import { loadVitrine, popupProduct } from "@/lib/vitrine";
 import { organizationJsonLd, storeJsonLd, webSiteJsonLd } from "@/lib/seo";
 import { siteURL } from "@/lib/site";
@@ -23,32 +23,6 @@ import { pickCardAccessory } from "@/lib/offers";
 import GAFlush from "@/components/chrome/GAFlush";
 import MetaPixel from "@/components/chrome/MetaPixel";
 import JsonLd from "@/components/seo/JsonLd";
-
-// The font files live in the repository (app/fonts, Google Fonts latin subset, OFL).
-// Downloading them in the build fails now and then: Google sometimes answers with an
-// address without the file extension, which next/font/google cannot read.
-// Baloo 2 and DM Sans are variable files: one file serves the listed weights.
-const baloo = localFont({
-  src: [
-    { path: "./fonts/baloo-2-latin.woff2", weight: "600" },
-    { path: "./fonts/baloo-2-latin.woff2", weight: "700" },
-    { path: "./fonts/baloo-2-latin.woff2", weight: "800" },
-  ],
-  variable: "--font-baloo",
-});
-const dmSans = localFont({
-  src: [
-    { path: "./fonts/dm-sans-latin.woff2", weight: "400" },
-    { path: "./fonts/dm-sans-latin.woff2", weight: "500" },
-    { path: "./fonts/dm-sans-latin.woff2", weight: "700" },
-  ],
-  variable: "--font-dm-sans",
-});
-const pressStart = localFont({
-  src: "./fonts/press-start-2p-latin.woff2",
-  weight: "400",
-  variable: "--font-press-start",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteURL),
@@ -99,7 +73,7 @@ export default async function RootLayout({
     <html
       lang="pt-BR"
       suppressHydrationWarning
-      className={`${baloo.variable} ${dmSans.variable} ${pressStart.variable}`}
+      className={fontVariables}
     >
       <body>
         <script
