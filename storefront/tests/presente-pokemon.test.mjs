@@ -1,6 +1,7 @@
 import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const { guideBySlug, guidesFor, shelfProducts } = await import("../lib/guides.ts");
 
@@ -48,4 +49,12 @@ test("o texto não traz preço de produto nem promessa de prazo, de carta ou de 
 
 test("o guia aparece em /selado/pokemon", () => {
   assert.ok(guidesFor("pokemon").includes(guia));
+});
+
+test("atalho do alto de /selado: primeiro do grupo, e some se o guia não existir", () => {
+  const pagina = readFileSync(new URL("../app/selado/page.tsx", import.meta.url), "utf8");
+  assert.match(
+    pagina,
+    /= \[\s*\.\.\.\(gift \? \[\{ label: "PRESENTE POKEMON", href: guidePath\(gift\), wide: true \}\] : \[\]\),\s*\.\.\.sealedShortcuts\(sealed\)/,
+  );
 });

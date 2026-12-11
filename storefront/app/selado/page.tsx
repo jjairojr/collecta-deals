@@ -12,7 +12,7 @@ import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { gamePixel, GAME_NAMES, inGameOrder, isGameId } from "@/lib/games";
-import { GUIDES } from "@/lib/guides";
+import { GUIDES, guideBySlug, guidePath } from "@/lib/guides";
 import { stockCount } from "@/lib/preorder";
 import { liveCollections, liveShelves, sealedShortcuts } from "@/lib/sealed-guide";
 import { SEALED_GENERAL } from "@/lib/sealed-faq";
@@ -43,7 +43,9 @@ export default async function SeladoPage({
   const catalog = await loadCatalog();
   const sealed = inGameOrder(catalog.sealed);
   const games = [...new Set(sealed.map((s) => s.game))].filter(isGameId);
-  const shortcuts = [
+  const gift = guideBySlug("presente-pokemon");
+  const shortcuts: { label: string; href: string; wide?: boolean }[] = [
+    ...(gift ? [{ label: "PRESENTE POKEMON", href: guidePath(gift), wide: true }] : []),
     ...sealedShortcuts(sealed),
     ...games.map((g) => ({ label: gamePixel(g, GAME_NAMES[g]), href: `/selado/${g}` })),
   ];
@@ -77,7 +79,7 @@ export default async function SeladoPage({
               <Link
                 key={s.href}
                 href={s.href}
-                className="arcade-press sticker inline-flex min-h-11 items-center justify-center rounded-[10px] bg-royal px-1 text-center font-pixel text-[9px] text-white [--sh:4px] sm:px-4 sm:text-[10px]"
+                className={`arcade-press sticker inline-flex min-h-11 items-center justify-center rounded-[10px] bg-royal px-1 text-center font-pixel text-[9px] text-white [--sh:4px] sm:px-4 sm:text-[10px] ${s.wide ? "col-span-3" : ""}`}
               >
                 {s.label}
               </Link>
