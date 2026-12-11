@@ -21,12 +21,14 @@ import {
   type OrderPatch,
   type OrderStatus,
 } from "../api";
-import { isUnauthorized } from "../errors";
+import { isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { extraPayments, extraPaymentsOf, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import {
+  HalfwayError,
+  goesIn,
   halfway,
   leftBehind,
   packingLabel,
@@ -36,6 +38,7 @@ import {
   trackingDoubt,
   type TrackingDoubt,
 } from "../orderShipping";
+import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import { useOrderFollowUps } from "./ConversasPage";
@@ -445,7 +448,10 @@ class KeepInPlace extends Component<KeepInPlaceProps> {
 
 type Question =
   | { about: "tracking"; sent: OrderPatch; doubt: TrackingDoubt }
-  | { about: "riders"; sent: OrderPatch; riders: Order[] };
+  | { about: "riders"; sent: OrderPatch; status: "shipped" | "delivered"; riders: Order[] };
+
+// Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
+const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
 
 function OrderRow({
   rowRef,
@@ -474,6 +480,7 @@ function OrderRow({
   const tracking = typedTracking ?? order.trackingCode ?? "";
   const notes = typedNotes ?? order.notes ?? "";
   const { busy, failed, write } = useWrite();
+  const [halted, setHalted] = useState<string | null>(null);
   const { copied, refused, copy } = useCopy();
   const [viewing, setViewing] = useState<string | null>(null);
   const [target, setTarget] = useState<OrderStatus>(order.status);
@@ -484,6 +491,7 @@ function OrderRow({
 
   const run = (call: () => Promise<Order>, sent: OrderPatch = {}) =>
     write(async () => {
+      setHalted(null);
       try {
         const updated = await call();
         const left = (typed: string | null, field: "trackingCode" | "notes") =>
@@ -496,10 +504,13 @@ function OrderRow({
           setNotes(null);
         }
       } catch (err: unknown) {
-        if (!isUnauthorized(err)) {
+        if (isUnauthorized(err)) {
+          onUnauthorized();
+        } else if (err instanceof HalfwayError) {
+          setHalted(err.message);
+        } else {
           throw err;
         }
-        onUnauthorized();
       }
     });
 
@@ -507,6 +518,7 @@ function OrderRow({
 
   const riders = ridersOf(order, orders);
   const stranded = leftBehind(order, orders);
+  const box = goesIn(order, orders);
   const [question, setQuestion] = useState<Question | null>(null);
   const dropQuestion = useCallback(() => setQuestion(null), []);
 
@@ -524,30 +536,31 @@ function OrderRow({
   // a leitura falhar, vale o que está na tela.
   const askRiders = async (sent: OrderPatch) => {
     setQuestion(null);
-    let ready: Order[] = [];
-    if ((sent.status === "shipped" || sent.status === "delivered") && !shipped) {
+    const { status } = sent;
+    if ((status === "shipped" || status === "delivered") && !shipped) {
+      let ready: Order[] = [];
       await write(async () => {
         const now = await listOrders().catch(() => orders);
         ready = ridersOf(order, now).filter((o) => o.status === "paid");
       });
+      if (ready.length > 0) {
+        setQuestion({ about: "riders", sent, status, riders: ready });
+        return;
+      }
     }
-    if (ready.length > 0) {
-      setQuestion({ about: "riders", sent, riders: ready });
-    } else {
-      patch(sent);
-    }
+    patch(sent);
   };
 
   // Quem vai junto é gravado antes: se algum falhar, este pedido ainda está na tela para
   // dizer qual foi, e tentar de novo só repete o que faltou.
-  const patchTogether = (sent: OrderPatch, together: Order[]) =>
+  const patchTogether = (sent: OrderPatch, status: "shipped" | "delivered", together: Order[]) =>
     run(async () => {
       const left = [...together, order];
       const done: number[] = [];
       for (;;) {
         const next = left[0];
         try {
-          const updated = await updateOrder(next.id, next.id === order.id ? sent : { status: sent.status });
+          const updated = await updateOrder(next.id, next.id === order.id ? sent : { status });
           if (next.id === order.id) {
             return updated;
           }
@@ -556,7 +569,7 @@ function OrderRow({
           if (isUnauthorized(err)) {
             throw err;
           }
-          throw new Error(halfway(done, left.map((o) => o.number), err instanceof Error ? err.message : ""));
+          throw halfway(status, done, left.map((o) => o.number), reasonOf(err));
         }
         done.push(next.number);
         left.shift();
@@ -604,10 +617,21 @@ function OrderRow({
   const extra = extraPaymentsOf(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
+  const boxNotes = (riders.length > 0 || box || stranded) && (
+    <>
+      {riders.map((r) => (
+        <BoxNote key={r.id} className={r.status === "pending" ? "text-slate-400" : "text-amber-300"}>
+          Vai junto: {riderLabel(r)}
+        </BoxNote>
+      ))}
+      {box && <BoxNote className="text-amber-300">{box}</BoxNote>}
+      {stranded && <BoxNote className="text-rose-300">{stranded}</BoxNote>}
+    </>
+  );
 
   return (
     <>
-      <TableRow ref={rowRef} className="cursor-pointer" onClick={onToggle}>
+      <TableRow ref={rowRef} className={cn("cursor-pointer", boxNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
         <TableCell className="whitespace-nowrap font-semibold tabular-nums text-slate-100">
           #{order.number}
           {fresh && (
@@ -645,12 +669,7 @@ function OrderRow({
             </div>
           ))}
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
-          {riders.map((r) => (
-            <div key={r.id} className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">
-              Vai junto: {riderLabel(r)}
-            </div>
-          ))}
-          {stranded && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">{stranded}</div>}
+          {boxNotes && <div className="hidden sm:block">{boxNotes}</div>}
         </TableCell>
         <TableCell className="text-right font-semibold tabular-nums text-slate-200">
           {brl2(order.totals.totalBRL)}
@@ -667,17 +686,48 @@ function OrderRow({
           )}
         </TableCell>
       </TableRow>
+      {boxNotes && (
+        <TableRow className="cursor-pointer sm:hidden" onClick={onToggle}>
+          <TableCell colSpan={8} className="pb-3 pt-0">
+            <div className="-mt-1 max-w-[calc(100vw-81px)]">{boxNotes}</div>
+          </TableCell>
+        </TableRow>
+      )}
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
             {stranded && (
-              <div className="mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg">
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                  PHONE_WIDTH,
+                )}
+              >
                 {stranded}
               </div>
             )}
+            {box && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                  PHONE_WIDTH,
+                )}
+              >
+                {box}
+              </div>
+            )}
             {riders.map((r) => (
-              <div key={r.id} className="mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2">
-                <div className="text-sm font-semibold text-amber-300">Vai junto: {riderLabel(r)}</div>
+              <div
+                key={r.id}
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 px-3 py-2",
+                  r.status === "pending" ? "border-dashed border-slate-500" : "border-amber-400 bg-amber-500/10",
+                  PHONE_WIDTH,
+                )}
+              >
+                <div className={cn("text-sm font-semibold", r.status === "pending" ? "text-slate-400" : "text-amber-300")}>
+                  Vai junto: {riderLabel(r)}
+                </div>
                 <ul className="mt-1 space-y-0.5 text-sm text-slate-200">
                   {r.lines.map((l) => (
                     <li key={l.sku}>
@@ -902,6 +952,17 @@ function OrderRow({
               </div>
             )}
             <WriteError className="mt-2">{failed}</WriteError>
+            {halted && (
+              <div
+                role="alert"
+                className={cn(
+                  "mt-3 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                  PHONE_WIDTH,
+                )}
+              >
+                {halted}
+              </div>
+            )}
             {question?.about === "tracking" && (
               <ConfirmDialog
                 title={question.doubt.title}
@@ -919,7 +980,7 @@ function OrderRow({
                 title={togetherTitle(question.riders.map((r) => r.number))}
                 confirm={question.riders.length === 1 ? "Marcar os dois" : `Marcar os ${question.riders.length + 1}`}
                 other={{
-                  label: "Só este",
+                  label: `Só o #${order.number}`,
                   onClick: () => {
                     setQuestion(null);
                     patch(question.sent);
@@ -928,7 +989,7 @@ function OrderRow({
                 onCancel={dropQuestion}
                 onConfirm={() => {
                   setQuestion(null);
-                  patchTogether(question.sent, question.riders);
+                  patchTogether(question.sent, question.status, question.riders);
                 }}
               >
                 {question.riders.map((r) => (
@@ -958,6 +1019,11 @@ function OrderRow({
       )}
     </>
   );
+}
+
+// BoxNote é o aviso de envio em conjunto na linha do pedido.
+function BoxNote({ className, children }: { className: string; children: ReactNode }) {
+  return <div className={cn("mt-1 text-[11px] font-semibold leading-tight sm:whitespace-nowrap", className)}>{children}</div>;
 }
 
 function LineArt({ src, alt, onOpen }: { src?: string; alt: string; onOpen: () => void }) {

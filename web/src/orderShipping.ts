@@ -10,6 +10,8 @@ const waiting: OrderStatus[] = ["pending", "paid", "oversold"];
 
 const sentStatuses: OrderStatus[] = ["shipped", "delivered"];
 
+const inTheBox = [...waiting, ...sentStatuses];
+
 export function unitsOf(order: Pick<Order, "lines">): number {
   return order.lines.reduce((sum, l) => sum + l.qty, 0);
 }
@@ -37,8 +39,9 @@ function boxOf<T extends Shipped>(order: T, orders: T[]): T {
   return box;
 }
 
-// ridersOf são os pedidos que vão na caixa deste e ainda não saíram, contando os que
-// juntaram com um dos juntos.
+// ridersOf são os pedidos que vão na caixa deste, contando os que juntaram com um dos
+// juntos. Enquanto este não sai, quem já foi marcado como enviado continua aqui: os itens
+// dele ainda precisam entrar na caixa.
 export function ridersOf<T extends Shipped>(base: T, orders: T[]): T[] {
   if (!waiting.includes(base.status)) {
     return [];
@@ -53,14 +56,20 @@ export function ridersOf<T extends Shipped>(base: T, orders: T[]): T[] {
     }
   }
   return orders
-    .filter((o) => o.number !== base.number && inside.has(o.number) && waiting.includes(o.status))
+    .filter((o) => o.number !== base.number && inside.has(o.number) && inTheBox.includes(o.status))
     .sort((a, b) => a.number - b.number);
 }
 
+const riderStates: Partial<Record<OrderStatus, string>> = {
+  pending: ", aguardando pagamento",
+  oversold: ", pago sem estoque",
+  shipped: ", já marcado como enviado",
+  delivered: ", já marcado como entregue",
+};
+
 export function riderLabel(rider: Shipped): string {
   const units = unitsOf(rider);
-  const state = rider.status === "pending" ? ", aguardando pagamento" : rider.status === "oversold" ? ", pago sem estoque" : "";
-  return `#${rider.number} (${units} ${units === 1 ? "item" : "itens"}${state})`;
+  return `#${rider.number} (${units} ${units === 1 ? "item" : "itens"}${riderStates[rider.status] ?? ""})`;
 }
 
 const goneLabels: Partial<Record<OrderStatus, string>> = {
@@ -78,6 +87,15 @@ export function leftBehind<T extends Shipped>(order: T, orders: T[]): string | n
   const box = boxOf(order, orders);
   const gone = box.id !== order.id && goneLabels[box.status];
   return gone ? `O #${box.number} ${gone}: combine outro envio` : null;
+}
+
+// goesIn diz, no pedido junto, em que caixa ele vai. Some quando entra o aviso de leftBehind.
+export function goesIn<T extends Shipped>(order: T, orders: T[]): string | null {
+  if (!order.shipping.joinOrder || !waiting.includes(order.status)) {
+    return null;
+  }
+  const box = boxOf(order, orders);
+  return box.id !== order.id && waiting.includes(box.status) ? `Vai na caixa do #${box.number}` : null;
 }
 
 export interface TrackingDoubt {
@@ -122,7 +140,14 @@ export function togetherTitle(riders: number[]): string {
     : `${names(riders)} vão no mesmo pacote. Marcar os ${riders.length + 1}?`;
 }
 
+// HalfwayError é a marcação em conjunto que parou no meio.
+export class HalfwayError extends Error {}
+
 // halfway conta o que ficou gravado quando a marcação em conjunto para no meio.
-export function halfway(done: number[], missing: number[], reason: string): string {
-  return `${done.length > 0 ? `Marcado: ${names(done)}. ` : ""}Não marcado: ${names(missing)}. ${reason}`;
+export function halfway(status: "shipped" | "delivered", done: number[], missing: number[], reason: string): HalfwayError {
+  const saved = done.length > 0 ? `Marcado como ${status === "shipped" ? "enviado" : "entregue"}: ${names(done)}.` : "";
+  const why = reason && !/[.!?]$/.test(reason) ? `${reason}.` : reason;
+  return new HalfwayError(
+    [saved, `Falta: ${names(missing)}.`, why, "Tente de novo: só grava o que falta."].filter(Boolean).join(" "),
+  );
 }
