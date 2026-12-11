@@ -9,10 +9,12 @@ export default function SoldOutBox({
   name,
   price,
   path,
+  notice,
 }: {
   name: string;
   price: number;
   path: string;
+  notice?: React.ReactNode;
 }) {
   const href = whatsappURL(
     `Olá! Quero ser avisado quando ${name} voltar ao estoque: ${absoluteURL(path)}`,
@@ -35,6 +37,7 @@ export default function SoldOutBox({
         Acabou o nosso estoque. Chama no WhatsApp que a gente avisa assim que chegar de novo, ou procura outra
         versão logo abaixo.
       </p>
+      {notice}
       <a
         href={href}
         target="_blank"
