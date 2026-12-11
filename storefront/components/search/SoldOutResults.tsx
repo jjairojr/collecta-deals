@@ -8,7 +8,7 @@ const SHOWN = 4;
 const PATH: Record<Product["kind"], string> = { single: "/carta", sealed: "/selado", accessory: "/acessorio" };
 
 // Produto que o site tem e está sem estoque. Sem preço: o cartão leva à página dele,
-// que já tem o "Avise-me no WhatsApp".
+// que já tem o "Perguntar no WhatsApp".
 export default function SoldOutResults({ items }: { items: Product[] }) {
   return (
     <>
@@ -47,7 +47,7 @@ function SoldOutCard({ item }: { item: Product }) {
         <h2 className="font-display line-clamp-3 text-[17px] font-bold leading-tight text-white">{item.name}</h2>
         <p className="line-clamp-2 text-xs text-muted">{details}</p>
         <span className="sticker mt-auto flex min-h-11 w-full items-center justify-center rounded-[8px] bg-brand-soft px-2 text-center font-pixel text-[9px] text-outline [--sh:3px]">
-          AVISE-ME
+          PERGUNTAR
         </span>
       </div>
     </Link>
