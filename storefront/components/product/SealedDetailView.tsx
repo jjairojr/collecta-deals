@@ -377,11 +377,11 @@ export default function SealedDetailView({
               <button
                 type="button"
                 onClick={buyNow}
-                aria-label={preorder ? "Garantir agora e ir para o checkout" : "Comprar agora e ir para o checkout"}
+                aria-label="Comprar agora e ir para o checkout"
                 className={`mt-3 w-full max-lg:shrink-0 ${BUY_NOW_BUTTON}`}
                 style={{ ["--sh" as string]: "6px" }}
               >
-                {preorder ? "GARANTIR AGORA" : "COMPRAR AGORA"}
+                COMPRAR AGORA
               </button>
             </div>
           )}

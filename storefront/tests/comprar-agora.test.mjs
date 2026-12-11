@@ -12,8 +12,10 @@ const checkout = ler("components/checkout/CheckoutView.tsx");
 test("COMPRAR AGORA fica logo abaixo do ADICIONAR, no bloco que o esgotado troca pelo PERGUNTAR", () => {
   const s = (t) => selado.indexOf(t);
   assert.ok(s("<SoldOutBox") < s('{preorder ? "GARANTIR" : "ADICIONAR"}'));
-  assert.ok(s('{preorder ? "GARANTIR" : "ADICIONAR"}') < s('{preorder ? "GARANTIR AGORA" : "COMPRAR AGORA"}'));
-  assert.ok(s('{preorder ? "GARANTIR AGORA" : "COMPRAR AGORA"}') < s("{/* Specs */}"));
+  assert.ok(s('{preorder ? "GARANTIR" : "ADICIONAR"}') < s("COMPRAR AGORA\n"));
+  assert.ok(s("COMPRAR AGORA\n") < s("{/* Specs */}"));
+  // Na pré-venda, o de cima diz GARANTIR e o de baixo também diz COMPRAR AGORA (CEO, 11/12).
+  assert.doesNotMatch(selado, /GARANTIR AGORA/);
   const c = (t) => carta.indexOf(t);
   assert.ok(c("{item.soldOut ? (") < c("ADICIONAR AO CARRINHO"));
   assert.ok(c("ADICIONAR AO CARRINHO") < c("COMPRAR AGORA\n"));
