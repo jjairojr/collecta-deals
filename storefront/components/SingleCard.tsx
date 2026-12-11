@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { singleItem, trackAddToCart, trackSelectItem } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import { lineKey } from "@/lib/cart-add";
 import { brl } from "@/lib/format";
 import { isJapanese, JAPANESE, variantWithoutLanguage } from "@/lib/card-language";
 import { gameArtHue } from "@/lib/games";
@@ -24,13 +26,21 @@ export default function SingleCard({
   /** Na página de uma coleção o nome dela já está no título: a linha fica só com o número e a versão. */
   hideSet?: boolean;
 }) {
-  const { add } = useCart();
+  const { add, lines } = useCart();
+  const router = useRouter();
+  // Quem monta coleção pega várias cartas: a lista mostra o que já está no carrinho, e
+  // o toque leva ao carrinho em vez de pôr outra unidade sem querer.
+  const inCart = lines.find((l) => lineKey(l) === lineKey(item))?.qty ?? 0;
   const plan = installmentPlan(unitPriceFor(item, "card"));
   const rest = [hideSet ? "" : item.set, variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
 
   const onAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (inCart > 0) {
+      router.push("/carrinho");
+      return;
+    }
     // At the stock cap the tap changes nothing, so it is not an add to cart.
     if (add(singleToCartLine(item)) > 0) {
       trackAddToCart(singleItem(item));
@@ -102,10 +112,24 @@ export default function SingleCard({
           <button
             type="button"
             onClick={onAdd}
-            aria-label={`Adicionar ${item.name} ao carrinho`}
-            className="arcade-press sticker flex min-h-[44px] w-full items-center justify-center gap-1 rounded-[8px] bg-royal px-1 py-1.5 font-pixel text-[9px] text-white [--sh:3px]"
+            aria-label={
+              inCart > 0
+                ? `${item.name}: ${inCart} no carrinho. Ver o carrinho`
+                : `Adicionar ${item.name} ao carrinho`
+            }
+            className={`arcade-press sticker flex min-h-[44px] w-full flex-wrap items-center justify-center gap-x-1 gap-y-0.5 rounded-[8px] px-1 py-1.5 font-pixel text-[9px] leading-tight [--sh:3px] ${
+              inCart > 0 ? "bg-brand-soft text-outline" : "bg-royal text-white"
+            }`}
           >
-            + ADICIONAR
+            {/* Em cartão estreito, a quantidade desce para a segunda linha do botão. */}
+            {inCart > 0 ? (
+              <>
+                <span>NO CARRINHO</span>
+                <span>({inCart})</span>
+              </>
+            ) : (
+              "+ ADICIONAR"
+            )}
           </button>
         </div>
       </div>

@@ -31,9 +31,10 @@ export default function Stepper({
   const pad = size === "sm" ? "px-2.5 py-1.5" : "px-3 py-2";
   const val = size === "sm" ? "min-w-6 text-[12px]" : "min-w-7 text-[14px]";
   const wide = touch ? "max-lg:w-10 max-lg:px-0" : "";
+  // No carrinho (com a lixeira) os botões têm 44 px de altura, como o Tirar ao lado.
   return (
     <div
-      className="sticker flex shrink-0 items-stretch overflow-hidden rounded-[10px] bg-white"
+      className={`sticker flex shrink-0 items-stretch overflow-hidden rounded-[10px] bg-white ${onRemove ? "min-h-11" : ""}`}
       style={{ ["--sh" as string]: "0px" }}
     >
       <button

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -9,6 +9,8 @@ import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutLines from "@/components/cart/SoldOutLines";
 import {
+  cartLineItem,
+  trackAddToCart,
   trackBeginCheckout,
   trackGenerateLead,
   trackRemoveFromCart,
@@ -28,6 +30,17 @@ import type { BoosterKitOffer } from "@/lib/offers";
 import CartKitOffer from "@/components/cart/CartKitOffer";
 import TrustBlock from "@/components/cart/TrustBlock";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
+
+// Quanto tempo o "Item tirado · DESFAZER" fica no lugar da linha.
+const UNDO_MS = 6000;
+
+/** A linha tirada fica no mesmo lugar, com a mesma altura, enquanto dá para desfazer. */
+interface Taken {
+  key: string;
+  line: CartLine;
+  height: number;
+  undo: () => void;
+}
 
 const HANDOFF_EXPIRED = "O link do app expirou. Volte ao app e toque em Pagar no site de novo.";
 
@@ -59,6 +72,18 @@ export default function CartView({
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
   useStockCheck({ onCut: setNotice });
+  const [taken, setTaken] = useState<Taken[]>([]);
+  const rowEls = useRef(new Map<string, HTMLDivElement>());
+  // A ordem da tela guarda o lugar da linha tirada: a de baixo não sobe para baixo do dedo.
+  const order = useRef<string[]>([]);
+  const rows = useMemo(() => {
+    const live = new Map(lines.map((l) => [lineKey(l), l]));
+    const gone = new Map(taken.filter((t) => !live.has(t.key)).map((t) => [t.key, t]));
+    const keep = order.current.filter((k) => live.has(k) || gone.has(k));
+    order.current = [...keep, ...[...live.keys()].filter((k) => !keep.includes(k))];
+    return order.current.map((k) => ({ key: k, line: live.get(k), taken: gone.get(k) }));
+  }, [lines, taken]);
+  const undoing = rows.some((r) => r.taken);
   const viewed = useRef(false);
   const imported = useRef(false);
 
@@ -110,7 +135,7 @@ export default function CartView({
     </div>
   ) : null;
 
-  if (lines.length === 0 && soldOut.length > 0) {
+  if (lines.length === 0 && !undoing && soldOut.length > 0) {
     return (
       <Container narrow className="py-9">
         <h1 className="mb-7 font-display text-4xl font-bold leading-none text-white sm:text-[52px]">Carrinho</h1>
@@ -122,7 +147,7 @@ export default function CartView({
     );
   }
 
-  if (lines.length === 0) {
+  if (lines.length === 0 && !undoing) {
     return (
       <Container narrow className="py-16">
         {banner}
@@ -161,11 +186,55 @@ export default function CartView({
 
   const startCheckout = () => trackBeginCheckout(lines, total);
 
-  // Lixeira do "−" e botão Tirar: o mesmo caminho, um evento por item tirado.
+  // Lixeira do "−" e botão Tirar: o mesmo caminho, um evento por item tirado. No lugar da
+  // linha fica "Item tirado · DESFAZER" por alguns segundos, com a mesma altura.
   const take = (l: CartLine) => {
+    const key = lineKey(l);
+    const height = rowEls.current.get(key)?.offsetHeight ?? 0;
     trackRemoveFromCart(l);
-    remove(l);
+    const t: Taken = { key, line: l, height, undo: remove(l) };
+    setTaken((all) => [...all.filter((x) => x.key !== key), t]);
+    setTimeout(() => setTaken((all) => all.filter((x) => x !== t)), UNDO_MS);
   };
+  // O item volta ao carrinho: conta como adicionado de novo.
+  const undoTake = (t: Taken) => {
+    t.undo();
+    trackAddToCart(cartLineItem(t.line));
+    setTaken((all) => all.filter((x) => x !== t));
+  };
+  const takenRow = (t: Taken) => (
+    <div
+      key={t.key}
+      role="status"
+      className="sticker flex items-center justify-between gap-3 rounded-[14px] bg-outline px-4 py-3"
+      style={{ ["--sh" as string]: "5px", minHeight: t.height || undefined }}
+    >
+      <p className="min-w-0 text-sm text-[#c9c9d1]">
+        Item tirado: <strong className="text-white">{t.line.name}</strong>
+      </p>
+      <button
+        type="button"
+        onClick={() => undoTake(t)}
+        aria-label={`Desfazer: pôr ${t.line.name} de volta no carrinho`}
+        className="sticker inline-flex min-h-11 shrink-0 items-center rounded-[10px] bg-white px-3 font-pixel text-[10px] text-outline [--sh:3px] hover:bg-brand-soft"
+      >
+        DESFAZER
+      </button>
+    </div>
+  );
+
+  // Tirou o último item: o DESFAZER fica na tela antes do carrinho vazio.
+  if (lines.length === 0) {
+    return (
+      <Container narrow className="py-9">
+        <h1 className="mb-7 font-display text-4xl font-bold leading-none text-white sm:text-[52px]">Carrinho</h1>
+        <div className="max-w-xl space-y-4">
+          <SoldOutLines />
+          {rows.map((r) => r.taken && takenRow(r.taken))}
+        </div>
+      </Container>
+    );
+  }
 
   const whatsapp = () => {
     trackBeginCheckout(lines, total);
@@ -187,9 +256,16 @@ export default function CartView({
         {/* Line items */}
         <div className="min-w-0 space-y-4">
           <SoldOutLines />
-          {lines.map((l) => (
+          {rows.map(({ line: l, taken: t }) => !l ? (t && takenRow(t)) : (
             <div
               key={lineKey(l)}
+              ref={(el) => {
+                if (el) {
+                  rowEls.current.set(lineKey(l), el);
+                } else {
+                  rowEls.current.delete(lineKey(l));
+                }
+              }}
               className="sticker grid grid-cols-[64px_1fr] items-center gap-4 rounded-[14px] bg-surface p-4 sm:grid-cols-[78px_1fr_auto_auto] sm:gap-[18px]"
               style={{ ["--sh" as string]: "5px" }}
             >
