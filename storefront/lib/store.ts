@@ -20,6 +20,13 @@ export const STORE = {
 } as const;
 
 /**
+ * Os jogos que a loja vende, para os textos fixos (home, /sobre, /loja e llms.txt). Até
+ * 11/12/2026 eles prometiam Lorcana e Gundam, sem nenhum produto no site. Jogo novo em
+ * estoque entra aqui; as listas seguem o catálogo sozinhas (lib/stock-words.ts).
+ */
+export const STORE_GAMES = "Pokémon, One Piece Card Game e Riftbound";
+
+/**
  * Horário da loja física, passado pelo Jairo em 09/12/2026: seg a sex 13h às 20h,
  * sábado 13h às 22h, domingo 10h às 22h. Único lugar do site com o horário.
  */
