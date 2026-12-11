@@ -18,7 +18,6 @@ import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog, loadSealedDetail } from "@/lib/catalog";
 import { GAME_NAMES } from "@/lib/games";
-import { stockCount } from "@/lib/preorder";
 import { guidesFor } from "@/lib/guides";
 import { breadcrumbJsonLd, itemListJsonLd, productOpenGraph, sealedProductJsonLd } from "@/lib/seo";
 import { brl } from "@/lib/format";
@@ -32,6 +31,7 @@ import {
 } from "@/lib/sealed-guide";
 import { productFaq, SEALED_GENERAL, SEALED_SHIPPING, sealedShipping } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
+import { sealedDescription, sealedStock, sealedTitle } from "@/lib/stock-words";
 
 export const revalidate = 60;
 
@@ -53,13 +53,9 @@ export async function generateMetadata({
   if (gameName) {
     const { sealed, live } = await loadCatalog();
     const list = sealed.filter((s) => s.game === slug);
-    const stock =
-      list.length > 0
-        ? stockCount(list, "produto selado", "produtos selados", ` de ${gameName}`)
-        : `Produtos selados de ${gameName} em estoque`;
     return {
-      title: `Selados ${gameName} — booster box, ETB e boosters lacrados`,
-      description: `${stock} na Collecta: booster box, ETB, blister e decks com lacre original. Pix ou cartão, envio para todo o Brasil e retirada na loja em Goiânia.`,
+      title: sealedTitle(gameName, list),
+      description: sealedDescription(gameName, list),
       alternates: { canonical: `/selado/${slug}` },
       robots: live ? undefined : { index: false },
     };
@@ -111,9 +107,9 @@ export default async function SeladoSlugPage({
           />
           <KindToggle singlesHref={`/singles/${slug}`} />
           <CategoryIntro>
-            {list.length > 0 ? `${stockCount(list, "produto selado", "produtos selados", ` de ${gameName}`)}: ` : `Produtos selados de ${gameName}: `}
-            booster boxes, ETBs, bundles, blisters e decks com lacre original de fábrica, conferidos antes do envio. Pix ou
-            cartão em até 6x{SEM_JUROS}, envio para todo o Brasil ou retirada na loja em Goiânia.
+            {sealedStock(gameName, list) ?? `Nenhum produto selado de ${gameName} em estoque agora`}. Só vendemos com lacre
+            original de fábrica, conferido antes do envio. Pix ou cartão em até 6x{SEM_JUROS}, envio para todo o Brasil ou
+            retirada na loja em Goiânia.
           </CategoryIntro>
           <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
           <SealedGrid

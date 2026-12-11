@@ -8,6 +8,7 @@ import { GAME_HUBS } from "@/lib/game-hubs";
 import { GUIDES, guidePath } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { absoluteURL } from "@/lib/site";
+import { graderWords } from "@/lib/stock-words";
 import { freeShippingMinLabel } from "@/lib/free-shipping";
 import { SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, Sealed } from "@/lib/types";
@@ -54,13 +55,14 @@ export function llmsLines(catalog: Catalog): string[] {
     link("Cartinhas Pokémon", "/cartinhas-pokemon", "guia de onde comprar cartinhas Pokémon originais"),
     link("Cartas avulsas", "/singles"),
     `- Busca do site: ${absoluteURL("/buscar?q=")} seguido do nome, do número ou da coleção; acha cartas, selados e acessórios`,
-    ...graded.map((g) =>
-      link(
+    ...graded.map((g) => {
+      const slabs = scopeToGraded(catalog, g).singles;
+      return link(
         `Cartas ${GAME_NAMES[g]} graduadas`,
         `/graduadas/${g}`,
-        `${scopeToGraded(catalog, g).singles.length} slabs PSA, BGS, CGC, SGC ou TAG com a nota da etiqueta e foto real`,
-      ),
-    ),
+        `${slabs.length} ${slabs.length === 1 ? "slab" : "slabs"} ${graderWords(slabs)} com a nota da etiqueta e foto real`,
+      );
+    }),
     ...games.filter((g) => isGameId(g.id)).map((g) => link(`Cartas avulsas de ${GAME_NAMES[g.id]}`, `/singles/${g.id}`)),
     link("Loja física", "/loja", "endereço, mapa, horário e fotos"),
     link("Torneios", "/torneios", "torneios semanais de card games em Goiânia: com premiação, gratuitos e 4fun"),
