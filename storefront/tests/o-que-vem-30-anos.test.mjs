@@ -143,3 +143,18 @@ test("aviso acima do botão só nas boxes Hiroshima e Tohoku", async () => {
   for (const [s] of ESPERADO) assert.equal(noticeOf(s), undefined, s.name);
   assert.equal(noticeOf(ETB_PC), undefined);
 });
+
+// O aviso (lote 10) é o resumo do quadro "O que vem" (lote 18): mudar um pede mudar o outro.
+test("boxes Hiroshima e Tohoku: o aviso e o quadro contam a mesma coisa", async () => {
+  const { noticeOf, NO_BOOSTER } = await import("../lib/sealed-guide.ts");
+  for (const cidade of ["Hiroshima", "Tohoku"]) {
+    const box = item(`Box Coleção - Pokémon Center ${cidade}`, "Japonês");
+    const [aviso, quadro] = [noticeOf(box), contentsOf(box)];
+    for (const texto of [aviso, quadro]) {
+      assert.ok(texto.startsWith(NO_BOOSTER), texto);
+      for (const parte of [/\b1 carta\b/, /\bcaixa\b/, /\b64 sleeves\b/, /\bdeck case\b/]) assert.match(texto, parte);
+    }
+    assert.ok(aviso.length < quadro.length, "o aviso é o curto");
+    assert.ok(quadro.includes(`Pikachu de ${cidade}`));
+  }
+});
