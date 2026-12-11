@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -62,6 +63,8 @@ type writeReply struct {
 	status int
 	header http.Header
 	body   []byte
+	// A recusa veio depois de gravar uma parte: repetir pode gravar em dobro.
+	half bool
 }
 
 type writeEntry struct {
@@ -230,7 +233,7 @@ func (e *writeEntry) answer(attempt int) *writeReply {
 	return writeNotice(http.StatusConflict, writeUnknown)
 }
 
-// finish anota o resultado. reply nil ou erro do servidor: não dá para saber.
+// finish anota o resultado. reply nil, erro do servidor ou recusa com parte gravada: não dá para saber.
 func (g *writeGuard) finish(e *writeEntry, reply *writeReply) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -239,7 +242,7 @@ func (g *writeGuard) finish(e *writeEntry, reply *writeReply) {
 		switch {
 		case reply.status < 400:
 			e.State = writeDone
-		case reply.status < 500:
+		case reply.status < 500 && !reply.half:
 			e.State = writeDenied
 		}
 		if len(reply.body) <= writeReplyMax {
@@ -291,6 +294,7 @@ type replyRecorder struct {
 	header http.Header
 	status int
 	body   bytes.Buffer
+	half   bool
 }
 
 func (r *replyRecorder) Header() http.Header { return r.header }
@@ -310,12 +314,20 @@ func (r *replyRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func (r *replyRecorder) reply() *writeReply {
 	r.WriteHeader(http.StatusOK)
-	return &writeReply{status: r.status, header: r.header, body: r.body.Bytes()}
+	return &writeReply{status: r.status, header: r.header, body: r.body.Bytes(), half: r.half}
 }
 
-// O crédito da Arena tem guarda próprio e a Arena grava em outro servidor; os demais
-// não gravam nada.
-var unguardedPrefixes = []string{"/api/arena/", "/api/export/", "/api/tracking/", "/api/shipping/", "/api/admin/"}
+// halfWritten avisa o guarda que a rota vai responder erro depois de já ter gravado
+// alguma coisa. Toda recusa (4xx) que pode vir depois de uma gravação precisa dela.
+func halfWritten(w http.ResponseWriter) {
+	if rec, ok := w.(*replyRecorder); ok {
+		rec.half = true
+	}
+}
+
+// O crédito da Arena tem guarda próprio; os demais não gravam nada.
+var unguarded = []string{"/api/arena/credit", "/api/refresh", "/api/promos/check"}
+var unguardedPrefixes = []string{"/api/export/", "/api/tracking/", "/api/shipping/", "/api/admin/"}
 
 func guardedWrite(r *http.Request) bool {
 	switch r.Method {
@@ -323,7 +335,7 @@ func guardedWrite(r *http.Request) bool {
 	default:
 		return false
 	}
-	if !strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/api/refresh" || r.URL.Path == "/api/promos/check" {
+	if !strings.HasPrefix(r.URL.Path, "/api/") || slices.Contains(unguarded, r.URL.Path) {
 		return false
 	}
 	for _, p := range unguardedPrefixes {
