@@ -32,6 +32,7 @@ import {
   liveShelves,
   hasCollectionPage,
   noticeOf,
+  barTitleOf,
 } from "@/lib/sealed-guide";
 import { productFaq, SEALED_GENERAL, SEALED_SHIPPING, sealedShipping } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
@@ -159,6 +160,7 @@ export default async function SeladoSlugPage({
         item={item}
         freeShippingMinBRL={freeShippingMinBRL}
         notice={notice ? <SealedNotice text={notice} /> : undefined}
+        barTitle={barTitleOf(item)}
       />
       <Container className="pb-6">
         {collection ? (

@@ -498,6 +498,11 @@ export function noticeOf(item: CollectionItem): string | undefined {
   return NOTICES.find((n) => n.match.test(item.name) && n.language === item.language)?.text;
 }
 
+/** O que a barra de comprar diz no lugar do nome: a 1ª frase do aviso, que ela pode tapar. */
+export function barTitleOf(item: CollectionItem): string | undefined {
+  return noticeOf(item)?.split(".")[0];
+}
+
 export function collectionItems(collection: SealedCollection, sealed: Sealed[]): Sealed[] {
   return sealed.filter((s) => belongs(collection, s));
 }

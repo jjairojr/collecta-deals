@@ -2,8 +2,7 @@
 
 import { trackWhatsAppContact } from "@/lib/analytics";
 import { brl } from "@/lib/format";
-import { absoluteURL } from "@/lib/site";
-import { whatsappURL } from "@/lib/whatsapp";
+import { restockURL } from "@/lib/whatsapp";
 
 export default function SoldOutBox({
   name,
@@ -11,6 +10,7 @@ export default function SoldOutBox({
   path,
   notice,
   compact = false,
+  buttonRef,
 }: {
   name: string;
   price: number;
@@ -18,10 +18,9 @@ export default function SoldOutBox({
   notice?: React.ReactNode;
   /** No celular, sem moldura e com o botão logo depois do preço. A página da carta não liga. */
   compact?: boolean;
+  /** Para a página saber se o botão está na tela. */
+  buttonRef?: React.Ref<HTMLAnchorElement>;
 }) {
-  const href = whatsappURL(
-    `Olá! Quero ser avisado quando ${name} voltar ao estoque: ${absoluteURL(path)}`,
-  );
   return (
     <div
       className={`sticker rounded-[14px] ${
@@ -46,7 +45,8 @@ export default function SoldOutBox({
       </p>
       {notice}
       <a
-        href={href}
+        ref={buttonRef}
+        href={restockURL(name, path)}
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => trackWhatsAppContact("avise_me")}
