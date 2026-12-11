@@ -242,21 +242,22 @@ export default function App() {
       );
     }
   };
-  const [startOffSite, setStartOffSite] = useState(false);
+  // Anúncios aberto pelo cadastro: o item novo, ou só o filtro quando o servidor não disse qual é.
+  const [published, setPublished] = useState<{ id?: string } | null>(null);
   const openView = (next: View) => {
     if (next === activeView) {
       setView(next);
       return;
     }
     leave(() => {
-      setStartOffSite(false);
+      setPublished(null);
       setView(next);
     });
   };
   // Do cadastro direto para Anúncios, no jogo do item e já filtrado no que falta publicar.
-  const openOffSite = (itemGame?: string) =>
+  const openOffSite = (itemGame?: string, id?: string) =>
     leave(() => {
-      setStartOffSite(true);
+      setPublished({ id });
       setView("estoque");
       if (itemGame && itemGame !== game) {
         switchGame(itemGame);
@@ -383,7 +384,7 @@ export default function App() {
                   </div>
                 ) : activeView === "estoque" ? (
                   <div className="mt-6">
-                    <StockPage startOffSite={startOffSite} />
+                    <StockPage published={published} />
                   </div>
                 ) : activeView === "orcamento" ? (
                   <div className="mt-6">

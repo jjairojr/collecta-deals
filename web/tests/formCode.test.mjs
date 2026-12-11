@@ -8,22 +8,25 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { formCode: pageFormCode, Doubt, doubtAdvice, WRITE_ENTERED, WRITE_NOT_SAVED, WRITE_UNKNOWN } = await vite.ssrLoadModule("/src/formCode.ts");
+const { formCode: pageFormCode, agedAdvice, CODE_LIFE_MS, Doubt, doubtAdvice, WRITE_ENTERED, WRITE_NOT_SAVED, WRITE_UNKNOWN } = await vite.ssrLoadModule("/src/formCode.ts");
 const { ApiError, errorMessage, networkError } = await vite.ssrLoadModule("/src/errors.ts");
 const api = await vite.ssrLoadModule("/src/api.ts");
 const { default: WriteError } = await vite.ssrLoadModule("/src/components/WriteError.tsx");
 
 const sale = "venda de 1";
 // Cada teste tem a própria página: os envios em dúvida são dela, e não de um formulário só.
-const formCode = (newId, tries = []) => pageFormCode(newId, tries);
+const formCode = (newId, tries = [], now) => pageFormCode(newId, tries, now);
 const maker = () => {
   let n = 0;
   return () => `codigo-${(n += 1)}`;
 };
 
-// O guarda do servidor: um código grava uma vez; "lose" grava e perde a resposta.
-function guard() {
+// O guarda do servidor: um código grava uma vez; "lose" grava e perde a resposta. Com relógio,
+// esquece o código no prazo do servidor, e o mesmo código volta como novo.
+const DAY = 24 * 60 * 60 * 1000;
+function guard(now = () => 0) {
   const entered = new Map();
+  const at = new Map();
   const sent = [];
   let next = null;
   return {
@@ -36,7 +39,10 @@ function guard() {
       const mode = next;
       next = null;
       if (mode instanceof Error) throw mode;
-      if (!entered.has(code)) entered.set(code, { id: entered.size + 1 });
+      if (!entered.has(code) || now() - at.get(code) >= DAY) {
+        entered.set(entered.has(code) ? `${code} de novo` : code, { id: entered.size + 1 });
+        at.set(code, now());
+      }
       if (mode === "lose") throw networkError(true);
       return entered.get(code);
     },
@@ -194,8 +200,127 @@ test("recusa repetida com os mesmos dados leva o mesmo código: o servidor pode 
   assert.deepEqual(server.sent, [["codigo-1", "1"], ["codigo-1", "2"]]);
 });
 
+test("resposta perdida e depois muitas tentativas ou senha vencida: a dúvida continua", async () => {
+  for (const status of [401, 403, 413, 429]) {
+    const server = guard();
+    const form = formCode(maker());
+    assert.deepEqual(form.unsure(), []);
+    server.then("lose");
+    await assert.rejects(form.send(sale, server.post));
+    server.then(new ApiError(status, "Espere um pouco."));
+    await assert.rejects(form.send(sale, server.post), (err) => !(err instanceof Doubt));
+    assert.deepEqual(form.unsure(), [sale]);
+    await form.send(sale, server.post);
+    assert.deepEqual(form.unsure(), []);
+    assert.equal(server.entered.size, 1);
+  }
+});
+
+test("unsure: o que não teve resposta, o deste formulário e o igual de outro já fechado", async () => {
+  const server = guard();
+  const [newId, page] = [maker(), []];
+  const form = formCode(newId, page);
+  server.then("lose");
+  await assert.rejects(form.send(sale, server.post));
+  await assert.rejects(form.send("venda de 2", server.post), { kind: "changed" });
+  assert.deepEqual(form.unsure("venda de 2"), [sale], "o que não foi enviado não entra");
+  const other = formCode(newId, page);
+  assert.deepEqual(other.unsure("venda de 2"), []);
+  assert.deepEqual(other.unsure(sale), [sale]);
+  server.then(new ApiError(400, "Preencha o valor."));
+  await assert.rejects(form.send(sale, server.post));
+  assert.deepEqual(form.unsure(), [], "a recusa clara tira a dúvida");
+});
+
+// Um formulário com a hora na mão: later(h) passa h horas.
+function dated() {
+  let t = 1_700_000_000_000;
+  const now = () => t;
+  const [server, newId, page] = [guard(now), maker(), []];
+  return { server, page, form: () => formCode(newId, page, now), later: (hours) => (t += hours * 60 * 60 * 1000) };
+}
+
+test("gravou, perdeu a resposta e passou um dia: o toque não envia, e fica 1 gravação", async () => {
+  for (const hours of [23, 24, 25, 24 * 30]) {
+    const { server, form: open, later } = dated();
+    const form = open();
+    server.then("lose");
+    await assert.rejects(form.send(sale, server.post), { kind: "lost" });
+    assert.equal(form.aged(sale), false);
+    later(hours);
+    assert.equal(form.aged(sale), true, "o aviso que já estava na tela não vale mais");
+    for (const _ of [1, 2]) {
+      await assert.rejects(form.send(sale, server.post), { kind: "expired", message: /não lembrar mais dele\.$/ });
+      assert.equal(form.aged(sale), false, "a lista acabou de ser lida");
+    }
+    assert.equal(server.entered.size, 1);
+    assert.equal(server.sent.length, 1);
+    assert.deepEqual(form.unsure(), [sale]);
+  }
+});
+
+test("depois do prazo, só quem conferiu grava, com outro código", async () => {
+  const { server, form: open, later } = dated();
+  const form = open();
+  server.then(networkError(true));
+  await assert.rejects(form.send(sale, server.post), { kind: "lost" });
+  later(25);
+  await assert.rejects(form.send(sale, server.post), { kind: "expired" });
+  form.release();
+  assert.deepEqual(await form.send(sale, server.post), { id: 1 });
+  assert.deepEqual(server.sent.at(-1), ["codigo-2", "1"]);
+});
+
+test("antes do prazo nada muda, e o prazo conta do primeiro envio", async () => {
+  const { server, form: open, later } = dated();
+  const form = open();
+  server.then("lose");
+  await assert.rejects(form.send(sale, server.post), { kind: "lost" });
+  later(22);
+  server.then("lose");
+  await assert.rejects(form.send(sale, server.post), { kind: "lost" });
+  later(0.9);
+  assert.equal(form.aged(sale), false);
+  later(0.2);
+  await assert.rejects(form.send(sale, server.post), { kind: "expired" });
+  assert.deepEqual(server.sent, [["codigo-1", "1"], ["codigo-1", "2"]]);
+  assert.equal(server.entered.size, 1);
+});
+
+test("depois do prazo vale também para “não dá para saber” e para a recusa com parte gravada", async () => {
+  for (const err of [new ApiError(409, WRITE_UNKNOWN), new ApiError(409, "Abertura falhou. Não repita.")]) {
+    const { server, form: open, later } = dated();
+    const form = open();
+    server.then(err);
+    await assert.rejects(form.send(sale, server.post));
+    later(24);
+    await assert.rejects(form.send(sale, server.post), { kind: "expired" });
+    assert.equal(server.sent.length, 1);
+  }
+});
+
+test("depois do prazo, o envio igual de um formulário fechado ainda avisa, e o aviso velho não libera", async () => {
+  const { server, form: open, later } = dated();
+  server.then("lose");
+  await assert.rejects(open().send(sale, server.post), { kind: "lost" });
+  later(30);
+  const other = open();
+  await assert.rejects(other.send(sale, server.post), { kind: "repeated" });
+  later(24);
+  assert.equal(other.aged(sale), true);
+  await assert.rejects(other.send(sale, server.post), { kind: "repeated" }, "a lista lida ontem não conta");
+  assert.equal(server.entered.size, 1);
+  await other.send(sale, server.post);
+  assert.deepEqual(server.sent.at(-1), ["codigo-2", "1"]);
+});
+
+test("o aviso vencido não promete que repetir é seguro nem que a lista está nova", () => {
+  assert.doesNotMatch(agedAdvice, /não grava outra vez|acabou de ser atualizada/);
+  assert.match(agedAdvice, /confira antes de gravar/);
+});
+
 test("só quem manda conferir fala da lista, e diz que ela foi atualizada", () => {
-  for (const kind of ["unknown", "changed", "repeated"]) {
+  for (const kind of ["unknown", "changed", "repeated", "expired"]) {
     assert.match(doubtAdvice[kind], /^A lista acabou de ser atualizada: confira/);
   }
   assert.ok(new Doubt("lost", "x") instanceof Error);
@@ -215,6 +340,8 @@ test("as frases são as do servidor, e sem gerador de código o envio segue como
   for (const text of [WRITE_ENTERED, WRITE_NOT_SAVED, WRITE_UNKNOWN]) {
     assert.ok(go.includes(`= "${text}"`), text);
   }
+  const keep = Number(go.match(/writeKeep = (\d+) \* time\.Hour/)[1]);
+  assert.equal(CODE_LIFE_MS, (keep - 1) * 60 * 60 * 1000, "o prazo da tela tem uma hora de folga");
   const lost = networkError(true);
   await assert.rejects(formCode(null).send(sale, async (headers) => {
     assert.equal(headers, undefined);

@@ -24,6 +24,7 @@ export default function FreeShippingNote({
         <Link href="/frete" className="text-brand-soft underline underline-offset-4">
           Frete e prazos
         </Link>
+        . Em Goiânia, retire na loja sem frete.
       </p>
       {pageShowsFreeShipping(minBRL, priceCents) && (
         <p className="mt-1">

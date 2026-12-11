@@ -1435,6 +1435,7 @@ function unansweredTitle(trace: CreditTrace | null, wait: number): string {
 export function UnansweredCredit({
   attempt,
   page,
+  others,
   reading,
   wait,
   error,
@@ -1444,6 +1445,7 @@ export function UnansweredCredit({
 }: {
   attempt: CreditAttempt;
   page: ArenaStatement | null;
+  others?: string[];
   reading: boolean;
   // Segundos até poder lançar de novo. 0: já pode, com o extrato lido depois da espera.
   wait: number;
@@ -1453,7 +1455,7 @@ export function UnansweredCredit({
   onMissing: () => void;
 }) {
   const amount = creditPoints(attempt.data);
-  const trace = page && !error ? traceCredit(page, attempt, amount) : null;
+  const trace = page && !error ? traceCredit(page, attempt, amount, others) : null;
   // O lançamento de que o título fala fica sempre na lista, mesmo com outros depois dele.
   const shown = page?.entries.filter((e, i) => i < 5 || (trace && "entry" in trace && e.id === trace.entry.id)) ?? [];
   return (
@@ -1549,6 +1551,7 @@ function UnansweredCheck({
     <UnansweredCredit
       attempt={attempt}
       page={page}
+      others={credits.entries()}
       reading={reading}
       wait={readAt >= retryAt(attempt) ? 0 : Math.max(left, 1)}
       error={error}
@@ -1766,12 +1769,12 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
           action={
             <>
               {member === null && (
-                <Button variant="ghost" size="sm" onClick={() => setMember(result.player)}>
+                <Button variant="ghost" size="sm" className="max-md:h-11" onClick={() => setMember(result.player)}>
                   Lançar outro para {playerLabel(result.player)}
                 </Button>
               )}
               {!result.reversed && !reversing && (
-                <Button variant="ghost" size="sm" onClick={() => setReversing(true)}>
+                <Button variant="ghost" size="sm" className="max-md:h-11" onClick={() => setReversing(true)}>
                   <Undo2 /> Estornar este lançamento
                 </Button>
               )}

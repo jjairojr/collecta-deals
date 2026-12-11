@@ -67,6 +67,12 @@ const spDay = new Intl.DateTimeFormat("pt-BR", {
   month: "2-digit",
 });
 
+// dayOf é o dia (DD/MM) de um instante, pelo calendário de Brasília.
+export function dayOf(iso: string): string {
+  const d = new Date(iso);
+  return hasTime(iso) && !Number.isNaN(d.getTime()) ? spDay.format(d) : "";
+}
+
 export function spClock(iso: string, now: number): string {
   const d = new Date(iso);
   if (!hasTime(iso) || Number.isNaN(d.getTime())) {

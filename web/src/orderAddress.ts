@@ -14,6 +14,37 @@ export function cepLabel(cep: string): string {
   return cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep;
 }
 
+/** PickupServiceID, em internal/shipping/shipping.go. */
+const PICKUP_SERVICE = -1;
+
+export function isPickup(o: Pick<Order, "shipping">): boolean {
+  return o.shipping.serviceID === PICKUP_SERVICE;
+}
+
+/** O nome do frete na tela. O gravado no pedido, que a medição também usa, não muda. */
+export function serviceLabel(o: Pick<Order, "shipping">): string {
+  return isPickup(o) ? "Retirar na loja" : o.shipping.serviceName;
+}
+
+const storeDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+const dayNumber = (at: Date) => Date.parse(storeDay.format(at)) / 86_400_000;
+
+/**
+ * Há quantos dias o cliente pagou e ainda não retirou, pelo calendário de Brasília.
+ * Vazio quando não é retirada ou não há o que esperar.
+ */
+export function pickupWait(o: Pick<Order, "shipping" | "status" | "paidAt">, now: Date): string {
+  if (!isPickup(o) || (o.status !== "paid" && o.status !== "shipped")) {
+    return "";
+  }
+  const paid = new Date(o.paidAt);
+  if (!o.paidAt || o.paidAt.startsWith("0001-") || Number.isNaN(paid.getTime())) {
+    return "Retirada";
+  }
+  const days = Math.max(0, dayNumber(now) - dayNumber(paid));
+  return `Retirada · ${days === 0 ? "hoje" : `há ${days} ${days === 1 ? "dia" : "dias"}`}`;
+}
+
 /** Quem recebe o pacote, quando é outra pessoa (presente). Retirada não tem. */
 export function recipientOf(o: Order): string {
   return o.address.cep ? (o.address.recipient ?? "").trim() : "";
@@ -27,7 +58,7 @@ export function recipientOf(o: Order): string {
 export function addressLabel(o: Order): string {
   const a = o.address;
   if (!a.cep) {
-    return [o.buyer.name, `${o.shipping.serviceName} · ${o.shipping.company}`, `Tel ${phoneLabel(o.buyer.phone)}`].join("\n");
+    return [o.buyer.name, `${serviceLabel(o)} · ${o.shipping.company}`, `Tel ${phoneLabel(o.buyer.phone)}`].join("\n");
   }
   const street = [a.street, a.number, a.complement].filter(Boolean).join(", ");
   return [

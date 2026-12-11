@@ -132,8 +132,7 @@ export default async function CartaPage({
             <div>
               <dt className="font-bold text-white">Como é o envio?</dt>
               <dd className="mt-1">
-                Carta em sleeve e toploader, embalagem rígida e envio pelos Correios para todo o Brasil com código de
-                rastreio. Em Goiânia você pode retirar na loja sem frete.
+                Carta em sleeve e toploader, embalagem rígida e envio para todo o Brasil com código de rastreio. Em Goiânia você pode retirar na loja sem frete.
                 {pageShowsFreeShipping(freeShippingMinBRL, item.price) && (
                   <> Tem {freeShippingProductSentence(freeShippingMinBRL)}.</>
                 )}

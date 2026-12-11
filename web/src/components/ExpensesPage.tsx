@@ -25,7 +25,7 @@ import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import StaleNotice, { StaleRow } from "./StaleNotice";
 import WriteError from "./WriteError";
-import { useFormWrite, useWrite } from "../useWrite";
+import { useFormWrite, useWrite, type Look } from "../useWrite";
 import { Kpi, missingOf } from "./ui/kpi";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -83,7 +83,9 @@ function monthLabel(month: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-function activeInMonth(e: Expense, month: string): boolean {
+type ExpenseSpan = Pick<Expense, "date" | "endDate" | "recurring">;
+
+function activeInMonth(e: ExpenseSpan, month: string): boolean {
   if (!e.recurring) {
     return monthOf(e.date) === month;
   }
@@ -91,6 +93,17 @@ function activeInMonth(e: Expense, month: string): boolean {
     return false;
   }
   return !e.endDate || month <= monthOf(e.endDate);
+}
+
+// expenseLook diz em que mês conferir a despesa enviada quando o mês da tela não a mostra.
+export function expenseLook(e: ExpenseSpan, month: string, go?: (month: string) => void): Look | null {
+  const own = monthOf(e.date);
+  if (own === month || activeInMonth(e, month)) {
+    return null;
+  }
+  const label = monthLabel(own).toLowerCase();
+  const name = own.slice(0, 4) === month.slice(0, 4) ? label.split(" ")[0] : label;
+  return { text: `Confira também em ${name}.`, go: go && (() => go(own)) };
 }
 
 // monthsActive counts how many months a recurring expense has charged, from its
@@ -231,6 +244,7 @@ export default function ExpensesPage() {
             void saved("new");
           }}
           reread={() => saved("new", true)}
+          lookFor={(sent) => expenseLook(sent, month, setMonth)}
         />
       )}
       <StaleNotice at="new" />
@@ -437,10 +451,12 @@ function AddExpenseForm({
   month,
   onAdded,
   reread,
+  lookFor,
 }: {
   month: string;
   onAdded: () => void;
   reread: () => Promise<void>;
+  lookFor: (sent: ExpenseSpan) => Look | null;
 }) {
   const defaultDate =
     month === currentMonth()
@@ -452,6 +468,7 @@ function AddExpenseForm({
         initial={{ date: defaultDate }}
         onDone={onAdded}
         reread={reread}
+        lookFor={lookFor}
       />
     </Card>
   );
@@ -463,10 +480,12 @@ function ExpenseForm({
   initial,
   onDone,
   reread,
+  lookFor,
 }: {
   initial: Partial<Expense>;
   onDone: () => void;
   reread: () => Promise<void>;
+  lookFor?: (sent: ExpenseSpan) => Look | null;
 }) {
   const listId = useId();
   const [recurring, setRecurring] = useState(Boolean(initial.recurring));
@@ -479,7 +498,7 @@ function ExpenseForm({
   );
   const [store, setStore] = useState(initial.store ?? "");
   const [notes, setNotes] = useState(initial.notes ?? "");
-  const { busy: saving, failed, write, release } = useFormWrite(reread);
+  const { busy: saving, failed, write, looks, release } = useFormWrite(reread, lookFor);
 
   const read = readMoney(amount);
   const missing =
@@ -487,11 +506,10 @@ function ExpenseForm({
 
   const submit = async () => {
     const id = initial.id;
+    const span = { date, recurring, endDate: recurring ? endDate : "" };
     const saved = await write(async (code) => {
       const body = {
-        date,
-        recurring,
-        endDate: recurring ? endDate : "",
+        ...span,
         description: description.trim(),
         category: category.trim(),
         amountBRL: moneyOf("Valor", amount, initial.amountBRL),
@@ -499,7 +517,7 @@ function ExpenseForm({
         notes: notes.trim(),
       };
       await (id ? updateExpense(id, body) : createExpense(body, code));
-    });
+    }, span);
     if (saved) {
       onDone();
     }
@@ -583,7 +601,7 @@ function ExpenseForm({
       <Button type="submit" disabled={missing !== null || saving}>
         {saving ? "Salvando…" : initial.id ? "Salvar" : "Adicionar"}
       </Button>
-      <WriteError className="w-full" onRelease={release}>
+      <WriteError className="w-full" looks={looks} onRelease={release}>
         {failed}
       </WriteError>
       {!saving && <Missing className="w-full">{missing}</Missing>}

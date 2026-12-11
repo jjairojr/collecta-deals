@@ -189,6 +189,43 @@ func (s *Store) CancelOpen(tradeID, action, note string) (int, error) {
 	return n, nil
 }
 
+// ReduceOpen takes qty units out of the open tasks of a trade and closes the ones left
+// with none. It returns how many units they had to give.
+func (s *Store) ReduceOpen(tradeID, action string, qty int, note string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.load()
+	if err != nil {
+		return 0, err
+	}
+	now := time.Now()
+	left := qty
+	for i := range all {
+		t := &all[i]
+		if left <= 0 || t.TradeID != tradeID || t.Action != action || t.Status == StatusDone {
+			continue
+		}
+		held := max(t.Qty, 1)
+		take := min(held, left)
+		left -= take
+		t.Reason = strings.TrimSpace(t.Reason + " · " + note)
+		if take < held {
+			t.Qty = held - take
+			continue
+		}
+		t.Status = StatusDone
+		t.Error = ""
+		t.DoneAt = now
+	}
+	if left == qty {
+		return 0, nil
+	}
+	if err := s.persist(all); err != nil {
+		return 0, err
+	}
+	return qty - left, nil
+}
+
 func newID() string {
 	var b [8]byte
 	if _, err := rand.Read(b[:]); err != nil {
