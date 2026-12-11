@@ -209,10 +209,12 @@ export default function SinglesBrowse({
     return () => clearTimeout(t);
   }, [priceMin, priceMax, priceFloor, priceCeil, hasPriceRange, patch]);
 
+  // Em html, e não em body: ali a trava segura a página, e body viraria uma caixa de
+  // rolagem própria, que solta a linha presa do topo.
   useEffect(() => {
-    document.body.style.overflow = sheetOpen ? "hidden" : "";
+    document.documentElement.style.overflow = sheetOpen ? "hidden" : "";
     return () => {
-      document.body.style.overflow = "";
+      document.documentElement.style.overflow = "";
     };
   }, [sheetOpen]);
 

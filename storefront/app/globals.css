@@ -15,6 +15,18 @@ body {
   overflow-x: hidden;
 }
 
+/* Celular: a linha da busca fica presa no alto ao rolar (Header). Com hidden, body é uma caixa
+   de rolagem própria e nada prende; clip só corta. Links para dentro da página e campos que o
+   navegador traz à tela param abaixo dela. */
+@media (max-width: 639.98px) {
+  body {
+    overflow-x: clip;
+  }
+  html:has(.topo-fixo) {
+    scroll-padding-top: 77px;
+  }
+}
+
 /* Barra fixa embaixo (carrinho e selado, no celular): a página ganha o espaço dela no fim, para
    o rodapé não ficar tapado, e o aviso "NO CARRINHO" sobe para não cobrir o botão. */
 @media (max-width: 1023.98px) {
