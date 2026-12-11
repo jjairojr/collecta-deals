@@ -1,4 +1,5 @@
 import { ApiError, errorMessage, networkError, unreadableError } from "./errors";
+import { addWriteCode } from "./writeCode";
 
 export interface Deal {
   number: string;
@@ -1445,6 +1446,7 @@ export function installAdminAuth(): void {
     if (token) {
       headers.set("X-Admin-Token", token);
     }
+    addWriteCode(headers, init?.method ?? "GET");
     let res: Response;
     try {
       res = await native(input, { ...init, headers });

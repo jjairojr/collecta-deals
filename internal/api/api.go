@@ -84,6 +84,8 @@ type Server struct {
 	JPImport       *JPImport
 	Arena          collecta.Arena
 	credits        creditGuard
+	WritesPath     string
+	writes         writeGuard
 	imports        *importsCache
 	releasing      sync.Map
 
@@ -279,7 +281,7 @@ func (s *Server) Handler() http.Handler {
 	if s.webDir != "" {
 		mux.Handle("/", s.spaHandler())
 	}
-	return cors(s.gate(mux))
+	return cors(s.gate(s.guardWrites(mux)))
 }
 
 var publicAPIPrefixes = []string{
@@ -1428,7 +1430,7 @@ func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token, "+writeCodeHeader+", "+writeAttemptHeader)
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return

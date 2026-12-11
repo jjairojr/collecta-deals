@@ -483,14 +483,15 @@ func (s *Server) requireStorefront(w http.ResponseWriter, r *http.Request) bool 
 }
 
 func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request) bool {
-	if s.adminToken == "" {
-		return true
-	}
-	if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Admin-Token")), []byte(s.adminToken)) != 1 {
+	if !s.isAdmin(r) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return false
 	}
 	return true
+}
+
+func (s *Server) isAdmin(r *http.Request) bool {
+	return s.adminToken == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Admin-Token")), []byte(s.adminToken)) == 1
 }
 
 func writeError(w http.ResponseWriter, status int, body map[string]any) {

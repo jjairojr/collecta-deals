@@ -21,6 +21,8 @@ const maxPhotoBytes = 10 << 20
 
 const maxPhotosPerUpload = 20
 
+const photoUploadMax = maxPhotosPerUpload * (maxPhotoBytes + 1<<16)
+
 var photoExt = map[string]string{
 	"image/jpeg": ".jpg",
 	"image/png":  ".png",
@@ -83,7 +85,7 @@ func (s *Server) handleTradePhotoUpload(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "trades store unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, int64(maxPhotosPerUpload)*(maxPhotoBytes+1<<16))
+	r.Body = http.MaxBytesReader(w, r.Body, photoUploadMax)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
