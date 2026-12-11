@@ -1,0 +1,51 @@
+import "./hooks.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const { guideBySlug, guidesFor, shelfProducts } = await import("../lib/guides.ts");
+
+const guia = guideBySlug("presente-pokemon");
+const item = (name, price, extra = {}) => ({ game: "pokemon", name, language: "Português", price, ...extra });
+const naPrateleira = (...itens) => shelfProducts(guia.shelf, itens, []).map((p) => p.name);
+
+const ESPEON = item("Baralho Pré Construído - Baralho Batalha de Celebração de 30 Anos - Espeon ex", 9990);
+const MINI_LATA = item("Mini Lata - Celebração de 30 Anos", 7990);
+
+test("prateleira: selado de Pokémon em português, acima de R$ 60 até R$ 125, do mais barato ao mais caro", () => {
+  assert.deepEqual(naPrateleira(ESPEON, MINI_LATA), [MINI_LATA.name, ESPEON.name]);
+  assert.deepEqual(
+    naPrateleira(item("a 60,00", 6000), item("a 60,01", 6001), item("a 125,00", 12500), item("a 125,01", 12501)),
+    ["a 60,01", "a 125,00"],
+  );
+  assert.deepEqual(
+    naPrateleira({ ...ESPEON, game: "onepiece" }, { ...ESPEON, language: "Japonês" }, { ...ESPEON, language: undefined }),
+    [],
+  );
+});
+
+test("prateleira: ficam fora o baralho de Liga e o Desafio Estratégico", () => {
+  assert.deepEqual(
+    naPrateleira(
+      item("Baralho Pré Construído - Baralho Batalha de Liga - Mega Lucario ex", 11990),
+      item("Box Coleção - Desafio Estratégico - Pikachu", 9990),
+    ),
+    [],
+  );
+});
+
+test("esgotado e pré-venda somem; sem produto a prateleira fica vazia", () => {
+  assert.deepEqual(naPrateleira({ ...ESPEON, soldOut: true }, { ...MINI_LATA, shipsFrom: "2026-12-20" }), []);
+  assert.deepEqual(naPrateleira(), []);
+});
+
+test("o texto não traz preço de produto nem promessa de prazo, de carta ou de escassez", () => {
+  const { shelf, ...texto } = guia;
+  const tudo = JSON.stringify(texto);
+  // Só os limites das faixas, sem centavos.
+  assert.deepEqual([...new Set(tudo.match(/R\$ [\d.,]*\d/g))].sort(), ["R$ 100", "R$ 125", "R$ 300", "R$ 60"]);
+  assert.doesNotMatch(tudo, /em até \d+ dias úteis|\d+ ?h(oras)?\b|últim[ao]s|poucas unidades|garanti|corre|mais rápid/i);
+});
+
+test("o guia aparece em /selado/pokemon", () => {
+  assert.ok(guidesFor("pokemon").includes(guia));
+});
