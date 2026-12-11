@@ -26,3 +26,11 @@ test("no celular, PRE-VENDA e ESGOTADO ficam na foto, sem repetir embaixo", () =
   assert.match(pagina, /text-white max-lg:hidden">\s*PRE-VENDA/);
   assert.match(bloco, /compact \? "max-lg:hidden" : ""\}`\}>\s*ESGOTADO/);
 });
+
+// O Blister Duplo Eevee tem 45 certas e em 28px passava da tela de 360x640.
+test("nome com 45 letras ou mais fica em 24px no celular", () => {
+  const pagina = ler("components/product/SealedDetailView.tsx");
+  assert.equal("Blister Duplo - Celebração de 30 Anos - Eevee".length, 45);
+  assert.match(pagina, /const LONG_NAME = 45;/);
+  assert.match(pagina, /item\.name\.length >= LONG_NAME \? "text-\[24px\]/);
+});
