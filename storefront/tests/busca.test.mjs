@@ -51,6 +51,8 @@ const COUNTS = {
   gengar: [0, 1, 0],
   pikachu: [0, 1, 0],
   "gem pack vol 2": [1, 0, 0],
+  sleeve: [0, 0, 18],
+  "deck box": [0, 0, 26],
 };
 
 for (const [term, expected] of Object.entries(COUNTS)) {

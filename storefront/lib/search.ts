@@ -123,7 +123,7 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\bbox\b/, words: "caixa" },
   { match: /\bfichario\b|\balbum\b/, words: "pasta fichario album binder" },
   { match: /\bplaymat\b/, words: "tapete" },
-  { match: /central box|commander box/, words: "deck box" },
+  { match: /central box|commander (premium dice )?box/, words: "deck box" },
   { match: /\bdeck\b|\bbaralho\b/, words: "deck baralho" },
   { match: /deck inicial/, words: "starter deck" },
   { match: /\b30th\b/, words: "30 anos" },
