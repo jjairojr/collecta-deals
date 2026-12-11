@@ -58,3 +58,15 @@ test("atalho do alto de /selado: primeiro do grupo, e some se o guia não existi
     /= \[\s*\.\.\.\(gift \? \[\{ label: "PRESENTE POKEMON", href: guidePath\(gift\), wide: true \}\] : \[\]\),\s*\.\.\.sealedShortcuts\(sealed\)/,
   );
 });
+
+// O texto e as duas primeiras conferências vieram do lote 10 (tests/o-que-vem-30-anos.test.mjs).
+test("Mini Lata: a página e o guia dizem que o preço é de 1 lata, sem prometer pacotes nem modelo", async () => {
+  const { contentsOf } = await import("../lib/sealed-guide.ts");
+  const texto = contentsOf(MINI_LATA);
+  assert.equal(texto, "1 mini lata lacrada. A foto mostra o expositor; o preço é de 1 lata.");
+  assert.doesNotMatch(texto, /pacote|modelo/i);
+  assert.equal(contentsOf({ ...MINI_LATA, language: "Inglês" }), undefined);
+  const faixa = guia.sections.flatMap((s) => s.body).find((p) => p.lead === "De R$ 60 a R$ 125.").text;
+  assert.match(faixa, /, 1 mini lata e .* A foto da Mini Lata mostra o expositor; o preço é de 1 lata\.$/);
+  assert.doesNotMatch(faixa, /pacote/i);
+});

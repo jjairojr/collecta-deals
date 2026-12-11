@@ -83,7 +83,7 @@ export const GUIDES: Guide[] = [
           },
           {
             lead: "De R$ 60 a R$ 125.",
-            text: "Aqui já há produto com cara de presente: Baralho Batalha, box com carta promocional, mini lata e blister com adesivos.",
+            text: "Aqui já há produto com cara de presente: Baralho Batalha, box com carta promocional, 1 mini lata e blister com adesivos. A foto da Mini Lata mostra o expositor; o preço é de 1 lata.",
           },
           {
             lead: "De R$ 125 a R$ 300.",

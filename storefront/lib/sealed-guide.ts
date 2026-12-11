@@ -2,6 +2,8 @@ import type { Sealed } from "@/lib/types";
 
 export interface BoxContents {
   match: RegExp;
+  /** Só para o produto neste idioma: a quantidade muda de um idioma para outro. */
+  language?: string;
   text: string;
 }
 
@@ -23,6 +25,15 @@ export interface SealedCollection {
   summary: string;
   contents: BoxContents[];
 }
+
+const POKEMON_30_YEARS: BoxContents[] = [
+  // O cadastro chama de mini lata e a foto é do expositor com 10; o preço é de 1.
+  {
+    match: /mini lata/i,
+    language: "Português",
+    text: "1 mini lata lacrada. A foto mostra o expositor; o preço é de 1 lata.",
+  },
+];
 
 const POKEMON_MAIN_SET: BoxContents[] = [
   { match: /caixa de booster|booster box/i, text: "36 pacotes de booster da coleção na caixa display lacrada." },
@@ -153,7 +164,7 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /celebra[cç][aã]o de 30 anos/i,
     summary:
       "Linha comemorativa dos 30 anos de Pokémon, franquia que estreou no Japão em 27 de fevereiro de 1996. No Brasil os produtos saem em português pela Copag, e a loja também traz itens da linha em inglês.",
-    contents: [],
+    contents: POKEMON_30_YEARS,
   },
   {
     game: "pokemon",
@@ -248,7 +259,9 @@ export function hasCollectionPage(collection: SealedCollection, siblings: number
 }
 
 export function contentsOf(item: CollectionItem): string | undefined {
-  return collectionOf(item)?.contents.find((c) => c.match.test(item.name))?.text;
+  return collectionOf(item)?.contents.find(
+    (c) => c.match.test(item.name) && (!c.language || c.language === item.language),
+  )?.text;
 }
 
 export function collectionItems(collection: SealedCollection, sealed: Sealed[]): Sealed[] {
