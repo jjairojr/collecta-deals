@@ -1174,8 +1174,14 @@ export interface PackOpenInput {
   childName?: string;
 }
 
-export async function getPacks(): Promise<PackLink[]> {
-  const res = await getJSON<{ packs: PackLink[] }>(`${base}/packs?${gp(new URLSearchParams()).toString()}`);
+// O conteúdo depois da abertura, e o vínculo usado na conta.
+export interface PackOpened {
+  child: Trade;
+  link: Pick<PackLink, "units">;
+}
+
+export async function getPacks(game = getGame()): Promise<PackLink[]> {
+  const res = await getJSON<{ packs: PackLink[] }>(`${base}/packs?${new URLSearchParams({ game }).toString()}`);
   return res.packs;
 }
 
@@ -1190,9 +1196,9 @@ export async function deletePack(id: string): Promise<void> {
   }
 }
 
-export function openPack(tradeID: string, input: PackOpenInput, code: FormCode): Promise<{ child: TradeView } | null> {
-  return sendForm<{ child: TradeView }>(
-    `${base}/trades/${encodeURIComponent(tradeID)}/open?${gp(new URLSearchParams()).toString()}`,
+export function openPack(tradeID: string, input: PackOpenInput, code: FormCode, game = getGame()): Promise<PackOpened | null> {
+  return sendForm<PackOpened>(
+    `${base}/trades/${encodeURIComponent(tradeID)}/open?${new URLSearchParams({ game }).toString()}`,
     input,
     code,
   );
