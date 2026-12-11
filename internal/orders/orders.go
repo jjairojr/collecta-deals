@@ -252,6 +252,31 @@ type PaymentAttempt struct {
 	LastSeenAt   time.Time `json:"lastSeenAt"`
 }
 
+// HasApproved diz se algum pagamento deste pedido foi aprovado, mesmo que o pedido
+// não tenha virado pago (valor diferente do total, por exemplo).
+func (m MP) HasApproved() bool {
+	if m.Status == "approved" {
+		return true
+	}
+	for _, a := range m.Attempts {
+		if a.Status == "approved" {
+			return true
+		}
+	}
+	return false
+}
+
+// appendNote junta uma nota às que o pedido já tem, sem apagar nenhuma.
+func appendNote(notes, add string) string {
+	if notes == "" {
+		return add
+	}
+	if add == "" {
+		return notes
+	}
+	return notes + "; " + add
+}
+
 // MaxPaymentAttempts limita quantas tentativas um pedido guarda (as mais novas).
 const MaxPaymentAttempts = 50
 
@@ -598,8 +623,13 @@ func (s *Store) CancelPending(match func(Order) bool, note string) ([]Order, err
 		if (status != StatusPending && status != StatusFailed) || !match(all[i]) {
 			continue
 		}
+		// Pedido com pagamento aprovado (de valor errado, por exemplo) não é tentativa
+		// abandonada: fica como está, para o balcão ver o dinheiro recebido.
+		if all[i].MP.HasApproved() {
+			continue
+		}
 		all[i].Status = StatusCancelled
-		all[i].Notes = note
+		all[i].Notes = appendNote(all[i].Notes, note)
 		all[i].UpdatedAt = now
 		cancelled = append(cancelled, all[i])
 	}
