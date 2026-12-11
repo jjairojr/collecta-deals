@@ -61,12 +61,14 @@ import {
   type ArenaReport,
 } from "../api";
 import { brl2, fullStamp } from "../format";
+import { readMoney } from "../money";
 import EmptyState from "./EmptyState";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { MoneyInput, moneyRow } from "./ui/money-input";
 import { Kpi } from "./ui/kpi";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -207,11 +209,6 @@ function todayISO(): string {
 function validReason(reason: string): boolean {
   const t = reason.trim();
   return t.length >= 3 && t.length <= 200;
-}
-
-function num(v: string): number {
-  const n = Number(v.replace(",", "."));
-  return Number.isFinite(n) ? n : 0;
 }
 
 function purchasePoints(cents: number): number {
@@ -1263,7 +1260,8 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
   const [result, setResult] = useState<{ entry: ArenaCreditEntry; player: ArenaMember } | null>(null);
   const { busy, error, run } = useRunner();
 
-  const cents = Math.round(num(value) * 100);
+  const purchase = readMoney(value);
+  const cents = purchase.kind === "ok" ? Math.round(purchase.value * 100) : 0;
   const preview = purchasePoints(cents);
   const amount = adjustAmount(adjust);
   const amountReady =
@@ -1369,19 +1367,18 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
               { value: "ADJUST", label: "Ajuste" },
             ]}
           />
-          <div className="flex flex-wrap items-end gap-3">
+          <div className={`flex flex-wrap gap-3 ${moneyRow}`}>
             {kind === "PURCHASE" ? (
               <>
                 <Field label="Valor da compra R$">
-                  <Input
+                  <MoneyInput
                     value={value}
-                    onChange={(e) => setValue(e.target.value)}
-                    inputMode="decimal"
+                    onChange={setValue}
                     placeholder="100,00"
                     className="w-40"
                   />
                 </Field>
-                <div className="pb-2 text-sm text-slate-300">
+                <div className="no-label pb-2 text-sm text-slate-300">
                   {cents > 0 ? (
                     <>
                       {brl2(cents / 100)} ={" "}

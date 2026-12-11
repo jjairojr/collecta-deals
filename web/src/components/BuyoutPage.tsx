@@ -11,6 +11,7 @@ import { Badge } from "./ui/badge";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { FilterPriceInput, moneyRow } from "./ui/money-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
@@ -127,7 +128,7 @@ export default function BuyoutPage() {
         />
       </div>
 
-      <Card className="flex flex-wrap items-end gap-4 p-4">
+      <Card className={`flex flex-wrap gap-4 p-4 ${moneyRow}`}>
         <SetSelect sets={sets} value={set} onChange={setSet} allowAll />
         {snipe ? (
           <ControlField label="Min gap (%)">
@@ -142,33 +143,24 @@ export default function BuyoutPage() {
           </ControlField>
         ) : (
           <ControlField label="Buyout budget (R$)">
-            <Input
-              type="number"
+            <FilterPriceInput
               value={budget}
-              min={0}
-              step={50}
-              onChange={(e) => setBudget(Math.max(0, Number(e.target.value)))}
+              onChange={setBudget}
               className="w-32"
             />
           </ControlField>
         )}
         <ControlField label="Min floor (R$)">
-          <Input
-            type="number"
+          <FilterPriceInput
             value={minFloor}
-            min={0}
-            step={5}
-            onChange={(e) => setMinFloor(Math.max(0, Number(e.target.value)))}
+            onChange={setMinFloor}
             className="w-28"
           />
         </ControlField>
         <ControlField label="Shipping / store (R$)">
-          <Input
-            type="number"
+          <FilterPriceInput
             value={shipping}
-            min={0}
-            step={1}
-            onChange={(e) => setShipping(Math.max(0, Number(e.target.value)))}
+            onChange={setShipping}
             className="w-32"
           />
         </ControlField>
@@ -189,7 +181,7 @@ export default function BuyoutPage() {
             <option value="copies">Fewest copies</option>
           </Select>
         </ControlField>
-        <label className="flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
+        <label className="no-label flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
           <Checkbox
             accent="emerald"
             checked={mainChars}
@@ -199,7 +191,7 @@ export default function BuyoutPage() {
           <span className="text-slate-500">{mainCharHints[getGame()] ?? mainCharHints.onepiece}</span>
         </label>
         {isOnePiece && (
-          <label className="flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
+          <label className="no-label flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
             <Checkbox accent="emerald" checked={spOnly} onChange={(e) => setSpOnly(e.target.checked)} />
             SP only
             <span className="text-slate-500">(special parallel art)</span>
