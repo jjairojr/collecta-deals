@@ -5,6 +5,7 @@ import Link from "next/link";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
 import { orderLine, orderNote } from "@/lib/preorder";
@@ -88,26 +89,20 @@ export default function OrderStatusView({
     }
     settled.current = true;
     clear();
-    const key = ORDER_STORAGE_PREFIX + order.id;
-    try {
-      if (localStorage.getItem(key)) {
-        return;
-      }
-      localStorage.setItem(key, "1");
-    } catch {
-      return;
-    }
-    trackPurchase(
-      order.id,
-      order.lines.map((l) => ({
-        name: l.name,
-        kind: l.kind,
-        meta: l.meta,
-        qty: l.qty,
-        unitBRL: l.unitBRL,
-      })),
-      order.totals.totalBRL,
-      order.totals.shippingBRL,
+    purchaseOnce(ORDER_STORAGE_PREFIX + order.id, (sent) =>
+      trackPurchase(
+        order.id,
+        order.lines.map((l) => ({
+          name: l.name,
+          kind: l.kind,
+          meta: l.meta,
+          qty: l.qty,
+          unitBRL: l.unitBRL,
+        })),
+        order.totals.totalBRL,
+        order.totals.shippingBRL,
+        sent,
+      ),
     );
   }, [order, clear]);
 
