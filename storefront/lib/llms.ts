@@ -10,7 +10,7 @@ import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/s
 import { absoluteURL } from "@/lib/site";
 import { graderWords } from "@/lib/stock-words";
 import { freeShippingMinLabel } from "@/lib/free-shipping";
-import { SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT, STORE_PROFILES } from "@/lib/store";
+import { SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, Sealed } from "@/lib/types";
 
 function link(label: string, path: string, note?: string): string {
@@ -36,7 +36,7 @@ export function llmsLines(catalog: Catalog): string[] {
   const lines = [
     "# Collecta TCG",
     "",
-    `> Loja de card games (TCG) em ${STORE.city}-${STORE.state} com envio para todo o Brasil: produto selado (booster box, ETB, blister, boxes de coleção e decks), cartas avulsas e acessórios de Pokémon, One Piece Card Game, Riftbound, Disney Lorcana e Gundam Card Game. Só produto oficial, conferido antes do envio.`,
+    `> Loja de card games (TCG) em ${STORE.city}-${STORE.state} com envio para todo o Brasil: produto selado (booster box, ETB, blister, boxes de coleção e decks), cartas avulsas e acessórios de ${STORE_GAMES}. Só produto oficial, conferido antes do envio.`,
     "",
     "## A loja",
     `- Endereço: ${STORE_ADDRESS_LINE}`,

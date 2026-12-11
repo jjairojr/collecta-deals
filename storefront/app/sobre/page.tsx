@@ -3,7 +3,7 @@ import Link from "next/link";
 import Container from "@/components/ui/Container";
 import Section from "@/components/ui/DocSection";
 import SectionHead from "@/components/ui/SectionHead";
-import { STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
+import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
 
 export const metadata: Metadata = {
   title: "Sobre a Collecta",
@@ -19,8 +19,7 @@ export default function SobrePage() {
         <Section title="Quem somos">
           <p>
             A Collecta é uma loja de trading card games de {STORE.city}. Vendemos cartas avulsas, booster boxes, ETBs e
-            acessórios de Pokémon, One Piece Card Game, Riftbound, Disney Lorcana e Gundam Card Game, para jogadores e
-            colecionadores de todo o Brasil.
+            acessórios de {STORE_GAMES}, para jogadores e colecionadores de todo o Brasil.
           </p>
           <p>
             Toda carta é original e conferida à mão quando entra no estoque e de novo antes do envio, com a condição
