@@ -693,6 +693,22 @@ function OrderRow({
       setDraft((d) => ({ ...d, notes: settledDraft(d.notes, saved, paymentID) }));
       return updated;
     });
+  // As linhas embaixo do status. No celular, a coluna Status fica fora da tela: elas se
+  // repetem na célula do comprador.
+  const statusLines = (
+    <>
+      {mispaid && (
+        <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
+          {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
+        </div>
+      )}
+      {extra.map((p) => (
+        <div key={p.paymentID} className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
+          {p.amount === null ? "Pagamento a mais" : `Entrou mais ${brl2(p.amount)}`}
+        </div>
+      ))}
+    </>
+  );
   const rowNotes = (repeat || riders.length > 0 || box || stranded || gone) && (
     <>
       {gone && <BoxNote className={gone.alert ? "text-amber-300" : "text-slate-400"}>{gone.text}</BoxNote>}
@@ -735,6 +751,14 @@ function OrderRow({
             </div>
             {/* No celular a coluna Status fica fora da tela. */}
             {waiting && <div className="whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:hidden">{waiting}</div>}
+            <div className="sm:hidden">
+              {order.status !== "paid" && (
+                <div className="mt-1">
+                  <Badge variant={statusVariants[order.status]}>{statusLabels[order.status]}</Badge>
+                </div>
+              )}
+              {statusLines}
+            </div>
           </div>
         </TableCell>
         <TableCell>
@@ -747,16 +771,7 @@ function OrderRow({
           {waiting && (
             <div className="mt-1 hidden whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:block">{waiting}</div>
           )}
-          {mispaid && (
-            <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
-              {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
-            </div>
-          )}
-          {extra.map((p) => (
-            <div key={p.paymentID} className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
-              {p.amount === null ? "Pagamento a mais" : `Entrou mais ${brl2(p.amount)}`}
-            </div>
-          ))}
+          {statusLines}
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
           {rowNotes && <div className="hidden sm:block">{rowNotes}</div>}
         </TableCell>
