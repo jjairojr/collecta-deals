@@ -199,6 +199,10 @@ function signedCollectas(n: number): string {
   return `${n > 0 ? "+" : ""}${collectas(n)}`;
 }
 
+// No celular a tabela rola de lado. O detalhe aberto dentro dela fica preso na parte que
+// aparece, para o erro e o aviso caberem na tela.
+const detailInView = "sticky left-4 w-[min(100%,calc(100vw-5rem))]";
+
 function errorText(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
@@ -703,7 +707,9 @@ export function MemberRow({
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
-            <StatementPanel member={member} onChanged={onChanged} />
+            <div className={detailInView}>
+              <StatementPanel member={member} onChanged={onChanged} />
+            </div>
           </TableCell>
         </TableRow>
       )}
@@ -1012,7 +1018,9 @@ export function EventRow({
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
-            <EventDetailPanel eventId={event.id} onChanged={onChanged} />
+            <div className={detailInView}>
+              <EventDetailPanel eventId={event.id} onChanged={onChanged} />
+            </div>
           </TableCell>
         </TableRow>
       )}

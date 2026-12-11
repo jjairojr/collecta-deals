@@ -25,14 +25,14 @@ export default function StoreLeaderboard({
   return (
     <Window
       className="sticker-sm"
-      title="Top selling stores"
+      title="Lojas que mais vendem"
       actions={
         <ToggleGroup
           value={sort}
           onChange={(v) => onSortChange(v === "revenue" ? "revenue" : "units")}
           options={[
-            { value: "units", label: "Units" },
-            { value: "revenue", label: "Revenue" },
+            { value: "units", label: "Unidades" },
+            { value: "revenue", label: "Valor" },
           ]}
         />
       }
@@ -42,16 +42,16 @@ export default function StoreLeaderboard({
       ) : !loaded ? (
         <EmptyState bare>Carregando o ranking…</EmptyState>
       ) : stores.length === 0 ? (
-        <EmptyState bare>No sales inferred yet in this range.</EmptyState>
+        <EmptyState bare>Nenhuma venda deduzida neste período ainda.</EmptyState>
       ) : (
         <div className="overflow-x-auto">
           <Table className="min-w-[520px]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>#</TableHead>
-                <TableHead>Store</TableHead>
-                <TableHead className="text-right">Units sold</TableHead>
-                <TableHead className="text-right">Revenue</TableHead>
+                <TableHead>Loja</TableHead>
+                <TableHead className="text-right">Unidades vendidas</TableHead>
+                <TableHead className="text-right">Valor</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -72,9 +72,9 @@ export default function StoreLeaderboard({
                             <ChevronRight className="h-3.5 w-3.5" />
                           )}
                         </span>
-                        {s.storeName || `Store ${s.storeId}`}
+                        {s.storeName || `Loja ${s.storeId}`}
                         <span className="ml-2 text-xs text-slate-500">
-                          {s.cards.length} card{s.cards.length === 1 ? "" : "s"}
+                          {s.cards.length} carta{s.cards.length === 1 ? "" : "s"}
                         </span>
                       </TableCell>
                       <TableCell
@@ -97,7 +97,7 @@ export default function StoreLeaderboard({
                         <TableCell />
                         <TableCell colSpan={3}>
                           <div className="mb-1 text-xs uppercase tracking-wide text-slate-500">
-                            Cards sold
+                            Cartas vendidas
                           </div>
                           <table className="w-full text-xs">
                             <tbody>
@@ -109,7 +109,7 @@ export default function StoreLeaderboard({
                                     {c.units}×
                                   </td>
                                   <td className="py-0.5 pr-3 text-right tabular-nums text-slate-400">
-                                    {c.units > 0 ? `@ ${brl(c.revenueBRL / c.units)}` : ""}
+                                    {c.units > 0 ? `a ${brl(c.revenueBRL / c.units)}` : ""}
                                   </td>
                                   <td className="py-0.5 text-right tabular-nums text-emerald-300">
                                     {brl(c.revenueBRL)}

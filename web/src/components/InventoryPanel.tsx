@@ -4,7 +4,7 @@ import LoadError from "./LoadError";
 import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from "recharts";
 import { Boxes, Coins, Crown, Store } from "lucide-react";
 import { cardImageURL, getInventory, type ExpensiveCard, type StoreInventoryStat } from "../api";
-import { brl0 } from "../format";
+import { brl0, stampLabel } from "../format";
 import { Card } from "./ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
@@ -40,12 +40,12 @@ function StoreTooltip({
       title={d.name}
       rows={[
         {
-          label: "Value if sold",
+          label: "Valor se vendesse",
           value: brl0(d.value),
           color: sort === "value" ? chartColors.emerald : undefined,
         },
         {
-          label: "Units",
+          label: "Unidades",
           value: d.units.toLocaleString("pt-BR"),
           color: sort === "units" ? chartColors.brand : undefined,
         },
@@ -106,7 +106,7 @@ function ChaseCard({ set, card }: { set: string; card: ExpensiveCard }) {
           {card.name.replace(/\s*\([^)]*\)\s*$/, "")}
         </div>
         <div className="font-mono text-[10px] text-slate-500">
-          {card.number} · {card.totalQty} in market · {card.stores} stores
+          {card.number} · {card.totalQty} no mercado · {card.stores} lojas
         </div>
         <div className="flex flex-wrap gap-1">
           {card.holders.slice(0, 3).map((h) => (
@@ -140,7 +140,7 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
   const chartData = useMemo<StoreDatum[]>(
     () =>
       stores.slice(0, 12).map((s) => ({
-        name: s.storeName || `Store ${s.storeId}`,
+        name: s.storeName || `Loja ${s.storeId}`,
         value: Math.round(s.valueBRL),
         units: s.units,
       })),
@@ -162,31 +162,31 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi
           icon={<Coins className="h-5 w-5" />}
-          label="Market value"
+          label="Valor no mercado"
           value={brl0(summary.totalValue)}
-          sub="if every copy sold at floor"
+          sub="se tudo vendesse no piso"
         />
         <Kpi
           icon={<Boxes className="h-5 w-5" />}
-          label="Units tracked"
+          label="Unidades contadas"
           value={summary.totalUnits.toLocaleString("pt-BR")}
-          sub={`${summary.date}`}
+          sub={`leitura de ${stampLabel(summary.date)}`}
         />
         <Kpi
           icon={<Store className="h-5 w-5" />}
-          label="Active stores"
+          label="Lojas ativas"
           value={summary.activeStores.toLocaleString("pt-BR")}
         />
         <Kpi
           icon={<Crown className="h-5 w-5" />}
-          label="Chase card"
+          label="Carta mais cara"
           value={chase ? brl0(chase.lowBRL) : "—"}
           sub={chase ? chase.number : undefined}
         />
       </div>
 
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-display text-base font-extrabold text-fg">Stores by holdings</h3>
+        <h3 className="font-display text-base font-extrabold text-fg">Lojas por estoque</h3>
         <ToggleGroup
           value={sort}
           onChange={(v) => {
@@ -195,8 +195,8 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
             }
           }}
           options={[
-            { value: "value", label: "Value if sold" },
-            { value: "units", label: "Supply" },
+            { value: "value", label: "Valor se vendesse" },
+            { value: "units", label: "Unidades" },
           ]}
         />
       </div>
@@ -240,10 +240,10 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead>#</TableHead>
-              <TableHead>Store</TableHead>
-              <TableHead className="text-right">Units</TableHead>
-              <TableHead className="text-right">Value if sold</TableHead>
-              <TableHead>Priciest card</TableHead>
+              <TableHead>Loja</TableHead>
+              <TableHead className="text-right">Unidades</TableHead>
+              <TableHead className="text-right">Valor se vendesse</TableHead>
+              <TableHead>Carta mais cara</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -273,7 +273,7 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
 
       <div>
         <h3 className="mb-3 font-display text-base font-extrabold text-fg">
-          Most expensive cards <span className="text-sm font-normal text-slate-500">& who holds them</span>
+          Cartas mais caras <span className="text-sm font-normal text-slate-500">e quem tem</span>
         </h3>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {summary.expensive.map((c) => (

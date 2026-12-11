@@ -72,7 +72,7 @@ function DealCard({ deal, showDepth }: { deal: Deal; showDepth: boolean }) {
           <label className="absolute left-2 top-2 flex h-7 w-7 cursor-pointer items-center justify-center rounded-[8px] border-2 border-outline bg-page">
             <Checkbox
               accent="emerald"
-              checked={has(pick.set, pick.number)}
+              checked={has(pick)}
               onChange={() => toggle(pick)}
             />
           </label>
@@ -92,11 +92,11 @@ function DealCard({ deal, showDepth }: { deal: Deal; showDepth: boolean }) {
             )}
             {deal.verified && (
               <span
-                title={`Stock verified live on ${sourceLabel(deal.source)}`}
+                title={`Estoque conferido agora na ${sourceLabel(deal.source)}`}
                 className="ml-auto flex items-center gap-1 rounded-[5px] border-2 border-outline bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300"
               >
                 <BadgeCheck className="h-3 w-3" />
-                Stock
+                Estoque
               </span>
             )}
           </div>
@@ -115,13 +115,13 @@ function DealCard({ deal, showDepth }: { deal: Deal; showDepth: boolean }) {
 
         <div className="flex items-end justify-between gap-2 text-sm">
           <div>
-            <div className="text-[10px] uppercase tracking-wide text-slate-500">Buy</div>
+            <div className="text-[10px] uppercase tracking-wide text-slate-500">Compra (BR)</div>
             <div className="font-semibold tabular-nums text-slate-100">{brl(deal.lowBRL)}</div>
             <div className="text-[11px] tabular-nums text-slate-500">{usd(deal.buyUSD)}</div>
           </div>
           <div className="text-slate-600">→</div>
           <div className="text-right">
-            <div className="text-[10px] uppercase tracking-wide text-slate-500">Sell</div>
+            <div className="text-[10px] uppercase tracking-wide text-slate-500">Venda (EUA)</div>
             <div className="font-semibold tabular-nums text-slate-100">{usd(deal.sellUSD)}</div>
             <div className={`text-[11px] font-medium tabular-nums ${tier.text}`}>
               +{usd(deal.profitUSD)}
@@ -145,7 +145,7 @@ function DealCard({ deal, showDepth }: { deal: Deal; showDepth: boolean }) {
             rel="noreferrer"
             className="flex flex-1 items-center justify-center gap-1 rounded-[8px] border-2 border-outline bg-emerald-500/15 px-2 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25"
           >
-            Buy · {sourceLabel(deal.source)}
+            Comprar na {sourceLabel(deal.source)}
           </a>
           <a
             href={deal.tcgUrl}
@@ -153,7 +153,7 @@ function DealCard({ deal, showDepth }: { deal: Deal; showDepth: boolean }) {
             rel="noreferrer"
             className="flex flex-1 items-center justify-center gap-1 rounded-[8px] border-2 border-outline bg-sky-500/15 px-2 py-1.5 text-xs font-bold text-sky-300 hover:bg-sky-500/25"
           >
-            Sell · TCG <ExternalLink className="h-3 w-3" />
+            Vender no TCG <ExternalLink className="h-3 w-3" />
           </a>
         </div>
       </div>

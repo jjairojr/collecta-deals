@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { listOrders, type Order } from "./api";
+import { authorizedEvent, listOrders, type Order } from "./api";
 import { extraPayments, extraPaymentsOf, type ExtraPayment } from "./extraPayment";
 import { mispaidOf, mispaidOrders, type Mispaid } from "./mispaid";
+import { ordersReader } from "./ordersReader";
 
 const SEEN_KEY = "opdeals.orders.seenAt";
 const POLL_MS = 60_000;
@@ -31,7 +32,20 @@ export function isNewOrder(order: Order, since: number): boolean {
   return Number.isFinite(paid) && paid > since;
 }
 
+// newestPaid é até onde a lista já mostrou. Vale a hora do servidor, não a deste
+// computador: pedido pago depois da última leitura continua novo.
+export function newestPaid(orders: Pick<Order, "status" | "paidAt">[]): number {
+  return orders.reduce((newest, o) => {
+    const paid = o.status === "paid" ? Date.parse(o.paidAt) : NaN;
+    return paid > newest ? paid : newest;
+  }, 0);
+}
+
 export interface OrderAlerts {
+  // A lista de Pedidos e o número do menu saem da mesma leitura.
+  orders: Order[];
+  loaded: boolean;
+  failure: unknown;
   // Pago e sem estoque: fica até alguém repor, devolver o dinheiro ou cancelar.
   noStock: number;
   // Pago com valor diferente do total: fica até cancelar o pedido ou devolver o dinheiro.
@@ -42,50 +56,70 @@ export interface OrderAlerts {
   pending: number;
   fresh: number;
   since: number;
-  refresh: () => void;
+  refresh: () => Promise<void>;
+  replace: (updated: Order) => void;
+  markSeen: () => void;
 }
 
 export function useOrderAlerts(watching: boolean): OrderAlerts {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const [seenAt, setSeenAt] = useState(readSeenAt);
   const [since, setSince] = useState(readSeenAt);
+  const [watched, setWatched] = useState(watching);
 
-  const refresh = useCallback(async () => {
-    try {
-      setOrders(await listOrders());
-    } catch {
-      void 0;
+  // Na hora em que a tela abre, antes de ela marcar a lista como vista.
+  if (watching !== watched) {
+    setWatched(watching);
+    if (watching) {
+      setSince(readSeenAt());
     }
-  }, []);
+  }
+
+  const [refresh] = useState(() =>
+    ordersReader(
+      listOrders,
+      (value) => {
+        setOrders(value);
+        setLoaded(true);
+        setFailure(null);
+      },
+      setFailure,
+    ),
+  );
 
   useEffect(() => {
     refresh();
     const id = window.setInterval(refresh, POLL_MS);
-    const onFocus = () => refresh();
-    window.addEventListener("focus", onFocus);
+    window.addEventListener("focus", refresh);
+    window.addEventListener(authorizedEvent, refresh);
     return () => {
       window.clearInterval(id);
-      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener(authorizedEvent, refresh);
     };
   }, [refresh]);
 
-  useEffect(() => {
-    if (watching) {
-      setSince(readSeenAt());
-    }
-  }, [watching]);
+  const replace = useCallback(
+    (updated: Order) => {
+      setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      refresh();
+    },
+    [refresh],
+  );
 
-  useEffect(() => {
-    if (!watching) {
-      return;
-    }
-    const now = Date.now();
-    writeSeenAt(now);
-    setSeenAt(now);
-  }, [watching, orders]);
+  const markSeen = useCallback(() => {
+    const seen = Math.max(readSeenAt(), newestPaid(orders));
+    writeSeenAt(seen);
+    setSeenAt(seen);
+  }, [orders]);
 
   return useMemo(
     () => ({
+      orders,
+      loaded,
+      failure,
       noStock: orders.filter((o) => o.status === "oversold").length,
       mispaid: mispaidOrders(orders),
       extra: extraPayments(orders),
@@ -95,7 +129,9 @@ export function useOrderAlerts(watching: boolean): OrderAlerts {
       fresh: orders.filter((o) => isNewOrder(o, seenAt)).length,
       since,
       refresh,
+      replace,
+      markSeen,
     }),
-    [orders, seenAt, since, refresh],
+    [orders, loaded, failure, seenAt, since, refresh, replace, markSeen],
   );
 }

@@ -147,7 +147,7 @@ func (s *Server) handleAgentClaim(w http.ResponseWriter, r *http.Request) {
 		for _, o := range trackingDue(all, now) {
 			code := o.TrackingCode
 			updated, err := s.Checkout.Orders.Transact(o.ID, func(ord *orders.Order) error {
-				if ord.TrackingCode != code || ord.TrackingNotified == code || (!ord.TrackingNotifiedAt.IsZero() && now.Sub(ord.TrackingNotifiedAt) < trackingRetry) {
+				if ord.TrackingCode != code || sameTracking(ord.TrackingNotified, code) || (!ord.TrackingNotifiedAt.IsZero() && now.Sub(ord.TrackingNotifiedAt) < trackingRetry) {
 					return errClaimed
 				}
 				ord.TrackingNotifiedAt = now
@@ -217,7 +217,7 @@ func (s *Server) handleAgentDelivered(w http.ResponseWriter, r *http.Request) {
 	now := s.psNow()
 	if kind == "t" {
 		if _, err := s.Checkout.Orders.Update(ref, func(o *orders.Order) {
-			if o.TrackingCode == sub {
+			if sameTracking(o.TrackingCode, sub) {
 				o.TrackingNotified = sub
 			}
 		}); err != nil {
@@ -287,7 +287,7 @@ func (s *Server) handleAgentFailed(w http.ResponseWriter, r *http.Request) {
 	if kind == "t" {
 		if in.Permanent {
 			if _, err := s.Checkout.Orders.Update(ref, func(o *orders.Order) {
-				if o.TrackingCode == sub {
+				if sameTracking(o.TrackingCode, sub) {
 					o.TrackingNotified = sub
 				}
 			}); err != nil {

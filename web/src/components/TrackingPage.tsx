@@ -31,9 +31,9 @@ type Window = "24h" | "7d" | "30d" | "all";
 
 const windowOptions = [
   { value: "24h", label: "24h" },
-  { value: "7d", label: "7d" },
-  { value: "30d", label: "30d" },
-  { value: "all", label: "All" },
+  { value: "7d", label: "7 dias" },
+  { value: "30d", label: "30 dias" },
+  { value: "all", label: "Tudo" },
 ];
 
 function isWindow(v: string): v is Window {
@@ -127,12 +127,12 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
     <div className="space-y-6">
       <div>
         <h2 className="font-display text-base font-extrabold text-fg">
-          {isSealed ? "Sealed products" : "Market pulse"}
+          {isSealed ? "Selados" : "Como o mercado está"}
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-slate-400">
           {isSealed
-            ? "Booster boxes, packs & decks — units sold and price swings, inferred from per-store snapshots."
-            : "What's moving — units sold and price swings, inferred from daily per-store snapshots."}
+            ? "Booster box, booster e deck: unidades vendidas e mudança de preço, deduzidas das leituras de cada loja."
+            : "O que está vendendo e o que mudou de preço, deduzido das leituras diárias de cada loja."}
         </p>
       </div>
 
@@ -141,18 +141,18 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
           {!isSealed && <SetSelect source={source} sets={sets} value={set} onChange={setSet} allowAll />}
           <div className="flex items-center gap-2">
             <span className="font-pixel text-[9px] uppercase text-brand-label">
-              Range
+              Período
             </span>
             <ToggleGroup value={win} onChange={(v) => isWindow(v) && setWin(v)} options={windowOptions} />
           </div>
           {isAll && sets.length > 0 && (
             <span className="rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-xs text-slate-400">
-              <span className="font-semibold text-slate-200">{sets.length}</span> collections pooled
+              <span className="font-semibold text-slate-200">{sets.length}</span> {sets.length === 1 ? "coleção somada" : "coleções somadas"}
             </span>
           )}
           {isSealed && (
             <span className="rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-xs text-slate-400">
-              Boxes · packs · decks
+              Box · booster · deck
             </span>
           )}
         </div>
@@ -160,7 +160,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
           <div className="flex items-center gap-2 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5">
             <Clock className="h-3.5 w-3.5 text-brand-label" />
             <span className="font-pixel text-[9px] uppercase text-brand-label">
-              Last snapshot
+              Última leitura
             </span>
             {capturedAt ? (
               <>
@@ -177,7 +177,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
           </div>
           <Button onClick={onCapture} disabled={capturing}>
             <Camera className={capturing ? "animate-pulse" : ""} />
-            {capturing ? "Capturing…" : "Capture"}
+            {capturing ? "Lendo…" : "Ler agora"}
           </Button>
         </div>
         <WriteError className="w-full text-right">{captureFailed}</WriteError>
@@ -207,7 +207,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
         set={set}
         loaded={!moves.loading}
         failure={
-          moves.error && <LoadError onRetry={moves.load}>{`Não carregou a variação de preço. ${moves.error}`}</LoadError>
+          moves.error && <LoadError onRetry={moves.load}>{`Não carregou as mudanças de preço. ${moves.error}`}</LoadError>
         }
       />
 
@@ -232,8 +232,8 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
           <span className="text-brand-label">
             <Boxes className="h-4 w-4" />
           </span>
-          <h2 className="font-display text-base font-extrabold text-fg">Collection inventory</h2>
-          <span className="text-xs text-slate-500">· who holds what, and the chase cards</span>
+          <h2 className="font-display text-base font-extrabold text-fg">Estoque da coleção</h2>
+          <span className="text-xs text-slate-500">· quem tem o quê, e as cartas mais caras</span>
         </div>
         <InventoryPanel key={set} set={set} />
       </section>
