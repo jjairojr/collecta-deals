@@ -143,9 +143,11 @@ export default function ExitPopup({ product }: { product: PopupProduct | null })
 
   const item = cartLineItem({ ...product.line, qty: 1 });
   const addToCart = () => {
-    add(product.line, 1);
+    const added = add(product.line, 1);
     trackSelectPromotion(promo, [item]);
-    trackAddToCartFrom(item, LIST_NAME);
+    if (added > 0) {
+      trackAddToCartFrom(item, LIST_NAME);
+    }
     close();
   };
 
