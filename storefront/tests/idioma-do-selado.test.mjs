@@ -75,6 +75,7 @@ const MARCADOS = [
   "riftbound-case-radiance",
 ];
 const SO_INGLES = ["onepiece-gift-collection-one-piece-heroines", "riftbound-booster-box-radiance"];
+const COM_A_MARCA = MARCADOS.slice(0, 2);
 const ETIQUETA = { Inglês: "ING", Japonês: "JAP", Português: "PT-BR" };
 const dados = {
   items: [
@@ -139,9 +140,10 @@ test("cada idioma, nos seis: só o idioma deles muda, e nada sai do lugar", asyn
       assert.deepEqual(mudou(antes.google, depois.google), esperado);
       assert.deepEqual(mudou(antes.feed, depois.feed).map((l) => l.split("/").at(-1)), esperado);
       assert.equal(antes.llms.filter((l, i) => l !== depois.llms[i]).length, slugs.length);
-      // "O que vem" destes dois foi conferido na edição em inglês: com outro idioma, sai.
-      const soIngles = idioma === "Inglês" ? [] : esperado.filter((s) => SO_INGLES.includes(s));
-      assert.deepEqual(mudou(antes.guia, depois.guia), soIngles);
+      // "O que vem" vale para a edição em inglês. Sem idioma, dois já têm o texto e o perdem com
+      // outro idioma; os dois do OP18 só têm o texto com a marca de Inglês.
+      const texto = idioma === "Inglês" ? COM_A_MARCA : SO_INGLES;
+      assert.deepEqual(mudou(antes.guia, depois.guia), esperado.filter((s) => texto.includes(s)));
       for (const igual of ["ordem", "esgotados", "caminhos", "cartas", "prateleiras", "colecoes", "busca"]) {
         assert.deepEqual(depois[igual], antes[igual], `${idioma}: ${igual}`);
       }
