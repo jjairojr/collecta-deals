@@ -34,11 +34,14 @@ export default function SealedDetailView({
   item,
   freeShippingMinBRL = 0,
   notice,
+  barTitle,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
   /** O aviso do produto (SealedNotice), logo acima de comprar. */
   notice?: React.ReactNode;
+  /** O que a barra do celular diz no lugar do nome (barTitleOf). */
+  barTitle?: string;
 }) {
   const { add } = useCart();
   const [qty, setQty] = useState(1);
@@ -399,7 +402,7 @@ export default function SealedDetailView({
           </BuyBar>
         ) : (
           <BuyBar
-            title={kit ? `Kit ${kit.units} unidades` : item.name}
+            title={barTitle ?? (kit ? `Kit ${kit.units} unidades` : item.name)}
             price={brl(price)}
             priceNote={cardPrice !== undefined ? "no Pix" : undefined}
           >
@@ -407,6 +410,7 @@ export default function SealedDetailView({
               type="button"
               onClick={addToCart}
               aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
+              aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
               className={BUY_BAR_BUTTON}
             >
               {preorder ? "GARANTIR" : "ADICIONAR"}

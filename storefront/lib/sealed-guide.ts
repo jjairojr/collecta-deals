@@ -498,6 +498,11 @@ export function noticeOf(item: CollectionItem): string | undefined {
   return NOTICES.find((n) => n.match.test(item.name) && n.language === item.language)?.text;
 }
 
+/** O que a barra de comprar diz no lugar do nome: ela pode tapar o aviso da box sem booster. */
+export function barTitleOf(item: CollectionItem): string | undefined {
+  return noticeOf(item)?.startsWith(NO_BOOSTER) ? NO_BOOSTER.replace(/\.$/, "") : undefined;
+}
+
 export function collectionItems(collection: SealedCollection, sealed: Sealed[]): Sealed[] {
   return sealed.filter((s) => belongs(collection, s));
 }

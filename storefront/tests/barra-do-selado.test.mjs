@@ -53,3 +53,23 @@ test("o espaço no fim da página e o aviso NO CARRINHO usam o caminho da barra 
   assert.match(ler("components/cart/CartView.tsx"), /className="barra-fixa /);
   assert.doesNotMatch(ler("components/cart/CartToast.tsx"), /selado|BuyBar/);
 });
+
+test("Hiroshima e Tohoku: a barra diz que não traz booster; nenhum outro produto muda", async () => {
+  const { barTitleOf } = await import("../lib/sealed-guide.ts");
+  const box = (name, language, game = "pokemon") => ({ name, language, game });
+  for (const unidade of ["Hiroshima", "Tohoku"]) {
+    assert.equal(barTitleOf(box(`Box Coleção - Pokémon Center ${unidade}`, "Japonês")), "Não traz pacotes de booster");
+  }
+  for (const outro of [
+    box("Box Coleção - Pokémon Center Fukuoka", "Japonês"),
+    box("Mini Lata - Celebração de 30 Anos", "Português"),
+    box("Baralho Batalha de Celebração de 30 Anos - Espeon ex", "Português"),
+    box("Booster coleção de 30 Anos Japonês", "Japonês"),
+    box("Deck Inicial - ST-33 - Kuzan", "Inglês", "onepiece"),
+  ]) {
+    assert.equal(barTitleOf(outro), undefined, outro.name);
+  }
+  assert.match(ler("app/selado/[slug]/page.tsx"), /barTitle=\{barTitleOf\(item\)\}/);
+  assert.match(barras[1], /title=\{barTitle \?\? /);
+  assert.doesNotMatch(barras[0], /barTitle/);
+});
