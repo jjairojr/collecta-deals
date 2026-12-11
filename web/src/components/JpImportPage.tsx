@@ -94,7 +94,7 @@ export default function JpImportPage() {
   }, [resp, filters, sort]);
 
   if (error) {
-    return <EmptyState>Não deu para carregar: {error}</EmptyState>;
+    return <EmptyState>Não deu para carregar. {error}</EmptyState>;
   }
   if (!resp) {
     return <EmptyState>Carregando…</EmptyState>;

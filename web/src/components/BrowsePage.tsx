@@ -10,7 +10,8 @@ import { Card } from "./ui/card";
 import { Input } from "./ui/input";
 
 export default function BrowsePage() {
-  const sets = useSets();
+  const source = useSets();
+  const { sets } = source;
   const [set, setSet] = useState("");
   const [cards, setCards] = useState<TrackCard[]>([]);
   const [q, setQ] = useState("");
@@ -41,7 +42,7 @@ export default function BrowsePage() {
           setCards(r.cards);
         }
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "failed to load cards"))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Não deu para carregar as cartas. Tente de novo."))
       .finally(() => current && setLoading(false));
     return () => {
       current = false;
@@ -68,7 +69,7 @@ export default function BrowsePage() {
       </div>
 
       <Card className="flex flex-wrap items-end gap-4 p-4">
-        <SetSelect sets={sets} value={set} onChange={setSet} />
+        <SetSelect source={source} sets={sets} value={set} onChange={setSet} />
         <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs text-slate-400">
           Search
           <Input
@@ -84,7 +85,7 @@ export default function BrowsePage() {
       </Card>
 
       {error && (
-        <EmptyState>Could not load: {error}</EmptyState>
+        <EmptyState>Não deu para carregar. {error}</EmptyState>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">

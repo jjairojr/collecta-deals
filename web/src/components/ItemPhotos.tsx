@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Camera, ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
 import { deleteTradePhoto, uploadTradePhotos, type TradeView } from "../api";
 import { shrinkPhoto } from "../photo";
+import { useStale } from "../staleList";
 import { Button } from "./ui/button";
 
 export function photosOf(item: TradeView): string[] {
@@ -150,7 +151,7 @@ export function PhotoViewer({
             <Trash2 className="h-4 w-4" />
           </Button>
         )}
-        <Button variant="ghost" size="sm" onClick={onClose} title="Fechar (Esc)">
+        <Button variant="ghost" size="sm" onClick={onClose} whileStale title="Fechar (Esc)">
           <X className="h-4 w-4" />
         </Button>
       </div>
@@ -214,6 +215,7 @@ export function PhotoStrip({
 }) {
   const photos = photosOf(item);
   const [viewing, setViewing] = useState<number | null>(null);
+  const stale = useStale();
 
   const remove = async (url: string) => {
     try {
@@ -235,6 +237,7 @@ export function PhotoStrip({
             <button
               type="button"
               onClick={() => remove(p)}
+              disabled={stale}
               title="Apagar esta foto"
               className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
             >

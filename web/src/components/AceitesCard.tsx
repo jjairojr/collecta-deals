@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { getConsentSummary, leaveConsent, type ConsentSummary } from "../api";
+import LoadError from "./LoadError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
@@ -7,28 +8,37 @@ import { Input } from "./ui/input";
 // Só contagem: a lista de telefones não sai do servidor.
 export default function AceitesCard() {
   const [data, setData] = useState<ConsentSummary | null>(null);
+  const [failed, setFailed] = useState(false);
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
 
-  const load = useCallback(() => {
-    getConsentSummary()
-      .then(setData)
-      .catch(() => setData(null));
+  const load = useCallback(async () => {
+    try {
+      setData(await getConsentSummary());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
   }, []);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const leave = async () => {
     try {
       await leaveConsent(phone);
       setPhone("");
       setNote("Saída registrada.");
-      load();
+      void load();
     } catch {
       setNote("Não gravei: confira o telefone com DDD.");
     }
   };
 
+  if (failed) {
+    return <LoadError onRetry={load}>Não carregou a contagem de quem aceitou novidades no WhatsApp.</LoadError>;
+  }
   if (!data) {
     return null;
   }

@@ -79,13 +79,13 @@ test("caso 2: o base já saiu e o junto, pago depois, avisa", () => {
 });
 
 test("diz o que gravou e o que ficou no meio do caminho", () => {
-  const drop = new TypeError("Failed to fetch");
+  const drop = "A conexão caiu.";
   assert.equal(
     halfway("shipped", [5], [4], drop).message,
     "Marcado como enviado: #5. Falta: #4. A conexão caiu. Tente de novo: só grava o que falta.",
   );
   assert.equal(
-    halfway("delivered", [10], [12, 9], new Error("sem estoque para #12")).message,
+    halfway("delivered", [10], [12, 9], "sem estoque para #12").message,
     "Marcado como entregue: #10. Falta: #12 e #9. sem estoque para #12. Tente de novo: só grava o que falta.",
   );
   assert.equal(

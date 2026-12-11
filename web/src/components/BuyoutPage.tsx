@@ -29,7 +29,8 @@ const mainCharHints: Record<string, string> = {
 };
 
 export default function BuyoutPage() {
-  const sets = useSets();
+  const source = useSets();
+  const { sets } = source;
   const [set, setSet] = useState(ALL_SETS);
   const [mode, setMode] = useState<BuyoutMode>("buyout");
   const [budget, setBudget] = useState(500);
@@ -82,7 +83,7 @@ export default function BuyoutPage() {
           }
         })
         .catch((err: unknown) =>
-          setError(err instanceof Error ? err.message : "failed to load buyout"),
+          setError(err instanceof Error ? err.message : "Não deu para carregar o buyout. Tente de novo."),
         )
         .finally(() => current && setLoading(false));
       return () => {
@@ -129,7 +130,7 @@ export default function BuyoutPage() {
       </div>
 
       <Card className={`flex flex-wrap gap-4 p-4 ${moneyRow}`}>
-        <SetSelect sets={sets} value={set} onChange={setSet} allowAll />
+        <SetSelect source={source} sets={sets} value={set} onChange={setSet} allowAll />
         {snipe ? (
           <ControlField label="Min gap (%)">
             <Input
@@ -200,7 +201,7 @@ export default function BuyoutPage() {
       </Card>
 
       {error ? (
-        <Panel>Could not load: {error}</Panel>
+        <Panel>Não deu para carregar. {error}</Panel>
       ) : !ready ? (
         <Panel>No priced snapshot yet — this needs a capture that includes the price ladder.</Panel>
       ) : rows.length === 0 ? (
