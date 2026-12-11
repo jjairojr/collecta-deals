@@ -13,6 +13,7 @@ import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { CEP_IDLE, cepHandler, manualAddressNote, type CEPStatus } from "@/lib/checkout-address";
 import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
+import { CHRISTMAS_NOTE, mayMissChristmas } from "@/lib/christmas";
 import { useAccount } from "@/lib/account";
 import {
   trackAddContactInfo,
@@ -999,6 +1000,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                               lines={[
                                 `chega em até ${s.deliveryDays} ${s.deliveryDays === 1 ? "dia útil" : "dias úteis"} depois da postagem`,
                                 ...(free ? ["frete grátis nesta compra"] : []),
+                                ...(mayMissChristmas(s.deliveryDays, lines)
+                                  ? [<strong key="natal" className="text-white">{CHRISTMAS_NOTE}</strong>]
+                                  : []),
                               ]}
                               price={free ? "GRATIS" : brl(cents(s.priceBRL))}
                               was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
@@ -1244,6 +1248,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                   {deliveryDays > 0 && (
                     <p className="text-muted">
                       Chega em até {deliveryDays} {deliveryDays === 1 ? "dia útil" : "dias úteis"} depois da postagem.
+                      {mayMissChristmas(deliveryDays, lines) && (
+                        <strong className="block text-white">{CHRISTMAS_NOTE}</strong>
+                      )}
                     </p>
                   )}
                 </ReviewBlock>

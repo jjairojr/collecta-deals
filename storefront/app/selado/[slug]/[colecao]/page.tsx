@@ -6,6 +6,7 @@ import Container from "@/components/ui/Container";
 import FaqSection from "@/components/ui/FaqSection";
 import SectionHead from "@/components/ui/SectionHead";
 import SealedGrid from "@/components/SealedGrid";
+import SortableSealedGrid from "@/components/sealed/SortableSealedGrid";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import { SealedCollectionLinks, SealedShelfLinks } from "@/components/sealed/SealedExtras";
 import GuideLinks from "@/components/guide/GuideLinks";
@@ -30,6 +31,7 @@ import {
   type SealedCollection,
   type SealedShelf,
 } from "@/lib/sealed-guide";
+import { byLowestPrice } from "@/lib/sealed-sort";
 import { collectionFaq, SEALED_ORIGINAL, SEALED_SHIPPING, shelfPriceFaq } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 import type { Sealed } from "@/lib/types";
@@ -164,7 +166,7 @@ export default async function SealedCollectionPage({
   const gameName = GAME_NAMES[slug];
   const name = found.kind === "shelf" ? found.shelf.name : found.collection.name;
   const short = found.kind === "shelf" ? found.shelf.short : found.collection.short;
-  const sorted = [...items].sort((a, b) => a.price - b.price);
+  const sorted = byLowestPrice(items);
   return (
     <>
       <JsonLd
@@ -207,7 +209,7 @@ export default async function SealedCollectionPage({
                 : ""}
             </CategoryIntro>
             <div className="mt-8">
-              <SealedGrid list={items} listId={`colecao_${colecao}`} listName={name} />
+              <SortableSealedGrid list={items} listId={`colecao_${colecao}`} listName={name} />
             </div>
             <PriceTable title={`O que vem em cada produto de ${short}`} items={items} />
             <FaqSection items={collectionFaq(found.collection, items)} />

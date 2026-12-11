@@ -133,7 +133,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             />
           ) : (
             <div
-              className="sticker mt-6 rounded-[14px] bg-surface p-6"
+              className="sticker mt-6 rounded-[14px] bg-surface p-6 max-lg:flex max-lg:flex-col"
               style={{ ["--sh" as string]: "6px" }}
             >
               <div className="flex flex-wrap items-baseline gap-3">
@@ -154,7 +154,9 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                     : ` em até 6x${SEM_JUROS}`}
                 </p>
               )}
-              <FreeShippingNote minBRL={freeShippingMinBRL} priceCents={item.price} />
+              <div className="max-lg:order-1 max-lg:mt-2">
+                <FreeShippingNote minBRL={freeShippingMinBRL} priceCents={item.price} />
+              </div>
               {item.marketAvg && (
                 <p className="mt-2 text-[13px] text-muted">
                   média de mercado {brl(item.marketAvg)}

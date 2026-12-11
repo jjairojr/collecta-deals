@@ -13,6 +13,7 @@ import {
   rememberedCEP,
   type ShippingOption,
 } from "@/lib/checkout";
+import { CHRISTMAS_NOTE, mayMissChristmas } from "@/lib/christmas";
 import { brl } from "@/lib/format";
 import type { CartLine } from "@/lib/types";
 
@@ -100,7 +101,10 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
         <p className="mt-2 text-xs text-muted">Não deu para cotar agora. O frete aparece no checkout.</p>
       )}
       {!loading && !error && options && options.length === 0 && (
-        <p className="mt-2 text-xs text-muted">Sem entrega pelos Correios para esse CEP. Veja as outras opções no checkout.</p>
+        <p className="mt-2 text-xs text-white">
+          Não achamos frete para o CEP <strong>{maskCEP(cepDigits)}</strong>. Confira se ele está certo. Se estiver, veja
+          as outras opções no checkout.
+        </p>
       )}
       {!loading && options && options.length > 0 && (
         <ul className="mt-2 space-y-1 text-xs text-white">
@@ -109,6 +113,9 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
               <span>
                 {o.name}
                 {o.deliveryDays > 0 ? ` · até ${o.deliveryDays} ${o.deliveryDays === 1 ? "dia útil" : "dias úteis"}` : ""}
+                {mayMissChristmas(o.deliveryDays, lines) && (
+                  <strong className="block text-brand-soft">{CHRISTMAS_NOTE}</strong>
+                )}
               </span>
               <span>{o.priceBRL === 0 ? "grátis" : brl(Math.round(o.priceBRL * 100))}</span>
             </li>

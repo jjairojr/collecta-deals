@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Container from "@/components/ui/Container";
 import FaqSection from "@/components/ui/FaqSection";
 import SectionHead from "@/components/ui/SectionHead";
-import SealedGrid from "@/components/SealedGrid";
+import SortableSealedGrid from "@/components/sealed/SortableSealedGrid";
 import KindToggle from "@/components/ui/KindToggle";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import { SealedCollectionLinks, SealedFormatGuide, SealedShelfLinks } from "@/components/sealed/SealedExtras";
@@ -86,7 +86,7 @@ export default async function SeladoPage({
             ))}
           </nav>
         )}
-        <SealedGrid list={sealed} />
+        <SortableSealedGrid list={sealed} />
         <SealedShelfLinks title="Selados por formato e idioma" shelves={liveShelves(sealed)} />
         <SealedCollectionLinks title="Coleções seladas" collections={liveCollections(sealed)} />
         <SealedFormatGuide title="Qual selado comprar?" list={sealed} />

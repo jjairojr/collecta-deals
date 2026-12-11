@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
@@ -17,6 +17,7 @@ import { brl } from "@/lib/format";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { type PackedSingle, unpackSingles } from "@/lib/singles-pack";
 import type { Single } from "@/lib/types";
+import { announceQuery, useUrlQuery } from "@/lib/url-query";
 
 const IDIOMA_OPTS = ["EN", "JP", "PT"];
 const SORTS = [
@@ -30,30 +31,6 @@ function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value)
     ? list.filter((v) => v !== value)
     : [...list, value];
-}
-
-// Filter/sort/page state lives in the URL so any view is shareable. Reads go
-// through useSyncExternalStore on location.search (instead of useSearchParams,
-// which would force a Suspense/CSR bailout on the statically generated pages
-// and drop the grid from their HTML); writes are shallow history updates
-// announced via a custom event.
-const QUERY_EVENT = "collecta:query";
-
-function subscribeQuery(onChange: () => void) {
-  window.addEventListener("popstate", onChange);
-  window.addEventListener(QUERY_EVENT, onChange);
-  return () => {
-    window.removeEventListener("popstate", onChange);
-    window.removeEventListener(QUERY_EVENT, onChange);
-  };
-}
-
-function useUrlQuery() {
-  return useSyncExternalStore(
-    subscribeQuery,
-    () => window.location.search,
-    () => "",
-  );
 }
 
 export default function SinglesBrowse({
@@ -129,7 +106,7 @@ export default function SinglesBrowse({
       } else {
         window.history.replaceState(null, "", url);
       }
-      window.dispatchEvent(new Event(QUERY_EVENT));
+      announceQuery();
     },
     [initialPage, basePath, router],
   );

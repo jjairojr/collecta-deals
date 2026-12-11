@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { brl } from "@/lib/format";
 import { freeShippingMinLabel } from "@/lib/free-shipping";
-import { SHIPPING } from "@/lib/store";
+import { HANDLING_LABEL, SHIPPING } from "@/lib/store";
 
 // Frete e prazo em uma linha, perto do topo das páginas de entrada (/selado/<jogo>,
 // /singles/<jogo>, /pokemon-tcg), que é onde chega quem vem de um buscador ou de uma
 // IA. O PAC grátis só aparece quando o servidor informa o limite
 // (freeShippingMinBRL > 0), o mesmo que o checkout aplica.
 export default function ShippingFacts({ freeShippingMinBRL }: { freeShippingMinBRL: number }) {
-  const handling = `${SHIPPING.handlingDays[1]} ${SHIPPING.handlingDays[1] === 1 ? "dia útil" : "dias úteis"}`;
   const facts = [
     `Frete pelo CEP, a partir de uns ${brl(SHIPPING.minBRL * 100)}`,
     ...(freeShippingMinBRL > 0 ? [`PAC grátis a partir de ${freeShippingMinLabel(freeShippingMinBRL)} em produtos`] : []),
-    `Postagem em até ${handling}, entrega em ${SHIPPING.transitDays[0]} a ${SHIPPING.transitDays[1]} dias úteis`,
+    `Postagem em até ${HANDLING_LABEL}`,
+    "O prazo de entrega depende do CEP e aparece no carrinho",
     "Retirada grátis em Goiânia",
   ];
   return (
