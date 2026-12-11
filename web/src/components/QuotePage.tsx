@@ -17,6 +17,8 @@ import {
 } from "../api";
 import { brl0, brl2, timeAgo, usd } from "../format";
 import { percentText } from "../percent";
+import { quoteChanges } from "../quoteChanges";
+import { unsavedLabel, useUnsaved } from "../unsaved";
 import { useCardSearch } from "../useCardSearch";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
@@ -28,6 +30,7 @@ import WriteError from "./WriteError";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { ConfirmDialog } from "./ui/confirm";
 import { Input } from "./ui/input";
 import { PriceInput } from "./ui/money-input";
 import { PercentInput } from "./ui/percent-input";
@@ -263,13 +266,16 @@ function QuoteEditor({
   const brOnlyGame = isBRGame();
   const [name, setName] = useState(quote.name);
   const [pct, setPct] = useState(quote.pct);
-  const [market, setMarket] = useState<QuoteMarket>(
-    brOnlyGame ? "liga" : quote.market === "liga" ? "liga" : "tcg",
-  );
+  const savedMarket: QuoteMarket = brOnlyGame || quote.market === "liga" ? "liga" : "tcg";
+  const [market, setMarket] = useState<QuoteMarket>(savedMarket);
   const [items, setItems] = useState<QuoteItem[]>(quote.items);
   const [fxRate, setFxRate] = useState(quote.fxRate ?? 0);
   const { busy: saving, failed, write } = useWrite();
   const { copied, refused, copy } = useCopy();
+  const changes = quoteChanges({ ...quote, market: savedMarket }, { name, pct, market, items });
+  useUnsaved(changes);
+  const [leaving, setLeaving] = useState(false);
+  const stay = useCallback(() => setLeaving(false), []);
 
   const total = quoteTotal(items);
   const offer = quoteOffer(items, pct);
@@ -316,7 +322,10 @@ function QuoteEditor({
   const save = () =>
     write(async () => {
       const body = { name, pct, market, fxRate, items, notes: quote.notes };
-      onSaved(quote.id ? await updateQuote(quote.id, body) : await createQuote(body));
+      const saved = quote.id ? await updateQuote(quote.id, body) : await createQuote(body);
+      // Sem nome, o servidor põe a data.
+      setName((typed) => (typed === name ? saved.name : typed));
+      onSaved(saved);
     });
 
   const offerText = buildQuoteText({ ...quote, name: name || "lote", pct, items });
@@ -369,7 +378,7 @@ function QuoteEditor({
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-start gap-3">
-          <Button variant="ghost" className="sm:mt-5" onClick={onBack} title="Voltar pra lista">
+          <Button variant="ghost" className="sm:mt-5" onClick={() => (changes > 0 ? setLeaving(true) : onBack())} title="Voltar pra lista">
             <ArrowLeft /> Voltar
           </Button>
           <Field label="Nome do orçamento">
@@ -556,6 +565,18 @@ function QuoteEditor({
           </Button>
           {refused === offerText && <CopyByHand text={refused} className="w-full" />}
         </Card>
+      )}
+
+      {leaving && (
+        <ConfirmDialog
+          title={unsavedLabel(changes)}
+          confirm="Sair sem salvar"
+          cancel="Ficar aqui"
+          onCancel={stay}
+          onConfirm={onBack}
+        >
+          <p>Se você voltar para a lista agora, o que mudou neste orçamento se perde.</p>
+        </ConfirmDialog>
       )}
     </div>
   );
