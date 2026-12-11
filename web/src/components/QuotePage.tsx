@@ -16,7 +16,7 @@ import {
   type QuoteMatch,
 } from "../api";
 import { brl0, brl2, timeAgo, usd } from "../format";
-import { percentText } from "../percent";
+import { blendedPercent, percentText } from "../percent";
 import { quoteChanges } from "../quoteChanges";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import { unsavedLabel, useUnsaved } from "../unsaved";
@@ -36,6 +36,7 @@ import { ConfirmDialog } from "./ui/confirm";
 import { Input } from "./ui/input";
 import { PriceInput } from "./ui/money-input";
 import { PercentInput } from "./ui/percent-input";
+import { CountInput } from "./ui/qty-input";
 import { ToggleGroup } from "./ui/toggle-group";
 
 const isBRGame = () => !gameHasDeals(getGame());
@@ -66,8 +67,10 @@ function quoteOffer(items: QuoteItem[], pct: number): number {
 }
 
 function blendedPct(items: QuoteItem[], pct: number): number {
-  const total = quoteTotal(items);
-  return total > 0 ? Math.round((quoteOffer(items, pct) / total) * 100) : Math.round(pct);
+  return blendedPercent(
+    items.map((it) => ({ value: it.unitBRL * it.qty, pct: effPct(it, pct) })),
+    pct,
+  );
 }
 
 function seedUnitBRL(
@@ -104,7 +107,7 @@ export function buildQuoteText(q: Quote): string {
   if (blended < 100) {
     lines.push(`Valor de mercado: ${brl0(total)}`);
   }
-  lines.push(`💰 Total oferta (${blended}%): ${brl0(offer)}`);
+  lines.push(`💰 Total oferta (${percentText(blended)}%): ${brl0(offer)}`);
   lines.push("💸 Pago à vista no PIX, na hora!");
   return lines.join("\n");
 }
@@ -217,7 +220,7 @@ export default function QuotePage() {
                     <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-emerald-300">
                       {brl0(quoteOffer(q.items, q.pct))}
                       <span className="ml-1 text-[10px] font-normal text-slate-500">
-                        {blendedPct(q.items, q.pct)}%
+                        {percentText(blendedPct(q.items, q.pct))}%
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-right text-xs text-slate-500">{timeAgo(q.updatedAt)}</td>
@@ -289,9 +292,9 @@ function QuoteEditor({
 
   const total = quoteTotal(items);
   const offer = quoteOffer(items, pct);
-  // Enquanto um preço ou uma porcentagem não dá para entender, não há total: nem salva
-  // nem copia.
-  const unreadable = Number.isNaN(pct) || items.some((it) => Number.isNaN(it.unitBRL * effPct(it, pct)));
+  // Enquanto uma quantidade, um preço ou uma porcentagem não dá para entender, não há
+  // total: nem salva nem copia.
+  const unreadable = Number.isNaN(pct) || items.some((it) => Number.isNaN(it.qty * it.unitBRL * effPct(it, pct)));
   const brOnly = brOnlyGame;
 
   useEffect(() => {
@@ -345,7 +348,7 @@ function QuoteEditor({
     setItems((prev) => {
       const idx = prev.findIndex((it) => it.number === m.number && it.name === m.name);
       if (idx >= 0) {
-        return prev.map((it, i) => (i === idx ? { ...it, qty: it.qty + 1 } : it));
+        return prev.map((it, i) => (i === idx ? { ...it, qty: (it.qty || 0) + 1 } : it));
       }
       return [
         ...prev,
@@ -463,13 +466,14 @@ function QuoteEditor({
                     </div>
                   </td>
                   <td className="px-3 py-2 text-right">
-                    <Input
-                      type="number"
-                      min={1}
-                      value={it.qty}
-                      onChange={(e) => patchItem(idx, { qty: Math.max(1, Number(e.target.value) || 1) })}
-                      className="ml-auto w-16 text-right"
-                    />
+                    <div className="ml-auto w-20">
+                      <CountInput
+                        value={it.qty}
+                        onChange={(qty) => patchItem(idx, { qty })}
+                        label={`Quantidade de ${it.name}`}
+                        className="w-full text-right"
+                      />
+                    </div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-300">
                     {it.ligaLowBRL ? brl0(it.ligaLowBRL) : "—"}
@@ -508,10 +512,10 @@ function QuoteEditor({
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums text-slate-200">
-                    {Number.isNaN(it.unitBRL) ? "—" : brl0(it.unitBRL * it.qty)}
+                    {Number.isNaN(it.qty * it.unitBRL) ? "—" : brl0(it.unitBRL * it.qty)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-emerald-300">
-                    {Number.isNaN(it.unitBRL * effPct(it, pct)) ? "—" : brl0((it.unitBRL * it.qty * effPct(it, pct)) / 100)}
+                    {Number.isNaN(it.qty * it.unitBRL * effPct(it, pct)) ? "—" : brl0((it.unitBRL * it.qty * effPct(it, pct)) / 100)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">
                     <div className="flex items-center justify-end gap-1">
@@ -564,7 +568,7 @@ function QuoteEditor({
             </div>
             <div>
               <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
-                Oferta{unreadable ? "" : ` (${blendedPct(items, pct)}%)`}
+                Oferta{unreadable ? "" : ` (${percentText(blendedPct(items, pct))}%)`}
               </div>
               <div className="text-lg font-bold tabular-nums text-emerald-300">{unreadable ? "—" : brl0(offer)}</div>
             </div>

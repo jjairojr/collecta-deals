@@ -53,6 +53,7 @@ import {
 import { toCSV, downloadCSV } from "../csv";
 import { brl2, dayLabel, usd } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf, readMoney } from "../money";
+import { qtyOf, unitsToSell } from "../quantity";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
@@ -72,6 +73,7 @@ import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { Menu } from "./ui/menu";
 import { MoneyInput, moneyRow } from "./ui/money-input";
+import { QtyInput } from "./ui/qty-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -1472,6 +1474,7 @@ function EditItemForm({
       const nextCost = moneyOf("Preço pago", buyBRL, item.buyBRL);
       const nextShipping = optionalMoneyOf("Frete do item", shipping, item.shippingBRL || 0);
       const nextRef = optionalMoneyOf(single ? "Referência de mercado" : "Valor atual", refValue, savedRef);
+      const nextQty = item.realized ? item.qty : qtyOf(qty, item.qty);
       const at = movedTo ?? item.game;
       let moved = movedTo !== null;
       if (!accessory && game !== at) {
@@ -1498,8 +1501,7 @@ function EditItemForm({
       if (condition !== (item.condition ?? "")) {
         patch.condition = condition;
       }
-      const nextQty = Number(qty) || 1;
-      if (!item.realized && nextQty !== item.qty) {
+      if (nextQty !== item.qty) {
         patch.qty = nextQty;
       }
       if (nextCost !== item.buyBRL) {
@@ -1589,7 +1591,7 @@ function EditItemForm({
         )}
         {!item.realized && (
           <Field label="Un.">
-            <Input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" />
+            <QtyInput value={qty} onChange={setQty} saved={item.qty} />
           </Field>
         )}
         <Field label="Preço pago R$ (un.)">
@@ -1659,14 +1661,17 @@ function SellItemForm({
   const { busy: saving, failed, write } = useWrite();
 
   const writeOff = exit.kind === "writeOff";
-  const units = Math.min(Math.max(Number(qty) || 0, 1), item.qty);
+  const units = unitsToSell(qty, item.qty);
   const price = readMoney(priceEach);
   const each = price.kind === "ok" ? price.value : 0;
-  const total = each * units;
-  const partial = units < item.qty;
-  const howMany = item.qty === 1 ? "" : partial ? ` ${writeOff ? "de " : ""}${units}` : ` ${writeOff ? "nas" : "as"} ${units}`;
+  const total = each * (units ?? 0);
+  const partial = units === null || units < item.qty;
+  const howMany = item.qty === 1 || units === null ? "" : partial ? ` ${writeOff ? "de " : ""}${units}` : ` ${writeOff ? "nas" : "as"} ${units}`;
 
   const submit = async () => {
+    if (units === null) {
+      return;
+    }
     await write(async () => {
       await sellTrade(
         item.id,
@@ -1691,14 +1696,11 @@ function SellItemForm({
           Vender <span className="font-semibold text-slate-100">{item.name}</span>
         </span>
         {item.qty > 1 && (
-          <Field label={`Un. (de ${item.qty})`}>
-            <Input
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-              inputMode="numeric"
-              className="w-20"
-            />
-          </Field>
+          <div className="w-36">
+            <Field label={`Un. (de ${item.qty})`}>
+              <QtyInput value={qty} onChange={setQty} max={item.qty} />
+            </Field>
+          </div>
         )}
         {partial && (
           <Button variant="outline" size="sm" onClick={() => setQty(String(item.qty))} disabled={saving}>
@@ -1739,7 +1741,7 @@ function SellItemForm({
             <Input value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="nome do comprador" />
           </Field>
         </div>
-        <Button variant="primary" size="sm" onClick={submit} disabled={saving || (!writeOff && each <= 0)}>
+        <Button variant="primary" size="sm" onClick={submit} disabled={saving || units === null || (!writeOff && each <= 0)}>
           {saving ? "Salvando…" : `${writeOff ? "Dar baixa" : "Vender"}${howMany}`}
         </Button>
         <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
@@ -1749,8 +1751,8 @@ function SellItemForm({
       <p className="text-[10px] text-slate-500">
         {writeOff
           ? "Baixa sem venda: o custo sai do estoque e não entra como receita"
-          : `${price.kind !== "ok" ? "—" : currency === "USD" ? usd(total) : brl2(total)} no total`}
-        {partial ? ` · ${item.qty - units} ficam em estoque` : ""}.
+          : `${price.kind !== "ok" || units === null ? "—" : currency === "USD" ? usd(total) : brl2(total)} no total`}
+        {partial && units !== null ? ` · ${item.qty - units} ficam em estoque` : ""}.
       </p>
       <WriteError>{failed}</WriteError>
     </div>
@@ -1889,7 +1891,7 @@ function AddItemForm({
         set: kind === "sealed" ? "SEALED" : kind === "accessory" ? "ACESSORIO" : set,
         variant,
         condition: kind === "single" ? condition : undefined,
-        qty: Number(qty) || 1,
+        qty: qtyOf(qty),
         buyBRL: moneyOf("Preço pago", buyBRL),
         shippingBRL: optionalMoneyOf("Frete do item", shipping),
         refUSD: manual ? 0 : ref,
@@ -2020,7 +2022,7 @@ function AddItemForm({
           </>
         )}
         <Field label="Un.">
-          <Input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" />
+          <QtyInput value={qty} onChange={setQty} />
         </Field>
         <Field label="Preço pago R$ (un.)">
           <MoneyInput value={buyBRL} onChange={setBuyBRL} placeholder="0,00" />

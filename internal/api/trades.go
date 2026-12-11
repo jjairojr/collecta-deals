@@ -200,6 +200,10 @@ func (s *Server) handleTradesCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown channel or writeOff", http.StatusBadRequest)
 		return
 	}
+	if err := refuseNegativeTrade(t, trades.Trade{}); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	if t.Status == "sold" {
 		t.SemLastro = true
 	}
@@ -237,6 +241,13 @@ func (s *Server) handleTradesUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	if !trades.ValidChannel(dry.Channel) || !trades.ValidWriteOff(dry.WriteOff) {
 		http.Error(w, "unknown channel or writeOff", http.StatusBadRequest)
+		return
+	}
+	if refused, err := s.refuseNegativeWrite(gs, map[string]trades.Trade{id: dry}); refused != nil {
+		http.Error(w, refused.Error(), http.StatusBadRequest)
+		return
+	} else if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	var patchErr error
@@ -383,6 +394,10 @@ func (s *Server) handleTradesSell(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.WriteOff != "" {
 		in.SellPrice = 0
+	}
+	if err := refuseNegativeTrade(trades.Trade{Qty: in.Qty, SellPrice: in.SellPrice}, trades.Trade{}); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	}
 	sale := trades.Sale{
 		Qty:          in.Qty,

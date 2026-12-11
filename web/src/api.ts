@@ -1549,6 +1549,7 @@ export interface OrderPayment {
   paymentID?: number;
   status?: string;
   method?: string;
+  attempts?: { paymentID: number; status: string; amountBRL?: number }[];
 }
 
 export interface Order {

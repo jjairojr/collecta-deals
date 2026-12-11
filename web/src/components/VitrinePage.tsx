@@ -156,7 +156,11 @@ export default function VitrinePage() {
   };
 
   if (!config) {
-    return <p className="text-sm text-slate-400">{error ?? "Carregando…"}</p>;
+    return error ? (
+      <LoadError onRetry={load}>{`Não carregou a vitrine. ${error}`}</LoadError>
+    ) : (
+      <p className="text-sm text-slate-400">Carregando…</p>
+    );
   }
 
   const setPhrases = (phrases: VitrinePhrase[]) => setConfig({ ...config, phrases });
