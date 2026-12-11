@@ -2,7 +2,7 @@ import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { cardPayBody, cardOutcome, challengeDone } = await import("../lib/card-in-site.ts");
+const { brickBroke, cardPayBody, cardOutcome, challengeDone, unknownCard } = await import("../lib/card-in-site.ts");
 const { awaitingCard, clearCardSent, markCardSent } = await import("../lib/card-sent.ts");
 
 test("o envio leva só o token e o que o servidor usa", () => {
@@ -104,6 +104,17 @@ test("a página do pedido espera a resposta do cartão que saiu deste navegador"
   markCardSent("a", false);
   clearCardSent("a");
   assert.equal(awaitingCard("a", "pending"), false);
+});
+
+test("número que o Mercado Pago não reconhece não tira o formulário da tela", () => {
+  const aviso = { type: "non_critical", cause: "missing_payment_information", message: "no_payment_method_for_provided_bin" };
+  assert.equal(brickBroke(aviso), false);
+  assert.equal(unknownCard(aviso), true);
+  assert.equal(unknownCard({ type: "non_critical", message: "outro" }), false);
+  assert.equal(unknownCard(undefined), false);
+  assert.equal(brickBroke({ type: "critical", cause: "fields_setup_failed" }), true);
+  assert.equal(brickBroke({}), true);
+  assert.equal(brickBroke(undefined), true);
 });
 
 test("fim do 3DS só com status COMPLETE", () => {
