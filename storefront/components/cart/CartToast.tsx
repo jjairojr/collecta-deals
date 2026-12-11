@@ -4,13 +4,16 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { sealedItem, trackAddToCart, trackViewItemList } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import { lineKey } from "@/lib/cart-add";
 import { sealedToCartLine } from "@/lib/cart-lines";
+import { capText, inCartText } from "@/lib/cart-notice";
 import { brl } from "@/lib/format";
 import type { Accessory } from "@/lib/types";
 
 const OFFER_LIST = "oferta_toast_acessorio";
 
-// "Added to cart" toast. After a single or a graded slab it also offers one card
+// "Added to cart" toast: how many of that product are in the cart now, or why the
+// tap put nothing in. After a single or a graded slab it also offers one card
 // accessory (sleeve or toploader, picked from real stock by the layout) with a
 // one-tap add. Without an offer it closes after 2.6 s; with one it stays longer
 // and pauses while the pointer is over it.
@@ -50,32 +53,43 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
     }
   }, [visible, offer, lastAdded]);
 
-  if (!lastAdded || !visible) {
-    return null;
-  }
+  const qty = lines.find((l) => lineKey(l) === lastAdded?.key)?.qty ?? 0;
+  const shown = visible && qty > 0 ? lastAdded : null;
 
   const addOffer = () => {
     if (!offer) {
       return;
     }
-    add(sealedToCartLine(offer, offer.qty));
-    trackAddToCart(sealedItem(offer), OFFER_LIST);
+    if (add(sealedToCartLine(offer, offer.qty)) > 0) {
+      trackAddToCart(sealedItem(offer), OFFER_LIST);
+    }
   };
 
-  return (
+  const card = shown && (
     <div
       className="fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:right-6 sm:w-[360px]"
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div role="status" className="sticker animate-rise rounded-[12px] bg-outline p-3.5 [--sh:5px]">
+      <div className="sticker animate-rise rounded-[12px] bg-outline p-3.5 [--sh:5px]">
         <div className="flex items-center gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border-2 border-outline bg-brand-soft font-pixel text-[8px] text-outline">
-            OK
-          </span>
+          {shown.entered && (
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border-2 border-outline bg-brand-soft font-pixel text-[8px] text-outline">
+              OK
+            </span>
+          )}
           <div className="min-w-0 flex-1">
-            <div className="font-pixel text-[8px] text-brand-soft">NO CARRINHO</div>
-            <div className="truncate text-sm font-bold text-white">{lastAdded.name}</div>
+            {shown.entered ? (
+              <>
+                <div className="font-pixel text-[8px] text-brand-soft">{inCartText(qty)}</div>
+                <div className="truncate text-sm font-bold text-white">{shown.name}</div>
+              </>
+            ) : (
+              <>
+                <div className="text-sm font-bold leading-snug text-white">{capText(shown.stock)}</div>
+                <div className="truncate text-xs text-muted">{shown.name}</div>
+              </>
+            )}
           </div>
           <Link
             href="/carrinho"
@@ -104,5 +118,20 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
         )}
       </div>
     </div>
+  );
+
+  // The region stays on the page: a screen reader only announces text that gets into
+  // one it already knows. The nonce makes it read a repeated sentence again.
+  return (
+    <>
+      <p role="status" className="sr-only">
+        {shown && (
+          <span key={shown.nonce}>
+            {shown.entered ? inCartText(qty) : capText(shown.stock)} {shown.name}
+          </span>
+        )}
+      </p>
+      {card}
+    </>
   );
 }

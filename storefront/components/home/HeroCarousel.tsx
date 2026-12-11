@@ -122,9 +122,11 @@ export default function HeroCarousel({ slides, variant }: { slides: HeroSlideVie
 
   const onBuy = (slide: HeroProductSlide, index: number) => {
     const item = cartLineItem({ ...slide.line, qty: 1 });
-    add(slide.line, 1);
+    const added = add(slide.line, 1);
     trackSelectPromotion(promoOf(slide, index), [item]);
-    trackAddToCartFrom(item, LIST_NAME);
+    if (added > 0) {
+      trackAddToCartFrom(item, LIST_NAME);
+    }
   };
   const onView = (slide: HeroSlideView, index: number) => {
     trackSelectPromotion(promoOf(slide, index), slide.kind === "produto" ? [cartLineItem({ ...slide.line, qty: 1 })] : []);

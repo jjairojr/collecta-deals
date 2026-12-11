@@ -31,6 +31,11 @@ interface CartContext {
 
 // What the "added to cart" toast shows and offers on: the last line added.
 export interface LastAdded {
+  /** The line in the cart (lineKey): the toast reads the quantity from there. */
+  key: string;
+  /** False when the tap put nothing in: the line was already at its cap. */
+  entered: boolean;
+  stock?: number;
   name: string;
   sku: string;
   kind: CartLine["kind"];
@@ -82,6 +87,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     live.current = addLine(live.current, line, qty);
     setLines((prev) => addLine(prev, line, qty));
     setLastAdded((prev) => ({
+      key: lineKey(line),
+      entered: added > 0,
+      stock: line.stock,
       name: line.name,
       sku: line.sku,
       kind: line.kind,
