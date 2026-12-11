@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -116,5 +117,43 @@ func TestOrderCreateStillAttachesPreference(t *testing.T) {
 	o := f.createOrder(t)
 	if o.Status != orders.StatusPending || o.MP.PreferenceID != "pref-"+o.ID || o.MP.InitPoint != "https://mp.test/"+o.ID {
 		t.Fatalf("pedido = %+v", o.MP)
+	}
+}
+
+// abandonOrder só cancela pedido ainda pendente. Se o pedido já mudou (pago pelo
+// aviso do Mercado Pago, enviado ou já cancelado), ele fica como está: sem nota
+// nova e sem soltar o cupom (nota do QA no lote 122).
+func TestAbandonOrderOnlyCancelsPending(t *testing.T) {
+	for _, status := range []orders.Status{orders.StatusPaid, orders.StatusShipped, orders.StatusCancelled} {
+		t.Run(string(status), func(t *testing.T) {
+			f, fc := couponServer(t)
+			pending := f.createCouponOrder(t, "c1")
+			const before = "nota de antes"
+			if _, err := f.s.Checkout.Orders.Update(pending.ID, func(o *orders.Order) {
+				o.Status = status
+				o.Notes = before
+			}); err != nil {
+				t.Fatal(err)
+			}
+
+			// O handler ainda tem a cópia pendente do pedido.
+			f.s.abandonOrder(context.Background(), pending, "falha ao gravar a preferência MP")
+
+			got, err := f.s.Checkout.Orders.Get(pending.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Status != status || got.Notes != before {
+				t.Fatalf("pedido %s mudou: status=%s notas=%q", status, got.Status, got.Notes)
+			}
+			if status != orders.StatusCancelled && !got.CouponsReleasedAt.IsZero() {
+				t.Fatalf("pedido %s soltou o cupom", status)
+			}
+			if status != orders.StatusCancelled {
+				if codes := fc.releasedCodes(); len(codes) != 0 {
+					t.Fatalf("pedido %s soltou cupons %v", status, codes)
+				}
+			}
+		})
 	}
 }
