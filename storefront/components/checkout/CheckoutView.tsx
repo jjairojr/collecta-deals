@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
 import Container from "@/components/ui/Container";
@@ -39,6 +39,7 @@ import {
   maskCPF,
   maskPhone,
   orderLines,
+  otherRecipient,
   quoteShipping as quote,
   quoteSummary,
   rememberedCEP,
@@ -140,6 +141,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const [promoError, setPromoError] = useState<string | null>(null);
   const [promoChecking, setPromoChecking] = useState(false);
   const [address, setAddress] = useState<Address>(EMPTY_ADDRESS);
+  // Fora do endereço: trocar o CEP limpa o endereço, e quem recebe continua o mesmo.
+  const [recipientInput, setRecipientInput] = useState("");
   const [buyerErrors, setBuyerErrors] = useState<BuyerErrors>({});
   const [addressErrors, setAddressErrors] = useState<AddressErrors>({});
   const [cepStatus, setCepStatus] = useState<CEPStatus>(CEP_IDLE);
@@ -307,6 +310,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   );
 
   const cepDigits = digits(address.cep);
+  const recipient = otherRecipient(recipientInput, buyer.name);
   const quotedCEP = useRef("");
   const payloadLines = useMemo(() => orderLines(lines), [lines]);
 
@@ -409,11 +413,18 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     return Math.max(items + shippingCents - off, 0);
   };
   const headingTimer = useRef(0);
-  const scrollToStep = useCallback(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  // Mostra o começo da etapa só depois que ela está na tela, e sem rolagem suave: no
+  // iPhone, a rolagem se perdia quando a etapa nova era mais curta, e sobrava o rodapé.
+  const [stepShown, setStepShown] = useState(0);
+  const scrollToStep = useCallback(() => setStepShown((n) => n + 1), []);
+  useLayoutEffect(() => {
+    if (stepShown === 0) {
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
     window.clearTimeout(headingTimer.current);
     headingTimer.current = window.setTimeout(() => stepHeading.current?.focus({ preventScroll: true }), 250);
-  }, []);
+  }, [stepShown]);
 
   // Diz o que falta e leva até lá. O cursor entra já no toque (o iPhone só abre o
   // teclado assim); a rolagem espera a tela redesenhar, às vezes em outra etapa.
@@ -621,7 +632,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         body: JSON.stringify({
           lines: payloadLines,
           buyer,
-          address: mode === "ship" ? { ...address, cep: cepDigits } : EMPTY_ADDRESS,
+          address: mode === "ship" ? { ...address, cep: cepDigits, recipient } : EMPTY_ADDRESS,
           shipping: {
             serviceID: chosen.serviceID,
             priceBRL: chosen.priceBRL,
@@ -1048,8 +1059,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                         name="complement"
                         value={address.complement}
                         onChange={(v) => setAddressField("complement", v)}
-                        placeholder="apto, aos cuidados de…"
-                        hint='Presente para outra pessoa? Escreva "aos cuidados de" e o nome dela.'
+                        placeholder="apto, bloco…"
                         className="sm:col-span-2"
                       />
                       <Field
@@ -1077,6 +1087,20 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                           error={addressErrors.state}
                         />
                       </div>
+                      <Field
+                        label="Quem vai receber?"
+                        labelNote="(se for outra pessoa)"
+                        name="recipient"
+                        value={recipientInput}
+                        onChange={setRecipientInput}
+                        hint={
+                          recipient ? "Vai na etiqueta do pacote. Os avisos do pedido continuam indo para você." : undefined
+                        }
+                        placeholder="Nome e sobrenome"
+                        autoComplete="off"
+                        maxLength={60}
+                        className="sm:col-span-6"
+                      />
                     </div>
                   </div>
                 </>
@@ -1238,6 +1262,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                     {shippingLabel(mode, chosen, joinOrder)} ·{" "}
                     {chosen ? (shippingCents === 0 ? "grátis" : brl(shippingCents)) : "—"}
                   </p>
+                  {mode === "ship" && recipient && (
+                    <p className="break-words">
+                      Quem recebe: <span className="font-bold">{recipient}</span>
+                    </p>
+                  )}
                   {mode === "ship" && (
                     <p className="text-muted">
                       {address.street}, {address.number}

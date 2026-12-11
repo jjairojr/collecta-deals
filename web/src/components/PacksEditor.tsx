@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link2, PackageOpen, Trash2 } from "lucide-react";
 import { createPack, deletePack, openPack, type PackLink, type TradeView } from "../api";
+import { useStale } from "../staleList";
+import StaleNotice from "./StaleNotice";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
@@ -22,6 +24,7 @@ export default function PacksEditor({
   candidates: TradeView[];
   onChanged: () => Promise<void>;
 }) {
+  const stale = useStale();
   const [parentID, setParentID] = useState("");
   const [units, setUnits] = useState("");
   const [openQty, setOpenQty] = useState("1");
@@ -70,7 +73,7 @@ export default function PacksEditor({
           <button
             type="button"
             onClick={() => run(() => deletePack(asChild.id))}
-            disabled={busy}
+            disabled={busy || stale}
             title="Desfazer vínculo"
             aria-label={`Desfazer vínculo com ${asChild.parentName}`}
             className="inline-flex items-center rounded-[8px] border-2 border-outline bg-panel p-1 text-slate-500 hover:bg-raised hover:text-rose-300"
@@ -179,6 +182,7 @@ export default function PacksEditor({
         </div>
       )}
       {error && <p className="mt-2 text-xs text-rose-300">{error}</p>}
+      <StaleNotice at="packs" className="mt-3" />
     </div>
   );
 }

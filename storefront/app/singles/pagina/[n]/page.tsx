@@ -5,6 +5,7 @@ import { packSingles } from "@/lib/singles-pack";
 import ListPageJsonLd from "@/components/seo/ListPageJsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { pageCount } from "@/lib/paging";
+import { singlesDescription } from "@/lib/stock-words";
 
 export const revalidate = 60;
 
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ n: string
   const { singles, live } = await loadCatalog();
   return {
     title: `Cartas avulsas (singles) de TCG — página ${page}`,
-    description: `Página ${page} do catálogo de ${singles.length} cartas avulsas de Pokémon, One Piece, Riftbound, Lorcana e Gundam na Collecta. Pix ou cartão e envio para todo o Brasil.`,
+    description: singlesDescription(singles, page),
     alternates: { canonical: `/singles/pagina/${page}` },
     robots: live ? undefined : { index: false },
   };

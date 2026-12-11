@@ -1,6 +1,7 @@
 import type { GameInfo, Status } from "../api";
 import { brandFor, navGroups, scopeOf, type View } from "../brand";
 import { cn } from "../lib/utils";
+import LoadError from "./LoadError";
 import {
   Sidebar,
   SidebarContent,
@@ -35,15 +36,24 @@ function BrandHeader({ game }: { game: string }) {
 function GameSwitcher({
   game,
   games,
+  onRetry,
   onChange,
   dimmed,
 }: {
   game: string;
   games: GameInfo[];
+  onRetry?: () => Promise<void>;
   onChange: (g: string) => void;
   dimmed: boolean;
 }) {
   const { collapsed } = useSidebar();
+  if (onRetry) {
+    return (
+      <LoadError onRetry={onRetry} className={cn("px-3 text-xs", collapsed && "lg:hidden")}>
+        Não carregou a lista de jogos.
+      </LoadError>
+    );
+  }
   if (games.length < 2 || collapsed) {
     return null;
   }
@@ -94,6 +104,7 @@ function FooterStatus({ status }: { status: Status | null }) {
 export default function AppSidebar({
   game,
   games,
+  onRetryGames,
   view,
   onChangeView,
   onChangeGame,
@@ -103,6 +114,7 @@ export default function AppSidebar({
 }: {
   game: string;
   games: GameInfo[];
+  onRetryGames?: () => Promise<void>;
   view: View;
   onChangeView: (v: View) => void;
   onChangeGame: (g: string) => void;
@@ -140,7 +152,7 @@ export default function AppSidebar({
               )}
               {index === 0 && (
                 <div className="pb-2">
-                  <GameSwitcher game={game} games={games} onChange={onChangeGame} dimmed={onGlobalView} />
+                  <GameSwitcher game={game} games={games} onRetry={onRetryGames} onChange={onChangeGame} dimmed={onGlobalView} />
                 </div>
               )}
               {items.map((item) => (

@@ -62,7 +62,8 @@ const SEALED_SET = "SEALED";
 
 export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | "sealed" }) {
   const isSealed = mode === "sealed";
-  const allSets = useSets();
+  const source = useSets();
+  const { sets: allSets } = source;
   const sets = useMemo(
     () => (isSealed ? allSets.filter((s) => s === SEALED_SET) : allSets.filter((s) => s !== SEALED_SET)),
     [allSets, isSealed],
@@ -110,7 +111,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
       .then((r) => current && setSnapshots(r.snapshots))
       .catch((err: unknown) => {
         if (current) {
-          setError(err instanceof Error ? err.message : "failed to load sales");
+          setError(err instanceof Error ? err.message : "Não deu para carregar as vendas. Tente de novo.");
         }
       })
       .finally(() => current && setSnapLoaded(true));
@@ -143,7 +144,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
     getLeaderboard(set, sort, from, "")
       .then((r) => current && setStores(r.stores))
       .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : "failed to load leaderboard"),
+        setError(err instanceof Error ? err.message : "Não deu para carregar o ranking das lojas. Tente de novo."),
       );
     return () => {
       current = false;
@@ -188,7 +189,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
 
       <Card className="flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="flex flex-wrap items-center gap-3">
-          {!isSealed && <SetSelect sets={sets} value={set} onChange={setSet} allowAll />}
+          {!isSealed && <SetSelect source={source} sets={sets} value={set} onChange={setSet} allowAll />}
           <div className="flex items-center gap-2">
             <span className="font-pixel text-[9px] uppercase text-brand-label">
               Range
@@ -232,7 +233,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
 
       {error && (
         <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-          Could not load tracking data: {error}
+          Não deu para carregar. {error}
         </div>
       )}
 

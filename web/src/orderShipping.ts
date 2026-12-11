@@ -94,17 +94,10 @@ export function togetherTitle(riders: number[]): string {
 export class HalfwayError extends Error {}
 
 // halfway conta o que ficou gravado quando a marcação em conjunto para no meio.
-export function halfway(status: "shipped" | "delivered", done: number[], missing: number[], err: unknown): HalfwayError {
-  const saved = done.length > 0 ? `Marcado como ${status === "shipped" ? "enviado" : "entregue"}: ${names(done)}. ` : "";
-  return new HalfwayError(`${saved}Falta: ${names(missing)}. ${reasonOf(err)}Tente de novo: só grava o que falta.`);
-}
-
-// O navegador avisa a queda de conexão com um TypeError em inglês; o que vem do servidor
-// já está em português.
-function reasonOf(err: unknown): string {
-  if (err instanceof TypeError) {
-    return "A conexão caiu. ";
-  }
-  const text = err instanceof Error ? err.message.trim() : "";
-  return text && `${text}${/[.!?]$/.test(text) ? "" : "."} `;
+export function halfway(status: "shipped" | "delivered", done: number[], missing: number[], reason: string): HalfwayError {
+  const saved = done.length > 0 ? `Marcado como ${status === "shipped" ? "enviado" : "entregue"}: ${names(done)}.` : "";
+  const why = reason && !/[.!?]$/.test(reason) ? `${reason}.` : reason;
+  return new HalfwayError(
+    [saved, `Falta: ${names(missing)}.`, why, "Tente de novo: só grava o que falta."].filter(Boolean).join(" "),
+  );
 }

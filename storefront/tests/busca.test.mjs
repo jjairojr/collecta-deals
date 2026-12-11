@@ -1,0 +1,165 @@
+import "./hooks.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const { searchCatalog } = await import("../lib/search.ts");
+const { cleanTerm, searchPath } = await import("../lib/search-path.ts");
+
+// Selados e acessórios do site em 11/12/2026, com as cartas que as buscas pedem.
+const raw = JSON.parse(readFileSync(new URL("./busca-catalogo.json", import.meta.url), "utf8"));
+const CATALOG = {
+  singles: raw.singles.map((s) => ({ kind: "single", set: "", language: "", ...s })),
+  sealed: raw.sealed.map((s) => ({ kind: "sealed", set: "", ...s })),
+  accessories: raw.accessories.map((s) => ({ kind: "accessory", game: "acessorios", set: "", ...s })),
+  soldOut: {
+    singles: [{ kind: "single", slug: "snorlax", game: "pokemon", name: "Snorlax", set: "LORTG", number: "TG10", condition: "NM", language: "" }],
+    sealed: [],
+    accessories: [],
+  },
+};
+
+const find = (term, options) => searchCatalog(CATALOG, term, options);
+const counts = (r) => [r.sealed.length, r.singles.length, r.accessories.length];
+const names = (list) => list.map((p) => p.name);
+
+// termo: [selados, cartas, acessórios]
+const COUNTS = {
+  "gem pack": [4, 0, 0],
+  etb: [6, 0, 0],
+  "box treinador": [6, 0, 0],
+  "coleção treinador avançado": [6, 0, 0],
+  "elite trainer box": [6, 0, 0],
+  "celebração de 30 anos": [9, 0, 0],
+  "baralho batalha espeon ex": [1, 0, 0],
+  "blisters triplos de reinado delta": [1, 0, 0],
+  op18: [4, 0, 0],
+  "op-18": [4, 0, 0],
+  "op 18": [4, 0, 0],
+  op17: [0, 11, 0],
+  "op 17": [0, 11, 0],
+  "dp-13": [1, 0, 0],
+  pastas: [0, 0, 6],
+  fichario: [0, 0, 6],
+  graduada: [0, 14, 0],
+  "psa 10": [0, 14, 0],
+  "mew charizard": [0, 1, 0],
+  "op16 118": [0, 2, 0],
+  "op16-118": [0, 2, 0],
+  "mega rayquaza ex": [1, 0, 0],
+  umbreon: [1, 0, 0],
+  gengar: [0, 1, 0],
+  pikachu: [0, 1, 0],
+  "gem pack vol 2": [1, 0, 0],
+  sleeve: [0, 0, 18],
+  "deck box": [0, 0, 26],
+  "commander box": [0, 0, 22],
+  "dice box": [0, 0, 3],
+  album: [0, 0, 6],
+  toploader: [0, 0, 1],
+};
+
+for (const [term, expected] of Object.entries(COUNTS)) {
+  test(`busca "${term}"`, () => assert.deepEqual(counts(find(term)), expected));
+}
+
+test("booster, sleeve, deck box e chinês acham selados e acessórios", () => {
+  assert.match(names(find("booster").sealed)[0], /^Booster/);
+  assert.match(names(find("sleeve").accessories)[0], /Sleeves/);
+  assert.ok(names(find("sleeve").accessories).some((n) => /Shield/.test(n)));
+  assert.deepEqual(names(find("deckbox").accessories), names(find("deck box").accessories));
+  assert.equal(find("chinês").sealed.every((s) => s.name.startsWith("(CHN)")), true);
+  assert.ok(find("chinês").sealed.length >= 8);
+});
+
+test("30 anos traz selados e cartas, com os selados na frente", () => {
+  const r = find("30 anos");
+  assert.deepEqual(r.order, ["sealed", "single"]);
+  assert.equal(r.sealed.length, 13);
+  assert.match(r.singles[0].name, /30 Anos/);
+});
+
+test("o nome vem antes da coleção: mew", () => {
+  const r = find("mew");
+  assert.deepEqual(names(r.singles.slice(0, 2)).sort(), ["Mew", "Mew-V"]);
+  assert.equal(r.singles[2].set, "MEW");
+});
+
+test("palavras em qualquer ordem, com ponto, acento e maiúscula", () => {
+  assert.deepEqual(names(find("luffy monkey").singles), names(find("Monkey.D.Luffy").singles));
+  assert.deepEqual(counts(find("FICHÁRIO")), counts(find("fichario")));
+  assert.deepEqual(names(find("zoroark n's").singles), names(find("ns zoroark").singles));
+});
+
+test("o nome que bate inteiro vem primeiro", () => {
+  assert.match(find("elite trainer box").sealed[0].name, /^Elite Trainer Box/);
+  assert.match(find("coleção treinador avançado").sealed[0].name, /^Coleção Treinador/);
+});
+
+test("erro de digitação acha e avisa; a busca exata não corrige", () => {
+  const r = find("charizrd");
+  assert.equal(r.corrected, "charizard");
+  assert.deepEqual(names(r.singles), ["Charizard ex", "Charizard ex"]);
+  assert.equal(find("charizrd", { exact: true }).total, 0);
+  assert.equal(find("boster").corrected, "booster");
+  assert.equal(find("lufy").corrected, "luffy");
+  assert.equal(find("charizard").corrected, undefined);
+});
+
+test("nome parecido de outro personagem não é erro de digitação", () => {
+  for (const term of ["latios", "nidorino", "mankey", "yugioh", "leafeon", "magic", "bleach"]) {
+    assert.equal(find(term).total, 0, term);
+  }
+});
+
+test("termo curto não traz lixo", () => {
+  for (const term of ["a", "o", "de", "xyz", "bo"]) {
+    assert.equal(find(term).total, 0, term);
+  }
+  assert.equal(find("mew").singles.some((s) => /Mewtwo/.test(s.name)), false);
+});
+
+test("o que a loja não tem cai na tela sem resultado, com um pedaço que acha", () => {
+  assert.equal(find("ultra premium").total, 0);
+  assert.equal(find("203/193").total, 0);
+  const ivysaur = find("ivysaur 134/132");
+  assert.deepEqual([ivysaur.total, ivysaur.parts], [0, ["ivysaur"]]);
+  const lata = find("lata de mega força");
+  assert.deepEqual([lata.total, lata.parts], [0, ["mega força", "lata"]]);
+});
+
+test("número com o total da coleção acha a carta certa junto do nome", () => {
+  assert.deepEqual(names(find("ivysaur 167/165").singles), ["Ivysaur"]);
+  assert.equal(find("167/165").total, 0);
+  assert.equal(find("pikachu 167/165").total, 0);
+  assert.equal(find("108/103").singles[0].number, "108/103");
+});
+
+test("número não casa com pedaço de outro número", () => {
+  for (const s of find("16").singles) {
+    assert.match(`${s.name} ${s.set} ${s.number}`, /(?<!\d)0*16(?!\d)/);
+  }
+  assert.equal(find("8118").total, 0);
+});
+
+test("carta esgotada aparece como esgotada, nunca no meio do estoque", () => {
+  const r = find("snorlax");
+  assert.deepEqual([r.total, names(r.soldOut)], [0, ["Snorlax"]]);
+  assert.deepEqual(find("charizard").soldOut, []);
+});
+
+test("termo vazio, longo ou com símbolo não quebra", () => {
+  for (const term of ["", "   ", "???", "%", "(((", "🔥", "\\", "ピカチュウ"]) {
+    assert.equal(find(cleanTerm(term)).total, 0, term);
+  }
+  assert.equal(cleanTerm("a".repeat(500)).length, 80);
+  assert.equal(cleanTerm(["luffy", "x"]), "luffy");
+  assert.equal(cleanTerm(undefined), "");
+});
+
+test("endereço da busca guarda o termo inteiro", () => {
+  const url = new URL(searchPath("203/193 & cia", { tipo: "cartas" }), "https://x");
+  assert.equal(url.pathname, "/buscar");
+  assert.equal(url.searchParams.get("q"), "203/193 & cia");
+  assert.equal(url.searchParams.get("tipo"), "cartas");
+});

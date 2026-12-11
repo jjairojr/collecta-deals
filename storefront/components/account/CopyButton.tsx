@@ -7,10 +7,13 @@ export default function CopyButton({
   text,
   label = "COPIAR",
   share,
+  className = "rounded-[10px] bg-brand-soft px-4 py-2.5 [--sh:4px]",
 }: {
   text: string;
   label?: string;
   share?: "copy_code" | "copy_link";
+  /** Tamanho, fundo e sombra; a letra é sempre a mesma. */
+  className?: string;
 }) {
   const [done, setDone] = useState(false);
 
@@ -31,7 +34,7 @@ export default function CopyButton({
     <button
       type="button"
       onClick={() => void copy()}
-      className="arcade-press sticker rounded-[10px] bg-brand-soft px-4 py-2.5 font-pixel text-[9px] text-outline [--sh:4px]"
+      className={`arcade-press sticker font-pixel text-[9px] text-outline ${className}`}
     >
       {done ? "COPIADO!" : label}
     </button>

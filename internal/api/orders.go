@@ -575,6 +575,9 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, map[string]any{"error": msg})
 		return
 	}
+	if strings.EqualFold(in.Address.Recipient, in.Buyer.Name) {
+		in.Address.Recipient = "" // quem compra recebe: nada a mostrar
+	}
 	couponIDs, err := normalizeCouponIDs(in.CouponIDs)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -927,6 +930,11 @@ func validateAddress(a *orders.Address) string {
 	a.District = strings.TrimSpace(a.District)
 	a.City = strings.TrimSpace(a.City)
 	a.State = strings.ToUpper(strings.TrimSpace(a.State))
+	recipient, ok := orders.CleanRecipient(a.Recipient)
+	if !ok {
+		return fmt.Sprintf("nome de quem recebe muito longo (até %d letras)", orders.MaxRecipientLen)
+	}
+	a.Recipient = recipient
 	if len(a.CEP) != 8 {
 		return "cep inválido"
 	}
@@ -1005,7 +1013,10 @@ type publicOrder struct {
 	InitPoint    string          `json:"initPoint,omitempty"`
 	ExpiresAt    time.Time       `json:"expiresAt"`
 	FirstName    string          `json:"firstName"`
-	CreatedAt    time.Time       `json:"createdAt"`
+	// RecipientFirstName é o primeiro nome de quem recebe, quando é outra pessoa.
+	// Só o primeiro, como o de quem comprou: a página abre só com o link.
+	RecipientFirstName string    `json:"recipientFirstName,omitempty"`
+	CreatedAt          time.Time `json:"createdAt"`
 
 	PaymentMethod orders.PaymentMethod `json:"paymentMethod,omitempty"`
 }
@@ -1027,6 +1038,9 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 	}
 	if parts := strings.Fields(o.Buyer.Name); len(parts) > 0 {
 		out.FirstName = parts[0]
+	}
+	if parts := strings.Fields(o.Address.Recipient); len(parts) > 0 {
+		out.RecipientFirstName = parts[0]
 	}
 	for _, c := range o.Coupons {
 		out.Coupons = append(out.Coupons, publicCoupon{Code: c.Code, ValueBRL: c.ValueBRL})

@@ -136,7 +136,7 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
         }
       })
       .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : "failed to load inventory"),
+        setError(err instanceof Error ? err.message : "Não deu para carregar o estoque da loja. Tente de novo."),
       );
     return () => {
       current = false;
@@ -163,7 +163,7 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
   );
 
   if (error) {
-    return <Panel>Could not load inventory: {error}</Panel>;
+    return <Panel>Não deu para carregar. {error}</Panel>;
   }
   if (!summary) {
     return null;

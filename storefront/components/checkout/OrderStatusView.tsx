@@ -2,24 +2,22 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import CopyButton from "@/components/account/CopyButton";
+import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
+import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
 import { orderLine, orderNote } from "@/lib/preorder";
+import { STORE_WHATSAPP_URL } from "@/lib/store";
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 60;
 
 type Phase = "loading" | "missing" | "ready";
-
-const STATUS_EYEBROW: Record<"paid" | "shipped" | "delivered", string> = {
-  paid: "PAGO",
-  shipped: "ENVIADO",
-  delivered: "ENTREGUE",
-};
 
 export default function OrderStatusView({
   id,
@@ -133,43 +131,22 @@ export default function OrderStatusView({
   switch (order.status) {
     case "paid":
     case "shipped":
-    case "delivered":
+    case "delivered": {
+      const situation = orderSituation({ ...order, status: order.status });
       return (
         <Shell
-          title={`Pagamento confirmado, ${order.firstName}!`}
-          eyebrow={pixelText(`PEDIDO ${number} · ${STATUS_EYEBROW[order.status]}`)}
+          title={situation.title}
+          eyebrow={pixelText(`PEDIDO ${number} · ${situation.eyebrow}`)}
           tone="win"
         >
-          {isPickup(order.shipping.serviceID) ? (
-            <p className="text-sm text-[#c9c9d1]">
-              Recebemos seu pagamento. Vamos combinar a{" "}
-              <strong className="text-white">retirada em {order.shipping.company}</strong>{" "}
-              pelo WhatsApp.
-            </p>
-          ) : isJoin(order.shipping.serviceID) ? (
-            <p className="text-sm text-[#c9c9d1]">
-              Recebemos seu pagamento. Estes itens vão na mesma encomenda do{" "}
-              <strong className="text-white">{order.shipping.company}</strong>.
-            </p>
-          ) : (
-            <p className="text-sm text-[#c9c9d1]">
-              Recebemos seu pagamento. Vamos preparar o envio por{" "}
-              <strong className="text-white">
-                {serviceLabel(order.shipping.company, order.shipping.serviceName)}
-              </strong>{" "}
-              e te avisamos pelo WhatsApp com o código de rastreio.
-            </p>
-          )}
-          <PreorderNote order={order} />
-          {order.trackingCode && (
-            <p className="sticker mt-4 rounded-[10px] bg-brand-soft px-4 py-3 font-pixel text-[9px] text-outline [--sh:3px]">
-              RASTREIO: {order.trackingCode}
-            </p>
-          )}
-          <OrderLines order={order} />
+          <SituationText parts={situation.text} />
+          {!situation.sent && <PreorderNote order={order} />}
+          {situation.trackingCode && <TrackingBox code={situation.trackingCode} />}
+          <OrderLines order={order} sent={situation.sent} />
           <Actions primary={{ href: "/singles", label: "CONTINUAR COMPRANDO" }} />
         </Shell>
       );
+    }
     case "pending":
       return (
         <Shell title="Aguardando o pagamento" eyebrow={pixelText(`PEDIDO ${number} · PENDENTE`)}>
@@ -262,12 +239,65 @@ function Shell({
   );
 }
 
-function isSent(order: PublicOrder): boolean {
-  return order.status === "shipped" || order.status === "delivered";
+function SituationText({ parts }: { parts: TextPart[] }) {
+  return (
+    <p className="text-sm text-[#c9c9d1]">
+      {parts.map((part, i) => {
+        if (typeof part === "string") {
+          return part;
+        }
+        return "strong" in part ? (
+          <strong key={i} className="text-white">
+            {part.strong}
+          </strong>
+        ) : (
+          <WhatsAppLink
+            key={i}
+            href={STORE_WHATSAPP_URL}
+            origin="pedido"
+            className="font-bold text-white underline underline-offset-4"
+          >
+            {part.whatsapp}
+          </WhatsAppLink>
+        );
+      })}
+    </p>
+  );
+}
+
+function TrackingBox({ code }: { code: string }) {
+  return (
+    <div className="sticker mt-4 rounded-[10px] bg-brand-soft p-4 text-outline [--sh:3px] sm:max-w-[360px]">
+      <span className="block text-[12px] leading-4 font-bold">Código de rastreio</span>
+      <span className="mt-1 block font-body text-[20px] leading-[26px] font-bold select-all [overflow-wrap:anywhere]">
+        {code}
+      </span>
+      {correiosTrackingURL(code) && (
+        <>
+          <button
+            type="button"
+            onClick={() => openCorreiosTracking(code)}
+            aria-describedby="rastreio-ajuda"
+            className="mt-3 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-[10px] bg-outline px-3 font-pixel text-[9px] text-white"
+          >
+            RASTREAR ENTREGA
+          </button>
+          <p id="rastreio-ajuda" className="mt-2 text-[12px] leading-4">
+            Abre o site dos Correios com o código preenchido. Lá, toque em Consultar.
+          </p>
+        </>
+      )}
+      <CopyButton
+        text={plainCode(code)}
+        label="COPIAR CODIGO"
+        className="mt-3 block h-11 w-full rounded-[10px] bg-white px-3 [--sh:3px]"
+      />
+    </div>
+  );
 }
 
 function PreorderNote({ order }: { order: PublicOrder }) {
-  const note = orderNote(order.lines, isSent(order));
+  const note = orderNote(order.lines, false);
   if (!note) {
     return null;
   }
@@ -278,38 +308,39 @@ function PreorderNote({ order }: { order: PublicOrder }) {
   );
 }
 
-function OrderLines({ order }: { order: PublicOrder }) {
+function OrderLines({ order, sent = false }: { order: PublicOrder; sent?: boolean }) {
   const [viewing, setViewing] = useState<string | null>(null);
   return (
     <div className="mt-5 border-t-[3px] border-brand pt-4">
       {viewing && <ArtViewer src={viewing} onClose={() => setViewing(null)} />}
       <ul className="space-y-3 text-sm">
         {order.lines.map((l, i) => (
-          <li key={`${l.name}-${i}`} className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-4">
-              <LineArt
-                src={l.imageURL}
-                alt={l.name}
-                onOpen={() => {
-                  trackViewOrderArt(l.name);
-                  setViewing(l.imageURL ?? null);
-                }}
-              />
-              <span className="min-w-0">
-                <span className="block font-display text-lg font-bold leading-tight text-white">
+          <li key={`${l.name}-${i}`} className="flex items-center gap-4">
+            <LineArt
+              src={l.imageURL}
+              alt={l.name}
+              onOpen={() => {
+                trackViewOrderArt(l.name);
+                setViewing(l.imageURL ?? null);
+              }}
+            />
+            {/* No celular, o preço fica embaixo do nome: lado a lado, os dois se cruzam. */}
+            <div className="min-w-0 flex-1 sm:flex sm:items-center sm:justify-between sm:gap-3">
+              <div className="min-w-0">
+                <span className="block font-display text-base font-bold leading-tight text-white [overflow-wrap:anywhere] sm:text-lg">
                   {l.qty}× {l.name}
                 </span>
-                {l.meta && <span className="block truncate text-xs text-muted">{l.meta}</span>}
+                {l.meta && <span className="block text-xs text-muted">{l.meta}</span>}
                 {l.shipsFrom && (
                   <span className="block text-xs font-bold text-brand">
-                    {orderLine({ ...l, shipsFrom: l.shipsFrom }, isSent(order))}
+                    {orderLine({ ...l, shipsFrom: l.shipsFrom }, sent)}
                   </span>
                 )}
+              </div>
+              <span className="mt-2 block shrink-0 font-pixel text-[10px] text-white sm:mt-0">
+                {brl(cents(l.unitBRL * l.qty))}
               </span>
-            </span>
-            <span className="shrink-0 font-pixel text-[10px] text-white">
-              {brl(cents(l.unitBRL * l.qty))}
-            </span>
+            </div>
           </li>
         ))}
       </ul>

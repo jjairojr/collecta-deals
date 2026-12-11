@@ -14,27 +14,27 @@ import {
   X,
 } from "lucide-react";
 import {
-  getAdminToken,
   listOrders,
   returnOrderStock,
-  setAdminToken,
   updateOrder,
   type Order,
   type OrderPatch,
   type OrderStatus,
 } from "../api";
+import { isUnauthorized, reasonOf } from "../errors";
 import { cn } from "../lib/utils";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { isNewOrder } from "../orderAlerts";
+import { addressLabel, phoneLabel, recipientOf } from "../orderAddress";
 import { HalfwayError, halfway, leftBehind, riderLabel, ridersOf, togetherTitle } from "../orderShipping";
 import { useOrderFollowUps } from "./ConversasPage";
 import EmptyState from "./EmptyState";
 import NoStockAlert from "./NoStockAlert";
+import TokenCard from "./TokenCard";
 import { Kpi } from "./ui/kpi";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { ConfirmDialog } from "./ui/confirm";
-import { Card } from "./ui/card";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -114,42 +114,10 @@ function isFilter(value: string): value is Filter {
   return FILTER_ORDER.some((f) => f === value);
 }
 
-function phoneLabel(digits: string): string {
-  if (digits.length === 11) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-  }
-  if (digits.length === 10) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-  }
-  return digits;
-}
-
-function cepLabel(cep: string): string {
-  return cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep;
-}
-
 function cpfLabel(cpf: string): string {
   return cpf.length === 11
     ? `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}`
     : cpf;
-}
-
-function addressLabel(o: Order): string {
-  const a = o.address;
-  if (!a.cep) {
-    return [o.buyer.name, `${o.shipping.serviceName} · ${o.shipping.company}`, `Tel ${phoneLabel(o.buyer.phone)}`].join("\n");
-  }
-  const street = [a.street, a.number, a.complement].filter(Boolean).join(", ");
-  return [
-    o.buyer.name,
-    street,
-    a.district,
-    `${a.city} - ${a.state}`,
-    `CEP ${cepLabel(a.cep)}`,
-    `Tel ${phoneLabel(o.buyer.phone)}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
 }
 
 function preorderDate(o: Order): string {
@@ -157,10 +125,6 @@ function preorderDate(o: Order): string {
 }
 
 const paymentLabels: Record<"pix" | "card", string> = { pix: "Pix", card: "Cartão" };
-
-function isUnauthorized(err: unknown): boolean {
-  return err instanceof Error && err.message === "unauthorized";
-}
 
 export default function PedidosPage({ since, onChanged }: { since: number; onChanged: () => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -360,46 +324,6 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
   );
 }
 
-export function TokenCard({ onSaved, onCancel }: { onSaved: () => void; onCancel?: () => void }) {
-  const [token, setToken] = useState(getAdminToken);
-  const submit = () => {
-    setAdminToken(token.trim());
-    onSaved();
-  };
-  return (
-    <Card className="space-y-3 p-4">
-      <div className="font-display text-base font-extrabold text-fg">Token de administrador</div>
-      <p className="max-w-2xl text-sm text-slate-400">
-        O servidor exige o token ADMIN para abrir o dashboard. Ele fica salvo só neste navegador.
-      </p>
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="Token">
-          <Input
-            type="password"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && token.trim()) {
-                submit();
-              }
-            }}
-            className="w-72"
-            autoFocus
-          />
-        </Field>
-        <Button variant="primary" onClick={submit} disabled={!token.trim()}>
-          Entrar
-        </Button>
-        {onCancel && (
-          <Button variant="ghost" onClick={onCancel}>
-            Fechar
-          </Button>
-        )}
-      </div>
-    </Card>
-  );
-}
-
 interface RidersQuestion {
   sent: OrderPatch;
   status: "shipped" | "delivered";
@@ -508,7 +432,7 @@ function OrderRow({
           if (isUnauthorized(err)) {
             throw err;
           }
-          throw halfway(status, done, left.map((o) => o.number), err);
+          throw halfway(status, done, left.map((o) => o.number), reasonOf(err));
         }
         done.push(next.number);
         left.shift();
@@ -594,6 +518,9 @@ function OrderRow({
         <TableCell>
           <div className="min-w-0">
             <div className="truncate font-medium text-slate-100">{order.buyer.name}</div>
+            {recipientOf(order) && (
+              <div className="truncate text-[10px] font-medium text-amber-300">Recebe: {recipientOf(order)}</div>
+            )}
             <div className="truncate text-[10px] text-slate-500">
               {order.address.city ? `${order.address.city} - ${order.address.state}` : order.shipping.serviceName}
             </div>
@@ -723,10 +650,16 @@ function OrderRow({
                       <Copy className="h-3 w-3" /> {copied ? "Copiado" : "Copiar endereço"}
                     </Button>
                   </div>
+                  {recipientOf(order) && (
+                    <p className="text-[11px] font-medium text-amber-300">
+                      Outra pessoa recebe. Quem comprou está em Contato.
+                    </p>
+                  )}
                   <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
                 </div>
                 <div className="space-y-1">
                   <SectionTitle>Contato</SectionTitle>
+                  {recipientOf(order) && <div className="text-sm font-medium text-slate-100">{order.buyer.name}</div>}
                   <div className="text-sm text-slate-200">
                     <a href={`mailto:${order.buyer.email}`} className="hover:underline">
                       {order.buyer.email}

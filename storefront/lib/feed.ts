@@ -1,6 +1,7 @@
 import "server-only";
 import { loadCatalog } from "@/lib/catalog";
 import { feedID, maker } from "@/lib/product-id";
+import { accessoryBrand } from "@/lib/seo";
 import { absoluteURL } from "@/lib/site";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import type { Accessory, Sealed, Single } from "@/lib/types";
@@ -19,7 +20,8 @@ export interface FeedItem {
   shipsFrom?: string;
   quantity: number;
   condition: "new" | "used";
-  brand: string;
+  // Missing when the maker is unknown: the store is not the brand of a third-party product.
+  brand?: string;
   gtin?: string;
   // Ships free by PAC on its own: the price (Pix, the lowest) reaches the
   // checkout's freeShippingMinBRL. Other items carry no shipping in the feed and
@@ -170,7 +172,7 @@ async function accessoryRow(a: Accessory): Promise<FeedItem | null> {
     inStock: a.qty > 0,
     quantity: a.qty,
     condition: "new",
-    brand: a.set || "Collecta",
+    brand: accessoryBrand(a),
     gtin: a.gtin,
     productType: ["Acessórios", a.set].filter(Boolean).join(" > "),
     googleCategory: CAT_GAMES,

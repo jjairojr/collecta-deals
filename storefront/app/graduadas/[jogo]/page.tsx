@@ -9,6 +9,7 @@ import { GAME_IDS, GAME_NAMES } from "@/lib/games";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 import { SEM_JUROS } from "@/lib/payment";
+import { gradedDescription, gradedTitle } from "@/lib/stock-words";
 
 export const revalidate = 60;
 
@@ -27,12 +28,12 @@ export async function generateMetadata({
     return {};
   }
   const catalog = await loadCatalog();
-  const count = scopeToGraded(catalog, jogo).singles.length;
+  const slabs = scopeToGraded(catalog, jogo).singles;
   return {
-    title: `Cartas ${name} graduadas — slabs PSA, BGS e CGC`,
-    description: `${count > 0 ? `${count} cartas` : "Cartas"} ${name} graduadas em estoque na Collecta: slabs PSA, BGS, CGC e outras, com foto real de cada uma. Pix ou cartão em até 6x${SEM_JUROS}, envio para todo o Brasil ou retirada em Goiânia.`,
+    title: gradedTitle(name, slabs),
+    description: gradedDescription(name, slabs),
     alternates: { canonical: `/graduadas/${jogo}` },
-    robots: catalog.live && count > 0 ? undefined : { index: false },
+    robots: catalog.live && slabs.length > 0 ? undefined : { index: false },
   };
 }
 

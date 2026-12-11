@@ -101,7 +101,6 @@ export const GUIDES: Guide[] = [
         title: "Antes de embrulhar",
         body: [
           "Não abra o lacre. Produto selado só pode ser devolvido com o lacre original intacto.",
-          'Presente para outra pessoa? Escreva "aos cuidados de" e o nome dela, no Complemento do endereço.',
           "As cartas de cada pacote são sorteadas. Nem a loja sabe quais vêm dentro, então não prometa uma carta específica.",
         ],
       },
