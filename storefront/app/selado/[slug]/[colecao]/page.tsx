@@ -6,9 +6,10 @@ import Container from "@/components/ui/Container";
 import FaqSection from "@/components/ui/FaqSection";
 import SectionHead from "@/components/ui/SectionHead";
 import SealedGrid from "@/components/SealedGrid";
-import SortableSealedGrid from "@/components/sealed/SortableSealedGrid";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import { SealedCollectionLinks, SealedShelfLinks } from "@/components/sealed/SealedExtras";
+import AlsoInCollection from "@/components/sealed/AlsoInCollection";
+import ContentsText from "@/components/sealed/ContentsText";
 import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
@@ -17,11 +18,13 @@ import { GAME_NAMES, gamePixel } from "@/lib/games";
 import { guidesFor } from "@/lib/guides";
 import { shipsByPromise, stockCount } from "@/lib/preorder";
 import {
+  alsoInCollection,
   collectionBySlug,
   collectionItems,
   collectionPath,
   contentsOf,
   formatsIn,
+  languageOf,
   liveCollections,
   liveShelves,
   MIN_COLLECTION_ITEMS,
@@ -103,32 +106,59 @@ export async function generateMetadata({
   };
 }
 
+// No celular a tabela não cabe: cada produto vira um bloco, com nome, o que vem e
+// preço um embaixo do outro, e o bloco inteiro abre o produto. De 640px para cima
+// continua tabela. Os papéis (role) são para o leitor de tela, que perde a tabela
+// quando ela vira bloco.
 function PriceTable({ title, items }: { title: string; items: Sealed[] }) {
   return (
-    <section className="sticker mt-10 overflow-x-auto rounded-[14px] bg-surface p-6 sm:p-8 [--sh:6px]">
+    <section className="sticker mt-10 rounded-[14px] bg-surface p-5 sm:p-8 [--sh:6px]">
       <h2 className="font-display text-3xl font-bold leading-none text-white">{title}</h2>
-      <table className="mt-5 w-full min-w-[520px] text-left text-[14px]">
-        <thead>
-          <tr className="font-pixel text-[8px] text-faint">
-            <th className="pb-2 pr-4 font-normal">PRODUTO</th>
-            <th className="pb-2 pr-4 font-normal">O QUE VEM</th>
-            <th className="pb-2 font-normal">PRECO NO PIX</th>
+      <table role="table" className="mt-5 block w-full text-left text-[14px] sm:table">
+        <thead role="rowgroup" className="sr-only sm:not-sr-only sm:table-header-group">
+          <tr role="row" className="font-pixel text-[8px] text-faint">
+            <th role="columnheader" className="pb-2 pr-4 font-normal">PRODUTO</th>
+            <th role="columnheader" className="pb-2 pr-4 font-normal">O QUE VEM</th>
+            <th role="columnheader" className="pb-2 font-normal">PRECO NO PIX</th>
           </tr>
         </thead>
-        <tbody>
-          {items.map((s) => (
-            <tr key={s.slug} className="border-t-2 border-outline align-top text-white">
-              <td className="py-3 pr-4">
-                <Link href={`/selado/${s.slug}`} className="font-bold underline-offset-4 hover:underline">
-                  {s.headline ?? s.name}
-                </Link>
-                {s.language ? <span className="block text-[12px] text-muted">{s.language}</span> : null}
-                {shipsByPromise(s) ? <span className="mt-1 block text-[12px] text-brand">{shipsByPromise(s)}</span> : null}
-              </td>
-              <td className="py-3 pr-4 text-muted">{contentsOf(s) ?? "Produto lacrado de fábrica."}</td>
-              <td className="py-3 font-bold">{brl(s.price)}</td>
-            </tr>
-          ))}
+        <tbody role="rowgroup" className="block sm:table-row-group">
+          {items.map((s) => {
+            const language = languageOf(s);
+            const contents = contentsOf(s);
+            return (
+              <tr
+                key={s.slug}
+                role="row"
+                className="relative block border-t-2 border-outline py-4 align-top text-white last:pb-0 sm:static sm:table-row sm:py-0"
+              >
+                <td role="cell" className="block sm:table-cell sm:py-3 sm:pr-4">
+                  <Link
+                    href={`/selado/${s.slug}`}
+                    className="text-[17px] font-bold leading-[1.3] underline decoration-brand decoration-2 underline-offset-4 after:absolute after:inset-0 sm:text-[14px] sm:leading-normal sm:no-underline sm:decoration-auto sm:decoration-current sm:after:hidden sm:hover:underline"
+                  >
+                    {s.headline ?? s.name}
+                  </Link>
+                  {language ? (
+                    <span className={`mt-1 block text-[13px] text-muted sm:mt-0 sm:text-[12px] ${s.language ? "" : "sm:hidden"}`}>
+                      {language}
+                    </span>
+                  ) : null}
+                  {shipsByPromise(s) ? <span className="mt-1 block text-[12px] text-brand">{shipsByPromise(s)}</span> : null}
+                </td>
+                <td
+                  role="cell"
+                  className={`mt-2 text-[15px] leading-[1.45] text-[#c9c9d1] sm:mt-0 sm:table-cell sm:py-3 sm:pr-4 sm:text-[14px] sm:leading-normal sm:text-muted ${contents ? "block" : "hidden"}`}
+                >
+                  {contents ? <ContentsText text={contents} /> : "Produto lacrado de fábrica."}
+                </td>
+                <td role="cell" className="mt-2 block text-[18px] font-bold leading-[1.3] sm:mt-0 sm:table-cell sm:whitespace-nowrap sm:py-3 sm:text-[14px] sm:leading-normal">
+                  {brl(s.price)}
+                  <span className="text-[13px] font-normal text-[#c9c9d1] sm:hidden"> no Pix</span>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </section>
@@ -167,6 +197,7 @@ export default async function SealedCollectionPage({
   const name = found.kind === "shelf" ? found.shelf.name : found.collection.name;
   const short = found.kind === "shelf" ? found.shelf.short : found.collection.short;
   const sorted = byLowestPrice(items);
+  const also = found.kind === "collection" ? alsoInCollection(found.collection, sealed) : undefined;
   return (
     <>
       <JsonLd
@@ -176,7 +207,7 @@ export default async function SealedCollectionPage({
           { name },
         ])}
       />
-      <JsonLd data={itemListJsonLd(`Selados ${name}`, items.map((s) => `/selado/${s.slug}`))} />
+      <JsonLd data={itemListJsonLd(`Selados ${name}`, sorted.map((s) => `/selado/${s.slug}`))} />
       <Container className="py-9">
         <Breadcrumb
           items={[
@@ -200,6 +231,7 @@ export default async function SealedCollectionPage({
               />
             </div>
             <CategoryIntro>{found.collection.summary}</CategoryIntro>
+            {also && <AlsoInCollection {...also} />}
             <CategoryIntro>
               {stockCount(items, "produto selado", "produtos selados", ` de ${short}`)} na Collecta, a partir de {brl(lowest(items))}, com
               lacre original e conferidos antes do envio. Pix ou cartão, envio para todo o Brasil ou retirada na loja em
@@ -209,10 +241,10 @@ export default async function SealedCollectionPage({
                 : ""}
             </CategoryIntro>
             <div className="mt-8">
-              <SortableSealedGrid list={items} listId={`colecao_${colecao}`} listName={name} />
+              <SealedGrid list={sorted} listId={`colecao_${colecao}`} listName={name} />
             </div>
-            <PriceTable title={`O que vem em cada produto de ${short}`} items={items} />
-            <FaqSection items={collectionFaq(found.collection, items)} />
+            <PriceTable title={`O que vem em cada produto de ${short}`} items={sorted} />
+            <FaqSection items={collectionFaq(found.collection, sorted)} />
           </>
         ) : (
           <>
