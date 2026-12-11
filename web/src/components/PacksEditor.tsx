@@ -11,6 +11,12 @@ import StaleNotice from "./StaleNotice";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
+interface Content {
+  content: string;
+  units: number;
+  fresh: boolean;
+}
+
 export function packStockNote(link: PackLink): string {
   const inside = link.parentQty * link.units;
   return `${link.childQty} solta${link.childQty === 1 ? "" : "s"} + ${inside} em ${link.parentQty} fechada${link.parentQty === 1 ? "" : "s"}`;
@@ -36,7 +42,10 @@ export default function PacksEditor({
   const stale = useStale();
   const [parentID, setParentID] = useState("");
   const [units, setUnits] = useState("");
-  const [opening, setOpening] = useState(false);
+  // O que o formulário aberto vai abrir, guardado até ele fechar. A lista relida depois de
+  // uma resposta perdida já pode trazer o vínculo novo: se o formulário passasse a abrir o
+  // vinculado, tocar de novo seria outro envio e abriria outra caixa.
+  const [opening, setOpening] = useState<Content | null>(null);
   const [childName, setChildName] = useState("");
   const [childUnits, setChildUnits] = useState("");
   const { busy, failed, write } = useWrite();
@@ -49,13 +58,14 @@ export default function PacksEditor({
 
   const linkUnits = Math.floor(Number(units)) || 0;
   const newUnits = Math.floor(Number(childUnits)) || 0;
-  const content = asParent
-    ? { content: asParent.childName, units: asParent.units }
-    : { content: childName.trim(), units: newUnits, fresh: true };
 
   const startOpening = () => {
     onOpened(null);
-    setOpening(true);
+    setOpening(
+      asParent
+        ? { content: asParent.childName, units: asParent.units, fresh: false }
+        : { content: childName.trim(), units: newUnits, fresh: true },
+    );
   };
 
   return (
@@ -138,11 +148,11 @@ export default function PacksEditor({
         <div className="mt-3 rounded-[10px] border-2 border-outline bg-page px-3 py-2">
           <OpenPackForm
             trade={trade}
-            {...content}
-            onCancel={() => setOpening(false)}
+            {...opening}
+            onCancel={() => setOpening(null)}
             onOpened={async (note) => {
               onOpened(note);
-              setOpening(false);
+              setOpening(null);
               await onChanged();
             }}
             reread={() => onChanged(true)}
