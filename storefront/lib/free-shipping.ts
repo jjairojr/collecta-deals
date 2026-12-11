@@ -7,9 +7,28 @@ export function freeShippingMinLabel(minBRL: number): string {
 
 // The Correios stop offering PAC above a declared value: quoting through Melhor
 // Envio (27/11/2026) PAC came back for R$ 4.200 in products and not for R$ 4.500
-// (insurance = product value). Above this, the free PAC rule cannot apply, so a
-// product page above it does not promise it.
+// (insurance = product value). Above this, the free PAC rule cannot apply, so
+// nothing the store says about it goes past this value.
 export const PAC_MAX_ITEMS_BRL = 4200;
+
+/** "R$ 4.200" */
+export const PAC_MAX_LABEL = `R$ ${PAC_MAX_ITEMS_BRL.toLocaleString("pt-BR")}`;
+
+/** Whether products worth `pixCents` (Pix price) are above what the PAC takes. */
+export function abovePacLimit(pixCents: number): boolean {
+  return pixCents > Math.round(PAC_MAX_ITEMS_BRL * 100);
+}
+
+/** Whether products worth `pixCents` (Pix price) ship free by PAC: from the server's
+ * minimum up to the PAC limit. */
+export function shipsFreeByPac(minBRL: number, pixCents: number): boolean {
+  return minBRL > 0 && pixCents >= Math.round(minBRL * 100) && !abovePacLimit(pixCents);
+}
+
+/** "de R$ 600 a R$ 4.200": the products total (Pix price) that gets the free PAC. */
+export function freeShippingRange(minBRL: number): string {
+  return `de ${freeShippingMinLabel(minBRL)} a ${PAC_MAX_LABEL}`;
+}
 
 /** "frete grátis no PAC para todo o Brasil em compras a partir de R$ 600" */
 export function freeShippingSentence(minBRL: number): string {
@@ -24,6 +43,6 @@ export function freeShippingProductSentence(minBRL: number): string {
 
 /** Whether a product page priced at `priceCents` (Pix) can show the free PAC rule. */
 export function pageShowsFreeShipping(minBRL: number, priceCents: number): boolean {
-  return minBRL > 0 && priceCents / 100 <= PAC_MAX_ITEMS_BRL;
+  return minBRL > 0 && !abovePacLimit(priceCents);
 }
 

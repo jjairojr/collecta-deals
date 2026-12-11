@@ -18,7 +18,7 @@ import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { useStockCheck } from "@/lib/cart-stock";
-import { freeShippingMinLabel } from "@/lib/free-shipping";
+import { abovePacLimit, freeShippingRange, PAC_MAX_LABEL, shipsFreeByPac } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
 import { cartNote, preorderLine } from "@/lib/preorder";
@@ -360,13 +360,26 @@ function Row({ label, value }: { label: string; value: string }) {
 
 // The checkout makes PAC free when the products reach the minimum at the Pix price,
 // whatever the payment (internal/api/orders.go, applyFreeShipping), so the cart
-// counts the Pix total too.
+// counts the Pix total too. Above the PAC limit the Correios do not offer it: the
+// cart says so instead of showing the free shipping as reached.
 function FreeShippingProgress({ minBRL, pixCents }: { minBRL: number; pixCents: number }) {
   if (minBRL <= 0) {
     return null;
   }
+  if (abovePacLimit(pixCents)) {
+    return (
+      <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
+        <p className="text-[13px] text-white">
+          Acima de {PAC_MAX_LABEL} em produtos, o PAC não está disponível. Veja as opções pelo CEP.
+        </p>
+        <p className="mt-2 text-[11px] text-muted">
+          O frete grátis no PAC vale para compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix.
+        </p>
+      </div>
+    );
+  }
   const minCents = Math.round(minBRL * 100);
-  const reached = pixCents >= minCents;
+  const reached = shipsFreeByPac(minBRL, pixCents);
   const pct = Math.min(100, Math.round((pixCents / minCents) * 100));
   const missing = brl(minCents - pixCents);
   return (
@@ -387,8 +400,8 @@ function FreeShippingProgress({ minBRL, pixCents }: { minBRL: number; pixCents: 
         <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
       </div>
       <p className="mt-2 text-[11px] text-muted">
-        Para todo o Brasil, em compras a partir de {freeShippingMinLabel(minBRL)} em produtos, pelo preço no Pix. As
-        outras opções de envio continuam pagas.
+        Para todo o Brasil, em compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix. As outras opções de
+        envio continuam pagas.
       </p>
     </div>
   );
