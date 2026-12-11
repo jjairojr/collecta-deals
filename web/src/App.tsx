@@ -407,8 +407,8 @@ export default function App() {
             <Footer game={game} hasDeals={dealsEnabled} />
           </div>
         </SidebarInset>
+        <SelectionTray />
       </SidebarProvider>
-      <SelectionTray />
       {leaving && (
         <ConfirmDialog
           title={unsavedLabel(leaving.changes)}

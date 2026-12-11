@@ -33,24 +33,24 @@ export default function SalesSection({
           <span className="text-brand-label">
             <ShoppingBag className="h-4 w-4" />
           </span>
-          <h2 className="font-display text-base font-extrabold text-fg">What's selling</h2>
+          <h2 className="font-display text-base font-extrabold text-fg">O que está vendendo</h2>
           <span className="text-xs text-slate-500">
-            · {view === "totals" ? "top sellers in range, by revenue" : "cards sold per snapshot"}
+            · {view === "totals" ? "mais vendidas no período, por valor" : "cartas vendidas por leitura"}
           </span>
         </div>
         <ToggleGroup
           value={view}
           onChange={(v) => isView(v) && setView(v)}
           options={[
-            { value: "totals", label: "Totals" },
-            { value: "snapshot", label: "By snapshot" },
+            { value: "totals", label: "Total" },
+            { value: "snapshot", label: "Por leitura" },
           ]}
         />
       </div>
 
       {!loaded ? (
         <div className="sticker sticker-sm rounded-[12px] bg-panel px-4 py-10 text-center text-sm text-slate-500">
-          Loading sales…
+          Carregando as vendas…
         </div>
       ) : failure ? (
         failure
@@ -74,10 +74,10 @@ export default function SalesSection({
 function Empty() {
   return (
     <div className="flex flex-col items-center gap-2 sticker sticker-sm rounded-[12px] bg-raised py-12 text-center">
-      <p className="font-medium text-slate-300">No sales in this range yet</p>
+      <p className="font-medium text-slate-300">Nenhuma venda neste período</p>
       <p className="max-w-md text-sm text-slate-500">
-        Sales are inferred from day-over-day per-store stock drops — they appear once there are at
-        least two snapshots in the selected window.
+        A venda é deduzida da queda do estoque de cada loja de um dia para o outro. Aparece quando houver
+        pelo menos duas leituras no período.
       </p>
     </div>
   );

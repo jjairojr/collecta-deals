@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import EmptyState from "./EmptyState";
 import { ExternalLink, LayoutGrid, List } from "lucide-react";
 import { getBuyout, getGame, type BuyoutCandidate, type BuyoutMode, type BuyoutSort } from "../api";
-import { brl, usd } from "../format";
+import { brl, usd, stampLabel } from "../format";
 import { useSets } from "../useSets";
+import { ligaLanguage } from "../pickedCards";
 import { useSelection, type PickedCard } from "../selection";
 import BuyoutGrid from "./BuyoutGrid";
 import SetSelect, { ALL_SETS } from "./SetSelect";
@@ -21,8 +22,8 @@ function isBuyoutSort(v: string): v is BuyoutSort {
 }
 
 const mainCharHints: Record<string, string> = {
-  onepiece: "(Straw Hats + Hancock + Law)",
-  pokemon: "(Pikachu, Charizard, Eeveelutions…)",
+  onepiece: "(bando do Chapéu de Palha + Hancock + Law)",
+  pokemon: "(Pikachu, Charizard, evoluções do Eevee…)",
   riftbound: "(Jinx, Ahri, Yasuo, Viktor…)",
   lorcana: "(Mickey, Elsa, Stitch, Maleficent…)",
   gundam: "(RX-78, Char, Unicorn, Barbatos…)",
@@ -50,6 +51,19 @@ export default function BuyoutPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { has, toggle, backfill } = useSelection();
+  // Trocar de jogo abre a tela de novo: o jogo é o das cartas que estão nela.
+  const [game] = useState(getGame);
+  const pickOf = useCallback(
+    (c: BuyoutCandidate): PickedCard => ({
+      set: c.set ?? set,
+      number: c.number,
+      name: c.name,
+      priceBRL: c.floor,
+      game,
+      lang: ligaLanguage(game),
+    }),
+    [set, game],
+  );
 
   useEffect(() => {
     if (sets.length > 0 && set !== ALL_SETS && !sets.includes(set)) {
@@ -58,15 +72,8 @@ export default function BuyoutPage() {
   }, [sets, set]);
 
   useEffect(() => {
-    backfill(
-      rows.map((c) => ({
-        set: c.set ?? set,
-        number: c.number,
-        name: c.name,
-        priceBRL: c.floor,
-      })),
-    );
-  }, [rows, set, backfill]);
+    backfill(rows.map(pickOf));
+  }, [rows, pickOf, backfill]);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -105,16 +112,16 @@ export default function BuyoutPage() {
           <p className="mt-1 max-w-2xl text-sm text-slate-400">
             {snipe ? (
               <>
-                Cards where the cheapest NM listing is at least your{" "}
-                <span className="text-slate-200">min gap</span> below the next price — a seller
-                mispriced a copy. Buy every copy at that floor and flip near the next listing. Ranked
-                by biggest gap; shipping is subtracted from profit.
+                Cartas em que o anúncio NM mais barato está pelo menos{" "}
+                <span className="text-slate-200">a sua diferença mínima</span> abaixo do próximo preço: alguém
+                anunciou barato demais. Compre as unidades desse piso e revenda perto do próximo anúncio. Em
+                ordem de maior diferença; o frete sai do lucro.
               </>
             ) : (
               <>
-                Cards where clearing the cheapest NM listings pushes the floor up the most for
-                your budget. A thick cluster of cheap copies scores low — it eats the budget for little
-                lift. Each distinct store you buy from adds one shipping fee, subtracted from profit.
+                Cartas em que comprar os anúncios NM mais baratos sobe mais o piso, dentro do seu orçamento.
+                Muitas unidades baratas juntas dão nota baixa: gastam o orçamento e o piso quase não sobe.
+                Cada loja diferente soma um frete, descontado do lucro.
               </>
             )}
           </p>
@@ -124,7 +131,7 @@ export default function BuyoutPage() {
           onChange={(v) => switchMode(v === "snipe" ? "snipe" : "buyout")}
           options={[
             { value: "buyout", label: "Buyout" },
-            { value: "snipe", label: "Sniper" },
+            { value: "snipe", label: "Preço errado" },
           ]}
         />
       </div>
@@ -132,7 +139,7 @@ export default function BuyoutPage() {
       <Card className={`flex flex-wrap gap-4 p-4 ${moneyRow}`}>
         <SetSelect source={source} sets={sets} value={set} onChange={setSet} allowAll />
         {snipe ? (
-          <ControlField label="Min gap (%)">
+          <ControlField label="Diferença mínima (%)">
             <Input
               type="number"
               value={minGap}
@@ -143,7 +150,7 @@ export default function BuyoutPage() {
             />
           </ControlField>
         ) : (
-          <ControlField label="Buyout budget (R$)">
+          <ControlField label="Orçamento (R$)">
             <FilterPriceInput
               value={budget}
               onChange={setBudget}
@@ -151,21 +158,21 @@ export default function BuyoutPage() {
             />
           </ControlField>
         )}
-        <ControlField label="Min floor (R$)">
+        <ControlField label="Piso mínimo (R$)">
           <FilterPriceInput
             value={minFloor}
             onChange={setMinFloor}
             className="w-28"
           />
         </ControlField>
-        <ControlField label="Shipping / store (R$)">
+        <ControlField label="Frete por loja (R$)">
           <FilterPriceInput
             value={shipping}
             onChange={setShipping}
             className="w-32"
           />
         </ControlField>
-        <ControlField label="Order by">
+        <ControlField label="Ordenar por">
           <Select
             value={sort}
             onChange={(e) => {
@@ -173,13 +180,13 @@ export default function BuyoutPage() {
                 setSort(e.target.value);
               }
             }}
-            className="w-60"
+            className="w-[350px] max-w-full"
           >
-            <option value="best">Best (few copies · high lift/profit)</option>
-            <option value="score">Corner score</option>
-            <option value="lift">Highest lift %</option>
-            <option value="profit">Highest profit</option>
-            <option value="copies">Fewest copies</option>
+            <option value="best">Melhor (poucas unidades, alta e lucro altos)</option>
+            <option value="score">Nota de domínio do piso</option>
+            <option value="lift">Maior alta %</option>
+            <option value="profit">Maior lucro</option>
+            <option value="copies">Menos unidades</option>
           </Select>
         </ControlField>
         <label className="no-label flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
@@ -188,14 +195,14 @@ export default function BuyoutPage() {
             checked={mainChars}
             onChange={(e) => setMainChars(e.target.checked)}
           />
-          Main characters only
+          Só personagens principais
           <span className="text-slate-500">{mainCharHints[getGame()] ?? mainCharHints.onepiece}</span>
         </label>
         {isOnePiece && (
           <label className="no-label flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
             <Checkbox accent="emerald" checked={spOnly} onChange={(e) => setSpOnly(e.target.checked)} />
-            SP only
-            <span className="text-slate-500">(special parallel art)</span>
+            Só SP
+            <span className="text-slate-500">(arte paralela especial)</span>
           </label>
         )}
       </Card>
@@ -203,26 +210,26 @@ export default function BuyoutPage() {
       {error ? (
         <Panel>Não deu para carregar. {error}</Panel>
       ) : !ready ? (
-        <Panel>No priced snapshot yet — this needs a capture that includes the price ladder.</Panel>
+        <Panel>Ainda sem leitura com preços. Precisa de uma leitura com a escada de preços.</Panel>
       ) : rows.length === 0 ? (
         <Panel>
           {snipe
-            ? "No snipes at this gap and floor. Try lowering the min gap %."
-            : "No buyout candidates for this budget and floor. Try raising the budget."}
+            ? "Nenhum preço errado com essa diferença e esse piso. Baixe a diferença mínima."
+            : "Nenhuma carta para esse orçamento e esse piso. Suba o orçamento."}
         </Panel>
       ) : (
         <>
           <div className="flex items-center justify-between text-sm text-slate-400">
             <span>
-              <span className="font-medium text-slate-200">{rows.length}</span> candidate
+              <span className="font-medium text-slate-200">{rows.length}</span> carta
               {rows.length === 1 ? "" : "s"}
-              {date && <span className="ml-2 text-xs text-slate-500">snapshot {date}</span>}
-              {loading && <span className="ml-2 text-xs text-slate-500">updating…</span>}
+              {date && <span className="ml-2 text-xs text-slate-500">· leitura de {stampLabel(date)}</span>}
+              {loading && <span className="ml-2 text-xs text-slate-500">· atualizando…</span>}
             </span>
             <div className="inline-flex rounded-[8px] border-2 border-outline bg-panel p-0.5">
               <button
                 onClick={() => setLayout("grid")}
-                aria-label="Grid view"
+                aria-label="Ver em cartões"
                 className={`rounded-[6px] p-1.5 transition-colors ${
                   layout === "grid"
                     ? "bg-brand/20 text-brand-label"
@@ -233,7 +240,7 @@ export default function BuyoutPage() {
               </button>
               <button
                 onClick={() => setLayout("table")}
-                aria-label="Table view"
+                aria-label="Ver em tabela"
                 className={`rounded-[6px] p-1.5 transition-colors ${
                   layout === "table"
                     ? "bg-brand/20 text-brand-label"
@@ -246,28 +253,28 @@ export default function BuyoutPage() {
           </div>
 
           {layout === "grid" ? (
-            <BuyoutGrid rows={rows} set={set} mode={mode} fxRate={fxRate} has={has} toggle={toggle} />
+            <BuyoutGrid rows={rows} set={set} mode={mode} fxRate={fxRate} pickOf={pickOf} has={has} toggle={toggle} />
           ) : (
-            <BuyoutTable rows={rows} set={set} fxRate={fxRate} has={has} toggle={toggle} />
+            <BuyoutTable rows={rows} set={set} fxRate={fxRate} pickOf={pickOf} has={has} toggle={toggle} />
           )}
         </>
       )}
       <p className="text-xs text-slate-500">
         {snipe ? (
           <>
-            "Next" is the second-cheapest NM price — the market ceiling proven by another
-            listing. Others can relist below you, so treat it as a realistic target, not a guaranteed
-            price. Profit assumes you buy every copy at the floor and resell near the next price, net
-            of one shipping fee per store. TCG sell is the current lowest US listing (Near Mint).
+            "Próximo preço" é o segundo NM mais barato: o teto que outro anúncio já mostra. Alguém pode
+            anunciar mais barato depois, então é uma meta, não um preço garantido. O lucro supõe comprar
+            todas as unidades do piso e revender perto do próximo preço, menos um frete por loja. "Venda
+            TCG" é o anúncio NM mais barato dos EUA agora.
           </>
         ) : (
           <>
-            "New floor" is the next NM listing after clearing the cheap ones — others can still relist
-            below you, so treat it as the realistic ceiling, not a guaranteed price. Profit assumes you
-            resell every cleared copy at the new floor. TCG sell is the current lowest US listing (Near
-            Mint) — headroom compares it against the cornered floor in dollars. Demand isn't fully
-            modeled yet (sellers used as a liquidity proxy); day-over-day sales velocity will sharpen
-            the score once there are 2+ days.
+            "Novo piso" é o próximo anúncio NM depois de comprar os baratos. Alguém pode anunciar mais
+            barato depois, então é um teto provável, não um preço garantido. O lucro supõe revender todas
+            as unidades compradas no novo piso. "Venda TCG" é o anúncio NM mais barato dos EUA agora;
+            "Folga" compara esse valor com o piso dominado, em dólar. A procura ainda não entra direito na
+            conta (usa o número de vendedores no lugar); com 2 dias ou mais de leituras, a velocidade de
+            venda melhora a nota.
           </>
         )}
       </p>
@@ -277,7 +284,7 @@ export default function BuyoutPage() {
 
 function ControlField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">
+    <label className="flex max-w-full flex-col gap-1.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">
       {label}
       {children}
     </label>
@@ -288,13 +295,15 @@ function BuyoutTable({
   rows,
   set,
   fxRate,
+  pickOf,
   has,
   toggle,
 }: {
   rows: BuyoutCandidate[];
   set: string;
   fxRate: number;
-  has: (set: string, number: string) => boolean;
+  pickOf: (c: BuyoutCandidate) => PickedCard;
+  has: (card: PickedCard) => boolean;
   toggle: (item: PickedCard) => void;
 }) {
   return (
@@ -303,19 +312,19 @@ function BuyoutTable({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="px-3"></TableHead>
-            {set === ALL_SETS && <TableHead className="px-3">Set</TableHead>}
-            <TableHead className="px-3">Card</TableHead>
-            <TableHead className="px-3">Name</TableHead>
-            <TableHead className="px-3 text-right">Floor → next</TableHead>
-            <TableHead className="px-3 text-right">Lift</TableHead>
-            {fxRate > 0 && <TableHead className="px-3 text-right">TCG sell</TableHead>}
-            <TableHead className="px-3 text-right">Cards</TableHead>
-            <TableHead className="px-3 text-right">Ship</TableHead>
-            <TableHead className="px-3 text-right">Copies</TableHead>
-            <TableHead className="px-3 text-right">Stores</TableHead>
-            <TableHead className="px-3 text-right">Net profit</TableHead>
-            <TableHead className="px-3 text-right">NM supply</TableHead>
-            <TableHead className="px-3 text-right">Sellers</TableHead>
+            {set === ALL_SETS && <TableHead className="px-3">Coleção</TableHead>}
+            <TableHead className="px-3">Número</TableHead>
+            <TableHead className="px-3">Nome</TableHead>
+            <TableHead className="px-3 text-right">Piso → próximo</TableHead>
+            <TableHead className="px-3 text-right">Alta</TableHead>
+            {fxRate > 0 && <TableHead className="px-3 text-right">Venda TCG</TableHead>}
+            <TableHead className="px-3 text-right">Compra</TableHead>
+            <TableHead className="px-3 text-right">Frete</TableHead>
+            <TableHead className="px-3 text-right">Unidades</TableHead>
+            <TableHead className="px-3 text-right">Lojas</TableHead>
+            <TableHead className="px-3 text-right">Lucro líquido</TableHead>
+            <TableHead className="px-3 text-right">NM à venda</TableHead>
+            <TableHead className="px-3 text-right">Vendedores</TableHead>
             <TableHead className="px-3 text-right">Link</TableHead>
           </TableRow>
         </TableHeader>
@@ -325,10 +334,8 @@ function BuyoutTable({
               <TableCell className="px-3 py-2.5">
                 <Checkbox
                   accent="emerald"
-                  checked={has(c.set ?? set, c.number)}
-                  onChange={() =>
-                    toggle({ set: c.set ?? set, number: c.number, name: c.name, priceBRL: c.floor })
-                  }
+                  checked={has(pickOf(c))}
+                  onChange={() => toggle(pickOf(c))}
                 />
               </TableCell>
               {set === ALL_SETS && (

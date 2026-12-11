@@ -46,16 +46,16 @@ export default function DealsTable({ deals, showDepth = true }: { deals: Deal[];
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="px-3"></TableHead>
-            <TableHead>Card</TableHead>
-            <TableHead>Name</TableHead>
-            <TableHead>Rarity</TableHead>
-            <TableHead className="text-right">Brazil</TableHead>
-            {showDepth && <TableHead>BR supply</TableHead>}
-            <TableHead className="text-right">Buy (US$)</TableHead>
-            <TableHead className="text-right">Sell (US$)</TableHead>
-            <TableHead>US depth</TableHead>
-            <TableHead className="text-right">Margin</TableHead>
-            <TableHead className="text-right">Profit</TableHead>
+            <TableHead>Número</TableHead>
+            <TableHead>Nome</TableHead>
+            <TableHead>Raridade</TableHead>
+            <TableHead className="text-right">Brasil</TableHead>
+            {showDepth && <TableHead>Oferta BR</TableHead>}
+            <TableHead className="text-right">Compra (US$)</TableHead>
+            <TableHead className="text-right">Venda (US$)</TableHead>
+            <TableHead>Anúncios EUA</TableHead>
+            <TableHead className="text-right">Margem</TableHead>
+            <TableHead className="text-right">Lucro</TableHead>
             <TableHead className="text-right">Links</TableHead>
           </TableRow>
         </TableHeader>
@@ -68,7 +68,7 @@ export default function DealsTable({ deals, showDepth = true }: { deals: Deal[];
                 {pick && (
                   <Checkbox
                     accent="emerald"
-                    checked={has(pick.set, pick.number)}
+                    checked={has(pick)}
                     onChange={() => toggle(pick)}
                   />
                 )}
@@ -80,7 +80,7 @@ export default function DealsTable({ deals, showDepth = true }: { deals: Deal[];
                   {showDepth && d.verified && (
                     <BadgeCheck
                       className="h-3.5 w-3.5 text-emerald-400"
-                      aria-label="Stock verified"
+                      aria-label="Estoque conferido"
                     />
                   )}
                 </span>
