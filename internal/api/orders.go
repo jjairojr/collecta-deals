@@ -699,8 +699,11 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		in.Address = base.Address
 	}
 
+	// O pedido com envio de cartão do site em aberto fica: a aprovação ainda pode chegar, e
+	// ele precisa continuar valendo, com o estoque reservado. O checkout já avisa dele.
+	// A decisão roda na trava do arquivo de pedidos, a mesma que registra o envio.
 	superseded, err := s.Checkout.Orders.CancelPending(func(o orders.Order) bool {
-		return o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email
+		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil
 	}, "substituído por uma nova tentativa do mesmo comprador")
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
