@@ -47,7 +47,7 @@ type Checkout struct {
 }
 
 const (
-	maxLineQty = 20
+	maxLineQty = 99 // o mesmo teto do site (storefront/lib/cart-add.ts, MAX_LINE_QTY)
 	// Até 6x sem juros no cartão, em todos os pedidos (decisão do Jairo, 27/11:
 	// "a partir de 6x cobramos taxa da maquininha"). Pix é sempre 1x.
 	maxInstallments        = 6

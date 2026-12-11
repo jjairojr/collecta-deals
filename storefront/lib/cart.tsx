@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { addLine, addedUnits, lineKey } from "@/lib/cart-add";
+import { addLine, addedUnits, lineCap, lineKey } from "@/lib/cart-add";
 import { resetBeginCheckout } from "@/lib/checkout-once";
 import type { CartLine } from "@/lib/types";
 
@@ -92,7 +92,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const setQty = useCallback((line: CartLine, qty: number) => {
     const key = lineKey(line);
-    const capped = Math.min(qty, line.stock ?? Infinity);
+    const capped = Math.min(qty, lineCap(line.stock));
     setLines((prev) =>
       capped <= 0
         ? prev.filter((l) => lineKey(l) !== key)

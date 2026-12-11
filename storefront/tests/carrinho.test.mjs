@@ -2,7 +2,7 @@ import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { addLine, addedUnits } = await import("../lib/cart-add.ts");
+const { addLine, addedUnits, lineCap, MAX_LINE_QTY } = await import("../lib/cart-add.ts");
 const { singleToCartLine, sealedToCartLine, kitToCartLine } = await import("../lib/cart-lines.ts");
 const cartGrows = (...a) => addedUnits(...a) > 0;
 
@@ -99,4 +99,19 @@ test("carta pela lista e pela página é a mesma linha quando os dados batem", (
 
 test("estoque que caiu nunca dá quantidade negativa", () => {
   assert.equal(addedUnits([{ ...carta(5), qty: 4 }], carta(2), 3), 0);
+});
+
+test("28 boosters entram no carrinho; acima do teto do servidor, para em 99", () => {
+  const booster = carta(557);
+  assert.equal(addLine([], booster, 28)[0].qty, 28);
+  assert.equal(addLine([], booster, 200)[0].qty, MAX_LINE_QTY);
+  assert.equal(addedUnits([{ ...booster, qty: 90 }], booster, 20), 9);
+  assert.equal(lineCap(5), 5);
+  assert.equal(lineCap(undefined), MAX_LINE_QTY);
+});
+
+test("o teto do carrinho é o mesmo do servidor", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const go = await readFile(new URL("../../internal/api/orders.go", import.meta.url), "utf8");
+  assert.equal(Number(/maxLineQty\s*=\s*(\d+)/.exec(go)[1]), MAX_LINE_QTY);
 });

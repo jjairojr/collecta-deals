@@ -932,3 +932,18 @@ func TestOrderLineGuessKeptForOtherGames(t *testing.T) {
 		t.Fatalf("pokemon image = %q, want %q", got, want)
 	}
 }
+
+// Em 10/12 um carrinho com 28 boosters, vindo de anúncio, recebeu "quantidade
+// inválida" na cotação e parou: o teto por linha era 20 e o site deixava pôr o
+// estoque todo.
+func TestResolveLinesQtyPerLine(t *testing.T) {
+	f := checkoutServer(t)
+	for qty, want := range map[int]bool{21: true, 28: true, maxLineQty: true, maxLineQty + 1: false, 0: false} {
+		body := map[string]interface{}{"cep": "", "lines": []map[string]interface{}{{"sku": teachSKU, "qty": qty, "unitCents": 25000}}}
+		rec := f.do(t, http.MethodPost, "/api/shipping/quote", body, storefrontHeaders())
+		refused := rec.Code == http.StatusBadRequest
+		if refused == want {
+			t.Errorf("%d unidades: status %d %s", qty, rec.Code, rec.Body.String())
+		}
+	}
+}
