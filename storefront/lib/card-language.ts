@@ -18,6 +18,17 @@ export function isJapanese(variant: string | undefined): boolean {
   return JP.test(variant ?? "");
 }
 
+/** Filtro IDIOMA das listas (G406). O cadastro só marca o japonês, então as outras
+ * cartas ficam em "Outros", sem chutar inglês ou português. */
+export const LANGUAGE_FILTER = [
+  { value: "JP", label: JAPANESE },
+  { value: "outros", label: "Outros" },
+] as const;
+
+export function languageKey(card: { variant?: string; language?: string }): "JP" | "outros" {
+  return isJapanese(card.variant) || card.language === "JP" ? "JP" : "outros";
+}
+
 /** "Foil JP" → "Foil"; "JP" → "". Sem a marca, a versão volta igual. */
 export function variantWithoutLanguage(variant: string | undefined): string {
   return isJapanese(variant) ? variant!.replace(JP, "").replace(/\s+/g, " ").trim() : (variant ?? "");

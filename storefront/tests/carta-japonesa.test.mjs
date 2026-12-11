@@ -29,3 +29,27 @@ test("G405: a linha fica embaixo de · Japonês, fora do bloco de compra, com a 
   assert.ok(japones > 0 && linha > japones && linha < compra, "linha entre o · Japonês e o bloco de compra (aparece também esgotada)");
   assert.match(src, /showsJapaneseNote\(item\) && \(/);
 });
+
+const { LANGUAGE_FILTER, languageKey } = await import("../lib/card-language.ts");
+
+test("G406: filtro IDIOMA com Japonês e Outros, pela marca JP do cadastro", () => {
+  assert.deepEqual(
+    LANGUAGE_FILTER.map((o) => [o.value, o.label]),
+    [["JP", "Japonês"], ["outros", "Outros"]],
+  );
+  assert.equal(languageKey({ variant: "Foil JP" }), "JP");
+  assert.equal(languageKey({ variant: "AR (JP)" }), "JP");
+  assert.equal(languageKey({ variant: "Foil" }), "outros");
+  assert.equal(languageKey({}), "outros");
+  // Nome com JP não conta: só a versão do cadastro.
+  assert.equal(languageKey({ variant: "", name: "JP Promo" }), "outros");
+});
+
+test("G406: a lista filtra pela chave, sem deixar passar carta sem idioma", () => {
+  const src = le("components/singles/SinglesBrowse.tsx");
+  assert.match(src, /if \(idioma\.length && !idioma\.includes\(languageKey\(c\)\)\) return false;/);
+  assert.doesNotMatch(src, /\["EN", "JP", "PT"\]/);
+  assert.match(src, /LANGUAGE_FILTER\.map\(\(\{ value: o, label \}\)/);
+  // O cartão e a página não ganham selo novo: o idioma da carta segue vazio no catálogo.
+  assert.match(le("lib/catalog.ts"), /language: "",/);
+});
