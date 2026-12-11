@@ -172,3 +172,18 @@ test("item vendido depois da recusa: tela própria, sem cobrar e sem botão de p
   // Depois de uma recusa a tela não promete mais a reserva.
   assert.match(panel, /refused\s*\?\s*"Depois da recusa, o item não fica mais reservado/);
 });
+
+test("cupom da loja que acabou depois da recusa: frase própria, sem cobrar", async () => {
+  assert.deepEqual(cardOutcome(409, { error: "cupom_esgotado", mayHaveCharged: false }), { kind: "couponGone" });
+  assert.equal(cardOutcome(409, { error: "cupom_esgotado" }).kind, "check");
+  const { readFileSync } = await import("node:fs");
+  const panel = readFileSync(new URL("../components/checkout/CardPaymentPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /O cupom acabou de ser usado em outro pedido\. Nada foi cobrado agora\./);
+});
+
+test("pedido recusado só diz que os itens seguem reservados quando o servidor diz", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../components/checkout/OrderStatusView.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(page, /continuam reservados\s+por alguns minutos/);
+  assert.match(page, /order\.held\s*\?\s*"Seus itens continuam reservados até o fim do prazo do pedido:"\s*:\s*"Os itens não estão mais reservados:"/);
+});

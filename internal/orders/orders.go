@@ -213,6 +213,10 @@ type MP struct {
 	SiteCardTries int `json:"siteCardTries,omitempty"`
 	// SiteCardKeys são as chaves de cobrança já usadas nesses envios.
 	SiteCardKeys []string `json:"siteCardKeys,omitempty"`
+	// HeldAfterRefusal: a última recusa veio da página do Mercado Pago, onde a pessoa pode
+	// tentar de novo sem o site conferir o estoque. O pedido recusado segue reservando
+	// até o prazo. Recusa do cartão no site solta: o site confere antes de cobrar de novo.
+	HeldAfterRefusal bool `json:"heldAfterRefusal,omitempty"`
 	// SiteCardOpen é o envio que ainda pode cobrar: em andamento ou sem resposta certa.
 	// Enquanto existe, o pedido não faz outra cobrança.
 	SiteCardOpen *SiteCardSend `json:"siteCardOpen,omitempty"`
@@ -431,7 +435,13 @@ func stamp(t *time.Time, now time.Time) {
 }
 
 func (o Order) Reserves(now time.Time) bool {
-	return EffectiveStatus(o, now) == StatusPending
+	switch EffectiveStatus(o, now) {
+	case StatusPending:
+		return true
+	case StatusFailed:
+		return o.MP.HeldAfterRefusal && !o.ExpiresAt.IsZero() && now.Before(o.ExpiresAt)
+	}
+	return false
 }
 
 type Store struct {

@@ -276,8 +276,10 @@ export default function OrderStatusView({
       return (
         <Shell title="O pagamento não foi aprovado" eyebrow={pixelText(`PEDIDO ${number} · TRY AGAIN`)}>
           <p className="text-sm text-[#c9c9d1]">
-            O Mercado Pago recusou a tentativa. Seus itens continuam reservados
-            por alguns minutos:{" "}
+            O Mercado Pago recusou a tentativa.{" "}
+            {order.held
+              ? "Seus itens continuam reservados até o fim do prazo do pedido:"
+              : "Os itens não estão mais reservados:"}{" "}
             {order.paymentMethod === "card"
               ? "tente outro cartão, ou volte ao carrinho e escolha Pix."
               : "tente de novo ou volte ao carrinho para pagar de outro jeito."}

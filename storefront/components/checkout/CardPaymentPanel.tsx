@@ -81,6 +81,7 @@ export default function CardPaymentPanel({
   const [challenge, setChallenge] = useState<{ url: string; creq: string; paymentId: number } | null>(null);
   const [check, setCheck] = useState<{ title: string; message: string } | null>(null);
   const [soldOut, setSoldOut] = useState(false);
+  const [couponGone, setCouponGone] = useState(false);
   const [refused, setRefused] = useState(false);
   const [sending, setSending] = useState(false);
   const [unknown, setUnknown] = useState(false);
@@ -175,7 +176,7 @@ export default function CardPaymentPanel({
       status = 599;
     }
     const outcome = cardOutcome(status, reply);
-    if (outcome.kind === "retry" || outcome.kind === "fallback" || outcome.kind === "soldout" || (outcome.kind === "check" && !outcome.sent)) {
+    if (outcome.kind === "retry" || outcome.kind === "fallback" || outcome.kind === "soldout" || outcome.kind === "couponGone" || (outcome.kind === "check" && !outcome.sent)) {
       clearCardSent(orderId);
       busy.current = false;
       setSending(false);
@@ -200,6 +201,9 @@ export default function CardPaymentPanel({
       case "soldout":
         setSoldOut(true);
         return;
+      case "couponGone":
+        setCouponGone(true);
+        return;
       case "retry":
         rejected.current = rejected.current || outcome.rejected;
         if (outcome.rejected) {
@@ -211,17 +215,22 @@ export default function CardPaymentPanel({
     }
   };
 
-  if (soldOut) {
+  if (soldOut || couponGone) {
     return (
       <div className="sticker rounded-[14px] bg-surface p-5 sm:p-6 [--sh:5px]">
         <p className="font-pixel text-[9px] text-brand">PEDIDO #{number} · PAGAMENTO COM CARTÃO</p>
-        <h2 className="mt-2 font-display text-2xl font-bold text-white">Este item acabou de ser vendido</h2>
+        <h2 className="mt-2 font-display text-2xl font-bold text-white">
+          {soldOut ? "Este item acabou de ser vendido" : "O cupom deste pedido acabou"}
+        </h2>
         <p role="alert" className="mt-4 rounded-[10px] bg-[#3a1020] px-4 py-3 text-[15px] text-white">
-          Este item acabou de ser vendido. Nada foi cobrado agora.
+          {soldOut
+            ? "Este item acabou de ser vendido. Nada foi cobrado agora."
+            : "O cupom acabou de ser usado em outro pedido. Nada foi cobrado agora."}
         </p>
         <p className="mt-4 text-[15px] text-[#c9c9d1]">
-          Depois da recusa do cartão, o item voltou para a loja e outra pessoa comprou. Volte ao carrinho para ver o que
-          ainda tem.
+          {soldOut
+            ? "Depois da recusa do cartão, o item voltou para a loja e outra pessoa comprou. Volte ao carrinho para ver o que ainda tem."
+            : "Depois da recusa do cartão, o último uso do cupom foi para outra pessoa. Volte ao carrinho para fazer um pedido novo."}
         </p>
         <a
           href="/carrinho"
