@@ -20,10 +20,10 @@ const join = (number, base, more = {}) =>
   order(number, { shipping: { serviceID: -2, company: "pedido #" + base, joinOrder: base }, ...more });
 const numbers = (list) => list.map((o) => o.number);
 
-test("caso 1: o base mostra quem vai junto, e só quem ainda não saiu", () => {
+test("caso 1: o base mostra quem vai junto, menos quem foi cancelado", () => {
   const base = order(3);
   const all = [join(8, 3, { status: "shipped" }), join(7, 3, { status: "cancelled" }), join(6, 3), order(5), base];
-  assert.deepEqual(numbers(ridersOf(base, all)), [6]);
+  assert.deepEqual(numbers(ridersOf(base, all)), [6, 8]);
   assert.equal(riderLabel(all[2]), "#6 (1 item)");
   assert.deepEqual(ridersOf({ ...base, status: "shipped" }, all), []);
 });
@@ -38,9 +38,24 @@ test("dois pedidos juntos, um deles junto com o outro, vão na mesma caixa", () 
   assert.equal(togetherTitle([10, 12]), "#10 e #12 vão no mesmo pacote. Marcar os 3?");
 });
 
-test("gravou o do meio e falhou o da ponta: tentar de novo ainda inclui o da ponta", () => {
+test("o junto já marcado continua no base até o base sair", () => {
+  const sent = join(5, 4, { status: "shipped", lines: [{ sku: "a", qty: 2 }] });
+  const received = join(6, 4, { status: "delivered" });
+  const all = [order(4), sent, received];
+  assert.deepEqual(ridersOf(all[0], all).map(riderLabel), [
+    "#5 (2 itens, já marcado como enviado)",
+    "#6 (1 item, já marcado como entregue)",
+  ]);
+  for (const status of ["shipped", "delivered", "cancelled", "refunded"]) {
+    assert.deepEqual(ridersOf(order(4, { status }), all), []);
+  }
+});
+
+test("gravou o do meio e falhou o da ponta: o base mostra os dois e só o da ponta falta", () => {
   const all = [order(8), join(10, 8, { status: "shipped" }), join(12, 10)];
-  assert.deepEqual(numbers(ridersOf(all[0], all)), [12]);
+  const riders = ridersOf(all[0], all);
+  assert.deepEqual(numbers(riders), [10, 12]);
+  assert.deepEqual(numbers(riders.filter((o) => o.status === "paid")), [12]);
   assert.equal(leftBehind(all[2], all), null);
   const sent = [order(8, { status: "shipped" }), all[1], all[2]];
   assert.equal(leftBehind(all[2], sent), "O #8 já foi enviado: combine outro envio");
@@ -64,6 +79,17 @@ test("caso 2: o base já saiu e o junto, pago depois, avisa", () => {
 });
 
 test("diz o que gravou e o que ficou no meio do caminho", () => {
-  assert.equal(halfway([10], [12, 9], "Sem conexão."), "Marcado: #10. Não marcado: #12 e #9. Sem conexão.");
-  assert.equal(halfway([], [10, 9], "Erro."), "Não marcado: #10 e #9. Erro.");
+  const drop = new TypeError("Failed to fetch");
+  assert.equal(
+    halfway("shipped", [5], [4], drop).message,
+    "Marcado como enviado: #5. Falta: #4. A conexão caiu. Tente de novo: só grava o que falta.",
+  );
+  assert.equal(
+    halfway("delivered", [10], [12, 9], new Error("sem estoque para #12")).message,
+    "Marcado como entregue: #10. Falta: #12 e #9. sem estoque para #12. Tente de novo: só grava o que falta.",
+  );
+  assert.equal(
+    halfway("shipped", [], [5, 4], drop).message,
+    "Falta: #5 e #4. A conexão caiu. Tente de novo: só grava o que falta.",
+  );
 });

@@ -25,8 +25,9 @@ function boxOf<T extends Shipped>(order: T, orders: T[]): T {
   return box;
 }
 
-// ridersOf são os pedidos que vão na caixa deste e ainda não saíram, contando os que
-// juntaram com um dos juntos.
+// ridersOf são os pedidos que vão na caixa deste, contando os que juntaram com um dos
+// juntos. Enquanto este não sai, quem já foi marcado como enviado continua aqui: os itens
+// dele ainda precisam entrar na caixa.
 export function ridersOf<T extends Shipped>(base: T, orders: T[]): T[] {
   if (!waiting.includes(base.status)) {
     return [];
@@ -41,14 +42,24 @@ export function ridersOf<T extends Shipped>(base: T, orders: T[]): T[] {
     }
   }
   return orders
-    .filter((o) => o.number !== base.number && inside.has(o.number) && waiting.includes(o.status))
+    .filter((o) => o.number !== base.number && inside.has(o.number) && (waiting.includes(o.status) || marked(o)))
     .sort((a, b) => a.number - b.number);
 }
 
+function marked(order: Pick<Order, "status">): boolean {
+  return order.status === "shipped" || order.status === "delivered";
+}
+
+const riderStates: Partial<Record<OrderStatus, string>> = {
+  pending: ", aguardando pagamento",
+  oversold: ", pago sem estoque",
+  shipped: ", já marcado como enviado",
+  delivered: ", já marcado como entregue",
+};
+
 export function riderLabel(rider: Shipped): string {
   const units = unitsOf(rider);
-  const state = rider.status === "pending" ? ", aguardando pagamento" : rider.status === "oversold" ? ", pago sem estoque" : "";
-  return `#${rider.number} (${units} ${units === 1 ? "item" : "itens"}${state})`;
+  return `#${rider.number} (${units} ${units === 1 ? "item" : "itens"}${riderStates[rider.status] ?? ""})`;
 }
 
 const goneLabels: Partial<Record<OrderStatus, string>> = {
@@ -79,7 +90,21 @@ export function togetherTitle(riders: number[]): string {
     : `${names(riders)} vão no mesmo pacote. Marcar os ${riders.length + 1}?`;
 }
 
+// HalfwayError é a marcação em conjunto que parou no meio.
+export class HalfwayError extends Error {}
+
 // halfway conta o que ficou gravado quando a marcação em conjunto para no meio.
-export function halfway(done: number[], missing: number[], reason: string): string {
-  return `${done.length > 0 ? `Marcado: ${names(done)}. ` : ""}Não marcado: ${names(missing)}. ${reason}`;
+export function halfway(status: "shipped" | "delivered", done: number[], missing: number[], err: unknown): HalfwayError {
+  const saved = done.length > 0 ? `Marcado como ${status === "shipped" ? "enviado" : "entregue"}: ${names(done)}. ` : "";
+  return new HalfwayError(`${saved}Falta: ${names(missing)}. ${reasonOf(err)}Tente de novo: só grava o que falta.`);
+}
+
+// O navegador avisa a queda de conexão com um TypeError em inglês; o que vem do servidor
+// já está em português.
+function reasonOf(err: unknown): string {
+  if (err instanceof TypeError) {
+    return "A conexão caiu. ";
+  }
+  const text = err instanceof Error ? err.message.trim() : "";
+  return text && `${text}${/[.!?]$/.test(text) ? "" : "."} `;
 }
