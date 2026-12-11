@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link2, PackageOpen, Trash2 } from "lucide-react";
 import { createPack, deletePack, openPack, type PackLink, type TradeView } from "../api";
+import { useWrite } from "../useWrite";
+import WriteError from "./WriteError";
 import { useStale } from "../staleList";
 import StaleNotice from "./StaleNotice";
 import { Button } from "./ui/button";
@@ -30,21 +32,13 @@ export default function PacksEditor({
   const [openQty, setOpenQty] = useState("1");
   const [childName, setChildName] = useState("");
   const [childUnits, setChildUnits] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, failed, write } = useWrite();
 
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true);
-    setError(null);
-    try {
+  const run = (action: () => Promise<unknown>) =>
+    write(async () => {
       await action();
       await onChanged();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "não deu para salvar o vínculo");
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
   const linkUnits = Math.floor(Number(units)) || 0;
   const qty = Math.max(Math.floor(Number(openQty)) || 0, 0);
@@ -181,7 +175,7 @@ export default function PacksEditor({
           </Button>
         </div>
       )}
-      {error && <p className="mt-2 text-xs text-rose-300">{error}</p>}
+      <WriteError className="mt-2">{failed}</WriteError>
       <StaleNotice at="packs" className="mt-3" />
     </div>
   );

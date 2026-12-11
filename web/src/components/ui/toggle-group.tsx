@@ -20,7 +20,7 @@ export function ToggleGroup({
   return (
     <div
       className={cn(
-        "pill pill-sm inline-flex bg-raised p-0.5",
+        "pill pill-sm inline-flex max-w-full overflow-x-auto bg-raised p-0.5",
         className,
       )}
     >
@@ -30,7 +30,7 @@ export function ToggleGroup({
           type="button"
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-full border-2 px-3 py-1 text-xs font-bold transition-colors",
+            "shrink-0 whitespace-nowrap rounded-full border-2 px-3 py-1 text-xs font-bold transition-colors",
             value === o.value
               ? "border-outline bg-brand text-white"
               : "border-transparent text-slate-400 hover:text-fg",

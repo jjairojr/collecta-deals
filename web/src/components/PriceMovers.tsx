@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import type { CardTrend } from "../api";
 import { brl0, stampLabel } from "../format";
@@ -53,11 +53,13 @@ export default function PriceMovers({
   prevDate,
   set,
   loaded,
+  failure,
 }: {
   trends: CardTrend[];
   prevDate: string;
   set: string;
   loaded: boolean;
+  failure: ReactNode;
 }) {
   const movers = useMemo(
     () =>
@@ -84,6 +86,8 @@ export default function PriceMovers({
         <div className="sticker sticker-sm rounded-[12px] bg-panel px-4 py-10 text-center text-sm text-slate-500">
           Loading price moves…
         </div>
+      ) : failure ? (
+        failure
       ) : movers.length === 0 ? (
         <div className="sticker sticker-sm rounded-[12px] bg-panel px-4 py-8 text-center text-sm text-slate-500">
           No price moves in this range — floors were flat.

@@ -27,11 +27,14 @@ import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { isNewOrder } from "../orderAlerts";
 import { addressLabel, phoneLabel, recipientOf } from "../orderAddress";
 import { HalfwayError, halfway, leftBehind, riderLabel, ridersOf, togetherTitle } from "../orderShipping";
+import { useWrite } from "../useWrite";
 import { useOrderFollowUps } from "./ConversasPage";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
 import NoStockAlert from "./NoStockAlert";
 import TokenCard from "./TokenCard";
-import { Kpi } from "./ui/kpi";
+import WriteError from "./WriteError";
+import { Kpi, missingOf } from "./ui/kpi";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { ConfirmDialog } from "./ui/confirm";
@@ -128,7 +131,7 @@ const paymentLabels: Record<"pix" | "card", string> = { pix: "Pix", card: "Cart�
 
 export default function PedidosPage({ since, onChanged }: { since: number; onChanged: () => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unauthorized, setUnauthorized] = useState(false);
@@ -140,6 +143,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
     setRefreshing(true);
     try {
       setOrders(await listOrders());
+      setLoaded(true);
       setError(null);
       setUnauthorized(false);
     } catch (err: unknown) {
@@ -150,7 +154,6 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
         setError(err instanceof Error ? err.message : "falha ao carregar os pedidos");
       }
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   }, []);
@@ -201,6 +204,8 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
   const countOf = (f: Filter) =>
     filterStatuses[f].reduce((sum, s) => sum + counts.byStatus[s], 0);
 
+  const missing = missingOf(loaded, error !== null || unauthorized);
+
   const tokenCard = (unauthorized || showToken) && (
     <TokenCard
       onSaved={() => {
@@ -215,6 +220,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup
+          className="flex-wrap rounded-[20px]!"
           value={filter}
           onChange={(v) => {
             if (isFilter(v)) {
@@ -223,7 +229,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
           }}
           options={FILTER_ORDER.map((f) => ({
             value: f,
-            label: `${filterLabels[f]} · ${countOf(f)}`,
+            label: missing ? filterLabels[f] : `${filterLabels[f]} · ${countOf(f)}`,
           }))}
         />
         <div className="flex items-center gap-3">
@@ -245,24 +251,28 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
           icon={<PackageCheck className="h-5 w-5" />}
           label="Pagos para enviar"
           value={String(counts.byStatus.paid)}
+          missing={missing}
           sub="aguardando postagem"
         />
         <Kpi
           icon={<Truck className="h-5 w-5" />}
           label="Enviados"
           value={String(counts.byStatus.shipped)}
+          missing={missing}
           sub={`já postados · ${counts.byStatus.delivered} entregues`}
         />
         <Kpi
           icon={<Coins className="h-5 w-5" />}
           label="Receita paga"
           value={brl2(counts.revenue)}
+          missing={missing}
           sub="pagos, enviados e entregues, com frete"
         />
         <Kpi
           icon={<Clock className="h-5 w-5" />}
           label="Pendentes"
           value={String(counts.byStatus.pending)}
+          missing={missing}
           sub="aguardando pagamento"
         />
       </div>
@@ -273,16 +283,12 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
         <NoStockAlert count={counts.byStatus.oversold} action="Ver quais são" onOpen={() => setPicked("problems")} />
       )}
 
-      {error && (
-        <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
-      )}
+      {error && <LoadError onRetry={load}>{`Não carregou os pedidos. ${error}`}</LoadError>}
 
-      {loading ? (
-        <EmptyState>Carregando pedidos…</EmptyState>
-      ) : unauthorized ? (
+      {unauthorized ? (
         <EmptyState hint="informe o token acima">Os pedidos pedem o token de administrador.</EmptyState>
+      ) : missing ? (
+        missing === "loading" && <EmptyState>Carregando pedidos…</EmptyState>
       ) : orders.length === 0 ? (
         <EmptyState>Nenhum pedido pelo site ainda.</EmptyState>
       ) : visible.length === 0 ? (
@@ -354,8 +360,7 @@ function OrderRow({
 }) {
   const [tracking, setTracking] = useState(order.trackingCode ?? "");
   const [notes, setNotes] = useState(order.notes ?? "");
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy, failed, write } = useWrite();
   const [halted, setHalted] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -370,24 +375,21 @@ function OrderRow({
     setTarget(order.status);
   }, [order.status]);
 
-  const run = async (call: () => Promise<Order>) => {
-    setBusy(true);
-    setFailed(null);
-    setHalted(null);
-    try {
-      onChanged(await call());
-    } catch (err: unknown) {
-      if (isUnauthorized(err)) {
-        onUnauthorized();
-      } else if (err instanceof HalfwayError) {
-        setHalted(err.message);
-      } else {
-        setFailed(err instanceof Error ? err.message : "falha ao salvar");
+  const run = (call: () => Promise<Order>) =>
+    write(async () => {
+      setHalted(null);
+      try {
+        onChanged(await call());
+      } catch (err: unknown) {
+        if (isUnauthorized(err)) {
+          onUnauthorized();
+        } else if (err instanceof HalfwayError) {
+          setHalted(err.message);
+        } else {
+          throw err;
+        }
       }
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
   const patch = (body: OrderPatch) => run(() => updateOrder(order.id, body));
 
@@ -402,10 +404,11 @@ function OrderRow({
     setQuestion(null);
     const { status } = sent;
     if ((status === "shipped" || status === "delivered") && !shipped) {
-      setBusy(true);
-      const now = await listOrders().catch(() => orders);
-      setBusy(false);
-      const ready = ridersOf(order, now).filter((o) => o.status === "paid");
+      let ready: Order[] = [];
+      await write(async () => {
+        const now = await listOrders().catch(() => orders);
+        ready = ridersOf(order, now).filter((o) => o.status === "paid");
+      });
       if (ready.length > 0) {
         setQuestion({ sent, status, riders: ready });
         return;
@@ -792,7 +795,7 @@ function OrderRow({
                 </span>
               </div>
             )}
-            {failed && <p className="mt-2 text-[11px] text-rose-300">{failed}</p>}
+            <WriteError className="mt-2">{failed}</WriteError>
             {halted && (
               <div
                 role="alert"

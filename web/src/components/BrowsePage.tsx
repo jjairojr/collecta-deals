@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import EmptyState from "./EmptyState";
 import { Check } from "lucide-react";
-import { cardImageURL, getCards, type TrackCard } from "../api";
+import { cardImageURL, getCards } from "../api";
 import { brl } from "../format";
+import { useLoad } from "../useLoad";
 import { useSets } from "../useSets";
 import { useSelection } from "../selection";
+import LoadError from "./LoadError";
 import SetSelect from "./SetSelect";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
@@ -13,10 +14,9 @@ export default function BrowsePage() {
   const source = useSets();
   const { sets } = source;
   const [set, setSet] = useState("");
-  const [cards, setCards] = useState<TrackCard[]>([]);
   const [q, setQ] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, loading, load } = useLoad(useMemo(() => (set ? () => getCards(set) : null), [set]));
+  const cards = useMemo(() => (data && !loading ? data.cards : []), [data, loading]);
   const { has, toggle, backfill } = useSelection();
 
   useEffect(() => {
@@ -28,26 +28,6 @@ export default function BrowsePage() {
   useEffect(() => {
     backfill(cards.map((c) => ({ set, number: c.number, name: c.name, priceBRL: c.lowBRL })));
   }, [cards, set, backfill]);
-
-  useEffect(() => {
-    if (!set) {
-      return;
-    }
-    let current = true;
-    setLoading(true);
-    setError(null);
-    getCards(set)
-      .then((r) => {
-        if (current) {
-          setCards(r.cards);
-        }
-      })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Não deu para carregar as cartas. Tente de novo."))
-      .finally(() => current && setLoading(false));
-    return () => {
-      current = false;
-    };
-  }, [set]);
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -79,14 +59,13 @@ export default function BrowsePage() {
           />
         </label>
         <div className="text-xs text-slate-500">
-          {filtered.length} card{filtered.length === 1 ? "" : "s"}
-          {loading && <span className="ml-2">loading…</span>}
+          {data && !loading
+            ? `${filtered.length} card${filtered.length === 1 ? "" : "s"}`
+            : !error && !source.failed && "loading…"}
         </div>
       </Card>
 
-      {error && (
-        <EmptyState>Não deu para carregar. {error}</EmptyState>
-      )}
+      {error && <LoadError onRetry={load}>{`Não carregou as cartas. ${error}`}</LoadError>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         {filtered.map((c) => {
