@@ -4,7 +4,7 @@ import LoadError from "./LoadError";
 import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from "recharts";
 import { Boxes, Coins, Crown, Store } from "lucide-react";
 import { cardImageURL, getInventory, type ExpensiveCard, type StoreInventoryStat } from "../api";
-import { brl0 } from "../format";
+import { brl0, stampLabel } from "../format";
 import { Card } from "./ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
@@ -170,7 +170,7 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
           icon={<Boxes className="h-5 w-5" />}
           label="Unidades contadas"
           value={summary.totalUnits.toLocaleString("pt-BR")}
-          sub={`${summary.date}`}
+          sub={`leitura de ${stampLabel(summary.date)}`}
         />
         <Kpi
           icon={<Store className="h-5 w-5" />}

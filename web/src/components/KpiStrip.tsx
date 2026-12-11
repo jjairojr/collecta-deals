@@ -26,13 +26,13 @@ function Kpi({
     tone === "emerald" ? "text-emerald-300" : tone === "sky" ? "text-brand-label" : "text-fg";
   return (
     <div className="sticker flex items-center gap-3 rounded-[14px] bg-panel p-4">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border-2 border-outline bg-brand text-white">
+      <div className="hidden h-10 w-10 shrink-0 items-center justify-center sm:flex rounded-[8px] border-2 border-outline bg-brand text-white">
         {icon}
       </div>
       <div className="min-w-0">
         <div className="font-pixel text-[8px] uppercase leading-[1.5] text-brand-label">{label}</div>
         <KpiValue value={value} missing={missing} className={`mt-1 text-xl font-bold ${valueTone}`} />
-        {sub && !missing && <div className="truncate text-[11px] text-slate-500">{sub}</div>}
+        {sub && !missing && <div className="text-[11px] leading-tight text-slate-500 [overflow-wrap:anywhere]">{sub}</div>}
       </div>
     </div>
   );

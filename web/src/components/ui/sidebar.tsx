@@ -113,13 +113,18 @@ export function Sidebar({ className, children }: { className?: string; children:
   );
 }
 
+// insetOf é o espaço do menu lateral no computador, para quem fica fixo na tela.
+export function insetOf(collapsed: boolean): string {
+  return collapsed ? INSET_COLLAPSED : INSET_EXPANDED;
+}
+
 export function SidebarInset({ className, children }: { className?: string; children: ReactNode }) {
   const { collapsed } = useSidebar();
   return (
     <div
       className={cn(
         "flex min-h-screen flex-col transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
-        collapsed ? INSET_COLLAPSED : INSET_EXPANDED,
+        insetOf(collapsed),
         className,
       )}
     >

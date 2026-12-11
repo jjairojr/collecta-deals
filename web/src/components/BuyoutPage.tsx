@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import EmptyState from "./EmptyState";
 import { ExternalLink, LayoutGrid, List } from "lucide-react";
 import { getBuyout, getGame, type BuyoutCandidate, type BuyoutMode, type BuyoutSort } from "../api";
-import { brl, usd } from "../format";
+import { brl, usd, stampLabel } from "../format";
 import { useSets } from "../useSets";
 import { ligaLanguage } from "../pickedCards";
 import { useSelection, type PickedCard } from "../selection";
@@ -180,7 +180,7 @@ export default function BuyoutPage() {
                 setSort(e.target.value);
               }
             }}
-            className="w-60"
+            className="w-[350px] max-w-full"
           >
             <option value="best">Melhor (poucas unidades, alta e lucro altos)</option>
             <option value="score">Nota de domínio do piso</option>
@@ -223,8 +223,8 @@ export default function BuyoutPage() {
             <span>
               <span className="font-medium text-slate-200">{rows.length}</span> carta
               {rows.length === 1 ? "" : "s"}
-              {date && <span className="ml-2 text-xs text-slate-500">leitura de {date}</span>}
-              {loading && <span className="ml-2 text-xs text-slate-500">atualizando…</span>}
+              {date && <span className="ml-2 text-xs text-slate-500">· leitura de {stampLabel(date)}</span>}
+              {loading && <span className="ml-2 text-xs text-slate-500">· atualizando…</span>}
             </span>
             <div className="inline-flex rounded-[8px] border-2 border-outline bg-panel p-0.5">
               <button
@@ -284,7 +284,7 @@ export default function BuyoutPage() {
 
 function ControlField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">
+    <label className="flex max-w-full flex-col gap-1.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">
       {label}
       {children}
     </label>
