@@ -84,6 +84,8 @@ export interface PublicOrder {
   initPoint?: string;
   expiresAt: string;
   firstName: string;
+  /** Só o primeiro nome de quem recebe, quando é outra pessoa: a página abre só com o link. */
+  recipientFirstName?: string;
   createdAt: string;
   paymentMethod?: "pix" | "card";
 }
@@ -174,6 +176,13 @@ export function validateBuyer(b: Buyer): Partial<Record<keyof Buyer, string>> {
     errors.cpf = "CPF não confere";
   }
   return errors;
+}
+
+/** Quem recebe, quando é outra pessoa; "" quando o campo está vazio ou repete o nome de quem compra. */
+export function otherRecipient(recipient: string, buyerName: string): string {
+  const clean = (s: string) => s.trim().replace(/\s+/g, " ");
+  const name = clean(recipient);
+  return name.toLocaleLowerCase("pt-BR") === clean(buyerName).toLocaleLowerCase("pt-BR") ? "" : name;
 }
 
 export function validateAddress(a: Address): Partial<Record<keyof Address, string>> {

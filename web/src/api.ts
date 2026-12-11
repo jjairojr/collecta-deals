@@ -1495,6 +1495,8 @@ export interface OrderAddress {
   district: string;
   city: string;
   state: string;
+  /** Quem recebe, quando não é quem comprou (presente). */
+  recipient?: string;
 }
 
 export interface OrderShipping {
