@@ -5,6 +5,7 @@ import { firstBeginCheckout } from "@/lib/checkout-once";
 import { gaSend } from "@/lib/ga";
 import { measuring } from "@/lib/measure";
 import { pixelTrack, type PixelParams } from "@/lib/meta-pixel";
+import type { PurchaseSend } from "@/lib/purchase-once";
 
 const CURRENCY = "BRL";
 
@@ -279,9 +280,9 @@ export function trackPurchase(
   lines: PurchaseLine[],
   totalBRL: number,
   shippingBRL: number,
+  { pixel = true, onGA }: Partial<PurchaseSend> = {},
 ): void {
-  // Same id as the server's Purchase (Conversions API): "pedido-<order id>".
-  send("purchase", {
+  const params: GAParams = {
     transaction_id: orderId,
     currency: CURRENCY,
     value: totalBRL,
@@ -294,7 +295,13 @@ export function trackPurchase(
       price: l.unitBRL,
       quantity: l.qty,
     })),
-  }, `pedido-${orderId}`);
+  };
+  if (pixel) {
+    // Same id as the server's Purchase (Conversions API): "pedido-<order id>".
+    pixelTrack("Purchase", pixelParams(params), `pedido-${orderId}`);
+  }
+  // event_callback: o gtag chama depois de mandar, não ao pôr na fila.
+  gaSend("purchase", onGA ? { ...params, event_callback: onGA } : params);
 }
 
 export function trackSearch(term: string): void {

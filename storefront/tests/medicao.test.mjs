@@ -204,3 +204,50 @@ test("bloqueador: sem GA e sem Pixel nada quebra e a fila não cresce sem fim", 
   p.startGA();
   assert.equal(p.gaNames().filter((x) => x === "add_to_cart").length, 50);
 });
+
+test("compra: fechou antes de o GA carregar, conta na volta; confirmada, não repete", async () => {
+  const { purchaseOnce } = await import("../lib/purchase-once.ts");
+  const local = storage();
+  globalThis.localStorage = local;
+  const abrir = (p) =>
+    purchaseOnce("collecta.purchase.abc", (sent) => p.analytics.trackPurchase("abc", bought, 1400, 0, sent));
+
+  // 1ª volta: o Pixel carrega, a pessoa fecha antes do GA
+  let p = await page({ local });
+  p.startPixel();
+  abrir(p);
+  assert.deepEqual(p.fbNames(), ["init", "PageView", "Purchase"]);
+  assert.equal(local.getItem("collecta.purchase.abc"), "pixel");
+  p.ga.gaFlush();
+
+  // 2ª volta: sai no GA, o Pixel não repete
+  p = await page({ local });
+  p.startPixel();
+  p.startGA();
+  p.w.dataLayer.length = 0;
+  abrir(p);
+  assert.deepEqual(p.gaNames(), ["purchase"]);
+  assert.deepEqual(p.fbNames(), ["init", "PageView"]);
+  p.w.dataLayer.at(-1)[2].event_callback();
+  assert.equal(local.getItem("collecta.purchase.abc"), "1");
+
+  // 3ª volta: nada
+  p = await page({ local });
+  p.startPixel();
+  p.startGA();
+  p.w.dataLayer.length = 0;
+  abrir(p);
+  assert.deepEqual(p.gaNames(), []);
+});
+
+test("compra: pedido já marcado pela regra antiga e navegador sem armazenamento não contam", async () => {
+  const { purchaseOnce } = await import("../lib/purchase-once.ts");
+  let vezes = 0;
+  const local = storage();
+  local.setItem("k", "1");
+  globalThis.localStorage = local;
+  purchaseOnce("k", () => vezes++);
+  globalThis.localStorage = storage(true);
+  purchaseOnce("k2", () => vezes++);
+  assert.equal(vezes, 0);
+});
