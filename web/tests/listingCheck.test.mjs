@@ -5,6 +5,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 const {
+  dateSpreadsNote,
   missingLabel,
   missingLanguage,
   missingPhoto,
@@ -197,6 +198,17 @@ test("sem marca de entregue: pergunta ao pôr à venda sem data, e só aí", () 
   assert.equal(asks(way({ delivered: true }), { askBRL: 200, listed: true }), 0);
   assert.equal(asks(way({ askBRL: 200, listed: true }), { askBRL: 210 }), 0);
   assert.equal(asks(way({ askBRL: 200, listed: true, shipsFrom: "2027-01-20" }), { shipsFrom: "" }), 1);
+});
+
+test("a pergunta da data conta os outros lotes do produto à venda", () => {
+  const lot = (id, more) => item(id, { name: "Alfa", delivered: undefined, buyBRL: 100, ...more });
+  const others = (trades, edits) => ask(trades, edits).undelivered.map((t) => t.others);
+  const on = { a: { askBRL: 200, listed: true } };
+  assert.deepEqual(others([lot("a"), lot("b")], on), [0]);
+  assert.deepEqual(others([lot("a"), lot("b", { askBRL: 200, listed: true })], on), [1]);
+  assert.equal(dateSpreadsNote(0), "");
+  assert.equal(dateSpreadsNote(1), "Já há outro lote à venda. Com data, o site trata os dois como pré-venda.");
+  assert.equal(dateSpreadsNote(2), "Já há outros 2 lotes à venda. Com data, o site trata todos como pré-venda.");
 });
 
 test("preço salvo em item oculto", () => {
