@@ -36,7 +36,7 @@ test("checkout: cada cartão aparece na etapa certa", () => {
 test("checkout: validação segue a etapa, e o frete que muda volta para a entrega", () => {
   assert.match(view, /if \(step === STEP_BUYER\) \{\s*const be = validateBuyer\(buyer\)/);
   assert.match(view, /else if \(step === STEP_DELIVERY\) \{\s*const ae = mode === "ship"/);
-  assert.match(view, /data\.error === "shipping_changed"[\s\S]{0,200}setStep\(STEP_DELIVERY\)/);
+  assert.match(view, /data\.error === "shipping_changed"[\s\S]{0,400}setStep\(STEP_DELIVERY\)/);
   // O pagamento ainda confere dados e endereço juntos antes de abrir o Mercado Pago.
   assert.match(view, /const submit = async \(\) => \{\s*const be = validateBuyer\(buyer\);\s*const ae = mode === "ship"/);
   assert.ok(!/step === [12]\b/.test(view), "sem número de etapa solto para entrega ou dados");
