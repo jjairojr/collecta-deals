@@ -54,5 +54,24 @@ test("119.2: no carrinho, o item tirado fica no lugar com DESFAZER por alguns se
 
 test("119.3: a lixeira do − tem 44 px no carrinho, e só lá", () => {
   const s = le("components/ui/Stepper.tsx");
-  assert.match(s, /className=\{`sticker flex shrink-0 items-stretch overflow-hidden rounded-\[10px\] bg-white \$\{onRemove \? "min-h-11" : ""\}`\}/);
+  assert.match(s, /const tall = onRemove \? "min-h-11" : "";/);
+  assert.equal((s.match(/\$\{tall\}/g) ?? []).length, 2, "o \"−\" e o \"+\" com 44 px");
+});
+
+test("119.4: o nome do produto no carrinho vai até 2 linhas, sem reticências numa linha só", () => {
+  const v = le("components/cart/CartView.tsx");
+  assert.match(v, /font-display line-clamp-2 break-words text-lg[^"]*">\s*\{l\.name\}/);
+});
+
+test("119.5: WhatsApp do carrinho e \"Ver endereço e mapa\" com 44 px de toque", () => {
+  const v = le("components/cart/CartView.tsx");
+  assert.match(v, /className="[^"]*\bmin-h-11\b[^"]*"\s*>\s*ou feche o pedido pelo WhatsApp/);
+  const t = le("components/cart/TrustBlock.tsx");
+  assert.match(t, /className="inline-flex min-h-11 items-center[^"]*">\s*Ver endereço e mapa/);
+});
+
+test("119.6: embaixo do carrinho fica só o pagamento seguro, sem a linha do frete pelo CEP", () => {
+  const v = le("components/cart/CartView.tsx");
+  assert.match(v, /PAGAMENTO SEGURO VIA MERCADO PAGO\s*<\/p>/);
+  assert.doesNotMatch(v, /FRETE CALCULADO PELO SEU CEP/);
 });

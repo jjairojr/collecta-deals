@@ -280,7 +280,7 @@ export default function CartView({
               </div>
 
               <div className="min-w-0">
-                <div className="font-display truncate text-lg font-bold leading-tight text-white sm:text-[21px]">
+                <div className="font-display line-clamp-2 break-words text-lg font-bold leading-tight text-white sm:text-[21px]">
                   {l.name}
                 </div>
                 <div className="truncate text-xs text-muted">{l.meta}</div>
@@ -390,14 +390,12 @@ export default function CartView({
           <button
             type="button"
             onClick={whatsapp}
-            className="mt-4 block w-full rounded px-2 py-2 text-center text-xs text-muted underline-offset-4 hover:text-brand-soft hover:underline"
+            className="mt-4 block min-h-11 w-full rounded px-2 py-2 text-center text-xs text-muted underline-offset-4 hover:text-brand-soft hover:underline"
           >
             ou feche o pedido pelo WhatsApp
           </button>
           <p className="mt-3 text-center font-pixel text-[8px] leading-relaxed text-faint">
             PAGAMENTO SEGURO VIA MERCADO PAGO
-            <br />
-            FRETE CALCULADO PELO SEU CEP
           </p>
           <a
             href="#confianca"

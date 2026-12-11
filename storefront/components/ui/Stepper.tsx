@@ -31,10 +31,12 @@ export default function Stepper({
   const pad = size === "sm" ? "px-2.5 py-1.5" : "px-3 py-2";
   const val = size === "sm" ? "min-w-6 text-[12px]" : "min-w-7 text-[14px]";
   const wide = touch ? "max-lg:w-10 max-lg:px-0" : "";
-  // No carrinho (com a lixeira) os botões têm 44 px de altura, como o Tirar ao lado.
+  // No carrinho (com a lixeira) o próprio "−" (ou a lixeira) e o "+" têm 44 px de altura;
+  // com a borda de 4 px em cima e embaixo, a caixa fica com 52 px (CEO, 11/12 17h04).
+  const tall = onRemove ? "min-h-11" : "";
   return (
     <div
-      className={`sticker flex shrink-0 items-stretch overflow-hidden rounded-[10px] bg-white ${onRemove ? "min-h-11" : ""}`}
+      className={`sticker flex shrink-0 items-stretch overflow-hidden rounded-[10px] bg-white`}
       style={{ ["--sh" as string]: "0px" }}
     >
       <button
@@ -42,7 +44,7 @@ export default function Stepper({
         aria-label={trash ? (removeLabel ?? "Tirar do carrinho") : "Diminuir quantidade"}
         disabled={value <= min && !trash}
         onClick={() => (trash ? onRemove() : onChange(Math.max(min, value - 1)))}
-        className={`grid place-items-center border-r-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline disabled:opacity-40 px-3 ${wide}`}
+        className={`grid place-items-center border-r-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline disabled:opacity-40 px-3 ${tall} ${wide}`}
       >
         {trash ? <Trash2 size={15} strokeWidth={2.6} aria-hidden /> : "−"}
       </button>
@@ -56,7 +58,7 @@ export default function Stepper({
         aria-label="Aumentar quantidade"
         disabled={value >= max}
         onClick={() => onChange(Math.min(max, value + 1))}
-        className={`border-l-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline disabled:opacity-40 px-3 ${wide}`}
+        className={`grid place-items-center border-l-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline disabled:opacity-40 px-3 ${tall} ${wide}`}
       >
         +
       </button>

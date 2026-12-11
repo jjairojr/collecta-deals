@@ -102,7 +102,7 @@ export default function TrustBlock({ origin, className = "" }: { origin: "carrin
       <ul className="mt-4 space-y-2.5 text-[14px] leading-snug text-[#c9c9d1]">
         <Fact icon={<Store size={18} aria-hidden />}>
           {TRUST_FACTS.store}{" "}
-          <Link href="/loja" onClick={click("loja")} className="text-brand-soft underline underline-offset-2">
+          <Link href="/loja" onClick={click("loja")} className="inline-flex min-h-11 items-center text-brand-soft underline underline-offset-2">
             Ver endereço e mapa
           </Link>
         </Fact>
