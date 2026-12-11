@@ -6,7 +6,7 @@ import CopyButton from "@/components/account/CopyButton";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
-import { trackPurchase, trackViewOrder, trackViewOrderArt } from "@/lib/analytics";
+import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
 import { awaitingCard, clearCardSent } from "@/lib/card-sent";
 import { useCart } from "@/lib/cart";
 import { purchaseOnce } from "@/lib/purchase-once";
@@ -15,13 +15,19 @@ import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
 import { orderLine, orderNote } from "@/lib/preorder";
 import { STORE_WHATSAPP_URL } from "@/lib/store";
+import { openOrderWhatsApp } from "@/lib/whatsapp";
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 60;
+// Abrir a página: a primeira consulta e mais três. Se a loja demorar em vez de errar, o
+// aviso aparece do mesmo jeito, e a resposta que chegar depois ainda abre o pedido.
+const RETRY_MS = 3000;
+const RETRIES = 3;
+const GIVE_UP_MS = 14000;
 // Depois do limite, só a página que espera a resposta do cartão segue conferindo.
 const SLOW_POLL_MS = 15000;
 
-type Phase = "loading" | "missing" | "ready";
+type Phase = "loading" | "missing" | "unreachable" | "ready";
 
 export default function OrderStatusView({
   id,
@@ -34,12 +40,15 @@ export default function OrderStatusView({
   const [order, setOrder] = useState<PublicOrder | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [polls, setPolls] = useState(0);
+  const [opening, setOpening] = useState({ round: 0, left: RETRIES });
+  const opened = useRef(false);
   const settled = useRef(false);
   const viewed = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
-    const query = paymentID && polls === 0 ? `?payment_id=${paymentID}` : "";
+    let retry = 0;
+    const query = paymentID && !opened.current ? `?payment_id=${paymentID}` : "";
     fetch(`/api/pedido/${id}${query}`, { cache: "no-store" })
       .then(async (res) => {
         if (res.status === 404) {
@@ -54,6 +63,7 @@ export default function OrderStatusView({
         if (cancelled) {
           return;
         }
+        opened.current = true;
         setOrder(o);
         setPhase("ready");
         if (!viewed.current) {
@@ -67,12 +77,24 @@ export default function OrderStatusView({
         }
         if (err instanceof Error && err.message === "missing") {
           setPhase("missing");
+        } else if (opened.current) {
+          return;
+        } else if (opening.left > 0) {
+          retry = window.setTimeout(() => setOpening((o) => ({ ...o, left: o.left - 1 })), RETRY_MS);
+        } else {
+          setPhase("unreachable");
         }
       });
     return () => {
       cancelled = true;
+      window.clearTimeout(retry);
     };
-  }, [id, paymentID, polls]);
+  }, [id, paymentID, polls, opening]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setPhase((p) => (p === "loading" ? "unreachable" : p)), GIVE_UP_MS);
+    return () => clearTimeout(t);
+  }, [opening.round]);
 
   const confirming = order !== null && awaitingCard(order.id, order.status);
 
@@ -124,6 +146,32 @@ export default function OrderStatusView({
           com a gente no WhatsApp com o comprovante.
         </p>
         <Actions primary={{ href: "/", label: "VOLTAR PARA A LOJA" }} />
+      </Shell>
+    );
+  }
+
+  if (phase === "unreachable") {
+    return (
+      <Shell title="Não conseguimos abrir seu pedido" eyebrow="SEM RESPOSTA DA LOJA" role="alert">
+        <p className="text-sm text-[#c9c9d1]">
+          <strong className="text-white">Se você já pagou, não pague de novo.</strong> Guarde este endereço e tente
+          abrir a página outra vez em instantes.
+        </p>
+        <div className="mt-6 flex flex-col items-start gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setPhase("loading");
+              setOpening((o) => ({ round: o.round + 1, left: RETRIES }));
+            }}
+            className={`${BUTTON} min-h-12`}
+          >
+            TENTAR DE NOVO
+          </button>
+          <WhatsAppLink href={STORE_WHATSAPP_URL} origin="pedido" className={`${TEXT_LINK} text-brand-soft`}>
+            Falar no WhatsApp
+          </WhatsAppLink>
+        </div>
       </Shell>
     );
   }
@@ -230,8 +278,33 @@ export default function OrderStatusView({
           <Actions primary={{ href: "/carrinho", label: "VOLTAR AO CARRINHO" }} />
         </Shell>
       );
-    case "oversold":
     case "refunded":
+      return (
+        // Também é posto à mão pela loja, por troca ou por parte do pedido: a tela não diz
+        // que o valor voltou nem que o pedido foi cancelado.
+        <Shell title="Pedido encerrado" eyebrow={`PEDIDO ${number} ENCERRADO`}>
+          <p className="text-sm text-[#c9c9d1]">
+            Se algum valor ainda não voltou para você, fale com a gente pelo WhatsApp.
+          </p>
+          <div className="mt-6 flex flex-col items-start gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                trackWhatsAppContact("pedido_encerrado");
+                openOrderWhatsApp(order.number);
+              }}
+              className={`${BUTTON} min-h-12`}
+            >
+              FALAR NO WHATSAPP
+            </button>
+            <Link href="/" className={`${TEXT_LINK} text-[#c9c9d1]`}>
+              Voltar para a loja
+            </Link>
+          </div>
+          <OrderLines order={order} closed />
+        </Shell>
+      );
+    case "oversold":
       return (
         <Shell title="Estamos conferindo seu pedido" eyebrow={pixelText(`PEDIDO ${number}`)}>
           <p className="text-sm text-[#c9c9d1]">
@@ -246,20 +319,27 @@ export default function OrderStatusView({
   }
 }
 
+const BUTTON =
+  "arcade-press sticker inline-block rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
+const TEXT_LINK = "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
+
 function Shell({
   title,
   eyebrow,
   tone = "neutral",
+  role,
   children,
 }: {
   title: string;
   eyebrow: string;
   tone?: "neutral" | "win";
+  role?: "alert";
   children: React.ReactNode;
 }) {
   return (
     <Container narrow className="py-12">
       <div
+        role={role}
         className={`sticker sticker-5 mx-auto max-w-2xl rounded-[18px] p-6 sm:p-9 ${
           tone === "win" ? "border-brand bg-outline" : "bg-surface"
         }`}
@@ -344,7 +424,16 @@ function PreorderNote({ order }: { order: PublicOrder }) {
   );
 }
 
-function OrderLines({ order, sent = false }: { order: PublicOrder; sent?: boolean }) {
+function OrderLines({
+  order,
+  sent = false,
+  closed = false,
+}: {
+  order: PublicOrder;
+  sent?: boolean;
+  /** Encerrado: sem a data de envio da pré-venda. */
+  closed?: boolean;
+}) {
   const [viewing, setViewing] = useState<string | null>(null);
   return (
     <div className="mt-5 border-t-[3px] border-brand pt-4">
@@ -367,7 +456,7 @@ function OrderLines({ order, sent = false }: { order: PublicOrder; sent?: boolea
                   {l.qty}× {l.name}
                 </span>
                 {l.meta && <span className="block text-xs text-muted">{l.meta}</span>}
-                {l.shipsFrom && (
+                {l.shipsFrom && !closed && (
                   <span className="block text-xs font-bold text-brand">
                     {orderLine({ ...l, shipsFrom: l.shipsFrom }, sent)}
                   </span>
@@ -443,17 +532,15 @@ function Actions({
   primary?: { href: string; label: string; external?: boolean };
   secondary?: { href: string; label: string };
 }) {
-  const cls =
-    "arcade-press sticker inline-block rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
   return (
     <div className="mt-6 flex flex-wrap items-center gap-4">
       {primary &&
         (primary.external ? (
-          <a href={primary.href} className={cls}>
+          <a href={primary.href} className={BUTTON}>
             {primary.label}
           </a>
         ) : (
-          <Link href={primary.href} className={cls}>
+          <Link href={primary.href} className={BUTTON}>
             {primary.label}
           </Link>
         ))}
