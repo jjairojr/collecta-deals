@@ -1104,13 +1104,13 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
             <StepCard step={STEP_REVIEW} title="Revisão" headingRef={stepHeading}>
               {inAppNotice && <div className="mb-4">{inAppNotice}</div>}
               <div className="grid gap-3">
-                <ReviewBlock title="Seus dados" onEdit={() => goTo(1)}>
+                <ReviewBlock title="Seus dados" onEdit={() => goTo(STEP_BUYER)}>
                   <p>{buyer.name}</p>
                   <p className="text-muted">
                     {buyer.email} · {buyer.phone}
                   </p>
                 </ReviewBlock>
-                <ReviewBlock title="Entrega" onEdit={() => goTo(2)}>
+                <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
                   <p>
                     {shippingLabel(mode, chosen, joinOrder)} ·{" "}
                     {chosen ? (shippingCents === 0 ? "grátis" : brl(shippingCents)) : "—"}
@@ -1128,7 +1128,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                     </p>
                   )}
                 </ReviewBlock>
-                <ReviewBlock title="Pagamento" onEdit={() => goTo(3)}>
+                <ReviewBlock title="Pagamento" onEdit={() => goTo(STEP_PAYMENT)}>
                   <p>{payment === "pix" ? "Pix · aprovação na hora" : `Cartão de crédito · em até ${installments}x${SEM_JUROS}`}</p>
                   <p className="text-muted">
                     {payment === "pix"
