@@ -153,7 +153,13 @@ export default function OrderStatusView({
             </p>
           ) : (
             <p className="text-sm text-[#c9c9d1]">
-              Recebemos seu pagamento. Vamos preparar o envio por{" "}
+              Recebemos seu pagamento. Vamos preparar o envio{" "}
+              {order.recipientFirstName && (
+                <>
+                  para <strong className="text-white">{order.recipientFirstName}</strong>{" "}
+                </>
+              )}
+              por{" "}
               <strong className="text-white">
                 {serviceLabel(order.shipping.company, order.shipping.serviceName)}
               </strong>{" "}

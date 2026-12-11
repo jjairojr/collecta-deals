@@ -39,6 +39,7 @@ import {
   maskCPF,
   maskPhone,
   orderLines,
+  otherRecipient,
   quoteShipping as quote,
   quoteSummary,
   rememberedCEP,
@@ -140,6 +141,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const [promoError, setPromoError] = useState<string | null>(null);
   const [promoChecking, setPromoChecking] = useState(false);
   const [address, setAddress] = useState<Address>(EMPTY_ADDRESS);
+  // Fora do endereço: trocar o CEP limpa o endereço, e quem recebe continua o mesmo.
+  const [recipientInput, setRecipientInput] = useState("");
   const [buyerErrors, setBuyerErrors] = useState<BuyerErrors>({});
   const [addressErrors, setAddressErrors] = useState<AddressErrors>({});
   const [cepStatus, setCepStatus] = useState<CEPStatus>(CEP_IDLE);
@@ -307,6 +310,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   );
 
   const cepDigits = digits(address.cep);
+  const recipient = otherRecipient(recipientInput, buyer.name);
   const quotedCEP = useRef("");
   const payloadLines = useMemo(() => orderLines(lines), [lines]);
 
@@ -621,7 +625,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         body: JSON.stringify({
           lines: payloadLines,
           buyer,
-          address: mode === "ship" ? { ...address, cep: cepDigits } : EMPTY_ADDRESS,
+          address: mode === "ship" ? { ...address, cep: cepDigits, recipient } : EMPTY_ADDRESS,
           shipping: {
             serviceID: chosen.serviceID,
             priceBRL: chosen.priceBRL,
@@ -1076,6 +1080,20 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                           error={addressErrors.state}
                         />
                       </div>
+                      <Field
+                        label="Quem vai receber?"
+                        labelNote="(se for outra pessoa)"
+                        name="recipient"
+                        value={recipientInput}
+                        onChange={setRecipientInput}
+                        hint={
+                          recipient ? "Vai na etiqueta do pacote. Os avisos do pedido continuam indo para você." : undefined
+                        }
+                        placeholder="Nome e sobrenome"
+                        autoComplete="off"
+                        maxLength={60}
+                        className="sm:col-span-6"
+                      />
                     </div>
                   </div>
                 </>
@@ -1237,6 +1255,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                     {shippingLabel(mode, chosen, joinOrder)} ·{" "}
                     {chosen ? (shippingCents === 0 ? "grátis" : brl(shippingCents)) : "—"}
                   </p>
+                  {mode === "ship" && recipient && (
+                    <p className="break-words">
+                      Quem recebe: <span className="font-bold">{recipient}</span>
+                    </p>
+                  )}
                   {mode === "ship" && (
                     <p className="text-muted">
                       {address.street}, {address.number}
