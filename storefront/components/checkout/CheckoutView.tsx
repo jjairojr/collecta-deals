@@ -849,11 +849,18 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         setJoinError("Não encontrado");
         setNotice("Não achamos um pedido pago com esse número no seu CPF ou e-mail, ou ele já foi enviado.");
       } else if (data.error === "shipping_changed" && data.services) {
-        setCarriers(cheapestFirst(carriersOf(data.services)));
+        // Sem resposta da transportadora: a mesma tela da cotação que falhou, com o tentar de novo.
+        const failed = data.carriersFailed === true;
+        setCarriers(failed ? [] : cheapestFirst(carriersOf(data.services)));
+        setQuoteError(failed);
         setCarrierID(null);
         setStep(STEP_DELIVERY);
         scrollToStep();
-        setNotice("O valor do frete mudou. Escolha de novo a forma de envio.");
+        setNotice(
+          failed
+            ? "Não conseguimos cotar o frete agora. Tente de novo em instantes."
+            : "O valor do frete mudou. Escolha de novo a forma de envio.",
+        );
       } else if (data.error === "coupon_invalid") {
         trackCouponError(data.message ?? "coupon_invalid");
         setSelectedCoupons([]);
