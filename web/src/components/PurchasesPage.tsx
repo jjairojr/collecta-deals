@@ -69,6 +69,7 @@ import {
   type Lang,
   type Typed,
 } from "../sameProduct";
+import { itemTraits } from "../itemLabel";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import CardArt from "./CardArt";
@@ -1194,6 +1195,20 @@ function ItemRow({
     setPanel(next);
   };
 
+  const sellButton = (className: string, variant: "ghost" | "outline") => (
+    <Button
+      variant={variant}
+      size="sm"
+      className={className}
+      disabled={busy}
+      title="Dar baixa: vender este item"
+      onClick={() => openPanel("sell")}
+    >
+      <HandCoins className="h-4 w-4" />
+      Vender
+    </Button>
+  );
+
   const startOpening = () => {
     onOpened(null);
     openPanel("open");
@@ -1274,7 +1289,8 @@ function ItemRow({
           <Checkbox checked={Boolean(selected)} onChange={onSelect} />
         </TableCell>
       )}
-      <TableCell className="w-[32%] min-w-[200px] max-w-[320px]">
+      {/* No celular a tabela rola de lado: nome e botões ocupam a parte que se vê. */}
+      <TableCell className="w-[32%] min-w-[200px] max-w-[320px] max-sm:min-w-[min(20rem,calc(100cqw-3.25rem))]">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -1303,7 +1319,7 @@ function ItemRow({
           )}
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="line-clamp-2 text-slate-100" title={item.name}>
+              <span className="text-slate-100 sm:line-clamp-2" title={item.name}>
                 {item.name}
               </span>
               {noCost(item) && (
@@ -1312,7 +1328,7 @@ function ItemRow({
                 </span>
               )}
             </div>
-            <div className="truncate text-[10px] text-slate-500">
+            <div className="text-[10px] text-slate-500 sm:truncate">
               {[
                 item.number,
                 item.set,
@@ -1325,12 +1341,14 @@ function ItemRow({
                 .filter(Boolean)
                 .join(" · ")}
             </div>
-            {/* No celular, a coluna dos botões fica fora da tela. */}
-            {pack && (
-              <Button variant="outline" size="sm" className="mt-1.5 sm:hidden" disabled={busy} onClick={startOpening}>
-                <PackageOpen /> Abrir caixa
-              </Button>
-            )}
+            <div className="flex flex-wrap gap-2 sm:hidden">
+              {!item.realized && sellButton("mt-1.5 h-11", "outline")}
+              {pack && (
+                <Button variant="outline" size="sm" className="mt-1.5 h-11" disabled={busy} onClick={startOpening}>
+                  <PackageOpen /> Abrir caixa
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </TableCell>
@@ -1384,17 +1402,7 @@ function ItemRow({
               Desfazer
             </Button>
           ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="px-2.5"
-              disabled={busy}
-              title="Dar baixa: vender este item"
-              onClick={() => openPanel("sell")}
-            >
-              <HandCoins className="h-4 w-4" />
-              Vender
-            </Button>
+            sellButton("hidden px-2.5 sm:inline-flex", "ghost")
           )}
           <Button
             variant="ghost"
@@ -1826,6 +1834,8 @@ function SellItemForm({
   const [exit, setExit] = useState<SaleExit>(DEFAULT_EXIT);
   const { busy: saving, failed, write, release, inDoubt } = useFormWrite(reread);
   const [sent, setSent] = useState<SentLot[]>([]);
+  const [noArt, setNoArt] = useState(false);
+  const traits = itemTraits(item);
   const lot = lotFor(sent, qty, item.qty, inDoubt);
 
   const writeOff = exit.kind === "writeOff";
@@ -1860,16 +1870,33 @@ function SellItemForm({
         tradeGame(item),
         code,
       );
-      await onSold({ name: item.name, units, total, currency, exit });
+      await onSold({ name: item.name, number: item.kind ? undefined : item.number, units, total, currency, exit });
     });
   };
 
   return (
     <EnterForm onSubmit={submit} className="space-y-2">
       <div className={`flex flex-wrap gap-2 ${moneyRow}`}>
-        <span className="w-full truncate text-sm text-slate-300">
-          Vender <span className="font-semibold text-slate-100">{item.name}</span>
-        </span>
+        <div className="flex w-full items-center gap-3">
+          {!noArt && (
+            <CardArt
+              set={item.set}
+              number={item.number}
+              name={item.name}
+              game={item.game}
+              imageURL={item.imageURL}
+              productID={productIDFromTcgURL(item.tcgUrl)}
+              onMissing={setNoArt}
+              className="h-16 w-[46px] shrink-0 rounded"
+            />
+          )}
+          <div className="min-w-0">
+            <p className="line-clamp-3 text-sm text-slate-300">
+              Vender <span className="font-semibold text-slate-100">{item.name}</span>
+            </p>
+            {traits && <p className="text-xs text-slate-300">{traits}</p>}
+          </div>
+        </div>
         {(item.qty > 1 || sent.some((s) => s.lot > 1)) && (
           <div className="w-36">
             <Field label={`Un. (de ${most})`}>
