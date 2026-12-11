@@ -558,10 +558,16 @@ func markOfferSent(cv *conversations.Conversation, at time.Time) {
 	cv.WindowEndsAt = at.Add(postsale.Window)
 }
 
+// sameTracking diz se é o mesmo código para o cliente: arrumar espaço ou maiúscula não é
+// código novo, e não manda outro aviso.
+func sameTracking(a, b string) bool {
+	return strings.EqualFold(strings.Join(strings.Fields(a), ""), strings.Join(strings.Fields(b), ""))
+}
+
 func trackingDue(all []orders.Order, now time.Time) []orders.Order {
 	var due []orders.Order
 	for _, o := range all {
-		if o.TrackingCode == "" || o.TrackingNotified == o.TrackingCode || o.Shipping.ServiceID == shipping.JoinServiceID {
+		if o.TrackingCode == "" || sameTracking(o.TrackingNotified, o.TrackingCode) || o.Shipping.ServiceID == shipping.JoinServiceID {
 			continue
 		}
 		status := orders.EffectiveStatus(o, now)
