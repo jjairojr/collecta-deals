@@ -39,7 +39,7 @@ const (
 	writeEntered  = "Esta gravação já entrou. Atualize a lista."
 	writeUnknown  = "Não dá para saber se entrou. Atualize a página e confira a lista."
 	writeRefused  = "Esta gravação foi recusada. Atualize a lista e tente de novo."
-	writeNotNoted = "Nada foi gravado: o servidor não conseguiu anotar o envio. Se continuar, avise quem cuida do painel."
+	writeNotNoted = "Não salvou, e nada foi gravado. Pode tocar de novo. Se falhar outra vez, anote a venda no papel (item, quantidade e preço) e lance depois."
 )
 
 type writeState string

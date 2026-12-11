@@ -29,6 +29,7 @@ import { useFormWrite, useWrite } from "../useWrite";
 import { Kpi, missingOf } from "./ui/kpi";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { EnterForm, Missing } from "./ui/enter-form";
 import { Input } from "./ui/input";
 import { MoneyInput, moneyRow } from "./ui/money-input";
 import { ToggleGroup } from "./ui/toggle-group";
@@ -481,7 +482,8 @@ function ExpenseForm({
   const { busy: saving, failed, write, release } = useFormWrite(reread);
 
   const read = readMoney(amount);
-  const valid = description.trim() !== "" && read.kind === "ok" && read.value > 0 && date !== "";
+  const missing =
+    date === "" ? "data" : description.trim() === "" ? "descrição" : read.kind === "ok" && read.value > 0 ? null : "valor";
 
   const submit = async () => {
     const id = initial.id;
@@ -504,7 +506,7 @@ function ExpenseForm({
   };
 
   return (
-    <div className={`flex flex-wrap gap-2 ${moneyRow}`}>
+    <EnterForm onSubmit={submit} className={`flex flex-wrap gap-2 ${moneyRow}`}>
       <Field label="Tipo">
         <ToggleGroup
           value={recurring ? "fixed" : "single"}
@@ -578,13 +580,14 @@ function ExpenseForm({
           className="w-48"
         />
       </Field>
-      <Button onClick={submit} disabled={!valid || saving}>
+      <Button type="submit" disabled={missing !== null || saving}>
         {saving ? "Salvando…" : initial.id ? "Salvar" : "Adicionar"}
       </Button>
       <WriteError className="w-full" onRelease={release}>
         {failed}
       </WriteError>
-    </div>
+      {!saving && <Missing className="w-full">{missing}</Missing>}
+    </EnterForm>
   );
 }
 
