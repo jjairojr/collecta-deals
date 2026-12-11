@@ -382,6 +382,12 @@ func (s *Server) runWrite(e *writeEntry, next http.Handler, w http.ResponseWrite
 	rec := &replyRecorder{ResponseWriter: w, header: http.Header{}}
 	r = r.WithContext(ctx)
 	r.Body = body
+	// O servidor do Go só apaga os temporários do formulário no pedido original, e este é uma cópia.
+	defer func() {
+		if r.MultipartForm != nil {
+			_ = r.MultipartForm.RemoveAll()
+		}
+	}()
 	next.ServeHTTP(rec, r)
 	reply = rec.reply()
 	return reply

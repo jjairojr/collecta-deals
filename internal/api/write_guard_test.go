@@ -433,14 +433,16 @@ func TestWriteGuardCutBodyDoesNotCount(t *testing.T) {
 	}
 }
 
-func photoForm(t *testing.T, size int) (string, []byte) {
+func photoForm(t *testing.T, sizes ...int) (string, []byte) {
 	t.Helper()
 	var buf bytes.Buffer
 	form := multipart.NewWriter(&buf)
-	part, _ := form.CreateFormFile("photo", "foto.jpg")
-	body := make([]byte, size)
-	copy(body, "\xff\xd8\xff\xe0")
-	_, _ = part.Write(body)
+	for _, size := range sizes {
+		part, _ := form.CreateFormFile("photo", "foto.jpg")
+		body := make([]byte, size)
+		copy(body, "\xff\xd8\xff\xe0")
+		_, _ = part.Write(body)
+	}
 	_ = form.Close()
 	return form.FormDataContentType(), buf.Bytes()
 }
@@ -483,6 +485,57 @@ func TestWriteGuardPhotoOnceAndWithLimit(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(os.TempDir(), "envio-*")); len(left) != 0 {
 		t.Fatalf("temporários esquecidos: %v", left)
+	}
+}
+
+// Acima de 32 MB no mesmo envio, o Go passa as fotos para arquivos temporários.
+func TestWriteGuardLeavesNoTemporaryFile(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	f := guardFixture(t)
+	f.s.PhotoDir = t.TempDir()
+	item := holding(t, f)
+	panics, waiting := false, 0
+	server := httptest.NewServer(f.s.guardWrites(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.SetPathValue("id", item.ID)
+		f.s.handleTradePhotoUpload(w, r)
+		left, _ := filepath.Glob(filepath.Join(os.TempDir(), "multipart-*"))
+		waiting = len(left)
+		if panics {
+			panic(http.ErrAbortHandler)
+		}
+	})))
+	defer server.Close()
+	for _, tc := range []struct {
+		name, code string
+		last       int
+		panics     bool
+		status     int
+	}{
+		{"guardadas", codeA, maxPhotoBytes, false, 200},
+		{"uma grande demais", codeB, maxPhotoBytes + 1, false, 413},
+		{"falha no meio", strings.Replace(codeA, "3f0c", "4f0c", 1), maxPhotoBytes, true, 0},
+	} {
+		panics, waiting = tc.panics, 0
+		kind, body := photoForm(t, maxPhotoBytes, maxPhotoBytes, maxPhotoBytes, tc.last)
+		req, _ := http.NewRequest("POST", server.URL+"/api/trades/"+item.ID+"/photo", bytes.NewReader(body))
+		for k, v := range writeHeaders(tc.code, "1") {
+			req.Header.Set(k, v)
+		}
+		req.Header.Set("Content-Type", kind)
+		status := 0
+		if res, err := http.DefaultClient.Do(req); err == nil {
+			status = res.StatusCode
+			res.Body.Close()
+		}
+		if status != tc.status {
+			t.Fatalf("%s: resposta %d", tc.name, status)
+		}
+		if waiting == 0 {
+			t.Fatalf("%s: o envio não passou por arquivo temporário", tc.name)
+		}
+		if left, _ := os.ReadDir(os.TempDir()); len(left) != 0 {
+			t.Fatalf("%s: sobrou %v", tc.name, left)
+		}
 	}
 }
 
