@@ -253,7 +253,7 @@ export default function LigaExportPage() {
         </div>
       )}
 
-      {!catalogo && elegiveis.length === 0 && (
+      {!catalogo && trades && elegiveis.length === 0 && (
         <EmptyState hint="Marque itens como à venda em Anúncios para poder exportar.">Nada à venda</EmptyState>
       )}
 

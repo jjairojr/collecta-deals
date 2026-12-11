@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -539,7 +538,7 @@ func run() error {
 		go srv.RunPostSale(postSaleCtx, time.Minute)
 	}
 	logger.Printf("listening on %s (web dir %q)", *addr, *webDir)
-	return http.ListenAndServe(*addr, srv.Handler())
+	return newHTTPServer(*addr, srv.Handler()).ListenAndServe()
 }
 
 // migrateAccessories moves accessory holdings out of the per-game ledgers into

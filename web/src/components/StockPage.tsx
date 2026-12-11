@@ -41,14 +41,20 @@ import {
 } from "../api";
 import { brl, brl0, shipsFromLabel, usd } from "../format";
 import CardArt from "./CardArt";
+import { unsavedLabel, useUnsaved } from "../unsaved";
+import { useWrite } from "../useWrite";
 import KitsEditor from "./KitsEditor";
+import LoadError from "./LoadError";
 import PacksEditor, { packStockNote } from "./PacksEditor";
 import ShareList from "./ShareList";
 import StaleNotice from "./StaleNotice";
+import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
+import { ConfirmDialog } from "./ui/confirm";
 import { Input } from "./ui/input";
+import { KpiValue, missingOf } from "./ui/kpi";
 import { PriceInput } from "./ui/money-input";
 import { ToggleGroup } from "./ui/toggle-group";
 
@@ -95,6 +101,27 @@ interface RowState {
   shipsFrom: string;
 }
 
+function savedRow(t: TradeView): RowState {
+  return {
+    askBRL: t.askBRL ?? 0,
+    listed: Boolean(t.listed),
+    imageURL: t.imageURL ?? "",
+    featured: Boolean(t.featured),
+    ligaListed: Boolean(t.ligaListed),
+    cardBRL: t.cardBRL ?? 0,
+    shipsFrom: t.shipsFrom ?? "",
+  };
+}
+
+// Um botão que muda muitas linhas de uma vez, à espera do sim da pessoa.
+interface BulkChange {
+  title: string;
+  confirm?: string;
+  notes: string[];
+  rows: Record<string, RowState>;
+}
+
+const itemCount = (n: number) => (n === 1 ? "1 item" : `${n} itens`);
 
 // LigaSync says where a holding stands on the LigaMagic store. "stale" means it
 // is registered there but the ledger moved since — the quantity or the price no
@@ -248,24 +275,25 @@ function SortableTh({
 
 export default function StockPage() {
   const [data, setData] = useState<PortfolioResponse | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Record<string, RowState>>({});
-  const [saving, setSaving] = useState(false);
+  const { busy: saving, failed: saveFailed, write: writeSave } = useWrite();
+  const { busy: merging, failed: mergeFailed, setFailed: setMergeFailed, write: writeMerge } = useWrite();
   const [savedAt, setSavedAt] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmMerge, setConfirmMerge] = useState(false);
-  const [merging, setMerging] = useState(false);
   const [imgEditId, setImgEditId] = useState<string | null>(null);
   const [sort, setSort] = useState<SortState>({ key: "total", dir: "desc" });
   const [onlyMissingOnLiga, setOnlyMissingOnLiga] = useState(false);
+  const [bulk, setBulk] = useState<BulkChange | null>(null);
+  const closeBulk = useCallback(() => setBulk(null), []);
   const [sharing, setSharing] = useState<"none" | "stock" | "us">("none");
   const [kits, setKits] = useState<Kit[]>([]);
 
-  const kitsList = useListReader(getKits, setKits, "Não deu para carregar os kits. Tente de novo.");
+  const kitsList = useListReader(getKits, setKits, "Tente de novo em instantes.");
 
   const [packs, setPacks] = useState<PackLink[]>([]);
-  const packsList = useListReader(getPacks, setPacks, "Não deu para carregar as embalagens. Tente de novo.");
+  const packsList = useListReader(getPacks, setPacks, "Tente de novo em instantes.");
 
   const packsByTrade = useMemo(() => {
     const parent: Record<string, PackLink> = {};
@@ -291,32 +319,37 @@ export default function StockPage() {
     return out;
   }, [kits]);
 
+  // Reler o estoque depois de combinar ou vincular embalagem guarda o rascunho dos outros
+  // itens. Depois de salvar não há o que guardar: vale o que o servidor gravou.
+  const draftsRef = useRef<Record<string, RowState>>({});
+  const savedRows = useRef(false);
   const stockList = useListReader(
     getStock,
     (r) => {
+      const keepDrafts = !savedRows.current;
+      savedRows.current = false;
       setData(r);
       const seeded: Record<string, RowState> = {};
       for (const t of r.trades) {
         if (t.realized) {
           continue;
         }
-        seeded[t.id] = {
-          askBRL: t.askBRL ?? 0,
-          listed: Boolean(t.listed),
-          imageURL: t.imageURL ?? "",
-          featured: Boolean(t.featured),
-          ligaListed: Boolean(t.ligaListed),
-          cardBRL: t.cardBRL ?? 0,
-          shipsFrom: t.shipsFrom ?? "",
-        };
+        const draft = keepDrafts ? draftsRef.current[t.id] : undefined;
+        // Preço que não deu para entender não volta como rascunho: o campo perde o texto.
+        seeded[t.id] = draft
+          ? { ...draft, askBRL: draftPrice(draft.askBRL, t.askBRL), cardBRL: draftPrice(draft.cardBRL, t.cardBRL) }
+          : savedRow(t);
       }
       setRows(seeded);
       setSelected(new Set());
     },
-    "Não deu para carregar o estoque. Tente de novo.",
+    "Tente de novo em instantes.",
   );
-  const error = failed ?? stockList.error ?? kitsList.error ?? packsList.error;
-  const loading = stockList.loading;
+  const error = stockList.error;
+  // Gravou e não releu: o editor fica aberto com o aviso dele. Trocar o editor pelo
+  // "Não carregou" esconderia que a gravação entrou.
+  const kitsFailed = kitsList.error !== null && kitsList.stale === null;
+  const packsFailed = packsList.error !== null && packsList.stale === null;
 
   // Uma lista velha trava a tela toda. Atualizar relê só o que ficou velho.
   const stale = useMemo<StaleList | null>(() => {
@@ -416,7 +449,12 @@ export default function StockPage() {
     [holdings, rows],
   );
 
-  const dirty = Boolean(data) && (ligaChanged.length > 0 || listingChanged.length > 0);
+  const changed = useMemo(() => new Set([...ligaChanged, ...listingChanged].map((t) => t.id)), [ligaChanged, listingChanged]);
+  draftsRef.current = Object.fromEntries([...changed].map((id) => [id, rows[id]]));
+  // Salvou e a lista não foi relida: a conta ainda compara com o preço antigo.
+  const unsaved = stale?.at === "save" ? 0 : changed.size;
+  const dirty = unsaved > 0;
+  useUnsaved(unsaved);
 
   // Saved prices, not the draft: these are off the site right now.
   const hidden = useMemo(() => holdings.filter((t) => t.listed && priceHidden(t.askBRL ?? 0, t.cardBRL ?? 0)), [holdings]);
@@ -497,51 +535,85 @@ export default function StockPage() {
     if (!mergePreview) {
       return;
     }
-    setMerging(true);
-    setFailed(null);
-    try {
-      await mergeTrades(selectedTrades.map((t) => t.id));
+    if (await writeMerge(() => mergeTrades(selectedTrades.map((t) => t.id)))) {
       setConfirmMerge(false);
       await stockList.saved("merge");
-    } catch (err) {
-      setFailed(err instanceof Error ? err.message : "Não deu para juntar os itens. Atualize a página e tente de novo.");
-    } finally {
-      setMerging(false);
     }
   };
+
+  // Os botões em massa valem só para o que está na lista: com busca ou filtro,
+  // diz isso, porque o resto do estoque não muda.
+  const bulkNotes = (...notes: string[]) => [
+    ...(visible.length < holdings.length ? [`Vale só para o que está na lista agora: ${visible.length} de ${holdings.length}.`] : []),
+    ...notes,
+    "Nada muda no site até você salvar.",
+  ];
 
   // suggestAll seeds every visible card's price from its market reference at the
   // chosen %, without changing whether it's listed — a starting point to tweak.
   const suggestAll = (pct: number) => {
-    setRows((prev) => {
-      const next = { ...prev };
-      for (const t of visible) {
-        const base = refBRL(t, fx);
-        if (base > 0) {
-          next[t.id] = { ...next[t.id], askBRL: round2(base * (pct / 100)) };
-        }
+    const next: Record<string, RowState> = {};
+    let replaced = 0;
+    let noRef = 0;
+    for (const t of visible) {
+      const base = refBRL(t, fx);
+      const row = rows[t.id];
+      const ask = round2(base * (pct / 100));
+      if (base <= 0) {
+        noRef += 1;
+      } else if (row && round2(row.askBRL) !== ask) {
+        next[t.id] = { ...row, askBRL: ask };
+        replaced += row.askBRL > 0 ? 1 : 0;
       }
-      return next;
-    });
+    }
+    const n = Object.keys(next).length;
+    const without = noRef > 0 ? [`${itemCount(noRef)} sem preço de mercado ${noRef === 1 ? "fica" : "ficam"} como ${noRef === 1 ? "está" : "estão"}.`] : [];
+    setBulk(
+      n === 0
+        ? { title: "Nenhum preço para mudar", notes: without, rows: {} }
+        : {
+            title: `Mudar o preço de ${itemCount(n)} para ${pct}% do mercado?`,
+            confirm: `Mudar ${n === 1 ? "1 preço" : `${n} preços`}`,
+            notes: bulkNotes(
+              ...(replaced > 0 ? [`${replaced === 1 ? "1 já tem preço, que será trocado" : `${replaced} já têm preço, que será trocado`}.`] : []),
+              ...without,
+            ),
+            rows: next,
+          },
+    );
   };
 
   const listAll = (listed: boolean) => {
-    setRows((prev) => {
-      const next = { ...prev };
-      for (const t of visible) {
-        next[t.id] = { ...next[t.id], listed };
+    const next: Record<string, RowState> = {};
+    let noPrice = 0;
+    for (const t of visible) {
+      const row = rows[t.id];
+      if (row && row.listed !== listed) {
+        next[t.id] = { ...row, listed };
+        noPrice += row.askBRL > 0 ? 0 : 1;
       }
-      return next;
-    });
+    }
+    const n = Object.keys(next).length;
+    const verb = listed ? "Listar" : "Ocultar";
+    setBulk(
+      n === 0
+        ? { title: listed ? "Todos da lista já estão à venda" : "Todos da lista já estão ocultos", notes: [], rows: {} }
+        : {
+            title: `${verb} ${itemCount(n)}?`,
+            confirm: `${verb} ${itemCount(n)}`,
+            notes: bulkNotes(
+              ...(listed && noPrice > 0
+                ? [`${itemCount(noPrice)} sem preço só ${noPrice === 1 ? "aparece" : "aparecem"} no site depois de ganhar preço.`]
+                : []),
+            ),
+            rows: next,
+          },
+    );
   };
 
-  const save = async () => {
-    if (unreadable.length > 0) {
-      return;
-    }
-    setSaving(true);
-    setFailed(null);
-    try {
+  const save = async () =>
+    unreadable.length === 0 &&
+    writeSave(async () => {
       const items: ListingInput[] = listingChanged.map((t) => ({
         id: t.id,
         askBRL: rows[t.id]?.askBRL ?? 0,
@@ -564,17 +636,16 @@ export default function StockPage() {
         await setLigaState(ligaItems);
       }
       setSavedAt(Date.now());
+      savedRows.current = true;
       await stockList.saved("save");
-    } catch (err) {
-      setFailed(err instanceof Error ? err.message : "Não deu para salvar. Atualize a página e tente de novo.");
-    } finally {
-      setSaving(false);
-    }
-  };
+    });
+
+  const missing = missingOf(data !== null, error !== null);
 
   const imgEditTrade = imgEditId
     ? holdings.find((h) => h.id === imgEditId) ?? null
     : null;
+  const othersChanged = imgEditId && changed.has(imgEditId) ? changed.size - 1 : changed.size;
 
   return (
     <StaleContext.Provider value={stale}>
@@ -594,15 +665,15 @@ export default function StockPage() {
           </div>
           <div className="min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-wide text-brand-label">Na vitrine</div>
-            <div className="truncate text-xl font-bold tabular-nums text-fg">{stats.onSale}</div>
-            <div className="truncate text-[11px] text-slate-500">de {holdings.length} em estoque</div>
+            <KpiValue value={String(stats.onSale)} missing={missing} className="text-xl font-bold text-fg" />
+            {!missing && <div className="truncate text-[11px] text-slate-500">de {holdings.length} em estoque</div>}
           </div>
         </Card>
         <Card className="flex items-center gap-3 p-4">
           <div className="min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-wide text-brand-label">Valor pedido</div>
-            <div className="truncate text-xl font-bold tabular-nums text-fg">{brl0(stats.value)}</div>
-            <div className="truncate text-[11px] text-slate-500">soma dos preços × qtd</div>
+            <KpiValue value={brl0(stats.value)} missing={missing} className="text-xl font-bold text-fg" />
+            {!missing && <div className="truncate text-[11px] text-slate-500">soma dos preços × qtd</div>}
           </div>
         </Card>
         <Card className="flex items-center gap-3 p-4">
@@ -611,19 +682,21 @@ export default function StockPage() {
           </div>
           <div className="min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-wide text-brand-label">Na LigaMagic</div>
-            <div className="truncate text-xl font-bold tabular-nums text-fg">{stats.onLiga}</div>
-            <div className="truncate text-[11px] text-slate-500">
-              {stats.staleOnLiga > 0
-                ? `${stats.staleOnLiga} precisa${stats.staleOnLiga > 1 ? "m" : ""} reimportar`
-                : `de ${holdings.length} em estoque`}
-            </div>
+            <KpiValue value={String(stats.onLiga)} missing={missing} className="text-xl font-bold text-fg" />
+            {!missing && (
+              <div className="truncate text-[11px] text-slate-500">
+                {stats.staleOnLiga > 0
+                  ? `${stats.staleOnLiga} precisa${stats.staleOnLiga > 1 ? "m" : ""} reimportar`
+                  : `de ${holdings.length} em estoque`}
+              </div>
+            )}
           </div>
         </Card>
       </div>
 
-      {error && (
-        <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">{error}</div>
-      )}
+      {error && <LoadError onRetry={loadStock}>{`Não carregou o estoque. ${error}`}</LoadError>}
+      {kitsFailed && <LoadError onRetry={loadKits}>Não carregou os kits da vitrine.</LoadError>}
+      {packsFailed && <LoadError onRetry={loadPacks}>Não carregou os vínculos de embalagem.</LoadError>}
 
       {hidden.length > 0 && (
         <div role="alert" className="rounded-[14px] border-2 border-amber-900/50 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
@@ -714,9 +787,9 @@ export default function StockPage() {
         />
       )}
 
-      {loading ? (
+      {missing === "loading" ? (
         <Panel>Carregando estoque…</Panel>
-      ) : holdings.length === 0 ? (
+      ) : missing ? null : holdings.length === 0 ? (
         <Panel>Nenhuma carta em estoque. Lance as compras em Estoque e Compras para vê-las aqui.</Panel>
       ) : visible.length === 0 ? (
         <Panel>Nenhuma carta corresponde à busca.</Panel>
@@ -779,16 +852,22 @@ export default function StockPage() {
               )}
             </>
           ) : (
-            <span className="text-xs text-slate-500">
-              {stats.onSale} de {holdings.length} na vitrine · {brl0(stats.value)}
-            </span>
+            !missing && (
+              <span className="text-xs text-slate-500">
+                {stats.onSale} de {holdings.length} na vitrine · {brl0(stats.value)}
+              </span>
+            )
           )}
-          <div className="ml-auto flex items-center gap-2">
+          {dirty && <span className="text-xs font-semibold text-amber-300">{unsavedLabel(changed.size)}</span>}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {selected.size > 0 && (
               <>
                 <Button
                   variant="outline"
-                  onClick={() => setConfirmMerge(true)}
+                  onClick={() => {
+                    setMergeFailed(null);
+                    setConfirmMerge(true);
+                  }}
                   disabled={selected.size < 2}
                 >
                   <Combine /> Combinar ({selected.size})
@@ -800,11 +879,28 @@ export default function StockPage() {
             )}
             <UnreadableNote items={unreadable} />
             <Button variant="accent" onClick={save} disabled={!dirty || saving || unreadable.length > 0}>
-              <Save /> {saving ? "Salvando…" : dirty ? "Salvar alterações" : savedAt ? "Salvo" : "Salvar"}
+              <Save /> {saving ? "Salvando…" : dirty ? `Salvar ${itemCount(changed.size)}` : savedAt ? "Salvo" : "Salvar"}
             </Button>
           </div>
+          <WriteError className="w-full text-right">{saveFailed}</WriteError>
         </div>
       </div>
+
+      {bulk && (
+        <ConfirmDialog
+          title={bulk.title}
+          confirm={bulk.confirm}
+          onCancel={closeBulk}
+          onConfirm={() => {
+            setRows((prev) => ({ ...prev, ...bulk.rows }));
+            closeBulk();
+          }}
+        >
+          {bulk.notes.map((n) => (
+            <p key={n}>{n}</p>
+          ))}
+        </ConfirmDialog>
+      )}
 
       {confirmMerge && mergePreview && (
         <div
@@ -852,6 +948,7 @@ export default function StockPage() {
                 <Combine /> {merging ? "Combinando…" : "Combinar"}
               </Button>
             </div>
+            <WriteError className="mt-2 text-right">{mergeFailed}</WriteError>
             </div>
           </div>
         </div>
@@ -937,22 +1034,33 @@ export default function StockPage() {
               branco quando o produto já estiver em estoque.
             </p>
 
-            <KitsEditor
-              trade={imgEditTrade}
-              unitBRL={rows[imgEditId]?.askBRL || 0}
-              kits={kitsByTrade[imgEditId] ?? []}
-              onChanged={() => kitsList.saved("kits")}
-            />
-
-            {imgEditTrade.kind === "sealed" && (
-              <PacksEditor
+            {kitsFailed ? (
+              <LoadError className="mt-5" onRetry={loadKits}>
+                Não carregou os kits deste produto.
+              </LoadError>
+            ) : (
+              <KitsEditor
                 trade={imgEditTrade}
-                asParent={packsByTrade.parent[imgEditId]}
-                asChild={packsByTrade.child[imgEditId]}
-                candidates={holdings.filter((h) => h.kind === "sealed" && h.id !== imgEditId)}
-                onChanged={packsChanged}
+                unitBRL={rows[imgEditId]?.askBRL || 0}
+                kits={kitsByTrade[imgEditId] ?? []}
+                onChanged={() => kitsList.saved("kits")}
               />
             )}
+
+            {imgEditTrade.kind === "sealed" &&
+              (packsFailed ? (
+                <LoadError className="mt-5" onRetry={loadPacks}>
+                  Não carregou os vínculos de embalagem deste produto.
+                </LoadError>
+              ) : (
+                <PacksEditor
+                  trade={imgEditTrade}
+                  asParent={packsByTrade.parent[imgEditId]}
+                  asChild={packsByTrade.child[imgEditId]}
+                  candidates={holdings.filter((h) => h.kind === "sealed" && h.id !== imgEditId)}
+                  onChanged={packsChanged}
+                />
+              ))}
 
             <div className="mt-5 flex items-center justify-between gap-2">
               <Button
@@ -969,16 +1077,23 @@ export default function StockPage() {
                 </Button>
                 <Button
                   variant="accent"
-                  onClick={() => {
-                    setImgEditId(null);
-                    void save();
+                  onClick={async () => {
+                    if (await save()) {
+                      setImgEditId(null);
+                    }
                   }}
                   disabled={saving || unreadable.length > 0}
                 >
-                  <Save /> {saving ? "Salvando…" : "Salvar"}
+                  <Save /> {saving ? "Salvando…" : dirty ? `Salvar ${itemCount(changed.size)}` : "Salvar"}
                 </Button>
               </div>
             </div>
+            {othersChanged > 0 && (
+              <p className="mt-2 text-right text-[11px] text-amber-300">
+                Salva também {othersChanged === 1 ? "1 outro item que você mudou" : `${othersChanged} outros itens que você mudou`}.
+              </p>
+            )}
+            <WriteError className="mt-2 text-right">{saveFailed}</WriteError>
             </div>
           </div>
         </div>

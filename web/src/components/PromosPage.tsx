@@ -3,15 +3,17 @@ import { Coins, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
 import { createPromo, deletePromo, listPromos, updatePromo, type Promo, type PromoInput, type PromoKind } from "../api";
 import { brl2, dayLabel } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf } from "../money";
-import { StaleContext, useListReader } from "../staleList";
+import { StaleContext, useListReader, useStale } from "../staleList";
+import { useWrite } from "../useWrite";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import StaleNotice, { StaleRow } from "./StaleNotice";
+import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
-import { Kpi } from "./ui/kpi";
+import { Kpi, missingOf } from "./ui/kpi";
 import { MoneyInput } from "./ui/money-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -48,40 +50,23 @@ function validityLabel(p: PromoInput): string {
 
 export default function PromosPage() {
   const [promos, setPromos] = useState<Promo[]>([]);
-  const { error, loading, stale, load, saved } = useListReader(
+  const [loaded, setLoaded] = useState(false);
+  const { error, stale, load, saved } = useListReader(
     listPromos,
-    (r) => setPromos(r.promos),
-    "falha ao carregar os cupons",
+    (r) => {
+      setPromos(r.promos);
+      setLoaded(true);
+    },
+    "Tente de novo em instantes.",
   );
-  const [failed, setFailed] = useState<string | null>(null);
   const [editing, setEditing] = useState<Promo | "new" | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const run = async (code: string, fn: () => Promise<unknown>) => {
-    setBusy(code);
-    setFailed(null);
-    try {
-      await fn();
-      await saved(code);
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao salvar");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const remove = (p: Promo) => {
-    if (!window.confirm(`Excluir o cupom ${p.code}? Isso não pode ser desfeito.`)) {
-      return;
-    }
-    run(p.code, () => deletePromo(p.code));
-  };
-
-  if (loading) {
+  const missing = missingOf(loaded, error !== null);
+  if (missing === "loading") {
     return <EmptyState>Carregando cupons…</EmptyState>;
   }
 
@@ -100,23 +85,22 @@ export default function PromosPage() {
       </p>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi icon={<Ticket className="h-5 w-5" />} label="Cupons ativos" value={String(active)} sub={`${promos.length} no total`} />
-        <Kpi icon={<Ticket className="h-5 w-5" />} label="Usos" value={String(uses)} sub="pedidos com cupom" />
-        <Kpi icon={<Coins className="h-5 w-5" />} label="Desconto dado" value={brl2(discount)} sub="somando todos os cupons" />
-        <Kpi icon={<Coins className="h-5 w-5" />} label="Vendido com cupom" value={brl2(revenue)} sub="total pago nesses pedidos" />
+        <Kpi icon={<Ticket className="h-5 w-5" />} label="Cupons ativos" value={String(active)} missing={missing} sub={`${promos.length} no total`} />
+        <Kpi icon={<Ticket className="h-5 w-5" />} label="Usos" value={String(uses)} missing={missing} sub="pedidos com cupom" />
+        <Kpi icon={<Coins className="h-5 w-5" />} label="Desconto dado" value={brl2(discount)} missing={missing} sub="somando todos os cupons" />
+        <Kpi icon={<Coins className="h-5 w-5" />} label="Vendido com cupom" value={brl2(revenue)} missing={missing} sub="total pago nesses pedidos" />
       </div>
 
-      <div className="flex items-center gap-2">
-        {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
-        <div className="ml-auto">
-          {editing === null && (
-            <Button variant="primary" onClick={() => setEditing("new")}>
-              <Plus className="h-4 w-4" />
-              Novo cupom
-            </Button>
-          )}
+      {error && <LoadError onRetry={load}>{`Não carregou os cupons. ${error}`}</LoadError>}
+
+      {editing === null && (
+        <div className="flex justify-end">
+          <Button variant="primary" onClick={() => setEditing("new")}>
+            <Plus className="h-4 w-4" />
+            Novo cupom
+          </Button>
         </div>
-      </div>
+      )}
 
       {editing !== null && (
         <PromoForm
@@ -129,9 +113,8 @@ export default function PromosPage() {
         />
       )}
       <StaleNotice at="form" />
-      {error && <LoadError onRetry={load}>{error}</LoadError>}
 
-      {promos.length === 0 ? (
+      {missing ? null : promos.length === 0 ? (
         <EmptyState hint="clique em Novo cupom">Nenhum cupom criado ainda.</EmptyState>
       ) : (
         <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel">
@@ -151,52 +134,8 @@ export default function PromosPage() {
             <TableBody>
               {promos.map((p) => (
                 <Fragment key={p.code}>
-                <TableRow className={p.active ? undefined : "opacity-60"}>
-                  <TableCell>
-                    <div className="font-mono font-semibold text-slate-100">{p.code}</div>
-                    {p.notes && <div className="truncate text-[10px] text-slate-500">{p.notes}</div>}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-slate-200">{discountLabel(p)}</TableCell>
-                  <TableCell className="text-[11px] text-slate-400">{rulesLabel(p) || "—"}</TableCell>
-                  <TableCell className="whitespace-nowrap text-[11px] text-slate-400">{validityLabel(p)}</TableCell>
-                  <TableCell className="text-right tabular-nums text-slate-200">
-                    {p.uses}
-                    {p.maxUses ? <span className="text-slate-500"> / {p.maxUses}</span> : null}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-slate-200">{brl2(p.discountBRL)}</TableCell>
-                  <TableCell>
-                    <button
-                      type="button"
-                      disabled={busy === p.code || stale !== null}
-                      onClick={() => run(p.code, () => updatePromo(p.code, { active: !p.active }))}
-                      title={p.active ? "Ativo — clique para desativar" : "Inativo — clique para ativar"}
-                      className={`rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold disabled:opacity-50 ${
-                        p.active
-                          ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-                          : "bg-panel text-slate-400 hover:text-slate-200"
-                      }`}
-                    >
-                      {p.active ? "Ativo" : "Inativo"}
-                    </button>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="sm" disabled={busy === p.code} title="Editar cupom" onClick={() => setEditing(p)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy === p.code || p.uses > 0}
-                        title={p.uses > 0 ? "Já foi usado: desative em vez de excluir" : "Excluir cupom"}
-                        onClick={() => remove(p)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-                <StaleRow at={p.code} colSpan={8} />
+                  <PromoRow promo={p} onEdit={() => setEditing(p)} onChanged={() => saved(p.code)} />
+                  <StaleRow at={p.code} colSpan={8} />
                 </Fragment>
               ))}
             </TableBody>
@@ -205,6 +144,72 @@ export default function PromosPage() {
       )}
     </div>
     </StaleContext.Provider>
+  );
+}
+
+function PromoRow({ promo: p, onEdit, onChanged }: { promo: Promo; onEdit: () => void; onChanged: () => Promise<void> }) {
+  const { busy, failed, write } = useWrite();
+  const stale = useStale();
+
+  const run = (work: () => Promise<unknown>) =>
+    write(async () => {
+      await work();
+      await onChanged();
+    });
+
+  const remove = () => {
+    if (window.confirm(`Excluir o cupom ${p.code}? Isso não pode ser desfeito.`)) {
+      run(() => deletePromo(p.code));
+    }
+  };
+
+  return (
+    <TableRow className={p.active ? undefined : "opacity-60"}>
+      <TableCell>
+        <div className="font-mono font-semibold text-slate-100">{p.code}</div>
+        {p.notes && <div className="truncate text-[10px] text-slate-500">{p.notes}</div>}
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-xs text-slate-200">{discountLabel(p)}</TableCell>
+      <TableCell className="text-[11px] text-slate-400">{rulesLabel(p) || "—"}</TableCell>
+      <TableCell className="whitespace-nowrap text-[11px] text-slate-400">{validityLabel(p)}</TableCell>
+      <TableCell className="text-right tabular-nums text-slate-200">
+        {p.uses}
+        {p.maxUses ? <span className="text-slate-500"> / {p.maxUses}</span> : null}
+      </TableCell>
+      <TableCell className="text-right tabular-nums text-slate-200">{brl2(p.discountBRL)}</TableCell>
+      <TableCell>
+        <button
+          type="button"
+          disabled={busy || stale}
+          onClick={() => run(() => updatePromo(p.code, { active: !p.active }))}
+          title={p.active ? "Ativo — clique para desativar" : "Inativo — clique para ativar"}
+          className={`rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold disabled:opacity-50 ${
+            p.active
+              ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+              : "bg-panel text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          {p.active ? "Ativo" : "Inativo"}
+        </button>
+      </TableCell>
+      <TableCell className="text-right">
+        <div className="flex items-center justify-end gap-1">
+          <Button variant="ghost" size="sm" disabled={busy} title="Editar cupom" onClick={onEdit}>
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy || p.uses > 0}
+            title={p.uses > 0 ? "Já foi usado: desative em vez de excluir" : "Excluir cupom"}
+            onClick={remove}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+        <WriteError className="ml-auto mt-1 w-[220px]">{failed}</WriteError>
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -228,13 +233,10 @@ function PromoForm({
   const [maxUses, setMaxUses] = useState(initial?.maxUses ? String(initial.maxUses) : "");
   const [active, setActive] = useState(initial?.active ?? true);
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy: saving, failed, write } = useWrite();
 
   const submit = async () => {
-    setSaving(true);
-    setFailed(null);
-    try {
+    await write(async () => {
       const body: PromoInput = {
         code: code.trim().toUpperCase(),
         kind,
@@ -254,11 +256,7 @@ function PromoForm({
         await createPromo(body);
       }
       await onSaved();
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao salvar");
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (
@@ -313,7 +311,7 @@ function PromoForm({
           Ativo
         </label>
       </div>
-      {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
+      <WriteError>{failed}</WriteError>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={saving}>
           <X className="h-4 w-4" />

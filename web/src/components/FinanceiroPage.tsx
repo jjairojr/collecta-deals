@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { Coins, Receipt, Store, TrendingUp } from "lucide-react";
 import { listExpenses, listSales, type Expense, type SaleRow } from "../api";
@@ -33,6 +33,7 @@ import {
 } from "../finance";
 import { channelLabels, channelOfSale, writeOffLabels } from "../ligasales";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
 import { Chip } from "./ui/chip";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
@@ -99,7 +100,7 @@ function MonthTooltip({
 export default function FinanceiroPage() {
   const [sales, setSales] = useState<SaleRow[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [preset, setPreset] = useState("6");
@@ -110,18 +111,21 @@ export default function FinanceiroPage() {
   const [selectedSides, setSelectedSides] = useState<Side[]>([]);
   const [includeUSD, setIncludeUSD] = useState(true);
 
-  useEffect(() => {
-    Promise.all([listSales(), listExpenses()])
-      .then(([s, e]) => {
-        setSales(s.sales);
-        setExpenses(e.expenses);
-        setError(null);
-      })
-      .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : "falha ao carregar o financeiro"),
-      )
-      .finally(() => setLoading(false));
+  const load = useCallback(async () => {
+    try {
+      const [s, e] = await Promise.all([listSales(), listExpenses()]);
+      setSales(s.sales);
+      setExpenses(e.expenses);
+      setLoaded(true);
+      setError(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Tente de novo em instantes.");
+    }
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const known = useMemo(() => {
     const months = [...saleMonths(sales), ...expenseMonths(expenses)].sort();
@@ -188,14 +192,11 @@ export default function FinanceiroPage() {
   const toggle = <T,>(list: T[], value: T, set: (next: T[]) => void) =>
     set(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
-  if (loading) {
-    return <EmptyState>Carregando o financeiro…</EmptyState>;
-  }
-  if (error) {
-    return (
-      <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-        {error}
-      </div>
+  if (!loaded) {
+    return error ? (
+      <LoadError onRetry={load}>{`Não carregou o financeiro. ${error}`}</LoadError>
+    ) : (
+      <EmptyState>Carregando o financeiro…</EmptyState>
     );
   }
 

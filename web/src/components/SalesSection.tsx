@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ShoppingBag } from "lucide-react";
 import type { SnapshotSales } from "../api";
 import { mergeSnapshotCards } from "../salesutil";
@@ -16,10 +16,12 @@ export default function SalesSection({
   snapshots,
   set,
   loaded,
+  failure,
 }: {
   snapshots: SnapshotSales[];
   set: string;
   loaded: boolean;
+  failure: ReactNode;
 }) {
   const [view, setView] = useState<View>("totals");
   const totals = useMemo(() => mergeSnapshotCards(snapshots), [snapshots]);
@@ -50,6 +52,8 @@ export default function SalesSection({
         <div className="sticker sticker-sm rounded-[12px] bg-panel px-4 py-10 text-center text-sm text-slate-500">
           Loading sales…
         </div>
+      ) : failure ? (
+        failure
       ) : view === "totals" ? (
         totals.length === 0 ? (
           <Empty />
