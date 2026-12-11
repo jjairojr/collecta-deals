@@ -15,6 +15,7 @@ import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type Publi
 import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
 import { orderLine, orderNote } from "@/lib/preorder";
+import { refusedText } from "@/lib/refused-text";
 import { openRange, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
 import { openOrderWhatsApp, openPickupWhatsApp } from "@/lib/whatsapp";
 
@@ -277,13 +278,7 @@ export default function OrderStatusView({
     case "failed":
       return (
         <Shell title="O pagamento não foi aprovado" eyebrow={pixelText(`PEDIDO ${number} · TRY AGAIN`)}>
-          <p className="text-sm text-[#c9c9d1]">
-            O Mercado Pago recusou a tentativa. Seus itens continuam reservados
-            por alguns minutos:{" "}
-            {order.paymentMethod === "card"
-              ? "tente outro cartão, ou volte ao carrinho e escolha Pix."
-              : "tente de novo ou volte ao carrinho para pagar de outro jeito."}
-          </p>
+          <p className="text-sm text-[#c9c9d1]">{refusedText(order)}</p>
           <OrderLines order={order} />
           {/* Quem desiste do cartão acha o carrinho aqui, sem procurar no topo. */}
           <Actions

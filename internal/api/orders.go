@@ -1042,9 +1042,11 @@ type publicOrder struct {
 	// refazer o pedido.
 	CardOpen bool `json:"cardOpen"`
 	// CardReview: o Mercado Pago respondeu que está analisando esse envio.
-	CardReview bool      `json:"cardReview,omitempty"`
-	ExpiresAt  time.Time `json:"expiresAt"`
-	FirstName  string    `json:"firstName"`
+	CardReview bool `json:"cardReview,omitempty"`
+	// Held: recusado, e os itens continuam reservados até ExpiresAt.
+	Held      bool      `json:"held,omitempty"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	FirstName string    `json:"firstName"`
 	// RecipientFirstName é o primeiro nome de quem recebe, quando é outra pessoa.
 	// Só o primeiro, como o de quem comprou: a página abre só com o link.
 	RecipientFirstName string    `json:"recipientFirstName,omitempty"`
@@ -1070,6 +1072,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 		PaymentMethod: o.PaymentMethod,
 	}
 	out.CardReview = out.CardOpen && o.MP.Status == "in_process"
+	out.Held = status == orders.StatusFailed && o.Reserves(now)
 	if parts := strings.Fields(o.Buyer.Name); len(parts) > 0 {
 		out.FirstName = parts[0]
 	}
@@ -1264,6 +1267,8 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			return s.settle(o, pay, now)
 		case "rejected", "cancelled":
 			o.Status = orders.StatusFailed
+			// Sem a chave do site, a recusa é da página do Mercado Pago (lote 116).
+			o.MP.HeldAfterRefusal = pay.SiteKey == ""
 		}
 		return nil
 	})

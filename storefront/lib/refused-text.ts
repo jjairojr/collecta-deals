@@ -1,0 +1,36 @@
+// The text of the refused order page (G375, Designer 11/12, CEO ok 17h52).
+// "Nada foi cobrado." holds because the refused state only comes from a sure
+// refusal; a send with no answer stays in "Estamos confirmando".
+
+const STORE_TZ = "America/Sao_Paulo";
+
+/** "2026-12-11T18:40:00Z" → "15h40" in Brasília; "9h05", no zero in front. Undefined when not a date. */
+export function storeHour(iso: string | undefined): string | undefined {
+  if (!iso) return undefined;
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return undefined;
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: STORE_TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at);
+  const hour = parts.find((p) => p.type === "hour")?.value;
+  const minute = parts.find((p) => p.type === "minute")?.value;
+  if (!hour || !minute) return undefined;
+  return `${Number(hour) % 24}h${minute}`;
+}
+
+export interface RefusedOrder {
+  held?: boolean;
+  expiresAt?: string;
+  paymentMethod?: "pix" | "card";
+}
+
+/** The paragraph under "O pagamento não foi aprovado". */
+export function refusedText(order: RefusedOrder): string {
+  const card = order.paymentMethod === "card";
+  if (order.held) {
+    const hour = storeHour(order.expiresAt);
+    const until = hour ? `até ${hour}` : "até o fim do prazo do pedido";
+    const next = card ? "tente outro cartão, ou volte ao carrinho e escolha Pix." : "tente de novo ou volte ao carrinho para pagar de outro jeito.";
+    return `O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados ${until}: ${next}`;
+  }
+  const next = card ? "Tente outro cartão, ou volte ao carrinho e escolha Pix." : "Tente de novo ou volte ao carrinho para pagar de outro jeito.";
+  return `O Mercado Pago recusou o pagamento. Nada foi cobrado. Os itens não estão mais reservados e outra pessoa pode comprá-los. ${next}`;
+}
