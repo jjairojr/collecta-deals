@@ -25,9 +25,9 @@ export default function SetSelect({
   }
   return (
     <label className="flex flex-col gap-1 text-xs text-slate-400">
-      Collection
+      Coleção
       <Select value={value} onChange={(e) => onChange(e.target.value)} className="w-44">
-        {allowAll && <option value={ALL_SETS}>All collections</option>}
+        {allowAll && <option value={ALL_SETS}>Todas as coleções</option>}
         {sets.map((s) => (
           <option key={s} value={s}>
             {s}

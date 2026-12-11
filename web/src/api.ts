@@ -1,4 +1,5 @@
 import { ApiError, errorMessage, networkError, unreadableError } from "./errors";
+import { ligaLanguage, type PickedCard } from "./pickedCards";
 import { addWriteCode } from "./writeCode";
 
 export interface Deal {
@@ -543,14 +544,26 @@ function dealCardKey(deal: Deal): { set: string; number: string } | null {
   return { set, number };
 }
 
-export function dealSelection(
-  deal: Deal,
-): { set: string; number: string; name: string; priceBRL: number } | null {
+// dealKey identifica a linha da oferta: a mesma página da TCGplayer pode servir a mais de
+// um anúncio do Brasil, e cada anúncio aparece uma vez só.
+export function dealKey(deal: Deal): string {
+  return [deal.source, deal.buyUrl, deal.number, deal.tcgUrl].join("|");
+}
+
+export function dealSelection(deal: Deal): PickedCard | null {
   const key = dealCardKey(deal);
   if (!key) {
     return null;
   }
-  return { set: key.set, number: key.number, name: deal.name, priceBRL: deal.lowBRL };
+  return {
+    set: key.set,
+    number: key.number,
+    name: deal.name,
+    priceBRL: deal.lowBRL,
+    game: currentGame,
+    // A MyP Cards não diz o idioma do anúncio.
+    lang: deal.source.startsWith("liga") ? ligaLanguage(currentGame) : undefined,
+  };
 }
 
 export function dealImageURL(deal: Deal): string | null {
@@ -573,7 +586,7 @@ export function dealImageURL(deal: Deal): string | null {
   return `${base}/card-image?${params.toString()}`;
 }
 
-export async function exportImage(cards: { set: string; number: string }[]): Promise<Blob> {
+export async function exportImage(cards: { game?: string; set: string; number: string }[]): Promise<Blob> {
   const res = await fetch(`${base}/export/image?${gp(new URLSearchParams()).toString()}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

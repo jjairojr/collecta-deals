@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -14,7 +14,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  authorizedEvent,
   listOrders,
   returnOrderStock,
   updateOrder,
@@ -23,13 +22,28 @@ import {
   type OrderStatus,
 } from "../api";
 import { isUnauthorized, reasonOf } from "../errors";
-import { cn } from "../lib/utils";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
-import { extraPayments, extraPaymentsOf, withSettled, type ExtraPayment } from "../extraPayment";
+import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
-import { isNewOrder } from "../orderAlerts";
+import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import { addressLabel, phoneLabel, recipientOf } from "../orderAddress";
-import { HalfwayError, halfway, leftBehind, riderLabel, ridersOf, togetherTitle } from "../orderShipping";
+import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
+import {
+  HalfwayError,
+  cleanTracking,
+  goesIn,
+  halfway,
+  leftBehind,
+  packingLabel,
+  riderLabel,
+  ridersOf,
+  ridersToMark,
+  togetherTitle,
+  trackingDoubt,
+  type TrackingDoubt,
+} from "../orderShipping";
+import { repeatLabel, repeatOf } from "../repeatPurchase";
+import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import { useOrderFollowUps } from "./ConversasPage";
@@ -139,48 +153,26 @@ function preorderDate(o: Order): string {
 
 const paymentLabels: Record<"pix" | "card", string> = { pix: "Pix", card: "Cartão" };
 
-export default function PedidosPage({ since, onChanged }: { since: number; onChanged: () => void }) {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loaded, setLoaded] = useState(false);
+export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
+  // A lista é a mesma do número do menu e se renova sozinha.
+  const { orders, loaded, failure, since, refresh, replace: replaceOrder, markSeen } = alerts;
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [unauthorized, setUnauthorized] = useState(false);
   const [showToken, setShowToken] = useState(false);
   const [picked, setPicked] = useState<Filter | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const unauthorized = isUnauthorized(failure);
+  const error =
+    failure === null || unauthorized ? null : failure instanceof Error ? failure.message : "falha ao carregar os pedidos";
 
   const load = useCallback(async () => {
     setRefreshing(true);
-    try {
-      setOrders(await listOrders());
-      setLoaded(true);
-      setError(null);
-      setUnauthorized(false);
-    } catch (err: unknown) {
-      if (isUnauthorized(err)) {
-        setUnauthorized(true);
-        setError(null);
-      } else {
-        setError(err instanceof Error ? err.message : "falha ao carregar os pedidos");
-      }
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
+    await refresh();
+    setRefreshing(false);
+  }, [refresh]);
 
   useEffect(() => {
     load();
-    window.addEventListener(authorizedEvent, load);
-    return () => window.removeEventListener(authorizedEvent, load);
   }, [load]);
-
-  const replace = useCallback(
-    (updated: Order) => {
-      setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
-      onChanged();
-    },
-    [onChanged],
-  );
 
   const counts = useMemo(() => {
     const byStatus: Record<OrderStatus, number> = {
@@ -208,7 +200,40 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
 
   const { followUps, followUpsError, reloadFollowUps } = useOrderFollowUps(counts.byStatus.paid > 0);
 
-  const visible = useMemo(() => orders.filter((o) => inFilter(o, filter)), [orders, filter]);
+  // O pedido aberto fica na tela mesmo quando outra pessoa muda o status dele.
+  const visible = useMemo(() => orders.filter((o) => inFilter(o, filter) || o.id === open), [orders, filter, open]);
+
+  const pick = (next: Filter) => {
+    setPicked(next);
+    setOpen((id) => (orders.some((o) => o.id === id && inFilter(o, next)) ? id : null));
+  };
+
+  // Com texto por salvar, o pedido que mudou de status continua aberto até alguém fechar.
+  const replace = (updated: Order, unsaved: boolean) => {
+    replaceOrder(updated);
+    if (!unsaved && !inFilter(updated, filter)) {
+      setOpen((id) => (id === updated.id ? null : id));
+    }
+  };
+
+  // Só conta como visto o que apareceu: com outro filtro, ou com a aba escondida, o
+  // pedido novo não está na frente de ninguém.
+  const showsPaid = loaded && (filter === "paid" || filter === "all");
+  useEffect(() => {
+    if (!showsPaid) {
+      return;
+    }
+    const seen = () => {
+      if (document.visibilityState === "visible") {
+        markSeen();
+      }
+    };
+    seen();
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [showsPaid, markSeen]);
+
+  const openRow = useRef<HTMLTableRowElement>(null);
 
   const mispaid = useMemo(() => mispaidOrders(orders), [orders]);
   const extra = useMemo(() => extraPayments(orders), [orders]);
@@ -235,7 +260,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
           value={filter}
           onChange={(v) => {
             if (isFilter(v)) {
-              setPicked(v);
+              pick(v);
             }
           }}
           options={FILTER_ORDER.map((f) => ({
@@ -291,14 +316,14 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
       {tokenCard}
 
       {counts.byStatus.oversold > 0 && filter !== "problems" && (
-        <NoStockAlert count={counts.byStatus.oversold} action="Ver quais são" onOpen={() => setPicked("problems")} />
+        <NoStockAlert count={counts.byStatus.oversold} action="Ver quais são" onOpen={() => pick("problems")} />
       )}
 
       {mispaid.length > 0 && (
         <MispaidAlert
           orders={mispaid}
           action="Ver quais são"
-          onOpen={filter === "problems" ? undefined : () => setPicked("problems")}
+          onOpen={filter === "problems" ? undefined : () => pick("problems")}
         />
       )}
 
@@ -306,7 +331,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
         <ExtraPaymentAlert
           payments={extra}
           action="Ver quais são"
-          onOpen={filter === "problems" ? undefined : () => setPicked("problems")}
+          onOpen={filter === "problems" ? undefined : () => pick("problems")}
         />
       )}
 
@@ -327,7 +352,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
       ) : visible.length === 0 ? (
         <EmptyState hint="troque o filtro">Nenhum pedido em “{filterLabels[filter]}”.</EmptyState>
       ) : (
-        <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel">
+        <KeepInPlace anchor={openRow} openID={open} orders={orders}>
           <Table className="min-w-[900px]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -345,6 +370,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
               {visible.map((o) => (
                 <OrderRow
                   key={o.id}
+                  rowRef={open === o.id ? openRow : undefined}
                   order={o}
                   orders={orders}
                   fresh={isNewOrder(o, since)}
@@ -352,27 +378,56 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
                   open={open === o.id}
                   onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
                   onChanged={replace}
-                  onUnauthorized={() => setUnauthorized(true)}
+                  onUnauthorized={refresh}
                 />
               ))}
             </TableBody>
           </Table>
-        </div>
+        </KeepInPlace>
       )}
     </div>
   );
 }
 
-interface RidersQuestion {
-  sent: OrderPatch;
-  status: "shipped" | "delivered";
-  riders: Order[];
+interface KeepInPlaceProps {
+  anchor: RefObject<HTMLElement | null>;
+  openID: string | null;
+  orders: Order[];
+  children: ReactNode;
 }
+
+// KeepInPlace segura o pedido aberto na mesma altura da tela quando uma linha nova entra
+// acima dele. O Safari não faz isso sozinho; nos outros, overflow-anchor evita contar duas vezes.
+class KeepInPlace extends Component<KeepInPlaceProps> {
+  getSnapshotBeforeUpdate(): number | null {
+    return this.props.anchor.current?.getBoundingClientRect().top ?? null;
+  }
+
+  componentDidUpdate(prev: KeepInPlaceProps, _: unknown, before: number | null) {
+    const now = this.props.anchor.current?.getBoundingClientRect().top;
+    if (before !== null && now !== undefined && prev.orders !== this.props.orders && prev.openID === this.props.openID) {
+      window.scrollBy({ top: now - before, behavior: "instant" });
+    }
+  }
+
+  render() {
+    return (
+      <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel [overflow-anchor:none]">
+        {this.props.children}
+      </div>
+    );
+  }
+}
+
+type Question =
+  | { about: "tracking"; sent: OrderPatch; doubt: TrackingDoubt }
+  | { about: "riders"; sent: OrderPatch; status: "shipped" | "delivered"; riders: Order[] };
 
 // Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
 const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
 
 function OrderRow({
+  rowRef,
   order,
   orders,
   fresh,
@@ -382,20 +437,19 @@ function OrderRow({
   onChanged,
   onUnauthorized,
 }: {
+  rowRef?: RefObject<HTMLTableRowElement | null>;
   order: Order;
   orders: Order[];
   fresh: boolean;
   followUp?: string;
   open: boolean;
   onToggle: () => void;
-  onChanged: (o: Order) => void;
+  onChanged: (o: Order, unsaved: boolean) => void;
   onUnauthorized: () => void;
 }) {
-  // null: nada digitado, o campo mostra o que está gravado. Gravar um não mexe no outro.
-  const [typedTracking, setTracking] = useState<string | null>(null);
-  const [typedNotes, setNotes] = useState<string | null>(null);
-  const tracking = typedTracking ?? order.trackingCode ?? "";
-  const notes = typedNotes ?? order.notes ?? "";
+  const [draft, setDraft] = useState(emptyDraft);
+  const tracking = shown(draft, order, "trackingCode");
+  const notes = shown(draft, order, "notes");
   const { busy, failed, write } = useWrite();
   const [halted, setHalted] = useState<string | null>(null);
   const { copied, refused, copy } = useCopy();
@@ -410,13 +464,9 @@ function OrderRow({
     write(async () => {
       setHalted(null);
       try {
-        onChanged(await call());
-        if (sent.trackingCode !== undefined) {
-          setTracking(null);
-        }
-        if (sent.notes !== undefined) {
-          setNotes(null);
-        }
+        const updated = await call();
+        onChanged(updated, hasUnsaved(afterWrite(draft, sent), updated));
+        setDraft((d) => afterWrite(d, sent));
       } catch (err: unknown) {
         if (isUnauthorized(err)) {
           onUnauthorized();
@@ -432,22 +482,39 @@ function OrderRow({
 
   const riders = ridersOf(order, orders);
   const stranded = leftBehind(order, orders);
-  const [question, setQuestion] = useState<RidersQuestion | null>(null);
+  const box = goesIn(order, orders);
+  const repeat = repeatOf(order, orders);
+  const [question, setQuestion] = useState<Question | null>(null);
   const dropQuestion = useCallback(() => setQuestion(null), []);
+  const trackingField = useRef<HTMLInputElement>(null);
+  const backToTracking = useCallback(() => {
+    setQuestion(null);
+    trackingField.current?.focus();
+  }, []);
+
+  // Grava depois de perguntar o que precisa: primeiro o rastreio, depois quem vai junto.
+  const ask = (sent: OrderPatch) => {
+    const doubt = trackingDoubt(order, sent, orders);
+    if (doubt) {
+      setQuestion({ about: "tracking", sent, doubt });
+    } else {
+      askRiders(sent);
+    }
+  };
 
   // Relê os pedidos antes de perguntar: o Pix de quem vai junto pode ter caído agora. Se
   // a leitura falhar, vale o que está na tela.
   const askRiders = async (sent: OrderPatch) => {
     setQuestion(null);
     const { status } = sent;
-    if ((status === "shipped" || status === "delivered") && !shipped) {
+    if (status === "shipped" || status === "delivered") {
       let ready: Order[] = [];
       await write(async () => {
         const now = await listOrders().catch(() => orders);
-        ready = ridersOf(order, now).filter((o) => o.status === "paid");
+        ready = ridersToMark(order, status, now);
       });
       if (ready.length > 0) {
-        setQuestion({ sent, status, riders: ready });
+        setQuestion({ about: "riders", sent, status, riders: ready });
         return;
       }
     }
@@ -456,7 +523,7 @@ function OrderRow({
 
   // Quem vai junto é gravado antes: se algum falhar, este pedido ainda está na tela para
   // dizer qual foi, e tentar de novo só repete o que faltou.
-  const patchTogether = ({ sent, status, riders: together }: RidersQuestion) =>
+  const patchTogether = (sent: OrderPatch, status: "shipped" | "delivered", together: Order[]) =>
     run(async () => {
       const left = [...together, order];
       const done: number[] = [];
@@ -467,7 +534,7 @@ function OrderRow({
           if (next.id === order.id) {
             return updated;
           }
-          onChanged(updated);
+          onChanged(updated, false);
         } catch (err: unknown) {
           if (isUnauthorized(err)) {
             throw err;
@@ -502,8 +569,8 @@ function OrderRow({
     ) {
       return;
     }
-    const code = tracking.trim();
-    askRiders(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
+    const code = cleanTracking(tracking);
+    ask(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
   };
 
   const targets = manualTargets[order.status];
@@ -516,39 +583,45 @@ function OrderRow({
   const canReturnStock = (order.status === "cancelled" || order.status === "refunded") && holdsStock(order);
   const whatsapp = `https://wa.me/55${order.buyer.phone}`;
   const preorder = preorderDate(order);
-  const boxNotes = (riders.length > 0 || stranded) && (
-    <>
-      {riders.map((r) => (
-        <div
-          key={r.id}
-          className={cn(
-            "mt-1 text-[11px] font-semibold leading-tight sm:whitespace-nowrap",
-            r.status === "pending" ? "text-slate-400" : "text-amber-300",
-          )}
-        >
-          Vai junto: {riderLabel(r)}
-        </div>
-      ))}
-      {stranded && (
-        <div className="mt-1 text-[11px] font-semibold leading-tight text-rose-300 sm:whitespace-nowrap">{stranded}</div>
-      )}
-    </>
-  );
   const mispaid = mispaidOf(order);
   const extra = extraPaymentsOf(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
 
+  // Grava só o "resolvido", por cima da nota que já estava salva.
+  const settle = (paymentID: number) =>
+    run(async () => {
+      const saved = order.notes ?? "";
+      const updated = await updateOrder(order.id, { notes: withSettled(saved, paymentID) });
+      setDraft((d) => ({ ...d, notes: settledDraft(d.notes, saved, paymentID) }));
+      return updated;
+    });
+  const rowNotes = (repeat || riders.length > 0 || box || stranded) && (
+    <>
+      {repeat && <BoxNote className="text-amber-300">{repeatLabel(repeat)}</BoxNote>}
+      {riders.map((r) => (
+        <BoxNote key={r.id} className={r.status === "pending" ? "text-slate-400" : "text-amber-300"}>
+          Vai junto: {riderLabel(r)}
+        </BoxNote>
+      ))}
+      {box && <BoxNote className="text-amber-300">{box}</BoxNote>}
+      {stranded && <BoxNote className="text-rose-300">{stranded}</BoxNote>}
+    </>
+  );
+
   return (
     <>
-      <TableRow className={cn("cursor-pointer", boxNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
+      <TableRow ref={rowRef} className={cn("cursor-pointer", rowNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
         <TableCell className="whitespace-nowrap font-semibold tabular-nums text-slate-100">
-          #{order.number}
-          {fresh && (
-            <Badge variant="rose" className="ml-2">
-              Novo
-            </Badge>
-          )}
+          {/* A coluna guarda o lugar do selo: pedido novo não empurra as outras. */}
+          <div className="sm:min-w-[88px]">
+            #{order.number}
+            {fresh && (
+              <Badge variant="rose" className="mt-1 flex w-fit sm:ml-2 sm:mt-0 sm:inline-flex">
+                Novo
+              </Badge>
+            )}
+          </div>
         </TableCell>
         <TableCell className="whitespace-nowrap tabular-nums text-slate-400">
           {fullStamp(order.createdAt)}
@@ -582,7 +655,7 @@ function OrderRow({
             </div>
           ))}
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
-          {boxNotes && <div className="hidden sm:block">{boxNotes}</div>}
+          {rowNotes && <div className="hidden sm:block">{rowNotes}</div>}
         </TableCell>
         <TableCell className="text-right font-semibold tabular-nums text-slate-200">
           {brl2(order.totals.totalBRL)}
@@ -599,16 +672,26 @@ function OrderRow({
           )}
         </TableCell>
       </TableRow>
-      {boxNotes && (
+      {rowNotes && (
         <TableRow className="cursor-pointer sm:hidden" onClick={onToggle}>
           <TableCell colSpan={8} className="pb-3 pt-0">
-            <div className="-mt-1 max-w-[calc(100vw-81px)]">{boxNotes}</div>
+            <div className="-mt-1 max-w-[calc(100vw-81px)]">{rowNotes}</div>
           </TableCell>
         </TableRow>
       )}
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
+            {repeat && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                  PHONE_WIDTH,
+                )}
+              >
+                {repeatLabel(repeat)}. Confirme antes de enviar.
+              </div>
+            )}
             {stranded && (
               <div
                 className={cn(
@@ -617,6 +700,16 @@ function OrderRow({
                 )}
               >
                 {stranded}
+              </div>
+            )}
+            {box && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                  PHONE_WIDTH,
+                )}
+              >
+                {box}
               </div>
             )}
             {riders.map((r) => (
@@ -643,18 +736,27 @@ function OrderRow({
             ))}
             <div className="grid gap-4 lg:grid-cols-3">
               <section className="space-y-2 lg:col-span-2">
-                <SectionTitle>Itens</SectionTitle>
+                <SectionTitle>Itens · {packingLabel(order)}</SectionTitle>
                 <div className="sticker sticker-sm overflow-x-auto rounded-[10px] bg-panel">
                   <table className="w-full text-sm">
                     <tbody>
                       {order.lines.map((l) => (
                         <tr key={l.sku} className="border-b-2 border-outline/15 last:border-0">
-                          <td className="w-32 px-3 py-3">
+                          <td className="w-16 px-3 py-1">
                             <LineArt src={l.imageURL} alt={l.name} onOpen={() => setViewing(l.imageURL ?? null)} />
                           </td>
-                          <td className="px-3 py-2 tabular-nums text-slate-400">{l.qty}×</td>
+                          <td
+                            className={cn(
+                              "w-12 px-3 py-2 tabular-nums",
+                              l.qty > 1 ? "text-base font-bold text-slate-100" : "text-slate-400",
+                            )}
+                          >
+                            {l.qty}×
+                          </td>
                           <td className="px-3 py-2">
-                            <div className="font-display text-base font-bold text-slate-100">{l.name}</div>
+                            <div className="max-w-[190px] font-display text-base font-bold text-slate-100 sm:max-w-none">
+                              {l.name}
+                            </div>
                             {l.meta && <div className="text-xs text-slate-500">{l.meta}</div>}
                             {l.shipsFrom && (
                               <div className="text-xs font-bold text-amber-300">
@@ -773,8 +875,9 @@ function OrderRow({
             <div className="mt-4 flex flex-wrap items-end gap-2 border-t-2 border-outline/20 pt-4">
               <Field label="Rastreio">
                 <Input
+                  ref={trackingField}
                   value={tracking}
-                  onChange={(e) => setTracking(e.target.value)}
+                  onChange={(e) => setDraft({ ...draft, trackingCode: e.target.value })}
                   placeholder="AA123456789BR"
                   className="w-48 font-mono"
                   disabled={busy || !(canShip || shipped)}
@@ -785,7 +888,7 @@ function OrderRow({
                 size="sm"
                 disabled={busy || !(canShip || shipped)}
                 onClick={() =>
-                  askRiders(shipped ? { trackingCode: tracking.trim() } : { status: "shipped", trackingCode: tracking.trim() })
+                  ask(shipped ? { trackingCode: cleanTracking(tracking) } : { status: "shipped", trackingCode: cleanTracking(tracking) })
                 }
               >
                 <Truck className="h-4 w-4" /> {shipped ? "Atualizar rastreio" : "Marcar enviado"}
@@ -819,10 +922,10 @@ function OrderRow({
               <Field label="Notas">
                 <textarea
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
                   rows={1}
                   disabled={busy}
-                  className="flex min-h-9 w-72 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex min-h-9 w-72 rounded-[8px] sm:w-64 border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </Field>
               <Button
@@ -872,9 +975,23 @@ function OrderRow({
                 {halted}
               </div>
             )}
-            {question && (
+            {question?.about === "tracking" && (
               <ConfirmDialog
-                title={togetherTitle(question.riders.map((r) => r.number))}
+                title={question.doubt.title}
+                confirm={question.doubt.confirm}
+                cancel={question.doubt.fix ? "Corrigir" : "Cancelar"}
+                stayFirst={question.doubt.fix}
+                onCancel={backToTracking}
+                onConfirm={() => askRiders(question.sent)}
+              >
+                {question.doubt.reasons.map((reason) => (
+                  <p key={reason}>{reason}</p>
+                ))}
+              </ConfirmDialog>
+            )}
+            {question?.about === "riders" && (
+              <ConfirmDialog
+                title={togetherTitle(question.riders.map((r) => r.number), shipped)}
                 confirm={question.riders.length === 1 ? "Marcar os dois" : `Marcar os ${question.riders.length + 1}`}
                 other={{
                   label: `Só o #${order.number}`,
@@ -886,7 +1003,7 @@ function OrderRow({
                 onCancel={dropQuestion}
                 onConfirm={() => {
                   setQuestion(null);
-                  patchTogether(question);
+                  patchTogether(question.sent, question.status, question.riders);
                 }}
               >
                 {question.riders.map((r) => (
@@ -904,7 +1021,7 @@ function OrderRow({
                 onCancel={keepAlert}
                 onConfirm={() => {
                   setSettling(null);
-                  patch({ notes: withSettled(notes, settling.paymentID) });
+                  settle(settling.paymentID);
                 }}
               >
                 <p>O aviso sai e fica escrito nas notas do pedido. Isto não devolve dinheiro nem muda o pedido.</p>
@@ -918,16 +1035,22 @@ function OrderRow({
   );
 }
 
+// BoxNote é o aviso de envio em conjunto na linha do pedido. Quebra a linha quando falta
+// espaço, para a tabela não passar da largura da tela.
+function BoxNote({ className, children }: { className: string; children: ReactNode }) {
+  return <div className={cn("mt-1 text-[11px] font-semibold leading-tight", className)}>{children}</div>;
+}
+
 function LineArt({ src, alt, onOpen }: { src?: string; alt: string; onOpen: () => void }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
     return (
       <div
-        className="relative flex h-40 w-28 flex-col items-center justify-center overflow-hidden rounded-[8px] border-2 border-outline/40 bg-panel"
+        className="relative flex h-14 w-10 flex-col items-center justify-center overflow-hidden rounded-[8px] border-2 border-outline/40 bg-panel"
         aria-hidden
       >
         <div className="art-stripes-45 pointer-events-none absolute inset-0 opacity-70" />
-        <ImageOff className="relative h-8 w-8 text-brand-label/60" />
+        <ImageOff className="relative h-5 w-5 text-brand-label/60" />
       </div>
     );
   }
@@ -944,11 +1067,11 @@ function LineArt({ src, alt, onOpen }: { src?: string; alt: string; onOpen: () =
       <img
         src={src}
         alt={alt}
-        width={112}
-        height={160}
+        width={40}
+        height={56}
         loading="lazy"
         onError={() => setFailed(true)}
-        className="h-40 w-28 object-cover"
+        className="h-14 w-10 object-cover"
       />
     </button>
   );

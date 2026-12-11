@@ -310,9 +310,15 @@ func (s *Server) ledgerForGame(game string) *trades.Store {
 	return nil
 }
 
+// lineMeta describes the product to the customer. Only a card has a number of its own:
+// in sealed products and accessories that field holds an internal Liga code.
 func lineMeta(t trades.Trade) string {
+	number := t.Number
+	if t.Kind != "" && t.Kind != trades.KindSingle {
+		number = ""
+	}
 	parts := make([]string, 0, 4)
-	for _, p := range []string{t.Set, t.Number, t.Variant, t.Condition} {
+	for _, p := range []string{t.Set, number, t.Variant, t.Condition} {
 		if p != "" && p != "SEALED" && p != "ACESSORIO" {
 			parts = append(parts, p)
 		}
@@ -447,8 +453,10 @@ func freeService(services []shipping.Service, pixItems float64) int {
 	return cheapest
 }
 
-func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) ([]shipping.Service, error) {
-	services := make([]shipping.Service, 0, 5)
+// quoteShipping sempre devolve retirada e juntar. carriersFailed diz que a transportadora
+// não respondeu: sem ele, a falta de entrega pareceria culpa do CEP.
+func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) (services []shipping.Service, carriersFailed bool) {
+	services = make([]shipping.Service, 0, 5)
 	if cep != "" && s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
 		items := make([]shipping.Item, 0, len(lines))
 		for _, l := range lines {
@@ -457,12 +465,21 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(items))
 		if err != nil {
 			s.logCheckout("frete %s: %v", cep, err)
+			carriersFailed = !errors.Is(err, shipping.ErrCEP)
 		}
 		services = append(services, quoted...)
 		applyFreeShipping(services, s.Checkout.FreeShippingMin, pixItems)
 	}
-	services = append(services, shipping.Pickup(), shipping.Join())
-	return services, nil
+	return append(services, shipping.Pickup(), shipping.Join()), carriersFailed
+}
+
+// withServices põe os fretes na resposta; carriersFailed só entra quando é verdade.
+func withServices(body map[string]any, services []shipping.Service, carriersFailed bool) map[string]any {
+	body["services"] = services
+	if carriersFailed {
+		body["carriersFailed"] = true
+	}
+	return body
 }
 
 func (s *Server) joinableOrder(number int, buyer orders.Buyer) (orders.Order, bool) {
@@ -556,12 +573,8 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": res.shortages})
 		return
 	}
-	services, err := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
-		return
-	}
-	writeJSON(w, map[string]any{"services": services})
+	services, carriersFailed := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
+	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
 }
 
 func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
@@ -651,11 +664,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": preview.shortages})
 		return
 	}
-	services, err := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
-		return
-	}
+	services, carriersFailed := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
 	var chosen *shipping.Service
 	for i := range services {
 		if services[i].ID == in.Shipping.ServiceID {
@@ -664,7 +673,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if chosen == nil || math.Abs(chosen.PriceBRL-in.Shipping.PriceBRL) > 0.5 {
-		writeError(w, http.StatusConflict, map[string]any{"error": "shipping_changed", "services": services})
+		writeError(w, http.StatusConflict, withServices(map[string]any{"error": "shipping_changed"}, services, carriersFailed))
 		return
 	}
 	ship := orders.Shipping{
@@ -1076,7 +1085,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 	for _, l := range o.Lines {
 		out.Lines = append(out.Lines, publicLine{
 			Name:      l.Name,
-			Meta:      l.Meta,
+			Meta:      publicMeta(l),
 			Kind:      l.Kind,
 			Qty:       l.Qty,
 			UnitBRL:   l.UnitBRL,
@@ -1088,6 +1097,17 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 		out.InitPoint = o.MP.InitPoint
 	}
 	return out
+}
+
+var internalCode = regexp.MustCompile(`^\d{5,}$`)
+
+// publicMeta drops the internal code that an old order may have saved as the description
+// of a sealed product or accessory. Short digits stay: there is a set named 151.
+func publicMeta(l orders.Line) string {
+	if l.Kind != "" && l.Kind != trades.KindSingle && internalCode.MatchString(l.Meta) {
+		return ""
+	}
+	return l.Meta
 }
 
 func withPhotoBase(o publicOrder, base string) publicOrder {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -42,6 +43,12 @@ const PACServiceID = 1
 // (PAC_MAX_ITEMS_BRL in storefront/lib/free-shipping.ts).
 const FreeMaxItemsBRL = 4400
 
+// ErrCEP é a transportadora dizendo que o CEP de destino não existe: ela respondeu,
+// então não é falha dela.
+var ErrCEP = errors.New("cep recusado pela transportadora")
+
+// Quoter devolve lista vazia, sem erro, quando a transportadora respondeu e não entrega
+// no CEP. Erro, menos ErrCEP, é não ter tido resposta que sirva.
 type Quoter interface {
 	Quote(ctx context.Context, fromCEP, toCEP string, products []Product) ([]Service, error)
 }
@@ -137,6 +144,9 @@ func (m *MelhorEnvio) Quote(ctx context.Context, fromCEP, toCEP string, products
 	if err != nil {
 		return nil, err
 	}
+	if resp.StatusCode == http.StatusUnprocessableEntity && refusesCEP(raw) {
+		return nil, ErrCEP
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("melhor envio: HTTP %d: %s", resp.StatusCode, truncate(raw, 300))
 	}
@@ -145,6 +155,18 @@ func (m *MelhorEnvio) Quote(ctx context.Context, fromCEP, toCEP string, products
 		return nil, fmt.Errorf("melhor envio: %w: %s", err, truncate(raw, 300))
 	}
 	return parseServices(rows), nil
+}
+
+// refusesCEP diz se a validação da transportadora reclamou do CEP de destino.
+func refusesCEP(raw []byte) bool {
+	var body struct {
+		Errors map[string]json.RawMessage `json:"errors"`
+	}
+	if json.Unmarshal(raw, &body) != nil {
+		return false
+	}
+	_, ok := body.Errors["to.postal_code"]
+	return ok
 }
 
 func parseServices(rows []calculateResponse) []Service {

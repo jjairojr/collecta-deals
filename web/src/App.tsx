@@ -336,7 +336,7 @@ export default function App() {
                   </div>
                 ) : activeView === "pedidos" ? (
                   <div className="mt-6">
-                    <PedidosPage since={orderAlerts.since} onChanged={orderAlerts.refresh} />
+                    <PedidosPage alerts={orderAlerts} />
                   </div>
                 ) : activeView === "conversas" ? (
                   <div className="mt-6">
@@ -407,8 +407,8 @@ export default function App() {
             <Footer game={game} hasDeals={dealsEnabled} />
           </div>
         </SidebarInset>
+        <SelectionTray />
       </SidebarProvider>
-      <SelectionTray />
       {leaving && (
         <ConfirmDialog
           title={unsavedLabel(leaving.changes)}
@@ -553,7 +553,7 @@ function Footer({ game, hasDeals }: { game: string; hasDeals: boolean }) {
       ) : (
         <>
           Dados do mercado brasileiro via {liga}. Os preços são o piso atual por loja; preços e quantidades são
-          decodificados a cada snapshot. As vendas são inferidas pela queda de estoque de um dia para o outro. Sem
+          decodificados a cada leitura. As vendas são inferidas pela queda de estoque de um dia para o outro. Sem
           vínculo com a {liga}.
         </>
       )}
