@@ -23,6 +23,7 @@ import { Badge } from "./ui/badge";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { FilterPriceInput, moneyRow } from "./ui/money-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
@@ -227,23 +228,28 @@ function NumberField({
   label: string;
   value: number;
   step: number;
-  prefix?: string;
+  // Com prefixo o campo é dinheiro; sem, é contagem.
+  prefix?: "R$" | "US$";
   onChange: (v: number) => void;
 }) {
   return (
     <FilterField label={label}>
       <div className="relative">
-        {prefix && (
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">{prefix}</span>
+        {prefix ? (
+          <>
+            <span className="pointer-events-none absolute left-3 top-[18px] -translate-y-1/2 text-xs text-slate-500">{prefix}</span>
+            <FilterPriceInput value={value} onChange={onChange} unit={prefix} className="w-28 pl-10" />
+          </>
+        ) : (
+          <Input
+            type="number"
+            value={value}
+            min={0}
+            step={step}
+            onChange={(e) => onChange(Math.max(0, Number(e.target.value)))}
+            className="w-28"
+          />
         )}
-        <Input
-          type="number"
-          value={value}
-          min={0}
-          step={step}
-          onChange={(e) => onChange(Math.max(0, Number(e.target.value)))}
-          className={`w-28 ${prefix ? "pl-10" : ""}`}
-        />
       </div>
     </FilterField>
   );
@@ -287,7 +293,7 @@ function LimitField({ limit, onChange }: { limit: number; onChange: (limit: numb
 
 function Filters({ filters, onChange }: { filters: ImportFilters; onChange: (f: ImportFilters) => void }) {
   return (
-    <Card className="flex flex-wrap items-end gap-5 p-4">
+    <Card className={`flex flex-wrap gap-5 p-4 ${moneyRow}`}>
       <GamesField games={filters.games} onChange={(games) => onChange({ ...filters, games })} />
       <NumberField label="Min lojas EN" value={filters.minSellers} step={1} onChange={(v) => onChange({ ...filters, minSellers: v })} />
       <NumberField label="Min custo" value={filters.minUSD} step={1} prefix="US$" onChange={(v) => onChange({ ...filters, minUSD: v })} />
@@ -313,7 +319,7 @@ function Filters({ filters, onChange }: { filters: ImportFilters; onChange: (f: 
 
 function ExportFiltersCard({ filters, onChange }: { filters: ExportFilters; onChange: (f: ExportFilters) => void }) {
   return (
-    <Card className="flex flex-wrap items-end gap-5 p-4">
+    <Card className={`flex flex-wrap gap-5 p-4 ${moneyRow}`}>
       <GamesField games={filters.games} onChange={(games) => onChange({ ...filters, games })} />
       <NumberField label="Min lojas BR" value={filters.minSellers} step={1} onChange={(v) => onChange({ ...filters, minSellers: v })} />
       <NumberField label="Min anúncios US" value={filters.minUSListings} step={1} onChange={(v) => onChange({ ...filters, minUSListings: v })} />
