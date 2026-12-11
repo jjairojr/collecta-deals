@@ -23,7 +23,7 @@ export const SEALED_LANGUAGES: FaqItem = {
 
 export const SEALED_SHIPPING: FaqItem = {
   q: "Como é o envio dos selados?",
-  a: `Embalagem reforçada e envio pelos Correios para todo o Brasil com código de rastreio. Em Goiânia você retira na loja física sem pagar frete.`,
+  a: `Embalagem reforçada e envio para todo o Brasil com código de rastreio. Em Goiânia você retira na loja física sem pagar frete.`,
 };
 
 export const SEALED_PAYMENT: FaqItem = {

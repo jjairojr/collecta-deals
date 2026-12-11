@@ -311,9 +311,15 @@ func (s *Server) ledgerForGame(game string) *trades.Store {
 	return nil
 }
 
+// lineMeta describes the product to the customer. Only a card has a number of its own:
+// in sealed products and accessories that field holds an internal Liga code.
 func lineMeta(t trades.Trade) string {
+	number := t.Number
+	if t.Kind != "" && t.Kind != trades.KindSingle {
+		number = ""
+	}
 	parts := make([]string, 0, 4)
-	for _, p := range []string{t.Set, t.Number, t.Variant, t.Condition} {
+	for _, p := range []string{t.Set, number, t.Variant, t.Condition} {
 		if p != "" && p != "SEALED" && p != "ACESSORIO" {
 			parts = append(parts, p)
 		}
@@ -448,8 +454,10 @@ func freeService(services []shipping.Service, pixItems float64) int {
 	return cheapest
 }
 
-func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) ([]shipping.Service, error) {
-	services := make([]shipping.Service, 0, 5)
+// quoteShipping sempre devolve retirada e juntar. carriersFailed diz que a transportadora
+// não respondeu: sem ele, a falta de entrega pareceria culpa do CEP.
+func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) (services []shipping.Service, carriersFailed bool) {
+	services = make([]shipping.Service, 0, 5)
 	if cep != "" && s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
 		items := make([]shipping.Item, 0, len(lines))
 		for _, l := range lines {
@@ -458,12 +466,21 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(items))
 		if err != nil {
 			s.logCheckout("frete %s: %v", cep, err)
+			carriersFailed = !errors.Is(err, shipping.ErrCEP)
 		}
 		services = append(services, quoted...)
 		applyFreeShipping(services, s.Checkout.FreeShippingMin, pixItems)
 	}
-	services = append(services, shipping.Pickup(), shipping.Join())
-	return services, nil
+	return append(services, shipping.Pickup(), shipping.Join()), carriersFailed
+}
+
+// withServices põe os fretes na resposta; carriersFailed só entra quando é verdade.
+func withServices(body map[string]any, services []shipping.Service, carriersFailed bool) map[string]any {
+	body["services"] = services
+	if carriersFailed {
+		body["carriersFailed"] = true
+	}
+	return body
 }
 
 func (s *Server) joinableOrder(number int, buyer orders.Buyer) (orders.Order, bool) {
@@ -557,12 +574,8 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": res.shortages})
 		return
 	}
-	services, err := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
-		return
-	}
-	writeJSON(w, map[string]any{"services": services})
+	services, carriersFailed := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
+	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
 }
 
 func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
@@ -652,11 +665,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": preview.shortages})
 		return
 	}
-	services, err := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
-		return
-	}
+	services, carriersFailed := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
 	var chosen *shipping.Service
 	for i := range services {
 		if services[i].ID == in.Shipping.ServiceID {
@@ -665,7 +674,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if chosen == nil || math.Abs(chosen.PriceBRL-in.Shipping.PriceBRL) > 0.5 {
-		writeError(w, http.StatusConflict, map[string]any{"error": "shipping_changed", "services": services})
+		writeError(w, http.StatusConflict, withServices(map[string]any{"error": "shipping_changed"}, services, carriersFailed))
 		return
 	}
 	ship := orders.Shipping{
@@ -1037,8 +1046,13 @@ type publicOrder struct {
 	Coupons      []publicCoupon  `json:"coupons,omitempty"`
 	TrackingCode string          `json:"trackingCode,omitempty"`
 	InitPoint    string          `json:"initPoint,omitempty"`
-	ExpiresAt    time.Time       `json:"expiresAt"`
-	FirstName    string          `json:"firstName"`
+	// CardOpen: um envio do cartão ainda pode cobrar. A página não oferece pagar nem
+	// refazer o pedido.
+	CardOpen bool `json:"cardOpen"`
+	// CardReview: o Mercado Pago respondeu que está analisando esse envio.
+	CardReview bool      `json:"cardReview,omitempty"`
+	ExpiresAt  time.Time `json:"expiresAt"`
+	FirstName  string    `json:"firstName"`
 	// RecipientFirstName é o primeiro nome de quem recebe, quando é outra pessoa.
 	// Só o primeiro, como o de quem comprou: a página abre só com o link.
 	RecipientFirstName string    `json:"recipientFirstName,omitempty"`
@@ -1058,12 +1072,14 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 		Lines:        make([]publicLine, 0, len(o.Lines)),
 		Totals:       o.Totals,
 		Shipping:     o.Shipping,
+		CardOpen:     o.MP.SiteCardOpen != nil && unpaid(status),
 		TrackingCode: o.TrackingCode,
 		ExpiresAt:    o.ExpiresAt,
 		CreatedAt:    o.CreatedAt,
 
 		PaymentMethod: o.PaymentMethod,
 	}
+	out.CardReview = out.CardOpen && o.MP.Status == "in_process"
 	if parts := strings.Fields(o.Buyer.Name); len(parts) > 0 {
 		out.FirstName = parts[0]
 	}
@@ -1079,7 +1095,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 	for _, l := range o.Lines {
 		out.Lines = append(out.Lines, publicLine{
 			Name:      l.Name,
-			Meta:      l.Meta,
+			Meta:      publicMeta(l),
 			Kind:      l.Kind,
 			Qty:       l.Qty,
 			UnitBRL:   l.UnitBRL,
@@ -1091,6 +1107,17 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 		out.InitPoint = o.MP.InitPoint
 	}
 	return out
+}
+
+var internalCode = regexp.MustCompile(`^\d{5,}$`)
+
+// publicMeta drops the internal code that an old order may have saved as the description
+// of a sealed product or accessory. Short digits stay: there is a set named 151.
+func publicMeta(l orders.Line) string {
+	if l.Kind != "" && l.Kind != trades.KindSingle && internalCode.MatchString(l.Meta) {
+		return ""
+	}
+	return l.Meta
 }
 
 func withPhotoBase(o publicOrder, base string) publicOrder {
@@ -1208,6 +1235,9 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			PaymentID: pay.ID, Status: pay.Status, StatusDetail: pay.StatusDetail, Method: pay.Method, Type: pay.Type,
 			Installments: pay.Installments, AmountBRL: pay.AmountBRL, OrderStatus: status, CreatedAt: pay.CreatedAt,
 		}, now)
+		if refusedPayment(pay.Status) && fromSend(pay, o.MP.SiteCardOpen) {
+			o.MP.SiteCardOpen = nil
+		}
 		switch status {
 		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
 			if pay.ID != o.MP.PaymentID && pay.Status == "approved" {
@@ -1231,6 +1261,11 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			if pay.Status != "approved" {
 				return nil
 			}
+		}
+		// Recusa de outro pagamento (envio anterior, aviso repetido, página do Mercado Pago)
+		// não solta a reserva enquanto o envio do site em aberto ainda pode cobrar.
+		if refusedPayment(pay.Status) && notTheOpenSend(pay, o.MP.SiteCardOpen) {
+			return nil
 		}
 		o.MP.PaymentID = pay.ID
 		o.MP.Status = pay.Status
@@ -1264,7 +1299,7 @@ func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time)
 		o.Notes = appendNote(o.Notes, fmt.Sprintf("valor pago %.2f difere do total %.2f", pay.AmountBRL, o.Totals.TotalBRL))
 		return nil
 	}
-	plan, short, err := s.planStock(*o)
+	plan, _, short, err := s.planStock(*o)
 	if err != nil {
 		return err
 	}
@@ -1285,36 +1320,6 @@ func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time)
 	o.Status = orders.StatusPaid
 	o.PaidAt = now
 	return nil
-}
-
-func (s *Server) handleOrderReturnStock(w http.ResponseWriter, r *http.Request) {
-	if !s.requireAdmin(w, r) {
-		return
-	}
-	var bad string
-	o, err := s.Checkout.Orders.Transact(r.PathValue("id"), func(o *orders.Order) error {
-		now := time.Now()
-		status := orders.EffectiveStatus(*o, now)
-		if !releasesStock(status) || !o.HoldsStock() {
-			bad = "nada a devolver: só pedido reembolsado ou cancelado que ainda segura estoque"
-			return errors.New(bad)
-		}
-		s.returnStock(o, now)
-		return nil
-	})
-	if errors.Is(err, orders.ErrNotFound) {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		if bad != "" {
-			http.Error(w, bad, http.StatusConflict)
-			return
-		}
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, o)
 }
 
 func bySKU(all []trades.Trade, game, sku string) []trades.Trade {
@@ -1349,7 +1354,7 @@ func (s *Server) handleOrdersList(w http.ResponseWriter, r *http.Request) {
 			all[i].Lines[j].ImageURL = orderLineImage(all[i].Lines[j], art)
 		}
 	}
-	writeJSON(w, all)
+	writeJSON(w, s.adminOrders(all))
 }
 
 // handleUserOrders lista os pedidos feitos com a conta uid.
@@ -1388,6 +1393,7 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var bad, partial string
+	var opened bool
 	o, err := s.Checkout.Orders.Transact(r.PathValue("id"), func(o *orders.Order) error {
 		if in.TrackingCode != nil {
 			o.TrackingCode = strings.TrimSpace(*in.TrackingCode)
@@ -1406,7 +1412,8 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if needsStock(current, to) {
-			plan, short, err := s.planStock(*o)
+			plan, packs, short, err := s.planStock(*o)
+			opened = packs
 			if err != nil {
 				return err
 			}
@@ -1420,6 +1427,7 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 				return nil
 			}
 			o.StockReturnedAt = time.Time{}
+			o.DropClosedReturns()
 		}
 		if err := orders.SetStatus(o, to, now); err != nil {
 			return err
@@ -1435,6 +1443,9 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		if bad != "" {
+			if opened {
+				halfWritten(w)
+			}
 			http.Error(w, bad, http.StatusConflict)
 			return
 		}
@@ -1445,8 +1456,9 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		s.releaseLater(r.Context(), o)
 	}
 	if partial != "" {
+		halfWritten(w)
 		http.Error(w, partial, http.StatusConflict)
 		return
 	}
-	writeJSON(w, o)
+	writeJSON(w, s.adminOrder(o))
 }

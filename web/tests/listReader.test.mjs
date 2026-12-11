@@ -70,3 +70,35 @@ test("a leitura que começou antes da gravação não libera a lista nem traz o 
   assert.deepEqual(seen, []);
   assert.equal(state.staleAt, "item-1");
 });
+
+test("gravação que pode ter entrado: a lista só volta a valer depois de relida", async () => {
+  const { screen, reader, sell, setBroken } = shop();
+  await reader.load();
+  sell();
+  setBroken(true);
+  await reader.saved("item-1", true);
+  assert.deepEqual(screen.state, { error: "O servidor não respondeu.", staleAt: "item-1", unsure: true, loading: false });
+  setBroken(false);
+  await reader.load();
+  assert.deepEqual(screen, { qty: 0, state: { error: null, staleAt: null, loading: false } });
+});
+
+test("outra leitura entra na frente: quem pediu a releitura espera a mais nova chegar", async () => {
+  const pending = [];
+  let shown = null;
+  const reader = listReader(
+    () => new Promise((resolve) => pending.push(resolve)),
+    (v) => (shown = v),
+    () => {},
+    "não carregou",
+  );
+  let done = false;
+  const reread = reader.saved("item-1", true).then(() => (done = true));
+  const focus = reader.load();
+  pending[0]("velha");
+  await new Promise((r) => setTimeout(r));
+  assert.equal(done, false);
+  pending[1]("nova");
+  await Promise.all([reread, focus]);
+  assert.equal(shown, "nova");
+});

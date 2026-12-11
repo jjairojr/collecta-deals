@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -65,6 +66,8 @@ type Line struct {
 	ShipsFrom  string   `json:"shipsFrom,omitempty"`
 
 	ReturnedTradeIDs []string `json:"returnedTradeIDs,omitempty"`
+	// Returns é cada devolução de parte desta linha, escolhida no painel.
+	Returns []Return `json:"returns,omitempty"`
 
 	Units    int    `json:"units,omitempty"`
 	StockSKU string `json:"stockSKU,omitempty"`
@@ -222,6 +225,8 @@ type SiteCardSend struct {
 	Key       string    `json:"key"`
 	At        time.Time `json:"at"`
 	PaymentID int64     `json:"paymentID,omitempty"`
+	// CheckedAt é a última consulta que o servidor fez sozinho, sem outro envio.
+	CheckedAt time.Time `json:"checkedAt,omitzero"`
 }
 
 type PixCharge struct {
@@ -528,6 +533,11 @@ func (s *Store) Reserved(now time.Time) (map[string]int, error) {
 	return reserved(all, now), nil
 }
 
+// ReservedBy soma o estoque que os pedidos reservam agora.
+func ReservedBy(all []Order, now time.Time) map[string]int {
+	return reserved(all, now)
+}
+
 func reserved(all []Order, now time.Time) map[string]int {
 	out := make(map[string]int)
 	for _, o := range all {
@@ -610,6 +620,12 @@ func (s *Store) Update(id string, mut func(*Order)) (Order, error) {
 }
 
 func (s *Store) Transact(id string, fn func(*Order) error) (Order, error) {
+	return s.TransactWith(id, func(o *Order, _ []Order) error { return fn(o) })
+}
+
+// TransactWith é o Transact que também recebe os outros pedidos, lidos na mesma trava:
+// o que fn decidir com eles (estoque, cupom) não disputa com outro pedido.
+func (s *Store) TransactWith(id string, fn func(o *Order, others []Order) error) (Order, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	all, err := s.load()
@@ -620,7 +636,7 @@ func (s *Store) Transact(id string, fn func(*Order) error) (Order, error) {
 		if all[i].ID != id {
 			continue
 		}
-		if err := fn(&all[i]); err != nil {
+		if err := fn(&all[i], slices.Delete(slices.Clone(all), i, i+1)); err != nil {
 			return Order{}, err
 		}
 		all[i].ID = id

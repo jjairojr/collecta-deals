@@ -254,6 +254,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /api/orders/{id}", s.handleOrderGet)
 		mux.HandleFunc("PATCH /api/orders/{id}", s.handleOrderPatch)
 		mux.HandleFunc("POST /api/orders/{id}/return-stock", s.handleOrderReturnStock)
+		mux.HandleFunc("POST /api/orders/{id}/undo-return", s.handleOrderUndoReturn)
 		mux.HandleFunc("POST /api/orders/{id}/card", s.handleOrderCard)
 		mux.HandleFunc("POST /api/orders/mp-webhook", s.handleMPWebhook)
 		mux.HandleFunc("GET /api/recovery/orders", s.adminOnly(s.handleRecoveryList))
@@ -1292,6 +1293,9 @@ func isLigaCardURL(g game.Game, raw string) bool {
 }
 
 type exportCard struct {
+	// Game is the card's own game; a pick saved before the panel kept it comes empty and
+	// uses the game on the screen.
+	Game   string `json:"game"`
 	Set    string `json:"set"`
 	Number string `json:"number"`
 }
@@ -1304,11 +1308,7 @@ type exportRequest struct {
 const maxExportCards = 60
 
 func (s *Server) handleExportImage(w http.ResponseWriter, r *http.Request) {
-	gs := s.stackFor(r.URL.Query())
-	if gs.Cardimg == nil {
-		http.Error(w, "image export unavailable", http.StatusServiceUnavailable)
-		return
-	}
+	screen := s.stackFor(r.URL.Query())
 	var req exportRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -1322,10 +1322,26 @@ func (s *Server) handleExportImage(w http.ResponseWriter, r *http.Request) {
 		req.Cards = req.Cards[:maxExportCards]
 	}
 
+	type setOf struct {
+		gs  *GameStack
+		set string
+	}
+	stacks := make([]*GameStack, len(req.Cards))
 	urls := make([]string, len(req.Cards))
-	pages := map[string]map[string]string{}
+	pages := map[setOf]map[string]string{}
+	artless := 0
 	for i, c := range req.Cards {
-		m, ok := pages[c.Set]
+		gs, ok := s.games[c.Game]
+		if !ok {
+			gs = screen
+		}
+		if gs.Cardimg == nil {
+			artless++
+			continue
+		}
+		stacks[i] = gs
+		page := setOf{gs, c.Set}
+		m, ok := pages[page]
 		if !ok {
 			m = map[string]string{}
 			if day, found, err := gs.Track.LatestDay(c.Set); err == nil && found {
@@ -1333,9 +1349,13 @@ func (s *Server) handleExportImage(w http.ResponseWriter, r *http.Request) {
 					m[cd.Number] = cd.URL
 				}
 			}
-			pages[c.Set] = m
+			pages[page] = m
 		}
 		urls[i] = m[model.NormalizeNumber(c.Number)]
+	}
+	if artless == len(req.Cards) {
+		http.Error(w, "image export unavailable", http.StatusServiceUnavailable)
+		return
 	}
 
 	images := make([][]byte, len(req.Cards))
@@ -1347,7 +1367,7 @@ func (s *Server) handleExportImage(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		g.Go(func() error {
-			b, err := gs.Cardimg.Fetch(ctx, req.Cards[i].Set, model.NormalizeNumber(req.Cards[i].Number), urls[i])
+			b, err := stacks[i].Cardimg.Fetch(ctx, req.Cards[i].Set, model.NormalizeNumber(req.Cards[i].Number), urls[i])
 			if err == nil {
 				images[i] = b
 			}

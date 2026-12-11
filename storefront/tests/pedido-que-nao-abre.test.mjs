@@ -34,3 +34,11 @@ test("até abrir, toda tentativa leva o pagamento: é ele que confirma o pedido 
   assert.ok(tela.includes("paymentID && !opened.current"));
   assert.ok(tela.includes("opened.current = true"));
 });
+
+test("com a página aberta, a próxima consulta conta da resposta ou da falha da anterior", () => {
+  const tempo = plano.slice(plano.indexOf("setPolls((n) => n + 1)"));
+  assert.match(tempo.slice(0, tempo.indexOf("]);") + 3), /\}, \[order, confirming, misses\]\);$/);
+  assert.match(plano, /\} else if \(opened\.current\) \{ setMisses\(\(n\) => n \+ 1\);/);
+  // Uma consulta que nunca responde conta como falha.
+  assert.match(plano, /opened\.current \? window\.setTimeout\(\(\) => giveUp\.abort\(\), ANSWER_MS\) : 0/);
+});

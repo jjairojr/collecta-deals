@@ -40,21 +40,22 @@ type packOpening struct {
 	need   int
 }
 
-func (s *Server) planStock(o orders.Order) ([][]orders.Pick, string, error) {
+// planStock diz também se abriu embalagem: aí o estoque já mudou, mesmo que falte item.
+func (s *Server) planStock(o orders.Order) (plan [][]orders.Pick, opened bool, short string, err error) {
 	plan, openings, short, err := s.planStockOnce(o)
 	if err != nil || short != "" || len(openings) == 0 {
-		return plan, short, err
+		return plan, false, short, err
 	}
 	for _, op := range openings {
 		if failed := s.openForOrder(op); failed != "" {
-			return nil, failed, nil
+			return nil, true, failed, nil
 		}
 	}
 	plan, openings, short, err = s.planStockOnce(o)
 	if err == nil && short == "" && len(openings) > 0 {
 		short = "estoque mudou durante a abertura da embalagem"
 	}
-	return plan, short, err
+	return plan, true, short, err
 }
 
 func (s *Server) openForOrder(op packOpening) string {
@@ -104,7 +105,7 @@ func (s *Server) planStockOnce(o orders.Order) ([][]orders.Pick, []packOpening, 
 		if lost != "" {
 			return nil, nil, fmt.Sprintf("venda %s de %s sumiu do estoque: confira antes de mudar o status", lost, l.Name), nil
 		}
-		missing := l.StockUnits() - covered
+		missing := l.StockUnits() - l.Removed() - covered
 		if missing <= 0 {
 			continue
 		}
@@ -223,6 +224,10 @@ func (s *Server) returnStock(o *orders.Order, now time.Time) {
 		l.TradeIDs = kept
 	}
 	o.StockReturnedAt = now
+	s.reallocateTouched(o, touched)
+}
+
+func (s *Server) reallocateTouched(o *orders.Order, touched map[string]bool) {
 	for purchaseID := range touched {
 		if err := s.reallocateOrderShipping(purchaseID); err != nil {
 			o.Notes = appendNote(o.Notes, "rateio do frete falhou: "+err.Error())

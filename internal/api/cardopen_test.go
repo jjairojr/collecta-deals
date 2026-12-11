@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -27,6 +28,8 @@ type cardDesk struct {
 	gw      *cardGatewayFake
 	id      string
 	touches int
+	// review é o que a última página lida disse da análise.
+	review bool
 }
 
 func newCardDesk(t *testing.T) *cardDesk {
@@ -319,4 +322,235 @@ func TestCardLooksForPaymentMadeOnMercadoPagoPage(t *testing.T) {
 		d.searchFails()
 		d.want(t, "cartão no site", d.touch(t), http.StatusOK, approved, 1)
 	})
+}
+
+// back põe o envio em aberto, e o pedido, no passado.
+func (d *cardDesk) back(t *testing.T, by time.Duration) {
+	t.Helper()
+	if _, err := d.f.s.Checkout.Orders.Update(d.id, func(o *orders.Order) {
+		o.ExpiresAt = o.ExpiresAt.Add(-by)
+		if open := o.MP.SiteCardOpen; open != nil {
+			open.At = open.At.Add(-by)
+			if !open.CheckedAt.IsZero() {
+				open.CheckedAt = open.CheckedAt.Add(-by)
+			}
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// page é o que a página do pedido recebe.
+func (d *cardDesk) page(t *testing.T) (status orders.Status, cardOpen bool) {
+	t.Helper()
+	var out struct {
+		Status     orders.Status
+		CardOpen   *bool
+		CardReview bool
+	}
+	body := d.f.do(t, http.MethodGet, "/api/orders/"+d.id, nil, storefrontHeaders()).Body
+	if err := json.Unmarshal(body.Bytes(), &out); err != nil || out.CardOpen == nil {
+		t.Fatalf("página: %v %s", err, body)
+	}
+	d.review = out.CardReview
+	return out.Status, *out.CardOpen
+}
+
+func (d *cardDesk) wantPage(t *testing.T, what string, status orders.Status, open bool) {
+	t.Helper()
+	if s, o := d.page(t); s != status || o != open {
+		t.Fatalf("%s: %s, em aberto %v (esperado %s, %v)", what, s, o, status, open)
+	}
+}
+
+// A primeira foi recusada; a segunda vai ao banco ou fica em análise e também é recusada.
+// Com o 110, o segundo envio volta a reservar: o pedido fica pendente até a resposta.
+func TestCardPageIsFreedByTheRefusalOfTheLastSend(t *testing.T) {
+	for _, status := range []string{"pending", "in_process"} {
+		t.Run(status, func(t *testing.T) {
+			d := newCardDesk(t)
+			d.answers("rejected", false)
+			d.touch(t)
+			d.wantPage(t, "primeira recusada", orders.StatusFailed, false)
+			d.answers(status, false)
+			d.touch(t)
+			d.wantPage(t, "segunda sem resposta", orders.StatusPending, true)
+			if d.review != (status == "in_process") {
+				t.Fatalf("%s: em análise %v", status, d.review)
+			}
+			d.notice(t, mercadopago.Payment{ID: 901, Status: "rejected", ExternalReference: d.id})
+			d.wantPage(t, "aviso repetido da primeira", orders.StatusPending, true)
+			d.notice(t, mercadopago.Payment{ID: 902, Status: "rejected", ExternalReference: d.id})
+			d.wantPage(t, "segunda recusada", orders.StatusFailed, false)
+			if d.review {
+				t.Fatal("recusado e em análise")
+			}
+			d.answers("approved", false)
+			d.want(t, "terceira", d.touch(t), http.StatusOK, approved, 3)
+			d.wantPage(t, "paga", orders.StatusPaid, false)
+		})
+	}
+}
+
+// notice é o aviso do Mercado Pago.
+func (d *cardDesk) notice(t *testing.T, p mercadopago.Payment) {
+	t.Helper()
+	d.put(p)
+	if err := d.f.s.applyPayment(t.Context(), p); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Sem outro envio e sem aviso, o servidor pergunta sozinho, bem antes de o pedido vencer.
+func TestOpenCardIsCheckedBeforeTheOrderExpires(t *testing.T) {
+	for _, tc := range []struct {
+		status string
+		want   orders.Status
+	}{{"approved", orders.StatusPaid}, {"rejected", orders.StatusFailed}} {
+		t.Run(tc.status, func(t *testing.T) {
+			d := newCardDesk(t)
+			d.answers(tc.status, true)
+			d.touch(t)
+			d.index()
+			d.tick(t)
+			d.wantPage(t, "envio ainda em andamento", orders.StatusPending, true)
+			d.back(t, cardTimeout)
+			d.tick(t)
+			d.wantPage(t, "um minuto depois", tc.want, false)
+			if o := d.order(t); len(d.gw.inputs) != 1 || time.Until(o.ExpiresAt) < time.Hour {
+				t.Fatalf("cobranças %d, vence em %s", len(d.gw.inputs), time.Until(o.ExpiresAt))
+			}
+		})
+	}
+}
+
+func (d *cardDesk) tick(t *testing.T) {
+	t.Helper()
+	_ = d.f.s.paymentCheckTick(t.Context())
+}
+
+func TestExpiredOrderKeepsTheOpenCardUntilTheAnswer(t *testing.T) {
+	expired := func(t *testing.T, status string) *cardDesk {
+		d := newCardDesk(t)
+		d.answers(status, true)
+		d.touch(t)
+		d.searchFails()
+		d.back(t, orders.ReservationTTL+time.Minute)
+		d.tick(t)
+		d.wantPage(t, "venceu sem consulta", orders.StatusExpired, true)
+		d.back(t, time.Hour)
+		return d
+	}
+	t.Run("tinha cobrado", func(t *testing.T) {
+		d := expired(t, "approved")
+		d.index()
+		d.tick(t)
+		d.wantPage(t, "consulta", orders.StatusPaid, false)
+		if len(d.f.soldTrades(t)) == 0 {
+			t.Fatal("estoque não baixou")
+		}
+	})
+	t.Run("em análise", func(t *testing.T) {
+		d := expired(t, "in_process")
+		if d.review {
+			t.Fatal("disse que está em análise sem saber")
+		}
+		d.index()
+		d.tick(t)
+		d.wantPage(t, "consulta", orders.StatusExpired, true)
+		if !d.review {
+			t.Fatal("a página não diz que está em análise")
+		}
+	})
+	t.Run("nada lá", func(t *testing.T) {
+		d := expired(t, "approved")
+		clear(d.gw.payments)
+		d.index()
+		d.tick(t)
+		d.wantPage(t, "consulta", orders.StatusExpired, false)
+	})
+	t.Run("cancelado por outro pedido", func(t *testing.T) {
+		d := newCardDesk(t)
+		d.answers("approved", true)
+		d.touch(t)
+		createCardOrder(t, d.f, cardOrderBody())
+		d.wantPage(t, "trocado", orders.StatusCancelled, true)
+	})
+}
+
+// Cobrado com o valor errado: o caso é da loja, e a página não oferece pagar de novo.
+func TestOpenCardWithWrongAmountStaysOpen(t *testing.T) {
+	d := newCardDesk(t)
+	d.gw.reply = func(in mercadopago.CardPaymentInput) (mercadopago.CardPayment, error) {
+		in.AmountBRL = 1
+		d.charge(in, "approved")
+		return mercadopago.CardPayment{}, errNoAnswer
+	}
+	d.touch(t)
+	d.index()
+	d.back(t, cardOpenHold)
+	d.tick(t)
+	d.wantPage(t, "valor errado", orders.StatusFailed, true)
+	notes, checked := d.order(t).Notes, d.order(t).MP.SiteCardOpen.CheckedAt
+	if notes == "" || checked.IsZero() {
+		t.Fatalf("anotação %q, consulta %s", notes, checked)
+	}
+	d.back(t, 10*time.Minute)
+	d.tick(t)
+	if o := d.order(t); o.Notes != notes {
+		t.Fatalf("repetiu a anotação: %s", o.Notes)
+	}
+}
+
+func TestReviewIsOnlyAboutTheOpenSend(t *testing.T) {
+	o := orders.Order{Status: orders.StatusPending, MP: orders.MP{Status: "in_process"}}
+	if publicView(o, time.Now(), nil).CardReview {
+		t.Fatal("análise sem envio em aberto")
+	}
+}
+
+func TestOpenCardChecksAreSpaced(t *testing.T) {
+	now := time.Now()
+	order := func(age, checked time.Duration) orders.Order {
+		o := orders.Order{Status: orders.StatusFailed, MP: orders.MP{SiteCardOpen: &orders.SiteCardSend{Key: "k", At: now.Add(-age)}}}
+		if checked > 0 {
+			o.MP.SiteCardOpen.CheckedAt = now.Add(-checked)
+		}
+		return o
+	}
+	for _, tc := range []struct {
+		what         string
+		age, checked time.Duration
+		want         bool
+	}{
+		{"em andamento", cardTimeout - time.Second, 0, false},
+		{"primeira", cardTimeout, 0, true},
+		{"logo depois", 3 * time.Minute, 50 * time.Second, false},
+		{"um minuto depois", 3 * time.Minute, time.Minute, true},
+		{"8 horas, há 1 hora", 8 * time.Hour, time.Hour, false},
+		{"8 horas, há 2 horas", 8 * time.Hour, 2 * time.Hour, true},
+		{"velho demais", paymentCheckMaxAge + time.Minute, 0, false},
+	} {
+		if got := openCardDue(order(tc.age, tc.checked), now); got != tc.want {
+			t.Errorf("%s: %v", tc.what, got)
+		}
+	}
+	paid := order(time.Hour, 0)
+	paid.Status = orders.StatusPaid
+	if openCardDue(paid, now) || openCardDue(orders.Order{Status: orders.StatusPending}, now) {
+		t.Error("consultou pedido pago ou sem envio em aberto")
+	}
+}
+
+// A mensagem de recuperação convida a comprar de novo: não vai com um envio em aberto.
+func TestRecoverySkipsOpenCard(t *testing.T) {
+	now := time.Now()
+	o := orders.Order{Status: orders.StatusFailed, UpdatedAt: now}
+	if _, _, ok := failedAt(o, now); !ok {
+		t.Fatal("recusado sem envio em aberto é candidato")
+	}
+	o.MP.SiteCardOpen = &orders.SiteCardSend{Key: "k", At: now}
+	if _, _, ok := failedAt(o, now); ok {
+		t.Fatal("entrou com envio em aberto")
+	}
 }

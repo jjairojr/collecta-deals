@@ -68,6 +68,7 @@ interface RawResponse {
   kits?: RawKit[];
   freeShippingMinBRL?: number;
   pixInSite?: boolean;
+  cardInSite?: boolean;
 }
 
 interface RawKit {
@@ -116,6 +117,8 @@ export interface Catalog {
   // from the backend, so the site only promises what the checkout gives.
   freeShippingMinBRL: number;
   pixInSite: boolean;
+  // O cartão é pago no próprio site, sem abrir a página do Mercado Pago.
+  cardInSite: boolean;
 }
 
 function slugify(s: string): string {
@@ -501,6 +504,7 @@ function mockCatalog(): Catalog {
     live: false,
     freeShippingMinBRL: 0,
     pixInSite: false,
+    cardInSite: false,
   };
 }
 
@@ -580,6 +584,7 @@ export async function loadCatalog(): Promise<Catalog> {
     live: true,
     freeShippingMinBRL: data.freeShippingMinBRL && data.freeShippingMinBRL > 0 ? data.freeShippingMinBRL : 0,
     pixInSite: data.pixInSite === true,
+    cardInSite: data.cardInSite === true,
   };
 }
 

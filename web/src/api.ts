@@ -1,4 +1,6 @@
 import { ApiError, errorMessage, networkError, unreadableError } from "./errors";
+import { ligaLanguage, type PickedCard } from "./pickedCards";
+import type { FormCode } from "./formCode";
 import { addWriteCode } from "./writeCode";
 
 export interface Deal {
@@ -543,14 +545,26 @@ function dealCardKey(deal: Deal): { set: string; number: string } | null {
   return { set, number };
 }
 
-export function dealSelection(
-  deal: Deal,
-): { set: string; number: string; name: string; priceBRL: number } | null {
+// dealKey identifica a linha da oferta: a mesma página da TCGplayer pode servir a mais de
+// um anúncio do Brasil, e cada anúncio aparece uma vez só.
+export function dealKey(deal: Deal): string {
+  return [deal.source, deal.buyUrl, deal.number, deal.tcgUrl].join("|");
+}
+
+export function dealSelection(deal: Deal): PickedCard | null {
   const key = dealCardKey(deal);
   if (!key) {
     return null;
   }
-  return { set: key.set, number: key.number, name: deal.name, priceBRL: deal.lowBRL };
+  return {
+    set: key.set,
+    number: key.number,
+    name: deal.name,
+    priceBRL: deal.lowBRL,
+    game: currentGame,
+    // A MyP Cards não diz o idioma do anúncio.
+    lang: deal.source.startsWith("liga") ? ligaLanguage(currentGame) : undefined,
+  };
 }
 
 export function dealImageURL(deal: Deal): string | null {
@@ -573,7 +587,7 @@ export function dealImageURL(deal: Deal): string | null {
   return `${base}/card-image?${params.toString()}`;
 }
 
-export async function exportImage(cards: { set: string; number: string }[]): Promise<Blob> {
+export async function exportImage(cards: { game?: string; set: string; number: string }[]): Promise<Blob> {
   const res = await fetch(`${base}/export/image?${gp(new URLSearchParams()).toString()}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -628,6 +642,8 @@ export interface Trade {
   channel?: SaleChannel;
   writeOff?: WriteOffReason;
   semLastro?: boolean;
+  // O lote de onde saiu uma venda de parte dele.
+  splitFrom?: string;
   notes?: string;
   createdAt: string;
   updatedAt: string;
@@ -1059,6 +1075,11 @@ async function sendJSON<T>(
   return readJSON<T>(res);
 }
 
+// Gravação de formulário: com o código do formulário, tentar de novo não grava em dobro.
+function sendForm<T>(url: string, body: unknown, code: FormCode): Promise<T | null> {
+  return code.send(`${url} ${JSON.stringify(body)}`, (headers) => sendJSON<T>(url, "POST", body, headers));
+}
+
 export function listQuotes(): Promise<{ quotes: Quote[] }> {
   return getJSON<{ quotes: Quote[] }>(`${base}/quotes?${gp(new URLSearchParams()).toString()}`);
 }
@@ -1155,8 +1176,14 @@ export interface PackOpenInput {
   childName?: string;
 }
 
-export async function getPacks(): Promise<PackLink[]> {
-  const res = await getJSON<{ packs: PackLink[] }>(`${base}/packs?${gp(new URLSearchParams()).toString()}`);
+// O conteúdo depois da abertura, e o vínculo usado na conta.
+export interface PackOpened {
+  child: Trade;
+  link: Pick<PackLink, "units">;
+}
+
+export async function getPacks(game = getGame()): Promise<PackLink[]> {
+  const res = await getJSON<{ packs: PackLink[] }>(`${base}/packs?${new URLSearchParams({ game }).toString()}`);
   return res.packs;
 }
 
@@ -1171,11 +1198,11 @@ export async function deletePack(id: string): Promise<void> {
   }
 }
 
-export function openPack(tradeID: string, input: PackOpenInput): Promise<{ child: TradeView }> {
-  return sendJSON<{ child: TradeView }>(
-    `${base}/trades/${encodeURIComponent(tradeID)}/open?${gp(new URLSearchParams()).toString()}`,
-    "POST",
+export function openPack(tradeID: string, input: PackOpenInput, code: FormCode, game = getGame()): Promise<PackOpened | null> {
+  return sendForm<PackOpened>(
+    `${base}/trades/${encodeURIComponent(tradeID)}/open?${new URLSearchParams({ game }).toString()}`,
     input,
+    code,
   );
 }
 
@@ -1207,12 +1234,12 @@ export function setLigaState(items: LigaInput[]): Promise<{ updated: number }> {
   );
 }
 
-export function createTrade(t: Partial<Trade>, game?: string): Promise<Trade> {
+export function createTrade(t: Partial<Trade>, game: string | undefined, code: FormCode): Promise<Trade | null> {
   const params = gp(new URLSearchParams());
   if (game) {
     params.set("game", game);
   }
-  return sendJSON<Trade>(`${base}/trades?${params.toString()}`, "POST", t);
+  return sendForm<Trade>(`${base}/trades?${params.toString()}`, t, code);
 }
 
 export type TradeKindInput = Trade["kind"] | "single";
@@ -1239,12 +1266,12 @@ export interface SellTradeInput {
   writeOff?: WriteOffReason;
 }
 
-export function sellTrade(id: string, sale: SellTradeInput, game?: string): Promise<Trade> {
+export function sellTrade(id: string, sale: SellTradeInput, game: string | undefined, code: FormCode): Promise<Trade | null> {
   const params = gp(new URLSearchParams());
   if (game) {
     params.set("game", game);
   }
-  return sendJSON<Trade>(`${base}/trades/${id}/sell?${params.toString()}`, "POST", sale);
+  return sendForm<Trade>(`${base}/trades/${id}/sell?${params.toString()}`, sale, code);
 }
 
 export function unsellTrade(id: string, game?: string): Promise<Trade> {
@@ -1284,6 +1311,15 @@ export async function uploadTradePhotos(id: string, photos: Blob[], game?: strin
     throw await requestError(res);
   }
   return readJSON<Trade>(res);
+}
+
+// A foto que já está no painel, para mandar de novo como arquivo de outro lote.
+export async function getItemPhoto(url: string): Promise<Blob> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new ApiError(res.status, "A foto do outro lote não abriu.");
+  }
+  return res.blob();
 }
 
 export async function deleteTradePhoto(id: string, url: string, game?: string): Promise<Trade> {
@@ -1339,8 +1375,8 @@ export function listPurchases(): Promise<PurchasesResponse> {
   return getJSON<PurchasesResponse>(`${base}/purchases`);
 }
 
-export function createPurchase(p: Partial<Purchase>): Promise<Purchase> {
-  return sendJSON<Purchase>(`${base}/purchases`, "POST", p);
+export function createPurchase(p: Partial<Purchase>, code: FormCode): Promise<Purchase | null> {
+  return sendForm<Purchase>(`${base}/purchases`, p, code);
 }
 
 export function updatePurchase(id: string, p: Partial<Purchase>): Promise<Purchase> {
@@ -1359,8 +1395,8 @@ export async function deletePurchase(id: string): Promise<void> {
 // addPurchaseItem creates the item in the ledger of the game given, already tied
 // to the order. Accessories are routed to the shared ledger by their kind, so the
 // game sent for them does not matter.
-export function addPurchaseItem(id: string, game: string, t: Partial<Trade>): Promise<Trade> {
-  return sendJSON<Trade>(`${base}/purchases/${id}/items?game=${encodeURIComponent(game)}`, "POST", t);
+export function addPurchaseItem(id: string, game: string, t: Partial<Trade>, code: FormCode): Promise<Trade | null> {
+  return sendForm<Trade>(`${base}/purchases/${id}/items?game=${encodeURIComponent(game)}`, t, code);
 }
 
 export function attachPurchaseItems(id: string, items: ItemRef[]): Promise<{ updated: number }> {
@@ -1402,8 +1438,8 @@ export function listExpenses(): Promise<{ expenses: Expense[] }> {
   return getJSON<{ expenses: Expense[] }>(`${base}/expenses`);
 }
 
-export function createExpense(e: Partial<Expense>): Promise<Expense> {
-  return sendJSON<Expense>(`${base}/expenses`, "POST", e);
+export function createExpense(e: Partial<Expense>, code: FormCode): Promise<Expense | null> {
+  return sendForm<Expense>(`${base}/expenses`, e, code);
 }
 
 export function updateExpense(id: string, e: Partial<Expense>): Promise<Expense> {
@@ -1505,6 +1541,28 @@ export interface OrderLine {
   returnedTradeIDs?: string[];
   cardPriced?: boolean;
   shipsFrom?: string;
+  /** Unidades soltas em cada item: um kit de 4 tem 4. */
+  units?: number;
+  /** Unidades soltas ainda vendidas. Ausente: o servidor não leu o estoque. */
+  unitsOut?: number;
+  /** Valor da linha com a parte dela no cupom, sem o frete. */
+  paidBRL?: number;
+  returns?: OrderReturn[];
+  /** O preço com que cada parte volta à venda, na ordem em que volta. Zero: o do lote dela. */
+  resale?: { units: number; askBRL: number }[];
+  /** O preço do produto no site, quando alguma parte volta mais barata. */
+  siteBRL?: number;
+}
+
+/** Uma devolução ao estoque de parte de uma linha. */
+export interface OrderReturn {
+  id: string;
+  at: string;
+  units: number;
+  /** O pedido seguiu valendo sem estas unidades. */
+  live?: boolean;
+  /** O item já tinha ido para o cliente. */
+  shipped?: boolean;
 }
 
 export interface OrderBuyer {
@@ -1549,7 +1607,8 @@ export interface OrderPayment {
   paymentID?: number;
   status?: string;
   method?: string;
-  attempts?: { paymentID: number; status: string; amountBRL?: number }[];
+  statusDetail?: string;
+  attempts?: { paymentID: number; status: string; statusDetail?: string; amountBRL?: number }[];
 }
 
 export interface Order {
@@ -1588,8 +1647,20 @@ export function updateOrder(id: string, patch: OrderPatch): Promise<Order> {
   return sendJSON<Order>(`${base}/orders/${id}`, "PATCH", patch, adminHeaders());
 }
 
-export function returnOrderStock(id: string): Promise<Order> {
-  return sendJSON<Order>(`${base}/orders/${id}/return-stock`, "POST", {}, adminHeaders());
+/** Quantas unidades da linha voltam. out é o que a tela mostrava fora: se mudou, o servidor recusa. */
+export interface ReturnChoice {
+  line: number;
+  units: number;
+  out: number;
+}
+
+/** Sem escolha, volta tudo: só em pedido reembolsado ou cancelado. */
+export function returnOrderStock(id: string, lines: ReturnChoice[] | null): Promise<Order> {
+  return sendJSON<Order>(`${base}/orders/${id}/return-stock`, "POST", lines ? { lines } : {}, adminHeaders());
+}
+
+export function undoOrderReturn(id: string, returnID: string): Promise<Order> {
+  return sendJSON<Order>(`${base}/orders/${id}/undo-return`, "POST", { id: returnID }, adminHeaders());
 }
 
 export type ConversationState = "compose" | "draft" | "queued" | "waiting" | "active" | "human" | "closed";

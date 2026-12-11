@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
   Boxes,
@@ -13,6 +13,7 @@ import {
   Link2,
   Merge,
   Package,
+  PackageOpen,
   Pencil,
   Plus,
   ShoppingCart,
@@ -30,8 +31,10 @@ import {
   deletePurchase,
   deleteTrade,
   detachPurchaseItems,
+  gameIsMultiLang,
   getAllPortfolio,
   getGames,
+  getPacks,
   listPurchases,
   mergeTrades,
   moveTrade,
@@ -43,6 +46,7 @@ import {
   type AllPortfolioResponse,
   type GameInfo,
   type ItemRef,
+  type PackLink,
   type PortfolioSummary,
   type PurchaseItem,
   type PurchaseView,
@@ -53,23 +57,59 @@ import {
 import { toCSV, downloadCSV } from "../csv";
 import { brl2, dayLabel, usd } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf, readMoney } from "../money";
+import type { OpenedNote } from "../packOpening";
 import { qtyOf, unitsToSell } from "../quantity";
+import {
+  knownProducts,
+  languageOf,
+  languageOptions,
+  stillSame,
+  withLanguage,
+  type Known,
+  type Lang,
+  type Typed,
+} from "../sameProduct";
+import { itemTraits, soldTraits } from "../itemLabel";
+import { finds } from "../search";
+import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import CardArt from "./CardArt";
+import DoneNotice from "./DoneNotice";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
+import OpenPackForm from "./OpenPackForm";
 import StaleNotice, { StaleRow } from "./StaleNotice";
-import { PhotoStrip, PhotoViewer, photosOf, usePhotoUpload } from "./ItemPhotos";
+import { PhotoStrip, PhotoViewer, isOwnPhoto, photosOf, usePhotoUpload } from "./ItemPhotos";
+import KnownProducts from "./KnownProducts";
+import PhotoLeftNotice, { usePhotosLeft } from "./PhotosLeft";
+import PhotoPick from "./PhotoPick";
 import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleExitSelect";
 import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
 import { useCardSearch } from "../useCardSearch";
-import { useWrite } from "../useWrite";
+import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
+import {
+  ACCESSORIES,
+  itemLook,
+  keepItem,
+  kindOf,
+  matchesItem,
+  noCost,
+  showsEmptyOrder,
+  type ItemKind,
+  type SentItem,
+  type StatusFilter,
+  type StockFilter,
+  type StockPlace,
+} from "../stockView";
+import { confirmUndo } from "../undoSale";
+import { useFormWrite, useWrite, type Look } from "../useWrite";
 import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
+import { EnterForm, Missing } from "./ui/enter-form";
 import { Input } from "./ui/input";
 import { Menu } from "./ui/menu";
 import { MoneyInput, moneyRow } from "./ui/money-input";
@@ -77,15 +117,9 @@ import { QtyInput } from "./ui/qty-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
-// Accessories are stocked once for every game, so the picker offers them beside
-// the games: the server files them in the shared ledger by their kind.
-const ACCESSORIES = "acessorios";
-
 // Depois de anos de lançamentos os avulsos são centenas: a tabela corta aqui e
 // diz quantos ficaram de fora, para a busca continuar respondendo.
 const LOOSE_LIMIT = 200;
-
-type ItemKind = "single" | "sealed" | "accessory";
 
 const kindLabels: Record<ItemKind, string> = {
   single: "Carta",
@@ -99,10 +133,6 @@ function tradeGame(item: PurchaseItem): string | undefined {
   return item.game === ACCESSORIES ? undefined : item.game;
 }
 
-function kindOf(item: PurchaseItem): ItemKind {
-  return item.kind === "sealed" ? "sealed" : item.kind === "accessory" ? "accessory" : "single";
-}
-
 // Categorias na ordem em que uma compra é conferida: as cartas, que são o grosso
 // do pedido, depois os selados e por último os acessórios.
 const GROUP_ORDER: ItemKind[] = ["single", "sealed", "accessory"];
@@ -112,10 +142,6 @@ const groupLabels: Record<ItemKind, string> = {
   sealed: "Selados",
   accessory: "Acessórios",
 };
-
-// A sale never leaves the purchase it came from, so status is a filter instead of
-// a separate screen: the default hides what is already sold.
-type StatusFilter = "holding" | "sold" | "all";
 
 const statusLabels: Record<StatusFilter, string> = {
   holding: "Em estoque",
@@ -206,34 +232,15 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function noCost(item: PurchaseItem): boolean {
-  return item.buyBRL === 0 && !item.writeOff;
-}
-
 function askOf(item: PurchaseItem): number {
   return item.askBRL || item.ligaPriceBRL || 0;
 }
 
-function matchesItem(item: PurchaseItem, q: string): boolean {
-  if (!q) {
-    return true;
-  }
-  return `${item.name} ${item.number} ${item.set} ${item.store ?? ""} ${item.gameName}`
-    .toLowerCase()
-    .includes(q);
-}
-
 function matchesOrder(order: PurchaseView, q: string): boolean {
-  if (!q) {
-    return true;
-  }
-  if (`${order.store ?? ""} ${order.notes ?? ""} ${order.date}`.toLowerCase().includes(q)) {
-    return true;
-  }
-  return order.items.some((it) => matchesItem(it, q));
+  return finds(`${order.store ?? ""} ${order.notes ?? ""} ${order.date}`, q) || order.items.some((it) => matchesItem(it, q));
 }
 
-export default function PurchasesPage() {
+export default function PurchasesPage({ onPublish }: { onPublish: (game?: string, id?: string) => void }) {
   const [orders, setOrders] = useState<PurchaseView[]>([]);
   const [loose, setLoose] = useState<PurchaseItem[]>([]);
   const [games, setGames] = useState<GameInfo[]>([]);
@@ -260,6 +267,50 @@ export default function PurchasesPage() {
   const [kinds, setKinds] = useState<Set<ItemKind>>(new Set());
   const [transitOnly, setTransitOnly] = useState(false);
   const [noCostOnly, setNoCostOnly] = useState(false);
+
+  // Os vínculos de embalagem são por jogo, e só selado tem.
+  const sealedGames = useRef<string[]>([]);
+  const [packs, setPacks] = useState<PackLink[]>([]);
+  const packsList = useListReader(
+    async () => (await Promise.all(sealedGames.current.map((g) => getPacks(g)))).flat(),
+    setPacks,
+    "Tente de novo em instantes.",
+  );
+  const loadPacks = packsList.load;
+  useEffect(() => {
+    const held = [...orders.flatMap((o) => o.items), ...loose].filter((it) => it.kind === "sealed" && !it.realized);
+    sealedGames.current = [...new Set(held.map((it) => it.game))];
+    if (sealedGames.current.length > 0) {
+      void loadPacks();
+    }
+  }, [orders, loose, loadPacks]);
+  const packOf = useMemo(() => new Map(packs.flatMap((p) => p.parentIDs.map((id) => [id, p] as const))), [packs]);
+
+  const [opened, setOpened] = useState<OpenedNote | null>(null);
+  const noteOpened = (note: OpenedNote | null) => {
+    setSold(null);
+    setOpened(note);
+  };
+
+  const [sold, setSold] = useState<Sold | null>(null);
+  const noteSold = (sale: Sold) => {
+    setOpened(null);
+    setSold(sale);
+  };
+  useEffect(() => {
+    if (sold) {
+      const id = window.setTimeout(() => setSold(null), SOLD_MS);
+      return () => window.clearTimeout(id);
+    }
+  }, [sold]);
+
+  // Os outros filtros podem esconder o que acabou de sair.
+  const showSold = () => {
+    setSold(null);
+    setStatus("sold");
+    setTransitOnly(false);
+    setNoCostOnly(false);
+  };
 
   const toggleKind = (kind: ItemKind) =>
     setKinds((prev) => {
@@ -305,52 +356,42 @@ export default function PurchasesPage() {
     void loadGames();
   }, [loadGames]);
 
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   // One filter set drives both tabs: an item is shown when its game, category,
   // status and the search all match. Orders keep their own totals, which stay the
   // full order — a filter narrows what is listed, never what was paid.
-  const keep = useCallback(
-    (item: PurchaseItem) => {
-      if (gameFilter !== "all" && item.game !== gameFilter) {
-        return false;
-      }
-      if (kinds.size > 0 && !kinds.has(kindOf(item))) {
-        return false;
-      }
-      if (status === "holding" && item.realized) {
-        return false;
-      }
-      if (status === "sold" && !item.realized) {
-        return false;
-      }
-      if (transitOnly && (item.realized || item.delivered)) {
-        return false;
-      }
-      if (noCostOnly && !noCost(item)) {
-        return false;
-      }
-      return matchesItem(item, q);
-    },
-    [gameFilter, kinds, status, transitOnly, noCostOnly, q],
+  const filter = useMemo<StockFilter>(
+    () => ({ q, game: gameFilter, kinds, status, transitOnly, noCostOnly }),
+    [q, gameFilter, kinds, status, transitOnly, noCostOnly],
   );
+  const keep = useCallback((item: PurchaseItem) => keepItem(item, filter), [filter]);
 
   const visibleOrders = useMemo(
     () =>
       orders
         .map((o) => ({ ...o, items: o.items.filter(keep) }))
-        .filter(
-          (o) =>
-            o.items.length > 0 ||
-            (!q && gameFilter === "all" && kinds.size === 0 && !transitOnly && !noCostOnly),
-        )
+        .filter((o) => o.items.length > 0 || showsEmptyOrder(filter))
         .filter((o) => o.items.length > 0 || matchesOrder(o, q)),
-    [orders, keep, q, gameFilter, kinds, transitOnly, noCostOnly],
+    [orders, keep, filter, q],
   );
   const visibleLoose = useMemo(() => loose.filter(keep), [loose, keep]);
   // A aba Itens é o estoque inteiro numa lista só, venha o item de um pedido ou
   // não.
   const allItems = useMemo(() => [...orders.flatMap((o) => o.items), ...loose], [orders, loose]);
   const visibleAll = useMemo(() => allItems.filter(keep), [allItems, keep]);
+  const clearFilter = () => {
+    setQuery("");
+    setGameFilter("all");
+    setKinds(new Set());
+    setStatus((s) => (s === "sold" ? "holding" : s));
+    setTransitOnly(false);
+    setNoCostOnly(false);
+  };
+  const lookForItem = (place: StockPlace) => (sent: SentItem) => {
+    const list = place.tab === "items" ? visibleAll : visibleLoose;
+    const listed = list.filter((it) => kindOf(it) === kindOf(sent.item)).length;
+    return itemLook(sent, place, filter, { listed, limit: LOOSE_LIMIT }, { clear: clearFilter, items: () => setTab("items") });
+  };
   const missingCost = useMemo(() => {
     const rows = allItems.filter(
       (it) => noCost(it) && (status === "all" || (status === "sold") === it.realized),
@@ -508,7 +549,7 @@ export default function PurchasesPage() {
         </div>
         <Chip active={transitOnly} onClick={() => setTransitOnly((v) => !v)}>
           <span className="inline-flex items-center gap-1">
-            <Truck className="h-3 w-3" /> Em trânsito
+            <Truck className="h-3 w-3" /> Sem marca de entregue
           </span>
         </Chip>
         <Chip active={noCostOnly} onClick={() => setNoCostOnly((v) => !v)}>
@@ -520,6 +561,34 @@ export default function PurchasesPage() {
       </div>
 
       <StaleNotice at="new" />
+      {sold && (
+        <DoneNotice
+          className="fixed inset-x-4 bottom-4 z-[45] bg-panel sm:left-auto sm:max-w-md"
+          action={
+            <Button variant="ghost" size="sm" onClick={showSold} whileStale>
+              Ver em Vendidos
+            </Button>
+          }
+        >
+          {soldNote(sold)}
+        </DoneNotice>
+      )}
+      {opened && (
+        <DoneNotice
+          className="sticky top-20 z-20 bg-panel"
+          detail={opened.detail}
+          action={
+            <Button variant="ghost" size="sm" onClick={() => setOpened(null)} whileStale>
+              Fechar
+            </Button>
+          }
+        >
+          {opened.title}
+        </DoneNotice>
+      )}
+      {packsList.error && (
+        <LoadError onRetry={loadPacks}>Não carregou os vínculos de embalagem. Sem eles, “Abrir caixa” não aparece.</LoadError>
+      )}
       {tab === "orders" && creating && (
         <PurchaseForm
           onCancel={() => setCreating(false)}
@@ -528,6 +597,8 @@ export default function PurchasesPage() {
             await saved("new");
             setOpen(id);
           }}
+          reread={() => saved("new", true)}
+          lookFor={() => (showsEmptyOrder(filter) ? null : { text: "Confira sem o filtro.", go: clearFilter })}
         />
       )}
 
@@ -535,10 +606,14 @@ export default function PurchasesPage() {
         <AddItemForm
           defaultTarget=""
           defaultGame={gameFilter === "all" ? undefined : gameFilter}
+          stock={allItems}
           orders={orders}
           games={gameOptions}
           onCancel={() => setAddingLoose(false)}
           onSaved={() => saved("new")}
+          onPublish={onPublish}
+          reread={() => saved("new", true)}
+          lookFor={lookForItem({ tab })}
         />
       )}
 
@@ -549,6 +624,9 @@ export default function PurchasesPage() {
           games={gameOptions}
           total={allItems.length}
           onChanged={saved}
+          packOf={packOf}
+          onOpened={noteOpened}
+          onSold={noteSold}
           empty="Nada em estoque ainda — lance a primeira compra."
         />
       ) : tab === "orders" ? (
@@ -563,16 +641,31 @@ export default function PurchasesPage() {
                 key={o.id}
                 order={o}
                 orders={orders}
+                stock={allItems}
                 games={gameOptions}
                 open={open === o.id}
                 onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
                 onChanged={saved}
+                packOf={packOf}
+                onOpened={noteOpened}
+                onSold={noteSold}
+                onPublish={onPublish}
+                lookFor={lookForItem({ tab: "order", id: o.id })}
               />
             ))}
           </div>
         )
       ) : (
-        <ItemsList items={visibleLoose} orders={orders} games={gameOptions} total={loose.length} onChanged={saved} />
+        <ItemsList
+          items={visibleLoose}
+          orders={orders}
+          games={gameOptions}
+          total={loose.length}
+          onChanged={saved}
+          packOf={packOf}
+          onOpened={noteOpened}
+          onSold={noteSold}
+        />
       )}
       </StaleContext.Provider>
     </div>
@@ -700,27 +793,31 @@ function PurchaseForm({
   initial,
   onCancel,
   onSaved,
+  reread,
+  lookFor,
 }: {
   initial?: PurchaseView;
   onCancel: () => void;
   onSaved: (id: string) => void;
+  reread: () => Promise<void>;
+  lookFor?: () => Look | null;
 }) {
   const [date, setDate] = useState(initial?.date ?? today());
   const [store, setStore] = useState(initial?.store ?? "");
   const [shipping, setShipping] = useState(initial?.shippingBRL ? moneyText(initial.shippingBRL) : "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const { busy: saving, failed, write } = useWrite();
+  const { busy: saving, failed, write, looks, release } = useFormWrite(reread, lookFor);
 
   const submit = async () => {
-    await write(async () => {
+    await write(async (code) => {
       const body = {
         date,
         store: store.trim(),
         shippingBRL: optionalMoneyOf("Frete do pedido", shipping, initial?.shippingBRL),
         notes: notes.trim(),
       };
-      const saved = initial ? await updatePurchase(initial.id, body) : await createPurchase(body);
-      onSaved(saved.id);
+      const saved = initial ? await updatePurchase(initial.id, body) : await createPurchase(body, code);
+      onSaved(saved?.id ?? "");
     });
   };
 
@@ -744,9 +841,11 @@ function PurchaseForm({
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="opcional" />
         </Field>
       </div>
-      <WriteError>{failed}</WriteError>
+      <WriteError looks={looks} onRelease={release}>
+        {failed}
+      </WriteError>
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel} disabled={saving}>
+        <Button variant="ghost" onClick={onCancel} disabled={saving} whileStale>
           Cancelar
         </Button>
         <Button variant="primary" onClick={submit} disabled={saving}>
@@ -760,18 +859,30 @@ function PurchaseForm({
 function OrderCard({
   order,
   orders,
+  stock,
   games,
   open,
   onToggle,
   onChanged,
+  packOf,
+  onOpened,
+  onSold,
+  onPublish,
+  lookFor,
 }: {
   order: PurchaseView;
   // Every order, so an item can be moved from this one into another.
   orders: PurchaseView[];
+  stock: PurchaseItem[];
   games: { id: string; name: string }[];
   open: boolean;
   onToggle: () => void;
-  onChanged: (at: string) => Promise<void>;
+  onChanged: (at: string, unsure?: boolean) => Promise<void>;
+  packOf: Map<string, PackLink>;
+  onOpened: (note: OpenedNote | null) => void;
+  onSold: (sold: Sold) => void;
+  onPublish: (game?: string, id?: string) => void;
+  lookFor: (sent: SentItem) => Look | null;
 }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -893,6 +1004,7 @@ function OrderCard({
               setEditing(false);
               await onChanged(order.id);
             }}
+            reread={() => onChanged(order.id, true)}
           />
         </div>
       )}
@@ -990,6 +1102,9 @@ function OrderCard({
                               selected={picked.has(it.id)}
                               onSelect={() => togglePick(it.id)}
                               onChanged={onChanged}
+                              packOf={packOf}
+                              onOpened={onOpened}
+                              onSold={onSold}
                             />
                           ))}
                       </Fragment>
@@ -1004,10 +1119,14 @@ function OrderCard({
           {adding ? (
             <AddItemForm
               defaultTarget={order.id}
+              stock={stock}
               orders={orders}
               games={games}
               onCancel={() => setAdding(false)}
               onSaved={() => onChanged(`add:${order.id}`)}
+              onPublish={onPublish}
+              reread={() => onChanged(`add:${order.id}`, true)}
+              lookFor={lookFor}
             />
           ) : (
             <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
@@ -1032,6 +1151,9 @@ function ItemRow({
   onSelect,
   showOrigin,
   onChanged,
+  packOf,
+  onOpened,
+  onSold,
 }: {
   item: PurchaseItem;
   orders: PurchaseView[];
@@ -1041,16 +1163,20 @@ function ItemRow({
   // Outside a purchase card there is no header saying when and from whom the item
   // came, so the row carries it.
   showOrigin?: boolean;
-  onChanged: (at: string) => Promise<void>;
+  onChanged: (at: string, unsure?: boolean) => Promise<void>;
+  packOf: Map<string, PackLink>;
+  onOpened: (note: OpenedNote | null) => void;
+  onSold: (sold: Sold) => void;
 }) {
   const changed = () => onChanged(item.id);
   const { busy, failed, setFailed, write } = useWrite();
-  const [panel, setPanel] = useState<"none" | "move" | "edit" | "sell">("none");
+  const [panel, setPanel] = useState<"none" | "move" | "edit" | "sell" | "open">("none");
   const [viewing, setViewing] = useState(false);
   const photos = photosOf(item);
   const unit = item.qty > 0 ? item.buyBRL : 0;
   const others = orders.filter((o) => o.id !== item.purchaseID);
   const columns = onSelect ? 8 : 7;
+  const pack = item.realized ? undefined : packOf.get(item.id);
 
   const run = (fn: () => Promise<unknown>) =>
     write(async () => {
@@ -1058,14 +1184,62 @@ function ItemRow({
       await changed();
     });
 
+  const undoSale = () =>
+    write(async () => {
+      if (await confirmUndo(item, listPurchases)) {
+        await unsellTrade(item.id, tradeGame(item));
+        await changed();
+      }
+    });
+
   const photoUpload = usePhotoUpload({ item, game: tradeGame(item), onChanged: changed, onFailed: setFailed });
 
-  const openPanel = (next: "none" | "move" | "edit" | "sell") => {
+  const openPanel = (next: "none" | "move" | "edit" | "sell" | "open") => {
     setFailed(null);
     setPanel(next);
   };
 
-  if (panel !== "none") {
+  const sellButton = (className: string, variant: "ghost" | "outline") => (
+    <Button
+      variant={variant}
+      size="sm"
+      className={className}
+      disabled={busy}
+      title="Dar baixa: vender este item"
+      onClick={() => openPanel("sell")}
+    >
+      <HandCoins className="h-4 w-4" />
+      Vender
+    </Button>
+  );
+
+  const traits = itemTraits(item);
+
+  const undoButton = (className: string, variant: "ghost" | "outline") => (
+    <Button
+      variant={variant}
+      size="sm"
+      className={className}
+      disabled={busy || item.channel === "site"}
+      title={
+        item.channel === "site"
+          ? "Venda do site: desfaça pelo pedido em Pedidos"
+          : "Desfazer venda: o lote volta para o estoque"
+      }
+      onClick={undoSale}
+    >
+      <Undo2 className="h-4 w-4" />
+      Desfazer
+    </Button>
+  );
+
+  const startOpening = () => {
+    onOpened(null);
+    openPanel("open");
+  };
+
+  // O vínculo pode ser desfeito em Anúncios com o formulário aberto: volta para a linha.
+  if (panel !== "none" && (panel !== "open" || pack)) {
     return (
       <TableRow className="hover:bg-transparent">
         <TableCell colSpan={columns} className="bg-raised/40">
@@ -1101,10 +1275,27 @@ function ItemRow({
               <SellItemForm
                 item={item}
                 onCancel={() => setPanel("none")}
-                onSold={async () => {
+                onSold={async (sold) => {
+                  onSold(sold);
                   setPanel("none");
                   await changed();
                 }}
+                reread={() => onChanged(item.id, true)}
+              />
+            )}
+            {panel === "open" && pack && (
+              <OpenPackForm
+                trade={item}
+                game={item.game}
+                content={pack.childName}
+                units={pack.units}
+                onCancel={() => setPanel("none")}
+                onOpened={async (note) => {
+                  onOpened(note);
+                  setPanel("none");
+                  await changed();
+                }}
+                reread={() => onChanged(item.id, true)}
               />
             )}
             <StaleNotice at={item.id} className="mt-2" />
@@ -1122,7 +1313,8 @@ function ItemRow({
           <Checkbox checked={Boolean(selected)} onChange={onSelect} />
         </TableCell>
       )}
-      <TableCell className="w-[32%] min-w-[200px] max-w-[320px]">
+      {/* No celular a tabela rola de lado: nome e botões ocupam a parte que se vê. */}
+      <TableCell className="w-[32%] min-w-[200px] max-w-[320px] max-sm:min-w-[min(20rem,calc(100cqw-3.25rem))]">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -1151,7 +1343,7 @@ function ItemRow({
           )}
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="line-clamp-2 text-slate-100" title={item.name}>
+              <span className="text-slate-100 sm:line-clamp-2" title={item.name}>
                 {item.name}
               </span>
               {noCost(item) && (
@@ -1160,7 +1352,20 @@ function ItemRow({
                 </span>
               )}
             </div>
-            <div className="truncate text-[10px] text-slate-500">
+            <div className="sm:hidden">
+              {traits && <p className="text-xs text-slate-300">{traits}</p>}
+              <p className="text-[11px] text-slate-400">
+                {[
+                  kindLabels[kindOf(item)],
+                  `${item.qty} un.`,
+                  showOrigin && item.buyDate ? dayLabel(item.buyDate) : "",
+                  showOrigin ? item.store : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            <div className="hidden truncate text-[10px] text-slate-500 sm:block">
               {[
                 item.number,
                 item.set,
@@ -1172,6 +1377,14 @@ function ItemRow({
               ]
                 .filter(Boolean)
                 .join(" · ")}
+            </div>
+            <div className="flex flex-wrap gap-2 sm:hidden">
+              {(item.realized ? undoButton : sellButton)("mt-1.5 h-11", "outline")}
+              {pack && (
+                <Button variant="outline" size="sm" className="mt-1.5 h-11" disabled={busy} onClick={startOpening}>
+                  <PackageOpen /> Abrir caixa
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -1199,39 +1412,13 @@ function ItemRow({
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-1">
           {photoUpload.field}
-          {item.realized ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="px-2.5"
-              disabled={busy || item.channel === "site"}
-              title={
-                item.channel === "site"
-                  ? "Venda do site: desfaça pelo pedido em Pedidos"
-                  : "Desfazer venda: o lote volta para o estoque"
-              }
-              onClick={() => {
-                if (confirm(`Desfazer a venda de ${item.name}? O lote volta para o estoque.`)) {
-                  run(() => unsellTrade(item.id, tradeGame(item)));
-                }
-              }}
-            >
-              <Undo2 className="h-4 w-4" />
-              Desfazer
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="px-2.5"
-              disabled={busy}
-              title="Dar baixa: vender este item"
-              onClick={() => openPanel("sell")}
-            >
-              <HandCoins className="h-4 w-4" />
-              Vender
+          {pack && (
+            <Button variant="ghost" size="sm" className="hidden px-2.5 sm:inline-flex" disabled={busy} onClick={startOpening}>
+              <PackageOpen className="h-4 w-4" />
+              Abrir caixa
             </Button>
           )}
+          {(item.realized ? undoButton : sellButton)("hidden px-2.5 sm:inline-flex", "ghost")}
           <Button
             variant="ghost"
             size="sm"
@@ -1380,8 +1567,8 @@ function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => P
   );
 }
 
-// DeliveryToggle flips whether the item already arrived. An import takes weeks,
-// so "em trânsito" is the state most of a purchase sits in.
+// DeliveryToggle flips whether the item already arrived. Without the mark nobody knows:
+// it may be on its way or already on the shelf.
 function DeliveryToggle({ item, onChanged }: { item: PurchaseItem; onChanged: () => Promise<void> | void }) {
   const { busy, failed, write } = useWrite();
   const stale = useStale();
@@ -1398,8 +1585,8 @@ function DeliveryToggle({ item, onChanged }: { item: PurchaseItem; onChanged: ()
         disabled={busy || stale}
         title={
           item.delivered
-            ? "Entregue — clique para marcar em trânsito"
-            : "Em trânsito — clique para marcar entregue"
+            ? "Entregue: clique para tirar a marca"
+            : "Sem marca de entregue: clique para marcar"
         }
         className={`flex items-center gap-1 rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold disabled:opacity-50 ${
           item.delivered
@@ -1408,7 +1595,7 @@ function DeliveryToggle({ item, onChanged }: { item: PurchaseItem; onChanged: ()
         }`}
       >
         {item.delivered ? <Check className="h-3 w-3" /> : <Truck className="h-3 w-3" />}
-        {item.delivered ? "Entregue" : "Em trânsito"}
+        {item.delivered ? "Entregue" : "Sem marca de entregue"}
       </button>
       <WriteError className="mt-1 w-40">{failed}</WriteError>
     </>
@@ -1646,10 +1833,12 @@ function SellItemForm({
   item,
   onCancel,
   onSold,
+  reread,
 }: {
   item: PurchaseItem;
   onCancel: () => void;
-  onSold: () => Promise<void> | void;
+  onSold: (sold: Sold) => Promise<void> | void;
+  reread: () => Promise<void>;
 }) {
   // Começa em 1: com o lote inteiro no campo, um clique vendia tudo e zerava no site.
   const [qty, setQty] = useState("1");
@@ -1658,21 +1847,31 @@ function SellItemForm({
   const [date, setDate] = useState(today());
   const [buyer, setBuyer] = useState("");
   const [exit, setExit] = useState<SaleExit>(DEFAULT_EXIT);
-  const { busy: saving, failed, write } = useWrite();
+  const { busy: saving, failed, write, release, inDoubt } = useFormWrite(reread);
+  const [sent, setSent] = useState<SentLot[]>([]);
+  const [noArt, setNoArt] = useState(false);
+  const traits = itemTraits(item);
+  const lot = lotFor(sent, qty, item.qty, inDoubt);
 
   const writeOff = exit.kind === "writeOff";
-  const units = unitsToSell(qty, item.qty);
+  const units = unitsToSell(qty, lot);
+  const short = lotShort(units, item.qty, saving || inDoubt);
+  const change = lotChange(sent, qty, item.qty);
+  const most = short ? item.qty : lot;
   const price = readMoney(priceEach);
   const each = price.kind === "ok" ? price.value : 0;
   const total = each * (units ?? 0);
-  const partial = units === null || units < item.qty;
-  const howMany = item.qty === 1 || units === null ? "" : partial ? ` ${writeOff ? "de " : ""}${units}` : ` ${writeOff ? "nas" : "as"} ${units}`;
+  const partial = units === null || units < lot;
+  const howMany = lot === 1 || units === null ? "" : partial ? ` ${writeOff ? "de " : ""}${units}` : ` ${writeOff ? "nas" : "as"} ${units}`;
+
+  const missing = units === null ? "quantidade" : short ? "quantidade que caiba no lote" : !writeOff && each <= 0 ? (lot > 1 ? "preço por un." : "preço de venda") : null;
 
   const submit = async () => {
-    if (units === null) {
+    if (units === null || short) {
       return;
     }
-    await write(async () => {
+    setSent((all) => noteSent(all, qty, item.qty));
+    await write(async (code) => {
       await sellTrade(
         item.id,
         {
@@ -1684,27 +1883,48 @@ function SellItemForm({
           ...exitFields(exit),
         },
         tradeGame(item),
+        code,
       );
-      await onSold();
+      await onSold({ name: item.name, traits: soldTraits(item), units, total, currency, exit });
     });
   };
 
   return (
-    <div className="space-y-2">
+    <EnterForm
+      onSubmit={submit}
+      className="space-y-2 max-sm:[&_:is(button,input,select)]:h-11 max-sm:[&_:is(input,select)]:text-base"
+    >
       <div className={`flex flex-wrap gap-2 ${moneyRow}`}>
-        <span className="w-full truncate text-sm text-slate-300">
-          Vender <span className="font-semibold text-slate-100">{item.name}</span>
-        </span>
-        {item.qty > 1 && (
+        <div className="flex w-full items-center gap-3">
+          {!noArt && (
+            <CardArt
+              set={item.set}
+              number={item.number}
+              name={item.name}
+              game={item.game}
+              imageURL={item.imageURL}
+              productID={productIDFromTcgURL(item.tcgUrl)}
+              onMissing={setNoArt}
+              className="h-16 w-[46px] shrink-0 rounded"
+            />
+          )}
+          <div className="min-w-0">
+            <p className="line-clamp-3 text-sm text-slate-300">
+              Vender <span className="font-semibold text-slate-100">{item.name}</span>
+            </p>
+            {traits && <p className="text-xs text-slate-300">{traits}</p>}
+          </div>
+        </div>
+        {(item.qty > 1 || sent.some((s) => s.lot > 1)) && (
           <div className="w-36">
-            <Field label={`Un. (de ${item.qty})`}>
-              <QtyInput value={qty} onChange={setQty} max={item.qty} />
+            <Field label={`Un. (de ${most})`}>
+              <QtyInput value={qty} onChange={setQty} max={most} />
             </Field>
           </div>
         )}
-        {partial && (
+        {(short || (partial && item.qty > 1)) && (
           <Button variant="outline" size="sm" onClick={() => setQty(String(item.qty))} disabled={saving}>
-            Todas as {item.qty}
+            {item.qty === 1 ? "Só 1" : `Todas as ${item.qty}`}
           </Button>
         )}
         <Field label="Canal">
@@ -1712,7 +1932,7 @@ function SellItemForm({
         </Field>
         {!writeOff && (
           <>
-            <Field label={item.qty > 1 ? "Preço por un." : "Preço de venda"}>
+            <Field label={lot > 1 ? "Preço por un." : "Preço de venda"}>
               <MoneyInput
                 value={priceEach}
                 onChange={setPriceEach}
@@ -1741,21 +1961,26 @@ function SellItemForm({
             <Input value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="nome do comprador" />
           </Field>
         </div>
-        <Button variant="primary" size="sm" onClick={submit} disabled={saving || units === null || (!writeOff && each <= 0)}>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button type="submit" variant="primary" size="sm" disabled={saving || missing !== null}>
           {saving ? "Salvando…" : `${writeOff ? "Dar baixa" : "Vender"}${howMany}`}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
-          <X className="h-4 w-4" />
+        <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving} whileStale>
+          <X className="h-4 w-4 max-sm:hidden" />
+          <span className="sm:hidden">Cancelar</span>
         </Button>
       </div>
+      <WriteError onRelease={release}>{failed}</WriteError>
+      {!saving && <Missing>{missing}</Missing>}
       <p className="text-[10px] text-slate-500">
         {writeOff
           ? "Baixa sem venda: o custo sai do estoque e não entra como receita"
           : `${price.kind !== "ok" || units === null ? "—" : currency === "USD" ? usd(total) : brl2(total)} no total`}
-        {partial && units !== null ? ` · ${item.qty - units} ficam em estoque` : ""}.
+        {partial && !short && units !== null ? ` · ${lot - units} ficam em estoque` : ""}.
       </p>
-      <WriteError>{failed}</WriteError>
-    </div>
+      {!saving && change && <p className="text-[11px] text-slate-300">{change}</p>}
+    </EnterForm>
   );
 }
 
@@ -1807,17 +2032,27 @@ function MoveItem({
 function AddItemForm({
   defaultTarget,
   defaultGame,
+  stock,
   orders,
   games,
   onCancel,
   onSaved,
+  onPublish,
+  reread,
+  lookFor,
 }: {
   defaultTarget: string;
   defaultGame?: string;
+  // Tudo o que já entrou, vendido também: é onde o formulário procura o mesmo produto.
+  stock: PurchaseItem[];
   orders: PurchaseView[];
   games: { id: string; name: string }[];
   onCancel: () => void;
   onSaved: () => Promise<void> | void;
+  // Abre Anúncios no jogo do item, já nele. Sem jogo: acessório, que aparece em todos.
+  onPublish: (game?: string, id?: string) => void;
+  reread: () => Promise<void>;
+  lookFor: (sent: SentItem) => Look | null;
 }) {
   // The item lands in the order it was opened from, but a lot bought in one go
   // often gets typed in from another order's card — so the target is a field.
@@ -1837,7 +2072,41 @@ function AddItemForm({
   const [buyBRL, setBuyBRL] = useState("");
   const [shipping, setShipping] = useState("");
   const [refValue, setRefValue] = useState("");
-  const { busy: saving, failed, write } = useWrite();
+  const { busy: saving, failed, write, looks, release } = useFormWrite(reread, lookFor);
+  const [entered, setEntered] = useState<{ id?: string; name: string; game?: string; priced: boolean } | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [chosen, setChosen] = useState<Known | null>(null);
+  const [samePrice, setSamePrice] = useState(false);
+  const [gtin, setGtin] = useState("");
+  const photos = usePhotosLeft(stock, onSaved);
+
+  const typed = useMemo<Typed>(
+    () => ({ kind, game, name, number, variant, condition }),
+    [kind, game, name, number, variant, condition],
+  );
+  const found = useMemo(() => knownProducts(stock, typed), [stock, typed]);
+  const same = chosen && stillSame(chosen, typed) ? chosen : null;
+  const copied = same ? photosOf(same.ref) : [];
+
+  const choose = (k: Known) => {
+    setName(k.ref.name);
+    if (kind === "single") {
+      setNumber(k.ref.number);
+      setSet(k.ref.set);
+      setVariant(k.ref.variant ?? "");
+      setCondition(k.ref.condition ?? "");
+    }
+    setChosen(k);
+    setSamePrice(false);
+    setGtin(k.gtin);
+  };
+
+  const language = languageOf(kind, kind === "single" ? variant : name);
+  const languages = languageOptions(kind, gameIsMultiLang(game));
+  const changeLanguage = (next: Lang | "") =>
+    kind === "single" ? setVariant(withLanguage(kind, variant, next)) : setName(withLanguage(kind, name, next));
+  // O que vem da busca não diz o idioma: fica o que a pessoa já escolheu.
+  const keepLanguage = (text: string) => (language && !languageOf(kind, text) ? withLanguage(kind, text, language) : text);
 
   // Accessories have no catalog to search and belong to no game, so picking them
   // both locks the game picker and drops the search box.
@@ -1849,6 +2118,13 @@ function AddItemForm({
     }
   }, [game]);
 
+  // Coleção, número e variante são de um tipo só, e no selado nem aparecem na tela.
+  useEffect(() => {
+    setNumber("");
+    setSet("");
+    setVariant("");
+  }, [kind]);
+
   // Depois de escolher, o campo mostra o item escolhido: não há o que buscar.
   const { matches, nothing, error, retry } = useCardSearch(query, {
     limit: 25,
@@ -1859,60 +2135,95 @@ function AddItemForm({
 
   const pick = (m: QuoteMatch) => {
     setNumber(m.number);
-    setName(m.name);
+    setName(kind === "sealed" ? keepLanguage(m.name) : m.name);
     setSet(m.set);
-    setVariant(m.variant ?? "");
+    setVariant(kind === "single" ? keepLanguage(m.variant ?? "") : (m.variant ?? ""));
     setRefValue(m.marketUSD ? moneyText(m.marketUSD) : "");
-    const chosen = m.number ? `${m.number} · ${m.name}` : m.name;
-    setQuery(chosen);
-    setPicked(chosen);
+    const label = m.number ? `${m.number} · ${m.name}` : m.name;
+    setQuery(label);
+    setPicked(label);
   };
 
   const reset = () => {
     setQuery("");
     setNumber("");
     setName("");
-    setSet(kind === "sealed" ? "SEALED" : "");
+    setSet("");
     setVariant("");
     setQty("1");
     setBuyBRL("");
     setShipping("");
     setRefValue("");
+    setFiles([]);
+    setChosen(null);
+    setSamePrice(false);
   };
 
   const submit = async () => {
-    await write(async () => {
+    setEntered(null);
+    // O lote novo fica no mesmo produto só com o texto igual, letra por letra.
+    const product = {
+      kind: kind === "single" ? undefined : kind,
+      number: same ? same.ref.number : number,
+      name: same ? same.ref.name : name.trim(),
+      set: kind === "sealed" ? "SEALED" : kind === "accessory" ? "ACESSORIO" : set,
+    };
+    const price = readMoney(buyBRL);
+    const ledgerID = kind === "accessory" ? ACCESSORIES : game;
+    const sent: SentItem = {
+      order: target,
+      item: {
+        ...product,
+        game: ledgerID,
+        gameName: games.find((g) => g.id === ledgerID)?.name ?? "",
+        store: (target ? orders.find((o) => o.id === target)?.store : store.trim()) ?? "",
+        buyBRL: price.kind === "ok" ? price.value : 0,
+        realized: false,
+      },
+    };
+    await write(async (code) => {
       const manual = kind !== "single";
       const ref = optionalMoneyOf(manual ? "Valor atual" : "Referência de mercado", refValue);
+      const own = files.length > 0 ? [] : copied.filter(isOwnPhoto);
+      const outside = copied.find((url) => !isOwnPhoto(url));
       const body: Partial<Trade> = {
-        kind: kind === "single" ? undefined : kind === "sealed" ? "sealed" : "accessory",
-        number,
-        name,
-        set: kind === "sealed" ? "SEALED" : kind === "accessory" ? "ACESSORIO" : set,
-        variant,
-        condition: kind === "single" ? condition : undefined,
+        ...product,
+        variant: same ? same.ref.variant : variant,
+        condition: same ? same.ref.condition : kind === "single" ? condition : undefined,
         qty: qtyOf(qty),
         buyBRL: moneyOf("Preço pago", buyBRL),
         shippingBRL: optionalMoneyOf("Frete do item", shipping),
         refUSD: manual ? 0 : ref,
         manualBRL: manual ? ref : 0,
         status: "holding",
+        // Foto de fora vai pelo endereço: o navegador não deixa baixar.
+        ...(files.length === 0 && outside ? { imageURL: outside } : {}),
+        ...(same?.gtin ? { gtin: gtin.replace(/\D/g, "") || undefined } : {}),
+        ...(same && samePrice ? { askBRL: same.askBRL, cardBRL: same.cardBRL || undefined } : {}),
       };
-      if (target) {
-        await addPurchaseItem(target, game, body);
-      } else {
-        await createTrade(
-          { ...body, store: store.trim(), buyDate },
-          game === ACCESSORIES ? undefined : game,
-        );
-      }
+      const ledger = game === ACCESSORIES ? undefined : game;
+      const made = target
+        ? await addPurchaseItem(target, game, body, code)
+        : await createTrade({ ...body, store: store.trim(), buyDate }, ledger, code);
+      // O item já entrou: daqui para baixo nada pode parecer que ele falhou.
       reset();
+      const label = body.name || number;
+      const shopGame = kind === "accessory" ? undefined : game;
+      setEntered({ id: made?.id, name: label, game: shopGame, priced: Boolean(body.askBRL) });
+      if (files.length > 0 || own.length > 0) {
+        await photos.send({ id: made?.id, name: label, game: ledger, shopGame, files, copies: own });
+      }
       await onSaved();
-    });
+    }, sent);
   };
 
   const cost = readMoney(buyBRL);
-  const valid = (number || name) && cost.kind !== "empty" && !(cost.kind === "ok" && cost.value <= 0);
+  const named = kind === "sealed" ? withLanguage(kind, name, "") : name.trim();
+  // O aviso do item anterior sai quando o próximo começa: com o mesmo produto nos dois, ele
+  // pareceria dizer que o segundo já entrou. Sem a foto, quem avisa é a caixa amarela.
+  const started = [query, name, number, buyBRL].some((text) => text.trim() !== "");
+  const noPhoto = entered !== null && photos.left.some((job) => job.id === entered.id && job.name === entered.name);
+  const valid = (number || named) && cost.kind !== "empty" && !(cost.kind === "ok" && cost.value <= 0);
 
   return (
     <Card className="space-y-3 p-4">
@@ -2001,10 +2312,21 @@ function AddItemForm({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <Field label="Nome">
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do item" />
-        </Field>
+      <div className="grid grid-flow-row-dense grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="col-span-2">
+          <Field label="Nome">
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do item" />
+          </Field>
+        </div>
+        <KnownProducts
+          kind={kind}
+          found={found}
+          chosen={same}
+          onChoose={choose}
+          samePrice={samePrice}
+          onSamePrice={setSamePrice}
+          paidBRL={cost.kind === "ok" ? cost.value : 0}
+        />
         {kind === "single" && (
           <>
             <Field label="Número">
@@ -2020,6 +2342,18 @@ function AddItemForm({
               <Input value={condition} onChange={(e) => setCondition(e.target.value)} placeholder="NM" />
             </Field>
           </>
+        )}
+        {kind !== "accessory" && (
+          <Field label="Idioma">
+            <Select value={language} onChange={(e) => changeLanguage(e.target.value as Lang | "")}>
+              <option value="">Não informado</option>
+              {languages.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
         )}
         <Field label="Un.">
           <QtyInput value={qty} onChange={setQty} />
@@ -2038,6 +2372,11 @@ function AddItemForm({
             placeholder="0,00"
           />
         </Field>
+        {same?.gtin && (
+          <Field label="GTIN / código de barras">
+            <Input value={gtin} onChange={(e) => setGtin(e.target.value)} inputMode="numeric" />
+          </Field>
+        )}
         {!target && (
           <>
             <Field label="Vendedor / loja">
@@ -2048,11 +2387,40 @@ function AddItemForm({
             </Field>
           </>
         )}
+        <PhotoPick
+          files={files}
+          onFiles={setFiles}
+          copied={copied}
+          empty={kind === "single" ? "Sem foto, o site usa a arte da carta." : "Sem foto, o site mostra um quadro vazio."}
+        />
       </div>
 
-      <WriteError>{failed}</WriteError>
+      <WriteError looks={looks} onRelease={release}>
+        {failed}
+      </WriteError>
+      {photos.left.map((job) => (
+        <PhotoLeftNotice
+          key={job.key}
+          job={job}
+          busy={photos.busy}
+          onSend={() => void photos.retry(job)}
+          onPublish={() => onPublish(job.shopGame, job.id)}
+        />
+      ))}
+      {entered && !started && !noPhoto && (
+        <DoneNotice
+          detail={entered.name}
+          action={
+            <Button variant="outline" size="sm" onClick={() => onPublish(entered.game, entered.id)} whileStale>
+              Abrir em Anúncios
+            </Button>
+          }
+        >
+          {entered.priced ? "Entrou no estoque com preço. Falta publicar." : "Entrou no estoque. Falta preço e publicar."}
+        </DoneNotice>
+      )}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel} disabled={saving}>
+        <Button variant="ghost" onClick={onCancel} disabled={saving} whileStale>
           Fechar
         </Button>
         <Button variant="primary" onClick={submit} disabled={!valid || saving}>
@@ -2078,13 +2446,19 @@ function ItemsList({
   games,
   total,
   onChanged,
+  packOf,
+  onOpened,
+  onSold,
   empty,
 }: {
   items: PurchaseItem[];
   orders: PurchaseView[];
   games: { id: string; name: string }[];
   total: number;
-  onChanged: (at: string) => Promise<void>;
+  onChanged: (at: string, unsure?: boolean) => Promise<void>;
+  packOf: Map<string, PackLink>;
+  onOpened: (note: OpenedNote | null) => void;
+  onSold: (sold: Sold) => void;
   empty?: string;
 }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -2262,6 +2636,9 @@ function ItemsList({
                       selected={picked.has(it.id)}
                       onSelect={() => toggle(it.id)}
                       onChanged={onChanged}
+                      packOf={packOf}
+                      onOpened={onOpened}
+                      onSold={onSold}
                     />
                   ))}
               </Fragment>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import CopyButton from "@/components/account/CopyButton";
 import PixPanel from "@/components/checkout/PixPanel";
+import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
@@ -16,8 +17,8 @@ import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
 import { paymentToAsk, pixStage } from "@/lib/pix-in-site";
 import { orderLine, orderNote } from "@/lib/preorder";
-import { STORE_WHATSAPP_URL } from "@/lib/store";
-import { openOrderWhatsApp } from "@/lib/whatsapp";
+import { openRange, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
+import { openOrderWhatsApp, openPickupWhatsApp } from "@/lib/whatsapp";
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 60;
@@ -28,6 +29,8 @@ const RETRIES = 3;
 const GIVE_UP_MS = 14000;
 // Depois do limite, só a página que espera a resposta do cartão segue conferindo.
 const SLOW_POLL_MS = 15000;
+// Com a página aberta, a próxima consulta espera esta responder, falhar ou passar disto.
+const ANSWER_MS = 10000;
 
 type Phase = "loading" | "missing" | "unreachable" | "ready";
 
@@ -47,6 +50,8 @@ export default function OrderStatusView({
   const [checking, setChecking] = useState(false);
   const askPayment = useRef(false);
   const pixPayment = useRef<number | undefined>(undefined);
+  // Consultas sem resposta com a página aberta.
+  const [misses, setMisses] = useState(0);
   const [opening, setOpening] = useState({ round: 0, left: RETRIES });
   const opened = useRef(false);
   const settled = useRef(false);
@@ -59,7 +64,9 @@ export default function OrderStatusView({
     const payment = paymentToAsk(polls, askPayment.current, fromURL, pixPayment.current);
     askPayment.current = false;
     const query = payment ? `?payment_id=${payment}` : "";
-    fetch(`/api/pedido/${id}${query}`, { cache: "no-store" })
+    const giveUp = new AbortController();
+    const late = opened.current ? window.setTimeout(() => giveUp.abort(), ANSWER_MS) : 0;
+    fetch(`/api/pedido/${id}${query}`, { cache: "no-store", signal: giveUp.signal })
       .then(async (res) => {
         if (res.status === 404) {
           throw new Error("missing");
@@ -90,7 +97,7 @@ export default function OrderStatusView({
         if (err instanceof Error && err.message === "missing") {
           setPhase("missing");
         } else if (opened.current) {
-          return;
+          setMisses((n) => n + 1);
         } else if (opening.left > 0) {
           retry = window.setTimeout(() => setOpening((o) => ({ ...o, left: o.left - 1 })), RETRY_MS);
         } else {
@@ -105,6 +112,7 @@ export default function OrderStatusView({
     return () => {
       cancelled = true;
       window.clearTimeout(retry);
+      window.clearTimeout(late);
     };
   }, [id, paymentID, polls, opening]);
 
@@ -113,7 +121,7 @@ export default function OrderStatusView({
     return () => clearTimeout(t);
   }, [opening.round]);
 
-  const confirming = order !== null && awaitingCard(order.id, order.status);
+  const confirming = order !== null && awaitingCard(order.id, order.status, order.cardOpen);
 
   useEffect(() => {
     if (order && !confirming) {
@@ -127,7 +135,10 @@ export default function OrderStatusView({
     }
     const t = setTimeout(() => setPolls((n) => n + 1), polls - pollsFrom < POLL_LIMIT ? POLL_MS : SLOW_POLL_MS);
     return () => clearTimeout(t);
-  }, [order, confirming, polls, pollsFrom]);
+    // Sem polls na lista: o tempo conta da resposta. Contado da pergunta, uma resposta que
+    // demorasse mais que ele era descartada, e a página nunca chegava em pago. O "JA PAGUEI"
+    // depois do limite volta a conferir porque a resposta dele troca o order.
+  }, [order, confirming, misses]);
 
   const checkNow = useCallback(() => {
     askPayment.current = true;
@@ -229,13 +240,25 @@ export default function OrderStatusView({
   const number = `#${order.number}`;
 
   if (confirming) {
+    const closed = order.status === "expired" || order.status === "cancelled";
     return (
       <Shell title="Estamos confirmando o seu pagamento" eyebrow={pixelText(`PEDIDO ${number} · CONFIRMANDO`)}>
-        <p className="text-sm text-[#c9c9d1]">
-          O cartão foi enviado, mas ainda não recebemos a resposta do Mercado Pago.{" "}
-          <strong className="text-white">Não pague de novo:</strong> esta página atualiza sozinha.
+        <p className="rounded-[10px] bg-brand-soft px-4 py-3 text-[15px] font-semibold leading-snug text-outline">
+          {order.cardReview
+            ? "O Mercado Pago está analisando o pagamento."
+            : "O cartão foi enviado, mas ainda não recebemos a resposta do Mercado Pago."}{" "}
+          {closed ? (
+            <>
+              O prazo deste pedido acabou.{" "}
+              <strong>Não pague de novo nem faça outro pedido:</strong> fale com a gente.
+            </>
+          ) : (
+            <>
+              <strong>Não pague de novo:</strong> esta página atualiza sozinha.
+            </>
+          )}
         </p>
-        {polls >= POLL_LIMIT && (
+        {!closed && polls >= POLL_LIMIT && (
           <p className="mt-3 text-sm text-brand">
             Está demorando mais que o normal. Fale com a gente antes de tentar outro pagamento.
           </p>
@@ -289,6 +312,7 @@ export default function OrderStatusView({
         >
           <SituationText parts={situation.text} />
           {!situation.sent && <PreorderNote order={order} />}
+          {!situation.sent && isPickup(order.shipping.serviceID) && <PickupBox order={order} />}
           {situation.trackingCode && <TrackingBox code={situation.trackingCode} />}
           <OrderLines order={order} sent={situation.sent} />
           <Actions primary={{ href: "/singles", label: "CONTINUAR COMPRANDO" }} />
@@ -401,7 +425,7 @@ function Shell({
   children: React.ReactNode;
 }) {
   return (
-    <Container narrow className="py-12">
+    <Container narrow className="py-12 max-sm:py-6">
       <div
         role={role}
         className={`sticker sticker-5 mx-auto max-w-2xl rounded-[18px] p-6 sm:p-9 ${
@@ -499,6 +523,65 @@ function TrackingBox({ code }: { code: string }) {
         className="mt-3 block h-11 w-full rounded-[10px] bg-white px-3 [--sh:3px]"
       />
     </div>
+  );
+}
+
+// Retirada paga e ainda não feita: aonde ir, quando, e o aviso à loja. Com item de
+// pré-venda não há o que buscar ainda: o aviso sai, e o WhatsApp fica na frase de cima.
+function PickupBox({ order }: { order: PublicOrder }) {
+  const ready = orderNote(order.lines, false) === null;
+  const button = "flex min-h-11 w-full items-center justify-center rounded-[10px] px-3 font-pixel text-[9px]";
+  return (
+    <section aria-labelledby="onde-retirar" className="sticker mt-4 rounded-[10px] bg-brand-soft p-4 text-outline [--sh:3px]">
+      <div className="sm:flex sm:items-start sm:justify-between sm:gap-6">
+        <div>
+          <h2 id="onde-retirar" className="text-[12px] leading-4 font-bold">
+            Onde retirar
+          </h2>
+          <p className="mt-1 text-[18px] leading-6 font-bold">{STORE.street}</p>
+          <p className="mt-0.5 text-sm leading-5">
+            {STORE.building}, {STORE.district}
+            <br />
+            {STORE.city} - {STORE.state}, CEP {STORE.cep}
+          </p>
+        </div>
+        <dl className="mt-3 text-sm leading-5 sm:mt-5">
+          {STORE_HOURS.map((h) => (
+            <div key={h.label} className="flex gap-2">
+              <dt className="w-32 shrink-0">{h.label}</dt>
+              <dd className="font-bold">{openRange(h)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className={`mt-3.5 grid items-start gap-3 ${ready ? "sm:grid-cols-2" : ""}`}>
+        {ready && (
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                trackWhatsAppContact("pedido_retirada");
+                openPickupWhatsApp(order.number);
+              }}
+              aria-describedby="retirada-ajuda"
+              className={`${button} cursor-pointer bg-outline text-white`}
+            >
+              AVISAR QUE VOU BUSCAR
+            </button>
+            <p id="retirada-ajuda" className="mt-2 text-[12px] leading-4">
+              Abre o WhatsApp com o número do pedido já escrito.
+            </p>
+          </div>
+        )}
+        <TrackedLink
+          href={STORE_MAPS_URL}
+          track={{ kind: "directions", origin: "pedido" }}
+          className={`${button} arcade-press sticker bg-white text-outline [--sh:3px]`}
+        >
+          COMO CHEGAR
+        </TrackedLink>
+      </div>
+    </section>
   );
 }
 

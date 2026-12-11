@@ -103,6 +103,9 @@ type recoveryList struct {
 // failedAt diz quando o pedido deixou de poder ser pago e por quê. ok=false
 // quando o pedido não é candidato (pago, pendente, cancelado à mão, etc.).
 func failedAt(o orders.Order, now time.Time) (time.Time, string, bool) {
+	if o.MP.SiteCardOpen != nil { // o cartão ainda pode ter cobrado
+		return time.Time{}, "", false
+	}
 	switch orders.EffectiveStatus(o, now) {
 	case orders.StatusExpired:
 		if isPixOrder(o) {

@@ -1,4 +1,4 @@
-import type { ArenaCreditEntry, ArenaCreditInput, ArenaEntry, ArenaMember } from "./api";
+import type { ArenaCreditEntry, ArenaCreditInput, ArenaEntry, ArenaMember, ArenaStatement } from "./api";
 import { ApiError } from "./errors";
 
 export type CreditPlayer = Pick<ArenaMember, "id" | "username" | "displayName" | "arenaMinor" | "pointsBalance">;
@@ -64,6 +64,31 @@ export function looksLike(entry: ArenaEntry, attempt: CreditAttempt, amount: num
   );
 }
 
+// O que a parte lida do extrato diz deste envio.
+export type CreditTrace =
+  // found: há um igual dali em diante. before: só há um igual de pouco antes, que pode ser
+  // outro crédito, ou este com o relógio do computador adiantado; ou um que já é de outro envio.
+  | { kind: "found" | "before"; entry: ArenaEntry }
+  | { kind: "none" }
+  // A página lida não chega até a hora do envio.
+  | { kind: "unread" };
+
+// others: lançamentos que já responderam a outros envios deste navegador, então não são este.
+export function traceCredit(page: ArenaStatement, attempt: CreditAttempt, amount: number, others: string[] = []): CreditTrace {
+  // O extrato vem do mais novo para o mais velho: o mais perto do envio é o último.
+  const same = page.entries.filter((e) => looksLike(e, attempt, amount));
+  const after = same.filter((e) => Date.parse(e.createdAt) >= attempt.at && !others.includes(e.id));
+  if (after.length > 0) {
+    return { kind: "found", entry: after[after.length - 1] };
+  }
+  if (same.length > 0) {
+    return { kind: "before", entry: same[0] };
+  }
+  const oldest = page.entries[page.entries.length - 1];
+  const reaches = !page.nextCursor || (oldest && Date.parse(oldest.createdAt) < attempt.at - CLOCK_MS);
+  return { kind: reaches ? "none" : "unread" };
+}
+
 // creditLedger guarda o crédito de cada jogador desde o toque até a resposta certa. Fica no
 // navegador, e não na tela, para a trava continuar ao trocar de tela, de jogador ou recarregar.
 export function creditLedger(store: Store | null, newId: () => string = () => crypto.randomUUID()) {
@@ -93,7 +118,7 @@ export function creditLedger(store: Store | null, newId: () => string = () => cr
     };
   };
   const pending = shelf<CreditAttempt>(KEY);
-  const done = shelf<{ requestId: string; at: number }>(ENTERED_KEY);
+  const done = shelf<{ requestId: string; at: number; entry?: string }>(ENTERED_KEY);
 
   let shown = pending.read();
   const refresh = () => {
@@ -112,9 +137,9 @@ export function creditLedger(store: Store | null, newId: () => string = () => cr
     refresh();
   };
   // Guarda por um dia que o código entrou: outra aba pode estar com o mesmo crédito na tela.
-  const enter = (requestId: string) => {
+  const enter = (requestId: string, entry?: string) => {
     const now = Date.now();
-    done.write([...done.read().filter((d) => d.requestId !== requestId && now - d.at < DAY_MS), { requestId, at: now }]);
+    done.write([...done.read().filter((d) => d.requestId !== requestId && now - d.at < DAY_MS), { requestId, at: now, entry }]);
     pending.write(pending.read().filter((a) => a.requestId !== requestId));
     refresh();
   };
@@ -130,6 +155,8 @@ export function creditLedger(store: Store | null, newId: () => string = () => cr
     refresh,
     isSending: (requestId: string) => sending.has(requestId),
     hasEntered,
+    // Os lançamentos do extrato que já responderam a um envio daqui.
+    entries: () => done.read().flatMap((d) => d.entry ?? []),
 
     // O mesmo lançamento leva sempre o mesmo código; dado novo, ou depois do sucesso, código novo.
     // form.bound é o crédito que preencheu o formulário: enquanto os dados forem os dele, vale o
@@ -162,7 +189,7 @@ export function creditLedger(store: Store | null, newId: () => string = () => cr
       put(attempt);
       try {
         const entry = await post({ ...data, userId: player.id, requestId: attempt.requestId }, attempt.attempt);
-        enter(attempt.requestId);
+        enter(attempt.requestId, entry.id);
         return entry;
       } catch (err: unknown) {
         put(refused(err) ? { ...attempt, state: "free" } : { ...attempt, failedAt: Date.now() });

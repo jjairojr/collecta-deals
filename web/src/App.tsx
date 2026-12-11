@@ -242,7 +242,27 @@ export default function App() {
       );
     }
   };
-  const openView = (next: View) => (next === activeView ? setView(next) : leave(() => setView(next)));
+  // Anúncios aberto pelo cadastro: o item novo, ou só o filtro quando o servidor não disse qual é.
+  const [published, setPublished] = useState<{ id?: string } | null>(null);
+  const openView = (next: View) => {
+    if (next === activeView) {
+      setView(next);
+      return;
+    }
+    leave(() => {
+      setPublished(null);
+      setView(next);
+    });
+  };
+  // Do cadastro direto para Anúncios, no jogo do item e já filtrado no que falta publicar.
+  const openOffSite = (itemGame?: string, id?: string) =>
+    leave(() => {
+      setPublished({ id });
+      setView("estoque");
+      if (itemGame && itemGame !== game) {
+        switchGame(itemGame);
+      }
+    });
   const changeGame = (next: string) => {
     if (next !== game) {
       leave(() => switchGame(next));
@@ -336,7 +356,7 @@ export default function App() {
                   </div>
                 ) : activeView === "pedidos" ? (
                   <div className="mt-6">
-                    <PedidosPage since={orderAlerts.since} onChanged={orderAlerts.refresh} />
+                    <PedidosPage alerts={orderAlerts} />
                   </div>
                 ) : activeView === "conversas" ? (
                   <div className="mt-6">
@@ -344,7 +364,7 @@ export default function App() {
                   </div>
                 ) : activeView === "compras" ? (
                   <div className="mt-6">
-                    <PurchasesPage />
+                    <PurchasesPage onPublish={openOffSite} />
                   </div>
                 ) : activeView === "importar" ? (
                   <div className="mt-6">
@@ -364,7 +384,7 @@ export default function App() {
                   </div>
                 ) : activeView === "estoque" ? (
                   <div className="mt-6">
-                    <StockPage />
+                    <StockPage published={published} />
                   </div>
                 ) : activeView === "orcamento" ? (
                   <div className="mt-6">
@@ -404,11 +424,11 @@ export default function App() {
                 )}
               </ScreenBoundary>
             </main>
-            <Footer game={game} hasDeals={dealsEnabled} />
+            <Footer view={activeView} game={game} hasDeals={dealsEnabled} />
           </div>
         </SidebarInset>
+        <SelectionTray />
       </SidebarProvider>
-      <SelectionTray />
       {leaving && (
         <ConfirmDialog
           title={unsavedLabel(leaving.changes)}
@@ -537,7 +557,13 @@ function NewOrdersBanner({ count, onOpen }: { count: number; onOpen: () => void 
   );
 }
 
-function Footer({ game, hasDeals }: { game: string; hasDeals: boolean }) {
+// De onde vêm os preços só interessa nas telas de mercado.
+const MARKET_VIEWS: View[] = ["deals", "browse", "tracking"];
+
+function Footer({ view, game, hasDeals }: { view: View; game: string; hasDeals: boolean }) {
+  if (!MARKET_VIEWS.includes(view) && (hasDeals || view !== "sealed")) {
+    return null;
+  }
   const liga = ligaLabels[game] ?? "Liga";
   return (
     <footer
@@ -553,7 +579,7 @@ function Footer({ game, hasDeals }: { game: string; hasDeals: boolean }) {
       ) : (
         <>
           Dados do mercado brasileiro via {liga}. Os preços são o piso atual por loja; preços e quantidades são
-          decodificados a cada snapshot. As vendas são inferidas pela queda de estoque de um dia para o outro. Sem
+          decodificados a cada leitura. As vendas são inferidas pela queda de estoque de um dia para o outro. Sem
           vínculo com a {liga}.
         </>
       )}

@@ -558,10 +558,16 @@ func markOfferSent(cv *conversations.Conversation, at time.Time) {
 	cv.WindowEndsAt = at.Add(postsale.Window)
 }
 
+// sameTracking diz se é o mesmo código para o cliente: arrumar espaço ou maiúscula não é
+// código novo, e não manda outro aviso.
+func sameTracking(a, b string) bool {
+	return strings.EqualFold(strings.Join(strings.Fields(a), ""), strings.Join(strings.Fields(b), ""))
+}
+
 func trackingDue(all []orders.Order, now time.Time) []orders.Order {
 	var due []orders.Order
 	for _, o := range all {
-		if o.TrackingCode == "" || o.TrackingNotified == o.TrackingCode || o.Shipping.ServiceID == shipping.JoinServiceID {
+		if o.TrackingCode == "" || sameTracking(o.TrackingNotified, o.TrackingCode) || o.Shipping.ServiceID == shipping.JoinServiceID {
 			continue
 		}
 		status := orders.EffectiveStatus(o, now)
@@ -1158,6 +1164,8 @@ func (s *Server) handleConversationApprove(w http.ResponseWriter, r *http.Reques
 			return nil
 		})
 		if err == nil && !postsale.Quiet(s.psNow(), saoPaulo) {
+			// A oferta já está aprovada: se o envio falhar, não é recusa.
+			halfWritten(w)
 			c, err = s.sendOffer(r.Context(), id)
 		}
 		s.writeConversation(w, c, err)
@@ -1184,6 +1192,7 @@ func (s *Server) handleConversationApprove(w http.ResponseWriter, r *http.Reques
 		s.writeConversation(w, c, err)
 		return
 	}
+	halfWritten(w)
 	c, err = s.sendText(r.Context(), id, conversations.RoleAssistant, text)
 	s.writeConversation(w, c, err)
 }
@@ -1228,6 +1237,8 @@ func (s *Server) handleConversationReply(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "a oferta ainda não foi enviada: aprove ou descarte primeiro", http.StatusConflict)
 		return
 	}
+	// A mensagem pode ter saído para o cliente mesmo com erro.
+	halfWritten(w)
 	c, err = s.sendText(r.Context(), id, conversations.RoleOwner, text)
 	if err != nil {
 		s.writeConversation(w, c, err)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
@@ -80,6 +80,7 @@ import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
+import { STORE_ADDRESS_SHORT, STORE_HOURS_PARTS } from "@/lib/store";
 import { useRecentOrder } from "@/lib/use-recent-order";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import SoldOutLines from "@/components/cart/SoldOutLines";
@@ -152,7 +153,17 @@ const RECENT_TEXT: Record<RecentKind, { title: (number: number) => string; text:
   },
 };
 
-export default function CheckoutView({ joinOrder: initialJoin, pixInSite = false }: { joinOrder?: string; pixInSite?: boolean }) {
+export default function CheckoutView({
+  joinOrder: initialJoin,
+  cardInSite = false,
+  pixInSite = false,
+}: {
+  joinOrder?: string;
+  /** O formulário do cartão abre aqui, sem ir à página do Mercado Pago. */
+  cardInSite?: boolean;
+  /** O QR Code e o copia e cola do Pix aparecem na página do pedido. */
+  pixInSite?: boolean;
+}) {
   const { lines, soldOut, reprice, cap } = useCart();
   const [payment, setPayment] = useState<PaymentMethod>("pix");
   const pixHere = pixInSite && payment === "pix";
@@ -862,11 +873,18 @@ export default function CheckoutView({ joinOrder: initialJoin, pixInSite = false
         setJoinError("Não encontrado");
         setNotice("Não achamos um pedido pago com esse número no seu CPF ou e-mail, ou ele já foi enviado.");
       } else if (data.error === "shipping_changed" && data.services) {
-        setCarriers(cheapestFirst(carriersOf(data.services)));
+        // Sem resposta da transportadora: a mesma tela da cotação que falhou, com o tentar de novo.
+        const failed = data.carriersFailed === true;
+        setCarriers(failed ? [] : cheapestFirst(carriersOf(data.services)));
+        setQuoteError(failed);
         setCarrierID(null);
         setStep(STEP_DELIVERY);
         scrollToStep();
-        setNotice("O valor do frete mudou. Escolha de novo a forma de envio.");
+        setNotice(
+          failed
+            ? "Não conseguimos cotar o frete agora. Tente de novo em instantes."
+            : "O valor do frete mudou. Escolha de novo a forma de envio.",
+        );
       } else if (data.error === "coupon_invalid") {
         trackCouponError(data.message ?? "coupon_invalid");
         setSelectedCoupons([]);
@@ -892,7 +910,7 @@ export default function CheckoutView({ joinOrder: initialJoin, pixInSite = false
 
   const whatsapp = () => {
     trackGenerateLead(itemsCents);
-    window.open(whatsappURL(buildOrder(lines, itemsCents, promo ? [{ code: promo.code, valueCents: promoCents }] : activeCoupons)), "_blank", "noopener");
+    window.open(whatsappURL(buildOrder(lines, itemsCents, promo ? [{ code: promo.code, valueCents: promoCents }] : activeCoupons, mode === "pickup")), "_blank", "noopener");
   };
 
   // Sem frete para o CEP, o recado é conferir o CEP; o de preencher só confunde.
@@ -1293,7 +1311,7 @@ export default function CheckoutView({ joinOrder: initialJoin, pixInSite = false
                   lines={[
                     INTEREST_FREE
                       ? `em até ${installments}x de ${brl(Math.round(totalFor("card") / installments))} sem juros`
-                      : `em até ${installments}x · juros, se houver, na tela do Mercado Pago`,
+                      : `em até ${installments}x · juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}`,
                     `itens ${brl(cardCents)}${chosen ? ` + frete ${shippingCents === 0 ? "grátis" : brl(shippingCents)}` : ""}`,
                   ]}
                   price={brl(totalFor("card"))}
@@ -1304,7 +1322,9 @@ export default function CheckoutView({ joinOrder: initialJoin, pixInSite = false
               {inAppNotice}
               <p className="mt-4 text-sm text-muted">
                 {cardCents !== pixCents ? "O preço dos itens muda conforme a forma de pagamento. " : ""}
-                Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido.
+                {cardInSite && payment === "card"
+                  ? "Você escolhe as parcelas no próximo passo."
+                  : "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido."}
               </p>
 
               <div className="mt-6 border-t-[3px] border-outline pt-5">
@@ -1432,6 +1452,7 @@ export default function CheckoutView({ joinOrder: initialJoin, pixInSite = false
                     {shippingLabel(mode, chosen, joinOrder)} ·{" "}
                     {chosen ? (shippingCents === 0 ? "grátis" : brl(shippingCents)) : "—"}
                   </p>
+                  {mode === "pickup" && <PickupPlace />}
                   {mode === "ship" && recipient && (
                     <p className="break-words">
                       Quem recebe: <span className="font-bold">{recipient}</span>
@@ -1460,7 +1481,9 @@ export default function CheckoutView({ joinOrder: initialJoin, pixInSite = false
                       ? pixHere
                         ? "O QR Code e o código copia e cola aparecem na próxima tela, aqui no site."
                         : "O QR code do Pix aparece na tela do Mercado Pago."
-                      : "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma."}
+                      : cardInSite
+                        ? "Você escolhe as parcelas no próximo passo."
+                        : "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma."}
                   </p>
                 </ReviewBlock>
               </div>
@@ -1476,7 +1499,16 @@ export default function CheckoutView({ joinOrder: initialJoin, pixInSite = false
           }`}
           style={{ ["--sh" as string]: "8px" }}
         >
-          <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
+            {/* No celular a lista só aparece na Revisão, longe do "Voltar ao carrinho" do topo. */}
+            <Link
+              href="/carrinho"
+              className="-my-3 inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+            >
+              Editar carrinho
+            </Link>
+          </div>
 
           <ul className="mt-4 space-y-2 text-sm">
             {lines.map((l) => (
@@ -1562,7 +1594,11 @@ export default function CheckoutView({ joinOrder: initialJoin, pixInSite = false
                 ou feche o pedido pelo WhatsApp
               </button>
               <p className="mt-3 text-center font-pixel text-[8px] leading-relaxed text-faint">
-                {pixHere ? "O QR CODE APARECE NA PROXIMA TELA" : "VOCE SERA REDIRECIONADO AO MERCADO PAGO"}
+                {pixHere
+                  ? "O QR CODE APARECE NA PROXIMA TELA"
+                  : cardInSite && payment === "card"
+                    ? "PAGAMENTO SEGURO PELO MERCADO PAGO"
+                    : "VOCE SERA REDIRECIONADO AO MERCADO PAGO"}
                 <br />
                 ESTOQUE RESERVADO POR 2 HORAS
               </p>
@@ -1618,6 +1654,26 @@ export default function CheckoutView({ joinOrder: initialJoin, pixInSite = false
         </div>
       </form>
     </Container>
+  );
+}
+
+/** Onde e quando retirar, sem link: nesta etapa a pessoa confere e paga. Hora não quebra no meio. */
+function PickupPlace() {
+  return (
+    <>
+      <p className="text-muted">{STORE_ADDRESS_SHORT}</p>
+      <p className="text-muted">
+        {STORE_HOURS_PARTS.map((part, i, all) => (
+          <Fragment key={part}>
+            {i > 0 && " "}
+            <span className="whitespace-nowrap">
+              {i === 0 ? part[0].toUpperCase() + part.slice(1) : part}
+              {i < all.length - 1 && ";"}
+            </span>
+          </Fragment>
+        ))}
+      </p>
+    </>
   );
 }
 

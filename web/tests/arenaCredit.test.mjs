@@ -177,23 +177,71 @@ test("o aviso só deixa escolher com o extrato à vista, e marca o lançamento i
   assert.ok(!looksLike(old, attempt, 3000), "um igual de ontem não é este");
 
   const card = (props) =>
-    renderToStaticMarkup(h(UnansweredCredit, { attempt, entries: null, reading: false, wait: 0, error: null, onRead: async () => {}, onEntered() {}, onMissing() {}, ...props }));
+    renderToStaticMarkup(h(UnansweredCredit, { attempt, page: null, reading: false, wait: 0, error: null, onRead: async () => {}, onEntered() {}, onMissing() {}, ...props }));
+  const page = (...entries) => ({ entries, nextCursor: null });
   const phrase = "Não sabemos se o crédito entrou. Confira o extrato antes de tentar de novo.";
-  for (const html of [card({}), card({ error: "Arena fora do ar." }), card({ entries: [entry], error: "Arena fora do ar." })]) {
+  for (const html of [card({}), card({ error: "Arena fora do ar." }), card({ page: page(entry), error: "Arena fora do ar." })]) {
     assert.ok(html.includes(phrase));
     assert.ok(!html.includes("Já entrou"), "sem o extrato lido não há o que escolher");
   }
   assert.ok(card({ error: "x" }).includes("Tentar de novo"));
-  const html = card({ entries: [entry, old] });
+  const html = card({ page: page(entry, old) });
   assert.ok(html.includes("Já entrou") && html.includes("Não entrou, lançar de novo"));
   assert.equal(html.split("Igual a este").length - 1, 1);
 
   const off = (label, markup) => new RegExp(`<button[^>]*disabled=""[^>]*>${label}`).test(markup);
   assert.ok(!off("Não entrou", html));
-  const early = card({ entries: [entry], wait: 12 });
+  const early = card({ page: page(entry), wait: 12 });
   assert.ok(early.includes("Dá para lançar de novo em 12 s."));
   assert.ok(off("Não entrou", early), "cedo demais para lançar de novo");
   assert.ok(!off("Já entrou", early), "dizer que entrou não precisa esperar");
+});
+
+test("o título do aviso acompanha o extrato lido", () => {
+  const at = Date.parse("2026-12-11T09:00:00Z");
+  const attempt = { requestId: "x", player: ana, data: buy, at, state: "open" };
+  const entry = (id, seconds, more = {}) => ({ id, kind: "PURCHASE", amount: 3000, reason: "compra no balcão", createdAt: new Date(at + seconds * 1000).toISOString(), ...more });
+  const title = (entries, { wait = 0, nextCursor = null, others } = {}) => {
+    const html = renderToStaticMarkup(
+      h(UnansweredCredit, { attempt, page: { entries, nextCursor }, others, reading: false, wait, error: null, onRead: async () => {}, onEntered() {}, onMissing() {} }),
+    );
+    return html.match(/font-semibold">([^<]*)</)[1];
+  };
+
+  assert.match(title([entry("e1", 1)]), /^Este crédito aparece no extrato, às .*\d\d:\d\d\. Se for ele, toque em Já entrou\.$/);
+  assert.match(title([entry("e1", -1)]), /^Há um crédito igual no extrato, /, "o de 1 s antes pode ser outro, ou o relógio adiantado");
+  assert.match(title([entry("e1", -60)]), /^Há um crédito igual no extrato, .* antes deste envio\./, "o de um minuto antes pode ser outro");
+  assert.match(title([entry("e1", 1), entry("e0", -60)]), /^Este crédito aparece/);
+
+  assert.match(title([entry("e1", 1)], { others: ["e1"] }), /^Há um crédito igual/, "o que a tela já confirmou não é este");
+  assert.match(title([entry("e2", 2), entry("e1", 1)], { others: ["e1"] }), /^Este crédito aparece/);
+
+  const other = entry("e2", 1, { amount: 900 });
+  assert.equal(title([other], { wait: 38 }), "Não achamos este crédito no extrato. Dá para lançar de novo em 38 s.");
+  assert.equal(title([other]), "Não achamos este crédito no extrato. Pode lançar de novo.");
+  assert.equal(title([]), "Não achamos este crédito no extrato. Pode lançar de novo.");
+  assert.match(title([other], { nextCursor: "mais" }), /^Não sabemos se o crédito entrou\./, "a página lida não chega até o envio");
+  assert.match(title([other, entry("e0", -3600)], { nextCursor: "mais" }), /^Não achamos/);
+
+  const many = [...Array.from({ length: 7 }, (_, i) => entry(`n${i}`, 60 + i, { amount: 900 })), entry("e1", 1)];
+  const html = renderToStaticMarkup(
+    h(UnansweredCredit, { attempt, page: { entries: many, nextCursor: null }, reading: false, wait: 0, error: null, onRead: async () => {}, onEntered() {}, onMissing() {} }),
+  );
+  assert.equal(html.split("Igual a este").length - 1, 1, "o lançamento do título aparece mesmo em 8º");
+});
+
+test("o lançamento de um crédito confirmado fica guardado, e não conta como o próximo igual", async () => {
+  const { store, open } = browser();
+  const server = arena();
+  const ledger = open();
+  await ledger.send(ana, buy, server.post);
+  assert.deepEqual(ledger.entries(), ["e1"]);
+  server.next({ lose: networkError(true) });
+  await assert.rejects(ledger.send(ana, buy, server.post));
+  assert.deepEqual(ledger.entries(), ["e1"], "o que ficou sem resposta não é de ninguém ainda");
+  assert.deepEqual(creditLedger(store).entries(), ["e1"], "vale na outra aba e depois de recarregar");
+  ledger.entered(ledger.list()[0]);
+  assert.deepEqual(ledger.entries(), ["e1"]);
 });
 
 test("cada envio do mesmo código leva um número maior; código novo começa do 1", async () => {

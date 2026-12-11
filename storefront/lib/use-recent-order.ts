@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { clearCardSent } from "@/lib/card-sent";
 import { useCart } from "@/lib/cart";
 import type { OrderStatus } from "@/lib/checkout";
 import { RECENT_KEY, boughtFor, recentKind, recentOrders, type RecentKind } from "@/lib/recent-order";
@@ -8,6 +9,8 @@ import { RECENT_KEY, boughtFor, recentKind, recentOrders, type RecentKind } from
 // O Pix leva alguns segundos para confirmar: confere de novo por um minuto.
 const AGAIN_MS = 5000;
 const AGAIN_LIMIT = 12;
+// Depois disso, só o cartão sem resposta segue conferindo.
+const SLOW_AGAIN_MS = 15000;
 
 export interface RecentNotice {
   id: string;
@@ -17,16 +20,16 @@ export interface RecentNotice {
   step: number;
 }
 
-/** Sem resposta, resposta com erro ou estranha: `undefined`, não se sabe. */
-async function fetchStatus(id: string): Promise<OrderStatus | "missing" | undefined> {
+/** Sem resposta, resposta com erro ou estranha: sem `status`, não se sabe. */
+async function fetchStatus(id: string): Promise<{ status?: OrderStatus | "missing"; cardOpen?: boolean }> {
   try {
     const res = await fetch(`/api/pedido/${id}`, { cache: "no-store" });
     if (res.status === 404) {
-      return "missing";
+      return { status: "missing" };
     }
-    return res.ok ? ((await res.json()) as { status?: OrderStatus }).status : undefined;
+    return res.ok ? ((await res.json()) as { status?: OrderStatus; cardOpen?: boolean }) : {};
   } catch {
-    return undefined;
+    return {};
   }
 }
 
@@ -66,21 +69,24 @@ export function useRecentOrder({ step, review, paused }: { step: number; review:
           const at = returned || prev?.id !== saved.id ? now.current.step : prev.step;
           return { id: saved.id, number: saved.number, kind, step: at };
         });
-      if (gone !== saved.id) {
+      if (!only && gone !== saved.id) {
         show(recentKind(saved, undefined));
       }
-      const status = await fetchStatus(saved.id);
+      const { status, cardOpen } = await fetchStatus(saved.id);
       if (mine !== turn || now.current.paused) {
         return;
       }
-      const kind = recentKind(saved, status);
+      const kind = recentKind(saved, status, cardOpen);
       gone = kind ? "" : saved.id;
       returned = false;
       show(kind);
+      if (status && kind !== "confirming") {
+        clearCardSent(saved.id);
+      }
       if (boughtFor(status)) {
         settle(saved.id);
-      } else if (status === "pending" && left > 0) {
-        timer = window.setTimeout(() => void ask(false, left - 1, saved.id), AGAIN_MS);
+      } else if (kind === "confirming" || ((status === "pending" || !status) && left > 0)) {
+        timer = window.setTimeout(() => void ask(false, left - 1, saved.id), left > 0 ? AGAIN_MS : SLOW_AGAIN_MS);
       }
     };
 

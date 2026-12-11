@@ -117,7 +117,7 @@ export default function JpImportPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi icon={<Layers className="h-5 w-5" />} label="Cartas" value={String(rows.length)} sub={`de ${resp.count} AR/SAR`} />
         <Kpi icon={<Store className="h-5 w-5" />} label="Card Rush" value={stampLabel(capturedDay)} sub="captura de preços" />
-        <Kpi icon={<CalendarClock className="h-5 w-5" />} label="Liga" value={resp.trackingDate ? stampLabel(resp.trackingDate) : "—"} sub="snapshot mais novo" />
+        <Kpi icon={<CalendarClock className="h-5 w-5" />} label="Liga" value={resp.trackingDate ? stampLabel(resp.trackingDate) : "—"} sub="leitura mais nova" />
         <Kpi icon={<Banknote className="h-5 w-5" />} label="Câmbio" value={`¥1 = R$ ${resp.fxJPYBRL.toFixed(4).replace(".", ",")}`} sub="frankfurter" />
       </div>
 

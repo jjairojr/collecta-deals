@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button";
 
@@ -19,7 +19,7 @@ export function ConfirmDialog({
   // Sem texto, a janela só informa e fecha.
   confirm?: string;
   cancel?: string;
-  // Segunda saída que também grava, entre Cancelar e a principal.
+  // Segunda saída, entre Cancelar e a principal.
   other?: { label: string; onClick: () => void };
   // Sair sem salvar perde trabalho: o botão principal (rosa) passa a ser o de ficar, e o
   // de confirmar fica só com contorno.
@@ -27,6 +27,10 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const safe = useRef<HTMLButtonElement>(null);
+  // Sem rolar: na janela mais alta que a tela, o foco esconderia o título.
+  useEffect(() => safe.current?.focus({ preventScroll: true }), []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -43,13 +47,13 @@ export function ConfirmDialog({
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
-        className="win sticker-5 w-full max-w-md p-6"
+        className="win sticker-5 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="font-display text-lg font-extrabold text-fg">{title}</h2>
         {children && <div className="mt-2 space-y-1 text-sm text-slate-300">{children}</div>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <Button variant={stayFirst ? "primary" : "outline"} autoFocus onClick={onCancel}>
+          <Button ref={safe} variant={stayFirst ? "primary" : "outline"} onClick={onCancel}>
             {confirm ? cancel : "Fechar"}
           </Button>
           {other && (
