@@ -8,6 +8,7 @@ import Container from "@/components/ui/Container";
 import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
+import RecentOrderNotice from "@/components/checkout/RecentOrderNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
@@ -78,7 +79,9 @@ import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
 import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
+import { rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
 import { STORE_ADDRESS_SHORT, STORE_HOURS_PARTS } from "@/lib/store";
+import { useRecentOrder } from "@/lib/use-recent-order";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import SoldOutLines from "@/components/cart/SoldOutLines";
 import TrustBlock from "@/components/cart/TrustBlock";
@@ -135,6 +138,21 @@ async function checkPromo(code: string): Promise<PromoCoupon> {
   throw new Error(data.message ?? "Esse cupom não pôde ser aplicado.");
 }
 
+const RECENT_TEXT: Record<RecentKind, { title: (number: number) => string; text: string }> = {
+  open: {
+    title: (n) => `Você abriu o pagamento do pedido #${n}.`,
+    text: "Se já pagou, não pague de novo: confira o pedido. Se não pagou, é só seguir por aqui.",
+  },
+  confirming: {
+    title: (n) => `Estamos confirmando o pagamento do pedido #${n}.`,
+    text: "O cartão foi enviado e pode ter sido aprovado. Não pague de novo: confira o pedido.",
+  },
+  paid: {
+    title: (n) => `O pedido #${n} já está pago.`,
+    text: "Se quiser comprar mais, é só seguir por aqui.",
+  },
+};
+
 export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: string }) {
   const { lines, soldOut, reprice, cap } = useCart();
   const [payment, setPayment] = useState<PaymentMethod>("pix");
@@ -180,6 +198,48 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const begun = useRef(false);
 
   useStockCheck({ paused: submitting || cardPay !== null, onCut: setNotice });
+
+  // O pedido que este navegador já abriu: na etapa em que a pessoa chega e na Revisão.
+  const recent = useRecentOrder({ step, review: step === STEP_REVIEW, paused: submitting || cardPay !== null });
+  const recentBox = useRef<HTMLElement>(null);
+  const recentSeen = useRef("");
+  const nothingToPay = lines.length === 0;
+  // Quem volta do Mercado Pago cai no meio da Revisão, ou no rodapé se o carrinho
+  // esvaziou: leva ao aviso, uma vez por pedido. A espera é para o iPhone, que repõe a
+  // rolagem da página guardada depois de mostrá-la.
+  const recentKey = recent ? `${recent.id} ${nothingToPay}` : "";
+  useEffect(() => {
+    if (!recentKey || recentSeen.current === recentKey) {
+      return;
+    }
+    const t = window.setTimeout(() => {
+      const el = recentBox.current;
+      if (!el) {
+        return;
+      }
+      recentSeen.current = recentKey;
+      const { top, bottom } = el.getBoundingClientRect();
+      if (top < 0 || bottom > window.innerHeight) {
+        el.scrollIntoView({ block: "center", behavior: "instant" });
+      }
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [recentKey]);
+  const recentNotice = recent && (
+    <RecentOrderNotice
+      ref={recentBox}
+      title={RECENT_TEXT[recent.kind].title(recent.number)}
+      text={RECENT_TEXT[recent.kind].text}
+    >
+      {/* Link comum: ao voltar, o Safari devolve esta página como estava, preenchida. */}
+      <a
+        href={`/pedido/${recent.id}`}
+        className="mt-3 flex min-h-11 w-full items-center justify-center rounded-[10px] bg-outline px-3 font-pixel text-[9px] text-white"
+      >
+        {recent.kind === "paid" ? "VER PEDIDO" : "CONFERIR PEDIDO"}
+      </a>
+    </RecentOrderNotice>
+  );
 
   useEffect(() => {
     if (!begun.current && lines.length > 0) {
@@ -596,7 +656,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     return (
       <Container narrow className="py-9">
         <h1 className="mb-7 font-display text-4xl font-bold leading-none text-white sm:text-[52px]">Checkout</h1>
-        <div className="max-w-xl">
+        <div className="max-w-xl space-y-5">
+          {recent && recent.kind !== "open" && recentNotice}
           <SoldOutLines />
         </div>
       </Container>
@@ -606,6 +667,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   if (lines.length === 0) {
     return (
       <Container narrow className="py-16">
+        {recent && recent.kind !== "open" && <div className="mx-auto mb-7 max-w-md">{recentNotice}</div>}
         <div
           className="sticker sticker-5 mx-auto flex max-w-md flex-col items-center gap-5 rounded-[18px] bg-outline px-8 py-14 text-center"
           style={{ ["--sh" as string]: "8px" }}
@@ -761,6 +823,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       const data = (await res.json()) as CreateResponse & CheckoutError;
       if (res.ok && data.initPoint) {
         rememberCartOrder(data.id, payloadLines);
+        rememberRecentOrder(data.id, data.number);
         trackGenerateLead(totalCents, "mercadopago");
         if (data.cardForm) {
           setCardPay({ id: data.id, number: data.number ?? 0, initPoint: data.initPoint, form: data.cardForm });
@@ -916,6 +979,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         }}
       >
         <div className="min-w-0 space-y-5">
+          {(step === recent?.step || step === STEP_REVIEW) && recentNotice}
           <SoldOutLines />
           {step === STEP_BUYER && (
             <StepCard step={STEP_BUYER} title="Seus dados" headingRef={stepHeading}>

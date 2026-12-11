@@ -84,7 +84,12 @@ type Payment struct {
 	Type              string
 	Installments      int
 	CreatedAt         time.Time
+	// SiteKey é a chave do envio feito pelo formulário do site; vazia nos outros.
+	SiteKey string
 }
+
+// siteKeyField guarda a chave do envio nos dados extras do pagamento.
+const siteKeyField = "site_key"
 
 // PaymentResult é o mínimo de um pagamento achado pela referência do pedido: sem
 // comprador, cartão, valor ou meio de pagamento.
@@ -229,7 +234,13 @@ func (c *Client) GetPayment(ctx context.Context, id int64) (Payment, error) {
 		Type:              resp.PaymentTypeID,
 		Installments:      resp.Installments,
 		CreatedAt:         resp.DateCreated,
+		SiteKey:           siteKey(resp.Metadata),
 	}, nil
+}
+
+func siteKey(metadata map[string]any) string {
+	key, _ := metadata[siteKeyField].(string)
+	return key
 }
 
 // PaymentsByReference consulta o Mercado Pago sem mudar nada lá. A resposta dele

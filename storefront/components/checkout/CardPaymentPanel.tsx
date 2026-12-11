@@ -5,9 +5,12 @@ import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { brl } from "@/lib/format";
 import {
   MP_SDK,
+  brickBroke,
   cardOutcome,
   cardPayBody,
   challengeDone,
+  unknownCard,
+  type BrickError,
   type BrickFormData,
   type CardForm,
   type CardPayReply,
@@ -78,6 +81,7 @@ export default function CardPaymentPanel({
   const [challenge, setChallenge] = useState<{ url: string; creq: string; paymentId: number } | null>(null);
   const [check, setCheck] = useState<{ title: string; message: string } | null>(null);
   const [sending, setSending] = useState(false);
+  const [unknown, setUnknown] = useState(false);
   const busy = useRef(false);
   const rejected = useRef(false);
   const challengeForm = useRef<HTMLFormElement>(null);
@@ -90,6 +94,7 @@ export default function CardPaymentPanel({
     let cancelled = false;
     let controller: { unmount?: () => void } | null = null;
     setReady(false);
+    setUnknown(false);
     loadSDK()
       .then(async () => {
         if (cancelled) {
@@ -104,11 +109,17 @@ export default function CardPaymentPanel({
           },
           callbacks: {
             onReady: () => setReady(true),
-            onError: () => {
-              if (!cancelled && !busy.current) {
+            onError: (err: BrickError) => {
+              if (cancelled || busy.current) {
+                return;
+              }
+              if (brickBroke(err)) {
                 setBroken(true);
+              } else if (unknownCard(err)) {
+                setUnknown(true);
               }
             },
+            onBinChange: () => setUnknown(false),
             onSubmit: (data: BrickFormData) => pay(data),
           },
         });
@@ -265,6 +276,11 @@ export default function CardPaymentPanel({
       ) : (
         <>
           {!ready && <p className="mt-4 text-sm text-[#c9c9d1]">Abrindo o formulário do cartão…</p>}
+          {unknown && (
+            <p role="alert" className="mt-4 rounded-[10px] bg-[#3a1020] px-4 py-3 text-[15px] text-white">
+              Confira o número do cartão. O Mercado Pago não reconheceu esse número.
+            </p>
+          )}
           <div id={CONTAINER} key={round} className="mt-4" />
           {sending ? (
             <p role="status" className="mt-4 text-sm text-[#c9c9d1]">
