@@ -11,7 +11,7 @@ import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
-import { GUIDES, guideBySlug, guidePath, shelfProducts } from "@/lib/guides";
+import { GUIDES, guideBySlug, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
 import { shipsByPromise } from "@/lib/preorder";
 import { articleJsonLd, breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
 
@@ -43,6 +43,9 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   }
   const { sealed, accessories } = await loadCatalog();
   const products = guide.shelf ? shelfProducts(guide.shelf, sealed, accessories) : [];
+  // Sem produto na prateleira, some tudo o que leva até ela.
+  const hasShelf = products.length > 0;
+  const jump = hasShelf ? guide.shelf?.jump : undefined;
   const base = guide.shelf?.kind === "accessory" ? "acessorio" : "selado";
   const priceFaq: FaqItem[] =
     guide.shelf && products.length > 0
@@ -75,12 +78,25 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
           published: guide.published,
         })}
       />
-      <Container narrow className="py-9">
+      {/* Com o botão, o alto fica mais justo no celular: ele cabe na primeira tela. */}
+      <Container narrow className={jump ? "pb-9 pt-5 sm:pt-9" : "py-9"}>
         <Breadcrumb items={[{ label: "GUIAS", href: "/guia" }, { label: pixelText(guide.title) }]} />
-        <div className="mt-6">
-          <SectionHead title={guide.title} eyebrow={guide.eyebrow} size="md" heading="h1" />
+        <div className={jump ? "mt-4 sm:mt-6" : "mt-6"}>
+          <SectionHead title={guide.title} eyebrow={guide.eyebrow} size={jump ? "sm" : "md"} heading="h1" />
         </div>
-        <p className="max-w-3xl text-[17px] leading-relaxed text-white">{guide.answer}</p>
+        <p
+          className={`max-w-3xl text-white ${jump ? "text-[15px] leading-normal sm:text-[17px] sm:leading-relaxed" : "text-[17px] leading-relaxed"}`}
+        >
+          {guide.answer}
+        </p>
+        {jump && (
+          <a
+            href={`#${SHELF_ID}`}
+            className="arcade-press sticker mt-4 inline-flex min-h-11 items-center justify-center rounded-[10px] bg-brand px-5 font-pixel text-[10px] uppercase text-outline sm:mt-6 [--sh:4px]"
+          >
+            {jump}
+          </a>
+        )}
         <div className="mt-8 grid gap-4">
           {guide.sections.map((s) => (
             <DocSection key={s.title} title={s.title}>
@@ -90,7 +106,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
                 ) : (
                   <p key={p.lead}>
                     <strong className="text-white">{p.lead}</strong> {p.text}
-                    {p.link && (
+                    {p.link && (hasShelf || !p.link.href.startsWith("#")) && (
                       <>
                         {" "}
                         <Link href={p.link.href} className="text-brand-soft underline underline-offset-4">
@@ -104,8 +120,8 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
             </DocSection>
           ))}
         </div>
-        {guide.shelf && products.length > 0 && (
-          <section className="mt-10">
+        {guide.shelf && hasShelf && (
+          <section id={jump ? SHELF_ID : undefined} className={jump ? "mt-10 scroll-mt-5" : "mt-10"}>
             <SectionHead
               title={guide.shelf.title}
               eyebrow="NA COLLECTA"

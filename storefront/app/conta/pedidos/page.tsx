@@ -23,7 +23,7 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
   oversold: "EM CONFERENCIA",
   shipped: "ENVIADO",
   delivered: "ENTREGUE",
-  refunded: "ESTORNADO",
+  refunded: "ENCERRADO",
 };
 
 async function loadOrders(userID: string): Promise<PublicOrder[] | null> {

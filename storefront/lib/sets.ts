@@ -39,12 +39,16 @@ const SET_NAMES: Record<string, Record<string, string>> = {
     PGO: "Pokémon GO",
     SIT: "Silver Tempest",
     CRZ: "Crown Zenith",
+    CZGG: "Crown Zenith Galarian Gallery",
+    LORTG: "Lost Origin Trainer Gallery",
     FST: "Fusion Strike",
     HIF: "Hidden Fates",
   },
   riftbound: {
     OGN: "Origins",
     SFD: "Spiritforged",
+    UNL: "Unleashed",
+    VEN: "Vendetta",
   },
 };
 

@@ -3,9 +3,9 @@ import { freeShippingProductSentence, pageShowsFreeShipping } from "@/lib/free-s
 import { HANDLING_LABEL } from "@/lib/store";
 
 // The delivery box next to the price: when the buyer learns the deadline, and the free
-// PAC rule from the server's limit (freeShippingMinBRL), so the page confirms what the
-// ads and the checkout say. The PAC sentence is hidden when there is no free shipping or
-// the product alone is above the PAC value limit. A pre-order has its own date, so the
+// shipping rule from the server's limit (freeShippingMinBRL), so the page confirms what the
+// ads and the checkout say. That sentence is hidden when there is no free shipping or
+// the product alone is above the limit. A pre-order has its own date, so the
 // posting time of the items in stock is left out.
 export default function FreeShippingNote({
   minBRL,

@@ -709,12 +709,118 @@ func TestFreeShippingMakesOnlyPACFree(t *testing.T) {
 	}
 }
 
-func TestFreeShippingWithoutPACGivesNothingFree(t *testing.T) {
+// withoutPAC answers like Melhor Envio does for Goiânia and Anápolis: no PAC, and the
+// cheapest one not first.
+func withoutPAC(f *checkoutFixture) {
+	f.quoter.list = []shipping.Service{
+		{ID: 2, Name: "SEDEX", Company: "Correios", PriceBRL: 31.4, DeliveryDays: 2},
+		{ID: 3, Name: ".Package", Company: "Jadlog", PriceBRL: 25.76, DeliveryDays: 4},
+	}
+}
+
+// Sem PAC na cotação, a opção paga mais barata sai grátis, do mínimo até R$ 4.400 no
+// Pix, no Pix e no cartão, e o pedido cobra o que a cotação mostrou.
+func TestFreeShippingWithoutPACMakesCheapestFree(t *testing.T) {
+	cases := map[string]struct {
+		pix     float64
+		pac     bool
+		freeID  int
+		freeBRL float64 // o que a loja paga
+	}{
+		"R$ 630 sem PAC":      {630, false, 3, 25.76},
+		"R$ 600 sem PAC":      {600, false, 3, 25.76},
+		"R$ 599,99 sem PAC":   {599.99, false, 0, 0},
+		"R$ 4.400 sem PAC":    {4400, false, 3, 25.76},
+		"R$ 4.400,01 sem PAC": {4400.01, false, 0, 0},
+		"R$ 4.800 sem PAC":    {4800, false, 0, 0},
+		"R$ 630 com PAC":      {630, true, shipping.PACServiceID, 19.9},
+		"R$ 4.430 com PAC":    {4430, true, shipping.PACServiceID, 19.9}, // o PAC que vem continua grátis
+	}
+	for name, c := range cases {
+		for _, method := range []string{"pix", "card"} {
+			t.Run(name+"/"+method, func(t *testing.T) {
+				f := checkoutServer(t)
+				withoutPAC(f)
+				if c.pac {
+					withPAC(f)
+				}
+				f.s.Checkout.FreeShippingMin = 600
+				card := round2(c.pix * 1.15)
+				if _, err := f.store.SetListings(map[string]trades.Listing{
+					f.newer.ID: {AskBRL: c.pix, CardBRL: &card, Listed: true},
+					f.older.ID: {AskBRL: c.pix, CardBRL: &card, Listed: true},
+				}); err != nil {
+					t.Fatal(err)
+				}
+				lines := []map[string]interface{}{{"sku": teachSKU, "qty": 1, "unitCents": cents(c.pix), "cardCents": cents(card)}}
+				rec := f.do(t, http.MethodPost, "/api/shipping/quote", map[string]interface{}{"cep": "74180-015", "lines": lines, "paymentMethod": method}, storefrontHeaders())
+				var out struct {
+					Services []shipping.Service `json:"services"`
+				}
+				if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+					t.Fatalf("cotação: %d %s", rec.Code, rec.Body.String())
+				}
+				for i, s := range out.Services {
+					if s.ID < 0 {
+						continue // retirada e juntar
+					}
+					if s.ID == c.freeID {
+						if i != 0 || s.PriceBRL != 0 || s.QuotedBRL != c.freeBRL {
+							t.Fatalf("a opção grátis vem primeiro, com o custo cotado: %+v", out.Services)
+						}
+					} else if s.PriceBRL == 0 || s.QuotedBRL != 0 {
+						t.Fatalf("só uma opção sai grátis: %+v", out.Services)
+					}
+				}
+
+				for _, s := range out.Services {
+					if s.ID < 0 {
+						continue
+					}
+					body := validOrderBody(1, cents(c.pix))
+					body["lines"], body["paymentMethod"] = lines, method
+					wrong := s.PriceBRL + 20
+					if s.PriceBRL > 0 {
+						wrong = 0 // pedir de graça o que é pago
+					}
+					body["shipping"] = map[string]interface{}{"serviceID": s.ID, "priceBRL": wrong}
+					rec = f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders())
+					if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "shipping_changed") {
+						t.Fatalf("frete com o preço errado devia ser recusado: %d %s", rec.Code, rec.Body.String())
+					}
+				}
+				first := out.Services[0]
+				body := validOrderBody(1, cents(c.pix))
+				body["lines"], body["paymentMethod"] = lines, method
+				body["shipping"] = map[string]interface{}{"serviceID": first.ID, "priceBRL": first.PriceBRL}
+				rec = f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders())
+				if rec.Code != http.StatusOK {
+					t.Fatalf("pedido: %d %s", rec.Code, rec.Body.String())
+				}
+				o := createdOrder(t, f, rec.Body.Bytes())
+				unit, cost := c.pix, first.PriceBRL
+				if method == "card" {
+					unit = card
+				}
+				if first.QuotedBRL > 0 {
+					cost = first.QuotedBRL
+				}
+				if o.Shipping.PriceBRL != first.PriceBRL || o.Shipping.CostBRL != cost || o.Totals.TotalBRL != round2(unit+first.PriceBRL) {
+					t.Fatalf("pedido gravado: frete=%+v total=%+v", o.Shipping, o.Totals)
+				}
+			})
+		}
+	}
+}
+
+// Sem resposta da transportadora não há o que dar de graça.
+func TestFreeShippingWithEmptyQuote(t *testing.T) {
 	f := checkoutServer(t)
-	f.s.Checkout.FreeShippingMin = 400 // o fake padrão só tem Mini Envios e SEDEX
+	f.quoter.list = []shipping.Service{}
+	f.s.Checkout.FreeShippingMin = 400
 	for _, s := range quoteServices(t, f, 2) {
-		if s.ID != shipping.PickupServiceID && s.ID != shipping.JoinServiceID && s.PriceBRL == 0 {
-			t.Fatalf("sem PAC nenhuma opção paga pode sair grátis: %+v", s)
+		if s.ID >= 0 {
+			t.Fatalf("cotação vazia só tem retirada e juntar: %+v", s)
 		}
 	}
 }

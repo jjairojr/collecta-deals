@@ -20,6 +20,7 @@ import {
 } from "@/lib/analytics";
 import { watchButton } from "@/lib/card-button";
 import { useCart } from "@/lib/cart";
+import { isJapanese, JAPANESE, variantWithoutLanguage } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
 import { brl, pixelText } from "@/lib/format";
 import { gameArtHue, gamePixel } from "@/lib/games";
@@ -37,7 +38,8 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
 
-  const meta = [item.set, item.number, item.variant, item.rarity]
+  const japanese = isJapanese(item.variant);
+  const meta = [item.set, item.number, variantWithoutLanguage(item.variant), item.rarity]
     .filter(Boolean)
     .join(" · ");
 
@@ -144,7 +146,10 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             {item.name} {item.number}
             {item.variant ? ` ${item.variant}` : ""}
           </h1>
-          <p className="mt-3 text-base text-muted">{meta}</p>
+          <p className="mt-3 text-base text-muted">
+            {meta}
+            {japanese && <strong className="text-white"> · {JAPANESE}</strong>}
+          </p>
 
           {item.soldOut ? (
             <SoldOutBox
@@ -246,7 +251,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
 
           <p className="mt-6 text-[14px] leading-relaxed text-muted">
             {item.name} ({item.number}) é uma carta original de {item.gameLabel} da coleção{" "}
-            {setLabel(item.game, item.set)},{item.variant ? ` versão ${item.variant},` : ""} em
+            {setLabel(item.game, item.set)},{japanese ? " em japonês," : ""}{item.variant ? ` versão ${item.variant},` : ""} em
             condição {item.condition}, conferida uma a uma antes do envio. Pague por Pix ou cartão em até 6x{SEM_JUROS},
             receba em todo o Brasil pelos Correios ou retire na loja em Goiânia.
             {item.soldOut ? " No momento está esgotada: pergunte no WhatsApp se vai chegar de novo." : ""}

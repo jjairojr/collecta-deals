@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { manyJapanese } from "@/lib/card-language";
 import { brl, pixelText } from "@/lib/format";
 import { GAME_BLURB } from "@/lib/games";
 import { setPath, type SetSummary } from "@/lib/sets";
@@ -8,11 +9,12 @@ export function CategoryIntro({ children }: { children: React.ReactNode }) {
   return <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-muted">{children}</p>;
 }
 
-export function GameIntro({ game, name, count }: { game: string; name: string; count: number }) {
+export function GameIntro({ game, cards }: { game: string; cards: { variant?: string }[] }) {
+  const count = cards.length;
   return (
     <CategoryIntro>
       {count > 0 ? `${count} cartas em estoque agora. ` : ""}
-      {GAME_BLURB[game]} Pague por Pix ou cartão em até 6x{SEM_JUROS}, receba em todo o Brasil ou retire na loja em Goiânia.
+      {GAME_BLURB[game]} {manyJapanese(cards) ? "Muitas destas cartas são em japonês: elas trazem a palavra Japonês embaixo do nome. " : ""}Pague por Pix ou cartão em até 6x{SEM_JUROS}, receba em todo o Brasil ou retire na loja em Goiânia.
     </CategoryIntro>
   );
 }
@@ -90,7 +92,7 @@ export function GameFaq({ name }: { name: string }) {
           <dt className="font-bold text-white">Quanto custa o frete?</dt>
           <dd className="mt-1">
             O frete é calculado pelo CEP no checkout, com envio pelos Correios e código de rastreio. Em Goiânia dá para
-            retirar na loja sem frete.
+            retirar na loja sem frete. As cartas avulsas comuns vão juntas, com um frete só.
           </dd>
         </div>
         <div>

@@ -414,21 +414,38 @@ func itemsTotal(lines []orders.Line) float64 {
 	return round2(sum)
 }
 
-// applyFreeShipping makes PAC free when the products, at the Pix price whatever the
-// payment method, reach min (FREE_SHIPPING_MIN_BRL), keeping its quoted price so the order records what the store pays. The other
-// services stay paid. A CEP without PAC gets no free option.
+// applyFreeShipping makes one carrier free when the products, at the Pix price whatever
+// the payment method, reach min (FREE_SHIPPING_MIN_BRL): PAC or, when the CEP gets no
+// PAC, the cheapest one, up to shipping.FreeMaxItemsBRL. It keeps the quoted price so the
+// order records what the store pays. The other services stay paid.
 func applyFreeShipping(services []shipping.Service, min, pixItems float64) {
 	if min <= 0 || pixItems < min {
 		return
 	}
+	free := freeService(services, pixItems)
+	if free < 0 || services[free].PriceBRL <= 0 {
+		return
+	}
+	services[free].QuotedBRL = services[free].PriceBRL
+	services[free].PriceBRL = 0
+	sort.SliceStable(services, func(a, b int) bool { return services[a].PriceBRL < services[b].PriceBRL })
+}
+
+// freeService is the index of the service the store pays for, or -1.
+func freeService(services []shipping.Service, pixItems float64) int {
+	cheapest := -1
 	for i := range services {
-		if services[i].ID == shipping.PACServiceID && services[i].PriceBRL > 0 {
-			services[i].QuotedBRL = services[i].PriceBRL
-			services[i].PriceBRL = 0
-			sort.SliceStable(services, func(a, b int) bool { return services[a].PriceBRL < services[b].PriceBRL })
-			return
+		if services[i].ID == shipping.PACServiceID {
+			return i
+		}
+		if cheapest < 0 || services[i].PriceBRL < services[cheapest].PriceBRL {
+			cheapest = i
 		}
 	}
+	if pixItems > shipping.FreeMaxItemsBRL {
+		return -1
+	}
+	return cheapest
 }
 
 func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) ([]shipping.Service, error) {

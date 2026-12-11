@@ -4,6 +4,7 @@ import Link from "next/link";
 import { singleItem, trackAddToCart, trackSelectItem } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { brl } from "@/lib/format";
+import { isJapanese, JAPANESE, variantWithoutLanguage } from "@/lib/card-language";
 import { gameArtHue } from "@/lib/games";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import { singleToCartLine } from "@/lib/cart-lines";
@@ -67,7 +68,9 @@ export default function SingleCard({
             {item.name}
           </h3>
           <p className="truncate text-xs text-muted">
-            {[item.set, item.number, item.variant].filter(Boolean).join(" · ")}
+            {/* O idioma vem primeiro: em cartão estreito, o fim da linha some. */}
+            {isJapanese(item.variant) && <strong className="text-white">{JAPANESE} · </strong>}
+            {[item.set, item.number, variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ")}
           </p>
         </div>
 

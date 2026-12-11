@@ -209,8 +209,19 @@ type MP struct {
 	// SiteCardTries conta os envios do formulário de cartão no próprio site.
 	SiteCardTries int `json:"siteCardTries,omitempty"`
 	// SiteCardKeys são as chaves de cobrança já usadas nesses envios.
-	SiteCardKeys []string   `json:"siteCardKeys,omitempty"`
-	Pix          *PixCharge `json:"pix,omitempty"`
+	SiteCardKeys []string `json:"siteCardKeys,omitempty"`
+	// SiteCardOpen é o envio que ainda pode cobrar: em andamento ou sem resposta certa.
+	// Enquanto existe, o pedido não faz outra cobrança.
+	SiteCardOpen *SiteCardSend `json:"siteCardOpen,omitempty"`
+	Pix          *PixCharge    `json:"pix,omitempty"`
+}
+
+// SiteCardSend é um envio do formulário de cartão. PaymentID só existe quando o Mercado
+// Pago respondeu com o pagamento pendente ou em análise.
+type SiteCardSend struct {
+	Key       string    `json:"key"`
+	At        time.Time `json:"at"`
+	PaymentID int64     `json:"paymentID,omitempty"`
 }
 
 type PixCharge struct {

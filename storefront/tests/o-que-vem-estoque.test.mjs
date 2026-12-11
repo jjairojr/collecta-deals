@@ -23,6 +23,8 @@ const PRISMATIC = item("Coleção Treinador Avançado - Escarlate e Violeta 8.5 
 const DP_13 = onePiece("ONE PIECE OP 18 THE DOMINANCE OF GOD DOUBLE PACK (DP-13)", "Inglês");
 const DP_12 = onePiece("Caixa Colecionável - Double Pack Set Vol.12 - DP-12 - The World's Strongest Warriors", "Inglês");
 const HEROINES = onePiece("Gift Collection- One Piece HEROINES");
+const OP18 = onePiece("Booster One Piece OP18 The Dominance of God", "Inglês");
+const OP18_BOX = onePiece("Booster Box One Piece OP18 The Dominance of God", "Inglês");
 const BASE_SHOP = onePiece("Kit Colecionável - Base Shop Limited Card Collection Vol.1", "Japonês");
 const PLAYMAT_2 = onePiece("Playmat Base Shop Limited Vol. 2 - Five Elders + The Empty Throne Card");
 const PLAYMAT_5 = onePiece("Playmat Oficial Edição Limitada Vol.5 Luffy");
@@ -46,6 +48,8 @@ const ESPERADO = [
   [DP_13, "1 Double Pack: 2 pacotes OP-18 com 12 cartas cada e 1 carta DON!!, de 2 modelos. Cartas em inglês."],
   [DP_12, "1 Double Pack: 2 pacotes OP-17 e 1 carta DON!!, de 2 modelos. Cartas em inglês."],
   [HEROINES, "2 pacotes EB-05, 70 sleeves especiais e 10 cartas promocionais, uma de cada modelo."],
+  [OP18, "1 pacote com 12 cartas. Em inglês."],
+  [OP18_BOX, "24 pacotes com 12 cartas cada, 288 no total. Em inglês."],
   [BASE_SHOP, "6 cartas: Luffy ST21-001, Enel OP05-098, Perona OP08-021, Chopper OP08-001, Sugar OP10-003 e Usopp OP10-042. Não traz pacotes de booster."],
   [PLAYMAT_2, '1 playmat e 1 carta de Estágio "The Empty Throne".'],
   [PLAYMAT_5, "1 playmat e 1 carta do Luffy."],
@@ -54,7 +58,7 @@ const ESPERADO = [
   [RADIANCE, "24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 2 foil raras ou melhores, 1 foil de qualquer raridade e 1 ficha."],
 ];
 
-test("os 20 selados confirmados do estoque dizem o que vem, cada um com o seu texto", () => {
+test("os 22 selados confirmados do estoque dizem o que vem, cada um com o seu texto", () => {
   for (const [s, texto] of ESPERADO) {
     assert.equal(contentsOf(s), texto, s.name);
   }
@@ -85,6 +89,7 @@ test("o que a loja ainda vai conferir fica sem texto novo", () => {
     item("Coleção Treinador Avançado - Megaevolução 2 - Fogo Fantasmagórico - Pokémon Center", "Inglês"),
     item("Coleção Treinador Avançado - Escarlate e Violeta 8.5 - Evoluções Prismáticas - Pokémon Center", "Inglês"),
     onePiece("Case OP18"),
+    onePiece("Case OP18", "Inglês"),
     onePiece("Booster Box One Piece OP18 The Dominance of God"),
     onePiece("Booster One Piece OP18 The Dominance of God"),
     onePiece("Carta Promo Luffy One Piece Day 24"),

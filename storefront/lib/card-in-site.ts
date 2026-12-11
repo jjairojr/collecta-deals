@@ -19,6 +19,24 @@ export interface BrickFormData {
   payer?: { identification?: { type?: string; number?: string } };
 }
 
+export interface BrickError {
+  type?: string;
+  message?: string;
+}
+
+/**
+ * O formulário parou? O Mercado Pago também avisa por aqui o que a pessoa resolve nos
+ * campos, como um número que ele não reconhece, com type "non_critical": ele segue na tela.
+ */
+export function brickBroke(err: BrickError | undefined): boolean {
+  return err?.type !== "non_critical";
+}
+
+/** O começo do número digitado não é de nenhum cartão que o Mercado Pago aceita. */
+export function unknownCard(err: BrickError | undefined): boolean {
+  return err?.message === "no_payment_method_for_provided_bin";
+}
+
 export interface CardPayBody {
   token: string;
   paymentMethodId: string;
