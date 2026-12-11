@@ -24,6 +24,7 @@ export interface CreditAttempt {
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 const KEY = "collecta.arenaCredits";
+const ENTERED_KEY = "collecta.arenaCreditsEntered";
 const DAY_MS = 86_400_000;
 // O relógio do computador e o do servidor podem divergir um pouco.
 const CLOCK_MS = 10 * 60_000;
@@ -31,6 +32,8 @@ const CLOCK_MS = 10 * 60_000;
 // O servidor só deixa tentar de novo 30 segundos depois de desistir da Arena, o que leva
 // até 8. Antes disso o extrato também pode não mostrar um crédito que entrou atrasado.
 export const RETRY_MS = 40_000;
+
+export const ENTERED_ELSEWHERE = "Este crédito já entrou pela outra aba. Confira o extrato.";
 
 export function retryAt(attempt: CreditAttempt): number {
   return (attempt.failedAt ?? attempt.at) + RETRY_MS;
@@ -44,6 +47,11 @@ export function refused(err: unknown): boolean {
 const sameData = (a: CreditData, b: CreditData) =>
   a.reason === b.reason &&
   (a.kind === "PURCHASE" ? b.kind === "PURCHASE" && a.cents === b.cents : b.kind === "ADJUST" && a.amount === b.amount);
+
+// O formulário ainda descreve este crédito: mesmo jogador, tipo, valor e motivo.
+export function sameCredit(attempt: CreditAttempt | null, player: CreditPlayer | null, data: CreditData): boolean {
+  return attempt !== null && attempt.player.id === player?.id && sameData(attempt.data, data);
+}
 
 // O lançamento do extrato que pode ser este envio: mesmo tipo, valor e motivo, dali em diante.
 // Na compra, a Arena escreve o valor em reais depois do motivo.
@@ -59,36 +67,57 @@ export function looksLike(entry: ArenaEntry, attempt: CreditAttempt, amount: num
 // creditLedger guarda o crédito de cada jogador desde o toque até a resposta certa. Fica no
 // navegador, e não na tela, para a trava continuar ao trocar de tela, de jogador ou recarregar.
 export function creditLedger(store: Store | null, newId: () => string = () => crypto.randomUUID()) {
-  let disk = store;
-  let memory: string | null = null;
   const listeners = new Set<() => void>();
   const sending = new Set<string>();
 
-  const read = (): CreditAttempt[] => {
-    try {
-      return JSON.parse(disk?.getItem(KEY) ?? memory ?? "[]") as CreditAttempt[];
-    } catch {
-      return JSON.parse(memory ?? "[]") as CreditAttempt[];
-    }
+  const shelf = <T>(key: string) => {
+    let disk = store;
+    let memory: string | null = null;
+    return {
+      read: (): T[] => {
+        try {
+          return JSON.parse(disk?.getItem(key) ?? memory ?? "[]") as T[];
+        } catch {
+          return JSON.parse(memory ?? "[]") as T[];
+        }
+      },
+      write: (list: T[]) => {
+        memory = JSON.stringify(list);
+        try {
+          disk?.setItem(key, memory);
+        } catch {
+          // Sem espaço ou bloqueado: a trava vale até fechar a página.
+          disk = null;
+        }
+      },
+    };
   };
-  let shown = read();
+  const pending = shelf<CreditAttempt>(KEY);
+  const done = shelf<{ requestId: string; at: number }>(ENTERED_KEY);
+
+  let shown = pending.read();
   const refresh = () => {
-    shown = read();
+    shown = pending.read();
     listeners.forEach((l) => l());
   };
-  const write = (list: CreditAttempt[]) => {
-    memory = JSON.stringify(list);
-    try {
-      disk?.setItem(KEY, memory);
-    } catch {
-      // Sem espaço ou bloqueado: a trava vale até fechar a página.
-      disk = null;
+  const hasEntered = (requestId: string) => done.read().some((d) => d.requestId === requestId);
+  const of = (playerId: string) => pending.read().find((a) => a.player.id === playerId);
+  // O que outra aba gravou depois vale mais: crédito que entrou, ou tentativa mais nova do mesmo código.
+  const put = (attempt: CreditAttempt) => {
+    const last = of(attempt.player.id);
+    const older = last?.requestId === attempt.requestId && last.attempt > attempt.attempt;
+    if (!older && !hasEntered(attempt.requestId)) {
+      pending.write([...pending.read().filter((a) => a.player.id !== attempt.player.id), attempt]);
     }
     refresh();
   };
-  const put = (attempt: CreditAttempt) => write([...read().filter((a) => a.player.id !== attempt.player.id), attempt]);
-  const drop = (requestId: string) => write(read().filter((a) => a.requestId !== requestId));
-  const of = (playerId: string) => read().find((a) => a.player.id === playerId);
+  // Guarda por um dia que o código entrou: outra aba pode estar com o mesmo crédito na tela.
+  const enter = (requestId: string) => {
+    const now = Date.now();
+    done.write([...done.read().filter((d) => d.requestId !== requestId && now - d.at < DAY_MS), { requestId, at: now }]);
+    pending.write(pending.read().filter((a) => a.requestId !== requestId));
+    refresh();
+  };
 
   return {
     list: () => shown,
@@ -100,21 +129,30 @@ export function creditLedger(store: Store | null, newId: () => string = () => cr
     },
     refresh,
     isSending: (requestId: string) => sending.has(requestId),
+    hasEntered,
 
     // O mesmo lançamento leva sempre o mesmo código; dado novo, ou depois do sucesso, código novo.
+    // form.bound é o crédito que preencheu o formulário: enquanto os dados forem os dele, vale o
+    // código dele, mesmo que outra aba já tenha mexido no registro.
     async send(
       player: CreditPlayer,
       data: CreditData,
       post: (input: ArenaCreditInput, attempt: number) => Promise<ArenaCreditEntry>,
+      form?: { bound: CreditAttempt | null; bind: (attempt: CreditAttempt) => void },
     ): Promise<ArenaCreditEntry> {
+      const tied = form?.bound && sameCredit(form.bound, player, data) ? form.bound : undefined;
+      if (tied && hasEntered(tied.requestId)) {
+        throw new Error(ENTERED_ELSEWHERE);
+      }
       const last = of(player.id);
       if (last?.state === "open") {
         throw new Error("O último crédito deste jogador ficou sem resposta. Confira o extrato antes.");
       }
-      const again = last && sameData(last.data, data) && Date.now() - last.at < DAY_MS;
+      const again = tied ?? (last && sameData(last.data, data) && Date.now() - last.at < DAY_MS ? last : undefined);
+      const tries = again && Math.max(again.attempt ?? 1, last?.requestId === again.requestId ? (last.attempt ?? 1) : 1);
       const attempt: CreditAttempt = {
-        requestId: again ? last.requestId : newId(),
-        attempt: again ? (last.attempt ?? 1) + 1 : 1,
+        requestId: again ? again.requestId : newId(),
+        attempt: tries ? tries + 1 : 1,
         player,
         data,
         at: Date.now(),
@@ -124,10 +162,11 @@ export function creditLedger(store: Store | null, newId: () => string = () => cr
       put(attempt);
       try {
         const entry = await post({ ...data, userId: player.id, requestId: attempt.requestId }, attempt.attempt);
-        drop(attempt.requestId);
+        enter(attempt.requestId);
         return entry;
       } catch (err: unknown) {
         put(refused(err) ? { ...attempt, state: "free" } : { ...attempt, failedAt: Date.now() });
+        form?.bind(attempt);
         throw err;
       } finally {
         sending.delete(attempt.requestId);
@@ -136,7 +175,15 @@ export function creditLedger(store: Store | null, newId: () => string = () => cr
     },
 
     // A pessoa leu o extrato e disse se o crédito está lá.
-    entered: (attempt: CreditAttempt) => drop(attempt.requestId),
-    missing: (attempt: CreditAttempt) => put({ ...attempt, state: "free" }),
+    entered: (attempt: CreditAttempt) => enter(attempt.requestId),
+    missing: (attempt: CreditAttempt) => {
+      const last = of(attempt.player.id);
+      // Outra aba já está com outro crédito deste jogador: o aviso daqui ficou velho.
+      if (last && last.requestId !== attempt.requestId) {
+        refresh();
+      } else {
+        put({ ...attempt, state: "free" });
+      }
+    },
   };
 }

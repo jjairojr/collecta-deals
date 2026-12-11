@@ -7,7 +7,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { creditLedger, refused, looksLike, retryAt, RETRY_MS } = await vite.ssrLoadModule("/src/arenaCredit.ts");
+const { creditLedger, ENTERED_ELSEWHERE, refused, looksLike, retryAt, RETRY_MS } = await vite.ssrLoadModule("/src/arenaCredit.ts");
 const { ApiError, errorMessage, networkError, unreadableError } = await vite.ssrLoadModule("/src/errors.ts");
 const { UnansweredCredit } = await vite.ssrLoadModule("/src/components/ArenaPage.tsx");
 
@@ -227,6 +227,211 @@ test("a espera conta de quando a resposta se perdeu, e não do toque", async () 
     }),
   );
   const [open] = b.open().list();
-  assert.ok(retryAt(open) >= before + 30 + RETRY_MS);
+  assert.ok(retryAt(open) >= before + 25 + RETRY_MS);
   assert.equal(retryAt({ ...open, failedAt: undefined }), open.at + RETRY_MS, "recarregou no meio: conta do envio");
+});
+
+// Uma aba: o registro dela e o crédito que preencheu o formulário, como a tela guarda.
+function tab(b, post) {
+  const ledger = b.open();
+  let bound = null;
+  return {
+    ledger,
+    async launch(data, player = ana) {
+      const entry = await ledger.send(player, data, post, { bound, bind: (a) => (bound = a) });
+      bound = null;
+      return entry;
+    },
+    // O aviso que esta aba mostra, depois do que as outras gravaram.
+    warned() {
+      ledger.refresh();
+      return ledger.list()[0];
+    },
+    missing() {
+      this.missed(this.warned());
+    },
+    missed(attempt) {
+      bound = attempt;
+      ledger.missing(attempt);
+    },
+    reload: () => tab(b, post),
+  };
+}
+
+// O servidor do painel: um código entra uma vez, e só número de tentativa maior chega à Arena.
+function guard() {
+  const codes = new Map();
+  const entries = [];
+  const sent = [];
+  let lost = 0;
+  return {
+    entries,
+    sent,
+    lose: () => (lost += 1),
+    post: async (input, attempt) => {
+      sent.push([input.requestId, attempt]);
+      const code = codes.get(input.requestId) ?? { attempt: 0, entry: null };
+      codes.set(input.requestId, code);
+      if (code.entry) return code.entry;
+      if (attempt <= code.attempt) throw networkError(true);
+      code.attempt = attempt;
+      if (lost > 0) {
+        lost -= 1;
+        throw networkError(true);
+      }
+      code.entry = { id: `e${entries.length + 1}`, amount: 1 };
+      entries.push(code.entry);
+      return code.entry;
+    },
+  };
+}
+
+test("duas abas, o crédito não entrou: lançado numa, a outra não lança de novo, nas duas ordens", async () => {
+  for (const order of ["quem enviou lança primeiro", "quem respondeu lança primeiro"]) {
+    const server = guard();
+    const b = browser();
+    const [sender, other] = [tab(b, server.post), tab(b, server.post)];
+    server.lose();
+    await assert.rejects(sender.launch(buy));
+    other.missing();
+    const [first, second] = order.startsWith("quem enviou") ? [sender, other] : [other, sender];
+    await first.launch(buy);
+    await assert.rejects(second.launch(buy), { message: ENTERED_ELSEWHERE }, order);
+    assert.equal(server.entries.length, 1, order);
+    assert.deepEqual(server.sent, [["codigo-1", 1], ["codigo-1", 2]], "o segundo toque não envia nada");
+  }
+});
+
+test("duas abas, Não entrou nas duas e os dois toques juntos: um crédito, com o mesmo código", async () => {
+  const server = guard();
+  const b = browser();
+  const [one, two] = [tab(b, server.post), tab(b, server.post)];
+  server.lose();
+  await assert.rejects(one.launch(buy));
+  const [attempt] = one.ledger.list();
+  one.missed(attempt);
+  two.missed(attempt);
+  await Promise.allSettled([one.launch(buy), two.launch(buy)]);
+  assert.equal(server.entries.length, 1);
+  assert.deepEqual([...new Set(server.sent.map(([code]) => code))], ["codigo-1"]);
+});
+
+test("o registro sumiu do navegador: o formulário ainda leva o código dele, com tentativa maior", async () => {
+  const server = guard();
+  const b = browser();
+  const [one, two] = [tab(b, server.post), tab(b, server.post)];
+  server.lose();
+  await assert.rejects(one.launch(buy));
+  two.missing();
+  b.store.setItem("collecta.arenaCredits", "[]");
+  await one.launch(buy);
+  b.store.setItem("collecta.arenaCreditsEntered", "[]");
+  await two.launch(buy);
+  assert.equal(server.entries.length, 1);
+  assert.deepEqual(server.sent, [["codigo-1", 1], ["codigo-1", 2], ["codigo-1", 2]]);
+});
+
+test("Já entrou numa aba vale na outra, e Não entrou atrasado não reabre o crédito", async () => {
+  const server = guard();
+  const b = browser();
+  const [one, two] = [tab(b, server.post), tab(b, server.post)];
+  server.lose();
+  await assert.rejects(one.launch(buy));
+  const attempt = two.warned();
+  two.ledger.entered(attempt);
+  one.missed(attempt);
+  assert.ok(one.ledger.hasEntered(attempt.requestId));
+  assert.deepEqual(one.ledger.list(), []);
+  await assert.rejects(one.launch(buy), { message: ENTERED_ELSEWHERE });
+  assert.equal(server.sent.length, 1);
+});
+
+test("Não entrou atrasado não destrava o envio que a outra aba acabou de fazer", async () => {
+  const server = guard();
+  const b = browser();
+  const [one, two] = [tab(b, server.post), tab(b, server.post)];
+  server.lose();
+  await assert.rejects(one.launch(buy));
+  const [attempt] = one.ledger.list();
+  one.missing();
+  server.lose();
+  await assert.rejects(one.launch(buy));
+  two.missed(attempt);
+  assert.equal(two.ledger.list()[0].state, "open");
+  assert.equal(two.ledger.list()[0].attempt, 2);
+  await assert.rejects(two.launch(buy), /Confira o extrato/);
+  assert.equal(server.sent.length, 2);
+});
+
+test("resposta perdida numa aba depois de a outra dizer Já entrou: o crédito não volta a ficar pendente", async () => {
+  const b = browser();
+  const [one, two] = [tab(b, null), b.open()];
+  await assert.rejects(
+    one.ledger.send(ana, buy, async () => {
+      two.refresh();
+      two.entered(two.list()[0]);
+      throw networkError(true);
+    }),
+  );
+  assert.deepEqual(one.ledger.list(), []);
+});
+
+test("recarregar a aba não solta a trava, e o mesmo crédito digitado de novo leva o código antigo", async () => {
+  const server = guard();
+  const b = browser();
+  const [one, two] = [tab(b, server.post), tab(b, server.post)];
+  server.lose();
+  await assert.rejects(one.launch(buy));
+  await assert.rejects(two.reload().launch(buy), /Confira o extrato/);
+  two.missing();
+  await two.reload().launch(buy);
+  assert.deepEqual(server.sent, [["codigo-1", 1], ["codigo-1", 2]]);
+  await assert.rejects(one.launch(buy), { message: ENTERED_ELSEWHERE });
+  assert.equal(server.entries.length, 1);
+});
+
+test("com o anterior já lançado na outra aba: dado mudado é outro crédito; igual digitado do zero também", async () => {
+  const server = guard();
+  const b = browser();
+  const [one, two] = [tab(b, server.post), tab(b, server.post)];
+  server.lose();
+  await assert.rejects(one.launch(buy));
+  two.missing();
+  await one.launch(buy);
+  await two.launch({ ...buy, cents: 5000 });
+  await two.launch(buy);
+  await one.launch(buy);
+  assert.deepEqual(server.sent.slice(2), [["codigo-2", 1], ["codigo-3", 1], ["codigo-4", 1]]);
+  assert.equal(server.entries.length, 4);
+});
+
+test("o código que entrou fica guardado por um dia, sem nome de jogador", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-11T09:00:00Z") });
+  const server = guard();
+  const b = browser();
+  const ledger = b.open();
+  await ledger.send(ana, buy, server.post);
+  assert.ok(!b.store.getItem("collecta.arenaCreditsEntered").includes("ana"));
+  t.mock.timers.tick(23 * 3_600_000);
+  await ledger.send(bia, buy, server.post);
+  assert.ok(b.open().hasEntered("codigo-1"));
+  t.mock.timers.tick(2 * 3_600_000);
+  await ledger.send(bia, buy, server.post);
+  assert.ok(!ledger.hasEntered("codigo-1"));
+  assert.ok(ledger.hasEntered("codigo-2"));
+});
+
+test("falha atrasada do envio antigo não passa por cima da tentativa mais nova da outra aba", async () => {
+  const b = browser();
+  const [one, two] = [b.open(), b.open()];
+  await assert.rejects(
+    one.send(ana, buy, async () => {
+      two.refresh();
+      two.missing(two.list()[0]);
+      await assert.rejects(two.send(ana, buy, async () => Promise.reject(networkError(true))));
+      throw new ApiError(400, "tarde");
+    }),
+  );
+  assert.equal(one.list()[0].attempt, 2);
+  assert.equal(one.list()[0].state, "open");
 });

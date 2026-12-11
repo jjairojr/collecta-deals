@@ -60,7 +60,16 @@ import {
   type ArenaPointKind,
   type ArenaReport,
 } from "../api";
-import { creditLedger, looksLike, retryAt, type CreditAttempt, type CreditData, type CreditPlayer } from "../arenaCredit";
+import {
+  creditLedger,
+  ENTERED_ELSEWHERE,
+  looksLike,
+  retryAt,
+  sameCredit,
+  type CreditAttempt,
+  type CreditData,
+  type CreditPlayer,
+} from "../arenaCredit";
 import { brl2, fullStamp } from "../format";
 import { readMoney } from "../money";
 import { oneWrite } from "../oneWrite";
@@ -283,7 +292,8 @@ function useRunner() {
       (err) => setError(errorText(err, "falha ao salvar")),
     ),
   );
-  return { busy, error, run };
+  const [clearError] = useState(() => () => setError(null));
+  return { busy, error, clearError, run };
 }
 
 export default function ArenaPage() {
@@ -1434,7 +1444,11 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
   const [adjust, setAdjust] = useState("");
   const [reason, setReason] = useState("");
   const [result, setResult] = useState<{ entry: ArenaCreditEntry; player: CreditPlayer } | null>(null);
-  const { busy, error, run } = useRunner();
+  const { busy, error, clearError, run } = useRunner();
+  // O crédito que preencheu o formulário e não teve sucesso: o envio dos mesmos dados leva o código dele.
+  const [bound, setBound] = useState<CreditAttempt | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const boundEntered = useSyncExternalStore(credits.subscribe, () => bound !== null && credits.hasEntered(bound.requestId));
   const open = useSyncExternalStore(credits.subscribe, credits.list).filter((a) => a.state === "open");
 
   const purchase = readMoney(value);
@@ -1450,6 +1464,9 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
   const unanswered = open.some((a) => a.player.id === member?.id);
   const ready = member !== null && amountReady && validReason(reason) && !unanswered;
   const candidates = (found ?? []).filter((m) => m.arenaStatus === "MEMBER");
+  const data: CreditData =
+    kind === "PURCHASE" ? { kind, cents, reason: reason.trim() } : { kind, amount, reason: reason.trim() };
+  const tied = sameCredit(bound, member, data);
 
   const clearFields = () => {
     setValue("");
@@ -1457,16 +1474,49 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
     setReason("");
   };
 
+  const enteredElsewhere = () => {
+    setBound(null);
+    clearFields();
+    clearError();
+    setResult(null);
+    setNotice(ENTERED_ELSEWHERE);
+    load();
+    onChanged();
+  };
+  // Outra aba disse que o crédito deste formulário entrou. Com dados já mudados é outro
+  // lançamento: o formulário fica, com o aviso ao lado do botão.
+  useEffect(() => {
+    if (!boundEntered || busy !== null) {
+      return;
+    }
+    if (tied) {
+      enteredElsewhere();
+    } else {
+      load();
+      onChanged();
+    }
+    // Só quando a notícia chega: quem está digitando não pode perder o formulário no meio.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boundEntered, busy]);
+
   const submit = async () => {
     if (!member) {
       return;
     }
+    // O toque pode chegar antes do aviso da outra aba: aí ele só mostra o aviso.
+    if (bound && credits.hasEntered(bound.requestId) && (tied || !boundEntered)) {
+      if (tied) {
+        enteredElsewhere();
+      }
+      credits.refresh();
+      return;
+    }
     const player = member;
-    const data: CreditData =
-      kind === "PURCHASE" ? { kind, cents, reason: reason.trim() } : { kind, amount, reason: reason.trim() };
     setResult(null);
+    setNotice(null);
     const ok = await run("credit", async () => {
-      const entry = await credits.send(player, data, creditArena);
+      const entry = await credits.send(player, data, creditArena, { bound, bind: setBound });
+      setBound(null);
       setResult({ entry, player });
       setMember({ ...player, pointsBalance: player.pointsBalance + entry.amount });
       clearFields();
@@ -1474,10 +1524,18 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
     });
     if (ok) {
       onChanged();
+    } else if (credits.list().some((a) => a.state === "open" && a.player.id === player.id)) {
+      // O aviso do extrato já diz tudo, e o erro não pode voltar depois que alguém responder.
+      clearError();
     }
   };
 
   const entered = (attempt: CreditAttempt) => {
+    if (bound?.requestId === attempt.requestId) {
+      setBound(null);
+    }
+    clearError();
+    setNotice(null);
     credits.entered(attempt);
     if (member?.id === attempt.player.id) {
       setMember(null);
@@ -1488,6 +1546,9 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
   };
 
   const missing = (attempt: CreditAttempt) => {
+    setBound(attempt);
+    clearError();
+    setNotice(null);
     credits.missing(attempt);
     setMember(attempt.player);
     load();
@@ -1648,6 +1709,16 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
         {unanswered && busy === null && (
           <p className="text-[11px] text-amber-300">
             O último crédito deste jogador ficou sem resposta. Confira o extrato aqui em cima antes de lançar outro.
+          </p>
+        )}
+        {notice && value + adjust + reason === "" && (
+          <p role="status" className="text-[11px] text-amber-300">
+            {notice}
+          </p>
+        )}
+        {boundEntered && busy === null && !tied && bound?.player.id === member?.id && (
+          <p role="status" className="text-[11px] text-amber-300">
+            O crédito anterior deste jogador já entrou. Confira o extrato: se você lançar agora, será mais um.
           </p>
         )}
         <StaleNotice at="credito" />
