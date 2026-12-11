@@ -32,6 +32,7 @@ import {
   liveShelves,
   hasCollectionPage,
   noticeOf,
+  barTitleOf,
 } from "@/lib/sealed-guide";
 import { productFaq, SEALED_GENERAL, SEALED_SHIPPING, sealedShipping } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
@@ -72,7 +73,7 @@ export async function generateMetadata({
   return {
     title: `${item.headline ?? item.name} · ${item.gameLabel}`,
     description: item.soldOut
-      ? `${item.name} está esgotado na Collecta. Último preço ${brl(item.price)}. Peça pelo WhatsApp e avisamos quando voltar ao estoque.`
+      ? `${item.name} está esgotado na Collecta. Último preço ${brl(item.price)}. Pergunte pelo WhatsApp se vai voltar ao estoque.`
       : `Comprar ${item.name} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original, por ${brl(item.price)}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
     alternates: { canonical: `/selado/${slug}` },
     robots: live ? undefined : { index: false },
@@ -159,6 +160,7 @@ export default async function SeladoSlugPage({
         item={item}
         freeShippingMinBRL={freeShippingMinBRL}
         notice={notice ? <SealedNotice text={notice} /> : undefined}
+        barTitle={barTitleOf(item)}
       />
       <Container className="pb-6">
         {collection ? (

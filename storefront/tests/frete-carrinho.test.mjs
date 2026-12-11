@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const { carriersOf, quoteSummary, rememberCEP, rememberedCEP, serviceLabel } = await import("../lib/checkout.ts");
+const { carriersOf, hasPac, PAC_SERVICE_ID, quoteSummary, rememberCEP, rememberedCEP, serviceLabel } = await import("../lib/checkout.ts");
 
 const PAC = { serviceID: 1, name: "PAC", company: "Correios", priceBRL: 24.9, deliveryDays: 7 };
 const SEDEX = { serviceID: 2, name: "SEDEX", company: "Correios", priceBRL: 39.8, deliveryDays: 3 };
@@ -20,7 +20,7 @@ test("o frete sai com a transportadora e o serviço", () => {
   assert.equal(serviceLabel("Correios", "PAC"), "Correios PAC");
   assert.equal(serviceLabel("", "PAC"), "PAC");
   // Nenhuma tela mostra o serviço sozinho.
-  for (const f of ["cart/CartShippingEstimate", "checkout/CheckoutView", "checkout/OrderStatusView"]) {
+  for (const f of ["checkout/CheckoutView", "checkout/OrderStatusView"]) {
     const tela = readFileSync(new URL(`../components/${f}.tsx`, import.meta.url), "utf8");
     assert.match(tela, /serviceLabel\(/, f);
     assert.doesNotMatch(tela, /(Frete · \$\{|>\s*\{)(o|chosen|order\.shipping)\.(name|serviceName)\}/, f);
@@ -51,4 +51,23 @@ test("CEP do carrinho segue para o checkout; CEP incompleto não", () => {
   assert.equal(rememberedCEP(), "");
   delete globalThis.sessionStorage;
   assert.equal(rememberedCEP(), "");
+});
+
+test("cotação sem PAC: o carrinho sabe, e o número do PAC é o do servidor", () => {
+  assert.equal(hasPac([SEDEX, PAC]), true);
+  assert.equal(hasPac([{ ...PAC, priceBRL: 0, quotedBRL: 24.9 }]), true);
+  assert.equal(hasPac([SEDEX]), false); // Goiânia
+  assert.equal(hasPac([]), false); // a transportadora não respondeu
+  const servidor = readFileSync(new URL("../../internal/shipping/shipping.go", import.meta.url), "utf8");
+  assert.equal(Number(servidor.match(/const PACServiceID = (\d+)/)[1]), PAC_SERVICE_ID);
+});
+
+test("lote 104: o carrinho não pede CEP nem cota frete; manda para a etapa 1", () => {
+  const ler = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  const carrinho = ler("components/cart/CartView.tsx");
+  assert.doesNotMatch(carrinho, /CartShippingEstimate|Calcular frete|rememberCEP|quoteShipping|não trouxe PAC/);
+  assert.match(carrinho, /<strong className="text-white">Frete:<\/strong> você vê o preço e o prazo na primeira etapa, pelo CEP\.\{" "\}\s+<Link href="\/frete"[^>]*>\s+Frete e prazos/);
+  assert.match(carrinho, /sem o frete · /);
+  // A etapa 1 continua lendo o CEP que já estiver guardado nesta aba.
+  assert.match(ler("components/checkout/CheckoutView.tsx"), /const saved = rememberedCEP\(\);/);
 });

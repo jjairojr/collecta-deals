@@ -1,47 +1,65 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
+import { useRouter } from "next/navigation";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder, { isItemPhoto } from "@/components/ui/ArtPlaceholder";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Stepper from "@/components/ui/Stepper";
+import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
+import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
-import { sealedItem, trackAddToCart, trackViewItem } from "@/lib/analytics";
+import { sealedItem, trackAddToCart, trackViewItem, trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
-import { lineCap } from "@/lib/cart-add";
+import { lineCap, lineKey } from "@/lib/cart-add";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
-import { promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
+import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
 import { kitFromSearch, stockLine } from "@/lib/stock";
+import { useOutOfView } from "@/lib/use-out-of-view";
+import { restockURL } from "@/lib/whatsapp";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
 
 // Até 1023px a ordem da compra é outra: nome, preço, quantidade e botão cabem na
 // primeira tela, e o resto vem depois (classes max-lg). No computador nada muda.
+// A primeira tela que vale é a do iPhone com a barra do Safari à vista: 390x699.
 /** A partir destas letras o nome desce de 28px para 24px no celular, para caber em menos linhas. */
 const LONG_NAME = 45;
+
+/** O add_to_cart que veio da barra do celular (GA4 item_list_name, Meta content_category). */
+const BAR_LIST = "barra_selado";
 
 export default function SealedDetailView({
   item,
   freeShippingMinBRL = 0,
   notice,
+  barTitle,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
   /** O aviso do produto (SealedNotice), logo acima de comprar. */
   notice?: React.ReactNode;
+  /** O que a barra do celular diz no lugar do nome (barTitleOf). */
+  barTitle?: string;
 }) {
-  const { add } = useCart();
+  const { add, lines } = useCart();
+  const router = useRouter();
+  const going = useRef(false);
   const [qty, setQty] = useState(1);
   const [kitSKU, setKitSKU] = useState<string | null>(null);
   const [photoOpen, setPhotoOpen] = useState(false);
 
   const sealed = item.kind === "sealed";
+  const path = `/${sealed ? "selado" : "acessorio"}/${item.slug}`;
+  // O botão da página: comprar, ou o PERGUNTAR do esgotado. Fora da tela, a barra assume.
+  const pageButton = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
+  const barOpen = useOutOfView(pageButton, `${item.slug}:${item.soldOut}`) && sealed;
   const wasPrice =
     item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price ? item.wasPrice : undefined;
   const promoLabel = item.kind === "sealed" ? item.promo : undefined;
@@ -92,26 +110,47 @@ export default function SealedDetailView({
 
   // The event carries what went in the cart, not what was asked: nothing at the
   // stock cap, and only the part that fit when the stock cuts the rest.
-  const addToCart = () => {
+  // `origin` says it came from the phone bar; the page button sends none, as always.
+  // Devolve se o produto está no carrinho depois do toque (entrou agora ou já estava no limite).
+  const addToCart = (origin?: string): boolean => {
+    const inCart = (line: { slug: string; sku: string }) => lines.some((l) => lineKey(l) === lineKey(line));
     if (kit) {
-      const added = add(kitToCartLine(item, kit, item.stockLeft), qty);
+      const line = kitToCartLine(item, kit, item.stockLeft);
+      const added = add(line, qty);
       if (added > 0) {
-        trackAddToCart({
-          ...sealedItem(item, added),
-          item_name: `${item.name} · ${kitLabel(kit.units)}`,
-          price: kit.price / 100,
-        });
+        trackAddToCart(
+          {
+            ...sealedItem(item, added),
+            item_name: `${item.name} · ${kitLabel(kit.units)}`,
+            price: kit.price / 100,
+          },
+          origin,
+        );
       }
+      return added > 0 || inCart(line);
+    }
+    const line = sealedToCartLine(item, item.stockLeft);
+    const added = add(line, qty);
+    if (added > 0) {
+      trackAddToCart(sealedItem(item, added), origin);
+    }
+    return added > 0 || inCart(line);
+  };
+
+  // COMPRAR AGORA: soma ao carrinho como o ADICIONAR (sem apagar o resto) e abre o
+  // checkout, que conta o InitiateCheckout. Um toque só: o segundo não soma de novo.
+  const buyNow = () => {
+    if (going.current) {
       return;
     }
-    const added = add(sealedToCartLine(item, item.stockLeft), qty);
-    if (added > 0) {
-      trackAddToCart(sealedItem(item, added));
+    if (addToCart(BUY_NOW_LIST)) {
+      going.current = true;
+      router.push("/checkout");
     }
   };
 
   return (
-    <Container className="pb-9 pt-4 lg:pt-9">
+    <Container className="pb-9 pt-3 lg:pt-9">
       <Breadcrumb
         items={
           sealed
@@ -130,18 +169,14 @@ export default function SealedDetailView({
         }
       />
 
-      <div className="mt-3 grid gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-10">
+      <div className="mt-2 grid gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-10">
         {/* Left — gallery */}
         <div className="min-w-0">
           <div
             className="sticker sticker-5 rounded-[18px] bg-brand-soft p-2.5 lg:p-[26px]"
             style={{ ["--sh" as string]: "8px" }}
           >
-            <div
-              className={`relative overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto ${
-                item.soldOut ? "h-[clamp(140px,19svh,200px)]" : "h-[clamp(180px,26svh,260px)]"
-              }`}
-            >
+            <div className="relative h-[clamp(140px,19svh,200px)] overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto">
               <ArtPlaceholder
                 hue="royal"
                 angle="45"
@@ -199,9 +234,10 @@ export default function SealedDetailView({
             <SoldOutBox
               name={item.name}
               price={item.price}
-              path={`/${sealed ? "selado" : "acessorio"}/${item.slug}`}
+              path={path}
               notice={notice}
               compact
+              buttonRef={pageButton}
             />
           ) : (
             <div
@@ -288,18 +324,18 @@ export default function SealedDetailView({
                 <FreeShippingNote minBRL={freeShippingMinBRL} priceCents={item.price} preorder={preorder} />
               </div>
               {item.shipsFrom && (
-                <p className="mt-4 rounded-[8px] border-[3px] border-brand bg-outline px-3 py-2 text-sm text-white">
+                <p className="mt-2 text-sm text-white lg:mt-4 lg:rounded-[8px] lg:border-[3px] lg:border-brand lg:bg-outline lg:px-3 lg:py-2">
                   {promise ? (
                     <>
                       {promise} Pode não chegar antes do Natal.
                     </>
                   ) : promisedDate(item.shipsFrom) ? (
                     <>
-                      <strong>Pré-venda:</strong> envio e retirada a partir de {shipsFromLabel(item.shipsFrom)}.
+                      <strong className="max-lg:text-brand-soft">Pré-venda:</strong> envio e retirada a partir de {shipsFromLabel(item.shipsFrom)}.
                     </>
                   ) : (
                     <>
-                      <strong>Pré-venda</strong>, data de envio a confirmar.
+                      <strong className="max-lg:text-brand-soft">Pré-venda</strong>, data de envio a confirmar.
                     </>
                   )}
                 </p>
@@ -326,8 +362,9 @@ export default function SealedDetailView({
               <div className={`mt-3.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "" : "lg:mt-5"}`}>
                 <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} touch />
                 <button
+                  ref={pageButton}
                   type="button"
-                  onClick={addToCart}
+                  onClick={() => addToCart()}
                   aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
                   aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
                   className="arcade-press sticker h-[52px] min-w-0 flex-1 rounded-[10px] bg-royal px-2 font-pixel text-[11px] text-white lg:h-auto lg:min-w-[220px] lg:px-6 lg:py-3.5"
@@ -337,6 +374,15 @@ export default function SealedDetailView({
                   <span className="max-lg:hidden">{preorder ? " PRE-VENDA" : " AO CARRINHO"}</span>
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={buyNow}
+                aria-label="Comprar agora e ir para o checkout"
+                className={`mt-3 w-full max-lg:shrink-0 ${BUY_NOW_BUTTON}`}
+                style={{ ["--sh" as string]: "6px" }}
+              >
+                COMPRAR AGORA
+              </button>
             </div>
           )}
 
@@ -377,6 +423,38 @@ export default function SealedDetailView({
           </p>
         </div>
       </div>
+      {barOpen &&
+        (item.soldOut ? (
+          <BuyBar title={item.name} price="Esgotado">
+            <a
+              href={restockURL(item.name, path)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackWhatsAppContact("avise_me")}
+              aria-label="Perguntar no WhatsApp"
+              className={BUY_BAR_BUTTON}
+            >
+              PERGUNTAR
+            </a>
+          </BuyBar>
+        ) : (
+          <BuyBar
+            title={barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name)}
+            shipping={preorder ? preorderBar(item) : undefined}
+            price={brl(price)}
+            priceNote={cardPrice !== undefined ? "no Pix" : undefined}
+          >
+            <button
+              type="button"
+              onClick={() => addToCart(BAR_LIST)}
+              aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
+              aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
+              className={BUY_BAR_BUTTON}
+            >
+              {preorder ? "GARANTIR" : "ADICIONAR"}
+            </button>
+          </BuyBar>
+        ))}
       {photoOpen && item.imageURL && (
         <ArtViewer src={fullPhoto(item.imageURL)} alt={item.name} onClose={() => setPhotoOpen(false)} />
       )}

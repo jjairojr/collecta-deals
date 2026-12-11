@@ -1,4 +1,5 @@
 import { brl } from "@/lib/format";
+import { absoluteURL } from "@/lib/site";
 import { storeWhatsAppDigits } from "@/lib/store";
 import type { CartLine } from "@/lib/types";
 
@@ -23,6 +24,12 @@ export function buildOrder(lines: CartLine[], total: number, coupons: OrderCoupo
   }
   out.push("Frete: a combinar");
   return out.join("\n");
+}
+
+/** A pergunta de quem achou o produto esgotado. A loja não guarda pedido de aviso, então o
+ * site não promete avisar. */
+export function restockURL(name: string, path: string): string {
+  return whatsappURL(`Olá! Vocês vão ter de novo ${name}? ${absoluteURL(path)}`);
 }
 
 export function whatsappURL(text: string): string {

@@ -215,6 +215,8 @@ achar, tente o nome; se o jogo for incerto, tente os três. Só `em_estoque` ser
   de `Caixa de Booster` ou `Booster Avulso` sem unidade solta suficiente em `em_estoque`: chame `abrir_embalagem` no
   registro do case (ou da box) com o mínimo de embalagens que cobre o pedido e dê `dar_baixa` no registro que ela
   devolve. A fila já recebe a saída do case na Liga. Se `abrir_embalagem` recusar por falta de vínculo, é pendência.
+  Se ela disser que não dá para saber se abriu, não abra nenhuma embalagem de novo nesta rodada: confira com
+  `estoque_buscar`. Conteúdo solto suficiente: dê a baixa nele. Senão, pendência "abertura incerta, conferir o estoque".
   Booster nunca abre case: sem box solta, pendência.
 - Qty do pedido maior que a soma dos lotes: baixe o que existe e registre o resto com `venda_sem_lastro`, com pendência
   "possível venda sem estoque" (acontece quando o site ou o balcão levaram o resto e a Liga não foi reduzida).

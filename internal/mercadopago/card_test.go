@@ -97,3 +97,61 @@ func TestCreateCardPaymentDocFallbackAndErrors(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// Só vale "nada foi cobrado" quando dá para ter certeza; na dúvida, pode ter cobrado.
+func TestCreateCardPaymentSaysWhenNothingWasCharged(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		status             int
+		body               string
+		notCharged, reject bool
+	}{
+		{"dado inválido", 400, `{"message":"invalid card token"}`, true, true},
+		{"validação", 422, `{}`, true, true},
+		{"chave da loja recusada", 401, `{}`, true, false},
+		{"bloqueado", 403, `{}`, true, false},
+		{"pedidos demais", 429, `{}`, true, false},
+		{"demora", 408, `{}`, false, false},
+		{"mesmo envio em andamento", 409, `{}`, false, false},
+		{"erro do Mercado Pago", 500, `{"message":"internal_error"}`, false, false},
+		{"fora do ar", 502, `<html>`, false, false},
+		{"sem resposta a tempo", 504, ``, false, false},
+		{"resposta cortada", 201, `{"id":12`, false, false},
+		{"resposta sem pagamento", 201, `{}`, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer srv.Close()
+			c := &Client{token: "t", apiBase: srv.URL, http: &http.Client{Timeout: 5 * time.Second}}
+			_, err := c.CreateCardPayment(context.Background(), cardInput())
+			if err == nil || errors.Is(err, ErrNotCharged) != tc.notCharged || errors.Is(err, ErrCardRequest) != tc.reject {
+				t.Fatalf("err = %v", err)
+			}
+		})
+	}
+}
+
+func TestCreateCardPaymentNetworkFailure(t *testing.T) {
+	// O Mercado Pago recebeu o envio e a conexão caiu antes da resposta.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		_ = conn.Close()
+	}))
+	c := &Client{token: "t", apiBase: srv.URL, http: &http.Client{Timeout: 5 * time.Second}}
+	if _, err := c.CreateCardPayment(context.Background(), cardInput()); err == nil || errors.Is(err, ErrNotCharged) {
+		t.Fatalf("queda depois do envio: %v", err)
+	}
+	srv.Close()
+	// Agora ninguém atende: o envio nem saiu.
+	if _, err := c.CreateCardPayment(context.Background(), cardInput()); !errors.Is(err, ErrNotCharged) || errors.Is(err, ErrCardRequest) {
+		t.Fatalf("sem conexão: %v", err)
+	}
+}
