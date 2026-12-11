@@ -6,6 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const { addressForCEP, cepHandler, manualAddressNote } = await import("../lib/checkout-address.ts");
+const { addressProblem, buyerProblem } = await import("../lib/checkout-problems.ts");
+const { validateAddress, validateBuyer } = await import("../lib/checkout.ts");
 
 const SP = { street: "Avenida Paulista", district: "Bela Vista", city: "São Paulo", state: "SP" };
 const MOSSAMEDES = { street: "", district: "", city: "Mossâmedes", state: "GO" };
@@ -110,6 +112,38 @@ test("aviso para preencher à mão diz só o que a busca não trouxe", async () 
   assert.equal(manualAddressNote(s.status), null);
 });
 
+const address = (over = {}) => ({ ...EMPTY, cep: "01310-100", ...SP, number: "10", ...over });
+const delivery = (a, shipping) => addressProblem(a, validateAddress(a), shipping);
+
+test("entrega: o aviso diz o que falta e aponta o primeiro campo da tela", () => {
+  assert.equal(delivery(address()), null);
+  assert.deepEqual(delivery(address({ number: "" })), { field: "number", notice: "Falta o número." });
+  assert.deepEqual(delivery(EMPTY, "Escolha uma opção de frete"), {
+    field: "cep",
+    notice: "Faltam 6 campos. Comece pelo CEP.",
+  });
+  assert.deepEqual(delivery(address({ number: "" }), "Escolha uma opção de frete"), {
+    field: "shipping",
+    notice: "Faltam 2 campos. Comece pelo frete.",
+  });
+  assert.deepEqual(delivery(address(), "Escolha uma opção de frete"), {
+    field: "shipping",
+    notice: "Escolha uma opção de frete.",
+  });
+});
+
+test("seus dados: campo errado é para conferir, campo vazio é que falta", () => {
+  const ok = { name: "Ana Souza", email: "ana@example.com", phone: "(62) 99999-0001", cpf: "529.982.247-25" };
+  const check = (b) => buyerProblem(b, validateBuyer(b));
+  assert.equal(check(ok), null);
+  assert.deepEqual(check({ ...ok, cpf: "111.111.111-11" }), { field: "cpf", notice: "CPF não confere." });
+  assert.deepEqual(check({ ...ok, email: "", cpf: "" }), { field: "email", notice: "Faltam 2 campos. Comece pelo e-mail." });
+  assert.deepEqual(check({ ...ok, email: "ana", cpf: "" }), {
+    field: "email",
+    notice: "Confira 2 campos. Comece pelo e-mail.",
+  });
+});
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const view = readFileSync(path.join(root, "components/checkout/CheckoutView.tsx"), "utf8");
 
@@ -118,4 +152,12 @@ test("revisão: cada Alterar abre a sua etapa", () => {
   assert.match(view, /title="Entrega" onEdit=\{\(\) => goTo\(STEP_DELIVERY\)\}/);
   assert.match(view, /title="Pagamento" onEdit=\{\(\) => goTo\(STEP_PAYMENT\)\}/);
   assert.ok(!/goTo\(\d\)/.test(view), "sem número de etapa solto");
+});
+
+test("todo campo apontado existe na tela", () => {
+  for (const name of ["cep", "street", "number", "district", "city", "name", "email", "phone", "cpf", "joinOrder"]) {
+    assert.ok(view.includes(`name="${name}"`), name);
+  }
+  assert.ok(view.includes('data-field="shipping"'));
+  assert.match(readFileSync(path.join(root, "components/checkout/UFSelect.tsx"), "utf8"), /name="state"/);
 });

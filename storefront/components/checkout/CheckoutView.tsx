@@ -10,6 +10,7 @@ import InAppCardNotice from "@/components/checkout/InAppCardNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
 import { CEP_IDLE, cepHandler, manualAddressNote, type CEPStatus } from "@/lib/checkout-address";
+import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
 import { useAccount } from "@/lib/account";
 import {
@@ -76,6 +77,9 @@ const EMPTY_ADDRESS: Address = {
   city: "",
   state: "",
 };
+
+// Folga entre o topo da tela e o campo que falta.
+const FIELD_GAP = 24;
 
 type Mode = "ship" | "pickup" | "join";
 type BuyerErrors = Partial<Record<keyof Buyer, string>>;
@@ -151,6 +155,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const [step, setStep] = useState<StepNumber>(1);
   const [reached, setReached] = useState<StepNumber>(1);
   const stepHeading = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const begun = useRef(false);
 
   useEffect(() => {
@@ -400,10 +405,52 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     const off = promo ? promoDiscountCents(items, promo.percentBps) : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
     return Math.max(items + shippingCents - off, 0);
   };
+  const headingTimer = useRef(0);
   const scrollToStep = useCallback(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
-    window.setTimeout(() => stepHeading.current?.focus({ preventScroll: true }), 250);
+    window.clearTimeout(headingTimer.current);
+    headingTimer.current = window.setTimeout(() => stepHeading.current?.focus({ preventScroll: true }), 250);
   }, []);
+
+  // Diz o que falta e leva até lá. O cursor entra já no toque (o iPhone só abre o
+  // teclado assim); a rolagem espera a tela redesenhar, às vezes em outra etapa.
+  const fieldAt = (name: string) =>
+    formRef.current?.querySelector<HTMLElement>(`[name="${name}"], [data-field="${name}"]`);
+  const [pointed, setPointed] = useState<{ field: string } | null>(null);
+  const showProblem = (at: StepNumber, p: Problem) => {
+    setNotice(p.notice);
+    setStep(at);
+    setPointed({ field: p.field });
+    fieldAt(p.field)?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    const el = pointed && fieldAt(pointed.field);
+    if (!el) {
+      return;
+    }
+    // A troca de etapa ainda pode estar rolando para o topo e levar o cursor ao título.
+    window.clearTimeout(headingTimer.current);
+    const target = el.querySelector<HTMLElement>('[role="radio"]') ?? el;
+    const block = el.closest("label, [data-field]") ?? el.parentElement ?? el;
+    const reveal = () => {
+      const top = block.getBoundingClientRect().top;
+      window.scrollTo({ top: window.scrollY + top - FIELD_GAP, behavior: "instant" });
+      // Só desconta o menu do topo onde ele fica preso na tela.
+      const menu = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      if (menu > 0) {
+        window.scrollBy({ top: -menu, behavior: "instant" });
+      }
+    };
+    target.focus({ preventScroll: true });
+    reveal();
+    const again = window.setTimeout(() => {
+      const { top, bottom } = target.getBoundingClientRect();
+      if (top < 0 || bottom > window.innerHeight / 2) {
+        reveal();
+      }
+    }, 400);
+    return () => window.clearTimeout(again);
+  }, [pointed]);
 
   const toggleCoupon = (c: CheckoutCoupon) => {
     setSelectedCoupons((prev) => {
@@ -497,6 +544,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const setBuyerField = (key: keyof Buyer, value: string) => {
     setBuyer((b) => ({ ...b, [key]: value }));
     if (buyerErrors[key]) {
+      setNotice(null);
       setBuyerErrors((e) => ({ ...e, [key]: undefined }));
     }
   };
@@ -504,15 +552,27 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const setAddressField = (key: keyof Address, value: string) => {
     setAddress((a) => ({ ...a, [key]: value }));
     if (addressErrors[key]) {
+      setNotice(null);
       setAddressErrors((e) => ({ ...e, [key]: undefined }));
     }
   };
 
   const onCEP = (raw: string) => {
+    setNotice(null);
     if (addressErrors.cep) {
       setAddressErrors((e) => ({ ...e, cep: undefined }));
     }
     void handleCEP(raw);
+  };
+
+  // O que falta na Entrega, com o frete na ordem em que a tela mostra.
+  const deliveryProblem = (errors: AddressErrors): Problem | null => {
+    const shipping = chosen
+      ? undefined
+      : quoteError
+        ? "Não conseguimos cotar o frete agora"
+        : "Escolha uma opção de frete";
+    return addressProblem(address, errors, shipping);
   };
 
   const submit = async () => {
@@ -520,12 +580,20 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     const ae = mode === "ship" ? validateAddress(address) : {};
     setBuyerErrors(be);
     setAddressErrors(ae);
-    if (Object.keys(be).length > 0 || Object.keys(ae).length > 0) {
-      setNotice("Confira os campos destacados.");
+    // Os campos ficam em outra etapa: volta para ela, já no que falta. Acontece com
+    // quem volta, troca o CEP e pula para a Revisão pelos números do topo.
+    const delivery = mode === "ship" ? deliveryProblem(ae) : null;
+    if (delivery) {
+      showProblem(STEP_DELIVERY, delivery);
+      return;
+    }
+    const data = buyerProblem(buyer, be);
+    if (data) {
+      showProblem(STEP_BUYER, data);
       return;
     }
     if (!chosen) {
-      setNotice(mode === "ship" ? "Escolha uma opção de frete." : "Escolha como quer receber.");
+      setNotice("Escolha como quer receber.");
       return;
     }
     if (mode === "join" && !/^\d+$/.test(joinOrder.trim())) {
@@ -658,25 +726,27 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     if (step === STEP_BUYER) {
       const be = validateBuyer(buyer);
       setBuyerErrors(be);
-      if (Object.keys(be).length > 0) {
-        setNotice("Confira os campos destacados.");
+      const problem = buyerProblem(buyer, be);
+      if (problem) {
+        showProblem(STEP_BUYER, problem);
         return;
       }
       trackAddContactInfo(lines, totalCents);
     } else if (step === STEP_DELIVERY) {
       const ae = mode === "ship" ? validateAddress(address) : {};
       setAddressErrors(ae);
-      if (Object.keys(ae).length > 0) {
-        setNotice("Confira o endereço.");
+      const problem = mode === "ship" ? deliveryProblem(ae) : null;
+      if (problem) {
+        showProblem(STEP_DELIVERY, problem);
         return;
       }
       if (mode === "join" && !/^\d+$/.test(joinOrder.trim())) {
         setJoinError("Número do pedido");
-        setNotice("Informe o número do pedido pago que vai junto.");
+        showProblem(STEP_DELIVERY, { field: "joinOrder", notice: "Informe o número do pedido pago que vai junto." });
         return;
       }
       if (!chosen) {
-        setNotice(mode === "ship" ? "Escolha uma opção de frete." : "Escolha como quer receber.");
+        setNotice("Escolha como quer receber.");
         return;
       }
       trackAddShippingInfo(lines, totalCents, shippingLabel(mode, chosen, joinOrder));
@@ -737,6 +807,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       </div>
 
       <form
+        ref={formRef}
         className="mt-6 grid gap-7 lg:grid-cols-[1.4fr_.6fr] lg:items-start"
         autoComplete="on"
         noValidate
@@ -869,7 +940,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                     </p>
                   </div>
 
-                  <div className="mt-5">
+                  <div className="mt-5" data-field="shipping">
                     <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">ESCOLHA O FRETE</h3>
                     {cepDigits.length !== 8 ? (
                       <p className="text-sm text-muted">Digite o CEP para ver as opções, o preço e o prazo de cada uma.</p>

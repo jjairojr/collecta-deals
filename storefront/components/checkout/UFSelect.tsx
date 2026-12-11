@@ -26,6 +26,7 @@ export default function UFSelect({
       <span className="mb-1.5 block font-pixel text-[8px] text-brand-soft">UF</span>
       <button
         type="button"
+        name="state"
         aria-expanded={open}
         aria-label="Estado"
         onClick={() => setOpen((o) => !o)}
