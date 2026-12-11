@@ -1,6 +1,10 @@
 import type { Order, OrderPatch, OrderStatus } from "./api";
+import { hasTime } from "./format";
 
-type Shipped = Pick<Order, "id" | "number" | "status" | "shipping" | "lines" | "trackingCode">;
+type Shipped = Pick<
+  Order,
+  "id" | "number" | "status" | "shipping" | "lines" | "trackingCode" | "shippedAt" | "deliveredAt"
+>;
 
 // Os dois serviços da própria loja (internal/shipping/shipping.go): nenhum tem rastreio.
 const ownServices = [-1, -2];
@@ -80,13 +84,23 @@ const goneLabels: Partial<Record<OrderStatus, string>> = {
 };
 
 // leftBehind avisa no pedido junto que a caixa em que ele ia não vai mais levar os itens.
+// Já marcado como enviado, só há dúvida quando o base foi desfeito sem nunca ter saído.
 export function leftBehind<T extends Shipped>(order: T, orders: T[]): string | null {
-  if (!order.shipping.joinOrder || !waiting.includes(order.status)) {
+  if (!order.shipping.joinOrder) {
     return null;
   }
   const box = boxOf(order, orders);
   const gone = box.id !== order.id && goneLabels[box.status];
-  return gone ? `O #${box.number} ${gone}: combine outro envio` : null;
+  if (!gone) {
+    return null;
+  }
+  if (waiting.includes(order.status)) {
+    return `O #${box.number} ${gone}: combine outro envio`;
+  }
+  const undone = box.status === "cancelled" || box.status === "refunded";
+  return order.status === "shipped" && undone && !hasTime(box.shippedAt) && !hasTime(box.deliveredAt)
+    ? `O #${box.number} ${gone}: confira se os itens do #${order.number} saíram`
+    : null;
 }
 
 // goesIn diz, no pedido junto, em que caixa ele vai. Some quando entra o aviso de leftBehind.

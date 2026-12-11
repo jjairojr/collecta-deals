@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import {
+import { after, test } from "node:test";
+import { createServer } from "vite";
+
+const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
+after(() => vite.close());
+
+const {
   goesIn,
   halfway,
   leftBehind,
@@ -9,7 +14,7 @@ import {
   ridersOf,
   togetherTitle,
   trackingDoubt,
-} from "../src/orderShipping.ts";
+} = await vite.ssrLoadModule("/src/orderShipping.ts");
 
 const order = (number, more = {}) => ({
   id: `o${number}`,
@@ -129,6 +134,21 @@ test("pedido já enviado: só um código novo pergunta", () => {
 test("unidades e produtos no título", () => {
   assert.equal(packingLabel(order(1)), "1 unidade, 1 produto");
   assert.equal(packingLabel({ lines: [{ qty: 4 }, { qty: 11 }] }), "15 unidades, 2 produtos");
+});
+
+test("junto marcado como enviado e base desfeito sem sair: avisa para conferir", () => {
+  const never = "0001-01-01T00:00:00Z";
+  const sent = "2026-12-11T12:00:00Z";
+  const rider = join(5, 4, { status: "shipped" });
+  const notice = (status, more = {}) =>
+    leftBehind(rider, [order(4, { status, shippedAt: never, deliveredAt: never, ...more }), rider]);
+  assert.equal(notice("cancelled"), "O #4 foi cancelado: confira se os itens do #5 saíram");
+  assert.equal(notice("refunded"), "O #4 foi reembolsado: confira se os itens do #5 saíram");
+  assert.equal(notice("refunded", { shippedAt: sent }), null);
+  assert.equal(notice("refunded", { deliveredAt: sent }), null);
+  assert.equal(notice("paid"), null);
+  assert.equal(notice("shipped", { shippedAt: sent }), null);
+  assert.equal(leftBehind(join(5, 4, { status: "delivered" }), [order(4, { status: "refunded" })]), null);
 });
 
 test("diz o que gravou e o que falta quando para no meio", () => {
