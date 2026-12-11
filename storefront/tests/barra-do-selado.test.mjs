@@ -77,19 +77,22 @@ test("o espaço no fim da página e o aviso NO CARRINHO usam o caminho da barra 
   assert.doesNotMatch(ler("components/cart/CartToast.tsx"), /selado|BuyBar/);
 });
 
-test("Hiroshima e Tohoku: a barra diz que não traz booster; nenhum outro produto muda", async () => {
-  const { barTitleOf } = await import("../lib/sealed-guide.ts");
+test("a barra repete a 1ª frase do aviso da página; produto sem aviso fica com o nome", async () => {
+  const { barTitleOf, noticeOf } = await import("../lib/sealed-guide.ts");
   const box = (name, language, game = "pokemon") => ({ name, language, game });
   for (const unidade of ["Hiroshima", "Tohoku"]) {
     assert.equal(barTitleOf(box(`Box Coleção - Pokémon Center ${unidade}`, "Japonês")), "Não traz pacotes de booster");
   }
+  const lata = box("Mini Lata - Celebração de 30 Anos", "Português");
+  assert.equal(barTitleOf(lata), "O preço é de 1 lata");
+  assert.ok(noticeOf(lata).startsWith(`${barTitleOf(lata)}. `));
   for (const outro of [
     box("Box Coleção - Pokémon Center Fukuoka", "Japonês"),
-    box("Mini Lata - Celebração de 30 Anos", "Português"),
     box("Baralho Batalha de Celebração de 30 Anos - Espeon ex", "Português"),
     box("Booster coleção de 30 Anos Japonês", "Japonês"),
     box("Deck Inicial - ST-33 - Kuzan", "Inglês", "onepiece"),
   ]) {
+    assert.equal(noticeOf(outro), undefined, outro.name);
     assert.equal(barTitleOf(outro), undefined, outro.name);
   }
   assert.match(ler("app/selado/[slug]/page.tsx"), /barTitle=\{barTitleOf\(item\)\}/);
