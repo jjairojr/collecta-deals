@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"strings"
 	"time"
 
@@ -37,7 +38,7 @@ type CardPaymentInput struct {
 	DeviceID        string
 	IPAddress       string
 	NotificationURL string
-	// IdempotencyKey evita cobrar duas vezes o mesmo envio do formulário.
+	// IdempotencyKey é a mesma para o mesmo toque em pagar e evita cobrar duas vezes.
 	IdempotencyKey string
 }
 
@@ -53,9 +54,29 @@ type CardGateway interface {
 	CreateCardPayment(ctx context.Context, in CardPaymentInput) (CardPayment, error)
 }
 
+// ErrNotCharged acompanha o erro de um envio que com certeza não cobrou: não saiu daqui
+// ou foi recusado antes de virar pagamento. Erro sem ele pode ter cobrado.
+var ErrNotCharged = errors.New("nada foi cobrado")
+
 // ErrCardRequest é recusa do pedido de pagamento pelo Mercado Pago antes de
 // analisar o cartão (token vencido, dado inválido): o cliente pode tentar de novo.
-var ErrCardRequest = errors.New("mercadopago: pagamento recusado na validação")
+var ErrCardRequest = fmt.Errorf("mercadopago: pagamento recusado na validação: %w", ErrNotCharged)
+
+// refusal diz se a resposta do Mercado Pago é recusa antes de cobrar. Fica de fora o que
+// não garante isso: demora (408), envio repetido ainda em andamento (409, 423, 425) e erro
+// do lado dele (500 para cima).
+func refusal(status int) error {
+	switch status {
+	case http.StatusRequestTimeout, http.StatusConflict, http.StatusLocked, http.StatusTooEarly:
+		return nil
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests:
+		return ErrNotCharged // recusa da loja, não do que o cliente digitou
+	}
+	if status >= 400 && status < 500 {
+		return ErrCardRequest
+	}
+	return nil
+}
 
 func cardRequest(in CardPaymentInput) payment.Request {
 	first, last := splitName(in.Payer.Name)
@@ -139,6 +160,9 @@ func (c *Client) CreateCardPayment(ctx context.Context, in CardPaymentInput) (Ca
 	if base == "" {
 		base = APIBase
 	}
+	// Sem conexão aberta, o pedido não saiu daqui.
+	connected := false
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { connected = true }})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v1/payments", bytes.NewReader(body))
 	if err != nil {
 		return CardPayment{}, err
@@ -158,6 +182,9 @@ func (c *Client) CreateCardPayment(ctx context.Context, in CardPaymentInput) (Ca
 	}
 	resp, err := httpClient.Do(req)
 	if err != nil {
+		if !connected {
+			return CardPayment{}, fmt.Errorf("mercadopago pagamento: sem conexão: %w", ErrNotCharged)
+		}
 		return CardPayment{}, errors.New("mercadopago pagamento: falha de rede")
 	}
 	defer resp.Body.Close()
@@ -165,13 +192,19 @@ func (c *Client) CreateCardPayment(ctx context.Context, in CardPaymentInput) (Ca
 	if err != nil {
 		return CardPayment{}, errors.New("mercadopago pagamento: falha ao ler a resposta")
 	}
-	if resp.StatusCode >= 400 {
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		// O corpo pode ter dado do comprador: só o código e a causa vão adiante.
-		return CardPayment{}, fmt.Errorf("%w: HTTP %d %s", ErrCardRequest, resp.StatusCode, causeOf(raw))
+		if refused := refusal(resp.StatusCode); refused != nil {
+			return CardPayment{}, fmt.Errorf("%w: HTTP %d %s", refused, resp.StatusCode, causeOf(raw))
+		}
+		return CardPayment{}, fmt.Errorf("mercadopago pagamento: HTTP %d %s", resp.StatusCode, causeOf(raw))
 	}
 	var out payment.Response
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return CardPayment{}, errors.New("mercadopago pagamento: resposta ilegível")
+	}
+	if out.ID == 0 || out.Status == "" {
+		return CardPayment{}, errors.New("mercadopago pagamento: resposta sem pagamento")
 	}
 	return CardPayment{
 		Payment: Payment{
