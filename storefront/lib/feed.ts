@@ -172,7 +172,7 @@ async function accessoryRow(a: Accessory): Promise<FeedItem | null> {
     inStock: a.qty > 0,
     quantity: a.qty,
     condition: "new",
-    brand: accessoryBrand(a.name),
+    brand: accessoryBrand(a),
     gtin: a.gtin,
     productType: ["Acessórios", a.set].filter(Boolean).join(" > "),
     googleCategory: CAT_GAMES,
