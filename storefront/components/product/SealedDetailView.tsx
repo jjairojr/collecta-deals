@@ -23,6 +23,9 @@ import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
 
 // Até 1023px a ordem da compra é outra: nome, preço, quantidade e botão cabem na
 // primeira tela, e o resto vem depois (classes max-lg). No computador nada muda.
+/** Acima disto o nome desce de 28px para 24px no celular, para caber em menos linhas. */
+const LONG_NAME = 45;
+
 export default function SealedDetailView({
   item,
   freeShippingMinBRL = 0,
@@ -134,7 +137,11 @@ export default function SealedDetailView({
             className="sticker sticker-5 rounded-[18px] bg-brand-soft p-2.5 lg:p-[26px]"
             style={{ ["--sh" as string]: "8px" }}
           >
-            <div className="relative h-[clamp(180px,26svh,260px)] overflow-hidden rounded-[8px] border-4 border-outline bg-white lg:aspect-[5/7] lg:h-auto">
+            <div
+              className={`relative overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto ${
+                item.soldOut ? "h-[clamp(140px,19svh,200px)]" : "h-[clamp(180px,26svh,260px)]"
+              }`}
+            >
               <ArtPlaceholder
                 hue="royal"
                 angle="45"
@@ -152,15 +159,25 @@ export default function SealedDetailView({
                   className="absolute inset-0 lg:hidden"
                 />
               )}
+              {(item.soldOut || preorder) && (
+                <span
+                  className={`pointer-events-none absolute left-2 top-2 px-1.5 py-1 font-pixel text-[8px] lg:hidden ${
+                    item.soldOut ? "bg-outline text-brand-soft" : "bg-brand text-white"
+                  }`}
+                >
+                  {item.soldOut ? "ESGOTADO" : "PRE-VENDA"}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* Right — buy */}
         <div className="flex min-w-0 flex-col lg:block">
-          <div className={`flex flex-wrap gap-2 ${preorder || item.soldOut ? "" : "max-lg:order-1 max-lg:mt-6"}`}>
+          <div className="flex flex-wrap gap-2 max-lg:order-1 max-lg:mt-6">
+            {/* No celular este selo fica em cima da foto. */}
             {preorder && (
-              <span className="bg-brand px-2.5 py-1.5 font-pixel text-[8px] text-white">
+              <span className="bg-brand px-2.5 py-1.5 font-pixel text-[8px] text-white max-lg:hidden">
                 PRE-VENDA
               </span>
             )}
@@ -169,7 +186,11 @@ export default function SealedDetailView({
             </span>
           </div>
 
-          <h1 className={`font-display text-[28px] font-bold leading-[1.05] text-white lg:mt-4 lg:text-[50px] lg:leading-none ${preorder || item.soldOut ? "mt-3" : ""}`}>
+          <h1
+            className={`font-display font-bold text-white lg:mt-4 lg:text-[50px] lg:leading-none ${
+              item.name.length > LONG_NAME ? "text-[24px] leading-[1.08]" : "text-[28px] leading-[1.05]"
+            }`}
+          >
             {item.name}
           </h1>
           <p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}</p>
@@ -180,6 +201,7 @@ export default function SealedDetailView({
               price={item.price}
               path={`/${sealed ? "selado" : "acessorio"}/${item.slug}`}
               notice={notice}
+              compact
             />
           ) : (
             <div
