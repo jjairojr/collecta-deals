@@ -9,6 +9,7 @@ import SoldOutBox from "@/components/product/SoldOutBox";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import { sealedItem, trackAddToCart, trackViewItem } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import { lineCap } from "@/lib/cart-add";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
@@ -279,7 +280,7 @@ export default function SealedDetailView({
               )}
 
               <div className="mt-5 flex flex-wrap items-stretch gap-3">
-                <Stepper value={qty} onChange={setQty} max={maxQty} />
+                <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} />
                 <button
                   type="button"
                   onClick={addToCart}

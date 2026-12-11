@@ -15,6 +15,7 @@ import {
 } from "@/lib/analytics";
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
+import { lineCap } from "@/lib/cart-add";
 import { freeShippingMinLabel } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
@@ -196,7 +197,7 @@ export default function CartView({
                 <Stepper
                   value={l.qty}
                   onChange={(n) => setQty(l, n)}
-                  max={l.stock ?? 99}
+                  max={lineCap(l.stock)}
                   size="sm"
                 />
                 <div className="text-right sm:mt-0">

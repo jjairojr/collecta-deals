@@ -6,10 +6,21 @@ export function lineKey(l: Pick<CartLine, "slug" | "seller" | "meta">): string {
   return `${l.slug}|${l.seller}|${l.meta}`;
 }
 
-/** The cart after adding qty of a line, capped by its stock. */
+/**
+ * Unidades por linha que o servidor aceita (internal/api/orders.go, maxLineQty).
+ * Acima disso a cotação do frete e o pedido são recusados, então o carrinho para aqui.
+ */
+export const MAX_LINE_QTY = 99;
+
+/** O máximo que uma linha aceita: o estoque, até o teto do servidor. */
+export function lineCap(stock?: number): number {
+  return Math.min(stock ?? MAX_LINE_QTY, MAX_LINE_QTY);
+}
+
+/** The cart after adding qty of a line, capped by its stock and by MAX_LINE_QTY. */
 export function addLine(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1): CartLine[] {
   const key = lineKey(line);
-  const cap = line.stock ?? Infinity;
+  const cap = lineCap(line.stock);
   if (lines.some((l) => lineKey(l) === key)) {
     return lines.map((l) =>
       lineKey(l) === key ? { ...l, stock: line.stock, qty: Math.min(l.qty + qty, cap) } : l,
