@@ -23,10 +23,11 @@ import {
 } from "../api";
 import { isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
-import { extraPayments, extraPaymentsOf, withSettled, type ExtraPayment } from "../extraPayment";
+import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import { addressLabel, phoneLabel, recipientOf } from "../orderAddress";
+import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
   HalfwayError,
   cleanTracking,
@@ -445,11 +446,9 @@ function OrderRow({
   onChanged: (o: Order, unsaved: boolean) => void;
   onUnauthorized: () => void;
 }) {
-  // null: nada digitado, o campo mostra o que está gravado. Gravar um não mexe no outro.
-  const [typedTracking, setTracking] = useState<string | null>(null);
-  const [typedNotes, setNotes] = useState<string | null>(null);
-  const tracking = typedTracking ?? order.trackingCode ?? "";
-  const notes = typedNotes ?? order.notes ?? "";
+  const [draft, setDraft] = useState(emptyDraft);
+  const tracking = shown(draft, order, "trackingCode");
+  const notes = shown(draft, order, "notes");
   const { busy, failed, write } = useWrite();
   const [halted, setHalted] = useState<string | null>(null);
   const { copied, refused, copy } = useCopy();
@@ -465,15 +464,8 @@ function OrderRow({
       setHalted(null);
       try {
         const updated = await call();
-        const left = (typed: string | null, field: "trackingCode" | "notes") =>
-          typed !== null && sent[field] === undefined && typed.trim() !== (updated[field] ?? "");
-        onChanged(updated, left(typedTracking, "trackingCode") || left(typedNotes, "notes"));
-        if (sent.trackingCode !== undefined) {
-          setTracking(null);
-        }
-        if (sent.notes !== undefined) {
-          setNotes(null);
-        }
+        onChanged(updated, hasUnsaved(afterWrite(draft, sent), updated));
+        setDraft((d) => afterWrite(d, sent));
       } catch (err: unknown) {
         if (isUnauthorized(err)) {
           onUnauthorized();
@@ -593,6 +585,15 @@ function OrderRow({
   const extra = extraPaymentsOf(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
+
+  // Grava só o "resolvido", por cima da nota que já estava salva.
+  const settle = (paymentID: number) =>
+    run(async () => {
+      const saved = order.notes ?? "";
+      const updated = await updateOrder(order.id, { notes: withSettled(saved, paymentID) });
+      setDraft((d) => ({ ...d, notes: settledDraft(d.notes, saved, paymentID) }));
+      return updated;
+    });
   const boxNotes = (riders.length > 0 || box || stranded) && (
     <>
       {riders.map((r) => (
@@ -863,7 +864,7 @@ function OrderRow({
                 <Input
                   ref={trackingField}
                   value={tracking}
-                  onChange={(e) => setTracking(e.target.value)}
+                  onChange={(e) => setDraft({ ...draft, trackingCode: e.target.value })}
                   placeholder="AA123456789BR"
                   className="w-48 font-mono"
                   disabled={busy || !(canShip || shipped)}
@@ -908,7 +909,7 @@ function OrderRow({
               <Field label="Notas">
                 <textarea
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
                   rows={1}
                   disabled={busy}
                   className="flex min-h-9 w-72 rounded-[8px] sm:w-64 border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
@@ -1007,7 +1008,7 @@ function OrderRow({
                 onCancel={keepAlert}
                 onConfirm={() => {
                   setSettling(null);
-                  patch({ notes: withSettled(notes, settling.paymentID) });
+                  settle(settling.paymentID);
                 }}
               >
                 <p>O aviso sai e fica escrito nas notas do pedido. Isto não devolve dinheiro nem muda o pedido.</p>

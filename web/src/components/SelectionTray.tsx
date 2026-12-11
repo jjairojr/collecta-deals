@@ -17,7 +17,7 @@ export default function SelectionTray() {
     setBusy(true);
     setError(null);
     try {
-      const blob = await exportImage(items.map((i) => ({ set: i.set, number: i.number })));
+      const blob = await exportImage(items.map((i) => ({ game: i.game, set: i.set, number: i.number })));
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

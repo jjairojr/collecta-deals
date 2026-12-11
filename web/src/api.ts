@@ -544,6 +544,12 @@ function dealCardKey(deal: Deal): { set: string; number: string } | null {
   return { set, number };
 }
 
+// dealKey identifica a linha da oferta: a mesma página da TCGplayer pode servir a mais de
+// um anúncio do Brasil, e cada anúncio aparece uma vez só.
+export function dealKey(deal: Deal): string {
+  return [deal.source, deal.buyUrl, deal.number, deal.tcgUrl].join("|");
+}
+
 export function dealSelection(deal: Deal): PickedCard | null {
   const key = dealCardKey(deal);
   if (!key) {
@@ -580,7 +586,7 @@ export function dealImageURL(deal: Deal): string | null {
   return `${base}/card-image?${params.toString()}`;
 }
 
-export async function exportImage(cards: { set: string; number: string }[]): Promise<Blob> {
+export async function exportImage(cards: { game?: string; set: string; number: string }[]): Promise<Blob> {
   const res = await fetch(`${base}/export/image?${gp(new URLSearchParams()).toString()}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
