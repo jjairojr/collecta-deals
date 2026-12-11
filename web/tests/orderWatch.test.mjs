@@ -31,3 +31,55 @@ test("B3: Pix pendente, cartão sem envio aberto e cartão já pago não avisam"
   assert.equal(watch.cardConfirming(order({ status: "paid", mp: { status: "in_process" } })), false);
   assert.equal(watch.cardConfirming(order({ status: "cancelled", mp: { status: "in_process" } })), false);
 });
+
+// 11/12 20:00 em Brasília (23:00 UTC); o pedido vale até 20:43.
+const NOW = Date.parse("2026-12-11T23:00:00Z");
+const MAY = "cancelado: o pedido #7, anterior, do mesmo comprador foi pago; Pix 5101 não cancelado no Mercado Pago (falhou): o QR pode ainda valer até o prazo do pedido";
+const cancelled = (over = {}) =>
+  order({ status: "cancelled", paymentMethod: "pix", replacedBy: 7, notes: MAY, expiresAt: "2026-12-11T23:43:00Z", ...over });
+
+test("B1: cancelado com QR que ainda pode ser pago mostra até que horas e a caixa âmbar", () => {
+  const r = watch.replacedOf(cancelled(), NOW);
+  assert.equal(r.qr, true);
+  assert.equal(r.line, "QR do Pix vale até 20:43");
+  assert.equal(
+    r.box,
+    "Cancelado porque o #7, do mesmo cliente, foi pago. O QR do Pix deste pedido ainda pode ser pago até 20:43. Não entregue nem envie nada por ele. Se ele virar Pago, o cliente pagou duas vezes.",
+  );
+});
+
+test("B1: em outro dia, a hora leva a data", () => {
+  const r = watch.replacedOf(cancelled({ expiresAt: "2026-12-12T12:10:00Z" }), NOW);
+  assert.equal(r.line, "QR do Pix vale até 12/12, 09:10");
+});
+
+test("B1: as três notas do servidor que dizem que o QR pode valer contam", () => {
+  for (const note of [
+    "Pix não conferido no Mercado Pago (timeout): um QR pode ainda valer até o prazo do pedido",
+    "pagamento 5101 não conferido no Mercado Pago: se for Pix, o QR pode ainda valer até o prazo do pedido",
+    "Pix 5101 não cancelado no Mercado Pago (erro): o QR pode ainda valer até o prazo do pedido",
+  ]) {
+    assert.equal(watch.replacedOf(cancelled({ notes: note }), NOW).qr, true, note);
+  }
+});
+
+test("B1: depois do horário, ou com o Pix cancelado, só a linha cinza", () => {
+  const done = "Cancelado porque o #7, do mesmo cliente, foi pago. Nada a fazer.";
+  assert.deepEqual(watch.replacedOf(cancelled({ expiresAt: "2026-12-11T22:59:00Z" }), NOW), { qr: false, box: done });
+  assert.deepEqual(
+    watch.replacedOf(cancelled({ notes: "cancelado: o pedido #7, anterior, do mesmo comprador foi pago; Pix 5101 cancelado no Mercado Pago" }), NOW),
+    { qr: false, box: done },
+  );
+  assert.deepEqual(watch.replacedOf(cancelled({ notes: "" }), NOW), { qr: false, box: done });
+});
+
+test("B1: cancelado sem replacedBy, ou outro status, não ganha aviso", () => {
+  assert.equal(watch.replacedOf(cancelled({ replacedBy: undefined }), NOW), null);
+  assert.equal(watch.replacedOf(cancelled({ status: "pending" }), NOW), null);
+  assert.equal(watch.replacedOf(cancelled({ status: "paid" }), NOW), null);
+});
+
+test("B1: a nota longa abre com 4 linhas", () => {
+  assert.equal(watch.notesRows(MAY), 4);
+  assert.equal(watch.notesRows("curta"), 1);
+});

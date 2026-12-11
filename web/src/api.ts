@@ -1633,6 +1633,8 @@ export interface Order {
   shippedAt: string;
   deliveredAt: string;
   stockReturnedAt?: string;
+  /** Número do pedido anterior do mesmo cliente que foi pago e fez o servidor cancelar este. */
+  replacedBy?: number;
 }
 
 export interface OrderPatch {

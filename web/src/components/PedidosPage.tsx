@@ -29,7 +29,7 @@ import { ApiError, isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
-import { CARD_BOX, CARD_CANCEL, CARD_LINE, cardConfirming } from "../orderWatch";
+import { CARD_BOX, CARD_CANCEL, CARD_LINE, cardConfirming, notesRows, replacedOf } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
@@ -690,6 +690,7 @@ function OrderRow({
   const money = moneyStatus(order);
   const extra = extraPaymentsOf(order);
   const confirming = cardConfirming(order);
+  const replaced = replacedOf(order, Date.now());
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
 
@@ -706,6 +707,7 @@ function OrderRow({
   const statusLines = (
     <>
       {confirming && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{CARD_LINE}</div>}
+      {replaced?.qr && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{replaced.line}</div>}
       {mispaid && (
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
           {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
@@ -819,6 +821,19 @@ function OrderRow({
                 {CARD_BOX}
               </div>
             )}
+            {replaced &&
+              (replaced.qr ? (
+                <div
+                  className={cn(
+                    "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                    PHONE_WIDTH,
+                  )}
+                >
+                  {replaced.box}
+                </div>
+              ) : (
+                <p className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>{replaced.box}</p>
+              ))}
             {repeat && (
               <div
                 className={cn(
@@ -1127,7 +1142,7 @@ function OrderRow({
                 <textarea
                   value={notes}
                   onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-                  rows={1}
+                  rows={notesRows(notes)}
                   disabled={busy}
                   className={cn(
                     "flex min-h-9 w-72 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50 sm:w-64",
