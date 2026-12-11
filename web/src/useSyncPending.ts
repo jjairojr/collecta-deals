@@ -10,7 +10,8 @@ export function useSyncPending(): number {
       const r = await listSyncQueue("pending");
       setCount(r.tasks.length);
     } catch {
-      setCount(0);
+      // sem leitura, o número anterior fica: zerar diria que não há nada pendente
+      void 0;
     }
   }, []);
   useEffect(() => {

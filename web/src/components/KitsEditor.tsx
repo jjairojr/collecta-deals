@@ -3,6 +3,8 @@ import { Check, Layers, Plus, Save, Store, Trash2 } from "lucide-react";
 import { createKit, deleteKit, updateKit, type Kit, type TradeView } from "../api";
 import { brl } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf, readMoney } from "../money";
+import { useWrite } from "../useWrite";
+import WriteError from "./WriteError";
 import { useStale } from "../staleList";
 import StaleNotice from "./StaleNotice";
 import { Button } from "./ui/button";
@@ -56,21 +58,13 @@ export default function KitsEditor({
   const [units, setUnits] = useState("");
   const [ask, setAsk] = useState("");
   const [card, setCard] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, failed, write } = useWrite();
 
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true);
-    setError(null);
-    try {
+  const run = (action: () => Promise<unknown>) =>
+    write(async () => {
       await action();
       await onChanged();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "não deu para salvar o kit");
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
   const newUnits = Math.floor(Number(units)) || 0;
   const newAsk = valueOf(ask);
@@ -146,7 +140,7 @@ export default function KitsEditor({
       {newUnits >= 2 && newAsk > 0 && (
         <p className="mt-1 text-[11px] tabular-nums text-slate-400">{perUnitNote(unitBRL, newUnits, newAsk)}</p>
       )}
-      {error && <p className="mt-2 text-xs text-rose-300">{error}</p>}
+      <WriteError className="mt-2">{failed}</WriteError>
       <StaleNotice at="kits" className="mt-3" />
     </div>
   );
@@ -161,7 +155,7 @@ function KitRow({
   kit: Kit;
   unitBRL: number;
   busy: boolean;
-  run: (action: () => Promise<unknown>) => Promise<void>;
+  run: (action: () => Promise<unknown>) => Promise<boolean>;
 }) {
   const [ask, setAsk] = useState(moneyText(kit.askBRL));
   const stale = useStale();

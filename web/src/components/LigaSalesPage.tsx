@@ -44,6 +44,8 @@ import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import { StaleRow } from "./StaleNotice";
 import { Chip } from "./ui/chip";
+import { useWrite } from "../useWrite";
+import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -246,6 +248,8 @@ export default function LigaSalesPage() {
   if (loading) {
     return <EmptyState>Carregando vendas…</EmptyState>;
   }
+  // A tela relê sozinha ao voltar o foco: se falha, a venda que estava sendo
+  // editada continua aberta e o aviso vai no topo.
   const loadError = error && <LoadError onRetry={load}>{`Não carregou as vendas. ${error}`}</LoadError>;
   if (loadError && !loaded) {
     return loadError;
@@ -651,16 +655,13 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
   const [date, setDate] = useState(s.sellDate ?? "");
   const [buyer, setBuyer] = useState(s.buyer ?? "");
   const [channel, setChannel] = useState<SaleChannel>(channelOfSale(s));
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy: saving, failed, write } = useWrite();
 
   const game = s.game === "acessorios" ? undefined : s.game;
   const fromSite = channelOfSale(s) === "site";
 
   const save = async () => {
-    setSaving(true);
-    setFailed(null);
-    try {
+    const saved = await write(async () => {
       const total = moneyOf("Venda total", price, savedTotal);
       const patch: TradePatch = {};
       if (total !== savedTotal) {
@@ -678,12 +679,10 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
       if (Object.keys(patch).length > 0) {
         await updateTrade(s.id, patch, game);
       }
+    });
+    if (saved) {
       onSaved();
       onCancel();
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao salvar");
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -691,15 +690,9 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
     if (!confirm(`Desfazer a venda de ${s.name}? O lote volta para o estoque.`)) {
       return;
     }
-    setSaving(true);
-    try {
-      await unsellTrade(s.id, game);
+    if (await write(() => unsellTrade(s.id, game))) {
       onSaved();
       onCancel();
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao desfazer");
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -761,7 +754,7 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
         (“— Liga #nº”, “— MyP #nº”, “— Site #nº”) e agrupa a venda no pacote. Para mudar a quantidade, desfaça a
         venda e dê baixa de novo.
       </p>
-      {failed && <p className="mt-1 text-[11px] text-rose-300">{failed}</p>}
+      <WriteError className="mt-1">{failed}</WriteError>
     </div>
   );
 }

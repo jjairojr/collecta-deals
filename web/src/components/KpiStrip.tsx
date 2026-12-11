@@ -1,6 +1,7 @@
 import { Coins, ShoppingBag, Store, TrendingDown, TrendingUp } from "lucide-react";
 import type { CardTrend } from "../api";
 import { brl0 } from "../format";
+import { KpiValue, type Missing } from "./ui/kpi";
 
 function cleanName(n: string): string {
   return n.replace(/\s*\([^)]*\)\s*$/, "");
@@ -11,12 +12,14 @@ function Kpi({
   label,
   value,
   sub,
+  missing,
   tone = "slate",
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   sub?: string;
+  missing?: Missing;
   tone?: "slate" | "emerald" | "sky";
 }) {
   const valueTone =
@@ -28,8 +31,8 @@ function Kpi({
       </div>
       <div className="min-w-0">
         <div className="font-pixel text-[8px] uppercase leading-[1.5] text-brand-label">{label}</div>
-        <div className={`mt-1 truncate text-xl font-bold tabular-nums ${valueTone}`}>{value}</div>
-        {sub && <div className="truncate text-[11px] text-slate-500">{sub}</div>}
+        <KpiValue value={value} missing={missing} className={`mt-1 text-xl font-bold ${valueTone}`} />
+        {sub && !missing && <div className="truncate text-[11px] text-slate-500">{sub}</div>}
       </div>
     </div>
   );
@@ -40,11 +43,15 @@ export default function KpiStrip({
   revenueBRL,
   storesSelling,
   topMover,
+  salesMissing,
+  moversMissing,
 }: {
   units: number;
   revenueBRL: number;
   storesSelling: number;
   topMover: CardTrend | null;
+  salesMissing: Missing;
+  moversMissing: Missing;
 }) {
   const up = (topMover?.deltaPct ?? 0) >= 0;
   return (
@@ -54,24 +61,28 @@ export default function KpiStrip({
         label="Revenue moved"
         value={brl0(revenueBRL)}
         sub="est. from stock drops"
+        missing={salesMissing}
         tone="emerald"
       />
       <Kpi
         icon={<ShoppingBag className="h-5 w-5" />}
         label="Units sold"
         value={units.toLocaleString("pt-BR")}
+        missing={salesMissing}
         tone="sky"
       />
       <Kpi
         icon={<Store className="h-5 w-5" />}
         label="Stores selling"
         value={storesSelling.toLocaleString("pt-BR")}
+        missing={salesMissing}
       />
       <Kpi
         icon={up ? <TrendingUp className="h-5 w-5" /> : <TrendingDown className="h-5 w-5" />}
         label="Top mover"
         value={topMover ? `${up ? "+" : ""}${Math.round(topMover.deltaPct)}%` : "—"}
         sub={topMover ? cleanName(topMover.name) : "no price moves"}
+        missing={moversMissing}
         tone={topMover ? (up ? "emerald" : "slate") : "slate"}
       />
     </div>

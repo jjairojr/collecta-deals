@@ -180,8 +180,20 @@ export function searchDeals(query: string, source: DealSource = "", limit = 200)
   return getJSON<DealsResponse>(`${base}/search?${params.toString()}`);
 }
 
-export async function triggerRefresh(): Promise<void> {
-  await fetch(`${base}/refresh?${gp(new URLSearchParams()).toString()}`, { method: "POST" });
+export function triggerRefresh(): Promise<void> {
+  return startJob("refresh");
+}
+
+// O servidor do ar só mostra os dados: responde 200 e started=false sem ler nada.
+async function startJob(path: string): Promise<void> {
+  const res = await fetch(`${base}/${path}?${gp(new URLSearchParams()).toString()}`, { method: "POST" });
+  if (!res.ok) {
+    throw await requestError(res);
+  }
+  const { started } = await readJSON<{ started: boolean }>(res);
+  if (!started) {
+    throw new ApiError(res.status, "Não começou. Este servidor só mostra os dados que recebe, não busca novos.");
+  }
 }
 
 export interface CardTrend {
@@ -450,9 +462,8 @@ export function getBuyout(
   return getJSON<BuyoutResponse>(`${base}/tracking/buyout?${params.toString()}`);
 }
 
-export async function triggerCapture(sealed = false): Promise<void> {
-  const path = sealed ? "tracking/capture-sealed" : "tracking/capture";
-  await fetch(`${base}/${path}?${gp(new URLSearchParams()).toString()}`, { method: "POST" });
+export function triggerCapture(sealed = false): Promise<void> {
+  return startJob(sealed ? "tracking/capture-sealed" : "tracking/capture");
 }
 
 export interface TrackCard {
