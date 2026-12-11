@@ -29,7 +29,9 @@ test("a lupa e o carrinho continuam com nome para o leitor de tela", () => {
 
 test("body não vira caixa de rolagem no celular, e a página para abaixo da linha presa", () => {
   assert.match(celular, /body \{\s+overflow-x: clip;/);
-  assert.match(celular, /html:has\(\.topo-fixo\) \{\s+scroll-padding-top: 77px;/);
+  assert.match(celular, /\.topo-fixo ~ main :is\([^)]*\[id\][^)]*input[^)]*\) \{\s+scroll-margin-top: 77px;/);
+  // na página inteira, digitar na busca presa rolaria a página
+  assert.doesNotMatch(estilo, /scroll-padding-top:/);
   // travar a rolagem em body soltaria a linha presa
   const filtro = ler("components/singles/SinglesBrowse.tsx");
   assert.match(filtro, /document\.documentElement\.style\.overflow = sheetOpen/);

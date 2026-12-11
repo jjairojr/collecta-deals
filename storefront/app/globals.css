@@ -17,13 +17,14 @@ body {
 
 /* Celular: a linha da busca fica presa no alto ao rolar (Header). Com hidden, body é uma caixa
    de rolagem própria e nada prende; clip só corta. Links para dentro da página e campos que o
-   navegador traz à tela param abaixo dela. */
+   navegador traz à tela param abaixo dela. A margem é do conteúdo, e não da página
+   (scroll-padding): senão, digitar na própria busca presa rolaria a página. */
 @media (max-width: 639.98px) {
   body {
     overflow-x: clip;
   }
-  html:has(.topo-fixo) {
-    scroll-padding-top: 77px;
+  .topo-fixo ~ main :is([id], [tabindex], a, button, input, select, textarea) {
+    scroll-margin-top: 77px;
   }
 }
 
