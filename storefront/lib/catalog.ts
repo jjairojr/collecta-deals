@@ -597,6 +597,57 @@ export async function resolveCartLines(
   return { lines: resolved, missing };
 }
 
+/** Uma tentativa só, sem a cópia de 60 segundos: quem pergunta está na tela de pagar. */
+const STOCK_TIMEOUT_MS = 8000;
+
+/**
+ * Quanto há agora para cada linha do carrinho, na ordem dele. Kit e unidade do
+ * mesmo produto dividem o estoque, como no servidor (internal/api/orders.go,
+ * resolveLines). Item fora da loja vem com 0. Nulo quando não dá para saber.
+ */
+export async function cartStock(
+  lines: { sku: string; qty: number }[],
+): Promise<Record<string, number> | null> {
+  const base = process.env.STOREFRONT_API;
+  if (!base) {
+    return null;
+  }
+  const res = await fetch(`${base}/api/storefront`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(STOCK_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    return null;
+  }
+  const data = (await res.json()) as RawResponse;
+  if (!Array.isArray(data.items) || data.items.length === 0) {
+    // Loja inteira vazia é defeito do servidor, não é carrinho esgotado.
+    return null;
+  }
+  return stockFor(lines, data);
+}
+
+export function stockFor(
+  lines: { sku: string; qty: number }[],
+  data: Pick<RawResponse, "items" | "kits">,
+): Record<string, number> {
+  const left = new Map<string, number>();
+  for (const it of data.items) {
+    left.set(skuFor(it), (left.get(skuFor(it)) ?? 0) + it.qty);
+  }
+  const kits = new Map((data.kits ?? []).map((k) => [k.sku, k]));
+  const stock: Record<string, number> = {};
+  for (const { sku, qty } of lines) {
+    const kit = kits.get(sku);
+    const base = kit?.baseSKU ?? sku;
+    const units = kit?.units ?? 1;
+    const found = kitStock(Math.max(left.get(base) ?? 0, 0), units);
+    stock[sku] = found;
+    left.set(base, (left.get(base) ?? 0) - Math.min(qty, found) * units);
+  }
+  return stock;
+}
+
 function productRedirects(
   aliases: Map<string, string>,
   products: { slug: string; path: string }[],

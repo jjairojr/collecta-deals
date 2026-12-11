@@ -9,14 +9,18 @@ import {
   useRef,
   useState,
 } from "react";
-import { addLine, addedUnits, lineCap, lineKey } from "@/lib/cart-add";
+import { addLine, addedUnits, capLines, isSoldOut, lineCap, lineKey, savedCart } from "@/lib/cart-add";
+import { forgetCartOrder, takeCartOrder, withoutBought } from "@/lib/cart-order";
 import { resetBeginCheckout } from "@/lib/checkout-once";
 import type { CartLine } from "@/lib/types";
 
 const STORAGE_KEY = "collecta.cart.v2";
 
 interface CartContext {
+  /** O que dá para comprar. Total, frete, pedido e medição saem só daqui. */
   lines: CartLine[];
+  /** O que esgotou dentro do carrinho: aparece para o cliente tirar. */
+  soldOut: CartLine[];
   count: number;
   total: number;
   lastAdded: LastAdded | null;
@@ -25,6 +29,8 @@ interface CartContext {
   setQty: (line: CartLine, qty: number) => void;
   remove: (line: CartLine) => void;
   clear: () => void;
+  /** O pedido foi pago: tira do carrinho só o que foi comprado nele. */
+  settle: (orderID: string) => void;
   reprice: (prices: Record<string, { price: number; cardPrice: number }>) => void;
   cap: (stock: Record<string, number>) => void;
 }
@@ -40,21 +46,21 @@ export interface LastAdded {
 const Ctx = createContext<CartContext | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [lines, setLines] = useState<CartLine[]>([]);
+  const [all, setLines] = useState<CartLine[]>([]);
   const [lastAdded, setLastAdded] = useState<LastAdded | null>(null);
   const hydrated = useRef(false);
   // The cart as of the last tap: two taps before a render must not both see the
-  // old one. Only answers how much an add grew; the cart itself is `lines`.
+  // old one. Only answers how much an add grew; the cart itself is `all`.
   const live = useRef<CartLine[]>([]);
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        setLines(JSON.parse(raw) as CartLine[]);
+      const saved = savedCart(localStorage.getItem(STORAGE_KEY));
+      if (saved.length > 0) {
+        setLines(saved);
       }
     } catch {
-      // ignore corrupt storage
+      // sem armazenamento: carrinho vazio
     }
   }, []);
 
@@ -63,19 +69,19 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       hydrated.current = true;
       return;
     }
-    if (lines.length === 0) {
+    if (all.length === 0) {
       resetBeginCheckout();
     }
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
     } catch {
       // ignore quota / private-mode failures
     }
-  }, [lines]);
+  }, [all]);
 
   useEffect(() => {
-    live.current = lines;
-  }, [lines]);
+    live.current = all;
+  }, [all]);
 
   const add = useCallback((line: Omit<CartLine, "qty">, qty = 1) => {
     const added = addedUnits(live.current, line, qty);
@@ -93,6 +99,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const setQty = useCallback((line: CartLine, qty: number) => {
     const key = lineKey(line);
     const capped = Math.min(qty, lineCap(line.stock));
+    if (capped <= 0) {
+      forgetCartOrder(line.sku);
+    }
     setLines((prev) =>
       capped <= 0
         ? prev.filter((l) => lineKey(l) !== key)
@@ -102,10 +111,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const remove = useCallback((line: CartLine) => {
     const key = lineKey(line);
+    forgetCartOrder(line.sku);
     setLines((prev) => prev.filter((l) => lineKey(l) !== key));
   }, []);
 
-  const clear = useCallback(() => setLines([]), []);
+  const clear = useCallback(() => {
+    forgetCartOrder();
+    setLines([]);
+  }, []);
+
+  const settle = useCallback((orderID: string) => {
+    const bought = takeCartOrder(orderID);
+    if (bought.length > 0) {
+      setLines((prev) => withoutBought(prev, bought));
+      resetBeginCheckout();
+    }
+  }, []);
 
   const reprice = useCallback((prices: Record<string, { price: number; cardPrice: number }>) => {
     setLines((prev) =>
@@ -120,22 +141,19 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const cap = useCallback((stock: Record<string, number>) => {
-    setLines((prev) =>
-      prev
-        .map((l) =>
-          l.sku in stock
-            ? { ...l, stock: stock[l.sku], qty: Math.min(l.qty, stock[l.sku]) }
-            : l,
-        )
-        .filter((l) => l.qty > 0),
-    );
+    setLines((prev) => capLines(prev, stock));
   }, []);
+
+  const { lines, soldOut } = useMemo(
+    () => ({ lines: all.filter((l) => !isSoldOut(l)), soldOut: all.filter(isSoldOut) }),
+    [all],
+  );
 
   const value = useMemo<CartContext>(() => {
     const count = lines.reduce((n, l) => n + l.qty, 0);
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
-    return { lines, count, total, lastAdded, add, setQty, remove, clear, reprice, cap };
-  }, [lines, lastAdded, add, setQty, remove, clear, reprice, cap]);
+    return { lines, soldOut, count, total, lastAdded, add, setQty, remove, clear, settle, reprice, cap };
+  }, [lines, soldOut, lastAdded, add, setQty, remove, clear, settle, reprice, cap]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
