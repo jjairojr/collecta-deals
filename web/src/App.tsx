@@ -414,6 +414,7 @@ export default function App() {
           title={unsavedLabel(leaving.changes)}
           confirm="Sair sem salvar"
           cancel="Ficar aqui"
+          stayFirst
           onCancel={stay}
           onConfirm={() => {
             setLeaving(null);
