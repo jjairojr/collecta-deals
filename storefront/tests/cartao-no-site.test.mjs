@@ -162,6 +162,11 @@ test("com o cartão pago aqui, o checkout não promete a tela do Mercado Pago; n
   assert.ok(checkout.includes('juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}'));
 });
 
+test("depois de uma recusa a tela não promete a reserva; o quadro é h2, abaixo do título da página", () => {
+  assert.match(painel, /\{!rejected\.current && <p className="text-xs text-muted">Seus itens ficam reservados por 2 horas\.<\/p>\}/);
+  assert.doesNotMatch(painel, /<h1/);
+});
+
 test("formulário parado só vira 'nada foi cobrado' se nenhum cartão saiu", () => {
   assert.match(painel, /setTimeout\(\(\) => \{\s*if \(!sent\.current\) \{\s*setBroken\(true\);\s*\}\s*\}, LOAD_TIMEOUT_MS\)/);
   assert.match(painel, /\{!sent\.current && " Nada foi cobrado\."\}/);

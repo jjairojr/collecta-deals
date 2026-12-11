@@ -257,7 +257,7 @@ export default function CardPaymentPanel({
     return (
       <div ref={panel} className={`${CARD} mx-auto max-w-[560px]`}>
         <p className={EYEBROW}>PEDIDO #{number} · CARTÃO</p>
-        <h1 className={TITLE}>{check.title}</h1>
+        <h2 className={TITLE}>{check.title}</h2>
         <p role="alert" className={NOTICE}>
           {check.message}
         </p>
@@ -288,7 +288,7 @@ export default function CardPaymentPanel({
     <div className={alone ? "" : "grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)] lg:items-start"}>
       <div ref={panel} className={`${CARD} min-w-0 ${waiting ? "mx-auto max-w-[560px]" : ""}`}>
         <p className={EYEBROW}>PEDIDO #{number} · CARTÃO</p>
-        <h1 className={TITLE}>{waiting ? "Enviando o pagamento" : "Pague com cartão"}</h1>
+        <h2 className={TITLE}>{waiting ? "Enviando o pagamento" : "Pague com cartão"}</h2>
 
         {waiting ? (
           <div role="status" className="mt-5 flex items-center gap-4">
@@ -381,7 +381,8 @@ export default function CardPaymentPanel({
               >
                 Prefere pagar na página do Mercado Pago?
               </a>
-              <p className="text-xs text-muted">Seus itens ficam reservados por 2 horas.</p>
+              {/* A recusa solta a reserva no servidor: depois dela a frase não vale. */}
+              {!rejected.current && <p className="text-xs text-muted">Seus itens ficam reservados por 2 horas.</p>}
             </div>
           </div>
         )}
