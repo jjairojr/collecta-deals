@@ -1,6 +1,12 @@
 package trades
 
-import "testing"
+import (
+	"fmt"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+)
 
 func TestMergeCombinesHoldings(t *testing.T) {
 	s := newTestStore(t)
@@ -87,5 +93,67 @@ func TestMergeMissing(t *testing.T) {
 	a := seed(t, s, 1, 100, 0)
 	if _, err := s.Merge([]string{a.ID, "nope"}); err != ErrNotFound {
 		t.Fatalf("want ErrNotFound, got %v", err)
+	}
+}
+
+func TestMergeKeepsABarcode(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, 12, d, 10, 0, 0, 0, time.UTC) }
+	lot := func(id string, created time.Time, gtin string, buy float64) Trade {
+		return Trade{
+			ID: id, Name: "Kuzan", Set: "SEALED", Kind: "sealed", GTIN: gtin, Qty: 2, BuyBRL: buy, ShippingBRL: 3,
+			AskBRL: buy * 2, Listed: id == "old", ImageURL: "https://img/" + id, Photos: []string{"/f/" + id},
+			BuyDate: created.Format("2006-01-02"), Status: "holding", CreatedAt: created, UpdatedAt: created,
+		}
+	}
+	cases := []struct {
+		name  string
+		codes []string
+		want  string
+	}{
+		{"only the oldest", []string{"111", ""}, "111"},
+		{"only the newest", []string{"", "222"}, "222"},
+		{"both", []string{"111", "222"}, "111"},
+		{"none", []string{"", ""}, ""},
+		{"middle and newest", []string{"", "222", "333"}, "333"},
+		{"only the middle", []string{"", "222", ""}, "222"},
+		{"all three", []string{"111", "222", "333"}, "111"},
+	}
+	ids := []string{"old", "mid", "new"}
+	for _, c := range cases {
+		for _, reversed := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s reversed=%v", c.name, reversed), func(t *testing.T) {
+				merge := func(codes []string) Trade {
+					s := newTestStore(t)
+					parts := make([]Trade, 0, len(codes))
+					for i, code := range codes {
+						parts = append(parts, lot(ids[i], day(i+1), code, float64(10*(i+1))))
+					}
+					if reversed {
+						slices.Reverse(parts)
+					}
+					if err := s.persist(parts); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := s.Merge(ids[:len(codes)]); err != nil {
+						t.Fatal(err)
+					}
+					all, err := s.List()
+					if err != nil || len(all) != 1 {
+						t.Fatalf("list = %+v (%v)", all, err)
+					}
+					all[0].UpdatedAt = time.Time{}
+					return all[0]
+				}
+				got := merge(c.codes)
+				if got.GTIN != c.want {
+					t.Fatalf("gtin = %q, want %q", got.GTIN, c.want)
+				}
+				plain := merge(make([]string, len(c.codes)))
+				got.GTIN = ""
+				if !reflect.DeepEqual(got, plain) {
+					t.Fatalf("the barcode changed something else:\n got %+v\nwant %+v", got, plain)
+				}
+			})
+		}
 	}
 }

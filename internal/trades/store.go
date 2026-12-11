@@ -472,7 +472,8 @@ func round2(v float64) float64 {
 // average, so the combined cost basis equals the sum of the originals (portfolio
 // P&L is unchanged). The oldest selected holding is the primary: it keeps its id
 // (so its asking price, listed flag and any references survive) along with its
-// card identity, store, price and listed state. The buy date becomes the
+// card identity, store, price and listed state. Only when it has no barcode does it
+// take the one from the newest part that has it. The buy date becomes the
 // earliest, notes are concatenated, and the lot counts as delivered only when
 // every part was. Sold trades cannot be merged.
 func (s *Store) Merge(ids []string) (Trade, error) {
@@ -518,6 +519,7 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 	delivered := true
 	notes := make([]string, 0, len(parts))
 	seenNotes := make(map[string]bool, len(parts))
+	var codeFrom time.Time
 	for _, t := range parts {
 		qty := t.Qty
 		if qty <= 0 {
@@ -536,6 +538,10 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 		if n := t.Notes; n != "" && !seenNotes[n] {
 			seenNotes[n] = true
 			notes = append(notes, n)
+		}
+		if primary.GTIN == "" && t.GTIN != "" && !t.CreatedAt.Before(codeFrom) {
+			merged.GTIN = t.GTIN
+			codeFrom = t.CreatedAt
 		}
 		if t.ID != primary.ID {
 			merged.Photos = append(merged.Photos, t.Photos...)
