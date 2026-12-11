@@ -23,13 +23,17 @@ import {
   type OrderPatch,
   type OrderStatus,
 } from "../api";
+import { cn } from "../lib/utils";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { isNewOrder } from "../orderAlerts";
+import { HalfwayError, halfway, leftBehind, riderLabel, ridersOf, togetherTitle } from "../orderShipping";
 import { useOrderFollowUps } from "./ConversasPage";
 import EmptyState from "./EmptyState";
+import NoStockAlert from "./NoStockAlert";
 import { Kpi } from "./ui/kpi";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
+import { ConfirmDialog } from "./ui/confirm";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
@@ -301,6 +305,10 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
 
       {tokenCard}
 
+      {counts.byStatus.oversold > 0 && filter !== "problems" && (
+        <NoStockAlert count={counts.byStatus.oversold} action="Ver quais são" onOpen={() => setPicked("problems")} />
+      )}
+
       {error && (
         <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
           {error}
@@ -335,6 +343,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
                 <OrderRow
                   key={o.id}
                   order={o}
+                  orders={orders}
                   fresh={isNewOrder(o, since)}
                   followUp={o.status === "paid" ? followUps[o.id] : undefined}
                   open={open === o.id}
@@ -391,8 +400,18 @@ export function TokenCard({ onSaved, onCancel }: { onSaved: () => void; onCancel
   );
 }
 
+interface RidersQuestion {
+  sent: OrderPatch;
+  status: "shipped" | "delivered";
+  riders: Order[];
+}
+
+// Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
+const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
+
 function OrderRow({
   order,
+  orders,
   fresh,
   followUp,
   open,
@@ -401,6 +420,7 @@ function OrderRow({
   onUnauthorized,
 }: {
   order: Order;
+  orders: Order[];
   fresh: boolean;
   followUp?: string;
   open: boolean;
@@ -412,6 +432,7 @@ function OrderRow({
   const [notes, setNotes] = useState(order.notes ?? "");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [halted, setHalted] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const [target, setTarget] = useState<OrderStatus>(order.status);
@@ -428,11 +449,14 @@ function OrderRow({
   const run = async (call: () => Promise<Order>) => {
     setBusy(true);
     setFailed(null);
+    setHalted(null);
     try {
       onChanged(await call());
     } catch (err: unknown) {
       if (isUnauthorized(err)) {
         onUnauthorized();
+      } else if (err instanceof HalfwayError) {
+        setHalted(err.message);
       } else {
         setFailed(err instanceof Error ? err.message : "falha ao salvar");
       }
@@ -442,6 +466,54 @@ function OrderRow({
   };
 
   const patch = (body: OrderPatch) => run(() => updateOrder(order.id, body));
+
+  const riders = ridersOf(order, orders);
+  const stranded = leftBehind(order, orders);
+  const [question, setQuestion] = useState<RidersQuestion | null>(null);
+  const dropQuestion = useCallback(() => setQuestion(null), []);
+
+  // Relê os pedidos antes de perguntar: o Pix de quem vai junto pode ter caído agora. Se
+  // a leitura falhar, vale o que está na tela.
+  const askRiders = async (sent: OrderPatch) => {
+    setQuestion(null);
+    const { status } = sent;
+    if ((status === "shipped" || status === "delivered") && !shipped) {
+      setBusy(true);
+      const now = await listOrders().catch(() => orders);
+      setBusy(false);
+      const ready = ridersOf(order, now).filter((o) => o.status === "paid");
+      if (ready.length > 0) {
+        setQuestion({ sent, status, riders: ready });
+        return;
+      }
+    }
+    patch(sent);
+  };
+
+  // Quem vai junto é gravado antes: se algum falhar, este pedido ainda está na tela para
+  // dizer qual foi, e tentar de novo só repete o que faltou.
+  const patchTogether = ({ sent, status, riders: together }: RidersQuestion) =>
+    run(async () => {
+      const left = [...together, order];
+      const done: number[] = [];
+      for (;;) {
+        const next = left[0];
+        try {
+          const updated = await updateOrder(next.id, next.id === order.id ? sent : { status });
+          if (next.id === order.id) {
+            return updated;
+          }
+          onChanged(updated);
+        } catch (err: unknown) {
+          if (isUnauthorized(err)) {
+            throw err;
+          }
+          throw halfway(status, done, left.map((o) => o.number), err);
+        }
+        done.push(next.number);
+        left.shift();
+      }
+    });
 
   const returnStock = () => {
     if (
@@ -473,7 +545,7 @@ function OrderRow({
       return;
     }
     const code = tracking.trim();
-    patch(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
+    askRiders(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
   };
 
   const targets = manualTargets[order.status];
@@ -486,10 +558,28 @@ function OrderRow({
   const canReturnStock = (order.status === "cancelled" || order.status === "refunded") && holdsStock(order);
   const whatsapp = `https://wa.me/55${order.buyer.phone}`;
   const preorder = preorderDate(order);
+  const boxNotes = (riders.length > 0 || stranded) && (
+    <>
+      {riders.map((r) => (
+        <div
+          key={r.id}
+          className={cn(
+            "mt-1 text-[11px] font-semibold leading-tight sm:whitespace-nowrap",
+            r.status === "pending" ? "text-slate-400" : "text-amber-300",
+          )}
+        >
+          Vai junto: {riderLabel(r)}
+        </div>
+      ))}
+      {stranded && (
+        <div className="mt-1 text-[11px] font-semibold leading-tight text-rose-300 sm:whitespace-nowrap">{stranded}</div>
+      )}
+    </>
+  );
 
   return (
     <>
-      <TableRow className="cursor-pointer" onClick={onToggle}>
+      <TableRow className={cn("cursor-pointer", boxNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
         <TableCell className="whitespace-nowrap font-semibold tabular-nums text-slate-100">
           #{order.number}
           {fresh && (
@@ -517,6 +607,7 @@ function OrderRow({
             </Badge>
           )}
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
+          {boxNotes && <div className="hidden sm:block">{boxNotes}</div>}
         </TableCell>
         <TableCell className="text-right font-semibold tabular-nums text-slate-200">
           {brl2(order.totals.totalBRL)}
@@ -533,9 +624,48 @@ function OrderRow({
           )}
         </TableCell>
       </TableRow>
+      {boxNotes && (
+        <TableRow className="cursor-pointer sm:hidden" onClick={onToggle}>
+          <TableCell colSpan={8} className="pb-3 pt-0">
+            <div className="-mt-1 max-w-[calc(100vw-81px)]">{boxNotes}</div>
+          </TableCell>
+        </TableRow>
+      )}
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
+            {stranded && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                  PHONE_WIDTH,
+                )}
+              >
+                {stranded}
+              </div>
+            )}
+            {riders.map((r) => (
+              <div
+                key={r.id}
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 px-3 py-2",
+                  r.status === "pending" ? "border-dashed border-slate-500" : "border-amber-400 bg-amber-500/10",
+                  PHONE_WIDTH,
+                )}
+              >
+                <div className={cn("text-sm font-semibold", r.status === "pending" ? "text-slate-400" : "text-amber-300")}>
+                  Vai junto: {riderLabel(r)}
+                </div>
+                <ul className="mt-1 space-y-0.5 text-sm text-slate-200">
+                  {r.lines.map((l) => (
+                    <li key={l.sku}>
+                      {l.qty}× {l.name}
+                      {l.meta && <span className="text-xs text-slate-400"> · {l.meta}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
             <div className="grid gap-4 lg:grid-cols-3">
               <section className="space-y-2 lg:col-span-2">
                 <SectionTitle>Itens</SectionTitle>
@@ -654,7 +784,7 @@ function OrderRow({
                 size="sm"
                 disabled={busy || !(canShip || shipped)}
                 onClick={() =>
-                  patch(shipped ? { trackingCode: tracking.trim() } : { status: "shipped", trackingCode: tracking.trim() })
+                  askRiders(shipped ? { trackingCode: tracking.trim() } : { status: "shipped", trackingCode: tracking.trim() })
                 }
               >
                 <Truck className="h-4 w-4" /> {shipped ? "Atualizar rastreio" : "Marcar enviado"}
@@ -730,6 +860,41 @@ function OrderRow({
               </div>
             )}
             {failed && <p className="mt-2 text-[11px] text-rose-300">{failed}</p>}
+            {halted && (
+              <div
+                role="alert"
+                className={cn(
+                  "mt-3 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                  PHONE_WIDTH,
+                )}
+              >
+                {halted}
+              </div>
+            )}
+            {question && (
+              <ConfirmDialog
+                title={togetherTitle(question.riders.map((r) => r.number))}
+                confirm={question.riders.length === 1 ? "Marcar os dois" : `Marcar os ${question.riders.length + 1}`}
+                other={{
+                  label: `Só o #${order.number}`,
+                  onClick: () => {
+                    setQuestion(null);
+                    patch(question.sent);
+                  },
+                }}
+                onCancel={dropQuestion}
+                onConfirm={() => {
+                  setQuestion(null);
+                  patchTogether(question);
+                }}
+              >
+                {question.riders.map((r) => (
+                  <p key={r.id}>
+                    {riderLabel(r)}: {r.lines.map((l) => `${l.qty}× ${l.name}`).join(", ")}
+                  </p>
+                ))}
+              </ConfirmDialog>
+            )}
             {viewing && <ArtViewer src={viewing} onClose={() => setViewing(null)} />}
           </TableCell>
         </TableRow>

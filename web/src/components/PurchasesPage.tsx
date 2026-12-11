@@ -51,7 +51,8 @@ import {
   type TradePatch,
 } from "../api";
 import { toCSV, downloadCSV } from "../csv";
-import { brl2, dayLabel } from "../format";
+import { brl2, dayLabel, usd } from "../format";
+import { moneyOf, moneyText, optionalMoneyOf, readMoney } from "../money";
 import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
 import { PhotoButton, PhotoStrip, PhotoViewer, photosOf } from "./ItemPhotos";
@@ -62,6 +63,7 @@ import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { MoneyInput, moneyRow } from "./ui/money-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -200,11 +202,6 @@ function noCost(item: PurchaseItem): boolean {
 
 function askOf(item: PurchaseItem): number {
   return item.askBRL || item.ligaPriceBRL || 0;
-}
-
-function num(v: string): number {
-  const n = Number(v.replace(",", "."));
-  return Number.isFinite(n) ? n : 0;
 }
 
 function matchesItem(item: PurchaseItem, q: string): boolean {
@@ -680,7 +677,7 @@ function PurchaseForm({
 }) {
   const [date, setDate] = useState(initial?.date ?? today());
   const [store, setStore] = useState(initial?.store ?? "");
-  const [shipping, setShipping] = useState(initial ? String(initial.shippingBRL ?? "") : "");
+  const [shipping, setShipping] = useState(initial?.shippingBRL ? moneyText(initial.shippingBRL) : "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -692,7 +689,7 @@ function PurchaseForm({
       const body = {
         date,
         store: store.trim(),
-        shippingBRL: num(shipping),
+        shippingBRL: optionalMoneyOf("Frete do pedido", shipping, initial?.shippingBRL),
         notes: notes.trim(),
       };
       const saved = initial ? await updatePurchase(initial.id, body) : await createPurchase(body);
@@ -718,12 +715,7 @@ function PurchaseForm({
           />
         </Field>
         <Field label="Frete do pedido R$">
-          <Input
-            value={shipping}
-            onChange={(e) => setShipping(e.target.value)}
-            inputMode="decimal"
-            placeholder="0,00"
-          />
+          <MoneyInput value={shipping} onChange={setShipping} placeholder="0,00" />
         </Field>
         <Field label="Observação">
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="opcional" />
@@ -1308,10 +1300,12 @@ function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => P
   const [failed, setFailed] = useState(false);
 
   const save = async () => {
-    const cost = num(value);
-    if (cost <= 0 || saving) {
+    // O que não dá para entender já aparece em vermelho embaixo do campo.
+    const read = readMoney(value);
+    if (read.kind !== "ok" || read.value <= 0 || saving) {
       return;
     }
+    const cost = read.value;
     setSaving(true);
     setFailed(false);
     try {
@@ -1325,9 +1319,9 @@ function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => P
   };
 
   return (
-    <Input
+    <MoneyInput
       value={value}
-      onChange={(e) => setValue(e.target.value)}
+      onChange={setValue}
       onBlur={save}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
@@ -1335,7 +1329,6 @@ function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => P
         }
       }}
       disabled={saving}
-      inputMode="decimal"
       placeholder="custo un."
       title={failed ? "falha ao salvar — tente de novo" : "Custo pago por unidade; Enter salva"}
       className={`ml-auto h-8 w-24 text-right ${failed ? "border-rose-500" : ""}`}
@@ -1403,15 +1396,14 @@ function EditItemForm({
   const [variant, setVariant] = useState(item.variant ?? "");
   const [condition, setCondition] = useState(item.condition ?? "");
   const [qty, setQty] = useState(String(item.qty));
-  const [buyBRL, setBuyBRL] = useState(String(item.buyBRL));
-  const [shipping, setShipping] = useState(String(item.shippingBRL || ""));
+  const [buyBRL, setBuyBRL] = useState(moneyText(item.buyBRL));
+  const [shipping, setShipping] = useState(item.shippingBRL ? moneyText(item.shippingBRL) : "");
   const [store, setStore] = useState(item.store ?? "");
   const [buyDate, setBuyDate] = useState(item.buyDate ?? "");
   const [imageURL, setImageURL] = useState(item.imageURL ?? "");
   const [notes, setNotes] = useState(item.notes ?? "");
-  const [refValue, setRefValue] = useState(
-    String((kindOf(item) === "single" ? item.refUSD : item.manualBRL) || ""),
-  );
+  const savedRef = (kindOf(item) === "single" ? item.refUSD : item.manualBRL) || 0;
+  const [refValue, setRefValue] = useState(savedRef ? moneyText(savedRef) : "");
   const [gtin, setGtin] = useState(item.gtin ?? "");
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -1433,6 +1425,11 @@ function EditItemForm({
     setSaving(true);
     setFailed(null);
     try {
+      // Os valores são lidos antes de qualquer gravação: se um não dá para entender,
+      // o item também não muda de jogo.
+      const nextCost = moneyOf("Preço pago", buyBRL, item.buyBRL);
+      const nextShipping = optionalMoneyOf("Frete do item", shipping, item.shippingBRL || 0);
+      const nextRef = optionalMoneyOf(single ? "Referência de mercado" : "Valor atual", refValue, savedRef);
       const moved = !accessory && game !== item.game;
       if (moved) {
         await moveTrade(item.id, item.game, game);
@@ -1460,11 +1457,11 @@ function EditItemForm({
       if (!item.realized && nextQty !== item.qty) {
         patch.qty = nextQty;
       }
-      if (num(buyBRL) !== item.buyBRL) {
-        patch.buyBRL = num(buyBRL);
+      if (nextCost !== item.buyBRL) {
+        patch.buyBRL = nextCost;
       }
-      if (num(shipping) !== (item.shippingBRL || 0)) {
-        patch.shippingBRL = num(shipping);
+      if (nextShipping !== (item.shippingBRL || 0)) {
+        patch.shippingBRL = nextShipping;
       }
       if (store !== (item.store ?? "")) {
         patch.store = store;
@@ -1482,11 +1479,11 @@ function EditItemForm({
       if (nextGtin !== (item.gtin ?? "")) {
         patch.gtin = nextGtin;
       }
-      if (single && num(refValue) !== (item.refUSD || 0)) {
-        patch.refUSD = num(refValue);
+      if (single && nextRef !== (item.refUSD || 0)) {
+        patch.refUSD = nextRef;
       }
-      if (!single && num(refValue) !== (item.manualBRL || 0)) {
-        patch.manualBRL = num(refValue);
+      if (!single && nextRef !== (item.manualBRL || 0)) {
+        patch.manualBRL = nextRef;
       }
       if (Object.keys(patch).length > 0) {
         await updateTrade(item.id, patch, moved ? game : tradeGame(item));
@@ -1548,10 +1545,10 @@ function EditItemForm({
           </Field>
         )}
         <Field label="Preço pago R$ (un.)">
-          <Input value={buyBRL} onChange={(e) => setBuyBRL(e.target.value)} inputMode="decimal" />
+          <MoneyInput value={buyBRL} onChange={setBuyBRL} />
         </Field>
         <Field label="Frete do item R$">
-          <Input value={shipping} onChange={(e) => setShipping(e.target.value)} inputMode="decimal" />
+          <MoneyInput value={shipping} onChange={setShipping} />
         </Field>
         <Field label="Vendedor / loja">
           <Input value={store} onChange={(e) => setStore(e.target.value)} />
@@ -1560,12 +1557,7 @@ function EditItemForm({
           <Input type="date" value={buyDate} onChange={(e) => setBuyDate(e.target.value)} />
         </Field>
         <Field label={single ? "Referência de mercado" : "Valor atual R$ (un.)"}>
-          <Input
-            value={refValue}
-            onChange={(e) => setRefValue(e.target.value)}
-            inputMode="decimal"
-            placeholder="0,00"
-          />
+          <MoneyInput value={refValue} onChange={setRefValue} unit={single ? "US$" : "R$"} placeholder="0,00" />
         </Field>
         {!single && (
           <Field label="GTIN / código de barras">
@@ -1620,7 +1612,8 @@ function SellItemForm({
 
   const writeOff = exit.kind === "writeOff";
   const units = Math.min(Math.max(Number(qty) || 0, 1), item.qty);
-  const each = num(priceEach);
+  const price = readMoney(priceEach);
+  const each = price.kind === "ok" ? price.value : 0;
   const total = each * units;
   const partial = units < item.qty;
 
@@ -1650,8 +1643,8 @@ function SellItemForm({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-end gap-2">
-        <span className="min-w-0 flex-1 truncate text-sm text-slate-300">
+      <div className={`flex flex-wrap gap-2 ${moneyRow}`}>
+        <span className="no-label min-w-0 flex-1 truncate text-sm text-slate-300">
           Vender <span className="font-semibold text-slate-100">{item.name}</span>
         </span>
         {item.qty > 1 && (
@@ -1670,10 +1663,10 @@ function SellItemForm({
         {!writeOff && (
           <>
             <Field label={item.qty > 1 ? "Preço por un." : "Preço de venda"}>
-              <Input
+              <MoneyInput
                 value={priceEach}
-                onChange={(e) => setPriceEach(e.target.value)}
-                inputMode="decimal"
+                onChange={setPriceEach}
+                unit={currency === "USD" ? "US$" : "R$"}
                 placeholder="0,00"
                 className="w-32"
               />
@@ -1711,7 +1704,7 @@ function SellItemForm({
       <p className="text-[10px] text-slate-500">
         {writeOff
           ? "Baixa sem venda: o custo sai do estoque e não entra como receita"
-          : `${currency === "USD" ? "US$ " : "R$ "}${(total || 0).toFixed(2)} no total`}
+          : `${price.kind !== "ok" ? "—" : currency === "USD" ? usd(total) : brl2(total)} no total`}
         {partial ? ` · ${item.qty - units} ficam em estoque` : ""}.
       </p>
       {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
@@ -1829,7 +1822,7 @@ function AddItemForm({
     setName(m.name);
     setSet(m.set);
     setVariant(m.variant ?? "");
-    setRefValue(m.marketUSD ? String(Math.round(m.marketUSD * 100) / 100) : "");
+    setRefValue(m.marketUSD ? moneyText(m.marketUSD) : "");
     setQuery(m.number ? `${m.number} · ${m.name}` : m.name);
     setMatches([]);
   };
@@ -1851,6 +1844,7 @@ function AddItemForm({
     setFailed(null);
     try {
       const manual = kind !== "single";
+      const ref = optionalMoneyOf(manual ? "Valor atual" : "Referência de mercado", refValue);
       const body: Partial<Trade> = {
         kind: kind === "single" ? undefined : kind === "sealed" ? "sealed" : "accessory",
         number,
@@ -1859,10 +1853,10 @@ function AddItemForm({
         variant,
         condition: kind === "single" ? condition : undefined,
         qty: Number(qty) || 1,
-        buyBRL: num(buyBRL),
-        shippingBRL: num(shipping),
-        refUSD: manual ? 0 : num(refValue),
-        manualBRL: manual ? num(refValue) : 0,
+        buyBRL: moneyOf("Preço pago", buyBRL),
+        shippingBRL: optionalMoneyOf("Frete do item", shipping),
+        refUSD: manual ? 0 : ref,
+        manualBRL: manual ? ref : 0,
         status: "holding",
       };
       if (target) {
@@ -1882,7 +1876,8 @@ function AddItemForm({
     }
   };
 
-  const valid = (number || name) && num(buyBRL) > 0;
+  const cost = readMoney(buyBRL);
+  const valid = (number || name) && cost.kind !== "empty" && !(cost.kind === "ok" && cost.value <= 0);
 
   return (
     <Card className="space-y-3 p-4">
@@ -1986,26 +1981,16 @@ function AddItemForm({
           <Input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" />
         </Field>
         <Field label="Preço pago R$ (un.)">
-          <Input
-            value={buyBRL}
-            onChange={(e) => setBuyBRL(e.target.value)}
-            inputMode="decimal"
-            placeholder="0,00"
-          />
+          <MoneyInput value={buyBRL} onChange={setBuyBRL} placeholder="0,00" />
         </Field>
         <Field label="Frete do item R$">
-          <Input
-            value={shipping}
-            onChange={(e) => setShipping(e.target.value)}
-            inputMode="decimal"
-            placeholder="0,00"
-          />
+          <MoneyInput value={shipping} onChange={setShipping} placeholder="0,00" />
         </Field>
         <Field label={kind === "single" ? "Referência de mercado" : "Valor atual R$ (un.)"}>
-          <Input
+          <MoneyInput
             value={refValue}
-            onChange={(e) => setRefValue(e.target.value)}
-            inputMode="decimal"
+            onChange={setRefValue}
+            unit={kind === "single" ? "US$" : "R$"}
             placeholder="0,00"
           />
         </Field>

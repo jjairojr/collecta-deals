@@ -6,13 +6,11 @@ import SectionHead from "@/components/ui/SectionHead";
 import { loadCatalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
 import { freeShippingMinLabel, PAC_MAX_ITEMS_BRL } from "@/lib/free-shipping";
-import { SHIPPING, STORE_ADDRESS_LINE } from "@/lib/store";
-
-const handling = `${SHIPPING.handlingDays[1]} ${SHIPPING.handlingDays[1] === 1 ? "dia útil" : "dias úteis"}`;
+import { HANDLING_LABEL, SHIPPING, STORE_ADDRESS_LINE } from "@/lib/store";
 
 export const metadata: Metadata = {
   title: "Frete e prazo de entrega",
-  description: `Como a Collecta envia cartas e produtos selados: frete calculado pelo CEP, postagem em até ${handling} e retirada na loja em Goiânia.`,
+  description: `Como a Collecta envia cartas e produtos selados: frete calculado pelo CEP, postagem em até ${HANDLING_LABEL} e retirada na loja em Goiânia.`,
   alternates: { canonical: "/frete" },
 };
 
@@ -41,9 +39,8 @@ export default async function FretePage() {
         </Section>
         <Section title="Prazo">
           <p>
-            Postamos o pedido em até {handling} depois da confirmação do pagamento. O prazo
-            de transporte depende da opção escolhida e do CEP, normalmente de {SHIPPING.transitDays[0]} a{" "}
-            {SHIPPING.transitDays[1]} dias úteis, e aparece no checkout antes de você pagar.
+            Postamos o pedido em até {HANDLING_LABEL} depois da confirmação do pagamento. O prazo de transporte depende
+            da opção escolhida e do CEP, e aparece no carrinho e no checkout antes de você pagar.
           </p>
           <p>Todo envio tem código de rastreio, que mandamos assim que o pedido é postado.</p>
         </Section>

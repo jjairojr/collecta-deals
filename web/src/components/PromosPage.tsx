@@ -2,22 +2,19 @@ import { useCallback, useEffect, useState } from "react";
 import { Coins, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
 import { createPromo, deletePromo, listPromos, updatePromo, type Promo, type PromoInput, type PromoKind } from "../api";
 import { brl2, dayLabel } from "../format";
+import { moneyOf, moneyText, optionalMoneyOf } from "../money";
 import EmptyState from "./EmptyState";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { Kpi } from "./ui/kpi";
+import { MoneyInput } from "./ui/money-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
-function num(v: string): number {
-  const n = Number(v.replace(",", "."));
-  return Number.isFinite(n) ? n : 0;
-}
-
 function centsText(c: number | undefined): string {
-  return c ? String(c / 100).replace(".", ",") : "";
+  return c ? moneyText(c / 100) : "";
 }
 
 function discountLabel(p: PromoInput): string {
@@ -235,20 +232,20 @@ function PromoForm({
   const submit = async () => {
     setSaving(true);
     setFailed(null);
-    const body: PromoInput = {
-      code: code.trim().toUpperCase(),
-      kind,
-      percentBps: kind === "percent" ? Math.round(num(percent) * 100) : 0,
-      valueCents: kind === "fixed" ? Math.round(num(value) * 100) : 0,
-      firstOrderOnly,
-      minItemsCents: Math.round(num(minItems) * 100),
-      validFrom,
-      validUntil,
-      maxUses: Math.max(0, Math.floor(num(maxUses))),
-      active,
-      notes: notes.trim(),
-    };
     try {
+      const body: PromoInput = {
+        code: code.trim().toUpperCase(),
+        kind,
+        percentBps: kind === "percent" ? Math.round(moneyOf("Desconto", percent) * 100) : 0,
+        valueCents: kind === "fixed" ? Math.round(moneyOf("Desconto", value) * 100) : 0,
+        firstOrderOnly,
+        minItemsCents: Math.round(optionalMoneyOf("Pedido mínimo", minItems) * 100),
+        validFrom,
+        validUntil,
+        maxUses: Math.floor(optionalMoneyOf("Limite de usos", maxUses)),
+        active,
+        notes: notes.trim(),
+      };
       if (initial) {
         await updatePromo(initial.code, body);
       } else {
@@ -285,11 +282,11 @@ function PromoForm({
           </Field>
         ) : (
           <Field label="Desconto R$">
-            <Input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" placeholder="25,00" />
+            <MoneyInput value={value} onChange={setValue} placeholder="25,00" />
           </Field>
         )}
         <Field label="Pedido mínimo R$ (itens)">
-          <Input value={minItems} onChange={(e) => setMinItems(e.target.value)} inputMode="decimal" placeholder="opcional" />
+          <MoneyInput value={minItems} onChange={setMinItems} placeholder="opcional" />
         </Field>
         <Field label="Vale a partir de">
           <Input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />

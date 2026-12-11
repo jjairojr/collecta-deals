@@ -15,6 +15,7 @@ import DealsTable from "./DealsTable";
 import DealsGrid from "./DealsGrid";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
+import { FilterPriceInput, moneyRow } from "./ui/money-input";
 import { Select } from "./ui/select";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { ToggleGroup } from "./ui/toggle-group";
@@ -213,7 +214,7 @@ function Filters({
   showVerified: boolean;
 }) {
   return (
-    <Card className="mt-4 flex flex-wrap items-end gap-5 p-4">
+    <Card className={`mt-4 flex flex-wrap gap-5 p-4 ${moneyRow}`}>
       <FilterField label="Set">
         <Select
           value={filters.set}
@@ -264,13 +265,13 @@ function Filters({
 
       <FilterField label="Min sell price">
         <div className="relative">
-          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
+          <span className="pointer-events-none absolute left-3 top-[18px] -translate-y-1/2 text-xs text-slate-500">
             US$
           </span>
-          <Input
-            type="number"
+          <FilterPriceInput
             value={filters.minPrice}
-            onChange={(e) => onChange({ ...filters, minPrice: Number(e.target.value) })}
+            onChange={(minPrice) => onChange({ ...filters, minPrice })}
+            unit="US$"
             className="w-28 pl-10"
           />
         </div>
@@ -300,7 +301,7 @@ function Filters({
       </FilterField>
 
       {showVerified && (
-        <label className="flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
+        <label className="no-label flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
           <input
             type="checkbox"
             checked={filters.verifiedOnly}
@@ -312,7 +313,7 @@ function Filters({
         </label>
       )}
 
-      <label className="flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
+      <label className="no-label flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
         <input
           type="checkbox"
           checked={filters.spOnly}
@@ -323,7 +324,7 @@ function Filters({
         <span className="text-slate-500">(special parallel art)</span>
       </label>
 
-      <label className="flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
+      <label className="no-label flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
         <input
           type="checkbox"
           checked={filters.ignoreMinMargin}

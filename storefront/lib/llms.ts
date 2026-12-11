@@ -10,7 +10,7 @@ import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/s
 import { absoluteURL } from "@/lib/site";
 import { graderWords } from "@/lib/stock-words";
 import { freeShippingMinLabel } from "@/lib/free-shipping";
-import { SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT, STORE_PROFILES } from "@/lib/store";
+import { HANDLING_LABEL, SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, Sealed } from "@/lib/types";
 
 function link(label: string, path: string, note?: string): string {
@@ -31,7 +31,6 @@ function productLine(p: Sealed | Accessory, base: string): string {
 export function llmsLines(catalog: Catalog): string[] {
   const { sealed, accessories, games, freeShippingMinBRL } = catalog;
   const graded = [...gradedGames(catalog)].filter(isGameId);
-  const handling = `${SHIPPING.handlingDays[1]} ${SHIPPING.handlingDays[1] === 1 ? "dia útil" : "dias úteis"}`;
   const sealedGames = [...new Set(sealed.map((s) => s.game))].filter(isGameId);
   const lines = [
     "# Collecta TCG",
@@ -44,7 +43,7 @@ export function llmsLines(catalog: Catalog): string[] {
     `- WhatsApp: ${STORE.phone}`,
     `- Empresa: ${STORE.legalName}, CNPJ ${STORE.cnpj}`,
     `- Pagamento: Pix ou cartão pelo Mercado Pago, no checkout do site; no cartão, em até ${MAX_INSTALLMENTS}x${SEM_JUROS}, sobre o preço no cartão`,
-    `- Entrega: Correios para todo o Brasil com rastreio, frete calculado pelo CEP no checkout (a partir de uns ${brl(SHIPPING.minBRL * 100)})${freeShippingMinBRL > 0 ? `; PAC grátis a partir de ${freeShippingMinLabel(freeShippingMinBRL)} em produtos` : ""}; postagem em até ${handling} e transporte de ${SHIPPING.transitDays[0]} a ${SHIPPING.transitDays[1]} dias úteis; retirada grátis na loja em Goiânia`,
+    `- Entrega: Correios para todo o Brasil com rastreio, frete calculado pelo CEP no checkout (a partir de uns ${brl(SHIPPING.minBRL * 100)})${freeShippingMinBRL > 0 ? `; PAC grátis a partir de ${freeShippingMinLabel(freeShippingMinBRL)} em produtos` : ""}; postagem em até ${HANDLING_LABEL}; o prazo de entrega depende do CEP e aparece no carrinho e no checkout; retirada grátis na loja em Goiânia`,
     "- Torneios: toda semana na loja, com torneios com premiação, torneios gratuitos e encontros 4fun; mesas para jogar todos os dias",
     `- Perfis: ${STORE_PROFILES.join(", ")}`,
     "",

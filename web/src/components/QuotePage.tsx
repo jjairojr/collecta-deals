@@ -21,6 +21,7 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
+import { PriceInput } from "./ui/money-input";
 import { ToggleGroup } from "./ui/toggle-group";
 
 const isBRGame = () => !gameHasDeals(getGame());
@@ -253,6 +254,8 @@ function QuoteEditor({
 
   const total = quoteTotal(items);
   const offer = quoteOffer(items, pct);
+  // Enquanto um preço não dá para entender, não há total: nem salva nem copia.
+  const unreadable = items.some((it) => Number.isNaN(it.unitBRL));
   const brOnly = brOnlyGame;
 
   useEffect(() => {
@@ -396,7 +399,7 @@ function QuoteEditor({
             </Field>
           )}
         </div>
-        <Button variant="primary" onClick={save} disabled={saving}>
+        <Button variant="primary" onClick={save} disabled={saving || unreadable}>
           {saving ? "Salvando…" : quote.id ? "Salvar alterações" : "Salvar orçamento"}
         </Button>
       </div>
@@ -468,13 +471,15 @@ function QuoteEditor({
                     </td>
                   )}
                   <td className="px-3 py-2 text-right">
-                    <Input
-                      type="number"
-                      min={0}
-                      value={it.unitBRL}
-                      onChange={(e) => patchItem(idx, { unitBRL: Math.max(0, Number(e.target.value) || 0) })}
-                      className="ml-auto w-24 text-right"
-                    />
+                    <div className="ml-auto w-24">
+                      <PriceInput
+                        value={it.unitBRL}
+                        onChange={(unitBRL) => patchItem(idx, { unitBRL })}
+                        zeroText="0"
+                        className="w-full text-right"
+                        aria-label={`Preço unitário de ${it.name}`}
+                      />
+                    </div>
                   </td>
                   <td className="px-3 py-2 text-right">
                     <div className="relative ml-auto w-20">
@@ -491,10 +496,10 @@ function QuoteEditor({
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums text-slate-200">
-                    {brl0(it.unitBRL * it.qty)}
+                    {Number.isNaN(it.unitBRL) ? "—" : brl0(it.unitBRL * it.qty)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-emerald-300">
-                    {brl0((it.unitBRL * it.qty * effPct(it, pct)) / 100)}
+                    {Number.isNaN(it.unitBRL) ? "—" : brl0((it.unitBRL * it.qty * effPct(it, pct)) / 100)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">
                     <div className="flex items-center justify-end gap-1">
@@ -543,16 +548,16 @@ function QuoteEditor({
               <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
                 Total mercado
               </div>
-              <div className="text-lg font-semibold tabular-nums text-slate-200">{brl0(total)}</div>
+              <div className="text-lg font-semibold tabular-nums text-slate-200">{unreadable ? "—" : brl0(total)}</div>
             </div>
             <div>
               <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
-                Oferta ({blendedPct(items, pct)}%)
+                Oferta{unreadable ? "" : ` (${blendedPct(items, pct)}%)`}
               </div>
-              <div className="text-lg font-bold tabular-nums text-emerald-300">{brl0(offer)}</div>
+              <div className="text-lg font-bold tabular-nums text-emerald-300">{unreadable ? "—" : brl0(offer)}</div>
             </div>
           </div>
-          <Button variant="outline" onClick={copy}>
+          <Button variant="outline" onClick={copy} disabled={unreadable}>
             {copied ? <Check className="text-emerald-300" /> : <Copy />}
             {copied ? "Copiado!" : "Copiar WhatsApp"}
           </Button>

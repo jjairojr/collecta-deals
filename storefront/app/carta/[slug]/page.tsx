@@ -126,7 +126,7 @@ export default async function CartaPage({
               <dd className="mt-1">
                 {item.condition === "NM"
                   ? "Near Mint: carta sem marcas de uso visíveis, bordas e superfície íntegras, como saiu do booster."
-                  : "A condição descreve o estado de conservação da carta (NM, LP, MP, HP). Qualquer marca relevante aparece na foto e na descrição."}
+                  : "A condição descreve o estado de conservação da carta (NM, LP, MP, HP)."}
               </dd>
             </div>
             <div>

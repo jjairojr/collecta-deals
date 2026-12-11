@@ -8,7 +8,7 @@ import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { SEALED_GENERAL } from "@/lib/sealed-faq";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
-import { SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
+import { HANDLING_LABEL, SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
 
 // Versão longa do llms.txt: o mesmo índice, mais as políticas em texto, as
 // perguntas frequentes e um resumo das coleções de cartas avulsas (contagem e
@@ -18,7 +18,6 @@ export const revalidate = 300;
 export async function GET(): Promise<Response> {
   const catalog = await loadCatalog();
   const { singles, games, freeShippingMinBRL } = catalog;
-  const handling = `${SHIPPING.handlingDays[1]} ${SHIPPING.handlingDays[1] === 1 ? "dia útil" : "dias úteis"}`;
   const lines = llmsLines(catalog);
 
   lines.push(
@@ -30,7 +29,7 @@ export async function GET(): Promise<Response> {
           `Frete grátis no PAC para todo o Brasil em compras a partir de ${freeShippingMinLabel(freeShippingMinBRL)} em produtos: no checkout, a opção PAC dos Correios sai de graça e as outras opções continuam pagas. O valor conta sempre o preço dos produtos no Pix, também quando o pagamento é no cartão, sem o frete. Se o PAC não atender o CEP, não há opção grátis.`,
         ]
       : []),
-    `A loja posta o pedido em até ${handling} depois da confirmação do pagamento. O transporte leva normalmente de ${SHIPPING.transitDays[0]} a ${SHIPPING.transitDays[1]} dias úteis, conforme a opção e o CEP, e o prazo aparece no checkout antes do pagamento. Todo envio tem código de rastreio.`,
+    `A loja posta o pedido em até ${HANDLING_LABEL} depois da confirmação do pagamento. O prazo de transporte depende da opção e do CEP, e aparece no carrinho e no checkout antes do pagamento. Todo envio tem código de rastreio.`,
     "Cada carta vai em sleeve e toploader, dentro de embalagem rígida; produto selado segue com proteção extra para não amassar a caixa nem o lacre.",
     `Em Goiânia dá para retirar na loja, sem frete: ${STORE_ADDRESS_LINE}. Depois do pagamento, o dia é combinado pelo WhatsApp.`,
     `Mais: ${absoluteURL("/frete")}`,
