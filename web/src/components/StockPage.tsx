@@ -8,6 +8,7 @@ import {
   type RowState,
 } from "../stockDraft";
 import {
+  dateSpreadsNote,
   missingLabel,
   missingLanguage,
   missingPhoto,
@@ -615,19 +616,21 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
   };
 
   // Dá para digitar enquanto salva: o que mudou depois do envio continua sem salvar.
-  const save = async () =>
+  // draft é o rascunho com as datas da pergunta, que a tela só mostra no próximo desenho.
+  const save = async (draft: Record<string, RowState>) =>
     unreadable.length === 0 &&
     writeSave(async () => {
       setSavedHidden([]);
-      const stillHidden = pricedButHidden(listingChanged, rows);
-      const items: ListingInput[] = listingChanged.map((t) => ({
+      const toWrite = holdings.filter((t) => listingRowChanged(t, draft[t.id]));
+      const stillHidden = pricedButHidden(toWrite, draft);
+      const items: ListingInput[] = toWrite.map((t) => ({
         id: t.id,
-        askBRL: rows[t.id]?.askBRL ?? 0,
-        listed: Boolean(rows[t.id]?.listed),
-        imageURL: rows[t.id]?.imageURL ?? "",
-        featured: Boolean(rows[t.id]?.featured),
-        cardBRL: rows[t.id]?.cardBRL ?? 0,
-        shipsFrom: rows[t.id]?.shipsFrom ?? "",
+        askBRL: draft[t.id]?.askBRL ?? 0,
+        listed: Boolean(draft[t.id]?.listed),
+        imageURL: draft[t.id]?.imageURL ?? "",
+        featured: Boolean(draft[t.id]?.featured),
+        cardBRL: draft[t.id]?.cardBRL ?? 0,
+        shipsFrom: draft[t.id]?.shipsFrom ?? "",
       }));
       if (items.length > 0) {
         await setListings(items);
@@ -648,10 +651,25 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
       await stockList.saved("save");
     });
 
-  const saveAnd = async (then: () => void) => {
-    if (await save()) {
+  const saveAnd = async (then: () => void, dates: Record<string, string> = {}) => {
+    const dated = Object.entries(dates).filter(([id, date]) => date && rows[id]);
+    const draft = { ...rows, ...Object.fromEntries(dated.map(([id, shipsFrom]) => [id, { ...rows[id], shipsFrom }])) };
+    for (const [id, shipsFrom] of dated) {
+      patch(id, { shipsFrom });
+    }
+    if (await save(draft)) {
       then();
     }
+  };
+
+  // Só muda o rascunho: quem publica é o Salvar.
+  const listSavedHidden = () => {
+    for (const t of savedHidden) {
+      if (rows[t.id]) {
+        patch(t.id, { listed: true });
+      }
+    }
+    setSavedHidden([]);
   };
 
   const askAndSave = (then: () => void = () => {}) => {
@@ -743,20 +761,6 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
         </div>
       )}
 
-      {(offSiteItems.length > 0 || onlyOffSite) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border-2 border-outline bg-panel px-4 py-3 text-sm">
-          <span className="font-semibold text-fg">{offSiteItems.length} em estoque fora do site</span>
-          <Button variant={onlyOffSite ? "accent" : "outline"} size="sm" onClick={() => showOffSite(!onlyOffSite)} whileStale>
-            {onlyOffSite ? "Ver todos" : "Ver só estes"}
-          </Button>
-          {onlyOffSite && (
-            <span className="text-xs text-slate-400">
-              Do mais novo para o mais velho. Ocultos, sem preço ou com preço errado.
-            </span>
-          )}
-        </div>
-      )}
-
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full min-w-[200px] max-w-xs sm:w-auto sm:flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
@@ -776,6 +780,23 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
             </button>
           )}
         </div>
+        {(offSiteItems.length > 0 || onlyOffSite) && (
+          <button
+            type="button"
+            aria-pressed={onlyOffSite}
+            title="Em estoque, mas oculto, sem preço ou com preço errado"
+            onClick={() => showOffSite(!onlyOffSite)}
+            className={`inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-[8px] border-2 border-outline px-3 text-sm font-bold max-sm:h-11 ${
+              onlyOffSite
+                ? "bg-brand/20 text-brand-label hover:bg-brand/30"
+                : "bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+            }`}
+          >
+            <Store className="h-4 w-4" /> {offSiteItems.length} em estoque fora do site
+            {onlyOffSite && <X className="h-4 w-4" />}
+          </button>
+        )}
+        {onlyOffSite && <span className="text-xs text-slate-400">Do mais novo para o mais velho.</span>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <fieldset disabled={stale !== null} className="flex items-center gap-2 disabled:opacity-60">
             <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-slate-500">
@@ -844,8 +865,8 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
         </Panel>
       ) : (
         <fieldset disabled={stale !== null} className="sticker sticker-sm min-w-0 overflow-x-auto rounded-[12px] bg-panel disabled:opacity-60">
-          <table className="w-full min-w-[720px] text-sm md:min-w-[900px] md:max-[1400px]:[&_td]:px-2 md:max-[1400px]:[&_th]:px-2">
-            <thead>
+          <table className="w-full text-sm max-md:block md:min-w-[900px] md:max-[1400px]:[&_td]:px-2 md:max-[1400px]:[&_th]:px-2">
+            <thead className="max-md:hidden">
               <tr className="font-pixel border-b-2 border-outline bg-raised text-left text-[8px] uppercase text-brand-label">
                 <th className="w-8 px-3 py-2">
                   <Checkbox
@@ -868,7 +889,7 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
                 <SortableTh label="Liga" sortKey="liga" sort={sort} onSort={onSort} align="center" />
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-md:block">
               {visible.map((t) => (
                 <StockRow
                   key={t.id}
@@ -893,17 +914,29 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
         {stale && !imgEditId && <StaleNotice at={stale.at} className="mb-3" />}
         {savedHidden.length > 0 && !dirty && (
           <DoneNotice
-            className="mb-3 py-2"
+            className="mb-3 px-3 py-2"
             action={
-              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setSavedHidden([])} whileStale>
-                Fechar
-              </Button>
+              <>
+                <Button variant="outline" size="sm" onClick={listSavedHidden}>
+                  {savedHidden.length === 1 ? "Marcar à venda" : `Marcar os ${savedHidden.length} à venda`}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="ml-auto"
+                  aria-label="Fechar o aviso"
+                  onClick={() => setSavedHidden([])}
+                  whileStale
+                >
+                  <X />
+                </Button>
+              </>
             }
             detail={firstNames(savedHidden)}
           >
             {savedHidden.length === 1
               ? "Salvo. Este item está oculto: não aparece no site."
-              : `Salvo. ${savedHidden.length} destes itens estão ocultos: não aparecem no site.`}
+              : `Salvo. ${savedHidden.length} itens estão ocultos: não aparecem no site.`}
           </DoneNotice>
         )}
         <div className="flex flex-wrap items-center gap-3">
@@ -985,13 +1018,9 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
         <SaveQuestions
           doubts={asking.doubts}
           onCancel={closeAsking}
-          onDate={(id) => {
+          onConfirm={(dates) => {
             closeAsking();
-            openEditor(id);
-          }}
-          onConfirm={() => {
-            closeAsking();
-            void saveAnd(asking.then);
+            void saveAnd(asking.then, dates);
           }}
         />
       )}
@@ -1198,13 +1227,12 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
 
 function SaveQuestions({
   doubts: { prices, undelivered },
-  onDate,
   onConfirm,
   onCancel,
 }: {
   doubts: SaveDoubts;
-  onDate: (id: string) => void;
-  onConfirm: () => void;
+  // As datas que a pessoa pôs, pelo id do item.
+  onConfirm: (dates: Record<string, string>) => void;
   onCancel: () => void;
 }) {
   const priceCount = prices.reduce((n, p) => n + p.count, 0);
@@ -1212,17 +1240,16 @@ function SaveQuestions({
     undelivered.length === 1 ? "Este item não está marcado como entregue" : `${undelivered.length} itens não estão marcados como entregues`;
   const rightPrice = priceCount === 1 ? "Este preço está certo?" : `Estes ${priceCount} preços estão certos?`;
   const both = priceCount > 0 && undelivered.length > 0;
-  // Um item só: "Pôr data" fica com os outros botões. Senão, ao lado do nome de cada um.
-  const onlyOne = undelivered.length === 1 && !both;
+  const [dates, setDates] = useState<Record<string, string>>({});
+  const allDated = undelivered.every((t) => dates[t.id]);
   return (
     <ConfirmDialog
       title={both ? "Confira antes de salvar" : priceCount > 0 ? rightPrice : noMark}
       cancel={priceCount > 0 ? "Voltar e corrigir" : "Voltar"}
       stayFirst={priceCount > 0}
-      other={onlyOne ? { label: "Pôr data", onClick: () => onDate(undelivered[0].id) } : undefined}
-      confirm={priceCount > 0 ? "Está certo, salvar" : "Salvar sem data"}
+      confirm={priceCount > 0 ? "Está certo, salvar" : allDated ? "Salvar com a data" : "Salvar sem data"}
       onCancel={onCancel}
-      onConfirm={onConfirm}
+      onConfirm={() => onConfirm(dates)}
     >
       {priceCount > 0 && (
         <ul className="max-h-64 space-y-2 overflow-y-auto">
@@ -1238,15 +1265,22 @@ function SaveQuestions({
         <div className={both ? "mt-4 border-t-2 border-outline pt-3" : ""}>
           {both && <div className="font-semibold text-amber-300">{noMark}</div>}
           <p>Já está na loja? Se ainda não chegou, ponha a data: sem ela, o site promete envio em 1 dia útil.</p>
-          <ul className="mt-2 max-h-56 space-y-2 overflow-y-auto pb-1 pr-1.5">
+          <ul className="mt-2 max-h-56 space-y-3 overflow-y-auto pb-1">
             {undelivered.map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-2">
-                <span className="line-clamp-2 font-semibold text-fg">{t.name}</span>
-                {!onlyOne && (
-                  <Button variant="outline" size="sm" className="shrink-0" onClick={() => onDate(t.id)}>
-                    <CalendarClock /> Pôr data
-                  </Button>
-                )}
+              <li key={t.id}>
+                <label className="block">
+                  <span className="line-clamp-2 font-semibold text-fg">{t.name}</span>
+                  <span className="mt-1 flex items-center gap-2 text-xs text-slate-400">
+                    Envio a partir de
+                    <Input
+                      type="date"
+                      value={dates[t.id] ?? ""}
+                      onChange={(e) => setDates((prev) => ({ ...prev, [t.id]: e.target.value }))}
+                      className="w-40 max-md:h-11 max-md:text-base"
+                    />
+                  </span>
+                </label>
+                {t.others > 0 && <p className="mt-1 text-xs text-amber-300">{dateSpreadsNote(t.others)}</p>}
               </li>
             ))}
           </ul>
@@ -1338,11 +1372,15 @@ function StockRow({
   };
 
   return (
-    <tr className={`border-b-2 border-outline/15 last:border-0 hover:bg-raised/70 ${selected ? "bg-brand/10" : ""}`}>
-      <td className="px-3 py-2 text-center">
+    // Abaixo de 768 a linha vira um cartão: caixa e quantidade, foto e nome em cima; preço à
+    // esquerda e botões à direita embaixo.
+    <tr
+      className={`border-b-2 border-outline/15 last:border-0 hover:bg-raised/70 max-md:grid max-md:grid-cols-[44px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-2 max-md:border-outline max-md:p-3 ${selected ? "bg-brand/10" : ""}`}
+    >
+      <td className="px-3 py-2 text-center max-md:col-start-1 max-md:row-start-1 max-md:flex max-md:min-h-11 max-md:items-center max-md:justify-center max-md:p-0">
         <Checkbox checked={selected} onChange={() => onToggle(t.id)} aria-label={`Selecionar ${t.name}`} />
       </td>
-      <td className="px-3 py-2 md:w-full md:max-w-0">
+      <td className="px-3 py-2 max-md:col-span-2 max-md:col-start-2 max-md:row-start-1 max-md:p-0 md:w-full md:max-w-0">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -1369,7 +1407,7 @@ function StockRow({
           </button>
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1">
-              <div className="font-medium text-slate-100 max-md:truncate md:line-clamp-2 md:leading-tight" title={t.name}>
+              <div className="line-clamp-2 font-medium leading-tight text-slate-100" title={t.name}>
                 {displayName(t)}
               </div>
               <CopyButton copied={copied} text={displayName(t)} onCopy={copy} />
@@ -1404,7 +1442,7 @@ function StockRow({
               )}
             </div>
             {others && (
-              <p className="mt-1 text-[11px] leading-tight text-slate-400 max-md:max-w-[340px]">
+              <p className="mt-1 text-[11px] leading-tight text-slate-400">
                 {otherLotsNote(others)}
                 {siteUses && <strong className="font-semibold text-amber-300"> {siteUses}</strong>}
               </p>
@@ -1428,9 +1466,12 @@ function StockRow({
           </div>
         )}
       </td>
-      <td className="px-3 py-2 text-right tabular-nums text-slate-300">{t.qty}</td>
-      <td className="px-3 py-2 text-right tabular-nums text-slate-400">{ref > 0 ? brl0(ref) : "—"}</td>
-      <td className="px-3 py-2 text-right">
+      <td className="px-3 py-2 text-right tabular-nums text-slate-300 max-md:col-start-1 max-md:row-start-1 max-md:px-0 max-md:pb-0 max-md:pt-11 max-md:text-center max-md:text-xs">
+        {t.qty}
+        <span className="md:hidden"> un.</span>
+      </td>
+      <td className="px-3 py-2 text-right tabular-nums text-slate-400 max-md:hidden">{ref > 0 ? brl0(ref) : "—"}</td>
+      <td className="px-3 py-2 text-right max-md:col-span-2 max-md:col-start-1 max-md:row-span-2 max-md:row-start-2 max-md:w-32 max-md:px-0 max-md:pb-0 max-md:[&_input]:h-11 max-md:[&_input]:text-base">
         <div className="flex items-start justify-end gap-1">
           <span className="pt-2.5 text-xs text-slate-500">R$</span>
           <div className="w-24 text-right">
@@ -1454,8 +1495,8 @@ function StockRow({
           <div className="mt-0.5 whitespace-nowrap text-[11px] leading-tight tabular-nums text-slate-400">cartão {brl2(row?.cardBRL ?? 0)}</div>
         )}
       </td>
-      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-300">{ask > 0 ? brl0(total) : "—"}</td>
-      <td className="px-3 py-2 text-center">
+      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-300 max-md:hidden">{ask > 0 ? brl0(total) : "—"}</td>
+      <td className="px-3 py-2 text-center max-md:col-start-3 max-md:row-start-2 max-md:p-0 max-md:pt-2 max-md:text-right max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-9 max-md:[&_button]:justify-center">
         <div className="inline-flex items-center gap-1">
           <button
             onClick={() => onPatch(t.id, { listed: !listed })}
@@ -1507,7 +1548,7 @@ function StockRow({
           </button>
         </div>
       </td>
-      <td className="px-3 py-2 text-center">
+      <td className="px-3 py-2 text-center max-md:col-start-3 max-md:row-start-3 max-md:p-0 max-md:pt-2 max-md:text-right max-md:[&_button]:min-h-11">
         <button
           onClick={() => onPatch(t.id, { ligaListed: !ligaFlag })}
           title={
