@@ -525,7 +525,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     return (
       <Container narrow className="py-16">
         <div
-          className="sticker sticker-5 mx-auto flex max-w-md flex-col items-center gap-5 rounded-[18px] border-brand bg-outline px-8 py-14 text-center"
+          className="sticker sticker-5 mx-auto flex max-w-md flex-col items-center gap-5 rounded-[18px] bg-outline px-8 py-14 text-center"
           style={{ ["--sh" as string]: "8px" }}
         >
           <h1 className="font-display text-4xl font-bold text-white">
@@ -1274,7 +1274,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         </div>
 
         <div
-          className={`sticker sticker-5 min-w-0 rounded-[16px] border-brand bg-outline p-5 sm:p-[26px] lg:sticky lg:top-24 ${
+          className={`sticker sticker-5 min-w-0 rounded-[16px] bg-outline p-5 sm:p-[26px] lg:sticky lg:top-24 ${
             step === 4 ? "" : "hidden lg:block"
           }`}
           style={{ ["--sh" as string]: "8px" }}

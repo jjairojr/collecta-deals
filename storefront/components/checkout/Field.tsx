@@ -1,9 +1,10 @@
 "use client";
 
+import FieldError from "@/components/checkout/FieldError";
 import { pixelText } from "@/lib/format";
 
 // Arcade text input: pixel label on top, white sticker body (same shell as the
-// quantity stepper), pink error line underneath.
+// quantity stepper), pink border and error line underneath.
 export default function Field({
   label,
   name,
@@ -66,11 +67,7 @@ export default function Field({
           className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base text-outline outline-none placeholder:text-faint sm:text-sm"
         />
       </span>
-      {error && (
-        <span className="mt-1 block font-pixel text-[7px] text-brand">
-          {pixelText(error)}
-        </span>
-      )}
+      {error && <FieldError>{error}</FieldError>}
     </label>
   );
 }

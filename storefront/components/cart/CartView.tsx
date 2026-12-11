@@ -111,7 +111,7 @@ export default function CartView({
       <Container narrow className="py-16">
         {banner}
         <div
-          className="sticker sticker-5 mx-auto flex max-w-md flex-col items-center gap-5 rounded-[18px] border-brand bg-outline px-8 py-14 text-center"
+          className="sticker sticker-5 mx-auto flex max-w-md flex-col items-center gap-5 rounded-[18px] bg-outline px-8 py-14 text-center"
           style={{ ["--sh" as string]: "8px" }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -246,7 +246,7 @@ export default function CartView({
 
         {/* Summary */}
         <div
-          className="sticker sticker-5 min-w-0 rounded-[16px] border-brand bg-outline p-5 sm:p-[26px] lg:row-span-2"
+          className="sticker sticker-5 min-w-0 rounded-[16px] bg-outline p-5 sm:p-[26px] lg:row-span-2"
           style={{ ["--sh" as string]: "8px" }}
         >
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
