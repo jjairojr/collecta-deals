@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Heart } from "lucide-react";
 import Container from "@/components/ui/Container";
@@ -13,8 +13,10 @@ import {
   singleItem,
   trackAddToCart,
   trackAddToWishlist,
+  trackCardButtonView,
   trackViewItem,
 } from "@/lib/analytics";
+import { watchButton } from "@/lib/card-button";
 import { useCart } from "@/lib/cart";
 import { brl, pixelText } from "@/lib/format";
 import { gameArtHue, gamePixel } from "@/lib/games";
@@ -37,6 +39,9 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   useEffect(() => {
     trackViewItem(singleItem(item));
   }, [item]);
+
+  const addButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => watchButton(addButton.current, trackCardButtonView), [item.slug]);
 
   const addMain = () => {
     const added = add(
@@ -166,6 +171,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
               <div className="mt-5 flex flex-wrap items-stretch gap-3">
                 <Stepper value={qty} onChange={setQty} max={item.qty} />
                 <button
+                  ref={addButton}
                   type="button"
                   onClick={addMain}
                   className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
