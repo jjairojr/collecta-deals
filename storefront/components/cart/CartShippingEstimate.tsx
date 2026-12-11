@@ -74,7 +74,7 @@ export default function CartShippingEstimate({
         const found = carriersOf(services);
         setOptions(found);
         answeredCEP.current = cepDigits;
-        onNoPac(!hasPac(found));
+        onNoPac(found.length > 0 && !hasPac(found));
         if (quoted.current !== cepDigits) {
           quoted.current = cepDigits;
           trackShippingQuote("cart", found.length > 0 ? "ok" : "empty", quoteSummary(found), itemsCents);

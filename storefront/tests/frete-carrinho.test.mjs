@@ -61,3 +61,12 @@ test("cotação sem PAC: o carrinho sabe, e o número do PAC é o do servidor", 
   const servidor = readFileSync(new URL("../../internal/shipping/shipping.go", import.meta.url), "utf8");
   assert.equal(Number(servidor.match(/const PACServiceID = (\d+)/)[1]), PAC_SERVICE_ID);
 });
+
+test("cotação vazia (a transportadora não respondeu): o carrinho não diz que o CEP não tem PAC", () => {
+  const tela = readFileSync(new URL("../components/cart/CartShippingEstimate.tsx", import.meta.url), "utf8");
+  const regra = tela.match(/onNoPac\((found\.length[^;]*)\);/)[1];
+  const semPac = new Function("found", "hasPac", `return ${regra}`);
+  assert.equal(semPac([], hasPac), false);
+  assert.equal(semPac([SEDEX], hasPac), true);
+  assert.equal(semPac([PAC, SEDEX], hasPac), false);
+});
