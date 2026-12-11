@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   CalendarClock,
   ChevronLeft,
@@ -20,8 +20,10 @@ import {
 } from "../api";
 import { brl2, dayLabel } from "../format";
 import { moneyOf, moneyText, readMoney } from "../money";
+import { StaleContext, useListReader, useStale } from "../staleList";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
+import StaleNotice, { StaleRow } from "./StaleNotice";
 import WriteError from "./WriteError";
 import { useWrite } from "../useWrite";
 import { Kpi, missingOf } from "./ui/kpi";
@@ -117,20 +119,16 @@ function allTimeTotal(expenses: Expense[]): number {
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [month, setMonth] = useState(currentMonth);
-  const [adding, setAdding] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const r = await listExpenses();
+  const { error, stale, load, saved } = useListReader(
+    listExpenses,
+    (r) => {
       setExpenses(r.expenses);
       setLoaded(true);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Tente de novo em instantes.");
-    }
-  }, []);
+    },
+    "Tente de novo em instantes.",
+  );
+  const [month, setMonth] = useState(currentMonth);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     load();
@@ -156,6 +154,7 @@ export default function ExpensesPage() {
   const missing = missingOf(loaded, error !== null);
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1">
@@ -228,10 +227,11 @@ export default function ExpensesPage() {
           month={month}
           onAdded={() => {
             setAdding(false);
-            load();
+            void saved("new");
           }}
         />
       )}
+      <StaleNotice at="new" />
 
       {missing ? (
         missing === "loading" && <EmptyState>Carregando despesas…</EmptyState>
@@ -253,7 +253,7 @@ export default function ExpensesPage() {
                 expenses={fixed}
                 month={month}
                 recurring
-                onChanged={load}
+                onChanged={saved}
               />
             )}
           </section>
@@ -270,12 +270,13 @@ export default function ExpensesPage() {
                 despesa” para registrar.
               </EmptyState>
             ) : (
-              <ExpenseTable expenses={oneOffs} month={month} onChanged={load} />
+              <ExpenseTable expenses={oneOffs} month={month} onChanged={saved} />
             )}
           </section>
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 
@@ -288,7 +289,7 @@ function ExpenseTable({
   expenses: Expense[];
   month: string;
   recurring?: boolean;
-  onChanged: () => Promise<void>;
+  onChanged: (at: string) => Promise<void>;
 }) {
   return (
     <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel">
@@ -309,7 +310,7 @@ function ExpenseTable({
               key={e.id}
               e={e}
               month={month}
-              onChanged={onChanged}
+              onChanged={() => onChanged(e.id)}
             />
           ))}
         </tbody>
@@ -329,6 +330,7 @@ function ExpenseRow({
 }) {
   const [editing, setEditing] = useState(false);
   const { busy, failed, write } = useWrite();
+  const stale = useStale();
 
   const run = (work: () => Promise<unknown>) =>
     write(async () => {
@@ -384,7 +386,7 @@ function ExpenseRow({
             {e.recurring && !e.endDate && (
               <button
                 onClick={endRecurring}
-                disabled={busy}
+                disabled={busy || stale}
                 className="rounded-[8px] border-2 border-outline bg-amber-500/10 px-2 py-1 text-xs font-bold text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
                 title="Parar de contar esta despesa a partir do mês seguinte"
               >
@@ -393,13 +395,14 @@ function ExpenseRow({
             )}
             <button
               onClick={() => setEditing((v) => !v)}
-              className="flex items-center gap-1 rounded-[8px] border-2 border-outline bg-panel px-2 py-1 text-xs font-bold text-slate-200 hover:bg-raised"
+              disabled={stale}
+              className="flex items-center gap-1 rounded-[8px] border-2 border-outline bg-panel px-2 py-1 text-xs font-bold text-slate-200 hover:bg-raised disabled:opacity-50"
             >
               <Pencil className="h-3 w-3" /> Editar
             </button>
             <button
               onClick={remove}
-              disabled={busy}
+              disabled={busy || stale}
               className="rounded-[8px] border-2 border-outline bg-panel p-1.5 text-slate-400 hover:bg-rose-950/40 hover:text-rose-300 disabled:opacity-50"
               title="Apagar"
             >
@@ -422,6 +425,7 @@ function ExpenseRow({
           </td>
         </tr>
       )}
+      <StaleRow at={e.id} colSpan={4} />
     </>
   );
 }
