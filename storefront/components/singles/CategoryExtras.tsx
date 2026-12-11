@@ -14,7 +14,7 @@ export function GameIntro({ game, cards }: { game: string; cards: { variant?: st
   return (
     <CategoryIntro>
       {count > 0 ? `${count} cartas em estoque agora. ` : ""}
-      {GAME_BLURB[game]} {manyJapanese(cards) ? "Muitas destas cartas são em japonês. O idioma está em cada carta. " : ""}Pague por Pix ou cartão em até 6x{SEM_JUROS}, receba em todo o Brasil ou retire na loja em Goiânia.
+      {GAME_BLURB[game]} {manyJapanese(cards) ? "Muitas destas cartas são em japonês: elas trazem a palavra Japonês embaixo do nome. " : ""}Pague por Pix ou cartão em até 6x{SEM_JUROS}, receba em todo o Brasil ou retire na loja em Goiânia.
     </CategoryIntro>
   );
 }

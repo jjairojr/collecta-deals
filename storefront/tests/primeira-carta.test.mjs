@@ -65,6 +65,10 @@ test("idioma: a abertura só avisa quando há muitas em japonês", () => {
   assert.equal(manyJapanese(lista(1, 111)), false); // One Piece
   assert.equal(manyJapanese(lista(0, 171)), false); // Riftbound
   assert.equal(manyJapanese([]), false);
+  // Sem dizer que toda carta traz o idioma: parte delas não tem idioma no cadastro.
+  const abertura = le("components/singles/CategoryExtras.tsx");
+  assert.match(abertura, /Muitas destas cartas são em japonês: elas trazem a palavra Japonês embaixo do nome\. "/);
+  assert.doesNotMatch(abertura, /O idioma está em cada carta/);
 });
 
 test("idioma: a medição, o carrinho e o feed continuam com a versão do cadastro", () => {
