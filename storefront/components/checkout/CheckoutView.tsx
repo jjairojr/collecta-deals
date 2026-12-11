@@ -1048,8 +1048,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                         name="complement"
                         value={address.complement}
                         onChange={(v) => setAddressField("complement", v)}
-                        placeholder="apto, aos cuidados de…"
-                        hint='Presente para outra pessoa? Escreva "aos cuidados de" e o nome dela.'
+                        placeholder="apto, bloco…"
                         className="sm:col-span-2"
                       />
                       <Field

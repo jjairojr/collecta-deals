@@ -12,7 +12,6 @@ export default function Field({
   onBlur,
   onEnter,
   error,
-  hint,
   placeholder,
   inputMode,
   autoComplete,
@@ -26,8 +25,6 @@ export default function Field({
   onBlur?: () => void;
   onEnter?: () => void;
   error?: string;
-  /** Ajuda embaixo do campo, lida junto com ele. */
-  hint?: string;
   placeholder?: string;
   inputMode?: "text" | "numeric" | "tel" | "email";
   autoComplete?: string;
@@ -66,15 +63,9 @@ export default function Field({
           maxLength={maxLength}
           aria-label={label}
           aria-invalid={error ? true : undefined}
-          aria-describedby={hint ? `${name}-hint` : undefined}
           className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base text-outline outline-none placeholder:text-faint sm:text-sm"
         />
       </span>
-      {hint && (
-        <span id={`${name}-hint`} className="mt-1.5 block text-[13px] leading-snug text-[#c9c9d1]">
-          {hint}
-        </span>
-      )}
       {error && (
         <span className="mt-1 block font-pixel text-[7px] text-brand">
           {pixelText(error)}
