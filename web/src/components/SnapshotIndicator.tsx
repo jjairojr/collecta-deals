@@ -1,29 +1,29 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronDown, Clock } from "lucide-react";
-import { getLatestSnapshot, getRecentSnapshots, type LatestSnapshot } from "../api";
-import { fullStamp, stampLabel, timeAgo } from "../format";
+import { getLatestSnapshot, getRecentSnapshots } from "../api";
+import { fullStamp, hasTime, stampLabel, timeAgo } from "../format";
+import { useLoad } from "../useLoad";
+
+const recent = () => getRecentSnapshots(12);
 
 export default function SnapshotIndicator() {
-  const [latest, setLatest] = useState<LatestSnapshot | null>(null);
-  const [dates, setDates] = useState<string[]>([]);
+  const latest = useLoad(getLatestSnapshot);
+  const recents = useLoad(recent);
   const [open, setOpen] = useState(false);
-
-  const load = useCallback(() => {
-    getLatestSnapshot()
-      .then((l) => setLatest(l.capturedAt ? l : null))
-      .catch(() => setLatest(null));
-    getRecentSnapshots(12)
-      .then((r) => setDates(r.dates))
-      .catch(() => setDates([]));
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const dates = recents.data?.dates ?? [];
+  const capturedAt = latest.data && hasTime(latest.data.capturedAt) ? latest.data.capturedAt : "";
+  const stamp = capturedAt
+    ? fullStamp(capturedAt)
+    : latest.data
+      ? stampLabel(latest.data.date) || "nunca"
+      : latest.error
+        ? "não carregou"
+        : "…";
 
   const toggle = () => {
     if (!open) {
-      load();
+      void latest.load();
+      void recents.load();
     }
     setOpen((o) => !o);
   };
@@ -40,9 +40,9 @@ export default function SnapshotIndicator() {
           Snapshot
         </span>
         <span className="text-sm font-semibold tabular-nums text-slate-200">
-          {latest ? fullStamp(latest.capturedAt) : "nunca"}
+          {stamp}
         </span>
-        {latest && <span className="text-[10px] text-slate-500">{timeAgo(latest.capturedAt)}</span>}
+        {capturedAt && <span className="text-[10px] text-slate-500">{timeAgo(capturedAt)}</span>}
         <ChevronDown
           className={`h-3 w-3 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}
         />
@@ -61,7 +61,9 @@ export default function SnapshotIndicator() {
               Snapshots recentes
             </div>
             {dates.length === 0 ? (
-              <div className="px-3 py-3 text-sm text-slate-500">Nenhum snapshot ainda</div>
+              <div className="px-3 py-3 text-sm text-slate-500">
+                {recents.data ? "Nenhum snapshot ainda" : recents.error ? "Não carregou os snapshots." : "Carregando…"}
+              </div>
             ) : (
               <ul className="max-h-72 overflow-y-auto py-1">
                 {dates.map((d, i) => (

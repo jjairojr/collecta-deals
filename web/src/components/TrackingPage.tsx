@@ -6,9 +6,6 @@ import {
   getTrends,
   triggerCapture,
   type CardTrend,
-  type LatestSnapshot,
-  type SnapshotSales,
-  type StoreStat,
   type TrendRange,
 } from "../api";
 import { Boxes, Camera, Clock } from "lucide-react";
@@ -18,13 +15,16 @@ import PriceMovers from "./PriceMovers";
 import StoreLeaderboard from "./StoreLeaderboard";
 import InventoryPanel from "./InventoryPanel";
 import SetSelect, { ALL_SETS } from "./SetSelect";
+import { useLoad } from "../useLoad";
 import { useSets } from "../useSets";
 import { useWrite } from "../useWrite";
 import WriteError from "./WriteError";
 import { salesTotals } from "../salesutil";
-import { fullStamp, timeAgo } from "../format";
+import { fullStamp, hasTime, stampLabel, timeAgo } from "../format";
+import LoadError from "./LoadError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { missingOf } from "./ui/kpi";
 import { ToggleGroup } from "./ui/toggle-group";
 
 type Window = "24h" | "7d" | "30d" | "all";
@@ -72,33 +72,32 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
   );
   const [set, setSet] = useState(isSealed ? SEALED_SET : ALL_SETS);
   const [win, setWin] = useState<Window>("all");
-  const [snapshot, setSnapshot] = useState<LatestSnapshot | null>(null);
-  const [snapshots, setSnapshots] = useState<SnapshotSales[]>([]);
-  const [snapLoaded, setSnapLoaded] = useState(false);
-  const [trends, setTrends] = useState<CardTrend[]>([]);
-  const [prevDate, setPrevDate] = useState("");
-  const [trendsLoaded, setTrendsLoaded] = useState(false);
-  const [stores, setStores] = useState<StoreStat[]>([]);
   const [sort, setSort] = useState<"units" | "revenue">("revenue");
-  const [error, setError] = useState<string | null>(null);
   const { busy: capturing, failed: captureFailed, write } = useWrite();
 
   const isAll = !isSealed && set === ALL_SETS;
-  const latestDate = snapshot?.date ?? "";
-  const from = windowFrom(win, latestDate);
+  const latest = useLoad(getLatestSnapshot);
+  const capturedAt = latest.data && hasTime(latest.data.capturedAt) ? latest.data.capturedAt : "";
 
-  const loadLatest = useCallback(async () => {
-    try {
-      const l = await getLatestSnapshot();
-      setSnapshot(l.capturedAt ? l : null);
-    } catch {
-      setSnapshot(null);
-    }
-  }, []);
+  // O período conta para trás a partir da última captura: sem saber qual é, a conta
+  // sairia do histórico inteiro com o rótulo de 7 dias.
+  const dateUnknown = win !== "all" && !latest.data;
+  const from = windowFrom(win, latest.data?.date ?? "");
 
-  useEffect(() => {
-    loadLatest();
-  }, [loadLatest]);
+  const salesLoad = useLoad(
+    useMemo(() => (dateUnknown ? null : () => getSalesBySnapshot(set, from, "")), [set, from, dateUnknown]),
+  );
+  const storesLoad = useLoad(
+    useMemo(
+      () => (isAll || dateUnknown ? null : () => getLeaderboard(set, sort, from, "")),
+      [set, isAll, sort, from, dateUnknown],
+    ),
+  );
+  const moves = useLoad(useCallback(() => getTrends(set, moverRange(win)), [set, win]));
+  const sales = dateUnknown ? latest : salesLoad;
+  const ranking = dateUnknown ? latest : storesLoad;
+  const snapshots = useMemo(() => salesLoad.data?.snapshots ?? [], [salesLoad.data]);
+  const trends = useMemo(() => moves.data?.trends ?? [], [moves.data]);
 
   useEffect(() => {
     if (sets.length > 0 && set !== ALL_SETS && !sets.includes(set)) {
@@ -106,58 +105,11 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
     }
   }, [sets, set]);
 
-  useEffect(() => {
-    let current = true;
-    setSnapLoaded(false);
-    getSalesBySnapshot(set, from, "")
-      .then((r) => current && setSnapshots(r.snapshots))
-      .catch((err: unknown) => {
-        if (current) {
-          setError(err instanceof Error ? err.message : "Não deu para carregar as vendas. Tente de novo.");
-        }
-      })
-      .finally(() => current && setSnapLoaded(true));
-    return () => {
-      current = false;
-    };
-  }, [set, from]);
-
-  useEffect(() => {
-    let current = true;
-    setTrendsLoaded(false);
-    getTrends(set, moverRange(win))
-      .then((r) => {
-        if (current) {
-          setTrends(r.trends);
-          setPrevDate(r.prevDate);
-        }
-      })
-      .finally(() => current && setTrendsLoaded(true));
-    return () => {
-      current = false;
-    };
-  }, [set, win]);
-
-  useEffect(() => {
-    if (isAll) {
-      return;
-    }
-    let current = true;
-    getLeaderboard(set, sort, from, "")
-      .then((r) => current && setStores(r.stores))
-      .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : "Não deu para carregar o ranking das lojas. Tente de novo."),
-      );
-    return () => {
-      current = false;
-    };
-  }, [set, isAll, sort, from]);
-
   const onCapture = () =>
     write(async () => {
       await triggerCapture(isSealed);
       await new Promise((done) => window.setTimeout(done, 2000));
-      await loadLatest();
+      await latest.load();
     });
 
   const totals = useMemo(() => salesTotals(snapshots), [snapshots]);
@@ -193,7 +145,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
             </span>
             <ToggleGroup value={win} onChange={(v) => isWindow(v) && setWin(v)} options={windowOptions} />
           </div>
-          {isAll && (
+          {isAll && sets.length > 0 && (
             <span className="rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-xs text-slate-400">
               <span className="font-semibold text-slate-200">{sets.length}</span> collections pooled
             </span>
@@ -210,15 +162,17 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
             <span className="font-pixel text-[9px] uppercase text-brand-label">
               Last snapshot
             </span>
-            {snapshot ? (
+            {capturedAt ? (
               <>
                 <span className="text-sm font-semibold tabular-nums text-slate-200">
-                  {fullStamp(snapshot.capturedAt)}
+                  {fullStamp(capturedAt)}
                 </span>
-                <span className="text-[10px] text-slate-500">{timeAgo(snapshot.capturedAt)}</span>
+                <span className="text-[10px] text-slate-500">{timeAgo(capturedAt)}</span>
               </>
             ) : (
-              <span className="text-sm font-semibold text-slate-400">never</span>
+              <span className={`text-sm font-semibold ${latest.error ? "text-rose-300" : "text-slate-400"}`}>
+                {latest.error ? "não carregou" : latest.data ? stampLabel(latest.data.date) || "nunca" : "…"}
+              </span>
             )}
           </div>
           <Button onClick={onCapture} disabled={capturing}>
@@ -229,26 +183,47 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
         <WriteError className="w-full text-right">{captureFailed}</WriteError>
       </Card>
 
-      {error && (
-        <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-          Não deu para carregar. {error}
-        </div>
-      )}
-
       <KpiStrip
         units={totals.units}
         revenueBRL={totals.revenueBRL}
         storesSelling={totals.storesSelling}
         topMover={topMover}
+        salesMissing={missingOf(sales.data !== null, sales.error !== null)}
+        moversMissing={missingOf(moves.data !== null, moves.error !== null)}
       />
 
-      <SalesSection snapshots={snapshots} set={set} loaded={snapLoaded} />
+      <SalesSection
+        snapshots={snapshots}
+        set={set}
+        loaded={!sales.loading}
+        failure={
+          sales.error && <LoadError onRetry={sales.load}>{`Não carregou as vendas do mercado. ${sales.error}`}</LoadError>
+        }
+      />
 
-      <PriceMovers trends={trends} prevDate={prevDate} set={set} loaded={trendsLoaded} />
+      <PriceMovers
+        trends={trends}
+        prevDate={moves.data?.prevDate ?? ""}
+        set={set}
+        loaded={!moves.loading}
+        failure={
+          moves.error && <LoadError onRetry={moves.load}>{`Não carregou a variação de preço. ${moves.error}`}</LoadError>
+        }
+      />
 
       {!isAll && (
         <section className="space-y-3">
-          <StoreLeaderboard stores={stores} sort={sort} onSortChange={setSort} />
+          <StoreLeaderboard
+            stores={storesLoad.data?.stores ?? []}
+            loaded={ranking.data !== null}
+            failure={
+              ranking.error && (
+                <LoadError onRetry={ranking.load}>{`Não carregou o ranking das lojas. ${ranking.error}`}</LoadError>
+              )
+            }
+            sort={sort}
+            onSortChange={setSort}
+          />
         </section>
       )}
 

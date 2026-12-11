@@ -4,6 +4,7 @@ import { listSyncQueue, markSyncDone, retrySync, type SyncStatus, type SyncTask 
 import { dayLabel } from "../format";
 import { useWrite } from "../useWrite";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
 import WriteError from "./WriteError";
 import { Chip } from "./ui/chip";
 import { Button } from "./ui/button";
@@ -28,18 +29,17 @@ const targetLabels: Record<SyncTask["target"], string> = {
 export default function SyncQueuePage() {
   const [tasks, setTasks] = useState<SyncTask[]>([]);
   const [status, setStatus] = useState<SyncStatus>("pending");
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const r = await listSyncQueue();
       setTasks(r.tasks);
+      setLoaded(true);
       setError(null);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "falha ao carregar a fila");
-    } finally {
-      setLoading(false);
+      setError(err instanceof Error ? err.message : "Tente de novo em instantes.");
     }
   }, []);
 
@@ -47,8 +47,9 @@ export default function SyncQueuePage() {
     load();
   }, [load]);
 
-  if (loading) {
-    return <EmptyState>Carregando a fila…</EmptyState>;
+  const loadError = error && <LoadError onRetry={load}>{`Não carregou a fila. ${error}`}</LoadError>;
+  if (!loaded) {
+    return loadError || <EmptyState>Carregando a fila…</EmptyState>;
   }
 
   const counts: Record<SyncStatus, number> = { pending: 0, error: 0, done: 0 };
@@ -71,7 +72,7 @@ export default function SyncQueuePage() {
           </Chip>
         ))}
       </div>
-      {error && <p className="text-[11px] text-rose-300">{error}</p>}
+      {loadError}
       {visible.length === 0 ? (
         <EmptyState>
           {status === "pending" ? "Nada para sincronizar com a Liga." : `Nenhuma tarefa ${statusLabels[status].toLowerCase()}.`}

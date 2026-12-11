@@ -145,13 +145,16 @@ export default function App() {
   const [games, setGames] = useState<GameInfo[]>([]);
   const [gamesFailed, setGamesFailed] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
+  const [statusFailed, setStatusFailed] = useState(false);
   const needsToken = useUnauthorized();
 
   const refreshStatus = useCallback(async () => {
     try {
       setStatus(await getStatus());
+      setStatusFailed(false);
     } catch {
       setStatus(null);
+      setStatusFailed(true);
     }
   }, []);
 
@@ -337,7 +340,12 @@ export default function App() {
                     <GuiaLigaPage />
                   </div>
                 ) : (
-                  <DealsPage game={game} status={status} hasMyP={activeGame?.hasMyP ?? false} />
+                  <DealsPage
+                    game={game}
+                    status={status}
+                    onRetryStatus={statusFailed ? refreshStatus : undefined}
+                    hasMyP={activeGame?.hasMyP ?? false}
+                  />
                 )}
               </ScreenBoundary>
             </main>

@@ -42,6 +42,7 @@ import { brl, brl0, shipsFromLabel, usd } from "../format";
 import CardArt from "./CardArt";
 import { useWrite } from "../useWrite";
 import KitsEditor from "./KitsEditor";
+import LoadError from "./LoadError";
 import PacksEditor, { packStockNote } from "./PacksEditor";
 import ShareList from "./ShareList";
 import WriteError from "./WriteError";
@@ -49,6 +50,7 @@ import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { KpiValue, missingOf } from "./ui/kpi";
 import { PriceInput } from "./ui/money-input";
 import { ToggleGroup } from "./ui/toggle-group";
 
@@ -261,21 +263,26 @@ export default function StockPage() {
   const [sharing, setSharing] = useState<"none" | "stock" | "us">("none");
   const [kits, setKits] = useState<Kit[]>([]);
 
+  const [kitsFailed, setKitsFailed] = useState(false);
+
   const loadKits = useCallback(async () => {
     try {
       setKits(await getKits());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para carregar os kits. Tente de novo.");
+      setKitsFailed(false);
+    } catch {
+      setKitsFailed(true);
     }
   }, []);
 
   const [packs, setPacks] = useState<PackLink[]>([]);
+  const [packsFailed, setPacksFailed] = useState(false);
 
   const loadPacks = useCallback(async () => {
     try {
       setPacks(await getPacks());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para carregar as embalagens. Tente de novo.");
+      setPacksFailed(false);
+    } catch {
+      setPacksFailed(true);
     }
   }, []);
 
@@ -560,6 +567,8 @@ export default function StockPage() {
       await load();
     });
 
+  const missing = missingOf(data !== null, error !== null);
+
   const imgEditTrade = imgEditId
     ? holdings.find((h) => h.id === imgEditId) ?? null
     : null;
@@ -581,15 +590,15 @@ export default function StockPage() {
           </div>
           <div className="min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-wide text-brand-label">Na vitrine</div>
-            <div className="truncate text-xl font-bold tabular-nums text-fg">{stats.onSale}</div>
-            <div className="truncate text-[11px] text-slate-500">de {holdings.length} em estoque</div>
+            <KpiValue value={String(stats.onSale)} missing={missing} className="text-xl font-bold text-fg" />
+            {!missing && <div className="truncate text-[11px] text-slate-500">de {holdings.length} em estoque</div>}
           </div>
         </Card>
         <Card className="flex items-center gap-3 p-4">
           <div className="min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-wide text-brand-label">Valor pedido</div>
-            <div className="truncate text-xl font-bold tabular-nums text-fg">{brl0(stats.value)}</div>
-            <div className="truncate text-[11px] text-slate-500">soma dos preços × qtd</div>
+            <KpiValue value={brl0(stats.value)} missing={missing} className="text-xl font-bold text-fg" />
+            {!missing && <div className="truncate text-[11px] text-slate-500">soma dos preços × qtd</div>}
           </div>
         </Card>
         <Card className="flex items-center gap-3 p-4">
@@ -598,19 +607,21 @@ export default function StockPage() {
           </div>
           <div className="min-w-0">
             <div className="text-[10px] font-semibold uppercase tracking-wide text-brand-label">Na LigaMagic</div>
-            <div className="truncate text-xl font-bold tabular-nums text-fg">{stats.onLiga}</div>
-            <div className="truncate text-[11px] text-slate-500">
-              {stats.staleOnLiga > 0
-                ? `${stats.staleOnLiga} precisa${stats.staleOnLiga > 1 ? "m" : ""} reimportar`
-                : `de ${holdings.length} em estoque`}
-            </div>
+            <KpiValue value={String(stats.onLiga)} missing={missing} className="text-xl font-bold text-fg" />
+            {!missing && (
+              <div className="truncate text-[11px] text-slate-500">
+                {stats.staleOnLiga > 0
+                  ? `${stats.staleOnLiga} precisa${stats.staleOnLiga > 1 ? "m" : ""} reimportar`
+                  : `de ${holdings.length} em estoque`}
+              </div>
+            )}
           </div>
         </Card>
       </div>
 
-      {error && (
-        <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">{error}</div>
-      )}
+      {error && <LoadError onRetry={load}>{`Não carregou o estoque. ${error}`}</LoadError>}
+      {kitsFailed && <LoadError onRetry={loadKits}>Não carregou os kits da vitrine.</LoadError>}
+      {packsFailed && <LoadError onRetry={loadPacks}>Não carregou os vínculos de embalagem.</LoadError>}
 
       {hidden.length > 0 && (
         <div role="alert" className="rounded-[14px] border-2 border-amber-900/50 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
@@ -703,7 +714,7 @@ export default function StockPage() {
 
       {loading ? (
         <Panel>Carregando estoque…</Panel>
-      ) : holdings.length === 0 ? (
+      ) : missing ? null : holdings.length === 0 ? (
         <Panel>Nenhuma carta em estoque. Lance as compras em Estoque e Compras para vê-las aqui.</Panel>
       ) : visible.length === 0 ? (
         <Panel>Nenhuma carta corresponde à busca.</Panel>
@@ -765,9 +776,11 @@ export default function StockPage() {
               )}
             </>
           ) : (
-            <span className="text-xs text-slate-500">
-              {stats.onSale} de {holdings.length} na vitrine · {brl0(stats.value)}
-            </span>
+            !missing && (
+              <span className="text-xs text-slate-500">
+                {stats.onSale} de {holdings.length} na vitrine · {brl0(stats.value)}
+              </span>
+            )
           )}
           <div className="ml-auto flex items-center gap-2">
             {selected.size > 0 && (
@@ -928,22 +941,33 @@ export default function StockPage() {
               branco quando o produto já estiver em estoque.
             </p>
 
-            <KitsEditor
-              trade={imgEditTrade}
-              unitBRL={rows[imgEditId]?.askBRL || 0}
-              kits={kitsByTrade[imgEditId] ?? []}
-              onChanged={loadKits}
-            />
-
-            {imgEditTrade.kind === "sealed" && (
-              <PacksEditor
+            {kitsFailed ? (
+              <LoadError className="mt-5" onRetry={loadKits}>
+                Não carregou os kits deste produto.
+              </LoadError>
+            ) : (
+              <KitsEditor
                 trade={imgEditTrade}
-                asParent={packsByTrade.parent[imgEditId]}
-                asChild={packsByTrade.child[imgEditId]}
-                candidates={holdings.filter((h) => h.kind === "sealed" && h.id !== imgEditId)}
-                onChanged={reloadPacks}
+                unitBRL={rows[imgEditId]?.askBRL || 0}
+                kits={kitsByTrade[imgEditId] ?? []}
+                onChanged={loadKits}
               />
             )}
+
+            {imgEditTrade.kind === "sealed" &&
+              (packsFailed ? (
+                <LoadError className="mt-5" onRetry={loadPacks}>
+                  Não carregou os vínculos de embalagem deste produto.
+                </LoadError>
+              ) : (
+                <PacksEditor
+                  trade={imgEditTrade}
+                  asParent={packsByTrade.parent[imgEditId]}
+                  asChild={packsByTrade.child[imgEditId]}
+                  candidates={holdings.filter((h) => h.kind === "sealed" && h.id !== imgEditId)}
+                  onChanged={reloadPacks}
+                />
+              ))}
 
             <div className="mt-5 flex items-center justify-between gap-2">
               <Button

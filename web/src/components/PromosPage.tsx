@@ -5,12 +5,13 @@ import { brl2, dayLabel } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf } from "../money";
 import { useWrite } from "../useWrite";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
 import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
-import { Kpi } from "./ui/kpi";
+import { Kpi, missingOf } from "./ui/kpi";
 import { MoneyInput } from "./ui/money-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -47,7 +48,7 @@ function validityLabel(p: PromoInput): string {
 
 export default function PromosPage() {
   const [promos, setPromos] = useState<Promo[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Promo | "new" | null>(null);
 
@@ -55,11 +56,10 @@ export default function PromosPage() {
     try {
       const r = await listPromos();
       setPromos(r.promos);
+      setLoaded(true);
       setError(null);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "falha ao carregar os cupons");
-    } finally {
-      setLoading(false);
+      setError(err instanceof Error ? err.message : "Tente de novo em instantes.");
     }
   }, []);
 
@@ -67,7 +67,8 @@ export default function PromosPage() {
     load();
   }, [load]);
 
-  if (loading) {
+  const missing = missingOf(loaded, error !== null);
+  if (missing === "loading") {
     return <EmptyState>Carregando cupons…</EmptyState>;
   }
 
@@ -85,23 +86,22 @@ export default function PromosPage() {
       </p>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi icon={<Ticket className="h-5 w-5" />} label="Cupons ativos" value={String(active)} sub={`${promos.length} no total`} />
-        <Kpi icon={<Ticket className="h-5 w-5" />} label="Usos" value={String(uses)} sub="pedidos com cupom" />
-        <Kpi icon={<Coins className="h-5 w-5" />} label="Desconto dado" value={brl2(discount)} sub="somando todos os cupons" />
-        <Kpi icon={<Coins className="h-5 w-5" />} label="Vendido com cupom" value={brl2(revenue)} sub="total pago nesses pedidos" />
+        <Kpi icon={<Ticket className="h-5 w-5" />} label="Cupons ativos" value={String(active)} missing={missing} sub={`${promos.length} no total`} />
+        <Kpi icon={<Ticket className="h-5 w-5" />} label="Usos" value={String(uses)} missing={missing} sub="pedidos com cupom" />
+        <Kpi icon={<Coins className="h-5 w-5" />} label="Desconto dado" value={brl2(discount)} missing={missing} sub="somando todos os cupons" />
+        <Kpi icon={<Coins className="h-5 w-5" />} label="Vendido com cupom" value={brl2(revenue)} missing={missing} sub="total pago nesses pedidos" />
       </div>
 
-      <div className="flex items-center gap-2">
-        {error && <p className="text-[11px] text-rose-300">{error}</p>}
-        <div className="ml-auto">
-          {editing === null && (
-            <Button variant="primary" onClick={() => setEditing("new")}>
-              <Plus className="h-4 w-4" />
-              Novo cupom
-            </Button>
-          )}
+      {error && <LoadError onRetry={load}>{`Não carregou os cupons. ${error}`}</LoadError>}
+
+      {editing === null && (
+        <div className="flex justify-end">
+          <Button variant="primary" onClick={() => setEditing("new")}>
+            <Plus className="h-4 w-4" />
+            Novo cupom
+          </Button>
         </div>
-      </div>
+      )}
 
       {editing !== null && (
         <PromoForm
@@ -114,7 +114,7 @@ export default function PromosPage() {
         />
       )}
 
-      {promos.length === 0 ? (
+      {missing ? null : promos.length === 0 ? (
         <EmptyState hint="clique em Novo cupom">Nenhum cupom criado ainda.</EmptyState>
       ) : (
         <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel">

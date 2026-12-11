@@ -21,9 +21,10 @@ import {
 import { brl2, dayLabel } from "../format";
 import { moneyOf, moneyText, readMoney } from "../money";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
 import WriteError from "./WriteError";
 import { useWrite } from "../useWrite";
-import { Kpi } from "./ui/kpi";
+import { Kpi, missingOf } from "./ui/kpi";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
@@ -115,7 +116,7 @@ function allTimeTotal(expenses: Expense[]): number {
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [month, setMonth] = useState(currentMonth);
   const [adding, setAdding] = useState(false);
@@ -124,11 +125,10 @@ export default function ExpensesPage() {
     try {
       const r = await listExpenses();
       setExpenses(r.expenses);
+      setLoaded(true);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para carregar as despesas. Tente de novo.");
-    } finally {
-      setLoading(false);
+      setError(err instanceof Error ? err.message : "Tente de novo em instantes.");
     }
   }, []);
 
@@ -153,6 +153,7 @@ export default function ExpensesPage() {
     [oneOffs],
   );
   const allTime = useMemo(() => allTimeTotal(expenses), [expenses]);
+  const missing = missingOf(loaded, error !== null);
 
   return (
     <div className="space-y-6">
@@ -194,33 +195,33 @@ export default function ExpensesPage() {
           icon={<Wallet className="h-5 w-5" />}
           label="Total do mês"
           value={brl2(fixedTotal + oneOffTotal)}
+          missing={missing}
           sub={monthLabel(month)}
         />
         <Kpi
           icon={<RefreshCw className="h-5 w-5" />}
           label="Fixas"
           value={brl2(fixedTotal)}
+          missing={missing}
           sub={`${fixed.length} por mês`}
         />
         <Kpi
           icon={<Receipt className="h-5 w-5" />}
           label="Variáveis"
           value={brl2(oneOffTotal)}
+          missing={missing}
           sub={`${oneOffs.length} lançamentos`}
         />
         <Kpi
           icon={<Coins className="h-5 w-5" />}
           label="Total all time"
           value={brl2(allTime)}
+          missing={missing}
           sub={`${expenses.length} despesas cadastradas`}
         />
       </div>
 
-      {error && (
-        <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
-      )}
+      {error && <LoadError onRetry={load}>{`Não carregou as despesas. ${error}`}</LoadError>}
 
       {adding && (
         <AddExpenseForm
@@ -232,8 +233,8 @@ export default function ExpensesPage() {
         />
       )}
 
-      {loading ? (
-        <EmptyState>Carregando despesas…</EmptyState>
+      {missing ? (
+        missing === "loading" && <EmptyState>Carregando despesas…</EmptyState>
       ) : (
         <div className="space-y-6">
           <section className="space-y-3">

@@ -27,10 +27,11 @@ import { isNewOrder } from "../orderAlerts";
 import { useWrite } from "../useWrite";
 import { useOrderFollowUps } from "./ConversasPage";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
 import NoStockAlert from "./NoStockAlert";
 import TokenCard from "./TokenCard";
 import WriteError from "./WriteError";
-import { Kpi } from "./ui/kpi";
+import { Kpi, missingOf } from "./ui/kpi";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -158,7 +159,7 @@ const paymentLabels: Record<"pix" | "card", string> = { pix: "Pix", card: "Cart�
 
 export default function PedidosPage({ since, onChanged }: { since: number; onChanged: () => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unauthorized, setUnauthorized] = useState(false);
@@ -170,6 +171,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
     setRefreshing(true);
     try {
       setOrders(await listOrders());
+      setLoaded(true);
       setError(null);
       setUnauthorized(false);
     } catch (err: unknown) {
@@ -180,7 +182,6 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
         setError(err instanceof Error ? err.message : "falha ao carregar os pedidos");
       }
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   }, []);
@@ -231,6 +232,8 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
   const countOf = (f: Filter) =>
     filterStatuses[f].reduce((sum, s) => sum + counts.byStatus[s], 0);
 
+  const missing = missingOf(loaded, error !== null || unauthorized);
+
   const tokenCard = (unauthorized || showToken) && (
     <TokenCard
       onSaved={() => {
@@ -253,7 +256,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
           }}
           options={FILTER_ORDER.map((f) => ({
             value: f,
-            label: `${filterLabels[f]} · ${countOf(f)}`,
+            label: missing ? filterLabels[f] : `${filterLabels[f]} · ${countOf(f)}`,
           }))}
         />
         <div className="flex items-center gap-3">
@@ -275,24 +278,28 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
           icon={<PackageCheck className="h-5 w-5" />}
           label="Pagos para enviar"
           value={String(counts.byStatus.paid)}
+          missing={missing}
           sub="aguardando postagem"
         />
         <Kpi
           icon={<Truck className="h-5 w-5" />}
           label="Enviados"
           value={String(counts.byStatus.shipped)}
+          missing={missing}
           sub={`já postados · ${counts.byStatus.delivered} entregues`}
         />
         <Kpi
           icon={<Coins className="h-5 w-5" />}
           label="Receita paga"
           value={brl2(counts.revenue)}
+          missing={missing}
           sub="pagos, enviados e entregues, com frete"
         />
         <Kpi
           icon={<Clock className="h-5 w-5" />}
           label="Pendentes"
           value={String(counts.byStatus.pending)}
+          missing={missing}
           sub="aguardando pagamento"
         />
       </div>
@@ -303,16 +310,12 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
         <NoStockAlert count={counts.byStatus.oversold} action="Ver quais são" onOpen={() => setPicked("problems")} />
       )}
 
-      {error && (
-        <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
-      )}
+      {error && <LoadError onRetry={load}>{`Não carregou os pedidos. ${error}`}</LoadError>}
 
-      {loading ? (
-        <EmptyState>Carregando pedidos…</EmptyState>
-      ) : unauthorized ? (
+      {unauthorized ? (
         <EmptyState hint="informe o token acima">Os pedidos pedem o token de administrador.</EmptyState>
+      ) : missing ? (
+        missing === "loading" && <EmptyState>Carregando pedidos…</EmptyState>
       ) : orders.length === 0 ? (
         <EmptyState>Nenhum pedido pelo site ainda.</EmptyState>
       ) : visible.length === 0 ? (

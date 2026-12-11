@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
 import { LayoutGrid, List, Search, X } from "lucide-react";
 import {
   getDeals,
@@ -49,10 +50,13 @@ function supportsStockDepth(source: DealSource): boolean {
 export default function DealsPage({
   game,
   status,
+  onRetryStatus,
   hasMyP,
 }: {
   game: string;
   status: Status | null;
+  // Vem preenchido quando o painel não conseguiu ler a situação do servidor.
+  onRetryStatus?: () => Promise<void>;
   hasMyP: boolean;
 }) {
   const [source, setSourceState] = useState<DealSource>(() => (hasMyP ? readSource() : "liga"));
@@ -175,7 +179,9 @@ export default function DealsPage({
       )}
 
       <div className="mt-6">
-        {!ready ? (
+        {onRetryStatus ? (
+          <LoadError onRetry={onRetryStatus}>Não carregou as ofertas. O servidor não respondeu.</LoadError>
+        ) : !ready ? (
           <FirstRun refreshing={status?.refreshing ?? false} />
         ) : (
           <Results

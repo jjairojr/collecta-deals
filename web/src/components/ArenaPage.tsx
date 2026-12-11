@@ -62,6 +62,7 @@ import {
 } from "../api";
 import { brl2, fullStamp } from "../format";
 import { readMoney } from "../money";
+import { useLoad } from "../useLoad";
 import EmptyState from "./EmptyState";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -236,31 +237,6 @@ function useDebounced(value: string, ms: number): string {
   return debounced;
 }
 
-function useLoad<T>(fetcher: () => Promise<T>, fallback: string) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const seq = useRef(0);
-  const load = useCallback(async () => {
-    seq.current += 1;
-    const id = seq.current;
-    try {
-      const next = await fetcher();
-      if (id === seq.current) {
-        setData(next);
-        setError(null);
-      }
-    } catch (err: unknown) {
-      if (id === seq.current) {
-        setError(errorText(err, fallback));
-      }
-    }
-  }, [fetcher, fallback]);
-  useEffect(() => {
-    load();
-  }, [load]);
-  return { data, error, load };
-}
-
 function useRunner() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -417,7 +393,7 @@ function OverviewSection({ overview, failed }: { overview: ArenaOverview | null;
 }
 
 function PendingSection({ onChanged }: { onChanged: () => void }) {
-  const { data: pending, error: loadError, load } = useLoad(listArenaPending, "falha ao carregar os pedidos");
+  const { data: pending, error: loadError, load } = useLoad(listArenaPending);
   const { busy, error, run } = useRunner();
 
   const act = async (id: string, work: () => Promise<unknown>) => {
@@ -519,7 +495,7 @@ function MembersSection({ onChanged }: { onChanged: () => void }) {
   const [q, setQ] = useState("");
   const query = useDebounced(q, SEARCH_DELAY_MS);
   const fetcher = useCallback(() => listArenaMembers(query), [query]);
-  const { data: members, error: loadError, load } = useLoad(fetcher, "falha ao carregar os membros");
+  const { data: members, error: loadError, load } = useLoad(fetcher);
   const { busy, error, run } = useRunner();
   const [open, setOpen] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -826,7 +802,7 @@ function StatementRow({
 }
 
 function EventsSection({ onChanged }: { onChanged: () => void }) {
-  const { data: events, error: loadError, load } = useLoad(listArenaEvents, "falha ao carregar os torneios");
+  const { data: events, error: loadError, load } = useLoad(listArenaEvents);
   const { busy, error, run } = useRunner();
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -980,7 +956,7 @@ function OpenToggle({ open, disabled, onToggle }: { open: boolean; disabled: boo
 }
 
 function EventForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: () => Promise<void> }) {
-  const { data: games, error: gamesError } = useLoad(listArenaGames, "falha ao carregar os jogos");
+  const { data: games, error: gamesError } = useLoad(listArenaGames);
   const [gameId, setGameId] = useState("");
   const [name, setName] = useState("");
   const [date, setDate] = useState(todayISO);
@@ -1077,7 +1053,7 @@ function CheckinCodeBox({ name, code, open }: { name: string; code: string; open
 
 function EventDetailPanel({ eventId, onChanged }: { eventId: string; onChanged: () => Promise<void> }) {
   const fetcher = useCallback(() => getArenaEvent(eventId), [eventId]);
-  const { data: event, error, load } = useLoad(fetcher, "falha ao carregar o torneio");
+  const { data: event, error, load } = useLoad(fetcher);
   const [notice, setNotice] = useState<string | null>(null);
 
   if (!event) {
@@ -1257,7 +1233,7 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
     () => (query.trim() ? listArenaMembers(query) : Promise.resolve<ArenaMember[]>([])),
     [query],
   );
-  const { data: found, error: searchError } = useLoad(fetcher, "falha ao buscar jogadores");
+  const { data: found, error: searchError } = useLoad(fetcher);
   const [member, setMember] = useState<ArenaMember | null>(null);
   const [kind, setKind] = useState<CreditKind>("PURCHASE");
   const [value, setValue] = useState("");
@@ -1445,7 +1421,7 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
 function DuelsSection({ onChanged }: { onChanged: () => void }) {
   const [filter, setFilter] = useState<ArenaDuelFilter>("OPEN");
   const fetcher = useCallback(() => listArenaDuels(filter), [filter]);
-  const { data: duels, error: loadError, load } = useLoad(fetcher, "falha ao carregar os X1");
+  const { data: duels, error: loadError, load } = useLoad(fetcher);
   const { busy, error, run } = useRunner();
   const [action, setAction] = useState<{ id: string; kind: "resolve" | "annul" } | null>(null);
 

@@ -18,6 +18,7 @@ import {
 import { brl0, timeAgo, usd } from "../format";
 import { useWrite } from "../useWrite";
 import CardArt from "./CardArt";
+import LoadError from "./LoadError";
 import WriteError from "./WriteError";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -98,7 +99,7 @@ export function buildQuoteText(q: Quote): string {
 
 export default function QuotePage() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Quote | null>(null);
 
@@ -106,11 +107,10 @@ export default function QuotePage() {
     try {
       const r = await listQuotes();
       setQuotes(r.quotes);
+      setLoaded(true);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para carregar os orçamentos. Tente de novo.");
-    } finally {
-      setLoading(false);
+      setError(err instanceof Error ? err.message : "Tente de novo em instantes.");
     }
   }, []);
 
@@ -157,14 +157,10 @@ export default function QuotePage() {
         </Button>
       </div>
 
-      {error && (
-        <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
-      )}
+      {error && <LoadError onRetry={load}>{`Não carregou os orçamentos. ${error}`}</LoadError>}
 
-      {loading ? (
-        <Panel>Carregando orçamentos…</Panel>
+      {!loaded ? (
+        !error && <Panel>Carregando orçamentos…</Panel>
       ) : quotes.length === 0 ? (
         <Panel>Nenhum orçamento salvo. Clique em “Novo orçamento” pra montar o primeiro.</Panel>
       ) : (

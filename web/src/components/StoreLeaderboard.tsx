@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import EmptyState from "./EmptyState";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { StoreStat } from "../api";
@@ -9,10 +9,14 @@ import { ToggleGroup } from "./ui/toggle-group";
 
 export default function StoreLeaderboard({
   stores,
+  loaded,
+  failure,
   sort,
   onSortChange,
 }: {
   stores: StoreStat[];
+  loaded: boolean;
+  failure: ReactNode;
   sort: "units" | "revenue";
   onSortChange: (sort: "units" | "revenue") => void;
 }) {
@@ -33,7 +37,11 @@ export default function StoreLeaderboard({
         />
       }
     >
-      {stores.length === 0 ? (
+      {failure ? (
+        <div className="bg-panel p-4">{failure}</div>
+      ) : !loaded ? (
+        <EmptyState bare>Carregando o ranking…</EmptyState>
+      ) : stores.length === 0 ? (
         <EmptyState bare>No sales inferred yet in this range.</EmptyState>
       ) : (
         <div className="overflow-x-auto">
