@@ -22,6 +22,11 @@ export interface SealedCollection {
    * of the links, the sitemap and llms.txt, and its address does not open.
    */
   aboutOnly?: boolean;
+  /**
+   * Mesmo tema com outro nome no cadastro: a página mostra num bloco à parte o que
+   * casa aqui e não é da coleção. `first` vem antes; o resto, por preço.
+   */
+  also?: { title: string; listId: string; match: RegExp; first: RegExp };
   summary: string;
   contents: BoxContents[];
 }
@@ -223,6 +228,12 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /celebra[cç][aã]o de 30 anos/i,
     summary:
       "Linha comemorativa dos 30 anos de Pokémon, franquia que estreou no Japão em 27 de fevereiro de 1996. No Brasil os produtos saem em português pela Copag, e a loja também traz itens da linha em inglês.",
+    also: {
+      title: "Também dos 30 anos",
+      listId: "tambem_30_anos",
+      match: /30 anos|30th celebration/i,
+      first: /^booster (?!box|bundle|display).*japon[eê]s/i,
+    },
     contents: POKEMON_30_YEARS,
   },
   {
@@ -618,6 +629,30 @@ export const SEALED_SHELVES: SealedShelf[] = [
 /** O idioma do produto, também quando a loja cadastrou sem a etiqueta e ele está no nome. */
 export function languageOf(s: Sealed): string | undefined {
   return s.language ?? (isJapanese(s) ? "Japonês" : isChinese(s) ? "Chinês" : undefined);
+}
+
+/** O bloco "também" da página da coleção: só o que está à venda. Sem nada, não aparece. */
+export function alsoInCollection(
+  collection: SealedCollection,
+  sealed: Sealed[],
+): { title: string; listId: string; text: string; items: Sealed[] } | undefined {
+  const { also } = collection;
+  if (!also) {
+    return undefined;
+  }
+  const items = sealed
+    .filter((s) => s.game === collection.game && also.match.test(s.name) && !belongs(collection, s))
+    .sort((a, b) => Number(also.first.test(b.name)) - Number(also.first.test(a.name)) || a.price - b.price);
+  if (items.length === 0) {
+    return undefined;
+  }
+  const count = `${items.length} ${items.length === 1 ? "produto" : "produtos"}`;
+  // O texto só diz os idiomas quando valem para tudo que o bloco mostra.
+  const languages = [...new Set(items.map(languageOf))];
+  const text = languages.includes(undefined)
+    ? `${count}.`
+    : `${count}, ${languages.map((l) => `em ${l!.toLowerCase()}`).join(" e ")}.`;
+  return { title: also.title, listId: also.listId, text, items };
 }
 
 export function shelfBySlug(game: string, slug: string): SealedShelf | undefined {

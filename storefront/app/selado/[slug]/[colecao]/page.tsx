@@ -8,6 +8,7 @@ import SectionHead from "@/components/ui/SectionHead";
 import SealedGrid from "@/components/SealedGrid";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import { SealedCollectionLinks, SealedShelfLinks } from "@/components/sealed/SealedExtras";
+import AlsoInCollection from "@/components/sealed/AlsoInCollection";
 import ContentsText from "@/components/sealed/ContentsText";
 import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
@@ -17,6 +18,7 @@ import { GAME_NAMES, gamePixel } from "@/lib/games";
 import { guidesFor } from "@/lib/guides";
 import { shipsByPromise, stockCount } from "@/lib/preorder";
 import {
+  alsoInCollection,
   collectionBySlug,
   collectionItems,
   collectionPath,
@@ -194,6 +196,7 @@ export default async function SealedCollectionPage({
   const name = found.kind === "shelf" ? found.shelf.name : found.collection.name;
   const short = found.kind === "shelf" ? found.shelf.short : found.collection.short;
   const sorted = [...items].sort((a, b) => a.price - b.price);
+  const also = found.kind === "collection" ? alsoInCollection(found.collection, sealed) : undefined;
   return (
     <>
       <JsonLd
@@ -227,6 +230,7 @@ export default async function SealedCollectionPage({
               />
             </div>
             <CategoryIntro>{found.collection.summary}</CategoryIntro>
+            {also && <AlsoInCollection {...also} />}
             <CategoryIntro>
               {stockCount(items, "produto selado", "produtos selados", ` de ${short}`)} na Collecta, a partir de {brl(lowest(items))}, com
               lacre original e conferidos antes do envio. Pix ou cartão, envio para todo o Brasil ou retirada na loja em

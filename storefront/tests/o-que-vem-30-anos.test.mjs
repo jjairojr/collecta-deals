@@ -111,6 +111,28 @@ test("só os decks ST-33 a ST-36 trazem o pacote OP-16", () => {
   }
 });
 
+test("a página da Celebração mostra os outros selados de 30 anos à venda, o booster japonês primeiro", async () => {
+  const { alsoInCollection } = await import("../lib/sealed-guide.ts");
+  const pagina = collectionBySlug("pokemon", "celebracao-30-anos");
+  const box = { ...BOX_JP, price: 119900 };
+  const booster = { ...BOOSTER_JP, price: 5590 };
+  const sylveon = { ...item("(CHN) Kit Colecionável - Card Display 30th Celebration - Sylveon"), price: 28990 };
+  const greninja = { ...item("(CHN) Kit Colecionável - Card Display 30th Celebration - Greninja"), price: 4990 };
+  const outros = [item("Booster One Piece OP18", "Inglês", "onepiece"), item("Mega Dream BB", undefined)];
+
+  const bloco = alsoInCollection(pagina, [box, COMBO, ETB, ETB_PC, sylveon, ...outros, greninja, booster]);
+  assert.equal(bloco.title, "Também dos 30 anos");
+  assert.equal(bloco.text, "4 produtos, em japonês e em chinês.");
+  assert.deepEqual(bloco.items, [booster, greninja, sylveon, box]);
+
+  // O texto acompanha o estoque, e sem nada à venda o bloco some.
+  assert.equal(alsoInCollection(pagina, [box, COMBO]).text, "1 produto, em japonês.");
+  assert.equal(alsoInCollection(pagina, [sylveon]).text, "1 produto, em chinês.");
+  assert.equal(alsoInCollection(pagina, [COMBO, ETB, ETB_PC]), undefined);
+  // As outras coleções não mudam.
+  assert.equal(alsoInCollection(collectionBySlug("pokemon", "reinado-delta"), [box, booster]), undefined);
+});
+
 test("aviso acima do botão só nas boxes Hiroshima e Tohoku", async () => {
   const { noticeOf } = await import("../lib/sealed-guide.ts");
   const aviso = "Não traz pacotes de booster. Vem com 1 carta, caixa, 64 sleeves e deck case.";
