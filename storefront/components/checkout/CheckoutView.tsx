@@ -534,7 +534,7 @@ export default function CheckoutView({
   const itemRows = lines.map((l) => (
     <li key={l.sku} className="flex items-start justify-between gap-3">
       <span className="min-w-0">
-        <span className="block truncate text-white">
+        <span className="line-clamp-2 break-words text-white">
           {l.qty}× {l.name}
         </span>
         <span className="block truncate text-xs text-muted">{l.meta}</span>
@@ -1006,6 +1006,16 @@ export default function CheckoutView({
         className="mt-6 grid gap-7 lg:grid-cols-[1.4fr_.6fr] lg:items-start"
         autoComplete="on"
         noValidate
+        // Aberta, a lista dos itens cobre o campo com o teclado aberto.
+        onFocusCapture={(e) => {
+          if (
+            e.target instanceof HTMLInputElement ||
+            e.target instanceof HTMLTextAreaElement ||
+            e.target instanceof HTMLSelectElement
+          ) {
+            setBarItems(false);
+          }
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           next();
@@ -1627,9 +1637,9 @@ export default function CheckoutView({
             >
               <span className="flex items-center gap-2">
                 <span className="font-pixel text-[8px] text-muted">{chosen ? "TOTAL" : "SEM O FRETE"}</span>
-                <span className="inline-flex items-center gap-0.5 text-[11px] text-brand-soft underline underline-offset-2">
+                <span className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-brand-soft underline underline-offset-2">
                   {unitsLabel(units)}
-                  {barItems ? <ChevronDown size={14} aria-hidden /> : <ChevronUp size={14} aria-hidden />}
+                  {barItems ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
                 </span>
               </span>
               <span className="block whitespace-nowrap font-pixel text-[13px] text-brand">{brl(totalCents)}</span>
