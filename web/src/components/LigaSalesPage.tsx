@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import {
   ArrowUpDown,
@@ -38,11 +38,13 @@ import {
   type Channel,
   type SalesPackage,
 } from "../ligasales";
+import { StaleContext, useListReader } from "../staleList";
 import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
+import { StaleRow } from "./StaleNotice";
 import { Chip } from "./ui/chip";
 import { useWrite } from "../useWrite";
-import LoadError from "./LoadError";
 import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
@@ -163,8 +165,14 @@ function DayTooltip({
 export default function LigaSalesPage() {
   const [sales, setSales] = useState<SaleRow[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { error, loading, stale, load, saved } = useListReader(
+    listSales,
+    (r) => {
+      setSales(r.sales);
+      setLoaded(true);
+    },
+    "falha ao carregar as vendas",
+  );
   const [view, setView] = useState<SalesView>("items");
   const [period, setPeriod] = useState<Period>(30);
   const [selected, setSelected] = useState<Channel[]>(channels);
@@ -174,19 +182,6 @@ export default function LigaSalesPage() {
   const [sort, setSort] = useState<SortState>({ key: "date", dir: "desc" });
   const [open, setOpen] = useState<string | null>(null);
   const [showChart, setShowChart] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const r = await listSales();
-      setSales(r.sales);
-      setLoaded(true);
-      setError(null);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "falha ao carregar as vendas");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     load();
@@ -261,6 +256,7 @@ export default function LigaSalesPage() {
   }
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-5">
       {loadError}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -388,7 +384,7 @@ export default function LigaSalesPage() {
             </TableHeader>
             <TableBody>
               {rows.map((s) => (
-                <SaleRowLine key={s.id} s={s} onSaved={load} />
+                <SaleRowLine key={s.id} s={s} onSaved={() => saved(s.id)} />
               ))}
             </TableBody>
           </Table>
@@ -414,7 +410,7 @@ export default function LigaSalesPage() {
                   p={p}
                   open={open === p.key}
                   onToggle={() => setOpen((k) => (k === p.key ? null : p.key))}
-                  onSaved={load}
+                  onSaved={saved}
                 />
               ))}
             </TableBody>
@@ -422,6 +418,7 @@ export default function LigaSalesPage() {
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 
@@ -471,6 +468,7 @@ function SaleRowLine({ s, onSaved }: { s: SaleRow; onSaved: () => void }) {
   }
 
   return (
+    <>
     <TableRow>
       <TableCell className="whitespace-nowrap tabular-nums text-slate-400">
         {s.sellDate ? dayLabel(s.sellDate) : "sem data"}
@@ -521,6 +519,8 @@ function SaleRowLine({ s, onSaved }: { s: SaleRow; onSaved: () => void }) {
         </Button>
       </TableCell>
     </TableRow>
+    <StaleRow at={s.id} colSpan={9} />
+    </>
   );
 }
 
@@ -533,7 +533,7 @@ function PackageRows({
   p: SalesPackage;
   open: boolean;
   onToggle: () => void;
-  onSaved: () => void;
+  onSaved: (at: string) => void;
 }) {
   return (
     <>
@@ -584,7 +584,7 @@ function PackageRows({
               </TableHeader>
               <TableBody>
                 {p.items.map((s) => (
-                  <PackageItemRow key={s.id} s={s} onSaved={onSaved} />
+                  <PackageItemRow key={s.id} s={s} onSaved={() => onSaved(s.id)} />
                 ))}
               </TableBody>
             </Table>
@@ -609,6 +609,7 @@ function PackageItemRow({ s, onSaved }: { s: SaleRow; onSaved: () => void }) {
   }
 
   return (
+    <>
     <TableRow className="hover:bg-transparent">
       <TableCell className="px-2 py-1">
         <div className="flex items-center gap-2">
@@ -643,6 +644,8 @@ function PackageItemRow({ s, onSaved }: { s: SaleRow; onSaved: () => void }) {
         </Button>
       </TableCell>
     </TableRow>
+    <StaleRow at={s.id} colSpan={6} />
+    </>
   );
 }
 

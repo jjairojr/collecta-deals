@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Coins, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
 import { createPromo, deletePromo, listPromos, updatePromo, type Promo, type PromoInput, type PromoKind } from "../api";
 import { brl2, dayLabel } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf } from "../money";
+import { StaleContext, useListReader, useStale } from "../staleList";
 import { useWrite } from "../useWrite";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
+import StaleNotice, { StaleRow } from "./StaleNotice";
 import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -49,19 +51,15 @@ function validityLabel(p: PromoInput): string {
 export default function PromosPage() {
   const [promos, setPromos] = useState<Promo[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<Promo | "new" | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const r = await listPromos();
+  const { error, stale, load, saved } = useListReader(
+    listPromos,
+    (r) => {
       setPromos(r.promos);
       setLoaded(true);
-      setError(null);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Tente de novo em instantes.");
-    }
-  }, []);
+    },
+    "Tente de novo em instantes.",
+  );
+  const [editing, setEditing] = useState<Promo | "new" | null>(null);
 
   useEffect(() => {
     load();
@@ -78,6 +76,7 @@ export default function PromosPage() {
   const revenue = promos.reduce((s, p) => s + p.revenueBRL, 0);
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-6">
       <p className="max-w-2xl text-sm text-slate-400">
         Códigos de desconto que o cliente digita no checkout da vitrine. Valem só nos itens, nunca no frete, exigem
@@ -109,10 +108,11 @@ export default function PromosPage() {
           onCancel={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);
-            await load();
+            await saved("form");
           }}
         />
       )}
+      <StaleNotice at="form" />
 
       {missing ? null : promos.length === 0 ? (
         <EmptyState hint="clique em Novo cupom">Nenhum cupom criado ainda.</EmptyState>
@@ -133,18 +133,23 @@ export default function PromosPage() {
             </TableHeader>
             <TableBody>
               {promos.map((p) => (
-                <PromoRow key={p.code} promo={p} onEdit={() => setEditing(p)} onChanged={load} />
+                <Fragment key={p.code}>
+                  <PromoRow promo={p} onEdit={() => setEditing(p)} onChanged={() => saved(p.code)} />
+                  <StaleRow at={p.code} colSpan={8} />
+                </Fragment>
               ))}
             </TableBody>
           </Table>
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 
 function PromoRow({ promo: p, onEdit, onChanged }: { promo: Promo; onEdit: () => void; onChanged: () => Promise<void> }) {
   const { busy, failed, write } = useWrite();
+  const stale = useStale();
 
   const run = (work: () => Promise<unknown>) =>
     write(async () => {
@@ -175,7 +180,7 @@ function PromoRow({ promo: p, onEdit, onChanged }: { promo: Promo; onEdit: () =>
       <TableCell>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || stale}
           onClick={() => run(() => updatePromo(p.code, { active: !p.active }))}
           title={p.active ? "Ativo — clique para desativar" : "Inativo — clique para ativar"}
           className={`rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold disabled:opacity-50 ${
