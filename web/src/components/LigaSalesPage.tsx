@@ -23,6 +23,7 @@ import {
   type TradePatch,
 } from "../api";
 import { brl0, brl2, dayLabel } from "../format";
+import { moneyOf, moneyText } from "../money";
 import {
   buildPackages,
   buyerName,
@@ -45,6 +46,7 @@ import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { MoneyInput, moneyRow } from "./ui/money-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ChartContainer, ChartTooltip, axisTick, chartColors, tooltipCursor } from "./ui/chart";
@@ -640,7 +642,8 @@ function PackageItemRow({ s, onSaved }: { s: SaleRow; onSaved: () => void }) {
 }
 
 function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void; onSaved: () => void }) {
-  const [price, setPrice] = useState(String(s.sellPrice ?? s.valueBRL));
+  const savedTotal = s.sellPrice ?? s.valueBRL;
+  const [price, setPrice] = useState(moneyText(savedTotal));
   const [date, setDate] = useState(s.sellDate ?? "");
   const [buyer, setBuyer] = useState(s.buyer ?? "");
   const [channel, setChannel] = useState<SaleChannel>(channelOfSale(s));
@@ -651,15 +654,12 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
   const fromSite = channelOfSale(s) === "site";
 
   const save = async () => {
-    const total = Number(price.replace(",", "."));
-    if (!Number.isFinite(total) || total < 0) {
-      setFailed("o valor precisa ser um número");
-      return;
-    }
     setSaving(true);
+    setFailed(null);
     try {
+      const total = moneyOf("Venda total", price, savedTotal);
       const patch: TradePatch = {};
-      if (total !== (s.sellPrice ?? s.valueBRL)) {
+      if (total !== savedTotal) {
         patch.sellPrice = total;
       }
       if (date !== (s.sellDate ?? "")) {
@@ -701,7 +701,7 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
 
   return (
     <div>
-      <div className="flex flex-wrap items-end gap-2">
+      <div className={`flex flex-wrap gap-2 ${moneyRow}`}>
         <div className="min-w-[9rem] flex-1">
           <FieldLabel>{s.name}</FieldLabel>
           <div className="truncate text-[10px] text-slate-500">
@@ -710,7 +710,7 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
         </div>
         <label className="w-[7.5rem]">
           <FieldLabel>Venda total</FieldLabel>
-          <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
+          <MoneyInput value={price} onChange={setPrice} />
         </label>
         <label className="w-[9.5rem]">
           <FieldLabel>Data</FieldLabel>
@@ -730,7 +730,7 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
           <FieldLabel>Comprador</FieldLabel>
           <Input value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="ex.: Fulano — Liga #11641862" />
         </label>
-        <div className="flex items-center gap-1">
+        <div className="no-label flex items-center gap-1">
           <Button variant="primary" size="sm" onClick={save} disabled={saving}>
             <Check className="h-4 w-4" />
           </Button>

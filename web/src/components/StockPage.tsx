@@ -47,6 +47,7 @@ import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { PriceInput } from "./ui/money-input";
 import { ToggleGroup } from "./ui/toggle-group";
 
 // StockPage is the seller-facing control room for the public storefront: pick
@@ -79,6 +80,7 @@ const suggestOptions = [
   { value: "100", label: "100%" },
 ];
 
+// askBRL e cardBRL ficam NaN enquanto o texto do campo não dá para entender.
 interface RowState {
   askBRL: number;
   listed: boolean;
@@ -126,6 +128,11 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+// draftPrice é o preço da tela, ou o gravado enquanto o digitado não dá para entender.
+function draftPrice(draft: number | undefined, saved: number | undefined): number {
+  return draft === undefined || Number.isNaN(draft) ? (saved ?? 0) : draft;
+}
+
 const PREVIEW_W = 240;
 const PREVIEW_H = 336;
 
@@ -171,9 +178,9 @@ function sortValue(
     case "ref":
       return refBRL(t, fx);
     case "ask":
-      return row?.askBRL ?? 0;
+      return row?.askBRL || 0;
     case "total":
-      return (row?.askBRL ?? 0) * Math.max(t.qty, 1);
+      return (row?.askBRL || 0) * Math.max(t.qty, 1);
     case "listed":
       return listedRank(row);
     case "liga":
@@ -369,7 +376,7 @@ export default function StockPage() {
       visible.map((t) => ({
         ...t,
         name: displayName(t),
-        askBRL: rows[t.id]?.askBRL ?? t.askBRL ?? 0,
+        askBRL: draftPrice(rows[t.id]?.askBRL, t.askBRL),
         listed: rows[t.id]?.listed ?? Boolean(t.listed),
         imageURL: rows[t.id]?.imageURL || t.imageURL,
       })),
@@ -403,6 +410,11 @@ export default function StockPage() {
             r.shipsFrom !== (t.shipsFrom ?? ""))
         );
       }),
+    [holdings, rows],
+  );
+
+  const unreadable = useMemo(
+    () => holdings.filter((t) => Number.isNaN(rows[t.id]?.askBRL) || Number.isNaN(rows[t.id]?.cardBRL)),
     [holdings, rows],
   );
 
@@ -525,6 +537,9 @@ export default function StockPage() {
   };
 
   const save = async () => {
+    if (unreadable.length > 0) {
+      return;
+    }
     setSaving(true);
     try {
       const items: ListingInput[] = listingChanged.map((t) => ({
@@ -781,7 +796,8 @@ export default function StockPage() {
                 </Button>
               </>
             )}
-            <Button variant="accent" onClick={save} disabled={!dirty || saving}>
+            <UnreadableNote items={unreadable} />
+            <Button variant="accent" onClick={save} disabled={!dirty || saving || unreadable.length > 0}>
               <Save /> {saving ? "Salvando…" : dirty ? "Salvar alterações" : savedAt ? "Salvo" : "Salvar"}
             </Button>
           </div>
@@ -894,10 +910,10 @@ export default function StockPage() {
                 <label className="font-pixel text-[8px] uppercase text-brand-label">
                   Preço no cartão R$ (un.)
                 </label>
-                <Input
-                  type="number"
-                  value={rows[imgEditId]?.cardBRL ? String(rows[imgEditId]?.cardBRL) : ""}
-                  onChange={(e) => patch(imgEditId, { cardBRL: Number(e.target.value) || 0 })}
+                <PriceInput
+                  key={imgEditId}
+                  value={rows[imgEditId]?.cardBRL ?? 0}
+                  onChange={(cardBRL) => patch(imgEditId, { cardBRL })}
                   placeholder="igual ao Pix"
                   className="mt-1 w-full"
                 />
@@ -921,7 +937,7 @@ export default function StockPage() {
 
             <KitsEditor
               trade={imgEditTrade}
-              unitBRL={rows[imgEditId]?.askBRL ?? 0}
+              unitBRL={rows[imgEditId]?.askBRL || 0}
               kits={kitsByTrade[imgEditId] ?? []}
               onChanged={loadKits}
             />
@@ -945,6 +961,7 @@ export default function StockPage() {
                 <X /> Remover
               </Button>
               <div className="flex items-center gap-2">
+                <UnreadableNote items={unreadable} />
                 <Button variant="ghost" onClick={() => setImgEditId(null)}>
                   Fechar
                 </Button>
@@ -954,7 +971,7 @@ export default function StockPage() {
                     setImgEditId(null);
                     void save();
                   }}
-                  disabled={saving}
+                  disabled={saving || unreadable.length > 0}
                 >
                   <Save /> {saving ? "Salvando…" : "Salvar"}
                 </Button>
@@ -965,6 +982,18 @@ export default function StockPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function UnreadableNote({ items }: { items: TradeView[] }) {
+  if (items.length === 0) {
+    return null;
+  }
+  const first = displayName(items[0]);
+  return (
+    <span role="alert" className="text-xs text-rose-300">
+      Não entendi o preço de {items.length === 1 ? first : `${first} e mais ${items.length - 1}`}. Corrija para salvar.
+    </span>
   );
 }
 
@@ -1111,15 +1140,17 @@ function StockRow({
       <td className="px-3 py-2 text-right tabular-nums text-slate-300">{t.qty}</td>
       <td className="px-3 py-2 text-right tabular-nums text-slate-400">{ref > 0 ? brl0(ref) : "—"}</td>
       <td className="px-3 py-2 text-right">
-        <div className="flex items-center justify-end gap-1">
-          <span className="text-xs text-slate-500">R$</span>
-          <Input
-            type="number"
-            value={ask ? String(ask) : ""}
-            onChange={(e) => onPatch(t.id, { askBRL: Number(e.target.value) || 0 })}
-            placeholder="0"
-            className="w-24 text-right"
-          />
+        <div className="flex items-start justify-end gap-1">
+          <span className="pt-2.5 text-xs text-slate-500">R$</span>
+          <div className="w-24 text-right">
+            <PriceInput
+              value={ask}
+              onChange={(askBRL) => onPatch(t.id, { askBRL })}
+              placeholder="0"
+              className="w-full text-right"
+              aria-label={`Preço de ${displayName(t)}`}
+            />
+          </div>
         </div>
         {ask > 0 && fx > 0 && (
           <div className="mt-0.5 text-[10px] tabular-nums text-slate-500">≈ {usd(askUSD)}</div>

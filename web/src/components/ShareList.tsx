@@ -11,6 +11,7 @@ import { brl0, pct as pctFmt, usd } from "../format";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
+import { PriceInput } from "./ui/money-input";
 import { ToggleGroup } from "./ui/toggle-group";
 
 // ShareList turns held products into something you can hand to a buyer: a
@@ -124,7 +125,7 @@ export default function ShareList({
     setRow(t.id, { pct: p, ask: askFromMarket(t, p, currency, fxRate) });
 
   const setRowAsk = (t: TradeView, ask: number) =>
-    setRow(t.id, { ask, pct: pctFromMarket(t, ask, currency, fxRate) });
+    setRow(t.id, Number.isNaN(ask) ? { ask } : { ask, pct: pctFromMarket(t, ask, currency, fxRate) });
 
   // Re-pricing at a new % overwrites asking values (including manual edits) from
   // the live TCG price, while preserving which cards are selected.
@@ -242,6 +243,9 @@ export default function ShareList({
     }
   };
 
+  // Preço que não dá para entender não vai para o cliente: sem prévia e sem envio.
+  const unreadable = includeAsking && selected.some((t) => Number.isNaN(rows[t.id]?.ask));
+  const ready = selected.length > 0 && !unreadable;
   const preview = buildText(selected, rows, opts, currency);
   const pageCount = Math.max(1, Math.ceil(selected.length / PAGE_SIZE));
 
@@ -383,16 +387,20 @@ export default function ShareList({
                   )}
                   {includeAsking && (
                     <td className="px-3 py-2 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <span className="text-xs text-slate-500">
+                      <div className="flex items-start justify-end gap-1">
+                        <span className="pt-2.5 text-xs text-slate-500">
                           {currency === "USD" ? "$" : "R$"}
                         </span>
-                        <Input
-                          type="number"
-                          value={String(row?.ask ?? 0)}
-                          onChange={(e) => setRowAsk(t, Number(e.target.value) || 0)}
-                          className="w-24 text-right"
-                        />
+                        <div className="w-24">
+                          <PriceInput
+                            value={row?.ask ?? 0}
+                            onChange={(ask) => setRowAsk(t, ask)}
+                            unit={currency === "USD" ? "US$" : "R$"}
+                            zeroText="0"
+                            className="w-full text-right"
+                            aria-label={`${L.colAsk(currency)} ${t.name}`}
+                          />
+                        </div>
                       </div>
                     </td>
                   )}
@@ -404,7 +412,7 @@ export default function ShareList({
         </table>
       </div>
 
-      {includeAsking && selected.length > 0 && (
+      {includeAsking && ready && (
         <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 text-sm">
           <SummaryStat label={L.totalAsk} value={money(totals.asking, currency)} tone="accent" />
           {showProfit && (
@@ -434,7 +442,11 @@ export default function ShareList({
             ]}
           />
         </div>
-        {previewMode === "text" ? (
+        {unreadable ? (
+          <p role="alert" className="text-xs text-rose-300">
+            Não entendi um dos preços. Corrija para ver e enviar a lista.
+          </p>
+        ) : previewMode === "text" ? (
           <pre className="max-h-60 overflow-auto whitespace-pre-wrap rounded-[14px] border-[3px] border-outline bg-page p-3 text-xs text-slate-300">
             {preview || L.empty}
           </pre>
@@ -454,17 +466,17 @@ export default function ShareList({
         {selected.length > 0 && pageCount > 1 && (
           <span className="mr-auto text-xs text-slate-500">{L.multiPage(pageCount)}</span>
         )}
-        <Button variant="outline" onClick={copyText} disabled={selected.length === 0}>
+        <Button variant="outline" onClick={copyText} disabled={!ready}>
           {copied ? <Check /> : <Copy />} {copied ? L.copied : L.copyText}
         </Button>
-        <Button variant="outline" onClick={copyImage} disabled={selected.length === 0 || busy}>
+        <Button variant="outline" onClick={copyImage} disabled={!ready || busy}>
           {copiedImg ? <Check /> : <Images />} {copiedImg ? L.copied : L.copyImage}
         </Button>
-        <Button variant="outline" onClick={downloadImage} disabled={selected.length === 0 || busy}>
+        <Button variant="outline" onClick={downloadImage} disabled={!ready || busy}>
           {busy ? <ImageDown /> : <Download />}{" "}
           {busy ? L.building : pageCount > 1 ? `${L.download} (${pageCount})` : L.download}
         </Button>
-        <Button variant="accent" onClick={shareList} disabled={selected.length === 0 || sharing}>
+        <Button variant="accent" onClick={shareList} disabled={!ready || sharing}>
           <Send /> {sharing ? L.sharingNow : L.share}
         </Button>
       </div>
@@ -1204,6 +1216,9 @@ function ProfitCell({
   currency: Currency;
   fxRate: number;
 }) {
+  if (Number.isNaN(row?.ask)) {
+    return <td className="px-3 py-2 text-right text-slate-500">—</td>;
+  }
   const proceeds = (row?.ask ?? 0) * Math.max(t.qty, 1);
   const cost = costInCurrency(t, currency, fxRate);
   const profit = proceeds - cost;
