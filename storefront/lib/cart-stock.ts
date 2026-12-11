@@ -4,22 +4,7 @@ import { useEffect, useRef } from "react";
 import { useCart } from "@/lib/cart";
 import { stockNotice } from "@/lib/cart-add";
 import { heldSKUs } from "@/lib/cart-order";
-
-async function fetchStock(lines: { sku: string; qty: number }[]): Promise<Record<string, number> | null> {
-  try {
-    const res = await fetch("/api/carrinho/estoque", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lines: lines.map(({ sku, qty }) => ({ sku, qty })) }),
-    });
-    if (!res.ok) {
-      return null;
-    }
-    return ((await res.json()) as { stock?: Record<string, number> }).stock ?? null;
-  } catch {
-    return null;
-  }
-}
+import { fetchStock } from "@/lib/stock-now";
 
 /**
  * Confere o estoque do carrinho ao abrir a tela e ao voltar para ela. Quem acabou
