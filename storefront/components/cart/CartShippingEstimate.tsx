@@ -6,6 +6,7 @@ import { useCart } from "@/lib/cart";
 import {
   carriersOf,
   digits,
+  hasPac,
   isOutOfStock,
   maskCEP,
   orderLines,
@@ -22,7 +23,17 @@ import type { CartLine } from "@/lib/types";
 
 // Frete estimado no carrinho, pelo CEP, antes do checkout: a mesma cotação do
 // passo 2 (rota pública, sem login). O CEP segue para o checkout nesta aba.
-export default function CartShippingEstimate({ lines, itemsCents }: { lines: CartLine[]; itemsCents: number }) {
+// `onNoPac` diz ao carrinho se a cotação deste CEP veio sem PAC; sem CEP ou com
+// erro é falso. Ao mudar só os itens, a resposta anterior vale até a nova chegar.
+export default function CartShippingEstimate({
+  lines,
+  itemsCents,
+  onNoPac,
+}: {
+  lines: CartLine[];
+  itemsCents: number;
+  onNoPac: (noPac: boolean) => void;
+}) {
   const { cap } = useCart();
   const [cep, setCep] = useState("");
   const [options, setOptions] = useState<ShippingOption[] | null>(null);
@@ -30,6 +41,7 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
   const [error, setError] = useState(false);
   const [tries, setTries] = useState(0);
   const quoted = useRef("");
+  const answeredCEP = useRef<string | null>(null);
   const payload = useMemo(() => orderLines(lines), [lines]);
   const cepDigits = digits(cep);
 
@@ -41,6 +53,9 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
   }, []);
 
   useEffect(() => {
+    if (answeredCEP.current !== cepDigits) {
+      onNoPac(false);
+    }
     if (cepDigits.length !== 8 || payload.length === 0) {
       setOptions(null);
       setError(false);
@@ -58,6 +73,8 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
         }
         const found = carriersOf(services);
         setOptions(found);
+        answeredCEP.current = cepDigits;
+        onNoPac(!hasPac(found));
         if (quoted.current !== cepDigits) {
           quoted.current = cepDigits;
           trackShippingQuote("cart", found.length > 0 ? "ok" : "empty", quoteSummary(found), itemsCents);
@@ -73,6 +90,7 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
         }
         setOptions([]);
         setError(true);
+        onNoPac(false);
         if (quoted.current !== cepDigits) {
           quoted.current = cepDigits;
           trackShippingQuote("cart", "error", quoteSummary([]), itemsCents);

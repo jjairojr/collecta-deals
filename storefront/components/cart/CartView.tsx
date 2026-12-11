@@ -58,6 +58,7 @@ export default function CartView({
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
   useStockCheck({ onCut: setNotice });
+  const [noPac, setNoPac] = useState(false);
   const viewed = useRef(false);
   const imported = useRef(false);
 
@@ -267,14 +268,14 @@ export default function CartView({
         >
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
 
-          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} />
+          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} noPac={noPac} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />
             <Row label="Frete" value="Calculado no checkout" />
           </dl>
 
-          <CartShippingEstimate lines={lines} itemsCents={total} />
+          <CartShippingEstimate lines={lines} itemsCents={total} onNoPac={setNoPac} />
 
           <div className="my-5 border-t-[3px] border-brand" />
 
@@ -361,8 +362,9 @@ function Row({ label, value }: { label: string; value: string }) {
 // The checkout makes PAC free when the products reach the minimum at the Pix price,
 // whatever the payment (internal/api/orders.go, applyFreeShipping), so the cart
 // counts the Pix total too. Above the PAC limit the Correios do not offer it: the
-// cart says so instead of showing the free shipping as reached.
-function FreeShippingProgress({ minBRL, pixCents }: { minBRL: number; pixCents: number }) {
+// cart says so instead of showing the free shipping as reached. Some CEPs get no PAC
+// at any value (Goiânia, where the store is): once the quote says so, so does the cart.
+function FreeShippingProgress({ minBRL, pixCents, noPac }: { minBRL: number; pixCents: number; noPac: boolean }) {
   if (minBRL <= 0) {
     return null;
   }
@@ -375,6 +377,13 @@ function FreeShippingProgress({ minBRL, pixCents }: { minBRL: number; pixCents: 
         <p className="mt-2 text-[11px] text-muted">
           O frete grátis no PAC vale para compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix.
         </p>
+      </div>
+    );
+  }
+  if (noPac) {
+    return (
+      <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
+        <p className="text-[13px] text-white">A cotação deste CEP não trouxe PAC. Veja as opções abaixo.</p>
       </div>
     );
   }

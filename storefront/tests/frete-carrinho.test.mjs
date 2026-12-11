@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const { carriersOf, quoteSummary, rememberCEP, rememberedCEP, serviceLabel } = await import("../lib/checkout.ts");
+const { carriersOf, hasPac, PAC_SERVICE_ID, quoteSummary, rememberCEP, rememberedCEP, serviceLabel } = await import("../lib/checkout.ts");
 
 const PAC = { serviceID: 1, name: "PAC", company: "Correios", priceBRL: 24.9, deliveryDays: 7 };
 const SEDEX = { serviceID: 2, name: "SEDEX", company: "Correios", priceBRL: 39.8, deliveryDays: 3 };
@@ -51,4 +51,13 @@ test("CEP do carrinho segue para o checkout; CEP incompleto não", () => {
   assert.equal(rememberedCEP(), "");
   delete globalThis.sessionStorage;
   assert.equal(rememberedCEP(), "");
+});
+
+test("cotação sem PAC: o carrinho sabe, e o número do PAC é o do servidor", () => {
+  assert.equal(hasPac([SEDEX, PAC]), true);
+  assert.equal(hasPac([{ ...PAC, priceBRL: 0, quotedBRL: 24.9 }]), true);
+  assert.equal(hasPac([SEDEX]), false); // Goiânia
+  assert.equal(hasPac([]), false); // a transportadora não respondeu
+  const servidor = readFileSync(new URL("../../internal/shipping/shipping.go", import.meta.url), "utf8");
+  assert.equal(Number(servidor.match(/const PACServiceID = (\d+)/)[1]), PAC_SERVICE_ID);
 });
