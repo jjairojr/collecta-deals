@@ -53,7 +53,7 @@ import {
   type OrderLineInput,
   type ShippingOption,
 } from "@/lib/checkout";
-import { couponsApplicable, promoDiscountCents, type CheckoutCoupon, type PromoCoupon } from "@/lib/coupons";
+import { couponsApplicable, promoDiscountCents, promoFrom, promoLabel, type CheckoutCoupon, type PromoCoupon } from "@/lib/coupons";
 import { brl } from "@/lib/format";
 import type { CardForm } from "@/lib/card-in-site";
 import {
@@ -114,8 +114,9 @@ async function checkPromo(code: string): Promise<PromoCoupon> {
     body: JSON.stringify({ code }),
   });
   const data = (await res.json()) as Partial<PromoCoupon> & { error?: string; message?: string };
-  if (res.ok && data.code && typeof data.percentBps === "number") {
-    return { code: data.code, percentBps: data.percentBps };
+  const promo = res.ok ? promoFrom(data) : null;
+  if (promo) {
+    return promo;
   }
   if (data.error === "login_required") {
     throw new Error("Sua sessão expirou. Entre de novo para usar cupons.");
@@ -399,7 +400,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const minOrderCents = coupons?.[0]?.minOrderCents;
   const applicable = couponsApplicable(coupons?.length ?? 0, itemsCents, minOrderCents);
   const activeCoupons = (coupons ?? []).filter((c) => selectedCoupons.includes(c.id)).slice(0, applicable);
-  const promoCents = promo ? promoDiscountCents(itemsCents, promo.percentBps) : 0;
+  const promoCents = promo ? promoDiscountCents(itemsCents, promo) : 0;
   const discountCents = promo ? promoCents : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
   const discountCodes = promo ? [promo.code] : activeCoupons.map((c) => c.code);
   const totalCents = Math.max(itemsCents + shippingCents - discountCents, 0);
@@ -407,7 +408,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   // quote follows the method, so it can still change after switching).
   const totalFor = (m: PaymentMethod) => {
     const items = m === "card" ? cardCents : pixCents;
-    const off = promo ? promoDiscountCents(items, promo.percentBps) : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
+    const off = promo ? promoDiscountCents(items, promo) : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
     return Math.max(items + shippingCents - off, 0);
   };
   const headingTimer = useRef(0);
@@ -488,7 +489,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       setPromo(found);
       setPromoInput("");
       setSelectedCoupons([]);
-      trackApplyCoupon(found.code, promoDiscountCents(itemsCents, found.percentBps));
+      trackApplyCoupon(found.code, promoDiscountCents(itemsCents, found));
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Esse cupom não pôde ser aplicado.";
       trackCouponError(message);
@@ -1185,7 +1186,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                           <span className="min-w-0">
                             <span className="block truncate font-pixel text-[8px]">{promo.code}</span>
                             <span className="block text-xs text-white/90">
-                              {promo.percentBps / 100}% nos itens · toque para remover
+                              {promoLabel(promo)} · toque para remover
                             </span>
                           </span>
                           <span className="shrink-0 font-pixel text-[11px]">−{brl(promoCents)}</span>
