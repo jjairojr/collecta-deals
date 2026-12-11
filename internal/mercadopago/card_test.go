@@ -39,7 +39,7 @@ func TestCreateCardPaymentRequest(t *testing.T) {
 		}
 		raw, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(raw, &got)
-		_, _ = io.WriteString(w, `{"id":123,"status":"pending","status_detail":"pending_challenge","external_reference":"abc123","transaction_amount":96.37,"payment_method_id":"master","payment_type_id":"credit_card","installments":6,"date_created":"2026-12-04T10:00:00.000-03:00","three_ds_info":{"external_resource_url":"https://acs.test/c","creq":"CREQ"}}`)
+		_, _ = io.WriteString(w, `{"id":123,"status":"pending","status_detail":"pending_challenge","external_reference":"abc123","transaction_amount":96.37,"payment_method_id":"master","payment_type_id":"credit_card","installments":6,"date_created":"2026-12-04T10:00:00.000-03:00","metadata":{"site_key":"abc123-cartao-1"},"three_ds_info":{"external_resource_url":"https://acs.test/c","creq":"CREQ"}}`)
 	}))
 	defer srv.Close()
 	c := &Client{token: "TEST-token", apiBase: srv.URL, http: srv.Client()}
@@ -52,6 +52,9 @@ func TestCreateCardPaymentRequest(t *testing.T) {
 	}
 	if got["transaction_amount"] != 96.37 || got["token"] != "tok" || got["installments"] != float64(6) || got["three_d_secure_mode"] != "optional" || got["external_reference"] != "abc123" || got["statement_descriptor"] != "COLLECTA" {
 		t.Fatalf("body = %v", got)
+	}
+	if got["metadata"].(map[string]any)["site_key"] != "abc123-cartao-1" || pay.SiteKey != "abc123-cartao-1" {
+		t.Fatalf("chave do envio: %v, %q", got["metadata"], pay.SiteKey)
 	}
 	payer := got["payer"].(map[string]any)
 	if payer["email"] != "ana@example.com" || payer["first_name"] != "Ana" || payer["identification"].(map[string]any)["number"] != "12345678909" {

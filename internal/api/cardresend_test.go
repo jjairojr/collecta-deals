@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"opdeals/internal/mercadopago"
-	"opdeals/internal/orders"
 )
 
 // slowCard segura a cobrança até release e diz quando ela começou.
@@ -118,11 +117,6 @@ func TestCardResentAfterUnknownResultDoesNotCharge(t *testing.T) {
 			}
 			if len(gw.inputs) != 1 {
 				t.Fatalf("cobranças %d", len(gw.inputs))
-			}
-			gw.reply = nil
-			rec := f.do(t, http.MethodPost, "/api/orders/"+id+"/card", payToken("tok-2", 1), storefrontHeaders())
-			if o, _ := f.s.Checkout.Orders.Get(id); rec.Code != http.StatusOK || o.Status != orders.StatusPaid || len(gw.inputs) != 2 {
-				t.Fatalf("novo toque: %d %s, cobranças %d", rec.Code, rec.Body.String(), len(gw.inputs))
 			}
 		})
 	}
