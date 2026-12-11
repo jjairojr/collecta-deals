@@ -1,4 +1,5 @@
 import { ApiError, errorMessage, networkError, unreadableError } from "./errors";
+import { ligaLanguage, type PickedCard } from "./pickedCards";
 
 export interface Deal {
   number: string;
@@ -542,14 +543,20 @@ function dealCardKey(deal: Deal): { set: string; number: string } | null {
   return { set, number };
 }
 
-export function dealSelection(
-  deal: Deal,
-): { set: string; number: string; name: string; priceBRL: number } | null {
+export function dealSelection(deal: Deal): PickedCard | null {
   const key = dealCardKey(deal);
   if (!key) {
     return null;
   }
-  return { set: key.set, number: key.number, name: deal.name, priceBRL: deal.lowBRL };
+  return {
+    set: key.set,
+    number: key.number,
+    name: deal.name,
+    priceBRL: deal.lowBRL,
+    game: currentGame,
+    // A MyP Cards não diz o idioma do anúncio.
+    lang: deal.source.startsWith("liga") ? ligaLanguage(currentGame) : undefined,
+  };
 }
 
 export function dealImageURL(deal: Deal): string | null {

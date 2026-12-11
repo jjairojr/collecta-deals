@@ -72,7 +72,7 @@ function DealCard({ deal, showDepth }: { deal: Deal; showDepth: boolean }) {
           <label className="absolute left-2 top-2 flex h-7 w-7 cursor-pointer items-center justify-center rounded-[8px] border-2 border-outline bg-page">
             <Checkbox
               accent="emerald"
-              checked={has(pick.set, pick.number)}
+              checked={has(pick)}
               onChange={() => toggle(pick)}
             />
           </label>

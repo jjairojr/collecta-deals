@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
-import { cardImageURL, getCards } from "../api";
+import { cardImageURL, getCards, getGame, type TrackCard } from "../api";
 import { brl } from "../format";
 import { useLoad } from "../useLoad";
 import { useSets } from "../useSets";
-import { useSelection } from "../selection";
+import { ligaLanguage } from "../pickedCards";
+import { useSelection, type PickedCard } from "../selection";
 import LoadError from "./LoadError";
 import SetSelect from "./SetSelect";
 import { Card } from "./ui/card";
@@ -18,6 +19,19 @@ export default function BrowsePage() {
   const { data, error, loading, load } = useLoad(useMemo(() => (set ? () => getCards(set) : null), [set]));
   const cards = useMemo(() => (data && !loading ? data.cards : []), [data, loading]);
   const { has, toggle, backfill } = useSelection();
+  // Trocar de jogo abre a tela de novo: o jogo é o das cartas que estão nela.
+  const [game] = useState(getGame);
+  const pickOf = useCallback(
+    (c: TrackCard): PickedCard => ({
+      set,
+      number: c.number,
+      name: c.name,
+      priceBRL: c.lowBRL,
+      game,
+      lang: ligaLanguage(game),
+    }),
+    [set, game],
+  );
 
   useEffect(() => {
     if (sets.length > 0 && !sets.includes(set)) {
@@ -26,8 +40,8 @@ export default function BrowsePage() {
   }, [sets, set]);
 
   useEffect(() => {
-    backfill(cards.map((c) => ({ set, number: c.number, name: c.name, priceBRL: c.lowBRL })));
-  }, [cards, set, backfill]);
+    backfill(cards.map(pickOf));
+  }, [cards, pickOf, backfill]);
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -69,11 +83,12 @@ export default function BrowsePage() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         {filtered.map((c) => {
-          const picked = has(set, c.number);
+          const pick = pickOf(c);
+          const picked = has(pick);
           return (
             <button
               key={c.number}
-              onClick={() => toggle({ set, number: c.number, name: c.name, priceBRL: c.lowBRL })}
+              onClick={() => toggle(pick)}
               title={c.name}
               className={`group relative overflow-hidden rounded-[12px] border-2 bg-panel text-left transition ${
                 picked

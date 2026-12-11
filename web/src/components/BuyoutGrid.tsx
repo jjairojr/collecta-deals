@@ -177,6 +177,7 @@ export default function BuyoutGrid({
   set,
   mode,
   fxRate,
+  pickOf,
   has,
   toggle,
 }: {
@@ -184,13 +185,14 @@ export default function BuyoutGrid({
   set: string;
   mode: BuyoutMode;
   fxRate: number;
-  has: (set: string, number: string) => boolean;
+  pickOf: (c: BuyoutCandidate) => PickedCard;
+  has: (card: PickedCard) => boolean;
   toggle: (item: PickedCard) => void;
 }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {rows.map((c) => {
-        const cardSet = c.set ?? set;
+        const pick = pickOf(c);
         return (
           <BuyoutCard
             key={`${c.set ?? ""}${c.number}`}
@@ -198,8 +200,8 @@ export default function BuyoutGrid({
             set={set}
             mode={mode}
             fxRate={fxRate}
-            picked={has(cardSet, c.number)}
-            onToggle={() => toggle({ set: cardSet, number: c.number, name: c.name, priceBRL: c.floor })}
+            picked={has(pick)}
+            onToggle={() => toggle(pick)}
           />
         );
       })}

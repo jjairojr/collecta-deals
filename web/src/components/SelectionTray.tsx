@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import { Check, Copy, ImageDown, Trash2 } from "lucide-react";
-import { exportImage } from "../api";
-import { buildBuyMessage, useSelection } from "../selection";
+import { exportImage, getGame } from "../api";
+import { buildBuyMessage } from "../pickedCards";
+import { useSelection } from "../selection";
 import { Button } from "./ui/button";
 
 export default function SelectionTray() {
@@ -32,7 +33,7 @@ export default function SelectionTray() {
 
   const onCopy = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(buildBuyMessage(items));
+      await navigator.clipboard.writeText(buildBuyMessage(items, getGame()));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {

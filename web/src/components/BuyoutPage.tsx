@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import EmptyState from "./EmptyState";
 import { ExternalLink, LayoutGrid, List } from "lucide-react";
 import { getBuyout, getGame, type BuyoutCandidate, type BuyoutMode, type BuyoutSort } from "../api";
 import { brl, usd } from "../format";
 import { useSets } from "../useSets";
+import { ligaLanguage } from "../pickedCards";
 import { useSelection, type PickedCard } from "../selection";
 import BuyoutGrid from "./BuyoutGrid";
 import SetSelect, { ALL_SETS } from "./SetSelect";
@@ -50,6 +51,19 @@ export default function BuyoutPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { has, toggle, backfill } = useSelection();
+  // Trocar de jogo abre a tela de novo: o jogo é o das cartas que estão nela.
+  const [game] = useState(getGame);
+  const pickOf = useCallback(
+    (c: BuyoutCandidate): PickedCard => ({
+      set: c.set ?? set,
+      number: c.number,
+      name: c.name,
+      priceBRL: c.floor,
+      game,
+      lang: ligaLanguage(game),
+    }),
+    [set, game],
+  );
 
   useEffect(() => {
     if (sets.length > 0 && set !== ALL_SETS && !sets.includes(set)) {
@@ -58,15 +72,8 @@ export default function BuyoutPage() {
   }, [sets, set]);
 
   useEffect(() => {
-    backfill(
-      rows.map((c) => ({
-        set: c.set ?? set,
-        number: c.number,
-        name: c.name,
-        priceBRL: c.floor,
-      })),
-    );
-  }, [rows, set, backfill]);
+    backfill(rows.map(pickOf));
+  }, [rows, pickOf, backfill]);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -246,9 +253,9 @@ export default function BuyoutPage() {
           </div>
 
           {layout === "grid" ? (
-            <BuyoutGrid rows={rows} set={set} mode={mode} fxRate={fxRate} has={has} toggle={toggle} />
+            <BuyoutGrid rows={rows} set={set} mode={mode} fxRate={fxRate} pickOf={pickOf} has={has} toggle={toggle} />
           ) : (
-            <BuyoutTable rows={rows} set={set} fxRate={fxRate} has={has} toggle={toggle} />
+            <BuyoutTable rows={rows} set={set} fxRate={fxRate} pickOf={pickOf} has={has} toggle={toggle} />
           )}
         </>
       )}
@@ -288,13 +295,15 @@ function BuyoutTable({
   rows,
   set,
   fxRate,
+  pickOf,
   has,
   toggle,
 }: {
   rows: BuyoutCandidate[];
   set: string;
   fxRate: number;
-  has: (set: string, number: string) => boolean;
+  pickOf: (c: BuyoutCandidate) => PickedCard;
+  has: (card: PickedCard) => boolean;
   toggle: (item: PickedCard) => void;
 }) {
   return (
@@ -325,10 +334,8 @@ function BuyoutTable({
               <TableCell className="px-3 py-2.5">
                 <Checkbox
                   accent="emerald"
-                  checked={has(c.set ?? set, c.number)}
-                  onChange={() =>
-                    toggle({ set: c.set ?? set, number: c.number, name: c.name, priceBRL: c.floor })
-                  }
+                  checked={has(pickOf(c))}
+                  onChange={() => toggle(pickOf(c))}
                 />
               </TableCell>
               {set === ALL_SETS && (

@@ -68,7 +68,7 @@ export default function DealsTable({ deals, showDepth = true }: { deals: Deal[];
                 {pick && (
                   <Checkbox
                     accent="emerald"
-                    checked={has(pick.set, pick.number)}
+                    checked={has(pick)}
                     onChange={() => toggle(pick)}
                   />
                 )}
