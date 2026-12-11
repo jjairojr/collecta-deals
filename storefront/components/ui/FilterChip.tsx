@@ -5,10 +5,13 @@
 export default function FilterChip({
   active,
   onClick,
+  large = false,
   children,
 }: {
   active: boolean;
   onClick: () => void;
+  /** 44px de altura, para a linha de ordenar, que rola de lado no celular. */
+  large?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -16,7 +19,7 @@ export default function FilterChip({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-[8px] border-[3px] border-outline px-3 py-2 text-xs font-bold transition-colors ${
+      className={`rounded-[8px] border-[3px] border-outline px-3 py-2 text-xs font-bold transition-colors ${large ? "min-h-11 shrink-0 whitespace-nowrap" : ""} ${
         active ? "bg-brand text-white" : "bg-outline text-[#c9c9d1] hover:text-white"
       }`}
     >

@@ -57,8 +57,10 @@ export const STORE_PROFILES = [STORE.instagram, STORE.facebook, STORE.ligaStore,
 export const SHIPPING = {
   minBRL: 25,
   handlingDays: [0, 1],
-  transitDays: [1, 10],
 } as const;
+
+/** "1 dia útil": o prazo para postar. O da entrega não tem número fixo: só a cotação do CEP diz. */
+export const HANDLING_LABEL = `${SHIPPING.handlingDays[1]} ${Number(SHIPPING.handlingDays[1]) === 1 ? "dia útil" : "dias úteis"}`;
 
 export const STORE_ADDRESS_LINE = `${STORE.street}, ${STORE.building}, ${STORE.district}, ${STORE.city} - ${STORE.state}, CEP ${STORE.cep}`;
 

@@ -13,6 +13,7 @@ import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { CEP_IDLE, cepHandler, manualAddressNote, type CEPStatus } from "@/lib/checkout-address";
 import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
+import { CHRISTMAS_NOTE, mayMissChristmas } from "@/lib/christmas";
 import { useAccount } from "@/lib/account";
 import {
   trackAddContactInfo,
@@ -41,6 +42,7 @@ import {
   quoteShipping as quote,
   quoteSummary,
   rememberedCEP,
+  serviceLabel,
   validateAddress,
   validateBuyer,
   type Address,
@@ -1002,6 +1004,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                               ]}
                               price={free ? "GRATIS" : brl(cents(s.priceBRL))}
                               was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
+                              note={mayMissChristmas(s.deliveryDays, lines) ? CHRISTMAS_NOTE : undefined}
                               selected={s.serviceID === carrierID}
                               onSelect={() => {
                                 setCarrierID(s.serviceID);
@@ -1045,7 +1048,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                         name="complement"
                         value={address.complement}
                         onChange={(v) => setAddressField("complement", v)}
-                        placeholder="apto, bloco…"
+                        placeholder="apto, aos cuidados de…"
+                        hint='Presente para outra pessoa? Escreva "aos cuidados de" e o nome dela.'
                         className="sm:col-span-2"
                       />
                       <Field
@@ -1244,6 +1248,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                   {deliveryDays > 0 && (
                     <p className="text-muted">
                       Chega em até {deliveryDays} {deliveryDays === 1 ? "dia útil" : "dias úteis"} depois da postagem.
+                      {mayMissChristmas(deliveryDays, lines) && (
+                        <strong className="block text-white">{CHRISTMAS_NOTE}</strong>
+                      )}
                     </p>
                   )}
                 </ReviewBlock>
@@ -1308,7 +1315,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
           <div className="my-5 border-t-[3px] border-brand" />
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <span className="font-pixel text-[10px] text-white">{chosen ? "TOTAL" : "TOTAL SEM FRETE"}</span>
+            <span className="font-pixel text-[10px] text-white">{chosen ? "TOTAL" : "TOTAL SEM O FRETE"}</span>
             <span className="font-pixel text-[18px] text-brand sm:text-[22px]">{brl(totalCents)}</span>
           </div>
           <p className="mt-2 text-xs text-muted">{methodNote}</p>
@@ -1386,7 +1393,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
               </button>
             )}
             <div className="min-w-0 flex-1">
-              <div className="font-pixel text-[8px] text-muted">{chosen ? "TOTAL" : "SEM FRETE"}</div>
+              <div className="font-pixel text-[8px] text-muted">{chosen ? "TOTAL" : "SEM O FRETE"}</div>
               <div className="whitespace-nowrap font-pixel text-[13px] text-brand">{brl(totalCents)}</div>
               <div className="truncate text-[11px] text-muted">{methodNote}</div>
             </div>
@@ -1417,7 +1424,7 @@ function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: str
   if (mode === "join") {
     return joinOrder ? `Junto com o pedido #${joinOrder}` : "Junto com outro pedido";
   }
-  return chosen ? `Frete · ${chosen.name}` : "Frete";
+  return chosen ? `Frete · ${serviceLabel(chosen.company, chosen.name)}` : "Frete";
 }
 
 function Row({ label, value }: { label: string; value: string }) {
