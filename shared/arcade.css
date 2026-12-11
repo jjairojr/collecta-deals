@@ -57,6 +57,11 @@
 .sticker-5 {
   border-width: 5px;
 }
+/* A borda de .sticker vence a classe border-brand do Tailwind, e o campo com erro
+   ficava preto. Cor direta, sem variável: variável passaria para os adesivos de dentro. */
+.sticker.border-brand {
+  border-color: var(--color-brand);
+}
 
 /* Press-in interaction: slide toward the shadow and shrink it; flatten on
    active. Applied to interactive stickers (buttons, cards). */

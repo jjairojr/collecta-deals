@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import FieldError from "@/components/checkout/FieldError";
 import { UFS } from "@/lib/checkout";
-import { pixelText } from "@/lib/format";
 
 // State picker in the arcade chip style (no native select): white sticker
 // trigger matching the text fields, sticker panel with the 27 UFs.
@@ -40,11 +40,7 @@ export default function UFSelect({
           className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
-      {error && (
-        <span className="mt-1 block font-pixel text-[7px] text-brand">
-          {pixelText(error)}
-        </span>
-      )}
+      {error && <FieldError>{error}</FieldError>}
       {open && (
         <>
           <button

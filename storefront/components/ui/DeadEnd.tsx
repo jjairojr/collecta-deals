@@ -14,11 +14,7 @@ export default function DeadEnd({
 }) {
   return (
     <Container narrow className="py-12 sm:py-16">
-      {/* A borda vai no style: a regra de .sticker vence a classe border-brand. */}
-      <div
-        className="sticker sticker-5 mx-auto flex max-w-xl flex-col items-center gap-5 rounded-[18px] bg-surface px-4 py-8 text-center [--sh:8px] sm:px-10 sm:py-12"
-        style={{ borderColor: "var(--color-brand)" }}
-      >
+      <div className="sticker sticker-5 mx-auto flex max-w-xl flex-col items-center gap-5 rounded-[18px] border-brand bg-surface px-4 py-8 text-center [--sh:8px] sm:px-10 sm:py-12">
         <Image
           unoptimized
           src="/mascot.png"

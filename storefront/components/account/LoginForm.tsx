@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Field from "@/components/checkout/Field";
+import FieldError from "@/components/checkout/FieldError";
 import { useAccount } from "@/lib/account";
 import { trackLogin } from "@/lib/analytics";
 import { validEmail } from "@/lib/checkout";
@@ -148,7 +149,7 @@ export function PasswordField({
           {show ? "OCULTAR" : "VER"}
         </button>
       </span>
-      {error && <span className="mt-1 block font-pixel text-[7px] text-brand">{error.toUpperCase()}</span>}
+      {error && <FieldError>{error}</FieldError>}
     </label>
   );
 }
