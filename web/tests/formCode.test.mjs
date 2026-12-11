@@ -8,7 +8,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { formCode: pageFormCode, Doubt, doubtAdvice, WRITE_ENTERED, WRITE_UNKNOWN } = await vite.ssrLoadModule("/src/formCode.ts");
+const { formCode: pageFormCode, Doubt, doubtAdvice, WRITE_ENTERED, WRITE_NOT_SAVED, WRITE_UNKNOWN } = await vite.ssrLoadModule("/src/formCode.ts");
 const { ApiError, errorMessage, networkError } = await vite.ssrLoadModule("/src/errors.ts");
 const api = await vite.ssrLoadModule("/src/api.ts");
 const { default: WriteError } = await vite.ssrLoadModule("/src/components/WriteError.tsx");
@@ -93,6 +93,17 @@ test("recusa clara: corrigir e tentar não pede conferência", async () => {
   await assert.rejects(form.send(sale, server.post), { message: "Preencha o valor." });
   await form.send("venda corrigida", server.post);
   assert.deepEqual(server.sent[1], ["codigo-2", "1"]);
+});
+
+test("não salvou nada: a tela mostra só a frase do servidor, e tentar de novo leva o mesmo código", async () => {
+  const server = guard();
+  const form = formCode(maker());
+  const err = new ApiError(503, errorMessage(503, JSON.stringify({ message: WRITE_NOT_SAVED }), true));
+  server.then(err);
+  await assert.rejects(form.send(sale, server.post), (thrown) => thrown === err && !(thrown instanceof Doubt) && thrown.message === WRITE_NOT_SAVED);
+  await form.send(sale, server.post);
+  assert.deepEqual(server.sent, [["codigo-1", "1"], ["codigo-1", "2"]]);
+  assert.equal(server.entered.size, 1);
 });
 
 test("o servidor não sabe se entrou: só sai código novo depois de a pessoa conferir a lista", async () => {
@@ -201,7 +212,7 @@ test("o servidor diz que já entrou: conta como sucesso, sem resposta para ler",
 
 test("as frases são as do servidor, e sem gerador de código o envio segue como antes", async () => {
   const go = readFileSync(new URL("../../internal/api/write_guard.go", import.meta.url), "utf8");
-  for (const text of [WRITE_ENTERED, WRITE_UNKNOWN]) {
+  for (const text of [WRITE_ENTERED, WRITE_NOT_SAVED, WRITE_UNKNOWN]) {
     assert.ok(go.includes(`= "${text}"`), text);
   }
   const lost = networkError(true);

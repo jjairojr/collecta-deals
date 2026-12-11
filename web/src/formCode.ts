@@ -4,6 +4,9 @@ import { codeMaker, writeAttemptHeader, writeCodeHeader } from "./writeCode";
 // As frases do servidor para um código que ele já conhece (internal/api/write_guard.go).
 export const WRITE_ENTERED = "Esta gravação já entrou. Atualize a lista.";
 export const WRITE_UNKNOWN = "Não dá para saber se entrou. Atualize a página e confira a lista.";
+// O servidor só diz isto antes de gravar, e só de um código que não gravou nada antes.
+export const WRITE_NOT_SAVED =
+  "Não salvou, e nada foi gravado. Pode tocar de novo. Se falhar outra vez, anote a venda no papel (item, quantidade e preço) e lance depois.";
 
 // lost: sem resposta. unknown: o servidor não sabe se entrou. changed: os dados mudaram
 // depois de uma dessas duas. repeated: igual a uma delas, feita num formulário já fechado.
@@ -37,6 +40,9 @@ const SAYS_NOTHING = [401, 403, 413, 429];
 function answerOf(err: unknown, before: Answer): Answer {
   if (!(err instanceof ApiError)) {
     return "lost";
+  }
+  if (err.message === WRITE_NOT_SAVED) {
+    return "refused";
   }
   if (err.message === WRITE_UNKNOWN || err.status === 500) {
     return "unknown";

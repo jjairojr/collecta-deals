@@ -15,7 +15,7 @@ export default function WriteError({
     return null;
   }
   return (
-    <p role="alert" className={cn("whitespace-normal text-[11px] text-rose-300", className)}>
+    <p role="alert" className={cn("whitespace-normal text-sm text-rose-300", className)}>
       {children}
       {onRelease && (
         <>
