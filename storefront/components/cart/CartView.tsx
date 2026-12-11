@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import Container from "@/components/ui/Container";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
@@ -160,6 +161,12 @@ export default function CartView({
 
   const startCheckout = () => trackBeginCheckout(lines, total);
 
+  // Lixeira do "−" e botão Tirar: o mesmo caminho, um evento por item tirado.
+  const take = (l: CartLine) => {
+    trackRemoveFromCart(l);
+    remove(l);
+  };
+
   const whatsapp = () => {
     trackBeginCheckout(lines, total);
     trackGenerateLead(total);
@@ -211,28 +218,25 @@ export default function CartView({
                 </div>
               </div>
 
-              <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:col-span-1 sm:block">
+              <div className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-2 sm:col-span-1 sm:flex-col sm:items-end">
                 <Stepper
                   value={l.qty}
                   onChange={(n) => setQty(l, n)}
                   max={lineCap(l.stock)}
                   size="sm"
+                  onRemove={() => take(l)}
+                  removeLabel={`Tirar ${l.name} do carrinho`}
                 />
-                <div className="text-right sm:mt-0">
-                  <div className="font-pixel text-[13px] text-brand">
-                    {brl(l.price * l.qty)}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      trackRemoveFromCart(l);
-                      remove(l);
-                    }}
-                    className="-mr-2 mt-0.5 rounded px-2 py-1.5 text-xs text-faint hover:text-brand"
-                  >
-                    remover
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => take(l)}
+                  aria-label={`Tirar ${l.name} do carrinho`}
+                  className="sticker inline-flex min-h-11 items-center gap-1.5 rounded-[10px] bg-white px-3 text-sm font-bold text-outline [--sh:3px] hover:bg-brand-soft sm:order-last"
+                >
+                  <Trash2 size={16} strokeWidth={2.6} aria-hidden />
+                  Tirar
+                </button>
+                <div className="ml-auto font-pixel text-[13px] text-brand sm:ml-0">{brl(l.price * l.qty)}</div>
               </div>
             </div>
           ))}
