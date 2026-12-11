@@ -792,7 +792,7 @@ function OrderRow({
                   PHONE_WIDTH,
                 )}
               >
-                {repeatLabel(repeat)}. Confirme antes de enviar.
+                {repeatLabel(repeat)}. Confirme antes de {pickup ? "entregar" : "enviar"}.
               </div>
             )}
             {stranded && (

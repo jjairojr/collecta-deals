@@ -153,7 +153,7 @@ export default function PacksEditor({
       {!opening && asParent && (
         <div className="mt-3 flex items-end justify-between gap-2 rounded-[10px] border-2 border-outline bg-page px-3 py-2">
           <div className="min-w-0 text-xs text-slate-300">
-            <div className="truncate font-bold text-fg">
+            <div className="line-clamp-2 font-bold text-fg">
               Contém {asParent.units} × {asParent.childName}
             </div>
             <div className="tabular-nums text-slate-400">{packStockNote(asParent)}</div>

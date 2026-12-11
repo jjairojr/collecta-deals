@@ -25,7 +25,7 @@ export default function TokenCard({
     <Card className="space-y-3 p-4">
       <div className="font-display text-base font-extrabold text-fg">Token de administrador</div>
       <p className="max-w-2xl text-sm text-slate-400">
-        O servidor exige o token ADMIN para abrir o dashboard. Ele fica salvo só neste navegador.
+        O servidor exige o token ADMIN para abrir o painel. Ele fica salvo só neste navegador.
         {note && <span className="block font-semibold text-slate-200">{note}</span>}
       </p>
       <div className="flex flex-wrap items-end gap-2">

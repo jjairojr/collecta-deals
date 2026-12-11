@@ -16,6 +16,21 @@ test("mudar para Reembolsado avisa que o dinheiro não volta, antes e depois do 
   );
 });
 
+test("devolução de parte avisa em qualquer situação do pedido, sem dizer o valor", () => {
+  const text = "Parte do dinheiro já foi devolvida no Mercado Pago. Confira o valor lá.";
+  const part = { paymentID: 77, status: "approved", statusDetail: "partially_refunded" };
+  for (const status of ["paid", "shipped", "delivered", "refunded", "oversold"]) {
+    assert.deepEqual(moneyStatus(order(status, { attempts: [part] })), { returned: false, text });
+    assert.deepEqual(moneyStatus(order(status, { statusDetail: "partially_refunded" })), { returned: false, text });
+  }
+  // Pagamento de outra tentativa não é o do pedido.
+  assert.equal(moneyStatus(order("paid", { attempts: [{ ...part, paymentID: 78 }] })), null);
+  assert.equal(moneyStatus(order("paid", { attempts: [{ ...part, statusDetail: "accredited" }] })), null);
+  // Devolvido inteiro ou contestado diz mais do que "parte".
+  assert.equal(moneyStatus(order("refunded", { attempts: [{ ...part, status: "refunded" }] })).returned, true);
+  assert.match(moneyStatus(order("refunded", { attempts: [{ ...part, status: "charged_back" }] })).text, /contestado/);
+});
+
 test("sem aviso quando o dinheiro já voltou, o status não muda ou o pedido não foi pago", () => {
   assert.equal(moneyWarning(order("oversold", { attempts: [{ paymentID: 77, status: "refunded" }] }), "refunded"), null);
   assert.equal(moneyWarning(order("refunded"), "refunded"), null);

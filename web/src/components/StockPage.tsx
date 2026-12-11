@@ -13,6 +13,7 @@ import {
   missingLanguage,
   missingPhoto,
   offSite,
+  onlyOnSiteNote,
   otherLots,
   otherLotsNote,
   pricedButHidden,
@@ -285,8 +286,8 @@ function SortableTh({
 const BY_TOTAL: SortState = { key: "total", dir: "desc" };
 const NEWEST: SortState = { key: "added", dir: "desc" };
 
-// startOffSite abre já filtrada no que está em estoque e fora do site.
-export default function StockPage({ startOffSite = false }: { startOffSite?: boolean }) {
+// published abre já filtrada no que está em estoque e fora do site, no item que acabou de entrar.
+export default function StockPage({ published }: { published: { id?: string } | null }) {
   const [data, setData] = useState<PortfolioResponse | null>(null);
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Record<string, RowState>>({});
@@ -296,8 +297,8 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmMerge, setConfirmMerge] = useState(false);
   const [imgEditId, setImgEditId] = useState<string | null>(null);
-  const [sort, setSort] = useState<SortState>(startOffSite ? NEWEST : BY_TOTAL);
-  const [onlyOffSite, setOnlyOffSite] = useState(startOffSite);
+  const [sort, setSort] = useState<SortState>(published ? NEWEST : BY_TOTAL);
+  const [onlyOffSite, setOnlyOffSite] = useState(published !== null);
   const [onlyMissingOnLiga, setOnlyMissingOnLiga] = useState(false);
   const [bulk, setBulk] = useState<BulkChange | null>(null);
   const closeBulk = useCallback(() => setBulk(null), []);
@@ -399,20 +400,33 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
   };
 
   const q = query.trim();
-  const visible = useMemo(
+  const matching = useMemo(
     () =>
-      sortStock(
-        (onlyOffSite ? offSiteItems : holdings).filter(
-          (t) =>
-            finds(`${t.name} ${t.number} ${t.store ?? ""}`, q) &&
-            (!onlyMissingOnLiga || ligaSync(t) !== "sync"),
-        ),
-        sort,
-        fx,
-        rowsRef.current,
+      holdings.filter(
+        (t) => finds(`${t.name} ${t.number} ${t.store ?? ""}`, q) && (!onlyMissingOnLiga || ligaSync(t) !== "sync"),
       ),
-    [holdings, offSiteItems, onlyOffSite, q, sort, fx, onlyMissingOnLiga],
+    [holdings, q, onlyMissingOnLiga],
   );
+  const visible = useMemo(
+    () => sortStock(onlyOffSite ? offSite(matching) : matching, sort, fx, rowsRef.current),
+    [matching, onlyOffSite, sort, fx],
+  );
+  const foundOnSite = useMemo(() => matching.length - offSite(matching).length, [matching]);
+
+  // Quem vem do cadastro cai no item novo, e não na altura em que a outra tela estava.
+  const landing = useRef(published);
+  useEffect(() => {
+    if (landing.current) {
+      window.scrollTo(0, 0);
+    }
+  }, []);
+  useEffect(() => {
+    const id = landing.current?.id;
+    if (data && landing.current) {
+      landing.current = null;
+      document.getElementById(`item-${id}`)?.scrollIntoView({ block: "center" });
+    }
+  }, [data]);
 
   // The share panel posts exactly what is on screen, priced with the draft
   // edits: you can tweak a price for the post and send it before deciding
@@ -860,9 +874,18 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
         <Panel>Nenhuma carta em estoque. Lance as compras em Estoque e Compras para vê-las aqui.</Panel>
       ) : visible.length === 0 ? (
         <Panel>
-          {onlyOffSite && offSiteItems.length === 0
-            ? "Tudo o que está em estoque está no site."
-            : "Nenhuma carta corresponde à busca."}
+          {onlyOffSite && q && foundOnSite > 0 ? (
+            <div className="flex flex-col items-center gap-3">
+              <p>{onlyOnSiteNote(q, foundOnSite)}</p>
+              <Button variant="outline" className="max-md:h-11" onClick={() => showOffSite(false)}>
+                Tirar o filtro
+              </Button>
+            </div>
+          ) : onlyOffSite && offSiteItems.length === 0 ? (
+            "Tudo o que está em estoque está no site."
+          ) : (
+            "Nenhuma carta corresponde à busca."
+          )}
         </Panel>
       ) : (
         <fieldset disabled={stale !== null} className="sticker sticker-sm min-w-0 overflow-x-auto rounded-[12px] bg-panel disabled:opacity-60">
@@ -940,6 +963,20 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
               : `Salvo. ${savedHidden.length} itens estão ocultos: não aparecem no site.`}
           </DoneNotice>
         )}
+        {/* Abrir a última caixa fecha a janela do produto: o resumo passa para cá. */}
+        {opened && !imgEditTrade && (
+          <DoneNotice
+            className="mb-3 px-3 py-2"
+            detail={opened.detail}
+            action={
+              <Button variant="ghost" size="sm" onClick={() => setOpened(null)} whileStale>
+                Fechar
+              </Button>
+            }
+          >
+            {opened.title}
+          </DoneNotice>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           {selected.size > 0 ? (
             <>
@@ -983,20 +1020,6 @@ export default function StockPage({ startOffSite = false }: { startOffSite?: boo
           </div>
           <WriteError className="w-full text-right">{saveFailed}</WriteError>
         </div>
-        {/* Abrir a última caixa fecha a janela do produto: o resumo passa para cá. */}
-        {opened && !imgEditTrade && (
-          <DoneNotice
-            className="mt-3"
-            detail={opened.detail}
-            action={
-              <Button variant="ghost" size="sm" onClick={() => setOpened(null)} whileStale>
-                Fechar
-              </Button>
-            }
-          >
-            {opened.title}
-          </DoneNotice>
-        )}
       </div>
 
       {bulk && (
@@ -1376,6 +1399,7 @@ function StockRow({
     // Abaixo de 768 a linha vira um cartão: caixa e quantidade, foto e nome em cima; preço à
     // esquerda e botões à direita embaixo.
     <tr
+      id={`item-${t.id}`}
       className={`border-b-2 border-outline/15 last:border-0 hover:bg-raised/70 max-md:grid max-md:grid-cols-[44px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-2 max-md:border-outline max-md:p-3 ${selected ? "bg-brand/10" : ""}`}
     >
       <td className="px-3 py-2 text-center max-md:col-start-1 max-md:row-start-1 max-md:flex max-md:min-h-11 max-md:items-center max-md:justify-center max-md:p-0">

@@ -642,6 +642,8 @@ export interface Trade {
   channel?: SaleChannel;
   writeOff?: WriteOffReason;
   semLastro?: boolean;
+  // O lote de onde saiu uma venda de parte dele.
+  splitFrom?: string;
   notes?: string;
   createdAt: string;
   updatedAt: string;
@@ -1605,7 +1607,8 @@ export interface OrderPayment {
   paymentID?: number;
   status?: string;
   method?: string;
-  attempts?: { paymentID: number; status: string; amountBRL?: number }[];
+  statusDetail?: string;
+  attempts?: { paymentID: number; status: string; statusDetail?: string; amountBRL?: number }[];
 }
 
 export interface Order {
