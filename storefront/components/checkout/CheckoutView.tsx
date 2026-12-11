@@ -1455,7 +1455,16 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
           }`}
           style={{ ["--sh" as string]: "8px" }}
         >
-          <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
+            {/* No celular a lista só aparece na Revisão, longe do "Voltar ao carrinho" do topo. */}
+            <Link
+              href="/carrinho"
+              className="-my-3 inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+            >
+              Editar carrinho
+            </Link>
+          </div>
 
           <ul className="mt-4 space-y-2 text-sm">
             {lines.map((l) => (

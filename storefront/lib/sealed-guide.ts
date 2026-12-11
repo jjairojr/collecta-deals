@@ -352,6 +352,17 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
       language: "Inglês",
       text: "1 Double Pack: 2 pacotes OP-17 e 1 carta DON!!, de 2 modelos. Cartas em inglês.",
     },
+    // Só a edição em inglês: a japonesa tem 6 cartas por pacote. A quantidade do case não tem fonte.
+    {
+      match: /^booster one piece op-?18\b/i,
+      language: "Inglês",
+      text: "1 pacote com 12 cartas. Em inglês.",
+    },
+    {
+      match: /^booster box one piece op-?18\b/i,
+      language: "Inglês",
+      text: "24 pacotes com 12 cartas cada, 288 no total. Em inglês.",
+    },
     {
       match: /gift collection.*heroines/i,
       language: "Inglês",

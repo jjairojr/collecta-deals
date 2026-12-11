@@ -72,7 +72,7 @@ export default async function SinglesGamePage({
         basePath={`/singles/${jogo}`}
         intro={
           <>
-            <GameIntro game={jogo} name={name} count={scope.singles.length} />
+            <GameIntro game={jogo} cards={scope.singles} />
             <ShippingFacts freeShippingMinBRL={catalog.freeShippingMinBRL} />
           </>
         }

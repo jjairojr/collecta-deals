@@ -12,6 +12,7 @@ import {
 import { kitStock, kitToCartLine, sealedToCartLine, singleToCartLine } from "@/lib/cart-lines";
 import { gameSurface } from "@/lib/games";
 import { ownPhotoURL } from "@/lib/photo";
+import { SEALED_LANGUAGE } from "@/lib/sealed-language";
 import { setsOf } from "@/lib/sets";
 import LEGACY_SLUGS from "@/lib/legacy-slugs.json";
 import LEGACY_SOLD from "@/lib/legacy-sold.json";
@@ -275,14 +276,15 @@ function cleanSet(set: string): string {
 
 function mapSealed(it: RawItem, version: string): Sealed {
   const set = cleanSet(it.set);
-  const language = sealedLanguage(it.name);
+  const slug = slugFor(it);
+  const language = sealedLanguage(it.name) ?? (/\(CHN\)/i.test(it.name) ? undefined : SEALED_LANGUAGE[slug]);
   const format = sealedFormat(it.name);
   // The slug still hashes the raw name: it is the public URL and the Merchant
   // Center product id, so cleaning the label must not move it.
   const name = stripLangTag(it.name);
   return {
     kind: "sealed",
-    slug: slugFor(it),
+    slug,
     sku: skuFor(it),
     game: it.game,
     gameLabel: it.gameLabel,
@@ -366,6 +368,30 @@ interface Product {
   shipsFrom?: string;
   featured?: boolean;
   addedAt?: string;
+  imageURL?: string;
+  gtin?: string;
+}
+
+// The photo a group shows: the newest one a lot really has. A restock registered
+// without a photo used to wipe the one already on air. A card without its own photo
+// carries the print art instead, so a real photo beats it whatever the date.
+function isOwnPhoto(url: string): boolean {
+  return !url.startsWith("/img?");
+}
+
+interface Photo {
+  url?: string;
+  addedAt?: string;
+}
+
+function newestPhoto(cur: Photo, next: Photo): Photo {
+  if (!cur.url || !next.url) {
+    return cur.url ? cur : next;
+  }
+  if (isOwnPhoto(cur.url) !== isOwnPhoto(next.url)) {
+    return isOwnPhoto(cur.url) ? cur : next;
+  }
+  return (next.addedAt ?? "") > (cur.addedAt ?? "") ? next : cur;
 }
 
 function cardOf(p: Product): number {
@@ -373,15 +399,23 @@ function cardOf(p: Product): number {
 }
 
 function dedupProducts<T extends Product>(items: T[], aliases: Map<string, string>): T[] {
-  const bySKU = new Map<string, { item: T; firstAdded?: string }>();
+  const bySKU = new Map<string, { item: T; firstAdded?: string; photo: Photo; gtinAdded?: string }>();
   for (const s of items) {
     const group = bySKU.get(s.sku);
+    const photo = { url: s.imageURL, addedAt: s.addedAt };
     if (!group) {
-      bySKU.set(s.sku, { item: { ...s }, firstAdded: s.addedAt });
+      bySKU.set(s.sku, { item: { ...s }, firstAdded: s.addedAt, photo, gtinAdded: s.addedAt });
       continue;
     }
     const cur = group.item;
     cur.qty += s.qty;
+    group.photo = newestPhoto(group.photo, photo);
+    cur.imageURL = group.photo.url;
+    // Same for the barcode: the newest lot that has one.
+    if (s.gtin && (!cur.gtin || (s.addedAt ?? "") > (group.gtinAdded ?? ""))) {
+      cur.gtin = s.gtin;
+      group.gtinAdded = s.addedAt;
+    }
     if (cur.cardPrice !== undefined || s.cardPrice !== undefined) {
       cur.cardPrice = Math.min(cardOf(cur), cardOf(s));
     }
@@ -411,8 +445,11 @@ function sealedKey(p: Sealed): string {
   return `${p.game}|${slugify(p.name.replace(/\blacrad[oa]\b/gi, ""))}`;
 }
 
-function compatibleLanguage(a: string | undefined, b: string | undefined): boolean {
-  return !a || !b || a === b;
+// O idioma que veio da lista do site (SEALED_LANGUAGE) não separa: marcado só um dos
+// dois, o esgotado voltaria a aparecer ao lado do produto à venda.
+function compatibleLanguage(a: Sealed, b: Sealed): boolean {
+  const fromName = (p: Sealed) => (SEALED_LANGUAGE[p.slug] ? undefined : p.language);
+  return !fromName(a) || !fromName(b) || a.language === b.language;
 }
 
 function retireSealedTwins(live: Sealed[], gone: Sealed[], aliases: Map<string, string>): Sealed[] {
@@ -421,7 +458,7 @@ function retireSealedTwins(live: Sealed[], gone: Sealed[], aliases: Map<string, 
   for (const p of newestFirst) {
     const key = sealedKey(p);
     const twin = [...live, ...kept].find(
-      (q) => sealedKey(q) === key && compatibleLanguage(q.language, p.language),
+      (q) => sealedKey(q) === key && compatibleLanguage(q, p),
     );
     if (twin) {
       aliases.set(p.slug, twin.slug);

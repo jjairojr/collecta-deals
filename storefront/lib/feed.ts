@@ -37,7 +37,8 @@ export interface FeedItem {
 // revision if Merchant Center ever flags a category.
 const CAT_CARDS =
   "Arts & Entertainment > Hobbies & Creative Arts > Collectibles > Collectible Trading Cards";
-const CAT_GAMES = "Toys & Games > Games > Card Games";
+// 6853 na lista do Google. "Card Games" (1247) é o jogo, e não a sleeve nem o deck box.
+const CAT_ACCESSORIES = "Toys & Games > Games > Card Game Accessories";
 
 function money(cents: number): string {
   return `${(cents / 100).toFixed(2)} BRL`;
@@ -176,7 +177,7 @@ async function accessoryRow(a: Accessory): Promise<FeedItem | null> {
     brand: accessoryBrand(a),
     gtin: a.gtin,
     productType: ["Acessórios", a.set].filter(Boolean).join(" > "),
-    googleCategory: CAT_GAMES,
+    googleCategory: CAT_ACCESSORIES,
     labels: ["Acessórios", a.set, "novo", priceBand(a.price)].filter(Boolean),
   };
 }
