@@ -1278,7 +1278,7 @@ func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time)
 		o.Notes = appendNote(o.Notes, fmt.Sprintf("valor pago %.2f difere do total %.2f", pay.AmountBRL, o.Totals.TotalBRL))
 		return nil
 	}
-	plan, short, err := s.planStock(*o)
+	plan, _, short, err := s.planStock(*o)
 	if err != nil {
 		return err
 	}
@@ -1401,6 +1401,7 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var bad, partial string
+	var opened bool
 	o, err := s.Checkout.Orders.Transact(r.PathValue("id"), func(o *orders.Order) error {
 		if in.TrackingCode != nil {
 			o.TrackingCode = strings.TrimSpace(*in.TrackingCode)
@@ -1419,7 +1420,8 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if needsStock(current, to) {
-			plan, short, err := s.planStock(*o)
+			plan, packs, short, err := s.planStock(*o)
+			opened = packs
 			if err != nil {
 				return err
 			}
@@ -1448,6 +1450,9 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		if bad != "" {
+			if opened {
+				halfWritten(w)
+			}
 			http.Error(w, bad, http.StatusConflict)
 			return
 		}
@@ -1458,6 +1463,7 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		s.releaseLater(r.Context(), o)
 	}
 	if partial != "" {
+		halfWritten(w)
 		http.Error(w, partial, http.StatusConflict)
 		return
 	}

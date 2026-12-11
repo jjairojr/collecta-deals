@@ -59,6 +59,7 @@ import {
   type ArenaPodiumEntry,
   type ArenaPointKind,
   type ArenaReport,
+  type ArenaStatement,
 } from "../api";
 import {
   creditLedger,
@@ -66,14 +67,18 @@ import {
   looksLike,
   retryAt,
   sameCredit,
+  traceCredit,
   type CreditAttempt,
   type CreditData,
+  type CreditTrace,
   type CreditPlayer,
 } from "../arenaCredit";
-import { brl2, fullStamp } from "../format";
+import { brl2, fullStamp, spClock } from "../format";
+import { creditKey, isHigh, tapCredit, type Asked } from "../highCredit";
 import { readMoney } from "../money";
 import { oneWrite } from "../oneWrite";
 import { holdWhile, StaleContext, useListReader, useStale } from "../staleList";
+import DoneNotice from "./DoneNotice";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import StaleNotice, { StaleRow } from "./StaleNotice";
@@ -81,6 +86,7 @@ import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
+import { EnterForm, Missing } from "./ui/enter-form";
 import { Input } from "./ui/input";
 import { MoneyInput, moneyRow } from "./ui/money-input";
 import { Kpi } from "./ui/kpi";
@@ -170,6 +176,7 @@ const MIN_PURCHASE_CENTS = 100;
 const MAX_PURCHASE_CENTS = 10_000_000;
 const MAX_ADJUST = 1_000_000;
 const SEARCH_DELAY_MS = 300;
+const COUNTER_REASON = "compra no balcão";
 
 function isSection(value: string): value is Section {
   return SECTIONS.some((s) => s === value);
@@ -236,6 +243,13 @@ function purchasePoints(cents: number): number {
 function adjustAmount(text: string): number {
   const t = text.trim();
   return /^[-+]?\d+$/.test(t) ? Number(t) : 0;
+}
+
+function missingAmount(kind: CreditKind, cents: number, amount: number): string {
+  if (kind === "PURCHASE") {
+    return cents > MAX_PURCHASE_CENTS ? `valor até ${brl2(MAX_PURCHASE_CENTS / 100)}` : "valor (mínimo R$ 1,00)";
+  }
+  return Math.abs(amount) > MAX_ADJUST ? `ajuste até ${collectas(MAX_ADJUST)}` : "ajuste, em número inteiro";
 }
 
 function outcomeLabel(duel: ArenaDuel, outcome: ArenaOutcome): string {
@@ -1066,7 +1080,8 @@ function EventForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: (
 
   const fallback = games?.find((g) => g.slug === "onepiece") ?? games?.[0];
   const selected = gameId || String(fallback?.id ?? "");
-  const ready = selected !== "" && name.trim().length > 0 && name.trim().length <= 60 && date !== "";
+  const missing = selected === "" ? "jogo" : name.trim() === "" ? "nome do torneio" : date === "" ? "data" : null;
+  const ready = missing === null && name.trim().length <= 60;
 
   const submit = async () => {
     const ok = await run("create", () =>
@@ -1083,7 +1098,8 @@ function EventForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: (
   };
 
   return (
-    <Card className="space-y-3 p-4">
+    <Card className="p-4">
+      <EnterForm onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Jogo">
           <Select value={selected} onChange={(e) => setGameId(e.target.value)} disabled={!games || busy !== null}>
@@ -1111,10 +1127,12 @@ function EventForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: (
           <X className="h-4 w-4" />
           Cancelar
         </Button>
-        <Button variant="primary" onClick={submit} disabled={busy !== null || !ready}>
+        <Button type="submit" variant="primary" disabled={busy !== null || !ready}>
           {busy ? "Criando…" : "Criar torneio"}
         </Button>
       </div>
+      {busy === null && <Missing className="text-right">{missing}</Missing>}
+      </EnterForm>
     </Card>
   );
 }
@@ -1345,11 +1363,25 @@ function creditPoints(data: CreditData): number {
   return data.kind === "PURCHASE" ? purchasePoints(data.cents) : data.amount;
 }
 
+// unansweredTitle diz o que o extrato lido mostrou. Quem decide é sempre a pessoa.
+function unansweredTitle(trace: CreditTrace | null, wait: number): string {
+  switch (trace?.kind) {
+    case "found":
+      return `Este crédito aparece no extrato, às ${spClock(trace.entry.createdAt, Date.now())}. Se for ele, toque em Já entrou.`;
+    case "before":
+      return `Há um crédito igual no extrato, às ${spClock(trace.entry.createdAt, Date.now())}, antes deste envio. Confira se é outro antes de decidir.`;
+    case "none":
+      return `Não achamos este crédito no extrato. ${wait > 0 ? `Dá para lançar de novo em ${wait} s.` : "Pode lançar de novo."}`;
+    default:
+      return "Não sabemos se o crédito entrou. Confira o extrato antes de tentar de novo.";
+  }
+}
+
 // UnansweredCredit segura o crédito que saiu e ficou sem resposta até a pessoa ler o
 // extrato do jogador e dizer se ele entrou.
 export function UnansweredCredit({
   attempt,
-  entries,
+  page,
   reading,
   wait,
   error,
@@ -1358,7 +1390,7 @@ export function UnansweredCredit({
   onMissing,
 }: {
   attempt: CreditAttempt;
-  entries: ArenaEntry[] | null;
+  page: ArenaStatement | null;
   reading: boolean;
   // Segundos até poder lançar de novo. 0: já pode, com o extrato lido depois da espera.
   wait: number;
@@ -1368,10 +1400,13 @@ export function UnansweredCredit({
   onMissing: () => void;
 }) {
   const amount = creditPoints(attempt.data);
+  const trace = page && !error ? traceCredit(page, attempt, amount) : null;
+  // O lançamento de que o título fala fica sempre na lista, mesmo com outros depois dele.
+  const shown = page?.entries.filter((e, i) => i < 5 || (trace && "entry" in trace && e.id === trace.entry.id)) ?? [];
   return (
     <div role="alert" className="space-y-3 rounded-[14px] border-2 border-amber-900/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
       <div>
-        <div className="font-semibold">Não sabemos se o crédito entrou. Confira o extrato antes de tentar de novo.</div>
+        <div className="font-semibold">{unansweredTitle(trace, wait)}</div>
         <div className="text-[11px] text-amber-300">
           {signedCollectas(amount)} para {playerLabel(attempt.player)} (@{attempt.player.username}) · {kindLabels[attempt.data.kind]} ·{" "}
           {attempt.data.reason} · {fullStamp(new Date(attempt.at).toISOString())}
@@ -1379,13 +1414,13 @@ export function UnansweredCredit({
       </div>
       {error ? (
         <LoadError onRetry={onRead}>{`Não carregou o extrato. ${error}`}</LoadError>
-      ) : entries === null ? (
+      ) : page === null ? (
         <p>Carregando extrato…</p>
       ) : (
         <>
           <ul className="space-y-1 text-xs text-slate-300">
-            {entries.length === 0 && <li>Nenhum lançamento no extrato.</li>}
-            {entries.slice(0, 5).map((e) => (
+            {shown.length === 0 && <li>Nenhum lançamento no extrato.</li>}
+            {shown.map((e) => (
               <li key={e.id}>
                 {fullStamp(e.createdAt)} · {kindLabels[e.kind]} ·{" "}
                 <span className="font-semibold tabular-nums text-slate-100">{signedCollectas(e.amount)}</span>
@@ -1409,15 +1444,26 @@ export function UnansweredCredit({
               <RefreshCw /> {reading ? "Lendo…" : "Ler o extrato de novo"}
             </Button>
           </div>
-          {wait > 0 && <p className="text-[11px] text-amber-300">Dá para lançar de novo em {wait} s.</p>}
+          {wait > 0 && trace?.kind !== "none" && <p className="text-[11px] text-amber-300">Dá para lançar de novo em {wait} s.</p>}
         </>
       )}
     </div>
   );
 }
 
-function UnansweredCheck({ attempt, onEntered, onMissing }: { attempt: CreditAttempt; onEntered: () => void; onMissing: () => void }) {
-  const [entries, setEntries] = useState<ArenaEntry[] | null>(null);
+function UnansweredCheck({
+  attempt,
+  onReread,
+  onEntered,
+  onMissing,
+}: {
+  attempt: CreditAttempt;
+  // Relê o jogador junto com o extrato: o saldo ao lado do formulário não pode contradizer.
+  onReread: () => void;
+  onEntered: () => void;
+  onMissing: () => void;
+}) {
+  const [page, setPage] = useState<ArenaStatement | null>(null);
   const [reading, setReading] = useState(false);
   const [now, setNow] = useState(Date.now);
   const left = Math.max(0, Math.ceil((retryAt(attempt) - now) / 1000));
@@ -1432,23 +1478,24 @@ function UnansweredCheck({ attempt, onEntered, onMissing }: { attempt: CreditAtt
   const started = useRef(0);
   const [readAt, setReadAt] = useState(0);
   const [read] = useState(() => arenaReader(() => getArenaStatement(attempt.player.id), "Tente de novo em instantes."));
-  const { error, load } = useListReader(read, (page) => {
-    setEntries(page.entries);
+  const { error, load } = useListReader(read, (next) => {
+    setPage(next);
     setReadAt(started.current);
   }, "Tente de novo em instantes.");
   const reread = useCallback(async () => {
     started.current = Date.now();
     setReading(true);
+    onReread();
     await load();
     setReading(false);
-  }, [load]);
+  }, [load, onReread]);
   useEffect(() => {
     reread();
   }, [reread, waiting]);
   return (
     <UnansweredCredit
       attempt={attempt}
-      entries={entries}
+      page={page}
       reading={reading}
       wait={readAt >= retryAt(attempt) ? 0 : Math.max(left, 1)}
       error={error}
@@ -1462,16 +1509,19 @@ function UnansweredCheck({ attempt, onEntered, onMissing }: { attempt: CreditAtt
 function CreditSection({ onChanged }: { onChanged: () => void }) {
   const [q, setQ] = useState("");
   const query = useDebounced(q, SEARCH_DELAY_MS);
-  const fetcher = useCallback(
-    () => (query.trim() ? listArenaMembers(query) : Promise.resolve<ArenaMember[]>([])),
-    [query],
-  );
-  const { data: found, error: searchError, stale, rereading, load, saved } = useLoad(fetcher, "falha ao buscar jogadores");
   const [member, setMember] = useState<CreditPlayer | null>(null);
+  // Com o jogador escolhido a busca é por ele, para o saldo ao lado ser o de agora.
+  const search = (member?.username ?? query).trim();
+  const fetcher = useCallback(async () => {
+    const at = Date.now();
+    return { search, at, members: search ? await listArenaMembers(search) : [] };
+  }, [search]);
+  const { data: found, error: searchError, load } = useLoad(fetcher, "falha ao buscar jogadores");
   const [kind, setKind] = useState<CreditKind>("PURCHASE");
   const [value, setValue] = useState("");
   const [adjust, setAdjust] = useState("");
   const [reason, setReason] = useState("");
+  const reasonField = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<{ entry: ArenaCreditEntry; player: CreditPlayer } | null>(null);
   const { busy, error, clearError, run } = useRunner();
   // O crédito que preencheu o formulário e não teve sucesso: o envio dos mesmos dados leva o código dele.
@@ -1479,6 +1529,7 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
   const [notice, setNotice] = useState<string | null>(null);
   const boundEntered = useSyncExternalStore(credits.subscribe, () => bound !== null && credits.hasEntered(bound.requestId));
   const open = useSyncExternalStore(credits.subscribe, credits.list).filter((a) => a.state === "open");
+  const [asked, setAsked] = useState<Asked | null>(null);
 
   const purchase = readMoney(value);
   const cents = purchase.kind === "ok" ? Math.round(purchase.value * 100) : 0;
@@ -1488,24 +1539,50 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
     kind === "PURCHASE"
       ? cents >= MIN_PURCHASE_CENTS && cents <= MAX_PURCHASE_CENTS
       : amount !== 0 && Math.abs(amount) <= MAX_ADJUST;
-  const fresh = busy === null && !rereading && !stale ? found?.find((m) => m.id === member?.id) : undefined;
+  const unanswered = open.find((a) => a.player.id === member?.id);
+  // Saldo lido depois do último envio deste jogador. Um mais velho faz parecer que não entrou.
+  const fresh =
+    busy === null && !searchError && found && found.at >= (unanswered?.at ?? 0)
+      ? found.members.find((m) => m.id === member?.id)
+      : undefined;
   const balance = (fresh ?? member)?.pointsBalance ?? 0;
-  const unanswered = open.some((a) => a.player.id === member?.id);
-  const ready = member !== null && amountReady && validReason(reason) && !unanswered;
-  const candidates = (found ?? []).filter((m) => m.arenaStatus === "MEMBER");
+  const balanceLabel = fresh ? "saldo agora" : unanswered ? "saldo antes do envio" : "saldo";
+  const missingField =
+    member === null ? "jogador" : !amountReady ? missingAmount(kind, cents, amount) : validReason(reason) ? null : "motivo, com 3 letras ou mais";
+  const ready = missingField === null && !unanswered;
+  const candidates = q.trim() ? (found?.members ?? []).filter((m) => m.arenaStatus === "MEMBER") : [];
   const data: CreditData =
     kind === "PURCHASE" ? { kind, cents, reason: reason.trim() } : { kind, amount, reason: reason.trim() };
   const tied = sameCredit(bound, member, data);
+  const key = creditKey(member?.id, data);
+  const high = amountReady && isHigh(data);
+  // Mudou o valor ou o jogador: a conferência era de outro crédito, mesmo que volte ao mesmo.
+  if (asked && asked.key !== key) {
+    setAsked(null);
+  }
+  const checking = asked?.key === key;
 
   const clearFields = () => {
     setValue("");
     setAdjust("");
     setReason("");
   };
+  // O atalho some ao ser tocado: o foco vai para o motivo, e o Enter já lança.
+  const fillReason = () => {
+    setReason(COUNTER_REASON);
+    reasonField.current?.focus();
+  };
+  // O próximo do balcão é outra pessoa: com o jogador ainda escolhido, o crédito dela cairia
+  // na conta do anterior.
+  const nextPlayer = () => {
+    clearFields();
+    setMember(null);
+    setQ("");
+  };
 
   const enteredElsewhere = () => {
     setBound(null);
-    clearFields();
+    nextPlayer();
     clearError();
     setResult(null);
     setNotice(ENTERED_ELSEWHERE);
@@ -1540,16 +1617,22 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
       credits.refresh();
       return;
     }
+    const tap = tapCredit(data, key, asked, Date.now());
+    if (tap !== "send") {
+      if (tap === "ask") {
+        setAsked({ key, at: Date.now() });
+      }
+      return;
+    }
     const player = member;
+    setAsked(null);
     setResult(null);
     setNotice(null);
     const ok = await run("credit", async () => {
       const entry = await credits.send(player, data, creditArena, { bound, bind: setBound });
       setBound(null);
-      setResult({ entry, player });
-      setMember({ ...player, pointsBalance: player.pointsBalance + entry.amount });
-      clearFields();
-      await saved("credito");
+      setResult({ entry, player: { ...player, pointsBalance: player.pointsBalance + entry.amount } });
+      nextPlayer();
     });
     if (ok) {
       onChanged();
@@ -1567,8 +1650,7 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
     setNotice(null);
     credits.entered(attempt);
     if (member?.id === attempt.player.id) {
-      setMember(null);
-      clearFields();
+      nextPlayer();
     }
     load();
     onChanged();
@@ -1592,7 +1674,7 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
   };
 
   return (
-    <StaleContext.Provider value={holdWhile(stale, rereading || busy !== null)}>
+    <StaleContext.Provider value={holdWhile(null, busy !== null)}>
     <div className="space-y-4">
       {open.map((a) =>
         credits.isSending(a.requestId) ? (
@@ -1602,28 +1684,33 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
             </p>
           )
         ) : (
-          <UnansweredCheck key={a.requestId} attempt={a} onEntered={() => entered(a)} onMissing={() => missing(a)} />
+          <UnansweredCheck key={a.requestId} attempt={a} onReread={load} onEntered={() => entered(a)} onMissing={() => missing(a)} />
         ),
       )}
       {result && (
-        <div className="rounded-[14px] border-2 border-emerald-900/50 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200">
-          <div className="font-semibold">
-            Lançado {signedCollectas(result.entry.amount)} para {playerLabel(result.player)}.
-          </div>
-          <div className="text-[11px] text-emerald-300/80">
-            {kindLabels[result.entry.kind]} · {result.entry.reason || "sem motivo"} · {fullStamp(result.entry.createdAt)}
-          </div>
-        </div>
+        <DoneNotice
+          detail={`${kindLabels[result.entry.kind]} · ${result.entry.reason || "sem motivo"} · ${fullStamp(result.entry.createdAt)}`}
+          action={
+            member === null && (
+              <Button variant="ghost" size="sm" onClick={() => setMember(result.player)}>
+                Lançar outro para {playerLabel(result.player)}
+              </Button>
+            )
+          }
+        >
+          Lançado {signedCollectas(result.entry.amount)} para {playerLabel(result.player)}.
+        </DoneNotice>
       )}
 
-      <Card className="space-y-4 p-4">
+      <Card className="p-4">
+        <EnterForm onSubmit={submit} className="space-y-4">
         <div className="space-y-2">
           <SectionTitle>Jogador</SectionTitle>
           {member ? (
             <div className="flex flex-wrap items-center gap-3">
               <PlayerName player={member} minor={member.arenaMinor} />
               <span className="text-xs text-slate-400">
-                saldo <span className="font-semibold tabular-nums text-slate-100">{collectas(balance)}</span>
+                {balanceLabel} <span className="font-semibold tabular-nums text-slate-100">{collectas(balance)}</span>
               </span>
               <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => setMember(null)}>
                 Trocar jogador
@@ -1638,8 +1725,12 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
                 className="w-80"
                 autoFocus
               />
-              {searchError && <p className="text-[11px] text-rose-300">{searchError}</p>}
-              {query.trim() && found && candidates.length === 0 && (
+              {searchError && q.trim() && (
+                <LoadError onRetry={load}>
+                  A Arena não respondeu, então não dá para buscar nem lançar agora. Anote nome, valor e motivo, e lance quando voltar.
+                </LoadError>
+              )}
+              {!searchError && q.trim() && found?.search === q.trim() && candidates.length === 0 && (
                 <p className="text-[11px] text-slate-500">Nenhum membro ativo encontrado.</p>
               )}
               {candidates.length > 0 && (
@@ -1688,16 +1779,8 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
                     className="w-40"
                   />
                 </Field>
-                <div className="no-label pb-2 text-sm text-slate-300">
-                  {cents > 0 ? (
-                    <>
-                      {brl2(cents / 100)} ={" "}
-                      <span className="font-semibold tabular-nums text-emerald-300">{collectas(preview)}</span>
-                      <span className="text-slate-500"> ({POINTS_PER_REAL} Collectas por R$ 1)</span>
-                    </>
-                  ) : (
-                    <span className="text-slate-500">{POINTS_PER_REAL} Collectas por R$ 1 · mínimo R$ 1,00</span>
-                  )}
+                <div className="no-label pb-2 text-sm text-slate-500">
+                  {POINTS_PER_REAL} Collectas por R$ 1 · mínimo R$ 1,00
                 </div>
               </>
             ) : (
@@ -1711,20 +1794,13 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
                     className="w-40"
                   />
                 </Field>
-                <div className="pb-2 text-sm text-slate-300">
-                  {amount !== 0 ? (
-                    <span className={`font-semibold tabular-nums ${amount > 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                      {signedCollectas(amount)}
-                    </span>
-                  ) : (
-                    <span className="text-slate-500">número inteiro, negativo para debitar</span>
-                  )}
-                </div>
+                <div className="pb-2 text-sm text-slate-500">número inteiro, negativo para debitar</div>
               </>
             )}
           </div>
           <Field label="Motivo">
             <Input
+              ref={reasonField}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               maxLength={200}
@@ -1732,6 +1808,11 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
               className="max-w-xl"
             />
           </Field>
+          {kind === "PURCHASE" && reason !== COUNTER_REASON && (
+            <Button variant="ghost" size="sm" disabled={busy !== null} onClick={fillReason}>
+              <Plus /> {COUNTER_REASON}
+            </Button>
+          )}
         </div>
 
         {error && !unanswered && <p className="text-[11px] text-rose-300">{error}</p>}
@@ -1750,13 +1831,34 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
             O crédito anterior deste jogador já entrou. Confira o extrato: se você lançar agora, será mais um.
           </p>
         )}
-        <StaleNotice at="credito" />
-        <div className="flex justify-end">
-          <Button variant="primary" onClick={submit} disabled={busy !== null || !ready}>
+        {checking && member && (
+          <p role="alert" className="text-right text-sm font-semibold text-amber-300">
+            Valor alto. Confira: {kind === "PURCHASE" ? `${brl2(cents / 100)} vira ${collectas(preview)}` : signedCollectas(amount)} para{" "}
+            {playerLabel(member)}.
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+          {kind === "PURCHASE" && cents > 0 && (
+            <span className="text-sm text-slate-300">
+              {brl2(cents / 100)} = <span className="text-xl font-bold tabular-nums text-emerald-300">{collectas(preview)}</span>
+            </span>
+          )}
+          {kind === "ADJUST" && amount !== 0 && (
+            <span className={`text-xl font-bold tabular-nums ${amount > 0 ? "text-emerald-300" : "text-rose-300"}`}>
+              {signedCollectas(amount)}
+            </span>
+          )}
+          <Button type="submit" variant={checking && high ? "warn" : "primary"} disabled={busy !== null || !ready}>
             <Coins className="h-4 w-4" />
-            {busy ? "Lançando…" : "Lançar Collectas"}
+            {busy
+              ? "Lançando…"
+              : checking && high
+                ? `Confirmar ${kind === "PURCHASE" ? collectas(preview) : signedCollectas(amount)}`
+                : "Lançar Collectas"}
           </Button>
         </div>
+        {busy === null && !unanswered && <Missing className="text-right">{missingField}</Missing>}
+        </EnterForm>
       </Card>
     </div>
     </StaleContext.Provider>

@@ -1,5 +1,6 @@
 import { ApiError, errorMessage, networkError, unreadableError } from "./errors";
 import { ligaLanguage, type PickedCard } from "./pickedCards";
+import type { FormCode } from "./formCode";
 import { addWriteCode } from "./writeCode";
 
 export interface Deal {
@@ -1072,6 +1073,11 @@ async function sendJSON<T>(
   return readJSON<T>(res);
 }
 
+// Gravação de formulário: com o código do formulário, tentar de novo não grava em dobro.
+function sendForm<T>(url: string, body: unknown, code: FormCode): Promise<T | null> {
+  return code.send(`${url} ${JSON.stringify(body)}`, (headers) => sendJSON<T>(url, "POST", body, headers));
+}
+
 export function listQuotes(): Promise<{ quotes: Quote[] }> {
   return getJSON<{ quotes: Quote[] }>(`${base}/quotes?${gp(new URLSearchParams()).toString()}`);
 }
@@ -1184,11 +1190,11 @@ export async function deletePack(id: string): Promise<void> {
   }
 }
 
-export function openPack(tradeID: string, input: PackOpenInput): Promise<{ child: TradeView }> {
-  return sendJSON<{ child: TradeView }>(
+export function openPack(tradeID: string, input: PackOpenInput, code: FormCode): Promise<{ child: TradeView } | null> {
+  return sendForm<{ child: TradeView }>(
     `${base}/trades/${encodeURIComponent(tradeID)}/open?${gp(new URLSearchParams()).toString()}`,
-    "POST",
     input,
+    code,
   );
 }
 
@@ -1220,12 +1226,12 @@ export function setLigaState(items: LigaInput[]): Promise<{ updated: number }> {
   );
 }
 
-export function createTrade(t: Partial<Trade>, game?: string): Promise<Trade> {
+export function createTrade(t: Partial<Trade>, game: string | undefined, code: FormCode): Promise<Trade | null> {
   const params = gp(new URLSearchParams());
   if (game) {
     params.set("game", game);
   }
-  return sendJSON<Trade>(`${base}/trades?${params.toString()}`, "POST", t);
+  return sendForm<Trade>(`${base}/trades?${params.toString()}`, t, code);
 }
 
 export type TradeKindInput = Trade["kind"] | "single";
@@ -1252,12 +1258,12 @@ export interface SellTradeInput {
   writeOff?: WriteOffReason;
 }
 
-export function sellTrade(id: string, sale: SellTradeInput, game?: string): Promise<Trade> {
+export function sellTrade(id: string, sale: SellTradeInput, game: string | undefined, code: FormCode): Promise<Trade | null> {
   const params = gp(new URLSearchParams());
   if (game) {
     params.set("game", game);
   }
-  return sendJSON<Trade>(`${base}/trades/${id}/sell?${params.toString()}`, "POST", sale);
+  return sendForm<Trade>(`${base}/trades/${id}/sell?${params.toString()}`, sale, code);
 }
 
 export function unsellTrade(id: string, game?: string): Promise<Trade> {
@@ -1352,8 +1358,8 @@ export function listPurchases(): Promise<PurchasesResponse> {
   return getJSON<PurchasesResponse>(`${base}/purchases`);
 }
 
-export function createPurchase(p: Partial<Purchase>): Promise<Purchase> {
-  return sendJSON<Purchase>(`${base}/purchases`, "POST", p);
+export function createPurchase(p: Partial<Purchase>, code: FormCode): Promise<Purchase | null> {
+  return sendForm<Purchase>(`${base}/purchases`, p, code);
 }
 
 export function updatePurchase(id: string, p: Partial<Purchase>): Promise<Purchase> {
@@ -1372,8 +1378,8 @@ export async function deletePurchase(id: string): Promise<void> {
 // addPurchaseItem creates the item in the ledger of the game given, already tied
 // to the order. Accessories are routed to the shared ledger by their kind, so the
 // game sent for them does not matter.
-export function addPurchaseItem(id: string, game: string, t: Partial<Trade>): Promise<Trade> {
-  return sendJSON<Trade>(`${base}/purchases/${id}/items?game=${encodeURIComponent(game)}`, "POST", t);
+export function addPurchaseItem(id: string, game: string, t: Partial<Trade>, code: FormCode): Promise<Trade | null> {
+  return sendForm<Trade>(`${base}/purchases/${id}/items?game=${encodeURIComponent(game)}`, t, code);
 }
 
 export function attachPurchaseItems(id: string, items: ItemRef[]): Promise<{ updated: number }> {
@@ -1415,8 +1421,8 @@ export function listExpenses(): Promise<{ expenses: Expense[] }> {
   return getJSON<{ expenses: Expense[] }>(`${base}/expenses`);
 }
 
-export function createExpense(e: Partial<Expense>): Promise<Expense> {
-  return sendJSON<Expense>(`${base}/expenses`, "POST", e);
+export function createExpense(e: Partial<Expense>, code: FormCode): Promise<Expense | null> {
+  return sendForm<Expense>(`${base}/expenses`, e, code);
 }
 
 export function updateExpense(id: string, e: Partial<Expense>): Promise<Expense> {

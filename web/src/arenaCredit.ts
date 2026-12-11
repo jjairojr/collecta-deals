@@ -1,4 +1,4 @@
-import type { ArenaCreditEntry, ArenaCreditInput, ArenaEntry, ArenaMember } from "./api";
+import type { ArenaCreditEntry, ArenaCreditInput, ArenaEntry, ArenaMember, ArenaStatement } from "./api";
 import { ApiError } from "./errors";
 
 export type CreditPlayer = Pick<ArenaMember, "id" | "username" | "displayName" | "arenaMinor" | "pointsBalance">;
@@ -62,6 +62,33 @@ export function looksLike(entry: ArenaEntry, attempt: CreditAttempt, amount: num
     (entry.reason ?? "").startsWith(attempt.data.reason) &&
     Date.parse(entry.createdAt) >= attempt.at - CLOCK_MS
   );
+}
+
+// Folga para o relógio do computador adiantado em relação ao do servidor.
+const AFTER_MS = 5_000;
+
+// O que a parte lida do extrato diz deste envio.
+export type CreditTrace =
+  // found: há um igual dali em diante. before: só há um igual de pouco antes, que pode ser
+  // outro crédito, ou este com o relógio do computador adiantado.
+  | { kind: "found" | "before"; entry: ArenaEntry }
+  | { kind: "none" }
+  // A página lida não chega até a hora do envio.
+  | { kind: "unread" };
+
+export function traceCredit(page: ArenaStatement, attempt: CreditAttempt, amount: number): CreditTrace {
+  // O extrato vem do mais novo para o mais velho: o mais perto do envio é o último.
+  const same = page.entries.filter((e) => looksLike(e, attempt, amount));
+  const after = same.filter((e) => Date.parse(e.createdAt) >= attempt.at - AFTER_MS);
+  if (after.length > 0) {
+    return { kind: "found", entry: after[after.length - 1] };
+  }
+  if (same.length > 0) {
+    return { kind: "before", entry: same[0] };
+  }
+  const oldest = page.entries[page.entries.length - 1];
+  const reaches = !page.nextCursor || (oldest && Date.parse(oldest.createdAt) < attempt.at - CLOCK_MS);
+  return { kind: reaches ? "none" : "unread" };
 }
 
 // creditLedger guarda o crédito de cada jogador desde o toque até a resposta certa. Fica no

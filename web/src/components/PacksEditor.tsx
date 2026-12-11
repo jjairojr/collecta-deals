@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link2, PackageOpen, Trash2 } from "lucide-react";
 import { createPack, deletePack, openPack, type PackLink, type TradeView } from "../api";
-import { useWrite } from "../useWrite";
+import type { FormCode } from "../formCode";
+import { useFormWrite } from "../useWrite";
 import WriteError from "./WriteError";
 import { useStale } from "../staleList";
 import StaleNotice from "./StaleNotice";
@@ -24,7 +25,7 @@ export default function PacksEditor({
   asParent: PackLink | undefined;
   asChild: PackLink | undefined;
   candidates: TradeView[];
-  onChanged: () => Promise<void>;
+  onChanged: (unsure?: boolean) => Promise<void>;
 }) {
   const stale = useStale();
   const [parentID, setParentID] = useState("");
@@ -32,11 +33,11 @@ export default function PacksEditor({
   const [openQty, setOpenQty] = useState("1");
   const [childName, setChildName] = useState("");
   const [childUnits, setChildUnits] = useState("");
-  const { busy, failed, write } = useWrite();
+  const { busy, failed, write, release } = useFormWrite(() => onChanged(true));
 
-  const run = (action: () => Promise<unknown>) =>
-    write(async () => {
-      await action();
+  const run = (action: (code: FormCode) => Promise<unknown>) =>
+    write(async (code) => {
+      await action(code);
       await onChanged();
     });
 
@@ -135,7 +136,7 @@ export default function PacksEditor({
             />
             <Button
               variant="outline"
-              onClick={() => run(() => openPack(trade.id, { qty }))}
+              onClick={() => run((code) => openPack(trade.id, { qty }, code))}
               disabled={busy || qty < 1 || qty > held}
             >
               <PackageOpen /> Abrir
@@ -168,14 +169,16 @@ export default function PacksEditor({
           </div>
           <Button
             variant="outline"
-            onClick={() => run(() => openPack(trade.id, { qty: 1, units: newUnits, childName: childName.trim() }))}
+            onClick={() => run((code) => openPack(trade.id, { qty: 1, units: newUnits, childName: childName.trim() }, code))}
             disabled={busy || !childName.trim() || newUnits < 2}
           >
             <PackageOpen /> Abrir 1
           </Button>
         </div>
       )}
-      <WriteError className="mt-2">{failed}</WriteError>
+      <WriteError className="mt-2" onRelease={release}>
+        {failed}
+      </WriteError>
       <StaleNotice at="packs" className="mt-3" />
     </div>
   );
