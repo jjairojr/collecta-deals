@@ -16,6 +16,7 @@ import {
   type QuoteMatch,
 } from "../api";
 import { brl0, brl2, timeAgo, usd } from "../format";
+import { percentText } from "../percent";
 import { useCardSearch } from "../useCardSearch";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
@@ -29,6 +30,7 @@ import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
 import { PriceInput } from "./ui/money-input";
+import { PercentInput } from "./ui/percent-input";
 import { ToggleGroup } from "./ui/toggle-group";
 
 const isBRGame = () => !gameHasDeals(getGame());
@@ -50,7 +52,8 @@ function quoteTotal(items: QuoteItem[]): number {
 }
 
 function effPct(it: QuoteItem, pct: number): number {
-  return it.pct && it.pct > 0 ? it.pct : pct;
+  const own = it.pct ?? 0;
+  return own === 0 ? pct : own;
 }
 
 function quoteOffer(items: QuoteItem[], pct: number): number {
@@ -84,9 +87,9 @@ export function buildQuoteText(q: Quote): string {
     const pct = effPct(it, q.pct);
     const offerUnit = Math.round((it.unitBRL * pct) / 100);
     if (it.qty > 1) {
-      lines.push(`• ${label} ×${it.qty} — ${brl0(offerUnit)}/un = ${brl0(offerUnit * it.qty)} (${pct}%)`);
+      lines.push(`• ${label} ×${it.qty} — ${brl0(offerUnit)}/un = ${brl0(offerUnit * it.qty)} (${percentText(pct)}%)`);
     } else {
-      lines.push(`• ${label} — ${brl0(offerUnit)} (${pct}%)`);
+      lines.push(`• ${label} — ${brl0(offerUnit)} (${percentText(pct)}%)`);
     }
   }
   const total = quoteTotal(q.items);
@@ -270,8 +273,9 @@ function QuoteEditor({
 
   const total = quoteTotal(items);
   const offer = quoteOffer(items, pct);
-  // Enquanto um preço não dá para entender, não há total: nem salva nem copia.
-  const unreadable = items.some((it) => Number.isNaN(it.unitBRL));
+  // Enquanto um preço ou uma porcentagem não dá para entender, não há total: nem salva
+  // nem copia.
+  const unreadable = Number.isNaN(pct) || items.some((it) => Number.isNaN(it.unitBRL * effPct(it, pct)));
   const brOnly = brOnlyGame;
 
   useEffect(() => {
@@ -378,21 +382,11 @@ function QuoteEditor({
           </Field>
           <Field label="Quanto pagar (% do mercado)">
             <div className="flex items-center gap-2">
-              <div className="relative">
-                <Input
-                  type="number"
-                  value={pct}
-                  onChange={(e) => setPct(Number(e.target.value))}
-                  className="w-20 pr-7"
-                />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
-                  %
-                </span>
-              </div>
+              <PercentInput value={pct} onChange={setPct} label="Quanto pagar, em % do mercado" className="w-20" />
               <ToggleGroup value={String(pct)} onChange={(v) => setPct(Number(v))} options={pctPresets} />
             </div>
             <span className="text-xs text-slate-400">
-              Pagando {Number.isInteger(pct) ? brl0(pct) : brl2(pct)} a cada R$ 100
+              Pagando {Number.isNaN(pct) ? "—" : Number.isInteger(pct) ? brl0(pct) : brl2(pct)} a cada R$ 100
             </span>
           </Field>
           {!brOnly && (
@@ -484,24 +478,21 @@ function QuoteEditor({
                     </div>
                   </td>
                   <td className="px-3 py-2 text-right">
-                    <div className="relative ml-auto w-20">
-                      <Input
-                        type="number"
-                        min={0}
-                        value={effPct(it, pct)}
-                        onChange={(e) => patchItem(idx, { pct: Math.max(0, Number(e.target.value) || 0) })}
-                        className="w-20 pr-7 text-right"
+                    <div className="ml-auto w-20">
+                      <PercentInput
+                        value={it.pct ?? 0}
+                        onChange={(own) => patchItem(idx, { pct: own })}
+                        follows={pct}
+                        label={`Porcentagem de ${it.name}`}
+                        className="w-20 text-right"
                       />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">
-                        %
-                      </span>
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums text-slate-200">
                     {Number.isNaN(it.unitBRL) ? "—" : brl0(it.unitBRL * it.qty)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums text-emerald-300">
-                    {Number.isNaN(it.unitBRL) ? "—" : brl0((it.unitBRL * it.qty * effPct(it, pct)) / 100)}
+                    {Number.isNaN(it.unitBRL * effPct(it, pct)) ? "—" : brl0((it.unitBRL * it.qty * effPct(it, pct)) / 100)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">
                     <div className="flex items-center justify-end gap-1">
