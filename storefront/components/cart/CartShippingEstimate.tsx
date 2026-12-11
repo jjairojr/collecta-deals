@@ -94,7 +94,7 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
           aria-label="CEP para calcular o frete"
           value={cep}
           onChange={(e) => setCep(maskCEP(e.target.value))}
-          className="w-[120px] rounded-[8px] border-[3px] border-outline bg-surface px-2 py-1.5 text-white placeholder:text-faint"
+          className="w-[120px] rounded-[8px] border-[3px] border-outline bg-surface px-2 py-1.5 text-base text-white placeholder:text-faint sm:text-sm"
         />
       </label>
       {loading && <p className="mt-2 text-xs text-muted">Calculando...</p>}
