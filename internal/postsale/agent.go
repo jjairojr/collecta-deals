@@ -366,7 +366,11 @@ func FallbackPitch(c Candidate) string {
 	if len(c.Reasons) > 0 {
 		reason = c.Reasons[0]
 	}
-	return CleanPitch(fmt.Sprintf("A %s (%s) sai por R$ %s e %s.", c.Name, c.Meta, FormatBRL(c.UnitBRL), reason))
+	name := c.Name
+	if c.Meta != "" {
+		name += " (" + c.Meta + ")"
+	}
+	return CleanPitch(fmt.Sprintf("A %s sai por R$ %s e %s.", name, FormatBRL(c.UnitBRL), reason))
 }
 
 func FormatBRL(v float64) string {

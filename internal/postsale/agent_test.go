@@ -47,3 +47,14 @@ func TestFormatBRL(t *testing.T) {
 		}
 	}
 }
+
+func TestFallbackPitchWithoutDescription(t *testing.T) {
+	c := Candidate{Item: Item{Name: "Caixa de Booster Vendetta", UnitBRL: 250}}
+	if got, want := FallbackPitch(c), "A Caixa de Booster Vendetta sai por R$ 250,00 e tá num preço top."; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	c.Meta = "Vendetta"
+	if got, want := FallbackPitch(c), "A Caixa de Booster Vendetta (Vendetta) sai por R$ 250,00 e tá num preço top."; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

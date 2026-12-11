@@ -310,9 +310,15 @@ func (s *Server) ledgerForGame(game string) *trades.Store {
 	return nil
 }
 
+// lineMeta describes the product to the customer. Only a card has a number of its own:
+// in sealed products and accessories that field holds an internal Liga code.
 func lineMeta(t trades.Trade) string {
+	number := t.Number
+	if t.Kind != "" && t.Kind != trades.KindSingle {
+		number = ""
+	}
 	parts := make([]string, 0, 4)
-	for _, p := range []string{t.Set, t.Number, t.Variant, t.Condition} {
+	for _, p := range []string{t.Set, number, t.Variant, t.Condition} {
 		if p != "" && p != "SEALED" && p != "ACESSORIO" {
 			parts = append(parts, p)
 		}
@@ -1040,7 +1046,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 	for _, l := range o.Lines {
 		out.Lines = append(out.Lines, publicLine{
 			Name:      l.Name,
-			Meta:      l.Meta,
+			Meta:      publicMeta(l),
 			Kind:      l.Kind,
 			Qty:       l.Qty,
 			UnitBRL:   l.UnitBRL,
@@ -1052,6 +1058,17 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 		out.InitPoint = o.MP.InitPoint
 	}
 	return out
+}
+
+var internalCode = regexp.MustCompile(`^\d{5,}$`)
+
+// publicMeta drops the internal code that an old order may have saved as the description
+// of a sealed product or accessory. Short digits stay: there is a set named 151.
+func publicMeta(l orders.Line) string {
+	if l.Kind != "" && l.Kind != trades.KindSingle && internalCode.MatchString(l.Meta) {
+		return ""
+	}
+	return l.Meta
 }
 
 func withPhotoBase(o publicOrder, base string) publicOrder {
