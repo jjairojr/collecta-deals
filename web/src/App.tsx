@@ -21,9 +21,11 @@ import TokenCard from "./components/TokenCard";
 import { SelectionProvider } from "./selection";
 import { lazyScreen } from "./lazyScreen";
 import { useOrderAlerts } from "./orderAlerts";
+import { unsavedAddress, unsavedCount, unsavedLabel } from "./unsaved";
 import { useSyncPending } from "./useSyncPending";
 import { SidebarInset, SidebarProvider } from "./components/ui/sidebar";
 import { Button } from "./components/ui/button";
+import { ConfirmDialog } from "./components/ui/confirm";
 
 // Cada tela vem do servidor só quando abre.
 const DealsPage = lazyScreen(() => import("./components/DealsPage"));
@@ -140,7 +142,18 @@ const pageMeta: Record<View, { title: string; description: string }> = {
 const pageWidth = "max-w-[1800px]";
 
 export default function App() {
-  const [view, setView] = useView();
+  // Trocar de tela ou de jogo desmonta a tela aberta: com rascunho nela, pergunta antes.
+  const [leaving, setLeaving] = useState<{ changes: number; go: () => void } | null>(null);
+  const leave = useCallback((go: () => void) => {
+    const changes = unsavedCount();
+    if (changes > 0) {
+      setLeaving({ changes, go });
+    } else {
+      go();
+    }
+  }, []);
+  const stay = useCallback(() => setLeaving(null), []);
+  const [view, setView] = useView(leave);
   const [game, setGameState] = useState<string>(getGame());
   const [games, setGames] = useState<GameInfo[]>([]);
   const [gamesFailed, setGamesFailed] = useState(false);
@@ -180,11 +193,8 @@ export default function App() {
   const activeGame = games.find((g) => g.id === game);
   const dealsEnabled = activeGame ? activeGame.hasDeals : game !== "pokemon";
 
-  const changeGame = useCallback(
+  const switchGame = useCallback(
     (next: string) => {
-      if (next === game) {
-        return;
-      }
       setApiGame(next);
       setGameState(next);
       setStatus(null);
@@ -197,7 +207,7 @@ export default function App() {
       const q = params.toString();
       window.history.replaceState(null, "", q ? `?${q}` : window.location.pathname);
     },
-    [game],
+    [],
   );
 
   useEffect(() => {
@@ -212,6 +222,12 @@ export default function App() {
   }, [refreshStatus]);
 
   const activeView: View = view === "deals" && !dealsEnabled ? "tracking" : view;
+  const openView = (next: View) => (next === activeView ? setView(next) : leave(() => setView(next)));
+  const changeGame = (next: string) => {
+    if (next !== game) {
+      leave(() => switchGame(next));
+    }
+  };
   const orderAlerts = useOrderAlerts(activeView === "pedidos" && !needsToken);
   const syncPending = useSyncPending();
   const meta = pageMeta[activeView];
@@ -230,7 +246,7 @@ export default function App() {
           games={games}
           onRetryGames={gamesFailed ? loadGames : undefined}
           view={activeView}
-          onChangeView={setView}
+          onChangeView={openView}
           onChangeGame={changeGame}
           dealsEnabled={dealsEnabled}
           status={status}
@@ -245,11 +261,11 @@ export default function App() {
             >
               {orderAlerts.noStock > 0 && activeView !== "pedidos" && (
                 <div className="mb-6">
-                  <NoStockAlert count={orderAlerts.noStock} action="Ver pedidos" onOpen={() => setView("pedidos")} />
+                  <NoStockAlert count={orderAlerts.noStock} action="Ver pedidos" onOpen={() => openView("pedidos")} />
                 </div>
               )}
               {orderAlerts.fresh > 0 && activeView !== "pedidos" && (
-                <NewOrdersBanner count={orderAlerts.fresh} onOpen={() => setView("pedidos")} />
+                <NewOrdersBanner count={orderAlerts.fresh} onOpen={() => openView("pedidos")} />
               )}
 
               <PageHeader title={meta.title} description={meta.description} icon={ViewIcon} badge={scopeBadge} />
@@ -285,7 +301,7 @@ export default function App() {
                   </div>
                 ) : activeView === "conversas" ? (
                   <div className="mt-6">
-                    <ConversasPage onOpenOrder={() => setView("pedidos")} />
+                    <ConversasPage onOpenOrder={() => openView("pedidos")} />
                   </div>
                 ) : activeView === "compras" ? (
                   <div className="mt-6">
@@ -354,6 +370,20 @@ export default function App() {
         </SidebarInset>
       </SidebarProvider>
       <SelectionTray />
+      {leaving && (
+        <ConfirmDialog
+          title={unsavedLabel(leaving.changes)}
+          confirm="Sair sem salvar"
+          cancel="Ficar aqui"
+          onCancel={stay}
+          onConfirm={() => {
+            setLeaving(null);
+            leaving.go();
+          }}
+        >
+          <p>Se você sair de {meta.title} agora, o que mudou se perde.</p>
+        </ConfirmDialog>
+      )}
     </SelectionProvider>
   );
 }
@@ -389,14 +419,8 @@ function readView(): View {
   return isView(value) ? value : "deals";
 }
 
-function useView(): [View, (v: View) => void] {
+function useView(leave: (go: () => void) => void): [View, (v: View) => void] {
   const [view, setViewState] = useState<View>(readView);
-
-  useEffect(() => {
-    const onPop = () => setViewState(readView());
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
 
   const setView = useCallback((next: View) => {
     const params = new URLSearchParams(window.location.search);
@@ -409,6 +433,21 @@ function useView(): [View, (v: View) => void] {
     window.history.pushState(null, "", query ? `?${query}` : window.location.pathname);
     setViewState(next);
   }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      const next = readView();
+      if (unsavedCount() === 0) {
+        setViewState(next);
+        return;
+      }
+      // O navegador já trocou o endereço: volta para o da tela que continua aberta.
+      window.history.pushState(null, "", unsavedAddress());
+      leave(() => setView(next));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [leave, setView]);
 
   return [view, setView];
 }

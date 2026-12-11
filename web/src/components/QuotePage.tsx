@@ -15,7 +15,7 @@ import {
   type QuoteMarket,
   type QuoteMatch,
 } from "../api";
-import { brl0, timeAgo, usd } from "../format";
+import { brl0, brl2, timeAgo, usd } from "../format";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import { useWrite } from "../useWrite";
 import CardArt from "./CardArt";
@@ -142,7 +142,7 @@ export default function QuotePage() {
         <div>
           <p className="mt-1 max-w-2xl text-sm text-slate-400">
             Monte orçamentos de compra de coleções: pesquise as cartas, ajuste quantidades e
-            preços, aplique o deságio e copie a oferta pronta pro WhatsApp.
+            preços, escolha quanto pagar e copie a oferta pronta pro WhatsApp.
           </p>
         </div>
         <Button
@@ -374,9 +374,9 @@ function QuoteEditor({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-end gap-3">
-          <Button variant="ghost" onClick={onBack} title="Voltar pra lista">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start gap-3">
+          <Button variant="ghost" className="sm:mt-5" onClick={onBack} title="Voltar pra lista">
             <ArrowLeft /> Voltar
           </Button>
           <Field label="Nome do orçamento">
@@ -387,7 +387,7 @@ function QuoteEditor({
               className="w-64"
             />
           </Field>
-          <Field label="Deságio (% do mercado)">
+          <Field label="Quanto pagar (% do mercado)">
             <div className="flex items-center gap-2">
               <div className="relative">
                 <Input
@@ -402,6 +402,9 @@ function QuoteEditor({
               </div>
               <ToggleGroup value={String(pct)} onChange={(v) => setPct(Number(v))} options={pctPresets} />
             </div>
+            <span className="text-xs text-slate-400">
+              Pagando {Number.isInteger(pct) ? brl0(pct) : brl2(pct)} a cada R$ 100
+            </span>
           </Field>
           {!brOnly && (
             <Field label="Mercado base">
@@ -413,7 +416,7 @@ function QuoteEditor({
             </Field>
           )}
         </div>
-        <Button variant="primary" onClick={save} disabled={saving || unreadable}>
+        <Button variant="primary" className="sm:mt-5" onClick={save} disabled={saving || unreadable}>
           {saving ? "Salvando…" : quote.id ? "Salvar alterações" : "Salvar orçamento"}
         </Button>
       </div>

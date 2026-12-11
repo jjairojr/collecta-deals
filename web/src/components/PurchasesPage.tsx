@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpDown,
   Boxes,
+  Camera,
   Check,
   ChevronDown,
   ChevronRight,
@@ -58,7 +59,7 @@ import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import StaleNotice, { StaleRow } from "./StaleNotice";
-import { PhotoButton, PhotoStrip, PhotoViewer, photosOf } from "./ItemPhotos";
+import { PhotoStrip, PhotoViewer, photosOf, usePhotoUpload } from "./ItemPhotos";
 import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleExitSelect";
 import { Chip } from "./ui/chip";
 import { useWrite } from "../useWrite";
@@ -68,6 +69,7 @@ import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { Menu } from "./ui/menu";
 import { MoneyInput, moneyRow } from "./ui/money-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -906,8 +908,8 @@ function OrderCard({
                 }}
               />
               <StaleNotice at={`merge:${order.id}`} />
-              <div className="overflow-x-auto">
-                <Table className="min-w-[720px]">
+              <div className="@container overflow-x-auto">
+                <Table className={`min-w-[720px] ${itemCells}`}>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="w-10" />
@@ -1016,6 +1018,9 @@ function OrderCard({
   );
 }
 
+// Células mais justas na lista de itens, para Vender e as outras ações caberem em 1440px.
+const itemCells = "[&_td]:px-2.5 [&_th]:px-2.5";
+
 function ItemRow({
   item,
   orders,
@@ -1050,6 +1055,8 @@ function ItemRow({
       await changed();
     });
 
+  const photoUpload = usePhotoUpload({ item, game: tradeGame(item), onChanged: changed, onFailed: setFailed });
+
   const openPanel = (next: "none" | "move" | "edit" | "sell") => {
     setFailed(null);
     setPanel(next);
@@ -1059,43 +1066,46 @@ function ItemRow({
     return (
       <TableRow className="hover:bg-transparent">
         <TableCell colSpan={columns} className="bg-raised/40">
-          {panel === "move" && (
-            <MoveItem
-              item={item}
-              orders={others}
-              busy={busy}
-              failed={failed}
-              onCancel={() => openPanel("none")}
-              onMove={async (target) => {
-                if (await run(() => attachPurchaseItems(target, [{ id: item.id, game: item.game }]))) {
+          {/* A tabela rola de lado no celular; o formulário fica na parte que se vê. */}
+          <div className="sticky left-2.5 w-[calc(100cqw-1.25rem)]">
+            {panel === "move" && (
+              <MoveItem
+                item={item}
+                orders={others}
+                busy={busy}
+                failed={failed}
+                onCancel={() => openPanel("none")}
+                onMove={async (target) => {
+                  if (await run(() => attachPurchaseItems(target, [{ id: item.id, game: item.game }]))) {
+                    setPanel("none");
+                  }
+                }}
+              />
+            )}
+            {panel === "edit" && (
+              <EditItemForm
+                item={item}
+                games={games}
+                onCancel={() => setPanel("none")}
+                onReload={changed}
+                onSaved={async () => {
                   setPanel("none");
-                }
-              }}
-            />
-          )}
-          {panel === "edit" && (
-            <EditItemForm
-              item={item}
-              games={games}
-              onCancel={() => setPanel("none")}
-              onReload={changed}
-              onSaved={async () => {
-                setPanel("none");
-                await changed();
-              }}
-            />
-          )}
-          {panel === "sell" && (
-            <SellItemForm
-              item={item}
-              onCancel={() => setPanel("none")}
-              onSold={async () => {
-                setPanel("none");
-                await changed();
-              }}
-            />
-          )}
-          <StaleNotice at={item.id} className="mt-2" />
+                  await changed();
+                }}
+              />
+            )}
+            {panel === "sell" && (
+              <SellItemForm
+                item={item}
+                onCancel={() => setPanel("none")}
+                onSold={async () => {
+                  setPanel("none");
+                  await changed();
+                }}
+              />
+            )}
+            <StaleNotice at={item.id} className="mt-2" />
+          </div>
         </TableCell>
       </TableRow>
     );
@@ -1109,7 +1119,7 @@ function ItemRow({
           <Checkbox checked={Boolean(selected)} onChange={onSelect} />
         </TableCell>
       )}
-      <TableCell>
+      <TableCell className="w-[32%] min-w-[200px] max-w-[320px]">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -1138,7 +1148,9 @@ function ItemRow({
           )}
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-slate-100">{item.name}</span>
+              <span className="line-clamp-2 text-slate-100" title={item.name}>
+                {item.name}
+              </span>
               {noCost(item) && (
                 <span className="shrink-0 rounded-[6px] border-2 border-outline bg-amber-500/10 px-1.5 text-[10px] font-bold text-amber-300">
                   sem custo
@@ -1183,11 +1195,12 @@ function ItemRow({
       </TableCell>
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-1">
-          <PhotoButton item={item} game={tradeGame(item)} onChanged={changed} onFailed={setFailed} />
+          {photoUpload.field}
           {item.realized ? (
             <Button
               variant="ghost"
               size="sm"
+              className="px-2.5"
               disabled={busy || item.channel === "site"}
               title={
                 item.channel === "site"
@@ -1201,67 +1214,79 @@ function ItemRow({
               }}
             >
               <Undo2 className="h-4 w-4" />
+              Desfazer
             </Button>
           ) : (
             <Button
               variant="ghost"
               size="sm"
+              className="px-2.5"
               disabled={busy}
               title="Dar baixa: vender este item"
               onClick={() => openPanel("sell")}
             >
               <HandCoins className="h-4 w-4" />
+              Vender
             </Button>
           )}
           <Button
             variant="ghost"
             size="sm"
+            className="px-2.5"
             disabled={busy}
             title={
               item.realized
                 ? "Editar o lote vendido (nome, tipo, custo, loja…)"
                 : "Editar o item (preço, quantidade, variante, loja…)"
             }
+            aria-label={`Editar ${item.name}`}
             onClick={() => openPanel("edit")}
           >
             <Pencil className="h-4 w-4" />
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy || others.length === 0}
-            title={
-              others.length === 0 ? "Não há outra compra para mover este item" : "Mover para outra compra"
-            }
-            onClick={() => openPanel("move")}
-          >
-            <FolderInput className="h-4 w-4" />
-          </Button>
-          {item.purchaseID && (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              title="Tirar desta compra (o item continua no estoque, como avulso)"
-              onClick={() => run(() => detachPurchaseItems([{ id: item.id, game: item.game }]))}
-            >
-              <Unlink className="h-4 w-4" />
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            title="Excluir o item do estoque"
-            onClick={() => {
-              if (confirm(`Excluir ${item.name} do estoque?`)) {
-                run(() => deleteTrade(item.id, item.game === ACCESSORIES ? undefined : item.game));
-              }
-            }}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          <Menu
+            label={`Mais ações de ${item.name}`}
+            disabled={busy || photoUpload.busy}
+            items={[
+              {
+                label: "Enviar fotos",
+                icon: <Camera />,
+                note: "Pode escolher várias",
+                onSelect: photoUpload.choose,
+              },
+              {
+                label: "Mover para outra compra",
+                icon: <FolderInput />,
+                disabled: others.length === 0,
+                note: others.length === 0 ? "Não há outra compra" : undefined,
+                onSelect: () => openPanel("move"),
+              },
+              ...(item.purchaseID
+                ? [
+                    {
+                      label: "Tirar desta compra",
+                      icon: <Unlink />,
+                      note: "Continua no estoque, como avulso",
+                      onSelect: () => {
+                        run(() => detachPurchaseItems([{ id: item.id, game: item.game }]));
+                      },
+                    },
+                  ]
+                : []),
+              {
+                label: "Excluir do estoque",
+                icon: <Trash2 />,
+                danger: true,
+                onSelect: () => {
+                  if (confirm(`Excluir ${item.name} do estoque?`)) {
+                    run(() => deleteTrade(item.id, item.game === ACCESSORIES ? undefined : item.game));
+                  }
+                },
+              },
+            ]}
+          />
         </div>
+        {photoUpload.busy && <p className="mt-1 text-[11px] text-slate-400">Enviando fotos…</p>}
         <WriteError className="ml-auto mt-1 max-w-[260px]">{failed}</WriteError>
       </TableCell>
     </TableRow>
@@ -1623,7 +1648,8 @@ function SellItemForm({
   onCancel: () => void;
   onSold: () => Promise<void> | void;
 }) {
-  const [qty, setQty] = useState(String(item.qty));
+  // Começa em 1: com o lote inteiro no campo, um clique vendia tudo e zerava no site.
+  const [qty, setQty] = useState("1");
   const [priceEach, setPriceEach] = useState("");
   const [currency, setCurrency] = useState<"BRL" | "USD">("BRL");
   const [date, setDate] = useState(today());
@@ -1637,6 +1663,7 @@ function SellItemForm({
   const each = price.kind === "ok" ? price.value : 0;
   const total = each * units;
   const partial = units < item.qty;
+  const howMany = item.qty === 1 ? "" : partial ? ` ${writeOff ? "de " : ""}${units}` : ` ${writeOff ? "nas" : "as"} ${units}`;
 
   const submit = async () => {
     await write(async () => {
@@ -1659,7 +1686,7 @@ function SellItemForm({
   return (
     <div className="space-y-2">
       <div className={`flex flex-wrap gap-2 ${moneyRow}`}>
-        <span className="no-label min-w-0 flex-1 truncate text-sm text-slate-300">
+        <span className="w-full truncate text-sm text-slate-300">
           Vender <span className="font-semibold text-slate-100">{item.name}</span>
         </span>
         {item.qty > 1 && (
@@ -1671,6 +1698,11 @@ function SellItemForm({
               className="w-20"
             />
           </Field>
+        )}
+        {partial && (
+          <Button variant="outline" size="sm" onClick={() => setQty(String(item.qty))} disabled={saving}>
+            Todas as {item.qty}
+          </Button>
         )}
         <Field label="Canal">
           <SaleExitSelect value={exit} onChange={setExit} className="w-44" />
@@ -1701,16 +1733,13 @@ function SellItemForm({
         <Field label="Data">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-40" />
         </Field>
-        <Field label="Comprador">
-          <Input
-            value={buyer}
-            onChange={(e) => setBuyer(e.target.value)}
-            placeholder="nome do comprador"
-            className="w-52"
-          />
-        </Field>
+        <div className="min-w-[9rem] flex-1 basis-36 sm:max-w-[13rem]">
+          <Field label="Comprador">
+            <Input value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="nome do comprador" />
+          </Field>
+        </div>
         <Button variant="primary" size="sm" onClick={submit} disabled={saving || (!writeOff && each <= 0)}>
-          {saving ? "Salvando…" : partial ? `Baixar ${units}` : "Dar baixa"}
+          {saving ? "Salvando…" : `${writeOff ? "Dar baixa" : "Vender"}${howMany}`}
         </Button>
         <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
           <X className="h-4 w-4" />
@@ -2172,8 +2201,8 @@ function ItemsList({
       <WriteError>{failed}</WriteError>
       <StaleNotice at="bulk" />
 
-      <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel">
-        <Table className="min-w-[760px]">
+      <div className="sticker sticker-sm @container overflow-x-auto rounded-[12px] bg-panel">
+        <Table className={`min-w-[760px] ${itemCells}`}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-10" />
