@@ -123,7 +123,6 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\bbox\b/, words: "caixa" },
   { match: /\bfichario\b|\balbum\b/, words: "pasta fichario album binder" },
   { match: /\bplaymat\b/, words: "tapete" },
-  { match: /central box|commander (premium dice )?box/, words: "deck box" },
   { match: /\bdeck\b|\bbaralho\b/, words: "deck baralho" },
   { match: /deck inicial/, words: "starter deck" },
   { match: /\b30th\b/, words: "30 anos" },
@@ -179,7 +178,9 @@ function docOf<T extends Product>(item: T): Doc<T> {
     nicknames.push(...BILINGUAL.filter((b) => b.names.some((n) => lower.includes(n))).map((b) => b.words));
   }
   if (item.kind === "accessory") {
-    nicknames.push(...ACCESSORY_CATEGORIES.filter((c) => c.match.test(item.name)).map((c) => c.short));
+    // "Álbum e Toploader" junta duas coisas: quem busca toploader não quer fichário.
+    const categories = ACCESSORY_CATEGORIES.filter((c) => c.match.test(item.name) && !c.short.includes(" e "));
+    nicknames.push(...categories.map((c) => c.short));
   }
   const codes = [item.set];
   if (item.kind === "single") {

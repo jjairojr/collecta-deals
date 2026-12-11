@@ -53,6 +53,10 @@ const COUNTS = {
   "gem pack vol 2": [1, 0, 0],
   sleeve: [0, 0, 18],
   "deck box": [0, 0, 26],
+  "commander box": [0, 0, 22],
+  "dice box": [0, 0, 3],
+  album: [0, 0, 6],
+  toploader: [0, 0, 1],
 };
 
 for (const [term, expected] of Object.entries(COUNTS)) {
