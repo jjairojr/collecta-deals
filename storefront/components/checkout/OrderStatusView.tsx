@@ -10,7 +10,7 @@ import { useCart } from "@/lib/cart";
 import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
-import { correiosTrackingURL, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
+import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
 import { orderLine, orderNote } from "@/lib/preorder";
 import { STORE_WHATSAPP_URL } from "@/lib/store";
 
@@ -266,24 +266,23 @@ function SituationText({ parts }: { parts: TextPart[] }) {
 }
 
 function TrackingBox({ code }: { code: string }) {
-  const trackingURL = correiosTrackingURL(code);
   return (
     <div className="sticker mt-4 rounded-[10px] bg-brand-soft p-4 text-outline [--sh:3px] sm:max-w-[360px]">
       <span className="block text-[12px] leading-4 font-bold">Código de rastreio</span>
       <span className="mt-1 block font-body text-[20px] leading-[26px] font-bold select-all [overflow-wrap:anywhere]">
         {code}
       </span>
-      {trackingURL && (
+      {correiosTrackingURL(code) && (
         <>
-          <a
-            href={trackingURL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 flex min-h-11 w-full items-center justify-center rounded-[10px] bg-outline px-3 font-pixel text-[9px] text-white"
+          <button
+            type="button"
+            onClick={() => openCorreiosTracking(code)}
+            aria-describedby="rastreio-ajuda"
+            className="mt-3 flex min-h-11 w-full cursor-pointer items-center justify-center rounded-[10px] bg-outline px-3 font-pixel text-[9px] text-white"
           >
             RASTREAR ENTREGA
-          </a>
-          <p className="mt-2 text-[12px] leading-4">
+          </button>
+          <p id="rastreio-ajuda" className="mt-2 text-[12px] leading-4">
             Abre o site dos Correios com o código preenchido. Lá, toque em Consultar.
           </p>
         </>

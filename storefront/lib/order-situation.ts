@@ -106,3 +106,14 @@ export function correiosTrackingURL(code: string): string | undefined {
     ? `https://rastreamento.correios.com.br/app/index.php?objetos=${plain}`
     : undefined;
 }
+
+/**
+ * Abre o rastreio em aba nova. É chamado por um botão, nunca por um link: o GA4
+ * registra o endereço de todo link externo tocado, e o código do cliente iria junto.
+ */
+export function openCorreiosTracking(code: string): void {
+  const url = correiosTrackingURL(code);
+  if (url) {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}

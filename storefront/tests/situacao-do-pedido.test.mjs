@@ -1,8 +1,9 @@
 import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
-const { orderSituation, correiosTrackingURL, plainCode } = await import("../lib/order-situation.ts");
+const { orderSituation, correiosTrackingURL, openCorreiosTracking, plainCode } = await import("../lib/order-situation.ts");
 
 const ENVIO = { serviceID: 1, company: "Correios", serviceName: "PAC" };
 const RETIRADA = { serviceID: -1, company: "Goiânia", serviceName: "Retirada" };
@@ -59,4 +60,26 @@ test("link de rastreio só para código dos Correios, pelo código e não pela t
     assert.equal(correiosTrackingURL(outro), undefined);
   }
   assert.equal(plainCode("AA 123 456 789 BR"), CODIGO);
+});
+
+test("rastrear abre os Correios em aba nova, sem registrar o código em lugar nenhum", () => {
+  const abertas = [];
+  const registros = [];
+  globalThis.window = {
+    open: (...args) => void abertas.push(args),
+    dataLayer: registros,
+    gtag: (...args) => registros.push(args),
+    fbq: (...args) => registros.push(args),
+  };
+  openCorreiosTracking(" aa 123 456 789 br ");
+  openCorreiosTracking("10000000000001");
+  delete globalThis.window;
+  assert.deepEqual(abertas, [[`https://rastreamento.correios.com.br/app/index.php?objetos=${CODIGO}`, "_blank", "noopener,noreferrer"]]);
+  assert.deepEqual(registros, []);
+});
+
+test("o endereço do rastreio nunca vira link na página: o GA4 guarda o endereço de todo link externo tocado", () => {
+  const pagina = readFileSync(new URL("../components/checkout/OrderStatusView.tsx", import.meta.url), "utf8");
+  assert.match(pagina, /onClick=\{\(\) => openCorreiosTracking\(code\)\}/);
+  assert.doesNotMatch(pagina, /href=\{[^}]*(tracking|correios|code)/i);
 });
