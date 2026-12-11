@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
   Boxes,
@@ -13,6 +13,7 @@ import {
   Link2,
   Merge,
   Package,
+  PackageOpen,
   Pencil,
   Plus,
   ShoppingCart,
@@ -32,6 +33,7 @@ import {
   detachPurchaseItems,
   getAllPortfolio,
   getGames,
+  getPacks,
   listPurchases,
   mergeTrades,
   moveTrade,
@@ -43,6 +45,7 @@ import {
   type AllPortfolioResponse,
   type GameInfo,
   type ItemRef,
+  type PackLink,
   type PortfolioSummary,
   type PurchaseItem,
   type PurchaseView,
@@ -53,6 +56,7 @@ import {
 import { toCSV, downloadCSV } from "../csv";
 import { brl2, dayLabel, usd } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf, readMoney } from "../money";
+import type { OpenedNote } from "../packOpening";
 import { qtyOf, unitsToSell } from "../quantity";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
@@ -60,6 +64,7 @@ import CardArt from "./CardArt";
 import DoneNotice from "./DoneNotice";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
+import OpenPackForm from "./OpenPackForm";
 import StaleNotice, { StaleRow } from "./StaleNotice";
 import { PhotoStrip, PhotoViewer, photosOf, usePhotoUpload } from "./ItemPhotos";
 import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleExitSelect";
@@ -264,7 +269,35 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
   const [transitOnly, setTransitOnly] = useState(false);
   const [noCostOnly, setNoCostOnly] = useState(false);
 
+  // Os vínculos de embalagem são por jogo, e só selado tem.
+  const sealedGames = useRef<string[]>([]);
+  const [packs, setPacks] = useState<PackLink[]>([]);
+  const packsList = useListReader(
+    async () => (await Promise.all(sealedGames.current.map((g) => getPacks(g)))).flat(),
+    setPacks,
+    "Tente de novo em instantes.",
+  );
+  const loadPacks = packsList.load;
+  useEffect(() => {
+    const held = [...orders.flatMap((o) => o.items), ...loose].filter((it) => it.kind === "sealed" && !it.realized);
+    sealedGames.current = [...new Set(held.map((it) => it.game))];
+    if (sealedGames.current.length > 0) {
+      void loadPacks();
+    }
+  }, [orders, loose, loadPacks]);
+  const packOf = useMemo(() => new Map(packs.flatMap((p) => p.parentIDs.map((id) => [id, p] as const))), [packs]);
+
+  const [opened, setOpened] = useState<OpenedNote | null>(null);
+  const noteOpened = (note: OpenedNote | null) => {
+    setSold(null);
+    setOpened(note);
+  };
+
   const [sold, setSold] = useState<Sold | null>(null);
+  const noteSold = (sale: Sold) => {
+    setOpened(null);
+    setSold(sale);
+  };
   useEffect(() => {
     if (sold) {
       const id = window.setTimeout(() => setSold(null), SOLD_MS);
@@ -551,6 +584,22 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           {soldNote(sold)}
         </DoneNotice>
       )}
+      {opened && (
+        <DoneNotice
+          className="sticky top-20 z-20 bg-panel"
+          detail={opened.detail}
+          action={
+            <Button variant="ghost" size="sm" onClick={() => setOpened(null)} whileStale>
+              Fechar
+            </Button>
+          }
+        >
+          {opened.title}
+        </DoneNotice>
+      )}
+      {packsList.error && (
+        <LoadError onRetry={loadPacks}>Não carregou os vínculos de embalagem. Sem eles, “Abrir caixa” não aparece.</LoadError>
+      )}
       {tab === "orders" && creating && (
         <PurchaseForm
           onCancel={() => setCreating(false)}
@@ -583,7 +632,9 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           games={gameOptions}
           total={allItems.length}
           onChanged={saved}
-          onSold={setSold}
+          packOf={packOf}
+          onOpened={noteOpened}
+          onSold={noteSold}
           empty="Nada em estoque ainda — lance a primeira compra."
         />
       ) : tab === "orders" ? (
@@ -602,14 +653,25 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
                 open={open === o.id}
                 onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
                 onChanged={saved}
-                onSold={setSold}
+                packOf={packOf}
+                onOpened={noteOpened}
+                onSold={noteSold}
                 onPublish={onPublish}
               />
             ))}
           </div>
         )
       ) : (
-        <ItemsList items={visibleLoose} orders={orders} games={gameOptions} total={loose.length} onChanged={saved} onSold={setSold} />
+        <ItemsList
+          items={visibleLoose}
+          orders={orders}
+          games={gameOptions}
+          total={loose.length}
+          onChanged={saved}
+          packOf={packOf}
+          onOpened={noteOpened}
+          onSold={noteSold}
+        />
       )}
       </StaleContext.Provider>
     </div>
@@ -803,6 +865,8 @@ function OrderCard({
   open,
   onToggle,
   onChanged,
+  packOf,
+  onOpened,
   onSold,
   onPublish,
 }: {
@@ -813,6 +877,8 @@ function OrderCard({
   open: boolean;
   onToggle: () => void;
   onChanged: (at: string, unsure?: boolean) => Promise<void>;
+  packOf: Map<string, PackLink>;
+  onOpened: (note: OpenedNote | null) => void;
   onSold: (sold: Sold) => void;
   onPublish: (game?: string) => void;
 }) {
@@ -1034,6 +1100,8 @@ function OrderCard({
                               selected={picked.has(it.id)}
                               onSelect={() => togglePick(it.id)}
                               onChanged={onChanged}
+                              packOf={packOf}
+                              onOpened={onOpened}
                               onSold={onSold}
                             />
                           ))}
@@ -1079,6 +1147,8 @@ function ItemRow({
   onSelect,
   showOrigin,
   onChanged,
+  packOf,
+  onOpened,
   onSold,
 }: {
   item: PurchaseItem;
@@ -1090,16 +1160,19 @@ function ItemRow({
   // came, so the row carries it.
   showOrigin?: boolean;
   onChanged: (at: string, unsure?: boolean) => Promise<void>;
+  packOf: Map<string, PackLink>;
+  onOpened: (note: OpenedNote | null) => void;
   onSold: (sold: Sold) => void;
 }) {
   const changed = () => onChanged(item.id);
   const { busy, failed, setFailed, write } = useWrite();
-  const [panel, setPanel] = useState<"none" | "move" | "edit" | "sell">("none");
+  const [panel, setPanel] = useState<"none" | "move" | "edit" | "sell" | "open">("none");
   const [viewing, setViewing] = useState(false);
   const photos = photosOf(item);
   const unit = item.qty > 0 ? item.buyBRL : 0;
   const others = orders.filter((o) => o.id !== item.purchaseID);
   const columns = onSelect ? 8 : 7;
+  const pack = item.realized ? undefined : packOf.get(item.id);
 
   const run = (fn: () => Promise<unknown>) =>
     write(async () => {
@@ -1109,12 +1182,18 @@ function ItemRow({
 
   const photoUpload = usePhotoUpload({ item, game: tradeGame(item), onChanged: changed, onFailed: setFailed });
 
-  const openPanel = (next: "none" | "move" | "edit" | "sell") => {
+  const openPanel = (next: "none" | "move" | "edit" | "sell" | "open") => {
     setFailed(null);
     setPanel(next);
   };
 
-  if (panel !== "none") {
+  const startOpening = () => {
+    onOpened(null);
+    openPanel("open");
+  };
+
+  // O vínculo pode ser desfeito em Anúncios com o formulário aberto: volta para a linha.
+  if (panel !== "none" && (panel !== "open" || pack)) {
     return (
       <TableRow className="hover:bg-transparent">
         <TableCell colSpan={columns} className="bg-raised/40">
@@ -1152,6 +1231,21 @@ function ItemRow({
                 onCancel={() => setPanel("none")}
                 onSold={async (sold) => {
                   onSold(sold);
+                  setPanel("none");
+                  await changed();
+                }}
+                reread={() => onChanged(item.id, true)}
+              />
+            )}
+            {panel === "open" && pack && (
+              <OpenPackForm
+                trade={item}
+                game={item.game}
+                content={pack.childName}
+                units={pack.units}
+                onCancel={() => setPanel("none")}
+                onOpened={async (note) => {
+                  onOpened(note);
                   setPanel("none");
                   await changed();
                 }}
@@ -1224,6 +1318,12 @@ function ItemRow({
                 .filter(Boolean)
                 .join(" · ")}
             </div>
+            {/* No celular, a coluna dos botões fica fora da tela. */}
+            {pack && (
+              <Button variant="outline" size="sm" className="mt-1.5 sm:hidden" disabled={busy} onClick={startOpening}>
+                <PackageOpen /> Abrir caixa
+              </Button>
+            )}
           </div>
         </div>
       </TableCell>
@@ -1250,6 +1350,12 @@ function ItemRow({
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-1">
           {photoUpload.field}
+          {pack && (
+            <Button variant="ghost" size="sm" className="hidden px-2.5 sm:inline-flex" disabled={busy} onClick={startOpening}>
+              <PackageOpen className="h-4 w-4" />
+              Abrir caixa
+            </Button>
+          )}
           {item.realized ? (
             <Button
               variant="ghost"
@@ -2169,6 +2275,8 @@ function ItemsList({
   games,
   total,
   onChanged,
+  packOf,
+  onOpened,
   onSold,
   empty,
 }: {
@@ -2177,6 +2285,8 @@ function ItemsList({
   games: { id: string; name: string }[];
   total: number;
   onChanged: (at: string, unsure?: boolean) => Promise<void>;
+  packOf: Map<string, PackLink>;
+  onOpened: (note: OpenedNote | null) => void;
   onSold: (sold: Sold) => void;
   empty?: string;
 }) {
@@ -2355,6 +2465,8 @@ function ItemsList({
                       selected={picked.has(it.id)}
                       onSelect={() => toggle(it.id)}
                       onChanged={onChanged}
+                      packOf={packOf}
+                      onOpened={onOpened}
                       onSold={onSold}
                     />
                   ))}
