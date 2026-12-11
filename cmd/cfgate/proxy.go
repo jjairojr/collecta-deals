@@ -30,7 +30,7 @@ type gateway struct {
 	log     *logx.Logger
 	allowed map[string]bool
 	network string
-	dialer  *net.Dialer
+	source  *egress
 
 	// solve, when set, re-earns a host's clearance on request. The scraper calls
 	// it after a block instead of the gateway refreshing on a timer: clearance
@@ -42,7 +42,7 @@ type gateway struct {
 // newGateway listens on addr and relays to hosts over network, always from
 // source. Passing no hosts leaves the relay unrestricted, which is only safe on
 // loopback.
-func newGateway(addr string, hosts []string, network string, source net.IP, log *logx.Logger) (*gateway, error) {
+func newGateway(addr string, hosts []string, network string, source *egress, log *logx.Logger) (*gateway, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, err
@@ -55,11 +55,10 @@ func newGateway(addr string, hosts []string, network string, source net.IP, log 
 			allowed[strings.TrimPrefix(strings.ToLower(h), "www.")] = true
 		}
 	}
-	dialer := &net.Dialer{Timeout: 20 * time.Second}
-	if source != nil {
-		dialer.LocalAddr = &net.TCPAddr{IP: source}
+	if source == nil {
+		source = &egress{}
 	}
-	return &gateway{ln: ln, log: log, allowed: allowed, network: network, dialer: dialer}, nil
+	return &gateway{ln: ln, log: log, allowed: allowed, network: network, source: source}, nil
 }
 
 func (g *gateway) addr() string { return g.ln.Addr().String() }
@@ -127,7 +126,7 @@ func (g *gateway) handle(client net.Conn) {
 		return
 	}
 
-	upstream, err := g.dialer.Dial(g.network, target)
+	upstream, err := g.source.dial(g.network, target)
 	if err != nil && g.allowed == nil {
 		// The challenge pulls in Cloudflare and Google hosts that have no AAAA
 		// record; only the Liga hosts have to hold the pinned identity.
