@@ -128,8 +128,8 @@ export default function ShareList({
   const setRowPct = (t: TradeView, p: number) =>
     setRow(t.id, { pct: p, ask: askFromMarket(t, p, currency, fxRate) });
 
-  const setRowAsk = (t: TradeView, ask: number) =>
-    setRow(t.id, Number.isNaN(ask) ? { ask } : { ask, pct: pctFromMarket(t, ask, currency, fxRate) });
+  const setRowAsk = (t: TradeView, ask: number, askText: string) =>
+    setRow(t.id, Number.isNaN(ask) ? { ask, askText } : { ask, pct: pctFromMarket(t, ask, currency, fxRate) });
 
   // Re-pricing at a new % overwrites asking values (including manual edits) from
   // the live TCG price, while preserving which cards are selected.
@@ -387,7 +387,8 @@ export default function ShareList({
                         <div className="w-24">
                           <PriceInput
                             value={row?.ask ?? 0}
-                            onChange={(ask) => setRowAsk(t, ask)}
+                            unread={row?.askText}
+                            onChange={(ask, askText) => setRowAsk(t, ask, askText)}
                             unit={currency === "USD" ? "US$" : "R$"}
                             zeroText="0"
                             className="w-full text-right"
@@ -504,6 +505,7 @@ type PreviewMode = "image" | "text";
 interface RowState {
   include: boolean;
   ask: number;
+  askText?: string;
   pct: number;
 }
 

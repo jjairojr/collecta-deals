@@ -88,14 +88,17 @@ const suggestOptions = [
   { value: "100", label: "100%" },
 ];
 
-// askBRL e cardBRL ficam NaN enquanto o texto do campo não dá para entender.
+// askBRL e cardBRL ficam NaN enquanto o texto do campo não dá para entender. askText e
+// cardText guardam esse texto, para o campo voltar com ele depois de filtrar a lista.
 interface RowState {
   askBRL: number;
+  askText?: string;
   listed: boolean;
   imageURL: string;
   featured: boolean;
   ligaListed: boolean;
   cardBRL: number;
+  cardText?: string;
   shipsFrom: string;
 }
 
@@ -349,11 +352,7 @@ export default function StockPage() {
         if (t.realized) {
           continue;
         }
-        const draft = keepDrafts ? draftsRef.current[t.id] : undefined;
-        // Preço que não deu para entender não volta como rascunho: o campo perde o texto.
-        seeded[t.id] = draft
-          ? { ...draft, askBRL: draftPrice(draft.askBRL, t.askBRL), cardBRL: draftPrice(draft.cardBRL, t.cardBRL) }
-          : savedRow(t);
+        seeded[t.id] = (keepDrafts && draftsRef.current[t.id]) || savedRow(t);
       }
       setRows(seeded);
       setSelected(new Set());
@@ -1010,7 +1009,8 @@ export default function StockPage() {
                 <PriceInput
                   key={imgEditId}
                   value={rows[imgEditId]?.cardBRL ?? 0}
-                  onChange={(cardBRL) => patch(imgEditId, { cardBRL })}
+                  unread={rows[imgEditId]?.cardText}
+                  onChange={(cardBRL, cardText) => patch(imgEditId, { cardBRL, cardText })}
                   placeholder="igual ao Pix"
                   className="mt-1 w-full"
                 />
@@ -1262,7 +1262,8 @@ function StockRow({
           <div className="w-24 text-right">
             <PriceInput
               value={ask}
-              onChange={(askBRL) => onPatch(t.id, { askBRL })}
+              unread={row?.askText}
+              onChange={(askBRL, askText) => onPatch(t.id, { askBRL, askText })}
               placeholder="0"
               className="w-full text-right"
               aria-label={`Preço de ${displayName(t)}`}
