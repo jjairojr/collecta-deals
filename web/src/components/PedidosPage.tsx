@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  authorizedEvent,
   listOrders,
   returnOrderStock,
   updateOrder,
@@ -190,6 +191,8 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
 
   useEffect(() => {
     load();
+    window.addEventListener(authorizedEvent, load);
+    return () => window.removeEventListener(authorizedEvent, load);
   }, [load]);
 
   const replace = useCallback(
@@ -321,7 +324,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
         </LoadError>
       )}
 
-      {unauthorized ? (
+      {unauthorized && !loaded ? (
         <EmptyState hint="informe o token acima">Os pedidos pedem o token de administrador.</EmptyState>
       ) : missing ? (
         missing === "loading" && <EmptyState>Carregando pedidos…</EmptyState>
