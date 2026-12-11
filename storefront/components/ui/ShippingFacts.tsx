@@ -12,7 +12,7 @@ export default function ShippingFacts({ freeShippingMinBRL }: { freeShippingMinB
     `Frete pelo CEP, a partir de uns ${brl(SHIPPING.minBRL * 100)}`,
     ...(freeShippingMinBRL > 0 ? [`PAC grátis ${freeShippingRange(freeShippingMinBRL)} em produtos`] : []),
     `Postagem em até ${HANDLING_LABEL}`,
-    "O prazo de entrega depende do CEP e aparece no carrinho",
+    "O prazo de entrega depende do CEP e aparece no checkout",
     "Retirada grátis em Goiânia",
   ];
   return (

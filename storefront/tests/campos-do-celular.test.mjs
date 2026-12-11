@@ -14,5 +14,6 @@ test("todo campo de digitar tem letra de 16px no celular", () => {
       }
     }
   }
-  assert.ok(fields.length >= 5, fields.join(", "));
+  // Eram 5 até o lote 104, que tirou o CEP do carrinho.
+  assert.ok(fields.length >= 4, fields.join(", "));
 });
