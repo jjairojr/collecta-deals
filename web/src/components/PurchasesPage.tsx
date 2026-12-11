@@ -61,6 +61,8 @@ import StaleNotice, { StaleRow } from "./StaleNotice";
 import { PhotoButton, PhotoStrip, PhotoViewer, photosOf } from "./ItemPhotos";
 import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleExitSelect";
 import { Chip } from "./ui/chip";
+import { useWrite } from "../useWrite";
+import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -702,13 +704,10 @@ function PurchaseForm({
   const [store, setStore] = useState(initial?.store ?? "");
   const [shipping, setShipping] = useState(initial?.shippingBRL ? moneyText(initial.shippingBRL) : "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy: saving, failed, write } = useWrite();
 
   const submit = async () => {
-    setSaving(true);
-    setFailed(null);
-    try {
+    await write(async () => {
       const body = {
         date,
         store: store.trim(),
@@ -717,11 +716,7 @@ function PurchaseForm({
       };
       const saved = initial ? await updatePurchase(initial.id, body) : await createPurchase(body);
       onSaved(saved.id);
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao salvar");
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (
@@ -744,7 +739,7 @@ function PurchaseForm({
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="opcional" />
         </Field>
       </div>
-      {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
+      <WriteError>{failed}</WriteError>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Cancelar
@@ -775,7 +770,7 @@ function OrderCard({
 }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy, failed, write } = useWrite();
   const [sort, onSort] = useSort({ key: "cost", dir: "desc" });
   const [collapsed, setCollapsed] = useState<Set<ItemKind>>(new Set());
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -827,16 +822,12 @@ function OrderCard({
     };
   }).filter((g) => g.items.length > 0);
 
-  const remove = async () => {
-    if (!confirm(`Excluir a compra ${order.store || "sem vendedor"}?`)) {
-      return;
-    }
-    setFailed(null);
-    try {
-      await deletePurchase(order.id);
-      await onChanged(order.id);
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao excluir");
+  const remove = () => {
+    if (confirm(`Excluir a compra ${order.store || "sem vendedor"}?`)) {
+      write(async () => {
+        await deletePurchase(order.id);
+        await onChanged(order.id);
+      });
     }
   };
 
@@ -879,13 +870,13 @@ function OrderCard({
           <Button variant="ghost" size="sm" onClick={() => setEditing((v) => !v)} title="Editar compra">
             <Pencil className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="sm" onClick={remove} title="Excluir compra">
+          <Button variant="ghost" size="sm" onClick={remove} disabled={busy} title="Excluir compra">
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>
       </div>
 
-      {failed && <p className="px-4 pb-2 text-[11px] text-rose-300">{failed}</p>}
+      <WriteError className="px-4 pb-2">{failed}</WriteError>
       <StaleNotice at={order.id} className="m-3" />
 
       {editing && (
@@ -1045,7 +1036,7 @@ function ItemRow({
   onChanged: (at: string) => Promise<void>;
 }) {
   const changed = () => onChanged(item.id);
-  const [busy, setBusy] = useState(false);
+  const { busy, failed, setFailed, write } = useWrite();
   const [panel, setPanel] = useState<"none" | "move" | "edit" | "sell">("none");
   const [viewing, setViewing] = useState(false);
   const photos = photosOf(item);
@@ -1053,14 +1044,15 @@ function ItemRow({
   const others = orders.filter((o) => o.id !== item.purchaseID);
   const columns = onSelect ? 8 : 7;
 
-  const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true);
-    try {
+  const run = (fn: () => Promise<unknown>) =>
+    write(async () => {
       await fn();
       await changed();
-    } finally {
-      setBusy(false);
-    }
+    });
+
+  const openPanel = (next: "none" | "move" | "edit" | "sell") => {
+    setFailed(null);
+    setPanel(next);
   };
 
   if (panel !== "none") {
@@ -1072,10 +1064,12 @@ function ItemRow({
               item={item}
               orders={others}
               busy={busy}
-              onCancel={() => setPanel("none")}
+              failed={failed}
+              onCancel={() => openPanel("none")}
               onMove={async (target) => {
-                await run(() => attachPurchaseItems(target, [{ id: item.id, game: item.game }]));
-                setPanel("none");
+                if (await run(() => attachPurchaseItems(target, [{ id: item.id, game: item.game }]))) {
+                  setPanel("none");
+                }
               }}
             />
           )}
@@ -1189,7 +1183,7 @@ function ItemRow({
       </TableCell>
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-1">
-          <PhotoButton item={item} game={tradeGame(item)} onChanged={changed} />
+          <PhotoButton item={item} game={tradeGame(item)} onChanged={changed} onFailed={setFailed} />
           {item.realized ? (
             <Button
               variant="ghost"
@@ -1214,7 +1208,7 @@ function ItemRow({
               size="sm"
               disabled={busy}
               title="Dar baixa: vender este item"
-              onClick={() => setPanel("sell")}
+              onClick={() => openPanel("sell")}
             >
               <HandCoins className="h-4 w-4" />
             </Button>
@@ -1228,7 +1222,7 @@ function ItemRow({
                 ? "Editar o lote vendido (nome, tipo, custo, loja…)"
                 : "Editar o item (preço, quantidade, variante, loja…)"
             }
-            onClick={() => setPanel("edit")}
+            onClick={() => openPanel("edit")}
           >
             <Pencil className="h-4 w-4" />
           </Button>
@@ -1239,7 +1233,7 @@ function ItemRow({
             title={
               others.length === 0 ? "Não há outra compra para mover este item" : "Mover para outra compra"
             }
-            onClick={() => setPanel("move")}
+            onClick={() => openPanel("move")}
           >
             <FolderInput className="h-4 w-4" />
           </Button>
@@ -1268,6 +1262,7 @@ function ItemRow({
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>
+        <WriteError className="ml-auto mt-1 max-w-[260px]">{failed}</WriteError>
       </TableCell>
     </TableRow>
     <StaleRow at={item.id} colSpan={columns} />
@@ -1279,8 +1274,7 @@ function ItemRow({
 // freight and averaging what was paid. Merging only works inside one ledger, so
 // the selection has to be of a single game, and a sold lot can no longer change.
 function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Promise<void> | void }) {
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy, failed, write } = useWrite();
 
   if (items.length === 0) {
     return null;
@@ -1295,112 +1289,101 @@ function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Prom
       : "selecione dois ou mais itens";
 
   const merge = async () => {
-    setBusy(true);
-    setFailed(null);
-    try {
+    await write(async () => {
       await mergeTrades(
         items.map((it) => it.id),
         tradeGame(items[0]),
       );
       await onDone();
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao juntar");
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   return (
     <div className="mb-2 flex flex-wrap items-center gap-2 rounded-[10px] border-2 border-outline bg-panel px-3 py-2">
       <span className="text-xs text-slate-400">{items.length} selecionados</span>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {!canMerge && <span className="text-[11px] text-slate-500">{why}</span>}
         <Button variant="primary" size="sm" onClick={merge} disabled={busy || !canMerge}>
           <Merge className="h-4 w-4" />
           Juntar em um lote
         </Button>
       </div>
-      {failed && <p className="w-full text-[11px] text-rose-300">{failed}</p>}
+      <WriteError className="w-full">{failed}</WriteError>
     </div>
   );
 }
 
 function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => Promise<void> | void }) {
   const [value, setValue] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { busy, failed, write } = useWrite();
   const stale = useStale();
 
-  const save = async () => {
+  const save = () => {
     // O que não dá para entender já aparece em vermelho embaixo do campo.
     const read = readMoney(value);
-    if (read.kind !== "ok" || read.value <= 0 || saving || stale) {
+    if (read.kind !== "ok" || read.value <= 0 || stale) {
       return;
     }
     const cost = read.value;
-    setSaving(true);
-    setFailed(false);
-    try {
+    write(async () => {
       await updateTrade(item.id, { buyBRL: cost }, tradeGame(item));
       await onChanged();
-    } catch {
-      setFailed(true);
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (
-    <MoneyInput
-      value={value}
-      onChange={setValue}
-      onBlur={save}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          save();
-        }
-      }}
-      disabled={saving || stale}
-      placeholder="custo un."
-      title={failed ? "falha ao salvar — tente de novo" : "Custo pago por unidade; Enter salva"}
-      className={`ml-auto h-8 w-24 text-right ${failed ? "border-rose-500" : ""}`}
-    />
+    <>
+      <MoneyInput
+        value={value}
+        onChange={setValue}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            save();
+          }
+        }}
+        disabled={busy || stale}
+        placeholder="custo un."
+        title="Custo pago por unidade; Enter salva"
+        className={`ml-auto h-8 w-24 text-right ${failed ? "border-rose-500" : ""}`}
+      />
+      <WriteError className="ml-auto mt-1 w-40">{failed}</WriteError>
+    </>
   );
 }
 
 // DeliveryToggle flips whether the item already arrived. An import takes weeks,
 // so "em trânsito" is the state most of a purchase sits in.
 function DeliveryToggle({ item, onChanged }: { item: PurchaseItem; onChanged: () => Promise<void> | void }) {
-  const [saving, setSaving] = useState(false);
+  const { busy, failed, write } = useWrite();
   const stale = useStale();
-  const toggle = async () => {
-    setSaving(true);
-    try {
+  const toggle = () =>
+    write(async () => {
       await updateTrade(item.id, { delivered: !item.delivered }, tradeGame(item));
       await onChanged();
-    } finally {
-      setSaving(false);
-    }
-  };
+    });
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      disabled={saving || stale}
-      title={
-        item.delivered
-          ? "Entregue — clique para marcar em trânsito"
-          : "Em trânsito — clique para marcar entregue"
-      }
-      className={`flex items-center gap-1 rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold disabled:opacity-50 ${
-        item.delivered
-          ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-          : "bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
-      }`}
-    >
-      {item.delivered ? <Check className="h-3 w-3" /> : <Truck className="h-3 w-3" />}
-      {item.delivered ? "Entregue" : "Em trânsito"}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={busy || stale}
+        title={
+          item.delivered
+            ? "Entregue — clique para marcar em trânsito"
+            : "Em trânsito — clique para marcar entregue"
+        }
+        className={`flex items-center gap-1 rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold disabled:opacity-50 ${
+          item.delivered
+            ? "bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+            : "bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+        }`}
+      >
+        {item.delivered ? <Check className="h-3 w-3" /> : <Truck className="h-3 w-3" />}
+        {item.delivered ? "Entregue" : "Em trânsito"}
+      </button>
+      <WriteError className="mt-1 w-40">{failed}</WriteError>
+    </>
   );
 }
 
@@ -1438,8 +1421,10 @@ function EditItemForm({
   const savedRef = (kindOf(item) === "single" ? item.refUSD : item.manualBRL) || 0;
   const [refValue, setRefValue] = useState(savedRef ? moneyText(savedRef) : "");
   const [gtin, setGtin] = useState(item.gtin ?? "");
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy: saving, failed, write } = useWrite();
+  // Mudar de jogo e mudar os campos são duas gravações: se só a primeira entrou,
+  // repetir tem que partir do jogo onde o item já está.
+  const [movedTo, setMovedTo] = useState<string | null>(null);
 
   useEffect(() => {
     setImageURL(item.imageURL ?? "");
@@ -1455,17 +1440,18 @@ function EditItemForm({
   };
 
   const submit = async () => {
-    setSaving(true);
-    setFailed(null);
-    try {
+    await write(async () => {
       // Os valores são lidos antes de qualquer gravação: se um não dá para entender,
       // o item também não muda de jogo.
       const nextCost = moneyOf("Preço pago", buyBRL, item.buyBRL);
       const nextShipping = optionalMoneyOf("Frete do item", shipping, item.shippingBRL || 0);
       const nextRef = optionalMoneyOf(single ? "Referência de mercado" : "Valor atual", refValue, savedRef);
-      const moved = !accessory && game !== item.game;
-      if (moved) {
-        await moveTrade(item.id, item.game, game);
+      const at = movedTo ?? item.game;
+      let moved = movedTo !== null;
+      if (!accessory && game !== at) {
+        await moveTrade(item.id, at, game);
+        setMovedTo(game);
+        moved = true;
       }
       const patch: TradePatch = {};
       if (!accessory && kind !== kindOf(item)) {
@@ -1519,14 +1505,17 @@ function EditItemForm({
         patch.manualBRL = nextRef;
       }
       if (Object.keys(patch).length > 0) {
-        await updateTrade(item.id, patch, moved ? game : tradeGame(item));
+        try {
+          await updateTrade(item.id, patch, moved ? game : tradeGame(item));
+        } catch (err: unknown) {
+          if (moved && err instanceof Error) {
+            throw new Error(`O item já mudou de jogo, mas as outras mudanças não entraram. ${err.message}`);
+          }
+          throw err;
+        }
       }
       await onSaved();
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao salvar");
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (
@@ -1609,8 +1598,8 @@ function EditItemForm({
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
       </div>
-      <PhotoStrip item={item} game={tradeGame(item)} onChanged={onReload} onFailed={setFailed} />
-      {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
+      <PhotoStrip item={item} game={tradeGame(item)} onChanged={onReload} />
+      <WriteError>{failed}</WriteError>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
           Cancelar
@@ -1640,8 +1629,7 @@ function SellItemForm({
   const [date, setDate] = useState(today());
   const [buyer, setBuyer] = useState("");
   const [exit, setExit] = useState<SaleExit>(DEFAULT_EXIT);
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy: saving, failed, write } = useWrite();
 
   const writeOff = exit.kind === "writeOff";
   const units = Math.min(Math.max(Number(qty) || 0, 1), item.qty);
@@ -1651,9 +1639,7 @@ function SellItemForm({
   const partial = units < item.qty;
 
   const submit = async () => {
-    setSaving(true);
-    setFailed(null);
-    try {
+    await write(async () => {
       await sellTrade(
         item.id,
         {
@@ -1667,11 +1653,7 @@ function SellItemForm({
         tradeGame(item),
       );
       await onSold();
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao dar baixa");
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   return (
@@ -1740,7 +1722,7 @@ function SellItemForm({
           : `${price.kind !== "ok" ? "—" : currency === "USD" ? usd(total) : brl2(total)} no total`}
         {partial ? ` · ${item.qty - units} ficam em estoque` : ""}.
       </p>
-      {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
+      <WriteError>{failed}</WriteError>
     </div>
   );
 }
@@ -1751,12 +1733,14 @@ function MoveItem({
   item,
   orders,
   busy,
+  failed,
   onCancel,
   onMove,
 }: {
   item: PurchaseItem;
   orders: PurchaseView[];
   busy: boolean;
+  failed: string | null;
   onCancel: () => void;
   onMove: (target: string) => Promise<void> | void;
 }) {
@@ -1783,6 +1767,7 @@ function MoveItem({
       <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
         <X className="h-4 w-4" />
       </Button>
+      <WriteError className="w-full">{failed}</WriteError>
     </div>
   );
 }
@@ -1820,8 +1805,7 @@ function AddItemForm({
   const [buyBRL, setBuyBRL] = useState("");
   const [shipping, setShipping] = useState("");
   const [refValue, setRefValue] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy: saving, failed, write } = useWrite();
 
   // Accessories have no catalog to search and belong to no game, so picking them
   // both locks the game picker and drops the search box.
@@ -1873,9 +1857,7 @@ function AddItemForm({
   };
 
   const submit = async () => {
-    setSaving(true);
-    setFailed(null);
-    try {
+    await write(async () => {
       const manual = kind !== "single";
       const ref = optionalMoneyOf(manual ? "Valor atual" : "Referência de mercado", refValue);
       const body: Partial<Trade> = {
@@ -1902,11 +1884,7 @@ function AddItemForm({
       }
       reset();
       await onSaved();
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao salvar o item");
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   const cost = readMoney(buyBRL);
@@ -2039,7 +2017,7 @@ function AddItemForm({
         )}
       </div>
 
-      {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
+      <WriteError>{failed}</WriteError>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Fechar
@@ -2078,8 +2056,7 @@ function ItemsList({
 }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [target, setTarget] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { busy, failed, write } = useWrite();
   const [sort, onSort] = useSort({ key: "date", dir: "desc" });
   const [collapsed, setCollapsed] = useState<Set<ItemKind>>(new Set());
   // Milhares de linhas com arte travam a tela, então cada categoria começa
@@ -2128,20 +2105,14 @@ function ItemsList({
     if (!target || picked.size === 0) {
       return;
     }
-    setBusy(true);
-    setFailed(null);
-    try {
+    await write(async () => {
       const refs: ItemRef[] = items
         .filter((it) => picked.has(it.id))
         .map((it) => ({ id: it.id, game: it.game }));
       await attachPurchaseItems(target, refs);
       setPicked(new Set());
       await onChanged("bulk");
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao vincular");
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   if (total === 0) {
@@ -2181,7 +2152,7 @@ function ItemsList({
         <span className="text-xs text-slate-500">
           {picked.size > 0 ? `${picked.size} selecionados` : "Selecione itens para vincular a uma compra"}
         </span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <div className="w-64">
             <Select value={target} onChange={(e) => setTarget(e.target.value)}>
               <option value="">Escolha a compra…</option>
@@ -2198,7 +2169,7 @@ function ItemsList({
           </Button>
         </div>
       </div>
-      {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
+      <WriteError>{failed}</WriteError>
       <StaleNotice at="bulk" />
 
       <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel">

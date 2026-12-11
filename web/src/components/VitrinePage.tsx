@@ -15,6 +15,8 @@ import {
   type VitrineProduct,
   type VitrineTier,
 } from "../api";
+import { useWrite } from "../useWrite";
+import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
@@ -112,7 +114,7 @@ export default function VitrinePage() {
   const [products, setProducts] = useState<VitrineProduct[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { busy: saving, failed, write } = useWrite();
 
   const load = useCallback(async () => {
     try {
@@ -133,18 +135,11 @@ export default function VitrinePage() {
     if (!config) {
       return;
     }
-    setSaving(true);
-    setError(null);
     setSaved(null);
-    try {
-      const out = await saveVitrine(clean(config));
-      setConfig(editable(out));
+    await write(async () => {
+      setConfig(editable(await saveVitrine(clean(config))));
       setSaved("Salvo. O site mostra em até 1 minuto, dentro das datas.");
-    } catch (err: unknown) {
-      setError(errorText(err));
-    } finally {
-      setSaving(false);
-    }
+    });
   };
 
   if (!config) {
@@ -427,7 +422,7 @@ export default function VitrinePage() {
       <div className="flex flex-wrap items-center justify-end gap-3">
         {config.updatedAt && <span className="text-[11px] text-slate-500">última mudança: {new Date(config.updatedAt).toLocaleString("pt-BR")}</span>}
         {saved && <span className="text-[11px] text-emerald-300">{saved}</span>}
-        {error && <span className="text-[11px] text-rose-300">{error}</span>}
+        <WriteError>{failed}</WriteError>
         <Button variant="primary" onClick={save} disabled={saving}>
           {saving ? "Salvando…" : "Salvar vitrine"}
         </Button>

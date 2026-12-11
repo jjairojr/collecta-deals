@@ -16,10 +16,12 @@ import {
   type QuoteMatch,
 } from "../api";
 import { brl0, timeAgo, usd } from "../format";
-import { StaleContext, useListReader } from "../staleList";
+import { StaleContext, useListReader, useStale } from "../staleList";
+import { useWrite } from "../useWrite";
 import CardArt from "./CardArt";
 import LoadError from "./LoadError";
 import StaleNotice from "./StaleNotice";
+import WriteError from "./WriteError";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -99,10 +101,14 @@ export function buildQuoteText(q: Quote): string {
 
 export default function QuotePage() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
-  const { error, loading, stale, load, saved } = useListReader(
+  const [loaded, setLoaded] = useState(false);
+  const { error, stale, load, saved } = useListReader(
     listQuotes,
-    (r) => setQuotes(r.quotes),
-    "Não deu para carregar os orçamentos. Tente de novo.",
+    (r) => {
+      setQuotes(r.quotes);
+      setLoaded(true);
+    },
+    "Tente de novo em instantes.",
   );
   const [editing, setEditing] = useState<Quote | null>(null);
   // Salvou com o orçamento aberto: ao voltar, a lista ainda é a de antes.
@@ -156,12 +162,12 @@ export default function QuotePage() {
         </Button>
       </div>
 
-      {error && <LoadError onRetry={load}>{error}</LoadError>}
+      {error && <LoadError onRetry={load}>{`Não carregou os orçamentos. ${error}`}</LoadError>}
 
       <StaleNotice at="list" />
 
-      {loading ? (
-        <Panel>Carregando orçamentos…</Panel>
+      {!loaded ? (
+        !error && <Panel>Carregando orçamentos…</Panel>
       ) : quotes.length === 0 ? (
         <Panel>Nenhum orçamento salvo. Clique em “Novo orçamento” pra montar o primeiro.</Panel>
       ) : (
@@ -207,18 +213,7 @@ export default function QuotePage() {
                     <td className="whitespace-nowrap px-3 py-2 text-right text-xs text-slate-500">{timeAgo(q.updatedAt)}</td>
                     <td className="px-3 py-2">
                       <div className="flex justify-end">
-                        <button
-                          onClick={() => {
-                            if (confirm(`Excluir o orçamento "${q.name}"?`)) {
-                              deleteQuote(q.id).then(() => saved("list"));
-                            }
-                          }}
-                          disabled={stale !== null}
-                          className="rounded-[8px] border-2 border-outline bg-panel p-1.5 text-slate-400 hover:bg-rose-950/40 hover:text-rose-300 disabled:opacity-50"
-                          title="Excluir"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <DeleteQuoteButton quote={q} onDeleted={() => saved("list")} />
                       </div>
                     </td>
                   </tr>
@@ -230,6 +225,32 @@ export default function QuotePage() {
       )}
     </div>
     </StaleContext.Provider>
+  );
+}
+
+function DeleteQuoteButton({ quote, onDeleted }: { quote: Quote; onDeleted: () => Promise<void> }) {
+  const { busy, failed, write } = useWrite();
+  const stale = useStale();
+  const remove = () => {
+    if (confirm(`Excluir o orçamento "${quote.name}"?`)) {
+      write(async () => {
+        await deleteQuote(quote.id);
+        await onDeleted();
+      });
+    }
+  };
+  return (
+    <div className="flex flex-col items-end">
+      <button
+        onClick={remove}
+        disabled={busy || stale}
+        className="rounded-[8px] border-2 border-outline bg-panel p-1.5 text-slate-400 hover:bg-rose-950/40 hover:text-rose-300 disabled:opacity-50"
+        title="Excluir"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+      </button>
+      <WriteError className="mt-1 w-[220px] text-right">{failed}</WriteError>
+    </div>
   );
 }
 
@@ -250,9 +271,8 @@ function QuoteEditor({
   );
   const [items, setItems] = useState<QuoteItem[]>(quote.items);
   const [fxRate, setFxRate] = useState(quote.fxRate ?? 0);
-  const [saving, setSaving] = useState(false);
+  const { busy: saving, failed, write } = useWrite();
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const total = quoteTotal(items);
   const offer = quoteOffer(items, pct);
@@ -295,19 +315,11 @@ function QuoteEditor({
     };
   }, [quote]);
 
-  const save = async () => {
-    setSaving(true);
-    try {
+  const save = () =>
+    write(async () => {
       const body = { name, pct, market, fxRate, items, notes: quote.notes };
-      const saved = quote.id ? await updateQuote(quote.id, body) : await createQuote(body);
-      onSaved(saved);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para salvar o orçamento. Tente de novo.");
-    } finally {
-      setSaving(false);
-    }
-  };
+      onSaved(quote.id ? await updateQuote(quote.id, body) : await createQuote(body));
+    });
 
   const copy = async () => {
     const q: Quote = { ...quote, name: name || "lote", pct, items };
@@ -406,11 +418,7 @@ function QuoteEditor({
         </Button>
       </div>
 
-      {error && (
-        <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
-      )}
+      <WriteError className="text-right">{failed}</WriteError>
 
       <CardSearch onPick={addItem} brOnly={brOnly} />
 

@@ -264,13 +264,34 @@ export function arenaReader<T>(fetcher: () => Promise<T>, fallback: string): () 
 // useLoad lê uma lista da Arena e relê quando o filtro muda. Depois de gravar, saved(at)
 // relê; se a releitura falhar, stale marca a lista como velha no item gravado e os botões
 // que gravam ficam desligados até atualizar. Sem isso a linha mostrava o estado antigo e
-// dava para aprovar, estornar ou decidir de novo.
+// dava para aprovar, estornar ou decidir de novo. Se falha uma leitura diferente (outro
+// filtro, outra busca), o dado some, porque seria de outra coisa.
 function useLoad<T>(fetcher: () => Promise<T>, fallback: string) {
   const [data, setData] = useState<T | null>(null);
   const latest = useRef(fetcher);
   latest.current = fetcher;
-  const [read] = useState(() => arenaReader(() => latest.current(), fallback));
-  const { error, stale, rereading, load, saved } = useListReader(read, setData, fallback);
+  const shown = useRef<(() => Promise<T>) | null>(null);
+  const [read] = useState(() =>
+    arenaReader(async () => {
+      const from = latest.current;
+      try {
+        return { from, value: await from() };
+      } catch (err: unknown) {
+        if (from === latest.current && from !== shown.current) {
+          setData(null);
+        }
+        throw err;
+      }
+    }, fallback),
+  );
+  const { error, stale, rereading, load, saved } = useListReader(
+    read,
+    ({ from, value }) => {
+      shown.current = from;
+      setData(value);
+    },
+    fallback,
+  );
   useEffect(() => {
     load();
   }, [fetcher, load]);

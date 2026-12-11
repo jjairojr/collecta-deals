@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
-import EmptyState from "./EmptyState";
+import { useCallback, useMemo, useState } from "react";
+import { useLoad } from "../useLoad";
+import LoadError from "./LoadError";
 import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from "recharts";
 import { Boxes, Coins, Crown, Store } from "lucide-react";
-import { cardImageURL, getInventory, type ExpensiveCard, type InventorySummary, type StoreInventoryStat } from "../api";
+import { cardImageURL, getInventory, type ExpensiveCard, type StoreInventoryStat } from "../api";
 import { brl0 } from "../format";
 import { Card } from "./ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -123,25 +124,9 @@ function ChaseCard({ set, card }: { set: string; card: ExpensiveCard }) {
 }
 
 export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
-  const [summary, setSummary] = useState<InventorySummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, load } = useLoad(useCallback(() => getInventory(set), [set]));
+  const summary = data?.ready ? data.summary : null;
   const [sort, setSort] = useState<SortKey>("value");
-
-  useEffect(() => {
-    let current = true;
-    getInventory(set)
-      .then((r) => {
-        if (current) {
-          setSummary(r.ready ? r.summary : null);
-        }
-      })
-      .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : "Não deu para carregar o estoque da loja. Tente de novo."),
-      );
-    return () => {
-      current = false;
-    };
-  }, [set]);
 
   const stores = useMemo<StoreInventoryStat[]>(() => {
     if (!summary) {
@@ -163,7 +148,7 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
   );
 
   if (error) {
-    return <Panel>Não deu para carregar. {error}</Panel>;
+    return <LoadError onRetry={load}>{`Não carregou o estoque das lojas. ${error}`}</LoadError>;
   }
   if (!summary) {
     return null;
@@ -297,13 +282,5 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
         </div>
       </div>
     </div>
-  );
-}
-
-function Panel({ children }: { children: React.ReactNode }) {
-  return (
-    <EmptyState>
-      {children}
-    </EmptyState>
   );
 }

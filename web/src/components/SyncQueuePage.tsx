@@ -3,9 +3,11 @@ import { Check, RotateCcw } from "lucide-react";
 import { listSyncQueue, markSyncDone, retrySync, type SyncStatus, type SyncTask } from "../api";
 import { dayLabel } from "../format";
 import { StaleContext, useListReader } from "../staleList";
+import { useWrite } from "../useWrite";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import { StaleRow } from "./StaleNotice";
+import WriteError from "./WriteError";
 import { Chip } from "./ui/chip";
 import { Button } from "./ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -29,33 +31,23 @@ const targetLabels: Record<SyncTask["target"], string> = {
 export default function SyncQueuePage() {
   const [tasks, setTasks] = useState<SyncTask[]>([]);
   const [status, setStatus] = useState<SyncStatus>("pending");
-  const { error, loading, stale, load, saved } = useListReader(
+  const [loaded, setLoaded] = useState(false);
+  const { error, stale, load, saved } = useListReader(
     listSyncQueue,
-    (r) => setTasks(r.tasks),
-    "falha ao carregar a fila",
+    (r) => {
+      setTasks(r.tasks);
+      setLoaded(true);
+    },
+    "Tente de novo em instantes.",
   );
-  const [failed, setFailed] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const act = async (id: string, fn: (id: string) => Promise<SyncTask>) => {
-    setBusy(id);
-    setFailed(null);
-    try {
-      await fn(id);
-      await saved(id);
-    } catch (err: unknown) {
-      setFailed(err instanceof Error ? err.message : "falha ao atualizar");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  if (loading) {
-    return <EmptyState>Carregando a fila…</EmptyState>;
+  const loadError = error && <LoadError onRetry={load}>{`Não carregou a fila. ${error}`}</LoadError>;
+  if (!loaded) {
+    return loadError || <EmptyState>Carregando a fila…</EmptyState>;
   }
 
   const counts: Record<SyncStatus, number> = { pending: 0, error: 0, done: 0 };
@@ -79,8 +71,7 @@ export default function SyncQueuePage() {
           </Chip>
         ))}
       </div>
-      {error && <LoadError onRetry={load}>{error}</LoadError>}
-      {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
+      {loadError}
       {visible.length === 0 ? (
         <EmptyState>
           {status === "pending" ? "Nada para sincronizar com a Liga." : `Nenhuma tarefa ${statusLabels[status].toLowerCase()}.`}
@@ -102,52 +93,8 @@ export default function SyncQueuePage() {
             <TableBody>
               {visible.map((t) => (
                 <Fragment key={t.id}>
-                <TableRow>
-                  <TableCell>
-                    <div className="truncate text-slate-100">{t.name}</div>
-                    <div className="truncate text-[10px] text-slate-500">
-                      {[t.number, t.variant, t.condition].filter(Boolean).join(" · ")}
-                    </div>
-                    {t.error && <div className="text-[10px] text-rose-300">{t.error}</div>}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-[11px] text-slate-400">{t.game}</TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-slate-200">
-                    {actionLabels[t.action]} da {targetLabels[t.target]}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-slate-200">{t.qty}</TableCell>
-                  <TableCell className="text-[11px] text-slate-400">{t.reason}</TableCell>
-                  <TableCell className="whitespace-nowrap text-[11px] text-slate-500">
-                    {dayLabel(t.createdAt.slice(0, 10))}
-                    {t.doneAt && t.status === "done" ? ` · feita ${dayLabel(t.doneAt.slice(0, 10))}` : ""}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {t.status !== "done" && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy === t.id}
-                          title="Marcar como feita (acertei na Liga na mão)"
-                          onClick={() => act(t.id, markSyncDone)}
-                        >
-                          <Check className="h-4 w-4" />
-                        </Button>
-                      )}
-                      {t.status !== "pending" && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy === t.id}
-                          title="Voltar para pendente"
-                          onClick={() => act(t.id, retrySync)}
-                        >
-                          <RotateCcw className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-                <StaleRow at={t.id} colSpan={7} />
+                  <TaskRow task={t} onChanged={() => saved(t.id)} />
+                  <StaleRow at={t.id} colSpan={7} />
                 </Fragment>
               ))}
             </TableBody>
@@ -156,5 +103,63 @@ export default function SyncQueuePage() {
       )}
     </div>
     </StaleContext.Provider>
+  );
+}
+
+function TaskRow({ task: t, onChanged }: { task: SyncTask; onChanged: () => Promise<void> }) {
+  const { busy, failed, write } = useWrite();
+  const act = (fn: (id: string) => Promise<SyncTask>) =>
+    write(async () => {
+      await fn(t.id);
+      await onChanged();
+    });
+
+  return (
+    <TableRow>
+      <TableCell>
+        <div className="truncate text-slate-100">{t.name}</div>
+        <div className="truncate text-[10px] text-slate-500">
+          {[t.number, t.variant, t.condition].filter(Boolean).join(" · ")}
+        </div>
+        {t.error && <div className="text-[10px] text-rose-300">{t.error}</div>}
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-[11px] text-slate-400">{t.game}</TableCell>
+      <TableCell className="whitespace-nowrap text-xs text-slate-200">
+        {actionLabels[t.action]} da {targetLabels[t.target]}
+      </TableCell>
+      <TableCell className="text-right tabular-nums text-slate-200">{t.qty}</TableCell>
+      <TableCell className="text-[11px] text-slate-400">{t.reason}</TableCell>
+      <TableCell className="whitespace-nowrap text-[11px] text-slate-500">
+        {dayLabel(t.createdAt.slice(0, 10))}
+        {t.doneAt && t.status === "done" ? ` · feita ${dayLabel(t.doneAt.slice(0, 10))}` : ""}
+      </TableCell>
+      <TableCell className="text-right">
+        <div className="flex items-center justify-end gap-1">
+          {t.status !== "done" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              title="Marcar como feita (acertei na Liga na mão)"
+              onClick={() => act(markSyncDone)}
+            >
+              <Check className="h-4 w-4" />
+            </Button>
+          )}
+          {t.status !== "pending" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              title="Voltar para pendente"
+              onClick={() => act(retrySync)}
+            >
+              <RotateCcw className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+        <WriteError className="ml-auto mt-1 w-[220px]">{failed}</WriteError>
+      </TableCell>
+    </TableRow>
   );
 }
