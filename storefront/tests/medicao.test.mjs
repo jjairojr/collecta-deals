@@ -251,3 +251,19 @@ test("compra: pedido já marcado pela regra antiga e navegador sem armazenamento
   purchaseOnce("k2", () => vezes++);
   assert.equal(vezes, 0);
 });
+
+test("barra do selado: o mesmo add_to_cart, com a marca no GA4 e no Pixel; sem marca, nada novo", async () => {
+  const p = await page();
+  p.startPixel();
+  p.startGA();
+  p.analytics.trackAddToCart(item);
+  p.analytics.trackAddToCart(item, "barra_selado");
+  const [pagina, barra] = p.w.dataLayer.filter((e) => e[1] === "add_to_cart").map((e) => e[2]);
+  assert.equal(pagina.item_list_name, undefined);
+  assert.equal(barra.item_list_name, "barra_selado");
+  assert.equal(barra.items[0].item_list_name, "barra_selado");
+  assert.deepEqual([barra.value, barra.items[0].item_id, barra.items[0].quantity], [pagina.value, pagina.items[0].item_id, pagina.items[0].quantity]);
+  const pixel = p.fb.filter((e) => e[1] === "AddToCart").map((e) => e[2].content_category);
+  assert.equal(pixel.at(-1), "barra_selado");
+  assert.notEqual(pixel.at(-2), "barra_selado");
+});

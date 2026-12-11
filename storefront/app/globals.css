@@ -15,7 +15,7 @@ body {
   overflow-x: hidden;
 }
 
-/* Barra fixa embaixo (carrinho no celular): a página ganha o espaço dela no fim, para
+/* Barra fixa embaixo (carrinho e selado, no celular): a página ganha o espaço dela no fim, para
    o rodapé não ficar tapado, e o aviso "NO CARRINHO" sobe para não cobrir o botão. */
 @media (max-width: 1023.98px) {
   body:has(.barra-fixa) {
