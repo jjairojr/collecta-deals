@@ -182,6 +182,48 @@ test("código colado acha a carta como com hífen (G391)", () => {
   assert.equal(find("op170800").total, 0);
 });
 
+test("só o número com o total: a regra fica, e vêm as cartas com aquele número (G390)", () => {
+  const r = find("199/165");
+  assert.equal(r.total, 0);
+  assert.equal(r.byNumber.number, "199/165");
+  assert.deepEqual(names(r.byNumber.singles).sort(), ["Charizard ex", "Psyduck"]);
+  // O exemplo da tela (nome sem parênteses + o termo) acha a carta de verdade.
+  for (const term of ["199/165", "203/193", "167/165", "gg30/gg70"]) {
+    const { number, singles: cards } = find(term).byNumber;
+    assert.ok(cards.length > 0, term);
+    for (const card of cards) {
+      const example = `${card.name.replace(/\s*\([^)]*\)/g, "").toLowerCase()} ${
+        /^\d+\/\d+$/.test(number) ? number : card.number
+      }`;
+      assert.ok(find(example).singles.some((s) => s.slug === card.slug), example);
+    }
+  }
+  // Com letras: o termo aparece como foi digitado, em maiúscula, e acha a carta "GG30".
+  const gallery = find("gg30/gg70");
+  assert.equal(gallery.byNumber.number, "GG30/GG70");
+  assert.deepEqual(gallery.byNumber.singles.map((s) => s.number), ["GG30"]);
+  // A tela usa os textos do Designer (lote-128.md, seção Designer).
+  const tela = readFileSync(new URL("../components/search/NoResults.tsx", import.meta.url), "utf8");
+  for (const texto of [
+    "Cartas com o número {number}. Confira a coleção.",
+    "Nenhuma carta em estoque com o número {number}. Busque com o nome junto, como charizard {number}, ou",
+    "Mais 1 carta com este número. ",
+    "`Mais ${more} cartas com este número. Busque com o nome para achar a sua. `",
+    "Para ir direto, busque com o nome:",
+  ]) {
+    assert.ok(tela.includes(texto), texto);
+  }
+  assert.deepEqual(names(find("charizard ex 199/165").singles), ["Charizard ex"]);
+  // Carta gravada com outro total é de outra coleção: fica de fora.
+  assert.equal(find("108/103").total, 1);
+  assert.deepEqual(find("108/999").byNumber.singles, []);
+  // Com nome, ou o número sem total, nada muda.
+  assert.equal(find("ivysaur 134/132").byNumber, undefined);
+  assert.equal(find("199").byNumber, undefined);
+  assert.equal(find("199").total, 2);
+  assert.equal(find("pikachu 167/165").byNumber, undefined);
+});
+
 test("número não casa com pedaço de outro número", () => {
   for (const s of find("16").singles) {
     assert.match(`${s.name} ${s.set} ${s.number}`, /(?<!\d)0*16(?!\d)/);

@@ -46,7 +46,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           <SoldOutResults items={result.soldOut} />
         </>
       ) : (
-        <NoResults term={term} parts={result.parts} catalog={catalog} />
+        <NoResults term={term} parts={result.parts} catalog={catalog} byNumber={result.byNumber} />
       )}
       <InStockNow sealed={catalog.sealed} />
     </Container>

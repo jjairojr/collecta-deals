@@ -32,6 +32,13 @@ export interface SearchResult {
   corrected?: string;
   /** Pedaços do termo que acham algo, quando o termo inteiro não acha. */
   parts: string[];
+  /**
+   * Só quando o termo é só um número com o total ("199/165", "GG30/GG70") e não acha
+   * nada: as cartas em estoque com aquele número, de qualquer coleção. A regra fica: o
+   * número sozinho não entra no resultado; a tela mostra estas cartas à parte (G390).
+   * `number` é o termo como foi digitado, em maiúscula.
+   */
+  byNumber?: { number: string; singles: Single[] };
 }
 
 /* ── Texto ─────────────────────────────────────────────────────── */
@@ -398,6 +405,9 @@ function vocabularyOf(docs: Doc[]): Map<string, number> {
 
 /* ── Busca ─────────────────────────────────────────────────────── */
 
+// Só o número da carta com o total: "199/165", "GG30/GG70", "TG10/TG30".
+const NUMBER_ONLY = /^[a-z]{0,3}\d+\/[a-z]{0,3}\d+$/i;
+
 const MAX_PARTS = 3;
 
 export function searchCatalog(
@@ -442,6 +452,16 @@ export function searchCatalog(
   const asTyped = run(words);
   if (asTyped.total > 0 || asTyped.soldOut.length > 0) {
     return asTyped;
+  }
+  if (words.length === 1 && NUMBER_ONLY.test(words[0].raw)) {
+    const [left, right] = words[0].raw.split("/").map(tokens);
+    const same = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
+    // A carta gravada só com o número ("199", "GG30") ou com o mesmo total. Com outro
+    // total ("199/298") é de outra coleção: fica de fora.
+    const found = singles
+      .filter((d) => same(d.number, left) || same(d.number, [...left, ...right]))
+      .map((d) => d.item);
+    return { ...asTyped, byNumber: { number: words[0].raw.toUpperCase(), singles: found } };
   }
   if (!exact) {
     const vocabulary = vocabularyOf(live);
