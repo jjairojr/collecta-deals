@@ -62,6 +62,8 @@ export interface Known {
   askBRL: number;
   cardBRL: number;
   onSite: boolean;
+  // O código do lote mais novo que tenha, vendido ou não. Carta não usa.
+  gtin: string;
   // A pessoa disse o idioma e o lote não diz.
   noLanguage: boolean;
 }
@@ -128,6 +130,7 @@ export function knownProducts(stock: PurchaseItem[], typed: Typed): Known[] {
         askBRL: priced?.askBRL ?? 0,
         cardBRL: priced?.cardBRL ?? 0,
         onSite: live.length > 0,
+        gtin: (typed.kind !== "single" && newest.find((t) => t.gtin)?.gtin) || "",
         noLanguage: asked !== "" && languageOf(typed.kind, tagged(typed.kind, ref)) === "",
       };
     })

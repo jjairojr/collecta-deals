@@ -2045,6 +2045,7 @@ function AddItemForm({
   const [files, setFiles] = useState<File[]>([]);
   const [chosen, setChosen] = useState<Known | null>(null);
   const [samePrice, setSamePrice] = useState(false);
+  const [gtin, setGtin] = useState("");
   const photos = usePhotosLeft(stock, onSaved);
 
   const typed = useMemo<Typed>(
@@ -2065,6 +2066,7 @@ function AddItemForm({
     }
     setChosen(k);
     setSamePrice(false);
+    setGtin(k.gtin);
   };
 
   const language = languageOf(kind, kind === "single" ? variant : name);
@@ -2148,6 +2150,7 @@ function AddItemForm({
         status: "holding",
         // Foto de fora vai pelo endereço: o navegador não deixa baixar.
         ...(files.length === 0 && outside ? { imageURL: outside } : {}),
+        ...(same?.gtin ? { gtin: gtin.replace(/\D/g, "") || undefined } : {}),
         ...(same && samePrice ? { askBRL: same.askBRL, cardBRL: same.cardBRL || undefined } : {}),
       };
       const ledger = game === ACCESSORIES ? undefined : game;
@@ -2316,6 +2319,11 @@ function AddItemForm({
             placeholder="0,00"
           />
         </Field>
+        {same?.gtin && (
+          <Field label="GTIN / código de barras">
+            <Input value={gtin} onChange={(e) => setGtin(e.target.value)} inputMode="numeric" />
+          </Field>
+        )}
         {!target && (
           <>
             <Field label="Vendedor / loja">
