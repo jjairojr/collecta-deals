@@ -14,10 +14,8 @@ import {
   X,
 } from "lucide-react";
 import {
-  getAdminToken,
   listOrders,
   returnOrderStock,
-  setAdminToken,
   updateOrder,
   type Order,
   type OrderPatch,
@@ -29,10 +27,10 @@ import { isNewOrder } from "../orderAlerts";
 import { useOrderFollowUps } from "./ConversasPage";
 import EmptyState from "./EmptyState";
 import NoStockAlert from "./NoStockAlert";
+import TokenCard from "./TokenCard";
 import { Kpi } from "./ui/kpi";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Card } from "./ui/card";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -350,46 +348,6 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
         </div>
       )}
     </div>
-  );
-}
-
-export function TokenCard({ onSaved, onCancel }: { onSaved: () => void; onCancel?: () => void }) {
-  const [token, setToken] = useState(getAdminToken);
-  const submit = () => {
-    setAdminToken(token.trim());
-    onSaved();
-  };
-  return (
-    <Card className="space-y-3 p-4">
-      <div className="font-display text-base font-extrabold text-fg">Token de administrador</div>
-      <p className="max-w-2xl text-sm text-slate-400">
-        O servidor exige o token ADMIN para abrir o dashboard. Ele fica salvo só neste navegador.
-      </p>
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="Token">
-          <Input
-            type="password"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && token.trim()) {
-                submit();
-              }
-            }}
-            className="w-72"
-            autoFocus
-          />
-        </Field>
-        <Button variant="primary" onClick={submit} disabled={!token.trim()}>
-          Entrar
-        </Button>
-        {onCancel && (
-          <Button variant="ghost" onClick={onCancel}>
-            Fechar
-          </Button>
-        )}
-      </div>
-    </Card>
   );
 }
 

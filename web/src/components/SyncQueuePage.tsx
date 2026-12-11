@@ -7,8 +7,6 @@ import { Chip } from "./ui/chip";
 import { Button } from "./ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
-const POLL_MS = 60_000;
-
 const statusLabels: Record<SyncStatus, string> = {
   pending: "Pendentes",
   error: "Com erro",
@@ -24,28 +22,6 @@ const targetLabels: Record<SyncTask["target"], string> = {
   liga: "Liga",
   myp: "MyP",
 };
-
-export function useSyncPending(): number {
-  const [count, setCount] = useState(0);
-  const refresh = useCallback(async () => {
-    try {
-      const r = await listSyncQueue("pending");
-      setCount(r.tasks.length);
-    } catch {
-      setCount(0);
-    }
-  }, []);
-  useEffect(() => {
-    refresh();
-    const id = window.setInterval(refresh, POLL_MS);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [refresh]);
-  return count;
-}
 
 export default function SyncQueuePage() {
   const [tasks, setTasks] = useState<SyncTask[]>([]);
