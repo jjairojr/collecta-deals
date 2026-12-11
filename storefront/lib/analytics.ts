@@ -1,6 +1,7 @@
 "use client";
 
 import type { Accessory, CartLine, ProductKind, Sealed, Single } from "@/lib/types";
+import type { ButtonWait } from "@/lib/card-button";
 import { firstBeginCheckout } from "@/lib/checkout-once";
 import { gaSend } from "@/lib/ga";
 import { measuring } from "@/lib/measure";
@@ -134,6 +135,11 @@ export function trackViewItem(item: GAItem): void {
     value: itemsValue([item]),
     items: [item],
   });
+}
+
+/** O ADICIONAR da carta ficou inteiro na tela. Vai em `content_type`, que o GA4 já lê sem dimensão nova. */
+export function trackCardButtonView(wait: ButtonWait): void {
+  send("card_button_view", { content_type: wait });
 }
 
 export function trackViewItemList(

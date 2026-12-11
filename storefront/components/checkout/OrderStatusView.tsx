@@ -6,7 +6,7 @@ import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { purchaseOnce } from "@/lib/purchase-once";
-import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, type PublicOrder } from "@/lib/checkout";
+import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
 import { orderLine, orderNote } from "@/lib/preorder";
 
@@ -155,7 +155,7 @@ export default function OrderStatusView({
             <p className="text-sm text-[#c9c9d1]">
               Recebemos seu pagamento. Vamos preparar o envio por{" "}
               <strong className="text-white">
-                {order.shipping.company} {order.shipping.serviceName}
+                {serviceLabel(order.shipping.company, order.shipping.serviceName)}
               </strong>{" "}
               e te avisamos pelo WhatsApp com o código de rastreio.
             </p>
@@ -320,7 +320,7 @@ function OrderLines({ order }: { order: PublicOrder }) {
               ? "Retirada em mãos"
               : isJoin(order.shipping.serviceID)
                 ? `Junto com o ${order.shipping.company}`
-                : `Frete · ${order.shipping.serviceName}`}
+                : `Frete · ${serviceLabel(order.shipping.company, order.shipping.serviceName)}`}
           </dt>
           <dd>{order.totals.shippingBRL === 0 ? "Grátis" : brl(cents(order.totals.shippingBRL))}</dd>
         </div>

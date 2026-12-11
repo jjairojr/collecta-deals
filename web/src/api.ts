@@ -1505,6 +1505,8 @@ export interface OrderShipping {
   company: string;
   priceBRL: number;
   deliveryDays: number;
+  // Número do pedido em que este vai junto.
+  joinOrder?: number;
 }
 
 export interface OrderTotals {
