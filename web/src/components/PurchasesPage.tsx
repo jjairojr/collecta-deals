@@ -1615,7 +1615,8 @@ function SellItemForm({
   onCancel: () => void;
   onSold: () => Promise<void> | void;
 }) {
-  const [qty, setQty] = useState(String(item.qty));
+  // Começa em 1: com o lote inteiro no campo, um clique vendia tudo e zerava no site.
+  const [qty, setQty] = useState("1");
   const [priceEach, setPriceEach] = useState("");
   const [currency, setCurrency] = useState<"BRL" | "USD">("BRL");
   const [date, setDate] = useState(today());
@@ -1629,6 +1630,7 @@ function SellItemForm({
   const each = price.kind === "ok" ? price.value : 0;
   const total = each * units;
   const partial = units < item.qty;
+  const howMany = item.qty === 1 ? "" : partial ? ` ${writeOff ? "de " : ""}${units}` : ` ${writeOff ? "nas" : "as"} ${units}`;
 
   const submit = async () => {
     await write(async () => {
@@ -1651,7 +1653,7 @@ function SellItemForm({
   return (
     <div className="space-y-2">
       <div className={`flex flex-wrap gap-2 ${moneyRow}`}>
-        <span className="no-label min-w-0 flex-1 truncate text-sm text-slate-300">
+        <span className="w-full truncate text-sm text-slate-300">
           Vender <span className="font-semibold text-slate-100">{item.name}</span>
         </span>
         {item.qty > 1 && (
@@ -1663,6 +1665,11 @@ function SellItemForm({
               className="w-20"
             />
           </Field>
+        )}
+        {partial && (
+          <Button variant="outline" size="sm" onClick={() => setQty(String(item.qty))} disabled={saving}>
+            Todas as {item.qty}
+          </Button>
         )}
         <Field label="Canal">
           <SaleExitSelect value={exit} onChange={setExit} className="w-44" />
@@ -1693,16 +1700,13 @@ function SellItemForm({
         <Field label="Data">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-40" />
         </Field>
-        <Field label="Comprador">
-          <Input
-            value={buyer}
-            onChange={(e) => setBuyer(e.target.value)}
-            placeholder="nome do comprador"
-            className="w-52"
-          />
-        </Field>
+        <div className="min-w-[9rem] flex-1 basis-36 sm:max-w-[13rem]">
+          <Field label="Comprador">
+            <Input value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="nome do comprador" />
+          </Field>
+        </div>
         <Button variant="primary" size="sm" onClick={submit} disabled={saving || (!writeOff && each <= 0)}>
-          {saving ? "Salvando…" : partial ? `Baixar ${units}` : "Dar baixa"}
+          {saving ? "Salvando…" : `${writeOff ? "Dar baixa" : "Vender"}${howMany}`}
         </Button>
         <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
           <X className="h-4 w-4" />
