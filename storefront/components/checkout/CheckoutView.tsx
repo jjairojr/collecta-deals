@@ -29,22 +29,27 @@ import {
   trackShippingQuote,
 } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import { stockNotice } from "@/lib/cart-add";
 import { rememberCartOrder } from "@/lib/cart-order";
+import { useStockCheck } from "@/lib/cart-stock";
 import {
   carriersOf,
   cents,
   cheapestFirst,
   digits,
   isJoin,
+  isOutOfStock,
   isPickup,
   lookupCEP,
   maskCPF,
   maskPhone,
+  orderErrorText,
   orderLines,
   PICKUP_TIER,
   quoteShipping as quote,
   quoteSummary,
   rememberedCEP,
+  stockFromLines,
   validateAddress,
   validateBuyer,
   type Address,
@@ -70,6 +75,7 @@ import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
+import SoldOutLines from "@/components/cart/SoldOutLines";
 import TrustBlock from "@/components/cart/TrustBlock";
 
 const EMPTY_BUYER: Buyer = { name: "", email: "", phone: "", cpf: "" };
@@ -125,7 +131,7 @@ async function checkPromo(code: string): Promise<PromoCoupon> {
 }
 
 export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: string }) {
-  const { lines, reprice, cap } = useCart();
+  const { lines, soldOut, reprice, cap } = useCart();
   const [payment, setPayment] = useState<PaymentMethod>("pix");
   const pixCents = lines.reduce((s, l) => s + unitPriceFor(l, "pix") * l.qty, 0);
   const cardCents = lines.reduce((s, l) => s + unitPriceFor(l, "card") * l.qty, 0);
@@ -150,7 +156,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const [local, setLocal] = useState<ShippingOption[]>([]);
   const [carriers, setCarriers] = useState<ShippingOption[] | null>(null);
   const [quoting, setQuoting] = useState(false);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteError, setQuoteError] = useState(false);
+  const [localError, setLocalError] = useState(false);
+  const [quoteTries, setQuoteTries] = useState(0);
   const [carrierID, setCarrierID] = useState<number | null>(null);
   const [joinOrder, setJoinOrder] = useState(initialJoin ?? "");
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -163,6 +171,8 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const begun = useRef(false);
+
+  useStockCheck({ paused: submitting || cardPay !== null, onCut: setNotice });
 
   useEffect(() => {
     if (!begun.current && lines.length > 0) {
@@ -320,6 +330,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
       return;
     }
     let cancelled = false;
+    setLocalError(false);
     quote("", payloadLines, payment)
       .then((services) => {
         if (!cancelled) {
@@ -330,16 +341,21 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
           }
         }
       })
-      .catch(() => {
-        if (!cancelled) {
-          setLocal([]);
-          setMode((m) => (m === "join" ? "ship" : m));
+      .catch((err: unknown) => {
+        if (cancelled) {
+          return;
         }
+        if (isOutOfStock(err)) {
+          cap(err.stock);
+          return;
+        }
+        // A retirada que já apareceu continua valendo; a que não carregou ganha "Tentar de novo".
+        setLocalError(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [payloadLines, payment]);
+  }, [payloadLines, payment, quoteTries, cap]);
 
   useEffect(() => {
     // Com a retirada marcada os fretes continuam na lista; só "juntar" dispensa a cotação.
@@ -352,7 +368,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     }
     let cancelled = false;
     setQuoting(true);
-    setQuoteError(null);
+    setQuoteError(false);
     quote(cepDigits, payloadLines, payment)
       .then((services) => {
         if (cancelled) {
@@ -371,8 +387,12 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         if (cancelled) {
           return;
         }
+        if (isOutOfStock(err)) {
+          cap(err.stock);
+          return;
+        }
         setCarriers([]);
-        setQuoteError(err instanceof Error ? err.message : "frete indisponível");
+        setQuoteError(true);
         if (quotedCEP.current !== cepDigits) {
           quotedCEP.current = cepDigits;
           trackShippingQuote("checkout", "error", quoteSummary([]), itemsCents);
@@ -386,7 +406,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     return () => {
       cancelled = true;
     };
-  }, [joining, hasCEP, cepDigits, payloadLines, payment]);
+  }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
 
   const pickupOption = local.find((s) => isPickup(s.serviceID)) ?? null;
   const joinOption = local.find((s) => isJoin(s.serviceID)) ?? null;
@@ -521,6 +541,32 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines.length]);
 
+  // Antes das telas sem item: com o formulário do cartão aberto, o pedido já existe.
+  if (cardPay) {
+    return (
+      <Container narrow className="pb-16 pt-9">
+        <CardPaymentPanel
+          orderId={cardPay.id}
+          number={cardPay.number}
+          form={cardPay.form}
+          email={buyer.email.trim()}
+          initPoint={cardPay.initPoint}
+        />
+      </Container>
+    );
+  }
+
+  if (lines.length === 0 && soldOut.length > 0) {
+    return (
+      <Container narrow className="py-9">
+        <h1 className="mb-7 font-display text-4xl font-bold leading-none text-white sm:text-[52px]">Checkout</h1>
+        <div className="max-w-xl">
+          <SoldOutLines />
+        </div>
+      </Container>
+    );
+  }
+
   if (lines.length === 0) {
     return (
       <Container narrow className="py-16">
@@ -566,6 +612,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   const pickMode = (m: Mode) => {
     setMode(m);
     setNotice(null);
+  };
+
+  const retryQuote = () => {
+    setNotice(null);
+    setQuoteTries((n) => n + 1);
   };
 
   // Entrar em "juntar" já abre o teclado no número; sair volta ao título, sem teclado.
@@ -693,12 +744,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         reprice(prices);
         setNotice("Alguns preços mudaram desde que você montou o carrinho. Confira o total e tente de novo.");
       } else if (data.error === "out_of_stock" && data.lines) {
-        const stock: Record<string, number> = {};
-        for (const l of data.lines) {
-          stock[l.sku] = l.available;
-        }
+        const stock = stockFromLines(data.lines);
+        setNotice(stockNotice(lines, stock));
         cap(stock);
-        setNotice("Parte do estoque acabou enquanto você finalizava. Ajustamos as quantidades do carrinho.");
       } else if (data.error === "join_not_found") {
         setJoinError("Não encontrado");
         setNotice("Não achamos um pedido pago com esse número no seu CPF ou e-mail, ou ele já foi enviado.");
@@ -720,7 +768,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         setPromo(null);
         setNotice("Sua sessão expirou. Entre de novo para usar cupons.");
       } else {
-        setNotice(data.error ?? "Não foi possível criar o pedido. Tente de novo em instantes.");
+        setNotice(orderErrorText(data.error));
       }
     } catch {
       setNotice("Sem conexão com a loja. Tente de novo em instantes.");
@@ -803,20 +851,6 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
 
-  if (cardPay) {
-    return (
-      <Container narrow className="pb-16 pt-9">
-        <CardPaymentPanel
-          orderId={cardPay.id}
-          number={cardPay.number}
-          form={cardPay.form}
-          email={buyer.email.trim()}
-          initPoint={cardPay.initPoint}
-        />
-      </Container>
-    );
-  }
-
   return (
     <Container narrow className="pb-32 pt-2 lg:pb-9">
       <Link
@@ -846,6 +880,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         }}
       >
         <div className="min-w-0 space-y-5">
+          <SoldOutLines />
           {step === STEP_BUYER && (
             <StepCard step={STEP_BUYER} title="Seus dados" headingRef={stepHeading}>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -931,6 +966,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                     Só vale para pedido já pago e ainda não enviado, no mesmo CPF ou e-mail. Vai para o mesmo endereço,
                     numa encomenda só.
                   </p>
+                  {localError && !joinOption && (
+                    <div className="mt-4 text-sm">
+                      <RetryNote onRetry={retryQuote}>Não conseguimos carregar esta opção agora.</RetryNote>
+                    </div>
+                  )}
                   <ModeLink onClick={leaveJoin}>Escolher outra forma de receber</ModeLink>
                 </div>
               ) : (
@@ -960,9 +1000,18 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                         {quoting || !carriers ? (
                           <p className="font-pixel text-[9px] text-brand-soft animate-blink">CALCULANDO FRETE...</p>
                         ) : quoteError ? (
-                          <p className="text-brand">
-                            Não conseguimos cotar o frete agora ({quoteError}). Tente de novo ou feche pelo WhatsApp.
-                          </p>
+                          <>
+                            <RetryNote onRetry={retryQuote}>Não conseguimos cotar o frete agora.</RetryNote>
+                            <WhatsAppLink
+                              href={whatsappURL(
+                                `${buildOrder(lines, itemsCents)}\nCEP: ${address.cep} (o site não cotou o frete)`,
+                              )}
+                              origin="checkout_frete_fora"
+                              className="mt-2 inline-flex min-h-[48px] items-center text-brand-soft underline underline-offset-4"
+                            >
+                              ou feche pelo WhatsApp
+                            </WhatsAppLink>
+                          </>
                         ) : (
                           <div className="text-white">
                             <p>
@@ -1017,6 +1066,11 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                         />
                       )}
                     </div>
+                    {localError && !pickupOption && !(hasCEP && quoteError) && (
+                      <div className="mt-3 text-sm">
+                        <RetryNote onRetry={retryQuote}>Não conseguimos carregar a retirada na loja.</RetryNote>
+                      </div>
+                    )}
                   </div>
 
                   {hasCEP && mode === "ship" && (
@@ -1429,6 +1483,21 @@ function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: str
     return joinOrder ? `Junto com o pedido #${joinOrder}` : "Junto com outro pedido";
   }
   return chosen ? `Frete · ${chosen.name}` : "Frete";
+}
+
+function RetryNote({ onRetry, children }: { onRetry: () => void; children: React.ReactNode }) {
+  return (
+    <div role="status">
+      <p className="text-white">{children}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="arcade-press sticker mt-3 min-h-[48px] rounded-[10px] bg-royal px-5 font-pixel text-[10px] text-white [--sh:4px]"
+      >
+        TENTAR DE NOVO
+      </button>
+    </div>
+  );
 }
 
 function ModeLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
