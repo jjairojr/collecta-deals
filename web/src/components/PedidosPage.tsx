@@ -521,6 +521,11 @@ function OrderRow({
   const box = goesIn(order, orders);
   const [question, setQuestion] = useState<Question | null>(null);
   const dropQuestion = useCallback(() => setQuestion(null), []);
+  const trackingField = useRef<HTMLInputElement>(null);
+  const backToTracking = useCallback(() => {
+    setQuestion(null);
+    trackingField.current?.focus();
+  }, []);
 
   // Grava depois de perguntar o que precisa: primeiro o rastreio, depois quem vai junto.
   const ask = (sent: OrderPatch) => {
@@ -633,12 +638,15 @@ function OrderRow({
     <>
       <TableRow ref={rowRef} className={cn("cursor-pointer", boxNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
         <TableCell className="whitespace-nowrap font-semibold tabular-nums text-slate-100">
-          #{order.number}
-          {fresh && (
-            <Badge variant="rose" className="ml-2">
-              Novo
-            </Badge>
-          )}
+          {/* A coluna guarda o lugar do selo: pedido novo não empurra as outras. */}
+          <div className="sm:min-w-[88px]">
+            #{order.number}
+            {fresh && (
+              <Badge variant="rose" className="mt-1 flex w-fit sm:ml-2 sm:mt-0 sm:inline-flex">
+                Novo
+              </Badge>
+            )}
+          </div>
         </TableCell>
         <TableCell className="whitespace-nowrap tabular-nums text-slate-400">
           {fullStamp(order.createdAt)}
@@ -749,9 +757,18 @@ function OrderRow({
                           <td className="w-16 px-3 py-1">
                             <LineArt src={l.imageURL} alt={l.name} onOpen={() => setViewing(l.imageURL ?? null)} />
                           </td>
-                          <td className="px-3 py-2 tabular-nums text-slate-400">{l.qty}×</td>
+                          <td
+                            className={cn(
+                              "w-12 px-3 py-2 tabular-nums",
+                              l.qty > 1 ? "text-base font-bold text-slate-100" : "text-slate-400",
+                            )}
+                          >
+                            {l.qty}×
+                          </td>
                           <td className="px-3 py-2">
-                            <div className="font-display text-base font-bold text-slate-100">{l.name}</div>
+                            <div className="max-w-[190px] font-display text-base font-bold text-slate-100 sm:max-w-none">
+                              {l.name}
+                            </div>
                             {l.meta && <div className="text-xs text-slate-500">{l.meta}</div>}
                             {l.shipsFrom && (
                               <div className="text-xs font-bold text-amber-300">
@@ -864,6 +881,7 @@ function OrderRow({
             <div className="mt-4 flex flex-wrap items-end gap-2 border-t-2 border-outline/20 pt-4">
               <Field label="Rastreio">
                 <Input
+                  ref={trackingField}
                   value={tracking}
                   onChange={(e) => setTracking(e.target.value)}
                   placeholder="AA123456789BR"
@@ -913,7 +931,7 @@ function OrderRow({
                   onChange={(e) => setNotes(e.target.value)}
                   rows={1}
                   disabled={busy}
-                  className="flex min-h-9 w-72 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex min-h-9 w-72 rounded-[8px] sm:w-64 border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </Field>
               <Button
@@ -967,7 +985,9 @@ function OrderRow({
               <ConfirmDialog
                 title={question.doubt.title}
                 confirm={question.doubt.confirm}
-                onCancel={dropQuestion}
+                cancel={question.doubt.fix ? "Corrigir" : "Cancelar"}
+                stayFirst={question.doubt.fix}
+                onCancel={backToTracking}
                 onConfirm={() => askRiders(question.sent)}
               >
                 {question.doubt.reasons.map((reason) => (

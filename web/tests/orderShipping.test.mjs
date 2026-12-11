@@ -22,6 +22,7 @@ const order = (number, more = {}) => ({
   status: "paid",
   shipping: { serviceID: 1, serviceName: "PAC", company: "Correios" },
   lines: [{ sku: "a", qty: 1 }],
+  buyer: { name: "Gina Exemplo" },
   ...more,
 });
 const join = (number, base, more = {}) =>
@@ -103,7 +104,7 @@ test("rastreio: vazio pergunta no envio; fora do formato só nos Correios", () =
   assert.equal(trackingDoubt(o, marking("AA123456789BR"), [o]), null);
   const wrong = trackingDoubt(o, marking("errado 123"), [o]);
   assert.equal(wrong.title, "Confira o código. Gravar assim?");
-  assert.deepEqual(wrong.reasons, ["“errado 123” não tem o formato dos Correios, AA123456789BR."]);
+  assert.deepEqual(wrong.reasons, ["“errado 123” não tem o formato dos Correios, que é como AA123456789BR."]);
   const jadlog = order(2, { shipping: { serviceID: 3, serviceName: ".Package", company: "Jadlog" } });
   assert.equal(trackingDoubt(jadlog, marking("12345678901234"), [jadlog]), null);
   assert.equal(trackingDoubt(jadlog, marking(""), [jadlog]).title, "Enviar sem rastreio?");
@@ -113,7 +114,7 @@ test("rastreio repetido diz em qual pedido está, em qualquer transportadora", (
   const jadlog = { serviceID: 3, serviceName: ".Package", company: "Jadlog" };
   const o = order(2, { shipping: jadlog });
   const all = [o, order(7, { status: "shipped", trackingCode: "ABC 123" }), order(5, { trackingCode: "" })];
-  assert.deepEqual(trackingDoubt(o, marking("abc123"), all).reasons, ["O pedido #7 já usa este código."]);
+  assert.deepEqual(trackingDoubt(o, marking("abc123"), all).reasons, ["O pedido #7, de Gina Exemplo, já usa este código."]);
 });
 
 test("retirada e juntar não perguntam rastreio", () => {

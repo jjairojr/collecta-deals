@@ -3,7 +3,7 @@ import { hasTime } from "./format";
 
 type Shipped = Pick<
   Order,
-  "id" | "number" | "status" | "shipping" | "lines" | "trackingCode" | "shippedAt" | "deliveredAt"
+  "id" | "number" | "status" | "shipping" | "lines" | "trackingCode" | "shippedAt" | "deliveredAt" | "buyer"
 >;
 
 // Os dois serviços da própria loja (internal/shipping/shipping.go): nenhum tem rastreio.
@@ -116,6 +116,8 @@ export interface TrackingDoubt {
   title: string;
   reasons: string[];
   confirm: string;
+  // Código duvidoso vai sozinho para o cliente: o botão de destaque é o de corrigir.
+  fix: boolean;
 }
 
 // trackingDoubt é o que perguntar antes de gravar o rastreio, que vai sozinho para o
@@ -131,16 +133,16 @@ export function trackingDoubt<T extends Shipped>(order: T, sent: OrderPatch, ord
   }
   if (code === "") {
     return leaving
-      ? { title: "Enviar sem rastreio?", reasons: ["O cliente não recebe o código para acompanhar."], confirm: "Enviar sem rastreio" }
+      ? { title: "Enviar sem rastreio?", reasons: ["O cliente não recebe o código para acompanhar."], confirm: "Enviar sem rastreio", fix: false }
       : null;
   }
   const same = (a: string) => a.replace(/\s/g, "").toUpperCase();
   const usedBy = orders.filter((o) => o.id !== order.id && o.trackingCode && same(o.trackingCode) === same(code));
-  const reasons = usedBy.map((o) => `O pedido #${o.number} já usa este código.`);
+  const reasons = usedBy.map((o) => `O pedido #${o.number}, de ${o.buyer.name}, já usa este código.`);
   if (/correios/i.test(order.shipping.company) && !/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(code)) {
-    reasons.unshift(`“${code}” não tem o formato dos Correios, AA123456789BR.`);
+    reasons.unshift(`“${code}” não tem o formato dos Correios, que é como AA123456789BR.`);
   }
-  return reasons.length > 0 ? { title: "Confira o código. Gravar assim?", reasons, confirm: "Gravar assim" } : null;
+  return reasons.length > 0 ? { title: "Confira o código. Gravar assim?", reasons, confirm: "Gravar assim", fix: true } : null;
 }
 
 function names(numbers: number[]): string {
