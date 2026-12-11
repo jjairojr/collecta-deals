@@ -20,13 +20,19 @@ const contested = (order: Pick<Order, "mp">) =>
 // moneyWarning vai na pergunta antes de mudar o status. "Sem estoque" também foi pago.
 export function moneyWarning(order: Money, target: OrderStatus): string | null {
   const closes = target === "refunded" || (target === "cancelled" && order.status === "oversold");
-  const seen = moneySeen(order);
-  if (target === order.status || !closes || seen === "refunded") {
-    return null;
+  return target === order.status || !closes ? null : stockOnly(order);
+}
+
+// stockOnly vai em toda ação que mexe no estoque e não no dinheiro.
+export function stockOnly(order: Pick<Order, "mp">): string | null {
+  switch (moneySeen(order)) {
+    case "refunded":
+      return null;
+    case "charged_back":
+      return contested(order);
+    default:
+      return `Isto não devolve o dinheiro. Devolva no Mercado Pago${payment(order)}.`;
   }
-  return seen === "charged_back"
-    ? contested(order)
-    : `Isto não devolve o dinheiro. Devolva no Mercado Pago${payment(order)}.`;
 }
 
 // moneyStatus nunca afirma que o dinheiro não voltou: o aviso pode ter se perdido.
@@ -44,9 +50,4 @@ export function moneyStatus(order: Money): { returned: boolean; text: string } |
       return { returned: false, text: `Não vimos a devolução no Mercado Pago. Confira o pagamento${id}.` };
     }
   }
-}
-
-// returnsSeveral: mudar o status devolve tudo o que saiu, sem escolher.
-export function returnsSeveral(order: Pick<Order, "lines">): boolean {
-  return order.lines.reduce((n, l) => n + (l.tradeIDs?.length ? l.qty : 0), 0) > 1;
 }

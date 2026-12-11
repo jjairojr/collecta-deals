@@ -1539,6 +1539,24 @@ export interface OrderLine {
   returnedTradeIDs?: string[];
   cardPriced?: boolean;
   shipsFrom?: string;
+  /** Unidades soltas em cada item: um kit de 4 tem 4. */
+  units?: number;
+  /** Unidades soltas ainda vendidas. Ausente: o servidor não leu o estoque. */
+  unitsOut?: number;
+  /** Valor da linha com a parte dela no cupom, sem o frete. */
+  paidBRL?: number;
+  returns?: OrderReturn[];
+}
+
+/** Uma devolução ao estoque de parte de uma linha. */
+export interface OrderReturn {
+  id: string;
+  at: string;
+  units: number;
+  /** O pedido seguiu valendo sem estas unidades. */
+  live?: boolean;
+  /** O item já tinha ido para o cliente. */
+  shipped?: boolean;
 }
 
 export interface OrderBuyer {
@@ -1622,8 +1640,20 @@ export function updateOrder(id: string, patch: OrderPatch): Promise<Order> {
   return sendJSON<Order>(`${base}/orders/${id}`, "PATCH", patch, adminHeaders());
 }
 
-export function returnOrderStock(id: string): Promise<Order> {
-  return sendJSON<Order>(`${base}/orders/${id}/return-stock`, "POST", {}, adminHeaders());
+/** Quantas unidades da linha voltam. out é o que a tela mostrava fora: se mudou, o servidor recusa. */
+export interface ReturnChoice {
+  line: number;
+  units: number;
+  out: number;
+}
+
+/** Sem escolha, volta tudo: só em pedido reembolsado ou cancelado. */
+export function returnOrderStock(id: string, lines: ReturnChoice[] | null): Promise<Order> {
+  return sendJSON<Order>(`${base}/orders/${id}/return-stock`, "POST", lines ? { lines } : {}, adminHeaders());
+}
+
+export function undoOrderReturn(id: string, returnID: string): Promise<Order> {
+  return sendJSON<Order>(`${base}/orders/${id}/undo-return`, "POST", { id: returnID }, adminHeaders());
 }
 
 export type ConversationState = "compose" | "draft" | "queued" | "waiting" | "active" | "human" | "closed";

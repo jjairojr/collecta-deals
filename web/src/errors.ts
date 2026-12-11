@@ -152,6 +152,11 @@ export function errorMessage(status: number, body: string, write: boolean): stri
   if (halfway) {
     return `${halfway[1]}. ${known[halfway[2]] ?? ""} Não repita: confira o pedido e o estoque antes.`.replace("  ", " ");
   }
+  const partly = /^(Só parte voltou: .+?)\. Motivo: (.+)\. (Confira o pedido .+)$/s.exec(text);
+  if (partly) {
+    const reason = known[partly[2]] ?? (technical.test(partly[2]) ? "o servidor não conseguiu gravar" : partly[2]);
+    return `${partly[1]}. Motivo: ${reason.replace(/\.$/, "")}. ${partly[3]}`;
+  }
   const readable = text.replace(statusWord, (_, before: string, word: string) => `${before} ${statusLabels[word]}`);
   if (portuguese.test(readable) && !technical.test(readable)) {
     return readable;
