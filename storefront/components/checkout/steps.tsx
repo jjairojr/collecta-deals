@@ -65,7 +65,7 @@ export function StepCard({
     <section className="sticker rounded-[14px] bg-surface p-5 sm:p-6 [--sh:5px]">
       <div className="mb-5 flex items-baseline gap-3">
         <span className="font-pixel text-[9px] text-brand">{`0${step}`}</span>
-        <h2 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold leading-none text-white outline-none">
+        <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-6 font-display text-2xl font-bold leading-none text-white outline-none">
           {title}
         </h2>
       </div>
@@ -100,7 +100,7 @@ export function ChoiceCard({
       role="radio"
       aria-checked={selected}
       onClick={onSelect}
-      className={`sticker flex min-h-[64px] w-full flex-col items-stretch justify-center rounded-[12px] px-4 py-3 text-left transition-colors [--sh:3px] ${
+      className={`sticker flex min-h-[64px] w-full flex-col items-stretch justify-center rounded-[12px] px-3.5 py-3 text-left transition-colors [--sh:3px] ${
         selected ? "bg-brand text-white" : "bg-outline text-[#c9c9d1] hover:text-white"
       }`}
     >
