@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
@@ -226,8 +226,20 @@ export default function SinglesBrowse({
     });
   };
 
-  const goPage = (n: number) =>
+  // Com ordem ou filtro, a página troca sem navegar, e a tela ficava no fim da lista
+  // nova. Sobe ao começo só neste toque, depois que as cartas novas estão na tela, e
+  // sem rolagem suave: no iPhone ela se perde quando a página muda de altura.
+  const grid = useRef<HTMLDivElement>(null);
+  const [pageTaps, setPageTaps] = useState(0);
+  useLayoutEffect(() => {
+    if (pageTaps > 0) {
+      grid.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, [pageTaps]);
+  const goPage = (n: number) => {
     patch({ pagina: n > 1 ? String(n) : null }, true);
+    setPageTaps((t) => t + 1);
+  };
 
   // Collection options scoped to the selected games. Selections that fall out
   // of scope stay stored but stop applying (and reappear if the game returns).
@@ -610,7 +622,11 @@ export default function SinglesBrowse({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-5">
+          // scroll-mt: a lista para com os botões de filtro e ordem à vista, acima das cartas.
+          <div
+            ref={grid}
+            className="grid scroll-mt-[166px] grid-cols-2 gap-4 sm:scroll-mt-[110px] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5"
+          >
             {shown.map((s) => (
               <SingleCard key={s.slug} item={s} showLanguage />
             ))}

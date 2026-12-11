@@ -161,7 +161,7 @@ function ImportView() {
       <GameStamps games={resp?.games ?? []} />
 
       {error ? (
-        <Panel>Não deu para carregar: {error}</Panel>
+        <Panel>Não deu para carregar. {error}</Panel>
       ) : !resp && loading ? (
         <Panel>Carregando…</Panel>
       ) : !resp ? (
@@ -394,7 +394,7 @@ function ExportView() {
       <GameStamps games={resp?.games ?? []} />
 
       {error ? (
-        <Panel>Não deu para carregar: {error}</Panel>
+        <Panel>Não deu para carregar. {error}</Panel>
       ) : !resp && loading ? (
         <Panel>Carregando…</Panel>
       ) : !resp ? (

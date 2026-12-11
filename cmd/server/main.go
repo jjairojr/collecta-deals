@@ -64,6 +64,7 @@ func run() error {
 	vitrinePath := flag.String("vitrine", "data/vitrine.json", "path to the storefront campaign config (faixa, banner e pop-up editados na tela Vitrine)")
 	packsPath := flag.String("packs", "data/packs.json", "path to the pack link ledger (case que vira box, box que vira booster)")
 	syncQueuePath := flag.String("syncqueue", "data/syncqueue.json", "path to the Liga/MyP propagation queue (saídas de estoque fora da Liga)")
+	writesPath := flag.String("writes", "data/writes.json", "path to the ledger of panel write codes (a repeated request is answered, not written again)")
 	publishPath := flag.String("publishq", "data/publishq.json", "path to the social posting approval queue (fila do Publicador)")
 	adTestsPath := flag.String("adtests", "data/adtests.json", "path to the Meta ad test approval queue (testes de anúncio do Social)")
 	consentsPath := flag.String("consents", "data/consents.json", "path to the WhatsApp news opt-in ledger (aceite de novidades)")
@@ -497,6 +498,7 @@ func run() error {
 	srv := api.New(*webDir, games, opStack.Game.ID, accessoryStore, expenseStore, purchaseStore, *serveOnly, *adminToken)
 	srv.OwnLigaStoreID = *ligaStoreID
 	srv.PhotoDir = *photoDir
+	srv.WritesPath = *writesPath
 	srv.SyncQueue = syncqueue.NewStore(*syncQueuePath)
 	srv.Publish = publishq.NewStore(*publishPath)
 	srv.AdTests = adtestq.NewStore(*adTestsPath)

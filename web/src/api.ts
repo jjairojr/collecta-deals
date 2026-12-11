@@ -1,3 +1,6 @@
+import { ApiError, errorMessage, networkError, unreadableError } from "./errors";
+import { addWriteCode } from "./writeCode";
+
 export interface Deal {
   number: string;
   name: string;
@@ -127,17 +130,24 @@ export function gameIsMultiLang(id: string): boolean {
 async function getJSON<T>(url: string, headers?: Record<string, string>): Promise<T> {
   const res = await fetch(url, headers ? { headers } : undefined);
   if (!res.ok) {
-    throw await requestError(res);
+    throw await requestError(res, false);
   }
-  return (await res.json()) as T;
+  return readJSON<T>(res, false);
 }
 
-async function requestError(res: Response): Promise<Error> {
-  if (res.status === 401) {
-    return new Error("unauthorized");
+// write diz se o pedido gravava algo: aí o aviso manda conferir antes de repetir.
+async function requestError(res: Response, write = true): Promise<ApiError> {
+  const text = await res.text().catch(() => "");
+  return new ApiError(res.status, errorMessage(res.status, text, write));
+}
+
+async function readJSON<T>(res: Response, write = true): Promise<T> {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    const html = res.headers.get("Content-Type")?.startsWith("text/html") ?? false;
+    throw unreadableError(res.status, html, write);
   }
-  const text = (await res.text()).trim();
-  return new Error(text || `request failed: ${res.status}`);
 }
 
 export function getStatus(): Promise<Status> {
@@ -559,7 +569,7 @@ export async function exportImage(cards: { set: string; number: string }[]): Pro
     body: JSON.stringify({ cards }),
   });
   if (!res.ok) {
-    throw new Error(`export failed: ${res.status}`);
+    throw await requestError(res, false);
   }
   return await res.blob();
 }
@@ -1035,7 +1045,7 @@ async function sendJSON<T>(
   if (!res.ok) {
     throw await requestError(res);
   }
-  return (await res.json()) as T;
+  return readJSON<T>(res);
 }
 
 export function listQuotes(): Promise<{ quotes: Quote[] }> {
@@ -1053,7 +1063,7 @@ export function updateQuote(id: string, q: Omit<Quote, "id" | "createdAt" | "upd
 export async function deleteQuote(id: string): Promise<void> {
   const res = await fetch(`${base}/quotes/${id}?${gp(new URLSearchParams()).toString()}`, { method: "DELETE" });
   if (!res.ok) {
-    throw new Error(`delete failed: ${res.status}`);
+    throw await requestError(res);
   }
 }
 
@@ -1245,7 +1255,7 @@ export async function deleteTrade(id: string, game?: string): Promise<void> {
   }
   const res = await fetch(`${base}/trades/${id}?${params.toString()}`, { method: "DELETE" });
   if (!res.ok) {
-    throw new Error(`delete failed: ${res.status}`);
+    throw await requestError(res);
   }
 }
 
@@ -1260,10 +1270,9 @@ export async function uploadTradePhotos(id: string, photos: Blob[], game?: strin
   }
   const res = await fetch(`${base}/trades/${id}/photo?${params.toString()}`, { method: "POST", body: form });
   if (!res.ok) {
-    throw new Error((await res.text()).trim() || `upload failed: ${res.status}`);
+    throw await requestError(res);
   }
-  const trade: Trade = await res.json();
-  return trade;
+  return readJSON<Trade>(res);
 }
 
 export async function deleteTradePhoto(id: string, url: string, game?: string): Promise<Trade> {
@@ -1273,10 +1282,9 @@ export async function deleteTradePhoto(id: string, url: string, game?: string): 
   }
   const res = await fetch(`${base}/trades/${id}/photo?${params.toString()}`, { method: "DELETE" });
   if (!res.ok) {
-    throw new Error(`delete failed: ${res.status}`);
+    throw await requestError(res);
   }
-  const trade: Trade = await res.json();
-  return trade;
+  return readJSON<Trade>(res);
 }
 
 // A buy order (compra) is business-wide: one order from a seller routinely mixes
@@ -1332,11 +1340,8 @@ export function updatePurchase(id: string, p: Partial<Purchase>): Promise<Purcha
 // so that deleting an order can never read as a way to delete stock.
 export async function deletePurchase(id: string): Promise<void> {
   const res = await fetch(`${base}/purchases/${id}`, { method: "DELETE" });
-  if (res.status === 409) {
-    throw new Error("essa compra ainda tem itens — desvincule ou exclua os itens antes");
-  }
   if (!res.ok) {
-    throw new Error(`delete failed: ${res.status}`);
+    throw await requestError(res);
   }
 }
 
@@ -1397,7 +1402,7 @@ export function updateExpense(id: string, e: Partial<Expense>): Promise<Expense>
 export async function deleteExpense(id: string): Promise<void> {
   const res = await fetch(`${base}/expenses/${id}`, { method: "DELETE" });
   if (!res.ok) {
-    throw new Error(`delete failed: ${res.status}`);
+    throw await requestError(res);
   }
 }
 
@@ -1441,7 +1446,16 @@ export function installAdminAuth(): void {
     if (token) {
       headers.set("X-Admin-Token", token);
     }
-    const res = await native(input, { ...init, headers });
+    addWriteCode(headers, init?.method ?? "GET");
+    let res: Response;
+    try {
+      res = await native(input, { ...init, headers });
+    } catch (err: unknown) {
+      if (init?.signal?.aborted) {
+        throw err;
+      }
+      throw networkError((init?.method ?? "GET") !== "GET");
+    }
     if (res.status === 401) {
       window.dispatchEvent(new Event(unauthorizedEvent));
     }
@@ -1814,9 +1828,10 @@ export interface ArenaEventInput {
   checkinOpen: boolean;
 }
 
+// requestId: um código por lançamento, o mesmo em toda nova tentativa dele.
 export type ArenaCreditInput =
-  | { kind: "PURCHASE"; userId: string; cents: number; reason: string }
-  | { kind: "ADJUST"; userId: string; amount: number; reason: string };
+  | { kind: "PURCHASE"; userId: string; cents: number; reason: string; requestId: string }
+  | { kind: "ADJUST"; userId: string; amount: number; reason: string; requestId: string };
 
 export interface ArenaCreditEntry {
   id: string;
@@ -1846,33 +1861,12 @@ export interface ArenaDuel {
   event: { id: string; name: string; game: { slug: string; name: string } };
 }
 
-function messageOf(text: string): string | null {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (typeof parsed === "object" && parsed !== null && "message" in parsed && typeof parsed.message === "string") {
-      return parsed.message || null;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-async function arenaError(res: Response): Promise<Error> {
-  if (res.status === 401) {
-    return new Error("unauthorized");
-  }
-  const text = (await res.text()).trim();
-  return new Error(messageOf(text) ?? (text || `falha na Arena: HTTP ${res.status}`));
-}
-
 async function arenaCall<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${base}/arena${path}`, init);
   if (!res.ok) {
-    throw await arenaError(res);
+    throw await requestError(res, init?.method === "POST");
   }
-  const data: T = await res.json();
-  return data;
+  return readJSON<T>(res, init?.method === "POST");
 }
 
 function arenaGet<T>(path: string, params?: URLSearchParams): Promise<T> {
@@ -1880,10 +1874,10 @@ function arenaGet<T>(path: string, params?: URLSearchParams): Promise<T> {
   return arenaCall<T>(query ? `${path}?${query}` : path);
 }
 
-function arenaPost<T>(path: string, body: object): Promise<T> {
+function arenaPost<T>(path: string, body: object, headers?: Record<string, string>): Promise<T> {
   return arenaCall<T>(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
 }
@@ -1956,8 +1950,8 @@ export function endArenaEvent(id: string, podium: ArenaPodiumInput): Promise<Are
   return arenaPost<ArenaEndResult>(`/events/${arenaID(id)}/end`, podium);
 }
 
-export function creditArena(input: ArenaCreditInput): Promise<ArenaCreditEntry> {
-  return arenaPost<ArenaCreditEntry>("/credit", input);
+export function creditArena(input: ArenaCreditInput, attempt: number): Promise<ArenaCreditEntry> {
+  return arenaPost<ArenaCreditEntry>("/credit", input, { "X-Credit-Attempt": String(attempt) });
 }
 
 export function reverseArenaEntry(id: string, reason: string): Promise<ArenaCreditEntry> {
@@ -2048,11 +2042,10 @@ export async function uploadVitrineImage(file: Blob): Promise<string> {
   const form = new FormData();
   form.append("file", file, "arte");
   const res = await fetch(`${base}/vitrine/image`, { method: "POST", body: form });
-  const text = await res.text();
   if (!res.ok) {
-    throw new Error(text.trim() || `upload falhou: ${res.status}`);
+    throw await requestError(res);
   }
-  return (JSON.parse(text) as { url: string }).url;
+  return (await readJSON<{ url: string }>(res)).url;
 }
 
 export function getVitrine(): Promise<VitrineConfig> {

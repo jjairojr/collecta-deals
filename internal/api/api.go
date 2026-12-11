@@ -83,6 +83,9 @@ type Server struct {
 	AdTests        *adtestq.Store
 	JPImport       *JPImport
 	Arena          collecta.Arena
+	credits        creditGuard
+	WritesPath     string
+	writes         writeGuard
 	imports        *importsCache
 	releasing      sync.Map
 
@@ -278,7 +281,7 @@ func (s *Server) Handler() http.Handler {
 	if s.webDir != "" {
 		mux.Handle("/", s.spaHandler())
 	}
-	return cors(s.gate(mux))
+	return cors(s.gate(s.guardWrites(mux)))
 }
 
 var publicAPIPrefixes = []string{
@@ -1405,6 +1408,13 @@ func (s *Server) spaHandler() http.Handler {
 			fs.ServeHTTP(w, r)
 			return
 		}
+		// Guardada, a página velha pede arquivos que a versão nova já apagou; e a página
+		// respondida no lugar de um arquivo faz a tela falhar mesmo depois de recarregar.
+		w.Header().Set("Cache-Control", "no-store")
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			http.NotFound(w, r)
+			return
+		}
 		http.ServeFile(w, r, index)
 	})
 }
@@ -1420,7 +1430,7 @@ func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token, "+writeCodeHeader+", "+writeAttemptHeader)
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return

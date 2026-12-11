@@ -14,15 +14,14 @@ import {
   X,
 } from "lucide-react";
 import {
-  getAdminToken,
   listOrders,
   returnOrderStock,
-  setAdminToken,
   updateOrder,
   type Order,
   type OrderPatch,
   type OrderStatus,
 } from "../api";
+import { isUnauthorized, reasonOf } from "../errors";
 import { cn } from "../lib/utils";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { isNewOrder } from "../orderAlerts";
@@ -31,11 +30,11 @@ import { HalfwayError, halfway, leftBehind, riderLabel, ridersOf, togetherTitle 
 import { useOrderFollowUps } from "./ConversasPage";
 import EmptyState from "./EmptyState";
 import NoStockAlert from "./NoStockAlert";
+import TokenCard from "./TokenCard";
 import { Kpi } from "./ui/kpi";
 import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { ConfirmDialog } from "./ui/confirm";
-import { Card } from "./ui/card";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -126,10 +125,6 @@ function preorderDate(o: Order): string {
 }
 
 const paymentLabels: Record<"pix" | "card", string> = { pix: "Pix", card: "Cartão" };
-
-function isUnauthorized(err: unknown): boolean {
-  return err instanceof Error && err.message === "unauthorized";
-}
 
 export default function PedidosPage({ since, onChanged }: { since: number; onChanged: () => void }) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -329,46 +324,6 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
   );
 }
 
-export function TokenCard({ onSaved, onCancel }: { onSaved: () => void; onCancel?: () => void }) {
-  const [token, setToken] = useState(getAdminToken);
-  const submit = () => {
-    setAdminToken(token.trim());
-    onSaved();
-  };
-  return (
-    <Card className="space-y-3 p-4">
-      <div className="font-display text-base font-extrabold text-fg">Token de administrador</div>
-      <p className="max-w-2xl text-sm text-slate-400">
-        O servidor exige o token ADMIN para abrir o dashboard. Ele fica salvo só neste navegador.
-      </p>
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="Token">
-          <Input
-            type="password"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && token.trim()) {
-                submit();
-              }
-            }}
-            className="w-72"
-            autoFocus
-          />
-        </Field>
-        <Button variant="primary" onClick={submit} disabled={!token.trim()}>
-          Entrar
-        </Button>
-        {onCancel && (
-          <Button variant="ghost" onClick={onCancel}>
-            Fechar
-          </Button>
-        )}
-      </div>
-    </Card>
-  );
-}
-
 interface RidersQuestion {
   sent: OrderPatch;
   status: "shipped" | "delivered";
@@ -477,7 +432,7 @@ function OrderRow({
           if (isUnauthorized(err)) {
             throw err;
           }
-          throw halfway(status, done, left.map((o) => o.number), err);
+          throw halfway(status, done, left.map((o) => o.number), reasonOf(err));
         }
         done.push(next.number);
         left.shift();

@@ -348,7 +348,7 @@ function OrderLines({ order, sent = false }: { order: PublicOrder; sent?: boolea
         <div className="flex justify-between text-[#c9c9d1]">
           <dt>
             {isPickup(order.shipping.serviceID)
-              ? "Retirada em mãos"
+              ? "Retirada na loja"
               : isJoin(order.shipping.serviceID)
                 ? `Junto com o ${order.shipping.company}`
                 : `Frete · ${serviceLabel(order.shipping.company, order.shipping.serviceName)}`}

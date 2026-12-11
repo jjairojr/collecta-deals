@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Coins, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
 import { createPromo, deletePromo, listPromos, updatePromo, type Promo, type PromoInput, type PromoKind } from "../api";
 import { brl2, dayLabel } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf } from "../money";
+import { StaleContext, useListReader } from "../staleList";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
+import StaleNotice, { StaleRow } from "./StaleNotice";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
@@ -45,22 +48,14 @@ function validityLabel(p: PromoInput): string {
 
 export default function PromosPage() {
   const [promos, setPromos] = useState<Promo[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { error, loading, stale, load, saved } = useListReader(
+    listPromos,
+    (r) => setPromos(r.promos),
+    "falha ao carregar os cupons",
+  );
+  const [failed, setFailed] = useState<string | null>(null);
   const [editing, setEditing] = useState<Promo | "new" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const r = await listPromos();
-      setPromos(r.promos);
-      setError(null);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "falha ao carregar os cupons");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     load();
@@ -68,12 +63,12 @@ export default function PromosPage() {
 
   const run = async (code: string, fn: () => Promise<unknown>) => {
     setBusy(code);
-    setError(null);
+    setFailed(null);
     try {
       await fn();
-      await load();
+      await saved(code);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "falha ao salvar");
+      setFailed(err instanceof Error ? err.message : "falha ao salvar");
     } finally {
       setBusy(null);
     }
@@ -96,6 +91,7 @@ export default function PromosPage() {
   const revenue = promos.reduce((s, p) => s + p.revenueBRL, 0);
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-6">
       <p className="max-w-2xl text-sm text-slate-400">
         Códigos de desconto que o cliente digita no checkout da vitrine. Valem só nos itens, nunca no frete, exigem
@@ -111,7 +107,7 @@ export default function PromosPage() {
       </div>
 
       <div className="flex items-center gap-2">
-        {error && <p className="text-[11px] text-rose-300">{error}</p>}
+        {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
         <div className="ml-auto">
           {editing === null && (
             <Button variant="primary" onClick={() => setEditing("new")}>
@@ -128,10 +124,12 @@ export default function PromosPage() {
           onCancel={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);
-            await load();
+            await saved("form");
           }}
         />
       )}
+      <StaleNotice at="form" />
+      {error && <LoadError onRetry={load}>{error}</LoadError>}
 
       {promos.length === 0 ? (
         <EmptyState hint="clique em Novo cupom">Nenhum cupom criado ainda.</EmptyState>
@@ -152,7 +150,8 @@ export default function PromosPage() {
             </TableHeader>
             <TableBody>
               {promos.map((p) => (
-                <TableRow key={p.code} className={p.active ? undefined : "opacity-60"}>
+                <Fragment key={p.code}>
+                <TableRow className={p.active ? undefined : "opacity-60"}>
                   <TableCell>
                     <div className="font-mono font-semibold text-slate-100">{p.code}</div>
                     {p.notes && <div className="truncate text-[10px] text-slate-500">{p.notes}</div>}
@@ -168,7 +167,7 @@ export default function PromosPage() {
                   <TableCell>
                     <button
                       type="button"
-                      disabled={busy === p.code}
+                      disabled={busy === p.code || stale !== null}
                       onClick={() => run(p.code, () => updatePromo(p.code, { active: !p.active }))}
                       title={p.active ? "Ativo — clique para desativar" : "Inativo — clique para ativar"}
                       className={`rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold disabled:opacity-50 ${
@@ -197,12 +196,15 @@ export default function PromosPage() {
                     </div>
                   </TableCell>
                 </TableRow>
+                <StaleRow at={p.code} colSpan={8} />
+                </Fragment>
               ))}
             </TableBody>
           </Table>
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 

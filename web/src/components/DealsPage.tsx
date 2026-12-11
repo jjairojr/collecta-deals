@@ -108,7 +108,7 @@ export default function DealsPage({
       })
       .catch((err: unknown) => {
         if (current) {
-          setError(err instanceof Error ? err.message : "request failed");
+          setError(err instanceof Error ? err.message : "Não deu para carregar as ofertas. Tente de novo.");
         }
       })
       .finally(() => {
@@ -357,7 +357,7 @@ function Results({
 }) {
   const [layout, setLayout] = useState<"grid" | "table">("grid");
   if (error) {
-    return <Panel>Could not load data: {error}</Panel>;
+    return <Panel>Não deu para carregar. {error}</Panel>;
   }
   if (!resp && loading) {
     return <Panel>Loading…</Panel>;

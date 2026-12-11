@@ -483,14 +483,15 @@ func (s *Server) requireStorefront(w http.ResponseWriter, r *http.Request) bool 
 }
 
 func (s *Server) requireAdmin(w http.ResponseWriter, r *http.Request) bool {
-	if s.adminToken == "" {
-		return true
-	}
-	if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Admin-Token")), []byte(s.adminToken)) != 1 {
+	if !s.isAdmin(r) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return false
 	}
 	return true
+}
+
+func (s *Server) isAdmin(r *http.Request) bool {
+	return s.adminToken == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Admin-Token")), []byte(s.adminToken)) == 1
 }
 
 func writeError(w http.ResponseWriter, status int, body map[string]any) {
@@ -1295,7 +1296,7 @@ func bySKU(all []trades.Trade, game, sku string) []trades.Trade {
 
 func (s *Server) handleOrdersList(w http.ResponseWriter, r *http.Request) {
 	if uid := strings.TrimSpace(r.URL.Query().Get("collectaUserId")); uid != "" {
-		s.handleUserOrders(w, r, uid, strings.TrimSpace(r.URL.Query().Get("email")))
+		s.handleUserOrders(w, r, uid)
 		return
 	}
 	if !s.requireAdmin(w, r) {
@@ -1317,7 +1318,8 @@ func (s *Server) handleOrdersList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, all)
 }
 
-func (s *Server) handleUserOrders(w http.ResponseWriter, r *http.Request, uid, email string) {
+// handleUserOrders lista os pedidos feitos com a conta uid.
+func (s *Server) handleUserOrders(w http.ResponseWriter, r *http.Request, uid string) {
 	if !s.requireStorefront(w, r) {
 		return
 	}
@@ -1330,7 +1332,7 @@ func (s *Server) handleUserOrders(w http.ResponseWriter, r *http.Request, uid, e
 	art := s.listingArt()
 	out := make([]publicOrder, 0)
 	for _, o := range all {
-		if o.CollectaUserID == uid || (email != "" && strings.EqualFold(strings.TrimSpace(o.Buyer.Email), email)) {
+		if o.CollectaUserID == uid {
 			out = append(out, withPhotoBase(publicView(o, now, art), publicBase(r)))
 		}
 	}
