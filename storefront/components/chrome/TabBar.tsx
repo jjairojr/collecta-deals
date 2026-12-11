@@ -103,7 +103,7 @@ function TabLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex items-center whitespace-nowrap border-r-2 border-ink px-4 py-4 font-pixel text-[10px] transition-colors sm:px-5 ${
+      className={`flex items-center whitespace-nowrap border-r-2 border-ink px-4 font-pixel text-[10px] max-sm:min-h-11 sm:py-4 transition-colors sm:px-5 ${
         active ? "bg-brand text-white" : "text-[#8a8a92] hover:text-white"
       }`}
     >
@@ -160,7 +160,7 @@ function GameMenu({ game }: { game: NavGame }) {
         aria-haspopup="menu"
         aria-expanded={menu !== null}
         onClick={onTabTap}
-        className="flex items-center gap-1.5 whitespace-nowrap border-r-2 border-ink px-4 py-4 font-pixel text-[10px] text-[#8a8a92] transition-colors group-hover:bg-brand group-hover:text-white group-focus-within:bg-brand group-focus-within:text-white sm:px-5"
+        className="flex items-center gap-1.5 whitespace-nowrap border-r-2 border-ink px-4 font-pixel text-[10px] max-sm:min-h-11 sm:py-4 text-[#8a8a92] transition-colors group-hover:bg-brand group-hover:text-white group-focus-within:bg-brand group-focus-within:text-white sm:px-5"
       >
         {gamePixel(game.id, game.name)}
         <ChevronDown

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { User } from "lucide-react";
+import { Search, ShoppingCart, User } from "lucide-react";
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { pixelText } from "@/lib/format";
@@ -11,6 +11,12 @@ import { SEARCH_PATH } from "@/lib/search-path";
 import { SEARCH_PLACEHOLDER, useSearchedTerm, useSiteSearch } from "@/lib/use-site-search";
 import Container from "@/components/ui/Container";
 
+/**
+ * No celular são duas linhas: marca e conta; busca e carrinho. Ao rolar, só a segunda
+ * fica presa: o topo prende 49px acima da tela (a altura da primeira), e desce inteiro
+ * quando o teclado chega à marca ou à conta. A classe topo-fixo (globals.css) faz a
+ * página parar abaixo dela. De 640px para cima é uma linha só, que não prende.
+ */
 export default function Header() {
   const { count } = useCart();
   const { status, user } = useAccount();
@@ -20,16 +26,16 @@ export default function Header() {
   useEffect(() => setQ(searched), [searched]);
 
   return (
-    <header className="sticky top-0 z-40 border-b-[6px] border-outline bg-brand">
-      <Container className="flex flex-wrap items-center gap-x-4 gap-y-3 py-3 sm:flex-nowrap sm:gap-6 sm:py-4">
+    <header className="topo-fixo relative z-40 border-b-[6px] border-outline bg-brand max-sm:sticky max-sm:-top-[49px] max-sm:has-[.linha-1:focus-visible]:top-0">
+      <Container className="items-center max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-[9px] max-sm:pb-[9px] max-sm:pt-1.5 sm:flex sm:gap-6 sm:py-4">
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-3"
+          className="linha-1 flex shrink-0 items-center gap-2.5 max-sm:justify-self-start sm:gap-3"
           aria-label="Collecta — início"
         >
           <span
-            className="sticker grid place-items-center overflow-hidden rounded-[14px] bg-royal"
-            style={{ ["--sh" as string]: "4px", height: 52, width: 52 }}
+            className="sticker grid h-10 w-10 place-items-center overflow-hidden rounded-[11px] bg-royal max-sm:[--sh:3px]! sm:h-[52px] sm:w-[52px] sm:rounded-[14px]"
+            style={{ ["--sh" as string]: "4px" }}
           >
             <Image
               unoptimized
@@ -40,7 +46,7 @@ export default function Header() {
               className="h-full w-full object-cover"
             />
           </span>
-          <span className="font-display logo-shadow hidden text-[34px] leading-none text-white sm:block">
+          <span className="font-display logo-shadow text-[28px] leading-none text-white sm:text-[34px]">
             COLLECTA
           </span>
         </Link>
@@ -51,7 +57,7 @@ export default function Header() {
             e.preventDefault();
             search(q);
           }}
-          className="sticker order-last flex w-full min-w-0 items-stretch overflow-hidden rounded-[10px] bg-white sm:order-none sm:w-auto sm:max-w-[520px] sm:flex-1"
+          className="sticker flex min-w-0 items-stretch overflow-hidden rounded-[10px] bg-white max-sm:order-3 max-sm:h-11 max-sm:[--sh:3px]! sm:max-w-[520px] sm:flex-1"
           style={{ ["--sh" as string]: "4px" }}
         >
           <input
@@ -60,23 +66,24 @@ export default function Header() {
             onChange={(e) => setQ(e.target.value)}
             placeholder={SEARCH_PLACEHOLDER}
             aria-label="Buscar no site"
-            className="min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-base text-outline outline-none placeholder:text-faint sm:text-sm"
+            className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base text-outline outline-none placeholder:text-faint max-sm:text-ellipsis max-sm:placeholder:text-[15px] max-[24.3rem]:placeholder:text-[13px] sm:px-3.5 sm:text-sm"
           />
           <button
             type="submit"
-            className="border-l-4 border-outline bg-brand-soft px-4 font-pixel text-[10px] text-outline"
+            className="shrink-0 border-l-4 border-outline bg-brand-soft font-pixel text-[10px] text-outline max-sm:grid max-sm:w-[46px] max-sm:place-items-center sm:px-4"
           >
-            BUSCAR
+            <Search size={20} strokeWidth={3} aria-hidden className="sm:hidden" />
+            <span className="max-sm:sr-only">BUSCAR</span>
           </button>
         </form>
 
-        <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-5">
+        <div className="ml-auto flex shrink-0 items-center gap-3 max-sm:contents sm:gap-5">
           <Link
             href={status === "ready" ? "/conta" : "/conta/entrar"}
             aria-label={status === "ready" ? "Minha conta" : "Entrar"}
-            className="flex items-center gap-2 text-right leading-tight"
+            className="linha-1 flex items-center gap-2 text-right leading-tight max-sm:order-2 max-sm:justify-self-end"
           >
-            <span className="sticker grid h-10 w-10 place-items-center rounded-[10px] bg-white text-outline [--sh:3px]">
+            <span className="sticker grid h-10 w-10 place-items-center rounded-[10px] bg-white text-outline [--sh:3px] max-sm:[--sh:3px]!">
               <User size={18} strokeWidth={2.5} aria-hidden />
             </span>
             <span className="hidden sm:block">
@@ -90,10 +97,11 @@ export default function Header() {
           </Link>
           <Link
             href="/carrinho"
-            className="arcade-press sticker relative flex items-center gap-2 rounded-[10px] bg-royal px-3.5 py-2.5 font-pixel text-[10px] text-white"
+            className="arcade-press sticker relative flex items-center gap-1.5 rounded-[10px] bg-royal px-2.5 font-pixel text-[10px] text-white max-sm:order-4 max-sm:h-11 max-sm:[--sh:3px]! sm:gap-2 sm:px-3.5 sm:py-2.5"
             style={{ ["--sh" as string]: "4px" }}
           >
-            CARRINHO
+            <ShoppingCart size={20} strokeWidth={2.6} aria-hidden className="sm:hidden" />
+            <span className="max-sm:sr-only">CARRINHO</span>
             <span className="grid h-5 min-w-5 place-items-center rounded-full border-2 border-outline bg-brand-soft px-1 font-pixel text-[9px] text-outline">
               {count}
             </span>
