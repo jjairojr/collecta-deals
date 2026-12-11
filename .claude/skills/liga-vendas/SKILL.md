@@ -200,8 +200,9 @@ curl -s -X POST -H "X-Admin-Token: $T" "$B/api/trades/<id>/sell?game=<game>" \
 
 Comportamento do servidor: venda parcial faz split (nasce um registro novo
 `status:"sold"` com id novo; o original perde `qty`); venda total marca o
-próprio registro como `sold`. `qty` maior que o estoque não dá erro — marca
-tudo como vendido. Resposta 200 traz o registro vendido; 404 = id errado.
+próprio registro como `sold`. `qty` maior que a do registro é recusada com 409
+e nada é gravado: leia o estoque de novo. Resposta 200 traz o registro vendido;
+404 = id errado.
 
 ---
 

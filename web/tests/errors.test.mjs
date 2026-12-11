@@ -42,6 +42,8 @@ test("mensagem que já vem em português passa inteira", () => {
     "código precisa ter de 3 a 30 letras ou números, sem espaço",
     "embalagem Booster Box sem vínculo",
     "O preço pago não pode ser negativo.",
+    "Só há 2 neste lote e a venda pede 3. Nada foi gravado. Atualize a página.",
+    "o estoque mudou durante a baixa: sem estoque para Teach x1",
   ]) {
     assert.equal(errorMessage(409, text, true), text);
   }

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -302,6 +303,16 @@ func (s *Store) SetOrderShipping(shares map[string]float64) (int, error) {
 	return n, nil
 }
 
+// ShortLotError refuses a sale of more units than the lot holds.
+type ShortLotError struct {
+	Held  int
+	Asked int
+}
+
+func (e *ShortLotError) Error() string {
+	return fmt.Sprintf("só há %d neste lote e a venda pede %d", e.Held, e.Asked)
+}
+
 type Sale struct {
 	Qty          int
 	SellPrice    float64
@@ -312,6 +323,8 @@ type Sale struct {
 	WriteOff     string
 }
 
+// Sell marks units of a holding as sold. No quantity means the whole lot; fewer
+// units than it holds split it; more are refused and nothing is written.
 func (s *Store) Sell(id string, sale Sale) (Trade, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -331,7 +344,10 @@ func (s *Store) Sell(id string, sale Sale) (Trade, error) {
 		if orig.Qty <= 0 {
 			orig.Qty = 1
 		}
-		if sale.Qty <= 0 || sale.Qty >= orig.Qty {
+		if sale.Qty > orig.Qty {
+			return Trade{}, &ShortLotError{Held: orig.Qty, Asked: sale.Qty}
+		}
+		if sale.Qty <= 0 || sale.Qty == orig.Qty {
 			orig.Status = "sold"
 			orig.SellPrice = sale.SellPrice
 			orig.SellCurrency = sale.SellCurrency

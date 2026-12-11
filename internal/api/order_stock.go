@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -169,7 +170,43 @@ func soldFor(all []trades.Trade, ids []string) (int, string) {
 	return covered, ""
 }
 
+// stockTries limits how many times an order chooses lots again when the stock
+// keeps changing under it.
+const stockTries = 3
+
+// sellStock writes off the planned lots and returns why it stopped, if it did.
+// The panel and the Liga round sell from the same ledgers, so a lot can shrink
+// or leave after it was chosen. Then the order chooses again only what is still
+// missing: each sale already made is in TradeIDs, and planStock discounts it.
 func (s *Server) sellStock(o *orders.Order, plan [][]orders.Pick, now time.Time) string {
+	for try := 1; ; try++ {
+		err := s.sellPicks(o, plan, now)
+		if err == nil {
+			return ""
+		}
+		if !lotChanged(err) {
+			return err.Error()
+		}
+		if try == stockTries {
+			return "o estoque mudou várias vezes durante a baixa: tente de novo"
+		}
+		next, _, short, err := s.planStock(*o)
+		if err != nil {
+			short = err.Error()
+		}
+		if short != "" {
+			return "o estoque mudou durante a baixa: " + short
+		}
+		plan = next
+	}
+}
+
+func lotChanged(err error) bool {
+	var short *trades.ShortLotError
+	return errors.Is(err, trades.ErrNotFound) || errors.Is(err, trades.ErrAlreadySold) || errors.As(err, &short)
+}
+
+func (s *Server) sellPicks(o *orders.Order, plan [][]orders.Pick, now time.Time) error {
 	buyer := fmt.Sprintf("%s — Site #%d", o.Buyer.Name, o.Number)
 	date := now.In(saoPaulo).Format("2006-01-02")
 	for i, picks := range plan {
@@ -185,14 +222,14 @@ func (s *Server) sellStock(o *orders.Order, plan [][]orders.Pick, now time.Time)
 				Channel:      trades.ChannelSite,
 			})
 			if err != nil {
-				return fmt.Sprintf("baixa falhou em %s: %v", p.TradeID, err)
+				return fmt.Errorf("baixa falhou em %s: %w", p.TradeID, err)
 			}
 			l.TradeIDs = append(l.TradeIDs, sold.ID)
 			s.queueStockExit(l.Game, sold)
 			s.queueLinkedExit(l.Game, sold)
 		}
 	}
-	return ""
+	return nil
 }
 
 func (s *Server) returnStock(o *orders.Order, now time.Time) {

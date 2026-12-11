@@ -1,7 +1,9 @@
 package trades
 
 import (
+	"errors"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -83,16 +85,35 @@ func TestSellFullMarksSold(t *testing.T) {
 	}
 }
 
-func TestSellQtyBeyondHoldingIsFull(t *testing.T) {
+func TestSellMoreThanTheLotIsRefused(t *testing.T) {
 	s := newTestStore(t)
-	base := seed(t, s, 2, 50, 0)
+	base := seed(t, s, 2, 50, 4)
+	before, _ := s.List()
 
-	if _, err := s.Sell(base.ID, Sale{Qty: 5, SellPrice: 100, SellCurrency: "BRL"}); err != nil {
-		t.Fatalf("sell: %v", err)
+	_, err := s.Sell(base.ID, Sale{Qty: 3, SellPrice: 300, SellCurrency: "BRL"})
+	var short *ShortLotError
+	if !errors.As(err, &short) || short.Held != 2 || short.Asked != 3 {
+		t.Fatalf("err = %v, want 2 held and 3 asked", err)
 	}
-	all, _ := s.List()
-	if len(all) != 1 || all[0].Status != "sold" {
-		t.Fatalf("over-qty sale should mark whole trade sold, got %+v", all)
+	after, _ := s.List()
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("a refused sale wrote something:\nbefore %+v\n after %+v", before, after)
+	}
+}
+
+func TestSellWholeLotWithoutQty(t *testing.T) {
+	for _, held := range []int{0, 1, 2} {
+		s := newTestStore(t)
+		if err := s.persist([]Trade{{ID: "a", Name: "Kuzan", Qty: held, Status: "holding"}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Sell("a", Sale{SellPrice: 100, SellCurrency: "BRL"}); err != nil {
+			t.Fatalf("held %d: %v", held, err)
+		}
+		all, _ := s.List()
+		if len(all) != 1 || all[0].Status != "sold" || all[0].Qty != max(held, 1) || all[0].SellPrice != 100 {
+			t.Fatalf("held %d: %+v", held, all)
+		}
 	}
 }
 

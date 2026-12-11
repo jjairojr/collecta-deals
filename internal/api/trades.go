@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -417,6 +418,12 @@ func (s *Server) handleTradesSell(w http.ResponseWriter, r *http.Request) {
 	}
 	if errors.Is(err, trades.ErrAlreadySold) {
 		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
+	var short *trades.ShortLotError
+	if errors.As(err, &short) {
+		msg := fmt.Sprintf("Só há %d neste lote e a venda pede %d. Nada foi gravado. Atualize a página.", short.Held, short.Asked)
+		http.Error(w, msg, http.StatusConflict)
 		return
 	}
 	if err != nil {
