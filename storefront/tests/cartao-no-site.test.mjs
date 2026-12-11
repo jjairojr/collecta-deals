@@ -123,3 +123,20 @@ test("fim do 3DS só com status COMPLETE", () => {
   assert.equal(challengeDone("COMPLETE"), false);
   assert.equal(challengeDone(null), false);
 });
+
+test("item vendido depois da recusa: tela própria, sem cobrar e sem botão de pagar", async () => {
+  assert.deepEqual(cardOutcome(409, { error: "esgotado", mayHaveCharged: false }), { kind: "soldout" });
+  // Servidor antigo, ou sem a certeza de que não cobrou: segue a regra de antes.
+  assert.equal(cardOutcome(409, { error: "esgotado" }).kind, "check");
+  const unread = cardOutcome(503, { error: "estoque_indisponivel", mayHaveCharged: false });
+  assert.equal(unread.kind, "retry");
+  assert.match(unread.message, /Nada foi cobrado/);
+  assert.equal(cardOutcome(503, { error: "estoque_indisponivel" }).kind, "check");
+
+  const { readFileSync } = await import("node:fs");
+  const panel = readFileSync(new URL("../components/checkout/CardPaymentPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /Este item acabou de ser vendido\. Nada foi cobrado agora\./);
+  assert.match(panel, /href="\/carrinho"/);
+  // Depois de uma recusa a tela não promete mais a reserva.
+  assert.match(panel, /refused\s*\?\s*"Depois da recusa, o item não fica mais reservado/);
+});
