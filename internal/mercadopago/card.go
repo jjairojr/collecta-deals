@@ -38,7 +38,7 @@ type CardPaymentInput struct {
 	DeviceID        string
 	IPAddress       string
 	NotificationURL string
-	// IdempotencyKey evita cobrar duas vezes o mesmo envio do formulário.
+	// IdempotencyKey é a mesma para o mesmo toque em pagar e evita cobrar duas vezes.
 	IdempotencyKey string
 }
 
