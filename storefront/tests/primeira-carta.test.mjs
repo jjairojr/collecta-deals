@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const { ENVELOPE_NOTE, MAX_ENVELOPE_CARDS, shipsInOneEnvelope, showsEnvelopeNote } = await import("../lib/cards-envelope.ts");
+const { isJapanese, manyJapanese, variantWithoutLanguage } = await import("../lib/card-language.ts");
 const { singleToCartLine } = await import("../lib/cart-lines.ts");
 const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
@@ -40,4 +41,32 @@ test("envelope: o servidor põe as cartas num envelope só, e a frase não prome
   const resposta = le("components/singles/CategoryExtras.tsx").replace(/\s+/g, " ");
   assert.match(resposta, /As cartas avulsas comuns vão juntas, com um frete só\./);
   assert.doesNotMatch(ENVELOPE_NOTE + resposta, /mesmo (preço|valor|frete)|muda pouco/i);
+});
+
+test("idioma: só onde o cadastro diz JP", () => {
+  for (const [versao, resto] of [["Foil JP", "Foil"], ["JP", ""], ["AR (JP)", "AR"], ["25th Anniversary Holo JP", "25th Anniversary Holo"]]) {
+    assert.equal(isJapanese(versao), true, versao);
+    assert.equal(variantWithoutLanguage(versao), resto);
+  }
+  for (const versao of [undefined, "", "Foil", "EN", "Foil EN", "ES", "Alternate Art", "JPN Promo"]) {
+    assert.equal(isJapanese(versao), false, versao);
+    assert.equal(variantWithoutLanguage(versao), versao ?? "");
+  }
+  // O nome e a coleção não contam: "(30th Celebration JP)" sem a marca na versão não ganha idioma.
+  for (const f of ["components/SingleCard.tsx", "components/product/SingleDetailView.tsx"]) {
+    assert.deepEqual([...new Set(le(f).match(/isJapanese\([^)]*\)/g))], ["isJapanese(item.variant)"], f);
+  }
+});
+
+test("idioma: a abertura só avisa quando há muitas em japonês", () => {
+  const lista = (jp, resto) => [...Array(jp).fill({ variant: "Foil JP" }), ...Array(resto).fill({})];
+  assert.equal(manyJapanese(lista(134, 105)), true); // Pokémon em 11/12/2026
+  assert.equal(manyJapanese(lista(1, 111)), false); // One Piece
+  assert.equal(manyJapanese(lista(0, 171)), false); // Riftbound
+  assert.equal(manyJapanese([]), false);
+});
+
+test("idioma: a medição, o carrinho e o feed continuam com a versão do cadastro", () => {
+  assert.equal(carta().meta, "M1L · 074 · Foil JP · NM");
+  assert.match(le("lib/analytics.ts"), /item_variant: \[item\.variant, item\.condition, item\.language\]/);
 });
