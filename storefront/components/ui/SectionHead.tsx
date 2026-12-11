@@ -12,13 +12,14 @@ export default function SectionHead({
   title: string;
   eyebrow?: string;
   action?: { label: string; href: string };
-  size?: "lg" | "md";
+  size?: "lg" | "md" | "sm";
   heading?: "h1" | "h2";
 }) {
-  const h2 = size === "lg" ? "text-4xl sm:text-[44px]" : "text-3xl sm:text-[38px]";
+  // "sm" é o "md" mais justo no celular.
+  const h2 = { lg: "text-4xl sm:text-[44px]", md: "text-3xl sm:text-[38px]", sm: "text-[26px] sm:text-[38px]" }[size];
   const Tag = heading;
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className={`${size === "sm" ? "mb-4 sm:mb-6" : "mb-6"} flex flex-wrap items-end justify-between gap-3`}>
       <div>
         {eyebrow && (
           <div className="mb-2 font-pixel text-[10px] text-brand">{eyebrow}</div>
