@@ -7,6 +7,19 @@ import {
   withWritten,
   type RowState,
 } from "../stockDraft";
+import {
+  missingLanguage,
+  missingPhoto,
+  offSite,
+  otherLots,
+  otherLotsNote,
+  pricedButHidden,
+  priceHidden,
+  saveDoubts,
+  savedListing,
+  type SaveDoubts,
+} from "../listingCheck";
+import DoneNotice from "./DoneNotice";
 import EmptyState from "./EmptyState";
 import {
   AlertTriangle,
@@ -107,6 +120,13 @@ interface BulkChange {
   rows: Record<string, RowState>;
 }
 
+const NAMES_SHOWN = 4;
+
+function firstNames(items: TradeView[]): string {
+  const names = items.slice(0, NAMES_SHOWN).map(displayName).join(", ");
+  return items.length > NAMES_SHOWN ? `${names} e mais ${items.length - NAMES_SHOWN}` : names;
+}
+
 const itemCount = (n: number) => (n === 1 ? "1 item" : `${n} itens`);
 
 // LigaSync says where a holding stands on the LigaMagic store. "stale" means it
@@ -123,12 +143,6 @@ function ligaSync(t: TradeView): LigaSync {
   const qtyDrift = t.qty !== (t.ligaQty ?? 0);
   const priceDrift = round2(t.askBRL ?? 0) !== round2(t.ligaPriceBRL ?? 0);
   return qtyDrift || priceDrift ? "stale" : "sync";
-}
-
-// priceHidden: the site does not sell a unit whose Pix price is under half of its
-// registered card price (internal/pricing Incoherent). Keep the two in step.
-function priceHidden(askBRL: number, cardBRL: number): boolean {
-  return askBRL > 0 && cardBRL > 0 && askBRL < cardBRL * 0.5;
 }
 
 // refBRL is a card's per-unit market reference in reais: for deals games the live
@@ -153,7 +167,7 @@ function draftPrice(draft: number | undefined, saved: number | undefined): numbe
 const PREVIEW_W = 240;
 const PREVIEW_H = 336;
 
-type SortKey = "name" | "qty" | "ref" | "ask" | "total" | "listed" | "liga";
+type SortKey = "added" | "name" | "qty" | "ref" | "ask" | "total" | "listed" | "liga";
 interface SortState {
   key: SortKey;
   dir: "asc" | "desc";
@@ -188,6 +202,8 @@ function sortValue(
   row: RowState | undefined,
 ): number | string {
   switch (key) {
+    case "added":
+      return Date.parse(t.createdAt);
     case "name":
       return displayName(t).toLowerCase();
     case "qty":
@@ -259,7 +275,11 @@ function SortableTh({
   );
 }
 
-export default function StockPage() {
+const BY_TOTAL: SortState = { key: "total", dir: "desc" };
+const NEWEST: SortState = { key: "added", dir: "desc" };
+
+// startOffSite abre já filtrada no que está em estoque e fora do site.
+export default function StockPage({ startOffSite = false }: { startOffSite?: boolean }) {
   const [data, setData] = useState<PortfolioResponse | null>(null);
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Record<string, RowState>>({});
@@ -269,10 +289,14 @@ export default function StockPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmMerge, setConfirmMerge] = useState(false);
   const [imgEditId, setImgEditId] = useState<string | null>(null);
-  const [sort, setSort] = useState<SortState>({ key: "total", dir: "desc" });
+  const [sort, setSort] = useState<SortState>(startOffSite ? NEWEST : BY_TOTAL);
+  const [onlyOffSite, setOnlyOffSite] = useState(startOffSite);
   const [onlyMissingOnLiga, setOnlyMissingOnLiga] = useState(false);
   const [bulk, setBulk] = useState<BulkChange | null>(null);
   const closeBulk = useCallback(() => setBulk(null), []);
+  const [asking, setAsking] = useState<{ doubts: SaveDoubts; then: () => void } | null>(null);
+  const closeAsking = useCallback(() => setAsking(null), []);
+  const [savedHidden, setSavedHidden] = useState<TradeView[]>([]);
   const [sharing, setSharing] = useState<"none" | "stock" | "us">("none");
   const [kits, setKits] = useState<Kit[]>([]);
 
@@ -358,11 +382,18 @@ export default function StockPage() {
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
 
+  const offSiteItems = useMemo(() => offSite(holdings), [holdings]);
+  const lots = useMemo(() => otherLots(holdings, savedListing), [holdings]);
+  const showOffSite = (on: boolean) => {
+    setOnlyOffSite(on);
+    setSort(on ? NEWEST : BY_TOTAL);
+  };
+
   const q = query.trim().toLowerCase();
   const visible = useMemo(
     () =>
       sortStock(
-        holdings.filter(
+        (onlyOffSite ? offSiteItems : holdings).filter(
           (t) =>
             `${t.name} ${t.number} ${t.store ?? ""}`.toLowerCase().includes(q) &&
             (!onlyMissingOnLiga || ligaSync(t) !== "sync"),
@@ -371,7 +402,7 @@ export default function StockPage() {
         fx,
         rowsRef.current,
       ),
-    [holdings, q, sort, fx, onlyMissingOnLiga],
+    [holdings, offSiteItems, onlyOffSite, q, sort, fx, onlyMissingOnLiga],
   );
 
   // The share panel posts exactly what is on screen, priced with the draft
@@ -580,6 +611,8 @@ export default function StockPage() {
   const save = async () =>
     unreadable.length === 0 &&
     writeSave(async () => {
+      setSavedHidden([]);
+      const stillHidden = pricedButHidden(listingChanged, rows);
       const items: ListingInput[] = listingChanged.map((t) => ({
         id: t.id,
         askBRL: rows[t.id]?.askBRL ?? 0,
@@ -604,8 +637,24 @@ export default function StockPage() {
         written(ligaItems);
       }
       setSavedAt(Date.now());
+      setSavedHidden(stillHidden);
       await stockList.saved("save");
     });
+
+  const saveAnd = async (then: () => void) => {
+    if (await save()) {
+      then();
+    }
+  };
+
+  const askAndSave = (then: () => void = () => {}) => {
+    const doubts = saveDoubts(holdings, rows, displayName);
+    if (doubts.prices.length > 0 || doubts.inTransit.length > 0) {
+      setAsking({ doubts, then });
+    } else {
+      void saveAnd(then);
+    }
+  };
 
   const missing = missingOf(data !== null, error !== null);
 
@@ -676,6 +725,20 @@ export default function StockPage() {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {(offSiteItems.length > 0 || onlyOffSite) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border-2 border-outline bg-panel px-4 py-3 text-sm">
+          <span className="font-semibold text-fg">{offSiteItems.length} em estoque fora do site</span>
+          <Button variant={onlyOffSite ? "accent" : "outline"} size="sm" onClick={() => showOffSite(!onlyOffSite)} whileStale>
+            {onlyOffSite ? "Ver todos" : "Ver só estes"}
+          </Button>
+          {onlyOffSite && (
+            <span className="text-xs text-slate-400">
+              Do mais novo para o mais velho. Ocultos, sem preço ou com preço errado.
+            </span>
+          )}
         </div>
       )}
 
@@ -759,7 +822,11 @@ export default function StockPage() {
       ) : missing ? null : holdings.length === 0 ? (
         <Panel>Nenhuma carta em estoque. Lance as compras em Estoque e Compras para vê-las aqui.</Panel>
       ) : visible.length === 0 ? (
-        <Panel>Nenhuma carta corresponde à busca.</Panel>
+        <Panel>
+          {onlyOffSite && offSiteItems.length === 0
+            ? "Tudo o que está em estoque está no site."
+            : "Nenhuma carta corresponde à busca."}
+        </Panel>
       ) : (
         <fieldset disabled={stale !== null} className="sticker sticker-sm min-w-0 overflow-x-auto rounded-[12px] bg-panel disabled:opacity-60">
           <table className="w-full min-w-[720px] text-sm">
@@ -798,6 +865,7 @@ export default function StockPage() {
                   onToggle={toggleSelect}
                   onEditImage={setImgEditId}
                   kits={kitsByTrade[t.id]}
+                  lotsNote={lots.has(t.id) ? otherLotsNote(lots.get(t.id)!) : ""}
                   packNote={packNote(packsByTrade.parent[t.id], packsByTrade.child[t.id])}
                 />
               ))}
@@ -808,6 +876,21 @@ export default function StockPage() {
 
       <div className="sticky bottom-0 z-30 -mx-4 border-t-[3px] border-outline bg-panel/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         {stale && !imgEditId && <StaleNotice at={stale.at} className="mb-3" />}
+        {savedHidden.length > 0 && !dirty && (
+          <DoneNotice
+            className="mb-3 py-2"
+            action={
+              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setSavedHidden([])} whileStale>
+                Fechar
+              </Button>
+            }
+            detail={firstNames(savedHidden)}
+          >
+            {savedHidden.length === 1
+              ? "Salvo. Este item está oculto: não aparece no site."
+              : `Salvo. ${savedHidden.length} destes itens estão ocultos: não aparecem no site.`}
+          </DoneNotice>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           {selected.size > 0 ? (
             <>
@@ -845,7 +928,7 @@ export default function StockPage() {
               </>
             )}
             <UnreadableNote items={unreadable} />
-            <Button variant="accent" onClick={save} disabled={!dirty || saving || unreadable.length > 0}>
+            <Button variant="accent" onClick={() => askAndSave()} disabled={!dirty || saving || unreadable.length > 0}>
               <Save /> {saving ? "Salvando…" : dirty ? `Salvar ${itemCount(changed.size)}` : savedAt ? "Salvo" : "Salvar"}
             </Button>
           </div>
@@ -867,6 +950,21 @@ export default function StockPage() {
             <p key={n}>{n}</p>
           ))}
         </ConfirmDialog>
+      )}
+
+      {asking && (
+        <SaveQuestions
+          doubts={asking.doubts}
+          onCancel={closeAsking}
+          onDate={(id) => {
+            closeAsking();
+            setImgEditId(id);
+          }}
+          onConfirm={() => {
+            closeAsking();
+            void saveAnd(asking.then);
+          }}
+        />
       )}
 
       {confirmMerge && mergePreview && (
@@ -1045,11 +1143,7 @@ export default function StockPage() {
                 </Button>
                 <Button
                   variant="accent"
-                  onClick={async () => {
-                    if (await save()) {
-                      setImgEditId(null);
-                    }
-                  }}
+                  onClick={() => askAndSave(() => setImgEditId(null))}
                   disabled={saving || unreadable.length > 0}
                 >
                   <Save /> {saving ? "Salvando…" : dirty ? `Salvar ${itemCount(changed.size)}` : "Salvar"}
@@ -1068,6 +1162,60 @@ export default function StockPage() {
       )}
     </div>
     </StaleContext.Provider>
+  );
+}
+
+function SaveQuestions({
+  doubts: { prices, inTransit },
+  onDate,
+  onConfirm,
+  onCancel,
+}: {
+  doubts: SaveDoubts;
+  onDate: (id: string) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <ConfirmDialog title="Confira antes de salvar" cancel="Voltar" confirm="Salvar assim" onCancel={onCancel} onConfirm={onConfirm}>
+      <div className="max-h-[50vh] space-y-3 overflow-y-auto pb-1 pr-1.5">
+        {prices.length === 1 && (
+          <p>
+            <strong className="text-fg">{prices[0].name}</strong>: {prices[0].text}. Está certo?
+          </p>
+        )}
+        {prices.length > 1 && (
+          <>
+            <ul className="list-disc space-y-1 pl-5">
+              {prices.map((p) => (
+                <li key={p.id + p.text}>
+                  <strong className="text-fg">{p.name}</strong>: {p.text}.
+                </li>
+              ))}
+            </ul>
+            <p>Estes preços estão certos?</p>
+          </>
+        )}
+        {inTransit.length > 0 && (
+          <div className="space-y-2">
+            <p>
+              Ainda não {inTransit.length === 1 ? "chegou" : "chegaram"}. O site vai prometer envio em 1 dia útil. Pôr data de
+              pré-venda?
+            </p>
+            <ul className="space-y-1">
+              {inTransit.map((t) => (
+                <li key={t.id} className="flex items-center justify-between gap-2">
+                  <strong className="min-w-0 text-fg">{t.name}</strong>
+                  <Button variant="outline" size="sm" className="shrink-0" onClick={() => onDate(t.id)}>
+                    <CalendarClock /> Pôr data
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </ConfirmDialog>
   );
 }
 
@@ -1103,6 +1251,7 @@ function StockRow({
   onToggle,
   onEditImage,
   kits,
+  lotsNote,
   packNote,
 }: {
   t: TradeView;
@@ -1113,6 +1262,7 @@ function StockRow({
   onToggle: (id: string) => void;
   onEditImage: (id: string) => void;
   kits: Kit[] | undefined;
+  lotsNote: string;
   packNote: string;
 }) {
   const ask = row?.askBRL ?? 0;
@@ -1131,6 +1281,9 @@ function StockRow({
   const askUSD = fx > 0 ? ask * fx : 0;
   const [preview, setPreview] = useState<{ x: number; y: number } | null>(null);
   const { copied, refused, copy } = useCopy();
+  const [artFailed, setArtFailed] = useState(false);
+  const noPhoto = missingPhoto(t, row?.imageURL, artFailed);
+  const noLanguage = missingLanguage(t);
 
   const openPreview = (e: React.SyntheticEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -1165,6 +1318,7 @@ function StockRow({
               name={t.name}
               productID={productIDFromTcgURL(t.tcgUrl)}
               imageURL={row?.imageURL}
+              onMissing={setArtFailed}
               className="h-12 w-[34px] rounded"
             />
             <span className="absolute inset-0 flex items-center justify-center bg-outline/55 opacity-0 transition-opacity group-hover:opacity-100">
@@ -1180,6 +1334,13 @@ function StockRow({
             </div>
             <div className="font-mono text-[10px] text-slate-500">{rowMeta(t)}</div>
             {refused && <CopyByHand text={refused} className="my-1.5 w-60 px-3 py-2 text-xs" />}
+            {(!t.delivered || noPhoto || noLanguage) && (
+              <div className="mt-0.5 flex flex-wrap gap-1 text-[10px] font-bold">
+                {!t.delivered && <span className="rounded bg-amber-500/10 px-1.5 text-amber-300">Em trânsito</span>}
+                {noPhoto && <span className="rounded bg-amber-500/10 px-1.5 text-amber-300">sem foto</span>}
+                {noLanguage && <span className="rounded bg-raised px-1.5 text-slate-400">sem idioma</span>}
+              </div>
+            )}
             {row?.shipsFrom && (
               <div className="mt-0.5 inline-block rounded bg-brand/20 px-1.5 text-[10px] font-bold text-brand-label">
                 Pré-venda · envio {shipsFromLabel(row.shipsFrom)}
@@ -1209,6 +1370,7 @@ function StockRow({
             )}
           </div>
         </div>
+        {lotsNote && <p className="mt-1 max-w-[340px] text-[11px] leading-snug text-amber-300">{lotsNote}</p>}
         {preview && (
           <div
             className="pointer-events-none fixed z-40 overflow-hidden rounded-[12px] border-[3px] border-outline bg-panel shadow-2xl shadow-black/60"
@@ -1247,6 +1409,7 @@ function StockRow({
         {(row?.cardBRL ?? 0) > 0 && (
           <div className="mt-0.5 text-[10px] tabular-nums text-slate-400">cartão {brl(row?.cardBRL ?? 0)}</div>
         )}
+        {t.buyBRL > 0 && <div className="mt-0.5 text-[10px] tabular-nums text-slate-500">custo {brl(t.buyBRL)}</div>}
       </td>
       <td className="px-3 py-2 text-right tabular-nums text-slate-300">{ask > 0 ? brl0(total) : "—"}</td>
       <td className="px-3 py-2 text-center">

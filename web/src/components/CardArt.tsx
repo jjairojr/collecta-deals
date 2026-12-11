@@ -9,6 +9,7 @@ export default function CardArt({
   productID,
   imageURL,
   game,
+  onMissing,
   className = "",
 }: {
   set: string;
@@ -17,6 +18,8 @@ export default function CardArt({
   productID?: number;
   imageURL?: string;
   game?: string;
+  // Diz se nenhuma imagem abriu.
+  onMissing?: (missing: boolean) => void;
   className?: string;
 }) {
   const sources: string[] = [];
@@ -35,7 +38,11 @@ export default function CardArt({
   useEffect(() => {
     setSourceIdx(0);
   }, [imageURL, productID, set, number, game]);
-  if (sourceIdx >= sources.length) {
+  const missing = sourceIdx >= sources.length;
+  useEffect(() => {
+    onMissing?.(missing);
+  }, [missing, onMissing]);
+  if (missing) {
     return (
       <div
         className={`relative flex flex-col items-center justify-center overflow-hidden bg-panel text-center ${className}`}
