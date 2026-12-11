@@ -221,6 +221,8 @@ type SiteCardSend struct {
 	Key       string    `json:"key"`
 	At        time.Time `json:"at"`
 	PaymentID int64     `json:"paymentID,omitempty"`
+	// CheckedAt é a última consulta que o servidor fez sozinho, sem outro envio.
+	CheckedAt time.Time `json:"checkedAt,omitzero"`
 }
 
 // PaymentAttempt é um pagamento tentado. Sem dado de cartão nem de quem pagou:
