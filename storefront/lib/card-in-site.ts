@@ -79,21 +79,25 @@ export type CardOutcome =
   /** Nenhum botão de pagar. sent: pode ter cobrado. */
   | { kind: "check"; title: string; message: string; sent: boolean };
 
+/** A tela põe o caminho do carrinho junto da mensagem que traz este trecho. */
+export const BACK_TO_CART = "volte ao carrinho e escolha Pix.";
+const OTHER_WAY = `Tente outro cartão ou ${BACK_TO_CART}`;
+
 const REJECTIONS: Record<string, string> = {
   cc_rejected_bad_filled_card_number: "Confira o número do cartão.",
   cc_rejected_bad_filled_date: "Confira a validade do cartão.",
   cc_rejected_bad_filled_security_code: "Confira o código de segurança (CVV).",
   cc_rejected_bad_filled_other: "Confira os dados do cartão.",
-  cc_rejected_insufficient_amount: "O cartão não tem limite para esse valor. Tente outro cartão ou pague no Pix.",
+  cc_rejected_insufficient_amount: `O cartão não tem limite para esse valor. ${OTHER_WAY}`,
   cc_rejected_call_for_authorize:
     "O banco pediu para você autorizar a compra. Ligue para o banco ou use outro cartão.",
   cc_rejected_card_disabled: "O cartão está bloqueado para compras online. Ative no app do banco ou use outro cartão.",
-  cc_rejected_max_attempts: "Muitas tentativas com esse cartão. Use outro cartão ou pague no Pix.",
-  cc_rejected_high_risk: "O Mercado Pago recusou esse cartão por segurança. Tente outro cartão ou pague no Pix.",
-  cc_rejected_blacklist: "O Mercado Pago recusou esse cartão por segurança. Tente outro cartão ou pague no Pix.",
+  cc_rejected_max_attempts: `Muitas tentativas com esse cartão. ${OTHER_WAY}`,
+  cc_rejected_high_risk: `O Mercado Pago recusou esse cartão por segurança. ${OTHER_WAY}`,
+  cc_rejected_blacklist: `O Mercado Pago recusou esse cartão por segurança. ${OTHER_WAY}`,
 };
 
-const GENERIC_REJECTION = "O pagamento foi recusado. Tente outro cartão ou pague no Pix.";
+const GENERIC_REJECTION = `O pagamento foi recusado. ${OTHER_WAY}`;
 
 const UNSURE: CardOutcome = {
   kind: "check",
@@ -109,7 +113,7 @@ const UNSURE: CardOutcome = {
 export function cardOutcome(httpStatus: number, reply: CardPayReply): CardOutcome {
   const notCharged = reply.mayHaveCharged === false;
   if (httpStatus === 429) {
-    return { kind: "fallback", message: "Muitas tentativas neste pedido. Pague na página do Mercado Pago ou faça um pedido novo no Pix." };
+    return { kind: "fallback", message: `Muitas tentativas neste pedido. Pague na página do Mercado Pago ou ${BACK_TO_CART}` };
   }
   if (httpStatus === 409) {
     return {

@@ -66,6 +66,7 @@ interface RawResponse {
   soldOut?: RawItem[];
   kits?: RawKit[];
   freeShippingMinBRL?: number;
+  cardInSite?: boolean;
 }
 
 interface RawKit {
@@ -113,6 +114,8 @@ export interface Catalog {
   // Products total (reais) from which PAC ships free; 0 = no free shipping. Comes
   // from the backend, so the site only promises what the checkout gives.
   freeShippingMinBRL: number;
+  // O cartão é pago no próprio site, sem abrir a página do Mercado Pago.
+  cardInSite: boolean;
 }
 
 function slugify(s: string): string {
@@ -461,6 +464,7 @@ function mockCatalog(): Catalog {
     navGames: deriveGames([...singles, ...sealed]),
     live: false,
     freeShippingMinBRL: 0,
+    cardInSite: false,
   };
 }
 
@@ -539,6 +543,7 @@ export async function loadCatalog(): Promise<Catalog> {
     navGames: deriveGames([...singles, ...sealed]),
     live: true,
     freeShippingMinBRL: data.freeShippingMinBRL && data.freeShippingMinBRL > 0 ? data.freeShippingMinBRL : 0,
+    cardInSite: data.cardInSite === true,
   };
 }
 

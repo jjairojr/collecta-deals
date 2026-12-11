@@ -1,8 +1,11 @@
 import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
-const { brickBroke, cardPayBody, cardOutcome, challengeDone, unknownCard } = await import("../lib/card-in-site.ts");
+const painel = readFileSync(new URL("../components/checkout/CardPaymentPanel.tsx", import.meta.url), "utf8");
+
+const { BACK_TO_CART, brickBroke, cardPayBody, cardOutcome, challengeDone, unknownCard } = await import("../lib/card-in-site.ts");
 const { awaitingCard, clearCardSent, markCardSent } = await import("../lib/card-sent.ts");
 
 test("o envio leva só o token e o que o servidor usa", () => {
@@ -115,6 +118,45 @@ test("número que o Mercado Pago não reconhece não tira o formulário da tela"
   assert.equal(brickBroke({ type: "critical", cause: "fields_setup_failed" }), true);
   assert.equal(brickBroke({}), true);
   assert.equal(brickBroke(undefined), true);
+});
+
+test("a recusa diz como ir para o Pix, e a tela mostra o caminho", () => {
+  for (const detail of ["cc_rejected_insufficient_amount", "cc_rejected_max_attempts", "cc_rejected_high_risk", "cc_rejected_blacklist", "outro"]) {
+    const { message } = cardOutcome(200, { status: "rejected", statusDetail: detail });
+    assert.ok(message.endsWith(`Tente outro cartão ou ${BACK_TO_CART}`), detail);
+  }
+  assert.ok(cardOutcome(429, {}).message.endsWith(BACK_TO_CART));
+  assert.ok(!cardOutcome(200, { status: "rejected", statusDetail: "cc_rejected_bad_filled_date" }).message.includes(BACK_TO_CART));
+  assert.match(painel, /message\.endsWith\(BACK_TO_CART\) && \(\s*<Link href="\/carrinho"/);
+});
+
+test("enviando ou confirmando, a tela não tem outro jeito de pagar nem a confiança", () => {
+  const confirmando = painel.slice(painel.indexOf("  if (check) {"), painel.indexOf("  const waiting ="));
+  assert.ok(confirmando.includes("CONFERIR PEDIDO"));
+  assert.doesNotMatch(confirmando, /initPoint|TrustBlock|mercado-pago\.svg/);
+  assert.match(painel, /\{!alone && <TrustBlock origin="pagamento" \/>\}/);
+  assert.match(painel, /<div className=\{sending \? "hidden" : ""\}>/);
+});
+
+test("com o cartão pago aqui, o checkout não promete a tela do Mercado Pago; no Pix e sem a chave, sim", () => {
+  const checkout = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  for (const [novo, antigo, quando] of [
+    ["Você escolhe as parcelas no próximo passo.", "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido.", 'cardInSite && payment === "card"'],
+    ["Você escolhe as parcelas no próximo passo.", "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma.", "cardInSite"],
+    ["PAGAMENTO SEGURO PELO MERCADO PAGO", "VOCE SERA REDIRECIONADO AO MERCADO PAGO", 'cardInSite && payment === "card"'],
+  ]) {
+    assert.ok(checkout.includes(`${quando} ? "${novo}" : "${antigo}"`), antigo);
+  }
+});
+
+test("formulário parado só vira 'nada foi cobrado' se nenhum cartão saiu", () => {
+  assert.match(painel, /setTimeout\(\(\) => \{\s*if \(!sent\.current\) \{\s*setBroken\(true\);\s*\}\s*\}, LOAD_TIMEOUT_MS\)/);
+  assert.match(painel, /\{!sent\.current && " Nada foi cobrado\."\}/);
+});
+
+test("no pagamento, as provas da loja abrem em outra aba: sair perde o que foi digitado", () => {
+  const bloco = readFileSync(new URL("../components/cart/TrustBlock.tsx", import.meta.url), "utf8");
+  assert.equal(bloco.split("{...newTab}").length - 1, 2);
 });
 
 test("fim do 3DS só com status COMPLETE", () => {

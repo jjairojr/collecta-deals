@@ -191,9 +191,9 @@ export default function OrderStatusView({
   if (confirming) {
     return (
       <Shell title="Estamos confirmando o seu pagamento" eyebrow={pixelText(`PEDIDO ${number} · CONFIRMANDO`)}>
-        <p className="text-sm text-[#c9c9d1]">
+        <p className="rounded-[10px] bg-brand-soft px-4 py-3 text-[15px] font-semibold leading-snug text-outline">
           O cartão foi enviado, mas ainda não recebemos a resposta do Mercado Pago.{" "}
-          <strong className="text-white">Não pague de novo:</strong> esta página atualiza sozinha.
+          <strong>Não pague de novo:</strong> esta página atualiza sozinha.
         </p>
         {polls >= POLL_LIMIT && (
           <p className="mt-3 text-sm text-brand">
