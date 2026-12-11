@@ -441,12 +441,17 @@ export default function CardPaymentPanel({
               </div>
             )}
             <div className="mt-3 border-t-[3px] border-outline pt-1">
-              <a
-                href={initPoint}
-                className="inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
-              >
-                Prefere pagar na página do Mercado Pago?
-              </a>
+              {/* Depois de uma recusa no cartão do site a reserva foi solta: a página do Mercado
+                  Pago cobraria sem conferir o estoque, então o atalho some (lote 124, G381). Se o
+                  formulário não abrir, a saída pela página continua no bloco de cima. */}
+              {!refused && (
+                <a
+                  href={initPoint}
+                  className="inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+                >
+                  Prefere pagar na página do Mercado Pago?
+                </a>
+              )}
               {/* A recusa solta a reserva no servidor: depois dela a frase muda. */}
               <p className="text-xs text-muted">
                 {refused
