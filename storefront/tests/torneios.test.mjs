@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const { agendaSentence, eventLines, EVENTS } = await import("../lib/events.ts");
+const { eventLines, EVENTS, fixedDaysSentence } = await import("../lib/events.ts");
 const { storeToday } = await import("../lib/preorder.ts");
 const pagina = readFileSync(new URL("../app/torneios/page.tsx", import.meta.url), "utf8");
 
@@ -57,16 +57,27 @@ test("a lista do site: datas que existem, e o dia pulado cai no dia da semana do
   }
 });
 
-test("sem evento, volta o texto de antes, sem quadro vazio", () => {
+test("sem evento a lista fica vazia, e a página não mostra o quadro", () => {
   assert.deepEqual(eventLines("2026-12-14", [EVENTS.find((e) => e.date === "2026-12-13")]), []);
   assert.deepEqual(eventLines("2026-12-14", []), []);
-  assert.match(pagina, /events\.length > 0 \? \(\s*<>\s*<CategoryIntro>[\s\S]*<EventList lines=\{events\} \/>\s*<\/>\s*\) : \(\s*<CategoryIntro>\s*A Collecta é loja/);
+  assert.match(pagina, /\{events\.length > 0 && <EventList lines=\{events\} \/>\}/);
 });
 
-test("só diz que há dias fixos quando há", () => {
-  const frase = (lista) => agendaSentence(eventLines("2027-01-01", lista), "@loja");
+test("só promete dia fixo quando há evento de toda semana", () => {
+  const frase = (lista) => fixedDaysSentence(eventLines("2027-01-01", lista), "@loja");
   assert.equal(frase([SEMANAL, MARCADO]), "Os dias fixos estão nesta página. Mudança e evento novo saem no Instagram @loja.");
-  assert.equal(frase([MARCADO]), "Os eventos com dia e hora confirmados estão nesta página. Mudança e evento novo saem no Instagram @loja.");
+  assert.equal(frase([MARCADO]), null);
+  assert.equal(frase([]), null);
+});
+
+test("abertura: com dia fixo, a frase do desenho e o quadro; sem dia fixo, o quadro e o texto geral", () => {
+  const [, comFixo, semFixo] = pagina.match(/\{fixedDays \? \(([\s\S]*?)\) : \(([\s\S]*?)\n        \)\}/);
+  assert.match(comFixo, /Torneio e encontro toda semana[\s\S]*<EventList/);
+  assert.match(semFixo, /<EventList[\s\S]*A Collecta é loja e ponto de encontro/);
+  assert.doesNotMatch(semFixo, /Torneio e encontro toda semana/);
+  // "Como participar" e a pergunta dos próximos torneios: sem dia fixo, o texto geral.
+  assert.match(pagina, /\{fixedDays \?\?\s*`A agenda de cada semana/);
+  assert.match(pagina, /fixedDays \?\?\s*`A agenda da semana sai/);
 });
 
 test("a página se refaz de hora em hora, e a origem do toque no WhatsApp não muda", () => {

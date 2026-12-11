@@ -58,8 +58,9 @@ export function eventLines(today: string = storeToday(), events: StoreEvent[] = 
   return [...dated, ...weekly];
 }
 
-/** Onde ver a agenda, quando a página tem algum evento. */
-export function agendaSentence(lines: EventLine[], instagram: string): string {
-  const here = lines.some((l) => l.weekly) ? "Os dias fixos estão nesta página." : "Os eventos com dia e hora confirmados estão nesta página.";
-  return `${here} Mudança e evento novo saem no Instagram ${instagram}.`;
+/** Onde ver a agenda, quando há evento de toda semana no quadro. Só com dia marcado, ou sem nada, é null. */
+export function fixedDaysSentence(lines: EventLine[], instagram: string): string | null {
+  return lines.some((l) => l.weekly)
+    ? `Os dias fixos estão nesta página. Mudança e evento novo saem no Instagram ${instagram}.`
+    : null;
 }
