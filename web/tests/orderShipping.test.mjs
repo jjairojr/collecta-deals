@@ -3,9 +3,11 @@ import { test } from "node:test";
 import {
   halfway,
   leftBehind,
+  packingLabel,
   riderLabel,
   ridersOf,
   togetherTitle,
+  trackingDoubt,
 } from "../src/orderShipping.ts";
 
 const order = (number, more = {}) => ({
@@ -63,7 +65,46 @@ test("caso 2: o base já saiu e o junto, pago depois, avisa", () => {
   assert.equal(leftBehind(order(11), all), null);
 });
 
-test("diz o que gravou e o que ficou no meio do caminho", () => {
+const marking = (code) => ({ status: "shipped", trackingCode: code });
+
+test("rastreio: vazio pergunta no envio; fora do formato só nos Correios", () => {
+  const o = order(1);
+  assert.equal(trackingDoubt(o, marking(""), [o]).title, "Enviar sem rastreio?");
+  assert.equal(trackingDoubt(o, { status: "shipped" }, [o]).title, "Enviar sem rastreio?");
+  assert.equal(trackingDoubt(o, marking("AA123456789BR"), [o]), null);
+  const wrong = trackingDoubt(o, marking("errado 123"), [o]);
+  assert.equal(wrong.title, "Confira o código. Gravar assim?");
+  assert.deepEqual(wrong.reasons, ["“errado 123” não tem o formato dos Correios, AA123456789BR."]);
+  const jadlog = order(2, { shipping: { serviceID: 3, serviceName: ".Package", company: "Jadlog" } });
+  assert.equal(trackingDoubt(jadlog, marking("12345678901234"), [jadlog]), null);
+  assert.equal(trackingDoubt(jadlog, marking(""), [jadlog]).title, "Enviar sem rastreio?");
+});
+
+test("rastreio repetido diz em qual pedido está, em qualquer transportadora", () => {
+  const jadlog = { serviceID: 3, serviceName: ".Package", company: "Jadlog" };
+  const o = order(2, { shipping: jadlog });
+  const all = [o, order(7, { status: "shipped", trackingCode: "ABC 123" }), order(5, { trackingCode: "" })];
+  assert.deepEqual(trackingDoubt(o, marking("abc123"), all).reasons, ["O pedido #7 já usa este código."]);
+});
+
+test("retirada e juntar não perguntam rastreio", () => {
+  const pickup = order(1, { shipping: { serviceID: -1, serviceName: "Retirar em mãos", company: "Goiânia" } });
+  for (const o of [pickup, join(2, 1)]) {
+    assert.equal(trackingDoubt(o, marking(""), [o]), null);
+  }
+});
+
+test("pedido já enviado: só um código novo pergunta", () => {
+  const o = order(1, { status: "shipped", trackingCode: "errado 123" });
+  assert.equal(trackingDoubt(o, { trackingCode: "errado 123" }, [o]), null);
+  assert.equal(trackingDoubt(o, { status: "delivered" }, [o]), null);
+  assert.equal(trackingDoubt(o, { trackingCode: "outro" }, [o]).confirm, "Gravar assim");
+  assert.equal(trackingDoubt(o, { trackingCode: "AA123456789BR" }, [o]), null);
+});
+
+test("unidades e produtos no título, e o que ficou no meio do caminho", () => {
+  assert.equal(packingLabel(order(1)), "1 unidade, 1 produto");
+  assert.equal(packingLabel({ lines: [{ qty: 4 }, { qty: 11 }] }), "15 unidades, 2 produtos");
   assert.equal(halfway([10], [12, 9], "Sem conexão."), "Marcado: #10. Não marcado: #12 e #9. Sem conexão.");
   assert.equal(halfway([], [10, 9], "Erro."), "Não marcado: #10 e #9. Erro.");
 });

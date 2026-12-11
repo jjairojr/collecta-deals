@@ -1,12 +1,24 @@
-import type { Order, OrderStatus } from "./api";
+import type { Order, OrderPatch, OrderStatus } from "./api";
 
-type Shipped = Pick<Order, "id" | "number" | "status" | "shipping" | "lines">;
+type Shipped = Pick<Order, "id" | "number" | "status" | "shipping" | "lines" | "trackingCode">;
+
+// Os dois serviços da própria loja (internal/shipping/shipping.go): nenhum tem rastreio.
+const ownServices = [-1, -2];
 
 // Pedido que ainda precisa sair da loja, ou que vai precisar quando for pago.
 const waiting: OrderStatus[] = ["pending", "paid", "oversold"];
 
+const sentStatuses: OrderStatus[] = ["shipped", "delivered"];
+
 export function unitsOf(order: Pick<Order, "lines">): number {
   return order.lines.reduce((sum, l) => sum + l.qty, 0);
+}
+
+// packingLabel é o que conferir na hora de separar: "15 unidades, 12 produtos".
+export function packingLabel(order: Pick<Order, "lines">): string {
+  const units = unitsOf(order);
+  const products = order.lines.length;
+  return `${units} unidade${units === 1 ? "" : "s"}, ${products} produto${products === 1 ? "" : "s"}`;
 }
 
 // boxOf é o pedido que leva a caixa. Dá para juntar com um pedido que já é junto: vale o
@@ -66,6 +78,37 @@ export function leftBehind<T extends Shipped>(order: T, orders: T[]): string | n
   const box = boxOf(order, orders);
   const gone = box.id !== order.id && goneLabels[box.status];
   return gone ? `O #${box.number} ${gone}: combine outro envio` : null;
+}
+
+export interface TrackingDoubt {
+  title: string;
+  reasons: string[];
+  confirm: string;
+}
+
+// trackingDoubt é o que perguntar antes de gravar o rastreio, que vai sozinho para o
+// cliente. Só pergunta: depois do sim, grava do mesmo jeito.
+export function trackingDoubt<T extends Shipped>(order: T, sent: OrderPatch, orders: T[]): TrackingDoubt | null {
+  if (ownServices.includes(order.shipping.serviceID)) {
+    return null;
+  }
+  const leaving = sent.status === "shipped" && !sentStatuses.includes(order.status);
+  const code = sent.trackingCode ?? order.trackingCode ?? "";
+  if (!leaving && (sent.trackingCode === undefined || code === (order.trackingCode ?? ""))) {
+    return null;
+  }
+  if (code === "") {
+    return leaving
+      ? { title: "Enviar sem rastreio?", reasons: ["O cliente não recebe o código para acompanhar."], confirm: "Enviar sem rastreio" }
+      : null;
+  }
+  const same = (a: string) => a.replace(/\s/g, "").toUpperCase();
+  const usedBy = orders.filter((o) => o.id !== order.id && o.trackingCode && same(o.trackingCode) === same(code));
+  const reasons = usedBy.map((o) => `O pedido #${o.number} já usa este código.`);
+  if (/correios/i.test(order.shipping.company) && !/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(code)) {
+    reasons.unshift(`“${code}” não tem o formato dos Correios, AA123456789BR.`);
+  }
+  return reasons.length > 0 ? { title: "Confira o código. Gravar assim?", reasons, confirm: "Gravar assim" } : null;
 }
 
 function names(numbers: number[]): string {

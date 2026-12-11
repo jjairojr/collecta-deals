@@ -336,7 +336,7 @@ export default function App() {
                   </div>
                 ) : activeView === "pedidos" ? (
                   <div className="mt-6">
-                    <PedidosPage since={orderAlerts.since} onChanged={orderAlerts.refresh} />
+                    <PedidosPage alerts={orderAlerts} />
                   </div>
                 ) : activeView === "conversas" ? (
                   <div className="mt-6">
