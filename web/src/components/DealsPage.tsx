@@ -141,8 +141,8 @@ export default function DealsPage({
         )}
         <span className="text-xs text-slate-500">
           {showDepth
-            ? "Piso do Brasil pela Liga, conferido ao vivo nos vendedores de agora."
-            : "Piso do Brasil pela mypcards.com, com o estoque lido no próprio anúncio."}
+            ? "Piso no Brasil pela Liga, conferido agora nos vendedores."
+            : "Piso no Brasil pelo mypcards.com, estoque lido no anúncio."}
         </span>
       </div>
 
@@ -152,14 +152,14 @@ export default function DealsPage({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Busque qualquer carta por nome ou número — ex.: ${searchHints[game] ?? searchHints.onepiece}`}
+          placeholder={`Buscar carta por nome ou número. Ex.: ${searchHints[game] ?? searchHints.onepiece}`}
           className="h-12 rounded-[12px] pl-11 pr-10 text-base [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery("")}
-            aria-label="Limpar a busca"
+            aria-label="Limpar busca"
             className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-500 transition-colors hover:bg-raised hover:text-slate-200"
           >
             <X className="h-4 w-4" />
@@ -269,7 +269,7 @@ function Filters({
         </div>
       </FilterField>
 
-      <FilterField label="Venda mínima">
+      <FilterField label="Venda mínima (US$)">
         <div className="relative">
           <span className="pointer-events-none absolute left-3 top-[18px] -translate-y-1/2 text-xs text-slate-500">
             US$
@@ -315,7 +315,7 @@ function Filters({
             className="h-4 w-4 cursor-pointer accent-emerald-500"
           />
           Só estoque conferido
-          <span className="text-slate-500">(conferido ao vivo, valor alto)</span>
+          <span className="text-slate-500">(conferido agora, cartas caras)</span>
         </label>
       )}
 
@@ -337,7 +337,7 @@ function Filters({
           onChange={(e) => onChange({ ...filters, ignoreMinMargin: e.target.checked })}
           className="h-4 w-4 cursor-pointer accent-rose-500"
         />
-        Incluir prejuízo
+        Mostrar prejuízo
         <span className="text-slate-500">(ignora a margem mínima)</span>
       </label>
     </Card>
@@ -373,13 +373,13 @@ function Results({
   }
   if (resp.deals.length === 0) {
     if (searching) {
-      return <Panel>Nenhuma carta encontrada para "{query}".</Panel>;
+      return <Panel>Nenhuma carta com "{query}".</Panel>;
     }
     return (
       <Panel>
         {source === "mypcards"
-          ? "Nenhuma oferta da MyP Cards. Esta fonte é opcional: o servidor precisa rodar com -mypcards para ler esse site."
-          : "Nenhuma oferta com estes filtros. Tente baixar a margem mínima."}
+          ? "Nenhuma oferta no MyP Cards. Essa fonte vem desligada: o servidor precisa rodar com -mypcards."
+          : "Nenhuma oferta com esses filtros. Baixe a margem mínima."}
       </Panel>
     );
   }
@@ -394,7 +394,8 @@ function Results({
             </>
           ) : (
             <>
-              <span className="font-medium text-slate-200">{resp.count}</span> melhores ofertas
+              <span className="font-medium text-slate-200">{resp.count}</span>{" "}
+              {resp.count === 1 ? "melhor oferta" : "melhores ofertas"}
             </>
           )}
         </span>
@@ -403,7 +404,7 @@ function Results({
           <div className="inline-flex rounded-[8px] border-2 border-outline bg-panel p-0.5">
             <button
               onClick={() => setLayout("grid")}
-              aria-label="Ver em grade"
+              aria-label="Ver em cartões"
               className={`rounded-[6px] p-1.5 transition-colors ${
                 layout === "grid" ? "bg-brand/20 text-brand-label" : "text-slate-400 hover:text-slate-200"
               }`}
@@ -437,10 +438,11 @@ function FirstRun({ refreshing }: { refreshing: boolean }) {
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-outline border-t-brand" />
       <div>
         <p className="font-medium text-slate-200">
-          {refreshing ? "Lendo os sites de venda…" : "Esperando a primeira leitura…"}
+          {refreshing ? "Lendo os preços…" : "Esperando a primeira leitura…"}
         </p>
         <p className="mt-1 text-sm text-slate-400">
-          A primeira leitura busca todas as coleções na Liga, devagar para não ser bloqueada, e pode levar de 1 a 2 minutos.
+          A primeira leitura busca todas as coleções na Liga, devagar para não ser bloqueada.
+          Leva de 1 a 2 minutos.
         </p>
       </div>
     </Card>

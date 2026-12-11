@@ -60,7 +60,7 @@ export default function KpiStrip({
         icon={<Coins className="h-5 w-5" />}
         label="Valor vendido"
         value={brl0(revenueBRL)}
-        sub="estimado"
+        sub="estimado pela queda do estoque"
         missing={salesMissing}
         tone="emerald"
       />
@@ -81,7 +81,7 @@ export default function KpiStrip({
         icon={up ? <TrendingUp className="h-5 w-5" /> : <TrendingDown className="h-5 w-5" />}
         label="Maior variação"
         value={topMover ? `${up ? "+" : ""}${Math.round(topMover.deltaPct)}%` : "—"}
-        sub={topMover ? cleanName(topMover.name) : "preço parado"}
+        sub={topMover ? cleanName(topMover.name) : "nenhum preço mudou"}
         missing={moversMissing}
         tone={topMover ? (up ? "emerald" : "slate") : "slate"}
       />

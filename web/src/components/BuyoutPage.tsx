@@ -113,15 +113,15 @@ export default function BuyoutPage() {
             {snipe ? (
               <>
                 Cartas em que o anúncio NM mais barato está pelo menos{" "}
-                <span className="text-slate-200">a diferença mínima</span> abaixo do próximo preço: um
-                vendedor errou o preço. Compre todas as cópias nesse piso e revenda perto do próximo anúncio.
-                Ordenado pela maior diferença; o frete sai do lucro.
+                <span className="text-slate-200">a sua diferença mínima</span> abaixo do próximo preço: alguém
+                anunciou barato demais. Compre as unidades desse piso e revenda perto do próximo anúncio. Em
+                ordem de maior diferença; o frete sai do lucro.
               </>
             ) : (
               <>
-                Cartas em que comprar os anúncios NM mais baratos mais sobe o piso para o seu orçamento.
-                Muitas cópias baratas juntas pontuam pouco: gastam o orçamento e sobem pouco o piso. Cada
-                loja diferente em que você compra soma um frete, que sai do lucro.
+                Cartas em que comprar os anúncios NM mais baratos sobe mais o piso, dentro do seu orçamento.
+                Muitas unidades baratas juntas dão nota baixa: gastam o orçamento e o piso quase não sobe.
+                Cada loja diferente soma um frete, descontado do lucro.
               </>
             )}
           </p>
@@ -150,7 +150,7 @@ export default function BuyoutPage() {
             />
           </ControlField>
         ) : (
-          <ControlField label="Orçamento do buyout (R$)">
+          <ControlField label="Orçamento (R$)">
             <FilterPriceInput
               value={budget}
               onChange={setBudget}
@@ -182,11 +182,11 @@ export default function BuyoutPage() {
             }}
             className="w-60"
           >
-            <option value="best">Melhores (poucas cópias)</option>
-            <option value="score">Nota de controle do piso</option>
+            <option value="best">Melhor (poucas unidades, alta e lucro altos)</option>
+            <option value="score">Nota de domínio do piso</option>
             <option value="lift">Maior alta %</option>
             <option value="profit">Maior lucro</option>
-            <option value="copies">Menos cópias</option>
+            <option value="copies">Menos unidades</option>
           </Select>
         </ControlField>
         <label className="no-label flex cursor-pointer items-center gap-2 pb-1.5 text-xs text-slate-300">
@@ -210,12 +210,12 @@ export default function BuyoutPage() {
       {error ? (
         <Panel>Não deu para carregar. {error}</Panel>
       ) : !ready ? (
-        <Panel>Ainda não há leitura com preços: falta uma leitura com a escada de preços de cada carta.</Panel>
+        <Panel>Ainda sem leitura com preços. Precisa de uma leitura com a escada de preços.</Panel>
       ) : rows.length === 0 ? (
         <Panel>
           {snipe
-            ? "Nenhum preço errado com esta diferença e este piso. Tente baixar a diferença mínima."
-            : "Nenhuma carta para buyout com este orçamento e este piso. Tente subir o orçamento."}
+            ? "Nenhum preço errado com essa diferença e esse piso. Baixe a diferença mínima."
+            : "Nenhuma carta para esse orçamento e esse piso. Suba o orçamento."}
         </Panel>
       ) : (
         <>
@@ -223,13 +223,13 @@ export default function BuyoutPage() {
             <span>
               <span className="font-medium text-slate-200">{rows.length}</span> carta
               {rows.length === 1 ? "" : "s"}
-              {date && <span className="ml-2 text-xs text-slate-500">leitura {date}</span>}
+              {date && <span className="ml-2 text-xs text-slate-500">leitura de {date}</span>}
               {loading && <span className="ml-2 text-xs text-slate-500">atualizando…</span>}
             </span>
             <div className="inline-flex rounded-[8px] border-2 border-outline bg-panel p-0.5">
               <button
                 onClick={() => setLayout("grid")}
-                aria-label="Ver em grade"
+                aria-label="Ver em cartões"
                 className={`rounded-[6px] p-1.5 transition-colors ${
                   layout === "grid"
                     ? "bg-brand/20 text-brand-label"
@@ -262,19 +262,19 @@ export default function BuyoutPage() {
       <p className="text-xs text-slate-500">
         {snipe ? (
           <>
-            "Próximo" é o segundo preço NM mais barato: o teto que outro anúncio já mostra. Outros podem
-            anunciar abaixo de você, então trate como meta realista, não como preço garantido. O lucro
-            supõe comprar todas as cópias no piso e revender perto do próximo preço, já tirado um frete
-            por loja. "Venda TCG" é o menor anúncio atual nos EUA, em NM.
+            "Próximo preço" é o segundo NM mais barato: o teto que outro anúncio já mostra. Alguém pode
+            anunciar mais barato depois, então é uma meta, não um preço garantido. O lucro supõe comprar
+            todas as unidades do piso e revender perto do próximo preço, menos um frete por loja. "Venda
+            TCG" é o anúncio NM mais barato dos EUA agora.
           </>
         ) : (
           <>
-            "Novo piso" é o próximo anúncio NM depois de comprar os baratos. Outros ainda podem anunciar
-            abaixo de você, então trate como teto realista, não como preço garantido. O lucro supõe
-            revender cada cópia comprada no novo piso. "Venda TCG" é o menor anúncio atual nos EUA, em NM,
-            e a "folga" compara com o piso comprado, em dólar. A procura ainda não entra toda na conta
-            (o número de vendedores faz as vezes dela); a velocidade de venda dia a dia vai melhorar a
-            nota quando houver 2 dias ou mais.
+            "Novo piso" é o próximo anúncio NM depois de comprar os baratos. Alguém pode anunciar mais
+            barato depois, então é um teto provável, não um preço garantido. O lucro supõe revender todas
+            as unidades compradas no novo piso. "Venda TCG" é o anúncio NM mais barato dos EUA agora;
+            "Folga" compara esse valor com o piso dominado, em dólar. A procura ainda não entra direito na
+            conta (usa o número de vendedores no lugar); com 2 dias ou mais de leituras, a velocidade de
+            venda melhora a nota.
           </>
         )}
       </p>
@@ -318,14 +318,14 @@ function BuyoutTable({
             <TableHead className="px-3 text-right">Piso → próximo</TableHead>
             <TableHead className="px-3 text-right">Alta</TableHead>
             {fxRate > 0 && <TableHead className="px-3 text-right">Venda TCG</TableHead>}
-            <TableHead className="px-3 text-right">Custo</TableHead>
+            <TableHead className="px-3 text-right">Compra</TableHead>
             <TableHead className="px-3 text-right">Frete</TableHead>
-            <TableHead className="px-3 text-right">Cópias</TableHead>
+            <TableHead className="px-3 text-right">Unidades</TableHead>
             <TableHead className="px-3 text-right">Lojas</TableHead>
             <TableHead className="px-3 text-right">Lucro líquido</TableHead>
-            <TableHead className="px-3 text-right">Estoque NM</TableHead>
+            <TableHead className="px-3 text-right">NM à venda</TableHead>
             <TableHead className="px-3 text-right">Vendedores</TableHead>
-            <TableHead className="px-3 text-right">Abrir</TableHead>
+            <TableHead className="px-3 text-right">Link</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

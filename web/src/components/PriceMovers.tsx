@@ -77,20 +77,20 @@ export default function PriceMovers({
         <span className="text-brand-label">
           <TrendingUp className="h-4 w-4" />
         </span>
-        <h2 className="font-display text-base font-extrabold text-fg">Maiores variações de preço</h2>
+        <h2 className="font-display text-base font-extrabold text-fg">Maiores mudanças de preço</h2>
         <span className="text-xs text-slate-500">
-          · {prevDate ? `mudança do piso desde ${stampLabel(prevDate)}` : "mudanças no preço do piso"}
+          · {prevDate ? `mudança do piso desde ${stampLabel(prevDate)}` : "mudanças do piso"}
         </span>
       </div>
       {!loaded ? (
         <div className="sticker sticker-sm rounded-[12px] bg-panel px-4 py-10 text-center text-sm text-slate-500">
-          Carregando a variação de preço…
+          Carregando as mudanças de preço…
         </div>
       ) : failure ? (
         failure
       ) : movers.length === 0 ? (
         <div className="sticker sticker-sm rounded-[12px] bg-panel px-4 py-8 text-center text-sm text-slate-500">
-          Nenhuma variação de preço neste período: os pisos ficaram iguais.
+          Nenhum preço mudou neste período.
         </div>
       ) : (
         <div className="space-y-4">

@@ -40,7 +40,7 @@ function StoreTooltip({
       title={d.name}
       rows={[
         {
-          label: "Valor se vender",
+          label: "Valor se vendesse",
           value: brl0(d.value),
           color: sort === "value" ? chartColors.emerald : undefined,
         },
@@ -162,13 +162,13 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi
           icon={<Coins className="h-5 w-5" />}
-          label="Valor do mercado"
+          label="Valor no mercado"
           value={brl0(summary.totalValue)}
-          sub="se tudo vender no piso"
+          sub="se tudo vendesse no piso"
         />
         <Kpi
           icon={<Boxes className="h-5 w-5" />}
-          label="Unidades acompanhadas"
+          label="Unidades contadas"
           value={summary.totalUnits.toLocaleString("pt-BR")}
           sub={`${summary.date}`}
         />
@@ -186,7 +186,7 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
       </div>
 
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-display text-base font-extrabold text-fg">Lojas pelo estoque</h3>
+        <h3 className="font-display text-base font-extrabold text-fg">Lojas por estoque</h3>
         <ToggleGroup
           value={sort}
           onChange={(v) => {
@@ -195,8 +195,8 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
             }
           }}
           options={[
-            { value: "value", label: "Valor se vender" },
-            { value: "units", label: "Quantidade" },
+            { value: "value", label: "Valor se vendesse" },
+            { value: "units", label: "Unidades" },
           ]}
         />
       </div>
@@ -242,7 +242,7 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
               <TableHead>#</TableHead>
               <TableHead>Loja</TableHead>
               <TableHead className="text-right">Unidades</TableHead>
-              <TableHead className="text-right">Valor se vender</TableHead>
+              <TableHead className="text-right">Valor se vendesse</TableHead>
               <TableHead>Carta mais cara</TableHead>
             </TableRow>
           </TableHeader>

@@ -34,7 +34,7 @@ export default function SnapshotIndicator() {
       <button
         type="button"
         onClick={toggle}
-        aria-label={`Leitura: ${stamp}${capturedAt ? `, ${timeAgo(capturedAt)}` : ""}`}
+        aria-label={`Leitura${/^\d/.test(stamp) ? " de " : ": "}${stamp}${capturedAt ? `, ${timeAgo(capturedAt)}` : ""}`}
         className="flex whitespace-nowrap items-center gap-2 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 transition-colors hover:bg-raised"
       >
         <Clock className="h-3.5 w-3.5 text-brand-label" />

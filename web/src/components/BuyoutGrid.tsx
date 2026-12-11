@@ -72,7 +72,7 @@ function BuyoutCard({
           <div className="flex items-center justify-between text-sm">
             <div>
               <div className="text-[10px] uppercase tracking-wide text-slate-500">
-                {mode === "snipe" ? "Mais barato" : "Piso hoje"}
+                {mode === "snipe" ? "Mais barato" : "Piso agora"}
               </div>
               <div className="font-semibold tabular-nums text-slate-100">{brl(cand.floor)}</div>
             </div>
@@ -93,7 +93,7 @@ function BuyoutCard({
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
               <Package className="h-3.5 w-3.5" />
-              {cand.copiesToClear} {cand.copiesToClear === 1 ? "cópia" : "cópias"}
+              {cand.copiesToClear} {cand.copiesToClear === 1 ? "unidade" : "unidades"}
             </span>
             <span className="flex items-center gap-1">
               <Store className="h-3.5 w-3.5" />
@@ -143,7 +143,7 @@ function BuyoutCard({
 
         <div className="flex items-center justify-between text-[11px] text-slate-500">
           <span>
-            {cand.nmSupply} NM em estoque · {cand.sellers} vendedores
+            {cand.nmSupply} NM à venda · {cand.sellers} vendedores
           </span>
         </div>
 
@@ -154,7 +154,7 @@ function BuyoutCard({
             rel="noreferrer"
             className="flex flex-1 items-center justify-center gap-1 rounded-[8px] border-2 border-outline bg-emerald-500/15 px-2 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25"
           >
-            Comprar · Liga
+            Comprar na Liga
           </a>
           {cand.tcgUrl && (
             <a

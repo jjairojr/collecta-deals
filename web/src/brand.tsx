@@ -194,6 +194,7 @@ export function brandFor(game: string): Brand {
 
 export const searchHints: Record<string, string> = {
   onepiece: "Zoro, OP01-001",
+  pokemon: "Pikachu, 025",
   riftbound: "Jinx, 162",
   lorcana: "Elsa, 42",
   gundam: "Gundam, GD01-001",

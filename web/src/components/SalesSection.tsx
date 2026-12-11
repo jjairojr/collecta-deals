@@ -35,7 +35,7 @@ export default function SalesSection({
           </span>
           <h2 className="font-display text-base font-extrabold text-fg">O que está vendendo</h2>
           <span className="text-xs text-slate-500">
-            · {view === "totals" ? "mais vendidas no período, por valor" : "cartas vendidas em cada leitura"}
+            · {view === "totals" ? "mais vendidas no período, por valor" : "cartas vendidas por leitura"}
           </span>
         </div>
         <ToggleGroup
@@ -74,10 +74,10 @@ export default function SalesSection({
 function Empty() {
   return (
     <div className="flex flex-col items-center gap-2 sticker sticker-sm rounded-[12px] bg-raised py-12 text-center">
-      <p className="font-medium text-slate-300">Nenhuma venda neste período ainda</p>
+      <p className="font-medium text-slate-300">Nenhuma venda neste período</p>
       <p className="max-w-md text-sm text-slate-500">
-        As vendas são deduzidas da queda de estoque de cada loja de um dia para o outro: aparecem quando
-        há pelo menos duas leituras no período escolhido.
+        A venda é deduzida da queda do estoque de cada loja de um dia para o outro. Aparece quando houver
+        pelo menos duas leituras no período.
       </p>
     </div>
   );

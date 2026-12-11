@@ -56,7 +56,7 @@ export default function SelectionTray() {
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <Button variant="outline" onClick={onCopy}>
             {copied ? <Check className="text-emerald-400" /> : <Copy />}
-            {copied ? "Copiado" : "Copiar mensagem"}
+            {copied ? "Copiada" : "Copiar mensagem"}
           </Button>
           <Button variant="ghost" onClick={clear}>
             <Trash2 />

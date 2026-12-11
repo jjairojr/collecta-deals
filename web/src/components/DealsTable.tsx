@@ -50,13 +50,13 @@ export default function DealsTable({ deals, showDepth = true }: { deals: Deal[];
             <TableHead>Nome</TableHead>
             <TableHead>Raridade</TableHead>
             <TableHead className="text-right">Brasil</TableHead>
-            {showDepth && <TableHead>Oferta no Brasil</TableHead>}
+            {showDepth && <TableHead>Oferta BR</TableHead>}
             <TableHead className="text-right">Compra (US$)</TableHead>
             <TableHead className="text-right">Venda (US$)</TableHead>
-            <TableHead>Anúncios nos EUA</TableHead>
+            <TableHead>Anúncios EUA</TableHead>
             <TableHead className="text-right">Margem</TableHead>
             <TableHead className="text-right">Lucro</TableHead>
-            <TableHead className="text-right">Abrir</TableHead>
+            <TableHead className="text-right">Links</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

@@ -31,8 +31,8 @@ type Window = "24h" | "7d" | "30d" | "all";
 
 const windowOptions = [
   { value: "24h", label: "24h" },
-  { value: "7d", label: "7d" },
-  { value: "30d", label: "30d" },
+  { value: "7d", label: "7 dias" },
+  { value: "30d", label: "30 dias" },
   { value: "all", label: "Tudo" },
 ];
 
@@ -127,12 +127,12 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
     <div className="space-y-6">
       <div>
         <h2 className="font-display text-base font-extrabold text-fg">
-          {isSealed ? "Produtos selados" : "Pulso do mercado"}
+          {isSealed ? "Selados" : "Como o mercado está"}
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-slate-400">
           {isSealed
-            ? "Caixas de booster, boosters e decks — unidades vendidas e variação de preço, deduzidas das leituras de cada loja."
-            : "O que está saindo — unidades vendidas e variação de preço, deduzidas das leituras diárias de cada loja."}
+            ? "Booster box, booster e deck: unidades vendidas e mudança de preço, deduzidas das leituras de cada loja."
+            : "O que está vendendo e o que mudou de preço, deduzido das leituras diárias de cada loja."}
         </p>
       </div>
 
@@ -152,7 +152,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
           )}
           {isSealed && (
             <span className="rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-xs text-slate-400">
-              Caixas · boosters · decks
+              Box · booster · deck
             </span>
           )}
         </div>
@@ -207,7 +207,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
         set={set}
         loaded={!moves.loading}
         failure={
-          moves.error && <LoadError onRetry={moves.load}>{`Não carregou a variação de preço. ${moves.error}`}</LoadError>
+          moves.error && <LoadError onRetry={moves.load}>{`Não carregou as mudanças de preço. ${moves.error}`}</LoadError>
         }
       />
 
@@ -232,7 +232,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
           <span className="text-brand-label">
             <Boxes className="h-4 w-4" />
           </span>
-          <h2 className="font-display text-base font-extrabold text-fg">Estoque das lojas</h2>
+          <h2 className="font-display text-base font-extrabold text-fg">Estoque da coleção</h2>
           <span className="text-xs text-slate-500">· quem tem o quê, e as cartas mais caras</span>
         </div>
         <InventoryPanel key={set} set={set} />

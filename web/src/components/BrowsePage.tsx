@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { cardImageURL, getCards, getGame, type TrackCard } from "../api";
+import { searchHints } from "../brand";
 import { brl } from "../format";
 import { useLoad } from "../useLoad";
 import { useSets } from "../useSets";
@@ -57,8 +58,8 @@ export default function BrowsePage() {
     <div className="space-y-4 pb-24">
       <div>
         <p className="mt-1 max-w-2xl text-sm text-slate-400">
-          Toque nas cartas que você quer comprar, depois baixe a imagem do anúncio e copie a mensagem da
-          barra de baixo para postar no seu grupo de WhatsApp.
+          Marque as cartas que a loja quer comprar. Depois, na barra de baixo, baixe a imagem e copie a
+          mensagem para o grupo do WhatsApp.
         </p>
       </div>
 
@@ -69,7 +70,7 @@ export default function BrowsePage() {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="nome ou número — ex.: Luffy, OP16-056"
+            placeholder={`nome ou número. Ex.: ${searchHints[game] ?? searchHints.onepiece}`}
           />
         </label>
         <div className="text-xs text-slate-500">
