@@ -5,6 +5,8 @@ import { brl } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf, readMoney } from "../money";
 import { useWrite } from "../useWrite";
 import WriteError from "./WriteError";
+import { useStale } from "../staleList";
+import StaleNotice from "./StaleNotice";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { MoneyInput, moneyRow } from "./ui/money-input";
@@ -139,6 +141,7 @@ export default function KitsEditor({
         <p className="mt-1 text-[11px] tabular-nums text-slate-400">{perUnitNote(unitBRL, newUnits, newAsk)}</p>
       )}
       <WriteError className="mt-2">{failed}</WriteError>
+      <StaleNotice at="kits" className="mt-3" />
     </div>
   );
 }
@@ -155,6 +158,7 @@ function KitRow({
   run: (action: () => Promise<unknown>) => Promise<boolean>;
 }) {
   const [ask, setAsk] = useState(moneyText(kit.askBRL));
+  const stale = useStale();
   const [card, setCard] = useState(kit.cardBRL ? moneyText(kit.cardBRL) : "");
 
   useEffect(() => {
@@ -192,7 +196,7 @@ function KitRow({
             <button
               type="button"
               onClick={save}
-              disabled={busy || askValue === 0}
+              disabled={busy || stale || askValue === 0}
               title="Salvar preço do kit"
               className="inline-flex items-center rounded-[8px] border-2 border-outline bg-brand p-1 text-white disabled:opacity-50"
             >
@@ -202,7 +206,7 @@ function KitRow({
           <button
             type="button"
             onClick={() => run(() => updateKit(kit.id, { listed: !kit.listed }))}
-            disabled={busy}
+            disabled={busy || stale}
             title={kit.listed ? "Na vitrine — clique para ocultar" : "Oculto — clique para colocar à venda"}
             className={`inline-flex items-center gap-1 rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold ${
               kit.listed
@@ -216,7 +220,7 @@ function KitRow({
           <button
             type="button"
             onClick={() => run(() => deleteKit(kit.id))}
-            disabled={busy}
+            disabled={busy || stale}
             title="Apagar kit"
             aria-label={`Apagar kit de ${kit.units}`}
             className="inline-flex items-center rounded-[8px] border-2 border-outline bg-panel p-1 text-slate-500 hover:bg-raised hover:text-rose-300"

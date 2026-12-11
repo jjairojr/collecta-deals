@@ -8,10 +8,14 @@ import { Button } from "./ui/button";
 export default function LoadError({
   children,
   onRetry,
+  retry: label = "Tentar de novo",
+  retrying = "Tentando…",
   className,
 }: {
   children: string;
   onRetry: () => Promise<void>;
+  retry?: string;
+  retrying?: string;
   className?: string;
 }) {
   const [busy, setBusy] = useState(false);
@@ -28,9 +32,9 @@ export default function LoadError({
       )}
     >
       <span>{children}</span>
-      <Button variant="outline" size="sm" onClick={retry} disabled={busy}>
+      <Button variant="outline" size="sm" onClick={retry} disabled={busy} whileStale>
         <RefreshCw className={busy ? "animate-spin" : ""} />
-        {busy ? "Tentando…" : "Tentar de novo"}
+        {busy ? retrying : label}
       </Button>
     </div>
   );
