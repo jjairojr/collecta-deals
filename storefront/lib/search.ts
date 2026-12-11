@@ -131,6 +131,12 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
 ];
 
+// Apelidos que moram no nome ou na variante da carta ("Alternate Art" às vezes só
+// está na variante).
+const CARD_NICKNAMES: { match: RegExp; words: string }[] = [
+  { match: /\balternate art\b/, words: "alt art" },
+];
+
 const LANGUAGES: { match: RegExp; words: string }[] = [
   { match: /\bjp\b|\bjap|\bjapon/, words: "japones japonesa japao jap jp" },
   { match: /\ben\b|\bing\b|\bingles/, words: "ingles inglesa ing en" },
@@ -184,6 +190,8 @@ function docOf<T extends Product>(item: T): Doc<T> {
   }
   const codes = [item.set];
   if (item.kind === "single") {
+    const card = plain(`${item.name} ${variant}`);
+    nicknames.push(...CARD_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
     codes.push(item.number, item.grade ?? "", variant);
     nicknames.push(setName(item.game, item.set) ?? "", item.grade ? "graduada graduado slab" : "");
   }
@@ -224,8 +232,20 @@ function codePrefixes(docs: Doc[]): Set<string> {
   return out;
 }
 
+// Código de carta colado, como sai de uma cópia: "op05069" é "OP05-069". Só com
+// letras, 2 algarismos e 3 algarismos; o resto fica como está.
+const GLUED_CODE = /^([a-z]{2,4})(\d{2})(\d{3})$/;
+
+function unglue(word: string): string {
+  const m = plain(word).match(GLUED_CODE);
+  return m ? `${m[1]}${m[2]}-${m[3]}` : word;
+}
+
 function parse(term: string, prefixes: Set<string>): Word[] {
-  const raw = term.split(/[\s,;+&"“”()]+/).filter((w) => tokens(w).length > 0);
+  const raw = term
+    .split(/[\s,;+&"“”()]+/)
+    .map(unglue)
+    .filter((w) => tokens(w).length > 0);
   const joined: string[] = [];
   for (const w of raw) {
     const last = joined[joined.length - 1];
