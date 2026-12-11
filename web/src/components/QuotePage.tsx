@@ -576,6 +576,7 @@ function QuoteEditor({
           title={unsavedLabel(changes)}
           confirm="Sair sem salvar"
           cancel="Ficar aqui"
+          stayFirst
           onCancel={stay}
           onConfirm={onBack}
         >

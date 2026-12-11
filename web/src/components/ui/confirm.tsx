@@ -9,6 +9,7 @@ export function ConfirmDialog({
   children,
   confirm,
   cancel = "Cancelar",
+  stayFirst = false,
   onConfirm,
   onCancel,
 }: {
@@ -17,6 +18,9 @@ export function ConfirmDialog({
   // Sem texto, a janela só informa e fecha.
   confirm?: string;
   cancel?: string;
+  // Sair sem salvar perde trabalho: o botão principal (rosa) passa a ser o de ficar, e o
+  // de confirmar fica só com contorno.
+  stayFirst?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -42,11 +46,11 @@ export function ConfirmDialog({
         <h2 className="font-display text-lg font-extrabold text-fg">{title}</h2>
         {children && <div className="mt-2 space-y-1 text-sm text-slate-300">{children}</div>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" autoFocus onClick={onCancel}>
+          <Button variant={stayFirst ? "primary" : "outline"} autoFocus onClick={onCancel}>
             {confirm ? cancel : "Fechar"}
           </Button>
           {confirm && (
-            <Button variant="primary" onClick={onConfirm}>
+            <Button variant={stayFirst ? "outline" : "primary"} onClick={onConfirm}>
               {confirm}
             </Button>
           )}
