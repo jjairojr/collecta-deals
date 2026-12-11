@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const painel = readFileSync(new URL("../components/checkout/CardPaymentPanel.tsx", import.meta.url), "utf8");
 
-const { BACK_TO_CART, binChanged, brickBroke, cardPayBody, cardOutcome, challengeDone, offersPix, unknownCard } = await import("../lib/card-in-site.ts");
+const { TO_CART, binChanged, brickBroke, cardPayBody, cardOutcome, challengeDone, offersPix, unknownCard } = await import("../lib/card-in-site.ts");
 const { awaitingCard, clearCardSent, markCardSent } = await import("../lib/card-sent.ts");
 
 test("o envio leva só o token e o que o servidor usa", () => {
@@ -137,9 +137,9 @@ test("a recusa diz como ir para o Pix, e a tela mostra o caminho", () => {
     const { message } = cardOutcome(200, { status: "rejected", statusDetail: detail });
     assert.ok(message.endsWith("Tente outro cartão ou pague no Pix."), detail);
   }
-  assert.ok(cardOutcome(429, {}).message.endsWith(BACK_TO_CART));
-  assert.ok(!cardOutcome(200, { status: "rejected", statusDetail: "cc_rejected_bad_filled_date" }).message.includes(BACK_TO_CART));
-  assert.match(painel, /!pix && message\.endsWith\(BACK_TO_CART\) && \(\s*<Link href="\/carrinho"/);
+  // Cinco tentativas levam ao carrinho pelo botão VOLTAR AO CARRINHO (lote 125).
+  assert.ok(cardOutcome(429, {}).message.endsWith(TO_CART));
+  assert.ok(!cardOutcome(200, { status: "rejected", statusDetail: "cc_rejected_bad_filled_date" }).message.includes(TO_CART));
 });
 
 test("na análise de risco, o texto leva ao Pix e não manda conferir o cartão", () => {

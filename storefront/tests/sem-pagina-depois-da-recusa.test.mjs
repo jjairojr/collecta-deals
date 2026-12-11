@@ -25,9 +25,9 @@ test("124: a recusa liga o refused no checkout, e a página do pedido já abre r
   assert.doesNotMatch(checkout, /afterRefusal/);
 });
 
-test("124: formulário que não abre mantém a saída pela página do Mercado Pago, com ou sem recusa", () => {
+test("124: formulário que não abre antes de uma recusa mantém a saída pela página do Mercado Pago", () => {
+  // Depois de uma recusa, a saída passou a ser o carrinho (lote 125): ver formulario-e-429-depois-da-recusa.
   const bloco = painel.match(/\{!challenge && closed && \(([\s\S]*?)\n\s{8}\)\}/);
   assert.ok(bloco, "bloco do formulário fechado");
   assert.match(bloco[1], /<a href=\{initPoint\} className=\{BUTTON\}>\s*PAGAR NA PÁGINA DO MERCADO PAGO/);
-  assert.doesNotMatch(bloco[1], /refused/);
 });
