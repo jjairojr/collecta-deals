@@ -42,6 +42,7 @@ import {
   quoteShipping as quote,
   quoteSummary,
   rememberedCEP,
+  serviceLabel,
   validateAddress,
   validateBuyer,
   type Address,
@@ -1314,7 +1315,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
           <div className="my-5 border-t-[3px] border-brand" />
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <span className="font-pixel text-[10px] text-white">{chosen ? "TOTAL" : "TOTAL SEM FRETE"}</span>
+            <span className="font-pixel text-[10px] text-white">{chosen ? "TOTAL" : "TOTAL SEM O FRETE"}</span>
             <span className="font-pixel text-[18px] text-brand sm:text-[22px]">{brl(totalCents)}</span>
           </div>
           <p className="mt-2 text-xs text-muted">{methodNote}</p>
@@ -1392,7 +1393,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
               </button>
             )}
             <div className="min-w-0 flex-1">
-              <div className="font-pixel text-[8px] text-muted">{chosen ? "TOTAL" : "SEM FRETE"}</div>
+              <div className="font-pixel text-[8px] text-muted">{chosen ? "TOTAL" : "SEM O FRETE"}</div>
               <div className="whitespace-nowrap font-pixel text-[13px] text-brand">{brl(totalCents)}</div>
               <div className="truncate text-[11px] text-muted">{methodNote}</div>
             </div>
@@ -1423,7 +1424,7 @@ function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: str
   if (mode === "join") {
     return joinOrder ? `Junto com o pedido #${joinOrder}` : "Junto com outro pedido";
   }
-  return chosen ? `Frete · ${chosen.name}` : "Frete";
+  return chosen ? `Frete · ${serviceLabel(chosen.company, chosen.name)}` : "Frete";
 }
 
 function Row({ label, value }: { label: string; value: string }) {

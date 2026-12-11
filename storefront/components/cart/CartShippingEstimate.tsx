@@ -11,6 +11,7 @@ import {
   quoteSummary,
   rememberCEP,
   rememberedCEP,
+  serviceLabel,
   type ShippingOption,
 } from "@/lib/checkout";
 import { CHRISTMAS_NOTE, mayMissChristmas } from "@/lib/christmas";
@@ -111,7 +112,7 @@ export default function CartShippingEstimate({ lines, itemsCents }: { lines: Car
           {options.map((o) => (
             <li key={o.serviceID} className="flex justify-between gap-3">
               <span>
-                {o.company} {o.name}
+                {serviceLabel(o.company, o.name)}
                 {o.deliveryDays > 0 ? ` · até ${o.deliveryDays} ${o.deliveryDays === 1 ? "dia útil" : "dias úteis"}` : ""}
                 {mayMissChristmas(o.deliveryDays, lines) && (
                   <strong className="block text-brand-soft">{CHRISTMAS_NOTE}</strong>

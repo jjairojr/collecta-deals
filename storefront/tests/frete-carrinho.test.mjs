@@ -1,8 +1,9 @@
 import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
-const { carriersOf, quoteSummary, rememberCEP, rememberedCEP } = await import("../lib/checkout.ts");
+const { carriersOf, quoteSummary, rememberCEP, rememberedCEP, serviceLabel } = await import("../lib/checkout.ts");
 
 const PAC = { serviceID: 1, name: "PAC", company: "Correios", priceBRL: 24.9, deliveryDays: 7 };
 const SEDEX = { serviceID: 2, name: "SEDEX", company: "Correios", priceBRL: 39.8, deliveryDays: 3 };
@@ -12,6 +13,24 @@ const JOIN = { serviceID: -2, name: "Junto com outro pedido", company: "Collecta
 test("no carrinho só entram as transportadoras", () => {
   assert.deepEqual(carriersOf([PICKUP, PAC, JOIN, SEDEX]), [PAC, SEDEX]);
   assert.deepEqual(carriersOf([PICKUP, JOIN]), []);
+});
+
+test("o frete sai com a transportadora e o serviço", () => {
+  assert.equal(serviceLabel("Jadlog", ".Package"), "Jadlog .Package");
+  assert.equal(serviceLabel("Correios", "PAC"), "Correios PAC");
+  assert.equal(serviceLabel("", "PAC"), "PAC");
+  // Nenhuma tela mostra o serviço sozinho.
+  for (const f of ["cart/CartShippingEstimate", "checkout/CheckoutView", "checkout/OrderStatusView"]) {
+    const tela = readFileSync(new URL(`../components/${f}.tsx`, import.meta.url), "utf8");
+    assert.match(tela, /serviceLabel\(/, f);
+    assert.doesNotMatch(tela, /(Frete · \$\{|>\s*\{)(o|chosen|order\.shipping)\.(name|serviceName)\}/, f);
+  }
+});
+
+test("antes de escolher o frete, o total não parece frete grátis", () => {
+  const tela = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(tela, /SEM FRETE/);
+  assert.equal(tela.match(/SEM O FRETE/g).length, 2);
 });
 
 test("resumo da cotação: mais barato, quantas opções e se tem grátis", () => {
