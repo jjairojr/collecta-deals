@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { listOrders, type Order } from "./api";
+import { mispaidOrders, type Mispaid } from "./mispaid";
 
 const SEEN_KEY = "opdeals.orders.seenAt";
 const POLL_MS = 60_000;
@@ -33,6 +34,8 @@ export interface OrderAlerts {
   toShip: number;
   // Pago e sem estoque: fica até alguém repor, devolver o dinheiro ou cancelar.
   noStock: number;
+  // Pago com valor diferente do total: fica até cancelar o pedido ou devolver o dinheiro.
+  mispaid: Mispaid[];
   fresh: number;
   since: number;
   refresh: () => void;
@@ -81,6 +84,7 @@ export function useOrderAlerts(watching: boolean): OrderAlerts {
     () => ({
       toShip: orders.filter((o) => o.status === "paid").length,
       noStock: orders.filter((o) => o.status === "oversold").length,
+      mispaid: mispaidOrders(orders),
       fresh: orders.filter((o) => isNewOrder(o, seenAt)).length,
       since,
       refresh,

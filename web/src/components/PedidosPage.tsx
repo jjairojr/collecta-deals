@@ -24,6 +24,7 @@ import {
 } from "../api";
 import { isUnauthorized } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
+import { mispaidOf, mispaidOrders } from "../mispaid";
 import { isNewOrder } from "../orderAlerts";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
@@ -31,7 +32,7 @@ import { useOrderFollowUps } from "./ConversasPage";
 import CopyByHand from "./CopyByHand";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
-import NoStockAlert from "./NoStockAlert";
+import { MispaidAlert, NoStockAlert } from "./OrderAlert";
 import TokenCard from "./TokenCard";
 import WriteError from "./WriteError";
 import { Kpi, missingOf } from "./ui/kpi";
@@ -234,6 +235,8 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
     [orders, filter],
   );
 
+  const mispaid = useMemo(() => mispaidOrders(orders), [orders]);
+
   const countOf = (f: Filter) =>
     filterStatuses[f].reduce((sum, s) => sum + counts.byStatus[s], 0);
 
@@ -314,6 +317,14 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
 
       {counts.byStatus.oversold > 0 && filter !== "problems" && (
         <NoStockAlert count={counts.byStatus.oversold} action="Ver quais são" onOpen={() => setPicked("problems")} />
+      )}
+
+      {mispaid.length > 0 && (
+        <MispaidAlert
+          orders={mispaid}
+          action="Ver quais são"
+          onOpen={filter === "problems" ? undefined : () => setPicked("problems")}
+        />
       )}
 
       {error && <LoadError onRetry={load}>{`Não carregou os pedidos. ${error}`}</LoadError>}
@@ -452,6 +463,7 @@ function OrderRow({
   const canReturnStock = (order.status === "cancelled" || order.status === "refunded") && holdsStock(order);
   const whatsapp = `https://wa.me/55${order.buyer.phone}`;
   const preorder = preorderDate(order);
+  const mispaid = mispaidOf(order);
 
   return (
     <>
@@ -481,6 +493,11 @@ function OrderRow({
             <Badge variant="amber" className="ml-1">
               Pré-venda · {shipsFromLabel(preorder)}
             </Badge>
+          )}
+          {mispaid && (
+            <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
+              {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
+            </div>
           )}
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
         </TableCell>

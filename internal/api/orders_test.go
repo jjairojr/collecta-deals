@@ -462,6 +462,36 @@ func TestWebhookAmountMismatchFails(t *testing.T) {
 	}
 }
 
+// O painel avisa o pagamento com valor diferente lendo o que esta rota já entrega: a
+// situação continua "failed" e o valor aprovado fica na tentativa.
+func TestOrdersListShowsMispaidAmount(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.createOrder(t)
+	f.gw.payments[5] = mercadopago.Payment{ID: 5, Status: "approved", ExternalReference: o.ID, AmountBRL: 500}
+	f.webhook(t, "5", testWebhookSecret)
+	read := func() orders.Order {
+		rec := f.do(t, http.MethodGet, "/api/orders", nil, map[string]string{"X-Admin-Token": "admin"})
+		var all []orders.Order
+		if err := json.Unmarshal(rec.Body.Bytes(), &all); err != nil || len(all) != 1 {
+			t.Fatalf("list = %s (%v)", rec.Body, err)
+		}
+		return all[0]
+	}
+	got := read()
+	if got.Status != orders.StatusFailed || len(got.MP.Attempts) != 1 ||
+		got.MP.Attempts[0].Status != "approved" || got.MP.Attempts[0].AmountBRL != 500 {
+		t.Fatalf("order = %+v", got)
+	}
+
+	// Devolvido no Mercado Pago, a tentativa muda e o aviso sai. A situação do pedido não.
+	f.gw.payments[5] = mercadopago.Payment{ID: 5, Status: "refunded", ExternalReference: o.ID, AmountBRL: 500}
+	f.webhook(t, "5", testWebhookSecret)
+	got = read()
+	if got.Status != orders.StatusFailed || len(got.MP.Attempts) != 1 || got.MP.Attempts[0].Status != "refunded" {
+		t.Fatalf("refunded order = %+v", got)
+	}
+}
+
 func TestWebhookStockGoneOversold(t *testing.T) {
 	f := checkoutServer(t)
 	o := f.createOrder(t)
