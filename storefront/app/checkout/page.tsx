@@ -21,6 +21,9 @@ export default async function CheckoutPage({
   const raw = sp.join;
   const joinOrder = typeof raw === "string" && /^\d+$/.test(raw) ? raw : undefined;
   // Só muda três frases: sem o catálogo, o checkout abre com as de sempre.
-  const cardInSite = await loadCatalog().then((c) => c.cardInSite, () => false);
-  return <CheckoutView joinOrder={joinOrder} cardInSite={cardInSite} />;
+  const { cardInSite, pixInSite } = await loadCatalog().then(
+    (c) => ({ cardInSite: c.cardInSite, pixInSite: c.pixInSite }),
+    () => ({ cardInSite: false, pixInSite: false }),
+  );
+  return <CheckoutView joinOrder={joinOrder} cardInSite={cardInSite} pixInSite={pixInSite} />;
 }
