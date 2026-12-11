@@ -814,7 +814,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
   const whatsapp = () => {
     trackGenerateLead(itemsCents);
-    window.open(whatsappURL(buildOrder(lines, itemsCents, promo ? [{ code: promo.code, valueCents: promoCents }] : activeCoupons)), "_blank", "noopener");
+    window.open(whatsappURL(buildOrder(lines, itemsCents, promo ? [{ code: promo.code, valueCents: promoCents }] : activeCoupons, mode === "pickup")), "_blank", "noopener");
   };
 
   // Sem frete para o CEP, o recado é conferir o CEP; o de preencher só confunde.
