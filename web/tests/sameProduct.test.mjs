@@ -134,3 +134,15 @@ test("Português em carta só no jogo de vários idiomas, e nenhuma escolha deix
     assert.equal(missingLanguage({ kind: "sealed", name: withLanguage("sealed", "Caixa", id) }, true), false);
   }
 });
+
+test("o código de barras vem do lote mais novo que tenha, vendido ou não, e nunca de outro produto", () => {
+  const code = (t, ...stock) => knownProducts(stock, t).map((k) => k.gtin);
+  const old = lot("Alfa", { gtin: "0000000000017", realized: true });
+  const mid = lot("Alfa", { gtin: "0000000000024" });
+  const bare = lot("Alfa");
+  assert.deepEqual(code(typed("Alfa"), old, mid, bare), ["0000000000024"]);
+  assert.deepEqual(code(typed("Alfa"), bare, old), ["0000000000017"]);
+  assert.deepEqual(code(typed("Alfa"), bare), [""], "sem código cadastrado, não inventa");
+  assert.deepEqual(code(typed("Al-fa"), lot("Al-fa"), old), ["", "0000000000017"], "cada texto exato é um produto");
+  assert.deepEqual(code(typedCard("Iono"), card("Iono", { gtin: "0000000000031" })), [""], "carta não usa código de barras");
+});
