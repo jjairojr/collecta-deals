@@ -145,7 +145,7 @@ func cardRequest(in CardPaymentInput) payment.Request {
 		StatementDescriptor: "COLLECTA",
 		// O banco pode pedir a confirmação (3DS); o desafio abre no próprio site.
 		ThreeDSecureMode: "optional",
-		Metadata:         map[string]any{"order_number": in.Number, "checkout": "site"},
+		Metadata:         map[string]any{"order_number": in.Number, "checkout": "site", siteKeyField: in.IdempotencyKey},
 	}
 }
 
@@ -217,6 +217,7 @@ func (c *Client) CreateCardPayment(ctx context.Context, in CardPaymentInput) (Ca
 			Type:              out.PaymentTypeID,
 			Installments:      out.Installments,
 			CreatedAt:         out.DateCreated,
+			SiteKey:           siteKey(out.Metadata),
 		},
 		ChallengeURL:  out.ThreeDSInfo.ExternalResourceURL,
 		ChallengeCreq: out.ThreeDSInfo.Creq,
