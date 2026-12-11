@@ -1,7 +1,10 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
+
 // Arcade quantity stepper: white sticker body, light-pink −/+ pads, pixel value.
-// Floors at `min` (default 1) and caps at `max`.
+// Floors at `min` (default 1) and caps at `max`. With `onRemove` (only the cart), the "−"
+// at the floor turns into a trash can that takes the line out.
 export default function Stepper({
   value,
   onChange,
@@ -9,6 +12,8 @@ export default function Stepper({
   max = 99,
   size = "md",
   touch = false,
+  onRemove,
+  removeLabel,
 }: {
   value: number;
   onChange: (n: number) => void;
@@ -17,7 +22,12 @@ export default function Stepper({
   size?: "sm" | "md";
   /** Botões de 40px de largura no celular. */
   touch?: boolean;
+  /** Só no carrinho: no mínimo, o "−" vira lixeira e chama isto. */
+  onRemove?: () => void;
+  /** aria-label da lixeira: "Tirar <nome> do carrinho". */
+  removeLabel?: string;
 }) {
+  const trash = onRemove !== undefined && value <= min;
   const pad = size === "sm" ? "px-2.5 py-1.5" : "px-3 py-2";
   const val = size === "sm" ? "min-w-6 text-[12px]" : "min-w-7 text-[14px]";
   const wide = touch ? "max-lg:w-10 max-lg:px-0" : "";
@@ -28,12 +38,12 @@ export default function Stepper({
     >
       <button
         type="button"
-        aria-label="Diminuir quantidade"
-        disabled={value <= min}
-        onClick={() => onChange(Math.max(min, value - 1))}
-        className={`border-r-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline disabled:opacity-40 px-3 ${wide}`}
+        aria-label={trash ? (removeLabel ?? "Tirar do carrinho") : "Diminuir quantidade"}
+        disabled={value <= min && !trash}
+        onClick={() => (trash ? onRemove() : onChange(Math.max(min, value - 1)))}
+        className={`grid place-items-center border-r-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline disabled:opacity-40 px-3 ${wide}`}
       >
-        −
+        {trash ? <Trash2 size={15} strokeWidth={2.6} aria-hidden /> : "−"}
       </button>
       <span
         className={`grid place-items-center font-pixel text-outline ${val} ${pad} ${wide}`}

@@ -177,6 +177,38 @@ test("no pagamento, as provas da loja abrem em outra aba: sair perde o que foi d
   assert.equal(bloco.split("{...newTab}").length - 1, 2);
 });
 
+test("quem diz se o envio está em aberto é o servidor", () => {
+  const kept = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => kept.get(k) ?? null,
+    setItem: (k, v) => void kept.set(k, v),
+    removeItem: (k) => void kept.delete(k),
+  };
+  const now = Date.now;
+  try {
+    // Sem marca neste navegador: outro aparelho, ou a página aberta pelo link.
+    for (const status of ["pending", "failed", "expired", "cancelled"]) {
+      assert.equal(awaitingCard("a", status, true), true, status);
+      assert.equal(awaitingCard("a", status, false), false, status);
+    }
+    // Recusado, e o segundo envio ainda pode não ter chegado ao servidor.
+    markCardSent("a", true);
+    assert.equal(awaitingCard("a", "failed", false), true);
+    Date.now = () => now() + 61_000;
+    assert.equal(awaitingCard("a", "failed", false), false);
+    assert.equal(awaitingCard("a", "pending", false), false);
+    // O servidor antigo não diz: a marca segue valendo.
+    assert.equal(awaitingCard("a", "failed"), true);
+    // Marca da versão anterior do site, sem a hora.
+    kept.set("collecta.card-sent.a", "rejected");
+    assert.equal(awaitingCard("a", "failed", false), false);
+    assert.equal(awaitingCard("a", "failed"), true);
+  } finally {
+    Date.now = now;
+    globalThis.localStorage = undefined;
+  }
+});
+
 test("fim do 3DS só com status COMPLETE", () => {
   assert.equal(challengeDone({ status: "COMPLETE" }), true);
   assert.equal(challengeDone({ status: "x" }), false);

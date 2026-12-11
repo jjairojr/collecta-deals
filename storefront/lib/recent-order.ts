@@ -3,11 +3,13 @@
 // aqui. Não vão para a medição, para o registro nem para o endereço do checkout.
 // Separado de lib/cart-order.ts: lá os itens saem quando a pessoa mexe no carrinho ou
 // quando o pedido é pago, e o aviso continua valendo.
-import { awaitingCard } from "@/lib/card-sent";
+import { awaitingCard, cardWasSent } from "@/lib/card-sent";
 import type { OrderStatus } from "@/lib/checkout";
 
 export const RECENT_KEY = "collecta.recent-orders";
 export const RECENT_MS = 2 * 60 * 60 * 1000;
+/** Com o cartão enviado e sem resposta, enquanto o servidor ainda procura o pagamento. */
+export const UNANSWERED_MS = 3 * 24 * 60 * 60 * 1000;
 const RECENT_LIMIT = 3;
 
 export interface RecentOrder {
@@ -29,7 +31,7 @@ function valid(o: Partial<RecentOrder> | null): o is RecentOrder {
     return false;
   }
   const age = Date.now() - o.at;
-  return age >= 0 && age < RECENT_MS;
+  return age >= 0 && age < (cardWasSent(String(o.id)) ? UNANSWERED_MS : RECENT_MS);
 }
 
 /** Do mais novo para o mais velho. Vencido não aparece, e sai na próxima gravação. */
@@ -68,14 +70,25 @@ export function markRecentPaid(id: string): void {
  * O que o aviso diz. Nulo para o pedido que não vale mais. Sem resposta da loja
  * (`undefined`) vale o que já se sabia: nunca afirma que pagou nem que não pagou.
  * Recusado continua "open": o servidor também marca assim quando o valor pago não bate.
+ * Vencido ou cancelado com o cartão em aberto (cardOpen) pode ter cobrado: segue "confirming".
  */
-export function recentKind(order: RecentOrder, status: OrderStatus | "missing" | undefined): RecentKind | null {
+export function recentKind(
+  order: RecentOrder,
+  status: OrderStatus | "missing" | undefined,
+  cardOpen?: boolean,
+): RecentKind | null {
   switch (status) {
     case undefined:
       return order.paid ? "paid" : awaitingCard(order.id, "pending") ? "confirming" : "open";
     case "pending":
     case "failed":
-      return awaitingCard(order.id, status) ? "confirming" : "open";
+      if (awaitingCard(order.id, status, cardOpen)) {
+        return "confirming";
+      }
+      return Date.now() - order.at < RECENT_MS ? "open" : null;
+    case "expired":
+    case "cancelled":
+      return awaitingCard(order.id, status, cardOpen) ? "confirming" : null;
     case "paid":
     case "shipped":
     case "delivered":

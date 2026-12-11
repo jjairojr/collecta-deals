@@ -2,14 +2,17 @@ package api
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"opdeals/internal/mercadopago"
 	"opdeals/internal/orders"
 )
 
 // Um pedido só tem um envio de cartão que ainda pode cobrar (orders.MP.SiteCardOpen). Ele
-// se fecha com a certeza de que não cobrou: recusa do Mercado Pago, aqui ou na consulta
-// feita antes do envio seguinte, ou cardOpenHold sem nenhum pagamento do pedido.
+// se fecha com a certeza de que não cobrou: recusa do Mercado Pago, na resposta, no aviso ou
+// numa consulta, ou cardOpenHold sem nenhum pagamento do pedido. O servidor consulta antes
+// do envio seguinte e também sozinho (checkOpenCard), até três dias depois do envio.
 
 const (
 	// cardOpenHold passa do cardTimeout com folga para a busca do Mercado Pago, que pode
@@ -25,6 +28,55 @@ func refusedPayment(status string) bool {
 	return status == "rejected" || status == "cancelled"
 }
 
+// unpaid são as situações em que a página ainda pode oferecer pagar ou refazer o pedido.
+func unpaid(status orders.Status) bool {
+	switch status {
+	case orders.StatusPending, orders.StatusFailed, orders.StatusExpired, orders.StatusCancelled:
+		return true
+	}
+	return false
+}
+
+// fromSend diz se o pagamento é do envio em aberto.
+func fromSend(pay mercadopago.Payment, open *orders.SiteCardSend) bool {
+	return open != nil && (pay.SiteKey == open.Key || pay.ID == open.PaymentID)
+}
+
+// openCardDue diz se está na hora de consultar o envio em aberto. A primeira vez é depois
+// do cardTimeout; as outras se espaçam com a idade do envio.
+func openCardDue(o orders.Order, now time.Time) bool {
+	open := o.MP.SiteCardOpen
+	if open == nil || !unpaid(orders.EffectiveStatus(o, now)) {
+		return false
+	}
+	// Aprovado e o pedido não ficou pago (valor diferente): já está anotado, é com a loja.
+	if o.MP.Status == "approved" {
+		return false
+	}
+	age := now.Sub(open.At)
+	if age < cardTimeout || age > paymentCheckMaxAge {
+		return false
+	}
+	return open.CheckedAt.IsZero() || now.Sub(open.CheckedAt) >= max(time.Minute, open.CheckedAt.Sub(open.At)/4)
+}
+
+// checkOpenCard consulta o envio em aberto sem esperar outro envio: aplica o aprovado, como
+// o aviso do Mercado Pago faria, e fecha o que com certeza não cobrou.
+func (s *Server) checkOpenCard(ctx context.Context, o orders.Order) error {
+	check := s.checkCard(ctx, o)
+	s.changeOpenCard(o.ID, o.MP.SiteCardOpen.Key, func(mp *orders.MP) {
+		if check.blocks(mp.SiteCardOpen) {
+			mp.SiteCardOpen.CheckedAt = check.asked
+		} else {
+			mp.SiteCardOpen = nil
+		}
+	})
+	if !check.searched {
+		return errors.New("a busca falhou")
+	}
+	return nil
+}
+
 // cardCheck é o que o Mercado Pago sabe do pedido antes de um envio novo.
 type cardCheck struct {
 	asked time.Time
@@ -37,7 +89,7 @@ type cardCheck struct {
 }
 
 func (c cardCheck) blocks(open *orders.SiteCardSend) bool {
-	if c.open {
+	if c.open || c.paid {
 		return true
 	}
 	if open == nil || open.Key == c.refused {
@@ -81,8 +133,8 @@ func (s *Server) checkCard(ctx context.Context, o orders.Order) cardCheck {
 			continue
 		}
 		refused := refusedPayment(pay.Status)
-		mine := open != nil && (pay.SiteKey == open.Key || pay.ID == open.PaymentID)
-		if pay.Status == "approved" || (refused && mine) {
+		mine := fromSend(pay, open)
+		if pay.Status == "approved" || mine {
 			if err := s.applyPayment(ctx, pay); err != nil {
 				s.logCheckout("cartão no site pagamento %d: %v", pay.ID, err)
 			}
