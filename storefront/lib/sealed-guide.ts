@@ -2,6 +2,8 @@ import type { Sealed } from "@/lib/types";
 
 export interface BoxContents {
   match: RegExp;
+  /** Só para o produto neste idioma: a quantidade muda de um idioma para outro. */
+  language?: string;
   text: string;
 }
 
@@ -23,6 +25,15 @@ export interface SealedCollection {
   summary: string;
   contents: BoxContents[];
 }
+
+const POKEMON_30_YEARS: BoxContents[] = [
+  // O cadastro chama de mini lata e a foto é do expositor com 10; o preço é de 1.
+  {
+    match: /mini lata/i,
+    language: "Português",
+    text: "1 mini lata lacrada. A foto mostra o expositor; o preço é de 1 lata.",
+  },
+];
 
 const POKEMON_MAIN_SET: BoxContents[] = [
   { match: /caixa de booster|booster box/i, text: "36 pacotes de booster da coleção na caixa display lacrada." },
@@ -102,7 +113,18 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     language: "Japonês",
     summary:
       "Boxes de coleção das lojas Pokémon Center do Japão, cada uma dedicada a uma unidade (Fukuoka, Hiroshima, Tohoku), com produto em japonês. Saem pouco do Japão, por isso chegam ao Brasil em quantidade pequena.",
-    contents: [],
+    // "Box Coleção" parece trazer booster, e estas não trazem. Conferido nas páginas
+    // oficiais do Pokémon Center em 11/12/2026: 4521329427669 e 4521329431277.
+    contents: [
+      {
+        match: /hiroshima/i,
+        text: "Não traz pacotes de booster. Vem com 1 carta promocional foil do Pikachu de Hiroshima, 1 caixa para cartas, 64 sleeves e 1 deck case, em japonês.",
+      },
+      {
+        match: /tohoku/i,
+        text: "Não traz pacotes de booster. Vem com 1 carta promocional foil do Pikachu de Tohoku, 1 caixa para cartas, 64 sleeves e 1 deck case, em japonês.",
+      },
+    ],
   },
   {
     game: "pokemon",
@@ -142,7 +164,7 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /celebra[cç][aã]o de 30 anos/i,
     summary:
       "Linha comemorativa dos 30 anos de Pokémon, franquia que estreou no Japão em 27 de fevereiro de 1996. No Brasil os produtos saem em português pela Copag, e a loja também traz itens da linha em inglês.",
-    contents: [],
+    contents: POKEMON_30_YEARS,
   },
   {
     game: "pokemon",
@@ -203,7 +225,7 @@ export const FORMAT_GUIDE: FormatInfo[] = [
   {
     label: "Box de coleção e kits",
     match: /box cole[cç][aã]o|kit colecion/i,
-    text: "Produtos especiais com boosters e cartas promocionais ou de exibição de um Pokémon ou tema específico. Procurados por colecionadores.",
+    text: "Produtos especiais de um Pokémon ou tema, procurados por colecionadores. Nem toda box traz pacotes de booster: o conteúdo muda de produto para produto e está na página de cada um.",
   },
   {
     label: "Combo de pacotes",
@@ -237,7 +259,9 @@ export function hasCollectionPage(collection: SealedCollection, siblings: number
 }
 
 export function contentsOf(item: CollectionItem): string | undefined {
-  return collectionOf(item)?.contents.find((c) => c.match.test(item.name))?.text;
+  return collectionOf(item)?.contents.find(
+    (c) => c.match.test(item.name) && (!c.language || c.language === item.language),
+  )?.text;
 }
 
 export function collectionItems(collection: SealedCollection, sealed: Sealed[]): Sealed[] {
@@ -368,7 +392,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     title: "Box de Coleção Pokémon: boxes temáticos e kits colecionáveis",
     test: named(/box cole[cç][aã]o|kit colecion|cole[cç][aã]o com p[oô]ster/i),
     summary:
-      "Boxes de coleção e kits são produtos especiais dedicados a um Pokémon ou a um tema, com pacotes de booster e cartas promocionais ou de exibição. São procurados por colecionadores e para presente.",
+      "Boxes de coleção e kits são produtos especiais dedicados a um Pokémon ou a um tema, procurados por colecionadores e para presente. Nem toda box traz pacotes de booster: o conteúdo muda de produto para produto e está na página de cada um.",
     faq: [
       {
         q: "O que vem num box de coleção de Pokémon?",
@@ -495,6 +519,28 @@ export function liveShelves(sealed: Sealed[], game?: string): { shelf: SealedShe
   return SEALED_SHELVES.filter((s) => !s.adOnly && (!game || s.game === game))
     .map((shelf) => ({ shelf, items: sealed.filter((s) => s.game === shelf.game && shelf.test(s)) }))
     .filter((s) => s.items.length >= MIN_COLLECTION_ITEMS);
+}
+
+/**
+ * Atalhos do alto de /selado, para páginas que já existem. Os da frente são o que mais
+ * se procura para presente. Página com menos de MIN_COLLECTION_ITEMS produtos não abre,
+ * e o atalho some junto.
+ */
+const SHORTCUTS = [
+  { label: "30 ANOS", slug: "celebracao-30-anos" },
+  { label: "BLISTERS", slug: "blister" },
+  { label: "ETB", slug: "elite-trainer-box" },
+];
+
+export function sealedShortcuts(sealed: Sealed[]): { label: string; href: string }[] {
+  const open = new Map([
+    ...liveCollections(sealed, "pokemon").map((c) => [c.collection.slug, collectionPath(c.collection)] as const),
+    ...liveShelves(sealed, "pokemon").map((s) => [s.shelf.slug, shelfPath(s.shelf)] as const),
+  ]);
+  return SHORTCUTS.flatMap(({ label, slug }) => {
+    const href = open.get(slug);
+    return href ? [{ label, href }] : [];
+  });
 }
 
 export function formatsIn(list: { name: string }[]): FormatInfo[] {

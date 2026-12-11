@@ -12,6 +12,9 @@ export interface GuideShelf {
   hrefLabel: string;
 }
 
+/** Parágrafo simples, ou um que abre com o assunto em destaque e pode levar a uma página. */
+export type GuideText = string | { lead: string; text: string; link?: { label: string; href: string } };
+
 export interface Guide {
   slug: string;
   title: string;
@@ -20,7 +23,7 @@ export interface Guide {
   eyebrow: string;
   games: string[];
   answer: string;
-  sections: { title: string; body: string[] }[];
+  sections: { title: string; body: GuideText[] }[];
   faq: FaqItem[];
   shelf?: GuideShelf;
   links: { label: string; href: string }[];
@@ -32,6 +35,127 @@ export interface Guide {
 const named = (re: RegExp) => (p: Product) => re.test(p.name);
 
 export const GUIDES: Guide[] = [
+  // Depois de 24/12 sai a palavra Natal: título "Presente Pokémon: o que comprar" e sem a
+  // pergunta "O presente chega antes do Natal?". O endereço continua o mesmo.
+  {
+    slug: "presente-pokemon",
+    title: "Presente de Natal Pokémon: o que comprar",
+    metaTitle: "Presente de Natal Pokémon: ideias por preço e idade",
+    description:
+      "O que dar para quem gosta de Pokémon: sugestões por faixa de preço, para criança, para quem joga e para quem coleciona. Produtos originais em estoque.",
+    eyebrow: "GUIA DE SELADOS",
+    games: ["pokemon"],
+    answer:
+      "Para criança ou para quem está começando a coleção, dê um blister triplo em português: são 3 pacotes e 1 carta promocional. Para quem quer aprender a jogar, dê um Baralho Batalha, que já vem pronto com 60 cartas. Para quem já coleciona, escolha uma box com carta promocional ou um fichário para guardar as cartas.",
+    sections: [
+      {
+        title: "Por tipo de pessoa",
+        body: [
+          {
+            lead: "Criança que gosta de Pokémon.",
+            text: "Blister triplo ou quádruplo em português. Ela abre os pacotes na hora e já fica com uma carta promocional. Os blisters triplos de 30 anos trazem também uma folha de adesivos.",
+          },
+          {
+            lead: "Quem quer aprender a jogar.",
+            text: "Baralho Batalha de 30 anos, do Espeon ex ou do Umbreon ex. Vem pronto, com 60 cartas, contadores de dano, moeda e caixa para guardar. Cada jogador usa o seu: para dois jogarem, são dois baralhos.",
+          },
+          {
+            lead: "Quem já joga.",
+            text: "Baralho Batalha de Liga, feito para jogador experiente, ou acessório: sleeves e caixa para baralho.",
+          },
+          {
+            lead: "Quem coleciona.",
+            text: "Uma box com carta promocional, a Coleção com Pôster de 30 anos ou uma Coleção Treinador Avançado. Booster japonês e GEM Pack chinês também são presente de colecionador, mas as cartas não vêm em português.",
+          },
+          {
+            lead: "Não sei o que a pessoa tem.",
+            text: "Prefira produto lacrado ou fichário. Carta avulsa é melhor quando você sabe qual Pokémon ou qual carta a pessoa procura.",
+          },
+        ],
+      },
+      {
+        title: "Por faixa de preço",
+        body: [
+          {
+            lead: "Até R$ 60.",
+            text: "Blisters em português, de 1, 3 ou 4 pacotes. É presente de lembrança ou de amigo secreto.",
+            link: { label: "Ver os blisters", href: "/selado/pokemon/blister" },
+          },
+          {
+            lead: "De R$ 60 a R$ 125.",
+            text: "Aqui já há produto com cara de presente: Baralho Batalha, box com carta promocional, 1 mini lata e blister com adesivos. A foto da Mini Lata mostra o expositor; o preço é de 1 lata.",
+          },
+          {
+            lead: "De R$ 125 a R$ 300.",
+            text: "Coleções com mais cartas promocionais e combos com vários pacotes para abrir.",
+            link: { label: "Ver os combos de pacotes", href: "/selado/pokemon/combo-de-pacotes" },
+          },
+          {
+            lead: "Acima de R$ 300.",
+            text: "Caixa de booster fechada e Coleção Treinador Avançado (ETB). Parte dessas caixas tem cartas em inglês: confira o idioma na página do produto.",
+            link: { label: "Ver as ETBs", href: "/selado/pokemon/elite-trainer-box" },
+          },
+        ],
+      },
+      {
+        title: "Antes de embrulhar",
+        body: [
+          "Não abra o lacre. Produto selado só pode ser devolvido com o lacre original intacto.",
+          "As cartas de cada pacote são sorteadas. Nem a loja sabe quais vêm dentro, então não prometa uma carta específica.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Qual presente Pokémon serve para uma criança de 6, 7 ou 8 anos?",
+        a: "Para essa idade, um blister em português costuma agradar mais que um baralho: é abrir, ver as cartas e colecionar. A Copag recomenda o jogo para 10 anos ou mais. Confira também a idade impressa na embalagem.",
+      },
+      {
+        q: "O que dar para um adulto que gosta de Pokémon?",
+        a: "Se a pessoa coleciona, uma box com carta promocional, uma Coleção Treinador Avançado ou um fichário. Se ela tem um Pokémon favorito, uma carta avulsa dele é um presente mais pessoal.",
+      },
+      {
+        q: "O presente chega antes do Natal?",
+        a: "Depende do seu CEP e do envio que você escolher. O prazo aparece no checkout antes de você pagar. Em Goiânia, dá para escolher a retirada na loja.",
+      },
+      {
+        q: "E se a pessoa não gostar do presente?",
+        a: "Você pode desistir da compra em até 7 dias depois de receber o pedido, com o lacre intacto. O prazo conta do dia em que o pedido chega, não do Natal.",
+      },
+      {
+        q: "Os produtos são originais?",
+        a: "Sim. A Collecta só vende produto oficial, com lacre de fábrica. Os selados em português são os distribuídos pela Copag.",
+      },
+    ],
+    shelf: {
+      // Espaço que não quebra: o "R$" não fica sozinho no fim da linha no celular.
+      title: "Presentes de R$\u00a060 a R$\u00a0125",
+      kind: "sealed",
+      game: "pokemon",
+      // Fora da faixa: o Baralho de Liga, que é para jogador experiente, e o Desafio
+      // Estratégico, que ainda não tem o conteúdo confirmado.
+      test: (p) =>
+        p.language === "Português" &&
+        !p.shipsFrom &&
+        !p.soldOut &&
+        p.price > 6000 &&
+        p.price <= 12500 &&
+        !/baralho batalha de liga|desafio estrat/i.test(p.name),
+      href: "/selado/pokemon",
+      hrefLabel: "VER TODOS OS SELADOS ›",
+    },
+    links: [
+      { label: "Blisters de Pokémon", href: "/selado/pokemon/blister" },
+      { label: "Produtos de 30 anos de Pokémon", href: "/selado/pokemon/celebracao-30-anos" },
+      { label: "Cartas Pokémon de até R$ 100", href: "/singles/pokemon?preco=0-100" },
+      { label: "Acessórios", href: "/acessorios" },
+      { label: "Presente One Piece", href: "/selado/onepiece" },
+      { label: "Frete e entrega", href: "/frete" },
+      { label: "Política de devolução", href: "/politica-de-devolucao" },
+    ],
+    updated: "2026-12-11",
+    published: "2026-12-11",
+  },
   {
     slug: "o-que-vem-na-etb-pokemon",
     title: "O que vem na ETB de Pokémon",

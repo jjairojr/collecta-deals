@@ -11,11 +11,10 @@ import { SealedCollectionLinks, SealedFormatGuide, SealedShelfLinks } from "@/co
 import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
-import { pixelText } from "@/lib/format";
-import { GAME_NAMES, isGameId } from "@/lib/games";
-import { GUIDES } from "@/lib/guides";
+import { gamePixel, GAME_NAMES, inGameOrder, isGameId } from "@/lib/games";
+import { GUIDES, guideBySlug, guidePath } from "@/lib/guides";
 import { stockCount } from "@/lib/preorder";
-import { liveCollections, liveShelves } from "@/lib/sealed-guide";
+import { liveCollections, liveShelves, sealedShortcuts } from "@/lib/sealed-guide";
 import { SEALED_GENERAL } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 
@@ -41,8 +40,15 @@ export default async function SeladoPage({
   if (jogo && isGameId(jogo)) {
     permanentRedirect(`/selado/${jogo}`);
   }
-  const { sealed } = await loadCatalog();
+  const catalog = await loadCatalog();
+  const sealed = inGameOrder(catalog.sealed);
   const games = [...new Set(sealed.map((s) => s.game))].filter(isGameId);
+  const gift = guideBySlug("presente-pokemon");
+  const shortcuts: { label: string; href: string; wide?: boolean }[] = [
+    ...(gift ? [{ label: "PRESENTE POKEMON", href: guidePath(gift), wide: true }] : []),
+    ...sealedShortcuts(sealed),
+    ...games.map((g) => ({ label: gamePixel(g, GAME_NAMES[g]), href: `/selado/${g}` })),
+  ];
   return (
     <>
       <JsonLd
@@ -67,18 +73,18 @@ export default async function SeladoPage({
           booster box, ETB, blister, boxes de coleção e decks de card games com lacre original de fábrica, conferidos
           antes do envio. Pix ou cartão, envio para todo o Brasil ou retirada na loja em Goiânia.
         </CategoryIntro>
-        {games.length > 0 && (
-          <div className="mb-8 mt-5 flex flex-wrap gap-3">
-            {games.map((g) => (
+        {shortcuts.length > 0 && (
+          <nav aria-label="Atalhos dos selados" className="mb-8 mt-5 grid grid-cols-3 gap-x-2 gap-y-3 sm:flex sm:flex-wrap sm:gap-3">
+            {shortcuts.map((s) => (
               <Link
-                key={g}
-                href={`/selado/${g}`}
-                className="arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[10px] text-white [--sh:4px]"
+                key={s.href}
+                href={s.href}
+                className={`arcade-press sticker inline-flex min-h-11 items-center justify-center rounded-[10px] bg-royal px-1 text-center font-pixel text-[9px] text-white [--sh:4px] sm:px-4 sm:text-[10px] ${s.wide ? "col-span-3" : ""}`}
               >
-                SELADOS {pixelText(GAME_NAMES[g])}
+                {s.label}
               </Link>
             ))}
-          </div>
+          </nav>
         )}
         <SealedGrid list={sealed} />
         <SealedShelfLinks title="Selados por formato e idioma" shelves={liveShelves(sealed)} />

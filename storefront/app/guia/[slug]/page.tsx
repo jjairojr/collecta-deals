@@ -84,9 +84,23 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
         <div className="mt-8 grid gap-4">
           {guide.sections.map((s) => (
             <DocSection key={s.title} title={s.title}>
-              {s.body.map((p) => (
-                <p key={p}>{p}</p>
-              ))}
+              {s.body.map((p) =>
+                typeof p === "string" ? (
+                  <p key={p}>{p}</p>
+                ) : (
+                  <p key={p.lead}>
+                    <strong className="text-white">{p.lead}</strong> {p.text}
+                    {p.link && (
+                      <>
+                        {" "}
+                        <Link href={p.link.href} className="text-brand-soft underline underline-offset-4">
+                          {p.link.label}
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                ),
+              )}
             </DocSection>
           ))}
         </div>
