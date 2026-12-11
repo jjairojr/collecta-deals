@@ -359,17 +359,30 @@ export function orderErrorText(error?: string): string {
 
 export const ORDER_STORAGE_PREFIX = "collecta.purchase.";
 
+// Cada publicação reinicia o servidor por uns 5 s, e a cotação volta 502 ou 503 nesse
+// meio (logs da Railway, 11/12). Em vez de mostrar o erro, o site repete uma vez,
+// sozinho, depois de uns 2 s. Valor, regra e opções do frete não mudam (G397).
+const QUOTE_RETRY_STATUS = new Set([502, 503, 504]);
+export const QUOTE_RETRY_MS = 2000;
+
 /** Cotação do frete pela rota pública do site (sem login): a mesma do checkout. */
 export async function quoteShipping(
   cep: string,
   lines: OrderLineInput[],
   paymentMethod: "pix" | "card",
+  retryMs: number = QUOTE_RETRY_MS,
 ): Promise<ShippingOption[]> {
-  const res = await fetch("/api/frete", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cep, lines, paymentMethod }),
-  });
+  const ask = () =>
+    fetch("/api/frete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cep, lines, paymentMethod }),
+    });
+  let res = await ask();
+  if (QUOTE_RETRY_STATUS.has(res.status)) {
+    await new Promise((done) => setTimeout(done, retryMs));
+    res = await ask();
+  }
   const data = (await res.json()) as { services?: ShippingOption[] } & Partial<CheckoutError>;
   if (data.error === "out_of_stock" && data.lines) {
     throw new OutOfStock(data.lines);
