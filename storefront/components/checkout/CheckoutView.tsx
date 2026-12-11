@@ -800,7 +800,14 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
   }
 
   return (
-    <Container narrow className="pb-32 pt-9 lg:pb-9">
+    <Container narrow className="pb-32 pt-2 lg:pb-9">
+      <Link
+        href="/carrinho"
+        className="inline-flex min-h-[44px] items-center gap-1 text-sm text-brand-soft underline-offset-4 hover:underline"
+      >
+        <ChevronLeft size={18} strokeWidth={3} aria-hidden />
+        Voltar ao carrinho
+      </Link>
       <h1 className="font-display text-4xl font-bold leading-none text-white sm:text-[52px]">
         Checkout
       </h1>
