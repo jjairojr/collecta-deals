@@ -79,7 +79,7 @@ export function useRecentOrder({ step, review, paused }: { step: number; review:
       show(kind);
       if (boughtFor(status)) {
         settle(saved.id);
-      } else if (status === "pending" && left > 0) {
+      } else if ((status === "pending" || kind === "confirming") && left > 0) {
         timer = window.setTimeout(() => void ask(false, left - 1, saved.id), AGAIN_MS);
       }
     };

@@ -102,6 +102,8 @@ test("cartão enviado e sem resposta: o aviso não convida a pagar de novo", () 
   clearCardSent(A);
   assert.equal(recentKind(order, "pending"), "open");
 
+  // Recusado antes e com outro envio sem resposta: também se confere de novo sozinho.
+  assert.match(le("../lib/use-recent-order.ts"), /status === "pending" \|\| kind === "confirming"\) && left > 0/);
   const checkout = le("../components/checkout/CheckoutView.tsx");
   const texto = checkout.slice(checkout.indexOf("  confirming: {"), checkout.indexOf("  paid: {"));
   assert.match(texto, /Não pague de novo: confira o pedido\./);
