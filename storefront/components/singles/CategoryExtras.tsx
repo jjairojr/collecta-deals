@@ -89,7 +89,7 @@ export function GameFaq({ name }: { name: string }) {
         <div>
           <dt className="font-bold text-white">Quanto custa o frete?</dt>
           <dd className="mt-1">
-            O frete é calculado pelo CEP no checkout, com envio pelos Correios e código de rastreio. Em Goiânia dá para
+            O frete é calculado pelo CEP no checkout, com envio para todo o Brasil e código de rastreio. Em Goiânia dá para
             retirar na loja sem frete.
           </dd>
         </div>

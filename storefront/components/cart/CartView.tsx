@@ -254,7 +254,7 @@ export default function CartView({
                 Pix ou cartão
               </strong>{" "}
               pelo Mercado Pago. O frete é calculado pelo seu CEP na próxima
-              etapa, e enviamos pelos Correios com código de rastreio.
+              etapa, e enviamos para todo o Brasil com código de rastreio.
             </p>
           </div>
         </div>
