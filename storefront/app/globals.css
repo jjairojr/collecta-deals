@@ -15,6 +15,15 @@ body {
   overflow-x: hidden;
 }
 
+/* Barra fixa embaixo (carrinho no celular): a página ganha o espaço dela no fim, para
+   o rodapé não ficar tapado, e o aviso "NO CARRINHO" sobe para não cobrir o botão. */
+@media (max-width: 1023.98px) {
+  body:has(.barra-fixa) {
+    --barra-fixa: calc(92px + max(12px, env(safe-area-inset-bottom)));
+    padding-bottom: var(--barra-fixa);
+  }
+}
+
 body {
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
