@@ -32,6 +32,28 @@ export function brickBroke(err: BrickError | undefined): boolean {
   return err?.type !== "non_critical";
 }
 
+const SECURE_FIELDS = "https://secure-fields.mercadopago.com";
+
+/**
+ * O campo do número (um quadro do Mercado Pago) avisa a página quando o começo do número
+ * muda, também quando ele é apagado. O onBinChange do formulário só repassa os números.
+ */
+export function binChanged(origin: string, data: unknown): boolean {
+  if (origin !== SECURE_FIELDS) {
+    return false;
+  }
+  let msg: unknown = data;
+  if (typeof data === "string") {
+    try {
+      msg = JSON.parse(data);
+    } catch {
+      return false;
+    }
+  }
+  const m = msg as { message?: unknown; data?: { field?: unknown } } | null;
+  return m?.message === "binChange" && m.data?.field === "cardNumber";
+}
+
 /** O começo do número digitado não é de nenhum cartão que o Mercado Pago aceita. */
 export function unknownCard(err: BrickError | undefined): boolean {
   return err?.message === "no_payment_method_for_provided_bin";
@@ -83,21 +105,29 @@ export type CardOutcome =
   /** Nenhum botão de pagar. sent: pode ter cobrado. */
   | { kind: "check"; title: string; message: string; sent: boolean };
 
+/** A tela põe o caminho do carrinho junto da mensagem que traz este trecho. */
+export const BACK_TO_CART = "volte ao carrinho e escolha Pix.";
+/** Na recusa certa, a tela mostra o botão PAGAR NO PIX logo abaixo. */
+const OTHER_WAY = "Tente outro cartão ou pague no Pix.";
+
 const REJECTIONS: Record<string, string> = {
   cc_rejected_bad_filled_card_number: "Confira o número do cartão.",
   cc_rejected_bad_filled_date: "Confira a validade do cartão.",
   cc_rejected_bad_filled_security_code: "Confira o código de segurança (CVV).",
   cc_rejected_bad_filled_other: "Confira os dados do cartão.",
-  cc_rejected_insufficient_amount: "O cartão não tem limite para esse valor. Tente outro cartão ou pague no Pix.",
+  cc_rejected_insufficient_amount: `O cartão não tem limite para esse valor. ${OTHER_WAY}`,
   cc_rejected_call_for_authorize:
     "O banco pediu para você autorizar a compra. Ligue para o banco ou use outro cartão.",
   cc_rejected_card_disabled: "O cartão está bloqueado para compras online. Ative no app do banco ou use outro cartão.",
-  cc_rejected_max_attempts: "Muitas tentativas com esse cartão. Use outro cartão ou pague no Pix.",
-  cc_rejected_high_risk: "O Mercado Pago recusou esse cartão por segurança. Tente outro cartão ou pague no Pix.",
-  cc_rejected_blacklist: "O Mercado Pago recusou esse cartão por segurança. Tente outro cartão ou pague no Pix.",
+  cc_rejected_max_attempts: `Muitas tentativas com esse cartão. ${OTHER_WAY}`,
+  // A análise de risco do Mercado Pago olha a compra, não só o cartão: outro cartão
+  // costuma voltar recusado, e conferir os dados não muda nada.
+  cc_rejected_high_risk:
+    "O Mercado Pago recusou o pagamento na análise de segurança dele. Nada foi cobrado. Pague no Pix: a entrega e os seus dados continuam preenchidos.",
+  cc_rejected_blacklist: `O Mercado Pago recusou esse cartão por segurança. ${OTHER_WAY}`,
 };
 
-const GENERIC_REJECTION = "O pagamento foi recusado. Tente outro cartão ou pague no Pix.";
+const GENERIC_REJECTION = `O pagamento foi recusado. ${OTHER_WAY}`;
 
 const UNSURE: CardOutcome = {
   kind: "check",
@@ -113,7 +143,7 @@ const UNSURE: CardOutcome = {
 export function cardOutcome(httpStatus: number, reply: CardPayReply): CardOutcome {
   const notCharged = reply.mayHaveCharged === false;
   if (httpStatus === 429) {
-    return { kind: "fallback", message: "Muitas tentativas neste pedido. Pague na página do Mercado Pago ou faça um pedido novo no Pix." };
+    return { kind: "fallback", message: `Muitas tentativas neste pedido. Pague na página do Mercado Pago ou ${BACK_TO_CART}` };
   }
   if (httpStatus === 409 && reply.error === "esgotado" && notCharged) {
     return { kind: "soldout" };
@@ -159,6 +189,15 @@ export function cardOutcome(httpStatus: number, reply: CardPayReply): CardOutcom
       return { kind: "retry", message: REJECTIONS[reply.statusDetail ?? ""] ?? GENERIC_REJECTION, rejected: true };
   }
   return UNSURE;
+}
+
+/**
+ * O botão PAGAR NO PIX só vem com a recusa certa do Mercado Pago. Envio sem resposta,
+ * pagamento em análise, desafio do banco, erro de dados ou formulário fora do ar não
+ * mostram: ali pode ter cobrado, ou o cartão ainda pode passar.
+ */
+export function offersPix(outcome: CardOutcome): boolean {
+  return outcome.kind === "retry" && outcome.rejected;
 }
 
 /** O 3DS do banco avisa o fim do desafio por postMessage com status COMPLETE. */

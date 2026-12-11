@@ -79,7 +79,7 @@ import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
 import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
-import { rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
+import { forgetRecentOrder, rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
 import { useRecentOrder } from "@/lib/use-recent-order";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import SoldOutLines from "@/components/cart/SoldOutLines";
@@ -152,7 +152,14 @@ const RECENT_TEXT: Record<RecentKind, { title: (number: number) => string; text:
   },
 };
 
-export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: string }) {
+export default function CheckoutView({
+  joinOrder: initialJoin,
+  cardInSite = false,
+}: {
+  joinOrder?: string;
+  /** O formulário do cartão abre aqui, sem ir à página do Mercado Pago. */
+  cardInSite?: boolean;
+}) {
   const { lines, soldOut, reprice, cap } = useCart();
   const [payment, setPayment] = useState<PaymentMethod>("pix");
   const pixCents = lines.reduce((s, l) => s + unitPriceFor(l, "pix") * l.qty, 0);
@@ -636,6 +643,20 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines.length]);
 
+  // Cartão recusado com certeza: volta ao pagamento com o Pix marcado e tudo o que a
+  // pessoa preencheu, que só existe nesta tela. O pedido novo segue o caminho de sempre,
+  // e o servidor cancela o recusado. O aviso do pedido aberto não vale para ele.
+  const payByPix = () => {
+    if (cardPay) {
+      forgetRecentOrder(cardPay.id);
+    }
+    setCardPay(null);
+    setPayment("pix");
+    setNotice(null);
+    setStep(STEP_PAYMENT);
+    scrollToStep();
+  };
+
   // Antes das telas sem item: com o formulário do cartão aberto, o pedido já existe.
   if (cardPay) {
     return (
@@ -646,6 +667,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
           form={cardPay.form}
           email={buyer.email.trim()}
           initPoint={cardPay.initPoint}
+          onPix={payByPix}
         />
       </Container>
     );
@@ -1281,7 +1303,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                   lines={[
                     INTEREST_FREE
                       ? `em até ${installments}x de ${brl(Math.round(totalFor("card") / installments))} sem juros`
-                      : `em até ${installments}x · juros, se houver, na tela do Mercado Pago`,
+                      : `em até ${installments}x · juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}`,
                     `itens ${brl(cardCents)}${chosen ? ` + frete ${shippingCents === 0 ? "grátis" : brl(shippingCents)}` : ""}`,
                   ]}
                   price={brl(totalFor("card"))}
@@ -1292,7 +1314,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
               {inAppNotice}
               <p className="mt-4 text-sm text-muted">
                 {cardCents !== pixCents ? "O preço dos itens muda conforme a forma de pagamento. " : ""}
-                Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido.
+                {cardInSite && payment === "card"
+                  ? "Você escolhe as parcelas no próximo passo."
+                  : "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido."}
               </p>
 
               <div className="mt-6 border-t-[3px] border-outline pt-5">
@@ -1446,7 +1470,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                   <p className="text-muted">
                     {payment === "pix"
                       ? "O QR code do Pix aparece na tela do Mercado Pago."
-                      : "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma."}
+                      : cardInSite
+                        ? "Você escolhe as parcelas no próximo passo."
+                        : "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma."}
                   </p>
                 </ReviewBlock>
               </div>
@@ -1557,7 +1583,9 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                 ou feche o pedido pelo WhatsApp
               </button>
               <p className="mt-3 text-center font-pixel text-[8px] leading-relaxed text-faint">
-                VOCE SERA REDIRECIONADO AO MERCADO PAGO
+                {cardInSite && payment === "card"
+                  ? "PAGAMENTO SEGURO PELO MERCADO PAGO"
+                  : "VOCE SERA REDIRECIONADO AO MERCADO PAGO"}
                 <br />
                 ESTOQUE RESERVADO POR 2 HORAS
               </p>
