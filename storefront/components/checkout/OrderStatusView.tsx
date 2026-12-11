@@ -7,6 +7,7 @@ import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
+import { bankWaiting, clearChallenge } from "@/lib/bank-challenge";
 import { awaitingCard, clearCardSent } from "@/lib/card-sent";
 import { useCart } from "@/lib/cart";
 import { purchaseOnce } from "@/lib/purchase-once";
@@ -104,12 +105,22 @@ export default function OrderStatusView({
   }, [opening.round]);
 
   const confirming = order !== null && awaitingCard(order.id, order.status, order.cardOpen);
+  // O banco pediu a confirmação nesta aba, há menos de 5 minutos, e o pedido segue esperando
+  // o cartão. Lido a cada resposta da loja: passado o prazo, a próxima consulta já mostra a
+  // tela de "estamos confirmando". Com o Mercado Pago analisando, também.
+  const bank = order && confirming && order.status === "pending" && !order.cardReview ? bankWaiting(order.id) : null;
 
   useEffect(() => {
     if (order && !confirming) {
       clearCardSent(order.id);
     }
   }, [order, confirming]);
+
+  useEffect(() => {
+    if (order && !bank) {
+      clearChallenge(order.id);
+    }
+  }, [order, bank]);
 
   useEffect(() => {
     if (!order || !(confirming || (order.status === "pending" && polls < POLL_LIMIT))) {
@@ -196,6 +207,34 @@ export default function OrderStatusView({
   }
 
   const number = `#${order.number}`;
+
+  // Sem botão de reabrir o banco nem de pagar: ver lib/bank-challenge.ts.
+  if (bank) {
+    return (
+      <Shell
+        title={bank.confirmed ? "Ainda não recebemos a resposta do banco" : "Seu banco está esperando a sua confirmação"}
+        eyebrow={pixelText(`PEDIDO ${number} · CARTÃO`)}
+      >
+        <p
+          role="status"
+          className="rounded-[10px] bg-brand-soft px-4 py-3 text-[15px] font-semibold leading-snug text-outline"
+        >
+          {bank.confirmed
+            ? "Se você já confirmou, espere um pouco: esta página atualiza sozinha."
+            : "Se o banco mandou uma mensagem ou um aviso no app, confirme por lá."}{" "}
+          <strong>Não pague de novo.</strong>
+        </p>
+        <OrderLines order={order} />
+        <WhatsAppLink
+          href={STORE_WHATSAPP_URL}
+          origin="pedido"
+          className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-white underline underline-offset-4"
+        >
+          Falar no WhatsApp
+        </WhatsAppLink>
+      </Shell>
+    );
+  }
 
   if (confirming) {
     const closed = order.status === "expired" || order.status === "cancelled";
