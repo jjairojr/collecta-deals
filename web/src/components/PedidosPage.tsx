@@ -29,6 +29,7 @@ import { ApiError, isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
+import { CARD_BOX, CARD_CANCEL, CARD_LINE, cardConfirming } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
@@ -178,6 +179,11 @@ function preorderDate(o: Order): string {
 }
 
 const paymentLabels: Record<"pix" | "card", string> = { pix: "Pix", card: "Cartão" };
+
+// O cartão em análise não aparece em inglês na tela.
+function mpStatusLabel(status?: string): string {
+  return status === "in_process" ? "em análise" : (status ?? "");
+}
 
 export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
   // A lista é a mesma do número do menu e se renova sozinha.
@@ -652,6 +658,7 @@ function OrderRow({
               ? `Mudar o pedido #${order.number} para "${statusLabels[target]}"? O pedido já foi enviado: os itens não voltam ao estoque sozinhos, use "Devolver ao estoque" quando o produto voltar.`
               : `Mudar o pedido #${order.number} para "${statusLabels[target]}"?`,
           warning,
+          target === "cancelled" && confirming ? CARD_CANCEL : "",
         ]
           .filter(Boolean)
           .join("\n\n"),
@@ -682,6 +689,7 @@ function OrderRow({
   const warning = moneyWarning(order, target);
   const money = moneyStatus(order);
   const extra = extraPaymentsOf(order);
+  const confirming = cardConfirming(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
 
@@ -697,6 +705,7 @@ function OrderRow({
   // repetem na célula do comprador.
   const statusLines = (
     <>
+      {confirming && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{CARD_LINE}</div>}
       {mispaid && (
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
           {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
@@ -800,6 +809,16 @@ function OrderRow({
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
+            {confirming && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                  PHONE_WIDTH,
+                )}
+              >
+                {CARD_BOX}
+              </div>
+            )}
             {repeat && (
               <div
                 className={cn(
@@ -1008,7 +1027,7 @@ function OrderRow({
                     )}
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    {[order.paymentMethod ? paymentLabels[order.paymentMethod] : "", order.mp.method, order.mp.status]
+                    {[order.paymentMethod ? paymentLabels[order.paymentMethod] : "", order.mp.method, mpStatusLabel(order.mp.status)]
                       .filter(Boolean)
                       .join(" · ") || "—"}
                   </div>

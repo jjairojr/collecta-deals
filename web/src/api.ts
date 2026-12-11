@@ -1609,6 +1609,8 @@ export interface OrderPayment {
   method?: string;
   statusDetail?: string;
   attempts?: { paymentID: number; status: string; statusDetail?: string; amountBRL?: number }[];
+  /** Envio do cartão pelo site que ainda pode cobrar: em andamento ou sem resposta certa. */
+  siteCardOpen?: { key: string; at: string; paymentID?: number; checkedAt?: string };
 }
 
 export interface Order {
