@@ -11,6 +11,7 @@ import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 import { findSet, setsOf } from "@/lib/sets";
 import { SEM_JUROS } from "@/lib/payment";
+import { byCardNumber } from "@/lib/sort";
 
 export const revalidate = 60;
 
@@ -53,7 +54,8 @@ export default async function SetPage({ params }: { params: Promise<{ jogo: stri
   if (!found) {
     notFound();
   }
-  const inSet = scope.singles.filter((s) => s.set === found.code);
+  // Na ordem da lista da página: pelo número.
+  const inSet = scope.singles.filter((s) => s.set === found.code).sort(byCardNumber);
   return (
     <>
       <JsonLd
@@ -78,6 +80,7 @@ export default async function SetPage({ params }: { params: Promise<{ jogo: stri
         initialSet={found.code}
         basePath={`/singles/${jogo}/colecao/${found.slug}`}
         intro={<SetIntro name={name} set={found} />}
+        filteredIntro={<SetIntro name={name} set={found} withCount={false} />}
         footer={<SetLinks game={jogo} name={name} sets={scope.sets} current={found.code} />}
       />
     </>

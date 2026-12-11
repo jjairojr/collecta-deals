@@ -13,7 +13,7 @@ import { kitStock, kitToCartLine, sealedToCartLine, singleToCartLine } from "@/l
 import { gameSurface } from "@/lib/games";
 import { ownPhotoURL } from "@/lib/photo";
 import { SEALED_LANGUAGE } from "@/lib/sealed-language";
-import { setsOf } from "@/lib/sets";
+import { setCode, setsOf } from "@/lib/sets";
 import LEGACY_SLUGS from "@/lib/legacy-slugs.json";
 import LEGACY_SOLD from "@/lib/legacy-sold.json";
 import type {
@@ -186,7 +186,9 @@ function mapItem(it: RawItem, version: string): Single {
     game: it.game,
     gameLabel: it.gameLabel,
     name: it.name,
-    set: it.set,
+    // "s8b" e "S8B" são a mesma coleção; a foto e o mercado continuam com a grafia do cadastro.
+    set: setCode(it.set ?? ""),
+    ...(it.set && setCode(it.set) !== it.set ? { recordSet: it.set } : {}),
     number: it.number,
     variant: it.variant?.trim() || undefined,
     condition,

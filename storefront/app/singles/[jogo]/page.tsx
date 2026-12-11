@@ -76,6 +76,12 @@ export default async function SinglesGamePage({
             <ShippingFacts freeShippingMinBRL={catalog.freeShippingMinBRL} />
           </>
         }
+        filteredIntro={
+          <>
+            <GameIntro game={jogo} cards={scope.singles} withCount={false} />
+            <ShippingFacts freeShippingMinBRL={catalog.freeShippingMinBRL} />
+          </>
+        }
         footer={
           <>
             <SetLinks game={jogo} name={name} sets={scope.sets} />

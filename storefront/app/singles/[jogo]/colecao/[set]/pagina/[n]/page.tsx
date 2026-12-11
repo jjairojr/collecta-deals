@@ -6,6 +6,7 @@ import ListPageJsonLd from "@/components/seo/ListPageJsonLd";
 import { loadCatalog, scopeToGame } from "@/lib/catalog";
 import { GAME_NAMES } from "@/lib/games";
 import { pageCount } from "@/lib/paging";
+import { byCardNumber } from "@/lib/sort";
 import { findSet, setsOf } from "@/lib/sets";
 
 export const revalidate = 60;
@@ -73,7 +74,7 @@ export default async function SetPagePage({
           { name: found.label, path: `/singles/${jogo}/colecao/${found.slug}` },
           { name: `Página ${page}` },
         ]}
-        slugs={scope.singles.filter((s) => s.set === found.code).map((s) => s.slug)}
+        slugs={scope.singles.filter((s) => s.set === found.code).sort(byCardNumber).map((s) => s.slug)}
         page={page}
       />
     <SinglesBrowse
