@@ -1249,6 +1249,11 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 				return nil
 			}
 		}
+		// Recusa de outro pagamento (envio anterior, aviso repetido, página do Mercado Pago)
+		// não solta a reserva enquanto o envio do site em aberto ainda pode cobrar.
+		if refusedPayment(pay.Status) && notTheOpenSend(pay, o.MP.SiteCardOpen) {
+			return nil
+		}
 		o.MP.PaymentID = pay.ID
 		o.MP.Status = pay.Status
 		o.MP.Method = pay.Method

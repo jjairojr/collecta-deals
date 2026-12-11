@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"regexp"
@@ -45,6 +46,9 @@ var (
 	errTooManyTries = errors.New("tentativas esgotadas")
 	errCardSent     = errors.New("este envio já foi feito")
 	errCardOpen     = errors.New("outro envio ainda pode cobrar")
+	errSoldOut      = errors.New("item vendido depois da recusa")
+	errStockUnknown = errors.New("estoque não conferido")
+	errPromoUsedUp  = errors.New("cupom do pedido esgotou depois da recusa")
 )
 
 // cardKey é a chave da cobrança. O token do cartão é novo a cada toque em pagar e vale
@@ -242,7 +246,7 @@ func (s *Server) claimCard(ctx context.Context, id, key string) (orders.Order, e
 	if check.paid {
 		return orders.Order{}, errOrderPaid
 	}
-	return s.Checkout.Orders.Transact(id, func(o *orders.Order) error {
+	return s.Checkout.Orders.TransactWith(id, func(o *orders.Order, others []orders.Order) error {
 		now := time.Now()
 		if err := cardBlock(*o, key, now); err != nil {
 			return err
@@ -254,11 +258,54 @@ func (s *Server) claimCard(ctx context.Context, id, key string) (orders.Order, e
 		if o.MP.SiteCardTries >= maxSiteCardTries {
 			return errTooManyTries
 		}
+		// A recusa soltou o estoque. Volta a reservar aqui, na trava em que o envio é
+		// registrado, ou não cobra. O prazo do pedido continua o mesmo.
+		if o.Status == orders.StatusFailed {
+			// Cupons da Collecta só são liberados depois do prazo; se já foram, não cobra.
+			if !o.CouponsReleasedAt.IsZero() {
+				return errOrderClosed
+			}
+			// Pedido recusado não conta como uso do cupom da loja: outro pode ter pego o último.
+			if o.Promo != nil {
+				if rule, ok := s.lookupPromo(o.Promo.Code); ok && rule.MaxUses > 0 && promoUses(others, o.Promo.Code, now) >= rule.MaxUses {
+					return errPromoUsedUp
+				}
+			}
+			if err := s.stillInStock(*o, orders.ReservedBy(others, now)); err != nil {
+				return err
+			}
+			o.Status = orders.StatusPending
+		}
 		o.MP.SiteCardTries++
 		o.MP.SiteCardKeys = append(o.MP.SiteCardKeys, key)
 		o.MP.SiteCardOpen = &orders.SiteCardSend{Key: key, At: now}
 		return nil
 	})
+}
+
+// stillInStock confere, como na criação do pedido, se as linhas cabem no estoque de
+// agora descontado o que os outros pedidos reservam. Preço não entra: vale o do pedido.
+func (s *Server) stillInStock(o orders.Order, others map[string]int) error {
+	idx, err := s.buildSKUIndex()
+	if err != nil {
+		return fmt.Errorf("%w: %v", errStockUnknown, err)
+	}
+	claims, err := s.packClaims(others)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errStockUnknown, err)
+	}
+	in := make([]orderLineInput, 0, len(o.Lines))
+	for _, l := range o.Lines {
+		in = append(in, orderLineInput{SKU: l.SKU, Qty: l.Qty})
+	}
+	res, err := resolveLines(in, idx, claims, o.PaymentMethod)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errStockUnknown, err)
+	}
+	if len(res.shortages) > 0 {
+		return errSoldOut
+	}
+	return nil
 }
 
 func (s *Server) payCard(w http.ResponseWriter, r *http.Request, gw mercadopago.CardGateway, in cardPayInput, key string) {
@@ -278,6 +325,16 @@ func (s *Server) payCard(w http.ResponseWriter, r *http.Request, gw mercadopago.
 		return
 	case errors.Is(err, errTooManyTries):
 		writeError(w, http.StatusTooManyRequests, map[string]any{"error": "tentativas_esgotadas"})
+		return
+	case errors.Is(err, errSoldOut):
+		writeError(w, http.StatusConflict, map[string]any{"error": "esgotado", "mayHaveCharged": false})
+		return
+	case errors.Is(err, errPromoUsedUp):
+		writeError(w, http.StatusConflict, map[string]any{"error": "cupom_esgotado", "mayHaveCharged": false})
+		return
+	case errors.Is(err, errStockUnknown):
+		s.logCheckout("cartão no site pedido %s: %v", r.PathValue("id"), err)
+		writeError(w, http.StatusServiceUnavailable, map[string]any{"error": "estoque_indisponivel", "mayHaveCharged": false})
 		return
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -324,6 +381,10 @@ func (s *Server) payCard(w http.ResponseWriter, r *http.Request, gw mercadopago.
 			"mayHaveCharged": !errors.Is(err, mercadopago.ErrNotCharged),
 		})
 		return
+	}
+	// A resposta é deste envio, mesmo que o Mercado Pago não devolva a chave.
+	if pay.SiteKey == "" {
+		pay.SiteKey = key
 	}
 	if err := s.applyPayment(r.Context(), pay.Payment); err != nil {
 		s.logCheckout("cartão no site pagamento %d: %v", pay.ID, err)

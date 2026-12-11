@@ -151,6 +151,14 @@ func (s *Server) checkCard(ctx context.Context, o orders.Order) cardCheck {
 	return check
 }
 
+// notTheOpenSend diz se pay é outro pagamento que não o do envio do site em aberto.
+func notTheOpenSend(pay mercadopago.Payment, open *orders.SiteCardSend) bool {
+	if open == nil {
+		return false
+	}
+	return (open.Key == "" || pay.SiteKey != open.Key) && (open.PaymentID == 0 || pay.ID != open.PaymentID)
+}
+
 // closeCard fecha o envio key, que com certeza não cobrou.
 func (s *Server) closeCard(orderID, key string) {
 	s.changeOpenCard(orderID, key, func(mp *orders.MP) { mp.SiteCardOpen = nil })
