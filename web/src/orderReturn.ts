@@ -218,6 +218,21 @@ export function returnRow(order: Pick<Order, "status">, l: Line, money: (v: numb
   };
 }
 
+// resaleNote avisa que o que volta é mais barato que o produto no site: lá vale o menor preço.
+export function resaleNote(l: Line, units: number, money: (v: number) => string): string | null {
+  let left = units;
+  let lowest = l.siteBRL ?? 0;
+  for (const part of l.resale ?? []) {
+    if (left > 0 && part.askBRL > 0 && part.askBRL < lowest) {
+      lowest = part.askBRL;
+    }
+    left -= part.units;
+  }
+  return l.siteBRL && lowest < l.siteBRL
+    ? `Volta à venda por ${money(lowest)}. Este produto está hoje por ${money(l.siteBRL)}.`
+    : null;
+}
+
 // wholeOrder é o caminho certo quando a pessoa marcou tudo num pedido que vale.
 export function wholeOrder(order: Pick<Order, "status"> & Lines, chosen: number): string | null {
   if (!isLive(order) || chosen < unitsOut(order)) {

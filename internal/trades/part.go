@@ -133,6 +133,12 @@ func (s *Store) Resell(resales []Resale) ([]Trade, error) {
 	return out, nil
 }
 
+// ReturnsAlone says that the sale comes back as a lot of its own, with the price it had:
+// the lot it came from is gone.
+func ReturnsAlone(all []Trade, sale Trade) bool {
+	return originOf(all, sale) < 0
+}
+
 func indexOf(all []Trade, id string) int {
 	for i := range all {
 		if all[i].ID == id {

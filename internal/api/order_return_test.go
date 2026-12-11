@@ -634,3 +634,54 @@ func TestReturnsAtTheSameTime(t *testing.T) {
 		}
 	}
 }
+
+// O lote de onde a peça saiu acabou, e o produto está mais caro em outro: ao voltar sozinha,
+// ela põe o preço antigo no site. O painel avisa antes, e ninguém muda o preço.
+func TestAdminOrderWarnsOfTheOldPrice(t *testing.T) {
+	site := func(f *returnFixture) float64 {
+		all, err := f.store.List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f.s.sitePrices("onepiece", all)[teachSKU]
+	}
+	line := func(f *returnFixture) adminLine {
+		return f.s.adminOrder(f.status(t, f.id, orders.StatusDelivered)).Lines[0]
+	}
+	f := checkoutServer(t)
+	// As 3 Teach saem: dois lotes inteiros, a 260 e a 250.
+	r := &returnFixture{checkoutFixture: f, id: f.sell(t, orders.StatusDelivered, 0,
+		orders.Line{SKU: teachSKU, Game: "onepiece", Name: "Teach", Qty: 3, UnitBRL: 250},
+		orders.Line{SKU: oneBox(t, f), Game: "onepiece", Kind: "sealed", Name: "Box", Qty: 1, UnitBRL: 10})}
+	if l := line(r); l.Resale != nil || l.SiteBRL != 0 {
+		t.Fatalf("sem o produto no site não há o que comparar: %+v", l)
+	}
+	again := f.lot(t, f.store, trades.Trade{Number: "OP16-080", Name: "Teach", Set: "OP16", Qty: 2, BuyBRL: 100, BuyDate: "2026-12-01"})
+	list := func(ask float64) {
+		if _, err := f.store.SetListings(map[string]trades.Listing{again.ID: {AskBRL: ask, Listed: true}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list(240)
+	if l := line(r); l.Resale != nil {
+		t.Fatalf("volta mais cara que o site: nada muda lá, %+v", l.Resale)
+	}
+	list(330)
+	l := line(r)
+	if want := []resalePart{{2, 250}, {1, 260}}; fmt.Sprint(l.Resale) != fmt.Sprint(want) || l.SiteBRL != 330 {
+		t.Fatalf("resale = %v a %v, want %v a 330", l.Resale, l.SiteBRL, want)
+	}
+	wantCode(t, r.back(t, pick(0, 1, 3)), http.StatusOK, "")
+	if got := site(r); got != 250 {
+		t.Fatalf("site = %v, e o aviso dizia 250", got)
+	}
+	// O que falta volta agora a um lote que já vende por esse preço.
+	if l := line(r); l.Resale != nil {
+		t.Fatalf("resale = %+v", l.Resale)
+	}
+}
+
+func oneBox(t *testing.T, f *checkoutFixture) string {
+	t.Helper()
+	return trades.SKU("onepiece", f.lot(t, f.store, trades.Trade{Kind: "sealed", Name: "Box", Set: "SEALED", Qty: 1, BuyBRL: 5, BuyDate: "2026-10-01"}))
+}

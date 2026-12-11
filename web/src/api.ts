@@ -1546,6 +1546,10 @@ export interface OrderLine {
   /** Valor da linha com a parte dela no cupom, sem o frete. */
   paidBRL?: number;
   returns?: OrderReturn[];
+  /** O preço com que cada parte volta à venda, na ordem em que volta. Zero: o do lote dela. */
+  resale?: { units: number; askBRL: number }[];
+  /** O preço do produto no site, quando alguma parte volta mais barata. */
+  siteBRL?: number;
 }
 
 /** Uma devolução ao estoque de parte de uma linha. */

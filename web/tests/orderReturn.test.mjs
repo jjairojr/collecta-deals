@@ -203,3 +203,12 @@ test("a devolução que parou no meio chega inteira à tela, sem detalhe de prog
   assert.equal(errorMessage(409, text("trade not found"), true), text("Esse item não existe mais. Atualize a página"));
   assert.equal(errorMessage(409, "Esse pedido mudou: 1 de 3 já voltou. Atualize a página.", true), "Esse pedido mudou: 1 de 3 já voltou. Atualize a página.");
 });
+
+test("avisa quando o que volta é mais barato que o produto no site", () => {
+  const money = (v) => `R$ ${v.toFixed(2).replace(".", ",")}`;
+  const l = line("Box", 4, 10, { siteBRL: 130, resale: [{ units: 1, askBRL: 0 }, { units: 1, askBRL: 140 }, { units: 1, askBRL: 85 }, { units: 1, askBRL: 80 }] });
+  assert.deepEqual([0, 1, 2].map((n) => r.resaleNote(l, n, money)), [null, null, null]);
+  assert.equal(r.resaleNote(l, 3, money), "Volta à venda por R$ 85,00. Este produto está hoje por R$ 130,00.");
+  assert.equal(r.resaleNote(l, 4, money), "Volta à venda por R$ 80,00. Este produto está hoje por R$ 130,00.");
+  assert.equal(r.resaleNote(line("Box", 2, 10), 2, money), null);
+});

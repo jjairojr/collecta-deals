@@ -29,24 +29,35 @@ type adminLine struct {
 	UnitsOut *int `json:"unitsOut,omitempty"`
 	// PaidBRL é o valor da linha com a parte dela no cupom, como foi ao Mercado Pago.
 	PaidBRL float64 `json:"paidBRL"`
+	// Resale é o preço com que cada parte volta à venda, da primeira que volta à última. Só
+	// vem quando alguma volta mais barata que SiteBRL, o preço do produto no site: aí todas
+	// as unidades passam a sair pelo menor.
+	Resale  []resalePart `json:"resale,omitempty"`
+	SiteBRL float64      `json:"siteBRL,omitempty"`
+}
+
+type resalePart struct {
+	Units  int     `json:"units"`
+	AskBRL float64 `json:"askBRL"`
 }
 
 func (s *Server) adminOrders(all []orders.Order) []adminOrder {
-	held := make(map[string]map[string]int)
+	held := make(map[string]*heldStock)
 	out := make([]adminOrder, 0, len(all))
 	for _, o := range all {
 		view := adminOrder{Order: o, Lines: make([]adminLine, 0, len(o.Lines))}
 		shares := discountShares(o.Lines, cents(o.Totals.DiscountBRL))
 		for i, l := range o.Lines {
 			line := adminLine{Line: l, PaidBRL: brl(lineCents(l) - shares[i])}
-			sold, read := held[l.Game]
+			stock, read := held[l.Game]
 			if !read {
-				sold, _ = s.soldUnits(l.Game)
-				held[l.Game] = sold
+				stock, _ = s.readStock(l.Game)
+				held[l.Game] = stock
 			}
-			if sold != nil {
-				n := unitsOut(l, sold)
+			if stock != nil {
+				n := unitsOut(l, stock.sold)
 				line.UnitsOut = &n
+				line.Resale, line.SiteBRL = s.resaleOf(l, stock)
 			}
 			view.Lines = append(view.Lines, line)
 		}
@@ -59,9 +70,17 @@ func (s *Server) adminOrder(o orders.Order) adminOrder {
 	return s.adminOrders([]orders.Order{o})[0]
 }
 
-// soldUnits é quantas unidades cada venda do jogo tem. Só conta o que segue vendido: uma
-// venda desfeita que o pedido ainda cita não pode voltar ao estoque outra vez.
-func (s *Server) soldUnits(game string) (map[string]int, error) {
+// heldStock é o estoque de um jogo, lido uma vez para todos os pedidos da resposta.
+type heldStock struct {
+	all []trades.Trade
+	// sold é quantas unidades cada venda tem. Só conta o que segue vendido: uma venda
+	// desfeita que o pedido ainda cita não pode voltar ao estoque outra vez.
+	sold map[string]int
+	// site é o preço de cada produto no site. Só é feito quando alguém pergunta.
+	site map[string]float64
+}
+
+func (s *Server) readStock(game string) (*heldStock, error) {
 	st := s.ledgerForGame(game)
 	if st == nil {
 		return nil, fmt.Errorf("estoque desconhecido para %s", game)
@@ -70,13 +89,57 @@ func (s *Server) soldUnits(game string) (map[string]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]int)
+	sold := make(map[string]int)
 	for _, t := range all {
 		if t.Status == "sold" {
-			out[t.ID] = max(t.Qty, 1)
+			sold[t.ID] = max(t.Qty, 1)
 		}
 	}
-	return out, nil
+	return &heldStock{all: all, sold: sold}, nil
+}
+
+// sitePrices é o menor preço de cada produto à venda no site, que vale para todas as unidades.
+func (s *Server) sitePrices(game string, all []trades.Trade) map[string]float64 {
+	out := make(map[string]float64)
+	stock, _, err := s.expandStock(game, all)
+	if err != nil {
+		return out
+	}
+	for _, t := range stock {
+		if item, ok := storefrontItemFor(t, game, "", 0, nil); ok && (out[item.SKU] == 0 || item.AskBRL < out[item.SKU]) {
+			out[item.SKU] = item.AskBRL
+		}
+	}
+	return out
+}
+
+func (s *Server) resaleOf(l orders.Line, stock *heldStock) (parts []resalePart, site float64) {
+	cheaper := false
+	for _, id := range slices.Backward(l.TradeIDs) {
+		units := stock.sold[id]
+		if units == 0 {
+			continue
+		}
+		part := resalePart{Units: units}
+		t := stock.all[slices.IndexFunc(stock.all, func(t trades.Trade) bool { return t.ID == id })]
+		if trades.ReturnsAlone(stock.all, t) {
+			t.Status = "holding"
+			back := withPriceActions(l.Game, []trades.Trade{t}, priceActionNow())[0]
+			if item, ok := storefrontItemFor(back, l.Game, "", 0, nil); ok {
+				if stock.site == nil {
+					stock.site = s.sitePrices(l.Game, stock.all)
+				}
+				site = stock.site[item.SKU]
+				part.AskBRL = item.AskBRL
+				cheaper = cheaper || item.AskBRL < site
+			}
+		}
+		parts = append(parts, part)
+	}
+	if !cheaper {
+		return nil, 0
+	}
+	return parts, site
 }
 
 func unitsOut(l orders.Line, sold map[string]int) int {
@@ -177,9 +240,11 @@ func (s *Server) returnChosen(o *orders.Order, status orders.Status, chosen []re
 	out := make([]int, len(o.Lines))
 	total := 0
 	for i, l := range o.Lines {
-		if sold[i], err = s.soldUnits(l.Game); err != nil {
+		stock, err := s.readStock(l.Game)
+		if err != nil {
 			return "", err
 		}
+		sold[i] = stock.sold
 		out[i] = unitsOut(l, sold[i])
 		total += out[i]
 	}

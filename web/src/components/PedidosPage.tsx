@@ -52,8 +52,10 @@ import {
   closingText,
   goneText,
   itemsTitle,
+  outOf,
   partialMoney,
   removedUnits,
+  resaleNote,
   returnButton,
   returnDone,
   rowNote,
@@ -1174,6 +1176,11 @@ function OrderRow({
                 onConfirm={() => sendChosen(null, unitsOut(returning.order))}
               >
                 <p>{returning.refused ?? wholeAdvice}</p>
+                {!returning.refused &&
+                  returning.order.lines.map((l) => {
+                    const resale = resaleNote(l, outOf(l), brl2);
+                    return resale && <p key={l.sku} className="text-amber-300">{resale}</p>;
+                  })}
                 {!returning.refused && stockOnly(order) && <p className="text-amber-300">{stockOnly(order)}</p>}
               </ConfirmDialog>
             )}

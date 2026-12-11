@@ -5,7 +5,7 @@ import type { Order, ReturnChoice } from "../api";
 import { brl2 } from "../format";
 import { cn } from "../lib/utils";
 import { stockOnly } from "../orderRefund";
-import { choicesOf, outOf, returnRow, returnWindow, sendLabel, wholeOrder } from "../orderReturn";
+import { choicesOf, outOf, resaleNote, returnRow, returnWindow, sendLabel, wholeOrder } from "../orderReturn";
 import { Button } from "./ui/button";
 
 // ReturnDialog pergunta o que voltou do pedido, item por item. order é o pedido como estava
@@ -62,8 +62,9 @@ export default function ReturnDialog({
           <ul className="divide-y-2 divide-outline/20">
             {order.lines.map((l, i) => {
               const row = returnRow(order, l, brl2);
+              const resale = resaleNote(l, picked[i], brl2);
               return (
-                <li key={l.sku} className="py-2 sm:flex sm:items-center sm:gap-3">
+                <li key={l.sku} className="py-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3">
                   <div className="min-w-0 sm:flex-1">
                     <p className={cn("font-display text-sm font-bold leading-tight", row.max > 0 ? "text-slate-100" : "text-slate-400")}>
                       {l.name}
@@ -93,6 +94,11 @@ export default function ReturnDialog({
                       </div>
                     )}
                   </div>
+                  {resale && (
+                    <p role="status" className="mt-1 w-full text-xs font-semibold text-amber-300">
+                      {resale}
+                    </p>
+                  )}
                 </li>
               );
             })}
