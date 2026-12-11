@@ -47,7 +47,7 @@ function SoldOutCard({ item }: { item: Product }) {
         <h2 className="font-display line-clamp-3 text-[17px] font-bold leading-tight text-white">{item.name}</h2>
         <p className="line-clamp-2 text-xs text-muted">{details}</p>
         <span className="sticker mt-auto flex min-h-11 w-full items-center justify-center rounded-[8px] bg-brand-soft px-2 text-center font-pixel text-[9px] text-outline [--sh:3px]">
-          PEDIR AVISO
+          AVISE-ME
         </span>
       </div>
     </Link>

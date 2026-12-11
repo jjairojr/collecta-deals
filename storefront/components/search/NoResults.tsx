@@ -16,7 +16,7 @@ export default function NoResults({ term, parts, catalog }: { term: string; part
   return (
     <>
       <SearchTitle>{term ? `Não achamos “${term}”` : "Buscar no site"}</SearchTitle>
-      <p role="status" className="mt-3 max-w-[560px] text-base leading-8 text-[#c9c9d1]">
+      <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
         {term ? "Confira a escrita" : "Escreva na busca do topo o nome da carta ou do produto"}
         {suggestions.length > 0 && (
           <>

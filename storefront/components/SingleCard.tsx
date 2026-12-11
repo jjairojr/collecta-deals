@@ -77,12 +77,12 @@ export default function SingleCard({
             {item.cardPrice !== undefined && <span className="block text-[8px] sm:text-[9px]">NO PIX</span>}
           </span>
           {plan && INTEREST_FREE ? (
-            <span className="-mt-1 truncate text-[11px] text-muted">
+            <span className="-mt-1 text-[11px] text-muted">
               ou {plan.count}x de {brl(plan.each)} sem juros
             </span>
           ) : (
             item.cardPrice !== undefined && (
-              <span className="-mt-1 truncate text-[11px] text-muted">ou {brl(item.cardPrice)} no cartão</span>
+              <span className="-mt-1 text-[11px] text-muted">ou {brl(item.cardPrice)} no cartão</span>
             )
           )}
           <button

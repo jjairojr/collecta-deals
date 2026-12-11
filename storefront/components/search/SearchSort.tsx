@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import FilterChip from "@/components/ui/FilterChip";
+import ScrollRow from "@/components/ui/ScrollRow";
 import { trackSortChange } from "@/lib/analytics";
 import { SORTS } from "@/lib/sort";
 
@@ -24,12 +25,12 @@ export default function SearchSort({ current }: { current: string }) {
   };
 
   return (
-    <div role="group" aria-label="Ordenar" className="flex flex-wrap gap-2">
+    <ScrollRow label="Ordenar">
       {SORTS.map((s) => (
-        <FilterChip key={s.id} active={s.id === active} onClick={() => pick(s.id)}>
+        <FilterChip key={s.id} large active={s.id === active} onClick={() => pick(s.id)}>
           {s.label}
         </FilterChip>
       ))}
-    </div>
+    </ScrollRow>
   );
 }

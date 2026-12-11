@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import Container from "@/components/ui/Container";
 import FilterChip from "@/components/ui/FilterChip";
+import ScrollRow from "@/components/ui/ScrollRow";
 import SingleCard from "@/components/SingleCard";
 import {
   singleItem,
@@ -526,8 +527,9 @@ export default function SinglesBrowse({
 
       <div className="min-w-0">
         {/* Toolbar */}
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
+        {/* Na busca não há título aqui: os botões ficam à esquerda, como na aba de selados. */}
+        <div className={`mb-6 flex flex-wrap items-end justify-between gap-4 ${searchTerm ? "sm:flex-row-reverse" : ""}`}>
+          <div className="max-sm:empty:hidden">
             {!searchTerm && (
               <h1 className="font-display text-3xl font-bold leading-none text-white sm:text-[38px]">
                 {heading}
@@ -541,10 +543,24 @@ export default function SinglesBrowse({
             )}
             {intro}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <ScrollRow label="Filtrar e ordenar">
+            {/* Always visible in top mode, mobile-only otherwise. */}
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-[8px] border-[3px] border-outline bg-surface px-3 font-pixel text-[10px] text-white ${filtersOnTop ? "" : "md:hidden"}`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" /> FILTROS
+              {activeFilters > 0 && (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full border-2 border-outline bg-brand-soft px-1 font-pixel text-[9px] text-outline">
+                  {activeFilters}
+                </span>
+              )}
+            </button>
             {SORTS.map((s) => (
               <FilterChip
                 key={s.id}
+                large
                 active={sort === s.id}
                 onClick={() => {
                   if (sort !== s.id) {
@@ -559,22 +575,9 @@ export default function SinglesBrowse({
                 {s.label}
               </FilterChip>
             ))}
-          </div>
+          </ScrollRow>
         </div>
 
-        {/* Filters toggle: always visible in top mode, mobile-only otherwise */}
-        <button
-          type="button"
-          onClick={() => setSheetOpen(true)}
-          className={`arcade-press sticker mb-5 flex items-center gap-2 rounded-[10px] bg-surface px-4 py-2.5 font-pixel text-[10px] text-white [--sh:4px] ${filtersOnTop ? "" : "md:hidden"}`}
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" /> FILTROS
-          {activeFilters > 0 && (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full border-2 border-outline bg-brand-soft px-1 font-pixel text-[9px] text-outline">
-              {activeFilters}
-            </span>
-          )}
-        </button>
         {sheetOpen && (
           <div
             className={`fixed inset-0 z-50 flex flex-col justify-end ${filtersOnTop ? "" : "md:hidden"}`}
