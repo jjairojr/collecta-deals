@@ -20,7 +20,7 @@ export default function FreeShippingNote({
     <div className="mt-3 rounded-[8px] border-[3px] border-royal bg-outline px-3 py-2 text-sm text-white">
       <p>
         <strong>Entrega:</strong> {preorder ? "o" : `postamos em até ${HANDLING_LABEL}. O`} prazo depende do seu CEP e
-        aparece no carrinho.{" "}
+        aparece no checkout.{" "}
         <Link href="/frete" className="text-brand-soft underline underline-offset-4">
           Frete e prazos
         </Link>

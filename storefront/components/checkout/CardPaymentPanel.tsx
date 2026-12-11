@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { brl } from "@/lib/format";
 import {
   MP_SDK,
@@ -11,7 +12,9 @@ import {
   type CardForm,
   type CardPayReply,
 } from "@/lib/card-in-site";
+import { clearCardSent, markCardSent } from "@/lib/card-sent";
 import { deviceID } from "@/lib/mercadopago-device";
+import { STORE_WHATSAPP_URL } from "@/lib/store";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare global {
@@ -51,7 +54,8 @@ function loadSDK(): Promise<void> {
  * Formulário do cartão do Mercado Pago dentro do site, depois que o pedido foi
  * criado. O cartão vira token no próprio formulário (os campos são do Mercado
  * Pago); o site só manda o token ao servidor. O link da página do Mercado Pago
- * fica sempre à mão, como reserva.
+ * fica à mão, como reserva, menos com um envio em andamento ou sem resposta: ali
+ * ele cobraria de novo.
  */
 export default function CardPaymentPanel({
   orderId,
@@ -72,11 +76,15 @@ export default function CardPaymentPanel({
   const [message, setMessage] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [challenge, setChallenge] = useState<{ url: string; creq: string; paymentId: number } | null>(null);
+  const [check, setCheck] = useState<{ title: string; message: string } | null>(null);
+  const [sending, setSending] = useState(false);
+  const busy = useRef(false);
+  const rejected = useRef(false);
   const challengeForm = useRef<HTMLFormElement>(null);
   const orderURL = `/pedido/${orderId}`;
 
   useEffect(() => {
-    if (blocked || challenge) {
+    if (blocked || challenge || check) {
       return;
     }
     let cancelled = false;
@@ -97,7 +105,7 @@ export default function CardPaymentPanel({
           callbacks: {
             onReady: () => setReady(true),
             onError: () => {
-              if (!cancelled) {
+              if (!cancelled && !busy.current) {
                 setBroken(true);
               }
             },
@@ -115,7 +123,7 @@ export default function CardPaymentPanel({
       controller?.unmount?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [round, blocked, challenge]);
+  }, [round, blocked, challenge, check]);
 
   useEffect(() => {
     if (!challenge) {
@@ -132,7 +140,14 @@ export default function CardPaymentPanel({
   }, [challenge, orderURL]);
 
   const pay = async (data: BrickFormData): Promise<void> => {
+    // Cada toque gera um código de cartão novo: dois juntos seriam duas cobranças.
+    if (busy.current) {
+      return;
+    }
+    busy.current = true;
+    setSending(true);
     setMessage(null);
+    markCardSent(orderId, rejected.current);
     let status = 0;
     let reply: CardPayReply = {};
     try {
@@ -147,6 +162,11 @@ export default function CardPaymentPanel({
       status = 599;
     }
     const outcome = cardOutcome(status, reply);
+    if (outcome.kind === "retry" || outcome.kind === "fallback" || (outcome.kind === "check" && !outcome.sent)) {
+      clearCardSent(orderId);
+      busy.current = false;
+      setSending(false);
+    }
     switch (outcome.kind) {
       case "paid":
         window.location.assign(orderURL);
@@ -161,12 +181,44 @@ export default function CardPaymentPanel({
         setMessage(outcome.message);
         setBlocked(true);
         return;
+      case "check":
+        setCheck({ title: outcome.title, message: outcome.message });
+        return;
       case "retry":
+        rejected.current = rejected.current || outcome.rejected;
         setMessage(outcome.message);
         setRound((n) => n + 1);
         return;
     }
   };
+
+  if (check) {
+    return (
+      <div className="sticker rounded-[14px] bg-surface p-5 sm:p-6 [--sh:5px]">
+        <p className="font-pixel text-[9px] text-brand">PEDIDO #{number} · PAGAMENTO COM CARTÃO</p>
+        <h2 className="mt-2 font-display text-2xl font-bold text-white">{check.title}</h2>
+        <p role="alert" className="mt-4 rounded-[10px] bg-[#3a1020] px-4 py-3 text-[15px] text-white">
+          {check.message}
+        </p>
+        <p className="mt-4 text-[15px] text-[#c9c9d1]">
+          Abra o pedido para ver se o pagamento entrou. A página do pedido atualiza sozinha.
+        </p>
+        <a
+          href={orderURL}
+          className="arcade-press sticker mt-4 flex min-h-[48px] w-full items-center justify-center rounded-[10px] bg-brand px-4 py-2 font-pixel text-[10px] text-white [--sh:3px]"
+        >
+          CONFERIR PEDIDO
+        </a>
+        <WhatsAppLink
+          href={STORE_WHATSAPP_URL}
+          origin="cartao"
+          className="mt-3 inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+        >
+          Falar no WhatsApp
+        </WhatsAppLink>
+      </div>
+    );
+  }
 
   return (
     <div className="sticker rounded-[14px] bg-surface p-5 sm:p-6 [--sh:5px]">
@@ -214,9 +266,15 @@ export default function CardPaymentPanel({
         <>
           {!ready && <p className="mt-4 text-sm text-[#c9c9d1]">Abrindo o formulário do cartão…</p>}
           <div id={CONTAINER} key={round} className="mt-4" />
-          <a href={initPoint} className="mt-4 inline-block text-sm text-brand-soft underline underline-offset-4">
-            Prefere pagar na página do Mercado Pago?
-          </a>
+          {sending ? (
+            <p role="status" className="mt-4 text-sm text-[#c9c9d1]">
+              Enviando o pagamento. Não feche esta página nem pague de novo.
+            </p>
+          ) : (
+            <a href={initPoint} className="mt-4 inline-block text-sm text-brand-soft underline underline-offset-4">
+              Prefere pagar na página do Mercado Pago?
+            </a>
+          )}
         </>
       )}
     </div>

@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Container from "@/components/ui/Container";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
-import CartShippingEstimate, { type PacAnswer } from "@/components/cart/CartShippingEstimate";
 import SoldOutLines from "@/components/cart/SoldOutLines";
 import {
   trackBeginCheckout,
@@ -58,8 +57,6 @@ export default function CartView({
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
   useStockCheck({ onCut: setNotice });
-  const [pacAnswer, setPacAnswer] = useState<PacAnswer | null>(null);
-  const pacQuote = pacAnswer && { pac: pacAnswer.pac, sameItems: pacAnswer.lines === lines };
   const viewed = useRef(false);
   const imported = useRef(false);
 
@@ -269,14 +266,19 @@ export default function CartView({
         >
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
 
-          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} quote={pacQuote} />
+          {/* Sem CEP no carrinho: o frete é cotado só na etapa 1 do checkout, que começa pelo CEP. */}
+          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} quote={null} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />
-            <Row label="Frete" value="Calculado no checkout" />
           </dl>
-
-          <CartShippingEstimate lines={lines} itemsCents={total} onAnswer={setPacAnswer} />
+          <p className="mt-3 text-sm text-[#c9c9d1]">
+            <strong className="text-white">Frete:</strong> você vê o preço e o prazo na primeira etapa, pelo CEP.{" "}
+            <Link href="/frete" className="text-brand-soft underline underline-offset-4">
+              Frete e prazos
+            </Link>
+            . Em Goiânia, retire na loja sem frete.
+          </p>
 
           <div className="my-5 border-t-[3px] border-brand" />
 
@@ -389,13 +391,6 @@ function FreeShippingProgress({
         <p className="mt-2 text-[11px] text-muted">
           O frete grátis no PAC vale para compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix.
         </p>
-      </div>
-    );
-  }
-  if (state === "no-pac") {
-    return (
-      <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
-        <p className="text-[13px] text-white">A cotação deste CEP não trouxe PAC. Veja as opções abaixo.</p>
       </div>
     );
   }

@@ -65,15 +65,16 @@ test("mensagem pronta: retirada marcada diz retirada; o resto continua a combina
   assert.match(le("components/cart/CartView.tsx"), /buildOrder\(lines, total\)/);
 });
 
-test("carrinho: a retirada entra na lista, mas não na medição da cotação", () => {
-  const tela = le("components/cart/CartShippingEstimate.tsx");
-  assert.match(tela, /Retirar na loja, em Goiânia/);
-  assert.match(tela, /const found = carriersOf\(services\);/);
-  assert.match(tela, /trackShippingQuote\("cart", found\.length > 0 \? "ok" : "empty", quoteSummary\(found\), itemsCents\)/);
+test("carrinho: sem cotação, a retirada fica na linha do frete, com a frase da página do produto", () => {
+  const frase = /Frete e prazos\s+<\/Link>\s+\. Em Goiânia, retire na loja sem frete\./;
+  assert.match(le("components/cart/CartView.tsx"), frase);
+  assert.match(le("components/product/FreeShippingNote.tsx"), frase);
+  // A frase não depende de CEP porque o servidor oferece a retirada em toda cotação.
+  assert.match(le("../internal/api/orders.go"), /services = append\(services, shipping\.Pickup\(\), shipping\.Join\(\)\)/);
 });
 
 test("nada de prazo, documento ou outra pessoa na retirada sem a resposta da loja", () => {
-  for (const f of ["components/checkout/OrderStatusView.tsx", "components/checkout/CheckoutView.tsx", "components/cart/CartShippingEstimate.tsx", "components/product/FreeShippingNote.tsx"]) {
+  for (const f of ["components/checkout/OrderStatusView.tsx", "components/checkout/CheckoutView.tsx", "components/cart/CartView.tsx", "components/product/FreeShippingNote.tsx"]) {
     assert.doesNotMatch(le(f), /mesmo dia|24\/12|documento com foto|outra pessoa pode/i, f);
   }
 });

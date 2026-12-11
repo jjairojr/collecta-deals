@@ -8,6 +8,7 @@ import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
+import { awaitingCard, clearCardSent } from "@/lib/card-sent";
 import { useCart } from "@/lib/cart";
 import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
@@ -19,6 +20,8 @@ import { openPickupWhatsApp } from "@/lib/whatsapp";
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 60;
+// Depois do limite, só a página que espera a resposta do cartão segue conferindo.
+const SLOW_POLL_MS = 15000;
 
 type Phase = "loading" | "missing" | "ready";
 
@@ -73,13 +76,21 @@ export default function OrderStatusView({
     };
   }, [id, paymentID, polls]);
 
+  const confirming = order !== null && awaitingCard(order.id, order.status);
+
   useEffect(() => {
-    if (!order || order.status !== "pending" || polls >= POLL_LIMIT) {
+    if (order && !confirming) {
+      clearCardSent(order.id);
+    }
+  }, [order, confirming]);
+
+  useEffect(() => {
+    if (!order || !(confirming || (order.status === "pending" && polls < POLL_LIMIT))) {
       return;
     }
-    const t = setTimeout(() => setPolls((n) => n + 1), POLL_MS);
+    const t = setTimeout(() => setPolls((n) => n + 1), polls < POLL_LIMIT ? POLL_MS : SLOW_POLL_MS);
     return () => clearTimeout(t);
-  }, [order, polls]);
+  }, [order, confirming, polls]);
 
   useEffect(() => {
     if (!order || settled.current) {
@@ -130,6 +141,30 @@ export default function OrderStatusView({
   }
 
   const number = `#${order.number}`;
+
+  if (confirming) {
+    return (
+      <Shell title="Estamos confirmando o seu pagamento" eyebrow={pixelText(`PEDIDO ${number} · CONFIRMANDO`)}>
+        <p className="text-sm text-[#c9c9d1]">
+          O cartão foi enviado, mas ainda não recebemos a resposta do Mercado Pago.{" "}
+          <strong className="text-white">Não pague de novo:</strong> esta página atualiza sozinha.
+        </p>
+        {polls >= POLL_LIMIT && (
+          <p className="mt-3 text-sm text-brand">
+            Está demorando mais que o normal. Fale com a gente antes de tentar outro pagamento.
+          </p>
+        )}
+        <OrderLines order={order} />
+        <WhatsAppLink
+          href={STORE_WHATSAPP_URL}
+          origin="pedido"
+          className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-white underline underline-offset-4"
+        >
+          Falar no WhatsApp
+        </WhatsAppLink>
+      </Shell>
+    );
+  }
 
   switch (order.status) {
     case "paid":
