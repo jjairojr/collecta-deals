@@ -62,7 +62,8 @@ const SEALED_SET = "SEALED";
 
 export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | "sealed" }) {
   const isSealed = mode === "sealed";
-  const allSets = useSets();
+  const source = useSets();
+  const { sets: allSets } = source;
   const sets = useMemo(
     () => (isSealed ? allSets.filter((s) => s === SEALED_SET) : allSets.filter((s) => s !== SEALED_SET)),
     [allSets, isSealed],
@@ -188,7 +189,7 @@ export default function TrackingPage({ mode = "singles" }: { mode?: "singles" | 
 
       <Card className="flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="flex flex-wrap items-center gap-3">
-          {!isSealed && <SetSelect sets={sets} value={set} onChange={setSet} allowAll />}
+          {!isSealed && <SetSelect source={source} sets={sets} value={set} onChange={setSet} allowAll />}
           <div className="flex items-center gap-2">
             <span className="font-pixel text-[9px] uppercase text-brand-label">
               Range

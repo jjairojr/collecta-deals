@@ -29,7 +29,8 @@ const mainCharHints: Record<string, string> = {
 };
 
 export default function BuyoutPage() {
-  const sets = useSets();
+  const source = useSets();
+  const { sets } = source;
   const [set, setSet] = useState(ALL_SETS);
   const [mode, setMode] = useState<BuyoutMode>("buyout");
   const [budget, setBudget] = useState(500);
@@ -129,7 +130,7 @@ export default function BuyoutPage() {
       </div>
 
       <Card className={`flex flex-wrap gap-4 p-4 ${moneyRow}`}>
-        <SetSelect sets={sets} value={set} onChange={setSet} allowAll />
+        <SetSelect source={source} sets={sets} value={set} onChange={setSet} allowAll />
         {snipe ? (
           <ControlField label="Min gap (%)">
             <Input

@@ -55,6 +55,7 @@ import { brl2, dayLabel, usd } from "../format";
 import { moneyOf, moneyText, optionalMoneyOf, readMoney } from "../money";
 import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
 import { PhotoButton, PhotoStrip, PhotoViewer, photosOf } from "./ItemPhotos";
 import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleExitSelect";
 import { Chip } from "./ui/chip";
@@ -227,6 +228,8 @@ export default function PurchasesPage() {
   const [orders, setOrders] = useState<PurchaseView[]>([]);
   const [loose, setLoose] = useState<PurchaseItem[]>([]);
   const [games, setGames] = useState<GameInfo[]>([]);
+  const [gamesFailed, setGamesFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"orders" | "items" | "loose">("orders");
@@ -258,6 +261,7 @@ export default function PurchasesPage() {
       const r = await listPurchases();
       setOrders(r.purchases);
       setLoose(r.unassigned);
+      setLoaded(true);
       setError(null);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "falha ao carregar as compras");
@@ -286,11 +290,18 @@ export default function PurchasesPage() {
     };
   }, [load]);
 
-  useEffect(() => {
-    getGames()
-      .then((d) => setGames(d.games))
-      .catch(() => setGames([]));
+  const loadGames = useCallback(async () => {
+    try {
+      setGames((await getGames()).games);
+      setGamesFailed(false);
+    } catch {
+      setGamesFailed(true);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadGames();
+  }, [loadGames]);
 
   const q = query.trim().toLowerCase();
   // One filter set drives both tabs: an item is shown when its game, category,
@@ -369,16 +380,16 @@ export default function PurchasesPage() {
   if (loading) {
     return <EmptyState>Carregando compras…</EmptyState>;
   }
-  if (error) {
-    return (
-      <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-        {error}
-      </div>
-    );
+  // A tela recarrega sozinha ao voltar o foco: se essa leitura falha, o que já
+  // estava aberto fica (inclusive um formulário pela metade) e o aviso vai no topo.
+  const loadError = error && <LoadError onRetry={load}>{`Não carregou as compras. ${error}`}</LoadError>;
+  if (loadError && !loaded) {
+    return loadError;
   }
 
   return (
     <div className="space-y-6">
+      {loadError}
       <p className="max-w-2xl text-sm text-slate-400">
         Cada compra é um pedido: você abre com a data, o vendedor e o frete, e vai lançando os itens dentro
         dela — de qualquer jogo. O item entra no estoque do jogo que você escolher, e o frete do pedido é
@@ -422,6 +433,8 @@ export default function PurchasesPage() {
       )}
 
       <GameSummary active={gameFilter} onPick={setGameFilter} />
+
+      {gamesFailed && <LoadError onRetry={loadGames}>Não carregou a lista de jogos do filtro e do cadastro.</LoadError>}
 
       <div className="flex flex-wrap items-center gap-2">
         <Chip active={tab === "orders"} onClick={() => setTab("orders")}>
@@ -612,12 +625,24 @@ const totalInvested = (s: PortfolioSummary) => s.investedBRL + s.costOfSoldBRL;
 
 function GameSummary({ active, onPick }: { active: string; onPick: (id: string) => void }) {
   const [data, setData] = useState<AllPortfolioResponse | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await getAllPortfolio(90));
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }, []);
 
   useEffect(() => {
-    getAllPortfolio(90)
-      .then(setData)
-      .catch(() => setData(null));
-  }, []);
+    void load();
+  }, [load]);
+
+  if (failed) {
+    return <LoadError onRetry={load}>Não carregou o resumo por jogo.</LoadError>;
+  }
 
   if (!data) {
     return null;

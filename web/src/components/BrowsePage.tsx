@@ -10,7 +10,8 @@ import { Card } from "./ui/card";
 import { Input } from "./ui/input";
 
 export default function BrowsePage() {
-  const sets = useSets();
+  const source = useSets();
+  const { sets } = source;
   const [set, setSet] = useState("");
   const [cards, setCards] = useState<TrackCard[]>([]);
   const [q, setQ] = useState("");
@@ -68,7 +69,7 @@ export default function BrowsePage() {
       </div>
 
       <Card className="flex flex-wrap items-end gap-4 p-4">
-        <SetSelect sets={sets} value={set} onChange={setSet} />
+        <SetSelect source={source} sets={sets} value={set} onChange={setSet} />
         <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs text-slate-400">
           Search
           <Input

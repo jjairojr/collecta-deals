@@ -137,6 +137,7 @@ export default function App() {
   const [view, setView] = useView();
   const [game, setGameState] = useState<string>(getGame());
   const [games, setGames] = useState<GameInfo[]>([]);
+  const [gamesFailed, setGamesFailed] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const needsToken = useUnauthorized();
 
@@ -154,11 +155,18 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [refreshStatus, game]);
 
-  useEffect(() => {
-    getGames()
-      .then((data) => setGames(data.games))
-      .catch(() => setGames([]));
+  const loadGames = useCallback(async () => {
+    try {
+      setGames((await getGames()).games);
+      setGamesFailed(false);
+    } catch {
+      setGamesFailed(true);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadGames();
+  }, [loadGames]);
 
   const activeGame = games.find((g) => g.id === game);
   const dealsEnabled = activeGame ? activeGame.hasDeals : game !== "pokemon";
@@ -211,6 +219,7 @@ export default function App() {
         <AppSidebar
           game={game}
           games={games}
+          onRetryGames={gamesFailed ? loadGames : undefined}
           view={activeView}
           onChangeView={setView}
           onChangeGame={changeGame}
