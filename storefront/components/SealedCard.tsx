@@ -48,7 +48,7 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
       </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <h3 className="font-display line-clamp-6 text-base font-bold leading-tight text-outline sm:line-clamp-4 sm:text-xl">
+        <h3 className="font-display line-clamp-8 text-base font-bold leading-tight text-outline sm:line-clamp-4 sm:text-xl">
           {item.name}
         </h3>
         <p className="text-xs text-on-soft">{item.meta}</p>
