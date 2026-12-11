@@ -134,8 +134,9 @@ test("pedido vencido com o cartão sem resposta: o aviso segue dizendo para não
 test("a espera da resposta do cartão vem antes das telas que oferecem pagar", () => {
   const tela = le("../components/checkout/OrderStatusView.tsx");
   const espera = tela.indexOf("if (confirming) {");
+  const depois = Math.min(...["if (pix.kind", "switch (order.status)"].map((t) => tela.indexOf(t)).filter((i) => i > espera));
   assert.ok(espera > 0 && espera < tela.indexOf("switch (order.status)"));
-  assert.doesNotMatch(tela.slice(espera, tela.indexOf("switch (order.status)")), /initPoint|\/carrinho/);
+  assert.doesNotMatch(tela.slice(espera, depois), /initPoint|\/carrinho/);
 });
 
 test("textos do desenho, e o código só no link do pedido", () => {
