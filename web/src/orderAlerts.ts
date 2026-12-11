@@ -31,6 +31,8 @@ export function isNewOrder(order: Order, since: number): boolean {
 
 export interface OrderAlerts {
   toShip: number;
+  // Pago e sem estoque: fica até alguém repor, devolver o dinheiro ou cancelar.
+  noStock: number;
   fresh: number;
   since: number;
   refresh: () => void;
@@ -78,6 +80,7 @@ export function useOrderAlerts(watching: boolean): OrderAlerts {
   return useMemo(
     () => ({
       toShip: orders.filter((o) => o.status === "paid").length,
+      noStock: orders.filter((o) => o.status === "oversold").length,
       fresh: orders.filter((o) => isNewOrder(o, seenAt)).length,
       since,
       refresh,

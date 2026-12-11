@@ -2,11 +2,19 @@ import { useEffect, useState } from "react";
 import { Check, Layers, Plus, Save, Store, Trash2 } from "lucide-react";
 import { createKit, deleteKit, updateKit, type Kit, type TradeView } from "../api";
 import { brl } from "../format";
+import { moneyOf, moneyText, optionalMoneyOf, readMoney } from "../money";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { MoneyInput, moneyRow } from "./ui/money-input";
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+// valueOf lê o campo só para a conta na tela: vazio é zero, ilegível é NaN.
+function valueOf(text: string): number {
+  const r = readMoney(text);
+  return r.kind === "ok" ? r.value : r.kind === "empty" ? 0 : Number.NaN;
 }
 
 function savingPct(unitBRL: number, units: number, kitBRL: number): number {
@@ -18,7 +26,7 @@ function savingPct(unitBRL: number, units: number, kitBRL: number): number {
 }
 
 function perUnitNote(unitBRL: number, units: number, kitBRL: number): string {
-  if (kitBRL <= 0 || units <= 0) {
+  if (!(kitBRL > 0) || units <= 0) {
     return "";
   }
   const each = `${brl(kitBRL / units)} por un.`;
@@ -63,7 +71,7 @@ export default function KitsEditor({
   };
 
   const newUnits = Math.floor(Number(units)) || 0;
-  const newAsk = Number(ask) || 0;
+  const newAsk = valueOf(ask);
   const canCreate = newUnits >= 2 && newAsk > 0 && !busy;
 
   const add = () =>
@@ -71,8 +79,8 @@ export default function KitsEditor({
       await createKit({
         tradeID: trade.id,
         units: newUnits,
-        askBRL: round2(newAsk),
-        cardBRL: round2(Number(card) || 0),
+        askBRL: moneyOf("Kit", ask),
+        cardBRL: optionalMoneyOf("Cartão", card),
         listed: true,
       });
       setUnits("");
@@ -99,7 +107,7 @@ export default function KitsEditor({
         </div>
       )}
 
-      <div className="mt-3 grid grid-cols-[72px_1fr_1fr_auto] items-end gap-2">
+      <div className={`mt-3 grid grid-cols-[72px_1fr_1fr_auto] gap-2 ${moneyRow}`}>
         <div>
           <label className="font-pixel text-[7px] uppercase text-brand-label">Unidades</label>
           <Input
@@ -113,20 +121,18 @@ export default function KitsEditor({
         </div>
         <div>
           <label className="font-pixel text-[7px] uppercase text-brand-label">Kit R$ (Pix)</label>
-          <Input
-            type="number"
+          <MoneyInput
             value={ask}
-            onChange={(e) => setAsk(e.target.value)}
-            placeholder={unitBRL > 0 && newUnits >= 2 ? String(round2(unitBRL * newUnits)) : "0"}
+            onChange={setAsk}
+            placeholder={unitBRL > 0 && newUnits >= 2 ? moneyText(unitBRL * newUnits) : "0"}
             className="mt-1 w-full"
           />
         </div>
         <div>
           <label className="font-pixel text-[7px] uppercase text-brand-label">Cartão R$</label>
-          <Input
-            type="number"
+          <MoneyInput
             value={card}
-            onChange={(e) => setCard(e.target.value)}
+            onChange={setCard}
             placeholder="igual ao Pix"
             className="mt-1 w-full"
           />
@@ -154,43 +160,45 @@ function KitRow({
   busy: boolean;
   run: (action: () => Promise<unknown>) => Promise<void>;
 }) {
-  const [ask, setAsk] = useState(String(kit.askBRL));
-  const [card, setCard] = useState(kit.cardBRL ? String(kit.cardBRL) : "");
+  const [ask, setAsk] = useState(moneyText(kit.askBRL));
+  const [card, setCard] = useState(kit.cardBRL ? moneyText(kit.cardBRL) : "");
 
   useEffect(() => {
-    setAsk(String(kit.askBRL));
-    setCard(kit.cardBRL ? String(kit.cardBRL) : "");
+    setAsk(moneyText(kit.askBRL));
+    setCard(kit.cardBRL ? moneyText(kit.cardBRL) : "");
   }, [kit.askBRL, kit.cardBRL]);
 
-  const askValue = round2(Number(ask) || 0);
-  const cardValue = round2(Number(card) || 0);
-  const dirty = askValue !== round2(kit.askBRL) || cardValue !== round2(kit.cardBRL ?? 0);
+  const askValue = valueOf(ask);
+  const dirty = askValue !== round2(kit.askBRL) || valueOf(card) !== round2(kit.cardBRL ?? 0);
+  const save = () =>
+    run(async () => {
+      const askBRL = moneyOf("Preço Pix", ask, kit.askBRL);
+      const cardBRL = optionalMoneyOf("Preço no cartão", card, kit.cardBRL ?? 0);
+      await updateKit(kit.id, { askBRL, cardBRL });
+    });
 
   return (
     <div className="rounded-[10px] border-2 border-outline bg-page px-3 py-2">
       <div className="grid grid-cols-[72px_1fr_1fr_auto] items-center gap-2">
         <div className="text-sm font-bold tabular-nums text-fg">{kit.units} un.</div>
-        <Input
-          type="number"
-          value={ask}
-          onChange={(e) => setAsk(e.target.value)}
-          aria-label={`Preço Pix do kit de ${kit.units}`}
-          className="w-full"
-        />
-        <Input
-          type="number"
-          value={card}
-          onChange={(e) => setCard(e.target.value)}
-          placeholder="igual ao Pix"
-          aria-label={`Preço no cartão do kit de ${kit.units}`}
-          className="w-full"
-        />
+        <div>
+          <MoneyInput value={ask} onChange={setAsk} aria-label={`Preço Pix do kit de ${kit.units}`} className="w-full" />
+        </div>
+        <div>
+          <MoneyInput
+            value={card}
+            onChange={setCard}
+            placeholder="igual ao Pix"
+            aria-label={`Preço no cartão do kit de ${kit.units}`}
+            className="w-full"
+          />
+        </div>
         <div className="flex items-center gap-1">
           {dirty && (
             <button
               type="button"
-              onClick={() => run(() => updateKit(kit.id, { askBRL: askValue, cardBRL: cardValue }))}
-              disabled={busy || askValue <= 0}
+              onClick={save}
+              disabled={busy || askValue === 0}
               title="Salvar preço do kit"
               className="inline-flex items-center rounded-[8px] border-2 border-outline bg-brand p-1 text-white disabled:opacity-50"
             >
