@@ -102,7 +102,18 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     language: "Japonês",
     summary:
       "Boxes de coleção das lojas Pokémon Center do Japão, cada uma dedicada a uma unidade (Fukuoka, Hiroshima, Tohoku), com produto em japonês. Saem pouco do Japão, por isso chegam ao Brasil em quantidade pequena.",
-    contents: [],
+    // "Box Coleção" parece trazer booster, e estas não trazem. Conferido nas páginas
+    // oficiais do Pokémon Center em 11/12/2026: 4521329427669 e 4521329431277.
+    contents: [
+      {
+        match: /hiroshima/i,
+        text: "Não traz pacotes de booster. Vem com 1 carta promocional foil do Pikachu de Hiroshima, 1 caixa para cartas, 64 sleeves e 1 deck case, em japonês.",
+      },
+      {
+        match: /tohoku/i,
+        text: "Não traz pacotes de booster. Vem com 1 carta promocional foil do Pikachu de Tohoku, 1 caixa para cartas, 64 sleeves e 1 deck case, em japonês.",
+      },
+    ],
   },
   {
     game: "pokemon",

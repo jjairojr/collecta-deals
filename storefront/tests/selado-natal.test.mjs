@@ -50,3 +50,29 @@ test("atalho de página que não abre some sozinho", () => {
   assert.deepEqual(sealedShortcuts([...TRINTA, ETBS[0]]).map((s) => s.label), ["30 ANOS"], "com 1 só a página não existe");
   assert.deepEqual(sealedShortcuts([]), []);
 });
+
+const { collectionOf, contentsOf } = await import("../lib/sealed-guide.ts");
+const { productFaq } = await import("../lib/sealed-faq.ts");
+const { sealedProductJsonLd } = await import("../lib/seo.ts");
+
+// Nomes do cadastro: a etiqueta "(JAP)" já virou idioma.
+const box = (cidade) => ({
+  ...item("pokemon", `Box Coleção - Pokémon Center ${cidade}`, "Japonês"),
+  slug: `pokemon-${cidade.toLowerCase()}-jp-nm`,
+  sku: `sku-${cidade}`,
+  gameLabel: "Pokémon",
+});
+
+for (const cidade of ["Hiroshima", "Tohoku"]) {
+  test(`box ${cidade}: avisa que não traz booster na página, nas perguntas e nos dados do Google`, () => {
+    const b = box(cidade);
+    const texto = `Não traz pacotes de booster. Vem com 1 carta promocional foil do Pikachu de ${cidade}, 1 caixa para cartas, 64 sleeves e 1 deck case, em japonês.`;
+    assert.equal(contentsOf(b), texto);
+    assert.ok(productFaq(b, collectionOf(b)).some((f) => f.a === texto));
+    assert.ok(sealedProductJsonLd(b).description.includes(`O que vem: ${texto}`));
+  });
+}
+
+test("a box Fukuoka, que ninguém conferiu, continua sem texto", () => {
+  assert.equal(contentsOf(box("Fukuoka")), undefined);
+});
