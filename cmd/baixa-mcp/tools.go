@@ -69,6 +69,8 @@ type app struct {
 	withSale    map[string]bool
 	urgentCalls int
 	urgentNew   int
+	openMu      sync.Mutex
+	openUnsure  bool
 }
 
 func newApp(cfg config, client *http.Client, now func() time.Time) *app {
@@ -95,7 +97,7 @@ func (a *app) server() *mcp.Server {
 	}, a.toolSell)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "abrir_embalagem",
-		Description: "Abre embalagens fechadas (case, box) que têm vínculo com o conteúdo no dashboard: o case sai e as boxes entram soltas, com o custo dividido. Use quando o pedido vendeu o conteúdo e não há unidade solta suficiente em estoque. Devolve o registro do conteúdo para usar em dar_baixa.",
+		Description: "Abre embalagens fechadas (case, box) que têm vínculo com o conteúdo no dashboard: o case sai e as boxes entram soltas, com o custo dividido. Use quando o pedido vendeu o conteúdo e não há unidade solta suficiente em estoque. Devolve o registro do conteúdo para usar em dar_baixa. Se a resposta disser que não dá para saber se abriu, confira com estoque_buscar e não chame de novo na rodada.",
 	}, a.toolOpen)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "venda_sem_lastro",
@@ -159,6 +161,9 @@ func (a *app) toolStart(ctx context.Context, _ *mcp.CallToolRequest, _ noInput) 
 	a.urgentCalls = 0
 	a.urgentNew = 0
 	a.mu.Unlock()
+	a.openMu.Lock()
+	a.openUnsure = false
+	a.openMu.Unlock()
 	done := map[string]bool{}
 	ledgers := map[string][]trades.Trade{}
 	for _, g := range games {
@@ -445,6 +450,8 @@ type openInput struct {
 	Qty  int    `json:"qty" jsonschema:"quantas embalagens abrir, o mínimo que cobre o pedido"`
 }
 
+var errOpenUnsure = errors.New("não dá para saber se abriu, confira o estoque: use estoque_buscar e não abra nenhuma embalagem de novo nesta rodada. Conteúdo solto suficiente: dê a baixa nele. Senão, é pendência (abertura incerta)")
+
 type openOutput struct {
 	Conteudo holdingView `json:"conteudo"`
 }
@@ -456,7 +463,16 @@ func (a *app) toolOpen(ctx context.Context, _ *mcp.CallToolRequest, in openInput
 	if strings.TrimSpace(in.ID) == "" || in.Qty < 1 {
 		return nil, openOutput{}, errors.New("informe o id da embalagem e qty de pelo menos 1")
 	}
+	a.openMu.Lock()
+	defer a.openMu.Unlock()
+	if a.openUnsure {
+		return nil, openOutput{}, fmt.Errorf("uma abertura desta rodada ficou sem resposta e esta não foi enviada: %w", errOpenUnsure)
+	}
 	child, err := a.openPack(ctx, in.Jogo, in.ID, in.Qty)
+	if err != nil && !refused(err) {
+		a.openUnsure = true
+		return nil, openOutput{}, fmt.Errorf("%w. Erro: %v", errOpenUnsure, err)
+	}
 	if err != nil {
 		return nil, openOutput{}, fmt.Errorf("não abriu: %v (sem vínculo de embalagem no dashboard é pendência)", err)
 	}
