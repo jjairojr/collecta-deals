@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import TrackPageEvent from "@/components/analytics/TrackPageEvent";
+import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import Container from "@/components/ui/Container";
 import { checkoutFetch } from "@/lib/backend";
 import { type OrderStatus, type PublicOrder, cents } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
 import { sessionUser } from "@/lib/session";
+import { whatsappURL } from "@/lib/whatsapp";
 
 export const metadata = {
   title: "Meus pedidos",
@@ -24,11 +26,8 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
   refunded: "ESTORNADO",
 };
 
-async function loadOrders(userID: string, email: string | null): Promise<PublicOrder[] | null> {
+async function loadOrders(userID: string): Promise<PublicOrder[] | null> {
   const qs = new URLSearchParams({ collectaUserId: userID });
-  if (email) {
-    qs.set("email", email);
-  }
   const res = await checkoutFetch(`/api/orders?${qs.toString()}`);
   if (!res.ok) {
     return null;
@@ -41,7 +40,7 @@ export default async function PedidosPage() {
   if (!session) {
     redirect("/conta/entrar?next=/conta/pedidos");
   }
-  const orders = await loadOrders(session.user.id, session.user.email);
+  const orders = await loadOrders(session.user.id);
   return (
     <Container narrow className="py-9">
       <TrackPageEvent event="view_orders" count={orders?.length ?? 0} />
@@ -54,7 +53,18 @@ export default async function PedidosPage() {
       {orders === null ? (
         <p className="mt-7 text-sm text-muted">Não foi possível carregar seus pedidos agora.</p>
       ) : orders.length === 0 ? (
-        <p className="mt-7 text-sm text-muted">Você ainda não fez pedidos com essa conta.</p>
+        <p className="mt-7 max-w-[60ch] text-sm leading-relaxed text-muted">
+          Aqui aparecem os pedidos feitos com você dentro da conta. Comprou sem entrar? Abra o pedido pelo link dele ou
+          fale com a gente no{" "}
+          <WhatsAppLink
+            href={whatsappURL("Olá! Quero saber do meu pedido no site da Collecta.")}
+            origin="meus_pedidos"
+            className="text-brand-soft underline underline-offset-4"
+          >
+            WhatsApp
+          </WhatsAppLink>
+          .
+        </p>
       ) : (
         <ul className="mt-7 grid gap-4">
           {orders.map((o) => (
