@@ -6,7 +6,7 @@ import CopyButton from "@/components/account/CopyButton";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
-import { trackPurchase, trackViewOrder, trackViewOrderArt } from "@/lib/analytics";
+import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
@@ -14,6 +14,7 @@ import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
 import { orderLine, orderNote } from "@/lib/preorder";
 import { STORE_WHATSAPP_URL } from "@/lib/store";
+import { openOrderWhatsApp } from "@/lib/whatsapp";
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 60;
@@ -242,8 +243,33 @@ export default function OrderStatusView({
           <Actions primary={{ href: "/carrinho", label: "VOLTAR AO CARRINHO" }} />
         </Shell>
       );
-    case "oversold":
     case "refunded":
+      return (
+        // Também é posto à mão pela loja, por troca ou por parte do pedido: a tela não diz
+        // que o valor voltou nem que o pedido foi cancelado.
+        <Shell title="Pedido encerrado" eyebrow={`PEDIDO ${number} ENCERRADO`}>
+          <p className="text-sm text-[#c9c9d1]">
+            Se algum valor ainda não voltou para você, fale com a gente pelo WhatsApp.
+          </p>
+          <div className="mt-6 flex flex-col items-start gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                trackWhatsAppContact("pedido_encerrado");
+                openOrderWhatsApp(order.number);
+              }}
+              className={`${BUTTON} min-h-12`}
+            >
+              FALAR NO WHATSAPP
+            </button>
+            <Link href="/" className={`${TEXT_LINK} text-[#c9c9d1]`}>
+              Voltar para a loja
+            </Link>
+          </div>
+          <OrderLines order={order} closed />
+        </Shell>
+      );
+    case "oversold":
       return (
         <Shell title="Estamos conferindo seu pedido" eyebrow={pixelText(`PEDIDO ${number}`)}>
           <p className="text-sm text-[#c9c9d1]">
@@ -363,7 +389,16 @@ function PreorderNote({ order }: { order: PublicOrder }) {
   );
 }
 
-function OrderLines({ order, sent = false }: { order: PublicOrder; sent?: boolean }) {
+function OrderLines({
+  order,
+  sent = false,
+  closed = false,
+}: {
+  order: PublicOrder;
+  sent?: boolean;
+  /** Encerrado: sem a data de envio da pré-venda. */
+  closed?: boolean;
+}) {
   const [viewing, setViewing] = useState<string | null>(null);
   return (
     <div className="mt-5 border-t-[3px] border-brand pt-4">
@@ -386,7 +421,7 @@ function OrderLines({ order, sent = false }: { order: PublicOrder; sent?: boolea
                   {l.qty}× {l.name}
                 </span>
                 {l.meta && <span className="block text-xs text-muted">{l.meta}</span>}
-                {l.shipsFrom && (
+                {l.shipsFrom && !closed && (
                   <span className="block text-xs font-bold text-brand">
                     {orderLine({ ...l, shipsFrom: l.shipsFrom }, sent)}
                   </span>
