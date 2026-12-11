@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getImageProps } from "next/image";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
-import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
+import ArtPlaceholder, { isItemPhoto } from "@/components/ui/ArtPlaceholder";
+import ArtViewer from "@/components/ui/ArtViewer";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
@@ -19,6 +21,11 @@ import { promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
 import { kitFromSearch, stockLine } from "@/lib/stock";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
 
+// Até 1023px a ordem da compra é outra: nome, preço, quantidade e botão cabem na
+// primeira tela, e o resto vem depois (classes max-lg). No computador nada muda.
+/** A partir destas letras o nome desce de 28px para 24px no celular, para caber em menos linhas. */
+const LONG_NAME = 45;
+
 export default function SealedDetailView({
   item,
   freeShippingMinBRL = 0,
@@ -32,6 +39,7 @@ export default function SealedDetailView({
   const { add } = useCart();
   const [qty, setQty] = useState(1);
   const [kitSKU, setKitSKU] = useState<string | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
 
   const sealed = item.kind === "sealed";
   const wasPrice =
@@ -103,7 +111,7 @@ export default function SealedDetailView({
   };
 
   return (
-    <Container className="py-9">
+    <Container className="pb-9 pt-4 lg:pt-9">
       <Breadcrumb
         items={
           sealed
@@ -113,23 +121,27 @@ export default function SealedDetailView({
                   href: `/singles/${item.game}`,
                 },
                 { label: "SELADOS", href: `/selado/${item.game}` },
-                { label: pixelText(item.name) },
+                { label: pixelText(item.name), desktopOnly: true },
               ]
             : [
                 { label: "ACESSORIOS", href: "/acessorios" },
-                { label: pixelText(item.name) },
+                { label: pixelText(item.name), desktopOnly: true },
               ]
         }
       />
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-2">
+      <div className="mt-3 grid gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-10">
         {/* Left — gallery */}
         <div className="min-w-0">
           <div
-            className="sticker sticker-5 rounded-[18px] bg-brand-soft p-6 sm:p-[26px]"
+            className="sticker sticker-5 rounded-[18px] bg-brand-soft p-2.5 lg:p-[26px]"
             style={{ ["--sh" as string]: "8px" }}
           >
-            <div className="relative aspect-[5/7] overflow-hidden rounded-[8px] border-4 border-outline">
+            <div
+              className={`relative overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto ${
+                item.soldOut ? "h-[clamp(140px,19svh,200px)]" : "h-[clamp(180px,26svh,260px)]"
+              }`}
+            >
               <ArtPlaceholder
                 hue="royal"
                 angle="45"
@@ -137,16 +149,35 @@ export default function SealedDetailView({
                 imageURL={item.imageURL}
                 alt={item.name}
                 priority
+                fit="contain-mobile"
               />
+              {item.imageURL && (
+                <button
+                  type="button"
+                  onClick={() => setPhotoOpen(true)}
+                  aria-label={`Ver a foto inteira de ${item.name}`}
+                  className="absolute inset-0 lg:hidden"
+                />
+              )}
+              {(item.soldOut || preorder) && (
+                <span
+                  className={`pointer-events-none absolute left-2 top-2 px-1.5 py-1 font-pixel text-[8px] lg:hidden ${
+                    item.soldOut ? "bg-outline text-brand-soft" : "bg-brand text-white"
+                  }`}
+                >
+                  {item.soldOut ? "ESGOTADO" : "PRE-VENDA"}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* Right — buy */}
-        <div className="min-w-0">
-          <div className="flex flex-wrap gap-2">
+        <div className="flex min-w-0 flex-col lg:block">
+          <div className="flex flex-wrap gap-2 max-lg:order-1 max-lg:mt-6">
+            {/* No celular este selo fica em cima da foto. */}
             {preorder && (
-              <span className="bg-brand px-2.5 py-1.5 font-pixel text-[8px] text-white">
+              <span className="bg-brand px-2.5 py-1.5 font-pixel text-[8px] text-white max-lg:hidden">
                 PRE-VENDA
               </span>
             )}
@@ -155,10 +186,14 @@ export default function SealedDetailView({
             </span>
           </div>
 
-          <h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-[50px]">
+          <h1
+            className={`font-display font-bold text-white lg:mt-4 lg:text-[50px] lg:leading-none ${
+              item.name.length >= LONG_NAME ? "text-[24px] leading-[1.08]" : "text-[28px] leading-[1.05]"
+            }`}
+          >
             {item.name}
           </h1>
-          <p className="mt-3 text-base text-muted">{subtitle}</p>
+          <p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}</p>
 
           {item.soldOut ? (
             <SoldOutBox
@@ -166,10 +201,11 @@ export default function SealedDetailView({
               price={item.price}
               path={`/${sealed ? "selado" : "acessorio"}/${item.slug}`}
               notice={notice}
+              compact
             />
           ) : (
             <div
-              className="sticker mt-6 rounded-[14px] bg-surface p-6 max-lg:flex max-lg:flex-col"
+              className="sticker rounded-[14px] max-lg:mt-2 max-lg:flex max-lg:flex-col max-lg:border-0! max-lg:shadow-none! lg:mt-6 lg:bg-surface lg:p-6"
               style={{ ["--sh" as string]: "6px" }}
             >
               {kits.length > 0 && (
@@ -210,7 +246,7 @@ export default function SealedDetailView({
                 </div>
               )}
               {promoLabel && wasPrice !== undefined && (
-                <p className="mb-3 inline-block bg-brand px-2.5 py-1.5 font-display text-sm font-bold text-white">
+                <p className="mb-3 inline-block bg-brand px-2.5 py-1.5 font-display text-sm font-bold text-white max-lg:order-1 max-lg:mb-0 max-lg:mt-5 max-lg:self-start">
                   {promoLabel}
                 </p>
               )}
@@ -269,12 +305,12 @@ export default function SealedDetailView({
                 </p>
               )}
               {!preorder && (
-                <div className="mt-4 font-pixel text-[9px] text-brand-soft">
+                <div className="mt-4 font-pixel text-[9px] text-brand-soft max-lg:order-1">
                   {stockLine(item.name, sealed, item.stockLeft, item.stockTotal, soldPct > 0)}
                 </div>
               )}
               {!preorder && soldPct > 0 && (
-                <div className="mt-2 h-[18px] overflow-hidden rounded-[10px] border-[3px] border-brand bg-outline">
+                <div className="mt-2 h-[18px] overflow-hidden rounded-[10px] border-[3px] border-brand bg-outline max-lg:order-1 max-lg:shrink-0">
                   <div
                     className="h-full"
                     style={{
@@ -287,23 +323,25 @@ export default function SealedDetailView({
               )}
 
               {notice}
-              <div className={`${notice ? "mt-3.5" : "mt-5"} flex flex-wrap items-stretch gap-3`}>
-                <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} />
+              <div className={`mt-3.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "" : "lg:mt-5"}`}>
+                <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} touch />
                 <button
                   type="button"
                   onClick={addToCart}
+                  aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
                   aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
-                  className="arcade-press sticker min-w-[220px] flex-1 rounded-[10px] bg-royal px-6 py-3.5 font-pixel text-[11px] text-white"
+                  className="arcade-press sticker h-[52px] min-w-0 flex-1 rounded-[10px] bg-royal px-2 font-pixel text-[11px] text-white lg:h-auto lg:min-w-[220px] lg:px-6 lg:py-3.5"
                   style={{ ["--sh" as string]: "6px" }}
                 >
-                  {preorder ? "GARANTIR PRE-VENDA" : "ADICIONAR AO CARRINHO"}
+                  {preorder ? "GARANTIR" : "ADICIONAR"}
+                  <span className="max-lg:hidden">{preorder ? " PRE-VENDA" : " AO CARRINHO"}</span>
                 </button>
               </div>
             </div>
           )}
 
           {/* Specs */}
-          <div className="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="mt-6 grid grid-cols-1 gap-3.5 max-lg:order-1 sm:grid-cols-2">
             {item.specs.map((s) => (
               <div
                 key={s.key}
@@ -319,7 +357,7 @@ export default function SealedDetailView({
             ))}
           </div>
 
-          <p className="mt-6 text-[14px] leading-relaxed text-muted">
+          <p className="mt-6 text-[14px] leading-relaxed text-muted max-lg:order-1">
             {sealed ? (
               <>
                 {item.name} é um produto selado de {item.gameLabel}
@@ -339,8 +377,16 @@ export default function SealedDetailView({
           </p>
         </div>
       </div>
+      {photoOpen && item.imageURL && (
+        <ArtViewer src={fullPhoto(item.imageURL)} alt={item.name} onClose={() => setPhotoOpen(false)} />
+      )}
     </Container>
   );
+}
+
+// A foto original da loja pesa; inteira na tela do celular, 1080px bastam.
+function fullPhoto(url: string): string {
+  return isItemPhoto(url) ? getImageProps({ src: url, alt: "", width: 1080, height: 1512 }).props.src : url;
 }
 
 function savingPct(unitPrice: number, units: number, kitPrice: number): number {

@@ -24,6 +24,12 @@ const stripes: Record<Angle, string> = {
   "135": "art-stripes-135",
 };
 
+const fits = {
+  cover: "object-cover",
+  contain: "object-contain",
+  "contain-mobile": "object-contain lg:object-cover",
+};
+
 // The striped brand-color stand-in for product photography. When `imageURL` is
 // set (real photo), the stripes/label are replaced — and if that photo fails to
 // load, the stripes come back instead of a broken-image icon. Aspect ratio is
@@ -47,8 +53,11 @@ export default function ArtPlaceholder({
   priority?: boolean;
   /** How wide the photo shows, for the optimizer to pick the file (next/image `sizes`). */
   sizes?: string;
-  /** "contain" shows the whole product (boxes in the home carousel); default crops to fill. */
-  fit?: "cover" | "contain";
+  /**
+   * "contain" shows the whole product (boxes in the home carousel); "contain-mobile"
+   * does it below 1024px only; default crops to fill.
+   */
+  fit?: keyof typeof fits;
   /** Multiplies the photo over its tray, so a product shot on white loses the white box. */
   blend?: boolean;
 }) {
@@ -67,7 +76,7 @@ export default function ArtPlaceholder({
         sizes={sizes}
         priority={priority}
         onError={() => setFailed(true)}
-        className={`h-full w-full ${fit === "contain" ? "object-contain" : "object-cover"}${blend ? " mix-blend-multiply" : ""}`}
+        className={`h-full w-full ${fits[fit]}${blend ? " mix-blend-multiply" : ""}`}
       />
     );
   }
@@ -83,7 +92,7 @@ export default function ArtPlaceholder({
         fetchPriority={priority ? "high" : "auto"}
         decoding="async"
         onError={() => setFailed(true)}
-        className={`h-full w-full ${fit === "contain" ? "object-contain" : "object-cover"}${blend ? " mix-blend-multiply" : ""}`}
+        className={`h-full w-full ${fits[fit]}${blend ? " mix-blend-multiply" : ""}`}
       />
     );
   }
@@ -103,6 +112,6 @@ export default function ArtPlaceholder({
 
 // Real photos uploaded to the backend are full-size JPGs: they go through the
 // image optimizer (next.config.mjs). Card art from /img stays as it is.
-function isItemPhoto(url: string): boolean {
+export function isItemPhoto(url: string): boolean {
   return url.includes("/api/item-photos/");
 }
