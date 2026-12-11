@@ -1,0 +1,16 @@
+import "./hooks.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const loja = await import("../lib/store.ts");
+const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+
+test("COMO CHEGAR abre o perfil da loja, com o mesmo código do pedido de avaliação", () => {
+  const url = new URL(loja.STORE_MAPS_URL);
+  const codigo = le("../internal/postsale/review.go").match(/placeid=([\w-]+)/)[1];
+  assert.equal(url.searchParams.get("query"), "Collecta TCG");
+  assert.equal(url.searchParams.get("query_place_id"), codigo);
+  // O mapa desenhado em /loja continua pelo endereço.
+  assert.match(decodeURIComponent(loja.STORE_MAPS_EMBED_URL), /q=Rua 10, 163, Setor Oeste, Goiânia - GO, 74120-020&output=embed$/);
+});
