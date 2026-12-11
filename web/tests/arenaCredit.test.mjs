@@ -7,7 +7,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { creditLedger, refused, looksLike } = await vite.ssrLoadModule("/src/arenaCredit.ts");
+const { creditLedger, refused, looksLike, retryAt, RETRY_MS } = await vite.ssrLoadModule("/src/arenaCredit.ts");
 const { ApiError, errorMessage, networkError, unreadableError } = await vite.ssrLoadModule("/src/errors.ts");
 const { UnansweredCredit } = await vite.ssrLoadModule("/src/components/ArenaPage.tsx");
 
@@ -177,7 +177,7 @@ test("o aviso só deixa escolher com o extrato à vista, e marca o lançamento i
   assert.ok(!looksLike(old, attempt, 3000), "um igual de ontem não é este");
 
   const card = (props) =>
-    renderToStaticMarkup(h(UnansweredCredit, { attempt, entries: null, reading: false, error: null, onRead: async () => {}, onEntered() {}, onMissing() {}, ...props }));
+    renderToStaticMarkup(h(UnansweredCredit, { attempt, entries: null, reading: false, wait: 0, error: null, onRead: async () => {}, onEntered() {}, onMissing() {}, ...props }));
   const phrase = "Não sabemos se o crédito entrou. Confira o extrato antes de tentar de novo.";
   for (const html of [card({}), card({ error: "Arena fora do ar." }), card({ entries: [entry], error: "Arena fora do ar." })]) {
     assert.ok(html.includes(phrase));
@@ -187,4 +187,46 @@ test("o aviso só deixa escolher com o extrato à vista, e marca o lançamento i
   const html = card({ entries: [entry, old] });
   assert.ok(html.includes("Já entrou") && html.includes("Não entrou, lançar de novo"));
   assert.equal(html.split("Igual a este").length - 1, 1);
+
+  const off = (label, markup) => new RegExp(`<button[^>]*disabled=""[^>]*>${label}`).test(markup);
+  assert.ok(!off("Não entrou", html));
+  const early = card({ entries: [entry], wait: 12 });
+  assert.ok(early.includes("Dá para lançar de novo em 12 s."));
+  assert.ok(off("Não entrou", early), "cedo demais para lançar de novo");
+  assert.ok(!off("Já entrou", early), "dizer que entrou não precisa esperar");
+});
+
+test("cada envio do mesmo código leva um número maior; código novo começa do 1", async () => {
+  const ledger = browser().open();
+  const sends = [];
+  const results = [networkError(true), new ApiError(400, "sem saldo"), networkError(true), null, null];
+  const post = async (input, attempt) => {
+    sends.push([input.requestId, attempt]);
+    const err = results.shift();
+    if (err) throw err;
+    return { id: "e" };
+  };
+  await assert.rejects(ledger.send(ana, buy, post));
+  ledger.missing(ledger.list()[0]);
+  await assert.rejects(ledger.send(ana, buy, post), /sem saldo/);
+  await assert.rejects(ledger.send(ana, buy, post));
+  ledger.missing(ledger.list()[0]);
+  await ledger.send(ana, buy, post);
+  await ledger.send(ana, buy, post);
+  assert.deepEqual(sends, [["codigo-1", 1], ["codigo-1", 2], ["codigo-1", 3], ["codigo-1", 4], ["codigo-2", 1]]);
+});
+
+test("a espera conta de quando a resposta se perdeu, e não do toque", async () => {
+  const b = browser();
+  const ledger = b.open();
+  const before = Date.now();
+  await assert.rejects(
+    ledger.send(ana, buy, async () => {
+      await new Promise((r) => setTimeout(r, 30));
+      throw networkError(true);
+    }),
+  );
+  const [open] = b.open().list();
+  assert.ok(retryAt(open) >= before + 30 + RETRY_MS);
+  assert.equal(retryAt({ ...open, failedAt: undefined }), open.at + RETRY_MS, "recarregou no meio: conta do envio");
 });

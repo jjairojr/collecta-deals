@@ -1872,10 +1872,10 @@ function arenaGet<T>(path: string, params?: URLSearchParams): Promise<T> {
   return arenaCall<T>(query ? `${path}?${query}` : path);
 }
 
-function arenaPost<T>(path: string, body: object): Promise<T> {
+function arenaPost<T>(path: string, body: object, headers?: Record<string, string>): Promise<T> {
   return arenaCall<T>(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
 }
@@ -1948,8 +1948,8 @@ export function endArenaEvent(id: string, podium: ArenaPodiumInput): Promise<Are
   return arenaPost<ArenaEndResult>(`/events/${arenaID(id)}/end`, podium);
 }
 
-export function creditArena(input: ArenaCreditInput): Promise<ArenaCreditEntry> {
-  return arenaPost<ArenaCreditEntry>("/credit", input);
+export function creditArena(input: ArenaCreditInput, attempt: number): Promise<ArenaCreditEntry> {
+  return arenaPost<ArenaCreditEntry>("/credit", input, { "X-Credit-Attempt": String(attempt) });
 }
 
 export function reverseArenaEntry(id: string, reason: string): Promise<ArenaCreditEntry> {

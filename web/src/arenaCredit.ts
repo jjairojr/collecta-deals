@@ -11,7 +11,11 @@ export interface CreditAttempt {
   requestId: string;
   player: CreditPlayer;
   data: CreditData;
+  // Sobe a cada envio do mesmo código. O servidor só manda à Arena número maior que o último:
+  // o navegador repete sozinho quando a conexão cai, e a repetição leva o mesmo número.
+  attempt: number;
   at: number;
+  failedAt?: number;
   // open: enviado e ainda sem resposta certa, ninguém lança de novo para esse jogador.
   // free: o servidor recusou, ou a pessoa viu no extrato que não entrou. Pode tentar.
   state: "open" | "free";
@@ -23,6 +27,14 @@ const KEY = "collecta.arenaCredits";
 const DAY_MS = 86_400_000;
 // O relógio do computador e o do servidor podem divergir um pouco.
 const CLOCK_MS = 10 * 60_000;
+
+// O servidor só deixa tentar de novo 30 segundos depois de desistir da Arena, o que leva
+// até 8. Antes disso o extrato também pode não mostrar um crédito que entrou atrasado.
+export const RETRY_MS = 40_000;
+
+export function retryAt(attempt: CreditAttempt): number {
+  return (attempt.failedAt ?? attempt.at) + RETRY_MS;
+}
 
 // O servidor disse não: nada entrou. Conexão caída, 5xx e resposta ilegível não dizem nada.
 export function refused(err: unknown): boolean {
@@ -93,24 +105,29 @@ export function creditLedger(store: Store | null, newId: () => string = () => cr
     async send(
       player: CreditPlayer,
       data: CreditData,
-      post: (input: ArenaCreditInput) => Promise<ArenaCreditEntry>,
+      post: (input: ArenaCreditInput, attempt: number) => Promise<ArenaCreditEntry>,
     ): Promise<ArenaCreditEntry> {
       const last = of(player.id);
       if (last?.state === "open") {
         throw new Error("O último crédito deste jogador ficou sem resposta. Confira o extrato antes.");
       }
       const again = last && sameData(last.data, data) && Date.now() - last.at < DAY_MS;
-      const attempt: CreditAttempt = { requestId: again ? last.requestId : newId(), player, data, at: Date.now(), state: "open" };
+      const attempt: CreditAttempt = {
+        requestId: again ? last.requestId : newId(),
+        attempt: again ? (last.attempt ?? 1) + 1 : 1,
+        player,
+        data,
+        at: Date.now(),
+        state: "open",
+      };
       sending.add(attempt.requestId);
       put(attempt);
       try {
-        const entry = await post({ ...data, userId: player.id, requestId: attempt.requestId });
+        const entry = await post({ ...data, userId: player.id, requestId: attempt.requestId }, attempt.attempt);
         drop(attempt.requestId);
         return entry;
       } catch (err: unknown) {
-        if (refused(err)) {
-          put({ ...attempt, state: "free" });
-        }
+        put(refused(err) ? { ...attempt, state: "free" } : { ...attempt, failedAt: Date.now() });
         throw err;
       } finally {
         sending.delete(attempt.requestId);

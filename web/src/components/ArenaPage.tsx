@@ -60,7 +60,7 @@ import {
   type ArenaPointKind,
   type ArenaReport,
 } from "../api";
-import { creditLedger, looksLike, type CreditAttempt, type CreditData, type CreditPlayer } from "../arenaCredit";
+import { creditLedger, looksLike, retryAt, type CreditAttempt, type CreditData, type CreditPlayer } from "../arenaCredit";
 import { brl2, fullStamp } from "../format";
 import { readMoney } from "../money";
 import { oneWrite } from "../oneWrite";
@@ -1312,6 +1312,7 @@ export function UnansweredCredit({
   attempt,
   entries,
   reading,
+  wait,
   error,
   onRead,
   onEntered,
@@ -1320,6 +1321,8 @@ export function UnansweredCredit({
   attempt: CreditAttempt;
   entries: ArenaEntry[] | null;
   reading: boolean;
+  // Segundos até poder lançar de novo. 0: já pode, com o extrato lido depois da espera.
+  wait: number;
   error: string | null;
   onRead: () => Promise<void>;
   onEntered: () => void;
@@ -1360,13 +1363,14 @@ export function UnansweredCredit({
             <Button variant="primary" size="sm" disabled={reading} onClick={onEntered}>
               Já entrou
             </Button>
-            <Button variant="outline" size="sm" disabled={reading} onClick={onMissing}>
+            <Button variant="outline" size="sm" disabled={reading || wait > 0} onClick={onMissing}>
               Não entrou, lançar de novo
             </Button>
             <Button variant="ghost" size="sm" disabled={reading} onClick={onRead}>
               <RefreshCw /> {reading ? "Lendo…" : "Ler o extrato de novo"}
             </Button>
           </div>
+          {wait > 0 && <p className="text-[11px] text-amber-300">Dá para lançar de novo em {wait} s.</p>}
         </>
       )}
     </div>
@@ -1376,21 +1380,38 @@ export function UnansweredCredit({
 function UnansweredCheck({ attempt, onEntered, onMissing }: { attempt: CreditAttempt; onEntered: () => void; onMissing: () => void }) {
   const [entries, setEntries] = useState<ArenaEntry[] | null>(null);
   const [reading, setReading] = useState(false);
+  const [now, setNow] = useState(Date.now);
+  const left = Math.max(0, Math.ceil((retryAt(attempt) - now) / 1000));
+  const waiting = left > 0;
+  useEffect(() => {
+    if (waiting) {
+      const id = window.setTimeout(() => setNow(Date.now()), 1000);
+      return () => window.clearTimeout(id);
+    }
+  }, [waiting, now]);
+  // O extrato lido durante a espera pode não mostrar um crédito que entrou atrasado.
+  const started = useRef(0);
+  const [readAt, setReadAt] = useState(0);
   const [read] = useState(() => arenaReader(() => getArenaStatement(attempt.player.id), "Tente de novo em instantes."));
-  const { error, load } = useListReader(read, (page) => setEntries(page.entries), "Tente de novo em instantes.");
+  const { error, load } = useListReader(read, (page) => {
+    setEntries(page.entries);
+    setReadAt(started.current);
+  }, "Tente de novo em instantes.");
   const reread = useCallback(async () => {
+    started.current = Date.now();
     setReading(true);
     await load();
     setReading(false);
   }, [load]);
   useEffect(() => {
     reread();
-  }, [reread]);
+  }, [reread, waiting]);
   return (
     <UnansweredCredit
       attempt={attempt}
       entries={entries}
       reading={reading}
+      wait={readAt >= retryAt(attempt) ? 0 : Math.max(left, 1)}
       error={error}
       onRead={reread}
       onEntered={onEntered}

@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -78,18 +79,29 @@ func (s *Server) arenaProxy(pattern string) http.HandlerFunc {
 			}
 			body = raw
 		}
-		status, data, err := s.Arena.Arena(r.Context(), r.Method, path, r.URL.RawQuery, body)
-		if err != nil {
-			fmt.Printf("[ARENA] %s %s: %v\n", r.Method, path, err)
+		call := func(ctx context.Context) arenaReply {
+			status, data, err := s.Arena.Arena(ctx, r.Method, path, r.URL.RawQuery, body)
+			if err != nil {
+				fmt.Printf("[ARENA] %s %s: %v\n", r.Method, path, err)
+			}
+			return arenaReply{status: status, body: data, err: err}
+		}
+		var reply arenaReply
+		if pattern == "/credit" {
+			reply = s.sendCredit(r, body, call)
+		} else {
+			reply = call(r.Context())
+		}
+		if reply.err != nil {
 			arenaMessage(w, http.StatusBadGateway, "Arena Collecta indisponível no momento")
 			return
 		}
-		if status == http.StatusUnauthorized {
+		if reply.status == http.StatusUnauthorized {
 			arenaMessage(w, http.StatusBadGateway, "o servidor do Collecta recusou o token da loja (COLLECTA_STORE_TOKEN)")
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		w.Write(data)
+		w.WriteHeader(reply.status)
+		w.Write(reply.body)
 	}
 }
