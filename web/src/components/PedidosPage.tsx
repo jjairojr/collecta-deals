@@ -224,7 +224,7 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
 
   const filter: Filter = picked ?? (counts.byStatus.paid > 0 ? "paid" : "all");
 
-  const followUps = useOrderFollowUps(counts.byStatus.paid > 0);
+  const { followUps, followUpsError, reloadFollowUps } = useOrderFollowUps(counts.byStatus.paid > 0);
 
   const visible = useMemo(
     () => orders.filter((o) => filterStatuses[filter].includes(o.status)),
@@ -314,6 +314,12 @@ export default function PedidosPage({ since, onChanged }: { since: number; onCha
       )}
 
       {error && <LoadError onRetry={load}>{`Não carregou os pedidos. ${error}`}</LoadError>}
+
+      {followUpsError && (
+        <LoadError onRetry={reloadFollowUps}>
+          {`Não carregou as etiquetas do pós-venda. Antes de postar, veja em Conversas se algum pedido está esperando. ${followUpsError}`}
+        </LoadError>
+      )}
 
       {unauthorized ? (
         <EmptyState hint="informe o token acima">Os pedidos pedem o token de administrador.</EmptyState>

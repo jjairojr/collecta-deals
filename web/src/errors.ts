@@ -35,6 +35,10 @@ export function unreadableError(status: number, html: boolean, write: boolean): 
 
 const switchedOff = "Essa função está desligada neste servidor.";
 
+export function isSwitchedOff(err: unknown): boolean {
+  return err instanceof ApiError && err.message === switchedOff;
+}
+
 const known: Record<string, string> = {
   "404 page not found": switchedOff,
   "trade not found": "Esse item não existe mais. Atualize a página.",
