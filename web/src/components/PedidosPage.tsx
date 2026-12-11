@@ -24,8 +24,10 @@ import {
 import { isUnauthorized } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { isNewOrder } from "../orderAlerts";
+import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import { useOrderFollowUps } from "./ConversasPage";
+import CopyByHand from "./CopyByHand";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import NoStockAlert from "./NoStockAlert";
@@ -377,7 +379,7 @@ function OrderRow({
   const [tracking, setTracking] = useState(order.trackingCode ?? "");
   const [notes, setNotes] = useState(order.notes ?? "");
   const { busy, failed, write } = useWrite();
-  const [copied, setCopied] = useState(false);
+  const { copied, refused, copy } = useCopy();
   const [viewing, setViewing] = useState<string | null>(null);
   const [target, setTarget] = useState<OrderStatus>(order.status);
 
@@ -412,12 +414,6 @@ function OrderRow({
     ) {
       run(() => returnOrderStock(order.id));
     }
-  };
-
-  const copyAddress = async () => {
-    await navigator.clipboard.writeText(addressLabel(order));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
   };
 
   const changeStatus = () => {
@@ -550,11 +546,15 @@ function OrderRow({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <SectionTitle>Endereço</SectionTitle>
-                    <Button variant="outline" size="sm" onClick={copyAddress}>
+                    <Button variant="outline" size="sm" onClick={() => copy(addressLabel(order))}>
                       <Copy className="h-3 w-3" /> {copied ? "Copiado" : "Copiar endereço"}
                     </Button>
                   </div>
-                  <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
+                  {refused ? (
+                    <CopyByHand text={refused} className="ml-auto max-w-[320px]" />
+                  ) : (
+                    <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <SectionTitle>Contato</SectionTitle>

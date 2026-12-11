@@ -16,8 +16,10 @@ import {
   type QuoteMatch,
 } from "../api";
 import { brl0, brl2, timeAgo, usd } from "../format";
+import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import CardArt from "./CardArt";
+import CopyByHand from "./CopyByHand";
 import LoadError from "./LoadError";
 import WriteError from "./WriteError";
 import { Badge } from "./ui/badge";
@@ -262,7 +264,7 @@ function QuoteEditor({
   const [items, setItems] = useState<QuoteItem[]>(quote.items);
   const [fxRate, setFxRate] = useState(quote.fxRate ?? 0);
   const { busy: saving, failed, write } = useWrite();
-  const [copied, setCopied] = useState(false);
+  const { copied, refused, copy } = useCopy();
 
   const total = quoteTotal(items);
   const offer = quoteOffer(items, pct);
@@ -311,12 +313,7 @@ function QuoteEditor({
       onSaved(quote.id ? await updateQuote(quote.id, body) : await createQuote(body));
     });
 
-  const copy = async () => {
-    const q: Quote = { ...quote, name: name || "lote", pct, items };
-    await navigator.clipboard.writeText(buildQuoteText(q));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
-  };
+  const offerText = buildQuoteText({ ...quote, name: name || "lote", pct, items });
 
   const addItem = (m: QuoteMatch, fx: number) => {
     setFxRate(fx);
@@ -560,10 +557,11 @@ function QuoteEditor({
               <div className="text-lg font-bold tabular-nums text-emerald-300">{unreadable ? "—" : brl0(offer)}</div>
             </div>
           </div>
-          <Button variant="outline" onClick={copy} disabled={unreadable}>
+          <Button variant="outline" onClick={() => copy(offerText)} disabled={unreadable}>
             {copied ? <Check className="text-emerald-300" /> : <Copy />}
             {copied ? "Copiado!" : "Copiar WhatsApp"}
           </Button>
+          {refused === offerText && <CopyByHand text={refused} className="w-full" />}
         </Card>
       )}
     </div>
