@@ -49,3 +49,13 @@ test("os campos vêm do servidor só na página do pedido", () => {
   assert.match(go, /out\.SiteRefusal = status == orders\.StatusFailed && o\.MP\.SiteCardTries > 0 && !o\.MP\.HeldAfterRefusal/);
   assert.match(go, /view\.CardForm = s\.siteCardRetry\(o, view\)/);
 });
+
+test("G382: recusa no site sem nova tentativa não promete outro cartão; com tentativa, a frase do G375 fica", async () => {
+  const { refusedText } = await import("../lib/refused-text.ts");
+  const base = "O Mercado Pago recusou o pagamento. Nada foi cobrado. Os itens não estão mais reservados e outra pessoa pode comprá-los. ";
+  assert.equal(refusedText({ paymentMethod: "card", siteRefusal: true }), base + "Volte ao carrinho para pagar no Pix ou fazer um novo pedido.");
+  assert.equal(refusedText({ paymentMethod: "card", siteRefusal: true, cardForm: FORM }), base + "Tente outro cartão, ou volte ao carrinho e escolha Pix.");
+  // Recusa na página do Mercado Pago e Pix: sem mudança.
+  assert.match(refusedText({ paymentMethod: "card", held: true }), /reservados até o fim do prazo do pedido: tente outro cartão/);
+  assert.equal(refusedText({ paymentMethod: "pix" }), base + "Tente de novo ou volte ao carrinho para pagar de outro jeito.");
+});

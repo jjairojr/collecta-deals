@@ -20,6 +20,10 @@ export interface RefusedOrder {
   held?: boolean;
   expiresAt?: string;
   paymentMethod?: "pix" | "card";
+  /** Lote 121: a última recusa foi do cartão no site. */
+  siteRefusal?: boolean;
+  /** Lote 121: dá para tentar o cartão do site de novo nesta página. */
+  cardForm?: unknown;
 }
 
 /** The paragraph under "O pagamento não foi aprovado". */
@@ -31,6 +35,12 @@ export function refusedText(order: RefusedOrder): string {
     const next = card ? "tente outro cartão, ou volte ao carrinho e escolha Pix." : "tente de novo ou volte ao carrinho para pagar de outro jeito.";
     return `O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados ${until}: ${next}`;
   }
-  const next = card ? "Tente outro cartão, ou volte ao carrinho e escolha Pix." : "Tente de novo ou volte ao carrinho para pagar de outro jeito.";
+  // G382: recusa no site sem nova tentativa aqui (só VOLTAR AO CARRINHO), sem prometer outro cartão.
+  const noRetry = order.siteRefusal && !order.cardForm;
+  const next = noRetry
+    ? "Volte ao carrinho para pagar no Pix ou fazer um novo pedido."
+    : card
+      ? "Tente outro cartão, ou volte ao carrinho e escolha Pix."
+      : "Tente de novo ou volte ao carrinho para pagar de outro jeito.";
   return `O Mercado Pago recusou o pagamento. Nada foi cobrado. Os itens não estão mais reservados e outra pessoa pode comprá-los. ${next}`;
 }
