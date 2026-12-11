@@ -290,7 +290,41 @@ test("pedido recusado só diz que os itens seguem reservados quando o servidor d
   const { readFileSync } = await import("node:fs");
   const page = readFileSync(new URL("../components/checkout/OrderStatusView.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(page, /continuam reservados\s+por alguns minutos/);
-  assert.match(page, /order\.held\s*\?\s*"Seus itens continuam reservados até o fim do prazo do pedido:"\s*:\s*"Os itens não estão mais reservados:"/);
+  assert.match(page, /case "failed":[\s\S]{0,200}<p className="text-sm text-\[#c9c9d1\]">\{refusedText\(order\)\}<\/p>/);
+});
+
+test("frases do pedido recusado (G375): reserva com a hora de Brasília, sem reserva avisa que outra pessoa pode comprar", async () => {
+  const { refusedText, storeHour } = await import("../lib/refused-text.ts");
+  assert.equal(
+    refusedText({ held: true, expiresAt: "2026-12-11T18:40:00Z", paymentMethod: "card" }),
+    "O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados até 15h40: tente outro cartão, ou volte ao carrinho e escolha Pix.",
+  );
+  assert.equal(
+    refusedText({ held: false, expiresAt: "2026-12-11T18:40:00Z", paymentMethod: "card" }),
+    "O Mercado Pago recusou o pagamento. Nada foi cobrado. Os itens não estão mais reservados e outra pessoa pode comprá-los. Tente outro cartão, ou volte ao carrinho e escolha Pix.",
+  );
+  // Sem hora válida, a frase do #188.
+  for (const expiresAt of [undefined, "", "amanhã"]) {
+    assert.equal(
+      refusedText({ held: true, expiresAt, paymentMethod: "card" }),
+      "O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados até o fim do prazo do pedido: tente outro cartão, ou volte ao carrinho e escolha Pix.",
+    );
+  }
+  // Fora do cartão, o final de hoje.
+  assert.equal(
+    refusedText({ held: true, expiresAt: "2026-12-11T18:40:00Z", paymentMethod: "pix" }),
+    "O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados até 15h40: tente de novo ou volte ao carrinho para pagar de outro jeito.",
+  );
+  assert.equal(
+    refusedText({ held: false }),
+    "O Mercado Pago recusou o pagamento. Nada foi cobrado. Os itens não estão mais reservados e outra pessoa pode comprá-los. Tente de novo ou volte ao carrinho para pagar de outro jeito.",
+  );
+  // Hora sem zero na frente e perto da meia-noite, no fuso de Brasília (UTC-3).
+  assert.equal(storeHour("2026-12-11T12:05:00Z"), "9h05");
+  assert.equal(storeHour("2026-12-12T02:59:00Z"), "23h59");
+  assert.equal(storeHour("2026-12-12T03:00:00Z"), "0h00");
+  assert.equal(storeHour("2026-12-12T03:05:00Z"), "0h05");
+  assert.equal(storeHour("2026-12-12T00:30:00-03:00"), "0h30");
 });
 
 test("item vendido depois da recusa: carrinho e WhatsApp, sem pagar, e o envio sai da lembrança", () => {
