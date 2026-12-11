@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { StaleContext, useListReader, type StaleList } from "../staleList";
 import EmptyState from "./EmptyState";
 import {
   AlertTriangle,
@@ -43,6 +44,7 @@ import CardArt from "./CardArt";
 import KitsEditor from "./KitsEditor";
 import PacksEditor, { packStockNote } from "./PacksEditor";
 import ShareList from "./ShareList";
+import StaleNotice from "./StaleNotice";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
@@ -54,6 +56,8 @@ import { ToggleGroup } from "./ui/toggle-group";
 // which held cards go on sale and set each one's asking price (in BRL). The
 // public catalog only shows a card when it is both listed and priced.
 const isBRGame = () => !gameHasDeals(getGame());
+
+const getStock = () => getPortfolio(100);
 
 function displayName(t: Pick<TradeView, "name" | "number" | "kind">): string {
   const name = t.kind ? t.name : t.name.replace(/\s*\([^)]*\)\s*$/, "");
@@ -244,8 +248,7 @@ function SortableTh({
 
 export default function StockPage() {
   const [data, setData] = useState<PortfolioResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const [saving, setSaving] = useState(false);
@@ -259,23 +262,10 @@ export default function StockPage() {
   const [sharing, setSharing] = useState<"none" | "stock" | "us">("none");
   const [kits, setKits] = useState<Kit[]>([]);
 
-  const loadKits = useCallback(async () => {
-    try {
-      setKits(await getKits());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para carregar os kits. Tente de novo.");
-    }
-  }, []);
+  const kitsList = useListReader(getKits, setKits, "Não deu para carregar os kits. Tente de novo.");
 
   const [packs, setPacks] = useState<PackLink[]>([]);
-
-  const loadPacks = useCallback(async () => {
-    try {
-      setPacks(await getPacks());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para carregar as embalagens. Tente de novo.");
-    }
-  }, []);
+  const packsList = useListReader(getPacks, setPacks, "Não deu para carregar as embalagens. Tente de novo.");
 
   const packsByTrade = useMemo(() => {
     const parent: Record<string, PackLink> = {};
@@ -301,10 +291,9 @@ export default function StockPage() {
     return out;
   }, [kits]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const r = await getPortfolio(100);
+  const stockList = useListReader(
+    getStock,
+    (r) => {
       setData(r);
       const seeded: Record<string, RowState> = {};
       for (const t of r.trades) {
@@ -323,23 +312,32 @@ export default function StockPage() {
       }
       setRows(seeded);
       setSelected(new Set());
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para carregar o estoque. Tente de novo.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    "Não deu para carregar o estoque. Tente de novo.",
+  );
+  const error = failed ?? stockList.error ?? kitsList.error ?? packsList.error;
+  const loading = stockList.loading;
 
+  // Uma lista velha trava a tela toda. Atualizar relê só o que ficou velho.
+  const stale = useMemo<StaleList | null>(() => {
+    const old = [stockList.stale, kitsList.stale, packsList.stale].filter((s) => s !== null);
+    return old.length === 0
+      ? null
+      : { at: old[0].at, refresh: async () => void (await Promise.all(old.map((s) => s.refresh()))) };
+  }, [stockList.stale, kitsList.stale, packsList.stale]);
+
+  const loadStock = stockList.load;
+  const loadKits = kitsList.load;
+  const loadPacks = packsList.load;
   useEffect(() => {
-    load();
-    loadKits();
-    loadPacks();
-  }, [load, loadKits, loadPacks]);
+    void loadStock();
+    void loadKits();
+    void loadPacks();
+  }, [loadStock, loadKits, loadPacks]);
 
-  const reloadPacks = useCallback(async () => {
-    await Promise.all([load(), loadPacks()]);
-  }, [load, loadPacks]);
+  const packsChanged = async () => {
+    await Promise.all([stockList.saved("packs"), packsList.saved("packs")]);
+  };
 
   const fx = data?.fxRate ?? 0;
   const holdings = useMemo(() => (data?.trades ?? []).filter((t) => !t.realized), [data]);
@@ -500,12 +498,13 @@ export default function StockPage() {
       return;
     }
     setMerging(true);
+    setFailed(null);
     try {
       await mergeTrades(selectedTrades.map((t) => t.id));
       setConfirmMerge(false);
-      await load();
+      await stockList.saved("merge");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para juntar os itens. Atualize a página e tente de novo.");
+      setFailed(err instanceof Error ? err.message : "Não deu para juntar os itens. Atualize a página e tente de novo.");
     } finally {
       setMerging(false);
     }
@@ -541,6 +540,7 @@ export default function StockPage() {
       return;
     }
     setSaving(true);
+    setFailed(null);
     try {
       const items: ListingInput[] = listingChanged.map((t) => ({
         id: t.id,
@@ -564,9 +564,9 @@ export default function StockPage() {
         await setLigaState(ligaItems);
       }
       setSavedAt(Date.now());
-      await load();
+      await stockList.saved("save");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para salvar. Atualize a página e tente de novo.");
+      setFailed(err instanceof Error ? err.message : "Não deu para salvar. Atualize a página e tente de novo.");
     } finally {
       setSaving(false);
     }
@@ -577,6 +577,7 @@ export default function StockPage() {
     : null;
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-6">
       <div>
         <p className="mt-1 max-w-2xl text-sm text-slate-400">
@@ -658,12 +659,12 @@ export default function StockPage() {
           )}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2">
+          <fieldset disabled={stale !== null} className="flex items-center gap-2 disabled:opacity-60">
             <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-slate-500">
               <Wand2 className="h-3 w-3" /> Sugerir
             </span>
             <ToggleGroup value="" onChange={(v) => suggestAll(Number(v))} options={suggestOptions} />
-          </div>
+          </fieldset>
           <Button
             variant={onlyMissingOnLiga ? "accent" : "outline"}
             onClick={() => setOnlyMissingOnLiga((v) => !v)}
@@ -720,7 +721,7 @@ export default function StockPage() {
       ) : visible.length === 0 ? (
         <Panel>Nenhuma carta corresponde à busca.</Panel>
       ) : (
-        <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel">
+        <fieldset disabled={stale !== null} className="sticker sticker-sm min-w-0 overflow-x-auto rounded-[12px] bg-panel disabled:opacity-60">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="font-pixel border-b-2 border-outline bg-raised text-left text-[8px] uppercase text-brand-label">
@@ -762,10 +763,11 @@ export default function StockPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </fieldset>
       )}
 
       <div className="sticky bottom-0 z-30 -mx-4 border-t-[3px] border-outline bg-panel/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        {stale && !imgEditId && <StaleNotice at={stale.at} className="mb-3" />}
         <div className="flex flex-wrap items-center gap-3">
           {selected.size > 0 ? (
             <>
@@ -939,7 +941,7 @@ export default function StockPage() {
               trade={imgEditTrade}
               unitBRL={rows[imgEditId]?.askBRL || 0}
               kits={kitsByTrade[imgEditId] ?? []}
-              onChanged={loadKits}
+              onChanged={() => kitsList.saved("kits")}
             />
 
             {imgEditTrade.kind === "sealed" && (
@@ -948,7 +950,7 @@ export default function StockPage() {
                 asParent={packsByTrade.parent[imgEditId]}
                 asChild={packsByTrade.child[imgEditId]}
                 candidates={holdings.filter((h) => h.kind === "sealed" && h.id !== imgEditId)}
-                onChanged={reloadPacks}
+                onChanged={packsChanged}
               />
             )}
 
@@ -962,7 +964,7 @@ export default function StockPage() {
               </Button>
               <div className="flex items-center gap-2">
                 <UnreadableNote items={unreadable} />
-                <Button variant="ghost" onClick={() => setImgEditId(null)}>
+                <Button variant="ghost" onClick={() => setImgEditId(null)} whileStale>
                   Fechar
                 </Button>
                 <Button
@@ -982,6 +984,7 @@ export default function StockPage() {
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 

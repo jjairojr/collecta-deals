@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { listSyncQueue, markSyncDone, retrySync, type SyncStatus, type SyncTask } from "../api";
 import { dayLabel } from "../format";
+import { StaleContext, useListReader } from "../staleList";
 import EmptyState from "./EmptyState";
+import LoadError from "./LoadError";
+import { StaleRow } from "./StaleNotice";
 import { Chip } from "./ui/chip";
 import { Button } from "./ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -26,21 +29,13 @@ const targetLabels: Record<SyncTask["target"], string> = {
 export default function SyncQueuePage() {
   const [tasks, setTasks] = useState<SyncTask[]>([]);
   const [status, setStatus] = useState<SyncStatus>("pending");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { error, loading, stale, load, saved } = useListReader(
+    listSyncQueue,
+    (r) => setTasks(r.tasks),
+    "falha ao carregar a fila",
+  );
+  const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const r = await listSyncQueue();
-      setTasks(r.tasks);
-      setError(null);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "falha ao carregar a fila");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   useEffect(() => {
     load();
@@ -48,11 +43,12 @@ export default function SyncQueuePage() {
 
   const act = async (id: string, fn: (id: string) => Promise<SyncTask>) => {
     setBusy(id);
+    setFailed(null);
     try {
       await fn(id);
-      await load();
+      await saved(id);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "falha ao atualizar");
+      setFailed(err instanceof Error ? err.message : "falha ao atualizar");
     } finally {
       setBusy(null);
     }
@@ -69,6 +65,7 @@ export default function SyncQueuePage() {
   const visible = tasks.filter((t) => t.status === status);
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-4">
       <p className="max-w-2xl text-sm text-slate-400">
         Toda saída de estoque fora da Liga (balcão, site, MyP, baixa sem venda) de um item que está na Liga vira uma
@@ -82,7 +79,8 @@ export default function SyncQueuePage() {
           </Chip>
         ))}
       </div>
-      {error && <p className="text-[11px] text-rose-300">{error}</p>}
+      {error && <LoadError onRetry={load}>{error}</LoadError>}
+      {failed && <p className="text-[11px] text-rose-300">{failed}</p>}
       {visible.length === 0 ? (
         <EmptyState>
           {status === "pending" ? "Nada para sincronizar com a Liga." : `Nenhuma tarefa ${statusLabels[status].toLowerCase()}.`}
@@ -103,7 +101,8 @@ export default function SyncQueuePage() {
             </TableHeader>
             <TableBody>
               {visible.map((t) => (
-                <TableRow key={t.id}>
+                <Fragment key={t.id}>
+                <TableRow>
                   <TableCell>
                     <div className="truncate text-slate-100">{t.name}</div>
                     <div className="truncate text-[10px] text-slate-500">
@@ -148,11 +147,14 @@ export default function SyncQueuePage() {
                     </div>
                   </TableCell>
                 </TableRow>
+                <StaleRow at={t.id} colSpan={7} />
+                </Fragment>
               ))}
             </TableBody>
           </Table>
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }

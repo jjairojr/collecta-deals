@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import EmptyState from "./EmptyState";
 import { ArrowLeft, Check, Copy, ExternalLink, FileText, Plus, Trash2 } from "lucide-react";
 import {
@@ -16,7 +16,10 @@ import {
   type QuoteMatch,
 } from "../api";
 import { brl0, timeAgo, usd } from "../format";
+import { StaleContext, useListReader } from "../staleList";
 import CardArt from "./CardArt";
+import LoadError from "./LoadError";
+import StaleNotice from "./StaleNotice";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -96,21 +99,14 @@ export function buildQuoteText(q: Quote): string {
 
 export default function QuotePage() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { error, loading, stale, load, saved } = useListReader(
+    listQuotes,
+    (r) => setQuotes(r.quotes),
+    "Não deu para carregar os orçamentos. Tente de novo.",
+  );
   const [editing, setEditing] = useState<Quote | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const r = await listQuotes();
-      setQuotes(r.quotes);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu para carregar os orçamentos. Tente de novo.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // Salvou com o orçamento aberto: ao voltar, a lista ainda é a de antes.
+  const wrote = useRef(false);
 
   useEffect(() => {
     load();
@@ -122,14 +118,19 @@ export default function QuotePage() {
         quote={editing}
         onBack={() => {
           setEditing(null);
-          load();
+          void (wrote.current ? saved("list") : load());
+          wrote.current = false;
         }}
-        onSaved={(q) => setEditing(q)}
+        onSaved={(q) => {
+          wrote.current = true;
+          setEditing(q);
+        }}
       />
     );
   }
 
   return (
+    <StaleContext.Provider value={stale}>
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -155,11 +156,9 @@ export default function QuotePage() {
         </Button>
       </div>
 
-      {error && (
-        <div className="rounded-[14px] border-2 border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
-      )}
+      {error && <LoadError onRetry={load}>{error}</LoadError>}
+
+      <StaleNotice at="list" />
 
       {loading ? (
         <Panel>Carregando orçamentos…</Panel>
@@ -187,7 +186,8 @@ export default function QuotePage() {
                     <td className="w-full max-w-0 px-3 py-2">
                       <button
                         onClick={() => setEditing(q)}
-                        className="flex w-full min-w-0 items-center gap-2 text-left font-medium text-slate-100 hover:text-sky-300"
+                        disabled={stale !== null}
+                        className="flex w-full min-w-0 items-center gap-2 text-left font-medium text-slate-100 hover:text-sky-300 disabled:opacity-50"
                       >
                         <FileText className="h-4 w-4 shrink-0 text-slate-500" />
                         <span className="truncate">{q.name}</span>
@@ -210,10 +210,11 @@ export default function QuotePage() {
                         <button
                           onClick={() => {
                             if (confirm(`Excluir o orçamento "${q.name}"?`)) {
-                              deleteQuote(q.id).then(load);
+                              deleteQuote(q.id).then(() => saved("list"));
                             }
                           }}
-                          className="rounded-[8px] border-2 border-outline bg-panel p-1.5 text-slate-400 hover:bg-rose-950/40 hover:text-rose-300"
+                          disabled={stale !== null}
+                          className="rounded-[8px] border-2 border-outline bg-panel p-1.5 text-slate-400 hover:bg-rose-950/40 hover:text-rose-300 disabled:opacity-50"
                           title="Excluir"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -228,6 +229,7 @@ export default function QuotePage() {
         </div>
       )}
     </div>
+    </StaleContext.Provider>
   );
 }
 
