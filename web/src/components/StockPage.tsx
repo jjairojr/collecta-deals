@@ -40,6 +40,7 @@ import {
 } from "../api";
 import { brl, brl0, shipsFromLabel, usd } from "../format";
 import CardArt from "./CardArt";
+import { unsavedLabel, useUnsaved } from "../unsaved";
 import { useWrite } from "../useWrite";
 import KitsEditor from "./KitsEditor";
 import LoadError from "./LoadError";
@@ -93,6 +94,18 @@ interface RowState {
   ligaListed: boolean;
   cardBRL: number;
   shipsFrom: string;
+}
+
+function savedRow(t: TradeView): RowState {
+  return {
+    askBRL: t.askBRL ?? 0,
+    listed: Boolean(t.listed),
+    imageURL: t.imageURL ?? "",
+    featured: Boolean(t.featured),
+    ligaListed: Boolean(t.ligaListed),
+    cardBRL: t.cardBRL ?? 0,
+    shipsFrom: t.shipsFrom ?? "",
+  };
 }
 
 
@@ -310,7 +323,9 @@ export default function StockPage() {
     return out;
   }, [kits]);
 
-  const load = useCallback(async () => {
+  // Combinar e vincular embalagem relêem o estoque: o rascunho dos outros itens fica.
+  const draftsRef = useRef<Record<string, RowState>>({});
+  const load = useCallback(async (keepDrafts = false) => {
     setLoading(true);
     try {
       const r = await getPortfolio(100);
@@ -320,15 +335,11 @@ export default function StockPage() {
         if (t.realized) {
           continue;
         }
-        seeded[t.id] = {
-          askBRL: t.askBRL ?? 0,
-          listed: Boolean(t.listed),
-          imageURL: t.imageURL ?? "",
-          featured: Boolean(t.featured),
-          ligaListed: Boolean(t.ligaListed),
-          cardBRL: t.cardBRL ?? 0,
-          shipsFrom: t.shipsFrom ?? "",
-        };
+        const draft = keepDrafts ? draftsRef.current[t.id] : undefined;
+        // Preço que não deu para entender não volta como rascunho: o campo perde o texto.
+        seeded[t.id] = draft
+          ? { ...draft, askBRL: draftPrice(draft.askBRL, t.askBRL), cardBRL: draftPrice(draft.cardBRL, t.cardBRL) }
+          : savedRow(t);
       }
       setRows(seeded);
       setSelected(new Set());
@@ -347,7 +358,7 @@ export default function StockPage() {
   }, [load, loadKits, loadPacks]);
 
   const reloadPacks = useCallback(async () => {
-    await Promise.all([load(), loadPacks()]);
+    await Promise.all([load(true), loadPacks()]);
   }, [load, loadPacks]);
 
   const fx = data?.fxRate ?? 0;
@@ -427,7 +438,10 @@ export default function StockPage() {
     [holdings, rows],
   );
 
-  const dirty = Boolean(data) && (ligaChanged.length > 0 || listingChanged.length > 0);
+  const changed = useMemo(() => new Set([...ligaChanged, ...listingChanged].map((t) => t.id)), [ligaChanged, listingChanged]);
+  draftsRef.current = Object.fromEntries([...changed].map((id) => [id, rows[id]]));
+  const dirty = changed.size > 0;
+  useUnsaved(changed.size);
 
   // Saved prices, not the draft: these are off the site right now.
   const hidden = useMemo(() => holdings.filter((t) => t.listed && priceHidden(t.askBRL ?? 0, t.cardBRL ?? 0)), [holdings]);
@@ -510,7 +524,7 @@ export default function StockPage() {
     }
     if (await writeMerge(() => mergeTrades(selectedTrades.map((t) => t.id)))) {
       setConfirmMerge(false);
-      await load();
+      await load(true);
     }
   };
 
@@ -619,7 +633,7 @@ export default function StockPage() {
         </Card>
       </div>
 
-      {error && <LoadError onRetry={load}>{`Não carregou o estoque. ${error}`}</LoadError>}
+      {error && <LoadError onRetry={() => load(true)}>{`Não carregou o estoque. ${error}`}</LoadError>}
       {kitsFailed && <LoadError onRetry={loadKits}>Não carregou os kits da vitrine.</LoadError>}
       {packsFailed && <LoadError onRetry={loadPacks}>Não carregou os vínculos de embalagem.</LoadError>}
 
@@ -782,6 +796,7 @@ export default function StockPage() {
               </span>
             )
           )}
+          {dirty && <span className="text-xs font-semibold text-amber-300">{unsavedLabel(changed.size)}</span>}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {selected.size > 0 && (
               <>
