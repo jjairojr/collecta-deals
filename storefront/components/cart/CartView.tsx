@@ -7,6 +7,7 @@ import Container from "@/components/ui/Container";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import CartShippingEstimate from "@/components/cart/CartShippingEstimate";
+import SoldOutLines from "@/components/cart/SoldOutLines";
 import {
   trackBeginCheckout,
   trackGenerateLead,
@@ -15,7 +16,8 @@ import {
 } from "@/lib/analytics";
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
-import { lineCap } from "@/lib/cart-add";
+import { lineCap, lineKey } from "@/lib/cart-add";
+import { useStockCheck } from "@/lib/cart-stock";
 import { freeShippingMinLabel } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
@@ -46,7 +48,7 @@ export default function CartView({
   kitOffer,
   freeShippingMinBRL = 0,
 }: { kitOffer?: BoosterKitOffer; freeShippingMinBRL?: number } = {}) {
-  const { lines, total, setQty, remove, clear, add } = useCart();
+  const { lines, soldOut, total, setQty, remove, clear, add } = useCart();
   const { refresh } = useAccount();
   const router = useRouter();
   const params = useSearchParams();
@@ -55,6 +57,7 @@ export default function CartView({
   const fromApp = origin === "app" || fromLink;
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
+  useStockCheck({ onCut: setNotice });
   const viewed = useRef(false);
   const imported = useRef(false);
 
@@ -106,12 +109,24 @@ export default function CartView({
     </div>
   ) : null;
 
+  if (lines.length === 0 && soldOut.length > 0) {
+    return (
+      <Container narrow className="py-9">
+        <h1 className="mb-7 font-display text-4xl font-bold leading-none text-white sm:text-[52px]">Carrinho</h1>
+        {banner}
+        <div className="max-w-xl">
+          <SoldOutLines />
+        </div>
+      </Container>
+    );
+  }
+
   if (lines.length === 0) {
     return (
       <Container narrow className="py-16">
         {banner}
         <div
-          className="sticker sticker-5 mx-auto flex max-w-md flex-col items-center gap-5 rounded-[18px] border-brand bg-outline px-8 py-14 text-center"
+          className="sticker sticker-5 mx-auto flex max-w-md flex-col items-center gap-5 rounded-[18px] bg-outline px-8 py-14 text-center"
           style={{ ["--sh" as string]: "8px" }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -143,6 +158,8 @@ export default function CartView({
   const installments = installmentsFor(lines);
   const note = cartNote(lines);
 
+  const startCheckout = () => trackBeginCheckout(lines, total);
+
   const whatsapp = () => {
     trackBeginCheckout(lines, total);
     trackGenerateLead(total);
@@ -162,9 +179,10 @@ export default function CartView({
       <div className="mt-7 grid gap-7 lg:grid-cols-[1.4fr_.6fr] lg:items-start">
         {/* Line items */}
         <div className="min-w-0 space-y-4">
+          <SoldOutLines />
           {lines.map((l) => (
             <div
-              key={`${l.slug}|${l.seller}|${l.meta}`}
+              key={lineKey(l)}
               className="sticker grid grid-cols-[64px_1fr] items-center gap-4 rounded-[14px] bg-surface p-4 sm:grid-cols-[78px_1fr_auto_auto] sm:gap-[18px]"
               style={{ ["--sh" as string]: "5px" }}
             >
@@ -244,7 +262,7 @@ export default function CartView({
 
         {/* Summary */}
         <div
-          className="sticker sticker-5 min-w-0 rounded-[16px] border-brand bg-outline p-5 sm:p-[26px] lg:row-span-2"
+          className="sticker sticker-5 min-w-0 rounded-[16px] bg-outline p-5 sm:p-[26px] lg:row-span-2"
           style={{ ["--sh" as string]: "8px" }}
         >
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
@@ -276,10 +294,11 @@ export default function CartView({
             <p className="mt-3 rounded-[8px] border-[3px] border-brand px-3 py-2 text-xs text-white">{note}</p>
           )}
 
+          {/* No celular este botão é o da barra fixa, no fim da página. */}
           <Link
             href="/checkout"
-            onClick={() => trackBeginCheckout(lines, total)}
-            className="mt-5 block w-full rounded-[10px] border-4 border-white bg-brand px-6 py-3.5 text-center font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5"
+            onClick={startCheckout}
+            className="mt-5 hidden w-full rounded-[10px] border-4 border-white bg-brand px-6 py-3.5 text-center font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5 lg:block"
             style={{ boxShadow: "0 0 0 4px #0b0b0c" }}
           >
             FINALIZAR COMPRA
@@ -306,6 +325,25 @@ export default function CartView({
 
         {/* Below the pay button on the phone; under the items on the desktop. */}
         <TrustBlock origin="carrinho" className="lg:col-start-1 lg:row-start-2" />
+      </div>
+
+      {/* Celular: o total e o próximo passo sempre à vista, como no checkout. A classe
+          barra-fixa (globals.css) abre o espaço no fim da página. */}
+      <div className="barra-fixa fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs text-[#c9c9d1]">Total sem o frete</div>
+            <div className="mt-1 whitespace-nowrap font-pixel text-[13px] text-brand">{brl(total)}</div>
+            <div className="text-[11px] text-muted">no Pix</div>
+          </div>
+          <Link
+            href="/checkout"
+            onClick={startCheckout}
+            className="flex min-h-[48px] shrink-0 items-center rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white"
+          >
+            FINALIZAR
+          </Link>
+        </div>
       </div>
     </Container>
   );

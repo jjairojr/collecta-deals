@@ -15,7 +15,7 @@ import { loadVitrine } from "@/lib/vitrine";
 import { pixelText } from "@/lib/format";
 import { SEALED_PAYMENT, SEALED_SHIPPING } from "@/lib/sealed-faq";
 import type { FaqItem } from "@/lib/seo";
-import { STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
+import { STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
 
 const HOME_FAQ: FaqItem[] = [
   {
@@ -28,7 +28,7 @@ const HOME_FAQ: FaqItem[] = [
   },
   {
     q: "Quais card games a Collecta vende?",
-    a: "Pokémon, One Piece Card Game, Riftbound, Disney Lorcana e Gundam Card Game: produto selado, cartas avulsas e acessórios.",
+    a: `${STORE_GAMES}: produto selado, cartas avulsas e acessórios.`,
   },
   {
     q: "A Collecta vende cartinhas Pokémon originais?",

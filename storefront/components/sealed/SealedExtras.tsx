@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ContentsText from "@/components/sealed/ContentsText";
 import { brl, pixelText } from "@/lib/format";
 import {
   collectionPath,
@@ -13,6 +14,19 @@ import {
 import type { Sealed } from "@/lib/types";
 
 const panel = "sticker mt-10 rounded-[14px] bg-surface p-6 sm:p-8 [--sh:6px]";
+
+/** O mesmo quadro do "Sobre", para o produto que não é de nenhuma coleção do guia. */
+export function SealedContents({ item }: { item: Sealed }) {
+  const contents = contentsOf(item);
+  return contents ? (
+    <section className={panel}>
+      <h2 className="font-display text-3xl font-bold leading-none text-white">O que vem</h2>
+      <p className="mt-5 text-[15px] leading-relaxed text-white">
+        <ContentsText text={contents} />
+      </p>
+    </section>
+  ) : null;
+}
 
 export function SealedCollectionAbout({
   collection,
@@ -30,7 +44,9 @@ export function SealedCollectionAbout({
       {contents && (
         <div className="mt-5">
           <h3 className="font-pixel text-[10px] text-brand-soft">O QUE VEM</h3>
-          <p className="mt-2 text-[15px] leading-relaxed text-white">{contents}</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-white">
+            <ContentsText text={contents} />
+          </p>
         </div>
       )}
       <p className="mt-5 max-w-3xl text-[15px] leading-relaxed text-muted">{collection.summary}</p>

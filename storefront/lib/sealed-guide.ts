@@ -4,6 +4,8 @@ export interface BoxContents {
   match: RegExp;
   /** Só para o produto neste idioma: a quantidade muda de um idioma para outro. */
   language?: string;
+  /** A loja cadastrou sem a etiqueta de idioma: vale também quando o produto não diz qual é. */
+  untagged?: boolean;
   text: string;
 }
 
@@ -22,16 +24,60 @@ export interface SealedCollection {
    * of the links, the sitemap and llms.txt, and its address does not open.
    */
   aboutOnly?: boolean;
+  /**
+   * Mesmo tema com outro nome no cadastro: a página mostra num bloco à parte o que
+   * casa aqui e não é da coleção. `first` vem antes; o resto, por preço.
+   */
+  also?: { title: string; listId: string; match: RegExp; first: RegExp };
   summary: string;
   contents: BoxContents[];
 }
 
+// 30 anos. Cada linha foi conferida na página do fabricante ou na embalagem em
+// 11/12/2026 e vale só para aquele produto e idioma. A ETB Pokémon Center fica sem
+// texto até a loja olhar a caixa.
 const POKEMON_30_YEARS: BoxContents[] = [
   // O cadastro chama de mini lata e a foto é do expositor com 10; o preço é de 1.
   {
     match: /mini lata/i,
     language: "Português",
     text: "1 mini lata lacrada. A foto mostra o expositor; o preço é de 1 lata.",
+  },
+  // Nas coleções principais o combo tem outra quantidade.
+  {
+    match: /combo de pacotes/i,
+    language: "Português",
+    text: "6 pacotes de booster com 6 cartas cada, 36 no total. Só os pacotes, sem acessórios.",
+  },
+  {
+    match: /cole[cç][aã]o com p[oô]ster/i,
+    language: "Português",
+    text: "3 pacotes de booster com 6 cartas cada, 3 cartas promocionais (Articuno, Zapdos e Moltres) e 1 pôster impresso dos dois lados.",
+  },
+  {
+    match: /blister triplo.*adesivos.*exeggutor de alola/i,
+    language: "Português",
+    text: "3 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Exeggutor de Alola e 1 folha de adesivos.",
+  },
+  {
+    match: /blister triplo.*adesivos.*lucario/i,
+    language: "Português",
+    text: "3 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Lucario e 1 folha de adesivos.",
+  },
+  {
+    match: /baralho batalha.*espeon ex/i,
+    language: "Português",
+    text: "Baralho pronto de 60 cartas, 1 carta promocional do Victini, caixa de baralho, contadores de dano e moeda. Não traz pacotes de booster.",
+  },
+  {
+    match: /baralho batalha.*umbreon ex/i,
+    language: "Português",
+    text: "Baralho pronto de 60 cartas, 1 carta promocional do Zeraora, caixa de baralho, contadores de dano e moeda. Não traz pacotes de booster.",
+  },
+  {
+    match: /^(?!.*pok[eé]mon center).*(\betb\b|treinador avan[cç]ado|elite trainer)/i,
+    language: "Inglês",
+    text: "9 pacotes de booster, 1 carta promocional da Nidorina, 16 energias foil, 65 sleeves, guia da coleção, dados, moeda e caixa com 6 divisórias.",
   },
 ];
 
@@ -57,7 +103,10 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /reinado delta/i,
     summary:
       "Sexta expansão da série Megaevolução de Pokémon Estampas Ilustradas, com lançamento mundial em 6 de novembro de 2026. A carta de destaque é Mega Rayquaza ex, de volta ao jogo pela primeira vez desde a era XY, e a coleção estreia os Estádios Lendários, formados pela combinação de duas cartas de Estádio.",
-    contents: POKEMON_MAIN_SET,
+    contents: [
+      { match: /blister unit[aá]rio/i, language: "Português", text: "1 pacote de booster com 6 cartas, sem carta promocional." },
+      ...POKEMON_MAIN_SET,
+    ],
   },
   {
     game: "pokemon",
@@ -99,6 +148,11 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
       },
       {
         match: /gem pack vol\.?\s*0?3\b/i,
+        text: "Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado.",
+      },
+      // 18: nas regras de venda da Pokémon China, 36 pacotes são 2 caixas (11/12/2026).
+      {
+        match: /gem pack vol\.?\s*0?4\b/i,
         text: "Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado.",
       },
       { match: /gem pack/i, text: "Caixa lacrada com pacotes de 4 cartas, todas foil, em chinês simplificado." },
@@ -158,12 +212,38 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
   },
   {
     game: "pokemon",
+    slug: "30-anos-japao",
+    name: "Coleção de 30 anos (japonês)",
+    short: "30 anos (Japão)",
+    // A loja cadastrou sem a etiqueta "(JAP)": o idioma está no nome.
+    match: /30 anos japon[eê]s/i,
+    aboutOnly: true,
+    summary: "Coleção de 30 anos de Pokémon, com as cartas impressas em japonês.",
+    contents: [
+      {
+        match: /booster box/i,
+        text: "20 pacotes com 6 cartas cada, 120 no total, todas foil. Em japonês.",
+      },
+      {
+        match: /^booster\b/i,
+        text: "1 pacote com 6 cartas, todas foil: 1 é um Pikachu especial dos 30 anos e 1 é Energia Básica. Em japonês.",
+      },
+    ],
+  },
+  {
+    game: "pokemon",
     slug: "celebracao-30-anos",
     name: "Celebração de 30 Anos",
     short: "Celebração de 30 Anos",
     match: /celebra[cç][aã]o de 30 anos/i,
     summary:
       "Linha comemorativa dos 30 anos de Pokémon, franquia que estreou no Japão em 27 de fevereiro de 1996. No Brasil os produtos saem em português pela Copag, e a loja também traz itens da linha em inglês.",
+    also: {
+      title: "Também dos 30 anos",
+      listId: "tambem_30_anos",
+      match: /30 anos|30th celebration/i,
+      first: /^booster (?!box|bundle|display).*japon[eê]s/i,
+    },
     contents: POKEMON_30_YEARS,
   },
   {
@@ -174,7 +254,18 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /mega for[cç]as/i,
     summary:
       "Boxes de coleção em português da linha Mega Forças, uma para cada Pokémon de destaque, como Mega Darkrai e Mega Zeraora.",
-    contents: [],
+    contents: [
+      {
+        match: /mega darkrai/i,
+        language: "Português",
+        text: "8 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Mega Darkrai ex e 1 carta-código. São 49 cartas no total.",
+      },
+      {
+        match: /mega zeraora/i,
+        language: "Português",
+        text: "8 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Mega Zeraora ex e 1 carta-código. São 49 cartas no total.",
+      },
+    ],
   },
   {
     game: "onepiece",
@@ -184,7 +275,15 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /\bST-?3[1-6]\b/i,
     summary:
       "Seis decks iniciais do One Piece Card Game lançados juntos em inglês, um para cada líder: ST-31 Monkey.D.Luffy (vermelho), ST-32 Roronoa Zoro (verde), ST-33 Kuzan (azul), ST-34 Charlotte Katakuri (roxo), ST-35 Sabo (vermelho/preto) e ST-36 Eustass \"Captain\" Kid (amarelo). É o jeito mais barato de começar a jogar com um deck pronto.",
-    contents: [{ match: /deck/i, text: "Deck pronto para jogar, montado em torno do líder da cor indicada no nome." }],
+    contents: [
+      // Só estes quatro trazem o pacote: conferido na página da Bandai em 11/12/2026.
+      {
+        match: /\bST-?3[3-6]\b/i,
+        language: "Inglês",
+        text: "Deck pronto para jogar, com 51 cartas (1 líder e 50), 10 cartas DON!!, 1 tapete de jogo e 1 pacote OP-16. Cartas em inglês.",
+      },
+      { match: /deck/i, text: "Deck pronto para jogar, montado em torno do líder da cor indicada no nome." },
+    ],
   },
   {
     game: "riftbound",
@@ -199,6 +298,104 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     contents: [{ match: /caixa de booster|booster box/i, text: "24 pacotes de booster de 14 cartas cada." }],
   },
 ];
+
+// O que vem nos produtos que não são de nenhuma coleção acima. Cada linha foi conferida
+// na página do fabricante ou na embalagem em 11/12/2026 e vale só para aquele produto e
+// idioma. O que a fonte não diz (cartas por pacote, acessórios) fica de fora do texto.
+const OTHER_CONTENTS: Record<string, BoxContents[]> = {
+  pokemon: [
+    {
+      match: /batalha de liga.*mega greninja ex/i,
+      language: "Português",
+      text: "Baralho pronto de 60 cartas, caixa de baralho e contadores de dano. Não traz pacotes de booster.",
+    },
+    {
+      match: /cole[cç][aã]o de torneios.*mega rayquaza ex/i,
+      language: "Português",
+      text: "10 pacotes de booster com 6 cartas cada e 6 cartas promocionais. São 66 cartas no total.",
+    },
+    // Os pacotes e os adesivos ficam de fora até a loja olhar a embalagem.
+    {
+      match: /ilustra[cç][aã]o parceiro inicial - s[eé]rie 3\b/i,
+      language: "Português",
+      text: "21 cartas no total, 3 delas promocionais.",
+    },
+    {
+      match: /\bmega dream bb\b/i,
+      language: "Japonês",
+      untagged: true,
+      text: "10 pacotes com 10 cartas cada, 100 no total. Em japonês.",
+    },
+    {
+      match: /storm emeralda booster box/i,
+      language: "Japonês",
+      text: "30 pacotes com 5 cartas cada, 150 no total. Em japonês.",
+    },
+    {
+      match: /^\(CHN\) gem badge vol\.?\s*0?2\b/i,
+      text: "3 pacotes de 4 cartas, um de cada GEM Pack (Vol.4, Vol.5 e Vol.6), e 1 broche sortido, entre 52 modelos. Cartas em chinês simplificado.",
+    },
+    {
+      match: /^(?!.*pok[eé]mon center).*treinador avan[cç]ado.*evolu[cç][oõ]es prism[aá]ticas/i,
+      language: "Inglês",
+      text: "9 pacotes de booster e 1 carta promocional do Eevee.",
+    },
+  ],
+  onepiece: [
+    {
+      match: /double pack.*\bDP-?13\b/i,
+      language: "Inglês",
+      text: "1 Double Pack: 2 pacotes OP-18 com 12 cartas cada e 1 carta DON!!, de 2 modelos. Cartas em inglês.",
+    },
+    {
+      match: /double pack.*\bDP-?12\b/i,
+      language: "Inglês",
+      text: "1 Double Pack: 2 pacotes OP-17 e 1 carta DON!!, de 2 modelos. Cartas em inglês.",
+    },
+    {
+      match: /gift collection.*heroines/i,
+      language: "Inglês",
+      untagged: true,
+      text: "2 pacotes EB-05, 70 sleeves especiais e 10 cartas promocionais, uma de cada modelo.",
+    },
+    {
+      match: /base shop limited card collection vol\.?\s*1\b/i,
+      language: "Japonês",
+      text: "6 cartas: Luffy ST21-001, Enel OP05-098, Perona OP08-021, Chopper OP08-001, Sugar OP10-003 e Usopp OP10-042. Não traz pacotes de booster.",
+    },
+    {
+      match: /playmat base shop limited vol\.?\s*2\b.*five elders/i,
+      language: "Japonês",
+      untagged: true,
+      text: '1 playmat e 1 carta de Estágio "The Empty Throne".',
+    },
+    {
+      match: /playmat oficial edi[cç][aã]o limitada vol\.?\s*5\b.*luffy/i,
+      language: "Inglês",
+      untagged: true,
+      text: "1 playmat e 1 carta do Luffy.",
+    },
+    {
+      match: /strong pack saikyo jump/i,
+      language: "Japonês",
+      untagged: true,
+      text: "1 pacote com 3 cartas, em japonês. São 3 modelos de carta ao todo.",
+    },
+    {
+      match: /meat luffy shonen jump/i,
+      language: "Japonês",
+      text: "1 carta Monkey D. Luffy P-159, em japonês. Foi brinde da revista Weekly Shonen Jump nº 33, de 13/07/2026.",
+    },
+  ],
+  riftbound: [
+    {
+      match: /^booster box radiance\b/i,
+      language: "Inglês",
+      untagged: true,
+      text: "24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 2 foil raras ou melhores, 1 foil de qualquer raridade e 1 ficha.",
+    },
+  ],
+};
 
 export interface FormatInfo {
   label: string;
@@ -266,9 +463,39 @@ export function hasCollectionPage(collection: SealedCollection, siblings: number
 }
 
 export function contentsOf(item: CollectionItem): string | undefined {
-  return collectionOf(item)?.contents.find(
-    (c) => c.match.test(item.name) && (!c.language || c.language === item.language),
+  const lines = collectionOf(item)?.contents ?? OTHER_CONTENTS[item.game] ?? [];
+  return lines.find(
+    (c) =>
+      c.match.test(item.name) &&
+      (!c.language || c.language === item.language || (c.untagged === true && !item.language)),
   )?.text;
+}
+
+/** Frase que o texto de "o que vem" e o aviso põem em destaque. */
+export const NO_BOOSTER = "Não traz pacotes de booster.";
+
+// Aviso acima do botão de comprar, só onde o nome ou a foto engana. "Box Coleção"
+// parece trazer booster (conferido no Pokémon Center Online do Japão em 11/12/2026); os
+// baralhos também não trazem, mas o nome deles já diz que são baralho. A foto da Mini
+// Lata é do expositor com 10, e o quadro "O que vem" fica bem abaixo do botão no celular.
+const NOTICES: BoxContents[] = [
+  {
+    match: /pok[eé]mon center (hiroshima|tohoku)/i,
+    language: "Japonês",
+    text: `${NO_BOOSTER} Vem com 1 carta, caixa, 64 sleeves e deck case.`,
+  },
+  {
+    match: /mini lata.*celebra[cç][aã]o de 30 anos/i,
+    language: "Português",
+    text: "O preço é de 1 lata. A foto mostra o expositor.",
+  },
+];
+
+export function noticeOf(item: CollectionItem): string | undefined {
+  if (item.game !== "pokemon") {
+    return undefined;
+  }
+  return NOTICES.find((n) => n.match.test(item.name) && n.language === item.language)?.text;
 }
 
 export function collectionItems(collection: SealedCollection, sealed: Sealed[]): Sealed[] {
@@ -409,8 +636,8 @@ export const SEALED_SHELVES: SealedShelf[] = [
       "Boxes de coleção e kits são produtos especiais dedicados a um Pokémon ou a um tema, procurados por colecionadores e para presente. Nem toda box traz pacotes de booster: o conteúdo muda de produto para produto e está na página de cada um.",
     faq: [
       {
-        q: "O que vem num box de coleção de Pokémon?",
-        a: "Varia de um box para outro: em geral, pacotes de booster e cartas promocionais do Pokémon de destaque. O conteúdo de cada um está na página do produto.",
+        q: "O que vem numa box de coleção de Pokémon?",
+        a: "Varia de uma box para outra, e nem toda box traz pacotes de booster. O conteúdo de cada uma está na página do produto.",
       },
     ],
   },
@@ -526,6 +753,35 @@ export const SEALED_SHELVES: SealedShelf[] = [
     faq: [],
   },
 ];
+
+/** O idioma do produto, também quando a loja cadastrou sem a etiqueta e ele está no nome. */
+export function languageOf(s: Sealed): string | undefined {
+  return s.language ?? (isJapanese(s) ? "Japonês" : isChinese(s) ? "Chinês" : undefined);
+}
+
+/** O bloco "também" da página da coleção: só o que está à venda. Sem nada, não aparece. */
+export function alsoInCollection(
+  collection: SealedCollection,
+  sealed: Sealed[],
+): { title: string; listId: string; text: string; items: Sealed[] } | undefined {
+  const { also } = collection;
+  if (!also) {
+    return undefined;
+  }
+  const items = sealed
+    .filter((s) => s.game === collection.game && also.match.test(s.name) && !belongs(collection, s))
+    .sort((a, b) => Number(also.first.test(b.name)) - Number(also.first.test(a.name)) || a.price - b.price);
+  if (items.length === 0) {
+    return undefined;
+  }
+  const count = `${items.length} ${items.length === 1 ? "produto" : "produtos"}`;
+  // O texto só diz os idiomas quando valem para tudo que o bloco mostra.
+  const languages = [...new Set(items.map(languageOf))];
+  const text = languages.includes(undefined)
+    ? `${count}.`
+    : `${count}, ${languages.map((l) => `em ${l!.toLowerCase()}`).join(" e ")}.`;
+  return { title: also.title, listId: also.listId, text, items };
+}
 
 export function shelfBySlug(game: string, slug: string): SealedShelf | undefined {
   return SEALED_SHELVES.find((s) => s.game === game && s.slug === slug);

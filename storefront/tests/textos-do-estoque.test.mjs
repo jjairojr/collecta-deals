@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readdirSync, readFileSync } from "node:fs";
 import "./hooks.mjs";
 
 const { singlesDescription, sealedTitle, sealedDescription, sealedStock, gradedTitle, gradedDescription, graderWords } =
@@ -64,5 +65,29 @@ test("prateleiras: a contagem lê como frase", () => {
   assert.equal(stockCount([selado("x")], ...japones.count), "1 selado Pokémon em japonês em estoque");
   for (const s of SEALED_SHELVES) {
     assert.equal(s.count.length, 2, s.slug);
+  }
+});
+
+test("textos fixos: só os jogos que a loja vende; Lorcana e Gundam ficam onde são regra de sleeve ou cadastro", async () => {
+  const { STORE_GAMES } = await import("../lib/store.ts");
+  assert.equal(STORE_GAMES, "Pokémon, One Piece Card Game e Riftbound");
+  const raiz = new URL("../", import.meta.url);
+  const citam = ["app", "components", "lib"]
+    .flatMap((pasta) => readdirSync(new URL(pasta, raiz), { recursive: true }).map((f) => `${pasta}/${f}`))
+    .filter((f) => /\.tsx?$/.test(f) && /lorcana|gundam/i.test(readFileSync(new URL(f, raiz), "utf8")));
+  assert.deepEqual(citam.sort(), [
+    "lib/accessory-guide.ts", // o tamanho standard de sleeve serve nesses jogos
+    "lib/games.ts", // nome e cor, se um dia entrar em estoque
+    "lib/guides.ts", // o mesmo tamanho de sleeve
+    "lib/product-id.ts", // fabricante, para o Google
+    "lib/referral.ts", // app de organizar coleção, não é venda
+    "lib/stock-words.ts", // comentário
+    "lib/store.ts", // comentário
+    "lib/types.ts", // comentário
+  ]);
+  const { GAME_BLURB } = await import("../lib/games.ts");
+  assert.deepEqual(Object.keys(GAME_BLURB), ["pokemon", "onepiece", "riftbound"]);
+  for (const f of ["app/page.tsx", "app/sobre/page.tsx", "app/loja/page.tsx", "lib/llms.ts"]) {
+    assert.match(readFileSync(new URL(f, raiz), "utf8"), /\{STORE_GAMES\}/, f);
   }
 });

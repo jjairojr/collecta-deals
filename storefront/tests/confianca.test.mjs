@@ -9,7 +9,7 @@ process.env.NEXT_PUBLIC_GA_ID = "G-TESTE";
 process.env.NODE_ENV = "production";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { TRUST_VIDEOS, TRUST_STORE_PHOTO, TRUST_FACTS } = await import("../lib/trust.ts");
+const { TRUST_VIDEOS, TRUST_FACTS } = await import("../lib/trust.ts");
 const { STORE } = await import("../lib/store.ts");
 
 test("bloco de confiança: vídeos são Reels do Instagram com miniatura leve no site", () => {
@@ -21,9 +21,20 @@ test("bloco de confiança: vídeos são Reels do Instagram com miniatura leve no
     assert.ok(existsSync(file), `falta a miniatura ${v.thumb}`);
     assert.ok(statSync(file).size < 40_000, `${v.thumb} pesa demais para o carrinho no celular`);
   }
-  const photo = path.join(root, "public", TRUST_STORE_PHOTO.src);
-  assert.ok(existsSync(photo));
-  assert.ok(statSync(photo).size < 40_000);
+});
+
+test("nenhum desenho da loja aparece como foto no carrinho, no checkout ou nos dados do Google", async () => {
+  for (const file of ["components/cart/TrustBlock.tsx", "lib/trust.ts"]) {
+    const code = readFileSync(path.join(root, file), "utf8");
+    assert.doesNotMatch(code, /loja-fachada|STORE_PHOTOS|Nossa loja em|Ver fotos/, file);
+  }
+  const { storeJsonLd } = await import("../lib/seo.ts");
+  const loja = storeJsonLd();
+  assert.doesNotMatch(JSON.stringify(loja), /\/loja\/\w+\.jpg/);
+  assert.ok(existsSync(path.join(root, "public", new URL(loja.logo).pathname)));
+  for (const campo of ["name", "url", "telephone", "address", "openingHoursSpecification"]) {
+    assert.ok(loja[campo], campo);
+  }
 });
 
 test("bloco de confiança: provas vêm dos dados da loja, sem número inventado", () => {

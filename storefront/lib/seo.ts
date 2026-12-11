@@ -2,7 +2,7 @@ import { absoluteURL, siteURL } from "@/lib/site";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
-import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PHOTOS, STORE_PROFILES } from "@/lib/store";
+import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
@@ -52,7 +52,8 @@ export function storeJsonLd() {
     description:
       "Loja de card games em Goiânia com produto selado, cartas avulsas e acessórios, mesas para jogar e torneios semanais: com premiação, gratuitos e 4fun.",
     url: absoluteURL("/loja"),
-    image: STORE_PHOTOS.map((p) => absoluteURL(p.src)),
+    // Sem image até haver foto real: as imagens de /loja são projeto em 3D.
+    logo: absoluteURL("/mascot.png"),
     telephone: STORE.phone,
     address: postalAddress(),
     hasMap: STORE_MAPS_URL,
