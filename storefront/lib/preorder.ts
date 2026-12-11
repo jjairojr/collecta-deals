@@ -95,6 +95,16 @@ export function preorderBadge(item: PreorderItem & { shipsFrom: string }, today?
   return date ? `Pré-venda · envio ${shipsFromLabel(date)}` : PREORDER_TBD;
 }
 
+/** The line of the phone buy bar: whoever buys there reads when it ships. */
+export function preorderBar(item: PreorderItem, today?: string): string {
+  const by = shipsBy(item, today);
+  if (by) {
+    return `Pré-venda: envio até ${shipsFromLabel(by)}`;
+  }
+  const date = promisedDate(item.shipsFrom, today);
+  return date ? `Pré-venda: envio a partir de ${shipsFromLabel(date)}` : "Pré-venda: data a confirmar";
+}
+
 /** The line under a pre-order item in the cart and the checkout. */
 export function preorderLine(item: PreorderItem & { shipsFrom: string }, today?: string): string {
   const by = shipsBy(item, today);

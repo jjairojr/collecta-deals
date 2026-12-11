@@ -30,11 +30,34 @@ test("aparece com menos de 80% do botão da página à vista, com estoque ou esg
 test("compra o mesmo que a página: kit, quantidade, preço e pré-venda", () => {
   assert.equal(barras.length, 2);
   const compra = barras[1];
-  assert.match(compra, /kit \? `Kit \$\{kit\.units\} unidades` : item\.name/);
+  assert.match(compra, /kit \? `Kit \$\{kit\.units\} unidades` : preorder \? undefined : item\.name/);
   assert.match(compra, /price=\{brl\(price\)\}/);
   assert.match(compra, /cardPrice !== undefined \? "no Pix" : undefined/);
   assert.match(compra, /onClick=\{[^}]*addToCart/);
   assert.match(compra, /\{preorder \? "GARANTIR" : "ADICIONAR"\}/);
+});
+
+test("pré-venda: a barra diz quando sai, nos três casos", async () => {
+  const { preorderBar } = await import("../lib/preorder.ts");
+  const hoje = "2026-12-11";
+  const gem = { slug: "pokemon-gem-pack-vol-07", shipsFrom: "2026-12-15" };
+  assert.equal(preorderBar({ slug: "outro", shipsFrom: "2026-12-28" }, hoje), "Pré-venda: envio a partir de 28/12");
+  assert.equal(preorderBar(gem, hoje), "Pré-venda: envio até 15/12");
+  assert.equal(preorderBar(gem, "2026-12-15"), "Pré-venda: envio até 15/12");
+  // data que passou, do produto comum e do que tem prazo, ou que falta
+  for (const [item, dia] of [
+    [{ slug: "outro", shipsFrom: "2026-12-10" }, hoje],
+    [gem, "2026-12-16"],
+    [{ slug: "outro" }, hoje],
+  ]) {
+    assert.equal(preorderBar(item, dia), "Pré-venda: data a confirmar");
+  }
+});
+
+test("pré-venda: a data entra no lugar do nome, embaixo do kit, e nunca é cortada", () => {
+  assert.match(barras[1], /shipping=\{preorder \? preorderBar\(item\) : undefined\}/);
+  assert.doesNotMatch(barras[0], /shipping/);
+  assert.match(barra, /truncate[^"]*">\{title\}<\/div>\}\s+\{shipping && <div className="(?![^"]*(truncate|nowrap))[^"]*">\{shipping\}<\/div>\}/);
 });
 
 test("esgotado: sem preço, com o mesmo pedido de aviso da página", async () => {

@@ -18,7 +18,7 @@ import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
-import { promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
+import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
 import { kitFromSearch, stockLine } from "@/lib/stock";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
@@ -409,7 +409,8 @@ export default function SealedDetailView({
           </BuyBar>
         ) : (
           <BuyBar
-            title={barTitle ?? (kit ? `Kit ${kit.units} unidades` : item.name)}
+            title={barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name)}
+            shipping={preorder ? preorderBar(item) : undefined}
             price={brl(price)}
             priceNote={cardPrice !== undefined ? "no Pix" : undefined}
           >
