@@ -41,13 +41,7 @@ const ART = {
 } as const;
 
 function errorText(err: unknown): string {
-  const raw = err instanceof Error ? err.message : "falha ao salvar";
-  try {
-    const parsed = JSON.parse(raw) as { error?: string };
-    return (parsed.error ?? raw).replace(/^vitrine inválida\n?/, "");
-  } catch {
-    return raw;
-  }
+  return (err instanceof Error ? err.message : "falha ao salvar").replace(/^vitrine inválida\n?/, "");
 }
 
 function emptyBanner(): VitrineBanner {

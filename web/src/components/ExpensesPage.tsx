@@ -124,7 +124,7 @@ export default function ExpensesPage() {
       setExpenses(r.expenses);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "failed to load expenses");
+      setError(err instanceof Error ? err.message : "Não deu para carregar as despesas. Tente de novo.");
     } finally {
       setLoading(false);
     }

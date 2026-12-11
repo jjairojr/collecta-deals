@@ -23,6 +23,7 @@ import {
   type OrderPatch,
   type OrderStatus,
 } from "../api";
+import { isUnauthorized } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { isNewOrder } from "../orderAlerts";
 import { useOrderFollowUps } from "./ConversasPage";
@@ -154,10 +155,6 @@ function preorderDate(o: Order): string {
 }
 
 const paymentLabels: Record<"pix" | "card", string> = { pix: "Pix", card: "Cartão" };
-
-function isUnauthorized(err: unknown): boolean {
-  return err instanceof Error && err.message === "unauthorized";
-}
 
 export default function PedidosPage({ since, onChanged }: { since: number; onChanged: () => void }) {
   const [orders, setOrders] = useState<Order[]>([]);

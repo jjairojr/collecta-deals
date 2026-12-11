@@ -106,7 +106,7 @@ export default function QuotePage() {
       setQuotes(r.quotes);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "failed to load quotes");
+      setError(err instanceof Error ? err.message : "Não deu para carregar os orçamentos. Tente de novo.");
     } finally {
       setLoading(false);
     }
@@ -301,7 +301,7 @@ function QuoteEditor({
       onSaved(saved);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "failed to save quote");
+      setError(err instanceof Error ? err.message : "Não deu para salvar o orçamento. Tente de novo.");
     } finally {
       setSaving(false);
     }

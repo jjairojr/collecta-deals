@@ -263,7 +263,7 @@ export default function StockPage() {
     try {
       setKits(await getKits());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "failed to load kits");
+      setError(err instanceof Error ? err.message : "Não deu para carregar os kits. Tente de novo.");
     }
   }, []);
 
@@ -273,7 +273,7 @@ export default function StockPage() {
     try {
       setPacks(await getPacks());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "failed to load packs");
+      setError(err instanceof Error ? err.message : "Não deu para carregar as embalagens. Tente de novo.");
     }
   }, []);
 
@@ -325,7 +325,7 @@ export default function StockPage() {
       setSelected(new Set());
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "failed to load stock");
+      setError(err instanceof Error ? err.message : "Não deu para carregar o estoque. Tente de novo.");
     } finally {
       setLoading(false);
     }
@@ -505,7 +505,7 @@ export default function StockPage() {
       setConfirmMerge(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "failed to merge");
+      setError(err instanceof Error ? err.message : "Não deu para juntar os itens. Atualize a página e tente de novo.");
     } finally {
       setMerging(false);
     }
@@ -566,7 +566,7 @@ export default function StockPage() {
       setSavedAt(Date.now());
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "failed to save");
+      setError(err instanceof Error ? err.message : "Não deu para salvar. Atualize a página e tente de novo.");
     } finally {
       setSaving(false);
     }
