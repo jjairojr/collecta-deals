@@ -253,7 +253,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             {item.name} ({item.number}) é uma carta original de {item.gameLabel} da coleção{" "}
             {setLabel(item.game, item.set)},{japanese ? " em japonês," : ""}{item.variant ? ` versão ${item.variant},` : ""} em
             condição {item.condition}, conferida uma a uma antes do envio. Pague por Pix ou cartão em até 6x{SEM_JUROS},
-            receba em todo o Brasil pelos Correios ou retire na loja em Goiânia.
+            receba em todo o Brasil ou retire na loja em Goiânia.
             {item.soldOut ? " No momento está esgotada: pergunte no WhatsApp se vai chegar de novo." : ""}
           </p>
         </div>

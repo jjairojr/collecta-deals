@@ -1309,36 +1309,6 @@ func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time)
 	return nil
 }
 
-func (s *Server) handleOrderReturnStock(w http.ResponseWriter, r *http.Request) {
-	if !s.requireAdmin(w, r) {
-		return
-	}
-	var bad string
-	o, err := s.Checkout.Orders.Transact(r.PathValue("id"), func(o *orders.Order) error {
-		now := time.Now()
-		status := orders.EffectiveStatus(*o, now)
-		if !releasesStock(status) || !o.HoldsStock() {
-			bad = "nada a devolver: só pedido reembolsado ou cancelado que ainda segura estoque"
-			return errors.New(bad)
-		}
-		s.returnStock(o, now)
-		return nil
-	})
-	if errors.Is(err, orders.ErrNotFound) {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		if bad != "" {
-			http.Error(w, bad, http.StatusConflict)
-			return
-		}
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, o)
-}
-
 func bySKU(all []trades.Trade, game, sku string) []trades.Trade {
 	out := make([]trades.Trade, 0, 2)
 	for _, t := range all {
@@ -1370,7 +1340,7 @@ func (s *Server) handleOrdersList(w http.ResponseWriter, r *http.Request) {
 			all[i].Lines[j].ImageURL = orderLineImage(all[i].Lines[j], art)
 		}
 	}
-	writeJSON(w, all)
+	writeJSON(w, s.adminOrders(all))
 }
 
 // handleUserOrders lista os pedidos feitos com a conta uid.
@@ -1443,6 +1413,7 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 				return nil
 			}
 			o.StockReturnedAt = time.Time{}
+			o.DropClosedReturns()
 		}
 		if err := orders.SetStatus(o, to, now); err != nil {
 			return err
@@ -1475,5 +1446,5 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, partial, http.StatusConflict)
 		return
 	}
-	writeJSON(w, o)
+	writeJSON(w, s.adminOrder(o))
 }

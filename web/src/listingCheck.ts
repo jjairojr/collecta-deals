@@ -1,5 +1,6 @@
 import type { TradeView } from "./api";
 import { brl2, shipsFromLabel } from "./format";
+import { plain } from "./search";
 import type { RowState } from "./stockDraft";
 
 type Listing = Pick<RowState, "askBRL" | "cardBRL" | "listed" | "shipsFrom">;
@@ -24,6 +25,11 @@ export function offSite(trades: TradeView[]): TradeView[] {
   return trades.filter((t) => !t.realized && !onSite(savedListing(t)));
 }
 
+// Com o filtro ligado, a busca vazia parece dizer que o produto não existe.
+export function onlyOnSiteNote(query: string, onSite: number): string {
+  return `Nada fora do site com “${query}”. Há ${onSite} no site.`;
+}
+
 // Selado e acessório só têm a foto da loja. A carta usa a arte do catálogo, então quem diz
 // que falta é a imagem que não abriu.
 export function missingPhoto(t: TradeView, imageURL: string | undefined, artFailed: boolean): boolean {
@@ -42,10 +48,6 @@ export function missingLanguage(t: Pick<TradeView, "kind" | "name" | "variant">,
   }
   const tags = [t.variant ?? "", ...[...t.name.matchAll(/\(([^)]*)\)/g)].map((m) => m[1])];
   return !tags.some((tag) => LANGUAGE_CODE.test(plain(tag))) && !LANGUAGE_WORD.test(plain(`${t.name} ${t.variant ?? ""}`));
-}
-
-function plain(s: string): string {
-  return s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
 export function missingLabel(photo: boolean, language: boolean): string {
@@ -168,8 +170,9 @@ function oddText(pix: string, card: string, oddPix: Against | null, oddCard: Aga
 export interface SaveDoubts {
   // count é quantos preços do item estão estranhos: Pix, cartão ou os dois.
   prices: { id: string; name: string; text: string; count: number }[];
-  // Entram à venda neste Salvar, sem a marca de entregue e sem data.
-  undelivered: { id: string; name: string }[];
+  // Entram à venda neste Salvar, sem a marca de entregue e sem data. others é quantos
+  // outros lotes do mesmo produto estão à venda.
+  undelivered: { id: string; name: string; others: number }[];
 }
 
 // O que perguntar antes de gravar. Só pergunta: confirmar grava o que foi digitado.
@@ -195,10 +198,20 @@ export function saveDoubts(trades: TradeView[], rows: Rows, nameOf: (t: TradeVie
     }
     const promises = (l: Listing) => onSite(l) && !l.shipsFrom;
     if (!t.delivered && promises(row) && !promises(before)) {
-      doubts.undelivered.push({ id: t.id, name: nameOf(t) });
+      doubts.undelivered.push({ id: t.id, name: nameOf(t), others: other?.count ?? 0 });
     }
   }
   return doubts;
+}
+
+// A data vale para o produto todo: o site usa a maior entre os lotes.
+export function dateSpreadsNote(others: number): string {
+  if (others === 0) {
+    return "";
+  }
+  return others === 1
+    ? "Já há outro lote à venda. Com data, o site trata os dois como pré-venda."
+    : `Já há outros ${others} lotes à venda. Com data, o site trata todos como pré-venda.`;
 }
 
 // Itens que ganharam preço neste Salvar e seguem ocultos.

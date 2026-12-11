@@ -40,7 +40,7 @@ export const TRUST_FACTS = {
   store: `Loja física em ${STORE.city}: ${STORE.street}, ${STORE.building}, ${STORE.district}. Horário: ${STORE_HOURS_TEXT}.`,
   company: `Empresa registrada: ${STORE.legalName}, CNPJ ${STORE.cnpj}.`,
   payment: "Pagamento pelo Mercado Pago, no Pix ou no cartão.",
-  shipping: "Envio pelos Correios com código de rastreio, ou retirada na loja sem frete.",
+  shipping: "Envio para todo o Brasil com código de rastreio, ou retirada na loja sem frete.",
   returns: "7 dias para desistir depois de receber, com o valor devolvido.",
 } as const;
 
