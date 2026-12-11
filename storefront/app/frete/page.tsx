@@ -40,7 +40,7 @@ export default async function FretePage() {
         <Section title="Prazo">
           <p>
             Postamos o pedido em até {HANDLING_LABEL} depois da confirmação do pagamento. O prazo de transporte depende
-            da opção escolhida e do CEP, e aparece no carrinho e no checkout antes de você pagar.
+            da opção escolhida e do CEP, e aparece no checkout antes de você pagar.
           </p>
           <p>Todo envio tem código de rastreio, que mandamos assim que o pedido é postado.</p>
         </Section>
