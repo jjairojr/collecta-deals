@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const { cardPayBody, cardOutcome, challengeDone } = await import("../lib/card-in-site.ts");
+const { awaitingCard, clearCardSent, markCardSent } = await import("../lib/card-sent.ts");
 
 test("o envio leva só o token e o que o servidor usa", () => {
   const body = cardPayBody(
@@ -43,13 +44,66 @@ test("recusa deixa tentar de novo com a causa em português", () => {
   assert.equal(r.kind, "retry");
   assert.match(r.message, /segurança/);
   assert.match(cardOutcome(200, { status: "rejected", statusDetail: "desconhecido" }).message, /recusado/);
-  assert.equal(cardOutcome(422, {}).kind, "retry");
+  assert.equal(cardOutcome(422, { mayHaveCharged: false }).kind, "retry");
 });
 
-test("limite, pedido fechado ou falha mandam para a página do Mercado Pago", () => {
-  for (const code of [429, 409, 404, 502, 599]) {
+test("com a certeza de que nada foi cobrado, a página do Mercado Pago é a reserva", () => {
+  for (const code of [429, 404, 400, 401]) {
     assert.equal(cardOutcome(code, {}).kind, "fallback", String(code));
   }
+  assert.equal(cardOutcome(502, { mayHaveCharged: false }).kind, "fallback");
+});
+
+test("sem a certeza, a tela manda conferir e não oferece pagar", () => {
+  // O servidor antigo não manda o sinal: sem ele, pode ter cobrado.
+  for (const code of [500, 502, 504, 599, 422, 408, 302]) {
+    for (const reply of [{}, { mayHaveCharged: true }]) {
+      const out = cardOutcome(code, reply);
+      assert.equal(out.kind, "check", String(code));
+      assert.equal(out.sent, true);
+      assert.match(out.title, /confirmando o seu pagamento/);
+      assert.match(out.message, /não pague de novo/);
+    }
+  }
+  // Resposta 200 cortada ou com situação que o site não conhece.
+  assert.deepEqual(cardOutcome(200, {}), cardOutcome(502, {}));
+  assert.equal(cardOutcome(200, { status: "authorized" }).kind, "check");
+  // O banco diz que já cobrou.
+  assert.equal(cardOutcome(200, { status: "rejected", statusDetail: "cc_rejected_duplicated_payment" }).kind, "check");
+});
+
+test("pedido que não aceita mais pagamento não mostra botão de pagar", () => {
+  const out = cardOutcome(409, { error: "pedido_encerrado" });
+  assert.equal(out.kind, "check");
+  assert.equal(out.sent, false);
+});
+
+test("a página do pedido espera a resposta do cartão que saiu deste navegador", () => {
+  const kept = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => kept.get(k) ?? null,
+    setItem: (k, v) => void kept.set(k, v),
+    removeItem: (k) => void kept.delete(k),
+  };
+  assert.equal(awaitingCard("a", "pending"), false);
+  markCardSent("a", false);
+  assert.equal(awaitingCard("a", "pending"), true);
+  assert.equal(awaitingCard("b", "pending"), false);
+  for (const status of ["paid", "shipped", "delivered", "expired", "cancelled", "oversold", "refunded"]) {
+    assert.equal(awaitingCard("a", status), false, status);
+  }
+  // Recusado: com um envio só, a recusa é dele, e pode pagar de novo.
+  assert.equal(awaitingCard("a", "failed"), false);
+  // Se já havia uma recusa, o "failed" pode ser o dela: segue esperando o último envio.
+  markCardSent("a", true);
+  assert.equal(awaitingCard("a", "failed"), true);
+  clearCardSent("a");
+  assert.equal(awaitingCard("a", "failed"), false);
+  assert.equal(kept.size, 0);
+  globalThis.localStorage = undefined;
+  markCardSent("a", false);
+  clearCardSent("a");
+  assert.equal(awaitingCard("a", "pending"), false);
 });
 
 test("fim do 3DS só com status COMPLETE", () => {

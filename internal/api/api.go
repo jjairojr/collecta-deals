@@ -86,6 +86,7 @@ type Server struct {
 	credits        creditGuard
 	WritesPath     string
 	writes         writeGuard
+	cards          cardSends
 	imports        *importsCache
 	releasing      sync.Map
 

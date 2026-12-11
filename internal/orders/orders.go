@@ -208,6 +208,8 @@ type MP struct {
 	CheckedAt time.Time `json:"checkedAt,omitzero"`
 	// SiteCardTries conta os envios do formulário de cartão no próprio site.
 	SiteCardTries int `json:"siteCardTries,omitempty"`
+	// SiteCardKeys são as chaves de cobrança já usadas nesses envios.
+	SiteCardKeys []string `json:"siteCardKeys,omitempty"`
 }
 
 // PaymentAttempt é um pagamento tentado. Sem dado de cartão nem de quem pagou:
