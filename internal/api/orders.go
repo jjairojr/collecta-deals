@@ -714,7 +714,9 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var conflict map[string]any
+	openOrder := 0
 	order, err := s.Checkout.Orders.Create(func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
+		openOrder = openCardOrder(existing, in.Buyer, time.Now())
 		idx, err := s.buildSKUIndex()
 		if err != nil {
 			return orders.Order{}, err
@@ -816,13 +818,39 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.recordOptInLater(order)
-	writeJSON(w, map[string]any{
+	out := map[string]any{
 		"id":        order.ID,
 		"number":    order.Number,
 		"initPoint": order.MP.InitPoint,
 		"expiresAt": order.ExpiresAt,
 		"cardForm":  s.cardFormFor(order),
-	})
+	}
+	// openOrder: pedido anterior do mesmo comprador com cartão ainda sem resposta. O
+	// checkout avisa dele em qualquer aparelho (lote 117). Ausente quando não há.
+	if openOrder != 0 {
+		out["openOrder"] = openOrder
+	}
+	writeJSON(w, out)
+}
+
+// openCardOrder é o número do pedido mais recente do mesmo comprador com envio de cartão
+// do site em aberto e ainda não pago, ou 0.
+func openCardOrder(existing []orders.Order, buyer orders.Buyer, now time.Time) int {
+	n, at := 0, time.Time{}
+	for _, o := range existing {
+		if o.MP.SiteCardOpen == nil || !isSameBuyer(o.Buyer, buyer) {
+			continue
+		}
+		switch orders.EffectiveStatus(o, now) {
+		case orders.StatusPending, orders.StatusFailed, orders.StatusExpired:
+		default:
+			continue
+		}
+		if o.CreatedAt.After(at) {
+			n, at = o.Number, o.CreatedAt
+		}
+	}
+	return n
 }
 
 func preferenceItems(o orders.Order, apiURL string) []mercadopago.Item {
@@ -1045,7 +1073,9 @@ type publicOrder struct {
 	// refazer o pedido.
 	CardOpen bool `json:"cardOpen"`
 	// CardReview: o Mercado Pago respondeu que está analisando esse envio.
-	CardReview bool      `json:"cardReview,omitempty"`
+	CardReview bool `json:"cardReview,omitempty"`
+	// ReplacedBy: cancelado porque o pedido anterior do mesmo comprador foi pago.
+	ReplacedBy int       `json:"replacedBy,omitempty"`
 	ExpiresAt  time.Time `json:"expiresAt"`
 	FirstName  string    `json:"firstName"`
 	// RecipientFirstName é o primeiro nome de quem recebe, quando é outra pessoa.
@@ -1073,6 +1103,9 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 		PaymentMethod: o.PaymentMethod,
 	}
 	out.CardReview = out.CardOpen && o.MP.Status == "in_process"
+	if status == orders.StatusCancelled {
+		out.ReplacedBy = o.ReplacedBy
+	}
 	if parts := strings.Fields(o.Buyer.Name); len(parts) > 0 {
 		out.FirstName = parts[0]
 	}
@@ -1216,9 +1249,11 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 	if pay.ExternalReference == "" {
 		return nil
 	}
-	o, err := s.Checkout.Orders.Transact(pay.ExternalReference, func(o *orders.Order) error {
+	var replaced []orders.Order
+	o, err := s.Checkout.Orders.TransactAll(pay.ExternalReference, func(o *orders.Order, others []*orders.Order) error {
 		now := time.Now()
 		status := orders.EffectiveStatus(*o, now)
+		hadOpenSend := o.MP.SiteCardOpen != nil
 		// Toda tentativa fica registrada, também a que não muda o pedido: recusa de
 		// pedido cancelado (substituído por outro) ou já pago.
 		o.MP.RecordAttempt(orders.PaymentAttempt{
@@ -1264,7 +1299,15 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		o.MP.Installments = pay.Installments
 		switch pay.Status {
 		case "approved":
-			return s.settle(o, pay, now)
+			if err := s.settle(o, pay, now); err != nil {
+				return err
+			}
+			// Cobrado com o envio do site em aberto: os pedidos que o mesmo comprador fez
+			// depois, enquanto esperava, ficariam pagos em dobro (lote 117).
+			if hadOpenSend && (o.Status == orders.StatusPaid || o.Status == orders.StatusOversold) {
+				replaced = replaceNewer(*o, others, now)
+			}
+			return nil
 		case "rejected", "cancelled":
 			o.Status = orders.StatusFailed
 		}
@@ -1277,7 +1320,36 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		return err
 	}
 	s.releaseLater(ctx, o)
+	for _, r := range replaced {
+		s.logCheckout("pedido #%d cancelado: o pedido #%d, anterior, do mesmo comprador foi pago", r.Number, o.Number)
+		s.releaseLater(ctx, r)
+	}
 	return nil
+}
+
+// replaceNewer cancela os pedidos pendentes do mesmo comprador criados depois de paid,
+// soltando a reserva. Nunca mexe em pedido pago nem em pedido com outro envio em aberto.
+func replaceNewer(paid orders.Order, others []*orders.Order, now time.Time) []orders.Order {
+	var out []orders.Order
+	for _, n := range others {
+		if !isSameBuyer(paid.Buyer, n.Buyer) || !n.CreatedAt.After(paid.CreatedAt) {
+			continue
+		}
+		if orders.EffectiveStatus(*n, now) != orders.StatusPending || n.MP.SiteCardOpen != nil {
+			continue
+		}
+		n.Status = orders.StatusCancelled
+		n.ReplacedBy = paid.Number
+		n.Notes = appendNote(n.Notes, fmt.Sprintf("cancelado: o pedido #%d, anterior, do mesmo comprador foi pago", paid.Number))
+		n.UpdatedAt = now
+		out = append(out, *n)
+	}
+	return out
+}
+
+// isSameBuyer é a regra de "mesmo comprador" da criação do pedido: CPF ou e-mail.
+func isSameBuyer(a, b orders.Buyer) bool {
+	return (a.CPF != "" && a.CPF == b.CPF) || (a.Email != "" && a.Email == b.Email)
 }
 
 func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time) error {
