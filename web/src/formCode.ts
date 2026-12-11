@@ -64,6 +64,8 @@ interface Try {
 
 export interface FormCode {
   send<T>(content: string, post: (headers?: Record<string, string>) => Promise<T>): Promise<T | null>;
+  // Os envios que podem ter entrado: os deste formulário e, com content, os iguais a ele.
+  unsure(content?: string): string[];
   release(): void;
 }
 
@@ -93,13 +95,13 @@ export function formCode(newId: (() => string) | undefined = codeMaker(), tries:
       }
     }
   };
+  const open = () => tries.filter((t) => t.answer !== "refused");
   // O que a pessoa precisa conferir antes de mandar estes dados com um código novo.
   const pending = (content: string): Doubt | null => {
-    const open = tries.filter((t) => t.answer !== "refused");
-    if (open.some((t) => t.form === form)) {
+    if (open().some((t) => t.form === form)) {
       return new Doubt("changed", "A gravação anterior ficou sem resposta e pode ter entrado.");
     }
-    if (open.some((t) => t.content === content)) {
+    if (open().some((t) => t.content === content)) {
       return new Doubt("repeated", "Uma gravação igual a esta ficou sem resposta e pode ter entrado.");
     }
     return null;
@@ -150,6 +152,10 @@ export function formCode(newId: (() => string) | undefined = codeMaker(), tries:
         throw err;
       }
     },
+
+    unsure: (content) => [
+      ...new Set(open().filter((t) => t.form === form || t.content === content).map((t) => t.content)),
+    ],
 
     // A pessoa conferiu a lista e não entrou: o próximo toque leva outro código.
     release: () => {

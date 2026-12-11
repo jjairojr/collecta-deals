@@ -85,7 +85,22 @@ import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleE
 import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
 import { useCardSearch } from "../useCardSearch";
-import { useFormWrite, useWrite } from "../useWrite";
+import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
+import {
+  ACCESSORIES,
+  itemLook,
+  keepItem,
+  kindOf,
+  matchesItem,
+  noCost,
+  showsEmptyOrder,
+  type ItemKind,
+  type SentItem,
+  type StatusFilter,
+  type StockFilter,
+  type StockPlace,
+} from "../stockView";
+import { useFormWrite, useWrite, type Look } from "../useWrite";
 import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
@@ -99,15 +114,9 @@ import { QtyInput } from "./ui/qty-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
-// Accessories are stocked once for every game, so the picker offers them beside
-// the games: the server files them in the shared ledger by their kind.
-const ACCESSORIES = "acessorios";
-
 // Depois de anos de lançamentos os avulsos são centenas: a tabela corta aqui e
 // diz quantos ficaram de fora, para a busca continuar respondendo.
 const LOOSE_LIMIT = 200;
-
-type ItemKind = "single" | "sealed" | "accessory";
 
 const kindLabels: Record<ItemKind, string> = {
   single: "Carta",
@@ -121,10 +130,6 @@ function tradeGame(item: PurchaseItem): string | undefined {
   return item.game === ACCESSORIES ? undefined : item.game;
 }
 
-function kindOf(item: PurchaseItem): ItemKind {
-  return item.kind === "sealed" ? "sealed" : item.kind === "accessory" ? "accessory" : "single";
-}
-
 // Categorias na ordem em que uma compra é conferida: as cartas, que são o grosso
 // do pedido, depois os selados e por último os acessórios.
 const GROUP_ORDER: ItemKind[] = ["single", "sealed", "accessory"];
@@ -134,10 +139,6 @@ const groupLabels: Record<ItemKind, string> = {
   sealed: "Selados",
   accessory: "Acessórios",
 };
-
-// A sale never leaves the purchase it came from, so status is a filter instead of
-// a separate screen: the default hides what is already sold.
-type StatusFilter = "holding" | "sold" | "all";
 
 const statusLabels: Record<StatusFilter, string> = {
   holding: "Em estoque",
@@ -228,21 +229,8 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function noCost(item: PurchaseItem): boolean {
-  return item.buyBRL === 0 && !item.writeOff;
-}
-
 function askOf(item: PurchaseItem): number {
   return item.askBRL || item.ligaPriceBRL || 0;
-}
-
-function matchesItem(item: PurchaseItem, q: string): boolean {
-  if (!q) {
-    return true;
-  }
-  return `${item.name} ${item.number} ${item.set} ${item.store ?? ""} ${item.gameName}`
-    .toLowerCase()
-    .includes(q);
 }
 
 function matchesOrder(order: PurchaseView, q: string): boolean {
@@ -375,48 +363,38 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
   // One filter set drives both tabs: an item is shown when its game, category,
   // status and the search all match. Orders keep their own totals, which stay the
   // full order — a filter narrows what is listed, never what was paid.
-  const keep = useCallback(
-    (item: PurchaseItem) => {
-      if (gameFilter !== "all" && item.game !== gameFilter) {
-        return false;
-      }
-      if (kinds.size > 0 && !kinds.has(kindOf(item))) {
-        return false;
-      }
-      if (status === "holding" && item.realized) {
-        return false;
-      }
-      if (status === "sold" && !item.realized) {
-        return false;
-      }
-      if (transitOnly && (item.realized || item.delivered)) {
-        return false;
-      }
-      if (noCostOnly && !noCost(item)) {
-        return false;
-      }
-      return matchesItem(item, q);
-    },
-    [gameFilter, kinds, status, transitOnly, noCostOnly, q],
+  const filter = useMemo<StockFilter>(
+    () => ({ q, game: gameFilter, kinds, status, transitOnly, noCostOnly }),
+    [q, gameFilter, kinds, status, transitOnly, noCostOnly],
   );
+  const keep = useCallback((item: PurchaseItem) => keepItem(item, filter), [filter]);
 
   const visibleOrders = useMemo(
     () =>
       orders
         .map((o) => ({ ...o, items: o.items.filter(keep) }))
-        .filter(
-          (o) =>
-            o.items.length > 0 ||
-            (!q && gameFilter === "all" && kinds.size === 0 && !transitOnly && !noCostOnly),
-        )
+        .filter((o) => o.items.length > 0 || showsEmptyOrder(filter))
         .filter((o) => o.items.length > 0 || matchesOrder(o, q)),
-    [orders, keep, q, gameFilter, kinds, transitOnly, noCostOnly],
+    [orders, keep, filter, q],
   );
   const visibleLoose = useMemo(() => loose.filter(keep), [loose, keep]);
   // A aba Itens é o estoque inteiro numa lista só, venha o item de um pedido ou
   // não.
   const allItems = useMemo(() => [...orders.flatMap((o) => o.items), ...loose], [orders, loose]);
   const visibleAll = useMemo(() => allItems.filter(keep), [allItems, keep]);
+  const clearFilter = () => {
+    setQuery("");
+    setGameFilter("all");
+    setKinds(new Set());
+    setStatus((s) => (s === "sold" ? "holding" : s));
+    setTransitOnly(false);
+    setNoCostOnly(false);
+  };
+  const lookForItem = (place: StockPlace) => (sent: SentItem) => {
+    const list = place.tab === "items" ? visibleAll : visibleLoose;
+    const listed = list.filter((it) => kindOf(it) === kindOf(sent.item)).length;
+    return itemLook(sent, place, filter, { listed, limit: LOOSE_LIMIT }, { clear: clearFilter, items: () => setTab("items") });
+  };
   const missingCost = useMemo(() => {
     const rows = allItems.filter(
       (it) => noCost(it) && (status === "all" || (status === "sold") === it.realized),
@@ -623,6 +601,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
             setOpen(id);
           }}
           reread={() => saved("new", true)}
+          lookFor={() => (showsEmptyOrder(filter) ? null : { text: "Confira sem o filtro.", go: clearFilter })}
         />
       )}
 
@@ -637,6 +616,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           onSaved={() => saved("new")}
           onPublish={onPublish}
           reread={() => saved("new", true)}
+          lookFor={lookForItem({ tab })}
         />
       )}
 
@@ -673,6 +653,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
                 onOpened={noteOpened}
                 onSold={noteSold}
                 onPublish={onPublish}
+                lookFor={lookForItem({ tab: "order", id: o.id })}
               />
             ))}
           </div>
@@ -816,17 +797,19 @@ function PurchaseForm({
   onCancel,
   onSaved,
   reread,
+  lookFor,
 }: {
   initial?: PurchaseView;
   onCancel: () => void;
   onSaved: (id: string) => void;
   reread: () => Promise<void>;
+  lookFor?: () => Look | null;
 }) {
   const [date, setDate] = useState(initial?.date ?? today());
   const [store, setStore] = useState(initial?.store ?? "");
   const [shipping, setShipping] = useState(initial?.shippingBRL ? moneyText(initial.shippingBRL) : "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const { busy: saving, failed, write, release } = useFormWrite(reread);
+  const { busy: saving, failed, write, looks, release } = useFormWrite(reread, lookFor);
 
   const submit = async () => {
     await write(async (code) => {
@@ -861,7 +844,9 @@ function PurchaseForm({
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="opcional" />
         </Field>
       </div>
-      <WriteError onRelease={release}>{failed}</WriteError>
+      <WriteError looks={looks} onRelease={release}>
+        {failed}
+      </WriteError>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={saving} whileStale>
           Cancelar
@@ -886,6 +871,7 @@ function OrderCard({
   onOpened,
   onSold,
   onPublish,
+  lookFor,
 }: {
   order: PurchaseView;
   // Every order, so an item can be moved from this one into another.
@@ -899,6 +885,7 @@ function OrderCard({
   onOpened: (note: OpenedNote | null) => void;
   onSold: (sold: Sold) => void;
   onPublish: (game?: string) => void;
+  lookFor: (sent: SentItem) => Look | null;
 }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -1142,6 +1129,7 @@ function OrderCard({
               onSaved={() => onChanged(`add:${order.id}`)}
               onPublish={onPublish}
               reread={() => onChanged(`add:${order.id}`, true)}
+              lookFor={lookFor}
             />
           ) : (
             <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
@@ -1837,27 +1825,27 @@ function SellItemForm({
   const [buyer, setBuyer] = useState("");
   const [exit, setExit] = useState<SaleExit>(DEFAULT_EXIT);
   const { busy: saving, failed, write, release, inDoubt } = useFormWrite(reread);
-  // O lote na hora do envio. Se a resposta se perdeu e a lista relida já mostra menos, repetir
-  // ainda é o mesmo envio: recortar pelo que sobrou viraria outra venda.
-  const [sent, setSent] = useState<{ qty: string; lot: number } | null>(null);
+  const [sent, setSent] = useState<SentLot[]>([]);
+  const lot = lotFor(sent, qty, item.qty, inDoubt);
 
   const writeOff = exit.kind === "writeOff";
-  const units = unitsToSell(qty, inDoubt && sent?.qty === qty ? sent.lot : item.qty);
+  const units = unitsToSell(qty, lot);
+  const short = lotShort(units, item.qty, saving || inDoubt);
+  const change = lotChange(sent, qty, item.qty);
+  const most = short ? item.qty : lot;
   const price = readMoney(priceEach);
   const each = price.kind === "ok" ? price.value : 0;
   const total = each * (units ?? 0);
-  const partial = units === null || units < item.qty;
-  const howMany = item.qty === 1 || units === null ? "" : partial ? ` ${writeOff ? "de " : ""}${units}` : ` ${writeOff ? "nas" : "as"} ${units}`;
+  const partial = units === null || units < lot;
+  const howMany = lot === 1 || units === null ? "" : partial ? ` ${writeOff ? "de " : ""}${units}` : ` ${writeOff ? "nas" : "as"} ${units}`;
 
-  const missing = units === null ? "quantidade" : !writeOff && each <= 0 ? (item.qty > 1 ? "preço por un." : "preço de venda") : null;
+  const missing = units === null ? "quantidade" : short ? "quantidade que caiba no lote" : !writeOff && each <= 0 ? (lot > 1 ? "preço por un." : "preço de venda") : null;
 
   const submit = async () => {
-    if (units === null) {
+    if (units === null || short) {
       return;
     }
-    if (!inDoubt) {
-      setSent({ qty, lot: item.qty });
-    }
+    setSent((all) => noteSent(all, qty, item.qty));
     await write(async (code) => {
       await sellTrade(
         item.id,
@@ -1882,16 +1870,16 @@ function SellItemForm({
         <span className="w-full truncate text-sm text-slate-300">
           Vender <span className="font-semibold text-slate-100">{item.name}</span>
         </span>
-        {item.qty > 1 && (
+        {(item.qty > 1 || sent.some((s) => s.lot > 1)) && (
           <div className="w-36">
-            <Field label={`Un. (de ${item.qty})`}>
-              <QtyInput value={qty} onChange={setQty} max={item.qty} />
+            <Field label={`Un. (de ${most})`}>
+              <QtyInput value={qty} onChange={setQty} max={most} />
             </Field>
           </div>
         )}
-        {partial && (
+        {(short || (partial && item.qty > 1)) && (
           <Button variant="outline" size="sm" onClick={() => setQty(String(item.qty))} disabled={saving}>
-            Todas as {item.qty}
+            {item.qty === 1 ? "Só 1" : `Todas as ${item.qty}`}
           </Button>
         )}
         <Field label="Canal">
@@ -1899,7 +1887,7 @@ function SellItemForm({
         </Field>
         {!writeOff && (
           <>
-            <Field label={item.qty > 1 ? "Preço por un." : "Preço de venda"}>
+            <Field label={lot > 1 ? "Preço por un." : "Preço de venda"}>
               <MoneyInput
                 value={priceEach}
                 onChange={setPriceEach}
@@ -1943,13 +1931,9 @@ function SellItemForm({
         {writeOff
           ? "Baixa sem venda: o custo sai do estoque e não entra como receita"
           : `${price.kind !== "ok" || units === null ? "—" : currency === "USD" ? usd(total) : brl2(total)} no total`}
-        {partial && units !== null ? ` · ${item.qty - units} ficam em estoque` : ""}.
+        {partial && !short && units !== null ? ` · ${lot - units} ficam em estoque` : ""}.
       </p>
-      {inDoubt && !saving && sent && sent.lot !== item.qty && (
-        <p className="text-[11px] text-slate-300">
-          Antes do envio havia {sent.lot} no lote; agora há {item.qty}.
-        </p>
-      )}
+      {!saving && change && <p className="text-[11px] text-slate-300">{change}</p>}
     </EnterForm>
   );
 }
@@ -2009,6 +1993,7 @@ function AddItemForm({
   onSaved,
   onPublish,
   reread,
+  lookFor,
 }: {
   defaultTarget: string;
   defaultGame?: string;
@@ -2021,6 +2006,7 @@ function AddItemForm({
   // Abre Anúncios no jogo do item. Sem jogo: acessório, que aparece em todos.
   onPublish: (game?: string) => void;
   reread: () => Promise<void>;
+  lookFor: (sent: SentItem) => Look | null;
 }) {
   // The item lands in the order it was opened from, but a lot bought in one go
   // often gets typed in from another order's card — so the target is a field.
@@ -2040,7 +2026,7 @@ function AddItemForm({
   const [buyBRL, setBuyBRL] = useState("");
   const [shipping, setShipping] = useState("");
   const [refValue, setRefValue] = useState("");
-  const { busy: saving, failed, write, release } = useFormWrite(reread);
+  const { busy: saving, failed, write, looks, release } = useFormWrite(reread, lookFor);
   const [entered, setEntered] = useState<{ name: string; game?: string; priced: boolean } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [chosen, setChosen] = useState<Known | null>(null);
@@ -2129,17 +2115,33 @@ function AddItemForm({
 
   const submit = async () => {
     setEntered(null);
+    // O lote novo fica no mesmo produto só com o texto igual, letra por letra.
+    const product = {
+      kind: kind === "single" ? undefined : kind,
+      number: same ? same.ref.number : number,
+      name: same ? same.ref.name : name.trim(),
+      set: kind === "sealed" ? "SEALED" : kind === "accessory" ? "ACESSORIO" : set,
+    };
+    const price = readMoney(buyBRL);
+    const ledgerID = kind === "accessory" ? ACCESSORIES : game;
+    const sent: SentItem = {
+      order: target,
+      item: {
+        ...product,
+        game: ledgerID,
+        gameName: games.find((g) => g.id === ledgerID)?.name ?? "",
+        store: (target ? orders.find((o) => o.id === target)?.store : store.trim()) ?? "",
+        buyBRL: price.kind === "ok" ? price.value : 0,
+        realized: false,
+      },
+    };
     await write(async (code) => {
       const manual = kind !== "single";
       const ref = optionalMoneyOf(manual ? "Valor atual" : "Referência de mercado", refValue);
       const own = files.length > 0 ? [] : copied.filter(isOwnPhoto);
       const outside = copied.find((url) => !isOwnPhoto(url));
       const body: Partial<Trade> = {
-        kind: kind === "single" ? undefined : kind === "sealed" ? "sealed" : "accessory",
-        // O lote novo fica no mesmo produto só com o texto igual, letra por letra.
-        number: same ? same.ref.number : number,
-        name: same ? same.ref.name : name.trim(),
-        set: kind === "sealed" ? "SEALED" : kind === "accessory" ? "ACESSORIO" : set,
+        ...product,
         variant: same ? same.ref.variant : variant,
         condition: same ? same.ref.condition : kind === "single" ? condition : undefined,
         qty: qtyOf(qty),
@@ -2165,7 +2167,7 @@ function AddItemForm({
         await photos.send({ id: made?.id, name: label, game: ledger, files, copies: own });
       }
       await onSaved();
-    });
+    }, sent);
   };
 
   const cost = readMoney(buyBRL);
@@ -2342,7 +2344,9 @@ function AddItemForm({
         />
       </div>
 
-      <WriteError onRelease={release}>{failed}</WriteError>
+      <WriteError looks={looks} onRelease={release}>
+        {failed}
+      </WriteError>
       {photos.left.map((job) => (
         <PhotoLeftNotice key={job.key} job={job} busy={photos.busy} onSend={() => void photos.retry(job)} />
       ))}

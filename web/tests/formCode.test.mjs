@@ -194,6 +194,38 @@ test("recusa repetida com os mesmos dados leva o mesmo código: o servidor pode 
   assert.deepEqual(server.sent, [["codigo-1", "1"], ["codigo-1", "2"]]);
 });
 
+test("resposta perdida e depois muitas tentativas ou senha vencida: a dúvida continua", async () => {
+  for (const status of [401, 403, 413, 429]) {
+    const server = guard();
+    const form = formCode(maker());
+    assert.deepEqual(form.unsure(), []);
+    server.then("lose");
+    await assert.rejects(form.send(sale, server.post));
+    server.then(new ApiError(status, "Espere um pouco."));
+    await assert.rejects(form.send(sale, server.post), (err) => !(err instanceof Doubt));
+    assert.deepEqual(form.unsure(), [sale]);
+    await form.send(sale, server.post);
+    assert.deepEqual(form.unsure(), []);
+    assert.equal(server.entered.size, 1);
+  }
+});
+
+test("unsure: o que não teve resposta, o deste formulário e o igual de outro já fechado", async () => {
+  const server = guard();
+  const [newId, page] = [maker(), []];
+  const form = formCode(newId, page);
+  server.then("lose");
+  await assert.rejects(form.send(sale, server.post));
+  await assert.rejects(form.send("venda de 2", server.post), { kind: "changed" });
+  assert.deepEqual(form.unsure("venda de 2"), [sale], "o que não foi enviado não entra");
+  const other = formCode(newId, page);
+  assert.deepEqual(other.unsure("venda de 2"), []);
+  assert.deepEqual(other.unsure(sale), [sale]);
+  server.then(new ApiError(400, "Preencha o valor."));
+  await assert.rejects(form.send(sale, server.post));
+  assert.deepEqual(form.unsure(), [], "a recusa clara tira a dúvida");
+});
+
 test("só quem manda conferir fala da lista, e diz que ela foi atualizada", () => {
   for (const kind of ["unknown", "changed", "repeated"]) {
     assert.match(doubtAdvice[kind], /^A lista acabou de ser atualizada: confira/);
