@@ -50,6 +50,7 @@ import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
+import { ConfirmDialog } from "./ui/confirm";
 import { Input } from "./ui/input";
 import { KpiValue, missingOf } from "./ui/kpi";
 import { PriceInput } from "./ui/money-input";
@@ -108,6 +109,15 @@ function savedRow(t: TradeView): RowState {
   };
 }
 
+// Um botão que muda muitas linhas de uma vez, à espera do sim da pessoa.
+interface BulkChange {
+  title: string;
+  confirm?: string;
+  notes: string[];
+  rows: Record<string, RowState>;
+}
+
+const itemCount = (n: number) => (n === 1 ? "1 item" : `${n} itens`);
 
 // LigaSync says where a holding stands on the LigaMagic store. "stale" means it
 // is registered there but the ledger moved since — the quantity or the price no
@@ -273,6 +283,8 @@ export default function StockPage() {
   const [imgEditId, setImgEditId] = useState<string | null>(null);
   const [sort, setSort] = useState<SortState>({ key: "total", dir: "desc" });
   const [onlyMissingOnLiga, setOnlyMissingOnLiga] = useState(false);
+  const [bulk, setBulk] = useState<BulkChange | null>(null);
+  const closeBulk = useCallback(() => setBulk(null), []);
   const [sharing, setSharing] = useState<"none" | "stock" | "us">("none");
   const [kits, setKits] = useState<Kit[]>([]);
 
@@ -528,29 +540,74 @@ export default function StockPage() {
     }
   };
 
+  // Os botões em massa valem só para o que está na lista: com busca ou filtro,
+  // diz isso, porque o resto do estoque não muda.
+  const bulkNotes = (...notes: string[]) => [
+    ...(visible.length < holdings.length ? [`Vale só para o que está na lista agora: ${visible.length} de ${holdings.length}.`] : []),
+    ...notes,
+    "Nada muda no site até você salvar.",
+  ];
+
   // suggestAll seeds every visible card's price from its market reference at the
   // chosen %, without changing whether it's listed — a starting point to tweak.
   const suggestAll = (pct: number) => {
-    setRows((prev) => {
-      const next = { ...prev };
-      for (const t of visible) {
-        const base = refBRL(t, fx);
-        if (base > 0) {
-          next[t.id] = { ...next[t.id], askBRL: round2(base * (pct / 100)) };
-        }
+    const next: Record<string, RowState> = {};
+    let replaced = 0;
+    let noRef = 0;
+    for (const t of visible) {
+      const base = refBRL(t, fx);
+      const row = rows[t.id];
+      const ask = round2(base * (pct / 100));
+      if (base <= 0) {
+        noRef += 1;
+      } else if (row && round2(row.askBRL) !== ask) {
+        next[t.id] = { ...row, askBRL: ask };
+        replaced += row.askBRL > 0 ? 1 : 0;
       }
-      return next;
-    });
+    }
+    const n = Object.keys(next).length;
+    const without = noRef > 0 ? [`${itemCount(noRef)} sem preço de mercado ${noRef === 1 ? "fica" : "ficam"} como ${noRef === 1 ? "está" : "estão"}.`] : [];
+    setBulk(
+      n === 0
+        ? { title: "Nenhum preço para mudar", notes: without, rows: {} }
+        : {
+            title: `Mudar o preço de ${itemCount(n)} para ${pct}% do mercado?`,
+            confirm: `Mudar ${n === 1 ? "1 preço" : `${n} preços`}`,
+            notes: bulkNotes(
+              ...(replaced > 0 ? [`${replaced === 1 ? "1 já tem preço, que será trocado" : `${replaced} já têm preço, que será trocado`}.`] : []),
+              ...without,
+            ),
+            rows: next,
+          },
+    );
   };
 
   const listAll = (listed: boolean) => {
-    setRows((prev) => {
-      const next = { ...prev };
-      for (const t of visible) {
-        next[t.id] = { ...next[t.id], listed };
+    const next: Record<string, RowState> = {};
+    let noPrice = 0;
+    for (const t of visible) {
+      const row = rows[t.id];
+      if (row && row.listed !== listed) {
+        next[t.id] = { ...row, listed };
+        noPrice += row.askBRL > 0 ? 0 : 1;
       }
-      return next;
-    });
+    }
+    const n = Object.keys(next).length;
+    const verb = listed ? "Listar" : "Ocultar";
+    setBulk(
+      n === 0
+        ? { title: listed ? "Todos da lista já estão à venda" : "Todos da lista já estão ocultos", notes: [], rows: {} }
+        : {
+            title: `${verb} ${itemCount(n)}?`,
+            confirm: `${verb} ${itemCount(n)}`,
+            notes: bulkNotes(
+              ...(listed && noPrice > 0
+                ? [`${itemCount(noPrice)} sem preço só ${noPrice === 1 ? "aparece" : "aparecem"} no site depois de ganhar preço.`]
+                : []),
+            ),
+            rows: next,
+          },
+    );
   };
 
   const save = async () =>
@@ -586,6 +643,7 @@ export default function StockPage() {
   const imgEditTrade = imgEditId
     ? holdings.find((h) => h.id === imgEditId) ?? null
     : null;
+  const othersChanged = imgEditId && changed.has(imgEditId) ? changed.size - 1 : changed.size;
 
   return (
     <div className="space-y-6">
@@ -817,12 +875,28 @@ export default function StockPage() {
             )}
             <UnreadableNote items={unreadable} />
             <Button variant="accent" onClick={save} disabled={!dirty || saving || unreadable.length > 0}>
-              <Save /> {saving ? "Salvando…" : dirty ? "Salvar alterações" : savedAt ? "Salvo" : "Salvar"}
+              <Save /> {saving ? "Salvando…" : dirty ? `Salvar ${itemCount(changed.size)}` : savedAt ? "Salvo" : "Salvar"}
             </Button>
           </div>
           <WriteError className="w-full text-right">{saveFailed}</WriteError>
         </div>
       </div>
+
+      {bulk && (
+        <ConfirmDialog
+          title={bulk.title}
+          confirm={bulk.confirm}
+          onCancel={closeBulk}
+          onConfirm={() => {
+            setRows((prev) => ({ ...prev, ...bulk.rows }));
+            closeBulk();
+          }}
+        >
+          {bulk.notes.map((n) => (
+            <p key={n}>{n}</p>
+          ))}
+        </ConfirmDialog>
+      )}
 
       {confirmMerge && mergePreview && (
         <div
@@ -1006,10 +1080,15 @@ export default function StockPage() {
                   }}
                   disabled={saving || unreadable.length > 0}
                 >
-                  <Save /> {saving ? "Salvando…" : "Salvar"}
+                  <Save /> {saving ? "Salvando…" : dirty ? `Salvar ${itemCount(changed.size)}` : "Salvar"}
                 </Button>
               </div>
             </div>
+            {othersChanged > 0 && (
+              <p className="mt-2 text-right text-[11px] text-amber-300">
+                Salva também {othersChanged === 1 ? "1 outro item que você mudou" : `${othersChanged} outros itens que você mudou`}.
+              </p>
+            )}
             <WriteError className="mt-2 text-right">{saveFailed}</WriteError>
             </div>
           </div>
