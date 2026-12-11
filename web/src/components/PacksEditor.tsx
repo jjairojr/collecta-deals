@@ -1,13 +1,21 @@
 import { useState } from "react";
 import { Link2, PackageOpen, Trash2 } from "lucide-react";
-import { createPack, deletePack, openPack, type PackLink, type TradeView } from "../api";
-import type { FormCode } from "../formCode";
-import { useFormWrite } from "../useWrite";
+import { createPack, deletePack, type PackLink, type TradeView } from "../api";
+import type { OpenedNote } from "../packOpening";
+import { useWrite } from "../useWrite";
+import DoneNotice from "./DoneNotice";
+import OpenPackForm from "./OpenPackForm";
 import WriteError from "./WriteError";
 import { useStale } from "../staleList";
 import StaleNotice from "./StaleNotice";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+
+interface Content {
+  content: string;
+  units: number;
+  fresh: boolean;
+}
 
 export function packStockNote(link: PackLink): string {
   const inside = link.parentQty * link.units;
@@ -19,32 +27,46 @@ export default function PacksEditor({
   asParent,
   asChild,
   candidates,
+  opened,
+  onOpened,
   onChanged,
 }: {
   trade: TradeView;
   asParent: PackLink | undefined;
   asChild: PackLink | undefined;
   candidates: TradeView[];
+  opened: OpenedNote | null;
+  onOpened: (note: OpenedNote | null) => void;
   onChanged: (unsure?: boolean) => Promise<void>;
 }) {
   const stale = useStale();
   const [parentID, setParentID] = useState("");
   const [units, setUnits] = useState("");
-  const [openQty, setOpenQty] = useState("1");
+  // O que o formulário aberto vai abrir, guardado até ele fechar. A lista relida depois de
+  // uma resposta perdida já pode trazer o vínculo novo: se o formulário passasse a abrir o
+  // vinculado, tocar de novo seria outro envio e abriria outra caixa.
+  const [opening, setOpening] = useState<Content | null>(null);
   const [childName, setChildName] = useState("");
   const [childUnits, setChildUnits] = useState("");
-  const { busy, failed, write, release } = useFormWrite(() => onChanged(true));
+  const { busy, failed, write } = useWrite();
 
-  const run = (action: (code: FormCode) => Promise<unknown>) =>
-    write(async (code) => {
-      await action(code);
+  const run = (action: () => Promise<unknown>) =>
+    write(async () => {
+      await action();
       await onChanged();
     });
 
   const linkUnits = Math.floor(Number(units)) || 0;
-  const qty = Math.max(Math.floor(Number(openQty)) || 0, 0);
   const newUnits = Math.floor(Number(childUnits)) || 0;
-  const held = Math.max(trade.qty, 1);
+
+  const startOpening = () => {
+    onOpened(null);
+    setOpening(
+      asParent
+        ? { content: asParent.childName, units: asParent.units, fresh: false }
+        : { content: childName.trim(), units: newUnits, fresh: true },
+    );
+  };
 
   return (
     <div className="mt-5 border-t-2 border-outline/30 pt-4">
@@ -116,36 +138,43 @@ export default function PacksEditor({
         </div>
       )}
 
-      {asParent && (
+      {opened && (
+        <DoneNotice className="mt-3" detail={opened.detail}>
+          {opened.title}
+        </DoneNotice>
+      )}
+
+      {opening && (
+        <div className="mt-3 rounded-[10px] border-2 border-outline bg-page px-3 py-2">
+          <OpenPackForm
+            trade={trade}
+            {...opening}
+            onCancel={() => setOpening(null)}
+            onOpened={async (note) => {
+              onOpened(note);
+              setOpening(null);
+              await onChanged();
+            }}
+            reread={() => onChanged(true)}
+          />
+        </div>
+      )}
+
+      {!opening && asParent && (
         <div className="mt-3 flex items-end justify-between gap-2 rounded-[10px] border-2 border-outline bg-page px-3 py-2">
           <div className="min-w-0 text-xs text-slate-300">
-            <div className="truncate font-bold text-fg">
+            <div className="line-clamp-2 font-bold text-fg">
               Contém {asParent.units} × {asParent.childName}
             </div>
             <div className="tabular-nums text-slate-400">{packStockNote(asParent)}</div>
           </div>
-          <div className="flex items-end gap-2">
-            <Input
-              type="number"
-              min={1}
-              max={held}
-              value={openQty}
-              onChange={(e) => setOpenQty(e.target.value)}
-              aria-label="Quantas embalagens abrir"
-              className="w-16"
-            />
-            <Button
-              variant="outline"
-              onClick={() => run((code) => openPack(trade.id, { qty }, code))}
-              disabled={busy || qty < 1 || qty > held}
-            >
-              <PackageOpen /> Abrir
-            </Button>
-          </div>
+          <Button variant="outline" className="shrink-0" onClick={startOpening} disabled={busy}>
+            <PackageOpen /> Abrir caixa
+          </Button>
         </div>
       )}
 
-      {!asParent && (
+      {!opening && !asParent && (
         <div className="mt-3 grid grid-cols-[1fr_72px_auto] items-end gap-2">
           <div className="min-w-0">
             <label className="font-pixel text-[7px] uppercase text-brand-label">Abrir em produto novo</label>
@@ -169,16 +198,14 @@ export default function PacksEditor({
           </div>
           <Button
             variant="outline"
-            onClick={() => run((code) => openPack(trade.id, { qty: 1, units: newUnits, childName: childName.trim() }, code))}
+            onClick={startOpening}
             disabled={busy || !childName.trim() || newUnits < 2}
           >
             <PackageOpen /> Abrir 1
           </Button>
         </div>
       )}
-      <WriteError className="mt-2" onRelease={release}>
-        {failed}
-      </WriteError>
+      <WriteError className="mt-2">{failed}</WriteError>
       <StaleNotice at="packs" className="mt-3" />
     </div>
   );

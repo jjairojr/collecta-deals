@@ -48,7 +48,7 @@ export default function SealedDetailView({
   /** O que a barra do celular diz no lugar do nome (barTitleOf). */
   barTitle?: string;
 }) {
-  const { add, lines } = useCart();
+  const { add, ensure, lines } = useCart();
   const router = useRouter();
   const going = useRef(false);
   const [qty, setQty] = useState(1);
@@ -113,10 +113,12 @@ export default function SealedDetailView({
   // `origin` says it came from the phone bar; the page button sends none, as always.
   // Devolve se o produto está no carrinho depois do toque (entrou agora ou já estava no limite).
   const addToCart = (origin?: string): boolean => {
+    // COMPRAR AGORA não soma de novo: deixa a maior entre o carrinho e a escolha (lote 111).
+    const put = origin === BUY_NOW_LIST ? ensure : add;
     const inCart = (line: { slug: string; sku: string }) => lines.some((l) => lineKey(l) === lineKey(line));
     if (kit) {
       const line = kitToCartLine(item, kit, item.stockLeft);
-      const added = add(line, qty);
+      const added = put(line, qty);
       if (added > 0) {
         trackAddToCart(
           {
@@ -130,15 +132,15 @@ export default function SealedDetailView({
       return added > 0 || inCart(line);
     }
     const line = sealedToCartLine(item, item.stockLeft);
-    const added = add(line, qty);
+    const added = put(line, qty);
     if (added > 0) {
       trackAddToCart(sealedItem(item, added), origin);
     }
     return added > 0 || inCart(line);
   };
 
-  // COMPRAR AGORA: soma ao carrinho como o ADICIONAR (sem apagar o resto) e abre o
-  // checkout, que conta o InitiateCheckout. Um toque só: o segundo não soma de novo.
+  // COMPRAR AGORA: põe no carrinho sem apagar o resto e sem somar ao que já estava
+  // (fica a maior quantidade) e abre o checkout, que conta o InitiateCheckout.
   const buyNow = () => {
     if (going.current) {
       return;

@@ -105,7 +105,7 @@ func (s *Server) planStockOnce(o orders.Order) ([][]orders.Pick, []packOpening, 
 		if lost != "" {
 			return nil, nil, fmt.Sprintf("venda %s de %s sumiu do estoque: confira antes de mudar o status", lost, l.Name), nil
 		}
-		missing := l.StockUnits() - covered
+		missing := l.StockUnits() - l.Removed() - covered
 		if missing <= 0 {
 			continue
 		}
@@ -224,6 +224,10 @@ func (s *Server) returnStock(o *orders.Order, now time.Time) {
 		l.TradeIDs = kept
 	}
 	o.StockReturnedAt = now
+	s.reallocateTouched(o, touched)
+}
+
+func (s *Server) reallocateTouched(o *orders.Order, touched map[string]bool) {
 	for purchaseID := range touched {
 		if err := s.reallocateOrderShipping(purchaseID); err != nil {
 			o.Notes = appendNote(o.Notes, "rateio do frete falhou: "+err.Error())

@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { addLine, addedUnits, capLines, isSoldOut, lineCap, lineKey } from "@/lib/cart-add";
+import { addLine, addedUnits, atLeastLine, capLines, ensuredUnits, isSoldOut, lineCap, lineKey } from "@/lib/cart-add";
 import { forgetCartOrder, takeCartOrder, withoutBought } from "@/lib/cart-order";
 import { cartStorage } from "@/lib/cart-storage";
 import { resetBeginCheckout } from "@/lib/checkout-once";
@@ -26,6 +26,8 @@ interface CartContext {
   lastAdded: LastAdded | null;
   /** Adds up to the stock cap and returns how many units really went in. */
   add: (line: Omit<CartLine, "qty">, qty?: number) => number;
+  /** COMPRAR AGORA: a linha fica com pelo menos qty, sem somar; devolve quantas unidades entraram. */
+  ensure: (line: Omit<CartLine, "qty">, qty?: number) => number;
   setQty: (line: CartLine, qty: number) => void;
   remove: (line: CartLine) => void;
   clear: () => void;
@@ -103,8 +105,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [storage],
   );
 
-  const add = useCallback((line: Omit<CartLine, "qty">, qty = 1) => {
-    const added = addedUnits(change((cart) => addLine(cart, line, qty)), line, qty);
+  const put = useCallback((line: Omit<CartLine, "qty">, qty: number, buyNow: boolean) => {
+    const before = change((cart) => (buyNow ? atLeastLine : addLine)(cart, line, qty));
+    const added = (buyNow ? ensuredUnits : addedUnits)(before, line, qty);
     setLastAdded((prev) => ({
       key: lineKey(line),
       entered: added > 0,
@@ -116,6 +119,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }));
     return added;
   }, [change]);
+
+  const add = useCallback((line: Omit<CartLine, "qty">, qty = 1) => put(line, qty, false), [put]);
+  const ensure = useCallback((line: Omit<CartLine, "qty">, qty = 1) => put(line, qty, true), [put]);
 
   const setQty = useCallback((line: CartLine, qty: number) => {
     const key = lineKey(line);
@@ -174,8 +180,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<CartContext>(() => {
     const count = lines.reduce((n, l) => n + l.qty, 0);
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
-    return { lines, soldOut, count, total, lastAdded, add, setQty, remove, clear, settle, reprice, cap };
-  }, [lines, soldOut, lastAdded, add, setQty, remove, clear, settle, reprice, cap]);
+    return { lines, soldOut, count, total, lastAdded, add, ensure, setQty, remove, clear, settle, reprice, cap };
+  }, [lines, soldOut, lastAdded, add, ensure, setQty, remove, clear, settle, reprice, cap]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

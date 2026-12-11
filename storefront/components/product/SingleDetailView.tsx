@@ -31,7 +31,7 @@ import { setLabel, setPath } from "@/lib/sets";
 import type { SingleDetail } from "@/lib/types";
 
 export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { item: SingleDetail; freeShippingMinBRL?: number }) {
-  const { add, lines } = useCart();
+  const { add, ensure, lines } = useCart();
   const router = useRouter();
   const going = useRef(false);
   const plan = installmentPlan(unitPriceFor(item, "card"));
@@ -66,7 +66,8 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
       stock: item.qty,
       imageURL: item.imageURL,
     };
-    const added = add(line, qty);
+    // COMPRAR AGORA não soma de novo: deixa a maior entre o carrinho e a escolha (lote 111).
+    const added = (origin === BUY_NOW_LIST ? ensure : add)(line, qty);
     // What went in the cart, not what was asked (the stock may cut it).
     if (added > 0) {
       trackAddToCart(singleItem(item, added), origin);
@@ -74,7 +75,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
     return added > 0 || lines.some((l) => lineKey(l) === lineKey(line));
   };
 
-  // COMPRAR AGORA: soma como o ADICIONAR e abre o checkout, que conta o InitiateCheckout.
+  // COMPRAR AGORA: põe sem somar ao que já estava (fica a maior quantidade) e abre o checkout.
   const buyNow = () => {
     if (going.current) {
       return;
@@ -253,7 +254,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             {item.name} ({item.number}) é uma carta original de {item.gameLabel} da coleção{" "}
             {setLabel(item.game, item.set)},{japanese ? " em japonês," : ""}{item.variant ? ` versão ${item.variant},` : ""} em
             condição {item.condition}, conferida uma a uma antes do envio. Pague por Pix ou cartão em até 6x{SEM_JUROS},
-            receba em todo o Brasil pelos Correios ou retire na loja em Goiânia.
+            receba em todo o Brasil ou retire na loja em Goiânia.
             {item.soldOut ? " No momento está esgotada: pergunte no WhatsApp se vai chegar de novo." : ""}
           </p>
         </div>

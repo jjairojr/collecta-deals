@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import CopyButton from "@/components/account/CopyButton";
+import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
@@ -15,8 +16,8 @@ import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type Publi
 import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
 import { orderLine, orderNote } from "@/lib/preorder";
-import { STORE_WHATSAPP_URL } from "@/lib/store";
-import { openOrderWhatsApp } from "@/lib/whatsapp";
+import { openRange, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
+import { openOrderWhatsApp, openPickupWhatsApp } from "@/lib/whatsapp";
 
 const POLL_MS = 3000;
 const POLL_LIMIT = 60;
@@ -285,6 +286,7 @@ export default function OrderStatusView({
         >
           <SituationText parts={situation.text} />
           {!situation.sent && <PreorderNote order={order} />}
+          {!situation.sent && isPickup(order.shipping.serviceID) && <PickupBox order={order} />}
           {situation.trackingCode && <TrackingBox code={situation.trackingCode} />}
           <OrderLines order={order} sent={situation.sent} />
           <Actions primary={{ href: "/singles", label: "CONTINUAR COMPRANDO" }} />
@@ -401,7 +403,7 @@ function Shell({
   children: React.ReactNode;
 }) {
   return (
-    <Container narrow className="py-12">
+    <Container narrow className="py-12 max-sm:py-6">
       <div
         role={role}
         className={`sticker sticker-5 mx-auto max-w-2xl rounded-[18px] p-6 sm:p-9 ${
@@ -473,6 +475,65 @@ function TrackingBox({ code }: { code: string }) {
         className="mt-3 block h-11 w-full rounded-[10px] bg-white px-3 [--sh:3px]"
       />
     </div>
+  );
+}
+
+// Retirada paga e ainda não feita: aonde ir, quando, e o aviso à loja. Com item de
+// pré-venda não há o que buscar ainda: o aviso sai, e o WhatsApp fica na frase de cima.
+function PickupBox({ order }: { order: PublicOrder }) {
+  const ready = orderNote(order.lines, false) === null;
+  const button = "flex min-h-11 w-full items-center justify-center rounded-[10px] px-3 font-pixel text-[9px]";
+  return (
+    <section aria-labelledby="onde-retirar" className="sticker mt-4 rounded-[10px] bg-brand-soft p-4 text-outline [--sh:3px]">
+      <div className="sm:flex sm:items-start sm:justify-between sm:gap-6">
+        <div>
+          <h2 id="onde-retirar" className="text-[12px] leading-4 font-bold">
+            Onde retirar
+          </h2>
+          <p className="mt-1 text-[18px] leading-6 font-bold">{STORE.street}</p>
+          <p className="mt-0.5 text-sm leading-5">
+            {STORE.building}, {STORE.district}
+            <br />
+            {STORE.city} - {STORE.state}, CEP {STORE.cep}
+          </p>
+        </div>
+        <dl className="mt-3 text-sm leading-5 sm:mt-5">
+          {STORE_HOURS.map((h) => (
+            <div key={h.label} className="flex gap-2">
+              <dt className="w-32 shrink-0">{h.label}</dt>
+              <dd className="font-bold">{openRange(h)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className={`mt-3.5 grid items-start gap-3 ${ready ? "sm:grid-cols-2" : ""}`}>
+        {ready && (
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                trackWhatsAppContact("pedido_retirada");
+                openPickupWhatsApp(order.number);
+              }}
+              aria-describedby="retirada-ajuda"
+              className={`${button} cursor-pointer bg-outline text-white`}
+            >
+              AVISAR QUE VOU BUSCAR
+            </button>
+            <p id="retirada-ajuda" className="mt-2 text-[12px] leading-4">
+              Abre o WhatsApp com o número do pedido já escrito.
+            </p>
+          </div>
+        )}
+        <TrackedLink
+          href={STORE_MAPS_URL}
+          track={{ kind: "directions", origin: "pedido" }}
+          className={`${button} arcade-press sticker bg-white text-outline [--sh:3px]`}
+        >
+          COMO CHEGAR
+        </TrackedLink>
+      </div>
+    </section>
   );
 }
 
