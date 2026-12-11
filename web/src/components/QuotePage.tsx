@@ -16,11 +16,13 @@ import {
   type QuoteMatch,
 } from "../api";
 import { brl0, brl2, timeAgo, usd } from "../format";
+import { useCardSearch } from "../useCardSearch";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import CardArt from "./CardArt";
 import CopyByHand from "./CopyByHand";
 import LoadError from "./LoadError";
+import SearchNotice from "./SearchNotice";
 import WriteError from "./WriteError";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -576,30 +578,7 @@ function CardSearch({
   brOnly: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [matches, setMatches] = useState<QuoteMatch[]>([]);
-  const [fx, setFx] = useState(0);
-
-  useEffect(() => {
-    if (query.trim().length < 2) {
-      setMatches([]);
-      return;
-    }
-    let current = true;
-    const h = window.setTimeout(() => {
-      getQuote(query, 50)
-        .then((r) => {
-          if (current) {
-            setMatches(r.matches);
-            setFx(r.fxRate);
-          }
-        })
-        .catch(() => current && setMatches([]));
-    }, 250);
-    return () => {
-      current = false;
-      window.clearTimeout(h);
-    };
-  }, [query]);
+  const { matches, fxRate, nothing, error, retry } = useCardSearch(query, { limit: 50 });
 
   return (
     <div className="relative">
@@ -618,9 +597,8 @@ function CardSearch({
               <button
                 type="button"
                 onClick={() => {
-                  onPick(m, fx);
+                  onPick(m, fxRate);
                   setQuery("");
-                  setMatches([]);
                 }}
                 className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-raised"
               >
@@ -653,6 +631,11 @@ function CardSearch({
           ))}
         </ul>
       )}
+      <SearchNotice
+        error={error}
+        nothing={nothing ? `Nenhuma carta encontrada com “${query.trim()}”.` : null}
+        onRetry={retry}
+      />
     </div>
   );
 }

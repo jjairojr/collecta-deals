@@ -32,7 +32,6 @@ import {
   detachPurchaseItems,
   getAllPortfolio,
   getGames,
-  getQuote,
   listPurchases,
   mergeTrades,
   moveTrade,
@@ -59,7 +58,9 @@ import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import { PhotoStrip, PhotoViewer, photosOf, usePhotoUpload } from "./ItemPhotos";
 import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleExitSelect";
+import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
+import { useCardSearch } from "../useCardSearch";
 import { useWrite } from "../useWrite";
 import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
@@ -1816,7 +1817,7 @@ function AddItemForm({
   const [buyDate, setBuyDate] = useState(today());
   const [kind, setKind] = useState<ItemKind>("single");
   const [query, setQuery] = useState("");
-  const [matches, setMatches] = useState<QuoteMatch[]>([]);
+  const [picked, setPicked] = useState("");
   const [number, setNumber] = useState("");
   const [name, setName] = useState("");
   const [set, setSet] = useState("");
@@ -1838,22 +1839,13 @@ function AddItemForm({
     }
   }, [game]);
 
-  useEffect(() => {
-    if (!searchable || query.trim().length < 2) {
-      setMatches([]);
-      return;
-    }
-    let current = true;
-    const h = window.setTimeout(() => {
-      getQuote(query, 25, kind === "sealed" ? "sealed" : undefined, game)
-        .then((r) => current && setMatches(r.matches))
-        .catch(() => current && setMatches([]));
-    }, 250);
-    return () => {
-      current = false;
-      window.clearTimeout(h);
-    };
-  }, [query, kind, game, searchable]);
+  // Depois de escolher, o campo mostra o item escolhido: não há o que buscar.
+  const { matches, nothing, error, retry } = useCardSearch(query, {
+    limit: 25,
+    kind: kind === "sealed" ? "sealed" : undefined,
+    game,
+    off: !searchable || query === picked,
+  });
 
   const pick = (m: QuoteMatch) => {
     setNumber(m.number);
@@ -1861,8 +1853,9 @@ function AddItemForm({
     setSet(m.set);
     setVariant(m.variant ?? "");
     setRefValue(m.marketUSD ? moneyText(m.marketUSD) : "");
-    setQuery(m.number ? `${m.number} · ${m.name}` : m.name);
-    setMatches([]);
+    const chosen = m.number ? `${m.number} · ${m.name}` : m.name;
+    setQuery(chosen);
+    setPicked(chosen);
   };
 
   const reset = () => {
@@ -1985,6 +1978,15 @@ function AddItemForm({
                 ))}
               </ul>
             )}
+            <SearchNotice
+              error={error}
+              nothing={
+                nothing
+                  ? `${kind === "sealed" ? "Nenhum produto encontrado" : "Nenhuma carta encontrada"} com “${query.trim()}”.`
+                  : null
+              }
+              onRetry={retry}
+            />
           </div>
         )}
       </div>
