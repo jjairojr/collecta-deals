@@ -13,6 +13,7 @@ import {
   cardPayBody,
   binChanged,
   challengeDone,
+  offersPix,
   unknownCard,
   type BrickError,
   type BrickFormData,
@@ -71,7 +72,8 @@ function loadSDK(): Promise<void> {
  * criado. O cartão vira token no próprio formulário (os campos são do Mercado
  * Pago); o site só manda o token ao servidor. O link da página do Mercado Pago
  * fica à mão, como reserva, menos com um envio em andamento ou sem resposta: ali
- * ele cobraria de novo.
+ * ele cobraria de novo. Depois de uma recusa certa, PAGAR NO PIX volta ao checkout,
+ * com tudo ainda preenchido na memória da tela.
  */
 export default function CardPaymentPanel({
   orderId,
@@ -79,12 +81,15 @@ export default function CardPaymentPanel({
   form,
   email,
   initPoint,
+  onPix,
 }: {
   orderId: string;
   number: number;
   form: CardForm;
   email: string;
   initPoint: string;
+  /** Volta à etapa do pagamento com o Pix marcado. */
+  onPix: () => void;
 }) {
   const [round, setRound] = useState(0);
   const [ready, setReady] = useState(false);
@@ -97,6 +102,7 @@ export default function CardPaymentPanel({
   const [refused, setRefused] = useState(false);
   const [sending, setSending] = useState(false);
   const [unknown, setUnknown] = useState(false);
+  const [pix, setPix] = useState(false);
   const busy = useRef(false);
   const rejected = useRef(false);
   const sent = useRef(false);
@@ -210,6 +216,7 @@ export default function CardPaymentPanel({
     sent.current = true;
     setSending(true);
     setMessage(null);
+    setPix(false);
     markCardSent(orderId, rejected.current);
     let status = 0;
     let reply: CardPayReply = {};
@@ -255,6 +262,7 @@ export default function CardPaymentPanel({
         if (outcome.rejected) {
           setRefused(true);
         }
+        setPix(offersPix(outcome));
         setMessage(outcome.message);
         setRound((n) => n + 1);
         return;
@@ -347,11 +355,25 @@ export default function CardPaymentPanel({
         {message && (
           <div ref={notice} role="alert" tabIndex={-1} className={`${NOTICE} outline-none`}>
             <p>{message}</p>
-            {message.endsWith(BACK_TO_CART) && (
+            {!pix && message.endsWith(BACK_TO_CART) && (
               <Link href="/carrinho" className="mt-1 inline-flex min-h-11 items-center underline underline-offset-4">
                 Voltar ao carrinho
               </Link>
             )}
+          </div>
+        )}
+
+        {message && pix && (
+          <div>
+            <button type="button" onClick={onPix} className={BUTTON}>
+              PAGAR NO PIX
+            </button>
+            <Link
+              href="/carrinho"
+              className="mt-1 inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+            >
+              Voltar ao carrinho
+            </Link>
           </div>
         )}
 

@@ -350,8 +350,10 @@ export default function OrderStatusView({
               : "tente de novo ou volte ao carrinho para pagar de outro jeito."}
           </p>
           <OrderLines order={order} />
+          {/* Quem desiste do cartão acha o carrinho aqui, sem procurar no topo. */}
           <Actions
             primary={order.initPoint ? { href: order.initPoint, label: "TENTAR DE NOVO", external: true } : { href: "/carrinho", label: "VOLTAR AO CARRINHO" }}
+            secondary={order.initPoint ? { href: "/carrinho", label: "VOLTAR AO CARRINHO", button: true } : undefined}
           />
         </Shell>
       );
@@ -409,6 +411,8 @@ export default function OrderStatusView({
 
 const BUTTON =
   "arcade-press sticker inline-block rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
+const SECOND_BUTTON =
+  "arcade-press sticker inline-block rounded-[10px] bg-outline px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
 const TEXT_LINK = "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
 
 function Shell({
@@ -703,7 +707,8 @@ function Actions({
   secondary,
 }: {
   primary?: { href: string; label: string; external?: boolean };
-  secondary?: { href: string; label: string };
+  /** button: um segundo botão, mais discreto que o primeiro, em vez do link. */
+  secondary?: { href: string; label: string; button?: boolean };
 }) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -720,7 +725,7 @@ function Actions({
       {secondary && (
         <Link
           href={secondary.href}
-          className="text-xs text-muted underline-offset-4 hover:text-brand-soft hover:underline"
+          className={secondary.button ? SECOND_BUTTON : "text-xs text-muted underline-offset-4 hover:text-brand-soft hover:underline"}
         >
           {secondary.label}
         </Link>
