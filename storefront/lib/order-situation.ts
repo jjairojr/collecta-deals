@@ -40,7 +40,7 @@ export function orderSituation(order: SettledOrder): OrderSituation {
     return {
       eyebrow: "PAGO",
       title: `Pagamento confirmado, ${firstName}!`,
-      text: ["Recebemos seu pagamento. Vamos combinar a ", { strong: "retirada na loja" }, " pelo WhatsApp."],
+      text: ["Recebemos seu pagamento. Vamos combinar a ", { strong: "retirada na loja" }, " pelo ", { whatsapp: "WhatsApp" }, "."],
       sent: false,
     };
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronLeft } from "lucide-react";
@@ -80,6 +80,7 @@ import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
+import { STORE_ADDRESS_SHORT, STORE_HOURS_PARTS } from "@/lib/store";
 import { useRecentOrder } from "@/lib/use-recent-order";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import SoldOutLines from "@/components/cart/SoldOutLines";
@@ -884,7 +885,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
 
   const whatsapp = () => {
     trackGenerateLead(itemsCents);
-    window.open(whatsappURL(buildOrder(lines, itemsCents, promo ? [{ code: promo.code, valueCents: promoCents }] : activeCoupons)), "_blank", "noopener");
+    window.open(whatsappURL(buildOrder(lines, itemsCents, promo ? [{ code: promo.code, valueCents: promoCents }] : activeCoupons, mode === "pickup")), "_blank", "noopener");
   };
 
   // Sem frete para o CEP, o recado é conferir o CEP; o de preencher só confunde.
@@ -1420,6 +1421,7 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
                     {shippingLabel(mode, chosen, joinOrder)} ·{" "}
                     {chosen ? (shippingCents === 0 ? "grátis" : brl(shippingCents)) : "—"}
                   </p>
+                  {mode === "pickup" && <PickupPlace />}
                   {mode === "ship" && recipient && (
                     <p className="break-words">
                       Quem recebe: <span className="font-bold">{recipient}</span>
@@ -1613,6 +1615,26 @@ export default function CheckoutView({ joinOrder: initialJoin }: { joinOrder?: s
         </div>
       </form>
     </Container>
+  );
+}
+
+/** Onde e quando retirar, sem link: nesta etapa a pessoa confere e paga. Hora não quebra no meio. */
+function PickupPlace() {
+  return (
+    <>
+      <p className="text-muted">{STORE_ADDRESS_SHORT}</p>
+      <p className="text-muted">
+        {STORE_HOURS_PARTS.map((part, i, all) => (
+          <Fragment key={part}>
+            {i > 0 && " "}
+            <span className="whitespace-nowrap">
+              {i === 0 ? part[0].toUpperCase() + part.slice(1) : part}
+              {i < all.length - 1 && ";"}
+            </span>
+          </Fragment>
+        ))}
+      </p>
+    </>
   );
 }
 
