@@ -1,4 +1,5 @@
 import { absoluteURL, siteURL } from "@/lib/site";
+import { shipsFreeByPac } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
@@ -100,12 +101,12 @@ function days(range: readonly [number, number]) {
 
 // The checkout makes PAC free for the whole of Brazil once the products reach
 // freeShippingMinBRL (internal/api/orders.go, applyFreeShipping), and the offer
-// price here is the Pix one, the lowest: an offer at or above it ships free on
-// its own. Below it the freight depends on the buyer's CEP (from about R$ 25 to
+// price here is the Pix one, the lowest: an offer from it up to the PAC limit
+// (PAC_MAX_ITEMS_BRL) ships free on its own. Outside that range the freight depends on the buyer's CEP (from about R$ 25 to
 // R$ 40+), so no single rate is true: the offer leaves shippingDetails out and
 // Google falls back to the Merchant Center shipping settings.
 export function shippingDetails(priceCents: number, freeShippingMinBRL: number) {
-  if (freeShippingMinBRL <= 0 || priceCents < Math.round(freeShippingMinBRL * 100)) {
+  if (!shipsFreeByPac(freeShippingMinBRL, priceCents)) {
     return undefined;
   }
   return {
