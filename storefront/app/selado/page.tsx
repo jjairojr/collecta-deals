@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import Container from "@/components/ui/Container";
 import FaqSection from "@/components/ui/FaqSection";
@@ -31,15 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function SeladoPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ jogo?: string }>;
-}) {
-  const { jogo } = await searchParams;
-  if (jogo && isGameId(jogo)) {
-    permanentRedirect(`/selado/${jogo}`);
-  }
+export default async function SeladoPage() {
   const catalog = await loadCatalog();
   const sealed = inGameOrder(catalog.sealed);
   const games = [...new Set(sealed.map((s) => s.game))].filter(isGameId);

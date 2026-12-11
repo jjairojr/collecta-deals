@@ -17,6 +17,11 @@ const photoHosts = (() => {
   return [...hosts];
 })();
 
+// Os jogos com página própria (/singles/<jogo> e /selado/<jogo>). É a mesma lista de
+// GAME_NAMES em lib/games.ts; tests/busca-enderecos.test.mjs confere as duas.
+const GAMES = ["pokemon", "onepiece", "riftbound", "lorcana", "gundam"];
+const GAME_QUERY = { type: "query", key: "jogo", value: `(?<jogo>${GAMES.join("|")})` };
+
 // nosniff: o navegador respeita o tipo do arquivo e não adivinha outro.
 // frame-ancestors: nenhum outro site abre a loja dentro dele, para enganar o clique
 // do cliente. Não limita o que a loja carrega: pagamento, mapa, Google e Meta seguem.
@@ -45,6 +50,10 @@ const nextConfig = {
       // tenta primeiro; o termo e o resto do endereço (utm, gclid) vão junto.
       { source: "/search", destination: "/buscar", permanent: true },
       { source: "/singles", has: [{ type: "query", key: "q", value: ".+" }], destination: "/buscar", permanent: false },
+      // Endereços antigos com o jogo no parâmetro. Ficam aqui, e não na página, para
+      // /singles e /selado serem estáticas. O resto do endereço (cond, utm) vai junto.
+      { source: "/singles", has: [GAME_QUERY], destination: "/singles/:jogo", permanent: true },
+      { source: "/selado", has: [GAME_QUERY], destination: "/selado/:jogo", permanent: true },
     ];
   },
 };
