@@ -1029,8 +1029,13 @@ type publicOrder struct {
 	Coupons      []publicCoupon  `json:"coupons,omitempty"`
 	TrackingCode string          `json:"trackingCode,omitempty"`
 	InitPoint    string          `json:"initPoint,omitempty"`
-	ExpiresAt    time.Time       `json:"expiresAt"`
-	FirstName    string          `json:"firstName"`
+	// CardOpen: um envio do cartão ainda pode cobrar. A página não oferece pagar nem
+	// refazer o pedido.
+	CardOpen bool `json:"cardOpen"`
+	// CardReview: o Mercado Pago respondeu que está analisando esse envio.
+	CardReview bool      `json:"cardReview,omitempty"`
+	ExpiresAt  time.Time `json:"expiresAt"`
+	FirstName  string    `json:"firstName"`
 	// RecipientFirstName é o primeiro nome de quem recebe, quando é outra pessoa.
 	// Só o primeiro, como o de quem comprou: a página abre só com o link.
 	RecipientFirstName string    `json:"recipientFirstName,omitempty"`
@@ -1048,12 +1053,14 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 		Lines:        make([]publicLine, 0, len(o.Lines)),
 		Totals:       o.Totals,
 		Shipping:     o.Shipping,
+		CardOpen:     o.MP.SiteCardOpen != nil && unpaid(status),
 		TrackingCode: o.TrackingCode,
 		ExpiresAt:    o.ExpiresAt,
 		CreatedAt:    o.CreatedAt,
 
 		PaymentMethod: o.PaymentMethod,
 	}
+	out.CardReview = out.CardOpen && o.MP.Status == "in_process"
 	if parts := strings.Fields(o.Buyer.Name); len(parts) > 0 {
 		out.FirstName = parts[0]
 	}
@@ -1195,6 +1202,9 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			PaymentID: pay.ID, Status: pay.Status, StatusDetail: pay.StatusDetail, Method: pay.Method, Type: pay.Type,
 			Installments: pay.Installments, AmountBRL: pay.AmountBRL, OrderStatus: status, CreatedAt: pay.CreatedAt,
 		}, now)
+		if refusedPayment(pay.Status) && fromSend(pay, o.MP.SiteCardOpen) {
+			o.MP.SiteCardOpen = nil
+		}
 		switch status {
 		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
 			if pay.ID != o.MP.PaymentID && pay.Status == "approved" {

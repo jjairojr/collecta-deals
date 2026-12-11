@@ -85,6 +85,10 @@ export interface PublicOrder {
   };
   trackingCode?: string;
   initPoint?: string;
+  /** Um envio do cartão ainda pode cobrar. Ausente no servidor antigo. */
+  cardOpen?: boolean;
+  /** O Mercado Pago respondeu que está analisando esse envio. */
+  cardReview?: boolean;
   expiresAt: string;
   firstName: string;
   /** Só o primeiro nome de quem recebe, quando é outra pessoa: a página abre só com o link. */
