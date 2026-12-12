@@ -1398,8 +1398,10 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 				return nil
 			}
 			o.Status = orders.StatusFailed
-			// Sem a chave do site, a recusa é da página do Mercado Pago (lote 116).
-			o.MP.HeldAfterRefusal = pay.SiteKey == ""
+			// Sem a chave do site, a recusa é da página do Mercado Pago (lote 116). O Pix do
+			// site recusado ou cancelado não segura: o pedido com Pix no site não mostra a
+			// página do Mercado Pago, e o item ficaria preso até o prazo (lote 143).
+			o.MP.HeldAfterRefusal = pay.SiteKey == "" && !isSitePix(o, pay)
 		}
 		return nil
 	})
