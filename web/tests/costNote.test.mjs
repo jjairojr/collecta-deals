@@ -5,7 +5,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { COST_SAVED_MS, costSavedNote } = await vite.ssrLoadModule("/src/costNote.ts");
+const { COST_SAVED_MAX, COST_SAVED_MS, addCostSaved, costSavedNote, dropCostSaved } = await vite.ssrLoadModule("/src/costNote.ts");
 const { itemTraits } = await vite.ssrLoadModule("/src/itemLabel.ts");
 
 const plain = (s) => s.replace(/[\u00a0\u202f]/g, " ");
@@ -37,4 +37,34 @@ test("sem traços, só o nome", () => {
 
 test("a linha verde fica 8 s", () => {
   assert.equal(COST_SAVED_MS, 8000);
+});
+
+const c = (id, at) => ({ id, name: `Carta ${id}`, unitBRL: 10, at });
+const ids = (list) => list.map((s) => s.id).join(",");
+
+test("2 custos em menos de 8 s: 2 avisos, o mais novo embaixo", () => {
+  const list = addCostSaved(addCostSaved([], c("a", 1)), c("b", 2));
+  assert.equal(ids(list), "a,b");
+});
+
+test("Desfazer do primeiro tira só o aviso do primeiro", () => {
+  const list = [c("a", 1), c("b", 2)];
+  assert.equal(ids(dropCostSaved(list, "a")), "b");
+  assert.equal(ids(list), "a,b", "a lista antiga não muda");
+});
+
+test("no máximo 3: o 4º custo tira o aviso mais velho", () => {
+  assert.equal(COST_SAVED_MAX, 3);
+  let list = [];
+  for (const [i, id] of ["a", "b", "c", "d"].entries()) {
+    list = addCostSaved(list, c(id, i));
+  }
+  assert.equal(ids(list), "b,c,d");
+});
+
+test("o mesmo item salvo de novo troca o aviso dele, sem somar outro", () => {
+  const list = addCostSaved([c("a", 1), c("b", 2)], { ...c("a", 3), unitBRL: 20 });
+  assert.equal(ids(list), "b,a");
+  assert.equal(list[1].unitBRL, 20);
+  assert.equal(list[1].at, 3);
 });

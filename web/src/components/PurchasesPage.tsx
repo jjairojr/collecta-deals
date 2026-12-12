@@ -72,7 +72,7 @@ import {
 import { itemTraits, soldTraits } from "../itemLabel";
 import { finds } from "../search";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
-import { COST_SAVED_MS, type CostSaved } from "../costNote";
+import { addCostSaved, dropCostSaved, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import CardArt from "./CardArt";
 import CostSavedNotice, { FLOATING_NOTICE, NoticeStack } from "./CostSavedNotice";
@@ -306,13 +306,21 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
     }
   }, [sold]);
 
-  const [costSaved, setCostSaved] = useState<CostSaved | null>(null);
+  // Um aviso por custo salvo, até 3, cada um com o próprio Desfazer e os próprios 8 s.
+  const [costSaved, setCostSaved] = useState<CostSaved[]>([]);
+  const costSeq = useRef(0);
+  const noteCost = useCallback((s: CostSaved) => {
+    costSeq.current += 1;
+    setCostSaved((list) => addCostSaved(list, { ...s, at: costSeq.current }));
+  }, []);
+  const dropCost = (id: string) => setCostSaved((list) => dropCostSaved(list, id));
+  // Mouse em cima do canto de baixo pausa a contagem; sem aviso, nada fica pausado.
+  const [costPaused, setCostPaused] = useState(false);
   useEffect(() => {
-    if (costSaved) {
-      const id = window.setTimeout(() => setCostSaved(null), COST_SAVED_MS);
-      return () => window.clearTimeout(id);
+    if (costSaved.length === 0) {
+      setCostPaused(false);
     }
-  }, [costSaved]);
+  }, [costSaved.length]);
 
   // Os outros filtros podem esconder o que acabou de sair.
   const showSold = () => {
@@ -571,8 +579,8 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
       </div>
 
       <StaleNotice at="new" />
-      {(sold || costSaved) && (
-        <NoticeStack>
+      {(sold || costSaved.length > 0) && (
+        <NoticeStack onPause={setCostPaused}>
           {sold && (
             <DoneNotice
               className={FLOATING_NOTICE}
@@ -585,16 +593,18 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
               {soldNote(sold)}
             </DoneNotice>
           )}
-          {costSaved && (
+          {costSaved.map((c) => (
             <CostSavedNotice
-              key={costSaved.id}
-              saved={costSaved}
+              key={`${c.id}:${c.at}`}
+              saved={c}
+              paused={costPaused}
+              onExpired={() => dropCost(c.id)}
               onUndone={async () => {
-                setCostSaved(null);
-                await saved(costSaved.id);
+                dropCost(c.id);
+                await saved(c.id);
               }}
             />
-          )}
+          ))}
         </NoticeStack>
       )}
       {opened && (
@@ -651,7 +661,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           packOf={packOf}
           onOpened={noteOpened}
           onSold={noteSold}
-          onCostSaved={setCostSaved}
+          onCostSaved={noteCost}
           empty="Nada em estoque ainda — lance a primeira compra."
         />
       ) : tab === "orders" ? (
@@ -674,7 +684,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
                 packOf={packOf}
                 onOpened={noteOpened}
                 onSold={noteSold}
-                onCostSaved={setCostSaved}
+                onCostSaved={noteCost}
                 onPublish={onPublish}
                 lookFor={lookForItem({ tab: "order", id: o.id })}
               />
@@ -691,7 +701,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           packOf={packOf}
           onOpened={noteOpened}
           onSold={noteSold}
-          onCostSaved={setCostSaved}
+          onCostSaved={noteCost}
         />
       )}
       </StaleContext.Provider>
