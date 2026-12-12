@@ -81,6 +81,12 @@ export default async function GradedGamePage({
             todo o Brasil ou retire na loja em Goiânia.
           </CategoryIntro>
         }
+        filteredIntro={
+          <CategoryIntro>
+            Cartas graduadas com a foto real da slab e a nota da etiqueta. Pague por Pix ou cartão em até 6x{SEM_JUROS},
+            receba em todo o Brasil ou retire na loja em Goiânia.
+          </CategoryIntro>
+        }
       />
     </>
   );

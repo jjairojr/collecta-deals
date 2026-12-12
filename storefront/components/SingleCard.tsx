@@ -17,12 +17,16 @@ import type { Single } from "@/lib/types";
 export default function SingleCard({
   item,
   showLanguage = false,
+  hideSet = false,
 }: {
   item: Single;
   showLanguage?: boolean;
+  /** Na página de uma coleção o nome dela já está no título: a linha fica só com o número e a versão. */
+  hideSet?: boolean;
 }) {
   const { add } = useCart();
   const plan = installmentPlan(unitPriceFor(item, "card"));
+  const rest = [hideSet ? "" : item.set, variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
 
   const onAdd = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -67,10 +71,17 @@ export default function SingleCard({
           <h3 className="font-display line-clamp-3 min-h-[2.4em] text-[17px] font-bold leading-[1.2] text-white sm:line-clamp-2 sm:text-[19px]">
             {item.name}
           </h3>
-          <p className="truncate text-xs text-muted">
-            {/* O idioma vem primeiro: em cartão estreito, o fim da linha some. */}
-            {isJapanese(item.variant) && <strong className="text-white">{JAPANESE} · </strong>}
-            {[item.set, item.number, variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ")}
+          {/* O idioma e o número vêm primeiro e nunca são cortados: quem monta coleção procura
+              pelo número. Em cartão estreito, só o fim da linha (coleção e versão) some. */}
+          <p className="flex min-w-0 text-xs text-muted">
+            <span className="shrink-0 whitespace-nowrap">
+              {isJapanese(item.variant) && <strong className="text-white">{`${JAPANESE}\u00a0·\u00a0`}</strong>}
+              {item.number}
+            </span>
+            {rest && (
+              // O espaço antes do ponto é fixo: no começo de um item flex, um espaço comum some.
+              <span className="min-w-0 truncate">{item.number ? `\u00a0· ${rest}` : rest}</span>
+            )}
           </p>
         </div>
 
