@@ -745,27 +745,18 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// O pedido com envio de cartão do site em aberto fica: a aprovação ainda pode chegar, e
-	// ele precisa continuar valendo, com o estoque reservado. O checkout já avisa dele.
-	// A decisão roda na trava do arquivo de pedidos, a mesma que registra o envio.
-	superseded, err := s.Checkout.Orders.CancelPending(func(o orders.Order) bool {
-		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil
-	}, "substituído por uma nova tentativa do mesmo comprador")
-	if err != nil {
-		s.internalOrderError(w, "cancelar tentativa anterior", err)
-		return
-	}
-	for _, o := range superseded {
-		s.releaseLater(r.Context(), o)
-	}
-	// O Pix do pedido trocado para de valer: pago depois, tiraria o estoque de outro (G477).
-	s.cancelPixLater(r.Context(), superseded...)
-
 	var conflict map[string]any
 	// invalid guarda o erro de pedido mal formado (400). Outro erro é do servidor (G480).
 	var invalid error
 	openOrder := 0
-	order, err := s.Checkout.Orders.Create(func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
+	// As tentativas abertas do mesmo comprador são trocadas pelo pedido novo na mesma trava
+	// que o grava: se ele for recusado, elas seguem valendo (G478). O pedido com envio de
+	// cartão do site em aberto fica: a aprovação ainda pode chegar, e ele precisa continuar
+	// valendo, com o estoque reservado. O checkout já avisa dele.
+	replaces := func(o orders.Order) bool {
+		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil
+	}
+	order, superseded, err := s.Checkout.Orders.CreateReplacing(replaces, "substituído por uma nova tentativa do mesmo comprador", func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
 		openOrder = openCardOrder(existing, in.Buyer, time.Now())
 		idx, err := s.buildSKUIndex()
 		if err != nil {
@@ -829,6 +820,11 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		s.internalOrderError(w, "gravar pedido", err)
 		return
 	}
+	for _, o := range superseded {
+		s.releaseLater(r.Context(), o)
+	}
+	// O Pix do pedido trocado para de valer: pago depois, tiraria o estoque de outro (G477).
+	s.cancelPixLater(r.Context(), superseded...)
 	if len(couponIDs) > 0 {
 		var status int
 		var body map[string]any

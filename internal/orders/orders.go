@@ -591,16 +591,27 @@ func reserved(all []Order, now time.Time) map[string]int {
 }
 
 func (s *Store) Create(build func(reserved map[string]int, existing []Order) (Order, error)) (Order, error) {
+	o, _, err := s.CreateReplacing(func(Order) bool { return false }, "", build)
+	return o, err
+}
+
+// CreateReplacing cancela as tentativas abertas que match escolhe e grava o pedido novo,
+// tudo na mesma trava e de uma vez só (G478). O build já vê as tentativas canceladas: o
+// estoque delas fica livre para o pedido novo. Se o build recusar (sem estoque, preço
+// mudou) ou a gravação falhar, nada muda e as tentativas anteriores seguem valendo.
+// Devolve o pedido novo e as tentativas que ele substituiu.
+func (s *Store) CreateReplacing(match func(Order) bool, note string, build func(reserved map[string]int, existing []Order) (Order, error)) (Order, []Order, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	all, err := s.load()
 	if err != nil {
-		return Order{}, err
+		return Order{}, nil, err
 	}
 	now := time.Now()
+	cancelled := cancelPending(all, match, note, now)
 	o, err := build(reserved(all, now), all)
 	if err != nil {
-		return Order{}, err
+		return Order{}, nil, err
 	}
 	number := 0
 	for _, e := range all {
@@ -618,20 +629,15 @@ func (s *Store) Create(build func(reserved map[string]int, existing []Order) (Or
 	}
 	all = append(all, o)
 	if err := s.persist(all); err != nil {
-		return Order{}, err
+		return Order{}, nil, err
 	}
-	return o, nil
+	return o, cancelled, nil
 }
 
-func (s *Store) CancelPending(match func(Order) bool, note string) ([]Order, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	all, err := s.load()
-	if err != nil {
-		return nil, err
-	}
-	now := time.Now()
-	cancelled := make([]Order, 0)
+// cancelPending cancela, só na lista em memória, as tentativas pendentes ou recusadas
+// que match escolhe.
+func cancelPending(all []Order, match func(Order) bool, note string, now time.Time) []Order {
+	var cancelled []Order
 	for i := range all {
 		status := EffectiveStatus(all[i], now)
 		if (status != StatusPending && status != StatusFailed) || !match(all[i]) {
@@ -647,13 +653,7 @@ func (s *Store) CancelPending(match func(Order) bool, note string) ([]Order, err
 		all[i].UpdatedAt = now
 		cancelled = append(cancelled, all[i])
 	}
-	if len(cancelled) == 0 {
-		return nil, nil
-	}
-	if err := s.persist(all); err != nil {
-		return nil, err
-	}
-	return cancelled, nil
+	return cancelled
 }
 
 func (s *Store) Update(id string, mut func(*Order)) (Order, error) {
