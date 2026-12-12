@@ -7,7 +7,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { firstTab, isNarrow, NARROW, exitButton, buyerField, WRITE_OFF_NOTE } = await vite.ssrLoadModule("/src/counterScreen.ts");
+const { firstTab, isNarrow, NARROW, exitButton, buyerField, WRITE_OFF_NOTE, stays, saleNote } = await vite.ssrLoadModule("/src/counterScreen.ts");
 const { Menu } = await vite.ssrLoadModule("/src/components/ui/menu.tsx");
 
 test("no celular Estoque e Compras abre em Itens; no computador, em Compras (lote 152)", () => {
@@ -43,4 +43,15 @@ test("no celular o menu da linha vira o botão \"Mais\" de contorno; no computad
   const desk = renderToStaticMarkup(h(Menu, { label: "Mais ações de X", items }));
   assert.doesNotMatch(desk, /Mais</);
   assert.match(desk, /px-2\.5/);
+});
+
+test("a linha do total diz o que falta e usa fica/ficam (lote 152)", () => {
+  assert.equal(stays(1), "1 fica em estoque");
+  assert.equal(stays(2), "2 ficam em estoque");
+  assert.equal(saleNote(null, 1), "Falta o preço · 1 fica em estoque.");
+  assert.equal(saleNote(null, 3), "Falta o preço · 3 ficam em estoque.");
+  assert.equal(saleNote(null, null), "Falta o preço.");
+  assert.equal(saleNote("R$ 10,00", null), "R$ 10,00 no total.");
+  assert.equal(saleNote("R$ 10,00", 2), "R$ 10,00 no total · 2 ficam em estoque.");
+  assert.ok(!saleNote(null, 1).includes("—"));
 });

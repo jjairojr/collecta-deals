@@ -89,7 +89,7 @@ import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleE
 import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
 import { useCardSearch } from "../useCardSearch";
-import { WRITE_OFF_NOTE, buyerField, exitButton, firstTab, isNarrow, useNarrow } from "../counterScreen";
+import { WRITE_OFF_NOTE, buyerField, exitButton, firstTab, isNarrow, saleNote, stays, useNarrow } from "../counterScreen";
 import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
 import {
   ACCESSORIES,
@@ -482,10 +482,8 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
       </summary>
       <div className="space-y-6 max-sm:mt-3">
       <p className="max-w-2xl text-sm text-slate-400">
-        Cada compra é um pedido: você abre com a data, o vendedor e o frete, e vai lançando os itens dentro
-        dela — de qualquer jogo. O item entra no estoque do jogo que você escolher, e o frete do pedido é
-        rateado nos itens em estoque pelo valor pago, entrando no custo de cada um. Item comprado fora de um
-        pedido entra como avulso.
+        Cada compra é um pedido com data, vendedor e frete. O frete entra no custo dos itens. Item comprado
+        fora de um pedido é avulso.
       </p>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -518,8 +516,8 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
       {missingCost.count > 0 && (
         <p className="text-[11px] text-amber-300">
           {missingCost.count} {missingCost.count === 1 ? "lote sem custo" : "lotes sem custo"}
-          {missingCost.askBRL > 0 ? ` (${brl2(missingCost.askBRL)} a preço de venda)` : ""} — filtre por
-          “Sem custo” e preencha o custo un. direto na linha.
+          {missingCost.askBRL > 0 ? ` (${brl2(missingCost.askBRL)} a preço de venda)` : ""}. Filtre por
+          “Sem custo” e preencha na linha.
         </p>
       )}
 
@@ -2093,12 +2091,14 @@ function SellItemForm({
       {writeOff ? (
         <p className="text-xs text-amber-300">
           {WRITE_OFF_NOTE}
-          {partial && !short && units !== null ? ` ${lot - units} ficam em estoque.` : ""}
+          {partial && !short && units !== null ? ` ${stays(lot - units)}.` : ""}
         </p>
       ) : (
         <p className="text-[10px] text-slate-500">
-          {`${price.kind !== "ok" || units === null ? "—" : currency === "USD" ? usd(total) : brl2(total)} no total`}
-          {partial && !short && units !== null ? ` · ${lot - units} ficam em estoque` : ""}.
+          {saleNote(
+            price.kind !== "ok" ? null : units === null ? "—" : currency === "USD" ? usd(total) : brl2(total),
+            partial && !short && units !== null ? lot - units : null,
+          )}
         </p>
       )}
       {!saving && change && <p className="text-[11px] text-slate-300">{change}</p>}

@@ -25,6 +25,17 @@ export function buyerField(exit: Exit): { label: string; placeholder: string } |
 
 export const WRITE_OFF_NOTE = "Sai do estoque sem venda. Não entra como receita.";
 
+// stays diz quantas unidades do lote ficam em estoque, no singular com 1.
+export function stays(n: number): string {
+  return `${n} ${n === 1 ? "fica" : "ficam"} em estoque`;
+}
+
+// saleNote é a linha do total na venda. Sem preço, diz o que falta em vez de "—".
+export function saleNote(total: string | null, left: number | null): string {
+  const head = total === null ? "Falta o preço" : `${total} no total`;
+  return left === null ? `${head}.` : `${head} · ${stays(left)}.`;
+}
+
 // Abaixo de sm (640) é o celular do balcão: a mesma quebra do Tailwind.
 export const NARROW = "(max-width: 639px)";
 
