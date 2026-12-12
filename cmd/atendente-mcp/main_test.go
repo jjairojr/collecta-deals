@@ -198,7 +198,7 @@ func TestModeReportsVersionAndTime(t *testing.T) {
 	if out.Regras != rules[rulesRound] || !strings.Contains(out.Regras, "## A cada rodada") || !strings.Contains(out.Regras, "## Regras que nunca mudam") {
 		t.Fatal("modo devia devolver as regras da rodada")
 	}
-	if strings.Contains(out.Regras, "## Como falar") || strings.Contains(out.Regras, "## Pós-venda") || len(out.Regras) > 8000 {
+	if strings.Contains(out.Regras, "## Como falar") || strings.Contains(out.Regras, "## Pós-venda") || len(out.Regras) > 9000 { // 8000 + o caminho certo no lugar das ferramentas bloqueadas (12/12/2026)
 		t.Fatalf("modo devolveu regras demais: %d bytes", len(out.Regras))
 	}
 }
