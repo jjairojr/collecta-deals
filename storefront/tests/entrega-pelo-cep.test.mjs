@@ -59,8 +59,8 @@ test("retirada é sempre na loja: nenhum \"em mãos\" nem \"dia e local\" no sit
   assert.ok(!/pickupOption\.(name|company)/.test(view));
 });
 
-test("só o checkout troca o topo da loja", () => {
-  assert.match(read("components/chrome/ShopTop.tsx"), /usePathname\(\) === "\/checkout" \? <CheckoutHeader \/>/);
+test("só o checkout e o pedido trocam o topo da loja", () => {
+  assert.match(read("components/chrome/ShopTop.tsx"), /path === "\/checkout" \|\| path\.startsWith\("\/pedido\/"\) \? <CheckoutHeader \/>/);
   const layout = read("app/layout.tsx");
   const shop = layout.slice(layout.indexOf("<ShopTop>"), layout.indexOf("</ShopTop>"));
   for (const part of ["<DeadlineBar", "<Header />", "<TabBar"]) {

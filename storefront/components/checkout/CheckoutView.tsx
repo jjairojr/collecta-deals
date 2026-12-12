@@ -1367,9 +1367,14 @@ export default function CheckoutView({
               {inAppNotice}
               <p className="mt-4 text-sm text-muted">
                 {cardCents !== pixCents ? "O preço dos itens muda conforme a forma de pagamento. " : ""}
-                {cardInSite && payment === "card"
-                  ? "Você escolhe as parcelas no próximo passo."
-                  : "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido."}
+                {/* G432: com o Pix marcado não fala em parcelas nem manda ao Mercado Pago. */}
+                {payment === "card"
+                  ? cardInSite
+                    ? "Você escolhe as parcelas no próximo passo."
+                    : "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido."
+                  : pixHere
+                    ? "No Pix, o QR Code e o código aparecem aqui no site, depois de revisar o pedido."
+                    : "No Pix, o QR Code aparece na tela do Mercado Pago, depois de revisar o pedido."}
               </p>
 
               <div className="mt-6 border-t-[3px] border-outline pt-5">
@@ -1696,8 +1701,12 @@ export default function CheckoutView({
                 ? "ABRIR NAVEGADOR"
                 : step === 4
                   ? submitting
-                    ? "ABRINDO..."
-                    : "PAGAR"
+                    ? pixHere
+                      ? "GERANDO..."
+                      : "ABRINDO..."
+                    : pixHere
+                      ? "GERAR PIX" // G433: diz que vem o QR, não que cobra agora
+                      : "PAGAR"
                   : "CONTINUAR"}
             </button>
           </div>
