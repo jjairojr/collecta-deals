@@ -95,6 +95,20 @@ function activeInMonth(e: ExpenseSpan, month: string): boolean {
   return !e.endDate || month <= monthOf(e.endDate);
 }
 
+// Acima deste valor, o primeiro toque em Adicionar só pede a confirmação do valor lido:
+// quem digita os centavos juntos ("4890" pensando em R$ 48,90) vê o erro antes de gravar.
+export const HIGH_EXPENSE_BRL = 1000;
+
+// expenseAsk diz se o valor do formulário pede confirmação antes de gravar. Um valor
+// que já estava salvo (editar o aluguel de sempre) não pede de novo.
+export function expenseAsk(text: string, saved?: number): number | null {
+  const r = readMoney(text);
+  if (r.kind !== "ok" || r.value <= HIGH_EXPENSE_BRL || r.value === saved) {
+    return null;
+  }
+  return r.value;
+}
+
 // expenseLook diz em que mês conferir a despesa enviada quando o mês da tela não a mostra.
 export function expenseLook(e: ExpenseSpan, month: string, go?: (month: string) => void): Look | null {
   const own = monthOf(e.date);
@@ -499,12 +513,20 @@ function ExpenseForm({
   const [store, setStore] = useState(initial.store ?? "");
   const [notes, setNotes] = useState(initial.notes ?? "");
   const { busy: saving, failed, write, looks, release } = useFormWrite(reread, lookFor);
+  // Texto do valor já confirmado: mudar o valor desfaz a confirmação.
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  const ask = expenseAsk(amount, initial.amountBRL);
+  const asking = ask !== null && confirmed === amount;
 
   const read = readMoney(amount);
   const missing =
     date === "" ? "data" : description.trim() === "" ? "descrição" : read.kind === "ok" && read.value > 0 ? null : "valor";
 
   const submit = async () => {
+    if (ask !== null && confirmed !== amount) {
+      setConfirmed(amount);
+      return;
+    }
     const id = initial.id;
     const span = { date, recurring, endDate: recurring ? endDate : "" };
     const saved = await write(async (code) => {
@@ -598,8 +620,8 @@ function ExpenseForm({
           className="w-48"
         />
       </Field>
-      <Button type="submit" disabled={missing !== null || saving}>
-        {saving ? "Salvando…" : initial.id ? "Salvar" : "Adicionar"}
+      <Button type="submit" variant={asking ? "warn" : undefined} disabled={missing !== null || saving}>
+        {saving ? "Salvando…" : asking ? `Confirmar ${brl2(ask)}` : initial.id ? "Salvar" : "Adicionar"}
       </Button>
       <WriteError className="w-full" looks={looks} onRelease={release}>
         {failed}
