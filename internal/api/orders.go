@@ -1093,6 +1093,8 @@ type publicOrder struct {
 	CardOpen bool `json:"cardOpen"`
 	// CardReview: o Mercado Pago respondeu que está analisando esse envio.
 	CardReview bool `json:"cardReview,omitempty"`
+	// Held: recusado, e os itens continuam reservados até ExpiresAt.
+	Held bool `json:"held,omitempty"`
 	// ReplacedBy: cancelado porque o pedido anterior do mesmo comprador foi pago.
 	ReplacedBy int       `json:"replacedBy,omitempty"`
 	ExpiresAt  time.Time `json:"expiresAt"`
@@ -1124,6 +1126,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 		PaymentMethod: o.PaymentMethod,
 	}
 	out.CardReview = out.CardOpen && o.MP.Status == "in_process"
+	out.Held = status == orders.StatusFailed && o.Reserves(now)
 	if status == orders.StatusCancelled {
 		out.ReplacedBy = o.ReplacedBy
 	}
@@ -1337,6 +1340,8 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 				return nil
 			}
 			o.Status = orders.StatusFailed
+			// Sem a chave do site, a recusa é da página do Mercado Pago (lote 116).
+			o.MP.HeldAfterRefusal = pay.SiteKey == ""
 		}
 		return nil
 	})
