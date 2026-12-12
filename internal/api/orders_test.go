@@ -691,16 +691,17 @@ func quoteServices(t *testing.T, f *checkoutFixture, qty int) []shipping.Service
 	return out.Services
 }
 
-func TestFreeShippingMakesOnlyPACFree(t *testing.T) {
+// A opção mais barata da cotação sai grátis, não mais o PAC (Jairo, 12/12, lote 156).
+func TestFreeShippingMakesOnlyCheapestFree(t *testing.T) {
 	f := checkoutServer(t)
 	withPAC(f)
 	f.s.Checkout.FreeShippingMin = 400
 	got := quoteServices(t, f, 2) // R$ 500 em produtos
-	if len(got) != 5 || got[0].ID != shipping.PACServiceID || got[0].PriceBRL != 0 || got[0].QuotedBRL != 19.9 {
-		t.Fatalf("PAC devia vir grátis e primeiro, com o custo cotado: %+v", got)
+	if len(got) != 5 || got[0].ID != 17 || got[0].PriceBRL != 0 || got[0].QuotedBRL != 12 {
+		t.Fatalf("Mini Envios, o mais barato, devia vir grátis e primeiro, com o custo cotado: %+v", got)
 	}
-	if got[1].ID != 17 || got[1].PriceBRL != 12 || got[2].ID != 2 || got[2].PriceBRL != 35.1 {
-		t.Fatalf("Mini Envios e SEDEX continuam pagos: %+v", got)
+	if got[1].ID != shipping.PACServiceID || got[1].PriceBRL != 19.9 || got[1].QuotedBRL != 0 || got[2].ID != 2 || got[2].PriceBRL != 35.1 {
+		t.Fatalf("PAC e SEDEX continuam pagos: %+v", got)
 	}
 	if got[3].ID != shipping.PickupServiceID || got[4].ID != shipping.JoinServiceID {
 		t.Fatalf("retirada e juntar continuam no fim: %+v", got)
@@ -708,8 +709,8 @@ func TestFreeShippingMakesOnlyPACFree(t *testing.T) {
 
 	below := quoteServices(t, f, 1) // R$ 250, abaixo do mínimo
 	for _, s := range below {
-		if s.ID == shipping.PACServiceID && (s.PriceBRL != 19.9 || s.QuotedBRL != 0) {
-			t.Fatalf("abaixo do mínimo o PAC é cobrado: %+v", s)
+		if s.ID == 17 && (s.PriceBRL != 12 || s.QuotedBRL != 0) {
+			t.Fatalf("abaixo do mínimo o Mini Envios é cobrado: %+v", s)
 		}
 	}
 }
@@ -723,8 +724,9 @@ func withoutPAC(f *checkoutFixture) {
 	}
 }
 
-// Sem PAC na cotação, a opção paga mais barata sai grátis, do mínimo até R$ 4.400 no
-// Pix, no Pix e no cartão, e o pedido cobra o que a cotação mostrou.
+// A opção paga mais barata sai grátis, com ou sem PAC, do mínimo até R$ 4.400 no Pix,
+// no Pix e no cartão, e o pedido cobra o que a cotação mostrou. Acima de R$ 4.400 fica
+// como antes do lote 156: só o PAC, quando ele vem.
 func TestFreeShippingWithoutPACMakesCheapestFree(t *testing.T) {
 	cases := map[string]struct {
 		pix     float64
@@ -738,8 +740,9 @@ func TestFreeShippingWithoutPACMakesCheapestFree(t *testing.T) {
 		"R$ 4.400 sem PAC":    {4400, false, 3, 25.76},
 		"R$ 4.400,01 sem PAC": {4400.01, false, 0, 0},
 		"R$ 4.800 sem PAC":    {4800, false, 0, 0},
-		"R$ 630 com PAC":      {630, true, shipping.PACServiceID, 19.9},
-		"R$ 4.430 com PAC":    {4430, true, shipping.PACServiceID, 19.9}, // o PAC que vem continua grátis
+		"R$ 630 com PAC":      {630, true, 17, 12},
+		"R$ 4.400 com PAC":    {4400, true, 17, 12},
+		"R$ 4.430 com PAC":    {4430, true, shipping.PACServiceID, 19.9}, // acima do teto, só o PAC que vem
 	}
 	for name, c := range cases {
 		for _, method := range []string{"pix", "card"} {
@@ -830,19 +833,24 @@ func TestFreeShippingWithEmptyQuote(t *testing.T) {
 	}
 }
 
-func TestOrderRecordsPACCostWhenFree(t *testing.T) {
+func TestOrderRecordsCostWhenFree(t *testing.T) {
 	f := checkoutServer(t)
 	withPAC(f)
 	f.s.Checkout.FreeShippingMin = 400
 	body := validOrderBody(2, 25000)
+	// Carrinho aberto antes do lote 156, com o PAC grátis: devolve a cotação nova.
 	body["shipping"] = map[string]interface{}{"serviceID": shipping.PACServiceID, "priceBRL": 0}
+	if rec := f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders()); rec.Code != http.StatusConflict {
+		t.Fatalf("PAC grátis devia ser recusado: %d %s", rec.Code, rec.Body.String())
+	}
+	body["shipping"] = map[string]interface{}{"serviceID": 17, "priceBRL": 0}
 	rec := f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders())
 	if rec.Code != http.StatusOK {
 		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
 	}
 	o := createdOrder(t, f, rec.Body.Bytes())
-	if o.Shipping.PriceBRL != 0 || o.Shipping.CostBRL != 19.9 || o.Totals.ShippingBRL != 0 || o.Totals.TotalBRL != 500 {
-		t.Fatalf("PAC grátis devia gravar o custo cotado: shipping=%+v totals=%+v", o.Shipping, o.Totals)
+	if o.Shipping.PriceBRL != 0 || o.Shipping.CostBRL != 12 || o.Totals.ShippingBRL != 0 || o.Totals.TotalBRL != 500 {
+		t.Fatalf("frete grátis devia gravar o custo cotado: shipping=%+v totals=%+v", o.Shipping, o.Totals)
 	}
 
 	paid := validOrderBody(1, 25000)
@@ -858,7 +866,7 @@ func TestOrderRecordsPACCostWhenFree(t *testing.T) {
 }
 
 // O mínimo do frete grátis conta o preço do Pix também no cartão: R$ 599,90 no Pix
-// e R$ 689,89 no cartão não libera o PAC; R$ 600 no Pix libera nos dois.
+// e R$ 689,89 no cartão não libera o frete; R$ 600 no Pix libera nos dois.
 func TestFreeShippingCountsPixPriceForEveryMethod(t *testing.T) {
 	cases := map[string]struct {
 		pix, card float64
@@ -893,30 +901,30 @@ func TestFreeShippingCountsPixPriceForEveryMethod(t *testing.T) {
 				if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
 					t.Fatalf("cotação: %d %s", rec.Code, rec.Body.String())
 				}
-				pac := -1.0
+				mini := -1.0
 				for _, s := range out.Services {
-					if s.ID == shipping.PACServiceID {
-						pac = s.PriceBRL
+					if s.ID == 17 {
+						mini = s.PriceBRL
 					}
 				}
-				want := 19.9
+				want := 12.0
 				if c.free {
 					want = 0
 				}
-				if pac != want {
-					t.Fatalf("PAC na cotação = %v, devia ser %v", pac, want)
+				if mini != want {
+					t.Fatalf("Mini Envios na cotação = %v, devia ser %v", mini, want)
 				}
 
 				// A criação do pedido segue a mesma regra: aceita o preço certo e, com o
 				// outro preço (carrinho aberto antes da mudança), devolve a cotação nova.
 				body := validOrderBody(c.qty, cents(c.pix))
 				body["lines"], body["paymentMethod"] = lines, method
-				body["shipping"] = map[string]interface{}{"serviceID": shipping.PACServiceID, "priceBRL": 19.9 - want}
+				body["shipping"] = map[string]interface{}{"serviceID": 17, "priceBRL": 12 - want}
 				rec = f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders())
 				if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "shipping_changed") {
-					t.Fatalf("PAC com o preço errado devia ser recusado: %d %s", rec.Code, rec.Body.String())
+					t.Fatalf("frete com o preço errado devia ser recusado: %d %s", rec.Code, rec.Body.String())
 				}
-				body["shipping"] = map[string]interface{}{"serviceID": shipping.PACServiceID, "priceBRL": want}
+				body["shipping"] = map[string]interface{}{"serviceID": 17, "priceBRL": want}
 				rec = f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders())
 				if rec.Code != http.StatusOK {
 					t.Fatalf("pedido: %d %s", rec.Code, rec.Body.String())
@@ -927,7 +935,7 @@ func TestFreeShippingCountsPixPriceForEveryMethod(t *testing.T) {
 					unit = c.card
 				}
 				items := round2(float64(c.qty) * unit)
-				if o.Shipping.PriceBRL != want || o.Shipping.CostBRL != 19.9 || o.Totals.ItemsBRL != items || o.Totals.TotalBRL != round2(items+want) {
+				if o.Shipping.PriceBRL != want || o.Shipping.CostBRL != 12 || o.Totals.ItemsBRL != items || o.Totals.TotalBRL != round2(items+want) {
 					t.Fatalf("pedido gravado: frete=%+v total=%+v", o.Shipping, o.Totals)
 				}
 			})

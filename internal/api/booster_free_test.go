@@ -89,8 +89,9 @@ func freeOf(t *testing.T, services []shipping.Service) (shipping.Service, bool) 
 	return free[0], true
 }
 
-// boosterFreeID é a opção que a cotação de teste (withPAC) deixa grátis.
-const boosterFreeID, boosterFreeCost = shipping.PACServiceID, 19.9
+// boosterFreeID é a opção que a cotação de teste (withPAC) deixa grátis: a mais barata,
+// Mini Envios, não o PAC.
+const boosterFreeID, boosterFreeCost = 17, 12.0
 
 func TestThreeBoostersShipFree(t *testing.T) {
 	teach := map[string]interface{}{"sku": teachSKU, "qty": 1, "unitCents": 25000, "cardCents": 28750}

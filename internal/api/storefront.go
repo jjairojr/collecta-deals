@@ -55,7 +55,7 @@ type storefrontResponse struct {
 	Items      []storefrontItem `json:"items"`
 	SoldOut    []storefrontItem `json:"soldOut"`
 	Kits       []storefrontKit  `json:"kits"`
-	// FreeShippingMinBRL is the products total from which PAC is free; 0 when
+	// FreeShippingMinBRL is the products total from which the cheapest option is free; 0 when
 	// there is no free shipping. The site shows the rule only when it is on here.
 	FreeShippingMinBRL float64 `json:"freeShippingMinBRL,omitempty"`
 	// FreeShippingSKU and FreeShippingQty are the other free shipping rule: this many

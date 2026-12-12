@@ -445,7 +445,8 @@ func earnsFreeShipping(min, pixItems float64, lines []orders.Line) bool {
 }
 
 // applyFreeShipping makes one carrier free when the cart earns it (earnsFreeShipping):
-// PAC or, when the CEP gets no PAC, the cheapest one, up to shipping.FreeMaxItemsBRL.
+// the cheapest one in the quote (Jairo, 12/12, lote 156; before it was PAC first).
+// Above shipping.FreeMaxItemsBRL it stays as before: only PAC, when the quote has it.
 // It keeps the quoted price so the order records what the store pays. The other
 // services stay paid.
 func applyFreeShipping(services []shipping.Service, min, pixItems float64, lines []orders.Line) {
@@ -461,19 +462,20 @@ func applyFreeShipping(services []shipping.Service, min, pixItems float64, lines
 	sort.SliceStable(services, func(a, b int) bool { return services[a].PriceBRL < services[b].PriceBRL })
 }
 
-// freeService is the index of the service the store pays for, or -1.
+// freeService is the index of the service the store pays for, or -1: the cheapest
+// up to shipping.FreeMaxItemsBRL, and above it PAC or none, as before the lote 156.
 func freeService(services []shipping.Service, pixItems float64) int {
-	cheapest := -1
+	cheapest, pac := -1, -1
 	for i := range services {
 		if services[i].ID == shipping.PACServiceID {
-			return i
+			pac = i
 		}
 		if cheapest < 0 || services[i].PriceBRL < services[cheapest].PriceBRL {
 			cheapest = i
 		}
 	}
 	if pixItems > shipping.FreeMaxItemsBRL {
-		return -1
+		return pac
 	}
 	return cheapest
 }
