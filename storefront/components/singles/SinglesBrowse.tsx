@@ -14,6 +14,7 @@ import {
   trackSortChange,
   trackViewItemList,
 } from "@/lib/analytics";
+import { languageKey, LANGUAGE_FILTER } from "@/lib/card-language";
 import { brl } from "@/lib/format";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { type PackedSingle, unpackSingles } from "@/lib/singles-pack";
@@ -21,7 +22,7 @@ import { NUMBER_SORT, SINGLE_SORTS, sortProducts } from "@/lib/sort";
 import type { Single } from "@/lib/types";
 import { announceQuery, useUrlQuery } from "@/lib/url-query";
 
-const IDIOMA_OPTS = ["EN", "JP", "PT"];
+const IDIOMA_OPTS: string[] = LANGUAGE_FILTER.map((o) => o.value);
 
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value)
@@ -137,10 +138,11 @@ export default function SinglesBrowse({
     () => [...new Set(catalog.map((c) => c.condition).filter(Boolean))].sort(),
     [catalog],
   );
-  const hasLanguages = useMemo(
-    () => catalog.some((c) => c.language),
-    [catalog],
-  );
+  // O filtro só aparece quando separa alguma coisa: há japonesas e outras.
+  const hasLanguages = useMemo(() => {
+    const keys = new Set(catalog.map(languageKey));
+    return keys.size > 1;
+  }, [catalog]);
 
   const estado = useMemo(
     () =>
@@ -272,9 +274,7 @@ export default function SinglesBrowse({
     const list = catalog.filter((c) => {
       if (gameSel.length && !gameSel.includes(c.game)) return false;
       if (estado.length && !estado.includes(c.condition)) return false;
-      // Language filter only bites cards that carry a language.
-      if (idioma.length && c.language && !idioma.includes(c.language))
-        return false;
+      if (idioma.length && !idioma.includes(languageKey(c))) return false;
       if (colecaoSel.length && !colecaoSel.includes(c.set)) return false;
       if (c.price < priceMin || c.price > priceMax) return false;
       return true;
@@ -459,7 +459,7 @@ export default function SinglesBrowse({
 
       {hasLanguages && (
         <FilterGroup heading="IDIOMA">
-          {IDIOMA_OPTS.map((o) => (
+          {LANGUAGE_FILTER.map(({ value: o, label }) => (
             <FilterChip
               key={o}
               active={idioma.includes(o)}
@@ -472,7 +472,7 @@ export default function SinglesBrowse({
                 });
               }}
             >
-              {o}
+              {label}
             </FilterChip>
           ))}
         </FilterGroup>
