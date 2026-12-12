@@ -104,7 +104,10 @@ export default function TrustBlock({ origin, className = "" }: { origin: "carrin
       <ul className="mt-4 space-y-2.5 text-[14px] leading-snug text-[#c9c9d1]">
         <Fact icon={<Store size={18} aria-hidden />}>
           {TRUST_FACTS.store}{" "}
-          <Link href="/loja" {...newTab} onClick={click("loja")} className="text-brand-soft underline underline-offset-2">
+          {/* Toque de 44 px sem abrir a linha do horário: o preenchimento cresce para fora e a
+              margem negativa devolve a altura (19 px de texto + 2 × 13 px); o relative põe o toque
+              acima do item de baixo da lista. */}
+          <Link href="/loja" {...newTab} onClick={click("loja")} className="relative inline-block py-[13px] -my-[13px] text-brand-soft underline underline-offset-2">
             Ver endereço e mapa
           </Link>
         </Fact>

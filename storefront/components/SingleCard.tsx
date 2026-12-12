@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { singleItem, trackAddToCart, trackSelectItem } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
 import { brl } from "@/lib/format";
 import { isJapanese, JAPANESE, variantWithoutLanguage } from "@/lib/card-language";
@@ -27,8 +28,11 @@ export default function SingleCard({
   /** Na página de uma coleção o nome dela já está no título: a linha fica só com o número e a versão. */
   hideSet?: boolean;
 }) {
-  const { add } = useCart();
+  const { add, lines } = useCart();
   const router = useRouter();
+  // Quem monta coleção pega várias cartas: a lista mostra o que já está no carrinho, e
+  // o toque leva ao carrinho em vez de pôr outra unidade sem querer.
+  const inCart = lines.find((l) => lineKey(l) === lineKey(item))?.qty ?? 0;
   const plan = installmentPlan(unitPriceFor(item, "card"));
   const rest = [hideSet ? "" : item.set, variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
   // A lista pode ter uns minutos: o toque confere só esta carta (G389).
@@ -38,6 +42,11 @@ export default function SingleCard({
     e.preventDefault();
     e.stopPropagation();
     if (state !== "idle") {
+      return;
+    }
+    // Já no carrinho: o toque só leva ao carrinho, que confere o estoque por conta própria (lote 119).
+    if (inCart > 0) {
+      router.push("/carrinho");
       return;
     }
     setState("checking");
@@ -121,14 +130,34 @@ export default function SingleCard({
           <button
             type="button"
             onClick={onAdd}
-            aria-label={gone ? `${item.name} esgotou` : `Adicionar ${item.name} ao carrinho`}
+            aria-label={
+              gone
+                ? `${item.name} esgotou`
+                : inCart > 0
+                  ? `${item.name}: ${inCart} no carrinho. Ver o carrinho`
+                  : `Adicionar ${item.name} ao carrinho`
+            }
             aria-disabled={gone || undefined}
             aria-busy={state === "checking" || undefined}
-            className={`sticker flex min-h-[44px] w-full items-center justify-center gap-1 rounded-[8px] px-1 py-1.5 font-pixel text-[9px] [--sh:3px] ${
-              gone ? "bg-outline text-faint" : "arcade-press bg-royal text-white"
+            className={`sticker flex min-h-[44px] w-full flex-wrap items-center justify-center gap-x-1 gap-y-0.5 rounded-[8px] px-1 py-1.5 font-pixel text-[9px] leading-tight [--sh:3px] ${
+              gone
+                ? "bg-outline text-faint"
+                : inCart > 0
+                  ? "arcade-press bg-brand-soft text-outline"
+                  : "arcade-press bg-royal text-white"
             }`}
           >
-            {gone ? "ESGOTADO" : "+ ADICIONAR"}
+            {/* Em cartão estreito, a quantidade desce para a segunda linha do botão. */}
+            {gone ? (
+              "ESGOTADO"
+            ) : inCart > 0 ? (
+              <>
+                <span>NO CARRINHO</span>
+                <span>({inCart})</span>
+              </>
+            ) : (
+              "+ ADICIONAR"
+            )}
           </button>
         </div>
       </div>
