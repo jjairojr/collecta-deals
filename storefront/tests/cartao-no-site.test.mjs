@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const painel = readFileSync(new URL("../components/checkout/CardPaymentPanel.tsx", import.meta.url), "utf8");
 
-const { BACK_TO_CART, binChanged, brickBroke, cardPayBody, cardOutcome, challengeDone, offersPix, unknownCard } = await import("../lib/card-in-site.ts");
+const { TO_CART, binChanged, brickBroke, brokenFormText, cardPayBody, cardOutcome, challengeDone, offersPix, unknownCard } = await import("../lib/card-in-site.ts");
 const { awaitingCard, clearCardSent, markCardSent } = await import("../lib/card-sent.ts");
 
 test("o envio leva só o token e o que o servidor usa", () => {
@@ -137,9 +137,9 @@ test("a recusa diz como ir para o Pix, e a tela mostra o caminho", () => {
     const { message } = cardOutcome(200, { status: "rejected", statusDetail: detail });
     assert.ok(message.endsWith("Tente outro cartão ou pague no Pix."), detail);
   }
-  assert.ok(cardOutcome(429, {}).message.endsWith(BACK_TO_CART));
-  assert.ok(!cardOutcome(200, { status: "rejected", statusDetail: "cc_rejected_bad_filled_date" }).message.includes(BACK_TO_CART));
-  assert.match(painel, /!pix && message\.endsWith\(BACK_TO_CART\) && \(\s*<Link href="\/carrinho"/);
+  // Cinco tentativas levam ao carrinho pelo botão VOLTAR AO CARRINHO (lote 125).
+  assert.ok(cardOutcome(429, {}).message.endsWith(TO_CART));
+  assert.ok(!cardOutcome(200, { status: "rejected", statusDetail: "cc_rejected_bad_filled_date" }).message.includes(TO_CART));
 });
 
 test("na análise de risco, o texto leva ao Pix e não manda conferir o cartão", () => {
@@ -214,7 +214,10 @@ test("depois de uma recusa a tela não promete a reserva; o quadro é h2, abaixo
 
 test("formulário parado só vira 'nada foi cobrado' se nenhum cartão saiu", () => {
   assert.match(painel, /setTimeout\(\(\) => \{\s*if \(!sent\.current\) \{\s*setBroken\(true\);\s*\}\s*\}, LOAD_TIMEOUT_MS\)/);
-  assert.match(painel, /\{!sent\.current && " Nada foi cobrado\."\}/);
+  // O texto mora em brokenFormText (lote 125): "Nada foi cobrado" só sem envio.
+  assert.match(painel, /brokenFormText\(\{ sent: sent\.current,/);
+  assert.match(brokenFormText({ sent: false, refused: false, pixHere: false }), / Nada foi cobrado\.$/);
+  assert.doesNotMatch(brokenFormText({ sent: true, refused: false, pixHere: false }), /Nada foi cobrado/);
 });
 
 test("no pagamento, as provas da loja abrem em outra aba: sair perde o que foi digitado", () => {
@@ -296,7 +299,7 @@ test("pedido recusado só diz que os itens seguem reservados quando o servidor d
 test("frases do pedido recusado (G375): reserva com a hora de Brasília, sem reserva avisa que outra pessoa pode comprar", async () => {
   const { refusedText, storeHour } = await import("../lib/refused-text.ts");
   assert.equal(
-    refusedText({ held: true, expiresAt: "2026-12-11T18:40:00Z", paymentMethod: "card" }),
+    refusedText({ held: true, initPoint: "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1", expiresAt: "2026-12-11T18:40:00Z", paymentMethod: "card" }),
     "O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados até 15h40: tente outro cartão, ou volte ao carrinho e escolha Pix.",
   );
   assert.equal(
@@ -306,13 +309,13 @@ test("frases do pedido recusado (G375): reserva com a hora de Brasília, sem res
   // Sem hora válida, a frase do #188.
   for (const expiresAt of [undefined, "", "amanhã"]) {
     assert.equal(
-      refusedText({ held: true, expiresAt, paymentMethod: "card" }),
+      refusedText({ held: true, initPoint: "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1", expiresAt, paymentMethod: "card" }),
       "O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados até o fim do prazo do pedido: tente outro cartão, ou volte ao carrinho e escolha Pix.",
     );
   }
   // Fora do cartão, o final de hoje.
   assert.equal(
-    refusedText({ held: true, expiresAt: "2026-12-11T18:40:00Z", paymentMethod: "pix" }),
+    refusedText({ held: true, initPoint: "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1", expiresAt: "2026-12-11T18:40:00Z", paymentMethod: "pix" }),
     "O Mercado Pago recusou o pagamento. Nada foi cobrado. Seus itens continuam reservados até 15h40: tente de novo ou volte ao carrinho para pagar de outro jeito.",
   );
   assert.equal(
@@ -349,5 +352,6 @@ test("a página do pedido recusado tem o segundo botão para o carrinho", () => 
   const pedido = readFileSync(new URL("../components/checkout/OrderStatusView.tsx", import.meta.url), "utf8");
   const recusado = pedido.slice(pedido.indexOf('    case "failed":'), pedido.indexOf('    case "expired":'));
   assert.match(recusado, /label: "TENTAR DE NOVO"/);
-  assert.match(recusado, /secondary=\{order\.initPoint \? \{ href: "\/carrinho", label: "VOLTAR AO CARRINHO", button: true \} : undefined\}/);
+  // Com TENTAR DE NOVO (no site ou na página do Mercado Pago), o carrinho vem como segundo botão (lote 121).
+  assert.match(recusado, /secondary=\{retry\.kind === "cart" \? undefined : \{ href: "\/carrinho", label: "VOLTAR AO CARRINHO", button: true \}\}/);
 });

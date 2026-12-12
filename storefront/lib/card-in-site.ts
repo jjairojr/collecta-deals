@@ -97,7 +97,8 @@ export type CardOutcome =
   | { kind: "challenge"; url: string; creq: string; paymentId: number }
   | { kind: "waiting"; paymentId: number }
   | { kind: "retry"; message: string; rejected: boolean }
-  | { kind: "fallback"; message: string }
+  /** Sem cartão aqui. toCart: a saída é o carrinho, não a página do Mercado Pago. */
+  | { kind: "fallback"; message: string; toCart: boolean }
   /** O item foi vendido depois de uma recusa; nada foi cobrado. */
   | { kind: "soldout" }
   /** O cupom da loja acabou depois de uma recusa; nada foi cobrado. */
@@ -105,8 +106,20 @@ export type CardOutcome =
   /** Nenhum botão de pagar. sent: pode ter cobrado. */
   | { kind: "check"; title: string; message: string; sent: boolean };
 
-/** A tela põe o caminho do carrinho junto da mensagem que traz este trecho. */
-export const BACK_TO_CART = "volte ao carrinho e escolha Pix.";
+/**
+ * Saída sem nova tentativa no cartão, como no G382: o carrinho, para o Pix ou um pedido
+ * novo. A tela põe VOLTAR AO CARRINHO logo abaixo.
+ */
+export const TO_CART = "Volte ao carrinho para pagar no Pix ou fazer um novo pedido.";
+/**
+ * Texto do formulário do cartão que não abre. No checkout, depois de uma recusa, o PAGAR NO PIX
+ * e o link do carrinho já estão na tela (pixHere): a frase aponta para eles, sem botão novo
+ * (lote 125, ajuste do Designer). Na página do pedido e antes de recusa, nada muda.
+ */
+export function brokenFormText({ sent, refused, pixHere }: { sent: boolean; refused: boolean; pixHere: boolean }): string {
+  if (refused && pixHere) return "Não conseguimos abrir o formulário do cartão de novo. Pague no Pix ou volte ao carrinho.";
+  return `Não conseguimos abrir o formulário do cartão aqui.${sent ? "" : " Nada foi cobrado."}${refused ? ` ${TO_CART}` : ""}`;
+}
 /** Na recusa certa, a tela mostra o botão PAGAR NO PIX logo abaixo. */
 const OTHER_WAY = "Tente outro cartão ou pague no Pix.";
 
@@ -139,11 +152,15 @@ const UNSURE: CardOutcome = {
 /**
  * O que fazer com a resposta do servidor ao envio do cartão. Sem a certeza de que não
  * cobrou (resposta perdida, erro, servidor antigo que não diz), a tela não oferece pagar.
+ * afterRefusal: já houve recusa no cartão do site, e a reserva foi solta.
  */
-export function cardOutcome(httpStatus: number, reply: CardPayReply): CardOutcome {
+export function cardOutcome(httpStatus: number, reply: CardPayReply, afterRefusal = false): CardOutcome {
   const notCharged = reply.mayHaveCharged === false;
+  // Cinco tentativas: em geral vêm depois de recusas, com a reserva já solta, e a página do
+  // Mercado Pago cobraria sem conferir o estoque. O 429 sai antes de qualquer envio ao
+  // Mercado Pago, então nada foi cobrado agora (lote 125, G383).
   if (httpStatus === 429) {
-    return { kind: "fallback", message: `Muitas tentativas neste pedido. Pague na página do Mercado Pago ou ${BACK_TO_CART}` };
+    return { kind: "fallback", message: `Muitas tentativas neste pedido. Nada foi cobrado agora. ${TO_CART}`, toCart: true };
   }
   if (httpStatus === 409 && reply.error === "esgotado" && notCharged) {
     return { kind: "soldout" };
@@ -166,7 +183,10 @@ export function cardOutcome(httpStatus: number, reply: CardPayReply): CardOutcom
     return { kind: "retry", message: "Confira os dados do cartão e tente de novo.", rejected: false };
   }
   if (httpStatus === 400 || httpStatus === 401 || httpStatus === 404 || (httpStatus >= 500 && notCharged)) {
-    return { kind: "fallback", message: "O pagamento com cartão aqui está fora do ar. Nada foi cobrado. Pague na página do Mercado Pago." };
+    // Depois de uma recusa, a página do Mercado Pago cobraria sem conferir o estoque (lote 125, G386).
+    return afterRefusal
+      ? { kind: "fallback", message: `O pagamento com cartão aqui está fora do ar. Nada foi cobrado. ${TO_CART}`, toCart: true }
+      : { kind: "fallback", message: "O pagamento com cartão aqui está fora do ar. Nada foi cobrado. Pague na página do Mercado Pago.", toCart: false };
   }
   if (httpStatus !== 200) {
     return UNSURE;

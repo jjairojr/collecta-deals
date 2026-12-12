@@ -6,8 +6,8 @@ import TrustBlock from "@/components/cart/TrustBlock";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { brl } from "@/lib/format";
 import {
-  BACK_TO_CART,
   MP_SDK,
+  brokenFormText,
   brickBroke,
   cardOutcome,
   cardPayBody,
@@ -22,6 +22,7 @@ import {
 } from "@/lib/card-in-site";
 import { markChallengeConfirmed, rememberChallenge } from "@/lib/bank-challenge";
 import { clearCardSent, markCardSent } from "@/lib/card-sent";
+import { markCartOrderHeld } from "@/lib/cart-order";
 import { CARD_BRICK_VISUAL } from "@/lib/card-brick-visual";
 import { deviceID } from "@/lib/mercadopago-device";
 import { SEM_JUROS } from "@/lib/payment";
@@ -72,8 +73,9 @@ function loadSDK(): Promise<void> {
  * Formulário do cartão do Mercado Pago dentro do site, depois que o pedido foi
  * criado. O cartão vira token no próprio formulário (os campos são do Mercado
  * Pago); o site só manda o token ao servidor. O link da página do Mercado Pago
- * fica à mão, como reserva, menos com um envio em andamento ou sem resposta: ali
- * ele cobraria de novo. Depois de uma recusa certa, PAGAR NO PIX volta ao checkout,
+ * fica à mão, como reserva, menos com um envio em andamento ou sem resposta (ali
+ * ele cobraria de novo) e depois de uma recusa ou de cinco tentativas, quando a
+ * saída é o carrinho. Depois de uma recusa certa, PAGAR NO PIX volta ao checkout,
  * com tudo ainda preenchido na memória da tela.
  */
 export default function CardPaymentPanel({
@@ -83,6 +85,7 @@ export default function CardPaymentPanel({
   email,
   initPoint,
   onPix,
+  afterRefusal = false,
 }: {
   orderId: string;
   number: number;
@@ -91,6 +94,8 @@ export default function CardPaymentPanel({
   initPoint: string;
   /** Volta à etapa do pagamento com o Pix marcado. */
   onPix: () => void;
+  /** Aberto de novo na página do pedido depois de uma recusa no site: a reserva já foi solta. */
+  afterRefusal?: boolean;
 }) {
   const [round, setRound] = useState(0);
   const [ready, setReady] = useState(false);
@@ -101,12 +106,15 @@ export default function CardPaymentPanel({
   const [check, setCheck] = useState<{ title: string; message: string } | null>(null);
   const [soldOut, setSoldOut] = useState(false);
   const [couponGone, setCouponGone] = useState(false);
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState(afterRefusal);
   const [sending, setSending] = useState(false);
   const [unknown, setUnknown] = useState(false);
   const [pix, setPix] = useState(false);
+  const [toCart, setToCart] = useState(false);
   const busy = useRef(false);
   const rejected = useRef(false);
+  // O mesmo que refused, lido na hora do envio, sem depender de quando o formulário foi montado.
+  const refusedNow = useRef(afterRefusal);
   const sent = useRef(false);
   const notice = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -234,11 +242,17 @@ export default function CardPaymentPanel({
     } catch {
       status = 599;
     }
-    const outcome = cardOutcome(status, reply);
+    const outcome = cardOutcome(status, reply, refusedNow.current);
     if (outcome.kind === "retry" || outcome.kind === "fallback" || outcome.kind === "soldout" || outcome.kind === "couponGone" || (outcome.kind === "check" && !outcome.sent)) {
       clearCardSent(orderId);
       busy.current = false;
       setSending(false);
+    }
+    // O carrinho só ignora a falta do item enquanto este pedido o segura (lote 123).
+    if ((outcome.kind === "retry" && outcome.rejected) || outcome.kind === "soldout" || outcome.kind === "couponGone") {
+      markCartOrderHeld(orderId, false);
+    } else if (outcome.kind === "waiting" || outcome.kind === "challenge" || (outcome.kind === "check" && outcome.sent)) {
+      markCartOrderHeld(orderId, true);
     }
     switch (outcome.kind) {
       case "paid":
@@ -253,6 +267,7 @@ export default function CardPaymentPanel({
         return;
       case "fallback":
         setMessage(outcome.message);
+        setToCart(outcome.toCart);
         setBlocked(true);
         return;
       case "check":
@@ -268,6 +283,7 @@ export default function CardPaymentPanel({
         rejected.current = rejected.current || outcome.rejected;
         if (outcome.rejected) {
           setRefused(true);
+          refusedNow.current = true;
         }
         setPix(offersPix(outcome));
         setMessage(outcome.message);
@@ -334,6 +350,9 @@ export default function CardPaymentPanel({
   // pagar, nem a confiança. O formulário só se esconde: na recusa ele volta.
   const waiting = sending && !challenge;
   const closed = blocked || broken;
+  // Depois de uma recusa no site a reserva foi solta, e a página do Mercado Pago cobraria sem
+  // conferir o estoque: sem formulário, a saída é o carrinho (lote 125, G383 e pedido do CEO).
+  const cartExit = toCart || (broken && refused);
   const alone = sending || challenge !== null;
 
   return (
@@ -365,11 +384,6 @@ export default function CardPaymentPanel({
         {message && (
           <div ref={notice} role="alert" tabIndex={-1} className={`${NOTICE} outline-none`}>
             <p>{message}</p>
-            {!pix && message.endsWith(BACK_TO_CART) && (
-              <Link href="/carrinho" className="mt-1 inline-flex min-h-11 items-center underline underline-offset-4">
-                Voltar ao carrinho
-              </Link>
-            )}
           </div>
         )}
 
@@ -410,14 +424,23 @@ export default function CardPaymentPanel({
 
         {!challenge && closed && (
           <div className="mt-4">
-            {broken && !message && (
+            {broken && (!message || refused) && (
               <p className="text-[15px] text-white">
-                Não conseguimos abrir o formulário do cartão aqui.{!sent.current && " Nada foi cobrado."}
+                {brokenFormText({ sent: sent.current, refused, pixHere: pix && !afterRefusal })}
               </p>
             )}
-            <a href={initPoint} className={BUTTON}>
-              PAGAR NA PÁGINA DO MERCADO PAGO
-            </a>
+            {/* Com PAGAR NO PIX na tela, o carrinho já está no link de baixo dele. */}
+            {cartExit ? (
+              !pix && (
+                <a href="/carrinho" className={BUTTON}>
+                  VOLTAR AO CARRINHO
+                </a>
+              )
+            ) : (
+              <a href={initPoint} className={BUTTON}>
+                PAGAR NA PÁGINA DO MERCADO PAGO
+              </a>
+            )}
           </div>
         )}
 
@@ -445,12 +468,17 @@ export default function CardPaymentPanel({
               </div>
             )}
             <div className="mt-3 border-t-[3px] border-outline pt-1">
-              <a
-                href={initPoint}
-                className="inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
-              >
-                Prefere pagar na página do Mercado Pago?
-              </a>
+              {/* Depois de uma recusa no cartão do site a reserva foi solta: a página do Mercado
+                  Pago cobraria sem conferir o estoque, então o atalho some (lote 124, G381). Se o
+                  formulário não abrir, a saída pela página continua no bloco de cima. */}
+              {!refused && (
+                <a
+                  href={initPoint}
+                  className="inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+                >
+                  Prefere pagar na página do Mercado Pago?
+                </a>
+              )}
               {/* A recusa solta a reserva no servidor: depois dela a frase muda. */}
               <p className="text-xs text-muted">
                 {refused

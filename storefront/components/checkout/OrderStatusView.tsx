@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import CopyButton from "@/components/account/CopyButton";
+import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import PixPanel from "@/components/checkout/PixPanel";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
@@ -10,8 +12,10 @@ import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
 import { bankWaiting, clearChallenge } from "@/lib/bank-challenge";
+import type { CardForm } from "@/lib/card-in-site";
 import { awaitingCard, clearCardSent } from "@/lib/card-sent";
 import { useCart } from "@/lib/cart";
+import { markCartOrderHeld } from "@/lib/cart-order";
 import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
@@ -29,7 +33,9 @@ import {
 } from "@/lib/order-waiting";
 import { paymentToAsk, pixStage } from "@/lib/pix-in-site";
 import { orderLine, orderNote } from "@/lib/preorder";
+import { retryAction } from "@/lib/order-retry";
 import { refusedText } from "@/lib/refused-text";
+import { forgetRecentOrder } from "@/lib/recent-order";
 import { openRange, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
 import { openOrderWhatsApp, openPickupWhatsApp } from "@/lib/whatsapp";
 
@@ -64,6 +70,10 @@ export default function OrderStatusView({
   const [opening, setOpening] = useState({ round: 0, left: RETRIES });
   const opened = useRef(false);
   const settled = useRef(false);
+  const router = useRouter();
+  // TENTAR DE NOVO depois de recusa no site: o cartão do site abre aqui, com o formulário
+  // guardado no toque (a página pode mudar de situação enquanto ele está aberto).
+  const [retryCard, setRetryCard] = useState<CardForm | null>(null);
   const viewed = useRef(false);
   // Consultas seguidas sem resposta: a partir de DOWN_AFTER, a página diz que não consegue
   // falar com a loja. Zera na primeira resposta.
@@ -166,6 +176,14 @@ export default function OrderStatusView({
   useEffect(() => {
     if (order && !confirming) {
       clearCardSent(order.id);
+    }
+  }, [order, confirming]);
+
+  // Recusado: o carrinho volta a avisar o esgotado só quando o servidor diz que o pedido
+  // não segura mais os itens. Recusa na página do Mercado Pago segura até o prazo (lote 116).
+  useEffect(() => {
+    if (order?.status === "failed" && !confirming) {
+      markCartOrderHeld(order.id, order.held === true);
     }
   }, [order, confirming]);
 
@@ -310,6 +328,32 @@ export default function OrderStatusView({
   }
 
   const number = `#${order.number}`;
+  const retry = retryAction(order);
+  const openRetry = (form: CardForm) => {
+    setRetryCard(form);
+    window.scrollTo(0, 0);
+  };
+
+  // O cartão do site confere o estoque antes de cobrar: se o item foi vendido no meio, ele
+  // avisa e não cobra. Pagando, ele mesmo reabre esta página.
+  if (retryCard) {
+    return (
+      <Container narrow className="pb-16 pt-9">
+        <CardPaymentPanel
+          orderId={order.id}
+          number={order.number}
+          form={retryCard}
+          email=""
+          initPoint={order.initPoint ?? ""}
+          afterRefusal
+          onPix={() => {
+            forgetRecentOrder(order.id);
+            router.push("/checkout");
+          }}
+        />
+      </Container>
+    );
+  }
 
   // Sem botão de reabrir o banco nem de pagar: ver lib/bank-challenge.ts.
   if (bank) {
@@ -457,10 +501,18 @@ export default function OrderStatusView({
         <Shell title="O pagamento não foi aprovado" eyebrow={pixelText(`PEDIDO ${number} · TRY AGAIN`)}>
           <p className="text-sm text-[#c9c9d1]">{refusedText(order)}</p>
           <OrderLines order={order} />
-          {/* Quem desiste do cartão acha o carrinho aqui, sem procurar no topo. */}
+          {/* Quem desiste do cartão acha o carrinho aqui, sem procurar no topo. Recusa no
+              site: tentar de novo só pelo cartão do site, que confere o estoque; a página
+              do Mercado Pago cobraria sem conferir (lote 121). */}
           <Actions
-            primary={order.initPoint ? { href: order.initPoint, label: "TENTAR DE NOVO", external: true } : { href: "/carrinho", label: "VOLTAR AO CARRINHO" }}
-            secondary={order.initPoint ? { href: "/carrinho", label: "VOLTAR AO CARRINHO", button: true } : undefined}
+            primary={
+              retry.kind === "site"
+                ? { label: "TENTAR DE NOVO", onClick: () => openRetry(retry.form) }
+                : retry.kind === "page"
+                  ? { href: retry.href, label: "TENTAR DE NOVO", external: true }
+                  : { href: "/carrinho", label: "VOLTAR AO CARRINHO" }
+            }
+            secondary={retry.kind === "cart" ? undefined : { href: "/carrinho", label: "VOLTAR AO CARRINHO", button: true }}
           />
         </Shell>
       );
@@ -848,14 +900,19 @@ function Actions({
   primary,
   secondary,
 }: {
-  primary?: { href: string; label: string; external?: boolean };
+  /** onClick: um botão que fica nesta página, em vez de um link. */
+  primary?: { href: string; label: string; external?: boolean } | { label: string; onClick: () => void };
   /** button: um segundo botão, mais discreto que o primeiro, em vez do link. */
   secondary?: { href: string; label: string; button?: boolean };
 }) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-4">
       {primary &&
-        (primary.external ? (
+        ("onClick" in primary ? (
+          <button type="button" onClick={primary.onClick} className={BUTTON}>
+            {primary.label}
+          </button>
+        ) : primary.external ? (
           <a href={primary.href} className={BUTTON}>
             {primary.label}
           </a>

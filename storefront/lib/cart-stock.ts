@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useCart } from "@/lib/cart";
 import { stockNotice } from "@/lib/cart-add";
-import { heldSKUs } from "@/lib/cart-order";
+import { dropOwnShortage } from "@/lib/cart-order";
 import { fetchStock } from "@/lib/stock-now";
 
 /**
@@ -34,13 +34,8 @@ export function useStockCheck({ paused = false, onCut }: { paused?: boolean; onC
       if (closed || !stock || now.current.paused) {
         return;
       }
-      const mine = new Set(heldSKUs());
       const current = now.current.lines;
-      for (const l of current) {
-        if (mine.has(l.sku) && stock[l.sku] < l.qty) {
-          delete stock[l.sku];
-        }
-      }
+      dropOwnShortage(current, stock);
       const cut = stockNotice(current.filter((l) => stock[l.sku] !== 0), stock);
       cap(stock);
       if (cut) {

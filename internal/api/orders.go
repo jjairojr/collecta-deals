@@ -1130,6 +1130,13 @@ type publicOrder struct {
 	CardReview bool `json:"cardReview,omitempty"`
 	// Held: recusado, e os itens continuam reservados até ExpiresAt.
 	Held bool `json:"held,omitempty"`
+	// SiteRefusal: a última recusa foi do cartão no site, que soltou a reserva (lote 110).
+	// A nova tentativa tem de passar pelo cartão do site, que confere o estoque antes de
+	// cobrar; a página do Mercado Pago não confere (lote 121).
+	SiteRefusal bool `json:"siteRefusal,omitempty"`
+	// CardForm abre o cartão do site de novo na página do pedido, só com SiteRefusal e
+	// enquanto ele ainda aceita tentativa. Vai só na página do pedido.
+	CardForm *cardForm `json:"cardForm,omitempty"`
 	// ReplacedBy: cancelado porque o pedido anterior do mesmo comprador foi pago.
 	ReplacedBy int       `json:"replacedBy,omitempty"`
 	ExpiresAt  time.Time `json:"expiresAt"`
@@ -1162,6 +1169,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 	}
 	out.CardReview = out.CardOpen && o.MP.Status == "in_process"
 	out.Held = status == orders.StatusFailed && o.Reserves(now)
+	out.SiteRefusal = status == orders.StatusFailed && o.MP.SiteCardTries > 0 && !o.MP.HeldAfterRefusal
 	if status == orders.StatusCancelled {
 		out.ReplacedBy = o.ReplacedBy
 	}
@@ -1235,10 +1243,22 @@ func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	out := withPhotoBase(publicView(o, now, s.listingArt()), publicBase(r))
+	view := publicView(o, now, s.listingArt())
+	view.CardForm = s.siteCardRetry(o, view)
+	out := withPhotoBase(view, publicBase(r))
 	out.Pix = pixView(o, now)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, out)
+}
+
+// siteCardRetry é o formulário do cartão para tentar de novo depois de uma recusa no site.
+// Sem ele (chave do cartão desligada, tentativas esgotadas, cupom liberado), a página manda
+// ao carrinho, e não à página do Mercado Pago, que cobraria sem conferir o estoque.
+func (s *Server) siteCardRetry(o orders.Order, view publicOrder) *cardForm {
+	if !view.SiteRefusal || o.MP.SiteCardTries >= maxSiteCardTries || !o.CouponsReleasedAt.IsZero() {
+		return nil
+	}
+	return s.cardFormFor(o)
 }
 
 func (s *Server) logCheckout(format string, args ...any) {

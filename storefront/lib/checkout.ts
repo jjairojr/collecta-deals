@@ -1,3 +1,4 @@
+import type { CardForm } from "@/lib/card-in-site";
 import type { SitePix } from "@/lib/pix-in-site";
 import type { CartLine, ProductKind } from "@/lib/types";
 
@@ -92,6 +93,11 @@ export interface PublicOrder {
   cardReview?: boolean;
   /** Recusado, e os itens continuam reservados até o prazo do pedido. */
   held?: boolean;
+  /** A última recusa foi do cartão no site, que soltou a reserva: tentar de novo só pelo
+   *  cartão do site, que confere o estoque antes de cobrar (lote 121). */
+  siteRefusal?: boolean;
+  /** O cartão do site para tentar de novo nesta página; sem ele, a página manda ao carrinho. */
+  cardForm?: CardForm;
   /** Cancelado porque o pedido anterior do mesmo comprador, com este número, foi pago. */
   replacedBy?: number;
   expiresAt: string;
