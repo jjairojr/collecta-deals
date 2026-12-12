@@ -115,7 +115,7 @@ export default function PixPanel({
         <li>
           <span className="sm:hidden">Escolha “Pix copia e cola” e cole o código, ou leia o QR Code.</span>
           <span className="hidden sm:inline">
-            Escolha ler QR Code e aponte a câmera para o quadrado ao lado. Se você usa o banco no computador, copie o código.
+            Escolha ler QR Code e aponte a câmera para o QR Code acima. Se você usa o banco no computador, copie o código.
           </span>
         </li>
         {/* Com o nome do recebedor só depois de confirmado (G413): ninguém do time sabe ainda. */}
