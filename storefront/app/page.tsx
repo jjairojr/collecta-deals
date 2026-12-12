@@ -9,13 +9,15 @@ import TrackViewItemList from "@/components/analytics/TrackViewItemList";
 import HolidayBanner from "@/components/promo/HolidayBanner";
 import HeroCarousel from "@/components/home/HeroCarousel";
 import HomeHero from "@/components/home/HomeHero";
+import NextEventBar from "@/components/home/NextEventBar";
+import { eventLines, nextDated } from "@/lib/events";
 import { heroSlides } from "@/lib/hero";
 import { loadCatalog } from "@/lib/catalog";
 import { loadVitrine } from "@/lib/vitrine";
 import { pixelText } from "@/lib/format";
 import { SEALED_PAYMENT, SEALED_SHIPPING } from "@/lib/sealed-faq";
 import type { FaqItem } from "@/lib/seo";
-import { STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
+import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
 
 const HOME_FAQ: FaqItem[] = [
   {
@@ -24,7 +26,7 @@ const HOME_FAQ: FaqItem[] = [
   },
   {
     q: "A Collecta tem torneios?",
-    a: "Sim. Toda semana tem torneio de card games na loja em Goiânia: torneios com premiação, torneios gratuitos e encontros 4fun para jogar por diversão. A agenda sai no Instagram e pelo WhatsApp.",
+    a: `Sim. Toda semana tem torneio de card games na loja em Goiânia: torneios com premiação, torneios gratuitos e encontros 4fun para jogar por diversão. Os próximos, com dia e hora, ficam na página Torneios do site e no Instagram ${STORE.instagramHandle}.`,
   },
   {
     q: "Quais card games a Collecta vende?",
@@ -60,8 +62,11 @@ export default async function HomePage() {
   const pickedAccessories = accessories.filter((a) => a.featured);
   const featuredAccessories =
     pickedAccessories.length > 0 ? pickedAccessories : accessories.slice(0, 4);
+  // O torneio marcado do quadro de /torneios; no dia seguinte a ele a faixa some sozinha.
+  const nextEvent = nextDated(eventLines());
   return (
     <>
+      {nextEvent && <NextEventBar event={nextEvent} />}
       {slides.length > 0 ? (
         // With a live carousel the home shows only the top bar and the carousel;
         // the gift banner comes back only when there is no live slide.
