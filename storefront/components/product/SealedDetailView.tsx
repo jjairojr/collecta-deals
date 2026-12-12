@@ -283,15 +283,22 @@ export default function SealedDetailView({
                   </div>
                 </div>
               )}
-              {promoLabel && wasPrice !== undefined && (
-                <p className="mb-3 inline-block bg-brand px-2.5 py-1.5 font-display text-sm font-bold text-white max-lg:order-1 max-lg:mb-0 max-lg:mt-5 max-lg:self-start">
-                  {promoLabel}
-                </p>
-              )}
-              {!kit && wasPrice !== undefined && (
-                <p className="mb-1 text-sm text-muted">
-                  de <span className="line-through">{brl(wasPrice)}</span> por
-                </p>
+              {/* G447: no celular o selo e o "de ... por" ficam na mesma linha, acima do preço,
+                  na primeira tela. O selo fica 4 px mais baixo e a margem 4 px menor, para o ADICIONAR
+                  caber inteiro também a 360. No computador o bloco não muda (selo em cima). */}
+              {wasPrice !== undefined && (promoLabel || !kit) && (
+                <div className="max-lg:mb-1 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1.5">
+                  {promoLabel && (
+                    <p className="mb-3 inline-block bg-brand px-2.5 py-1.5 font-display text-sm font-bold text-white max-lg:mb-0 max-lg:py-1">
+                      {promoLabel}
+                    </p>
+                  )}
+                  {!kit && (
+                    <p className="mb-1 text-sm text-muted max-lg:mb-0">
+                      de <span className="line-through">{brl(wasPrice)}</span> por
+                    </p>
+                  )}
+                </div>
               )}
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-pixel text-[22px] text-brand sm:text-[32px]">{brl(price)}</span>
