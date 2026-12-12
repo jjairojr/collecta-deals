@@ -1340,6 +1340,13 @@ function packNote(asParent: PackLink | undefined, asChild: PackLink | undefined)
 const TAG =
   "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[6px] border-2 border-outline px-1.5 text-[10px] font-bold";
 
+// Linha da tabela. A partir de 768 as células ficam por cima: quando o preço ganha a linha
+// "= R$" ou o erro, a linha cresce para baixo e nome, total e botões não descem (lote 146).
+// Abaixo de 768 a linha vira um cartão: caixa e quantidade, foto e nome em cima; preço à
+// esquerda e botões à direita embaixo.
+export const STOCK_ROW =
+  "border-b-2 border-outline/15 last:border-0 hover:bg-raised/70 md:[&>td]:align-top max-md:grid max-md:grid-cols-[44px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-2 max-md:border-outline max-md:p-3";
+
 function StockRow({
   t,
   fx,
@@ -1396,12 +1403,7 @@ function StockRow({
   };
 
   return (
-    // Abaixo de 768 a linha vira um cartão: caixa e quantidade, foto e nome em cima; preço à
-    // esquerda e botões à direita embaixo.
-    <tr
-      id={`item-${t.id}`}
-      className={`border-b-2 border-outline/15 last:border-0 hover:bg-raised/70 max-md:grid max-md:grid-cols-[44px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-2 max-md:border-outline max-md:p-3 ${selected ? "bg-brand/10" : ""}`}
-    >
+    <tr id={`item-${t.id}`} className={`${STOCK_ROW} ${selected ? "bg-brand/10" : ""}`}>
       <td className="px-3 py-2 text-center max-md:col-start-1 max-md:row-start-1 max-md:flex max-md:min-h-11 max-md:items-center max-md:justify-center max-md:p-0">
         <Checkbox checked={selected} onChange={() => onToggle(t.id)} aria-label={`Selecionar ${t.name}`} />
       </td>
