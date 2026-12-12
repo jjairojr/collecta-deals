@@ -10,7 +10,7 @@ import HolidayBanner from "@/components/promo/HolidayBanner";
 import HeroCarousel from "@/components/home/HeroCarousel";
 import HomeHero from "@/components/home/HomeHero";
 import NextEventBar from "@/components/home/NextEventBar";
-import { eventLines, nextDated } from "@/lib/events";
+import { eventLines, homeTournamentAnswer, nextDated, type EventLine } from "@/lib/events";
 import { heroSlides } from "@/lib/hero";
 import { loadCatalog } from "@/lib/catalog";
 import { loadVitrine } from "@/lib/vitrine";
@@ -19,14 +19,15 @@ import { SEALED_PAYMENT, SEALED_SHIPPING } from "@/lib/sealed-faq";
 import type { FaqItem } from "@/lib/seo";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
 
-const HOME_FAQ: FaqItem[] = [
+// A resposta dos torneios depende do quadro de /torneios (ver homeTournamentAnswer).
+const homeFaq = (next: EventLine | null): FaqItem[] => [
   {
     q: "A Collecta tem loja física?",
     a: `Sim. Fica na ${STORE_ADDRESS_LINE}, aberta todos os dias (${STORE_HOURS_TEXT}). Dá para comprar na hora, retirar pedidos do site e jogar nas mesas da loja.`,
   },
   {
     q: "A Collecta tem torneios?",
-    a: `Sim. Toda semana tem torneio de card games na loja em Goiânia: torneios com premiação, torneios gratuitos e encontros 4fun para jogar por diversão. Os próximos, com dia e hora, ficam na página Torneios do site e no Instagram ${STORE.instagramHandle}.`,
+    a: homeTournamentAnswer(next, STORE.instagramHandle),
   },
   {
     q: "Quais card games a Collecta vende?",
@@ -200,7 +201,7 @@ export default async function HomePage() {
             ))}
           </div>
         </section>
-        <FaqSection title="Perguntas sobre a loja" items={HOME_FAQ} />
+        <FaqSection title="Perguntas sobre a loja" items={homeFaq(nextEvent)} />
       </Container>
     </>
   );
