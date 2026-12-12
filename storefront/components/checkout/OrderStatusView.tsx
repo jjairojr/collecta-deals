@@ -398,6 +398,17 @@ export default function OrderStatusView({
       );
     case "expired":
     case "cancelled":
+      if (order.status === "cancelled" && order.replacedBy) {
+        return (
+          <Shell title="Este pedido foi cancelado" eyebrow={pixelText(`PEDIDO ${number} · CANCELADO`)}>
+            <p className="text-sm text-[#c9c9d1]">
+              O pedido #{order.replacedBy}, feito antes, foi pago. Este pedido não vale mais:{" "}
+              <strong className="text-white">não pague este pedido nem o Pix dele.</strong>
+            </p>
+            <Actions primary={{ href: "/", label: "VOLTAR À LOJA" }} />
+          </Shell>
+        );
+      }
       return (
         <Shell title="Pedido expirado" eyebrow={pixelText(`PEDIDO ${number} · TIME OUT`)}>
           <p className="text-sm text-[#c9c9d1]">

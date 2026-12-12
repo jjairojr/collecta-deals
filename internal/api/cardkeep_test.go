@@ -83,7 +83,10 @@ func TestNewOrderKeepsOldOneWithOpenCardThenLateApproval(t *testing.T) {
 	if n := len(d.f.soldTrades(t)); n == 0 {
 		t.Fatal("não vendeu")
 	}
-	wantKept(t, d, fresh, "novo depois da aprovação do antigo", orders.StatusPending)
+	// Lote 117: o novo, feito enquanto o antigo esperava, é cancelado.
+	if n := wantKept(t, d, fresh, "novo depois da aprovação do antigo", orders.StatusCancelled); n.ReplacedBy != old.Number {
+		t.Fatalf("substituído por %d", n.ReplacedBy)
+	}
 }
 
 func TestNewOrderKeepsOldOneWithOpenCardThenLateRefusal(t *testing.T) {
@@ -117,7 +120,7 @@ func TestNewPixOrderKeepsOldOneWithOpenCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantKept(t, d, d.id, "aprovação atrasada", orders.StatusPaid)
-	wantKept(t, d, pix, "Pix depois da aprovação do cartão", orders.StatusPending)
+	wantKept(t, d, pix, "Pix depois da aprovação do cartão (lote 117)", orders.StatusCancelled)
 }
 
 // Sem envio em aberto, nada muda: o pedido novo cancela o anterior, pendente ou recusado.
