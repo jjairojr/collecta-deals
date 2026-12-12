@@ -79,3 +79,15 @@ export function eventWhatsAppText(next: EventLine | null): string {
     ? `Olá! Vi no site o torneio de ${next.name} de ${next.when.toLowerCase()}. Tenho uma dúvida:`
     : "Olá! Quero saber do próximo torneio.";
 }
+
+/**
+ * A resposta "A Collecta tem torneios?" do FAQ do início (tela e dados estruturados). Só manda
+ * para a página Torneios quando há torneio com data no quadro; sem ele, fala só do Instagram.
+ */
+export function homeTournamentAnswer(next: EventLine | null, instagram: string): string {
+  const base =
+    "Sim. Toda semana tem torneio de card games na loja em Goiânia: torneios com premiação, torneios gratuitos e encontros 4fun para jogar por diversão.";
+  return next
+    ? `${base} Os próximos, com dia e hora, ficam na página Torneios do site e no Instagram ${instagram}.`
+    : `${base} A agenda sai no Instagram e pelo WhatsApp.`;
+}

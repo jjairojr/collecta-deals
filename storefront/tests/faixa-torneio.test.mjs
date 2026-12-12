@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const { eventLines, nextDated, EVENTS } = await import("../lib/events.ts");
+const { eventLines, homeTournamentAnswer, nextDated, EVENTS } = await import("../lib/events.ts");
 const inicio = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
 const faixa = readFileSync(new URL("../components/home/NextEventBar.tsx", import.meta.url), "utf8");
 
@@ -37,7 +37,25 @@ test("G425: a faixa leva a /torneios, com dia, jogo e o chip VER HORARIO, sem ac
   assert.match(faixa, /min-h-14/);
 });
 
-test("G425: o FAQ do início manda para a página Torneios, e não mais só para o Instagram", () => {
-  assert.match(inicio, /Os próximos, com dia e hora, ficam na página Torneios do site e no Instagram \$\{STORE\.instagramHandle\}\./);
-  assert.doesNotMatch(inicio, /A agenda sai no Instagram e pelo WhatsApp/);
+test("G431: o FAQ do início só manda para a página Torneios com torneio marcado no quadro", () => {
+  const torneio = [EVENTS.find((e) => e.date === "2026-12-13")];
+  const ig = "@loja";
+  const com = homeTournamentAnswer(nextDated(eventLines("2026-12-13", torneio)), ig);
+  assert.match(com, /Os próximos, com dia e hora, ficam na página Torneios do site e no Instagram @loja\.$/);
+  // Lista vazia, data passada ou só evento de toda semana: volta ao texto de antes, só Instagram.
+  const semana = [{ weekday: 3, name: "Jogo A", detail: "18h" }];
+  for (const [hoje, lista] of [["2026-12-12", []], ["2026-12-14", torneio], ["2026-12-12", semana]]) {
+    const sem = homeTournamentAnswer(nextDated(eventLines(hoje, lista)), ig);
+    assert.doesNotMatch(sem, /página Torneios/);
+    assert.match(sem, /para jogar por diversão\. A agenda sai no Instagram e pelo WhatsApp\.$/);
+  }
+});
+
+test("G431: tela e dados estruturados do FAQ saem da mesma lista, montada com o torneio do quadro", () => {
+  assert.match(inicio, /a: homeTournamentAnswer\(next, STORE\.instagramHandle\)/);
+  assert.match(inicio, /<FaqSection title="Perguntas sobre a loja" items=\{homeFaq\(nextEvent\)\} \/>/);
+  assert.doesNotMatch(inicio, /página Torneios/);
+  const secao = readFileSync(new URL("../components/ui/FaqSection.tsx", import.meta.url), "utf8");
+  assert.match(secao, /faqJsonLd\(items\)/);
+  assert.match(secao, /items\.map\(/);
 });
