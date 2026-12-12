@@ -17,7 +17,10 @@ test("COMPRAR AGORA fica logo abaixo do ADICIONAR, no bloco que o esgotado troca
   // Na pré-venda, o de cima diz GARANTIR e o de baixo também diz COMPRAR AGORA (CEO, 11/12).
   assert.doesNotMatch(selado, /GARANTIR AGORA/);
   const c = (t) => carta.indexOf(t);
-  assert.ok(c("{item.soldOut ? (") < c("ADICIONAR AO CARRINHO"));
+  // G389: o esgotado vale também quando a conferência do toque viu 0.
+  assert.match(carta, /const soldOut = item\.soldOut \|\| gone;/);
+  assert.ok(c("{soldOut ? (") >= 0);
+  assert.ok(c("{soldOut ? (") < c("ADICIONAR AO CARRINHO"));
   assert.ok(c("ADICIONAR AO CARRINHO") < c("COMPRAR AGORA\n"));
   assert.ok(c("COMPRAR AGORA\n") < c("{/* Seller bar */}"));
   // A barra fixa do celular continua só com o ADICIONAR.
@@ -25,9 +28,13 @@ test("COMPRAR AGORA fica logo abaixo do ADICIONAR, no bloco que o esgotado troca
 });
 
 test("não apaga o carrinho e só então abre o checkout, uma vez", () => {
-  for (const [nome, f, soma] of [["selado", selado, "addToCart"], ["carta", carta, "addMain"]]) {
-    const compra = f.match(/const buyNow = \(\) => \{[\s\S]*?\n  \};/)[0];
-    assert.match(compra, new RegExp(`if \\(${soma}\\(BUY_NOW_LIST\\)\\) \\{\\s+going\\.current = true;\\s+router\\.push\\("/checkout"\\);`), nome);
+  // A carta confere o estoque antes (G389) e só segue com ok; o selado segue direto.
+  for (const [nome, f, cond] of [
+    ["selado", selado, "addToCart\\(BUY_NOW_LIST\\)"],
+    ["carta", carta, "ok && addMain\\(BUY_NOW_LIST, left\\)"],
+  ]) {
+    const compra = f.match(/const buyNow = (?:async )?\(\) => \{[\s\S]*?\n  \};/)[0];
+    assert.match(compra, new RegExp(`if \\(${cond}\\) \\{\\s+going\\.current = true;\\s+router\\.push\\("/checkout"\\);`), nome);
     assert.match(compra, /if \(going\.current\) \{\s+return;/, nome);
     assert.doesNotMatch(compra, /clear|remove|setQty|trackBeginCheckout|trackAddToCart/, nome);
     assert.match(f, /return added > 0 \|\| (inCart\(line\)|lines\.some\(\(l\) => lineKey\(l\) === lineKey\(line\)\));/, nome);

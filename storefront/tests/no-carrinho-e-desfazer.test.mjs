@@ -12,7 +12,9 @@ test("119.1: na lista, a carta que já está no carrinho mostra NO CARRINHO (N) 
   const c = le("components/SingleCard.tsx");
   assert.match(c, /const inCart = lines\.find\(\(l\) => lineKey\(l\) === lineKey\(item\)\)\?\.qty \?\? 0;/);
   // O toque com a carta no carrinho não põe outra unidade.
-  assert.match(c, /if \(inCart > 0\) \{\s*router\.push\("\/carrinho"\);\s*return;\s*\}\s*\/\/ At the stock cap/);
+  // Com o lote 128, o desvio vem antes de conferir o estoque e de pôr no carrinho.
+  assert.match(c, /if \(inCart > 0\) \{\s*router\.push\("\/carrinho"\);\s*return;\s*\}\s*setState\("checking"\);/);
+  assert.ok(c.indexOf("if (inCart > 0)") < c.indexOf("await stockNow(") && c.indexOf("await stockNow(") < c.indexOf("add(left === null"));
   assert.match(c, /<span>NO CARRINHO<\/span>\s*<span>\(\{inCart\}\)<\/span>/);
   assert.match(c, /`\$\{item\.name\}: \$\{inCart\} no carrinho\. Ver o carrinho`/);
   assert.match(c, /: "\+ ADICIONAR"\}|\(\s*"\+ ADICIONAR"\s*\)/);

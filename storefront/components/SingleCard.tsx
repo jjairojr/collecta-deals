@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { singleItem, trackAddToCart, trackSelectItem } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineKey } from "@/lib/cart-add";
+import { stockNow } from "@/lib/stock-now";
 import { brl } from "@/lib/format";
 import { isJapanese, JAPANESE, variantWithoutLanguage } from "@/lib/card-language";
 import { gameArtHue } from "@/lib/games";
@@ -33,19 +35,35 @@ export default function SingleCard({
   const inCart = lines.find((l) => lineKey(l) === lineKey(item))?.qty ?? 0;
   const plan = installmentPlan(unitPriceFor(item, "card"));
   const rest = [hideSet ? "" : item.set, variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
+  // A lista pode ter uns minutos: o toque confere só esta carta (G389).
+  const [state, setState] = useState<"idle" | "checking" | "gone">("idle");
 
-  const onAdd = (e: React.MouseEvent) => {
+  const onAdd = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (state !== "idle") {
+      return;
+    }
+    // Já no carrinho: o toque só leva ao carrinho, que confere o estoque por conta própria (lote 119).
     if (inCart > 0) {
       router.push("/carrinho");
       return;
     }
+    setState("checking");
+    const left = await stockNow(item.sku);
+    if (left === 0) {
+      setState("gone");
+      router.refresh();
+      return;
+    }
+    setState("idle");
+    const line = singleToCartLine(item);
     // At the stock cap the tap changes nothing, so it is not an add to cart.
-    if (add(singleToCartLine(item)) > 0) {
+    if (add(left === null ? line : { ...line, stock: left }) > 0) {
       trackAddToCart(singleItem(item));
     }
   };
+  const gone = state === "gone";
 
   return (
     <Link
@@ -72,7 +90,7 @@ export default function SingleCard({
           </span>
         )}
         <span className="absolute bottom-2 right-2 bg-outline px-1.5 py-1 font-pixel text-[8px] text-white">
-          {stockLabel(item.qty)}
+          {gone ? "ESGOTADO" : stockLabel(item.qty)}
         </span>
       </div>
 
@@ -113,16 +131,26 @@ export default function SingleCard({
             type="button"
             onClick={onAdd}
             aria-label={
-              inCart > 0
-                ? `${item.name}: ${inCart} no carrinho. Ver o carrinho`
-                : `Adicionar ${item.name} ao carrinho`
+              gone
+                ? `${item.name} esgotou`
+                : inCart > 0
+                  ? `${item.name}: ${inCart} no carrinho. Ver o carrinho`
+                  : `Adicionar ${item.name} ao carrinho`
             }
-            className={`arcade-press sticker flex min-h-[44px] w-full flex-wrap items-center justify-center gap-x-1 gap-y-0.5 rounded-[8px] px-1 py-1.5 font-pixel text-[9px] leading-tight [--sh:3px] ${
-              inCart > 0 ? "bg-brand-soft text-outline" : "bg-royal text-white"
+            aria-disabled={gone || undefined}
+            aria-busy={state === "checking" || undefined}
+            className={`sticker flex min-h-[44px] w-full flex-wrap items-center justify-center gap-x-1 gap-y-0.5 rounded-[8px] px-1 py-1.5 font-pixel text-[9px] leading-tight [--sh:3px] ${
+              gone
+                ? "bg-outline text-faint"
+                : inCart > 0
+                  ? "arcade-press bg-brand-soft text-outline"
+                  : "arcade-press bg-royal text-white"
             }`}
           >
             {/* Em cartão estreito, a quantidade desce para a segunda linha do botão. */}
-            {inCart > 0 ? (
+            {gone ? (
+              "ESGOTADO"
+            ) : inCart > 0 ? (
               <>
                 <span>NO CARRINHO</span>
                 <span>({inCart})</span>
