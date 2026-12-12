@@ -34,6 +34,8 @@ func approveLate(t *testing.T, d *cardDesk, charged orders.Order) {
 			if err := d.f.s.applyPayment(context.Background(), p); err != nil {
 				t.Fatal(err)
 			}
+			// O cancelamento do Pix dos pedidos trocados roda em segundo plano (G377).
+			d.f.s.pixCancels.Wait()
 			return
 		}
 	}

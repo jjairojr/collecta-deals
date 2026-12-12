@@ -1454,8 +1454,10 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 	for _, r := range replaced {
 		s.logCheckout("pedido #%d cancelado: o pedido #%d, anterior, do mesmo comprador foi pago", r.Number, o.Number)
 		s.releaseLater(ctx, r)
-		s.cancelPix(ctx, r)
 	}
+	// O Pix dos pedidos trocados é cancelado em segundo plano: o aviso do Mercado Pago não
+	// espera mais o Mercado Pago responder (metade do G377).
+	s.cancelPixLater(ctx, replaced...)
 	return nil
 }
 
