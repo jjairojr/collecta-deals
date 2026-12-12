@@ -286,3 +286,25 @@ test("G441: capa, capinha, porta deck, pre release e tin acham o que a loja tem"
     assert.ok(find(termo).total >= 1, termo);
   }
 });
+
+test("G465: protetor de carta acha o mesmo que protetor, sem as cartas Protector", () => {
+  const protetor = names(find("protetor").accessories).sort();
+  for (const termo of [
+    "protetor de carta",
+    "protetor para carta",
+    "protetores de cartas",
+    "Protetor pra carta",
+    "protetor carta",
+    "protetor de card",
+  ]) {
+    const r = find(termo);
+    assert.equal(r.corrected, undefined, termo);
+    assert.equal(r.singles.length, 0, termo);
+    assert.equal(r.sealed.length, 0, termo);
+    assert.deepEqual(names(r.accessories).sort(), protetor, termo);
+  }
+  // "carta" sozinha, ou ao lado de outra palavra, segue como antes.
+  assert.ok(find("carta").singles.length > 0);
+  assert.equal(find("carta").accessories.length, 0);
+  assert.deepEqual(names(find("protector").singles).sort(), ["Pakaa Protector", "Sacred Protector"]);
+});

@@ -44,6 +44,8 @@ export interface SearchResult {
 /* ── Texto ─────────────────────────────────────────────────────── */
 
 const STOP = new Set(["de", "da", "do", "das", "dos", "e", "em", "com", "para", "pra", "a", "o", "as", "os", "the", "of"]);
+const PROTECTOR_WORD = /^protetor(es)?$/;
+const CARD_WORD = /^(carta|cartas|card|cards)$/;
 
 function plain(text: string): string {
   return text
@@ -286,8 +288,12 @@ function parse(term: string, prefixes: Set<string>): Word[] {
       joined.push(w);
     }
   }
-  return joined
-    .filter((w) => !STOP.has(plain(w)))
+  const kept = joined.filter((w) => !STOP.has(plain(w)));
+  // G465: "protetor de carta" é sleeve. Ao lado de "protetor", "carta" só diz para
+  // que serve; se ficasse, nenhum acessório teria a palavra e a busca daria vazio.
+  const guard = kept.some((w) => PROTECTOR_WORD.test(plain(w)));
+  return kept
+    .filter((w) => !(guard && CARD_WORD.test(plain(w))))
     .map((w) => ({
       raw: w,
       glued: glue(tokens(w)).text,
