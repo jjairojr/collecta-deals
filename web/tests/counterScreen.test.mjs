@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
 const { firstTab, isNarrow, NARROW, exitButton, buyerField, WRITE_OFF_NOTE } = await vite.ssrLoadModule("/src/counterScreen.ts");
+const { Menu } = await vite.ssrLoadModule("/src/components/ui/menu.tsx");
 
 test("no celular Estoque e Compras abre em Itens; no computador, em Compras (lote 152)", () => {
   assert.equal(firstTab(true), "items");
@@ -31,3 +34,13 @@ test("perda e uso próprio não pedem comprador; brinde pergunta para quem (lote
   assert.deepEqual(buyerField({ kind: "writeOff", reason: "brinde" }), { label: "Para quem", placeholder: "nome de quem ganhou" });
 });
 
+test("no celular o menu da linha vira o botão \"Mais\" de contorno; no computador segue o ⋯ (lote 152)", () => {
+  const items = [{ label: "Editar", icon: null, onSelect: () => {} }];
+  const phone = renderToStaticMarkup(h(Menu, { label: "Mais ações de X", items, variant: "outline", className: "h-11", text: "Mais" }));
+  assert.match(phone, /pill/);
+  assert.match(phone, /h-11/);
+  assert.match(phone, />Mais<\/button>/);
+  const desk = renderToStaticMarkup(h(Menu, { label: "Mais ações de X", items }));
+  assert.doesNotMatch(desk, /Mais</);
+  assert.match(desk, /px-2\.5/);
+});

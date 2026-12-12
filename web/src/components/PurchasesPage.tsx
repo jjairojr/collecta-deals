@@ -114,7 +114,7 @@ import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
 import { EnterForm, Missing } from "./ui/enter-form";
 import { Input } from "./ui/input";
-import { Menu } from "./ui/menu";
+import { Menu, type MenuItem } from "./ui/menu";
 import { MoneyInput, moneyRow } from "./ui/money-input";
 import { QtyInput } from "./ui/qty-input";
 import { Select } from "./ui/select";
@@ -1088,35 +1088,35 @@ function OrderCard({
               />
               <StaleNotice at={`merge:${order.id}`} />
               <div className="@container overflow-x-auto">
-                <Table className={`min-w-[720px] ${itemCells}`}>
+                <Table className={`min-w-[720px] max-sm:min-w-0 ${itemCells}`}>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead className="w-10" />
                       <SortHead label="Item" sortKey="name" sort={sort} onSort={onSort} />
-                      <SortHead label="Jogo" sortKey="game" sort={sort} onSort={onSort} />
+                      <SortHead label="Jogo" sortKey="game" sort={sort} onSort={onSort} className="max-sm:hidden" />
                       <SortHead
                         label="Un."
                         sortKey="qty"
                         sort={sort}
                         onSort={onSort}
-                        className="text-right"
+                        className="text-right max-sm:hidden"
                       />
                       <SortHead
                         label="Preço un."
                         sortKey="unit"
                         sort={sort}
                         onSort={onSort}
-                        className="text-right"
+                        className="text-right max-sm:hidden"
                       />
                       <SortHead
                         label="Custo"
                         sortKey="cost"
                         sort={sort}
                         onSort={onSort}
-                        className="text-right"
+                        className="text-right max-sm:hidden"
                       />
-                      <TableHead>Status</TableHead>
-                      <TableHead />
+                      <TableHead className="max-sm:hidden">Status</TableHead>
+                      <TableHead className="max-sm:hidden" />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1147,14 +1147,14 @@ function OrderCard({
                               </span>
                             </div>
                           </TableCell>
-                          <TableCell className="py-2 text-right tabular-nums text-slate-400">
+                          <TableCell className="py-2 text-right tabular-nums text-slate-400 max-sm:hidden">
                             {g.units}
                           </TableCell>
-                          <TableCell className="py-2" />
-                          <TableCell className="py-2 text-right font-semibold tabular-nums text-slate-200">
+                          <TableCell className="py-2 max-sm:hidden" />
+                          <TableCell className="py-2 text-right font-semibold tabular-nums text-slate-200 max-sm:hidden">
                             {brl2(g.cost)}
                           </TableCell>
-                          <TableCell className="py-2" colSpan={2} />
+                          <TableCell className="py-2 max-sm:hidden" colSpan={2} />
                         </TableRow>
                         {g.open &&
                           sortItems(g.items, sort).map((it) => (
@@ -1282,6 +1282,44 @@ function ItemRow({
 
   const traits = itemTraits(item);
 
+  const moreActions: MenuItem[] = [
+    {
+      label: "Enviar fotos",
+      icon: <Camera />,
+      note: "Pode escolher várias",
+      onSelect: photoUpload.choose,
+    },
+    {
+      label: "Mover para outra compra",
+      icon: <FolderInput />,
+      disabled: others.length === 0,
+      note: others.length === 0 ? "Não há outra compra" : undefined,
+      onSelect: () => openPanel("move"),
+    },
+    ...(item.purchaseID
+      ? [
+          {
+            label: "Tirar desta compra",
+            icon: <Unlink />,
+            note: "Continua no estoque, como avulso",
+            onSelect: () => {
+              run(() => detachPurchaseItems([{ id: item.id, game: item.game }]));
+            },
+          },
+        ]
+      : []),
+    {
+      label: "Excluir do estoque",
+      icon: <Trash2 />,
+      danger: true,
+      onSelect: () => {
+        if (confirm(`Excluir ${item.name} do estoque?`)) {
+          run(() => deleteTrade(item.id, item.game === ACCESSORIES ? undefined : item.game));
+        }
+      },
+    },
+  ];
+
   const undoButton = (className: string, variant: "ghost" | "outline") => (
     <Button
       variant={variant}
@@ -1380,7 +1418,7 @@ function ItemRow({
           <Checkbox checked={Boolean(selected)} onChange={onSelect} />
         </TableCell>
       )}
-      {/* No celular a tabela rola de lado: nome e botões ocupam a parte que se vê. */}
+      {/* No celular só a coluna do item fica: nome, detalhes e botões. */}
       <TableCell className="w-[32%] min-w-[200px] max-w-[320px] max-sm:min-w-[min(20rem,calc(100cqw-3.25rem))]">
         <div className="flex items-center gap-2">
           <button
@@ -1421,16 +1459,23 @@ function ItemRow({
             </div>
             <div className="sm:hidden">
               {traits && <p className="text-xs text-slate-300">{traits}</p>}
+              {/* No celular as colunas somem: quantidade e custo vêm aqui. */}
               <p className="text-[11px] text-slate-400">
                 {[
                   kindLabels[kindOf(item)],
                   `${item.qty} un.`,
+                  noCost(item) ? "" : `custo ${brl2(item.costBRL)}`,
                   showOrigin && item.buyDate ? dayLabel(item.buyDate) : "",
                   showOrigin ? item.store : "",
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {noCost(item) && (
+                <div className="mt-1.5 w-32">
+                  <CostInput item={item} onChanged={changed} onSaved={onCostSaved} className="h-11 w-32 text-base" />
+                </div>
+              )}
             </div>
             <div className="hidden truncate text-[10px] text-slate-500 sm:block">
               {[
@@ -1452,19 +1497,29 @@ function ItemRow({
                   <PackageOpen /> Abrir caixa
                 </Button>
               )}
+              <Menu
+                label={`Mais ações de ${item.name}`}
+                disabled={busy || photoUpload.busy}
+                variant="outline"
+                className="mt-1.5 h-11 px-3.5"
+                text="Mais"
+                items={[{ label: "Editar", icon: <Pencil />, onSelect: () => openPanel("edit") }, ...moreActions]}
+              />
             </div>
+            {photoUpload.busy && <p className="mt-1 text-[11px] text-slate-400 sm:hidden">Enviando fotos…</p>}
+            <WriteError className="mt-1 sm:hidden">{failed}</WriteError>
           </div>
         </div>
       </TableCell>
-      <TableCell className="whitespace-nowrap text-[11px] text-slate-400">{item.gameName}</TableCell>
-      <TableCell className="text-right tabular-nums text-slate-400">{item.qty}</TableCell>
-      <TableCell className="text-right tabular-nums text-slate-400">
+      <TableCell className="whitespace-nowrap text-[11px] text-slate-400 max-sm:hidden">{item.gameName}</TableCell>
+      <TableCell className="text-right tabular-nums text-slate-400 max-sm:hidden">{item.qty}</TableCell>
+      <TableCell className="text-right tabular-nums text-slate-400 max-sm:hidden">
         {noCost(item) ? <CostInput item={item} onChanged={changed} onSaved={onCostSaved} /> : brl2(unit)}
       </TableCell>
-      <TableCell className="text-right font-semibold tabular-nums text-slate-200">
+      <TableCell className="text-right font-semibold tabular-nums text-slate-200 max-sm:hidden">
         {brl2(item.costBRL)}
       </TableCell>
-      <TableCell className="whitespace-nowrap text-[11px]">
+      <TableCell className="whitespace-nowrap text-[11px] max-sm:hidden">
         {item.realized ? (
           <span className="text-emerald-300">
             vendido {brl2(item.valueBRL)}
@@ -1476,7 +1531,7 @@ function ItemRow({
           <DeliveryToggle item={item} onChanged={changed} />
         )}
       </TableCell>
-      <TableCell className="text-right">
+      <TableCell className="text-right max-sm:hidden">
         <div className="flex items-center justify-end gap-1">
           {photoUpload.field}
           {pack && (
@@ -1501,47 +1556,7 @@ function ItemRow({
           >
             <Pencil className="h-4 w-4" />
           </Button>
-          <Menu
-            label={`Mais ações de ${item.name}`}
-            disabled={busy || photoUpload.busy}
-            items={[
-              {
-                label: "Enviar fotos",
-                icon: <Camera />,
-                note: "Pode escolher várias",
-                onSelect: photoUpload.choose,
-              },
-              {
-                label: "Mover para outra compra",
-                icon: <FolderInput />,
-                disabled: others.length === 0,
-                note: others.length === 0 ? "Não há outra compra" : undefined,
-                onSelect: () => openPanel("move"),
-              },
-              ...(item.purchaseID
-                ? [
-                    {
-                      label: "Tirar desta compra",
-                      icon: <Unlink />,
-                      note: "Continua no estoque, como avulso",
-                      onSelect: () => {
-                        run(() => detachPurchaseItems([{ id: item.id, game: item.game }]));
-                      },
-                    },
-                  ]
-                : []),
-              {
-                label: "Excluir do estoque",
-                icon: <Trash2 />,
-                danger: true,
-                onSelect: () => {
-                  if (confirm(`Excluir ${item.name} do estoque?`)) {
-                    run(() => deleteTrade(item.id, item.game === ACCESSORIES ? undefined : item.game));
-                  }
-                },
-              },
-            ]}
-          />
+          <Menu label={`Mais ações de ${item.name}`} disabled={busy || photoUpload.busy} items={moreActions} />
         </div>
         {photoUpload.busy && <p className="mt-1 text-[11px] text-slate-400">Enviando fotos…</p>}
         <WriteError className="ml-auto mt-1 max-w-[260px]">{failed}</WriteError>
@@ -1599,10 +1614,12 @@ function CostInput({
   item,
   onChanged,
   onSaved,
+  className = "ml-auto h-8 w-24",
 }: {
   item: PurchaseItem;
   onChanged: () => Promise<void> | void;
   onSaved: (saved: CostSaved) => void;
+  className?: string;
 }) {
   const [value, setValue] = useState("");
   const { busy, failed, write } = useWrite();
@@ -1637,7 +1654,7 @@ function CostInput({
         disabled={busy || stale}
         placeholder="custo un."
         title="Custo pago por unidade; Enter salva"
-        className={`ml-auto h-8 w-24 text-right ${failed ? "border-rose-500" : ""}`}
+        className={`${className} text-right ${failed ? "border-rose-500" : ""}`}
         echo={(read) => `${read} por un.`}
         echoClassName="text-right text-[10px]"
       />
@@ -2677,17 +2694,17 @@ function ItemsList({
       <StaleNotice at="bulk" />
 
       <div className="sticker sticker-sm @container overflow-x-auto rounded-[12px] bg-panel">
-        <Table className={`min-w-[760px] ${itemCells}`}>
+        <Table className={`min-w-[760px] max-sm:min-w-0 ${itemCells}`}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-10" />
               <SortHead label="Item" sortKey="name" sort={sort} onSort={onSort} />
-              <SortHead label="Jogo" sortKey="game" sort={sort} onSort={onSort} />
-              <SortHead label="Un." sortKey="qty" sort={sort} onSort={onSort} className="text-right" />
-              <SortHead label="Preço un." sortKey="unit" sort={sort} onSort={onSort} className="text-right" />
-              <SortHead label="Custo" sortKey="cost" sort={sort} onSort={onSort} className="text-right" />
-              <TableHead>Status</TableHead>
-              <TableHead />
+              <SortHead label="Jogo" sortKey="game" sort={sort} onSort={onSort} className="max-sm:hidden" />
+              <SortHead label="Un." sortKey="qty" sort={sort} onSort={onSort} className="text-right max-sm:hidden" />
+              <SortHead label="Preço un." sortKey="unit" sort={sort} onSort={onSort} className="text-right max-sm:hidden" />
+              <SortHead label="Custo" sortKey="cost" sort={sort} onSort={onSort} className="text-right max-sm:hidden" />
+              <TableHead className="max-sm:hidden">Status</TableHead>
+              <TableHead className="max-sm:hidden" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -2715,12 +2732,12 @@ function ItemsList({
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="py-2 text-right tabular-nums text-slate-400">{g.units}</TableCell>
-                  <TableCell className="py-2" />
-                  <TableCell className="py-2 text-right font-semibold tabular-nums text-slate-200">
+                  <TableCell className="py-2 text-right tabular-nums text-slate-400 max-sm:hidden">{g.units}</TableCell>
+                  <TableCell className="py-2 max-sm:hidden" />
+                  <TableCell className="py-2 text-right font-semibold tabular-nums text-slate-200 max-sm:hidden">
                     {brl2(g.cost)}
                   </TableCell>
-                  <TableCell className="py-2" colSpan={2} />
+                  <TableCell className="py-2 max-sm:hidden" colSpan={2} />
                 </TableRow>
                 {g.open &&
                   g.rows.map((it) => (

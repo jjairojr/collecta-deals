@@ -18,7 +18,22 @@ const WIDTH = 240;
 
 // O "⋯" de uma linha. Abre por cima da página, e não dentro da tabela, que corta o
 // que passa da largura dela.
-export function Menu({ label, items, disabled }: { label: string; items: MenuItem[]; disabled?: boolean }) {
+// No celular o gatilho pode vir de contorno e com texto ("Mais"), do tamanho de um dedo.
+export function Menu({
+  label,
+  items,
+  disabled,
+  variant = "ghost",
+  className = "px-2.5",
+  text,
+}: {
+  label: string;
+  items: MenuItem[];
+  disabled?: boolean;
+  variant?: "ghost" | "outline";
+  className?: string;
+  text?: string;
+}) {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
@@ -78,9 +93,9 @@ export function Menu({ label, items, disabled }: { label: string; items: MenuIte
     <>
       <Button
         ref={trigger}
-        variant="ghost"
+        variant={variant}
         size="sm"
-        className="px-2.5"
+        className={className}
         disabled={disabled}
         title="Mais ações"
         aria-label={label}
@@ -89,6 +104,7 @@ export function Menu({ label, items, disabled }: { label: string; items: MenuIte
         onClick={() => (at ? setAt(null) : open())}
       >
         <MoreHorizontal className="h-4 w-4" />
+        {text}
       </Button>
       {at &&
         createPortal(
