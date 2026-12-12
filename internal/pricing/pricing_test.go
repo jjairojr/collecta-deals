@@ -4,17 +4,34 @@ import "testing"
 
 func TestCard(t *testing.T) {
 	cases := []struct{ pix, registered, want float64 }{
-		{8300, 0, 9545},        // Charizard PSA 10 sem cardBRL
-		{8300, 9222.22, 9545},  // cadastrado com +11%: sobe para +15%
-		{8300, 9600, 9600},     // cadastrado acima do piso: mantém
-		{289.9, 309.9, 333.39}, // Display Sylveon: sobe para o piso
-		{600, 660, 690},        // Gem Pack: +10% sobe para +15%
-		{3.47, 0, 3.99},
+		{8300, 0, 9130},          // Charizard PSA 10 sem cardBRL: Pix × 1,10
+		{8300, 9000, 9130},       // cadastrado com +8%: sobe para +10%
+		{8300, 9545, 9545},       // cadastrado com +15% (antes de 12/12): mantém
+		{289.9, 309.9, 318.89},   // Display Sylveon: sobe para o piso (318,89, para baixo)
+		{600, 640, 660},          // Gem Pack: +6,7% sobe para +10%
+		{303.39, 0, 333.72},      // 333,729 vira 333,72, para baixo no centavo
+		{303.39, 333.72, 333.72}, // gravado com a mesma regra: igual ao piso, sem 1 centavo a mais
+		{55.90, 0, 61.49},        // Booster 30 Anos JP na ação de Natal
+		{74.90, 0, 82.39},        // Booster 30 Anos JP no preço do painel
+		{250, 0, 275},
+		{3.47, 0, 3.81},
 		{0, 0, 0},
 	}
 	for _, c := range cases {
 		if got := Card(c.pix, c.registered); got != c.want {
 			t.Errorf("Card(%v, %v) = %v, want %v", c.pix, c.registered, got, c.want)
+		}
+	}
+}
+
+// O piso nunca passa de Pix × 1,10 nem fica 1 centavo abaixo do que se grava
+// com a regra "para baixo no centavo", em todos os preços de R$ 0,01 a R$ 2.000.
+func TestCardFloorRoundsDown(t *testing.T) {
+	for cents := int64(1); cents <= 200000; cents++ {
+		pix := float64(cents) / 100
+		want := float64(cents*110/100) / 100
+		if got := CardFloor(pix); got != want {
+			t.Fatalf("CardFloor(%.2f) = %v, want %v", pix, got, want)
 		}
 	}
 }

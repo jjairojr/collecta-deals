@@ -28,11 +28,15 @@ var priceActions = []priceAction{
 	// Ação de Natal, Jairo, 02/12/2026 ~14h20, no chat do CEO Collecta: "Quero fazer
 	// uma ação de natal, booster 30 anos japones a 55,90, qualquer quantidade";
 	// "55,90 Pix, 64,29 cartão"; "Até 24/12, site e loja". Na Liga fica como está.
-	// Depois de 24/12/2026 23:59 volta ao preço do painel (Pix 74,90, cartão 86,14).
+	// Em 12/12/2026 o cartão da loja passou de Pix × 1,15 para Pix × 1,10, para
+	// baixo no centavo (Jairo: "15% a mais no cartão tá mt caro, vamos abaixar pra
+	// 10%, arrume isso em todos os produtos"): o cartão da ação foi de 64,29 para
+	// 61,49. Depois de 24/12/2026 23:59 volta ao preço do painel (Pix 74,90,
+	// cartão 82,39; era 86,14).
 	{
 		SKU:   "sealed|pokemon|booster coleção de 30 anos japonês|||",
 		Pix:   55.90,
-		Card:  64.29,
+		Card:  61.49,
 		Until: time.Date(2026, 12, 25, 0, 0, 0, 0, saoPaulo),
 		Label: "Promoção de Natal até 24/12",
 	},

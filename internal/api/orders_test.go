@@ -22,6 +22,7 @@ import (
 	"opdeals/internal/logx"
 	"opdeals/internal/mercadopago"
 	"opdeals/internal/orders"
+	"opdeals/internal/pricing"
 	"opdeals/internal/promos"
 	"opdeals/internal/shipping"
 	"opdeals/internal/trades"
@@ -749,7 +750,7 @@ func TestFreeShippingWithoutPACMakesCheapestFree(t *testing.T) {
 					withPAC(f)
 				}
 				f.s.Checkout.FreeShippingMin = 600
-				card := round2(c.pix * 1.15)
+				card := pricing.CardFloor(c.pix)
 				if _, err := f.store.SetListings(map[string]trades.Listing{
 					f.newer.ID: {AskBRL: c.pix, CardBRL: &card, Listed: true},
 					f.older.ID: {AskBRL: c.pix, CardBRL: &card, Listed: true},
