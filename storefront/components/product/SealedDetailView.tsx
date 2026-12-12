@@ -19,7 +19,7 @@ import { lineCap, lineKey } from "@/lib/cart-add";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
-import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
+import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
 import { kitFromSearch, stockLine } from "@/lib/stock";
 import { useOutOfView } from "@/lib/use-out-of-view";
@@ -77,6 +77,7 @@ export default function SealedDetailView({
   const bestSKU = bestSaving > 0 ? bestKit?.sku : undefined;
   const maxQty = kit ? kitStock(item.stockLeft, kit.units) : item.stockLeft;
   const installments = cardPrice !== undefined ? CARD_PRICED_INSTALLMENTS : MAX_INSTALLMENTS;
+  const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
   const soldPct =
     item.stockTotal > 0
       ? Math.round(((item.stockTotal - item.stockLeft) / item.stockTotal) * 100)
@@ -311,8 +312,11 @@ export default function SealedDetailView({
               </div>
               {cardPrice !== undefined && (
                 <p className="mt-2 text-sm text-muted">
-                  ou <strong className="text-white">{brl(cardPrice)}</strong> em até {installments}x{SEM_JUROS} no
-                  cartão
+                  {/* G449: parcela mínima de R$ 5, como na carta avulsa. */}
+                  ou <strong className="text-white">{brl(cardPrice)}</strong>
+                  {plan
+                    ? ` no cartão, em ${plan.count}x de ${brl(plan.each)} sem juros`
+                    : ` em até ${installments}x${SEM_JUROS} no cartão`}
                 </p>
               )}
               {kit && (
