@@ -138,6 +138,13 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
 ];
 
+// Como o cliente chama o acessório (G440). Só em acessório: "Shield" também é nome de
+// coleção, e "Protector" é nome de carta.
+const ACCESSORY_NICKNAMES: { match: RegExp; words: string }[] = [
+  { match: /sleeve|shield/, words: "protetor protetores" },
+  { match: /toploader/, words: "protetor protetores" },
+];
+
 // Apelidos que moram no nome ou na variante da carta ("Alternate Art" às vezes só
 // está na variante).
 const CARD_NICKNAMES: { match: RegExp; words: string }[] = [
@@ -205,6 +212,7 @@ function docOf<T extends Product>(item: T): Doc<T> {
     // "Álbum e Toploader" junta duas coisas: quem busca toploader não quer fichário.
     const categories = ACCESSORY_CATEGORIES.filter((c) => c.match.test(item.name) && !c.short.includes(" e "));
     nicknames.push(...categories.map((c) => c.short));
+    nicknames.push(...ACCESSORY_NICKNAMES.filter((n) => n.match.test(lower)).map((n) => n.words));
   }
   const codes = [item.set];
   if (item.kind === "single") {

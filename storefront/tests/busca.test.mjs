@@ -252,3 +252,16 @@ test("endereço da busca guarda o termo inteiro", () => {
   assert.equal(url.searchParams.get("q"), "203/193 & cia");
   assert.equal(url.searchParams.get("tipo"), "cartas");
 });
+
+test("G440: protetor acha sleeve, shield e toploader, e não as cartas Protector", () => {
+  for (const termo of ["protetor", "protetores", "Protetor"]) {
+    const r = find(termo);
+    assert.equal(r.corrected, undefined, termo);
+    assert.deepEqual(counts(r), [0, 0, find("sleeve").accessories.length + 1], termo);
+    assert.ok(r.accessories.some((a) => /TopLoader/.test(a.name)), termo);
+    assert.ok(r.accessories.some((a) => /Shield/.test(a.name)), termo);
+  }
+  // Quem escreve o nome da carta continua achando a carta.
+  assert.deepEqual(names(find("protector").singles).sort(), ["Pakaa Protector", "Sacred Protector"]);
+  assert.equal(find("protector").accessories.length, 0);
+});
