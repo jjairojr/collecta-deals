@@ -28,9 +28,41 @@ test("G425: a faixa do 13/12 aparece até o dia 13 e some no dia 14; sem evento,
   assert.equal(nextDated(eventLines("2027-01-01", lista)).name, "Jogo B");
 });
 
+test("lote 138: dois torneios no mesmo dia vão juntos na faixa, e somem juntos no dia seguinte", () => {
+  const domingo = EVENTS.filter((e) => e.date === "2026-12-13");
+  assert.deepEqual(domingo.map((e) => e.name), ["One Piece", "Pokémon"]);
+  for (const hoje of ["2026-12-12", "2026-12-13"]) {
+    const faixaDoDia = nextDated(eventLines(hoje));
+    assert.equal(faixaDoDia.when, "Domingo, 13/12");
+    assert.equal(faixaDoDia.name, "One Piece e Pokémon");
+    assert.equal(faixaDoDia.count, 2);
+  }
+  assert.equal(nextDated(eventLines("2026-12-14")), null);
+  // Um só no dia: a faixa fica como era.
+  const um = nextDated(eventLines("2026-12-12", [domingo[1]]));
+  assert.equal(um.name, "Pokémon");
+  assert.equal(um.count, 1);
+  // Só junta os do mesmo dia; o de outro dia e o de toda semana ficam fora da faixa.
+  const lista = [
+    { date: "2027-01-10", name: "A", detail: "x" },
+    { weekday: 0, name: "B", detail: "y" },
+    { date: "2027-01-17", name: "C", detail: "z" },
+    { date: "2027-01-10", name: "D", detail: "w" },
+  ];
+  assert.equal(nextDated(eventLines("2027-01-01", lista)).name, "A e D");
+});
+
+test("lote 138: com dois jogos, a faixa só fica numa linha a partir de 640 px", () => {
+  assert.match(faixa, /const two = \(event\.count \?\? 1\) > 1;/);
+  assert.match(faixa, /\$\{two \? "sm:whitespace-nowrap" : "min-\[380px\]:whitespace-nowrap"\}/);
+});
+
 test("G425: a faixa leva a /torneios, com dia, jogo e o chip VER HORARIO, sem acento na fonte de pixel", () => {
   assert.match(faixa, /<Link href="\/torneios"/);
-  assert.match(faixa, /\{event\.when\}\s*<span className="hidden min-\[380px\]:inline"> · <\/span>\s*<br className="min-\[380px\]:hidden" \/>\s*\{event\.name\}/);
+  assert.match(
+    faixa,
+    /\{event\.when\}\s*<span className=\{two \? "hidden sm:inline" : "hidden min-\[380px\]:inline"\}> · <\/span>\s*<br className=\{two \? "sm:hidden" : "min-\[380px\]:hidden"\} \/>\s*\{event\.name\}/,
+  );
   assert.match(faixa, /pixelText\("Próximo torneio"\)/);
   assert.match(faixa, /pixelText\("Ver horário"\)\} ›/);
   assert.match(faixa, /min-h-11/);
