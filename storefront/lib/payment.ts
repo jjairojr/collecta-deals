@@ -34,3 +34,12 @@ export function installmentPlan(cents: number, max = MAX_INSTALLMENTS): { count:
   }
   return { count, each: Math.round(cents / count) };
 }
+
+/**
+ * Parcelas da linha do cartão em selado e acessório, com a mesma regra da carta avulsa:
+ * parcela de no mínimo R$ 5 (G449). Nulo enquanto a loja não promete "sem juros" ou se não
+ * dá para dividir: aí a página segue com "em até 6x". Só texto: o checkout não muda.
+ */
+export function cardPlan(cardCents: number, interestFree = INTEREST_FREE): { count: number; each: number } | null {
+  return interestFree ? installmentPlan(cardCents) : null;
+}

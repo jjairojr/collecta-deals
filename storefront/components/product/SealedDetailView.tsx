@@ -19,7 +19,7 @@ import { lineCap, lineKey } from "@/lib/cart-add";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
-import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
+import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
 import { kitFromSearch, stockLine } from "@/lib/stock";
 import { useOutOfView } from "@/lib/use-out-of-view";
@@ -77,6 +77,7 @@ export default function SealedDetailView({
   const bestSKU = bestSaving > 0 ? bestKit?.sku : undefined;
   const maxQty = kit ? kitStock(item.stockLeft, kit.units) : item.stockLeft;
   const installments = cardPrice !== undefined ? CARD_PRICED_INSTALLMENTS : MAX_INSTALLMENTS;
+  const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
   const soldPct =
     item.stockTotal > 0
       ? Math.round(((item.stockTotal - item.stockLeft) / item.stockTotal) * 100)
@@ -283,15 +284,22 @@ export default function SealedDetailView({
                   </div>
                 </div>
               )}
-              {promoLabel && wasPrice !== undefined && (
-                <p className="mb-3 inline-block bg-brand px-2.5 py-1.5 font-display text-sm font-bold text-white max-lg:order-1 max-lg:mb-0 max-lg:mt-5 max-lg:self-start">
-                  {promoLabel}
-                </p>
-              )}
-              {!kit && wasPrice !== undefined && (
-                <p className="mb-1 text-sm text-muted">
-                  de <span className="line-through">{brl(wasPrice)}</span> por
-                </p>
+              {/* G447: no celular o selo e o "de ... por" ficam na mesma linha, acima do preço,
+                  na primeira tela. O selo fica 4 px mais baixo e a margem 4 px menor, para o ADICIONAR
+                  caber inteiro também a 360. No computador o bloco não muda (selo em cima). */}
+              {wasPrice !== undefined && (promoLabel || !kit) && (
+                <div className="max-lg:mb-1 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1.5">
+                  {promoLabel && (
+                    <p className="mb-3 inline-block bg-brand px-2.5 py-1.5 font-display text-sm font-bold text-white max-lg:mb-0 max-lg:py-1">
+                      {promoLabel}
+                    </p>
+                  )}
+                  {!kit && (
+                    <p className="mb-1 text-sm text-muted max-lg:mb-0">
+                      de <span className="line-through">{brl(wasPrice)}</span> por
+                    </p>
+                  )}
+                </div>
               )}
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="font-pixel text-[22px] text-brand sm:text-[32px]">{brl(price)}</span>
@@ -304,8 +312,11 @@ export default function SealedDetailView({
               </div>
               {cardPrice !== undefined && (
                 <p className="mt-2 text-sm text-muted">
-                  ou <strong className="text-white">{brl(cardPrice)}</strong> em até {installments}x{SEM_JUROS} no
-                  cartão
+                  {/* G449: parcela mínima de R$ 5, como na carta avulsa. */}
+                  ou <strong className="text-white">{brl(cardPrice)}</strong>
+                  {plan
+                    ? ` em ${plan.count}x de ${brl(plan.each)} sem juros`
+                    : ` em até ${installments}x${SEM_JUROS} no cartão`}
                 </p>
               )}
               {kit && (

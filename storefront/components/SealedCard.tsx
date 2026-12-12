@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { sealedItem, trackSelectItem } from "@/lib/analytics";
 import { brl } from "@/lib/format";
-import { CARD_PRICED_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
+import { CARD_PRICED_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderCard } from "@/lib/preorder";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import { stockLabel } from "@/lib/stock";
@@ -18,6 +18,7 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
       ? { was: item.wasPrice, label: item.promo }
       : undefined;
   const kits = item.kits ?? [];
+  const plan = item.cardPrice !== undefined ? cardPlan(item.cardPrice) : null;
   const bestUnit = kits.reduce((min, k) => Math.min(min, Math.round(k.price / k.units)), item.price);
   const bestSaving = item.price > 0 ? Math.round(((item.price - bestUnit) / item.price) * 100) : 0;
   return (
@@ -71,7 +72,10 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
         </span>
         {item.cardPrice !== undefined && (
           <span className="text-xs text-on-soft">
-            ou {brl(item.cardPrice)} em até {CARD_PRICED_INSTALLMENTS}x{SEM_JUROS} no cartão
+            ou {brl(item.cardPrice)}
+            {plan
+              ? ` em ${plan.count}x de ${brl(plan.each)} sem juros`
+              : ` em até ${CARD_PRICED_INSTALLMENTS}x${SEM_JUROS} no cartão`}
           </span>
         )}
         {bestSaving > 0 && (
