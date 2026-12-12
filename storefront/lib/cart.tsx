@@ -12,6 +12,7 @@ import {
 import { addLine, addedUnits, atLeastLine, capLines, ensuredUnits, isSoldOut, lineCap, lineKey } from "@/lib/cart-add";
 import { forgetCartOrder, takeCartOrder, withoutBought } from "@/lib/cart-order";
 import { cartStorage } from "@/lib/cart-storage";
+import { putBack } from "@/lib/cart-undo";
 import { resetBeginCheckout } from "@/lib/checkout-once";
 import { markRecentPaid } from "@/lib/recent-order";
 import type { CartLine } from "@/lib/types";
@@ -29,7 +30,8 @@ interface CartContext {
   /** COMPRAR AGORA: a linha fica com pelo menos qty, sem somar; devolve quantas unidades entraram. */
   ensure: (line: Omit<CartLine, "qty">, qty?: number) => number;
   setQty: (line: CartLine, qty: number) => void;
-  remove: (line: CartLine) => void;
+  /** Tira a linha e devolve o DESFAZER: ela volta ao mesmo lugar, com a mesma quantidade. */
+  remove: (line: CartLine) => () => void;
   clear: () => void;
   /** O pedido foi pago: tira do carrinho só o que foi comprado nele. */
   settle: (orderID: string) => void;
@@ -139,7 +141,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const remove = useCallback((line: CartLine) => {
     const key = lineKey(line);
     forgetCartOrder(line.sku);
-    change((prev) => prev.filter((l) => lineKey(l) !== key));
+    const before = change((prev) => prev.filter((l) => lineKey(l) !== key));
+    const at = before.findIndex((l) => lineKey(l) === key);
+    return () => {
+      if (at >= 0) {
+        change((prev) => putBack(prev, before[at], at));
+      }
+    };
   }, [change]);
 
   const clear = useCallback(() => {

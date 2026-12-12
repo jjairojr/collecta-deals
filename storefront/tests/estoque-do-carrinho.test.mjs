@@ -123,7 +123,8 @@ test("total, frete e pedido saem só do que dá para comprar", () => {
   assert.match(contexto, /const total = lines\.reduce/);
   assert.match(contexto, /const count = lines\.reduce/);
   const carrinho = ler("components/cart/CartView.tsx");
-  const soEsgotado = carrinho.indexOf("lines.length === 0 && soldOut.length > 0");
+  // Com um DESFAZER na tela (lote 119), o carrinho espera ele sumir.
+  const soEsgotado = carrinho.search(/lines\.length === 0 && (?:!undoing && )?soldOut\.length > 0/);
   assert.ok(soEsgotado > 0 && soEsgotado < carrinho.indexOf("barra-fixa fixed"), "tudo esgotado: sem barra e sem Resumo");
 });
 
