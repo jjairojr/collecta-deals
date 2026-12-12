@@ -107,7 +107,8 @@ export type CardOutcome =
 
 /** A tela põe o caminho do carrinho junto da mensagem que traz este trecho. */
 export const BACK_TO_CART = "volte ao carrinho e escolha Pix.";
-const OTHER_WAY = `Tente outro cartão ou ${BACK_TO_CART}`;
+/** Na recusa certa, a tela mostra o botão PAGAR NO PIX logo abaixo. */
+const OTHER_WAY = "Tente outro cartão ou pague no Pix.";
 
 const REJECTIONS: Record<string, string> = {
   cc_rejected_bad_filled_card_number: "Confira o número do cartão.",
@@ -119,7 +120,10 @@ const REJECTIONS: Record<string, string> = {
     "O banco pediu para você autorizar a compra. Ligue para o banco ou use outro cartão.",
   cc_rejected_card_disabled: "O cartão está bloqueado para compras online. Ative no app do banco ou use outro cartão.",
   cc_rejected_max_attempts: `Muitas tentativas com esse cartão. ${OTHER_WAY}`,
-  cc_rejected_high_risk: `O Mercado Pago recusou esse cartão por segurança. ${OTHER_WAY}`,
+  // A análise de risco do Mercado Pago olha a compra, não só o cartão: outro cartão
+  // costuma voltar recusado, e conferir os dados não muda nada.
+  cc_rejected_high_risk:
+    "O Mercado Pago recusou o pagamento na análise de segurança dele. Nada foi cobrado. Pague no Pix: a entrega e os seus dados continuam preenchidos.",
   cc_rejected_blacklist: `O Mercado Pago recusou esse cartão por segurança. ${OTHER_WAY}`,
 };
 
@@ -185,6 +189,15 @@ export function cardOutcome(httpStatus: number, reply: CardPayReply): CardOutcom
       return { kind: "retry", message: REJECTIONS[reply.statusDetail ?? ""] ?? GENERIC_REJECTION, rejected: true };
   }
   return UNSURE;
+}
+
+/**
+ * O botão PAGAR NO PIX só vem com a recusa certa do Mercado Pago. Envio sem resposta,
+ * pagamento em análise, desafio do banco, erro de dados ou formulário fora do ar não
+ * mostram: ali pode ter cobrado, ou o cartão ainda pode passar.
+ */
+export function offersPix(outcome: CardOutcome): boolean {
+  return outcome.kind === "retry" && outcome.rejected;
 }
 
 /** O 3DS do banco avisa o fim do desafio por postMessage com status COMPLETE. */

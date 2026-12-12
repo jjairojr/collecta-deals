@@ -92,6 +92,8 @@ export interface PublicOrder {
   cardReview?: boolean;
   /** Recusado, e os itens continuam reservados até o prazo do pedido. */
   held?: boolean;
+  /** Cancelado porque o pedido anterior do mesmo comprador, com este número, foi pago. */
+  replacedBy?: number;
   expiresAt: string;
   firstName: string;
   /** Só o primeiro nome de quem recebe, quando é outra pessoa: a página abre só com o link. */
