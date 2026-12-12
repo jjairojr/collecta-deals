@@ -74,7 +74,7 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
           <span className="text-xs text-on-soft">
             ou {brl(item.cardPrice)}
             {plan
-              ? ` no cartão, em ${plan.count}x de ${brl(plan.each)} sem juros`
+              ? ` em ${plan.count}x de ${brl(plan.each)} sem juros`
               : ` em até ${CARD_PRICED_INSTALLMENTS}x${SEM_JUROS} no cartão`}
           </span>
         )}

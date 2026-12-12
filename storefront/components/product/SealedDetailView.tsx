@@ -315,7 +315,7 @@ export default function SealedDetailView({
                   {/* G449: parcela mínima de R$ 5, como na carta avulsa. */}
                   ou <strong className="text-white">{brl(cardPrice)}</strong>
                   {plan
-                    ? ` no cartão, em ${plan.count}x de ${brl(plan.each)} sem juros`
+                    ? ` em ${plan.count}x de ${brl(plan.each)} sem juros`
                     : ` em até ${installments}x${SEM_JUROS} no cartão`}
                 </p>
               )}

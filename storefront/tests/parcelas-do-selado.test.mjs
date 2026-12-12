@@ -29,14 +29,18 @@ test("página e grade do selado usam a regra; sem ela, o 'em até 6x' de hoje", 
   assert.match(pagina, /const plan = cardPrice !== undefined \? cardPlan\(cardPrice\) : null;/);
   assert.match(
     pagina,
-    /ou <strong className="text-white">\{brl\(cardPrice\)\}<\/strong>\s*\{plan\s*\? ` no cartão, em \$\{plan\.count\}x de \$\{brl\(plan\.each\)\} sem juros`\s*: ` em até \$\{installments\}x\$\{SEM_JUROS\} no cartão`\}/,
+    /ou <strong className="text-white">\{brl\(cardPrice\)\}<\/strong>\s*\{plan\s*\? ` em \$\{plan\.count\}x de \$\{brl\(plan\.each\)\} sem juros`\s*: ` em até \$\{installments\}x\$\{SEM_JUROS\} no cartão`\}/,
   );
   const grade = ler("components/SealedCard.tsx");
   assert.match(grade, /const plan = item\.cardPrice !== undefined \? cardPlan\(item\.cardPrice\) : null;/);
   assert.match(
     grade,
-    /ou \{brl\(item\.cardPrice\)\}\s*\{plan\s*\? ` no cartão, em \$\{plan\.count\}x de \$\{brl\(plan\.each\)\} sem juros`\s*: ` em até \$\{CARD_PRICED_INSTALLMENTS\}x\$\{SEM_JUROS\} no cartão`\}/,
+    /ou \{brl\(item\.cardPrice\)\}\s*\{plan\s*\? ` em \$\{plan\.count\}x de \$\{brl\(plan\.each\)\} sem juros`\s*: ` em até \$\{CARD_PRICED_INSTALLMENTS\}x\$\{SEM_JUROS\} no cartão`\}/,
   );
+  // A 360 px, "no cartão, em" quebrava a linha e tirava o ADICIONAR da primeira tela.
+  // O "6x" já diz que é cartão; abaixo de R$ 10 fica o "no cartão" de hoje.
+  assert.doesNotMatch(pagina, /no cartão, em/);
+  assert.doesNotMatch(grade, /no cartão, em/);
   // O checkout continua mandando até 6x ao Mercado Pago: G449 é só texto.
   assert.equal(MAX_INSTALLMENTS, 6);
 });
