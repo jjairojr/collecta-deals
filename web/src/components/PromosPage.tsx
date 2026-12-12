@@ -282,11 +282,11 @@ function PromoForm({
           </Field>
         ) : (
           <Field label="Desconto R$">
-            <MoneyInput value={value} onChange={setValue} placeholder="25,00" />
+            <MoneyInput reserveNote value={value} onChange={setValue} placeholder="25,00" />
           </Field>
         )}
         <Field label="Pedido mínimo R$ (itens)">
-          <MoneyInput value={minItems} onChange={setMinItems} placeholder="opcional" />
+          <MoneyInput reserveNote value={minItems} onChange={setMinItems} placeholder="opcional" />
         </Field>
         <Field label="Vale a partir de">
           <Input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
