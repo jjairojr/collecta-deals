@@ -50,6 +50,27 @@ func (s *Server) cancelPix(ctx context.Context, o orders.Order) {
 	}
 }
 
+// cancelPixLater roda o cancelPix de cada pedido cancelado em segundo plano (G477): quem
+// faz o pedido novo e o painel não esperam o Mercado Pago, que pode demorar (G377).
+func (s *Server) cancelPixLater(ctx context.Context, cancelled ...orders.Order) {
+	if _, ok := s.Checkout.Gateway.(mercadopago.PaymentCanceler); !ok {
+		return
+	}
+	for _, o := range cancelled {
+		s.pixCancels.Add(1)
+		go func() {
+			defer s.pixCancels.Done()
+			// Um panic numa goroutine derruba o servidor inteiro.
+			defer func() {
+				if r := recover(); r != nil {
+					s.logCheckout("pedido #%d: cancelar o Pix no Mercado Pago: panic: %v", o.Number, r)
+				}
+			}()
+			s.cancelPix(ctx, o)
+		}()
+	}
+}
+
 // pendingPayments são os pagamentos ainda pendentes do pedido: os que a busca pela
 // referência acha e os que o Mercado Pago já avisou.
 func (s *Server) pendingPayments(ctx context.Context, o orders.Order) ([]int64, error) {

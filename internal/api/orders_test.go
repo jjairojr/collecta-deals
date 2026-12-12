@@ -109,6 +109,8 @@ func checkoutServer(t *testing.T) *checkoutFixture {
 	gw := &fakeGateway{payments: map[int64]mercadopago.Payment{}}
 	quoter := &fakeQuoter{}
 	s := &Server{games: map[string]*GameStack{"onepiece": gs}, defaultGame: "onepiece", adminToken: "admin"}
+	// O cancelamento do Pix em segundo plano (G477) termina antes de a pasta do teste sumir.
+	t.Cleanup(s.pixCancels.Wait)
 	s.Checkout = Checkout{
 		Orders:          orders.NewStore(filepath.Join(dir, "orders.json"), logx.New(io.Discard)),
 		Promos:          promos.NewStore(filepath.Join(dir, "promos.json")),
