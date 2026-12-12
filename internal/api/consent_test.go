@@ -150,13 +150,46 @@ func TestCheckoutOptIn(t *testing.T) {
 				t.Fatalf("aceites = %+v, quero %d", sum, want)
 			}
 			raw, _ := os.ReadFile(path)
+			withoutTime := consentFileWithoutTime(t, raw)
 			for _, private := range []string{"@", "529", "Ana"} {
-				if strings.Contains(string(raw), private) {
+				if strings.Contains(withoutTime, private) {
 					t.Fatalf("só telefone e escolha no arquivo: %s", raw)
 				}
 			}
 		})
 	}
+}
+
+// consentFileWithoutTime devolve o arquivo de aceites sem a hora ("em") de cada
+// escolha. A hora tem microssegundos e pode conter "529", o começo do CPF do
+// teste; os outros campos não podem ter dado do comprador (lote 127).
+func consentFileWithoutTime(t *testing.T, raw []byte) string {
+	t.Helper()
+	if len(raw) == 0 {
+		return ""
+	}
+	var contacts []map[string]any
+	if err := json.Unmarshal(raw, &contacts); err != nil {
+		t.Fatalf("arquivo de aceites ilegível: %v, %s", err, raw)
+	}
+	for _, c := range contacts {
+		events, _ := c["historico"].([]any)
+		for _, e := range events {
+			ev, ok := e.(map[string]any)
+			if !ok {
+				t.Fatalf("escolha fora do formato: %v", e)
+			}
+			if _, ok := ev["em"].(string); !ok {
+				t.Fatalf("escolha sem hora: %v", ev)
+			}
+			delete(ev, "em")
+		}
+	}
+	out, err := json.Marshal(contacts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
 }
 
 func TestOptInNeverBlocksTheOrder(t *testing.T) {

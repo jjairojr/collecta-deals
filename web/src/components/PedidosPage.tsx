@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Component, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -11,17 +11,21 @@ import {
   PackageCheck,
   RefreshCw,
   Truck,
+  Undo2,
   X,
 } from "lucide-react";
 import {
   listOrders,
   returnOrderStock,
+  undoOrderReturn,
   updateOrder,
   type Order,
+  type OrderLine,
   type OrderPatch,
   type OrderStatus,
+  type ReturnChoice,
 } from "../api";
-import { isUnauthorized, reasonOf } from "../errors";
+import { ApiError, isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
@@ -34,7 +38,6 @@ import {
   goesIn,
   halfway,
   leftBehind,
-  packingLabel,
   riderLabel,
   ridersOf,
   ridersToMark,
@@ -42,7 +45,28 @@ import {
   trackingDoubt,
   type TrackingDoubt,
 } from "../orderShipping";
-import { moneyStatus, moneyWarning, returnsSeveral } from "../orderRefund";
+import { moneyStatus, moneyWarning, stockOnly } from "../orderRefund";
+import {
+  boxOf,
+  canUndo,
+  closingText,
+  goneText,
+  itemsTitle,
+  outOf,
+  partialMoney,
+  removedUnits,
+  resaleNote,
+  returnButton,
+  returnDone,
+  rowNote,
+  rowsOf,
+  undoDone,
+  undoQuestion,
+  unitsOut,
+  wholeAdvice,
+  wholeQuestion,
+  type ReturnDone,
+} from "../orderReturn";
 import { repeatLabel, repeatOf } from "../repeatPurchase";
 import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
@@ -52,6 +76,7 @@ import CopyByHand from "./CopyByHand";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import { ExtraPaymentAlert, MispaidAlert, NoStockAlert } from "./OrderAlert";
+import ReturnDialog from "./ReturnDialog";
 import TokenCard from "./TokenCard";
 import WriteError from "./WriteError";
 import { Kpi, missingOf } from "./ui/kpi";
@@ -379,7 +404,7 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
                   open={open === o.id}
                   onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
                   onChanged={replace}
-                  onUnauthorized={refresh}
+                  onReread={refresh}
                 />
               ))}
             </TableBody>
@@ -420,6 +445,12 @@ class KeepInPlace extends Component<KeepInPlaceProps> {
   }
 }
 
+type Returning = { order: Order; refused: string | null } & (
+  | { about: "items" }
+  | { about: "whole" }
+  | { about: "undo"; line: OrderLine; id: string; units: number }
+);
+
 type Question =
   | { about: "tracking"; sent: OrderPatch; doubt: TrackingDoubt }
   | { about: "riders"; sent: OrderPatch; status: "shipped" | "delivered"; riders: Order[] };
@@ -436,7 +467,7 @@ function OrderRow({
   open,
   onToggle,
   onChanged,
-  onUnauthorized,
+  onReread,
 }: {
   rowRef?: RefObject<HTMLTableRowElement | null>;
   order: Order;
@@ -446,7 +477,7 @@ function OrderRow({
   open: boolean;
   onToggle: () => void;
   onChanged: (o: Order, unsaved: boolean) => void;
-  onUnauthorized: () => void;
+  onReread: () => void;
 }) {
   const [draft, setDraft] = useState(emptyDraft);
   const tracking = shown(draft, order, "trackingCode");
@@ -456,6 +487,14 @@ function OrderRow({
   const { copied, refused, copy } = useCopy();
   const [viewing, setViewing] = useState<string | null>(null);
   const [target, setTarget] = useState<OrderStatus>(order.status);
+  const [returned, setReturned] = useState<ReturnDone | null>(null);
+  // A linha do que saiu entra acima do botão e empurra o aviso para fora da tela do celular.
+  const returnedNote = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (returned) {
+      returnedNote.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [returned]);
 
   useEffect(() => {
     setTarget(order.status);
@@ -464,13 +503,14 @@ function OrderRow({
   const run = (call: () => Promise<Order>, sent: OrderPatch = {}) =>
     write(async () => {
       setHalted(null);
+      setReturned(null);
       try {
         const updated = await call();
         onChanged(updated, hasUnsaved(afterWrite(draft, sent), updated));
         setDraft((d) => afterWrite(d, sent));
       } catch (err: unknown) {
         if (isUnauthorized(err)) {
-          onUnauthorized();
+          onReread();
         } else if (err instanceof HalfwayError) {
           setHalted(err.message);
         } else {
@@ -547,15 +587,59 @@ function OrderRow({
       }
     }, sent);
 
-  const returnStock = () => {
-    if (
-      window.confirm(
-        `Devolver ao estoque os itens do pedido #${order.number}? Faça isso só quando o produto voltou para a loja.`,
-      )
-    ) {
-      run(() => returnOrderStock(order.id));
+  // A janela guarda o pedido como ele estava ao abrir: é o que a pessoa leu para escolher.
+  const [returning, setReturning] = useState<Returning | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const closeReturn = useCallback(() => setReturning(null), []);
+  useEffect(() => {
+    if (returning === null && !busy) {
+      opener.current?.focus({ preventScroll: true });
+      opener.current = null;
     }
-  };
+  }, [returning, busy]);
+
+  // Uma recusa fica na janela, com o motivo. Nos outros erros parte pode ter entrado: a janela
+  // fecha, o motivo fica no pedido e a lista é lida de novo.
+  const sendReturn = (call: () => Promise<Order>, done: (updated: Order) => ReturnDone) =>
+    run(async () => {
+      try {
+        const updated = await call();
+        closeReturn();
+        setReturned(done(updated));
+        return updated;
+      } catch (err: unknown) {
+        const reason = reasonOf(err);
+        if (err instanceof ApiError && err.status === 409 && !reason.startsWith("Só parte voltou")) {
+          setReturning(returning && { ...returning, refused: reason });
+          return order;
+        }
+        closeReturn();
+        if (!isUnauthorized(err)) {
+          onReread();
+        }
+        throw reason.startsWith("Só parte voltou") ? new HalfwayError(reason) : err;
+      }
+    });
+
+  const sendChosen = (chosen: ReturnChoice[] | null, units: number) =>
+    sendReturn(
+      () => returnOrderStock(order.id, chosen),
+      (updated) => returnDone(updated, units, statusLabels[updated.status]),
+    );
+
+  const reloadReturn = () =>
+    run(async () => {
+      const all = await listOrders().catch((err: unknown) => {
+        setReturning(returning && { ...returning, refused: reasonOf(err) });
+        return orders;
+      });
+      const now = all.find((o) => o.id === order.id) ?? order;
+      if (all !== orders) {
+        const next = returnButton(now);
+        setReturning(next && { about: next.whole ? "whole" : "items", order: now, refused: null });
+      }
+      return now;
+    });
 
   const changeStatus = () => {
     if (
@@ -563,7 +647,7 @@ function OrderRow({
       !window.confirm(
         [
           returnsStock
-            ? `Mudar o pedido #${order.number} para "${statusLabels[target]}"? ${several ? "Todos os itens já baixados voltam para o estoque, e não só um." : "Os itens vendidos voltam para o estoque."}`
+            ? `Mudar o pedido #${order.number} para "${statusLabels[target]}"? ${closingText(order)}`
             : keepsStock
               ? `Mudar o pedido #${order.number} para "${statusLabels[target]}"? O pedido já foi enviado: os itens não voltam ao estoque sozinhos, use "Devolver ao estoque" quando o produto voltar.`
               : `Mudar o pedido #${order.number} para "${statusLabels[target]}"?`,
@@ -588,11 +672,13 @@ function OrderRow({
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
   const returnsStock = releasing && !shipped;
   const keepsStock = releasing && shipped;
-  const canReturnStock = (order.status === "cancelled" || order.status === "refunded") && holdsStock(order);
+  const button = returnButton(order);
+  const removed = removedUnits(order);
+  const gone = rowNote(order);
+  const partial = partialMoney(order);
   const whatsapp = `https://wa.me/55${order.buyer.phone}`;
   const preorder = preorderDate(order);
   const mispaid = mispaidOf(order);
-  const several = returnsSeveral(order);
   const warning = moneyWarning(order, target);
   const money = moneyStatus(order);
   const extra = extraPaymentsOf(order);
@@ -607,8 +693,9 @@ function OrderRow({
       setDraft((d) => ({ ...d, notes: settledDraft(d.notes, saved, paymentID) }));
       return updated;
     });
-  const rowNotes = (repeat || riders.length > 0 || box || stranded) && (
+  const rowNotes = (repeat || riders.length > 0 || box || stranded || gone) && (
     <>
+      {gone && <BoxNote className={gone.alert ? "text-amber-300" : "text-slate-400"}>{gone.text}</BoxNote>}
       {repeat && <BoxNote className="text-amber-300">{repeatLabel(repeat)}</BoxNote>}
       {riders.map((r) => (
         <BoxNote key={r.id} className={r.status === "pending" ? "text-slate-400" : "text-amber-300"}>
@@ -705,7 +792,7 @@ function OrderRow({
                   PHONE_WIDTH,
                 )}
               >
-                {repeatLabel(repeat)}. Confirme antes de enviar.
+                {repeatLabel(repeat)}. Confirme antes de {pickup ? "entregar" : "enviar"}.
               </div>
             )}
             {stranded && (
@@ -741,9 +828,9 @@ function OrderRow({
                   Vai junto: {riderLabel(r)}
                 </div>
                 <ul className="mt-1 space-y-0.5 text-sm text-slate-200">
-                  {r.lines.map((l) => (
+                  {r.lines.filter((l) => boxOf(l).count > 0).map((l) => (
                     <li key={l.sku}>
-                      {l.qty}× {l.name}
+                      {boxOf(l).text} {l.name}
                       {l.meta && <span className="text-xs text-slate-400"> · {l.meta}</span>}
                     </li>
                   ))}
@@ -752,40 +839,82 @@ function OrderRow({
             ))}
             <div className="grid gap-4 lg:grid-cols-3">
               <section className="space-y-2 lg:col-span-2">
-                <SectionTitle>Itens · {packingLabel(order)}</SectionTitle>
+                <SectionTitle>{itemsTitle(order)}</SectionTitle>
                 <div className="sticker sticker-sm overflow-x-auto rounded-[10px] bg-panel">
                   <table className="w-full text-sm">
                     <tbody>
-                      {order.lines.map((l) => (
-                        <tr key={l.sku} className="border-b-2 border-outline/15 last:border-0">
-                          <td className="w-16 px-3 py-1">
-                            <LineArt src={l.imageURL} alt={l.name} onOpen={() => setViewing(l.imageURL ?? null)} />
-                          </td>
-                          <td
-                            className={cn(
-                              "w-12 px-3 py-2 tabular-nums",
-                              l.qty > 1 ? "text-base font-bold text-slate-100" : "text-slate-400",
+                      {order.lines.map((l) => {
+                        const { box: kept, unitBRL, gone: left } = rowsOf(l);
+                        return (
+                          <Fragment key={l.sku}>
+                            {kept && (
+                              <tr className="border-b-2 border-outline/15 last:border-0">
+                                <td className="w-16 px-3 py-1">
+                                  <LineArt src={l.imageURL} alt={l.name} onOpen={() => setViewing(l.imageURL ?? null)} />
+                                </td>
+                                <td
+                                  className={cn(
+                                    "w-12 whitespace-nowrap px-3 py-2 tabular-nums",
+                                    kept.text === "1×" ? "text-slate-400" : "text-base font-bold text-slate-100",
+                                  )}
+                                >
+                                  {kept.text}
+                                </td>
+                                <td className="px-3 py-2">
+                                  <div className="max-w-[190px] font-display text-base font-bold text-slate-100 sm:max-w-none">
+                                    {l.name}
+                                  </div>
+                                  {l.meta && <div className="text-xs text-slate-500">{l.meta}</div>}
+                                  {kept.note && <div className="text-xs font-bold text-amber-300">{kept.note}</div>}
+                                  {l.shipsFrom && (
+                                    <div className="text-xs font-bold text-amber-300">
+                                      Pré-venda · não enviar antes de {shipsFromLabel(l.shipsFrom)}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-3 py-2 text-right tabular-nums text-slate-400">
+                                  {unitBRL !== null && brl2(unitBRL)}
+                                </td>
+                                <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-200">
+                                  {brl2(kept.totalBRL)}
+                                </td>
+                              </tr>
                             )}
-                          >
-                            {l.qty}×
-                          </td>
-                          <td className="px-3 py-2">
-                            <div className="max-w-[190px] font-display text-base font-bold text-slate-100 sm:max-w-none">
-                              {l.name}
-                            </div>
-                            {l.meta && <div className="text-xs text-slate-500">{l.meta}</div>}
-                            {l.shipsFrom && (
-                              <div className="text-xs font-bold text-amber-300">
-                                Pré-venda · não enviar antes de {shipsFromLabel(l.shipsFrom)}
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-slate-400">{brl2(l.unitBRL)}</td>
-                          <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-200">
-                            {brl2(l.qty * l.unitBRL)}
-                          </td>
-                        </tr>
-                      ))}
+                            {left.map(({ back, text, totalBRL }) => {
+                              const state = goneText(order, back);
+                              return (
+                                <tr key={back.id} className="border-b-2 border-outline/15 bg-raised/40 text-slate-400 last:border-0">
+                                  <td className="w-16 px-3 py-2">
+                                    <Undo2 className="mx-auto h-4 w-4" aria-hidden />
+                                  </td>
+                                  <td className="w-12 whitespace-nowrap px-3 py-2 tabular-nums">{text}</td>
+                                  <td className="px-3 py-2">
+                                    <div className="max-w-[190px] sm:max-w-none">{l.name}</div>
+                                    <div className={cn("text-xs font-bold", state.alert ? "text-amber-300" : "text-slate-300")}>
+                                      {state.text}
+                                    </div>
+                                    {canUndo(order, back) && (
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={(e) => {
+                                          opener.current = e.currentTarget;
+                                          setReturning({ about: "undo", order, line: l, id: back.id, units: back.units, refused: null });
+                                        }}
+                                        className="flex min-h-11 min-w-[74px] items-center text-xs font-bold text-brand-label underline underline-offset-4 disabled:opacity-50 sm:min-h-8"
+                                      >
+                                        Desfazer
+                                      </button>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2 text-right tabular-nums">{unitBRL !== null && brl2(unitBRL)}</td>
+                                  <td className="px-3 py-2 text-right tabular-nums">{brl2(totalBRL)}</td>
+                                </tr>
+                              );
+                            })}
+                          </Fragment>
+                        );
+                      })}
                       <tr className="bg-raised/60">
                         <td colSpan={4} className="px-3 py-2 text-right text-[11px] text-slate-500">
                           itens {brl2(order.totals.itemsBRL)} + frete {brl2(order.totals.shippingBRL)}
@@ -873,8 +1002,12 @@ function OrderRow({
                       {money.text}
                     </p>
                   )}
+                  {partial && <p className={cn("text-[11px] font-medium text-amber-300", PHONE_WIDTH)}>{partial}</p>}
                   {extra.map((p) => (
-                    <div key={p.paymentID} className="space-y-2 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 p-3">
+                    <div
+                      key={p.paymentID}
+                      className={cn("space-y-2 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 p-3", PHONE_WIDTH)}
+                    >
                       <div className="text-sm font-semibold text-fg">
                         Pagamento a mais: {p.amount === null ? "valor não registrado" : brl2(p.amount)}, nº {p.paymentID}
                       </div>
@@ -893,10 +1026,16 @@ function OrderRow({
               </section>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-end gap-2 border-t-2 border-outline/20 pt-4">
+            <div className={cn("mt-4 flex flex-wrap items-end gap-2 border-t-2 border-outline/20 pt-4", PHONE_WIDTH)}>
               {pickup ? (
                 (canShip || order.status === "shipped") && (
-                  <Button variant="primary" size="sm" disabled={busy} onClick={() => ask({ status: "delivered" })}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="max-md:h-11"
+                    disabled={busy}
+                    onClick={() => ask({ status: "delivered" })}
+                  >
                     <PackageCheck className="h-4 w-4" /> Marcar retirado
                   </Button>
                 )
@@ -956,7 +1095,10 @@ function OrderRow({
                   onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
                   rows={1}
                   disabled={busy}
-                  className="flex min-h-9 w-72 rounded-[8px] sm:w-64 border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className={cn(
+                    "flex min-h-9 w-72 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50 sm:w-64",
+                    PHONE_WIDTH,
+                  )}
                 />
               </Field>
               <Button
@@ -969,17 +1111,19 @@ function OrderRow({
               </Button>
             </div>
             {takesStock && (
-              <p className="mt-2 text-[11px] text-amber-300">
+              <p className={cn("mt-2 text-[11px] text-amber-300", PHONE_WIDTH)}>
                 Mudar o status dá baixa no estoque do que ainda falta deste pedido; sem estoque suficiente, o status não
-                muda.
+                muda.{removed > 0 && " O que foi tirado antes não volta para o pedido."}
               </p>
             )}
             {warning && <p className={cn("mt-2 text-[11px] font-semibold text-amber-300", PHONE_WIDTH)}>{warning}</p>}
             {returnsStock && target !== order.status && (
               <p className={cn("mt-2 text-[11px] text-amber-300", PHONE_WIDTH)}>
-                {several
-                  ? "Mudar o status devolve ao estoque todos os itens já baixados deste pedido, e não só um."
-                  : "Mudar o status devolve ao estoque os itens já baixados deste pedido."}
+                {removed > 0
+                  ? "Mudar o status devolve ao estoque o que ainda está no pedido."
+                  : unitsOut(order) > 1
+                    ? "Mudar o status devolve ao estoque todos os itens já baixados deste pedido, e não só um."
+                    : "Mudar o status devolve ao estoque os itens já baixados deste pedido."}
               </p>
             )}
             {keepsStock && (
@@ -987,17 +1131,33 @@ function OrderRow({
                 O pedido já foi enviado: mudar o status não devolve os itens ao estoque.
               </p>
             )}
-            {canReturnStock && (
-              <div className="mt-2 flex items-center gap-2">
-                <Button variant="outline" size="sm" disabled={busy} onClick={returnStock}>
-                  <PackageCheck className="h-4 w-4" /> Devolver ao estoque
+            {button && (
+              <div className={cn("mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5", PHONE_WIDTH)}>
+                <Button
+                  variant="outline"
+                  className="h-11 sm:h-9"
+                  disabled={busy}
+                  onClick={(e) => {
+                    opener.current = e.currentTarget;
+                    setReturning({ about: button.whole ? "whole" : "items", order, refused: null });
+                  }}
+                >
+                  <PackageCheck /> {button.label}
                 </Button>
-                <span className="text-[11px] text-slate-500">
-                  Os itens deste pedido ainda contam como vendidos. Use quando o produto voltar para a loja.
-                </span>
+                <span className="text-[11px] text-slate-400">{button.help}</span>
               </div>
             )}
-            <WriteError className="mt-2">{failed}</WriteError>
+            {returned && (
+              <div
+                ref={returnedNote}
+                role="status"
+                className={cn("mt-3 scroll-mb-4 rounded-[10px] border-2 border-emerald-500 bg-emerald-500/10 px-3 py-2 text-sm font-semibold", PHONE_WIDTH)}
+              >
+                <p className="text-emerald-300">{returned.text}</p>
+                {returned.remind && <p className="mt-1 text-amber-300">{returned.remind}</p>}
+              </div>
+            )}
+            <WriteError className={cn("mt-2", PHONE_WIDTH)}>{failed}</WriteError>
             {halted && (
               <div
                 role="alert"
@@ -1008,6 +1168,48 @@ function OrderRow({
               >
                 {halted}
               </div>
+            )}
+            {returning?.about === "items" && (
+              <ReturnDialog
+                key={`${returning.order.updatedAt} ${unitsOut(returning.order)}`}
+                order={returning.order}
+                busy={busy}
+                refused={returning.refused}
+                onSend={sendChosen}
+                onReload={reloadReturn}
+                onCancel={closeReturn}
+              />
+            )}
+            {returning?.about === "whole" && (
+              <ConfirmDialog
+                title={returning.refused ? "Não deu para devolver" : wholeQuestion(returning.order)}
+                confirm={returning.refused ? undefined : "Devolver ao estoque"}
+                onCancel={closeReturn}
+                onConfirm={() => sendChosen(null, unitsOut(returning.order))}
+              >
+                <p>{returning.refused ?? wholeAdvice}</p>
+                {!returning.refused &&
+                  returning.order.lines.map((l) => {
+                    const resale = resaleNote(l, outOf(l), brl2);
+                    return resale && <p key={l.sku} className="text-amber-300">{resale}</p>;
+                  })}
+                {!returning.refused && stockOnly(order) && <p className="text-amber-300">{stockOnly(order)}</p>}
+              </ConfirmDialog>
+            )}
+            {returning?.about === "undo" && (
+              <ConfirmDialog
+                title={returning.refused ? "Não deu para desfazer" : undoQuestion(returning.order, returning.line, returning.units).title}
+                confirm={returning.refused ? undefined : undoQuestion(returning.order, returning.line, returning.units).confirm}
+                onCancel={closeReturn}
+                onConfirm={() =>
+                  sendReturn(
+                    () => undoOrderReturn(order.id, returning.id),
+                    () => ({ text: undoDone(returning.line, returning.units), remind: null }),
+                  )
+                }
+              >
+                <p>{returning.refused ?? undoQuestion(returning.order, returning.line, returning.units).text}</p>
+              </ConfirmDialog>
             )}
             {question?.about === "tracking" && (
               <ConfirmDialog
@@ -1042,7 +1244,11 @@ function OrderRow({
               >
                 {question.riders.map((r) => (
                   <p key={r.id}>
-                    {riderLabel(r)}: {r.lines.map((l) => `${l.qty}× ${l.name}`).join(", ")}
+                    {riderLabel(r)}:{" "}
+                    {r.lines
+                      .filter((l) => boxOf(l).count > 0)
+                      .map((l) => `${boxOf(l).text} ${l.name}`)
+                      .join(", ")}
                   </p>
                 ))}
               </ConfirmDialog>

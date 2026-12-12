@@ -1,5 +1,6 @@
 import type { Order, OrderPatch, OrderStatus } from "./api";
 import { hasTime } from "./format";
+import { boxUnits } from "./orderReturn";
 
 type Shipped = Pick<
   Order,
@@ -15,17 +16,6 @@ const waiting: OrderStatus[] = ["pending", "paid", "oversold"];
 const sentStatuses: OrderStatus[] = ["shipped", "delivered"];
 
 const inTheBox = [...waiting, ...sentStatuses];
-
-export function unitsOf(order: Pick<Order, "lines">): number {
-  return order.lines.reduce((sum, l) => sum + l.qty, 0);
-}
-
-// packingLabel é o que conferir na hora de separar: "15 unidades, 12 produtos".
-export function packingLabel(order: Pick<Order, "lines">): string {
-  const units = unitsOf(order);
-  const products = order.lines.length;
-  return `${units} unidade${units === 1 ? "" : "s"}, ${products} produto${products === 1 ? "" : "s"}`;
-}
 
 // boxOf é o pedido que leva a caixa. Dá para juntar com um pedido que já é junto: vale o
 // fim da corrente, e a situação dos que estão no meio não muda onde os itens vão.
@@ -86,7 +76,7 @@ const riderStates: Partial<Record<OrderStatus, string>> = {
 };
 
 export function riderLabel(rider: Shipped): string {
-  const units = unitsOf(rider);
+  const units = boxUnits(rider);
   return `#${rider.number} (${units} ${units === 1 ? "item" : "itens"}${riderStates[rider.status] ?? ""})`;
 }
 

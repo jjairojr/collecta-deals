@@ -1769,12 +1769,12 @@ function CreditSection({ onChanged }: { onChanged: () => void }) {
           action={
             <>
               {member === null && (
-                <Button variant="ghost" size="sm" onClick={() => setMember(result.player)}>
+                <Button variant="ghost" size="sm" className="max-md:h-11" onClick={() => setMember(result.player)}>
                   Lançar outro para {playerLabel(result.player)}
                 </Button>
               )}
               {!result.reversed && !reversing && (
-                <Button variant="ghost" size="sm" onClick={() => setReversing(true)}>
+                <Button variant="ghost" size="sm" className="max-md:h-11" onClick={() => setReversing(true)}>
                   <Undo2 /> Estornar este lançamento
                 </Button>
               )}

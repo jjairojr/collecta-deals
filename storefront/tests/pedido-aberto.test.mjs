@@ -10,7 +10,7 @@ globalThis.localStorage = {
   removeItem: (k) => guardado.delete(k),
 };
 
-const { RECENT_KEY, RECENT_MS, UNANSWERED_MS, boughtFor, markRecentPaid, recentKind, recentOrders, rememberRecentOrder } = await import(
+const { RECENT_KEY, RECENT_MS, UNANSWERED_MS, boughtFor, forgetRecentOrder, markRecentPaid, recentKind, recentOrders, rememberRecentOrder } = await import(
   "../lib/recent-order.ts"
 );
 const { clearCardSent, markCardSent } = await import("../lib/card-sent.ts");
@@ -102,6 +102,8 @@ test("cartão enviado e sem resposta: o aviso não convida a pagar de novo", () 
   clearCardSent(A);
   assert.equal(recentKind(order, "pending"), "open");
 
+  // Recusado antes e com outro envio sem resposta: também se confere de novo sozinho.
+  assert.match(le("../lib/use-recent-order.ts"), /else if \(kind === "confirming" \|\| /);
   const checkout = le("../components/checkout/CheckoutView.tsx");
   const texto = checkout.slice(checkout.indexOf("  confirming: {"), checkout.indexOf("  paid: {"));
   assert.match(texto, /Não pague de novo: confira o pedido\./);
@@ -132,8 +134,9 @@ test("pedido vencido com o cartão sem resposta: o aviso segue dizendo para não
 test("a espera da resposta do cartão vem antes das telas que oferecem pagar", () => {
   const tela = le("../components/checkout/OrderStatusView.tsx");
   const espera = tela.indexOf("if (confirming) {");
+  const depois = Math.min(...["if (pix.kind", "switch (order.status)"].map((t) => tela.indexOf(t)).filter((i) => i > espera));
   assert.ok(espera > 0 && espera < tela.indexOf("switch (order.status)"));
-  assert.doesNotMatch(tela.slice(espera, tela.indexOf("switch (order.status)")), /initPoint|\/carrinho/);
+  assert.doesNotMatch(tela.slice(espera, depois), /initPoint|\/carrinho/);
 });
 
 test("textos do desenho, e o código só no link do pedido", () => {
@@ -160,4 +163,20 @@ test("o checkout lembra o pedido ao criar e confere ao voltar da memória, à ab
   assert.match(hook, /addEventListener\("visibilitychange", onVisible\)/);
   assert.match(hook, /addEventListener\("storage", onStorage\)/);
   assert.match(le("../lib/cart.tsx"), /markRecentPaid\(orderID\)/);
+});
+
+test("pedido cancelado porque o anterior foi pago diz que não vale mais", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../components/checkout/OrderStatusView.tsx", import.meta.url), "utf8");
+  assert.match(page, /order\.status === "cancelled" && order\.replacedBy/);
+  assert.match(page, /não pague este pedido nem o Pix dele\./);
+});
+
+test("o recusado que vira Pix sai da lista; os outros ficam", () => {
+  rememberRecentOrder(A, 1234);
+  rememberRecentOrder(B, 1235);
+  forgetRecentOrder(B);
+  assert.deepEqual(recentOrders().map((o) => o.id), [A]);
+  forgetRecentOrder(B);
+  assert.deepEqual(recentOrders().map((o) => o.id), [A]);
 });

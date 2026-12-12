@@ -24,7 +24,7 @@ const ENVIADO = ["ENVIADO", "Pedido enviado, João!"];
 const ENTREGUE = ["ENTREGUE", "Pedido entregue, João!"];
 const SEM_CODIGO = "O código de rastreio ainda não foi registrado. Quando for, ele aparece nesta página.";
 const ACOMPANHE = "Acompanhe a entrega pelo código de rastreio abaixo.";
-const COMBINAR = "Recebemos seu pagamento. Vamos combinar a **retirada na loja** pelo WhatsApp.";
+const COMBINAR = "Recebemos seu pagamento. Vamos combinar a **retirada na loja** pelo [WhatsApp].";
 const FALE = "fale com a gente pelo [WhatsApp].";
 
 // [caso, status, entrega, extra, linha de cima e título, frase, saiu da loja, código na tela]

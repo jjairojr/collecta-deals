@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 
@@ -246,5 +247,35 @@ func TestCardInSiteLimitsAndRejections(t *testing.T) {
 	}
 	if o, _ := f3.s.Checkout.Orders.Get(out3.ID); o.Status != orders.StatusPending {
 		t.Fatalf("pedido depois do 422 = %s", o.Status)
+	}
+}
+
+func TestStorefrontSaysWhenTheCardIsPaidInSite(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		on   bool
+		key  string
+		want bool
+	}{
+		{"ligado", true, "APP_USR-pub", true},
+		{"desligado", false, "APP_USR-pub", false},
+		{"sem chave pública", true, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, _ := cardServer(t, tc.on, tc.key)
+			rec := f.do(t, http.MethodGet, "/api/storefront", nil, storefrontHeaders())
+			var out struct {
+				CardInSite bool `json:"cardInSite"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+			if out.CardInSite != tc.want {
+				t.Fatalf("cardInSite = %v", out.CardInSite)
+			}
+			if tc.key != "" && strings.Contains(rec.Body.String(), tc.key) {
+				t.Fatal("a chave não vai no catálogo")
+			}
+		})
 	}
 }

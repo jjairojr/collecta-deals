@@ -326,29 +326,36 @@ func linkedTaskID(tradeID string) string {
 }
 
 func (s *Server) queueLinkedLiga(game string, st *trades.Store, source trades.Trade, delta int, reason string) {
-	if s.SyncQueue == nil || s.Packs == nil || st == nil || delta == 0 {
-		return
+	if content, units, ok := s.linkedOnLiga(game, st, source); ok {
+		s.queueLigaTask(game, content, linkedTaskID(source.ID), delta*units, reason)
+	}
+}
+
+// linkedOnLiga é o conteúdo da embalagem source que está na Liga, e quantos vêm em cada uma.
+func (s *Server) linkedOnLiga(game string, st *trades.Store, source trades.Trade) (content trades.Trade, units int, ok bool) {
+	if s.SyncQueue == nil || s.Packs == nil || st == nil {
+		return trades.Trade{}, 0, false
 	}
 	links, err := s.Packs.List()
 	if err != nil {
 		fmt.Printf("[SYNC] vínculos ilegíveis para %s: %v\n", source.Name, err)
-		return
+		return trades.Trade{}, 0, false
 	}
 	link, ok := packs.ByParent(links, game, trades.SKU(game, source))
 	if !ok {
-		return
+		return trades.Trade{}, 0, false
 	}
 	all, err := st.List()
 	if err != nil {
 		fmt.Printf("[SYNC] estoque ilegível para %s: %v\n", source.Name, err)
-		return
+		return trades.Trade{}, 0, false
 	}
 	for _, t := range all {
 		if t.LigaListed && trades.SKU(game, t) == link.ChildSKU {
-			s.queueLigaTask(game, t, linkedTaskID(source.ID), delta*link.Units, reason)
-			return
+			return t, link.Units, true
 		}
 	}
+	return trades.Trade{}, 0, false
 }
 
 func (s *Server) queueLinkedExit(game string, sold trades.Trade) {

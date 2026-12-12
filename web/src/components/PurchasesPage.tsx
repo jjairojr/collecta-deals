@@ -102,6 +102,7 @@ import {
   type StockFilter,
   type StockPlace,
 } from "../stockView";
+import { confirmUndo } from "../undoSale";
 import { useFormWrite, useWrite, type Look } from "../useWrite";
 import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
@@ -239,7 +240,7 @@ function matchesOrder(order: PurchaseView, q: string): boolean {
   return finds(`${order.store ?? ""} ${order.notes ?? ""} ${order.date}`, q) || order.items.some((it) => matchesItem(it, q));
 }
 
-export default function PurchasesPage({ onPublish }: { onPublish: (game?: string) => void }) {
+export default function PurchasesPage({ onPublish }: { onPublish: (game?: string, id?: string) => void }) {
   const [orders, setOrders] = useState<PurchaseView[]>([]);
   const [loose, setLoose] = useState<PurchaseItem[]>([]);
   const [games, setGames] = useState<GameInfo[]>([]);
@@ -548,7 +549,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
         </div>
         <Chip active={transitOnly} onClick={() => setTransitOnly((v) => !v)}>
           <span className="inline-flex items-center gap-1">
-            <Truck className="h-3 w-3" /> Em trânsito
+            <Truck className="h-3 w-3" /> Sem marca de entregue
           </span>
         </Chip>
         <Chip active={noCostOnly} onClick={() => setNoCostOnly((v) => !v)}>
@@ -562,7 +563,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
       <StaleNotice at="new" />
       {sold && (
         <DoneNotice
-          className="sticky top-20 z-20 bg-panel"
+          className="fixed inset-x-4 bottom-4 z-[45] bg-panel sm:left-auto sm:max-w-md"
           action={
             <Button variant="ghost" size="sm" onClick={showSold} whileStale>
               Ver em Vendidos
@@ -880,7 +881,7 @@ function OrderCard({
   packOf: Map<string, PackLink>;
   onOpened: (note: OpenedNote | null) => void;
   onSold: (sold: Sold) => void;
-  onPublish: (game?: string) => void;
+  onPublish: (game?: string, id?: string) => void;
   lookFor: (sent: SentItem) => Look | null;
 }) {
   const [editing, setEditing] = useState(false);
@@ -1183,6 +1184,14 @@ function ItemRow({
       await changed();
     });
 
+  const undoSale = () =>
+    write(async () => {
+      if (await confirmUndo(item, listPurchases)) {
+        await unsellTrade(item.id, tradeGame(item));
+        await changed();
+      }
+    });
+
   const photoUpload = usePhotoUpload({ item, game: tradeGame(item), onChanged: changed, onFailed: setFailed });
 
   const openPanel = (next: "none" | "move" | "edit" | "sell" | "open") => {
@@ -1217,11 +1226,7 @@ function ItemRow({
           ? "Venda do site: desfaça pelo pedido em Pedidos"
           : "Desfazer venda: o lote volta para o estoque"
       }
-      onClick={() => {
-        if (confirm(`Desfazer a venda de ${item.name}? O lote volta para o estoque.`)) {
-          run(() => unsellTrade(item.id, tradeGame(item)));
-        }
-      }}
+      onClick={undoSale}
     >
       <Undo2 className="h-4 w-4" />
       Desfazer
@@ -1562,8 +1567,8 @@ function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => P
   );
 }
 
-// DeliveryToggle flips whether the item already arrived. An import takes weeks,
-// so "em trânsito" is the state most of a purchase sits in.
+// DeliveryToggle flips whether the item already arrived. Without the mark nobody knows:
+// it may be on its way or already on the shelf.
 function DeliveryToggle({ item, onChanged }: { item: PurchaseItem; onChanged: () => Promise<void> | void }) {
   const { busy, failed, write } = useWrite();
   const stale = useStale();
@@ -1580,8 +1585,8 @@ function DeliveryToggle({ item, onChanged }: { item: PurchaseItem; onChanged: ()
         disabled={busy || stale}
         title={
           item.delivered
-            ? "Entregue — clique para marcar em trânsito"
-            : "Em trânsito — clique para marcar entregue"
+            ? "Entregue: clique para tirar a marca"
+            : "Sem marca de entregue: clique para marcar"
         }
         className={`flex items-center gap-1 rounded-[8px] border-2 border-outline px-2 py-1 text-xs font-bold disabled:opacity-50 ${
           item.delivered
@@ -1590,7 +1595,7 @@ function DeliveryToggle({ item, onChanged }: { item: PurchaseItem; onChanged: ()
         }`}
       >
         {item.delivered ? <Check className="h-3 w-3" /> : <Truck className="h-3 w-3" />}
-        {item.delivered ? "Entregue" : "Em trânsito"}
+        {item.delivered ? "Entregue" : "Sem marca de entregue"}
       </button>
       <WriteError className="mt-1 w-40">{failed}</WriteError>
     </>
@@ -2044,8 +2049,8 @@ function AddItemForm({
   games: { id: string; name: string }[];
   onCancel: () => void;
   onSaved: () => Promise<void> | void;
-  // Abre Anúncios no jogo do item. Sem jogo: acessório, que aparece em todos.
-  onPublish: (game?: string) => void;
+  // Abre Anúncios no jogo do item, já nele. Sem jogo: acessório, que aparece em todos.
+  onPublish: (game?: string, id?: string) => void;
   reread: () => Promise<void>;
   lookFor: (sent: SentItem) => Look | null;
 }) {
@@ -2068,7 +2073,7 @@ function AddItemForm({
   const [shipping, setShipping] = useState("");
   const [refValue, setRefValue] = useState("");
   const { busy: saving, failed, write, looks, release } = useFormWrite(reread, lookFor);
-  const [entered, setEntered] = useState<{ name: string; game?: string; priced: boolean } | null>(null);
+  const [entered, setEntered] = useState<{ id?: string; name: string; game?: string; priced: boolean } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [chosen, setChosen] = useState<Known | null>(null);
   const [samePrice, setSamePrice] = useState(false);
@@ -2203,9 +2208,10 @@ function AddItemForm({
       // O item já entrou: daqui para baixo nada pode parecer que ele falhou.
       reset();
       const label = body.name || number;
-      setEntered({ name: label, game: kind === "accessory" ? undefined : game, priced: Boolean(body.askBRL) });
+      const shopGame = kind === "accessory" ? undefined : game;
+      setEntered({ id: made?.id, name: label, game: shopGame, priced: Boolean(body.askBRL) });
       if (files.length > 0 || own.length > 0) {
-        await photos.send({ id: made?.id, name: label, game: ledger, files, copies: own });
+        await photos.send({ id: made?.id, name: label, game: ledger, shopGame, files, copies: own });
       }
       await onSaved();
     }, sent);
@@ -2213,6 +2219,10 @@ function AddItemForm({
 
   const cost = readMoney(buyBRL);
   const named = kind === "sealed" ? withLanguage(kind, name, "") : name.trim();
+  // O aviso do item anterior sai quando o próximo começa: com o mesmo produto nos dois, ele
+  // pareceria dizer que o segundo já entrou. Sem a foto, quem avisa é a caixa amarela.
+  const started = [query, name, number, buyBRL].some((text) => text.trim() !== "");
+  const noPhoto = entered !== null && photos.left.some((job) => job.id === entered.id && job.name === entered.name);
   const valid = (number || named) && cost.kind !== "empty" && !(cost.kind === "ok" && cost.value <= 0);
 
   return (
@@ -2389,13 +2399,19 @@ function AddItemForm({
         {failed}
       </WriteError>
       {photos.left.map((job) => (
-        <PhotoLeftNotice key={job.key} job={job} busy={photos.busy} onSend={() => void photos.retry(job)} />
+        <PhotoLeftNotice
+          key={job.key}
+          job={job}
+          busy={photos.busy}
+          onSend={() => void photos.retry(job)}
+          onPublish={() => onPublish(job.shopGame, job.id)}
+        />
       ))}
-      {entered && (
+      {entered && !started && !noPhoto && (
         <DoneNotice
           detail={entered.name}
           action={
-            <Button variant="outline" size="sm" onClick={() => onPublish(entered.game)} whileStale>
+            <Button variant="outline" size="sm" onClick={() => onPublish(entered.game, entered.id)} whileStale>
               Abrir em Anúncios
             </Button>
           }
