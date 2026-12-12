@@ -36,3 +36,25 @@ export function nextPoll({
   }
   return visible ? SLOW_POLL_MS : null;
 }
+
+/** Consultas seguidas sem resposta até a página dizer que não consegue falar com a loja. */
+export const DOWN_AFTER = 2;
+/** O JA PAGUEI fica em "CONFERINDO..." pelo menos isto: mais rápido, parece que nada aconteceu. */
+export const CHECKING_MIN_MS = 1000;
+
+export const STORE_DOWN = "Não conseguimos falar com a loja agora. Se você já pagou, não pague de novo. A página segue tentando sozinha.";
+
+/** O que o último toque em JA PAGUEI respondeu: sem resposta, ou ainda sem o pagamento. */
+export type CheckAnswer = "failed" | "waiting" | null;
+
+/** A linha embaixo do JA PAGUEI, antes do link do WhatsApp (que fecha a frase). */
+export const CHECK_HELP: Record<"none" | "failed" | "waiting", string> = {
+  none: "Pagou e a página não mudou? Pode levar alguns segundos. Não pague de novo: ",
+  failed: "Não deu para conferir agora. Tente de novo em alguns segundos. Se você já pagou, não pague de novo: ",
+  waiting: "Ainda não recebemos este pagamento. Pode levar alguns segundos. Se você já pagou, não pague de novo: ",
+};
+
+/** Resposta da loja a um toque: nada a dizer se o pedido já mudou de tela (pago, por exemplo). */
+export function answerFor(status: OrderStatus): CheckAnswer {
+  return status === "pending" || status === "expired" || status === "cancelled" || status === "failed" ? "waiting" : null;
+}
