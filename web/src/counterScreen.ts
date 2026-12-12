@@ -36,6 +36,13 @@ export function saleNote(total: string | null, left: number | null): string {
   return left === null ? `${head}.` : `${head} · ${stays(left)}.`;
 }
 
+// soldLine é a linha do lote que já saiu, no celular: venda com o valor, baixa com o motivo, e o dia.
+// Assim uma venda, uma Perda e um Brinde do mesmo item não ficam iguais antes do Desfazer.
+export function soldLine(writeOff: WriteOffReason | undefined, value: string, day: string): string {
+  const head = writeOff ? writeOffLabels[writeOff] : `vendido ${value}`;
+  return day ? `${head} · ${day}` : head;
+}
+
 // Abaixo de sm (640) é o celular do balcão: a mesma quebra do Tailwind.
 export const NARROW = "(max-width: 639px)";
 

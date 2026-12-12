@@ -7,7 +7,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { firstTab, isNarrow, NARROW, exitButton, buyerField, WRITE_OFF_NOTE, stays, saleNote } = await vite.ssrLoadModule("/src/counterScreen.ts");
+const { firstTab, isNarrow, NARROW, exitButton, buyerField, WRITE_OFF_NOTE, stays, saleNote, soldLine } = await vite.ssrLoadModule("/src/counterScreen.ts");
 const { Menu } = await vite.ssrLoadModule("/src/components/ui/menu.tsx");
 
 test("no celular Estoque e Compras abre em Itens; no computador, em Compras (lote 152)", () => {
@@ -54,4 +54,12 @@ test("a linha do total diz o que falta e usa fica/ficam (lote 152)", () => {
   assert.equal(saleNote("R$ 10,00", null), "R$ 10,00 no total.");
   assert.equal(saleNote("R$ 10,00", 2), "R$ 10,00 no total · 2 ficam em estoque.");
   assert.ok(!saleNote(null, 1).includes("—"));
+});
+
+test("no celular o lote que saiu diz venda com valor ou o motivo da baixa, e o dia (lote 152)", () => {
+  assert.equal(soldLine(undefined, "R$ 5,00", "12/12"), "vendido R$ 5,00 · 12/12");
+  assert.equal(soldLine("perda", "R$ 0,00", "12/12"), "Perda · 12/12");
+  assert.equal(soldLine("brinde", "R$ 0,00", "12/12"), "Brinde · 12/12");
+  assert.equal(soldLine("uso", "R$ 0,00", ""), "Uso próprio");
+  assert.equal(soldLine(undefined, "R$ 5,00", ""), "vendido R$ 5,00");
 });

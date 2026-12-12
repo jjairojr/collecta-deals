@@ -89,7 +89,7 @@ import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleE
 import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
 import { useCardSearch } from "../useCardSearch";
-import { WRITE_OFF_NOTE, buyerField, exitButton, firstTab, isNarrow, saleNote, stays, useNarrow } from "../counterScreen";
+import { WRITE_OFF_NOTE, buyerField, exitButton, firstTab, isNarrow, saleNote, soldLine, stays, useNarrow } from "../counterScreen";
 import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
 import {
   ACCESSORIES,
@@ -1479,6 +1479,12 @@ function ItemRow({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              {/* A coluna "Entregue" some no celular: o que saiu (venda ou baixa) e quando vêm aqui. */}
+              {item.realized && (
+                <p className={`text-[11px] font-semibold ${item.writeOff ? "text-amber-300" : "text-emerald-300"}`}>
+                  {soldLine(item.writeOff, brl2(item.valueBRL), item.sellDate ? dayLabel(item.sellDate) : "")}
+                </p>
+              )}
               {noCost(item) && (
                 <div className="mt-1.5 w-32">
                   <CostInput item={item} onChanged={changed} onSaved={onCostSaved} className="h-11 w-32 text-base" />
