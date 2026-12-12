@@ -21,3 +21,15 @@ test("G432: com o Pix marcado, o passo Pagamento não fala em parcelas nem no Me
     ),
   );
 });
+
+test("G433: no celular, a Revisão com o Pix no site diz GERAR PIX; cartão e Pix de fora seguem PAGAR", () => {
+  const barra = checkout.slice(checkout.indexOf('"ABRIR NAVEGADOR"'), checkout.indexOf('"CONTINUAR"', checkout.indexOf('"ABRIR NAVEGADOR"')));
+  assert.ok(
+    barra.includes('step === 4 ? submitting ? pixHere ? "GERANDO..." : "ABRINDO..." : pixHere ? "GERAR PIX" // G433: diz que vem o QR, não que cobra agora : "PAGAR"'),
+  );
+  // Mesmo tamanho de letra e de recuo: "GERAR PIX" tem as 9 letras de "CONTINUAR", que já cabe a 360.
+  assert.equal("GERAR PIX".length, "CONTINUAR".length);
+  assert.equal("GERANDO...".length, "ABRINDO...".length);
+  // O computador continua com PAGAR COM PIX.
+  assert.ok(checkout.includes(': pixHere ? "PAGAR COM PIX" : "PAGAR COM MERCADO PAGO"'));
+});

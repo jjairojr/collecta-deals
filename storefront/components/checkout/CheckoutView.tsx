@@ -1701,8 +1701,12 @@ export default function CheckoutView({
                 ? "ABRIR NAVEGADOR"
                 : step === 4
                   ? submitting
-                    ? "ABRINDO..."
-                    : "PAGAR"
+                    ? pixHere
+                      ? "GERANDO..."
+                      : "ABRINDO..."
+                    : pixHere
+                      ? "GERAR PIX" // G433: diz que vem o QR, não que cobra agora
+                      : "PAGAR"
                   : "CONTINUAR"}
             </button>
           </div>
