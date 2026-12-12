@@ -1578,7 +1578,7 @@ function CostInput({
     write(async () => {
       await updateTrade(item.id, { buyBRL: cost }, tradeGame(item));
       // A linha sai do filtro "Sem custo" na hora: a linha verde diz o que entrou.
-      onSaved({ id: item.id, game: tradeGame(item), name: item.name, number: item.number, set: item.set, unitBRL: cost });
+      onSaved({ id: item.id, game: tradeGame(item), name: item.name, traits: itemTraits(item), unitBRL: cost });
       await onChanged();
     });
   };

@@ -7,8 +7,9 @@ export interface CostSaved {
   id: string;
   game?: string;
   name: string;
-  number?: string;
-  set?: string;
+  // traits é o que separa dois itens de mesmo nome (itemTraits): número, coleção,
+  // variante, idioma e estado.
+  traits?: string;
   unitBRL: number;
 }
 
@@ -16,8 +17,8 @@ export interface CostSaved {
 export const COST_SAVED_MS = 8_000;
 
 // costSavedNote é a linha verde depois de salvar o custo na linha: qual item e quanto
-// entrou por unidade, porque a linha sai do filtro "Sem custo" na hora.
-export function costSavedNote({ name, number, set, unitBRL }: CostSaved): string {
-  const tag = [number, set].filter(Boolean).join(" · ");
-  return `Custo salvo: ${shortName(name)}${tag ? ` (${tag})` : ""}, ${brl2(unitBRL)} por unidade.`;
+// entrou por unidade, porque a linha sai do filtro "Sem custo" na hora. Os traços dizem
+// qual variante, porque a normal e a Reverse Foil têm o mesmo nome e número.
+export function costSavedNote({ name, traits, unitBRL }: CostSaved): string {
+  return `Custo salvo: ${shortName(name)}${traits ? ` (${traits})` : ""}, ${brl2(unitBRL)} por unidade.`;
 }
