@@ -136,13 +136,18 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\b30 anos\b/, words: "30th" },
   { match: /\bluffy\b/, words: "monkey d luffy" },
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
+  // G441: "pre release" e "tin" são como o cliente chama o kit e a lata.
+  { match: /pre.?lancamento|pre.?release/, words: "pre release prerelease pre lancamento" },
+  { match: /\blatas?\b|\btins?\b/, words: "lata latas tin tins" },
 ];
 
-// Como o cliente chama o acessório (G440). Só em acessório: "Shield" também é nome de
+// Como o cliente chama o acessório (G440, G441). Só em acessório: "Shield" também é nome de
 // coleção, e "Protector" é nome de carta.
 const ACCESSORY_NICKNAMES: { match: RegExp; words: string }[] = [
-  { match: /sleeve|shield/, words: "protetor protetores" },
+  { match: /sleeve|shield/, words: "protetor protetores capa capas capinha capinhas" },
   { match: /toploader/, words: "protetor protetores" },
+  // Dice Box guarda dado, não deck.
+  { match: /central box|deck ?box|commander box/, words: "porta deck portadeck" },
 ];
 
 // Apelidos que moram no nome ou na variante da carta ("Alternate Art" às vezes só

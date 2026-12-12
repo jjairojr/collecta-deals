@@ -265,3 +265,24 @@ test("G440: protetor acha sleeve, shield e toploader, e não as cartas Protector
   assert.deepEqual(names(find("protector").singles).sort(), ["Pakaa Protector", "Sacred Protector"]);
   assert.equal(find("protector").accessories.length, 0);
 });
+
+test("G441: capa, capinha, porta deck, pre release e tin acham o que a loja tem", () => {
+  const sleeves = names(find("sleeve").accessories).sort();
+  for (const termo of ["capa", "capinha", "capas"]) {
+    assert.deepEqual(names(find(termo).accessories).sort(), sleeves, termo);
+  }
+  const decks = names(find("deck box").accessories).filter((n) => !/Dice Box/.test(n)).sort();
+  for (const termo of ["porta deck", "portadeck"]) {
+    assert.deepEqual(names(find(termo).accessories).sort(), decks, termo);
+  }
+  for (const termo of ["pre release", "prerelease", "pre-release", "pré lançamento"]) {
+    assert.match(names(find(termo).sealed)[0], /Kit Pré-Lançamento/, termo);
+  }
+  for (const termo of ["tin", "tins"]) {
+    assert.deepEqual(names(find(termo).sealed), names(find("lata").sealed), termo);
+  }
+  for (const termo of ["capa", "capinha", "porta deck", "portadeck", "pre release", "prerelease", "pre-release", "tin"]) {
+    assert.equal(find(termo).corrected, undefined, termo);
+    assert.ok(find(termo).total >= 1, termo);
+  }
+});
