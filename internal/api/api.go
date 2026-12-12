@@ -97,6 +97,9 @@ type Server struct {
 
 	// logOptIn troca o destino do log do aceite nos testes (consent.go).
 	logOptIn func(format string, args ...any)
+
+	// drafts guarda na memória os rascunhos do checkout (lote 159).
+	drafts draftStore
 }
 
 // New builds the API server. readOnly gates every scrape-triggering endpoint
@@ -250,6 +253,9 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST /api/shipping/quote", s.handleShippingQuote)
 		mux.HandleFunc("POST /api/orders", s.handleOrderCreate)
 		mux.HandleFunc("POST /api/promos/check", s.handlePromoCheck)
+		// Rascunho do checkout para abrir no navegador de fora (lote 159).
+		mux.HandleFunc("POST /api/checkout-draft", s.handleDraftSave)
+		mux.HandleFunc("POST /api/checkout-draft/redeem", s.handleDraftRedeem)
 		mux.HandleFunc("GET /api/orders", s.handleOrdersList)
 		mux.HandleFunc("GET /api/orders/{id}", s.handleOrderGet)
 		mux.HandleFunc("PATCH /api/orders/{id}", s.handleOrderPatch)
@@ -292,6 +298,7 @@ var publicAPIPrefixes = []string{
 	"/api/image",
 	"/api/item-photos/",
 	"/api/orders",
+	"/api/checkout-draft",
 	"/api/promos/",
 	"/api/shipping/",
 	"/api/admin/",
