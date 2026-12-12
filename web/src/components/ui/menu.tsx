@@ -127,7 +127,7 @@ export function Menu({
                   it.onSelect();
                 }}
                 className={cn(
-                  "flex w-full items-start gap-2.5 rounded-[8px] px-3 py-2 text-left text-sm font-semibold hover:bg-raised focus-visible:bg-raised disabled:opacity-50 disabled:hover:bg-transparent [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0",
+                  "flex w-full items-start gap-2.5 rounded-[8px] px-3 py-2 text-left text-sm font-semibold max-sm:py-3 hover:bg-raised focus-visible:bg-raised disabled:opacity-50 disabled:hover:bg-transparent [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0",
                   it.danger ? "text-rose-300" : "text-slate-200",
                 )}
               >

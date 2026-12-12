@@ -111,7 +111,7 @@ import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
-import { Checkbox } from "./ui/checkbox";
+import { Checkbox, type CheckboxProps } from "./ui/checkbox";
 import { EnterForm, Missing } from "./ui/enter-form";
 import { Input } from "./ui/input";
 import { Menu, type MenuItem } from "./ui/menu";
@@ -129,6 +129,15 @@ const kindLabels: Record<ItemKind, string> = {
   sealed: "Selado",
   accessory: "Acessório",
 };
+
+/** Caixa de marcar com área de toque de 44 px no rótulo, sem mudar o desenho. */
+function TapCheckbox(props: CheckboxProps) {
+  return (
+    <label className="relative after:absolute after:-inset-3.5 after:content-['']">
+      <Checkbox {...props} />
+    </label>
+  );
+}
 
 // tradeGame says which ledger a write should hit: accessories live in the shared
 // one, which the endpoints reach when no game is sent.
@@ -219,7 +228,7 @@ function SortHead({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`inline-flex items-center gap-1 uppercase transition-colors hover:text-fg ${active ? "text-fg" : ""}`}
+        className={`inline-flex items-center gap-1 uppercase transition-colors hover:text-fg max-sm:-m-4 max-sm:p-4 ${active ? "text-fg" : ""}`}
       >
         {label}
         <ArrowUpDown className={`h-3 w-3 ${active ? "opacity-100" : "opacity-30"}`} />
@@ -540,7 +549,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
             className="w-56 max-sm:h-11 max-sm:w-full max-sm:text-base sm:[&::-webkit-search-cancel-button]:appearance-none"
           />
           <div className="w-44">
-            <Select value={gameFilter} onChange={(e) => setGameFilter(e.target.value)}>
+            <Select value={gameFilter} onChange={(e) => setGameFilter(e.target.value)} className="max-sm:h-11 max-sm:text-base">
               <option value="all">Todos os jogos</option>
               {gameOptions.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -552,6 +561,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           {tab === "items" && (
             <Button
               variant="outline"
+              className="max-sm:hidden"
               onClick={() => exportItems(visibleAll)}
               disabled={visibleAll.length === 0}
               title="Baixar a lista filtrada como planilha"
@@ -561,12 +571,12 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
             </Button>
           )}
           {tab === "orders" ? (
-            <Button variant="primary" onClick={() => setCreating((v) => !v)}>
+            <Button variant="primary" className="max-sm:h-11" onClick={() => setCreating((v) => !v)}>
               {creating ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
               {creating ? "Cancelar" : "Nova compra"}
             </Button>
           ) : (
-            <Button variant="primary" onClick={() => setAddingLoose((v) => !v)}>
+            <Button variant="primary" className="max-sm:h-11" onClick={() => setAddingLoose((v) => !v)}>
               {addingLoose ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
               {addingLoose ? "Fechar" : "Novo item avulso"}
             </Button>
@@ -610,7 +620,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
             <DoneNotice
               className={FLOATING_NOTICE}
               action={
-                <Button variant="ghost" size="sm" onClick={showSold} whileStale>
+                <Button variant="ghost" size="sm" className="max-sm:h-11" onClick={showSold} whileStale>
                   Ver em Vendidos
                 </Button>
               }
@@ -1124,7 +1134,7 @@ function OrderCard({
                       <Fragment key={g.kind}>
                         <TableRow className="bg-raised/60">
                           <TableCell className="py-2">
-                            <Checkbox
+                            <TapCheckbox
                               checked={g.items.length > 0 && g.items.every((it) => picked.has(it.id))}
                               onChange={() => pickMany(g.items)}
                               title="Selecionar os itens desta categoria"
@@ -1415,7 +1425,7 @@ function ItemRow({
     <TableRow className={item.realized ? "opacity-70" : undefined}>
       {onSelect && (
         <TableCell>
-          <Checkbox checked={Boolean(selected)} onChange={onSelect} />
+          <TapCheckbox checked={Boolean(selected)} onChange={onSelect} />
         </TableCell>
       )}
       {/* No celular só a coluna do item fica: nome, detalhes e botões. */}
@@ -1426,7 +1436,7 @@ function ItemRow({
             disabled={photos.length === 0}
             onClick={() => setViewing(true)}
             title={photos.length > 0 ? `Ver ${photos.length === 1 ? "a foto" : `as ${photos.length} fotos`}` : undefined}
-            className="relative shrink-0 disabled:cursor-default"
+            className="relative shrink-0 disabled:cursor-default max-sm:-mx-[5px] max-sm:px-[5px]"
           >
             <CardArt
               set={item.set}
@@ -1600,7 +1610,7 @@ function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Prom
       <span className="text-xs text-slate-400">{items.length} selecionados</span>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {!canMerge && <span className="text-[11px] text-slate-500">{why}</span>}
-        <Button variant="primary" size="sm" onClick={merge} disabled={busy || !canMerge}>
+        <Button variant="primary" size="sm" className="max-sm:h-11" onClick={merge} disabled={busy || !canMerge}>
           <Merge className="h-4 w-4" />
           Juntar em um lote
         </Button>
@@ -2727,7 +2737,7 @@ function ItemsList({
               <Fragment key={g.kind}>
                 <TableRow className="bg-raised/60">
                   <TableCell className="py-2">
-                    <Checkbox
+                    <TapCheckbox
                       checked={g.rows.length > 0 && g.rows.every((it) => picked.has(it.id))}
                       onChange={() => toggleAll(g.rows)}
                       title="Selecionar os itens listados desta categoria"
