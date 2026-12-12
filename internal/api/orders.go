@@ -368,7 +368,9 @@ func resolveLines(in []orderLineInput, idx skuIndex, reserved map[string]int, me
 		pix, card := e.prices()
 		pixCents := cents(pix)
 		cardCents := cents(card)
-		checkCard := method == orders.PaymentCard || l.CardCents != 0
+		// O site manda o cartão mesmo no Pix. Pedido Pix cobra só o Pix, então o
+		// cartão enviado não barra o pedido (G466). Sem método, segue conferido.
+		checkCard := method == orders.PaymentCard || (method == orders.PaymentAny && l.CardCents != 0)
 		if pixCents != l.UnitCents || (checkCard && cardCents != l.CardCents) {
 			res.priceDiffs = append(res.priceDiffs, lineProblem{SKU: l.SKU, UnitCents: pixCents, CardCents: cardCents})
 		}
