@@ -396,7 +396,7 @@ export default function OrderStatusView({
       <Shell title="Este Pix não vale mais" eyebrow={pixelText(`PEDIDO ${number} · ${order.status === "cancelled" ? "CANCELADO" : "PIX VENCIDO"}`)}>
         <p className="text-sm text-[#c9c9d1]">
           {order.status === "cancelled"
-            ? "Este pedido foi cancelado ou trocado por outro mais novo. Não pague com o código antigo."
+            ? "Este pedido foi cancelado. Se você fez outro pedido depois, pague só o Pix dele. Não pague com o código deste."
             : "O prazo de 2 horas acabou e os itens voltaram para a loja. Não pague com o código antigo: faça um pedido novo."}
         </p>
         <Actions primary={{ href: "/carrinho", label: "FAZER PEDIDO NOVO" }} />
