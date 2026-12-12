@@ -50,3 +50,20 @@ test("G434: /pedido/ usa o topo do checkout (só a marca), sem busca, menu nem c
     assert.ok(pedido.includes(`label: "${saida}"`), saida);
   }
 });
+
+test("G435: no computador os passos do Pix falam em ler o QR com o celular; no celular, os de hoje", () => {
+  const painel = source("components/checkout/PixPanel.tsx");
+  const lista = painel.slice(painel.indexOf("<ol"), painel.indexOf("</ol>")).replace(/\s+/g, " ");
+  const celular = [...lista.matchAll(/<span className="sm:hidden">([^<]+)<\/span>/g)].map((m) => m[1].trim());
+  const computador = [...lista.matchAll(/<span className="hidden sm:inline">([^<]+)<\/span>/g)].map((m) => m[1].trim());
+  assert.deepEqual(celular, ["Abra o app do seu banco e entre na área Pix.", "Escolha “Pix copia e cola” e cole o código, ou leia o QR Code."]);
+  assert.deepEqual(computador, [
+    "Abra o app do seu banco no celular e entre na área Pix.",
+    "Escolha ler QR Code e aponte a câmera para o quadrado ao lado. Se você usa o banco no computador, copie o código.",
+  ]);
+  // Três passos, o do valor igual, sem o recuo a mais no último.
+  assert.equal(lista.match(/<li>/g).length, 3);
+  assert.match(painel, /\n {8}<li>Confira se o valor é/);
+  // A ordem dos blocos não muda: copiar antes do QR.
+  assert.ok(painel.indexOf("COPIAR CODIGO PIX") < painel.indexOf("data:image/png"));
+});
