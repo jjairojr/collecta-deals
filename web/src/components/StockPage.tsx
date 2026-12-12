@@ -1493,11 +1493,12 @@ function StockRow({
           </div>
         )}
       </td>
-      <td className="px-3 py-2 text-right tabular-nums text-slate-300 max-md:col-start-1 max-md:row-start-1 max-md:px-0 max-md:pb-0 max-md:pt-11 max-md:text-center max-md:text-xs">
+      {/* Qtd, TCG e Total: md:pt-4 põe a 1ª linha do texto no meio do campo de preço (lote 146). */}
+      <td className="px-3 py-2 text-right tabular-nums text-slate-300 md:pt-4 max-md:col-start-1 max-md:row-start-1 max-md:px-0 max-md:pb-0 max-md:pt-11 max-md:text-center max-md:text-xs">
         {t.qty}
         <span className="md:hidden"> un.</span>
       </td>
-      <td className="px-3 py-2 text-right tabular-nums text-slate-400 max-md:hidden">{ref > 0 ? brl0(ref) : "—"}</td>
+      <td className="px-3 py-2 text-right tabular-nums text-slate-400 md:pt-4 max-md:hidden">{ref > 0 ? brl0(ref) : "—"}</td>
       <td className="px-3 py-2 text-right max-md:col-span-2 max-md:col-start-1 max-md:row-span-2 max-md:row-start-2 max-md:w-32 max-md:px-0 max-md:pb-0 max-md:[&_input]:h-11 max-md:[&_input]:text-base">
         <div className="flex items-start justify-end gap-1">
           <span className="pt-2.5 text-xs text-slate-500">R$</span>
@@ -1522,7 +1523,7 @@ function StockRow({
           <div className="mt-0.5 whitespace-nowrap text-[11px] leading-tight tabular-nums text-slate-400">cartão {brl2(row?.cardBRL ?? 0)}</div>
         )}
       </td>
-      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-300 max-md:hidden">{ask > 0 ? brl0(total) : "—"}</td>
+      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-300 md:pt-4 max-md:hidden">{ask > 0 ? brl0(total) : "—"}</td>
       <td className="px-3 py-2 text-center max-md:col-start-3 max-md:row-start-2 max-md:p-0 max-md:pt-2 max-md:text-right max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-9 max-md:[&_button]:justify-center">
         <div className="inline-flex items-center gap-1">
           <button
