@@ -72,6 +72,7 @@ import {
 import { itemTraits, soldTraits } from "../itemLabel";
 import { finds } from "../search";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
+import { COST_SAVED_MS, costSavedNote, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import CardArt from "./CardArt";
 import DoneNotice from "./DoneNotice";
@@ -303,6 +304,14 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
       return () => window.clearTimeout(id);
     }
   }, [sold]);
+
+  const [costSaved, setCostSaved] = useState<CostSaved | null>(null);
+  useEffect(() => {
+    if (costSaved) {
+      const id = window.setTimeout(() => setCostSaved(null), COST_SAVED_MS);
+      return () => window.clearTimeout(id);
+    }
+  }, [costSaved]);
 
   // Os outros filtros podem esconder o que acabou de sair.
   const showSold = () => {
@@ -573,6 +582,16 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           {soldNote(sold)}
         </DoneNotice>
       )}
+      {costSaved && (
+        <CostSavedNotice
+          key={costSaved.id}
+          saved={costSaved}
+          onUndone={async () => {
+            setCostSaved(null);
+            await saved(costSaved.id);
+          }}
+        />
+      )}
       {opened && (
         <DoneNotice
           className="sticky top-20 z-20 bg-panel"
@@ -627,6 +646,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           packOf={packOf}
           onOpened={noteOpened}
           onSold={noteSold}
+          onCostSaved={setCostSaved}
           empty="Nada em estoque ainda — lance a primeira compra."
         />
       ) : tab === "orders" ? (
@@ -649,6 +669,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
                 packOf={packOf}
                 onOpened={noteOpened}
                 onSold={noteSold}
+                onCostSaved={setCostSaved}
                 onPublish={onPublish}
                 lookFor={lookForItem({ tab: "order", id: o.id })}
               />
@@ -665,6 +686,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           packOf={packOf}
           onOpened={noteOpened}
           onSold={noteSold}
+          onCostSaved={setCostSaved}
         />
       )}
       </StaleContext.Provider>
@@ -867,6 +889,7 @@ function OrderCard({
   packOf,
   onOpened,
   onSold,
+  onCostSaved,
   onPublish,
   lookFor,
 }: {
@@ -881,6 +904,7 @@ function OrderCard({
   packOf: Map<string, PackLink>;
   onOpened: (note: OpenedNote | null) => void;
   onSold: (sold: Sold) => void;
+  onCostSaved: (saved: CostSaved) => void;
   onPublish: (game?: string, id?: string) => void;
   lookFor: (sent: SentItem) => Look | null;
 }) {
@@ -1105,6 +1129,7 @@ function OrderCard({
                               packOf={packOf}
                               onOpened={onOpened}
                               onSold={onSold}
+                              onCostSaved={onCostSaved}
                             />
                           ))}
                       </Fragment>
@@ -1154,6 +1179,7 @@ function ItemRow({
   packOf,
   onOpened,
   onSold,
+  onCostSaved,
 }: {
   item: PurchaseItem;
   orders: PurchaseView[];
@@ -1167,6 +1193,7 @@ function ItemRow({
   packOf: Map<string, PackLink>;
   onOpened: (note: OpenedNote | null) => void;
   onSold: (sold: Sold) => void;
+  onCostSaved: (saved: CostSaved) => void;
 }) {
   const changed = () => onChanged(item.id);
   const { busy, failed, setFailed, write } = useWrite();
@@ -1392,7 +1419,7 @@ function ItemRow({
       <TableCell className="whitespace-nowrap text-[11px] text-slate-400">{item.gameName}</TableCell>
       <TableCell className="text-right tabular-nums text-slate-400">{item.qty}</TableCell>
       <TableCell className="text-right tabular-nums text-slate-400">
-        {noCost(item) ? <CostInput item={item} onChanged={changed} /> : brl2(unit)}
+        {noCost(item) ? <CostInput item={item} onChanged={changed} onSaved={onCostSaved} /> : brl2(unit)}
       </TableCell>
       <TableCell className="text-right font-semibold tabular-nums text-slate-200">
         {brl2(item.costBRL)}
@@ -1528,7 +1555,15 @@ function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Prom
   );
 }
 
-function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => Promise<void> | void }) {
+function CostInput({
+  item,
+  onChanged,
+  onSaved,
+}: {
+  item: PurchaseItem;
+  onChanged: () => Promise<void> | void;
+  onSaved: (saved: CostSaved) => void;
+}) {
   const [value, setValue] = useState("");
   const { busy, failed, write } = useWrite();
   const stale = useStale();
@@ -1542,6 +1577,8 @@ function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => P
     const cost = read.value;
     write(async () => {
       await updateTrade(item.id, { buyBRL: cost }, tradeGame(item));
+      // A linha sai do filtro "Sem custo" na hora: a linha verde diz o que entrou.
+      onSaved({ id: item.id, game: tradeGame(item), name: item.name, number: item.number, set: item.set, unitBRL: cost });
       await onChanged();
     });
   };
@@ -1561,9 +1598,35 @@ function CostInput({ item, onChanged }: { item: PurchaseItem; onChanged: () => P
         placeholder="custo un."
         title="Custo pago por unidade; Enter salva"
         className={`ml-auto h-8 w-24 text-right ${failed ? "border-rose-500" : ""}`}
+        echo={(read) => `${read} por un.`}
+        echoClassName="text-right text-[10px]"
       />
       <WriteError className="ml-auto mt-1 w-40">{failed}</WriteError>
     </>
+  );
+}
+
+// CostSavedNotice é a linha verde do custo que entrou pela linha do estoque, com
+// Desfazer: o custo volta a vazio e o item volta para o filtro "Sem custo".
+function CostSavedNotice({ saved, onUndone }: { saved: CostSaved; onUndone: () => Promise<void> }) {
+  const { busy, failed, write } = useWrite();
+  const undo = () =>
+    write(async () => {
+      await updateTrade(saved.id, { buyBRL: 0 }, saved.game);
+      await onUndone();
+    });
+  return (
+    <DoneNotice
+      className="sticky top-20 z-20 bg-panel"
+      detail={failed ? <WriteError>{failed}</WriteError> : undefined}
+      action={
+        <Button variant="ghost" size="sm" onClick={undo} disabled={busy}>
+          {busy ? "Desfazendo…" : "Desfazer"}
+        </Button>
+      }
+    >
+      {costSavedNote(saved)}
+    </DoneNotice>
   );
 }
 
@@ -2449,6 +2512,7 @@ function ItemsList({
   packOf,
   onOpened,
   onSold,
+  onCostSaved,
   empty,
 }: {
   items: PurchaseItem[];
@@ -2459,6 +2523,7 @@ function ItemsList({
   packOf: Map<string, PackLink>;
   onOpened: (note: OpenedNote | null) => void;
   onSold: (sold: Sold) => void;
+  onCostSaved: (saved: CostSaved) => void;
   empty?: string;
 }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -2639,6 +2704,7 @@ function ItemsList({
                       packOf={packOf}
                       onOpened={onOpened}
                       onSold={onSold}
+                      onCostSaved={onCostSaved}
                     />
                   ))}
               </Fragment>
