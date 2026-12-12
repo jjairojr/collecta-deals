@@ -41,6 +41,28 @@ test("vencido, cancelado ou sem código: o Pix some e a página oferece pedido n
   assert.equal(pixStage({ status: "expired", pix: cheio }).kind, "over");
 });
 
+test("cancelado porque o pedido anterior foi pago (replacedBy): sai do ramo do Pix (G398)", () => {
+  // Chave ligada: o pedido tem Pix gerado no site.
+  for (const pix of [cheio, vazio]) {
+    assert.equal(pixStage({ status: "cancelled", pix, replacedBy: 41 }).kind, "none");
+  }
+  // Chave desligada: sem Pix no site, como já era.
+  assert.equal(pixStage({ status: "cancelled", replacedBy: 41 }).kind, "none");
+  // Os outros casos do #170 ficam iguais: cancelado sem replacedBy e vencido.
+  assert.equal(pixStage({ status: "cancelled", pix: cheio }).kind, "over");
+  assert.equal(pixStage({ status: "expired", pix: cheio, replacedBy: 41 }).kind, "over");
+  assert.equal(pixStage({ status: "pending", pix: cheio, replacedBy: 41 }).kind, "pay");
+  // Na página, o ramo do replacedBy é o texto do 117, com VOLTAR À LOJA e sem pedido novo.
+  const page = source("components/checkout/OrderStatusView.tsx");
+  const branch = page.slice(page.indexOf('if (order.status === "cancelled" && order.replacedBy)'));
+  const shell = branch.slice(0, branch.indexOf("</Shell>"));
+  assert.match(shell, /O pedido #\{order\.replacedBy\}, feito antes, foi pago\./);
+  assert.match(shell, /não pague este pedido nem o Pix dele\./);
+  assert.match(shell, /label: "VOLTAR À LOJA"/);
+  assert.doesNotMatch(shell, /FAZER PEDIDO NOVO|PixPanel/);
+  assert.match(page, /const pix = order \? pixStage\(order\)/);
+});
+
 test("pago, recusado ou reembolsado: segue a página de hoje", () => {
   for (const status of ["paid", "shipped", "delivered", "failed", "oversold", "refunded"]) {
     assert.equal(pixStage({ status, pix: cheio }).kind, "none", status);

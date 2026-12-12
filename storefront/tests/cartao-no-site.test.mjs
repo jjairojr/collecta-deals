@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const painel = readFileSync(new URL("../components/checkout/CardPaymentPanel.tsx", import.meta.url), "utf8");
 
-const { BACK_TO_CART, binChanged, brickBroke, cardPayBody, cardOutcome, challengeDone, unknownCard } = await import("../lib/card-in-site.ts");
+const { BACK_TO_CART, binChanged, brickBroke, cardPayBody, cardOutcome, challengeDone, offersPix, unknownCard } = await import("../lib/card-in-site.ts");
 const { awaitingCard, clearCardSent, markCardSent } = await import("../lib/card-sent.ts");
 
 test("o envio leva só o token e o que o servidor usa", () => {
@@ -133,13 +133,58 @@ test("apagar o número tira o aviso: o campo do Mercado Pago avisa com o número
 });
 
 test("a recusa diz como ir para o Pix, e a tela mostra o caminho", () => {
-  for (const detail of ["cc_rejected_insufficient_amount", "cc_rejected_max_attempts", "cc_rejected_high_risk", "cc_rejected_blacklist", "outro"]) {
+  for (const detail of ["cc_rejected_insufficient_amount", "cc_rejected_max_attempts", "cc_rejected_blacklist", "outro"]) {
     const { message } = cardOutcome(200, { status: "rejected", statusDetail: detail });
-    assert.ok(message.endsWith(`Tente outro cartão ou ${BACK_TO_CART}`), detail);
+    assert.ok(message.endsWith("Tente outro cartão ou pague no Pix."), detail);
   }
   assert.ok(cardOutcome(429, {}).message.endsWith(BACK_TO_CART));
   assert.ok(!cardOutcome(200, { status: "rejected", statusDetail: "cc_rejected_bad_filled_date" }).message.includes(BACK_TO_CART));
-  assert.match(painel, /message\.endsWith\(BACK_TO_CART\) && \(\s*<Link href="\/carrinho"/);
+  assert.match(painel, /!pix && message\.endsWith\(BACK_TO_CART\) && \(\s*<Link href="\/carrinho"/);
+});
+
+test("na análise de risco, o texto leva ao Pix e não manda conferir o cartão", () => {
+  const { message } = cardOutcome(200, { status: "rejected", statusDetail: "cc_rejected_high_risk" });
+  assert.match(message, /Pague no Pix/);
+  assert.match(message, /Nada foi cobrado/);
+  assert.doesNotMatch(message, /[Cc]onfira|outro cartão/);
+});
+
+test("PAGAR NO PIX só depois da recusa certa", () => {
+  for (const detail of ["cc_rejected_high_risk", "cc_rejected_insufficient_amount", "cc_rejected_bad_filled_date", "outro"]) {
+    assert.equal(offersPix(cardOutcome(200, { status: "rejected", statusDetail: detail })), true, detail);
+  }
+  assert.equal(offersPix(cardOutcome(200, { status: "cancelled" })), true);
+  const nunca = [
+    ["sem resposta", cardOutcome(599, {})],
+    ["erro do servidor", cardOutcome(502, {})],
+    ["200 estranho", cardOutcome(200, {})],
+    ["em análise", cardOutcome(200, { status: "in_process", paymentId: 9 })],
+    ["pendente", cardOutcome(200, { status: "pending", paymentId: 9 })],
+    ["desafio do banco", cardOutcome(200, { status: "pending", paymentId: 9, challenge: { url: "https://acs", creq: "c" } })],
+    ["aprovado", cardOutcome(200, { status: "approved" })],
+    ["pagamento duplicado", cardOutcome(200, { status: "rejected", statusDetail: "cc_rejected_duplicated_payment" })],
+    ["dados recusados antes do banco", cardOutcome(422, { mayHaveCharged: false })],
+    ["muitas tentativas", cardOutcome(429, {})],
+    ["fora do ar", cardOutcome(404, {})],
+    ["pedido fechado", cardOutcome(409, {})],
+  ];
+  for (const [nome, outcome] of nunca) {
+    assert.equal(offersPix(outcome), false, nome);
+  }
+});
+
+test("recusa seguida de envio sem resposta: o botão do Pix some", () => {
+  // Cada envio apaga o botão antes de sair; só a recusa certa o põe de volta.
+  const envio = painel.slice(painel.indexOf("  const pay = async"), painel.indexOf("    let status = 0;"));
+  assert.match(envio, /setMessage\(null\);\s*setPix\(false\);/);
+  assert.equal((painel.match(/setPix\(/g) ?? []).length, 2, "só o envio apaga e só a recusa põe");
+  assert.match(painel, /case "retry":[\s\S]*?setPix\(offersPix\(outcome\)\);/);
+  // A tela de conferir (sem resposta) não tem o botão.
+  const confirmando = painel.slice(painel.indexOf("  if (check) {"), painel.indexOf("  const waiting ="));
+  assert.doesNotMatch(confirmando, /PAGAR NO PIX|onPix/);
+  // O botão só aparece com a mensagem da recusa, que some durante o envio.
+  assert.match(painel, /\{message && pix && \(\s*<div>\s*<button type="button" onClick=\{onPix\}/);
+  assert.doesNotMatch(painel, /sessionStorage|localStorage/);
 });
 
 test("enviando ou confirmando, a tela não tem outro jeito de pagar nem a confiança", () => {
@@ -239,4 +284,21 @@ test("item vendido depois da recusa: carrinho e WhatsApp, sem pagar, e o envio s
   assert.match(vendido, /<WhatsAppLink/);
   assert.doesNotMatch(vendido, /initPoint|TrustBlock|PAGAR/);
   assert.match(painel, /outcome\.kind === "soldout" \|\| \(outcome\.kind === "check" && !outcome\.sent\)\) \{\s*clearCardSent\(orderId\);/);
+});
+
+test("PAGAR NO PIX volta à etapa 3 com o Pix marcado e o pedido sai pelo caminho de sempre", () => {
+  const checkout = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8");
+  const volta = checkout.slice(checkout.indexOf("  const payByPix = () => {"), checkout.indexOf("  // Antes das telas sem item"));
+  assert.match(volta, /setCardPay\(null\);\s*setPayment\("pix"\);\s*setNotice\(null\);\s*setStep\(STEP_PAYMENT\);\s*scrollToStep\(\);/);
+  assert.match(volta, /forgetRecentOrder\(cardPay\.id\)/);
+  // Nada guardado fora da memória da tela, nem fetch próprio: o pedido novo é o do submit.
+  assert.doesNotMatch(volta, /Storage|fetch\(/);
+  assert.match(checkout, /onPix=\{payByPix\}/);
+});
+
+test("a página do pedido recusado tem o segundo botão para o carrinho", () => {
+  const pedido = readFileSync(new URL("../components/checkout/OrderStatusView.tsx", import.meta.url), "utf8");
+  const recusado = pedido.slice(pedido.indexOf('    case "failed":'), pedido.indexOf('    case "expired":'));
+  assert.match(recusado, /label: "TENTAR DE NOVO"/);
+  assert.match(recusado, /secondary=\{order\.initPoint \? \{ href: "\/carrinho", label: "VOLTAR AO CARRINHO", button: true \} : undefined\}/);
 });
