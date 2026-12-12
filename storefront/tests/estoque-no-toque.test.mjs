@@ -72,5 +72,6 @@ test("a página da carta e o + ADICIONAR das listas conferem antes de pôr no ca
   const card = ler("components/SingleCard.tsx");
   assert.match(card, /const left = await stockNow\(item\.sku\);\s+if \(left === 0\) \{\s+setState\("gone"\);\s+router\.refresh\(\);\s+return;/);
   assert.ok(card.indexOf("await stockNow(") < card.indexOf("add(left === null"));
-  assert.match(card, /\{gone \? "ESGOTADO" : "\+ ADICIONAR"\}/);
+  // Com o lote 119, o botão tem três estados: ESGOTADO vem antes de NO CARRINHO e de + ADICIONAR.
+  assert.match(card, /\{gone \? \(\s*"ESGOTADO"\s*\) : inCart > 0 \? \(/);
 });
