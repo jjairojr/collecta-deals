@@ -25,7 +25,7 @@ test("G405: a linha fica embaixo de · Japonês, fora do bloco de compra, com a 
   const src = le("components/product/SingleDetailView.tsx");
   const japones = src.indexOf("· {JAPANESE}</strong>");
   const linha = src.indexOf('<p className="mt-1 text-sm leading-6 text-muted">{JAPANESE_TOURNAMENT_NOTE}</p>');
-  const compra = src.indexOf("{item.soldOut ? (");
+  const compra = src.indexOf("{soldOut ? (");
   assert.ok(japones > 0 && linha > japones && linha < compra, "linha entre o · Japonês e o bloco de compra (aparece também esgotada)");
   assert.match(src, /showsJapaneseNote\(item\) && \(/);
 });
