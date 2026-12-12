@@ -11,7 +11,13 @@ field() {
 block() {
   mkdir -p "$logdir"
   printf '%s bloqueado: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$logdir/bloqueios.log"
-  echo "Bloqueado no atendente: $1. Use só o navegador no WhatsApp Web e as ferramentas da collecta-loja." >&2
+  case "$1" in
+    openbot_browser.run_script | openbot_browser.evaluate | openbot_browser.fill_fields)
+      hint="Não tente de novo: faça um passo por chamada com click, type (submit: true para enviar), press, wait_for e snapshot." ;;
+    *routine_no_update*) hint="Chame mcp__openbot__routine_no_update direto, sem tool_call." ;;
+    *) hint="Use só o navegador no WhatsApp Web e as ferramentas da collecta-loja." ;;
+  esac
+  echo "Bloqueado no atendente: $1. $hint" >&2
   exit 2
 }
 
