@@ -417,7 +417,10 @@ export default function CartView({
           <div className="min-w-0 flex-1">
             <div className="text-xs text-[#c9c9d1]">Total sem o frete</div>
             <div className="mt-1 whitespace-nowrap font-pixel text-[13px] text-brand">{brl(total)}</div>
-            <div className="text-[11px] text-muted">no Pix</div>
+            {/* G446: quem vai pagar no cartão vê o total dele sem descer até o Resumo. */}
+            <div className="text-[11px] text-muted">
+              {cardTotal !== total ? `no Pix · ${brl(cardTotal)} no cartão` : "no Pix"}
+            </div>
           </div>
           <Link
             href="/checkout"
