@@ -72,9 +72,10 @@ import {
 import { itemTraits, soldTraits } from "../itemLabel";
 import { finds } from "../search";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
-import { COST_SAVED_MS, costSavedNote, type CostSaved } from "../costNote";
+import { COST_SAVED_MS, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import CardArt from "./CardArt";
+import CostSavedNotice, { FLOATING_NOTICE, NoticeStack } from "./CostSavedNotice";
 import DoneNotice from "./DoneNotice";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
@@ -570,27 +571,31 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
       </div>
 
       <StaleNotice at="new" />
-      {sold && (
-        <DoneNotice
-          className="fixed inset-x-4 bottom-4 z-[45] bg-panel sm:left-auto sm:max-w-md"
-          action={
-            <Button variant="ghost" size="sm" onClick={showSold} whileStale>
-              Ver em Vendidos
-            </Button>
-          }
-        >
-          {soldNote(sold)}
-        </DoneNotice>
-      )}
-      {costSaved && (
-        <CostSavedNotice
-          key={costSaved.id}
-          saved={costSaved}
-          onUndone={async () => {
-            setCostSaved(null);
-            await saved(costSaved.id);
-          }}
-        />
+      {(sold || costSaved) && (
+        <NoticeStack>
+          {sold && (
+            <DoneNotice
+              className={FLOATING_NOTICE}
+              action={
+                <Button variant="ghost" size="sm" onClick={showSold} whileStale>
+                  Ver em Vendidos
+                </Button>
+              }
+            >
+              {soldNote(sold)}
+            </DoneNotice>
+          )}
+          {costSaved && (
+            <CostSavedNotice
+              key={costSaved.id}
+              saved={costSaved}
+              onUndone={async () => {
+                setCostSaved(null);
+                await saved(costSaved.id);
+              }}
+            />
+          )}
+        </NoticeStack>
       )}
       {opened && (
         <DoneNotice
@@ -1603,30 +1608,6 @@ function CostInput({
       />
       <WriteError className="ml-auto mt-1 w-40">{failed}</WriteError>
     </>
-  );
-}
-
-// CostSavedNotice é a linha verde do custo que entrou pela linha do estoque, com
-// Desfazer: o custo volta a vazio e o item volta para o filtro "Sem custo".
-function CostSavedNotice({ saved, onUndone }: { saved: CostSaved; onUndone: () => Promise<void> }) {
-  const { busy, failed, write } = useWrite();
-  const undo = () =>
-    write(async () => {
-      await updateTrade(saved.id, { buyBRL: 0 }, saved.game);
-      await onUndone();
-    });
-  return (
-    <DoneNotice
-      className="sticky top-20 z-20 bg-panel"
-      detail={failed ? <WriteError>{failed}</WriteError> : undefined}
-      action={
-        <Button variant="ghost" size="sm" onClick={undo} disabled={busy}>
-          {busy ? "Desfazendo…" : "Desfazer"}
-        </Button>
-      }
-    >
-      {costSavedNote(saved)}
-    </DoneNotice>
   );
 }
 
