@@ -1422,13 +1422,17 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 
 // replaceNewer cancela os pedidos pendentes do mesmo comprador criados depois de paid,
 // soltando a reserva. Nunca mexe em pedido pago nem em pedido com outro envio em aberto.
+// O recusado na página do Mercado Pago que ainda segura o item também é cancelado (lote 143):
+// sem isso, a pessoa que já pagou é chamada a pagar de novo e a unidade fica presa.
 func replaceNewer(paid orders.Order, others []*orders.Order, now time.Time) []orders.Order {
 	var out []orders.Order
 	for _, n := range others {
 		if !isSameBuyer(paid.Buyer, n.Buyer) || !n.CreatedAt.After(paid.CreatedAt) {
 			continue
 		}
-		if orders.EffectiveStatus(*n, now) != orders.StatusPending || n.MP.SiteCardOpen != nil {
+		st := orders.EffectiveStatus(*n, now)
+		held := st == orders.StatusFailed && n.Reserves(now)
+		if (st != orders.StatusPending && !held) || n.MP.SiteCardOpen != nil {
 			continue
 		}
 		n.Status = orders.StatusCancelled
