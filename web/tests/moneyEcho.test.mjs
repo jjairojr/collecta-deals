@@ -53,3 +53,13 @@ test("despesa acima de R$ 1.000 pede confirmação; valor já salvo não pede de
   assert.equal(expenseAsk("1.500,00", 1500), null);
   assert.equal(expenseAsk("1.600,00", 1500), 1600);
 });
+
+test("formulário em grade guarda o lugar da linha, vazia ou não (lote 143)", () => {
+  const slot = /<span class="flex min-h-\[22px\] flex-col">/;
+  for (const value of ["", "4890", "1.250", "abc"]) {
+    assert.match(field(value, { reserveNote: true }), slot, value);
+    assert.doesNotMatch(field(value), slot, value);
+  }
+  assert.match(field("4890", { reserveNote: true }), /min-h-\[22px\] flex-col"><span aria-live="polite"[^>]*>= R\$ 4\.890,00</);
+  assert.doesNotMatch(field("", { reserveNote: true }), /money-note/);
+});

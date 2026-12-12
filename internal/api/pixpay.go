@@ -80,6 +80,11 @@ func pixView(o orders.Order, now time.Time) *publicPix {
 	return out
 }
 
+// isSitePix diz se o pagamento é o Pix criado no site para o pedido.
+func isSitePix(o *orders.Order, pay mercadopago.Payment) bool {
+	return o.MP.Pix != nil && o.MP.Pix.PaymentID == pay.ID
+}
+
 func pixRanOut(o *orders.Order, pay mercadopago.Payment, now time.Time) bool {
 	return o.MP.Pix != nil && o.MP.Pix.PaymentID == pay.ID && pay.Status == "cancelled" &&
 		(pay.StatusDetail == "expired" || !now.Before(o.ExpiresAt))

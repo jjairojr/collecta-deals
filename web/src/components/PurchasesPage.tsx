@@ -872,7 +872,7 @@ function PurchaseForm({
           />
         </Field>
         <Field label="Frete do pedido R$">
-          <MoneyInput value={shipping} onChange={setShipping} placeholder="0,00" />
+          <MoneyInput reserveNote value={shipping} onChange={setShipping} placeholder="0,00" />
         </Field>
         <Field label="Observação">
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="opcional" />
@@ -1836,10 +1836,10 @@ function EditItemForm({
           </Field>
         )}
         <Field label="Preço pago R$ (un.)">
-          <MoneyInput value={buyBRL} onChange={setBuyBRL} />
+          <MoneyInput reserveNote value={buyBRL} onChange={setBuyBRL} />
         </Field>
         <Field label="Frete do item R$">
-          <MoneyInput value={shipping} onChange={setShipping} />
+          <MoneyInput reserveNote value={shipping} onChange={setShipping} />
         </Field>
         <Field label="Vendedor / loja">
           <Input value={store} onChange={(e) => setStore(e.target.value)} />
@@ -1848,7 +1848,7 @@ function EditItemForm({
           <Input type="date" value={buyDate} onChange={(e) => setBuyDate(e.target.value)} />
         </Field>
         <Field label={single ? "Referência de mercado" : "Valor atual R$ (un.)"}>
-          <MoneyInput value={refValue} onChange={setRefValue} unit={single ? "US$" : "R$"} placeholder="0,00" />
+          <MoneyInput reserveNote value={refValue} onChange={setRefValue} unit={single ? "US$" : "R$"} placeholder="0,00" />
         </Field>
         {!single && (
           <Field label="GTIN / código de barras">
@@ -2413,13 +2413,13 @@ function AddItemForm({
           <QtyInput value={qty} onChange={setQty} />
         </Field>
         <Field label="Preço pago R$ (un.)">
-          <MoneyInput value={buyBRL} onChange={setBuyBRL} placeholder="0,00" />
+          <MoneyInput reserveNote value={buyBRL} onChange={setBuyBRL} placeholder="0,00" />
         </Field>
         <Field label="Frete do item R$">
-          <MoneyInput value={shipping} onChange={setShipping} placeholder="0,00" />
+          <MoneyInput reserveNote value={shipping} onChange={setShipping} placeholder="0,00" />
         </Field>
         <Field label={kind === "single" ? "Referência de mercado" : "Valor atual R$ (un.)"}>
-          <MoneyInput
+          <MoneyInput reserveNote
             value={refValue}
             onChange={setRefValue}
             unit={kind === "single" ? "US$" : "R$"}

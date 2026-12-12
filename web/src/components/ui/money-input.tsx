@@ -25,12 +25,15 @@ export function echoOf(text: string, unit: "R$" | "US$" = "R$", label: (read: st
 // digitado e mostra embaixo o valor lido ("= R$ 4.890,00"), o que não entendeu, ou
 // o valor entendido quando o texto pode ser lido de dois jeitos. echo={null} tira a
 // linha do valor lido; echo recebe o valor já escrito ("R$ 890,00") e devolve a frase.
+// reserveNote guarda o lugar da linha embaixo mesmo vazia: em formulário em grade, a
+// fileira de baixo não desce enquanto se digita (lote 143).
 export function MoneyInput({
   value,
   onChange,
   unit = "R$",
   echo,
   echoClassName,
+  reserveNote = false,
   className,
   ...props
 }: InputProps & {
@@ -39,21 +42,13 @@ export function MoneyInput({
   unit?: "R$" | "US$";
   echo?: ((read: string) => string) | null;
   echoClassName?: string;
+  reserveNote?: boolean;
 }) {
   const r = readMoney(value);
   const bad = r.kind === "bad";
   const said = echo === null ? null : echoOf(value, unit, echo);
-  return (
+  const notes = (
     <>
-      <Input
-        {...props}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        inputMode="decimal"
-        autoComplete="off"
-        aria-invalid={bad || undefined}
-        className={cn(className, bad && "border-rose-500")}
-      />
       {bad && (
         <span role="alert" className="money-note mt-1.5 block text-[10px] normal-case tracking-normal text-rose-300">
           {r.reason}
@@ -75,6 +70,20 @@ export function MoneyInput({
           Vale {money(r.value, unit)}
         </span>
       )}
+    </>
+  );
+  return (
+    <>
+      <Input
+        {...props}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        inputMode="decimal"
+        autoComplete="off"
+        aria-invalid={bad || undefined}
+        className={cn(className, bad && "border-rose-500")}
+      />
+      {reserveNote ? <span className="flex min-h-[22px] flex-col">{notes}</span> : notes}
     </>
   );
 }

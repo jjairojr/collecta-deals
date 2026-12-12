@@ -1398,8 +1398,10 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 				return nil
 			}
 			o.Status = orders.StatusFailed
-			// Sem a chave do site, a recusa é da página do Mercado Pago (lote 116).
-			o.MP.HeldAfterRefusal = pay.SiteKey == ""
+			// Sem a chave do site, a recusa é da página do Mercado Pago (lote 116). O Pix do
+			// site recusado ou cancelado não segura: o pedido com Pix no site não mostra a
+			// página do Mercado Pago, e o item ficaria preso até o prazo (lote 143).
+			o.MP.HeldAfterRefusal = pay.SiteKey == "" && !isSitePix(o, pay)
 		}
 		return nil
 	})
@@ -1420,13 +1422,17 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 
 // replaceNewer cancela os pedidos pendentes do mesmo comprador criados depois de paid,
 // soltando a reserva. Nunca mexe em pedido pago nem em pedido com outro envio em aberto.
+// O recusado na página do Mercado Pago que ainda segura o item também é cancelado (lote 143):
+// sem isso, a pessoa que já pagou é chamada a pagar de novo e a unidade fica presa.
 func replaceNewer(paid orders.Order, others []*orders.Order, now time.Time) []orders.Order {
 	var out []orders.Order
 	for _, n := range others {
 		if !isSameBuyer(paid.Buyer, n.Buyer) || !n.CreatedAt.After(paid.CreatedAt) {
 			continue
 		}
-		if orders.EffectiveStatus(*n, now) != orders.StatusPending || n.MP.SiteCardOpen != nil {
+		st := orders.EffectiveStatus(*n, now)
+		held := st == orders.StatusFailed && n.Reserves(now)
+		if (st != orders.StatusPending && !held) || n.MP.SiteCardOpen != nil {
 			continue
 		}
 		n.Status = orders.StatusCancelled
