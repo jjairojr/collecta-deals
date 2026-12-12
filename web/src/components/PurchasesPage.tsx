@@ -89,6 +89,7 @@ import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleE
 import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
 import { useCardSearch } from "../useCardSearch";
+import { firstTab, isNarrow, useNarrow } from "../counterScreen";
 import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
 import {
   ACCESSORIES,
@@ -257,7 +258,10 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
     },
     "falha ao carregar as compras",
   );
-  const [tab, setTab] = useState<"orders" | "items" | "loose">("orders");
+  const [tab, setTab] = useState<"orders" | "items" | "loose">(() => firstTab(isNarrow()));
+  // No celular o resumo fica recolhido; no computador fica sempre aberto.
+  const narrow = useNarrow();
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [gameFilter, setGameFilter] = useState<string>(
     () => new URLSearchParams(window.location.search).get("jogo") ?? "all",
@@ -452,6 +456,22 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
     <div className="space-y-6">
       {loadError}
       <StaleContext.Provider value={stale}>
+      {/* No celular as abas e a busca vêm primeiro, e o resumo fica recolhido. */}
+      <div className="flex flex-col gap-6">
+      <details
+        className="group"
+        open={!narrow || summaryOpen}
+        onToggle={(e) => {
+          if (narrow) {
+            setSummaryOpen(e.currentTarget.open);
+          }
+        }}
+      >
+      <summary className="flex h-11 cursor-pointer list-none items-center gap-2 rounded-[8px] border-2 border-outline bg-panel px-3 text-sm font-bold text-slate-300 sm:hidden [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" />
+        Resumo do estoque
+      </summary>
+      <div className="space-y-6 max-sm:mt-3">
       <p className="max-w-2xl text-sm text-slate-400">
         Cada compra é um pedido: você abre com a data, o vendedor e o frete, e vai lançando os itens dentro
         dela — de qualquer jogo. O item entra no estoque do jogo que você escolher, e o frete do pedido é
@@ -495,10 +515,12 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
       )}
 
       <GameSummary active={gameFilter} onPick={setGameFilter} />
+      </div>
+      </details>
 
       {gamesFailed && <LoadError onRetry={loadGames}>Não carregou a lista de jogos do filtro e do cadastro.</LoadError>}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 max-sm:order-first">
         <Chip active={tab === "orders"} onClick={() => setTab("orders")}>
           Compras · {orders.length}
         </Chip>
@@ -508,12 +530,14 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
         <Chip active={tab === "loose"} onClick={() => setTab("loose")}>
           Avulsos · {loose.length}
         </Chip>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:w-full">
           <Input
+            type="search"
+            enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar carta, vendedor…"
-            className="w-56"
+            className="w-56 max-sm:h-11 max-sm:w-full max-sm:text-base sm:[&::-webkit-search-cancel-button]:appearance-none"
           />
           <div className="w-44">
             <Select value={gameFilter} onChange={(e) => setGameFilter(e.target.value)}>
@@ -548,6 +572,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
             </Button>
           )}
         </div>
+      </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-[3px] border-outline pb-3">
