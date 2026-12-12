@@ -37,12 +37,15 @@ test("só o item avulso e o editar item guardam o lugar; venda e abrir caixa fic
   assert.doesNotMatch(pack, /reserveNote/);
 });
 
-test("erro do Un. é curto, numa linha a 1440 (lote 146)", async () => {
+test("erro do Un. é o texto do Designer, numa linha (lote 146)", async () => {
   const { readQty, qtyOf } = await vite.ssrLoadModule("/src/quantity.ts");
   for (const text of ["1,5", "abc", "1.0000", "12 un"]) {
-    assert.deepEqual(readQty(text), { kind: "bad", reason: "Só número inteiro, como 12 ou 1.000." }, text);
+    assert.deepEqual(readQty(text), { kind: "bad", reason: "Só número inteiro, como 12." }, text);
   }
-  assert.throws(() => qtyOf("1,5"), { message: "Quantidade: Só número inteiro, como 12 ou 1.000." });
+  assert.throws(() => qtyOf("1,5"), { message: "Quantidade: só número inteiro, como 12." });
+  // Os outros erros ao salvar seguem como estavam.
+  assert.throws(() => qtyOf(""), { message: "Quantidade: Escreva quantas unidades." });
+  assert.throws(() => qtyOf("0"), { message: "Quantidade: Precisa ser 1 ou mais." });
   // O resto da leitura não muda.
   assert.deepEqual(readQty("1.000"), { kind: "ok", value: 1000, dotted: true });
   assert.equal(readQty("").reason, "Escreva quantas unidades.");
