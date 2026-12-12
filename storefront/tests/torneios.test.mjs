@@ -102,6 +102,31 @@ test("G426: o próximo marcado é o primeiro do quadro, só se tiver data", () =
   assert.equal(nextDated(eventLines("2027-01-01", [SEMANAL2])), null);
 });
 
+test("lote 138: domingo 13/12 tem One Piece às 10h e Pokémon às 14h, nessa ordem, e em 14/12 o quadro fica vazio", () => {
+  const sabado = eventLines("2026-12-12");
+  assert.deepEqual(
+    sabado.map((l) => [l.when, l.name]),
+    [["Domingo, 13/12", "One Piece"], ["Domingo, 13/12", "Pokémon"]],
+  );
+  assert.equal(sabado[0].detail, "10h. Grátis. Na loja, Galeria Badra, Setor Oeste.");
+  // A linha do Pokémon não mudou.
+  assert.equal(sabado[1].detail, "Inscrições às 14h, primeira rodada às 15h. R$ 15. Na loja, Galeria Badra, Setor Oeste.");
+  assert.deepEqual(eventLines("2026-12-14"), []);
+  assert.equal(fixedDaysSentence(eventLines("2026-12-14"), "@loja"), null);
+  assert.equal(nextDated(eventLines("2026-12-14")), null);
+});
+
+test("lote 138: com dois no mesmo dia, a mensagem pronta fala dos dois torneios", () => {
+  assert.equal(
+    eventWhatsAppText(nextDated(eventLines("2026-12-12"))),
+    "Olá! Vi no site os torneios de One Piece e Pokémon de domingo, 13/12. Tenho uma dúvida:",
+  );
+  assert.equal(
+    eventWhatsAppText(nextDated(eventLines("2026-12-12", [EVENTS[1]]))),
+    "Olá! Vi no site o torneio de Pokémon de domingo, 13/12. Tenho uma dúvida:",
+  );
+});
+
 test("G427: a mensagem pronta diz de qual torneio é; sem torneio marcado, a de hoje", () => {
   const linha = { when: "Domingo, 13/12", name: "Pokémon", detail: "x", weekly: false };
   assert.equal(eventWhatsAppText(linha), "Olá! Vi no site o torneio de Pokémon de domingo, 13/12. Tenho uma dúvida:");

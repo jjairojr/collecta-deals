@@ -583,7 +583,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.Checkout.Gateway == nil {
-		http.Error(w, "checkout desligado", http.StatusServiceUnavailable)
+		writeError(w, http.StatusServiceUnavailable, map[string]any{"error": errCheckoutUnavailable})
 		return
 	}
 	var in orderCreateInput
@@ -646,7 +646,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	idx, err := s.buildSKUIndex()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		s.internalOrderError(w, "estoque", err)
 		return
 	}
 	preview, err := resolveLines(in.Lines, idx, map[string]int{}, method)
@@ -726,7 +726,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil
 	}, "substituído por uma nova tentativa do mesmo comprador")
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		s.internalOrderError(w, "cancelar tentativa anterior", err)
 		return
 	}
 	for _, o := range superseded {
@@ -821,25 +821,60 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		Installments:    installments(order),
 	})
 	if err != nil {
-		cancelled, _ := s.Checkout.Orders.Update(order.ID, func(o *orders.Order) {
-			o.Status = orders.StatusCancelled
-			o.Notes = appendNote(o.Notes, "preferência MP falhou: "+err.Error())
-		})
-		s.releaseLater(r.Context(), cancelled)
+		s.abandonOrder(r.Context(), order, "preferência MP falhou: "+err.Error())
 		writeError(w, http.StatusBadGateway, map[string]any{"error": "pagamento indisponível no momento"})
 		return
 	}
-	order, err = s.Checkout.Orders.Update(order.ID, func(o *orders.Order) {
+	saved, err := attachPreference(s.Checkout.Orders, order.ID, pref)
+	if err != nil {
+		// O comprador não recebe o link do Mercado Pago: o pedido não pode ficar
+		// pendente segurando estoque e cupom até vencer.
+		s.abandonOrder(r.Context(), order, "falha ao gravar a preferência MP")
+		s.internalOrderError(w, fmt.Sprintf("gravar preferência pedido #%d", order.Number), err)
+		return
+	}
+	order = s.createSitePix(r.Context(), saved, items, payer, deviceID, notificationURL)
+	s.recordOptInLater(order)
+	writeJSON(w, withOpenOrder(s.orderCreated(order, site), openOrder))
+}
+
+// Códigos de erro do POST /api/orders que o site traduz (lote 122). O texto do erro
+// vai só ao log, nunca à resposta.
+const (
+	errCheckoutUnavailable = "checkout_indisponivel"
+	errInternal            = "erro_interno"
+)
+
+func (s *Server) internalOrderError(w http.ResponseWriter, step string, err error) {
+	s.logCheckout("criar pedido, %s: %v", step, err)
+	writeError(w, http.StatusInternalServerError, map[string]any{"error": errInternal})
+}
+
+// attachPreference grava no pedido a preferência criada. É variável só para o teste
+// simular a falha na gravação.
+var attachPreference = func(st *orders.Store, id string, pref mercadopago.Preference) (orders.Order, error) {
+	return st.Update(id, func(o *orders.Order) {
 		o.MP.PreferenceID = pref.ID
 		o.MP.InitPoint = pref.InitPoint
 	})
+}
+
+// abandonOrder cancela um pedido que acabou de ser criado e não chegou ao comprador,
+// e solta os cupons. O estoque volta porque pedido cancelado não reserva. Só mexe no
+// pedido que ainda está pendente.
+func (s *Server) abandonOrder(ctx context.Context, order orders.Order, note string) {
+	cancelled, err := s.Checkout.Orders.Update(order.ID, func(o *orders.Order) {
+		if o.Status != orders.StatusPending {
+			return
+		}
+		o.Status = orders.StatusCancelled
+		o.Notes = appendNote(o.Notes, note)
+	})
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		s.logCheckout("cancelar pedido #%d (%s): %v", order.Number, note, err)
 		return
 	}
-	order = s.createSitePix(r.Context(), order, items, payer, deviceID, notificationURL)
-	s.recordOptInLater(order)
-	writeJSON(w, withOpenOrder(s.orderCreated(order, site), openOrder))
+	s.releaseLater(ctx, cancelled)
 }
 
 // withOpenOrder põe no retorno da criação o pedido anterior do mesmo comprador com cartão
@@ -1285,10 +1320,13 @@ func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.applyPayment(r.Context(), pay); err != nil {
+		// Sem 200: o Mercado Pago manda o aviso de novo, e o pagamento não se perde
+		// quando o arquivo de pedidos não grava (disco cheio, volume fora).
 		s.logCheckout("apply payment %d: %v", id, err)
-	} else {
-		s.logCheckout("webhook payment %d %s (%s) → order %s", pay.ID, pay.Status, pay.StatusDetail, pay.ExternalReference)
+		http.Error(w, "pagamento não gravado", http.StatusInternalServerError)
+		return
 	}
+	s.logCheckout("webhook payment %d %s (%s) → order %s", pay.ID, pay.Status, pay.StatusDetail, pay.ExternalReference)
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
@@ -1410,6 +1448,9 @@ func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time)
 		o.Status = orders.StatusFailed
 		o.Notes = appendNote(o.Notes, fmt.Sprintf("valor pago %.2f difere do total %.2f", pay.AmountBRL, o.Totals.TotalBRL))
 		return nil
+	}
+	if err := s.adoptRecordedSales(o); err != nil {
+		return err
 	}
 	plan, _, short, err := s.planStock(*o)
 	if err != nil {

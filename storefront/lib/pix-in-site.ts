@@ -76,3 +76,22 @@ export async function copyCode(code: string, field: HTMLTextAreaElement | null):
     }
   }
 }
+
+const SP = "America/Sao_Paulo";
+const HOUR = new Intl.DateTimeFormat("pt-BR", { timeZone: SP, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const DAY = new Intl.DateTimeFormat("pt-BR", { timeZone: SP, day: "2-digit", month: "2-digit" });
+
+/**
+ * Até quando o Pix vale, na hora de Brasília, como o prazo do pedido no servidor (o Pix
+ * vence junto com ele). No mesmo dia só a hora; em outro, o dia antes. Sem prazo, nulo.
+ */
+export function pixValidUntil(expiresAt: string | undefined, now = Date.now()): string | null {
+  const at = expiresAt ? Date.parse(expiresAt) : NaN;
+  if (!Number.isFinite(at)) {
+    return null;
+  }
+  const end = new Date(at);
+  const day = DAY.format(end);
+  const when = day === DAY.format(new Date(now)) ? HOUR.format(end) : `${day}, ${HOUR.format(end)}`;
+  return `Vale até ${when}. Depois, os itens voltam para a loja.`;
+}

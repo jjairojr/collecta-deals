@@ -39,6 +39,9 @@ export interface Single {
   gameLabel: string;
   name: string;
   set: string;
+  /** A sigla como está no cadastro, só quando difere de `set` ("s8b" para "S8B"):
+   *  a cotação do mercado é guardada com ela. */
+  recordSet?: string;
   number: string;
   variant?: string;
   condition: string;

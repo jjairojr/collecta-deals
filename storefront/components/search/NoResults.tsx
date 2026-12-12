@@ -1,15 +1,32 @@
 import Link from "next/link";
+import SingleCard from "@/components/SingleCard";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
-import { SEARCH_BUTTON, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
+import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import type { Catalog } from "@/lib/catalog";
-import { searchCatalog } from "@/lib/search";
+import { searchCatalog, type SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { whatsappURL } from "@/lib/whatsapp";
 
 const EXAMPLES = ["booster", "sleeve", "charizard"];
 
+// Busca só pelo número com o total ("199/165"), G390. Textos do Designer (lote-128.md).
+const BY_NUMBER_SHOWN = 8;
+
 /** A busca não achou: ajuda a escrever de novo, o WhatsApp e por onde continuar. */
-export default function NoResults({ term, parts, catalog }: { term: string; parts: string[]; catalog: Catalog }) {
+export default function NoResults({
+  term,
+  parts,
+  catalog,
+  byNumber,
+}: {
+  term: string;
+  parts: string[];
+  catalog: Catalog;
+  byNumber?: SearchResult["byNumber"];
+}) {
+  if (byNumber) {
+    return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
+  }
   // Só sugere palavra que acha produto em estoque agora.
   const examples = EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
   const suggestions = parts.length > 0 ? parts : examples;
@@ -34,28 +51,94 @@ export default function NoResults({ term, parts, catalog }: { term: string; part
         .
       </p>
 
-      <div className="sticker mt-6 max-w-[760px] rounded-[14px] bg-surface p-5 [--sh:6px]">
-        <h2 className="font-display text-[22px] font-bold leading-tight text-white">
-          Está procurando algo específico?
-        </h2>
-        <p className="mb-4 mt-2 text-[15px] leading-relaxed text-[#c9c9d1]">
-          Mande o nome do produto. A loja responde se tem.
-        </p>
-        <WhatsAppLink
-          href={whatsappURL(
-            term
-              ? `Olá! Procurei "${term}" no site e não achei. Vocês têm?`
-              : "Olá! Estou procurando um produto. Podem me ajudar?",
-          )}
-          origin="busca_sem_resultado"
-          className={`${SEARCH_BUTTON} w-full bg-brand-soft text-outline sm:max-w-[340px]`}
-        >
-          PERGUNTAR NO WHATSAPP
-        </WhatsAppLink>
-      </div>
+      <AskWhatsApp term={term} />
 
       <ByKind catalog={catalog} />
     </>
+  );
+}
+
+// Só o número: a regra fica (o número sozinho não entra no resultado), mas a tela mostra
+// as cartas em estoque com ele e ensina a buscar com o nome.
+function NoResultsByNumber({
+  byNumber,
+  catalog,
+}: {
+  byNumber: NonNullable<SearchResult["byNumber"]>;
+  catalog: Catalog;
+}) {
+  const { number, singles } = byNumber;
+  if (singles.length === 0) {
+    return (
+      <>
+        <SearchTitle>{`Não achamos “${number}”`}</SearchTitle>
+        <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+          Nenhuma carta em estoque com o número {number}. Busque com o nome junto, como charizard {number}, ou
+          pergunte no WhatsApp.
+        </p>
+        <AskWhatsApp term={number} />
+        <ByKind catalog={catalog} />
+      </>
+    );
+  }
+  // O exemplo é a 1ª carta da grade, sem o que vem entre parênteses, e acha a carta de
+  // fato. Número só de algarismos vai com o total ("charizard ex 199/165"); com letras
+  // ("GG30/GG70"), com o número da carta ("pikachu GG30"), que é o que acha.
+  const first = singles[0];
+  const example = `${first.name.replace(/\s*\([^)]*\)/g, "").toLowerCase()} ${
+    /^\d+\/\d+$/.test(number) ? number : first.number
+  }`;
+  const more = singles.length - BY_NUMBER_SHOWN;
+  return (
+    <>
+      <SearchTitle>{`“${number}”`}</SearchTitle>
+      <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+        Cartas com o número {number}. Confira a coleção.
+      </p>
+      <section aria-label={`Cartas com o número ${number}`} className="mt-6">
+        <div className={SEARCH_GRID}>
+          {singles.slice(0, BY_NUMBER_SHOWN).map((s) => (
+            <SingleCard key={s.slug} item={s} showLanguage />
+          ))}
+        </div>
+      </section>
+      <p className="mt-6 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+        {more === 1 && "Mais 1 carta com este número. "}
+        {more > 1 && `Mais ${more} cartas com este número. Busque com o nome para achar a sua. `}
+        Para ir direto, busque com o nome:{" "}
+        <Link href={searchPath(example)} className="text-brand-soft underline underline-offset-2">
+          {example}
+        </Link>
+        .
+      </p>
+      <AskWhatsApp term={number} />
+      <ByKind catalog={catalog} />
+    </>
+  );
+}
+
+/** "Está procurando algo específico?", com o termo já na mensagem do WhatsApp. */
+function AskWhatsApp({ term }: { term: string }) {
+  return (
+    <div className="sticker mt-6 max-w-[760px] rounded-[14px] bg-surface p-5 [--sh:6px]">
+      <h2 className="font-display text-[22px] font-bold leading-tight text-white">
+        Está procurando algo específico?
+      </h2>
+      <p className="mb-4 mt-2 text-[15px] leading-relaxed text-[#c9c9d1]">
+        Mande o nome do produto. A loja responde se tem.
+      </p>
+      <WhatsAppLink
+        href={whatsappURL(
+          term
+            ? `Olá! Procurei "${term}" no site e não achei. Vocês têm?`
+            : "Olá! Estou procurando um produto. Podem me ajudar?",
+        )}
+        origin="busca_sem_resultado"
+        className={`${SEARCH_BUTTON} w-full bg-brand-soft text-outline sm:max-w-[340px]`}
+      >
+        PERGUNTAR NO WHATSAPP
+      </WhatsAppLink>
+    </div>
   );
 }
 

@@ -32,6 +32,13 @@ export interface SearchResult {
   corrected?: string;
   /** Pedaços do termo que acham algo, quando o termo inteiro não acha. */
   parts: string[];
+  /**
+   * Só quando o termo é só um número com o total ("199/165", "GG30/GG70") e não acha
+   * nada: as cartas em estoque com aquele número, de qualquer coleção. A regra fica: o
+   * número sozinho não entra no resultado; a tela mostra estas cartas à parte (G390).
+   * `number` é o termo como foi digitado, em maiúscula.
+   */
+  byNumber?: { number: string; singles: Single[] };
 }
 
 /* ── Texto ─────────────────────────────────────────────────────── */
@@ -131,17 +138,34 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
 ];
 
+// Apelidos que moram no nome ou na variante da carta ("Alternate Art" às vezes só
+// está na variante).
+const CARD_NICKNAMES: { match: RegExp; words: string }[] = [
+  { match: /\balternate art\b/, words: "alt art" },
+];
+
 const LANGUAGES: { match: RegExp; words: string }[] = [
   { match: /\bjp\b|\bjap|\bjapon/, words: "japones japonesa japao jap jp" },
   { match: /\ben\b|\bing\b|\bingles/, words: "ingles inglesa ing en" },
   { match: /\bpt\b|\bport\b|\bportug/, words: "portugues portuguesa port pt br" },
 ];
 
+// Coleções sem página própria que o cliente busca pelo nome em inglês (lojas de fora,
+// vídeos). Só o nome oficial nas duas línguas (G404).
+const SEALED_NAMES_EN: [pt: string, en: string][] = [
+  ["Evoluções Prismáticas", "Prismatic Evolutions"],
+  ["Fogo Fantasmagórico", "Phantasmal Flames"],
+  ["Heróis Excelsos", "Ascended Heroes"],
+];
+
 // "Reinado Delta" e "Delta Reign" são a mesma coleção: o nome nas duas línguas.
-const BILINGUAL = SEALED_COLLECTIONS.filter((c) => c.nameEN).map((c) => {
-  const en = plain(c.nameEN!).split("—").pop()!.trim();
-  return { names: [plain(c.short), en], words: `${c.short} ${en}` };
-});
+const BILINGUAL = [
+  ...SEALED_COLLECTIONS.filter((c) => c.nameEN).map((c) => {
+    const en = plain(c.nameEN!).split("—").pop()!.trim();
+    return { names: [plain(c.short), en], words: `${c.short} ${en}` };
+  }),
+  ...SEALED_NAMES_EN.map(([pt, en]) => ({ names: [plain(pt), plain(en)], words: `${pt} ${en}` })),
+];
 
 /* ── Índice ────────────────────────────────────────────────────── */
 
@@ -184,6 +208,8 @@ function docOf<T extends Product>(item: T): Doc<T> {
   }
   const codes = [item.set];
   if (item.kind === "single") {
+    const card = plain(`${item.name} ${variant}`);
+    nicknames.push(...CARD_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
     codes.push(item.number, item.grade ?? "", variant);
     nicknames.push(setName(item.game, item.set) ?? "", item.grade ? "graduada graduado slab" : "");
   }
@@ -224,8 +250,20 @@ function codePrefixes(docs: Doc[]): Set<string> {
   return out;
 }
 
+// Código de carta colado, como sai de uma cópia: "op05069" é "OP05-069". Só com
+// letras, 2 algarismos e 3 algarismos; o resto fica como está.
+const GLUED_CODE = /^([a-z]{2,4})(\d{2})(\d{3})$/;
+
+function unglue(word: string): string {
+  const m = plain(word).match(GLUED_CODE);
+  return m ? `${m[1]}${m[2]}-${m[3]}` : word;
+}
+
 function parse(term: string, prefixes: Set<string>): Word[] {
-  const raw = term.split(/[\s,;+&"“”()]+/).filter((w) => tokens(w).length > 0);
+  const raw = term
+    .split(/[\s,;+&"“”()]+/)
+    .map(unglue)
+    .filter((w) => tokens(w).length > 0);
   const joined: string[] = [];
   for (const w of raw) {
     const last = joined[joined.length - 1];
@@ -367,6 +405,9 @@ function vocabularyOf(docs: Doc[]): Map<string, number> {
 
 /* ── Busca ─────────────────────────────────────────────────────── */
 
+// Só o número da carta com o total: "199/165", "GG30/GG70", "TG10/TG30".
+const NUMBER_ONLY = /^[a-z]{0,3}\d+\/[a-z]{0,3}\d+$/i;
+
 const MAX_PARTS = 3;
 
 export function searchCatalog(
@@ -411,6 +452,16 @@ export function searchCatalog(
   const asTyped = run(words);
   if (asTyped.total > 0 || asTyped.soldOut.length > 0) {
     return asTyped;
+  }
+  if (words.length === 1 && NUMBER_ONLY.test(words[0].raw)) {
+    const [left, right] = words[0].raw.split("/").map(tokens);
+    const same = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
+    // A carta gravada só com o número ("199", "GG30") ou com o mesmo total. Com outro
+    // total ("199/298") é de outra coleção: fica de fora.
+    const found = singles
+      .filter((d) => same(d.number, left) || same(d.number, [...left, ...right]))
+      .map((d) => d.item);
+    return { ...asTyped, byNumber: { number: words[0].raw.toUpperCase(), singles: found } };
   }
   if (!exact) {
     const vocabulary = vocabularyOf(live);

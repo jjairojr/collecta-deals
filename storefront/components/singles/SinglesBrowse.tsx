@@ -14,14 +14,15 @@ import {
   trackSortChange,
   trackViewItemList,
 } from "@/lib/analytics";
+import { languageKey, LANGUAGE_FILTER } from "@/lib/card-language";
 import { brl } from "@/lib/format";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { type PackedSingle, unpackSingles } from "@/lib/singles-pack";
-import { SORTS, sortProducts } from "@/lib/sort";
+import { NUMBER_SORT, SINGLE_SORTS, sortProducts } from "@/lib/sort";
 import type { Single } from "@/lib/types";
 import { announceQuery, useUrlQuery } from "@/lib/url-query";
 
-const IDIOMA_OPTS = ["EN", "JP", "PT"];
+const IDIOMA_OPTS: string[] = LANGUAGE_FILTER.map((o) => o.value);
 
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value)
@@ -41,6 +42,7 @@ export default function SinglesBrowse({
   filtersOnTop = false,
   setLabels = {},
   intro,
+  filteredIntro,
   footer,
   kindLabel = "Singles",
 }: {
@@ -57,6 +59,9 @@ export default function SinglesBrowse({
   filtersOnTop?: boolean;
   setLabels?: Record<string, string>;
   intro?: React.ReactNode;
+  /** No lugar de `intro` quando a lista tem filtro: sem a contagem da página inteira, que
+   *  ficaria embaixo de "10 RESULTADOS" dizendo outro número. Sem ele, a abertura some. */
+  filteredIntro?: React.ReactNode;
   footer?: React.ReactNode;
   /** What this list is, in the heading and the TIPO filter ("Singles", "Graduadas"). */
   kindLabel?: string;
@@ -133,10 +138,11 @@ export default function SinglesBrowse({
     () => [...new Set(catalog.map((c) => c.condition).filter(Boolean))].sort(),
     [catalog],
   );
-  const hasLanguages = useMemo(
-    () => catalog.some((c) => c.language),
-    [catalog],
-  );
+  // O filtro só aparece quando separa alguma coisa: há japonesas e outras.
+  const hasLanguages = useMemo(() => {
+    const keys = new Set(catalog.map(languageKey));
+    return keys.size > 1;
+  }, [catalog]);
 
   const estado = useMemo(
     () =>
@@ -167,11 +173,13 @@ export default function SinglesBrowse({
     return [v];
   }, [urlParams, defaultSet]);
 
+  // Na página de uma coleção a ordem de partida é a do número, a de quem monta coleção.
+  const defaultSort = initialSet ? NUMBER_SORT : "relevancia";
   const urlSort = urlParams.get("ordem");
   const sort =
-    urlSort !== null && SORTS.some((s) => s.id === urlSort)
+    urlSort !== null && SINGLE_SORTS.some((s) => s.id === urlSort)
       ? urlSort
-      : "relevancia";
+      : defaultSort;
 
   const urlPagina = Number(urlParams.get("pagina"));
   const page =
@@ -253,8 +261,12 @@ export default function SinglesBrowse({
       a.localeCompare(b, "pt-BR"),
     );
   }, [catalog, gameSel]);
+  // Um link antigo com "?colecao=s8b" acha a sigla, que agora vem em maiúsculas.
   const colecaoSel = useMemo(
-    () => colecao.filter((s) => colecaoOpts.includes(s)),
+    () =>
+      colecao
+        .map((s) => colecaoOpts.find((o) => o.toLowerCase() === s.toLowerCase()))
+        .filter((s): s is string => s !== undefined),
     [colecao, colecaoOpts],
   );
 
@@ -262,9 +274,7 @@ export default function SinglesBrowse({
     const list = catalog.filter((c) => {
       if (gameSel.length && !gameSel.includes(c.game)) return false;
       if (estado.length && !estado.includes(c.condition)) return false;
-      // Language filter only bites cards that carry a language.
-      if (idioma.length && c.language && !idioma.includes(c.language))
-        return false;
+      if (idioma.length && !idioma.includes(languageKey(c))) return false;
       if (colecaoSel.length && !colecaoSel.includes(c.set)) return false;
       if (c.price < priceMin || c.price > priceMax) return false;
       return true;
@@ -324,9 +334,22 @@ export default function SinglesBrowse({
     setMatchesURL &&
     estado.length === 0 &&
     idioma.length === 0 &&
-    sort === "relevancia" &&
+    sort === defaultSort &&
     (!hasPriceRange || (priceMin === priceFloor && priceMax === priceCeil))
       ? basePath
+      : null;
+  // A abertura conta as cartas da página do endereço. Com outro filtro (fora a ordem), o
+  // número dela já não é o da lista; com outra coleção, nem o nome serve.
+  const sameCards =
+    gameMatchesURL &&
+    setMatchesURL &&
+    estado.length === 0 &&
+    idioma.length === 0 &&
+    (!hasPriceRange || (priceMin === priceFloor && priceMax === priceCeil));
+  const shownIntro = sameCards
+    ? intro
+    : gameMatchesURL && (initialSet === null || setMatchesURL)
+      ? filteredIntro
       : null;
   const pageHref = linkedBase
     ? (n: number) => (n === 1 ? linkedBase : `${linkedBase}/pagina/${n}`)
@@ -400,6 +423,7 @@ export default function SinglesBrowse({
           <FilterSelect
             value={colecaoSel[0] ?? ""}
             options={colecaoOpts}
+            labelOf={(code) => setLabels[code] ?? code}
             onChange={(v) => {
               trackFilterChange("colecao", v || "todas", Boolean(v));
               const sameAsDefault = v === (defaultSet[0] ?? "");
@@ -435,7 +459,7 @@ export default function SinglesBrowse({
 
       {hasLanguages && (
         <FilterGroup heading="IDIOMA">
-          {IDIOMA_OPTS.map((o) => (
+          {LANGUAGE_FILTER.map(({ value: o, label }) => (
             <FilterChip
               key={o}
               active={idioma.includes(o)}
@@ -448,7 +472,7 @@ export default function SinglesBrowse({
                 });
               }}
             >
-              {o}
+              {label}
             </FilterChip>
           ))}
         </FilterGroup>
@@ -532,7 +556,7 @@ export default function SinglesBrowse({
                 {filtered.length === 1 ? "RESULTADO" : "RESULTADOS"}
               </div>
             )}
-            {intro}
+            {shownIntro}
           </div>
           <ScrollRow label="Filtrar e ordenar">
             {/* Always visible in top mode, mobile-only otherwise. */}
@@ -548,7 +572,7 @@ export default function SinglesBrowse({
                 </span>
               )}
             </button>
-            {SORTS.map((s) => (
+            {SINGLE_SORTS.map((s) => (
               <FilterChip
                 key={s.id}
                 large
@@ -558,7 +582,7 @@ export default function SinglesBrowse({
                     trackSortChange(s.id);
                   }
                   patch({
-                    ordem: s.id === "relevancia" ? null : s.id,
+                    ordem: s.id === defaultSort ? null : s.id,
                     pagina: null,
                   });
                 }}
@@ -630,7 +654,7 @@ export default function SinglesBrowse({
             className="grid scroll-mt-[166px] grid-cols-2 gap-4 sm:scroll-mt-[110px] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5"
           >
             {shown.map((s) => (
-              <SingleCard key={s.slug} item={s} showLanguage />
+              <SingleCard key={s.slug} item={s} showLanguage hideSet={colecaoSel.length === 1} />
             ))}
           </div>
         )}
@@ -721,10 +745,13 @@ function FilterGroup({
 function FilterSelect({
   value,
   options,
+  labelOf = (v) => v,
   onChange,
 }: {
   value: string;
   options: string[];
+  /** O texto de cada opção: "MEW 151", como na lista de coleções do pé da página. */
+  labelOf?: (value: string) => string;
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -744,7 +771,7 @@ function FilterSelect({
             : "bg-outline text-[#c9c9d1] hover:text-white"
         }`}
       >
-        <span className="truncate">{value || "Todas"}</span>
+        <span className="truncate">{value ? labelOf(value) : "Todas"}</span>
         <ChevronDown
           className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
         />
@@ -769,7 +796,7 @@ function FilterSelect({
                     : "text-[#c9c9d1] hover:bg-outline hover:text-white"
                 }`}
               >
-                {o || "Todas"}
+                {o ? labelOf(o) : "Todas"}
               </button>
             ))}
           </div>

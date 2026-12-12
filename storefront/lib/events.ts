@@ -13,6 +13,7 @@ export type StoreEvent = { name: string; detail: string } & (
 );
 
 export const EVENTS: StoreEvent[] = [
+  { date: "2026-12-13", name: "One Piece", detail: "10h. Grátis. Na loja, Galeria Badra, Setor Oeste." },
   { date: "2026-12-13", name: "Pokémon", detail: "Inscrições às 14h, primeira rodada às 15h. R$ 15. Na loja, Galeria Badra, Setor Oeste." },
 ];
 
@@ -65,17 +66,33 @@ export function fixedDaysSentence(lines: EventLine[], instagram: string): string
     : null;
 }
 
+/** O próximo dia com torneio marcado; `count` diz quantos torneios há nesse dia. */
+export type NextDated = EventLine & { count: number };
+
+/** "One Piece", "One Piece e Pokémon", "A, B e C". */
+function joinNames(names: string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`;
+}
+
 /**
- * O próximo torneio com dia marcado, para a faixa do início e o alto de /torneios: o primeiro do
- * quadro, só quando ele tem data. Sem nenhum, ou com só os de toda semana, é null.
+ * O próximo dia com torneio marcado, para a faixa do início e o alto de /torneios: o primeiro do
+ * quadro, só quando ele tem data. Com mais de um no mesmo dia, o nome junta os jogos, na ordem do
+ * quadro ("One Piece e Pokémon"). Sem nenhum, ou com só os de toda semana, é null.
  */
-export function nextDated(lines: EventLine[]): EventLine | null {
-  return lines[0] && !lines[0].weekly ? lines[0] : null;
+export function nextDated(lines: EventLine[]): NextDated | null {
+  const first = lines[0];
+  if (!first || first.weekly) {
+    return null;
+  }
+  const sameDay = lines.filter((l) => !l.weekly && l.when === first.when);
+  return { ...first, name: joinNames(sameDay.map((l) => l.name)), count: sameDay.length };
 }
 
 /** A mensagem pronta do WhatsApp de /torneios: com o torneio do quadro, quando há um com data. */
-export function eventWhatsAppText(next: EventLine | null): string {
-  return next
-    ? `Olá! Vi no site o torneio de ${next.name} de ${next.when.toLowerCase()}. Tenho uma dúvida:`
-    : "Olá! Quero saber do próximo torneio.";
+export function eventWhatsAppText(next: (EventLine & { count?: number }) | null): string {
+  if (!next) {
+    return "Olá! Quero saber do próximo torneio.";
+  }
+  const torneio = (next.count ?? 1) > 1 ? "os torneios" : "o torneio";
+  return `Olá! Vi no site ${torneio} de ${next.name} de ${next.when.toLowerCase()}. Tenho uma dúvida:`;
 }

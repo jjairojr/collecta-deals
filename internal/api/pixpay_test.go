@@ -220,7 +220,7 @@ func TestPixInSiteRepeatKeepsOne(t *testing.T) {
 	}
 	card := cardOrderBody()
 	card["lines"] = body["lines"].([]map[string]interface{})
-	card["lines"].([]map[string]interface{})[0]["cardCents"] = 28750
+	card["lines"].([]map[string]interface{})[0]["cardCents"] = 27500
 	if toCard := createCardOrder(t, f, card); toCard.ID == other.ID {
 		t.Fatal("trocar para o cartão devolveu o pedido do Pix")
 	}

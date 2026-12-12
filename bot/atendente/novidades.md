@@ -81,7 +81,7 @@ Pra chegar até o Natal, o ideal é fechar o pedido do site até 09/12. Quem est
 ## Ação de Natal: Booster 30 anos japonês
 desde: 02/12/2026
 até: 24/12/2026
-Até 24/12, o booster avulso da Coleção 30 Anos Japonesa (Pokémon) sai por R$ 55,90 no Pix ou R$ 64,29 no cartão, em qualquer quantidade, no site, na loja física e na nossa loja da Liga. Os kits de 2, 3, 5 e 10 boosters saem do site enquanto durar a ação, porque o avulso ficou mais barato. Não vale para a Booster Box (caixa fechada), que continua no preço normal. Não diga que o estoque está acabando nem invente prazo.
+Até 24/12, o booster avulso da Coleção 30 Anos Japonesa (Pokémon) sai por R$ 55,90 no Pix ou R$ 61,49 no cartão, em qualquer quantidade, no site, na loja física e na nossa loja da Liga. Os kits de 2, 3, 5 e 10 boosters saem do site enquanto durar a ação, porque o avulso ficou mais barato. Não vale para a Booster Box (caixa fechada), que continua no preço normal. Não diga que o estoque está acabando nem invente prazo.
 
 ## Pagamento
 Em até 6x sem juros no cartão. Não tem cupom de Black Friday nem de Natal. Só 1 cupom por compra.

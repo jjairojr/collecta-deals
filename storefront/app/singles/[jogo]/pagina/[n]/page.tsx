@@ -1,11 +1,11 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import { packSingles } from "@/lib/singles-pack";
 import ListPageJsonLd from "@/components/seo/ListPageJsonLd";
 import { loadCatalog, scopeToGame } from "@/lib/catalog";
 import { GAME_NAMES } from "@/lib/games";
-import { pageCount } from "@/lib/paging";
+import { pageCount, pagePath, parsePage } from "@/lib/paging";
 
 export const revalidate = 60;
 
@@ -21,11 +21,6 @@ export async function generateStaticParams() {
   );
 }
 
-function parsePage(n: string): number | null {
-  const page = Number(n);
-  return Number.isInteger(page) && page >= 2 ? page : null;
-}
-
 export async function generateMetadata({
   params,
 }: {
@@ -33,7 +28,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { jogo, n } = await params;
   const name = GAME_NAMES[jogo];
-  const page = parsePage(n);
+  const page = parsePage(n)?.page ?? null;
   if (!name || page === null) {
     return {};
   }
@@ -53,10 +48,14 @@ export default async function SinglesGamePagePage({
   params: Promise<{ jogo: string; n: string }>;
 }) {
   const { jogo, n } = await params;
-  const page = parsePage(n);
-  if (!GAME_NAMES[jogo] || page === null) {
+  const parsed = parsePage(n);
+  if (!GAME_NAMES[jogo] || parsed === null) {
     notFound();
   }
+  if (parsed.redirect) {
+    permanentRedirect(pagePath(`/singles/${jogo}`, parsed.page));
+  }
+  const { page } = parsed;
   const scope = scopeToGame(await loadCatalog(), jogo);
   if (page > pageCount(scope.singles.length)) {
     notFound();

@@ -298,7 +298,7 @@ func TestCardPendingPaymentHoldsUntilRefused(t *testing.T) {
 func TestCardLooksForPaymentMadeOnMercadoPagoPage(t *testing.T) {
 	t.Run("aprovado lá", func(t *testing.T) {
 		d := newCardDesk(t)
-		d.put(mercadopago.Payment{ID: 5, Status: "approved", ExternalReference: d.id, AmountBRL: 587})
+		d.put(mercadopago.Payment{ID: 5, Status: "approved", ExternalReference: d.id, AmountBRL: 562})
 		d.index()
 		d.want(t, "cartão no site", d.touch(t), http.StatusOK, approved, 0)
 		if o := d.order(t); o.Status != orders.StatusPaid || o.MP.PaymentID != 5 || o.MP.SiteCardTries != 0 {
@@ -313,7 +313,7 @@ func TestCardLooksForPaymentMadeOnMercadoPagoPage(t *testing.T) {
 	})
 	t.Run("pagamento de outro pedido não conta", func(t *testing.T) {
 		d := newCardDesk(t)
-		d.put(mercadopago.Payment{ID: 5, Status: "approved", ExternalReference: "outro", AmountBRL: 587})
+		d.put(mercadopago.Payment{ID: 5, Status: "approved", ExternalReference: "outro", AmountBRL: 562})
 		d.index()
 		d.want(t, "cartão no site", d.touch(t), http.StatusOK, approved, 1)
 	})

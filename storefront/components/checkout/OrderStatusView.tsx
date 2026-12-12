@@ -20,6 +20,17 @@ import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
+import {
+  CHECK_HELP,
+  CHECKING_MIN_MS,
+  DOWN_AFTER,
+  POLL_LIMIT,
+  STORE_DOWN,
+  answerFor,
+  nextPoll,
+  pendingText,
+  type CheckAnswer,
+} from "@/lib/order-waiting";
 import { paymentToAsk, pixStage } from "@/lib/pix-in-site";
 import { orderLine, orderNote } from "@/lib/preorder";
 import { retryAction } from "@/lib/order-retry";
@@ -28,15 +39,11 @@ import { forgetRecentOrder } from "@/lib/recent-order";
 import { openRange, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
 import { openOrderWhatsApp, openPickupWhatsApp } from "@/lib/whatsapp";
 
-const POLL_MS = 3000;
-const POLL_LIMIT = 60;
 // Abrir a página: a primeira consulta e mais três. Se a loja demorar em vez de errar, o
 // aviso aparece do mesmo jeito, e a resposta que chegar depois ainda abre o pedido.
 const RETRY_MS = 3000;
 const RETRIES = 3;
 const GIVE_UP_MS = 14000;
-// Depois do limite, só a página que espera a resposta do cartão segue conferindo.
-const SLOW_POLL_MS = 15000;
 // Com a página aberta, a próxima consulta espera esta responder, falhar ou passar disto.
 const ANSWER_MS = 10000;
 
@@ -68,6 +75,31 @@ export default function OrderStatusView({
   // guardado no toque (a página pode mudar de situação enquanto ele está aberto).
   const [retryCard, setRetryCard] = useState<CardForm | null>(null);
   const viewed = useRef(false);
+  // Consultas seguidas sem resposta: a partir de DOWN_AFTER, a página diz que não consegue
+  // falar com a loja. Zera na primeira resposta.
+  const [down, setDown] = useState(0);
+  // O que o último toque em JA PAGUEI respondeu, e a hora do toque que ainda espera resposta.
+  const [answer, setAnswer] = useState<CheckAnswer>(null);
+  const tapped = useRef<number | null>(null);
+  const checkingTimer = useRef(0);
+
+  // A primeira consulta que termina depois do toque responde a ele, com o botão em
+  // "CONFERINDO..." por pelo menos CHECKING_MIN_MS. Sem toque, o botão volta na hora.
+  const finishCheck = (result: CheckAnswer) => {
+    const at = tapped.current;
+    if (at === null) {
+      setChecking(false);
+      return;
+    }
+    tapped.current = null;
+    window.clearTimeout(checkingTimer.current);
+    checkingTimer.current = window.setTimeout(() => {
+      setChecking(false);
+      setAnswer(result);
+    }, Math.max(0, at + CHECKING_MIN_MS - Date.now()));
+  };
+
+  useEffect(() => () => window.clearTimeout(checkingTimer.current), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,6 +129,8 @@ export default function OrderStatusView({
         setDeadline(Date.now() + (o.pix?.secondsLeft ?? 0) * 1000);
         setOrder(o);
         setPhase("ready");
+        setDown(0);
+        finishCheck(answerFor(o.status));
         if (!viewed.current) {
           viewed.current = true;
           trackViewOrder(o.status, o.totals.totalBRL, o.totals.discountBRL > 0);
@@ -108,17 +142,17 @@ export default function OrderStatusView({
         }
         if (err instanceof Error && err.message === "missing") {
           setPhase("missing");
+          finishCheck(null);
         } else if (opened.current) {
           setMisses((n) => n + 1);
+          setDown((n) => n + 1);
+          finishCheck("failed");
         } else if (opening.left > 0) {
           retry = window.setTimeout(() => setOpening((o) => ({ ...o, left: o.left - 1 })), RETRY_MS);
+          finishCheck(null);
         } else {
           setPhase("unreachable");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setChecking(false);
+          finishCheck(null);
         }
       });
     return () => {
@@ -160,28 +194,46 @@ export default function OrderStatusView({
   }, [order, bank]);
 
   useEffect(() => {
-    if (!order || !(confirming || (order.status === "pending" && polls - pollsFrom < POLL_LIMIT))) {
+    if (!order) {
       return;
     }
-    const t = setTimeout(() => setPolls((n) => n + 1), polls - pollsFrom < POLL_LIMIT ? POLL_MS : SLOW_POLL_MS);
+    const at = { status: order.status, confirming, early: polls - pollsFrom < POLL_LIMIT };
+    const wait = nextPoll({ ...at, visible: true });
+    if (wait === null) {
+      return;
+    }
+    // Com a aba escondida na hora de conferir, o pendente espera: voltar à aba confere.
+    const t = setTimeout(() => {
+      if (nextPoll({ ...at, visible: document.visibilityState !== "hidden" }) !== null) {
+        setPolls((n) => n + 1);
+      }
+    }, wait);
     return () => clearTimeout(t);
     // Sem polls na lista: o tempo conta da resposta. Contado da pergunta, uma resposta que
     // demorasse mais que ele era descartada, e a página nunca chegava em pago. O "JA PAGUEI"
-    // depois do limite volta a conferir porque a resposta dele troca o order.
+    // volta a conferir porque a resposta dele troca o order.
   }, [order, confirming, misses]);
 
-  const checkNow = useCallback(() => {
+  // tap: a pessoa tocou em JA PAGUEI e espera um retorno. Voltar à aba e o fim do prazo
+  // do Pix conferem sem tocar.
+  const checkNow = useCallback((tap = false) => {
     askPayment.current = true;
+    if (tap) {
+      tapped.current = Date.now();
+      setAnswer(null);
+    }
     setChecking(true);
     setPollsFrom(polls + 1);
     setPolls(polls + 1);
   }, [polls]);
 
   const pix = order ? pixStage(order) : { kind: "none" as const };
-  const waitingPix = pix.kind !== "none";
+  // Pix no site ou pedido pendente pela página do Mercado Pago: quem paga em outro app e
+  // volta à aba vê a resposta na hora, também depois das consultas rápidas.
+  const waitingPay = pix.kind !== "none" || order?.status === "pending";
 
   useEffect(() => {
-    if (!waitingPix) {
+    if (!waitingPay) {
       return;
     }
     const onBack = () => {
@@ -191,7 +243,15 @@ export default function OrderStatusView({
     };
     document.addEventListener("visibilitychange", onBack);
     return () => document.removeEventListener("visibilitychange", onBack);
-  }, [waitingPix, checkNow]);
+  }, [waitingPay, checkNow]);
+
+  // O retorno do JA PAGUEI vale para a tela em que foi dado: se a página muda, ele sai.
+  const screen = `${order?.status}:${pix.kind}`;
+  useEffect(() => {
+    setAnswer(null);
+  }, [screen]);
+  const storeDown = down >= DOWN_AFTER;
+  const tapCheck = () => checkNow(true);
 
   useEffect(() => {
     if (!order || settled.current) {
@@ -342,6 +402,7 @@ export default function OrderStatusView({
             </>
           )}
         </p>
+        {storeDown && <StoreDown />}
         {!closed && polls >= POLL_LIMIT && (
           <p className="mt-3 text-sm text-brand">
             Está demorando mais que o normal. Fale com a gente antes de tentar outro pagamento.
@@ -362,8 +423,14 @@ export default function OrderStatusView({
   if (pix.kind === "pay") {
     return (
       <Shell title="Pague com Pix" eyebrow={pixelText(`PEDIDO ${number} · AGUARDANDO O PIX`)}>
-        <PixPanel pix={pix} totalCents={cents(order.totals.totalBRL)} deadline={deadline} onTimeUp={checkNow} />
-        <AlreadyPaid checking={checking} onClick={checkNow} />
+        <PixPanel
+          pix={pix}
+          totalCents={cents(order.totals.totalBRL)}
+          deadline={deadline}
+          expiresAt={order.expiresAt}
+          onTimeUp={checkNow}
+        />
+        <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
         <OrderLines order={order} />
       </Shell>
     );
@@ -374,11 +441,11 @@ export default function OrderStatusView({
       <Shell title="Este Pix não vale mais" eyebrow={pixelText(`PEDIDO ${number} · ${order.status === "cancelled" ? "CANCELADO" : "PIX VENCIDO"}`)}>
         <p className="text-sm text-[#c9c9d1]">
           {order.status === "cancelled"
-            ? "Este pedido foi cancelado ou trocado por outro mais novo. Não pague com o código antigo."
+            ? "Este pedido foi cancelado. Se você fez outro pedido depois, pague só o Pix dele. Não pague com o código deste."
             : "O prazo de 2 horas acabou e os itens voltaram para a loja. Não pague com o código antigo: faça um pedido novo."}
         </p>
         <Actions primary={{ href: "/carrinho", label: "FAZER PEDIDO NOVO" }} />
-        <AlreadyPaid checking={checking} onClick={checkNow} />
+        <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
       </Shell>
     );
   }
@@ -403,14 +470,18 @@ export default function OrderStatusView({
         </Shell>
       );
     }
-    case "pending":
+    case "pending": {
+      // Depois das consultas rápidas, a página só confere de 15 em 15 s com a aba à vista:
+      // o texto deixa de prometer, e o JA PAGUEI confere na hora.
+      const late = polls >= POLL_LIMIT;
       return (
         <Shell title="Aguardando o pagamento" eyebrow={pixelText(`PEDIDO ${number} · PENDENTE`)}>
           <p className="text-sm text-[#c9c9d1]">
-            Ainda não recebemos a confirmação do Mercado Pago. Se você pagou com
-            Pix, isso costuma levar alguns segundos. Esta página atualiza sozinha.
+            {pendingText(order.paymentMethod, { late, canPay: Boolean(order.initPoint) })}
           </p>
-          {polls >= POLL_LIMIT && (
+          {/* Com o JA PAGUEI (depois do limite), o aviso fica em cima dele. */}
+          {storeDown && !late && <StoreDown />}
+          {late && (
             <p className="mt-3 text-sm text-brand">
               Está demorando mais que o normal. Se o pagamento foi feito, ele vai
               confirmar e avisamos por e-mail e WhatsApp.
@@ -421,8 +492,10 @@ export default function OrderStatusView({
             primary={order.initPoint ? { href: order.initPoint, label: "VOLTAR AO PAGAMENTO", external: true } : undefined}
             secondary={{ href: "/carrinho", label: "ver carrinho" }}
           />
+          {late && <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />}
         </Shell>
       );
+    }
     case "failed":
       return (
         <Shell title="O pagamento não foi aprovado" eyebrow={pixelText(`PEDIDO ${number} · TRY AGAIN`)}>
@@ -544,9 +617,33 @@ function Shell({
   );
 }
 
-function AlreadyPaid({ checking, onClick }: { checking: boolean; onClick: () => void }) {
+function StoreDown() {
+  return (
+    <p role="status" className="mt-3 text-sm text-brand">
+      {STORE_DOWN}
+    </p>
+  );
+}
+
+function AlreadyPaid({
+  checking,
+  answer,
+  down,
+  onClick,
+}: {
+  checking: boolean;
+  answer: CheckAnswer;
+  /** A loja não responde: o aviso fica logo acima do botão. */
+  down: boolean;
+  onClick: () => void;
+}) {
   return (
     <div className="mt-5">
+      {down && (
+        <p role="status" className="mb-3 text-sm text-brand">
+          {STORE_DOWN}
+        </p>
+      )}
       <button
         type="button"
         onClick={onClick}
@@ -555,8 +652,8 @@ function AlreadyPaid({ checking, onClick }: { checking: boolean; onClick: () => 
       >
         {checking ? "CONFERINDO..." : "JA PAGUEI, ATUALIZAR"}
       </button>
-      <p className="mt-3 text-[13px] text-muted">
-        Pagou e a página não mudou? Pode levar alguns segundos. Não pague de novo:{" "}
+      <p aria-live="polite" className="mt-3 text-[13px] text-muted">
+        {CHECK_HELP[answer ?? "none"]}
         <WhatsAppLink
           href={STORE_WHATSAPP_URL}
           origin="pedido"

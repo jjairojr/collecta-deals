@@ -1,10 +1,8 @@
-import { permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import { packSingles } from "@/lib/singles-pack";
 import ListPageJsonLd from "@/components/seo/ListPageJsonLd";
 import { loadCatalog } from "@/lib/catalog";
-import { isGameId } from "@/lib/games";
 import { singlesDescription } from "@/lib/stock-words";
 
 export const revalidate = 60;
@@ -19,28 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function SinglesPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const params = await searchParams;
-  const jogo = typeof params.jogo === "string" ? params.jogo : undefined;
-  if (jogo && isGameId(jogo)) {
-    // Forward shareable filter params. A search (q) never gets here: next.config.mjs
-    // sends it to /buscar.
-    const rest = new URLSearchParams();
-    for (const [key, value] of Object.entries(params)) {
-      if (key === "jogo" || key === "q" || value === undefined) {
-        continue;
-      }
-      for (const v of Array.isArray(value) ? value : [value]) {
-        rest.append(key, v);
-      }
-    }
-    const qs = rest.toString();
-    permanentRedirect(`/singles/${jogo}${qs ? `?${qs}` : ""}`);
-  }
+export default async function SinglesPage() {
   const { singles, games, navGames } = await loadCatalog();
   const gameOpts = games.map((g) => ({ id: g.id, label: g.name }));
   const navOpts = navGames.map((g) => ({ id: g.id, label: g.name }));

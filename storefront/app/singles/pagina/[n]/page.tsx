@@ -1,10 +1,10 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import { packSingles } from "@/lib/singles-pack";
 import ListPageJsonLd from "@/components/seo/ListPageJsonLd";
 import { loadCatalog } from "@/lib/catalog";
-import { pageCount } from "@/lib/paging";
+import { pageCount, pagePath, parsePage } from "@/lib/paging";
 import { singlesDescription } from "@/lib/stock-words";
 
 export const revalidate = 60;
@@ -14,14 +14,9 @@ export async function generateStaticParams() {
   return Array.from({ length: pageCount(singles.length) - 1 }, (_, i) => ({ n: String(i + 2) }));
 }
 
-function parsePage(n: string): number | null {
-  const page = Number(n);
-  return Number.isInteger(page) && page >= 2 ? page : null;
-}
-
 export async function generateMetadata({ params }: { params: Promise<{ n: string }> }): Promise<Metadata> {
   const { n } = await params;
-  const page = parsePage(n);
+  const page = parsePage(n)?.page ?? null;
   if (page === null) {
     return {};
   }
@@ -36,10 +31,14 @@ export async function generateMetadata({ params }: { params: Promise<{ n: string
 
 export default async function SinglesPagePage({ params }: { params: Promise<{ n: string }> }) {
   const { n } = await params;
-  const page = parsePage(n);
-  if (page === null) {
+  const parsed = parsePage(n);
+  if (parsed === null) {
     notFound();
   }
+  if (parsed.redirect) {
+    permanentRedirect(pagePath("/singles", parsed.page));
+  }
+  const { page } = parsed;
   const { singles, games, navGames } = await loadCatalog();
   if (page > pageCount(singles.length)) {
     notFound();

@@ -111,3 +111,13 @@ func TestUnsyncedAndAdLeadsAreNeverSkipped(t *testing.T) {
 		}
 	}
 }
+
+// Ferramentas bloqueadas (CEO Collecta, 12/12/2026): a trava recusa e cada tentativa gasta
+// uma volta. As regras da rodada dizem quais são e qual é o caminho certo no lugar.
+func TestRoundRulesNameBlockedToolsAndTheWayAround(t *testing.T) {
+	for _, want := range []string{"`run_script`", "`evaluate`", "`upload_files`", "`fill_fields`", "`wait_for`", "`submit: true`", "`routine_no_update` direto", "`history_search`"} {
+		if !strings.Contains(rules[rulesRound], want) {
+			t.Errorf("regras da rodada sem %s", want)
+		}
+	}
+}
