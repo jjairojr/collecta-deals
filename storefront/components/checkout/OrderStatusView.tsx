@@ -24,6 +24,7 @@ import {
   STORE_DOWN,
   answerFor,
   nextPoll,
+  pendingText,
   type CheckAnswer,
 } from "@/lib/order-waiting";
 import { paymentToAsk, pixStage } from "@/lib/pix-in-site";
@@ -425,8 +426,7 @@ export default function OrderStatusView({
       return (
         <Shell title="Aguardando o pagamento" eyebrow={pixelText(`PEDIDO ${number} · PENDENTE`)}>
           <p className="text-sm text-[#c9c9d1]">
-            Ainda não recebemos a confirmação do Mercado Pago. Se você pagou com
-            Pix, isso costuma levar alguns segundos.{late ? "" : " Esta página atualiza sozinha."}
+            {pendingText(order.paymentMethod, { late, canPay: Boolean(order.initPoint) })}
           </p>
           {/* Com o JA PAGUEI (depois do limite), o aviso fica em cima dele. */}
           {storeDown && !late && <StoreDown />}

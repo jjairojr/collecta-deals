@@ -58,3 +58,29 @@ export const CHECK_HELP: Record<"none" | "failed" | "waiting", string> = {
 export function answerFor(status: OrderStatus): CheckAnswer {
   return status === "pending" || status === "expired" || status === "cancelled" || status === "failed" ? "waiting" : null;
 }
+
+/**
+ * O parágrafo de "Aguardando o pagamento" (Pix pela página do Mercado Pago, cartão ou pedido
+ * antigo sem a forma de pagamento). late: passou das consultas rápidas e a frase de que a
+ * página atualiza sozinha sai. canPay: há o botão VOLTAR AO PAGAMENTO.
+ */
+export function pendingText(method: "pix" | "card" | undefined, { late, canPay }: { late: boolean; canPay: boolean }): string {
+  let text: string;
+  switch (method) {
+    case "pix":
+      text = late
+        ? "Ainda não recebemos o seu Pix. Depois de pagar, ele costuma cair em alguns segundos."
+        : "Ainda não recebemos o seu Pix. Depois de pagar, ele costuma cair em alguns segundos, e esta página atualiza sozinha.";
+      break;
+    case "card":
+      text = late
+        ? "Ainda não recebemos a resposta do cartão. Se você já pagou, não pague de novo."
+        : "Ainda não recebemos a resposta do cartão. Se você já pagou, não pague de novo: esta página atualiza sozinha.";
+      break;
+    default:
+      text = late
+        ? "Ainda não recebemos a confirmação do Mercado Pago."
+        : "Ainda não recebemos a confirmação do Mercado Pago. Esta página atualiza sozinha.";
+  }
+  return canPay ? `${text} Se ainda não pagou, toque em Voltar ao pagamento.` : text;
+}

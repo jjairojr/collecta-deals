@@ -41,6 +41,6 @@ test("voltar à aba confere todo pedido pendente, não só o Pix do site", () =>
 test("pendente depois do limite: sem 'atualiza sozinha' e com JA PAGUEI", () => {
   const pendente = plano.slice(plano.indexOf('case "pending": {'), plano.indexOf('case "failed":'));
   assert.match(pendente, /const late = polls >= POLL_LIMIT;/);
-  assert.match(pendente, /\{late \? "" : " Esta página atualiza sozinha\."\}/);
+  assert.match(pendente, /pendingText\(order\.paymentMethod, \{ late, canPay: Boolean\(order\.initPoint\) \}\)/);
   assert.match(pendente, /\{late && <AlreadyPaid /);
 });
