@@ -107,7 +107,9 @@ func (s *Server) reserveCoupons(ctx context.Context, order orders.Order, couponI
 			s.logCheckout("release após falha de gravação pedido #%d: %v", order.Number, rerr)
 		}
 		cancel("gravação dos cupons falhou: " + err.Error())
-		return order, http.StatusInternalServerError, map[string]any{"error": err.Error()}
+		// O erro do sistema fica no log; o comprador recebe só erro_interno (G480).
+		s.logCheckout("criar pedido, gravar cupons pedido #%d: %v", order.Number, err)
+		return order, http.StatusInternalServerError, map[string]any{"error": errInternal}
 	}
 	if discount >= items {
 		cancel("desconto cobre o pedido inteiro")

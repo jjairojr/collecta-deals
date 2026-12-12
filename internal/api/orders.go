@@ -762,6 +762,8 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	s.cancelPixLater(r.Context(), superseded...)
 
 	var conflict map[string]any
+	// invalid guarda o erro de pedido mal formado (400). Outro erro é do servidor (G480).
+	var invalid error
 	openOrder := 0
 	order, err := s.Checkout.Orders.Create(func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
 		openOrder = openCardOrder(existing, in.Buyer, time.Now())
@@ -775,6 +777,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		res, err := resolveLines(in.Lines, idx, claims, method)
 		if err != nil {
+			invalid = err
 			return orders.Order{}, err
 		}
 		if len(res.priceDiffs) > 0 {
@@ -817,7 +820,13 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusConflict, conflict)
 			return
 		}
-		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		if invalid != nil {
+			writeError(w, http.StatusBadRequest, map[string]any{"error": invalid.Error()})
+			return
+		}
+		// Falha ao ler ou gravar os pedidos ou o estoque: o erro vai para o log, não
+		// para o comprador (G480).
+		s.internalOrderError(w, "gravar pedido", err)
 		return
 	}
 	if len(couponIDs) > 0 {
