@@ -13,7 +13,7 @@ export type StoreEvent = { name: string; detail: string } & (
 );
 
 export const EVENTS: StoreEvent[] = [
-  { date: "2026-12-13", name: "Pokémon", detail: "Inscrições às 14h, primeira rodada às 15h. R$ 15." },
+  { date: "2026-12-13", name: "Pokémon", detail: "Inscrições às 14h, primeira rodada às 15h. R$ 15. Na loja, Galeria Badra, Setor Oeste." },
 ];
 
 /** Uma linha do quadro de /torneios. */

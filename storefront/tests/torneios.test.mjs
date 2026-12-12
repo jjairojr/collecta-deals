@@ -12,7 +12,7 @@ const SEMANAL = { weekday: 3, name: "Jogo A", detail: "18h" };
 const MARCADO = { date: "2027-01-20", name: "Jogo B", detail: "Às 9h. R$ 1." };
 
 test("o torneio de 13/12 aparece até o fim do dia 13 e some no dia 14", () => {
-  const linha = { when: "Domingo, 13/12", name: "Pokémon", detail: "Inscrições às 14h, primeira rodada às 15h. R$ 15.", weekly: false };
+  const linha = { when: "Domingo, 13/12", name: "Pokémon", detail: "Inscrições às 14h, primeira rodada às 15h. R$ 15. Na loja, Galeria Badra, Setor Oeste.", weekly: false };
   const pokemon = (dia) => eventLines(dia).filter((l) => l.when === linha.when && l.name === "Pokémon");
   for (const dia of ["2026-12-11", "2026-12-12", "2026-12-13"]) {
     assert.deepEqual(pokemon(dia), [linha], dia);
