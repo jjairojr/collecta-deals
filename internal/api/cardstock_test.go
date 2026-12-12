@@ -262,41 +262,6 @@ func TestCardAfterRefusalStorePromoUsedUpDoesNotCharge(t *testing.T) {
 	d.wantStatus(t, orders.StatusFailed)
 }
 
-// CEO, caso 2: recusa, volta para pendente com um envio sem resposta, e o mesmo comprador
-// faz pedido novo. O pedido novo cancela o anterior; a aprovação que chega depois ainda é
-// aplicada no cancelado. Este teste registra o que acontece hoje (relatado, lote à parte).
-func TestCardApprovalAfterNewOrderCancelledTheOldOne(t *testing.T) {
-	d := newCardDesk(t)
-	d.refuse(t)
-	d.answers("approved", true) // cobra, mas a resposta se perde
-	d.want(t, "sem resposta", d.touch(t), http.StatusBadGateway, mayHave, 2)
-	d.wantStatus(t, orders.StatusPending)
-	fresh := d.deskFor(t, cardOrderBody()) // mesmo comprador
-	d.wantStatus(t, orders.StatusCancelled)
-	fresh.wantStatus(t, orders.StatusPending)
-
-	var charged mercadopago.Payment
-	for _, p := range d.gw.payments {
-		if p.ExternalReference == d.id && p.Status == "approved" {
-			charged = p
-		}
-	}
-	if charged.ID == 0 {
-		t.Fatal("cobrança não achada")
-	}
-	if err := d.f.s.applyPayment(context.Background(), charged); err != nil {
-		t.Fatal(err)
-	}
-	old := d.wantStatus(t, orders.StatusPaid)
-	if old.MP.PaymentID != charged.ID {
-		t.Fatalf("pagamento %d", old.MP.PaymentID)
-	}
-	// O pedido novo segue pendente, reservando 2 das 3 unidades, com só 1 sobrando:
-	// se a pessoa pagar o novo também, ele fica sem estoque.
-	fresh.wantStatus(t, orders.StatusPending)
-	t.Logf("hoje: o antigo cancelado fica pago com a aprovação atrasada e o novo segue aberto (%d vendidas)", len(d.f.soldTrades(t)))
-}
-
 // Com a reserva de volta, uma recusa velha (aviso repetido do primeiro envio) não solta o
 // estoque enquanto o envio novo ainda pode cobrar.
 func TestCardOldRefusalDoesNotReleaseTheNewSend(t *testing.T) {

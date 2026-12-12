@@ -9,7 +9,7 @@ import EventList from "@/components/ui/EventList";
 import FaqSection from "@/components/ui/FaqSection";
 import SectionHead from "@/components/ui/SectionHead";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
-import { eventLines, fixedDaysSentence } from "@/lib/events";
+import { eventLines, eventWhatsAppText, fixedDaysSentence, nextDated, type EventLine } from "@/lib/events";
 import { breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
 import { STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT, STORE_MAPS_URL } from "@/lib/store";
 import { whatsappURL } from "@/lib/whatsapp";
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/torneios" },
 };
 
-const faq = (fixedDays: string | null): FaqItem[] => [
+const faq = (fixedDays: string | null, next: EventLine | null): FaqItem[] => [
   {
     q: "Onde tem torneio de TCG em Goiânia?",
     a: `Na Collecta TCG, na ${STORE_ADDRESS_LINE}. A loja recebe torneios de card games toda semana, com opções com premiação, gratuitas e 4fun.`,
@@ -45,7 +45,7 @@ const faq = (fixedDays: string | null): FaqItem[] => [
     q: "Como fico sabendo dos próximos torneios?",
     a:
       fixedDays ??
-      `A agenda da semana sai no Instagram ${STORE.instagramHandle} e pelo WhatsApp da loja, ${STORE.phone}.`,
+      `${next ? "Os confirmados ficam no alto desta página. " : ""}A agenda da semana sai no Instagram ${STORE.instagramHandle} e pelo WhatsApp da loja, ${STORE.phone}.`,
   },
   {
     q: "Dá para jogar na loja fora dos dias de torneio?",
@@ -59,6 +59,33 @@ export default function TorneiosPage() {
   const events = eventLines();
   // Só promete dia fixo quando há evento de toda semana na lista; sem nenhum, o texto é o geral.
   const fixedDays = fixedDaysSentence(events, STORE.instagramHandle);
+  // O torneio marcado sobe os botões e entra na mensagem pronta; com dia fixo, a página fica como era.
+  const next = fixedDays ? null : nextDated(events);
+  const buttons = (
+    <div className="mt-5 flex flex-wrap gap-3">
+      <WhatsAppLink
+        href={whatsappURL(eventWhatsAppText(next))}
+        origin="torneios"
+        className={`${chip} flex min-h-11 items-center bg-brand text-white`}
+      >
+        PERGUNTAR NO WHATSAPP
+      </WhatsAppLink>
+      <TrackedLink
+        href={STORE.instagram}
+        track={{ kind: "social", network: "instagram", origin: "torneios" }}
+        className={`${chip} bg-royal text-white`}
+      >
+        INSTAGRAM {STORE.instagramHandle.toUpperCase()}
+      </TrackedLink>
+      <TrackedLink
+        href={STORE_MAPS_URL}
+        track={{ kind: "directions", origin: "torneios" }}
+        className={`${chip} bg-brand-soft text-outline`}
+      >
+        COMO CHEGAR
+      </TrackedLink>
+    </div>
+  );
   return (
     <>
       <JsonLd data={breadcrumbJsonLd([{ name: "Collecta", path: "/" }, { name: "Torneios" }])} />
@@ -79,6 +106,7 @@ export default function TorneiosPage() {
         ) : (
           <>
             {events.length > 0 && <EventList lines={events} />}
+            {next && buttons}
             <CategoryIntro>
               A Collecta é loja e ponto de encontro de card games em Goiânia. Toda semana tem torneio na loja: torneios
               com premiação, torneios gratuitos e encontros 4fun, para quem quer jogar por diversão. Fica na Galeria
@@ -86,29 +114,9 @@ export default function TorneiosPage() {
             </CategoryIntro>
           </>
         )}
-        <div className="mt-5 flex flex-wrap gap-3">
-          <WhatsAppLink
-            href={whatsappURL("Olá! Quero saber do próximo torneio.")}
-            origin="torneios"
-            className={`${chip} flex min-h-11 items-center bg-brand text-white`}
-          >
-            PERGUNTAR NO WHATSAPP
-          </WhatsAppLink>
-          <TrackedLink
-            href={STORE.instagram}
-            track={{ kind: "social", network: "instagram", origin: "torneios" }}
-            className={`${chip} bg-royal text-white`}
-          >
-            INSTAGRAM {STORE.instagramHandle.toUpperCase()}
-          </TrackedLink>
-          <TrackedLink
-            href={STORE_MAPS_URL}
-            track={{ kind: "directions", origin: "torneios" }}
-            className={`${chip} bg-brand-soft text-outline`}
-          >
-            COMO CHEGAR
-          </TrackedLink>
-        </div>
+        {/* Com torneio marcado, os botões sobem para logo abaixo do quadro (no celular, o WhatsApp
+            fica na primeira tela); sem ele, ou com os de toda semana, ficam depois do texto da loja. */}
+        {!next && buttons}
 
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
           <DocSection title="Com premiação">
@@ -129,7 +137,9 @@ export default function TorneiosPage() {
           <DocSection title="Como participar">
             <p>
               {fixedDays ??
-                `A agenda de cada semana, com jogo, dia e horário, sai no Instagram ${STORE.instagramHandle} e pelo WhatsApp da loja. Chame no WhatsApp para saber do próximo.`}
+                (next
+                  ? `O próximo torneio está no quadro do alto desta página. Os seguintes saem no Instagram ${STORE.instagramHandle}. Dúvida sobre vaga ou deck? Chame no WhatsApp.`
+                  : `A agenda de cada semana, com jogo, dia e horário, sai no Instagram ${STORE.instagramHandle} e pelo WhatsApp da loja. Chame no WhatsApp para saber do próximo.`)}
             </p>
             <p>Leve o seu deck. Sleeves, deck box e cartas avulsas para fechar a lista você encontra na própria loja.</p>
           </DocSection>
@@ -145,7 +155,7 @@ export default function TorneiosPage() {
           </DocSection>
         </div>
 
-        <FaqSection items={faq(fixedDays)} />
+        <FaqSection items={faq(fixedDays, next)} />
 
         <p className="mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted">
           {[

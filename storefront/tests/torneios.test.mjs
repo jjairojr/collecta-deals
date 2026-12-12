@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const { eventLines, EVENTS, fixedDaysSentence } = await import("../lib/events.ts");
+const { eventLines, EVENTS, eventWhatsAppText, fixedDaysSentence, nextDated } = await import("../lib/events.ts");
 const { storeToday } = await import("../lib/preorder.ts");
 const pagina = readFileSync(new URL("../app/torneios/page.tsx", import.meta.url), "utf8");
 
@@ -12,7 +12,7 @@ const SEMANAL = { weekday: 3, name: "Jogo A", detail: "18h" };
 const MARCADO = { date: "2027-01-20", name: "Jogo B", detail: "Às 9h. R$ 1." };
 
 test("o torneio de 13/12 aparece até o fim do dia 13 e some no dia 14", () => {
-  const linha = { when: "Domingo, 13/12", name: "Pokémon", detail: "Inscrições às 14h, primeira rodada às 15h. R$ 15.", weekly: false };
+  const linha = { when: "Domingo, 13/12", name: "Pokémon", detail: "Inscrições às 14h, primeira rodada às 15h. R$ 15. Na loja, Galeria Badra, Setor Oeste.", weekly: false };
   const pokemon = (dia) => eventLines(dia).filter((l) => l.when === linha.when && l.name === "Pokémon");
   for (const dia of ["2026-12-11", "2026-12-12", "2026-12-13"]) {
     assert.deepEqual(pokemon(dia), [linha], dia);
@@ -76,11 +76,34 @@ test("abertura: com dia fixo, a frase do desenho e o quadro; sem dia fixo, o qua
   assert.match(semFixo, /<EventList[\s\S]*A Collecta é loja e ponto de encontro/);
   assert.doesNotMatch(semFixo, /Torneio e encontro toda semana/);
   // "Como participar" e a pergunta dos próximos torneios: sem dia fixo, o texto geral.
-  assert.match(pagina, /\{fixedDays \?\?\s*`A agenda de cada semana/);
-  assert.match(pagina, /fixedDays \?\?\s*`A agenda da semana sai/);
+  assert.match(pagina, /\{fixedDays \?\?\s*\(next\s*\?\s*`O próximo torneio está no quadro[\s\S]*?:\s*`A agenda de cada semana/);
+  assert.match(pagina, /fixedDays \?\?\s*`\$\{next \? "Os confirmados ficam no alto desta página\. " : ""\}A agenda da semana sai/);
 });
 
 test("a página se refaz de hora em hora, e a origem do toque no WhatsApp não muda", () => {
   assert.equal(Number(pagina.match(/export const revalidate = (\d+);/)[1]) <= 3600, true);
-  assert.match(pagina, /whatsappURL\("Olá! Quero saber do próximo torneio\."\)\}\s*origin="torneios"/);
+  assert.match(pagina, /whatsappURL\(eventWhatsAppText\(next\)\)\}\s*origin="torneios"/);
+});
+
+test("G426: com torneio marcado, os botões vêm logo abaixo do quadro; sem ele, depois do texto da loja", () => {
+  const [, semFixo] = pagina.match(/\) : \(([\s\S]*?)\n        \)\}/);
+  assert.match(semFixo, /<EventList lines=\{events\} \/>\}\s*\{next && buttons\}\s*<CategoryIntro>/);
+  assert.match(pagina, /\n        \)\}\s*(\{\/\*[\s\S]*?\*\/\}\s*)?\{!next && buttons\}/);
+  // Com dia fixo na lista, a página fica como era: os botões não sobem.
+  assert.match(pagina, /const next = fixedDays \? null : nextDated\(events\);/);
+  assert.equal(pagina.match(/PERGUNTAR NO WHATSAPP/g).length, 1);
+});
+
+test("G426: o próximo marcado é o primeiro do quadro, só se tiver data", () => {
+  const SEMANAL2 = { weekday: 3, name: "Jogo A", detail: "18h" };
+  assert.equal(nextDated(eventLines("2026-12-12")).when, "Domingo, 13/12");
+  assert.equal(nextDated(eventLines("2026-12-14", [EVENTS.find((e) => e.date === "2026-12-13")])), null);
+  assert.equal(nextDated([]), null);
+  assert.equal(nextDated(eventLines("2027-01-01", [SEMANAL2])), null);
+});
+
+test("G427: a mensagem pronta diz de qual torneio é; sem torneio marcado, a de hoje", () => {
+  const linha = { when: "Domingo, 13/12", name: "Pokémon", detail: "x", weekly: false };
+  assert.equal(eventWhatsAppText(linha), "Olá! Vi no site o torneio de Pokémon de domingo, 13/12. Tenho uma dúvida:");
+  assert.equal(eventWhatsAppText(null), "Olá! Quero saber do próximo torneio.");
 });

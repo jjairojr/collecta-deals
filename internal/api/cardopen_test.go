@@ -469,12 +469,15 @@ func TestExpiredOrderKeepsTheOpenCardUntilTheAnswer(t *testing.T) {
 		d.tick(t)
 		d.wantPage(t, "consulta", orders.StatusExpired, false)
 	})
-	t.Run("cancelado por outro pedido", func(t *testing.T) {
+	// Com o 115, pedido novo do mesmo comprador não cancela este; a loja ainda pode cancelar.
+	t.Run("cancelado pela loja", func(t *testing.T) {
 		d := newCardDesk(t)
 		d.answers("approved", true)
 		d.touch(t)
-		createCardOrder(t, d.f, cardOrderBody())
-		d.wantPage(t, "trocado", orders.StatusCancelled, true)
+		if rec := d.f.do(t, http.MethodPatch, "/api/orders/"+d.id, map[string]string{"status": "cancelled"}, adminHeaders); rec.Code != http.StatusOK {
+			t.Fatalf("cancelar: %d %s", rec.Code, rec.Body.String())
+		}
+		d.wantPage(t, "cancelado", orders.StatusCancelled, true)
 	})
 }
 
