@@ -21,6 +21,7 @@ import {
 import { brl2, dayLabel } from "../format";
 import { moneyOf, moneyText, readMoney } from "../money";
 import { StaleContext, useListReader, useStale } from "../staleList";
+import DoneNotice from "./DoneNotice";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import StaleNotice, { StaleRow } from "./StaleNotice";
@@ -109,6 +110,32 @@ export function expenseAsk(text: string, saved?: number): number | null {
   return r.value;
 }
 
+// Quanto tempo a linha verde da despesa salva fica na tela.
+export const EXPENSE_SAVED_MS = 8_000;
+
+// SentExpense é o que o formulário gravou, para a tela dizer onde a despesa ficou.
+export type SentExpense = ExpenseSpan & { description: string; amountBRL: number };
+
+// expenseMonthNote avisa embaixo da data quando a despesa não aparece no mês da tela.
+export function expenseMonthNote(e: ExpenseSpan, month: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date) || activeInMonth(e, month)) {
+    return null;
+  }
+  const own = monthLabel(monthOf(e.date)).toLowerCase();
+  return e.recurring && monthOf(e.date) > month ? `Começa em ${own}.` : `Fica em ${own}.`;
+}
+
+// expenseLanding diz para que mês a tela vai depois de adicionar: o da despesa, quando
+// o mês aberto não a mostra, para ela não sumir e ser lançada de novo.
+export function expenseLanding(e: ExpenseSpan, month: string): string {
+  return activeInMonth(e, month) ? month : monthOf(e.date);
+}
+
+// expenseSavedNote é a linha verde depois de adicionar: o dia, o que, quanto e o mês na tela.
+export function expenseSavedNote(e: SentExpense, shown: string): string {
+  return `Despesa salva em ${dayLabel(e.date)}: ${e.description}, ${brl2(e.amountBRL)}. Você está vendo ${monthLabel(shown).toLowerCase()}.`;
+}
+
 // expenseLook diz em que mês conferir a despesa enviada quando o mês da tela não a mostra.
 export function expenseLook(e: ExpenseSpan, month: string, go?: (month: string) => void): Look | null {
   const own = monthOf(e.date);
@@ -157,6 +184,13 @@ export default function ExpensesPage() {
   );
   const [month, setMonth] = useState(currentMonth);
   const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
+  useEffect(() => {
+    if (added) {
+      const id = window.setTimeout(() => setAdded(null), EXPENSE_SAVED_MS);
+      return () => window.clearTimeout(id);
+    }
+  }, [added]);
 
   useEffect(() => {
     load();
@@ -217,6 +251,10 @@ export default function ExpensesPage() {
         </Button>
       </div>
 
+      {added && (
+        <DoneNotice className="sticky top-20 z-20 bg-panel">{added}</DoneNotice>
+      )}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi
           icon={<Wallet className="h-5 w-5" />}
@@ -253,8 +291,11 @@ export default function ExpensesPage() {
       {adding && (
         <AddExpenseForm
           month={month}
-          onAdded={() => {
+          onAdded={(sent) => {
             setAdding(false);
+            const shown = expenseLanding(sent, month);
+            setMonth(shown);
+            setAdded(expenseSavedNote(sent, shown));
             void saved("new");
           }}
           reread={() => saved("new", true)}
@@ -447,6 +488,7 @@ function ExpenseRow({
           <td colSpan={4} className="px-3 py-3">
             <ExpenseForm
               initial={e}
+              month={month}
               onDone={() => {
                 setEditing(false);
                 onChanged();
@@ -468,7 +510,7 @@ function AddExpenseForm({
   lookFor,
 }: {
   month: string;
-  onAdded: () => void;
+  onAdded: (sent: SentExpense) => void;
   reread: () => Promise<void>;
   lookFor: (sent: ExpenseSpan) => Look | null;
 }) {
@@ -480,6 +522,7 @@ function AddExpenseForm({
     <Card className="p-4">
       <ExpenseForm
         initial={{ date: defaultDate }}
+        month={month}
         onDone={onAdded}
         reread={reread}
         lookFor={lookFor}
@@ -492,12 +535,14 @@ function AddExpenseForm({
 // full Expense) so row editing and the add card share one set of fields.
 function ExpenseForm({
   initial,
+  month,
   onDone,
   reread,
   lookFor,
 }: {
   initial: Partial<Expense>;
-  onDone: () => void;
+  month: string;
+  onDone: (sent: SentExpense) => void;
   reread: () => Promise<void>;
   lookFor?: (sent: ExpenseSpan) => Look | null;
 }) {
@@ -517,6 +562,8 @@ function ExpenseForm({
   const [confirmed, setConfirmed] = useState<string | null>(null);
   const ask = expenseAsk(amount, initial.amountBRL);
   const asking = ask !== null && confirmed === amount;
+
+  const elsewhere = expenseMonthNote({ date, recurring, endDate: recurring ? endDate : "" }, month);
 
   const read = readMoney(amount);
   const missing =
@@ -541,7 +588,7 @@ function ExpenseForm({
       await (id ? updateExpense(id, body) : createExpense(body, code));
     }, span);
     if (saved) {
-      onDone();
+      onDone({ ...span, description: description.trim(), amountBRL: moneyOf("Valor", amount, initial.amountBRL) });
     }
   };
 
@@ -564,6 +611,11 @@ function ExpenseForm({
           onChange={(e) => setDate(e.target.value)}
           className="w-40"
         />
+        {elsewhere && (
+          <span role="status" className="money-note block w-40 text-[11px] normal-case tracking-normal text-amber-300">
+            {elsewhere}
+          </span>
+        )}
       </Field>
       {recurring && (
         <Field label="Até (opcional)">
