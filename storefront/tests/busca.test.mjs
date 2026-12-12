@@ -145,6 +145,85 @@ test("número com o total da coleção acha a carta certa junto do nome", () => 
   assert.equal(find("108/103").singles[0].number, "108/103");
 });
 
+test("\"alt art\" é a Alternate Art, do nome ou da variante (G391)", () => {
+  assert.deepEqual(names(find("alt art").singles), names(find("alternate art").singles));
+  assert.ok(find("alt art").singles.length >= 6);
+  assert.deepEqual(names(find("usopp alt art").singles), ["Usopp (Alternate Art)"]);
+  assert.deepEqual(names(find("luffy alt art").singles), ["Monkey.D.Luffy (Alternate Art)"]);
+  assert.deepEqual(names(find("vi alt art").singles), ["Vi - Peacekeeper (Alternate Art)"]);
+  // Palavra curta fica como está: "alt" sozinho não vira outra coisa.
+  assert.equal(find("alt").corrected, undefined);
+});
+
+test("selado importado acha pelo nome em inglês (G404)", () => {
+  const sealed = (term) => names(find(term).sealed);
+  for (const [en, pt] of [
+    ["prismatic evolutions", "Evoluções Prismáticas"],
+    ["phantasmal flames", "Fogo Fantasmagórico"],
+    ["ascended heroes", "Heróis Excelsos"],
+  ]) {
+    const found = sealed(en);
+    assert.ok(found.length > 0, en);
+    assert.ok(found.every((n) => n.includes(pt)), `${en}: ${found}`);
+    assert.deepEqual(found, sealed(pt), en);
+  }
+  assert.ok(sealed("phantasmal flames etb").length > 0);
+  assert.ok(sealed("ascended heroes etb").length > 0);
+});
+
+test("código colado acha a carta como com hífen (G391)", () => {
+  for (const [glued, spaced] of [["op17080", "op17-080"], ["OP16118", "OP16-118"], ["op12015", "op12-015"]]) {
+    const a = find(glued);
+    assert.ok(a.total > 0, glued);
+    assert.deepEqual(names(a.singles), names(find(spaced).singles), glued);
+  }
+  // Fora do formato letras + 2 + 3 algarismos, nada muda.
+  assert.equal(find("op1708").total, 0);
+  assert.equal(find("op170800").total, 0);
+});
+
+test("só o número com o total: a regra fica, e vêm as cartas com aquele número (G390)", () => {
+  const r = find("199/165");
+  assert.equal(r.total, 0);
+  assert.equal(r.byNumber.number, "199/165");
+  assert.deepEqual(names(r.byNumber.singles).sort(), ["Charizard ex", "Psyduck"]);
+  // O exemplo da tela (nome sem parênteses + o termo) acha a carta de verdade.
+  for (const term of ["199/165", "203/193", "167/165", "gg30/gg70"]) {
+    const { number, singles: cards } = find(term).byNumber;
+    assert.ok(cards.length > 0, term);
+    for (const card of cards) {
+      const example = `${card.name.replace(/\s*\([^)]*\)/g, "").toLowerCase()} ${
+        /^\d+\/\d+$/.test(number) ? number : card.number
+      }`;
+      assert.ok(find(example).singles.some((s) => s.slug === card.slug), example);
+    }
+  }
+  // Com letras: o termo aparece como foi digitado, em maiúscula, e acha a carta "GG30".
+  const gallery = find("gg30/gg70");
+  assert.equal(gallery.byNumber.number, "GG30/GG70");
+  assert.deepEqual(gallery.byNumber.singles.map((s) => s.number), ["GG30"]);
+  // A tela usa os textos do Designer (lote-128.md, seção Designer).
+  const tela = readFileSync(new URL("../components/search/NoResults.tsx", import.meta.url), "utf8");
+  for (const texto of [
+    "Cartas com o número {number}. Confira a coleção.",
+    "Nenhuma carta em estoque com o número {number}. Busque com o nome junto, como charizard {number}, ou",
+    "Mais 1 carta com este número. ",
+    "`Mais ${more} cartas com este número. Busque com o nome para achar a sua. `",
+    "Para ir direto, busque com o nome:",
+  ]) {
+    assert.ok(tela.includes(texto), texto);
+  }
+  assert.deepEqual(names(find("charizard ex 199/165").singles), ["Charizard ex"]);
+  // Carta gravada com outro total é de outra coleção: fica de fora.
+  assert.equal(find("108/103").total, 1);
+  assert.deepEqual(find("108/999").byNumber.singles, []);
+  // Com nome, ou o número sem total, nada muda.
+  assert.equal(find("ivysaur 134/132").byNumber, undefined);
+  assert.equal(find("199").byNumber, undefined);
+  assert.equal(find("199").total, 2);
+  assert.equal(find("pikachu 167/165").byNumber, undefined);
+});
+
 test("número não casa com pedaço de outro número", () => {
   for (const s of find("16").singles) {
     assert.match(`${s.name} ${s.set} ${s.number}`, /(?<!\d)0*16(?!\d)/);

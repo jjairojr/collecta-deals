@@ -28,6 +28,7 @@ import {
   variantWithoutLanguage,
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
+import { stockNow } from "@/lib/stock-now";
 import { brl, pixelText } from "@/lib/format";
 import { gameArtHue, gamePixel } from "@/lib/games";
 import { graderOf } from "@/lib/grade";
@@ -43,6 +44,10 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   const plan = installmentPlan(unitPriceFor(item, "card"));
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
+  // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
+  const [gone, setGone] = useState(false);
+  const soldOut = item.soldOut || gone;
+  const checking = useRef(false);
 
   const japanese = isJapanese(item.variant);
   const meta = [item.set, item.number, variantWithoutLanguage(item.variant), item.rarity]
@@ -56,8 +61,25 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   const addButton = useRef<HTMLButtonElement>(null);
   useEffect(() => watchButton(addButton.current, trackCardButtonView), [item.slug]);
 
+  // Confere só esta carta antes de pôr no carrinho. Com 0, a página vira esgotada e
+  // se atualiza; sem resposta, segue como antes. Devolve o estoque de agora, se veio.
+  const checkStock = async (): Promise<{ ok: boolean; left: number | null }> => {
+    if (checking.current) {
+      return { ok: false, left: null };
+    }
+    checking.current = true;
+    const left = await stockNow(item.sku, qty);
+    checking.current = false;
+    if (left === 0) {
+      setGone(true);
+      router.refresh();
+      return { ok: false, left };
+    }
+    return { ok: true, left };
+  };
+
   // Devolve se a carta está no carrinho depois do toque (entrou agora ou já estava no limite).
-  const addMain = (origin?: string): boolean => {
+  const addMain = (origin?: string, left: number | null = null): boolean => {
     const line = {
       slug: item.slug,
       sku: item.sku,
@@ -69,7 +91,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
       seller: item.seller.name,
       price: item.price,
       cardPrice: item.cardPrice,
-      stock: item.qty,
+      stock: left ?? item.qty,
       imageURL: item.imageURL,
     };
     // COMPRAR AGORA não soma de novo: deixa a maior entre o carrinho e a escolha (lote 111).
@@ -82,11 +104,12 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   };
 
   // COMPRAR AGORA: põe sem somar ao que já estava (fica a maior quantidade) e abre o checkout.
-  const buyNow = () => {
+  const buyNow = async () => {
     if (going.current) {
       return;
     }
-    if (addMain(BUY_NOW_LIST)) {
+    const { ok, left } = await checkStock();
+    if (ok && addMain(BUY_NOW_LIST, left)) {
       going.current = true;
       router.push("/checkout");
     }
@@ -142,7 +165,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             {item.language && (
               <Badge className="bg-royal text-white">{item.language}</Badge>
             )}
-            {!item.soldOut && item.qty > 0 && item.qty <= LOW_STOCK && (
+            {!soldOut && item.qty > 0 && item.qty <= LOW_STOCK && (
               <Badge className="border-2 border-brand bg-outline text-brand">
                 {stockLabel(item.qty)}
               </Badge>
@@ -161,7 +184,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             <p className="mt-1 text-sm leading-6 text-muted">{JAPANESE_TOURNAMENT_NOTE}</p>
           )}
 
-          {item.soldOut ? (
+          {soldOut ? (
             <SoldOutBox
               name={`${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`}
               price={item.price}
@@ -204,7 +227,12 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 <button
                   ref={addButton}
                   type="button"
-                  onClick={() => addMain()}
+                  onClick={async () => {
+                    const { ok, left } = await checkStock();
+                    if (ok) {
+                      addMain(undefined, left);
+                    }
+                  }}
                   className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
                 >
                   ADICIONAR AO CARRINHO
@@ -264,7 +292,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             {setLabel(item.game, item.set)},{japanese ? " em japonês," : ""}{item.variant ? ` versão ${item.variant},` : ""} em
             condição {item.condition}, conferida uma a uma antes do envio. Pague por Pix ou cartão em até 6x{SEM_JUROS},
             receba em todo o Brasil ou retire na loja em Goiânia.
-            {item.soldOut ? " No momento está esgotada: pergunte no WhatsApp se vai chegar de novo." : ""}
+            {soldOut ? " No momento está esgotada: pergunte no WhatsApp se vai chegar de novo." : ""}
           </p>
         </div>
       </div>

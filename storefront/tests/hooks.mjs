@@ -14,6 +14,10 @@ registerHooks({
     if (spec === "@next/third-parties/google") {
       return { url: GA_STUB, shortCircuit: true };
     }
+    if (spec === "next/server") {
+      // O pacote do Next não tem mapa de exports; o middleware importa como o Next pede.
+      return next("next/server.js", ctx);
+    }
     if (spec === "server-only") {
       return { url: "data:text/javascript,export {}", shortCircuit: true };
     }
