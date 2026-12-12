@@ -89,7 +89,7 @@ import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleE
 import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
 import { useCardSearch } from "../useCardSearch";
-import { firstTab, isNarrow, useNarrow } from "../counterScreen";
+import { WRITE_OFF_NOTE, buyerField, exitButton, firstTab, isNarrow, useNarrow } from "../counterScreen";
 import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
 import {
   ACCESSORIES,
@@ -1272,7 +1272,7 @@ function ItemRow({
       size="sm"
       className={className}
       disabled={busy}
-      title="Dar baixa: vender este item"
+      title="Vender este item"
       onClick={() => openPanel("sell")}
     >
       <HandCoins className="h-4 w-4" />
@@ -1933,6 +1933,7 @@ function SellItemForm({
   const lot = lotFor(sent, qty, item.qty, inDoubt);
 
   const writeOff = exit.kind === "writeOff";
+  const whom = buyerField(exit);
   const units = unitsToSell(qty, lot);
   const short = lotShort(units, item.qty, saving || inDoubt);
   const change = lotChange(sent, qty, item.qty);
@@ -1958,7 +1959,8 @@ function SellItemForm({
           sellPrice: writeOff ? 0 : total,
           sellCurrency: currency,
           sellDate: date,
-          buyer: buyer.trim(),
+          // Campo escondido não grava: o que foi digitado antes de trocar para Perda fica de fora.
+          buyer: whom ? buyer.trim() : "",
           ...exitFields(exit),
         },
         tradeGame(item),
@@ -2035,15 +2037,24 @@ function SellItemForm({
         <Field label="Data">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-40" />
         </Field>
-        <div className="min-w-[9rem] flex-1 basis-36 sm:max-w-[13rem]">
-          <Field label="Comprador">
-            <Input value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="nome do comprador" />
-          </Field>
-        </div>
+        {whom && (
+          <div className="min-w-[9rem] flex-1 basis-36 sm:max-w-[13rem]">
+            <Field label={whom.label}>
+              <Input value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder={whom.placeholder} />
+            </Field>
+          </div>
+        )}
       </div>
       <div className="flex items-center gap-2">
-        <Button type="submit" variant="primary" size="sm" disabled={saving || missing !== null}>
-          {saving ? "Salvando…" : `${writeOff ? "Dar baixa" : "Vender"}${howMany}`}
+        {/* A baixa não tem a cara da venda: contorno âmbar e o motivo no texto. */}
+        <Button
+          type="submit"
+          variant={writeOff ? "outline" : "primary"}
+          size="sm"
+          className={writeOff ? "!border-amber-400 text-amber-200" : undefined}
+          disabled={saving || missing !== null}
+        >
+          {saving ? "Salvando…" : exitButton(exit, howMany)}
         </Button>
         <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving} whileStale>
           <X className="h-4 w-4 max-sm:hidden" />
@@ -2052,12 +2063,17 @@ function SellItemForm({
       </div>
       <WriteError onRelease={release}>{failed}</WriteError>
       {!saving && <Missing>{missing}</Missing>}
-      <p className="text-[10px] text-slate-500">
-        {writeOff
-          ? "Baixa sem venda: o custo sai do estoque e não entra como receita"
-          : `${price.kind !== "ok" || units === null ? "—" : currency === "USD" ? usd(total) : brl2(total)} no total`}
-        {partial && !short && units !== null ? ` · ${lot - units} ficam em estoque` : ""}.
-      </p>
+      {writeOff ? (
+        <p className="text-xs text-amber-300">
+          {WRITE_OFF_NOTE}
+          {partial && !short && units !== null ? ` ${lot - units} ficam em estoque.` : ""}
+        </p>
+      ) : (
+        <p className="text-[10px] text-slate-500">
+          {`${price.kind !== "ok" || units === null ? "—" : currency === "USD" ? usd(total) : brl2(total)} no total`}
+          {partial && !short && units !== null ? ` · ${lot - units} ficam em estoque` : ""}.
+        </p>
+      )}
       {!saving && change && <p className="text-[11px] text-slate-300">{change}</p>}
     </EnterForm>
   );

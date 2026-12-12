@@ -5,7 +5,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { firstTab, isNarrow, NARROW } = await vite.ssrLoadModule("/src/counterScreen.ts");
+const { firstTab, isNarrow, NARROW, exitButton, buyerField, WRITE_OFF_NOTE } = await vite.ssrLoadModule("/src/counterScreen.ts");
 
 test("no celular Estoque e Compras abre em Itens; no computador, em Compras (lote 152)", () => {
   assert.equal(firstTab(true), "items");
@@ -15,3 +15,19 @@ test("no celular Estoque e Compras abre em Itens; no computador, em Compras (lot
   // Sem janela (servidor, teste), segue como computador.
   assert.equal(isNarrow(), false);
 });
+
+test("o botão da baixa diz o motivo e não parece venda (lote 152)", () => {
+  assert.equal(exitButton({ kind: "sale" }, " 1"), "Vender 1");
+  assert.equal(exitButton({ kind: "writeOff", reason: "perda" }, " de 1"), "Dar baixa (Perda) de 1");
+  assert.equal(exitButton({ kind: "writeOff", reason: "uso" }, " nas 2"), "Dar baixa (Uso próprio) nas 2");
+  assert.equal(exitButton({ kind: "writeOff", reason: "brinde" }, ""), "Dar baixa (Brinde)");
+  assert.equal(WRITE_OFF_NOTE, "Sai do estoque sem venda. Não entra como receita.");
+});
+
+test("perda e uso próprio não pedem comprador; brinde pergunta para quem (lote 152)", () => {
+  assert.deepEqual(buyerField({ kind: "sale" }), { label: "Comprador", placeholder: "nome do comprador" });
+  assert.equal(buyerField({ kind: "writeOff", reason: "perda" }), null);
+  assert.equal(buyerField({ kind: "writeOff", reason: "uso" }), null);
+  assert.deepEqual(buyerField({ kind: "writeOff", reason: "brinde" }), { label: "Para quem", placeholder: "nome de quem ganhou" });
+});
+
