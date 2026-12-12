@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  listPurchases,
   listSales,
   productIDFromTcgURL,
   unsellTrade,
@@ -44,6 +45,7 @@ import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import { StaleRow } from "./StaleNotice";
 import { Chip } from "./ui/chip";
+import { confirmUndo } from "../undoSale";
 import { useWrite } from "../useWrite";
 import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
@@ -688,10 +690,14 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
   };
 
   const undo = async () => {
-    if (!confirm(`Desfazer a venda de ${s.name}? O lote volta para o estoque.`)) {
-      return;
-    }
-    if (await write(() => unsellTrade(s.id, game))) {
+    let undone = false;
+    await write(async () => {
+      if (await confirmUndo(s, listPurchases)) {
+        await unsellTrade(s.id, game);
+        undone = true;
+      }
+    });
+    if (undone) {
       onSaved();
       onCancel();
     }

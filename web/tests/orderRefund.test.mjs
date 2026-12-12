@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { moneyStatus, moneyWarning, returnsSeveral } from "../src/orderRefund.ts";
+import { moneyStatus, moneyWarning, stockOnly } from "../src/orderRefund.ts";
 
 const order = (status, mp = {}) => ({ status, mp: { paymentID: 77, status: "approved", ...mp } });
 const warning = "Isto não devolve o dinheiro. Devolva no Mercado Pago, pagamento 77.";
@@ -14,6 +14,21 @@ test("mudar para Reembolsado avisa que o dinheiro não volta, antes e depois do 
     moneyWarning(order("paid", { paymentID: undefined }), "refunded"),
     "Isto não devolve o dinheiro. Devolva no Mercado Pago.",
   );
+});
+
+test("devolução de parte avisa em qualquer situação do pedido, sem dizer o valor", () => {
+  const text = "Parte do dinheiro já foi devolvida no Mercado Pago. Confira o valor lá.";
+  const part = { paymentID: 77, status: "approved", statusDetail: "partially_refunded" };
+  for (const status of ["paid", "shipped", "delivered", "refunded", "oversold"]) {
+    assert.deepEqual(moneyStatus(order(status, { attempts: [part] })), { returned: false, text });
+    assert.deepEqual(moneyStatus(order(status, { statusDetail: "partially_refunded" })), { returned: false, text });
+  }
+  // Pagamento de outra tentativa não é o do pedido.
+  assert.equal(moneyStatus(order("paid", { attempts: [{ ...part, paymentID: 78 }] })), null);
+  assert.equal(moneyStatus(order("paid", { attempts: [{ ...part, statusDetail: "accredited" }] })), null);
+  // Devolvido inteiro ou contestado diz mais do que "parte".
+  assert.equal(moneyStatus(order("refunded", { attempts: [{ ...part, status: "refunded" }] })).returned, true);
+  assert.match(moneyStatus(order("refunded", { attempts: [{ ...part, status: "charged_back" }] })).text, /contestado/);
 });
 
 test("sem aviso quando o dinheiro já voltou, o status não muda ou o pedido não foi pago", () => {
@@ -64,10 +79,29 @@ test("contestação no cartão não é devolução, na situação ou nas tentati
   assert.equal(moneyWarning(order("oversold", both), "refunded"), null);
 });
 
-test("“todos os itens” só com mais de uma unidade já baixada", () => {
-  const line = (qty, tradeIDs) => ({ sku: "a", game: "pokemon", name: "a", unitBRL: 1, qty, tradeIDs });
-  assert.equal(returnsSeveral({ lines: [line(1, ["x"])] }), false);
-  assert.equal(returnsSeveral({ lines: [line(2, ["x"])] }), true);
-  assert.equal(returnsSeveral({ lines: [line(1, ["x"]), line(1, ["y"])] }), true);
-  assert.equal(returnsSeveral({ lines: [line(1, ["x"]), line(3)] }), false);
+test("devolver ao estoque avisa do dinheiro até o Mercado Pago avisar que ele voltou", () => {
+  assert.equal(stockOnly(order("delivered")), warning);
+  assert.equal(stockOnly(order("refunded", { status: "refunded" })), null);
+  assert.equal(
+    stockOnly(order("refunded", { status: "charged_back" })),
+    "Pagamento contestado no cartão. Confira no Mercado Pago, pagamento 77.",
+  );
+});
+
+test("com parte já devolvida, nenhuma pergunta manda devolver de novo", () => {
+  const text = "Parte do dinheiro já foi devolvida no Mercado Pago, pagamento 77. Confira o valor antes de devolver mais.";
+  const part = { paymentID: 77, status: "approved", statusDetail: "partially_refunded" };
+  for (const mp of [{ statusDetail: "partially_refunded" }, { attempts: [part] }]) {
+    assert.equal(stockOnly(order("delivered", mp)), text);
+    assert.equal(moneyWarning(order("delivered", mp), "refunded"), text);
+    assert.equal(moneyWarning(order("oversold", mp), "cancelled"), text);
+    // Contestado ou devolvido inteiro continua mandando.
+    assert.match(stockOnly(order("delivered", { ...mp, status: "charged_back" })), /^Pagamento contestado no cartão/);
+    assert.equal(stockOnly(order("refunded", { ...mp, status: "refunded" })), null);
+  }
+  assert.equal(
+    stockOnly(order("paid", { paymentID: undefined, statusDetail: "partially_refunded" })),
+    "Parte do dinheiro já foi devolvida no Mercado Pago. Confira o valor antes de devolver mais.",
+  );
+  assert.equal(stockOnly(order("delivered", { attempts: [{ ...part, paymentID: 78 }] })), warning);
 });

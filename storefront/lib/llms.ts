@@ -43,7 +43,7 @@ export function llmsLines(catalog: Catalog): string[] {
     `- WhatsApp: ${STORE.phone}`,
     `- Empresa: ${STORE.legalName}, CNPJ ${STORE.cnpj}`,
     `- Pagamento: Pix ou cartão pelo Mercado Pago, no checkout do site; no cartão, em até ${MAX_INSTALLMENTS}x${SEM_JUROS}, sobre o preço no cartão`,
-    `- Entrega: Correios para todo o Brasil com rastreio, frete calculado pelo CEP no checkout (a partir de uns ${brl(SHIPPING.minBRL * 100)})${freeShippingMinBRL > 0 ? `; frete grátis em compras ${freeShippingRange(freeShippingMinBRL)} em produtos, pelo preço no Pix: ${FREE_OPTION}` : ""}; postagem em até ${HANDLING_LABEL}; o prazo de entrega depende do CEP e aparece no checkout; retirada grátis na loja em Goiânia`,
+    `- Entrega: para todo o Brasil com código de rastreio, frete calculado pelo CEP no checkout (a partir de uns ${brl(SHIPPING.minBRL * 100)})${freeShippingMinBRL > 0 ? `; frete grátis em compras ${freeShippingRange(freeShippingMinBRL)} em produtos, pelo preço no Pix: ${FREE_OPTION}` : ""}; postagem em até ${HANDLING_LABEL}; o prazo de entrega depende do CEP e aparece no checkout; retirada grátis na loja em Goiânia`,
     "- Torneios: toda semana na loja, com torneios com premiação, torneios gratuitos e encontros 4fun; mesas para jogar todos os dias",
     `- Perfis: ${STORE_PROFILES.join(", ")}`,
     "",
