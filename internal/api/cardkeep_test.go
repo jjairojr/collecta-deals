@@ -58,7 +58,7 @@ func openUnanswered(t *testing.T, d *cardDesk, status string) mercadopago.Paymen
 func sameBuyer(t *testing.T, d *cardDesk, method string) string {
 	t.Helper()
 	body := cardOrderBody()
-	body["lines"] = []map[string]interface{}{{"sku": teachSKU, "qty": 1, "unitCents": 25000, "cardCents": 28750}}
+	body["lines"] = []map[string]interface{}{{"sku": teachSKU, "qty": 1, "unitCents": 25000, "cardCents": 27500}}
 	if method == "pix" {
 		body = validOrderBody(1, 25000)
 	}

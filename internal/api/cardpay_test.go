@@ -51,7 +51,7 @@ func cardServer(t *testing.T, on bool, publicKey string) (*checkoutFixture, *car
 func cardOrderBody() map[string]interface{} {
 	b := validOrderBody(2, 25000)
 	b["paymentMethod"] = "card"
-	b["lines"] = []map[string]interface{}{{"sku": teachSKU, "qty": 2, "unitCents": 25000, "cardCents": 28750}}
+	b["lines"] = []map[string]interface{}{{"sku": teachSKU, "qty": 2, "unitCents": 25000, "cardCents": 27500}}
 	b["deviceId"] = "armor.device"
 	return b
 }
@@ -110,7 +110,7 @@ func TestCardInSiteOffKeepsCheckoutPro(t *testing.T) {
 func TestCardInSiteApprovedSellsOnce(t *testing.T) {
 	f, gw := cardServer(t, true, "APP_USR-pub")
 	out := createCardOrder(t, f, cardOrderBody())
-	if out.CardForm == nil || out.CardForm.PublicKey != "APP_USR-pub" || out.CardForm.AmountBRL != 587 || out.CardForm.MaxInstallments != 6 || out.InitPoint == "" {
+	if out.CardForm == nil || out.CardForm.PublicKey != "APP_USR-pub" || out.CardForm.AmountBRL != 562 || out.CardForm.MaxInstallments != 6 || out.InitPoint == "" {
 		t.Fatalf("create = %+v / %+v", out, out.CardForm)
 	}
 	if rec := f.do(t, http.MethodPost, "/api/orders/"+out.ID+"/card", payBody(1), nil); rec.Code != http.StatusUnauthorized {
@@ -126,7 +126,7 @@ func TestCardInSiteApprovedSellsOnce(t *testing.T) {
 		t.Fatalf("reply = %v", reply)
 	}
 	in := gw.inputs[0]
-	if in.AmountBRL != 587 || in.Installments != 6 || in.IdempotencyKey != cardKey(out.ID, "tok-1") || in.DeviceID != "armor.device" || in.IPAddress != "200.1.2.3" {
+	if in.AmountBRL != 562 || in.Installments != 6 || in.IdempotencyKey != cardKey(out.ID, "tok-1") || in.DeviceID != "armor.device" || in.IPAddress != "200.1.2.3" {
 		t.Fatalf("input = %+v", in)
 	}
 	if in.Payer.Email != "ana@example.com" || in.Payer.CPF != "52998224725" || in.DocType != "CPF" || in.DocNumber != "12345678909" {

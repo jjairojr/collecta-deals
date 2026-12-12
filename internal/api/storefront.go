@@ -264,7 +264,7 @@ func publicItem(t trades.Trade, gameID, gameLabel string, qty int, fx float64, l
 		ShipsFrom: t.ShipsFrom,
 		Featured:  t.Featured,
 	}
-	// The card price the checkout charges (pricing.Card): at least Pix ÷ 0,90,
+	// The card price the checkout charges (pricing.Card): at least Pix × 1,10,
 	// for every product, so the site never shows the card at the Pix price.
 	if card := pricing.Card(t.AskBRL, t.CardBRL); card > 0 {
 		item.CardBRL = round2(card)

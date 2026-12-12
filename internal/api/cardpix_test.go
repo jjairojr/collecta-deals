@@ -102,7 +102,7 @@ func TestPixAfterRefusedCardKeepsTheFirstOrderPromo(t *testing.T) {
 // O item de teste tem 3 unidades: o pedido no cartão leva todas, a última inclusive.
 func lastUnitsCard() map[string]interface{} {
 	b := cardOrderBody()
-	b["lines"] = []map[string]interface{}{{"sku": teachSKU, "qty": 3, "unitCents": 25000, "cardCents": 28750}}
+	b["lines"] = []map[string]interface{}{{"sku": teachSKU, "qty": 3, "unitCents": 25000, "cardCents": 27500}}
 	return b
 }
 

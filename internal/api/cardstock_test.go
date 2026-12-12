@@ -249,7 +249,7 @@ func TestCardAfterRefusalStorePromoUsedUpDoesNotCharge(t *testing.T) {
 	d.f, d.gw = f, gw
 	f.addPromo(t, promos.Promo{Code: "UMA", Kind: promos.KindPercent, PercentBps: 1000, Active: true, MaxUses: 1})
 	body := cardOrderBody()
-	body["lines"] = []map[string]interface{}{{"sku": teachSKU, "qty": 1, "unitCents": 25000, "cardCents": 28750}}
+	body["lines"] = []map[string]interface{}{{"sku": teachSKU, "qty": 1, "unitCents": 25000, "cardCents": 27500}}
 	body["collectaUserId"], body["promoCode"] = "u1", "UMA"
 	d.id = createCardOrder(t, f, body).ID
 	d.refuse(t)

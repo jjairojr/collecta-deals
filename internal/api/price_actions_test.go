@@ -14,11 +14,11 @@ func TestChristmasBoosterAction(t *testing.T) {
 	const sku = "sealed|pokemon|booster coleção de 30 anos japonês|||"
 	last := time.Date(2026, 12, 24, 23, 59, 59, 0, saoPaulo)
 	a, ok := activePriceAction(sku, last)
-	if !ok || a.Pix != 55.90 || a.Card != 64.29 || a.Label != "Promoção de Natal até 24/12" {
+	if !ok || a.Pix != 55.90 || a.Card != 61.49 || a.Label != "Promoção de Natal até 24/12" {
 		t.Fatalf("ação de Natal em 24/12 23:59:59 = %+v, %v", a, ok)
 	}
 	if a.Card != pricing.CardFloor(a.Pix) {
-		t.Fatalf("cartão %.2f devia ser o Pix × 1,15 = %.2f", a.Card, pricing.CardFloor(a.Pix))
+		t.Fatalf("cartão %.2f devia ser o Pix × 1,10 = %.2f", a.Card, pricing.CardFloor(a.Pix))
 	}
 	if _, ok := activePriceAction(sku, time.Date(2026, 12, 2, 14, 30, 0, 0, saoPaulo)); !ok {
 		t.Fatal("a ação devia valer já em 02/12")
@@ -54,14 +54,14 @@ func TestPriceActionOnSiteAndCheckoutNotOnPanel(t *testing.T) {
 	k := kitServer(t)
 	k.createKit(t, 5, 100)
 	now := time.Date(2026, 12, 2, 15, 0, 0, 0, saoPaulo)
-	setPriceAction(t, priceAction{SKU: packSKU, Pix: 25, Card: 28.75, Until: time.Date(2026, 12, 25, 0, 0, 0, 0, saoPaulo), Label: "Promoção de Natal até 24/12"}, &now)
+	setPriceAction(t, priceAction{SKU: packSKU, Pix: 25, Card: 27.5, Until: time.Date(2026, 12, 25, 0, 0, 0, 0, saoPaulo), Label: "Promoção de Natal até 24/12"}, &now)
 
 	sf := storefrontOf(t, k)
 	var units int
 	for _, it := range sf.Items {
 		if it.SKU == packSKU {
 			units += it.Qty
-			if it.AskBRL != 25 || it.CardBRL != 28.75 || it.WasBRL != 30 || it.Promo != "Promoção de Natal até 24/12" {
+			if it.AskBRL != 25 || it.CardBRL != 27.5 || it.WasBRL != 30 || it.Promo != "Promoção de Natal até 24/12" {
 				t.Fatalf("site na ação = %+v", it)
 			}
 		}
@@ -85,9 +85,9 @@ func TestPriceActionOnSiteAndCheckoutNotOnPanel(t *testing.T) {
 		t.Fatalf("pedido de 6 na ação: status %d %s", rec.Code, rec.Body.String())
 	}
 	// Cartão ao preço da ação.
-	card := kitOrderBody(1, map[string]interface{}{"sku": packSKU, "qty": 1, "unitCents": 2500, "cardCents": 2875})
+	card := kitOrderBody(1, map[string]interface{}{"sku": packSKU, "qty": 1, "unitCents": 2500, "cardCents": 2750})
 	card["paymentMethod"] = "card"
-	if o := k.createWith(t, card); o.Lines[0].UnitBRL != 28.75 {
+	if o := k.createWith(t, card); o.Lines[0].UnitBRL != 27.5 {
 		t.Fatalf("cartão na ação cobrou %+v", o.Lines[0])
 	}
 
@@ -115,8 +115,8 @@ func TestPriceActionOnSiteAndCheckoutNotOnPanel(t *testing.T) {
 		t.Fatal("depois da ação os kits voltam")
 	}
 	for _, it := range after.Items {
-		if it.SKU == packSKU && (it.AskBRL != 30 || it.CardBRL != 34.5 || it.WasBRL != 0 || it.Promo != "") {
-			t.Fatalf("depois da ação o site devia voltar a 30 / 34,50: %+v", it)
+		if it.SKU == packSKU && (it.AskBRL != 30 || it.CardBRL != 33 || it.WasBRL != 0 || it.Promo != "") {
+			t.Fatalf("depois da ação o site devia voltar a 30 / 33,00: %+v", it)
 		}
 	}
 	rec = k.do(t, http.MethodPost, "/api/orders", kitOrderBody(0, orderLine(packSKU, 1, 2500)), storefrontHeaders())
