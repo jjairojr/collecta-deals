@@ -2661,7 +2661,7 @@ function ItemsList({
   }).filter((g) => g.total > 0);
 
   return (
-    <div className="space-y-3">
+    <div className={`space-y-3 ${picked.size > 0 ? "max-sm:pb-36" : ""}`}>
       <MergeBar
         items={items.filter((it) => picked.has(it.id))}
         onDone={async () => {
@@ -2669,13 +2669,27 @@ function ItemsList({
           await onChanged("bulk");
         }}
       />
-      <div className="flex flex-wrap items-center gap-2">
+      {/* No balcão ninguém vincula compra: no celular o bloco só aparece com item marcado, preso embaixo. */}
+      <div
+        className={`flex flex-wrap items-center gap-2 ${
+          picked.size === 0
+            ? "max-sm:hidden"
+            : "max-sm:fixed max-sm:inset-x-4 max-sm:bottom-4 max-sm:z-40 max-sm:rounded-[12px] max-sm:border-[3px] max-sm:border-outline max-sm:bg-panel max-sm:p-3 max-sm:shadow-2xl max-sm:shadow-black/60"
+        }`}
+      >
         <span className="text-xs text-slate-500">
-          {picked.size > 0 ? `${picked.size} selecionados` : "Selecione itens para vincular a uma compra"}
+          {picked.size > 0 ? (
+            <>
+              <span className="sm:hidden">{`${picked.size} ${picked.size === 1 ? "marcado" : "marcados"}`}</span>
+              <span className="max-sm:hidden">{`${picked.size} selecionados`}</span>
+            </>
+          ) : (
+            "Selecione itens para vincular a uma compra"
+          )}
         </span>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <div className="w-64">
-            <Select value={target} onChange={(e) => setTarget(e.target.value)}>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:flex-nowrap">
+          <div className="w-64 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
+            <Select value={target} onChange={(e) => setTarget(e.target.value)} className="max-sm:h-11 max-sm:text-base">
               <option value="">Escolha a compra…</option>
               {orders.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -2684,9 +2698,10 @@ function ItemsList({
               ))}
             </Select>
           </div>
-          <Button variant="primary" onClick={attach} disabled={busy || !target || picked.size === 0}>
+          <Button variant="primary" className="max-sm:h-11" onClick={attach} disabled={busy || !target || picked.size === 0}>
             <Link2 className="h-4 w-4" />
-            Mover p/ esta compra
+            <span className="max-sm:hidden">Mover p/ esta compra</span>
+            <span className="sm:hidden">Mover</span>
           </Button>
         </div>
       </div>
