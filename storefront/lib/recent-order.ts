@@ -59,6 +59,14 @@ export function rememberRecentOrder(id: string, number: number | undefined): voi
   }
 }
 
+/** Recusado com certeza neste navegador: não há o que conferir nele. */
+export function forgetRecentOrder(id: string): void {
+  const saved = recentOrders();
+  if (saved.some((o) => o.id === id)) {
+    write(saved.filter((o) => o.id !== id));
+  }
+}
+
 export function markRecentPaid(id: string): void {
   const saved = recentOrders();
   if (saved.some((o) => o.id === id && !o.paid)) {
