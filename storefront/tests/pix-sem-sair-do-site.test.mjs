@@ -33,3 +33,20 @@ test("G433: no celular, a Revisão com o Pix no site diz GERAR PIX; cartão e Pi
   // O computador continua com PAGAR COM PIX.
   assert.ok(checkout.includes(': pixHere ? "PAGAR COM PIX" : "PAGAR COM MERCADO PAGO"'));
 });
+
+test("G434: /pedido/ usa o topo do checkout (só a marca), sem busca, menu nem carrinho", () => {
+  const topo = source("components/chrome/ShopTop.tsx");
+  assert.match(topo, /path === "\/checkout" \|\| path\.startsWith\("\/pedido\/"\) \? <CheckoutHeader \/> : <>\{children\}<\/>/);
+  // O topo do checkout não tem carrinho nem busca; a marca leva ao início.
+  const cabecalho = source("components/chrome/CheckoutHeader.tsx");
+  assert.match(cabecalho, /<Link href="\/"/);
+  assert.doesNotMatch(cabecalho, /CartButton|useCart|Search|TabBar/);
+  // O rodapé fica fora do ShopTop, então segue no pedido.
+  const layout = source("app/layout.tsx");
+  assert.ok(layout.indexOf("<Footer />") > layout.indexOf("</ShopTop>"));
+  // As situações que encerram o pedido têm o próprio botão de saída na tela.
+  const pedido = source("components/checkout/OrderStatusView.tsx");
+  for (const saida of ["VOLTAR PARA A LOJA", "FAZER PEDIDO NOVO", "CONTINUAR COMPRANDO", "VOLTAR AO CARRINHO", "VOLTAR À LOJA"]) {
+    assert.ok(pedido.includes(`label: "${saida}"`), saida);
+  }
+});
