@@ -29,6 +29,16 @@ import { ApiError, isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
 import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
+import {
+  CARD_BOX,
+  CARD_CANCEL,
+  CARD_LINE,
+  PAID_AFTER_CANCEL_LINE,
+  cardConfirming,
+  notesRows,
+  paidAfterCancel,
+  replacedOf,
+} from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
@@ -100,9 +110,13 @@ const filterStatuses: Record<Filter, OrderStatus[]> = {
   closed: ["expired", "cancelled"],
 };
 
-// Pagamento a mais é problema também em pedido pago, enviado ou entregue.
+// Pagamento a mais é problema também em pedido pago, enviado ou entregue. Pago depois de
+// cancelado também: o cliente pagou duas vezes.
 function inFilter(o: Order, f: Filter): boolean {
-  return filterStatuses[f].includes(o.status) || (f === "problems" && extraPaymentsOf(o).length > 0);
+  return (
+    filterStatuses[f].includes(o.status) ||
+    (f === "problems" && (extraPaymentsOf(o).length > 0 || paidAfterCancel(o, false) !== null))
+  );
 }
 
 const filterLabels: Record<Filter, string> = {
@@ -178,6 +192,11 @@ function preorderDate(o: Order): string {
 }
 
 const paymentLabels: Record<"pix" | "card", string> = { pix: "Pix", card: "Cartão" };
+
+// O cartão em análise não aparece em inglês na tela.
+function mpStatusLabel(status?: string): string {
+  return status === "in_process" ? "em análise" : (status ?? "");
+}
 
 export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
   // A lista é a mesma do número do menu e se renova sozinha.
@@ -524,7 +543,8 @@ function OrderRow({
   const riders = ridersOf(order, orders);
   const stranded = leftBehind(order, orders);
   const box = goesIn(order, orders);
-  const repeat = repeatOf(order, orders);
+  // Com o aviso de pago depois de cancelado, o de compra repetida não aparece.
+  const repeat = paidAfterCancel(order, false) ? null : repeatOf(order, orders);
   const [question, setQuestion] = useState<Question | null>(null);
   const dropQuestion = useCallback(() => setQuestion(null), []);
   const trackingField = useRef<HTMLInputElement>(null);
@@ -652,6 +672,7 @@ function OrderRow({
               ? `Mudar o pedido #${order.number} para "${statusLabels[target]}"? O pedido já foi enviado: os itens não voltam ao estoque sozinhos, use "Devolver ao estoque" quando o produto voltar.`
               : `Mudar o pedido #${order.number} para "${statusLabels[target]}"?`,
           warning,
+          target === "cancelled" && confirming ? CARD_CANCEL : "",
         ]
           .filter(Boolean)
           .join("\n\n"),
@@ -682,6 +703,9 @@ function OrderRow({
   const warning = moneyWarning(order, target);
   const money = moneyStatus(order);
   const extra = extraPaymentsOf(order);
+  const confirming = cardConfirming(order);
+  const replaced = replacedOf(order, Date.now());
+  const doublePaid = paidAfterCancel(order, pickup);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
 
@@ -693,6 +717,27 @@ function OrderRow({
       setDraft((d) => ({ ...d, notes: settledDraft(d.notes, saved, paymentID) }));
       return updated;
     });
+  // As linhas embaixo do status. No celular, a coluna Status fica fora da tela: elas se
+  // repetem na célula do comprador.
+  const statusLines = (
+    <>
+      {confirming && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{CARD_LINE}</div>}
+      {replaced?.qr && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{replaced.line}</div>}
+      {doublePaid && (
+        <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">{PAID_AFTER_CANCEL_LINE}</div>
+      )}
+      {mispaid && (
+        <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
+          {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
+        </div>
+      )}
+      {extra.map((p) => (
+        <div key={p.paymentID} className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
+          {p.amount === null ? "Pagamento a mais" : `Entrou mais ${brl2(p.amount)}`}
+        </div>
+      ))}
+    </>
+  );
   const rowNotes = (repeat || riders.length > 0 || box || stranded || gone) && (
     <>
       {gone && <BoxNote className={gone.alert ? "text-amber-300" : "text-slate-400"}>{gone.text}</BoxNote>}
@@ -735,6 +780,14 @@ function OrderRow({
             </div>
             {/* No celular a coluna Status fica fora da tela. */}
             {waiting && <div className="whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:hidden">{waiting}</div>}
+            <div className="sm:hidden">
+              {order.status !== "paid" && (
+                <div className="mt-1">
+                  <Badge variant={statusVariants[order.status]}>{statusLabels[order.status]}</Badge>
+                </div>
+              )}
+              {statusLines}
+            </div>
           </div>
         </TableCell>
         <TableCell>
@@ -747,16 +800,7 @@ function OrderRow({
           {waiting && (
             <div className="mt-1 hidden whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:block">{waiting}</div>
           )}
-          {mispaid && (
-            <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
-              {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
-            </div>
-          )}
-          {extra.map((p) => (
-            <div key={p.paymentID} className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
-              {p.amount === null ? "Pagamento a mais" : `Entrou mais ${brl2(p.amount)}`}
-            </div>
-          ))}
+          {statusLines}
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
           {rowNotes && <div className="hidden sm:block">{rowNotes}</div>}
         </TableCell>
@@ -785,6 +829,39 @@ function OrderRow({
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
+            {doublePaid && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                  PHONE_WIDTH,
+                )}
+              >
+                {doublePaid}
+              </div>
+            )}
+            {confirming && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                  PHONE_WIDTH,
+                )}
+              >
+                {CARD_BOX}
+              </div>
+            )}
+            {replaced &&
+              (replaced.qr ? (
+                <div
+                  className={cn(
+                    "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                    PHONE_WIDTH,
+                  )}
+                >
+                  {replaced.box}
+                </div>
+              ) : (
+                <p className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>{replaced.box}</p>
+              ))}
             {repeat && (
               <div
                 className={cn(
@@ -993,7 +1070,7 @@ function OrderRow({
                     )}
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    {[order.paymentMethod ? paymentLabels[order.paymentMethod] : "", order.mp.method, order.mp.status]
+                    {[order.paymentMethod ? paymentLabels[order.paymentMethod] : "", order.mp.method, mpStatusLabel(order.mp.status)]
                       .filter(Boolean)
                       .join(" · ") || "—"}
                   </div>
@@ -1093,7 +1170,7 @@ function OrderRow({
                 <textarea
                   value={notes}
                   onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-                  rows={1}
+                  rows={notesRows(notes)}
                   disabled={busy}
                   className={cn(
                     "flex min-h-9 w-72 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50 sm:w-64",

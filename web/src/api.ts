@@ -1609,6 +1609,8 @@ export interface OrderPayment {
   method?: string;
   statusDetail?: string;
   attempts?: { paymentID: number; status: string; statusDetail?: string; amountBRL?: number }[];
+  /** Envio do cartão pelo site que ainda pode cobrar: em andamento ou sem resposta certa. */
+  siteCardOpen?: { key: string; at: string; paymentID?: number; checkedAt?: string };
 }
 
 export interface Order {
@@ -1631,6 +1633,8 @@ export interface Order {
   shippedAt: string;
   deliveredAt: string;
   stockReturnedAt?: string;
+  /** Número do pedido anterior do mesmo cliente que foi pago e fez o servidor cancelar este. */
+  replacedBy?: number;
 }
 
 export interface OrderPatch {
