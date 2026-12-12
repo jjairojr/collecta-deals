@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { brl } from "@/lib/format";
-import { copyCode, timeLeft, type PixToPay } from "@/lib/pix-in-site";
+import { copyCode, pixValidUntil, timeLeft, type PixToPay } from "@/lib/pix-in-site";
 
 const COPIED_MS = 4000;
 
@@ -10,17 +10,21 @@ export default function PixPanel({
   pix,
   totalCents,
   deadline,
+  expiresAt,
   onTimeUp,
 }: {
   pix: PixToPay;
   totalCents: number;
   deadline: number;
+  /** Prazo do pedido, que é o do Pix: a hora de "Vale até". */
+  expiresAt?: string;
   onTimeUp: () => void;
 }) {
   const [left, setLeft] = useState(() => deadline - Date.now());
   const [copied, setCopied] = useState<boolean | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const over = left <= 0;
+  const validUntil = pixValidUntil(expiresAt);
 
   useEffect(() => {
     document.body.classList.add("no-scanlines");
@@ -63,10 +67,11 @@ export default function PixPanel({
             <div className="font-display text-3xl font-bold leading-tight text-white">{brl(totalCents)}</div>
           </div>
           <div>
-            <div className="text-[13px] text-muted">Pague em até</div>
+            <div className="text-[13px] text-muted">Vence em</div>
             <div className="font-pixel text-[14px] leading-9 text-brand">{timeLeft(left)}</div>
           </div>
         </div>
+        {validUntil && <p className="mt-2 text-[13px] text-muted">{validUntil}</p>}
 
         <button
           type="button"

@@ -378,7 +378,13 @@ export default function OrderStatusView({
   if (pix.kind === "pay") {
     return (
       <Shell title="Pague com Pix" eyebrow={pixelText(`PEDIDO ${number} · AGUARDANDO O PIX`)}>
-        <PixPanel pix={pix} totalCents={cents(order.totals.totalBRL)} deadline={deadline} onTimeUp={checkNow} />
+        <PixPanel
+          pix={pix}
+          totalCents={cents(order.totals.totalBRL)}
+          deadline={deadline}
+          expiresAt={order.expiresAt}
+          onTimeUp={checkNow}
+        />
         <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
         <OrderLines order={order} />
       </Shell>
