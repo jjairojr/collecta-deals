@@ -420,12 +420,36 @@ func itemsTotal(lines []orders.Line) float64 {
 	return round2(sum)
 }
 
-// applyFreeShipping makes one carrier free when the products, at the Pix price whatever
-// the payment method, reach min (FREE_SHIPPING_MIN_BRL): PAC or, when the CEP gets no
-// PAC, the cheapest one, up to shipping.FreeMaxItemsBRL. It keeps the quoted price so the
-// order records what the store pays. The other services stay paid.
-func applyFreeShipping(services []shipping.Service, min, pixItems float64) {
-	if min <= 0 || pixItems < min {
+// Com freeShippingQty ou mais unidades deste booster no carrinho o frete sai grátis,
+// mesmo abaixo do mínimo e com outros itens junto (regra do Jairo, 12/12, lote 156).
+// Outros boosters não contam. O site lê os dois valores em /api/storefront.
+const (
+	freeShippingSKU = "sealed|pokemon|booster coleção de 30 anos japonês|||"
+	freeShippingQty = 3
+)
+
+// earnsFreeShipping diz se o carrinho ganha frete grátis: produtos a partir de min
+// (FREE_SHIPPING_MIN_BRL), no preço do Pix em qualquer forma de pagamento, ou
+// freeShippingQty unidades do booster da regra, avulsas ou em kit.
+func earnsFreeShipping(min, pixItems float64, lines []orders.Line) bool {
+	if min > 0 && pixItems >= min {
+		return true
+	}
+	units := 0
+	for _, l := range lines {
+		if l.StockKey() == freeShippingSKU {
+			units += l.StockUnits()
+		}
+	}
+	return units >= freeShippingQty
+}
+
+// applyFreeShipping makes one carrier free when the cart earns it (earnsFreeShipping):
+// PAC or, when the CEP gets no PAC, the cheapest one, up to shipping.FreeMaxItemsBRL.
+// It keeps the quoted price so the order records what the store pays. The other
+// services stay paid.
+func applyFreeShipping(services []shipping.Service, min, pixItems float64, lines []orders.Line) {
+	if !earnsFreeShipping(min, pixItems, lines) {
 		return
 	}
 	free := freeService(services, pixItems)
@@ -469,7 +493,7 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 			carriersFailed = !errors.Is(err, shipping.ErrCEP)
 		}
 		services = append(services, quoted...)
-		applyFreeShipping(services, s.Checkout.FreeShippingMin, pixItems)
+		applyFreeShipping(services, s.Checkout.FreeShippingMin, pixItems, lines)
 	}
 	return append(services, shipping.Pickup(), shipping.Join()), carriersFailed
 }
