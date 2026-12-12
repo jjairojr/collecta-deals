@@ -37,7 +37,7 @@ export default function SoldOutBox({
         <span className="font-pixel text-[18px] text-faint line-through sm:text-[24px]">
           {brl(price)}
         </span>
-        <span className="text-[13px] text-muted">último preço na loja</span>
+        <span className="text-[13px] text-muted">último preço na loja, no Pix</span>
       </div>
       <p className={`text-[14px] leading-relaxed text-muted ${compact ? "max-lg:order-1 max-lg:mt-3.5 lg:mt-3" : "mt-3"}`}>
         Acabou o nosso estoque. Pergunte no WhatsApp se vai chegar de novo.
