@@ -80,7 +80,7 @@ import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { unitCount, unitsLabel } from "@/lib/units";
-import { rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
+import { forgetRecentOrder, rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
 import { STORE_ADDRESS_SHORT, STORE_HOURS_PARTS } from "@/lib/store";
 import { useRecentOrder } from "@/lib/use-recent-order";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
@@ -157,13 +157,17 @@ const RECENT_TEXT: Record<RecentKind, { title: (number: number) => string; text:
 export default function CheckoutView({
   joinOrder: initialJoin,
   cardInSite = false,
+  pixInSite = false,
 }: {
   joinOrder?: string;
   /** O formulário do cartão abre aqui, sem ir à página do Mercado Pago. */
   cardInSite?: boolean;
+  /** O QR Code e o copia e cola do Pix aparecem na página do pedido. */
+  pixInSite?: boolean;
 }) {
   const { lines, soldOut, reprice, cap } = useCart();
   const [payment, setPayment] = useState<PaymentMethod>("pix");
+  const pixHere = pixInSite && payment === "pix";
   const pixCents = lines.reduce((s, l) => s + unitPriceFor(l, "pix") * l.qty, 0);
   const cardCents = lines.reduce((s, l) => s + unitPriceFor(l, "card") * l.qty, 0);
   const itemsCents = payment === "card" ? cardCents : pixCents;
@@ -259,6 +263,16 @@ export default function CheckoutView({
   useEffect(() => {
     loadDeviceScript();
   }, []);
+
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted && pixInSite) {
+        setSubmitting(false);
+      }
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [pixInSite]);
 
   // Lido depois de montar: o servidor não sabe em que navegador a página abre.
   const [inApp, setInApp] = useState<InApp | null>(null);
@@ -663,6 +677,20 @@ export default function CheckoutView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lines.length]);
 
+  // Cartão recusado com certeza: volta ao pagamento com o Pix marcado e tudo o que a
+  // pessoa preencheu, que só existe nesta tela. O pedido novo segue o caminho de sempre,
+  // e o servidor cancela o recusado. O aviso do pedido aberto não vale para ele.
+  const payByPix = () => {
+    if (cardPay) {
+      forgetRecentOrder(cardPay.id);
+    }
+    setCardPay(null);
+    setPayment("pix");
+    setNotice(null);
+    setStep(STEP_PAYMENT);
+    scrollToStep();
+  };
+
   // Antes das telas sem item: com o formulário do cartão aberto, o pedido já existe.
   if (cardPay) {
     return (
@@ -673,6 +701,7 @@ export default function CheckoutView({
           form={cardPay.form}
           email={buyer.email.trim()}
           initPoint={cardPay.initPoint}
+          onPix={payByPix}
         />
       </Container>
     );
@@ -825,6 +854,7 @@ export default function CheckoutView({
     }
     setSubmitting(true);
     setNotice(null);
+    let leaving = false;
     try {
       const res = await fetch("/api/pedido", {
         method: "POST",
@@ -856,6 +886,7 @@ export default function CheckoutView({
           window.scrollTo({ top: 0 });
           return;
         }
+        leaving = pixHere;
         window.location.assign(data.initPoint);
         return;
       }
@@ -905,7 +936,9 @@ export default function CheckoutView({
     } catch {
       setNotice("Sem conexão com a loja. Tente de novo em instantes.");
     } finally {
-      setSubmitting(false);
+      if (!leaving) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -974,8 +1007,12 @@ export default function CheckoutView({
       ? "CARTÃO: ABRIR NO NAVEGADOR"
       : step === 4
         ? submitting
-          ? "ABRINDO PAGAMENTO..."
-          : "PAGAR COM MERCADO PAGO"
+          ? pixHere
+            ? "GERANDO O PIX..."
+            : "ABRINDO PAGAMENTO..."
+          : pixHere
+            ? "PAGAR COM PIX"
+            : "PAGAR COM MERCADO PAGO"
         : "CONTINUAR";
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
   const actionDisabled = submitting || (quoting && mode === "ship");
@@ -1485,7 +1522,9 @@ export default function CheckoutView({
                   <p>{payment === "pix" ? "Pix · aprovação na hora" : `Cartão de crédito · em até ${installments}x${SEM_JUROS}`}</p>
                   <p className="text-muted">
                     {payment === "pix"
-                      ? "O QR code do Pix aparece na tela do Mercado Pago."
+                      ? pixHere
+                        ? "O QR Code e o código copia e cola aparecem na próxima tela, aqui no site."
+                        : "O QR code do Pix aparece na tela do Mercado Pago."
                       : cardInSite
                         ? "Você escolhe as parcelas no próximo passo."
                         : "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma."}
@@ -1580,9 +1619,11 @@ export default function CheckoutView({
                 ou feche o pedido pelo WhatsApp
               </button>
               <p className="mt-3 text-center font-pixel text-[8px] leading-relaxed text-faint">
-                {cardInSite && payment === "card"
-                  ? "PAGAMENTO SEGURO PELO MERCADO PAGO"
-                  : "VOCE SERA REDIRECIONADO AO MERCADO PAGO"}
+                {pixHere
+                  ? "O QR CODE APARECE NA PROXIMA TELA"
+                  : cardInSite && payment === "card"
+                    ? "PAGAMENTO SEGURO PELO MERCADO PAGO"
+                    : "VOCE SERA REDIRECIONADO AO MERCADO PAGO"}
                 <br />
                 ESTOQUE RESERVADO POR 2 HORAS
               </p>

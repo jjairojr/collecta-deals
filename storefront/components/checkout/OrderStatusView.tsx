@@ -1,20 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import CopyButton from "@/components/account/CopyButton";
+import PixPanel from "@/components/checkout/PixPanel";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
+import { bankWaiting, clearChallenge } from "@/lib/bank-challenge";
 import { awaitingCard, clearCardSent } from "@/lib/card-sent";
 import { useCart } from "@/lib/cart";
 import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
+import { paymentToAsk, pixStage } from "@/lib/pix-in-site";
 import { orderLine, orderNote } from "@/lib/preorder";
+import { refusedText } from "@/lib/refused-text";
 import { openRange, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
 import { openOrderWhatsApp, openPickupWhatsApp } from "@/lib/whatsapp";
 
@@ -43,6 +47,11 @@ export default function OrderStatusView({
   const [order, setOrder] = useState<PublicOrder | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [polls, setPolls] = useState(0);
+  const [pollsFrom, setPollsFrom] = useState(0);
+  const [deadline, setDeadline] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const askPayment = useRef(false);
+  const pixPayment = useRef<number | undefined>(undefined);
   // Consultas sem resposta com a página aberta.
   const [misses, setMisses] = useState(0);
   const [opening, setOpening] = useState({ round: 0, left: RETRIES });
@@ -53,7 +62,10 @@ export default function OrderStatusView({
   useEffect(() => {
     let cancelled = false;
     let retry = 0;
-    const query = paymentID && !opened.current ? `?payment_id=${paymentID}` : "";
+    const fromURL = paymentID && !opened.current ? paymentID : undefined;
+    const payment = paymentToAsk(polls, askPayment.current, fromURL, pixPayment.current);
+    askPayment.current = false;
+    const query = payment ? `?payment_id=${payment}` : "";
     const giveUp = new AbortController();
     const late = opened.current ? window.setTimeout(() => giveUp.abort(), ANSWER_MS) : 0;
     fetch(`/api/pedido/${id}${query}`, { cache: "no-store", signal: giveUp.signal })
@@ -71,6 +83,8 @@ export default function OrderStatusView({
           return;
         }
         opened.current = true;
+        pixPayment.current = o.pix?.paymentId;
+        setDeadline(Date.now() + (o.pix?.secondsLeft ?? 0) * 1000);
         setOrder(o);
         setPhase("ready");
         if (!viewed.current) {
@@ -91,6 +105,11 @@ export default function OrderStatusView({
         } else {
           setPhase("unreachable");
         }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setChecking(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -105,6 +124,10 @@ export default function OrderStatusView({
   }, [opening.round]);
 
   const confirming = order !== null && awaitingCard(order.id, order.status, order.cardOpen);
+  // O banco pediu a confirmação nesta aba, há menos de 5 minutos, e o pedido segue esperando
+  // o cartão. Lido a cada resposta da loja: passado o prazo, a próxima consulta já mostra a
+  // tela de "estamos confirmando". Com o Mercado Pago analisando, também.
+  const bank = order && confirming && order.status === "pending" && !order.cardReview ? bankWaiting(order.id) : null;
 
   useEffect(() => {
     if (order && !confirming) {
@@ -113,14 +136,44 @@ export default function OrderStatusView({
   }, [order, confirming]);
 
   useEffect(() => {
-    if (!order || !(confirming || (order.status === "pending" && polls < POLL_LIMIT))) {
+    if (order && !bank) {
+      clearChallenge(order.id);
+    }
+  }, [order, bank]);
+
+  useEffect(() => {
+    if (!order || !(confirming || (order.status === "pending" && polls - pollsFrom < POLL_LIMIT))) {
       return;
     }
-    const t = setTimeout(() => setPolls((n) => n + 1), polls < POLL_LIMIT ? POLL_MS : SLOW_POLL_MS);
+    const t = setTimeout(() => setPolls((n) => n + 1), polls - pollsFrom < POLL_LIMIT ? POLL_MS : SLOW_POLL_MS);
     return () => clearTimeout(t);
     // Sem polls na lista: o tempo conta da resposta. Contado da pergunta, uma resposta que
-    // demorasse mais que ele era descartada, e a página nunca chegava em pago.
+    // demorasse mais que ele era descartada, e a página nunca chegava em pago. O "JA PAGUEI"
+    // depois do limite volta a conferir porque a resposta dele troca o order.
   }, [order, confirming, misses]);
+
+  const checkNow = useCallback(() => {
+    askPayment.current = true;
+    setChecking(true);
+    setPollsFrom(polls + 1);
+    setPolls(polls + 1);
+  }, [polls]);
+
+  const pix = order ? pixStage(order) : { kind: "none" as const };
+  const waitingPix = pix.kind !== "none";
+
+  useEffect(() => {
+    if (!waitingPix) {
+      return;
+    }
+    const onBack = () => {
+      if (document.visibilityState === "visible") {
+        checkNow();
+      }
+    };
+    document.addEventListener("visibilitychange", onBack);
+    return () => document.removeEventListener("visibilitychange", onBack);
+  }, [waitingPix, checkNow]);
 
   useEffect(() => {
     if (!order || settled.current) {
@@ -198,6 +251,34 @@ export default function OrderStatusView({
 
   const number = `#${order.number}`;
 
+  // Sem botão de reabrir o banco nem de pagar: ver lib/bank-challenge.ts.
+  if (bank) {
+    return (
+      <Shell
+        title={bank.confirmed ? "Ainda não recebemos a resposta do banco" : "Seu banco está esperando a sua confirmação"}
+        eyebrow={pixelText(`PEDIDO ${number} · CARTÃO`)}
+      >
+        <p
+          role="status"
+          className="rounded-[10px] bg-brand-soft px-4 py-3 text-[15px] font-semibold leading-snug text-outline"
+        >
+          {bank.confirmed
+            ? "Se você já confirmou, espere um pouco: esta página atualiza sozinha."
+            : "Se o banco mandou uma mensagem ou um aviso no app, confirme por lá."}{" "}
+          <strong>Não pague de novo.</strong>
+        </p>
+        <OrderLines order={order} />
+        <WhatsAppLink
+          href={STORE_WHATSAPP_URL}
+          origin="pedido"
+          className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-white underline underline-offset-4"
+        >
+          Falar no WhatsApp
+        </WhatsAppLink>
+      </Shell>
+    );
+  }
+
   if (confirming) {
     const closed = order.status === "expired" || order.status === "cancelled";
     return (
@@ -230,6 +311,30 @@ export default function OrderStatusView({
         >
           Falar no WhatsApp
         </WhatsAppLink>
+      </Shell>
+    );
+  }
+
+  if (pix.kind === "pay") {
+    return (
+      <Shell title="Pague com Pix" eyebrow={pixelText(`PEDIDO ${number} · AGUARDANDO O PIX`)}>
+        <PixPanel pix={pix} totalCents={cents(order.totals.totalBRL)} deadline={deadline} onTimeUp={checkNow} />
+        <AlreadyPaid checking={checking} onClick={checkNow} />
+        <OrderLines order={order} />
+      </Shell>
+    );
+  }
+
+  if (pix.kind === "over") {
+    return (
+      <Shell title="Este Pix não vale mais" eyebrow={pixelText(`PEDIDO ${number} · ${order.status === "cancelled" ? "CANCELADO" : "PIX VENCIDO"}`)}>
+        <p className="text-sm text-[#c9c9d1]">
+          {order.status === "cancelled"
+            ? "Este pedido foi cancelado ou trocado por outro mais novo. Não pague com o código antigo."
+            : "O prazo de 2 horas acabou e os itens voltaram para a loja. Não pague com o código antigo: faça um pedido novo."}
+        </p>
+        <Actions primary={{ href: "/carrinho", label: "FAZER PEDIDO NOVO" }} />
+        <AlreadyPaid checking={checking} onClick={checkNow} />
       </Shell>
     );
   }
@@ -277,21 +382,28 @@ export default function OrderStatusView({
     case "failed":
       return (
         <Shell title="O pagamento não foi aprovado" eyebrow={pixelText(`PEDIDO ${number} · TRY AGAIN`)}>
-          <p className="text-sm text-[#c9c9d1]">
-            O Mercado Pago recusou a tentativa. Seus itens continuam reservados
-            por alguns minutos:{" "}
-            {order.paymentMethod === "card"
-              ? "tente outro cartão, ou volte ao carrinho e escolha Pix."
-              : "tente de novo ou volte ao carrinho para pagar de outro jeito."}
-          </p>
+          <p className="text-sm text-[#c9c9d1]">{refusedText(order)}</p>
           <OrderLines order={order} />
+          {/* Quem desiste do cartão acha o carrinho aqui, sem procurar no topo. */}
           <Actions
             primary={order.initPoint ? { href: order.initPoint, label: "TENTAR DE NOVO", external: true } : { href: "/carrinho", label: "VOLTAR AO CARRINHO" }}
+            secondary={order.initPoint ? { href: "/carrinho", label: "VOLTAR AO CARRINHO", button: true } : undefined}
           />
         </Shell>
       );
     case "expired":
     case "cancelled":
+      if (order.status === "cancelled" && order.replacedBy) {
+        return (
+          <Shell title="Este pedido foi cancelado" eyebrow={pixelText(`PEDIDO ${number} · CANCELADO`)}>
+            <p className="text-sm text-[#c9c9d1]">
+              O pedido #{order.replacedBy}, feito antes, foi pago. Este pedido não vale mais:{" "}
+              <strong className="text-white">não pague este pedido nem o Pix dele.</strong>
+            </p>
+            <Actions primary={{ href: "/", label: "VOLTAR À LOJA" }} />
+          </Shell>
+        );
+      }
       return (
         <Shell title="Pedido expirado" eyebrow={pixelText(`PEDIDO ${number} · TIME OUT`)}>
           <p className="text-sm text-[#c9c9d1]">
@@ -344,6 +456,8 @@ export default function OrderStatusView({
 
 const BUTTON =
   "arcade-press sticker inline-block rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
+const SECOND_BUTTON =
+  "arcade-press sticker inline-block rounded-[10px] bg-outline px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
 const TEXT_LINK = "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
 
 function Shell({
@@ -375,6 +489,32 @@ function Shell({
         <div className="mt-4">{children}</div>
       </div>
     </Container>
+  );
+}
+
+function AlreadyPaid({ checking, onClick }: { checking: boolean; onClick: () => void }) {
+  return (
+    <div className="mt-5">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={checking}
+        className="arcade-press sticker min-h-[48px] w-full rounded-[10px] bg-royal px-5 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 sm:w-auto [--sh:4px]"
+      >
+        {checking ? "CONFERINDO..." : "JA PAGUEI, ATUALIZAR"}
+      </button>
+      <p className="mt-3 text-[13px] text-muted">
+        Pagou e a página não mudou? Pode levar alguns segundos. Não pague de novo:{" "}
+        <WhatsAppLink
+          href={STORE_WHATSAPP_URL}
+          origin="pedido"
+          className="font-bold text-white underline underline-offset-4"
+        >
+          fale com a gente no WhatsApp
+        </WhatsAppLink>
+        .
+      </p>
+    </div>
   );
 }
 
@@ -612,7 +752,8 @@ function Actions({
   secondary,
 }: {
   primary?: { href: string; label: string; external?: boolean };
-  secondary?: { href: string; label: string };
+  /** button: um segundo botão, mais discreto que o primeiro, em vez do link. */
+  secondary?: { href: string; label: string; button?: boolean };
 }) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -629,7 +770,7 @@ function Actions({
       {secondary && (
         <Link
           href={secondary.href}
-          className="text-xs text-muted underline-offset-4 hover:text-brand-soft hover:underline"
+          className={secondary.button ? SECOND_BUTTON : "text-xs text-muted underline-offset-4 hover:text-brand-soft hover:underline"}
         >
           {secondary.label}
         </Link>

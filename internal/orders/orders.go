@@ -213,9 +213,14 @@ type MP struct {
 	SiteCardTries int `json:"siteCardTries,omitempty"`
 	// SiteCardKeys são as chaves de cobrança já usadas nesses envios.
 	SiteCardKeys []string `json:"siteCardKeys,omitempty"`
+	// HeldAfterRefusal: a última recusa veio da página do Mercado Pago, onde a pessoa pode
+	// tentar de novo sem o site conferir o estoque. O pedido recusado segue reservando
+	// até o prazo. Recusa do cartão no site solta: o site confere antes de cobrar de novo.
+	HeldAfterRefusal bool `json:"heldAfterRefusal,omitempty"`
 	// SiteCardOpen é o envio que ainda pode cobrar: em andamento ou sem resposta certa.
 	// Enquanto existe, o pedido não faz outra cobrança.
 	SiteCardOpen *SiteCardSend `json:"siteCardOpen,omitempty"`
+	Pix          *PixCharge    `json:"pix,omitempty"`
 }
 
 // SiteCardSend é um envio do formulário de cartão. PaymentID só existe quando o Mercado
@@ -226,6 +231,13 @@ type SiteCardSend struct {
 	PaymentID int64     `json:"paymentID,omitempty"`
 	// CheckedAt é a última consulta que o servidor fez sozinho, sem outro envio.
 	CheckedAt time.Time `json:"checkedAt,omitzero"`
+}
+
+type PixCharge struct {
+	PaymentID int64     `json:"paymentID"`
+	Code      string    `json:"code,omitempty"`
+	QRBase64  string    `json:"qrBase64,omitempty"`
+	ExpiresAt time.Time `json:"expiresAt"`
 }
 
 // PaymentAttempt é um pagamento tentado. Sem dado de cartão nem de quem pagou:
@@ -344,6 +356,10 @@ type Order struct {
 
 	StockReturnedAt time.Time `json:"stockReturnedAt,omitempty"`
 
+	// ReplacedBy é o número do pedido anterior do mesmo comprador que foi pago e fez este
+	// ser cancelado (lote 117). A página diz que este pedido não vale mais.
+	ReplacedBy int `json:"replacedBy,omitempty"`
+
 	// RecoveryNotifiedAt marca quando o cliente recebeu a mensagem de recuperação
 	// do pedido não pago. Uma por pedido.
 	RecoveryNotifiedAt time.Time `json:"recoveryNotifiedAt,omitzero"`
@@ -368,6 +384,19 @@ func EffectiveStatus(o Order, now time.Time) Status {
 		return StatusExpired
 	}
 	return o.Status
+}
+
+func (o Order) PixPayable(now time.Time) bool {
+	pix := o.MP.Pix
+	if pix == nil || pix.Code == "" || !now.Before(pix.ExpiresAt) || EffectiveStatus(o, now) != StatusPending {
+		return false
+	}
+	for _, a := range o.MP.Attempts {
+		if a.PaymentID == pix.PaymentID {
+			return a.Status == "pending"
+		}
+	}
+	return true
 }
 
 var ErrTransition = errors.New("status transition not allowed")
@@ -431,7 +460,13 @@ func stamp(t *time.Time, now time.Time) {
 }
 
 func (o Order) Reserves(now time.Time) bool {
-	return EffectiveStatus(o, now) == StatusPending
+	switch EffectiveStatus(o, now) {
+	case StatusPending:
+		return true
+	case StatusFailed:
+		return o.MP.HeldAfterRefusal && !o.ExpiresAt.IsZero() && now.Before(o.ExpiresAt)
+	}
+	return false
 }
 
 type Store struct {
@@ -616,6 +651,38 @@ func (s *Store) TransactWith(id string, fn func(o *Order, others []Order) error)
 			continue
 		}
 		if err := fn(&all[i], slices.Delete(slices.Clone(all), i, i+1)); err != nil {
+			return Order{}, err
+		}
+		all[i].ID = id
+		all[i].UpdatedAt = time.Now()
+		if err := s.persist(all); err != nil {
+			return Order{}, err
+		}
+		return all[i], nil
+	}
+	return Order{}, ErrNotFound
+}
+
+// TransactAll é o Transact que também pode mudar os outros pedidos, na mesma trava.
+// others aponta para os pedidos guardados: o que fn mudar neles é gravado junto.
+func (s *Store) TransactAll(id string, fn func(o *Order, others []*Order) error) (Order, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.load()
+	if err != nil {
+		return Order{}, err
+	}
+	for i := range all {
+		if all[i].ID != id {
+			continue
+		}
+		others := make([]*Order, 0, len(all)-1)
+		for j := range all {
+			if j != i {
+				others = append(others, &all[j])
+			}
+		}
+		if err := fn(&all[i], others); err != nil {
 			return Order{}, err
 		}
 		all[i].ID = id
