@@ -11,7 +11,8 @@ export function readQty(text: string): QtyReading {
     return { kind: "bad", reason: "Não pode ser negativa." };
   }
   if (!/^(\d{1,7}|[1-9]\d{0,2}(\.\d{3}){1,2})$/.test(t)) {
-    return { kind: "bad", reason: `Não entendi “${t}”. Use só número inteiro, como 12 ou 1.000.` };
+    // Curto para caber numa linha embaixo do campo Un. a 1440 (lote 146).
+    return { kind: "bad", reason: "Só número inteiro, como 12 ou 1.000." };
   }
   const value = Number(t.replace(/\./g, ""));
   return value > 0

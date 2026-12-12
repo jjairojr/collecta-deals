@@ -36,3 +36,16 @@ test("só o item avulso e o editar item guardam o lugar; venda e abrir caixa fic
   const pack = readFileSync(new URL("../src/components/OpenPackForm.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(pack, /reserveNote/);
 });
+
+test("erro do Un. é curto, numa linha a 1440 (lote 146)", async () => {
+  const { readQty, qtyOf } = await vite.ssrLoadModule("/src/quantity.ts");
+  for (const text of ["1,5", "abc", "1.0000", "12 un"]) {
+    assert.deepEqual(readQty(text), { kind: "bad", reason: "Só número inteiro, como 12 ou 1.000." }, text);
+  }
+  assert.throws(() => qtyOf("1,5"), { message: "Quantidade: Só número inteiro, como 12 ou 1.000." });
+  // O resto da leitura não muda.
+  assert.deepEqual(readQty("1.000"), { kind: "ok", value: 1000, dotted: true });
+  assert.equal(readQty("").reason, "Escreva quantas unidades.");
+  assert.equal(readQty("-2").reason, "Não pode ser negativa.");
+  assert.equal(readQty("0").reason, "Precisa ser 1 ou mais.");
+});
