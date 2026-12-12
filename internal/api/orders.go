@@ -1265,10 +1265,13 @@ func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.applyPayment(r.Context(), pay); err != nil {
+		// Sem 200: o Mercado Pago manda o aviso de novo, e o pagamento não se perde
+		// quando o arquivo de pedidos não grava (disco cheio, volume fora).
 		s.logCheckout("apply payment %d: %v", id, err)
-	} else {
-		s.logCheckout("webhook payment %d %s (%s) → order %s", pay.ID, pay.Status, pay.StatusDetail, pay.ExternalReference)
+		http.Error(w, "pagamento não gravado", http.StatusInternalServerError)
+		return
 	}
+	s.logCheckout("webhook payment %d %s (%s) → order %s", pay.ID, pay.Status, pay.StatusDetail, pay.ExternalReference)
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
@@ -1390,6 +1393,9 @@ func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time)
 		o.Status = orders.StatusFailed
 		o.Notes = appendNote(o.Notes, fmt.Sprintf("valor pago %.2f difere do total %.2f", pay.AmountBRL, o.Totals.TotalBRL))
 		return nil
+	}
+	if err := s.adoptRecordedSales(o); err != nil {
+		return err
 	}
 	plan, _, short, err := s.planStock(*o)
 	if err != nil {

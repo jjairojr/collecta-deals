@@ -169,8 +169,66 @@ func soldFor(all []trades.Trade, ids []string) (int, string) {
 	return covered, ""
 }
 
+func siteBuyer(o *orders.Order) string {
+	return fmt.Sprintf("%s — Site #%d", o.Buyer.Name, o.Number)
+}
+
+// adoptRecordedSales põe nas linhas do pedido as vendas que uma baixa anterior já
+// gravou no estoque, mas que o pedido não guardou (o arquivo de pedidos falhou ao
+// gravar depois da baixa). Assim o aviso repetido não vende as mesmas cartas de
+// novo nem acusa falta de estoque com as cartas do próprio pedido.
+func (s *Server) adoptRecordedSales(o *orders.Order) error {
+	buyer := siteBuyer(o)
+	claimed := make(map[string]bool)
+	for _, l := range o.Lines {
+		for _, id := range l.TradeIDs {
+			claimed[id] = true
+		}
+		for _, id := range l.ReturnedTradeIDs {
+			claimed[id] = true
+		}
+	}
+	ledgers := make(map[string][]trades.Trade)
+	for i := range o.Lines {
+		l := &o.Lines[i]
+		all, seen := ledgers[l.Game]
+		if !seen {
+			st := s.ledgerForGame(l.Game)
+			if st == nil {
+				continue
+			}
+			list, err := st.List()
+			if err != nil {
+				return err
+			}
+			all = list
+			ledgers[l.Game] = all
+		}
+		covered, lost := soldFor(all, l.TradeIDs)
+		if lost != "" {
+			continue
+		}
+		missing := l.StockUnits() - l.Removed() - covered
+		for _, t := range all {
+			if missing <= 0 {
+				break
+			}
+			if claimed[t.ID] || t.Status != "sold" || t.Buyer != buyer || trades.ChannelOf(t) != trades.ChannelSite {
+				continue
+			}
+			if trades.SKU(l.Game, t) != l.StockKey() || t.Qty > missing {
+				continue
+			}
+			claimed[t.ID] = true
+			l.TradeIDs = append(l.TradeIDs, t.ID)
+			missing -= t.Qty
+		}
+	}
+	return nil
+}
+
 func (s *Server) sellStock(o *orders.Order, plan [][]orders.Pick, now time.Time) string {
-	buyer := fmt.Sprintf("%s — Site #%d", o.Buyer.Name, o.Number)
+	buyer := siteBuyer(o)
 	date := now.In(saoPaulo).Format("2006-01-02")
 	for i, picks := range plan {
 		l := &o.Lines[i]
