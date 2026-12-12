@@ -61,6 +61,15 @@ export function setSlug(code: string): string {
     .replace(/(^-|-$)/g, "");
 }
 
+// A sigla chega do cadastro com maiúscula e minúscula misturadas ("s8b" e "S8B", "sV2a"),
+// e cada grafia virava uma coleção. Uma sigla (sem espaço) entra sempre em maiúsculas;
+// um nome por extenso ("30th Celebration (Japanese)") fica como está. O endereço não
+// muda, porque setSlug já põe tudo em minúsculas. O dado gravado também não muda.
+export function setCode(raw: string): string {
+  const s = raw.trim();
+  return /^[A-Za-z0-9-]+$/.test(s) ? s.toUpperCase() : s;
+}
+
 export function setName(game: string, code: string): string | undefined {
   return SET_NAMES[game]?.[code.replace(/-/g, "").toUpperCase()];
 }

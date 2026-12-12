@@ -41,7 +41,7 @@ export async function loadMarket(item: Single): Promise<MarketRow[]> {
   }
   const rows = await Promise.all(
     languagesFor(item).map(async (lang) => {
-      const p = new URLSearchParams({ game: item.game, set: item.set, number: item.number, lang: lang.code });
+      const p = new URLSearchParams({ game: item.game, set: item.recordSet ?? item.set, number: item.number, lang: lang.code });
       try {
         const res = await fetch(`${base}/api/storefront/market?${p.toString()}`, { next: { revalidate: 3600 } });
         if (!res.ok) {

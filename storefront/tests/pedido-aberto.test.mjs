@@ -165,6 +165,13 @@ test("o checkout lembra o pedido ao criar e confere ao voltar da memória, à ab
   assert.match(le("../lib/cart.tsx"), /markRecentPaid\(orderID\)/);
 });
 
+test("pedido cancelado porque o anterior foi pago diz que não vale mais", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../components/checkout/OrderStatusView.tsx", import.meta.url), "utf8");
+  assert.match(page, /order\.status === "cancelled" && order\.replacedBy/);
+  assert.match(page, /não pague este pedido nem o Pix dele\./);
+});
+
 test("o recusado que vira Pix sai da lista; os outros ficam", () => {
   rememberRecentOrder(A, 1234);
   rememberRecentOrder(B, 1235);

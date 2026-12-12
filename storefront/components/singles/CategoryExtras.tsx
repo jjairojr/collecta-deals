@@ -9,22 +9,38 @@ export function CategoryIntro({ children }: { children: React.ReactNode }) {
   return <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-muted">{children}</p>;
 }
 
-export function GameIntro({ game, cards }: { game: string; cards: { variant?: string }[] }) {
+// withCount={false} é a abertura da lista filtrada: ali o número da loja inteira ficaria
+// embaixo de "10 RESULTADOS".
+export function GameIntro({
+  game,
+  cards,
+  withCount = true,
+}: {
+  game: string;
+  cards: { variant?: string }[];
+  withCount?: boolean;
+}) {
   const count = cards.length;
   return (
     <CategoryIntro>
-      {count > 0 ? `${count} cartas em estoque agora. ` : ""}
+      {withCount && count > 0 ? `${count} cartas em estoque agora. ` : ""}
       {GAME_BLURB[game]} {manyJapanese(cards) ? "Muitas destas cartas são em japonês: elas trazem a palavra Japonês embaixo do nome. " : ""}Pague por Pix ou cartão em até 6x{SEM_JUROS}, receba em todo o Brasil ou retire na loja em Goiânia.
     </CategoryIntro>
   );
 }
 
-export function SetIntro({ name, set }: { name: string; set: SetSummary }) {
+export function SetIntro({ name, set, withCount = true }: { name: string; set: SetSummary; withCount?: boolean }) {
   return (
     <CategoryIntro>
-      {set.count} {set.count === 1 ? "carta avulsa" : "cartas avulsas"} da coleção {set.label} de {name} em
-      estoque, a partir de {brl(set.minPrice)}. Cada carta é original, conferida uma a uma e enviada em sleeve e
-      toploader para todo o Brasil.
+      {withCount ? (
+        <>
+          {set.count} {set.count === 1 ? "carta avulsa" : "cartas avulsas"} da coleção {set.label} de {name} em
+          estoque, a partir de {brl(set.minPrice)}.
+        </>
+      ) : (
+        <>Cartas avulsas da coleção {set.label} de {name}.</>
+      )}{" "}
+      Cada carta é original, conferida uma a uma e enviada em sleeve e toploader para todo o Brasil.
     </CategoryIntro>
   );
 }
