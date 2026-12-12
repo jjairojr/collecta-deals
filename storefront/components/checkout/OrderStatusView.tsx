@@ -16,20 +16,17 @@ import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
+import { POLL_LIMIT, nextPoll } from "@/lib/order-waiting";
 import { paymentToAsk, pixStage } from "@/lib/pix-in-site";
 import { orderLine, orderNote } from "@/lib/preorder";
 import { openRange, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
 import { openOrderWhatsApp, openPickupWhatsApp } from "@/lib/whatsapp";
 
-const POLL_MS = 3000;
-const POLL_LIMIT = 60;
 // Abrir a página: a primeira consulta e mais três. Se a loja demorar em vez de errar, o
 // aviso aparece do mesmo jeito, e a resposta que chegar depois ainda abre o pedido.
 const RETRY_MS = 3000;
 const RETRIES = 3;
 const GIVE_UP_MS = 14000;
-// Depois do limite, só a página que espera a resposta do cartão segue conferindo.
-const SLOW_POLL_MS = 15000;
 // Com a página aberta, a próxima consulta espera esta responder, falhar ou passar disto.
 const ANSWER_MS = 10000;
 
@@ -141,14 +138,24 @@ export default function OrderStatusView({
   }, [order, bank]);
 
   useEffect(() => {
-    if (!order || !(confirming || (order.status === "pending" && polls - pollsFrom < POLL_LIMIT))) {
+    if (!order) {
       return;
     }
-    const t = setTimeout(() => setPolls((n) => n + 1), polls - pollsFrom < POLL_LIMIT ? POLL_MS : SLOW_POLL_MS);
+    const at = { status: order.status, confirming, early: polls - pollsFrom < POLL_LIMIT };
+    const wait = nextPoll({ ...at, visible: true });
+    if (wait === null) {
+      return;
+    }
+    // Com a aba escondida na hora de conferir, o pendente espera: voltar à aba confere.
+    const t = setTimeout(() => {
+      if (nextPoll({ ...at, visible: document.visibilityState !== "hidden" }) !== null) {
+        setPolls((n) => n + 1);
+      }
+    }, wait);
     return () => clearTimeout(t);
     // Sem polls na lista: o tempo conta da resposta. Contado da pergunta, uma resposta que
     // demorasse mais que ele era descartada, e a página nunca chegava em pago. O "JA PAGUEI"
-    // depois do limite volta a conferir porque a resposta dele troca o order.
+    // volta a conferir porque a resposta dele troca o order.
   }, [order, confirming, misses]);
 
   const checkNow = useCallback(() => {
@@ -159,10 +166,12 @@ export default function OrderStatusView({
   }, [polls]);
 
   const pix = order ? pixStage(order) : { kind: "none" as const };
-  const waitingPix = pix.kind !== "none";
+  // Pix no site ou pedido pendente pela página do Mercado Pago: quem paga em outro app e
+  // volta à aba vê a resposta na hora, também depois das consultas rápidas.
+  const waitingPay = pix.kind !== "none" || order?.status === "pending";
 
   useEffect(() => {
-    if (!waitingPix) {
+    if (!waitingPay) {
       return;
     }
     const onBack = () => {
@@ -172,7 +181,7 @@ export default function OrderStatusView({
     };
     document.addEventListener("visibilitychange", onBack);
     return () => document.removeEventListener("visibilitychange", onBack);
-  }, [waitingPix, checkNow]);
+  }, [waitingPay, checkNow]);
 
   useEffect(() => {
     if (!order || settled.current) {
@@ -358,14 +367,17 @@ export default function OrderStatusView({
         </Shell>
       );
     }
-    case "pending":
+    case "pending": {
+      // Depois das consultas rápidas, a página só confere de 15 em 15 s com a aba à vista:
+      // o texto deixa de prometer, e o JA PAGUEI confere na hora.
+      const late = polls >= POLL_LIMIT;
       return (
         <Shell title="Aguardando o pagamento" eyebrow={pixelText(`PEDIDO ${number} · PENDENTE`)}>
           <p className="text-sm text-[#c9c9d1]">
             Ainda não recebemos a confirmação do Mercado Pago. Se você pagou com
-            Pix, isso costuma levar alguns segundos. Esta página atualiza sozinha.
+            Pix, isso costuma levar alguns segundos.{late ? "" : " Esta página atualiza sozinha."}
           </p>
-          {polls >= POLL_LIMIT && (
+          {late && (
             <p className="mt-3 text-sm text-brand">
               Está demorando mais que o normal. Se o pagamento foi feito, ele vai
               confirmar e avisamos por e-mail e WhatsApp.
@@ -376,8 +388,10 @@ export default function OrderStatusView({
             primary={order.initPoint ? { href: order.initPoint, label: "VOLTAR AO PAGAMENTO", external: true } : undefined}
             secondary={{ href: "/carrinho", label: "ver carrinho" }}
           />
+          {late && <AlreadyPaid checking={checking} onClick={checkNow} />}
         </Shell>
       );
+    }
     case "failed":
       return (
         <Shell title="O pagamento não foi aprovado" eyebrow={pixelText(`PEDIDO ${number} · TRY AGAIN`)}>
