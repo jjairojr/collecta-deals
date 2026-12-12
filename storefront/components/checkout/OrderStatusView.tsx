@@ -9,6 +9,7 @@ import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
+import { bankWaiting, clearChallenge } from "@/lib/bank-challenge";
 import { awaitingCard, clearCardSent } from "@/lib/card-sent";
 import { useCart } from "@/lib/cart";
 import { purchaseOnce } from "@/lib/purchase-once";
@@ -17,6 +18,7 @@ import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
 import { paymentToAsk, pixStage } from "@/lib/pix-in-site";
 import { orderLine, orderNote } from "@/lib/preorder";
+import { refusedText } from "@/lib/refused-text";
 import { openRange, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
 import { openOrderWhatsApp, openPickupWhatsApp } from "@/lib/whatsapp";
 
@@ -122,12 +124,22 @@ export default function OrderStatusView({
   }, [opening.round]);
 
   const confirming = order !== null && awaitingCard(order.id, order.status, order.cardOpen);
+  // O banco pediu a confirmação nesta aba, há menos de 5 minutos, e o pedido segue esperando
+  // o cartão. Lido a cada resposta da loja: passado o prazo, a próxima consulta já mostra a
+  // tela de "estamos confirmando". Com o Mercado Pago analisando, também.
+  const bank = order && confirming && order.status === "pending" && !order.cardReview ? bankWaiting(order.id) : null;
 
   useEffect(() => {
     if (order && !confirming) {
       clearCardSent(order.id);
     }
   }, [order, confirming]);
+
+  useEffect(() => {
+    if (order && !bank) {
+      clearChallenge(order.id);
+    }
+  }, [order, bank]);
 
   useEffect(() => {
     if (!order || !(confirming || (order.status === "pending" && polls - pollsFrom < POLL_LIMIT))) {
@@ -239,6 +251,34 @@ export default function OrderStatusView({
 
   const number = `#${order.number}`;
 
+  // Sem botão de reabrir o banco nem de pagar: ver lib/bank-challenge.ts.
+  if (bank) {
+    return (
+      <Shell
+        title={bank.confirmed ? "Ainda não recebemos a resposta do banco" : "Seu banco está esperando a sua confirmação"}
+        eyebrow={pixelText(`PEDIDO ${number} · CARTÃO`)}
+      >
+        <p
+          role="status"
+          className="rounded-[10px] bg-brand-soft px-4 py-3 text-[15px] font-semibold leading-snug text-outline"
+        >
+          {bank.confirmed
+            ? "Se você já confirmou, espere um pouco: esta página atualiza sozinha."
+            : "Se o banco mandou uma mensagem ou um aviso no app, confirme por lá."}{" "}
+          <strong>Não pague de novo.</strong>
+        </p>
+        <OrderLines order={order} />
+        <WhatsAppLink
+          href={STORE_WHATSAPP_URL}
+          origin="pedido"
+          className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-white underline underline-offset-4"
+        >
+          Falar no WhatsApp
+        </WhatsAppLink>
+      </Shell>
+    );
+  }
+
   if (confirming) {
     const closed = order.status === "expired" || order.status === "cancelled";
     return (
@@ -342,21 +382,28 @@ export default function OrderStatusView({
     case "failed":
       return (
         <Shell title="O pagamento não foi aprovado" eyebrow={pixelText(`PEDIDO ${number} · TRY AGAIN`)}>
-          <p className="text-sm text-[#c9c9d1]">
-            O Mercado Pago recusou a tentativa. Seus itens continuam reservados
-            por alguns minutos:{" "}
-            {order.paymentMethod === "card"
-              ? "tente outro cartão, ou volte ao carrinho e escolha Pix."
-              : "tente de novo ou volte ao carrinho para pagar de outro jeito."}
-          </p>
+          <p className="text-sm text-[#c9c9d1]">{refusedText(order)}</p>
           <OrderLines order={order} />
+          {/* Quem desiste do cartão acha o carrinho aqui, sem procurar no topo. */}
           <Actions
             primary={order.initPoint ? { href: order.initPoint, label: "TENTAR DE NOVO", external: true } : { href: "/carrinho", label: "VOLTAR AO CARRINHO" }}
+            secondary={order.initPoint ? { href: "/carrinho", label: "VOLTAR AO CARRINHO", button: true } : undefined}
           />
         </Shell>
       );
     case "expired":
     case "cancelled":
+      if (order.status === "cancelled" && order.replacedBy) {
+        return (
+          <Shell title="Este pedido foi cancelado" eyebrow={pixelText(`PEDIDO ${number} · CANCELADO`)}>
+            <p className="text-sm text-[#c9c9d1]">
+              O pedido #{order.replacedBy}, feito antes, foi pago. Este pedido não vale mais:{" "}
+              <strong className="text-white">não pague este pedido nem o Pix dele.</strong>
+            </p>
+            <Actions primary={{ href: "/", label: "VOLTAR À LOJA" }} />
+          </Shell>
+        );
+      }
       return (
         <Shell title="Pedido expirado" eyebrow={pixelText(`PEDIDO ${number} · TIME OUT`)}>
           <p className="text-sm text-[#c9c9d1]">
@@ -409,6 +456,8 @@ export default function OrderStatusView({
 
 const BUTTON =
   "arcade-press sticker inline-block rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
+const SECOND_BUTTON =
+  "arcade-press sticker inline-block rounded-[10px] bg-outline px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
 const TEXT_LINK = "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
 
 function Shell({
@@ -703,7 +752,8 @@ function Actions({
   secondary,
 }: {
   primary?: { href: string; label: string; external?: boolean };
-  secondary?: { href: string; label: string };
+  /** button: um segundo botão, mais discreto que o primeiro, em vez do link. */
+  secondary?: { href: string; label: string; button?: boolean };
 }) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -720,7 +770,7 @@ function Actions({
       {secondary && (
         <Link
           href={secondary.href}
-          className="text-xs text-muted underline-offset-4 hover:text-brand-soft hover:underline"
+          className={secondary.button ? SECOND_BUTTON : "text-xs text-muted underline-offset-4 hover:text-brand-soft hover:underline"}
         >
           {secondary.label}
         </Link>

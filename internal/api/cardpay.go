@@ -275,6 +275,7 @@ func (s *Server) claimCard(ctx context.Context, id, key string) (orders.Order, e
 				return err
 			}
 			o.Status = orders.StatusPending
+			o.MP.HeldAfterRefusal = false
 		}
 		o.MP.SiteCardTries++
 		o.MP.SiteCardKeys = append(o.MP.SiteCardKeys, key)

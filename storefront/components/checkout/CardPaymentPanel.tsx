@@ -13,12 +13,14 @@ import {
   cardPayBody,
   binChanged,
   challengeDone,
+  offersPix,
   unknownCard,
   type BrickError,
   type BrickFormData,
   type CardForm,
   type CardPayReply,
 } from "@/lib/card-in-site";
+import { markChallengeConfirmed, rememberChallenge } from "@/lib/bank-challenge";
 import { clearCardSent, markCardSent } from "@/lib/card-sent";
 import { CARD_BRICK_VISUAL } from "@/lib/card-brick-visual";
 import { deviceID } from "@/lib/mercadopago-device";
@@ -71,7 +73,8 @@ function loadSDK(): Promise<void> {
  * criado. O cartão vira token no próprio formulário (os campos são do Mercado
  * Pago); o site só manda o token ao servidor. O link da página do Mercado Pago
  * fica à mão, como reserva, menos com um envio em andamento ou sem resposta: ali
- * ele cobraria de novo.
+ * ele cobraria de novo. Depois de uma recusa certa, PAGAR NO PIX volta ao checkout,
+ * com tudo ainda preenchido na memória da tela.
  */
 export default function CardPaymentPanel({
   orderId,
@@ -79,12 +82,15 @@ export default function CardPaymentPanel({
   form,
   email,
   initPoint,
+  onPix,
 }: {
   orderId: string;
   number: number;
   form: CardForm;
   email: string;
   initPoint: string;
+  /** Volta à etapa do pagamento com o Pix marcado. */
+  onPix: () => void;
 }) {
   const [round, setRound] = useState(0);
   const [ready, setReady] = useState(false);
@@ -94,9 +100,11 @@ export default function CardPaymentPanel({
   const [challenge, setChallenge] = useState<{ url: string; creq: string; paymentId: number } | null>(null);
   const [check, setCheck] = useState<{ title: string; message: string } | null>(null);
   const [soldOut, setSoldOut] = useState(false);
+  const [couponGone, setCouponGone] = useState(false);
   const [refused, setRefused] = useState(false);
   const [sending, setSending] = useState(false);
   const [unknown, setUnknown] = useState(false);
+  const [pix, setPix] = useState(false);
   const busy = useRef(false);
   const rejected = useRef(false);
   const sent = useRef(false);
@@ -194,12 +202,13 @@ export default function CardPaymentPanel({
     challengeForm.current?.submit();
     const onMessage = (e: MessageEvent) => {
       if (challengeDone(e.data)) {
+        markChallengeConfirmed(orderId);
         window.location.assign(`${orderURL}?payment_id=${challenge.paymentId}`);
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [challenge, orderURL]);
+  }, [challenge, orderURL, orderId]);
 
   const pay = async (data: BrickFormData): Promise<void> => {
     // Cada toque gera um código de cartão novo: dois juntos seriam duas cobranças.
@@ -210,6 +219,7 @@ export default function CardPaymentPanel({
     sent.current = true;
     setSending(true);
     setMessage(null);
+    setPix(false);
     markCardSent(orderId, rejected.current);
     let status = 0;
     let reply: CardPayReply = {};
@@ -225,7 +235,7 @@ export default function CardPaymentPanel({
       status = 599;
     }
     const outcome = cardOutcome(status, reply);
-    if (outcome.kind === "retry" || outcome.kind === "fallback" || outcome.kind === "soldout" || (outcome.kind === "check" && !outcome.sent)) {
+    if (outcome.kind === "retry" || outcome.kind === "fallback" || outcome.kind === "soldout" || outcome.kind === "couponGone" || (outcome.kind === "check" && !outcome.sent)) {
       clearCardSent(orderId);
       busy.current = false;
       setSending(false);
@@ -238,6 +248,7 @@ export default function CardPaymentPanel({
         window.location.assign(outcome.paymentId ? `${orderURL}?payment_id=${outcome.paymentId}` : orderURL);
         return;
       case "challenge":
+        rememberChallenge(orderId);
         setChallenge({ url: outcome.url, creq: outcome.creq, paymentId: outcome.paymentId });
         return;
       case "fallback":
@@ -250,28 +261,35 @@ export default function CardPaymentPanel({
       case "soldout":
         setSoldOut(true);
         return;
+      case "couponGone":
+        setCouponGone(true);
+        return;
       case "retry":
         rejected.current = rejected.current || outcome.rejected;
         if (outcome.rejected) {
           setRefused(true);
         }
+        setPix(offersPix(outcome));
         setMessage(outcome.message);
         setRound((n) => n + 1);
         return;
     }
   };
 
-  if (soldOut) {
+  if (soldOut || couponGone) {
     return (
       <div ref={panel} className={`${CARD} mx-auto max-w-[560px]`}>
         <p className={EYEBROW}>PEDIDO #{number} · CARTÃO</p>
-        <h2 className={TITLE}>Este item acabou de ser vendido</h2>
+        <h2 className={TITLE}>{soldOut ? "Este item acabou de ser vendido" : "O cupom deste pedido acabou"}</h2>
         <p role="alert" className={NOTICE}>
-          Este item acabou de ser vendido. Nada foi cobrado agora.
+          {soldOut
+            ? "Este item acabou de ser vendido. Nada foi cobrado agora."
+            : "O cupom acabou de ser usado em outro pedido. Nada foi cobrado agora."}
         </p>
         <p className="mt-4 text-[15px] text-[#c9c9d1]">
-          Depois da recusa do cartão, o item voltou para a loja e outra pessoa comprou. Volte ao carrinho para ver o que
-          ainda tem.
+          {soldOut
+            ? "Depois da recusa do cartão, o item voltou para a loja e outra pessoa comprou. Volte ao carrinho para ver o que ainda tem."
+            : "Depois da recusa do cartão, o último uso do cupom foi para outra pessoa. Volte ao carrinho para fazer um pedido novo."}
         </p>
         <a href="/carrinho" className={BUTTON}>
           VOLTAR AO CARRINHO
@@ -347,11 +365,25 @@ export default function CardPaymentPanel({
         {message && (
           <div ref={notice} role="alert" tabIndex={-1} className={`${NOTICE} outline-none`}>
             <p>{message}</p>
-            {message.endsWith(BACK_TO_CART) && (
+            {!pix && message.endsWith(BACK_TO_CART) && (
               <Link href="/carrinho" className="mt-1 inline-flex min-h-11 items-center underline underline-offset-4">
                 Voltar ao carrinho
               </Link>
             )}
+          </div>
+        )}
+
+        {message && pix && (
+          <div>
+            <button type="button" onClick={onPix} className={BUTTON}>
+              PAGAR NO PIX
+            </button>
+            <Link
+              href="/carrinho"
+              className="mt-1 inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+            >
+              Voltar ao carrinho
+            </Link>
           </div>
         )}
 
@@ -361,12 +393,16 @@ export default function CardPaymentPanel({
             <iframe
               name="collecta-3ds"
               title="Confirmação do banco"
-              className="mt-3 h-[520px] w-full rounded-[10px] bg-white"
+              className="mt-3 h-[440px] w-full rounded-[10px] bg-white min-[981px]:h-[600px] min-[981px]:w-[500px]"
             />
             <form ref={challengeForm} method="post" action={challenge.url} target="collecta-3ds" className="hidden">
               <input type="hidden" name="creq" value={challenge.creq} />
             </form>
-            <a href={`${orderURL}?payment_id=${challenge.paymentId}`} className="mt-3 inline-block text-sm text-brand-soft underline underline-offset-4">
+            <a
+              href={`${orderURL}?payment_id=${challenge.paymentId}`}
+              onClick={() => markChallengeConfirmed(orderId)}
+              className="mt-1 inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+            >
               Já confirmei: ver meu pedido
             </a>
           </div>

@@ -13,7 +13,7 @@ export type StoreEvent = { name: string; detail: string } & (
 );
 
 export const EVENTS: StoreEvent[] = [
-  { date: "2026-12-13", name: "Pokémon", detail: "Inscrições às 14h, primeira rodada às 15h. R$ 15." },
+  { date: "2026-12-13", name: "Pokémon", detail: "Inscrições às 14h, primeira rodada às 15h. R$ 15. Na loja, Galeria Badra, Setor Oeste." },
 ];
 
 /** Uma linha do quadro de /torneios. */
@@ -63,4 +63,19 @@ export function fixedDaysSentence(lines: EventLine[], instagram: string): string
   return lines.some((l) => l.weekly)
     ? `Os dias fixos estão nesta página. Mudança e evento novo saem no Instagram ${instagram}.`
     : null;
+}
+
+/**
+ * O próximo torneio com dia marcado, para a faixa do início e o alto de /torneios: o primeiro do
+ * quadro, só quando ele tem data. Sem nenhum, ou com só os de toda semana, é null.
+ */
+export function nextDated(lines: EventLine[]): EventLine | null {
+  return lines[0] && !lines[0].weekly ? lines[0] : null;
+}
+
+/** A mensagem pronta do WhatsApp de /torneios: com o torneio do quadro, quando há um com data. */
+export function eventWhatsAppText(next: EventLine | null): string {
+  return next
+    ? `Olá! Vi no site o torneio de ${next.name} de ${next.when.toLowerCase()}. Tenho uma dúvida:`
+    : "Olá! Quero saber do próximo torneio.";
 }
