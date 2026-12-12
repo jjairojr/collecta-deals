@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { trackInAppCardNotice } from "@/lib/analytics";
-import { IN_APP_NAME, type InApp } from "@/lib/inapp";
+import { IN_APP_NAME, stepCardText, type InApp } from "@/lib/inapp";
 
 // Aviso para quem escolheu cartão dentro do Instagram ou do Facebook. Ali o
 // cartão não cria pedido: o pagamento abre no navegador do celular, com o
@@ -46,10 +46,7 @@ export default function InAppCardNotice({
       className="sticker mt-4 rounded-[12px] bg-royal px-4 py-4 text-[15px] leading-snug text-white [--sh:3px]"
     >
       <p className="font-pixel text-[9px] text-brand-soft">VOCÊ ESTÁ NO NAVEGADOR DO {name.toUpperCase()}</p>
-      <p className="mt-2">
-        Aqui dentro do {name}, o pagamento com cartão não funciona. Para pagar no cartão, abra a loja no navegador do
-        celular: seu carrinho vai junto. Ou pague no Pix aqui mesmo, com aprovação na hora.
-      </p>
+      <p className="mt-2">{stepCardText(app)}</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <button
           type="button"

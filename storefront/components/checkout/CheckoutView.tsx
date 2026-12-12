@@ -8,6 +8,7 @@ import Container from "@/components/ui/Container";
 import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
+import InAppEarlyNotice from "@/components/checkout/InAppEarlyNotice";
 import RecentOrderNotice from "@/components/checkout/RecentOrderNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
@@ -31,6 +32,7 @@ import {
   trackShippingQuote,
 } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import type { CartLine } from "@/lib/types";
 import { stockNotice } from "@/lib/cart-add";
 import { rememberCartOrder } from "@/lib/cart-order";
 import { useStockCheck } from "@/lib/cart-stock";
@@ -74,6 +76,8 @@ import {
   externalURL,
   inAppBrowser,
   isIOS,
+  LINK_EXPIRED,
+  linkLoadedNote,
   type InApp,
 } from "@/lib/inapp";
 import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
@@ -159,14 +163,17 @@ export default function CheckoutView({
   joinOrder: initialJoin,
   cardInSite = false,
   pixInSite = false,
+  fromLink = false,
 }: {
   joinOrder?: string;
+  /** Chegou por /carrinho/levar: o carrinho vem do cookie de passagem (G498). */
+  fromLink?: boolean;
   /** O formulário do cartão abre aqui, sem ir à página do Mercado Pago. */
   cardInSite?: boolean;
   /** O QR Code e o copia e cola do Pix aparecem na página do pedido. */
   pixInSite?: boolean;
 }) {
-  const { lines, soldOut, reprice, cap } = useCart();
+  const { lines, soldOut, reprice, cap, clear, add } = useCart();
   const [payment, setPayment] = useState<PaymentMethod>("pix");
   const pixHere = pixInSite && payment === "pix";
   const pixCents = lines.reduce((s, l) => s + unitPriceFor(l, "pix") * l.qty, 0);
@@ -275,6 +282,38 @@ export default function CheckoutView({
     return () => window.removeEventListener("pageshow", onShow);
   }, [pixInSite]);
 
+  // G498: o carrinho que veio pelo link de outro navegador entra aqui, já no passo 1.
+  // Igual ao carrinho: troca o carrinho deste navegador pelo do link.
+  const [linkNote, setLinkNote] = useState<string | null>(null);
+  const [importing, setImporting] = useState(fromLink);
+  const imported = useRef(false);
+  useEffect(() => {
+    if (!fromLink || imported.current) {
+      return;
+    }
+    imported.current = true;
+    fetch("/api/carrinho/app/linhas", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data: { lines: CartLine[]; missing: number }) => {
+        // Sem nada para trazer, o carrinho deste navegador fica como está.
+        if (data.lines.length === 0 && data.missing === 0) {
+          setLinkNote(LINK_EXPIRED);
+          return;
+        }
+        clear();
+        for (const line of data.lines) {
+          const { qty, ...rest } = line;
+          add(rest, qty);
+        }
+        setLinkNote(linkLoadedNote(data.lines.length, data.missing));
+      })
+      .catch(() => setLinkNote(LINK_EXPIRED))
+      .finally(() => {
+        setImporting(false);
+        window.history.replaceState(window.history.state, "", "/checkout");
+      });
+  }, [fromLink, clear, add]);
+
   // Lido depois de montar: o servidor não sabe em que navegador a página abre.
   const [inApp, setInApp] = useState<InApp | null>(null);
   const [ios, setIOS] = useState(false);
@@ -291,7 +330,9 @@ export default function CheckoutView({
   const cartRefs = useMemo(() => lines.map((l) => ({ sku: l.sku, qty: l.qty })), [lines]);
 
   // Com o cartão escolhido no app, a barra de endereço leva o carrinho: é o que o
-  // "⋯ › Abrir no navegador externo" do Instagram e do Facebook abre.
+  // "⋯ › Abrir no navegador externo" do Instagram e do Facebook abre. No passo 1 também,
+  // onde o aviso cedo do cartão manda abrir fora (G498).
+  const carryCart = cardOutside || step === STEP_DELIVERY;
   const firstURL = useRef<string | null>(null);
   useEffect(() => {
     if (!inApp) {
@@ -299,11 +340,11 @@ export default function CheckoutView({
     }
     const here = window.location.pathname + window.location.search;
     firstURL.current ??= here;
-    const path = cardOutside ? checkoutCartPath(cartRefs) : firstURL.current;
+    const path = carryCart ? checkoutCartPath(cartRefs) : firstURL.current;
     if (here !== path) {
       window.history.replaceState(window.history.state, "", path);
     }
-  }, [inApp, cardOutside, cartRefs]);
+  }, [inApp, carryCart, cartRefs]);
 
   const openOutside = () => {
     if (!inApp) {
@@ -315,7 +356,10 @@ export default function CheckoutView({
     window.setTimeout(() => {
       if (document.visibilityState === "visible") {
         setOutsideTried(true);
-        document.getElementById("inapp-card-notice")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        (document.getElementById("inapp-card-notice") ?? document.getElementById("inapp-early-notice"))?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
       }
     }, 1500);
   };
@@ -708,6 +752,17 @@ export default function CheckoutView({
     );
   }
 
+  // Enquanto o carrinho do link chega, nada de "Nada para pagar" piscando.
+  if (importing) {
+    return (
+      <Container narrow className="py-16">
+        <p role="status" className="text-center font-pixel text-[10px] text-brand-soft animate-blink">
+          CARREGANDO SEU CARRINHO...
+        </p>
+      </Container>
+    );
+  }
+
   if (lines.length === 0 && soldOut.length > 0) {
     return (
       <Container narrow className="py-9">
@@ -734,7 +789,7 @@ export default function CheckoutView({
           <p className="font-pixel text-[10px] leading-relaxed text-brand-soft">
             SEU CARRINHO ESTA VAZIO
           </p>
-          {notice && <p className="text-sm text-[#c9c9d1]">{notice}</p>}
+          {(notice ?? linkNote) && <p className="text-sm text-[#c9c9d1]">{notice ?? linkNote}</p>}
           <Link
             href="/singles"
             className="arcade-press sticker rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white"
@@ -1123,8 +1178,17 @@ export default function CheckoutView({
             </StepCard>
           )}
 
+          {step === STEP_DELIVERY && linkNote && (
+            <p
+              role="status"
+              className="sticker rounded-[12px] bg-royal px-4 py-3 text-[14px] leading-snug text-white [--sh:3px]"
+            >
+              {linkNote}
+            </p>
+          )}
           {step === STEP_DELIVERY && (
             <StepCard step={STEP_DELIVERY} title="Entrega" headingRef={stepHeading}>
+              {inApp && <InAppEarlyNotice app={inApp} tried={outsideTried} onOpenBrowser={openOutside} />}
               {mode === "join" ? (
                 <div className="sm:max-w-sm">
                   <div className="mb-4 flex items-center justify-between gap-3 font-pixel">
