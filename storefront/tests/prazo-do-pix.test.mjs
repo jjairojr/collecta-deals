@@ -31,3 +31,9 @@ test("o rótulo da contagem é Vence em, e a linha vem do prazo do pedido", () =
   assert.match(painel, /\{validUntil && <p className="mt-2 text-\[13px\] text-muted">\{validUntil\}<\/p>\}/);
   assert.match(tela, /expiresAt=\{order\.expiresAt\}/);
 });
+
+// G413: o passo 3 dizia só "Confira o valor e pague". O nome do recebedor espera confirmação.
+test("o passo 3 diz o valor a conferir", () => {
+  assert.match(painel, /<li>Confira se o valor é \{brl\(totalCents\)\} e pague\. Esta página muda sozinha quando o pagamento cair\.<\/li>/);
+  assert.doesNotMatch(painel, /Confira o valor e pague/);
+});

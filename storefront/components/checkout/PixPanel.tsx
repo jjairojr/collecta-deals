@@ -109,7 +109,8 @@ export default function PixPanel({
       <ol className="list-decimal space-y-1 pl-5 text-sm text-[#c9c9d1] sm:col-span-2">
         <li>Abra o app do seu banco e entre na área Pix.</li>
         <li>Escolha “Pix copia e cola” e cole o código, ou leia o QR Code.</li>
-        <li>Confira o valor e pague. Esta página muda sozinha quando o pagamento cair.</li>
+        {/* Com o nome do recebedor só depois de confirmado (G413): ninguém do time sabe ainda. */}
+          <li>Confira se o valor é {brl(totalCents)} e pague. Esta página muda sozinha quando o pagamento cair.</li>
       </ol>
     </div>
   );
