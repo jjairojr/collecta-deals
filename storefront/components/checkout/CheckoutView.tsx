@@ -47,6 +47,7 @@ import {
   maskPhone,
   orderErrorText,
   orderLines,
+  replyBody,
   otherRecipient,
   PICKUP_TIER,
   quoteShipping as quote,
@@ -857,7 +858,7 @@ export default function CheckoutView({
           deviceId: deviceID(),
         }),
       });
-      const data = (await res.json()) as CreateResponse & CheckoutError;
+      const data = (await replyBody(res)) as CreateResponse & CheckoutError;
       if (res.ok && data.initPoint) {
         rememberCartOrder(data.id, payloadLines);
         rememberRecentOrder(data.id, data.number);
