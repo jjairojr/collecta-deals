@@ -360,17 +360,19 @@ export function orderErrorText(error?: string): string {
 export const ORDER_STORAGE_PREFIX = "collecta.purchase.";
 
 // Cada publicação reinicia o servidor por uns 5 s, e a cotação volta 502 ou 503 nesse
-// meio (logs da Railway, 11/12). Em vez de mostrar o erro, o site repete uma vez,
-// sozinho, depois de uns 2 s. Valor, regra e opções do frete não mudam (G397).
+// meio (logs da Railway, 11/12). Em vez de mostrar o erro, o site repete sozinho, com
+// CALCULANDO FRETE... na tela: uma vez aos ~2 s (queda curta) e outra aos ~6 s (o
+// reinício inteiro). Valor, regra e opções do frete não mudam (G397).
 const QUOTE_RETRY_STATUS = new Set([502, 503, 504]);
-export const QUOTE_RETRY_MS = 2000;
+/** Espera antes de cada nova tentativa: 2 s e mais 4 s, ou seja, aos ~2 s e aos ~6 s. */
+export const QUOTE_RETRY_WAITS_MS: readonly number[] = [2000, 4000];
 
 /** Cotação do frete pela rota pública do site (sem login): a mesma do checkout. */
 export async function quoteShipping(
   cep: string,
   lines: OrderLineInput[],
   paymentMethod: "pix" | "card",
-  retryMs: number = QUOTE_RETRY_MS,
+  waits: readonly number[] = QUOTE_RETRY_WAITS_MS,
 ): Promise<ShippingOption[]> {
   const ask = () =>
     fetch("/api/frete", {
@@ -379,8 +381,9 @@ export async function quoteShipping(
       body: JSON.stringify({ cep, lines, paymentMethod }),
     });
   let res = await ask();
-  if (QUOTE_RETRY_STATUS.has(res.status)) {
-    await new Promise((done) => setTimeout(done, retryMs));
+  for (const wait of waits) {
+    if (!QUOTE_RETRY_STATUS.has(res.status)) break;
+    await new Promise((done) => setTimeout(done, wait));
     res = await ask();
   }
   const data = (await res.json()) as { services?: ShippingOption[] } & Partial<CheckoutError>;
