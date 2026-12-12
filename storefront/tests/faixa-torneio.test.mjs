@@ -30,7 +30,7 @@ test("G425: a faixa do 13/12 aparece até o dia 13 e some no dia 14; sem evento,
 
 test("G425: a faixa leva a /torneios, com dia, jogo e o chip VER HORARIO, sem acento na fonte de pixel", () => {
   assert.match(faixa, /<Link href="\/torneios"/);
-  assert.match(faixa, /\{event\.when\} · \{event\.name\}/);
+  assert.match(faixa, /\{event\.when\}\s*<span className="hidden min-\[380px\]:inline"> · <\/span>\s*<br className="min-\[380px\]:hidden" \/>\s*\{event\.name\}/);
   assert.match(faixa, /pixelText\("Próximo torneio"\)/);
   assert.match(faixa, /pixelText\("Ver horário"\)\} ›/);
   assert.match(faixa, /min-h-11/);

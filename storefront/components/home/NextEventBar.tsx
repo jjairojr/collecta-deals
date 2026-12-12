@@ -14,11 +14,16 @@ export default function NextEventBar({ event }: { event: EventLine }) {
       <Container className="flex min-h-14 items-center justify-between gap-3 py-2">
         <span className="min-w-0">
           <span className="block font-pixel text-[9px] leading-4 text-brand-soft">{pixelText("Próximo torneio")}</span>
-          <span className="mt-1 block text-[15px] font-bold leading-snug text-white">
-            {event.when} · {event.name}
+          {/* Numa linha só a partir de 380 px; abaixo disso, o jogo desce para a linha de baixo, sem o
+              ponto solto no fim da primeira. */}
+          <span className="mt-1 block text-[14px] font-bold leading-snug text-white min-[380px]:whitespace-nowrap">
+            {event.when}
+            <span className="hidden min-[380px]:inline"> · </span>
+            <br className="min-[380px]:hidden" />
+            {event.name}
           </span>
         </span>
-        <span className="arcade-press sticker flex min-h-11 shrink-0 items-center rounded-[10px] bg-brand px-4 py-2.5 font-pixel text-[9px] text-white [--sh:4px]">
+        <span className="arcade-press sticker flex min-h-11 shrink-0 items-center rounded-[10px] bg-brand px-3 py-2.5 font-pixel text-[9px] text-white [--sh:4px]">
           {pixelText("Ver horário")} ›
         </span>
       </Container>
