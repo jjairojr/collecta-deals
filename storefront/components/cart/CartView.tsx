@@ -194,10 +194,10 @@ export default function CartView({
   const installments = installmentsFor(lines);
   const note = cartNote(lines);
   // G529: a mesma conta da caixa do Resumo, numa linha curta em cima da barra fixa do celular.
+  // Só em reais, nunca em boosters (G548), mesmo se a regra dos boosters voltar.
   const barLine = cartBarFreeShipping(
     freeShippingMinBRL,
     total,
-    cartBoosterState(boosterDeal, lines),
     showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total),
   );
 
@@ -444,7 +444,7 @@ export default function CartView({
               <span className="text-brand">✓ Frete grátis liberado</span>
             ) : (
               <>
-                {barLine.verb} <span className="text-brand">{barLine.amount}</span> para o frete grátis
+                Faltam <span className="text-brand">{barLine.amount}</span> para o frete grátis
               </>
             )}
           </p>
