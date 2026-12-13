@@ -1946,7 +1946,8 @@ export default function CheckoutView({
                   <li data-barra-frete className="flex items-start justify-between gap-3">
                     <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
                     <span className="shrink-0 font-pixel text-[10px] text-white">
-                      {shippingCents === 0 ? "Grátis" : brl(shippingCents)}
+                      {/* Pixel font has no accents (brand rule), same as the delivery options. */}
+                      {shippingCents === 0 ? "GRATIS" : brl(shippingCents)}
                     </span>
                   </li>
                 )}
