@@ -257,6 +257,23 @@ func TestPackToploader(t *testing.T) {
 	if len(rich) != 2 || rich[0].ID != "singles" || rich[0].InsuranceValue != 300 || rich[1].ID != "toploaders" {
 		t.Fatalf("carta cara + toploader = %+v", rich)
 	}
+	// Maço grosso: 23 cartas + 1 toploader cabem nos 300 g, mas passam dos 2 cm
+	// do envelope das cartas (46 + 2 mm); o toploader vai no envelope próprio.
+	thick := Pack([]Item{
+		{Kind: "", Name: "Comum", Qty: 23, UnitBRL: 1},
+		{Kind: "accessory", Name: name, Qty: 1, UnitBRL: 5},
+	})
+	if len(thick) != 2 || thick[0].ID != "singles" || thick[0].Weight != 0.28 || thick[0].InsuranceValue != 23 || thick[1].ID != "toploaders" || !mini(thick[1]) {
+		t.Fatalf("maço grosso de cartas + toploader = %+v", thick)
+	}
+	// No limite: 9 cartas + 1 toploader = 20 mm, ainda no envelope das cartas.
+	edge := Pack([]Item{
+		{Kind: "", Name: "Comum", Qty: 9, UnitBRL: 1},
+		{Kind: "accessory", Name: name, Qty: 1, UnitBRL: 5},
+	})
+	if len(edge) != 1 || edge[0].ID != "singles" || edge[0].InsuranceValue != 14 {
+		t.Fatalf("9 cartas + toploader = %+v", edge)
+	}
 
 	// Muitos toploaders: até 16 cabem em 300 g; 17 voltam à caixa de acessório, como hoje.
 	if got := Pack([]Item{{Kind: "accessory", Name: name, Qty: 16, UnitBRL: 5}}); len(got) != 1 || got[0].ID != "toploaders" || !mini(got[0]) {

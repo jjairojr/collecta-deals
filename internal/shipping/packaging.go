@@ -56,6 +56,10 @@ const (
 const (
 	toploaderWeight      = 0.015 // kg por toploader
 	toploaderThicknessMM = 2     // espessura por toploader
+	// singleThicknessMM: cada carta conta como carta protegida (sleeve e
+	// toploader), com folga, para o maço de cartas e toploaders não passar
+	// dos 2 cm do envelope das cartas.
+	singleThicknessMM = 2
 )
 
 // toploaderRe acha o toploader rígido; toploaderPackRe tira o pacote (10, 25 un)
@@ -158,8 +162,9 @@ func Pack(items []Item) []Product {
 		switch {
 		case envelope && tpFits(boosterEnvWeight, boosterThicknessMM*boosters, boosterEnvelope.height*10, boostersValue):
 			tpWith = "boosters"
-		// O envelope das cartas tem 2 cm de espessura (o campo length).
-		case singles > 0 && tpFits(singlesEnvWeight, 0, singlesEnvelope.length*10, singlesValue):
+		// O envelope das cartas tem 2 cm de espessura (o campo length): as cartas
+		// e os toploaders juntos precisam caber nele.
+		case singles > 0 && tpFits(singlesEnvWeight, singleThicknessMM*singles, singlesEnvelope.length*10, singlesValue):
 			tpWith = "singles"
 		case tpFits(boosterEnvelope.weight, 0, boosterEnvelope.height*10, 0):
 			tpWith = "toploaders"
