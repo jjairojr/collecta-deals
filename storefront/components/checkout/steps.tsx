@@ -82,6 +82,7 @@ export function ChoiceCard({
   lines,
   price,
   was,
+  priceNote,
   note,
   selected,
   onSelect,
@@ -90,6 +91,8 @@ export function ChoiceCard({
   lines: React.ReactNode[];
   price?: string;
   was?: string;
+  /** Under the price, not struck: "+ frete" while the price has no shipping yet (lote 167). */
+  priceNote?: string;
   note?: string;
   selected: boolean;
   onSelect: () => void;
@@ -125,6 +128,7 @@ export function ChoiceCard({
           <span className="flex shrink-0 flex-col items-end">
             <span className="font-pixel text-[12px]">{price}</span>
             {was && <span className={`text-xs line-through ${selected ? "text-white/70" : "text-faint"}`}>{was}</span>}
+            {priceNote && <span className={`text-xs ${selected ? "text-white/90" : "text-muted"}`}>{priceNote}</span>}
           </span>
         )}
       </span>

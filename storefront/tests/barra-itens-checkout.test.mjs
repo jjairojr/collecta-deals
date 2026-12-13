@@ -32,7 +32,8 @@ test("o total da barra é um botão que abre a lista, em qualquer etapa", () => 
 
 test("preço, frete e etapas não mudam: o total da barra é o mesmo", () => {
   assert.match(barra, /\{brl\(totalCents\)\}/);
-  assert.match(barra, /\{methodNote\}/);
+  // Lote 167 (G535): a nota da barra é a curta, que cabe a 360 (ver checkoutBarNote).
+  assert.match(barra, /\{barNote\}/);
 });
 
 test("ajustes do Designer: nome em até 2 linhas, rótulo de 13px e a lista fecha no foco de um campo", () => {

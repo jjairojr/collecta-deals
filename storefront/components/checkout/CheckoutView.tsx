@@ -65,9 +65,12 @@ import {
   replyBody,
   otherRecipient,
   PICKUP_TIER,
+  checkoutBarNote,
+  quoteKey,
   quoteShipping as quote,
   quoteSummary,
   rememberedCEP,
+  serviceCents,
   serviceLabel,
   stockFromLines,
   validateAddress,
@@ -79,7 +82,15 @@ import {
   type ShippingOption,
 } from "@/lib/checkout";
 import { couponsApplicable, promoDiscountCents, promoFrom, promoLabel, type CheckoutCoupon, type PromoCoupon } from "@/lib/coupons";
-import { brl } from "@/lib/format";
+import { brl, brlTogether } from "@/lib/format";
+import { showsEnvelopeNote } from "@/lib/cards-envelope";
+import {
+  CARD_COUNTS_PIX,
+  cardMissesFreeShipping,
+  cartBoosterState,
+  checkoutMissingFreeShipping,
+  type BoosterDeal,
+} from "@/lib/free-shipping";
 import { keyboardLift } from "@/lib/keyboard-lift";
 import type { CardForm } from "@/lib/card-in-site";
 import {
@@ -179,8 +190,13 @@ export default function CheckoutView({
   pixInSite = false,
   fromLink = false,
   exitFrom,
+  freeShippingMinBRL = 0,
+  boosterDeal = null,
 }: {
   joinOrder?: string;
+  /** Lote 167 (G532, G533): the server's free shipping rule, the same the cart shows. */
+  freeShippingMinBRL?: number;
+  boosterDeal?: BoosterDeal | null;
   /** Lote 159: chegou pelo link da saída do app (`de=`): mede a chegada e troca o código. */
   exitFrom?: ExitApp;
   /** Chegou por /carrinho/levar: o carrinho vem do cookie de passagem (G498). */
@@ -222,6 +238,13 @@ export default function CheckoutView({
   const [localError, setLocalError] = useState(false);
   const [quoteTries, setQuoteTries] = useState(0);
   const [carrierID, setCarrierID] = useState<number | null>(null);
+  // Lote 167 (G534): the last quote of each payment method, for the CEP and cart in `key`. Each
+  // payment card shows its own total: the quote follows the method, so the card's shipping can
+  // differ from the Pix one (R$ 30,97 x R$ 30,72 on 13/12).
+  const [methodQuotes, setMethodQuotes] = useState<
+    Partial<Record<PaymentMethod, { key: string; carriers: ShippingOption[] }>>
+  >({});
+  const prefetching = useRef(new Set<string>());
   const [joinOrder, setJoinOrder] = useState(initialJoin ?? "");
   const [joinError, setJoinError] = useState<string | null>(null);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
@@ -547,6 +570,7 @@ export default function CheckoutView({
         }
         const found = cheapestFirst(carriersOf(services));
         setCarriers(found);
+        setMethodQuotes((q) => ({ ...q, [payment]: { key: quoteKey(cepDigits, payloadLines), carriers: found } }));
         if (quotedCEP.current !== cepDigits) {
           quotedCEP.current = cepDigits;
           trackShippingQuote("checkout", found.length > 0 ? "ok" : "empty", quoteSummary(found), itemsCents);
@@ -578,6 +602,30 @@ export default function CheckoutView({
       cancelled = true;
     };
   }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
+
+  // Lote 167 (G534): on the Pagamento step, the other method's quote too, so its card shows what
+  // it charges. Once per method, CEP and cart; no retries, and a failure only leaves that card
+  // with "+ frete" (the main quote above handles errors and stock).
+  const otherMethod: PaymentMethod = payment === "pix" ? "card" : "pix";
+  const currentQuoteKey = hasCEP ? quoteKey(cepDigits, payloadLines) : "";
+  const otherQuoted = methodQuotes[otherMethod]?.key === currentQuoteKey;
+  useEffect(() => {
+    if (step !== STEP_PAYMENT || mode !== "ship" || !currentQuoteKey || payloadLines.length === 0 || otherQuoted) {
+      return;
+    }
+    const flight = `${otherMethod}|${currentQuoteKey}`;
+    if (prefetching.current.has(flight)) {
+      return;
+    }
+    prefetching.current.add(flight);
+    quote(cepDigits, payloadLines, otherMethod, [])
+      .then((services) => {
+        const found = cheapestFirst(carriersOf(services));
+        setMethodQuotes((q) => ({ ...q, [otherMethod]: { key: currentQuoteKey, carriers: found } }));
+      })
+      .catch(() => {})
+      .finally(() => prefetching.current.delete(flight));
+  }, [step, mode, currentQuoteKey, cepDigits, payloadLines, otherMethod, otherQuoted]);
 
   // Lote 159, fora do app: troca o código do "#" pelo rascunho e abre no passo
   // Pagamento, com Cartão marcado. O frete é cotado de novo aqui e o preço sai do
@@ -661,13 +709,39 @@ export default function CheckoutView({
   const discountCents = promo ? promoCents : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
   const discountCodes = promo ? [promo.code] : activeCoupons.map((c) => c.code);
   const totalCents = Math.max(itemsCents + shippingCents - discountCents, 0);
-  // What the customer pays with each method, with the shipping chosen now (the
-  // quote follows the method, so it can still change after switching).
-  const totalFor = (m: PaymentMethod) => {
+  // What the customer pays with each method (lote 167, G534): the items of that method and the
+  // chosen service in that method's own quote. Null while that quote has not arrived: the card
+  // then shows the items with "+ frete", never the other method's shipping.
+  const itemsFor = (m: PaymentMethod) => {
     const items = m === "card" ? cardCents : pixCents;
     const off = promo ? promoDiscountCents(items, promo) : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
-    return Math.max(items + shippingCents - off, 0);
+    return Math.max(items - off, 0);
   };
+  const shippingFor = (m: PaymentMethod): number | null => {
+    if (mode !== "ship" || !chosen) {
+      return shippingCents;
+    }
+    const q = methodQuotes[m];
+    return q && q.key === currentQuoteKey ? serviceCents(carrierID, q.carriers) : null;
+  };
+  const totalFor = (m: PaymentMethod): number | null => {
+    const shipping = shippingFor(m);
+    if (shipping === null) {
+      return null;
+    }
+    const items = m === "card" ? cardCents : pixCents;
+    const off = promo ? promoDiscountCents(items, promo) : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
+    return Math.max(items + shipping - off, 0);
+  };
+  // Lote 167 (G532, G533): the cart's free shipping count, in the checkout.
+  const booster = cartBoosterState(boosterDeal, lines);
+  const missingFree = checkoutMissingFreeShipping(
+    freeShippingMinBRL,
+    pixCents,
+    booster,
+    showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - pixCents),
+  );
+  const cardCountsPix = cardMissesFreeShipping(freeShippingMinBRL, pixCents, cardCents, booster);
   // Com o teclado do iPhone aberto, a barra do total sobe e fica logo acima dele.
   const payBar = useRef<HTMLDivElement>(null);
   // No celular, a lista de itens só aparece na Revisão: a barra abre a lista em qualquer etapa.
@@ -1191,6 +1265,8 @@ export default function CheckoutView({
   const actionDisabled = submitting || (quoting && mode === "ship");
   const methodNote =
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
+  // Lote 167 (G535): the phone bar's note, short enough for 360px next to the back arrow.
+  const barNote = checkoutBarNote(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0);
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
 
   return (
@@ -1350,9 +1426,24 @@ export default function CheckoutView({
                   />
 
                   {hasCEP ? (
-                    <h3 id="receber" className="mb-2.5 mt-5 font-pixel text-[9px] text-brand-soft">
-                      ESCOLHA COMO RECEBER
-                    </h3>
+                    <>
+                      <h3 id="receber" className="mb-2.5 mt-5 font-pixel text-[9px] text-brand-soft">
+                        ESCOLHA COMO RECEBER
+                      </h3>
+                      {/* Lote 167 (G532): a conta do carrinho, para o frete cobrado não parecer falha. */}
+                      {missingFree && (
+                        <p data-linha-frete-entrega className="-mt-1 mb-2 text-[13px] leading-snug text-[#c9c9d1]">
+                          {missingFree.verb} <span className="whitespace-nowrap font-bold text-brand">{missingFree.amount}</span>
+                          {missingFree.pix ? " no Pix" : ""} para o frete grátis.{" "}
+                          <Link
+                            href="/carrinho"
+                            className="inline-flex min-h-[44px] items-center text-brand-soft underline underline-offset-4"
+                          >
+                            Voltar ao carrinho
+                          </Link>
+                        </p>
+                      )}
+                    </>
                   ) : (
                     <p className="mb-3.5 mt-2 text-[13px] text-[#c9c9d1]">Digite para ver o preço e o prazo do frete.</p>
                   )}
@@ -1533,22 +1624,38 @@ export default function CheckoutView({
           {step === STEP_PAYMENT && (
             <StepCard step={STEP_PAYMENT} title="Pagamento" headingRef={stepHeading}>
               <div className="grid gap-3" role="radiogroup" aria-label="Forma de pagamento">
+                {/* Lote 167: cada card com a cotação da sua forma (G534); valor sem quebrar e
+                    itens e frete em duas linhas (G536). */}
                 <ChoiceCard
                   title="Pix"
-                  lines={["aprovação na hora", `itens ${brl(pixCents)}${chosen ? ` + frete ${shippingCents === 0 ? "grátis" : brl(shippingCents)}` : ""}`]}
-                  price={brl(totalFor("pix"))}
+                  lines={["aprovação na hora", ...moneyLines(pixCents, chosen ? shippingFor("pix") : undefined)]}
+                  price={brl(totalFor("pix") ?? itemsFor("pix"))}
+                  priceNote={totalFor("pix") === null ? "+ frete" : undefined}
                   selected={payment === "pix"}
                   onSelect={() => setPayment("pix")}
                 />
                 <ChoiceCard
                   title="Cartão de crédito"
                   lines={[
-                    INTEREST_FREE
-                      ? `em até ${installments}x de ${brl(Math.round(totalFor("card") / installments))} sem juros`
-                      : `em até ${installments}x · juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}`,
-                    `itens ${brl(cardCents)}${chosen ? ` + frete ${shippingCents === 0 ? "grátis" : brl(shippingCents)}` : ""}`,
+                    INTEREST_FREE ? (
+                      <>
+                        em até {installments}x
+                        {totalFor("card") !== null && (
+                          <>
+                            {" "}de{" "}
+                            <span className="whitespace-nowrap">{brlTogether(Math.round(totalFor("card")! / installments))}</span>
+                          </>
+                        )}{" "}
+                        sem juros
+                      </>
+                    ) : (
+                      `em até ${installments}x · juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}`
+                    ),
+                    ...moneyLines(cardCents, chosen ? shippingFor("card") : undefined),
+                    ...(cardCountsPix ? [CARD_COUNTS_PIX] : []),
                   ]}
-                  price={brl(totalFor("card"))}
+                  price={brl(totalFor("card") ?? itemsFor("card"))}
+                  priceNote={totalFor("card") === null ? "+ frete" : undefined}
                   selected={payment === "card"}
                   onSelect={() => setPayment("card")}
                 />
@@ -1833,7 +1940,17 @@ export default function CheckoutView({
         >
           {barItems && (
             <div id="checkout-bar-itens" className="mb-3 border-b-[3px] border-[#3a3a42] pb-2">
-              <ul className="max-h-[40vh] space-y-2 overflow-y-auto text-sm">{itemRows}</ul>
+              <ul className="max-h-[40vh] space-y-2 overflow-y-auto text-sm">
+                {itemRows}
+                {chosen && (
+                  <li data-barra-frete className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
+                    <span className="shrink-0 font-pixel text-[10px] text-white">
+                      {shippingCents === 0 ? "Grátis" : brl(shippingCents)}
+                    </span>
+                  </li>
+                )}
+              </ul>
               <Link
                 href="/carrinho"
                 className="inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
@@ -1879,7 +1996,7 @@ export default function CheckoutView({
                 </span>
               </span>
               <span className="block whitespace-nowrap font-pixel text-[13px] text-brand">{brl(totalCents)}</span>
-              <span className="block truncate text-[11px] text-muted">{methodNote}</span>
+              <span className="block truncate text-[11px] text-muted">{barNote}</span>
             </button>
             <button
               type="submit"
@@ -1923,6 +2040,21 @@ function PickupPlace() {
       </p>
     </>
   );
+}
+
+/** Lote 167 (G536): "itens R$ 299,99" and "+ frete R$ 30,97" (or "+ frete grátis") as two
+ * lines, each value kept whole. `shipping` undefined: nothing chosen yet, so no shipping line;
+ * null: that method's quote has not arrived, so the price shows "+ frete" instead. */
+function moneyLines(itemsCents: number, shipping: number | null | undefined): React.ReactNode[] {
+  const out: React.ReactNode[] = [<span key="itens" className="whitespace-nowrap">itens {brlTogether(itemsCents)}</span>];
+  if (shipping !== undefined && shipping !== null) {
+    out.push(
+      <span key="frete" className="whitespace-nowrap">
+        + frete {shipping === 0 ? "grátis" : brlTogether(shipping)}
+      </span>,
+    );
+  }
+  return out;
 }
 
 function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: string): string {

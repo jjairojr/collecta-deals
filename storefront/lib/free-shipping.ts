@@ -258,3 +258,36 @@ export function cartBarFreeShipping(
   }
   return { kind: "missing", verb: "Faltam", amount: brl(Math.round(minBRL * 100) - pixCents) };
 }
+
+/**
+ * Lote 167 (G532): the line under "ESCOLHA COMO RECEBER" in the checkout's Entrega step, when
+ * the Pix total is below the minimum: "Faltam R$ 0,01 no Pix para o frete grátis." The same
+ * count as the cart's bar line (cartBarFreeShipping), so both say the same; null when the cart
+ * earns it, the server has no minimum, or the cart shows the envelope note instead.
+ * `pix` says when the amount is money (then "no Pix" goes after it).
+ */
+export function checkoutMissingFreeShipping(
+  minBRL: number,
+  pixCents: number,
+  booster: ReturnType<typeof cartBoosterState>,
+  envelope: boolean,
+): { verb: "Falta" | "Faltam"; amount: string; pix: boolean } | null {
+  const line = cartBarFreeShipping(minBRL, pixCents, booster, envelope);
+  if (!line || line.kind === "free") {
+    return null;
+  }
+  return { verb: line.verb, amount: line.amount, pix: booster.state === "none" };
+}
+
+/** Lote 167 (G533): the card option's extra line, when the card total reaches the minimum but
+ * the Pix total does not: the rule counts the Pix price, and the card pays the shipping. */
+export const CARD_COUNTS_PIX = "O frete grátis conta o preço no Pix.";
+
+export function cardMissesFreeShipping(
+  minBRL: number,
+  pixCents: number,
+  cardCents: number,
+  booster: ReturnType<typeof cartBoosterState>,
+): boolean {
+  return booster.state !== "free" && !shipsFree(minBRL, pixCents) && shipsFree(minBRL, cardCents);
+}
