@@ -50,3 +50,21 @@ func TestQuoterMiniEnviosOneToTenBoosters(t *testing.T) {
 		}
 	}
 }
+
+// Lote 173 (G556): toploader sozinho e 1 booster + 1 toploader, no Pix e no
+// cartão, mantêm o Mini Envios.
+func TestQuoterMiniEnviosToploader(t *testing.T) {
+	const name = "Central TopLoader - Rígido: Transparente"
+	for _, price := range []struct{ booster, toploader float64 }{{55.9, 5}, {61.49, 5.5}} {
+		for _, items := range [][]shipping.Item{
+			{{Kind: "accessory", Name: name, Qty: 1, UnitBRL: price.toploader}},
+			{{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 1, UnitBRL: price.booster}, {Kind: "accessory", Name: name, Qty: 1, UnitBRL: price.toploader}},
+		} {
+			products := shipping.Pack(items)
+			got, err := Quoter{}.Quote(context.Background(), "74000000", "01310100", products)
+			if err != nil || !hasMini(got) {
+				t.Fatalf("%+v: sem Mini Envios (%+v, %v); pacote %+v", items, got, err, products)
+			}
+		}
+	}
+}
