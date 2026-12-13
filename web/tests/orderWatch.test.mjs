@@ -141,3 +141,29 @@ test("G497: com replacedBy, o texto de pago continua igual e sem a linha nova", 
   const r = watch.replacedOf(cancelled({ notes: "", supersededBy: 12 }), NOW);
   assert.deepEqual(r, { qr: false, box: "Cancelado porque o #7, do mesmo cliente, foi pago. Nada a fazer." });
 });
+
+// Lote 172 (G497): o #A trocado pelo #N e pago depois (página do Mercado Pago ainda aberta).
+// A lista mostra "Trocado pelo #N" e "Pago depois de cancelado" juntas, sem dizer que o #N foi pago.
+const supersededPaid = (over = {}) =>
+  order({ status: "paid", paymentMethod: "card", supersededBy: 12, mp: { paymentID: 1201, status: "approved" }, ...over });
+
+test("G497: trocado e pago depois mostra as duas linhas e a caixa", () => {
+  assert.equal(watch.supersededPaidLine(supersededPaid()), "Trocado pelo #12");
+  assert.equal(
+    watch.paidAfterCancel(supersededPaid(), false),
+    "Este pedido foi trocado pelo #12, nova tentativa do mesmo cliente, e depois o cliente pagou este. Veja o #12: se ele também for pago, o cliente pagou duas vezes. Pergunte no WhatsApp se quer os dois. Se não, envie só um e devolva o pagamento do outro no Mercado Pago. Se o #12 não for pago, ele expira sozinho.",
+  );
+  assert.ok(watch.paidAfterCancel(supersededPaid(), true).includes("Se não, entregue só um"));
+  assert.ok(!watch.paidAfterCancel(supersededPaid(), false).includes("foi pago"));
+  assert.equal(watch.replacedOf(supersededPaid(), NOW), null);
+});
+
+test("G497: trocado e pago depois some fora de Pago; com replacedBy fica o texto de antes", () => {
+  for (const status of ["shipped", "delivered", "refunded", "oversold", "pending", "cancelled"]) {
+    assert.equal(watch.paidAfterCancel(supersededPaid({ status }), false), null, status);
+    assert.equal(watch.supersededPaidLine(supersededPaid({ status })), null, status);
+  }
+  assert.equal(watch.supersededPaidLine(supersededPaid({ supersededBy: undefined })), null);
+  assert.equal(watch.supersededPaidLine(paidTwice({ supersededBy: 12 })), null);
+  assert.ok(watch.paidAfterCancel(paidTwice({ supersededBy: 12 }), false).startsWith("O cliente pagou duas vezes: este pedido foi cancelado porque o #9 foi pago"));
+});

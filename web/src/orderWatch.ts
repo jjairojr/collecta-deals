@@ -75,11 +75,26 @@ export function replacedOf(o: Source, now: number): Replaced | null {
 
 export const PAID_AFTER_CANCEL_LINE = "Pago depois de cancelado";
 
+// supersededPaidLine: a linha cinza "Trocado pelo #N" também no pedido trocado que foi
+// pago depois, junto da linha "Pago depois de cancelado".
+export function supersededPaidLine(o: Source): string | null {
+  if (o.status !== "paid" || o.replacedBy || !o.supersededBy) {
+    return null;
+  }
+  return `Trocado pelo #${o.supersededBy}`;
+}
+
 // paidAfterCancel: o pedido foi cancelado porque o anterior foi pago, e depois o cliente
 // pagou o Pix deste também. O painel só avisa: quem devolve o dinheiro é a loja.
+// O pedido trocado por um pedido novo (supersededBy, lote 172) e pago depois também
+// avisa. O novo pode estar pendente: o texto nunca diz que ele foi pago.
 export function paidAfterCancel(o: Source, pickup: boolean): string | null {
-  if (o.status !== "paid" || !o.replacedBy) {
+  if (o.status !== "paid" || (!o.replacedBy && !o.supersededBy)) {
     return null;
+  }
+  if (!o.replacedBy) {
+    const n = o.supersededBy;
+    return `Este pedido foi trocado pelo #${n}, nova tentativa do mesmo cliente, e depois o cliente pagou este. Veja o #${n}: se ele também for pago, o cliente pagou duas vezes. Pergunte no WhatsApp se quer os dois. Se não, ${pickup ? "entregue" : "envie"} só um e devolva o pagamento do outro no Mercado Pago. Se o #${n} não for pago, ele expira sozinho.`;
   }
   const keep = `${pickup ? "entregue" : "envie"} só o #${o.replacedBy}`;
   const refund = o.mp.paymentID ? `devolva o pagamento ${o.mp.paymentID}` : "devolva o pagamento deste pedido";
