@@ -127,10 +127,15 @@ export function externalURL(url: string, ua: string): string {
 
 // G498: quem vem do anúncio descobria só no passo 3 que o cartão não funciona aqui
 // dentro, depois de digitar tudo. O aviso vem no passo 1, antes do CEP.
-export const EARLY_CARD_TITLE = "VAI PAGAR NO CARTÃO?";
+// G546 (lote 170): no app, o Pix vem primeiro (no cartão, 3 de 24 pedidos foram
+// pagos; no Pix, 18 de 26). O aviso do cartão vira uma linha menor, abaixo, com o link.
+export const EARLY_PIX_LEAD = "Pix:";
+export const EARLY_PIX_TEXT = "aprovação na hora, aqui mesmo.";
+export const EARLY_CARD_ASK = "Vai pagar no cartão?";
+export const EARLY_CARD_LINK = "Abra no navegador";
 
-export function earlyCardText(app: InApp): string {
-  return `No ${IN_APP_NAME[app]}, o cartão não funciona. Abra a loja no navegador antes de preencher: o carrinho vai junto. No Pix, dá para pagar aqui mesmo.`;
+export function earlyCardAfter(app: InApp): string {
+  return `: no ${IN_APP_NAME[app]} ele não funciona, e o carrinho vai junto.`;
 }
 
 /** Aviso do passo 3: o carrinho, a entrega e os dados vão junto (lote 159). */
