@@ -398,6 +398,7 @@ func approveAds(t *testing.T, f *fixture) {
 
 func TestProposeAdTestAsksOwner(t *testing.T) {
 	f, _, _ := newAdFixture(t)
+	f.now = time.Date(2026, 11, 2, 10, 0, 0, 0, saoPaulo) // segunda: os dias do teste ficam todos nesta semana
 	out, errText := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), 300))
 	if errText != "" {
 		t.Fatal(errText)
@@ -449,7 +450,7 @@ func TestProposeAdTestRefuses(t *testing.T) {
 			a["objetivo"] = "vendas"
 			a["link"] = "https://www.mercadolivre.com.br/x"
 		}, "precisa ser uma página"},
-		{"verba alta", func(_ *fixture, a map[string]any) { a["verba_reais"] = 400 }, "verba_reais vai"},
+		{"verba alta", func(_ *fixture, a map[string]any) { a["verba_reais"] = 500 }, "verba_reais vai"},
 		{"dias demais", func(_ *fixture, a map[string]any) { a["dias"] = 10 }, "dias vai"},
 	}
 	for _, c := range cases {
@@ -695,6 +696,7 @@ func (f *fixture) metaEnv(t *testing.T) {
 
 func TestRequestTrialReelNeedsSwitch(t *testing.T) {
 	f := newFixture(t)
+	f.now = time.Date(2026, 11, 2, 10, 0, 0, 0, saoPaulo) // segunda: os 4 dias do teste ficam nesta semana
 	video := f.file(t, "lista.mp4", "v")
 	off := filepath.Join(t.TempDir(), "anuncios.env")
 	if err := os.WriteFile(off, []byte("META_TOKEN=x\nMETA_INSTAGRAM_ID=ig\n"), 0o600); err != nil {
@@ -859,7 +861,8 @@ func TestMessagesMeasuredByConversations(t *testing.T) {
 // mensagens passa mesmo com a semana de vendas cheia.
 func TestMessagesUseOwnBudget(t *testing.T) {
 	f, _, _ := newAdFixture(t)
-	for _, b := range []int{300, 300, 300} { // vendas cheia: R$ 900
+	f.now = time.Date(2026, 11, 2, 10, 0, 0, 0, saoPaulo) // segunda: os dias do teste ficam todos nesta semana
+	for _, b := range []int{300, 300, 300} {              // vendas cheia: R$ 900
 		if _, errText := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), b)); errText != "" {
 			t.Fatal(errText)
 		}
@@ -1036,7 +1039,7 @@ func TestProposeLookalikeGoesLive(t *testing.T) {
 	}
 }
 
-func TestSiteLinkKeepsOnlyTheKit(t *testing.T) {
+func TestSiteLinkKeepsOnlyTheKitAndUTMContent(t *testing.T) {
 	const page = "https://www.collectatcg.com.br/selado/pokemon-30th-booster-jp"
 	for raw, want := range map[string]string{
 		page:             page,
@@ -1048,6 +1051,10 @@ func TestSiteLinkKeepsOnlyTheKit(t *testing.T) {
 		page + "?kit=10%26x%3D1": page,
 		page + "?kit=-2":         page,
 		"https://collectatcg.com.br/selado/pokemon-30th-booster-jp?kit=5": page + "?kit=5",
+		page + "?utm_source=meta&utm_content=A01-COMPLETO&kit=6":          page + "?kit=6&utm_content=A01-COMPLETO",
+		page + "?utm_content=A02_kit.6":                                   page + "?utm_content=A02_kit.6",
+		page + "?kit=6&utm_content=A01%20X":                               page + "?kit=6",
+		page + "?utm_content=" + strings.Repeat("a", 65):                  page,
 	} {
 		if got, err := siteLink(raw); err != nil || got != want {
 			t.Errorf("%s = %q %v, quer %q", raw, got, err, want)

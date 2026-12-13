@@ -27,7 +27,7 @@ func TestConsolidatedValid(t *testing.T) {
 		"não é segunda":    consolidated("2026-12-15", 60000, 2),
 		"sem criativo":     consolidated("2026-12-14", 60000, 0),
 		"seguidores":       func() Test { x := consolidated("2026-12-14", 60000, 2); x.Objective = "seguidores"; return x }(),
-		"comum com R$ 400": func() Test { x := consolidated("", 40000, 2); x.Consolidated = false; return x }(),
+		"comum com R$ 500": func() Test { x := consolidated("", 50000, 2); x.Consolidated = false; return x }(),
 		"comum com semana": func() Test { x := consolidated("2026-12-14", 20000, 2); x.Consolidated = false; return x }(),
 	}
 	for name, x := range bad {
