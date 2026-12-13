@@ -13,6 +13,7 @@ import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
+import { boosterBannerHeadline, pageBoosterOffer } from "@/lib/free-shipping";
 import { sealedItem, trackAddToCart, trackViewItem, trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
@@ -79,6 +80,9 @@ export default function SealedDetailView({
   const bestSaving = bestKit ? savingPct(item.price, bestKit.units, bestKit.price) : 0;
   const bestSKU = bestSaving > 0 ? bestKit?.sku : undefined;
   const maxQty = kit ? kitStock(item.stockLeft, kit.units) : item.stockLeft;
+  const offer = item.soldOut || preorder
+    ? ({ kind: "none" } as const)
+    : pageBoosterOffer(boosterQty, kit ? kit.units : null, lineCap(maxQty), qty);
   const installments = cardPrice !== undefined ? CARD_PRICED_INSTALLMENTS : MAX_INSTALLMENTS;
   const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
   const soldPct =
@@ -335,6 +339,32 @@ export default function SealedDetailView({
                   )}
                   .
                 </p>
+              )}
+              {/* G520 (lote 162): no booster da regra, a faixa fica colada no preço, na primeira tela.
+                  QUERO N só põe N no seletor: a pessoa vê o total antes de pôr no carrinho.
+                  Uma linha só, de 52 px em todos os estados: a 390x699 o ADICIONAR da página
+                  continua inteiro na tela. A explicação ("na opção mais barata") fica na caixa Entrega. */}
+              {offer.kind !== "none" && (
+                <div className="mt-2 flex h-[52px] items-center gap-3 rounded-md border-2 border-brand py-0.5 pl-3 pr-0.5">
+                  <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-white">
+                    {offer.kind === "kit" ? "Com este kit, o frete é grátis" : boosterBannerHeadline(boosterQty)}
+                  </p>
+                  {offer.kind === "pick" &&
+                    (offer.done ? (
+                      <span className="flex h-11 shrink-0 items-center px-2 font-pixel text-[10px] text-brand-soft">
+                        ✓ PRONTO
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setQty(boosterQty)}
+                        aria-label={`Escolher ${boosterQty} unidades`}
+                        className="sticker h-11 shrink-0 rounded-[8px] bg-brand px-3 font-pixel text-[13px] text-white [--sh:3px]"
+                      >
+                        QUERO {boosterQty}
+                      </button>
+                    ))}
+                </div>
               )}
               <div className="max-lg:order-1 max-lg:mt-2">
                 <FreeShippingNote

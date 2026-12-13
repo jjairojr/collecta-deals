@@ -156,3 +156,71 @@ export function cartBoosterState(
   }
   return units >= deal.qty ? { state: "free" } : { state: "missing", missing: deal.qty - units };
 }
+
+/** Lote 162 (G520): "Leve 3 e o frete é grátis", the short line next to the price. */
+export function boosterBannerHeadline(qty: number): string {
+  return `Leve ${qty} e o frete é grátis`;
+}
+
+/** Lote 162 (G520): "Mais 2 e o frete é grátis", on the booster's line in the cart. */
+export function boosterMoreNote(missing: number): string {
+  return `Mais ${missing} e o frete é grátis`;
+}
+
+/**
+ * The line under the booster's price (lote 162, G520):
+ *   none   not the deal's booster, a kit smaller than the deal, or not enough stock to reach it
+ *   pick   the single unit: "Leve 3" with QUERO 3, which puts the deal's quantity in the
+ *          selector (never in the cart); `done` once the selector already reaches it
+ *   kit    a kit that alone reaches the deal
+ */
+export function pageBoosterOffer(
+  boosterQty: number,
+  kitUnits: number | null,
+  stockCap: number,
+  qty: number,
+): { kind: "none" } | { kind: "pick"; done: boolean } | { kind: "kit" } {
+  if (boosterQty <= 0) {
+    return { kind: "none" };
+  }
+  if (kitUnits !== null) {
+    return kitUnits >= boosterQty ? { kind: "kit" } : { kind: "none" };
+  }
+  if (stockCap < boosterQty) {
+    return { kind: "none" };
+  }
+  return { kind: "pick", done: qty >= boosterQty };
+}
+
+/**
+ * The note on a cart line (lote 162, G520), the same count as the summary:
+ *   null   not a line of the deal's booster, or the reais rule decides (above the limit or
+ *          already free), or the stock cannot reach the deal
+ *   more   the loose booster's line: "Mais N" with a "+ N" button that sets the line to `to`
+ *   free   enough units: "Frete grátis liberado"
+ */
+export function cartLineBoosterNote(
+  deal: BoosterDeal | null | undefined,
+  lines: { sku: string; qty: number }[],
+  line: { sku: string; qty: number },
+  cap: number,
+  minBRL: number,
+  pixCents: number,
+): { kind: "more"; missing: number; to: number } | { kind: "free" } | null {
+  if (!deal || (line.sku !== deal.sku && !deal.kitUnits[line.sku])) {
+    return null;
+  }
+  const reais = cartFreeShipping(minBRL, pixCents);
+  if (reais === "above" || reais === "free") {
+    return null;
+  }
+  const state = cartBoosterState(deal, lines);
+  if (state.state === "free") {
+    return { kind: "free" };
+  }
+  if (state.state !== "missing" || line.sku !== deal.sku) {
+    return null;
+  }
+  const to = line.qty + state.missing;
+  return to <= cap ? { kind: "more", missing: state.missing, to } : null;
+}
