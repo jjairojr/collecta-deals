@@ -126,8 +126,9 @@ func isPixOrder(o orders.Order) bool {
 }
 
 // reminderDue diz se o pedido espera um Pix que ainda dá para pagar com folga.
+// Pedido com item vendido no balcão (lote 151) não recebe lembrete.
 func reminderDue(o orders.Order, now time.Time) bool {
-	return orders.EffectiveStatus(o, now) == orders.StatusPending && isPixOrder(o) && (o.MP.InitPoint != "" || o.MP.Pix != nil) &&
+	return o.CounterSoldAt.IsZero() && orders.EffectiveStatus(o, now) == orders.StatusPending && isPixOrder(o) && (o.MP.InitPoint != "" || o.MP.Pix != nil) &&
 		now.Sub(o.CreatedAt) >= reminderMinAge && o.ExpiresAt.Sub(now) >= reminderMinLeft
 }
 
@@ -175,7 +176,8 @@ func recoveryCandidates(all []orders.Order, now time.Time, reminder bool) []orde
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].CreatedAt.After(sorted[j].CreatedAt) })
 next:
 	for _, o := range sorted {
-		if !o.RecoveryNotifiedAt.IsZero() || len(o.Lines) == 0 || whatsapp.PhoneKey(o.Buyer.Phone) == "" {
+		// Item vendido no balcão (lote 151): o pedido não é cobrado, nem pendente nem vencido.
+		if !o.RecoveryNotifiedAt.IsZero() || !o.CounterSoldAt.IsZero() || len(o.Lines) == 0 || whatsapp.PhoneKey(o.Buyer.Phone) == "" {
 			continue
 		}
 		if !(reminder && reminderDue(o, now)) {
