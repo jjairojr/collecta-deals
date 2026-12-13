@@ -57,16 +57,29 @@ test("a frase do selo é só o mínimo do servidor, sem boosters, e some sem mí
   assert.doesNotMatch(regra.freeShippingBanner(300), SEM_BOOSTER);
 });
 
-test("linha do produto: mesma frase, some sem mínimo e acima do teto (trava até o #226/#227)", () => {
-  assert.equal(regra.productFreeShippingLine(300, 4990), FRASE, "produto barato também mostra a regra");
-  assert.equal(regra.productFreeShippingLine(300, 30339), FRASE);
-  assert.equal(regra.productFreeShippingLine(300, 440000), FRASE, "no teto ainda vale");
-  // TRAVA: acima de R$ 4.400 (abovePacLimit) o checkout não dá a opção grátis, então a linha não aparece.
-  assert.equal(regra.productFreeShippingLine(300, 440001), null);
-  assert.equal(regra.productFreeShippingLine(300, 900000), null, "slab de R$ 9.000");
-  assert.ok(regra.abovePacLimit(900000));
+test("linha do produto: mesma frase em QUALQUER preço, inclusive R$ 9.000; some só sem mínimo", () => {
+  // Jairo (13/12/2026, via CEO): frete grátis em qualquer carrinho a partir do mínimo, sem teto.
+  // A trava do #228 (sem linha acima do antigo teto) saiu com o #226 no servidor.
+  assert.equal(regra.productFreeShippingLine.length, 1, "não depende do preço");
+  assert.equal(regra.productFreeShippingLine(300), FRASE);
+  assert.equal(regra.abovePacLimit, undefined, "a trava não existe mais");
   // Sem regra no servidor, nenhuma página mostra a linha.
-  assert.equal(regra.productFreeShippingLine(0, 4990), null);
+  assert.equal(regra.productFreeShippingLine(0), null);
+  assert.equal(regra.productFreeShippingLine(-1), null);
+});
+
+test("Charizard/Case de R$ 9.000: a página monta a linha (o checkout dá a opção mais barata grátis)", () => {
+  // A conta da página é a mesma do carrinho: de R$ 300 para cima, grátis, sem teto.
+  for (const cents of [30000, 440001, 900000, 5000000]) {
+    assert.equal(regra.cartFreeShipping(300, cents), "free", String(cents));
+    assert.ok(regra.shipsFree(300, cents), String(cents));
+  }
+  // As duas telas de produto chamam a linha só com o mínimo, sem o preço do item.
+  for (const f of ["components/product/SingleDetailView.tsx", "components/product/SealedDetailView.tsx"]) {
+    assert.match(le(f), /const freeShipping = productFreeShippingLine\(freeShippingMinBRL\);/, f);
+  }
+  const html = renderToStaticMarkup(createElement(FreeShippingLine, { text: regra.productFreeShippingLine(300) }));
+  assert.equal(texto(/<a[^>]*data-linha-frete[^>]*>(.*?)<\/a>/.exec(html)[1]), "Frete grátis a partir de R$ 300 ›");
 });
 
 test("a linha-selo é o selo menor: leva a /frete, 15 px negrito, borda e sombra de 3 px, largura do texto", () => {
@@ -89,7 +102,7 @@ test("a linha-selo é o selo menor: leva a /frete, 15 px negrito, borda e sombra
 test("a linha entra nas páginas de produto, depois das parcelas e antes do botão e da caixa Entrega", () => {
   // Carta avulsa e slab PSA: SingleDetailView. Selado, booster e acessório: SealedDetailView.
   const carta = le("components/product/SingleDetailView.tsx");
-  assert.match(carta, /const freeShipping = productFreeShippingLine\(freeShippingMinBRL, item\.price\);/);
+  assert.match(carta, /const freeShipping = productFreeShippingLine\(freeShippingMinBRL\);/);
   const naCarta = carta.indexOf("<FreeShippingLine");
   assert.ok(naCarta > carta.indexOf("no cartão"), "depois das parcelas");
   assert.ok(naCarta < carta.indexOf("<FreeShippingNote"), "antes da caixa Entrega");
@@ -98,7 +111,7 @@ test("a linha entra nas páginas de produto, depois das parcelas e antes do bot�
   assert.doesNotMatch(carta.slice(carta.lastIndexOf("<div", naCarta), naCarta), /order-1/);
 
   const selado = le("components/product/SealedDetailView.tsx");
-  assert.match(selado, /const freeShipping = productFreeShippingLine\(freeShippingMinBRL, price\);/);
+  assert.match(selado, /const freeShipping = productFreeShippingLine\(freeShippingMinBRL\);/);
   const noSelado = selado.indexOf("<FreeShippingLine");
   assert.ok(noSelado > selado.indexOf("sem juros"), "depois das parcelas");
   assert.ok(noSelado > selado.indexOf("Kit com {kit.units} unidades"), "depois do kit");
@@ -119,8 +132,8 @@ test("sem a regra dos boosters no servidor (#229), o booster mostra a linha e n�
   // boosterQty vem de freeShippingSKU/freeShippingQty; sem eles é 0 e a oferta é "none".
   assert.deepEqual(regra.pageBoosterOffer(0, null, 10, 1), { kind: "none" });
   assert.equal(regra.boosterDealFor(null, [{ sku: "x", name: "Booster" }]), null);
-  // O booster de R$ 61,49 fica abaixo do teto: a linha aparece.
-  assert.equal(regra.productFreeShippingLine(300, 6149), FRASE);
+  // O booster de R$ 61,49 também mostra a linha: ela não depende do preço.
+  assert.equal(regra.productFreeShippingLine(300), FRASE);
 });
 test("com regra, o hero troca o PLAYER 1 pelo selo, que leva a /frete e diz a frase inteira", () => {
   const html = renderToStaticMarkup(createElement(HomeHero, { freeShipping: FRASE }));

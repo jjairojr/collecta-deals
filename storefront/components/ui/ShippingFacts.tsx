@@ -5,7 +5,7 @@ import { HANDLING_LABEL, SHIPPING } from "@/lib/store";
 
 // Frete e prazo em uma linha, perto do topo das páginas de entrada (/selado/<jogo>,
 // /singles/<jogo>, /pokemon-tcg), que é onde chega quem vem de um buscador ou de uma
-// IA. O frete grátis só aparece quando o servidor informa o limite
+// IA. O frete grátis só aparece quando o servidor informa o mínimo
 // (freeShippingMinBRL > 0), o mesmo que o checkout aplica.
 export default function ShippingFacts({ freeShippingMinBRL }: { freeShippingMinBRL: number }) {
   const facts = [

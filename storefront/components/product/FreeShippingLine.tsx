@@ -4,7 +4,7 @@ import Link from "next/link";
 // a smaller size (Designer, design.md "Lote 164"), with a 3px border and shadow, 15px bold
 // and only as wide as its text, so it never looks like the ADICIONAR button. The text comes
 // whole from productFreeShippingLine (the server's minimum), which already leaves the line
-// out without a minimum or above the limit. Tapping it opens /frete.
+// out without a minimum (at any price: no ceiling since #226). Tapping it opens /frete.
 export default function FreeShippingLine({ text }: { text: string }) {
   const rest = text.replace(/^Frete grátis\s*/i, "");
   return (

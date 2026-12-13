@@ -4,7 +4,6 @@ import {
   FREE_OPTION,
   freeShippingProductSentence,
   freeShippingSentence,
-  pageShowsFreeShipping,
 } from "@/lib/free-shipping";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { preorderAnswer } from "@/lib/preorder";
@@ -69,10 +68,10 @@ export function shelfPriceFaq(shelf: SealedShelf, items: Sealed[]): FaqItem {
   };
 }
 
-/** The shipping answer, with the free shipping rule when it applies to this price. With a
- * price it is the answer of that product's page. */
+/** The shipping answer, with the free shipping rule when the server has one (no ceiling since
+ * lote 163). With a price it is the answer of that product's page, "(valor no Pix)" included. */
 export function sealedShipping(minBRL: number, priceCents?: number, boosterQty = 0): FaqItem {
-  const free = priceCents === undefined ? minBRL > 0 : pageShowsFreeShipping(minBRL, priceCents);
+  const free = minBRL > 0;
   const sentence = priceCents === undefined ? freeShippingSentence : freeShippingProductSentence;
   // Only on the booster of the other rule (freeShippingSKU): alone it is not free.
   const booster =

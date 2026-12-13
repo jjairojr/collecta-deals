@@ -1,7 +1,7 @@
 import { loadCatalog } from "@/lib/catalog";
 import { llmsLines } from "@/lib/llms";
 
-// Curto para refletir logo o limite do frete grátis que vem do servidor.
+// Curto para refletir logo o mínimo do frete grátis que vem do servidor.
 export const revalidate = 300;
 
 export async function GET(): Promise<Response> {
