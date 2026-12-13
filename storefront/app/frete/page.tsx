@@ -5,7 +5,7 @@ import Section from "@/components/ui/DocSection";
 import SectionHead from "@/components/ui/SectionHead";
 import { loadCatalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
-import { freeShippingRange, PAC_MAX_LABEL } from "@/lib/free-shipping";
+import { boosterDealFor, boosterDealSentence, freeShippingRange, PAC_MAX_LABEL } from "@/lib/free-shipping";
 import { HANDLING_LABEL, SHIPPING, STORE_ADDRESS_LINE } from "@/lib/store";
 
 export const metadata: Metadata = {
@@ -17,7 +17,8 @@ export const metadata: Metadata = {
 export const revalidate = 60;
 
 export default async function FretePage() {
-  const { freeShippingMinBRL } = await loadCatalog();
+  const { freeShippingMinBRL, freeShippingBooster, sealed } = await loadCatalog();
+  const booster = boosterDealFor(freeShippingBooster, sealed);
   return (
     <Container narrow className="py-9">
       <SectionHead title="Frete e prazo de entrega" eyebrow="COLLECTA" size="md" heading="h1" />
@@ -33,6 +34,12 @@ export default async function FretePage() {
               {freeShippingRange(freeShippingMinBRL)} em produtos: no checkout, a opção de envio mais barata para o seu CEP
               sai de graça. As outras opções de envio continuam pagas. O valor conta sempre o preço dos produtos no Pix, também quando você paga no cartão, sem o frete.
               Se a compra passar de {PAC_MAX_LABEL} em produtos, não há opção grátis.
+            </p>
+          )}
+          {booster && (
+            <p>
+              <strong>Frete grátis com boosters:</strong> {boosterDealSentence(booster)}, seja qual for o valor da
+              compra. As outras opções de envio continuam pagas.
             </p>
           )}
         </Section>

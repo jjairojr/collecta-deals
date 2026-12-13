@@ -74,3 +74,85 @@ export function cartFreeShipping(minBRL: number, pixCents: number): "off" | "abo
   }
   return shipsFree(minBRL, pixCents) ? "free" : "missing";
 }
+
+/** The other free shipping rule (lote 156, server fields freeShippingSKU and freeShippingQty):
+ * this many units of one booster, loose or in a kit, make the cheapest option free. */
+export interface BoosterDeal {
+  /** The booster's SKU, the same as the server's freeShippingSKU. */
+  sku: string;
+  /** How many units it takes (freeShippingQty). */
+  qty: number;
+  /** The booster's name, for the cart. */
+  name: string;
+  /** Units per kit, by the kit's SKU: a kit counts all its units, as in the server. */
+  kitUnits: Record<string, number>;
+}
+
+/** The deal for the site, from the server fields and the booster in stock. Without the
+ * fields, or with the booster out of the catalog, there is no deal and the site says nothing. */
+export function boosterDealFor(
+  rule: { sku: string; qty: number } | null,
+  sealed: { sku: string; name: string; kits?: { sku: string; units: number }[] }[],
+): BoosterDeal | null {
+  if (!rule) {
+    return null;
+  }
+  const booster = sealed.find((p) => p.sku === rule.sku);
+  if (!booster) {
+    return null;
+  }
+  const kitUnits: Record<string, number> = {};
+  for (const k of booster.kits ?? []) {
+    kitUnits[k.sku] = k.units;
+  }
+  return { sku: rule.sku, qty: rule.qty, name: booster.name, kitUnits };
+}
+
+/** How many units of the deal's booster are in the cart, counting kits by their units. */
+export function boosterUnits(deal: BoosterDeal, lines: { sku: string; qty: number }[]): number {
+  let units = 0;
+  for (const l of lines) {
+    if (l.sku === deal.sku) {
+      units += l.qty;
+    } else if (deal.kitUnits[l.sku]) {
+      units += l.qty * deal.kitUnits[l.sku];
+    }
+  }
+  return units;
+}
+
+/** "Leve 3 boosters e o frete é grátis" */
+export function boosterDealHeadline(qty: number): string {
+  return `Leve ${qty} boosters e o frete é grátis`;
+}
+
+/** For /frete and llms: "3 unidades de <booster>, avulsas ou em kit, dão frete grátis na opção
+ * mais barata" (no period). */
+export function boosterDealSentence(deal: Pick<BoosterDeal, "qty" | "name">): string {
+  return `${deal.qty} unidades de ${deal.name}, avulsas ou em kit, dão frete grátis ${FREE_OPTION} para o seu CEP`;
+}
+
+/** "Falta 1 booster para o frete grátis" / "Faltam 2 boosters para o frete grátis" */
+export function boosterMissingNote(missing: number): string {
+  return missing === 1 ? "Falta 1 booster para o frete grátis" : `Faltam ${missing} boosters para o frete grátis`;
+}
+
+/**
+ * What the cart says about the booster rule, before any CEP:
+ *   none      no deal, or no booster of the deal in the cart
+ *   free      enough units: the cheapest option is free (up to the limit, as the other rule)
+ *   missing   1 or more units, fewer than the deal asks
+ */
+export function cartBoosterState(
+  deal: BoosterDeal | null | undefined,
+  lines: { sku: string; qty: number }[],
+): { state: "none" } | { state: "free" } | { state: "missing"; missing: number } {
+  if (!deal) {
+    return { state: "none" };
+  }
+  const units = boosterUnits(deal, lines);
+  if (units <= 0) {
+    return { state: "none" };
+  }
+  return units >= deal.qty ? { state: "free" } : { state: "missing", missing: deal.qty - units };
+}

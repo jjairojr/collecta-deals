@@ -38,11 +38,14 @@ const BAR_LIST = "barra_selado";
 export default function SealedDetailView({
   item,
   freeShippingMinBRL = 0,
+  boosterQty = 0,
   notice,
   barTitle,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
+  /** Quantos deste booster dão frete grátis (freeShippingQty); 0 quando a página não é a do booster. */
+  boosterQty?: number;
   /** O aviso do produto (SealedNotice), logo acima de comprar. */
   notice?: React.ReactNode;
   /** O que a barra do celular diz no lugar do nome (barTitleOf). */
@@ -334,7 +337,12 @@ export default function SealedDetailView({
                 </p>
               )}
               <div className="max-lg:order-1 max-lg:mt-2">
-                <FreeShippingNote minBRL={freeShippingMinBRL} priceCents={item.price} preorder={preorder} />
+                <FreeShippingNote
+                  minBRL={freeShippingMinBRL}
+                  priceCents={item.price}
+                  preorder={preorder}
+                  boosterQty={boosterQty}
+                />
               </div>
               {item.shipsFrom && (
                 <p className="mt-2 text-sm text-white lg:mt-4 lg:rounded-[8px] lg:border-[3px] lg:border-brand lg:bg-outline lg:px-3 lg:py-2">

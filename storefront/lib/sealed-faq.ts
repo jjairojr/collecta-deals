@@ -1,5 +1,11 @@
 import { brl } from "@/lib/format";
-import { freeShippingProductSentence, freeShippingSentence, pageShowsFreeShipping } from "@/lib/free-shipping";
+import {
+  boosterDealHeadline,
+  FREE_OPTION,
+  freeShippingProductSentence,
+  freeShippingSentence,
+  pageShowsFreeShipping,
+} from "@/lib/free-shipping";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { preorderAnswer } from "@/lib/preorder";
 import { contentsOf, releaseLabel, type SealedCollection, type SealedShelf } from "@/lib/sealed-guide";
@@ -65,15 +71,23 @@ export function shelfPriceFaq(shelf: SealedShelf, items: Sealed[]): FaqItem {
 
 /** The shipping answer, with the free shipping rule when it applies to this price. With a
  * price it is the answer of that product's page. */
-export function sealedShipping(minBRL: number, priceCents?: number): FaqItem {
+export function sealedShipping(minBRL: number, priceCents?: number, boosterQty = 0): FaqItem {
   const free = priceCents === undefined ? minBRL > 0 : pageShowsFreeShipping(minBRL, priceCents);
   const sentence = priceCents === undefined ? freeShippingSentence : freeShippingProductSentence;
-  return free
-    ? { ...SEALED_SHIPPING, a: `${SEALED_SHIPPING.a} Tem ${sentence(minBRL)}.` }
+  // Only on the booster of the other rule (freeShippingSKU): alone it is not free.
+  const booster =
+    boosterQty > 0 ? ` ${boosterDealHeadline(boosterQty)} ${FREE_OPTION}: vale com ${boosterQty} deste booster, avulsos ou em kit.` : "";
+  return free || booster
+    ? { ...SEALED_SHIPPING, a: `${SEALED_SHIPPING.a}${free ? ` Tem ${sentence(minBRL)}.` : ""}${booster}` }
     : SEALED_SHIPPING;
 }
 
-export function productFaq(item: Sealed, collection: SealedCollection | undefined, freeShippingMinBRL = 0): FaqItem[] {
+export function productFaq(
+  item: Sealed,
+  collection: SealedCollection | undefined,
+  freeShippingMinBRL = 0,
+  boosterQty = 0,
+): FaqItem[] {
   const out: FaqItem[] = [];
   if (!item.soldOut) {
     out.push({ q: `Quanto custa o ${item.headline ?? item.name}?`, a: `${priceLine(item)}, na Collecta.` });
@@ -91,5 +105,5 @@ export function productFaq(item: Sealed, collection: SealedCollection | undefine
       a: `${collection.name} foi lançada em ${releaseLabel(collection.released)}.`,
     });
   }
-  return [...out, ...SEALED_GENERAL.map((f) => (f === SEALED_SHIPPING ? sealedShipping(freeShippingMinBRL, item.price) : f))];
+  return [...out, ...SEALED_GENERAL.map((f) => (f === SEALED_SHIPPING ? sealedShipping(freeShippingMinBRL, item.price, boosterQty) : f))];
 }
