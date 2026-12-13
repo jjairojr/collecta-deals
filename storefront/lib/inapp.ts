@@ -118,3 +118,30 @@ export function externalURL(url: string, ua: string): string {
   }
   return url;
 }
+
+// G498: quem vem do anúncio descobria só no passo 3 que o cartão não funciona aqui
+// dentro, depois de digitar tudo. O aviso vem no passo 1, antes do CEP.
+export const EARLY_CARD_TITLE = "VAI PAGAR NO CARTÃO?";
+
+export function earlyCardText(app: InApp): string {
+  return `No ${IN_APP_NAME[app]}, o cartão não funciona. Abra a loja no navegador antes de preencher: o carrinho vai junto. No Pix, dá para pagar aqui mesmo.`;
+}
+
+/** Aviso do passo 3: diz que o CEP e os dados se digitam de novo no outro navegador. */
+export function stepCardText(app: InApp): string {
+  return `Aqui dentro do ${IN_APP_NAME[app]}, o cartão não funciona. Abra a loja no navegador do celular: o carrinho vai junto, e o CEP e os dados você digita de novo. Ou pague no Pix aqui mesmo, com aprovação na hora.`;
+}
+
+/** O link chegou sem carrinho (passou dos 5 minutos ou o cookie não veio). */
+export const LINK_EXPIRED =
+  "O carrinho não veio pelo link. Volte ao navegador anterior e toque em abrir no navegador de novo.";
+
+/** Nota no topo do passo 1 quando o carrinho chega pelo link, já no checkout. */
+export function linkLoadedNote(count: number, missing: number): string {
+  const gone =
+    missing === 0 ? "" : ` ${missing} ${missing === 1 ? "item esgotou e ficou" : "itens esgotaram e ficaram"} de fora.`;
+  if (count === 0) {
+    return `Nenhum item do link está disponível.${gone}`;
+  }
+  return `Carrinho carregado: ${count} ${count === 1 ? "item" : "itens"}.${gone} Falta a entrega e os seus dados.`;
+}

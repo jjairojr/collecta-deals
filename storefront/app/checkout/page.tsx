@@ -18,6 +18,8 @@ export default async function CheckoutPage({
   if (typeof sp.l === "string" && /^[A-Za-z0-9_-]{1,4000}$/.test(sp.l)) {
     redirect(`/carrinho/levar?l=${sp.l}`);
   }
+  // Carrinho que veio pelo link de /carrinho/levar: o checkout o lê do cookie de passagem.
+  const fromLink = sp.origem === "link";
   const raw = sp.join;
   const joinOrder = typeof raw === "string" && /^\d+$/.test(raw) ? raw : undefined;
   // Só muda três frases: sem o catálogo, o checkout abre com as de sempre.
@@ -25,5 +27,5 @@ export default async function CheckoutPage({
     (c) => ({ cardInSite: c.cardInSite, pixInSite: c.pixInSite }),
     () => ({ cardInSite: false, pixInSite: false }),
   );
-  return <CheckoutView joinOrder={joinOrder} cardInSite={cardInSite} pixInSite={pixInSite} />;
+  return <CheckoutView joinOrder={joinOrder} cardInSite={cardInSite} pixInSite={pixInSite} fromLink={fromLink} />;
 }

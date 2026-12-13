@@ -19,6 +19,7 @@ import {
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
+import { LINK_EXPIRED } from "@/lib/inapp";
 import { useStockCheck } from "@/lib/cart-stock";
 import { ENVELOPE_NOTE, showsEnvelopeNote } from "@/lib/cards-envelope";
 import { cartFreeShipping, FREE_OPTION, freeShippingRange, PAC_MAX_LABEL } from "@/lib/free-shipping";
@@ -43,8 +44,6 @@ interface Taken {
 }
 
 const HANDOFF_EXPIRED = "O link do app expirou. Volte ao app e toque em Pagar no site de novo.";
-
-const LINK_EXPIRED = "O carrinho não veio pelo link. Volte ao navegador anterior e toque em abrir no navegador de novo.";
 
 function handoffNotice(count: number, missing: number, fromLink = false): string {
   const where = fromLink ? "" : " do app";
