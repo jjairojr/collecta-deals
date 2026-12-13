@@ -46,15 +46,17 @@ export function productFreeShippingLine(minBRL: number): string | null {
   return freeShippingBanner(minBRL);
 }
 
-/** "frete grátis para todo o Brasil em compras a partir de <minimum>: na opção mais barata" */
+/** "frete grátis para todo o Brasil em compras a partir de <minimum>, na opção mais barata"
+ * (no colon: Designer P3 of #227, 13/12/2026). */
 export function freeShippingSentence(minBRL: number): string {
-  return `frete grátis para todo o Brasil em compras ${freeShippingRange(minBRL)}: ${FREE_OPTION}`;
+  return `frete grátis para todo o Brasil em compras ${freeShippingRange(minBRL)}, ${FREE_OPTION}`;
 }
 
-/** The same with "(valor no Pix)", for the product page: the card price on the same
- * page can pass the minimum while the Pix price, the one that counts, does not. */
+/** The same with "no Pix", for the product page (the Entrega box and the FAQ): the card price on
+ * the same page can pass the minimum while the Pix price, the one that counts, does not.
+ * "...a partir de R$ 300 no Pix, na opção mais barata" (Designer P3 of #227, 13/12/2026). */
 export function freeShippingProductSentence(minBRL: number): string {
-  return `frete grátis para todo o Brasil em compras ${freeShippingRange(minBRL)} (valor no Pix): ${FREE_OPTION}`;
+  return `frete grátis para todo o Brasil em compras ${freeShippingRange(minBRL)} no Pix, ${FREE_OPTION}`;
 }
 
 
@@ -218,4 +220,33 @@ export function cartLineBoosterNote(
   }
   const to = line.qty + state.missing;
   return to <= cap ? { kind: "more", missing: state.missing, to } : null;
+}
+
+/**
+ * The short line on top of the cart's fixed bar on the phone (G529, lote 166), so the push to
+ * the minimum shows without scrolling (the summary box sits under the bar at 390x844). The
+ * same count as the summary box (FreeShippingProgress in CartView), at any value: no ceiling.
+ * Only reais, never a number of boosters, even if the booster rule is switched back on (CEO,
+ * G548: no freight text names a booster count).
+ *   null      no line: the server has no free shipping, or the summary shows the envelope note
+ *   free      "✓ Frete grátis liberado"
+ *   missing   "Faltam <amount> para o frete grátis", e.g. "Faltam R$ 132,30"
+ * `envelope`: the summary trades "Faltam R$ N" for the envelope note (showsEnvelopeNote).
+ */
+export function cartBarFreeShipping(
+  minBRL: number,
+  pixCents: number,
+  envelope: boolean,
+): { kind: "free" } | { kind: "missing"; amount: string } | null {
+  const state = cartFreeShipping(minBRL, pixCents);
+  if (state === "off") {
+    return null;
+  }
+  if (state === "free") {
+    return { kind: "free" };
+  }
+  if (envelope) {
+    return null;
+  }
+  return { kind: "missing", amount: brl(Math.round(minBRL * 100) - pixCents) };
 }
