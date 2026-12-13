@@ -60,7 +60,7 @@ func TestNovaTentativaCancelaRecusadoEGuardaNotaAntiga(t *testing.T) {
 	if cur.Status != orders.StatusCancelled {
 		t.Errorf("pedido recusado ficou %s; quero cancelled", cur.Status)
 	}
-	if want := "nota antiga; substituído por uma nova tentativa do mesmo comprador"; cur.Notes != want {
+	if want := "nota antiga; substituído por uma nova tentativa do mesmo comprador, o pedido #2"; cur.Notes != want {
 		t.Errorf("notas = %q, quero %q", cur.Notes, want)
 	}
 }

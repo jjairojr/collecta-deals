@@ -26,7 +26,7 @@ func TestCreateReplacingRefusedKeepsPrevious(t *testing.T) {
 		t.Fatalf("err = %v, canceladas = %v", err, cancelled)
 	}
 	got, _ := s.Get(first.ID)
-	if got.Status != StatusPending || got.Notes != "" {
+	if got.Status != StatusPending || got.Notes != "" || got.SupersededBy != 0 {
 		t.Fatalf("tentativa anterior = %+v", got)
 	}
 
@@ -36,11 +36,12 @@ func TestCreateReplacingRefusedKeepsPrevious(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cancelled) != 1 || cancelled[0].ID != first.ID || cancelled[0].Status != StatusCancelled {
+	if len(cancelled) != 1 || cancelled[0].ID != first.ID || cancelled[0].Status != StatusCancelled || cancelled[0].SupersededBy != 2 {
 		t.Fatalf("canceladas = %+v", cancelled)
 	}
 	got, _ = s.Get(first.ID)
-	if got.Status != StatusCancelled || got.Notes != "trocado" || second.Number != 2 {
+	// G497: o trocado guarda o número do pedido novo, no campo e na nota.
+	if got.Status != StatusCancelled || got.Notes != "trocado, o pedido #2" || got.SupersededBy != 2 || second.Number != 2 || second.SupersededBy != 0 {
 		t.Fatalf("anterior = %+v, novo = %+v", got, second)
 	}
 }
