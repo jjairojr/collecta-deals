@@ -56,8 +56,8 @@ type adCreativeInput struct {
 	Post    string `json:"post,omitempty" jsonschema:"no lugar de arquivo: um post, reel ou carrossel que já está no @tcgcollecta, pelo link (https://www.instagram.com/p/... ou /reel/...) ou pelo id da mídia. O anúncio usa a legenda do post, então deixe texto e titulo vazios. Story não vale. Se o Meta não deixar impulsionar (ex.: música com licença), a ferramenta recusa e diz o motivo"`
 	Texto   string `json:"texto,omitempty" jsonschema:"texto principal do anúncio, até 400 letras, sem travessão, com os preços do site; obrigatório com arquivo, vazio com post"`
 	Titulo  string `json:"titulo,omitempty" jsonschema:"título curto, até 40 letras (aparece embaixo da imagem no Facebook)"`
-	Gancho  string `json:"gancho" jsonschema:"o que este criativo testa, até 40 letras (ex.: preço no Pix, contagem, carta rara)"`
-	Link    string `json:"link,omitempty" jsonschema:"só em vendas, opcional: página do site deste criativo (ex.: a caixa do Gem Pack Vol.2); sem ele, vale o link do teste"`
+	Gancho  string `json:"gancho" jsonschema:"o que este criativo testa, até 40 letras (ex.: preço no Pix, contagem, carta rara). Também é o fim do nome do anúncio no Meta (<código do teste> <nº> <gancho>): para ler por anúncio, use aqui o nome dele (ex.: A01-COMPLETO)"`
+	Link    string `json:"link,omitempty" jsonschema:"só em vendas, opcional: página do site deste criativo (ex.: a caixa do Gem Pack Vol.2); sem ele, vale o link do teste. Do link ficam só ?kit= e ?utm_content= (letras, números, . _ -, até 64; ex.: utm_content=A01-COMPLETO)"`
 }
 
 type proposeInput struct {
