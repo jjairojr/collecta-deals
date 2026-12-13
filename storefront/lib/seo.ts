@@ -1,5 +1,5 @@
 import { absoluteURL, siteURL } from "@/lib/site";
-import { shipsFree } from "@/lib/free-shipping";
+import { freeShippingSentence, shipsFree } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
@@ -20,7 +20,35 @@ function postalAddress() {
   };
 }
 
-export function organizationJsonLd() {
+/** The store-wide shipping rule for Google (Organization.hasShippingService; lote 167, G539,
+ * CEO 13/12): from the server's minimum up, the cheapest option the CEP gets ships free to the
+ * whole of Brazil, with no ceiling (internal/api/orders.go, applyFreeShipping). Below it the
+ * freight depends on the CEP, so there is no condition for it: Google's spec lets a policy list
+ * only the free one. A product offer from the minimum up keeps its own shippingDetails, which
+ * Google ranks above this; below the minimum the offer has none (see shippingDetails).
+ * Undefined without a minimum on the server: no rule, no markup. */
+export function shippingService(freeShippingMinBRL: number) {
+  if (!(freeShippingMinBRL > 0)) {
+    return undefined;
+  }
+  const sentence = freeShippingSentence(freeShippingMinBRL);
+  return {
+    "@type": "ShippingService",
+    name: "Frete grátis",
+    description: `${sentence[0].toUpperCase()}${sentence.slice(1)}, sem limite de valor, pelo preço dos produtos no Pix. As outras opções e as compras abaixo do mínimo pagam o frete calculado pelo CEP no checkout.`,
+    fulfillmentType: "https://schema.org/FulfillmentTypeDelivery",
+    handlingTime: { "@type": "ServicePeriod", duration: days(SHIPPING.handlingDays) },
+    shippingConditions: {
+      "@type": "ShippingConditions",
+      shippingDestination: { "@type": "DefinedRegion", addressCountry: "BR" },
+      orderValue: { "@type": "MonetaryAmount", minValue: freeShippingMinBRL, currency: "BRL" },
+      shippingRate: { "@type": "MonetaryAmount", value: 0, currency: "BRL" },
+    },
+  };
+}
+
+export function organizationJsonLd(freeShippingMinBRL = 0) {
+  const shipping = shippingService(freeShippingMinBRL);
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -34,6 +62,7 @@ export function organizationJsonLd() {
     address: postalAddress(),
     sameAs: STORE_PROFILES,
     hasMerchantReturnPolicy: returnPolicy(),
+    ...(shipping ? { hasShippingService: shipping } : {}),
     contactPoint: {
       "@type": "ContactPoint",
       telephone: STORE.phone,
