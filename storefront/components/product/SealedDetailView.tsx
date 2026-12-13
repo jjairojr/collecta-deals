@@ -164,7 +164,11 @@ export default function SealedDetailView({
 
   return (
     <Container className="pb-9 pt-3 lg:pt-9">
+      {/* G549 (lote 171): no celular a trilha some e a foto fica mais baixa, para o
+          COMPRAR AGORA caber inteiro na primeira tela do Instagram (390 x 744). O menu
+          de cima já leva ao jogo; no computador a trilha e a foto não mudam. */}
       <Breadcrumb
+        className="max-lg:hidden"
         items={
           sealed
             ? [
@@ -182,14 +186,14 @@ export default function SealedDetailView({
         }
       />
 
-      <div className="mt-2 grid gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-10">
+      <div className="grid gap-3 lg:mt-6 lg:grid-cols-2 lg:gap-10">
         {/* Left — gallery */}
         <div className="min-w-0">
           <div
-            className="sticker sticker-5 rounded-[18px] bg-brand-soft p-2.5 lg:p-[26px]"
+            className="sticker sticker-5 rounded-[18px] bg-brand-soft p-2 lg:p-[26px]"
             style={{ ["--sh" as string]: "8px" }}
           >
-            <div className="relative h-[clamp(140px,19svh,200px)] overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto">
+            <div className="relative h-[clamp(112px,15svh,200px)] overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto">
               <ArtPlaceholder
                 hue="royal"
                 angle="45"

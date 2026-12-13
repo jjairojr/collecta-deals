@@ -10,9 +10,12 @@ export interface Crumb {
   desktopOnly?: boolean;
 }
 
-export default function Breadcrumb({ items }: { items: Crumb[] }) {
+export default function Breadcrumb({ items, className }: { items: Crumb[]; className?: string }) {
   return (
-    <nav aria-label="Trilha" className="font-pixel text-[9px] leading-relaxed text-faint">
+    <nav
+      aria-label="Trilha"
+      className={`font-pixel text-[9px] leading-relaxed text-faint${className ? ` ${className}` : ""}`}
+    >
       {items.map((it, i) => {
         const last = i === items.length - 1;
         return (
