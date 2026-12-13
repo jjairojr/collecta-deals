@@ -12,6 +12,8 @@ import { siteURL } from "@/lib/site";
 
 export const OPT_OUT_PARAM = "nao-medir";
 export const OPT_OUT_KEY = "collecta.nao-medir";
+/** Cookie com a mesma decisão, para o servidor do site saber no pedido (a compra que vai ao GA pelo servidor). */
+export const OPT_OUT_COOKIE = "collecta_nao_medir";
 
 declare global {
   interface Window {
@@ -28,7 +30,7 @@ export function measuredHosts(site: string = siteURL): string[] {
 
 /** O script que decide, antes de tudo, se esta página mede. */
 export function measureBootScript(hosts: string[], gaId?: string): string {
-  return `(function(w){var m=w.location,off=hostOff(),v=null;function hostOff(){return ${JSON.stringify(hosts)}.indexOf(m.hostname)<0}try{v=new URLSearchParams(m.search).get(${JSON.stringify(OPT_OUT_PARAM)});if(v==="1"){off=true;w.localStorage.setItem(${JSON.stringify(OPT_OUT_KEY)},"1")}else if(v==="0"){w.localStorage.removeItem(${JSON.stringify(OPT_OUT_KEY)})}if(w.localStorage.getItem(${JSON.stringify(OPT_OUT_KEY)})==="1")off=true}catch(e){}w.__collectaMedir=!off;${
+  return `(function(w){var m=w.location,off=hostOff(),v=null;function hostOff(){return ${JSON.stringify(hosts)}.indexOf(m.hostname)<0}try{v=new URLSearchParams(m.search).get(${JSON.stringify(OPT_OUT_PARAM)});if(v==="1"){off=true;w.localStorage.setItem(${JSON.stringify(OPT_OUT_KEY)},"1")}else if(v==="0"){w.localStorage.removeItem(${JSON.stringify(OPT_OUT_KEY)})}if(w.localStorage.getItem(${JSON.stringify(OPT_OUT_KEY)})==="1")off=true}catch(e){}w.__collectaMedir=!off;try{w.document.cookie=${JSON.stringify(OPT_OUT_COOKIE)}+(off?"=1;max-age=31536000":"=;max-age=0")+";path=/;samesite=lax"}catch(e){}${
     gaId ? `if(off)w[${JSON.stringify(`ga-disable-${gaId}`)}]=true` : ""
   }})(window);`;
 }

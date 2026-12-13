@@ -1,17 +1,12 @@
 import { checkoutFetch } from "@/lib/backend";
+import { cookieValue, gaIds } from "@/lib/ga-cookie";
+import { OPT_OUT_COOKIE } from "@/lib/measure";
 import { sessionUser } from "@/lib/session";
 import { siteURL } from "@/lib/site";
 
 /** The Meta Pixel cookie (_fbp or _fbc) from the request, or "". */
 function metaCookie(req: Request, name: string): string {
-  const raw = req.headers.get("cookie") ?? "";
-  for (const part of raw.split(";")) {
-    const [k, ...v] = part.trim().split("=");
-    if (k === name) {
-      return decodeURIComponent(v.join("="));
-    }
-  }
-  return "";
+  return cookieValue(req.headers.get("cookie") ?? "", name);
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -43,6 +38,12 @@ export async function POST(req: Request): Promise<Response> {
         userAgent: req.headers.get("user-agent") ?? "",
         fbp: metaCookie(req, "_fbp"),
         fbc: metaCookie(req, "_fbc"),
+        // The same for GA4: the purchase the server sends lands on this visitor
+        // and this visit (and its ad), not as a new direct visit.
+        // Navegador da equipe (?nao-medir=1) não manda: a compra de teste fica fora do GA.
+        ...(cookieValue(req.headers.get("cookie") ?? "", OPT_OUT_COOKIE) === "1"
+          ? {}
+          : gaIds(req.headers.get("cookie") ?? "", process.env.NEXT_PUBLIC_GA_ID)),
       },
     }),
   });
