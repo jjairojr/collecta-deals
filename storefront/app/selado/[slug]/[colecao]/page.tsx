@@ -9,6 +9,7 @@ import SealedGrid from "@/components/SealedGrid";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import { SealedCollectionLinks, SealedShelfLinks } from "@/components/sealed/SealedExtras";
 import AlsoInCollection from "@/components/sealed/AlsoInCollection";
+import SealedLinkLine from "@/components/sealed/SealedLinkLine";
 import ContentsText from "@/components/sealed/ContentsText";
 import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
@@ -34,8 +35,9 @@ import {
   type SealedCollection,
   type SealedShelf,
 } from "@/lib/sealed-guide";
+import { sealedForShelf } from "@/lib/sealed-links";
 import { byLowestPrice } from "@/lib/sealed-sort";
-import { collectionFaq, SEALED_ORIGINAL, SEALED_SHIPPING, shelfPriceFaq } from "@/lib/sealed-faq";
+import { collectionFaq, SEALED_ORIGINAL, sealedShipping, shelfPriceFaq } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 import type { Sealed } from "@/lib/types";
 
@@ -50,8 +52,8 @@ export async function generateStaticParams() {
 }
 
 type Found =
-  | { kind: "collection"; collection: SealedCollection; items: Sealed[]; sealed: Sealed[]; live: boolean }
-  | { kind: "shelf"; shelf: SealedShelf; items: Sealed[]; sealed: Sealed[]; live: boolean };
+  | { kind: "collection"; collection: SealedCollection; items: Sealed[]; sealed: Sealed[]; live: boolean; freeShippingMinBRL: number }
+  | { kind: "shelf"; shelf: SealedShelf; items: Sealed[]; sealed: Sealed[]; live: boolean; freeShippingMinBRL: number };
 
 async function resolve(game: string, slug: string): Promise<Found | null> {
   if (!GAME_NAMES[game]) {
@@ -62,12 +64,12 @@ async function resolve(game: string, slug: string): Promise<Found | null> {
   if (!collection && !shelf) {
     return null;
   }
-  const { sealed, live } = await loadCatalog();
+  const { sealed, live, freeShippingMinBRL } = await loadCatalog();
   if (collection) {
-    return { kind: "collection", collection, items: collectionItems(collection, sealed), sealed, live };
+    return { kind: "collection", collection, items: collectionItems(collection, sealed), sealed, live, freeShippingMinBRL };
   }
   if (shelf) {
-    return { kind: "shelf", shelf, items: sealed.filter((s) => s.game === game && shelf.test(s)), sealed, live };
+    return { kind: "shelf", shelf, items: sealed.filter((s) => s.game === game && shelf.test(s)), sealed, live, freeShippingMinBRL };
   }
   return null;
 }
@@ -90,7 +92,7 @@ export async function generateMetadata({
   if (found.kind === "shelf") {
     return {
       title: found.shelf.title,
-      description: `${stockCount(items, ...found.shelf.count)} na Collecta, a partir de ${brl(lowest(items))}. Lacre original, Pix ou cartão, envio para todo o Brasil e retirada na loja em Goiânia.`,
+      description: `${stockCount(items, ...found.shelf.count)} na Collecta. Lacre original, Pix ou cartão, envio para todo o Brasil e retirada na loja em Goiânia.`,
       alternates: { canonical: shelfPath(found.shelf) },
       robots: live && !found.shelf.adOnly ? undefined : { index: false },
     };
@@ -98,7 +100,7 @@ export async function generateMetadata({
   const { collection } = found;
   return {
     title: `${collection.name}: selados, preços e o que vem`,
-    description: `${stockCount(items, "produto selado", "produtos selados", ` de ${collection.short}`)} na Collecta, a partir de ${brl(lowest(items))}: ${formatsIn(items)
+    description: `${stockCount(items, "produto selado", "produtos selados", ` de ${collection.short}`)} na Collecta: ${formatsIn(items)
       .map((f) => f.label.replace(/\s*\(.*\)$/, ""))
       .join(", ")}. Lacre original, Pix ou cartão e envio para todo o Brasil.`,
     alternates: { canonical: collectionPath(collection) },
@@ -165,17 +167,20 @@ function PriceTable({ title, items }: { title: string; items: Sealed[] }) {
   );
 }
 
-function BackLinks({ game, gameName }: { game: string; gameName: string }) {
+function BackLinks({ game, gameName, more = [] }: { game: string; gameName: string; more?: Sealed[] }) {
   return (
-    <p className="mt-8 text-sm text-muted">
-      <Link href={`/selado/${game}`} className="text-brand-soft underline-offset-4 hover:underline">
-        Ver todos os selados de {gameName}
-      </Link>{" "}
-      ·{" "}
-      <Link href={`/singles/${game}`} className="text-brand-soft underline-offset-4 hover:underline">
-        Cartas avulsas de {gameName}
-      </Link>
-    </p>
+    <>
+      <SealedLinkLine lead="Também na loja:" items={more} className="mt-8" />
+      <p className="mt-8 text-sm text-muted">
+        <Link href={`/selado/${game}`} className="text-brand-soft underline-offset-4 hover:underline">
+          Ver todos os selados de {gameName}
+        </Link>{" "}
+        ·{" "}
+        <Link href={`/singles/${game}`} className="text-brand-soft underline-offset-4 hover:underline">
+          Cartas avulsas de {gameName}
+        </Link>
+      </p>
+    </>
   );
 }
 
@@ -244,7 +249,7 @@ export default async function SealedCollectionPage({
               <SealedGrid list={sorted} listId={`colecao_${colecao}`} listName={name} />
             </div>
             <PriceTable title={`O que vem em cada produto de ${short}`} items={sorted} />
-            <FaqSection items={collectionFaq(found.collection, sorted)} />
+            <FaqSection items={collectionFaq(found.collection, sorted, found.freeShippingMinBRL)} />
           </>
         ) : (
           <>
@@ -264,7 +269,7 @@ export default async function SealedCollectionPage({
             {!found.shelf.adOnly && (
               <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
             )}
-            <FaqSection items={[shelfPriceFaq(found.shelf, sorted), ...found.shelf.faq, SEALED_ORIGINAL, SEALED_SHIPPING]} />
+            <FaqSection items={[shelfPriceFaq(found.shelf, sorted), ...found.shelf.faq, SEALED_ORIGINAL, sealedShipping(found.freeShippingMinBRL)]} />
           </>
         )}
         {found.kind === "shelf" && found.shelf.adOnly ? null : (
@@ -276,7 +281,11 @@ export default async function SealedCollectionPage({
             <GuideLinks guides={guidesFor(slug)} />
           </>
         )}
-        <BackLinks game={slug} gameName={gameName} />
+        <BackLinks
+          game={slug}
+          gameName={gameName}
+          more={found.kind === "shelf" && !found.shelf.adOnly ? sealedForShelf(slug, colecao, sealed, items) : []}
+        />
       </Container>
     </>
   );

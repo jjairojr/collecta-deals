@@ -37,10 +37,13 @@ const (
 	// MaxEnvelopeBoosters é quantos boosters soltos cabem no envelope; acima disso
 	// cada um volta a ser cotado na caixa padrão de selado.
 	MaxEnvelopeBoosters = 10
-	// MaxEnvelopeInsuranceBRL é o maior valor declarado que o Mini Envios aceita.
-	// O envelope de boosters declara no máximo isso, no Pix e no cartão (Jairo,
-	// 12/12); os outros pacotes seguem com o valor cheio.
-	MaxEnvelopeInsuranceBRL = 116.70
+	// MaxEnvelopeInsuranceBRL é o maior valor declarado que o Mini Envios aceita
+	// no Melhor Envio. O envelope de boosters declara no máximo isso, no Pix e no
+	// cartão (Jairo, 12/12); os outros pacotes seguem com o valor cheio.
+	// Os R$ 116,70 da tabela dos Correios não passam no Melhor Envio, que corta
+	// o Mini Envios em R$ 111,93 (guia do Melhor Envio). No ar, em 13/12, R$ 111,80
+	// teve Mini Envios e R$ 115,50 não (lote 169): fica o valor provado.
+	MaxEnvelopeInsuranceBRL = 111.80
 )
 
 // looseBooster é o booster avulso (um pacote), não caixa, bundle, display,

@@ -24,6 +24,8 @@ import { boosterDealFor } from "@/lib/free-shipping";
 import { GAME_NAMES } from "@/lib/games";
 import { guidesFor } from "@/lib/guides";
 import { breadcrumbJsonLd, itemListJsonLd, productOpenGraph, sealedProductJsonLd } from "@/lib/seo";
+import { listingPhotoURL } from "@/lib/photo";
+import { KEPT_UNTIL_168B } from "@/lib/kept-until-168b";
 import { brl } from "@/lib/format";
 import {
   collectionItems,
@@ -35,7 +37,7 @@ import {
   noticeOf,
   barTitleOf,
 } from "@/lib/sealed-guide";
-import { productFaq, SEALED_GENERAL, SEALED_SHIPPING, sealedShipping } from "@/lib/sealed-faq";
+import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
 import { sealedDescription, sealedStock, sealedTitle } from "@/lib/stock-words";
 
@@ -74,11 +76,11 @@ export async function generateMetadata({
   return {
     title: `${item.headline ?? item.name} · ${item.gameLabel}`,
     description: item.soldOut
-      ? `${item.name} está esgotado na Collecta. Último preço ${brl(item.price)}. Pergunte pelo WhatsApp se vai voltar ao estoque.`
-      : `Comprar ${item.name} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original, por ${brl(item.price)}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
+      ? `${item.name} está esgotado na Collecta.${KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""} Pergunte pelo WhatsApp se vai voltar ao estoque.`
+      : `Comprar ${item.name} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original${KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
     alternates: { canonical: `/selado/${slug}` },
     robots: live ? undefined : { index: false },
-    openGraph: productOpenGraph(`/selado/${slug}`, item.imageURL),
+    openGraph: productOpenGraph(`/selado/${slug}`, listingPhotoURL(item.slug, item.imageURL)),
   };
 }
 
@@ -125,7 +127,7 @@ export default async function SeladoSlugPage({
           <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
           <SealedFormatGuide title={`Qual selado de ${gameName} comprar?`} list={list} />
           <GuideLinks guides={guidesFor(slug)} title={`Guias de ${gameName}`} />
-          <FaqSection items={SEALED_GENERAL.map((f) => (f === SEALED_SHIPPING ? sealedShipping(freeShippingMinBRL) : f))} />
+          <FaqSection items={sealedGeneral(freeShippingMinBRL)} />
         </Container>
       </>
     );
@@ -184,7 +186,7 @@ export default async function SeladoSlugPage({
             <SealedGrid list={others} listId="selado_mesma_colecao" listName={`Mais produtos de ${collection.short}`} />
           </section>
         )}
-        <FaqSection items={productFaq(item, collection, freeShippingMinBRL, boosterQty)} schema={live} />
+        <FaqSection items={productFaq(item, collection, freeShippingMinBRL)} schema={live} />
       </Container>
     </>
   );

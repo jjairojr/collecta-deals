@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"opdeals/internal/adtestq"
 )
@@ -204,6 +205,7 @@ func TestPauseCreativeKeepsOneActive(t *testing.T) {
 
 func TestPausedCampaignFinishesWithRealSpend(t *testing.T) {
 	f, meta, ex := newAdFixture(t)
+	f.now = time.Date(2026, 11, 2, 10, 0, 0, 0, saoPaulo) // segunda: os dias do teste ficam todos nesta semana
 	live := liveTest(t, f, ex)
 	before, _ := f.ads.Available()
 	meta.insights = []insightRow{

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -99,14 +100,24 @@ type Buyer struct {
 }
 
 // AdsContext é o que o Meta pede, sem hash, para uma compra do site enviada pelo
-// servidor: o navegador (user agent) e os cookies _fbp e _fbc do Pixel.
+// servidor: o navegador (user agent) e os cookies _fbp e _fbc do Pixel. Leva também
+// os ids do GA4 (client_id do cookie _ga e session_id do cookie da sessão), para a
+// compra que o servidor manda ao GA cair na mesma pessoa e na mesma visita.
 type AdsContext struct {
-	UserAgent string `json:"userAgent,omitempty"`
-	FBP       string `json:"fbp,omitempty"`
-	FBC       string `json:"fbc,omitempty"`
+	UserAgent   string `json:"userAgent,omitempty"`
+	FBP         string `json:"fbp,omitempty"`
+	FBC         string `json:"fbc,omitempty"`
+	GAClientID  string `json:"gaClientId,omitempty"`
+	GASessionID string `json:"gaSessionId,omitempty"`
 }
 
-// Clean corta tamanhos e descarta cookie fora do formato do Meta (fb.N.N.x);
+var (
+	gaClientIDFormat  = regexp.MustCompile(`^\d{1,20}\.\d{1,20}$`)
+	gaSessionIDFormat = regexp.MustCompile(`^\d{1,20}$`)
+)
+
+// Clean corta tamanhos e descarta cookie fora do formato do Meta (fb.N.N.x) e id
+// do GA fora do formato (só dígitos);
 // devolve nil quando não sobra nada.
 func (a *AdsContext) Clean() *AdsContext {
 	if a == nil {
@@ -120,6 +131,13 @@ func (a *AdsContext) Clean() *AdsContext {
 		return v
 	}
 	out := AdsContext{UserAgent: strings.TrimSpace(a.UserAgent), FBP: cookie(a.FBP), FBC: cookie(a.FBC)}
+	if id := strings.TrimSpace(a.GAClientID); gaClientIDFormat.MatchString(id) {
+		out.GAClientID = id
+		// A sessão só vale com a pessoa: sem client_id o GA não junta a visita.
+		if sid := strings.TrimSpace(a.GASessionID); gaSessionIDFormat.MatchString(sid) {
+			out.GASessionID = sid
+		}
+	}
 	if len(out.UserAgent) > 512 {
 		out.UserAgent = out.UserAgent[:512]
 	}
@@ -366,6 +384,9 @@ type Order struct {
 	// Ads é o navegador e os cookies do Meta de quem fez o pedido, para a compra
 	// chegar ao Meta pelo servidor (Conversions API) e casar com o Pixel.
 	Ads *AdsContext `json:"ads,omitempty"`
+	// Origin é de onde veio a visita que fez o pedido (utm, fbclid, gclid, domínio
+	// de origem), para o painel e para a compra no GA4.
+	Origin *Origin `json:"origin,omitempty"`
 
 	TrackingCode       string    `json:"trackingCode,omitempty"`
 	TrackingNotified   string    `json:"trackingNotified,omitempty"`

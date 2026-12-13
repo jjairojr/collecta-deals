@@ -85,7 +85,7 @@ test("G431: o FAQ do início só manda para a página Torneios com torneio marca
 
 test("G431: tela e dados estruturados do FAQ saem da mesma lista, montada com o torneio do quadro", () => {
   assert.match(inicio, /a: homeTournamentAnswer\(next, STORE\.instagramHandle\)/);
-  assert.match(inicio, /<FaqSection title="Perguntas sobre a loja" items=\{homeFaq\(nextEvent\)\} \/>/);
+  assert.match(inicio, /<FaqSection title="Perguntas sobre a loja" items=\{homeFaq\(nextEvent, catalog\.freeShippingMinBRL\)\} \/>/);
   assert.doesNotMatch(inicio, /página Torneios/);
   const secao = readFileSync(new URL("../components/ui/FaqSection.tsx", import.meta.url), "utf8");
   assert.match(secao, /faqJsonLd\(items\)/);

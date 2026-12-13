@@ -6,22 +6,62 @@ import { readFileSync } from "node:fs";
 // G498 (lote 155): quem vem do anúncio no Instagram só descobria no passo 3 que o
 // cartão não funciona ali, e no Safari recomeçava pelo carrinho.
 
-const { earlyCardText, stepCardText, linkLoadedNote, LINK_EXPIRED, EARLY_CARD_TITLE, encodeCart, decodeCart, cartLink } =
-  await import("../lib/inapp.ts");
+const {
+  stepCardText,
+  linkLoadedNote,
+  LINK_EXPIRED,
+  EARLY_PIX_LEAD,
+  earlyPixText,
+  EARLY_CARD_ASK,
+  EARLY_CARD_LINK,
+  EARLY_CARD_AFTER,
+  inAppBrowser,
+  encodeCart,
+  decodeCart,
+  cartLink,
+} = await import("../lib/inapp.ts");
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const view = read("components/checkout/CheckoutView.tsx");
 const early = read("components/checkout/InAppEarlyNotice.tsx");
 
-test("aviso do passo 1: texto do Designer, com o nome do app", () => {
-  assert.equal(EARLY_CARD_TITLE, "VAI PAGAR NO CARTÃO?");
+// G546 (lote 170): no Instagram, 18 de 26 pedidos no Pix foram pagos e 3 de 24 no
+// cartão. O passo 1 abria com o aviso grande do cartão; agora o Pix vem primeiro.
+test("passo 1 no app: o Pix vem primeiro, o cartão é uma linha menor abaixo", () => {
+  // Texto do Designer (lote-170.md, 13/12).
+  assert.equal(`${EARLY_PIX_LEAD} ${earlyPixText("instagram")}`, "Pix: aprovação na hora, sem sair do Instagram.");
+  assert.equal(`${EARLY_PIX_LEAD} ${earlyPixText("facebook")}`, "Pix: aprovação na hora, sem sair do Facebook.");
   assert.equal(
-    earlyCardText("instagram"),
-    "No Instagram, o cartão não funciona. Abra a loja no navegador antes de preencher: o carrinho vai junto. No Pix, dá para pagar aqui mesmo.",
+    `${EARLY_CARD_ASK} ${EARLY_CARD_LINK}${EARLY_CARD_AFTER}`,
+    "Vai pagar no cartão? Abra no navegador. O\u00a0carrinho vai junto.",
   );
-  assert.match(earlyCardText("facebook"), /^No Facebook, o cartão não funciona\./);
-  assert.match(early, /ABRIR NO NAVEGADOR/);
-  assert.match(early, /min-h-11/);
+  const pix = early.indexOf('data-testid="inapp-pix-first"');
+  const card = early.indexOf('data-testid="inapp-card-line"');
+  assert.ok(pix > 0 && card > pix, "o Pix aparece antes da linha do cartão");
+  // Sem o aviso azul de antes: sem caixa, sem título em letra de pixel, sem botão em caixa alta.
+  assert.doesNotMatch(early, /VAI PAGAR NO CART|ABRIR NO NAVEGADOR|font-pixel|bg-royal/);
+  // A linha do cartão é menor que a do Pix.
+  assert.match(early.slice(pix, card), /text-\[15px\]/);
+  assert.match(early.slice(card), /text-\[13px\]/);
+  // O link continua abrindo fora, com área de toque de 44 px sem abrir espaço na linha.
+  assert.match(early.slice(card), /onClick=\{onOpenBrowser\}/);
+  assert.match(early.slice(card), /-my-\[13px\] inline-block py-\[13px\]/);
+});
+
+test("o Pix vem marcado; só o toque e o rascunho do cartão marcam o cartão", () => {
+  assert.match(view, /useState<PaymentMethod>\("pix"\)/);
+  const pixCard = view.indexOf('title="Pix"');
+  assert.ok(pixCard > 0 && pixCard < view.indexOf('title="Cartão de crédito"'));
+});
+
+test("fora do Instagram e do Facebook, o aviso cedo não aparece", () => {
+  const iphoneSafari =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+  const androidChrome =
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
+  assert.equal(inAppBrowser(iphoneSafari), null);
+  assert.equal(inAppBrowser(androidChrome), null);
+  assert.equal(inAppBrowser(`${iphoneSafari} Instagram 330.0.0.0`), "instagram");
 });
 
 test("aviso do passo 3 diz que os dados vão junto (lote 159)", () => {

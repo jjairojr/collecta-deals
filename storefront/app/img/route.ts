@@ -3,14 +3,17 @@
 // (e.g. Pokémon or unmatched cards); those with a productID load straight from
 // the TCGplayer CDN.
 import sharp from "sharp";
+import { coverFlags } from "@/lib/flag-corner";
 
 export const revalidate = 86400;
 
 const MAX_WIDTH = 600;
 
-async function toWebp(body: ArrayBuffer): Promise<Buffer | null> {
+async function toWebp(body: ArrayBuffer, cleanCorner: boolean): Promise<Buffer | null> {
   try {
-    return await sharp(Buffer.from(body))
+    const input = Buffer.from(body);
+    // "canto=limpo": a foto do feed e do JSON-LD, sem a bandeira do idioma (G542b).
+    return await sharp(cleanCorner ? await coverFlags(input) : input)
       .resize({ width: MAX_WIDTH, withoutEnlargement: true })
       .webp({ quality: 80 })
       .toBuffer();
@@ -25,6 +28,8 @@ export async function GET(req: Request): Promise<Response> {
     return new Response("storefront api not configured", { status: 500 });
   }
   const incoming = new URL(req.url);
+  const cleanCorner = incoming.searchParams.get("canto") === "limpo";
+  incoming.searchParams.delete("canto");
   const target = `${base}/api/card-image?${incoming.searchParams.toString()}`;
   try {
     const res = await fetch(target, { next: { revalidate: 86400 } });
@@ -32,7 +37,7 @@ export async function GET(req: Request): Promise<Response> {
       return new Response("not found", { status: 404 });
     }
     const body = await res.arrayBuffer();
-    const webp = await toWebp(body);
+    const webp = await toWebp(body, cleanCorner);
     return new Response(webp ? new Uint8Array(webp) : body, {
       headers: {
         "Content-Type": webp ? "image/webp" : (res.headers.get("Content-Type") ?? "image/jpeg"),

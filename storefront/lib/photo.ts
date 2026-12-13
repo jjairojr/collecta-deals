@@ -1,3 +1,5 @@
+import { KEPT_UNTIL_168B } from "@/lib/kept-until-168b";
+
 const EXTERNAL_PHOTO_HOSTS = ["repositorio.sbrauble.com", "http2.mlstatic.com"];
 
 function backendHost(): string | undefined {
@@ -55,4 +57,17 @@ export function ownPhotoURL(url: string | undefined): string | undefined {
     return `/foto?item=${encodeURIComponent(item)}`;
   }
   return isProxiablePhoto(url) ? `/foto?u=${encodeURIComponent(url)}` : url;
+}
+
+
+/**
+ * A foto do selado para o Google e para quem compartilha (feed, JSON-LD e
+ * og:image): a mesma foto da loja, com a bandeira do idioma do canto coberta
+ * (lib/flag-corner.ts). A loja continua mostrando a foto original.
+ */
+export function listingPhotoURL(slug: string, url: string | undefined): string | undefined {
+  if (!url || KEPT_UNTIL_168B.has(slug)) {
+    return url;
+  }
+  return url.startsWith("/foto?") || url.startsWith("/img?") ? `${url}&canto=limpo` : url;
 }

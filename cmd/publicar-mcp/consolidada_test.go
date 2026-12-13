@@ -156,6 +156,19 @@ func TestConsolidatedEndsWithoutNextWeek(t *testing.T) {
 	}
 }
 
+// Teste comum de R$ 450 (R$ 150 por dia por 3 dias, CEO Collecta 13/12/2026) é aceito.
+func TestPlainTestUpTo450(t *testing.T) {
+	f, _, _ := newAdFixture(t)
+	args := salesArgs(f, t, "checkout")
+	args["verba_reais"], args["dias"] = 450, 3
+	if _, errText := callTool[proposeOutput](t, f, "conferir_teste", args); errText != "" {
+		t.Fatalf("conferir R$ 450: %q", errText)
+	}
+	if _, errText := callTool[proposeOutput](t, f, "propor_teste", args); errText != "" {
+		t.Fatalf("propor R$ 450: %q", errText)
+	}
+}
+
 func TestConsolidatedRefused(t *testing.T) {
 	f, _, _ := newAdFixture(t)
 	follow := proposeArgs(f.creatives(t), 100)
@@ -165,7 +178,7 @@ func TestConsolidatedRefused(t *testing.T) {
 	}
 	big := salesArgs(f, t, "checkout")
 	big["verba_reais"] = 600
-	if _, errText := callTool[proposeOutput](t, f, "propor_teste", big); !strings.Contains(errText, "verba_reais vai de 30 a 300") {
+	if _, errText := callTool[proposeOutput](t, f, "propor_teste", big); !strings.Contains(errText, "verba_reais vai de 30 a 450") {
 		t.Fatalf("teste comum com R$ 600: %q", errText)
 	}
 	big["consolidado"], big["verba_reais"] = true, 950
