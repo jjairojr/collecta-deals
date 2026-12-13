@@ -11,10 +11,10 @@ const {
   linkLoadedNote,
   LINK_EXPIRED,
   EARLY_PIX_LEAD,
-  EARLY_PIX_TEXT,
+  earlyPixText,
   EARLY_CARD_ASK,
   EARLY_CARD_LINK,
-  earlyCardAfter,
+  EARLY_CARD_AFTER,
   inAppBrowser,
   encodeCart,
   decodeCart,
@@ -28,19 +28,20 @@ const early = read("components/checkout/InAppEarlyNotice.tsx");
 // G546 (lote 170): no Instagram, 18 de 26 pedidos no Pix foram pagos e 3 de 24 no
 // cartão. O passo 1 abria com o aviso grande do cartão; agora o Pix vem primeiro.
 test("passo 1 no app: o Pix vem primeiro, o cartão é uma linha menor abaixo", () => {
-  assert.equal(`${EARLY_PIX_LEAD} ${EARLY_PIX_TEXT}`, "Pix: aprovação na hora, aqui mesmo.");
+  // Texto do Designer (lote-170.md, 13/12).
+  assert.equal(`${EARLY_PIX_LEAD} ${earlyPixText("instagram")}`, "Pix: aprovação na hora, sem sair do Instagram.");
+  assert.equal(`${EARLY_PIX_LEAD} ${earlyPixText("facebook")}`, "Pix: aprovação na hora, sem sair do Facebook.");
   assert.equal(
-    `${EARLY_CARD_ASK} ${EARLY_CARD_LINK}${earlyCardAfter("instagram")}`,
-    "Vai pagar no cartão? Abra no navegador: no Instagram ele não funciona, e o carrinho vai junto.",
+    `${EARLY_CARD_ASK} ${EARLY_CARD_LINK}${EARLY_CARD_AFTER}`,
+    "Vai pagar no cartão? Abra no navegador. O carrinho vai junto.",
   );
-  assert.match(earlyCardAfter("facebook"), /no Facebook ele não funciona/);
   const pix = early.indexOf('data-testid="inapp-pix-first"');
   const card = early.indexOf('data-testid="inapp-card-line"');
   assert.ok(pix > 0 && card > pix, "o Pix aparece antes da linha do cartão");
-  // Sem o cartão grande de antes: nada de título em letra de pixel nem botão em caixa alta.
-  assert.doesNotMatch(early, /VAI PAGAR NO CART|ABRIR NO NAVEGADOR|font-pixel/);
+  // Sem o aviso azul de antes: sem caixa, sem título em letra de pixel, sem botão em caixa alta.
+  assert.doesNotMatch(early, /VAI PAGAR NO CART|ABRIR NO NAVEGADOR|font-pixel|bg-royal/);
   // A linha do cartão é menor que a do Pix.
-  assert.match(early.slice(pix, card), /text-\[14px\]/);
+  assert.match(early.slice(pix, card), /text-\[15px\]/);
   assert.match(early.slice(card), /text-\[13px\]/);
   // O link continua abrindo fora, com área de toque de 44 px sem abrir espaço na linha.
   assert.match(early.slice(card), /onClick=\{onOpenBrowser\}/);

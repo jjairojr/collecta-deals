@@ -1,11 +1,11 @@
 "use client";
 
 import {
+  EARLY_CARD_AFTER,
   EARLY_CARD_ASK,
   EARLY_CARD_LINK,
   EARLY_PIX_LEAD,
-  EARLY_PIX_TEXT,
-  earlyCardAfter,
+  earlyPixText,
   type InApp,
 } from "@/lib/inapp";
 
@@ -25,8 +25,8 @@ export default function InAppEarlyNotice({
 }) {
   return (
     <div id="inapp-early-notice" role="note" data-testid="inapp-early-notice" className="mb-4">
-      <p data-testid="inapp-pix-first" className="rounded-[12px] bg-royal px-4 py-2.5 text-[14px] leading-snug text-white">
-        <strong>{EARLY_PIX_LEAD}</strong> {EARLY_PIX_TEXT}
+      <p data-testid="inapp-pix-first" className="text-[15px] leading-snug text-white">
+        <strong>{EARLY_PIX_LEAD}</strong> {earlyPixText(app)}
       </p>
       <p data-testid="inapp-card-line" className="mt-1 text-[13px] leading-snug text-muted">
         {EARLY_CARD_ASK}{" "}
@@ -37,7 +37,7 @@ export default function InAppEarlyNotice({
         >
           {EARLY_CARD_LINK}
         </button>
-        {earlyCardAfter(app)}
+        {EARLY_CARD_AFTER}
       </p>
       {tried && (
         <p className="mt-1 text-sm text-[#c9c9d1]">

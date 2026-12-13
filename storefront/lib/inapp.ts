@@ -129,14 +129,16 @@ export function externalURL(url: string, ua: string): string {
 // dentro, depois de digitar tudo. O aviso vem no passo 1, antes do CEP.
 // G546 (lote 170): no app, o Pix vem primeiro (no cartão, 3 de 24 pedidos foram
 // pagos; no Pix, 18 de 26). O aviso do cartão vira uma linha menor, abaixo, com o link.
+// Texto do Designer (lote-170.md, 13/12).
 export const EARLY_PIX_LEAD = "Pix:";
-export const EARLY_PIX_TEXT = "aprovação na hora, aqui mesmo.";
+
+export function earlyPixText(app: InApp): string {
+  return `aprovação na hora, sem sair do ${IN_APP_NAME[app]}.`;
+}
+
 export const EARLY_CARD_ASK = "Vai pagar no cartão?";
 export const EARLY_CARD_LINK = "Abra no navegador";
-
-export function earlyCardAfter(app: InApp): string {
-  return `: no ${IN_APP_NAME[app]} ele não funciona, e o carrinho vai junto.`;
-}
+export const EARLY_CARD_AFTER = ". O carrinho vai junto.";
 
 /** Aviso do passo 3: o carrinho, a entrega e os dados vão junto (lote 159). */
 export function stepCardText(app: InApp): string {
