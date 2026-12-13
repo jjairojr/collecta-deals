@@ -98,11 +98,30 @@ func (Quoter) Quote(_ context.Context, _, toCEP string, products []shipping.Prod
 			{ID: 2, Name: "SEDEX", Company: "Correios", PriceBRL: 27.9 + extra, DeliveryDays: 1},
 		}, nil
 	}
-	return []shipping.Service{
-		{ID: 17, Name: "Mini Envios", Company: "Correios", PriceBRL: 12.5 + extra, DeliveryDays: 9},
-		{ID: 1, Name: "PAC", Company: "Correios", PriceBRL: 21.9 + extra, DeliveryDays: 7},
-		{ID: 2, Name: "SEDEX", Company: "Correios", PriceBRL: 38.4 + extra, DeliveryDays: 3},
-	}, nil
+	out := make([]shipping.Service, 0, 3)
+	if miniEnviosFits(products) {
+		out = append(out, shipping.Service{ID: 17, Name: "Mini Envios", Company: "Correios", PriceBRL: 12.5 + extra, DeliveryDays: 9})
+	}
+	return append(out,
+		shipping.Service{ID: 1, Name: "PAC", Company: "Correios", PriceBRL: 21.9 + extra, DeliveryDays: 7},
+		shipping.Service{ID: 2, Name: "SEDEX", Company: "Correios", PriceBRL: 38.4 + extra, DeliveryDays: 3},
+	), nil
+}
+
+// MiniEnviosMaxInsuranceBRL é o maior valor declarado com que o Melhor Envio
+// ainda cota o Mini Envios (guia do Melhor Envio; no ar, em 13/12, R$ 111,80
+// passou e R$ 115,50 não).
+const MiniEnviosMaxInsuranceBRL = 111.93
+
+// miniEnviosFits imita o Melhor Envio: ele tira o Mini Envios da cotação quando
+// algum pacote passa de 300 g, de 24×16×4 cm ou do valor declarado máximo.
+func miniEnviosFits(products []shipping.Product) bool {
+	for _, p := range products {
+		if p.Weight > 0.3 || p.InsuranceValue > MiniEnviosMaxInsuranceBRL || p.Length > 24 || p.Width > 16 || p.Height > 4 {
+			return false
+		}
+	}
+	return true
 }
 
 type Coupons struct{}
