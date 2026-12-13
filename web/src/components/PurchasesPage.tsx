@@ -1832,7 +1832,7 @@ function EditItemForm({
         )}
         {!item.realized && (
           <Field label="Un.">
-            <QtyInput value={qty} onChange={setQty} saved={item.qty} />
+            <QtyInput reserveNote value={qty} onChange={setQty} saved={item.qty} />
           </Field>
         )}
         <Field label="Preço pago R$ (un.)">
@@ -2410,7 +2410,7 @@ function AddItemForm({
           </Field>
         )}
         <Field label="Un.">
-          <QtyInput value={qty} onChange={setQty} />
+          <QtyInput reserveNote value={qty} onChange={setQty} />
         </Field>
         <Field label="Preço pago R$ (un.)">
           <MoneyInput reserveNote value={buyBRL} onChange={setBuyBRL} placeholder="0,00" />

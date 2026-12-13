@@ -1340,6 +1340,13 @@ function packNote(asParent: PackLink | undefined, asChild: PackLink | undefined)
 const TAG =
   "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[6px] border-2 border-outline px-1.5 text-[10px] font-bold";
 
+// Linha da tabela. A partir de 768 as células ficam por cima: quando o preço ganha a linha
+// "= R$" ou o erro, a linha cresce para baixo e nome, total e botões não descem (lote 146).
+// Abaixo de 768 a linha vira um cartão: caixa e quantidade, foto e nome em cima; preço à
+// esquerda e botões à direita embaixo.
+export const STOCK_ROW =
+  "border-b-2 border-outline/15 last:border-0 hover:bg-raised/70 md:[&>td]:align-top max-md:grid max-md:grid-cols-[44px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-2 max-md:border-outline max-md:p-3";
+
 function StockRow({
   t,
   fx,
@@ -1396,12 +1403,7 @@ function StockRow({
   };
 
   return (
-    // Abaixo de 768 a linha vira um cartão: caixa e quantidade, foto e nome em cima; preço à
-    // esquerda e botões à direita embaixo.
-    <tr
-      id={`item-${t.id}`}
-      className={`border-b-2 border-outline/15 last:border-0 hover:bg-raised/70 max-md:grid max-md:grid-cols-[44px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-2 max-md:border-outline max-md:p-3 ${selected ? "bg-brand/10" : ""}`}
-    >
+    <tr id={`item-${t.id}`} className={`${STOCK_ROW} ${selected ? "bg-brand/10" : ""}`}>
       <td className="px-3 py-2 text-center max-md:col-start-1 max-md:row-start-1 max-md:flex max-md:min-h-11 max-md:items-center max-md:justify-center max-md:p-0">
         <Checkbox checked={selected} onChange={() => onToggle(t.id)} aria-label={`Selecionar ${t.name}`} />
       </td>
@@ -1491,11 +1493,12 @@ function StockRow({
           </div>
         )}
       </td>
-      <td className="px-3 py-2 text-right tabular-nums text-slate-300 max-md:col-start-1 max-md:row-start-1 max-md:px-0 max-md:pb-0 max-md:pt-11 max-md:text-center max-md:text-xs">
+      {/* Qtd, TCG e Total: md:pt-4 põe a 1ª linha do texto no meio do campo de preço (lote 146). */}
+      <td className="px-3 py-2 text-right tabular-nums text-slate-300 md:pt-4 max-md:col-start-1 max-md:row-start-1 max-md:px-0 max-md:pb-0 max-md:pt-11 max-md:text-center max-md:text-xs">
         {t.qty}
         <span className="md:hidden"> un.</span>
       </td>
-      <td className="px-3 py-2 text-right tabular-nums text-slate-400 max-md:hidden">{ref > 0 ? brl0(ref) : "—"}</td>
+      <td className="px-3 py-2 text-right tabular-nums text-slate-400 md:pt-4 max-md:hidden">{ref > 0 ? brl0(ref) : "—"}</td>
       <td className="px-3 py-2 text-right max-md:col-span-2 max-md:col-start-1 max-md:row-span-2 max-md:row-start-2 max-md:w-32 max-md:px-0 max-md:pb-0 max-md:[&_input]:h-11 max-md:[&_input]:text-base">
         <div className="flex items-start justify-end gap-1">
           <span className="pt-2.5 text-xs text-slate-500">R$</span>
@@ -1520,7 +1523,7 @@ function StockRow({
           <div className="mt-0.5 whitespace-nowrap text-[11px] leading-tight tabular-nums text-slate-400">cartão {brl2(row?.cardBRL ?? 0)}</div>
         )}
       </td>
-      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-300 max-md:hidden">{ask > 0 ? brl0(total) : "—"}</td>
+      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-300 md:pt-4 max-md:hidden">{ask > 0 ? brl0(total) : "—"}</td>
       <td className="px-3 py-2 text-center max-md:col-start-3 max-md:row-start-2 max-md:p-0 max-md:pt-2 max-md:text-right max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-9 max-md:[&_button]:justify-center">
         <div className="inline-flex items-center gap-1">
           <button

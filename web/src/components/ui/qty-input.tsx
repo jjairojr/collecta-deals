@@ -5,7 +5,9 @@ import { Input } from "./input";
 
 // QtyInput é o campo de quantidade: mostra embaixo o que não vale e, quando o texto tem
 // ponto, quantas unidades ele entendeu. Com saved, o valor gravado que ninguém mexeu não
-// é apontado como erro. Com max, avisa que só sai o que há no lote.
+// é apontado como erro. Com max, avisa que só sai o que há no lote. reserveNote guarda o
+// lugar do aviso mesmo sem aviso, como no campo de dinheiro: em formulário em grade, a
+// fileira de baixo não desce enquanto se digita (lote 146).
 export function QtyInput({
   value,
   onChange,
@@ -13,6 +15,7 @@ export function QtyInput({
   max,
   className,
   label,
+  reserveNote = false,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -20,21 +23,13 @@ export function QtyInput({
   max?: number;
   className?: string;
   label?: string;
+  reserveNote?: boolean;
 }) {
   const r = readQty(value);
   const bad = r.kind === "bad" && value !== String(saved);
   const over = r.kind === "ok" && max !== undefined && r.value > max;
-  return (
+  const notes = (
     <>
-      <Input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        inputMode="numeric"
-        autoComplete="off"
-        aria-label={label}
-        aria-invalid={bad || undefined}
-        className={cn(className, bad && "border-rose-500")}
-      />
       {bad && (
         <span role="alert" className="money-note mt-1.5 block text-[10px] normal-case tracking-normal text-rose-300">
           {r.reason}
@@ -50,6 +45,20 @@ export function QtyInput({
           Vale {r.value.toLocaleString("pt-BR")} unidades
         </span>
       )}
+    </>
+  );
+  return (
+    <>
+      <Input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        inputMode="numeric"
+        autoComplete="off"
+        aria-label={label}
+        aria-invalid={bad || undefined}
+        className={cn(className, bad && "border-rose-500")}
+      />
+      {reserveNote ? <span className="flex min-h-[22px] flex-col">{notes}</span> : notes}
     </>
   );
 }
