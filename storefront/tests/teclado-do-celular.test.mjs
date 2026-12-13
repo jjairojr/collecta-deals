@@ -21,6 +21,6 @@ test("barra do total: sobe só com o teclado aberto, até encostar nele", () => 
 
 test("a barra do total do checkout segue o teclado, e aparelho antigo não quebra", () => {
   const view = read("components/checkout/CheckoutView.tsx");
-  assert.match(view, /ref=\{payBar\}\s*className="fixed inset-x-0 bottom-0 /);
+  assert.match(view, /ref=\{payBar\}\s*className=\{`barra-fixa barra-checkout [^`]*fixed inset-x-0 bottom-0 /);
   assert.match(view, /const vv = window\.visualViewport;\s*if \(!vv\) \{\s*return;/);
 });

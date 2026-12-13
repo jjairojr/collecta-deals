@@ -2,6 +2,7 @@ import "server-only";
 import { loadCatalog } from "@/lib/catalog";
 import { shipsFree } from "@/lib/free-shipping";
 import { feedID, maker } from "@/lib/product-id";
+import { listingPhotoURL } from "@/lib/photo";
 import { accessoryBrand } from "@/lib/seo";
 import { absoluteURL } from "@/lib/site";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
@@ -64,11 +65,12 @@ function priceBand(cents: number): string {
   return "300-mais";
 }
 
-// Sealed boxes and accessories carry a product id rather than a collector
-// number, so the /img proxy resolves art for some and 404s for others. A broken
-// image_link disapproves that item, so the few proxy-backed products get checked
-// once per feed build. Singles skip the check — art keyed by set + collector
-// number is exactly what the endpoint is for, and there are 366 of them.
+// The /img proxy resolves art for most products and 404s for the rest: sealed
+// boxes keyed by product id, and cards from a set the server has no art for yet
+// (OP18, EB05 and some Japanese Pokémon in 13/12, G542). A broken image_link
+// disapproves that item, so every proxy-backed product (about 60 of 730) gets
+// checked once per feed build and leaves the feed while its art is missing.
+// Photos from other hosts are not checked.
 async function usableImage(url: string | undefined): Promise<string | null> {
   if (!url) {
     return null;
@@ -85,8 +87,9 @@ async function usableImage(url: string | undefined): Promise<string | null> {
   }
 }
 
-function singleRow(s: Single): FeedItem | null {
-  if (!s.imageURL) {
+async function singleRow(s: Single): Promise<FeedItem | null> {
+  const image = await usableImage(s.imageURL);
+  if (!image) {
     return null;
   }
   const number = s.number ? ` ${s.number}` : "";
@@ -104,7 +107,7 @@ function singleRow(s: Single): FeedItem | null {
       5000,
     ),
     link: absoluteURL(`/carta/${s.slug}`),
-    imageLink: absoluteURL(s.imageURL),
+    imageLink: image,
     price: money(s.price),
     inStock: s.qty > 0,
     quantity: s.qty,
@@ -142,7 +145,8 @@ async function sealedRow(s: Sealed): Promise<FeedItem | null> {
       5000,
     ),
     link: absoluteURL(`/selado/${s.slug}`),
-    imageLink: image,
+    // Sem a bandeira do idioma no canto (G542b); o teste acima vale para as duas.
+    imageLink: absoluteURL(listingPhotoURL(s.slug, s.imageURL)!),
     price: money(s.price),
     inStock: s.qty > 0,
     shipsFrom: s.shipsFrom,
@@ -192,11 +196,10 @@ export async function buildFeed(): Promise<FeedItem[] | null> {
   }
   const ships = (it: FeedItem | null, cents: number): FeedItem | null =>
     it && shipsFree(freeShippingMinBRL, cents) ? { ...it, freeShipping: true } : it;
-  const boxed = await Promise.all([
+  const rows = await Promise.all([
+    ...singles.map(async (s) => ships(await singleRow(s), s.price)),
     ...sealed.map(async (s) => ships(await sealedRow(s), s.price)),
     ...accessories.map(async (a) => ships(await accessoryRow(a), a.price)),
   ]);
-  return [...singles.map((s) => ships(singleRow(s), s.price)), ...boxed].flatMap((it) =>
-    it ? [it] : [],
-  );
+  return rows.flatMap((it) => (it ? [it] : []));
 }

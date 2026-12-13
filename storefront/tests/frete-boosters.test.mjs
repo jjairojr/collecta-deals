@@ -58,9 +58,8 @@ test("os textos combinados com o CEO, sem transportadora pelo nome", () => {
   assert.equal(regra.boosterDealHeadline(3), "Leve 3 boosters e o frete é grátis");
   assert.equal(regra.boosterMissingNote(1), "Falta 1 booster para o frete grátis");
   assert.equal(regra.boosterMissingNote(2), "Faltam 2 boosters para o frete grátis");
-  const faq = sealedShipping(600, 4500, 3).a;
-  assert.match(faq, /Leve 3 boosters e o frete é grátis na opção mais barata: vale com 3 deste booster, avulsos ou em kit\./);
-  assert.doesNotMatch(sealedShipping(600, 4500).a, /booster/);
+  // Lote 167 (G548): o FAQ não cita boosters, nem com a regra ligada no servidor.
+  assert.doesNotMatch(sealedShipping(600).a, /booster/i);
   for (const f of ["lib/free-shipping.ts", "components/cart/CartView.tsx", "components/product/FreeShippingNote.tsx", "app/frete/page.tsx"]) {
     const tela = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
     assert.doesNotMatch(tela, /Mini Envios|PAC grátis|—/, f);
@@ -81,10 +80,13 @@ test("o booster sozinho não sai como frete grátis no feed", async () => {
   assert.equal(Boolean(booster.freeShipping), false);
 });
 
-test("/frete e o texto para robôs citam a regra dos boosters ao lado da de R$ 600", async () => {
+// Lote 167 (G547, G548): os blocos de boosters saíram do /frete e do llms-full. Mesmo com a regra
+// ligada no servidor, os dois dizem só a frase única.
+test("/frete e o texto para robôs não citam boosters, nem com a regra ligada no servidor", async () => {
   const completo = await (await robosCompleto.GET()).text();
-  assert.match(completo, /Frete grátis com boosters: 3 unidades de Booster Coleção de 30 Anos Japonês, avulsas ou em kit, dão frete grátis na opção mais barata para o seu CEP/);
-  assert.match(completo, /Frete grátis para todo o Brasil em compras a partir de R\$ 600 em produtos/);
+  const frete = completo.slice(completo.indexOf("## Frete e entrega"), completo.indexOf("## Pagamento"));
+  assert.doesNotMatch(frete, /booster/i);
+  assert.match(frete, /Frete grátis na opção mais barata em compras a partir de R\$\u00a0600 \(valor no Pix\)\. Vale para todo o Brasil/);
   const pagina = readFileSync(new URL("../app/frete/page.tsx", import.meta.url), "utf8");
-  assert.match(pagina, /boosterDealSentence\(booster\)/);
+  assert.doesNotMatch(pagina, /booster/i);
 });

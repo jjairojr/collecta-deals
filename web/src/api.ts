@@ -1630,6 +1630,20 @@ export interface OrderPayment {
   siteCardOpen?: { key: string; at: string; paymentID?: number; checkedAt?: string };
 }
 
+/** De onde veio a visita que fez o pedido (cookie do site). Sem campos e com landedAt: direto. */
+export interface OrderOrigin {
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  utmContent?: string;
+  utmTerm?: string;
+  fbclid?: string;
+  gclid?: string;
+  /** Só o domínio do site de onde a pessoa clicou. */
+  referrer?: string;
+  landedAt?: string;
+}
+
 export interface Order {
   id: string;
   number: number;
@@ -1652,6 +1666,8 @@ export interface Order {
   stockReturnedAt?: string;
   /** Número do pedido anterior do mesmo cliente que foi pago e fez o servidor cancelar este. */
   replacedBy?: number;
+  /** De onde veio a visita. Ausente: pedido de antes disto ou navegador sem o cookie. */
+  origin?: OrderOrigin;
 }
 
 export interface OrderPatch {

@@ -99,6 +99,8 @@ type orderCreateInput struct {
 	DeviceID       string   `json:"deviceId"`
 	// Ads vem do site (navegador e cookies do Pixel), para a Conversions API.
 	Ads *orders.AdsContext `json:"ads"`
+	// Origin vem do cookie collecta_origem do site: de onde veio a visita.
+	Origin *orders.Origin `json:"origin"`
 }
 
 type skuEntry struct {
@@ -368,7 +370,9 @@ func resolveLines(in []orderLineInput, idx skuIndex, reserved map[string]int, me
 		pix, card := e.prices()
 		pixCents := cents(pix)
 		cardCents := cents(card)
-		checkCard := method == orders.PaymentCard || l.CardCents != 0
+		// O site manda o cartão mesmo no Pix. Pedido Pix cobra só o Pix, então o
+		// cartão enviado não barra o pedido (G466). Sem método, segue conferido.
+		checkCard := method == orders.PaymentCard || (method == orders.PaymentAny && l.CardCents != 0)
 		if pixCents != l.UnitCents || (checkCard && cardCents != l.CardCents) {
 			res.priceDiffs = append(res.priceDiffs, lineProblem{SKU: l.SKU, UnitCents: pixCents, CardCents: cardCents})
 		}
@@ -788,6 +792,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			MarketingOptIn: in.MarketingOptIn,
 			MarketingText:  marketingText(in.MarketingOptIn, in.MarketingText),
 			Ads:            in.Ads.Clean(),
+			Origin:         in.Origin.Clean(time.Now()),
 			PaymentMethod:  method,
 		}
 		if in.PromoCode == "" {

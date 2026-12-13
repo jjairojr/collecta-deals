@@ -19,7 +19,7 @@ import {
 import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
 import { GUIDES } from "@/lib/guides";
-import { SEALED_SHIPPING } from "@/lib/sealed-faq";
+import { sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 
 export const revalidate = 60;
@@ -30,9 +30,9 @@ export async function generateStaticParams() {
 }
 
 async function resolve(category: AccessoryCategory) {
-  const { accessories, live } = await loadCatalog();
+  const { accessories, live, freeShippingMinBRL } = await loadCatalog();
   const items = accessories.filter((a) => category.match.test(a.name)).sort((a, b) => a.price - b.price);
-  return { accessories, items, live };
+  return { accessories, items, live, freeShippingMinBRL };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ categoria: string }> }): Promise<Metadata> {
@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<{ categoria
   }
   return {
     title: category.title,
-    description: `${items.length} opções de ${category.short.toLowerCase()} em estoque na Collecta, a partir de ${brl(items[0].price)}. Envio para todo o Brasil e retirada na loja em Goiânia.`,
+    description: `${items.length} opções de ${category.short.toLowerCase()} em estoque na Collecta. Envio para todo o Brasil e retirada na loja em Goiânia.`,
     alternates: { canonical: categoryPath(category) },
     robots: live ? undefined : { index: false },
   };
@@ -59,7 +59,7 @@ export default async function AccessoryCategoryPage({ params }: { params: Promis
   if (!category) {
     notFound();
   }
-  const { accessories, items } = await resolve(category);
+  const { accessories, items, freeShippingMinBRL } = await resolve(category);
   if (items.length < MIN_CATEGORY_ITEMS) {
     redirect("/acessorios");
   }
@@ -99,7 +99,7 @@ export default async function AccessoryCategoryPage({ params }: { params: Promis
               a: `${items.map((a) => `${a.name}: ${brl(a.price)}`).join("; ")}. Preços atualizados com o estoque do site.`,
             },
             ...category.faq,
-            { ...SEALED_SHIPPING, q: "Como é o envio?" },
+            { ...sealedShipping(freeShippingMinBRL), q: "Como é o envio?" },
           ]}
         />
         <GuideLinks guides={GUIDES.filter((g) => g.slug === category.guide)} />
