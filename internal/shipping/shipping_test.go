@@ -297,3 +297,50 @@ func TestPackToploader(t *testing.T) {
 		t.Fatalf("playmat = %+v", got)
 	}
 }
+
+// Lote 175 (G560, opção B): até 10 cartas no envelope das cartas (2 cm); de 11 a
+// 20 no envelope do Mini (16×4×24), com o mesmo peso e valor declarado; acima de
+// 20 fica como antes.
+func TestPackSinglesEnvelope(t *testing.T) {
+	if MaxSinglesFlatEnvelope != 10 || MaxSinglesMiniEnvelope != 20 {
+		t.Fatalf("limites = %d/%d, esperado 10/20", MaxSinglesFlatEnvelope, MaxSinglesMiniEnvelope)
+	}
+	if singlesEnvelope.length*10 != singlesEnvelopeThicknessMM || boosterEnvelope.height*10 != miniThicknessMM {
+		t.Fatalf("espessuras fora das caixas: %+v %+v", singlesEnvelope, boosterEnvelope)
+	}
+	flat := func(p Product) bool { return p.Width == 11 && p.Height == 16 && p.Length == 2 }
+	mini := func(p Product) bool { return p.Width == 16 && p.Height == 4 && p.Length == 24 }
+	for _, c := range []struct {
+		n    int
+		mini bool
+	}{{1, false}, {10, false}, {11, true}, {15, true}, {20, true}, {21, false}, {40, false}} {
+		got := Pack([]Item{{Kind: "single", Name: "Comum", Qty: c.n, UnitBRL: 2}})
+		if len(got) != 1 || got[0].ID != "singles" || got[0].Quantity != 1 {
+			t.Fatalf("%d cartas = %+v", c.n, got)
+		}
+		p := got[0]
+		if want := 0.05 + 0.01*float64(c.n); math.Abs(p.Weight-want) > 1e-9 || p.InsuranceValue != 2*float64(c.n) {
+			t.Fatalf("%d cartas: peso %v valor %v, esperado %v e %v", c.n, p.Weight, p.InsuranceValue, want, 2*float64(c.n))
+		}
+		if c.mini && !mini(p) || !c.mini && !flat(p) {
+			t.Fatalf("%d cartas no envelope errado: %+v", c.n, p)
+		}
+	}
+	// 11 cartas + 1 toploader: 24 mm cabem nos 4 cm, um envelope só.
+	name := "Central TopLoader - Rígido: Transparente"
+	got := Pack([]Item{
+		{Kind: "single", Name: "Comum", Qty: 11, UnitBRL: 1},
+		{Kind: "accessory", Name: name, Qty: 1, UnitBRL: 5},
+	})
+	if len(got) != 1 || got[0].ID != "singles" || !mini(got[0]) || got[0].InsuranceValue != 16 || got[0].Weight != 0.175 {
+		t.Fatalf("11 cartas + toploader = %+v", got)
+	}
+	// 20 cartas + 1 toploader: 42 mm passam dos 4 cm, o toploader vai no envelope próprio.
+	got = Pack([]Item{
+		{Kind: "single", Name: "Comum", Qty: 20, UnitBRL: 1},
+		{Kind: "accessory", Name: name, Qty: 1, UnitBRL: 5},
+	})
+	if len(got) != 2 || got[0].ID != "singles" || !mini(got[0]) || got[0].InsuranceValue != 20 || got[1].ID != "toploaders" {
+		t.Fatalf("20 cartas + toploader = %+v", got)
+	}
+}

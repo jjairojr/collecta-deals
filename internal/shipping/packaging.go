@@ -62,6 +62,29 @@ const (
 	singleThicknessMM = 2
 )
 
+// Cartas sozinhas (lote 175, G560 opção B, CEO 13/12): o maço vai no envelope
+// em que cabe pela espessura de cada carta. Até 10 cartas no envelope das cartas
+// (2 cm); de 11 a 20 no envelope do Mini Envios (4 cm, o mesmo dos boosters),
+// com o mesmo peso e o mesmo valor declarado. Acima de 20 fica como antes, no
+// envelope das cartas. Os limites saem dos 2 mm por carta: se o Jairo medir a
+// carta diferente, muda só singleThicknessMM.
+const (
+	singlesEnvelopeThicknessMM = 20 // os 2 cm do envelope das cartas
+	miniThicknessMM            = 40 // os 4 cm do Mini Envios
+	// MaxSinglesFlatEnvelope é quantas cartas cabem no envelope das cartas (10).
+	MaxSinglesFlatEnvelope = singlesEnvelopeThicknessMM / singleThicknessMM
+	// MaxSinglesMiniEnvelope é quantas cartas cabem no envelope do Mini (20).
+	MaxSinglesMiniEnvelope = miniThicknessMM / singleThicknessMM
+)
+
+// singlesBox é o envelope das cartas sozinhas e a espessura que ele aceita, em mm.
+func singlesBox(singles int) (box, int) {
+	if singles > MaxSinglesFlatEnvelope && singles <= MaxSinglesMiniEnvelope {
+		return box{boosterEnvelope.width, boosterEnvelope.height, boosterEnvelope.length, singlesEnvelope.weight}, miniThicknessMM
+	}
+	return singlesEnvelope, singlesEnvelopeThicknessMM
+}
+
 // toploaderRe acha o toploader rígido; toploaderPackRe tira o pacote (10, 25 un)
 // e o magnético, mais grosso e pesado, que seguem na caixa de acessório como antes.
 var (
@@ -158,13 +181,14 @@ func Pack(items []Item) []Product {
 	tpWith := ""
 	if toploaders > 0 {
 		boosterEnvWeight := boosterEnvelope.weight + boosterWeight*float64(boosters)
-		singlesEnvWeight := singlesEnvelope.weight + singleWeight*float64(singles)
+		singlesEnv, singlesMaxMM := singlesBox(singles)
+		singlesEnvWeight := singlesEnv.weight + singleWeight*float64(singles)
 		switch {
 		case envelope && tpFits(boosterEnvWeight, boosterThicknessMM*boosters, boosterEnvelope.height*10, boostersValue):
 			tpWith = "boosters"
-		// O envelope das cartas tem 2 cm de espessura (o campo length): as cartas
-		// e os toploaders juntos precisam caber nele.
-		case singles > 0 && tpFits(singlesEnvWeight, singleThicknessMM*singles, singlesEnvelope.length*10, singlesValue):
+		// As cartas e os toploaders juntos precisam caber na espessura do envelope
+		// das cartas (2 cm até 10 cartas, 4 cm de 11 a 20).
+		case singles > 0 && tpFits(singlesEnvWeight, singleThicknessMM*singles, singlesMaxMM, singlesValue):
 			tpWith = "singles"
 		case tpFits(boosterEnvelope.weight, 0, boosterEnvelope.height*10, 0):
 			tpWith = "toploaders"
@@ -186,7 +210,7 @@ func Pack(items []Item) []Product {
 		out = append(out, product("boosters", b, value, 1))
 	}
 	if singles > 0 {
-		b := singlesEnvelope
+		b, _ := singlesBox(singles)
 		b.weight += singleWeight * float64(singles)
 		value := singlesValue
 		if tpWith == "singles" {
