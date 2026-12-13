@@ -47,6 +47,10 @@ test("2ª linha da nota de venda feita", () => {
   );
   assert.equal(
     siteNote([123, 124]),
-    'Os pedidos #123 e #124 do site ficaram com a nota "item vendido no balcão". Se forem pagos, vão para Pedidos › Problemas.',
+    'Os pedidos #123 e #124 do site ficaram com a nota "item vendido no balcão". Os que forem pagos vão para Pedidos › Problemas.',
+  );
+  assert.equal(
+    siteNote([123, 124, 125, 126]),
+    'Os pedidos #123, #124 e mais 2 do site ficaram com a nota "item vendido no balcão". Os que forem pagos vão para Pedidos › Problemas.',
   );
 });

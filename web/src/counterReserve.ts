@@ -54,5 +54,5 @@ export function siteNote(nums: number[] | undefined): string | undefined {
   }
   return nums.length === 1
     ? `O pedido ${orderList(nums)} do site ficou com a nota "item vendido no balcão". Se for pago, vai para Pedidos › Problemas.`
-    : `Os pedidos ${orderList(nums)} do site ficaram com a nota "item vendido no balcão". Se forem pagos, vão para Pedidos › Problemas.`;
+    : `Os pedidos ${orderList(nums)} do site ficaram com a nota "item vendido no balcão". Os que forem pagos vão para Pedidos › Problemas.`;
 }
