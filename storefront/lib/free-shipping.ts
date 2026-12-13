@@ -226,27 +226,19 @@ export function cartLineBoosterNote(
  * The short line on top of the cart's fixed bar on the phone (G529, lote 166), so the push to
  * the minimum shows without scrolling (the summary box sits under the bar at 390x844). The
  * same count as the summary box (FreeShippingProgress in CartView), at any value: no ceiling.
+ * Only reais, never a number of boosters, even if the booster rule is switched back on (CEO,
+ * G548: no freight text names a booster count).
  *   null      no line: the server has no free shipping, or the summary shows the envelope note
  *   free      "✓ Frete grátis liberado"
- *   missing   "<verb> <amount> para o frete grátis": "Faltam R$ 132,30", or "Faltam 2 boosters"
- *             when the booster rule counts
+ *   missing   "Faltam <amount> para o frete grátis", e.g. "Faltam R$ 132,30"
  * `envelope`: the summary trades "Faltam R$ N" for the envelope note (showsEnvelopeNote).
  */
 export function cartBarFreeShipping(
   minBRL: number,
   pixCents: number,
-  booster: ReturnType<typeof cartBoosterState>,
   envelope: boolean,
-): { kind: "free" } | { kind: "missing"; verb: "Falta" | "Faltam"; amount: string } | null {
+): { kind: "free" } | { kind: "missing"; amount: string } | null {
   const state = cartFreeShipping(minBRL, pixCents);
-  if (booster.state !== "none" && state !== "free") {
-    if (booster.state === "free") {
-      return { kind: "free" };
-    }
-    return booster.missing === 1
-      ? { kind: "missing", verb: "Falta", amount: "1 booster" }
-      : { kind: "missing", verb: "Faltam", amount: `${booster.missing} boosters` };
-  }
   if (state === "off") {
     return null;
   }
@@ -256,5 +248,5 @@ export function cartBarFreeShipping(
   if (envelope) {
     return null;
   }
-  return { kind: "missing", verb: "Faltam", amount: brl(Math.round(minBRL * 100) - pixCents) };
+  return { kind: "missing", amount: brl(Math.round(minBRL * 100) - pixCents) };
 }
