@@ -112,6 +112,13 @@ func runAds() error {
 			err = errors.Join(err, cerr)
 		}
 	}
+	if getenv("GA4_MP") == "on" {
+		// As compras e os reembolsos do site vão ao GA4 na mesma rodada; uma falha aqui não para os anúncios.
+		gc := ga4Config{MeasurementID: getenv("GA4_MEASUREMENT_ID"), APISecret: getenv("GA4_API_SECRET"), Debug: getenv("GA4_MP_TESTE") == "on"}
+		if _, gerr := sendGA4(ctx, a, client, gc); gerr != nil {
+			err = errors.Join(err, gerr)
+		}
+	}
 	return err
 }
 

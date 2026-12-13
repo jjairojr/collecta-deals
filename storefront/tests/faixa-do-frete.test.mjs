@@ -99,6 +99,24 @@ test("a linha-selo é o selo menor: leva a /frete, 15 px negrito, borda e sombra
   assert.doesNotMatch(html, /font-pixel|R\$ 4\.400|até/);
 });
 
+test("na carta e no slab a linha é escura, para não parecer o ADICIONAR rosa (P2 da Designer)", () => {
+  const html = renderToStaticMarkup(createElement(FreeShippingLine, { text: FRASE, tone: "escuro" }));
+  const linha = /<a[^>]*data-linha-frete[^>]*>(.*?)<\/a>/.exec(html);
+  assert.ok(linha);
+  assert.match(linha[0], /href="\/frete"/);
+  assert.match(linha[0], /data-tom="escuro"/);
+  assert.equal(texto(linha[1]), "Frete grátis a partir de R$ 300 ›", "mesmo texto");
+  for (const classe of ["bg-outline", "border-[3px]", "border-brand", "text-white", "shadow-[3px_3px_0_#F6559B]", "text-[15px]", "font-bold", "w-fit"]) {
+    assert.ok(html.includes(classe), classe);
+  }
+  assert.match(html, /font-extrabold uppercase text-brand-soft">Frete grátis/);
+  // Sem o .sticker: a borda e a sombra pretas dele venceriam as rosa.
+  assert.doesNotMatch(html, /sticker|bg-brand(?!-)/);
+  // Só a carta e o slab usam a escura; selado, booster e acessório seguem rosa.
+  assert.match(le("components/product/SingleDetailView.tsx"), /<FreeShippingLine text=\{freeShipping\} tone="escuro" \/>/);
+  assert.doesNotMatch(le("components/product/SealedDetailView.tsx"), /tone="escuro"/);
+});
+
 test("a linha entra nas páginas de produto, depois das parcelas e antes do botão e da caixa Entrega", () => {
   // Carta avulsa e slab PSA: SingleDetailView. Selado, booster e acessório: SealedDetailView.
   const carta = le("components/product/SingleDetailView.tsx");

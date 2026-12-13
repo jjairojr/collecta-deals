@@ -97,7 +97,8 @@ test("texto para robôs: a partir de R$ 600, em qualquer valor, na opção mais 
   assert.match(await (await robos.GET()).text(), /frete grátis em compras a partir de R\$ 600 em produtos, pelo preço no Pix: na opção mais barata;/);
   const completo = await (await robosCompleto.GET()).text();
   assert.match(completo, /Frete grátis para todo o Brasil em compras a partir de R\$ 600 em produtos/);
-  assert.match(completo, /a opção de envio mais barata para o CEP sai de graça, seja qual for o valor da compra/);
+  assert.match(completo, /a opção de envio mais barata para o CEP sai de graça, sem limite de valor\./);
+  assert.doesNotMatch(completo, /seja qual for o valor da compra/);
   assert.doesNotMatch(completo, /opção PAC|Se o PAC|Mini Envios|4\.400|não há opção grátis/);
 });
 
@@ -105,7 +106,9 @@ test("o site todo diz a mesma regra, a partir de R$ 600", async () => {
   const { sealedShipping } = await import("../lib/sealed-faq.ts");
   const faixa = /em compras a partir de R\$ 600/;
   assert.match(regra.freeShippingSentence(MIN), faixa);
-  assert.match(regra.freeShippingProductSentence(MIN), /a partir de R\$ 600 \(valor no Pix\): na opção mais barata$/);
+  assert.match(regra.freeShippingProductSentence(MIN), /a partir de R\$ 600 no Pix, na opção mais barata$/);
+  // Designer P3 do #227 (13/12/2026): sem os dois-pontos.
+  assert.match(regra.freeShippingSentence(MIN), /a partir de R\$ 600, na opção mais barata$/);
   assert.match(sealedShipping(MIN).a, faixa);
   for (const cents of [60000, 447200, 900000]) {
     assert.match(sealedShipping(MIN, cents).a, faixa, cents);
@@ -136,7 +139,7 @@ test("nenhuma tela cita teto nem promete só o PAC", () => {
   }
   // Correção do Jairo (12/12/2026): o grátis é sempre a opção mais barata, nas duas regras.
   assert.equal(regra.FREE_OPTION, "na opção mais barata");
-  assert.match(le("app/frete/page.tsx"), /a opção de envio mais barata para o seu CEP\s+sai de graça, seja qual for o valor da compra/);
+  assert.match(le("app/frete/page.tsx"), /a opção de envio mais barata para o seu CEP\s+sai de graça, sem limite de valor\./);
   assert.match(le("components/cart/CartView.tsx"), /<FreeShippingProgress minBRL=\{freeShippingMinBRL\} pixCents=\{total\} lines=\{lines\} boosterDeal=\{boosterDeal\} \/>/);
 });
 
