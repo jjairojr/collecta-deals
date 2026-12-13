@@ -5,28 +5,17 @@ import Link from "next/link";
 // and only as wide as its text, so it never looks like the ADICIONAR button. The text comes
 // whole from productFreeShippingLine (the server's minimum), which already leaves the line
 // out without a minimum or above the limit. Tapping it opens /frete.
-//
-// tone "escuro" is for the single card and slab page (SingleDetailView), where ADICIONAR AO
-// CARRINHO is pink too: a pink line there read as a third buy button (Designer P2, review of
-// bafe13be). Same text and size, dark fill with a pink border and pink shadow. It skips
-// .sticker, whose outline-colored border and shadow would win over the pink ones.
-export default function FreeShippingLine({ text, tone = "rosa" }: { text: string; tone?: "rosa" | "escuro" }) {
+export default function FreeShippingLine({ text }: { text: string }) {
   const rest = text.replace(/^Frete grátis\s*/i, "");
-  const escuro = tone === "escuro";
   return (
     <Link
       href="/frete"
       data-linha-frete
-      data-tom={tone}
-      className={
-        escuro
-          ? "mt-3 inline-flex w-fit max-w-full items-center self-start rounded-[8px] border-[3px] border-brand bg-outline px-3 py-2 font-display text-[15px] font-bold leading-tight text-white shadow-[3px_3px_0_#F6559B] transition-transform duration-75 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
-          : "arcade-press sticker mt-3 inline-flex w-fit max-w-full items-center self-start rounded-[8px] border-[3px]! bg-brand px-3 py-2 font-display text-[15px] font-bold leading-tight text-outline"
-      }
-      style={escuro ? undefined : { ["--sh" as string]: "3px" }}
+      className="arcade-press sticker mt-3 inline-flex w-fit max-w-full items-center self-start rounded-[8px] border-[3px]! bg-brand px-3 py-2 font-display text-[15px] font-bold leading-tight text-outline"
+      style={{ ["--sh" as string]: "3px" }}
     >
       <span>
-        <span className={escuro ? "font-extrabold uppercase text-brand-soft" : "font-extrabold uppercase"}>Frete grátis</span> {rest}
+        <span className="font-extrabold uppercase">Frete grátis</span> {rest}
         <span aria-hidden="true"> ›</span>
       </span>
     </Link>
