@@ -168,7 +168,7 @@ type Shipping struct {
 	Company     string  `json:"company"`
 	PriceBRL    float64 `json:"priceBRL"`
 	// CostBRL is the carrier's quoted price for the chosen service, also when the
-	// buyer pays nothing (free PAC): the freight the store pays is CostBRL - PriceBRL.
+	// buyer pays nothing (free shipping): the freight the store pays is CostBRL - PriceBRL.
 	CostBRL      float64 `json:"costBRL,omitempty"`
 	DeliveryDays int     `json:"deliveryDays"`
 	JoinOrder    int     `json:"joinOrder,omitempty"`

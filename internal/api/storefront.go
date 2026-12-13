@@ -55,10 +55,15 @@ type storefrontResponse struct {
 	Items      []storefrontItem `json:"items"`
 	SoldOut    []storefrontItem `json:"soldOut"`
 	Kits       []storefrontKit  `json:"kits"`
-	// FreeShippingMinBRL is the products total from which PAC is free; 0 when
+	// FreeShippingMinBRL is the products total from which the cheapest option is free; 0 when
 	// there is no free shipping. The site shows the rule only when it is on here.
 	FreeShippingMinBRL float64 `json:"freeShippingMinBRL,omitempty"`
-	PixInSite          bool    `json:"pixInSite,omitempty"`
+	// FreeShippingSKU and FreeShippingQty are the other free shipping rule: this many
+	// units of this SKU in the cart, whatever the total. Empty when the checkout
+	// quotes no freight.
+	FreeShippingSKU string `json:"freeShippingSKU,omitempty"`
+	FreeShippingQty int    `json:"freeShippingQty,omitempty"`
+	PixInSite       bool   `json:"pixInSite,omitempty"`
 	// CardInSite says the card is paid on the site itself, so the checkout does
 	// not announce a Mercado Pago page that will not open.
 	CardInSite bool `json:"cardInSite,omitempty"`
@@ -104,6 +109,7 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 	resp := storefrontResponse{Items: []storefrontItem{}, SoldOut: []storefrontItem{}}
 	if s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
 		resp.FreeShippingMinBRL = s.Checkout.FreeShippingMin
+		resp.FreeShippingSKU, resp.FreeShippingQty = freeShippingSKU, freeShippingQty
 	}
 	_, resp.PixInSite = s.pixGateway()
 	_, resp.CardInSite = s.cardGateway()
