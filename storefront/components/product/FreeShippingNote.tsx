@@ -7,7 +7,7 @@ import { HANDLING_LABEL } from "@/lib/store";
 // ads and the checkout say. That sentence is hidden when there is no free shipping or
 // the product alone is above the limit. A pre-order has its own date, so the
 // posting time of the items in stock is left out. On the booster of the other rule
-// (freeShippingSKU), `boosterQty` adds "Leve 3 boosters"; 0 means the page is not that booster.
+// (freeShippingSKU), `boosterQty` adds "Leve N boosters"; 0 means the page is not that booster.
 export default function FreeShippingNote({
   minBRL,
   priceCents,

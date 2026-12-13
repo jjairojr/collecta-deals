@@ -1,6 +1,6 @@
 import { brl } from "@/lib/format";
 
-/** "R$ 600" for whole reais, "R$ 599,90" otherwise. */
+/** The server's minimum as a label: "R$ <n>" for whole reais, "R$ <n>,<cc>" otherwise. */
 export function freeShippingMinLabel(minBRL: number): string {
   return Number.isInteger(minBRL) ? `R$ ${minBRL}` : brl(Math.round(minBRL * 100));
 }
@@ -40,6 +40,26 @@ export function freeShippingRange(minBRL: number): string {
  * a longer text pushes the buyer's name out of the screen. */
 export function freeShippingBarNote(minBRL: number): string {
   return `FRETE GRATIS DE ${freeShippingMinLabel(minBRL)} A ${PAC_MAX_LABEL.replace("R$ ", "")} (VALOR NO PIX)`;
+}
+
+/**
+ * The free shipping seal in the home hero (lote 164, G526): "Frete grátis a partir de
+ * <minimum>", the server's minimum. Only the reais rule: the CEO dropped the booster rule
+ * from the site and the server (lote 164/165, 12/12/2026). Null without a minimum, and then
+ * the hero keeps its "PLAYER 1 · READY" sticker.
+ */
+export function freeShippingBanner(minBRL: number): string | null {
+  return minBRL > 0 ? `Frete grátis a partir de ${freeShippingMinLabel(minBRL)}` : null;
+}
+
+/**
+ * The same sentence for the line under the price of a product page (lote 164). Null without
+ * a minimum or when the product alone is above the limit (`abovePacLimit`): the checkout has
+ * no free option there until the server drops the ceiling (#226), so the page must not
+ * promise it. This lock goes away with the ceiling (#227).
+ */
+export function productFreeShippingLine(minBRL: number, pixCents: number): string | null {
+  return pageShowsFreeShipping(minBRL, pixCents) ? freeShippingBanner(minBRL) : null;
 }
 
 /** "frete grátis para todo o Brasil em compras de R$ 600 a R$ 4.400: na opção mais barata" */
@@ -121,7 +141,7 @@ export function boosterUnits(deal: BoosterDeal, lines: { sku: string; qty: numbe
   return units;
 }
 
-/** "Leve 3 boosters e o frete é grátis" */
+/** "Leve <qty> boosters e o frete é grátis" */
 export function boosterDealHeadline(qty: number): string {
   return `Leve ${qty} boosters e o frete é grátis`;
 }
@@ -157,7 +177,7 @@ export function cartBoosterState(
   return units >= deal.qty ? { state: "free" } : { state: "missing", missing: deal.qty - units };
 }
 
-/** Lote 162 (G520): "Leve 3 e o frete é grátis", the short line next to the price. */
+/** Lote 162 (G520): "Leve <qty> e o frete é grátis", the short line next to the price. */
 export function boosterBannerHeadline(qty: number): string {
   return `Leve ${qty} e o frete é grátis`;
 }
@@ -170,7 +190,7 @@ export function boosterMoreNote(missing: number): string {
 /**
  * The line under the booster's price (lote 162, G520):
  *   none   not the deal's booster, a kit smaller than the deal, or not enough stock to reach it
- *   pick   the single unit: "Leve 3" with QUERO 3, which puts the deal's quantity in the
+ *   pick   the single unit: "Leve <qty>" with QUERO <qty>, which puts the deal's quantity in the
  *          selector (never in the cart); `done` once the selector already reaches it
  *   kit    a kit that alone reaches the deal
  */
