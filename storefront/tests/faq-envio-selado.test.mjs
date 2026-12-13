@@ -21,8 +21,12 @@ const PERGUNTA = "Como é o envio dos selados?";
 test("a resposta tem a regra do servidor, sem teto, e é a mesma do FAQ geral", () => {
   const envio = faq.sealedShipping(MIN);
   assert.equal(envio.q, PERGUNTA);
-  assert.match(envio.a, /^Embalagem reforçada e envio para todo o Brasil com código de rastreio\. Em Goiânia você retira na loja física sem pagar frete\. Tem frete grátis/);
-  assert.match(envio.a, /R\$ 300/);
+  // Lote 167 (G547): a frase única do frete, inteira, depois do texto fixo.
+  assert.equal(
+    envio.a,
+    "Embalagem reforçada e envio para todo o Brasil com código de rastreio. Em Goiânia você retira na loja física sem pagar frete. Frete grátis na opção mais barata em compras a partir de R$ 300 (valor no Pix).",
+  );
+  assert.doesNotMatch(envio.a, /booster/i);
   assert.deepEqual(faq.sealedGeneral(MIN).find((f) => f.q === PERGUNTA), envio);
   // Sem mínimo no servidor, fica o texto sem a regra (nunca um mínimo inventado).
   assert.deepEqual(faq.sealedShipping(0), faq.SEALED_SHIPPING);
@@ -42,4 +46,33 @@ test("llms-full traz a mesma resposta", async () => {
   const texto = await (await completo.GET()).text();
   const envio = faq.sealedShipping(MIN);
   assert.ok(texto.includes(`### ${PERGUNTA}\n${envio.a}\n`), "resposta do envio no llms-full");
+});
+
+// Lote 167 (item 10): coleção, prateleira, acessórios, /cartinhas-pokemon e hub do jogo usavam o
+// SEALED_SHIPPING cru, sem o frete grátis. Agora todos passam pelo sealedShipping do servidor.
+test("as outras páginas com FAQ de envio também usam a resposta do servidor", () => {
+  const colecao = le("app/selado/[slug]/[colecao]/page.tsx");
+  assert.match(colecao, /collectionFaq\(found\.collection, sorted, found\.freeShippingMinBRL\)/);
+  assert.match(colecao, /SEALED_ORIGINAL, sealedShipping\(found\.freeShippingMinBRL\)\]/);
+  assert.match(le("app/acessorios/[categoria]/page.tsx"), /\{ \.\.\.sealedShipping\(freeShippingMinBRL\), q: "Como é o envio\?" \}/);
+  assert.match(le("app/cartinhas-pokemon/page.tsx"), /sealedShipping\(freeShippingMinBRL\),\n  \];/);
+  assert.match(le("components/hub/GameHubPage.tsx"), /\[\.\.\.hub\.faq, sealedShipping\(freeShippingMinBRL\), SEALED_PAYMENT\]/);
+  for (const f of [
+    "app/selado/[slug]/[colecao]/page.tsx",
+    "app/acessorios/[categoria]/page.tsx",
+    "app/cartinhas-pokemon/page.tsx",
+    "components/hub/GameHubPage.tsx",
+  ]) {
+    assert.doesNotMatch(le(f), /\bSEALED_SHIPPING\b/, f);
+  }
+  // A coleção também leva a regra; sem mínimo, o texto fixo.
+  const col = { short: "X", name: "X" };
+  assert.deepEqual(faq.collectionFaq(col, [], MIN).at(-1), faq.sealedShipping(MIN));
+  assert.deepEqual(faq.collectionFaq(col, []).at(-1), faq.SEALED_SHIPPING);
+});
+
+test("o FAQ do produto não fala mais em boosters (G548)", () => {
+  assert.equal(faq.sealedShipping.length, 1);
+  assert.equal(faq.productFaq.length, 2, "item e coleção; o mínimo tem padrão; sem boosterQty");
+  assert.doesNotMatch(le("lib/sealed-faq.ts"), /booster(Qty|DealHeadline)/);
 });

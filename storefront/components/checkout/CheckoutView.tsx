@@ -738,7 +738,6 @@ export default function CheckoutView({
   const missingFree = checkoutMissingFreeShipping(
     freeShippingMinBRL,
     pixCents,
-    booster,
     showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - pixCents),
   );
   const cardCountsPix = cardMissesFreeShipping(freeShippingMinBRL, pixCents, cardCents, booster);
@@ -1267,10 +1266,15 @@ export default function CheckoutView({
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   // Lote 167 (G535): the phone bar's note, short enough for 360px next to the back arrow.
   const barNote = checkoutBarNote(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0);
+  // The phone bar in 2 floors (Designer, lote 167, item 11): the total on top, the whole width,
+  // and back + action under it. Below 360px always (at 320 "R$ 342,36" lost its last digit), and
+  // on any phone when the button is "ABRIR NAVEGADOR", which takes ~182px. Otherwise 1 floor.
+  const barTwoFloors = cardOutside && step >= STEP_PAYMENT;
+  const floors = (two: string, narrow: string) => (barTwoFloors ? two : narrow);
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
 
   return (
-    <Container narrow className="pb-32 pt-2 lg:pb-9">
+    <Container narrow className={`pt-2 lg:pb-9 ${barTwoFloors ? "pb-48" : "pb-32 max-[359px]:pb-48"}`}>
       <Link
         href="/carrinho"
         className="inline-flex min-h-[44px] items-center gap-1 text-sm text-brand-soft underline-offset-4 hover:underline"
@@ -1433,8 +1437,8 @@ export default function CheckoutView({
                       {/* Lote 167 (G532): a conta do carrinho, para o frete cobrado não parecer falha. */}
                       {missingFree && (
                         <p data-linha-frete-entrega className="-mt-1 mb-2 text-[13px] leading-snug text-[#c9c9d1]">
-                          {missingFree.verb} <span className="whitespace-nowrap font-bold text-brand">{missingFree.amount}</span>
-                          {missingFree.pix ? " no Pix" : ""} para o frete grátis.{" "}
+                          Faltam <span className="whitespace-nowrap font-bold text-brand">{missingFree.amount}</span> no
+                          Pix para o frete grátis.{" "}
                           <Link
                             href="/carrinho"
                             className="-my-[13px] inline-block whitespace-nowrap py-[13px] text-brand-soft underline underline-offset-4"
@@ -1970,7 +1974,7 @@ export default function CheckoutView({
               {beforePaying}
             </p>
           )}
-          <div className="flex items-center gap-3">
+          <div data-barra-andares={barTwoFloors ? "2" : undefined} className={`flex items-center gap-3 ${floors("flex-wrap", "max-[359px]:flex-wrap")}`}>
             {step > 1 && (
               <button
                 type="button"
@@ -1987,22 +1991,26 @@ export default function CheckoutView({
               onClick={() => setBarItems((v) => !v)}
               aria-expanded={barItems}
               aria-controls="checkout-bar-itens"
-              className="min-h-12 min-w-0 flex-1 text-left"
+              className={`min-h-12 min-w-0 flex-1 text-left ${floors("order-first basis-full", "max-[359px]:order-first max-[359px]:basis-full")}`}
             >
-              <span className="flex items-center gap-2">
+              <span className={`flex items-center gap-2 ${floors("justify-between", "max-[359px]:justify-between")}`}>
                 <span className="font-pixel text-[8px] text-muted">{chosen ? "TOTAL" : "SEM O FRETE"}</span>
-                <span className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-brand-soft underline underline-offset-2">
+                <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-brand-soft underline underline-offset-2">
                   {unitsLabel(units)}
                   {barItems ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
                 </span>
               </span>
               <span className="block whitespace-nowrap font-pixel text-[13px] text-brand">{brl(totalCents)}</span>
-              <span className="block truncate text-[11px] text-muted">{barNote}</span>
+              <span
+                className={`text-[11px] text-muted ${floors("line-clamp-2", "block truncate max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
+              >
+                {barNote}
+              </span>
             </button>
             <button
               type="submit"
               disabled={actionDisabled}
-              className="min-h-[48px] shrink-0 rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60"
+              className={`min-h-[48px] shrink-0 rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 ${floors("flex-1", "max-[359px]:flex-1")}`}
             >
               {cardOutside && step >= STEP_PAYMENT
                 ? "ABRIR NAVEGADOR"

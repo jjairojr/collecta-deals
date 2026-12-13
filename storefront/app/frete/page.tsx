@@ -4,7 +4,7 @@ import Container from "@/components/ui/Container";
 import Section from "@/components/ui/DocSection";
 import SectionHead from "@/components/ui/SectionHead";
 import { loadCatalog } from "@/lib/catalog";
-import { boosterDealFor, boosterDealSentence, freeShippingRange } from "@/lib/free-shipping";
+import { freeShippingRule } from "@/lib/free-shipping";
 import { HANDLING_LABEL, STORE_ADDRESS_LINE } from "@/lib/store";
 
 export const metadata: Metadata = {
@@ -16,8 +16,7 @@ export const metadata: Metadata = {
 export const revalidate = 60;
 
 export default async function FretePage() {
-  const { freeShippingMinBRL, freeShippingBooster, sealed } = await loadCatalog();
-  const booster = boosterDealFor(freeShippingBooster, sealed);
+  const { freeShippingMinBRL } = await loadCatalog();
   return (
     <Container narrow className="py-9">
       <SectionHead title="Frete e prazo de entrega" eyebrow="COLLECTA" size="md" heading="h1" />
@@ -29,16 +28,9 @@ export default async function FretePage() {
           </p>
           {freeShippingMinBRL > 0 && (
             <p>
-              <strong>Frete grátis para todo o Brasil</strong> em compras{" "}
-              {freeShippingRange(freeShippingMinBRL)} em produtos: no checkout, a opção de envio mais barata para o seu CEP
-              sai de graça, sem limite de valor. As outras opções de envio continuam pagas. O valor conta sempre o
-              preço dos produtos no Pix, também quando você paga no cartão, sem o frete.
-            </p>
-          )}
-          {booster && (
-            <p>
-              <strong>Frete grátis com boosters:</strong> {boosterDealSentence(booster)}, seja qual for o valor da
-              compra. As outras opções de envio continuam pagas.
+              <strong>{freeShippingRule(freeShippingMinBRL)}</strong> Vale para todo o Brasil: no checkout,
+              a opção de envio mais barata para o seu CEP sai de graça. As outras opções de envio continuam pagas. O
+              valor conta o preço dos produtos no Pix, também quando você paga no cartão, sem o frete.
             </p>
           )}
         </Section>

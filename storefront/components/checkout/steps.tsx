@@ -76,7 +76,9 @@ export function StepCard({
 
 // A large tap target for one choice in a radio group (shipping, payment). Price
 // sits on the right, an optional struck-through "was" price under it. A note goes
-// below, in the whole width of the card.
+// below, in the whole width of the card. Below 360px the price drops under the title,
+// lined up with the text after the dot: at 320 "R$ 9.900,00" passed the right edge
+// (Designer, lote 167).
 export function ChoiceCard({
   title,
   lines,
@@ -107,7 +109,7 @@ export function ChoiceCard({
         selected ? "bg-brand text-white" : "bg-outline text-[#c9c9d1] hover:text-white"
       }`}
     >
-      <span className="flex w-full items-center gap-3">
+      <span className="flex w-full items-center gap-3 max-[359px]:flex-wrap max-[359px]:gap-y-1">
         <span
           aria-hidden
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[3px] ${
@@ -125,7 +127,7 @@ export function ChoiceCard({
           ))}
         </span>
         {price && (
-          <span className="flex shrink-0 flex-col items-end">
+          <span data-preco-escolha className="flex shrink-0 flex-col items-end max-[359px]:basis-full max-[359px]:items-start max-[359px]:pl-9">
             <span className="font-pixel text-[12px]">{price}</span>
             {was && <span className={`text-xs line-through ${selected ? "text-white/70" : "text-faint"}`}>{was}</span>}
             {priceNote && <span className={`text-xs ${selected ? "text-white/90" : "text-muted"}`}>{priceNote}</span>}

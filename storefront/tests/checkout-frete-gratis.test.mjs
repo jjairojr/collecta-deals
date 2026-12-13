@@ -14,28 +14,23 @@ const passos = readFileSync(new URL("../components/checkout/steps.tsx", import.m
 const NENHUM = { state: "none" };
 
 test("G532: a linha da Entrega faz a mesma conta do carrinho", () => {
-  assert.deepEqual(regra.checkoutMissingFreeShipping(300, 29999, NENHUM, false), { verb: "Faltam", amount: "R$ 0,01", pix: true });
-  assert.deepEqual(regra.checkoutMissingFreeShipping(300, 13469, NENHUM, false), { verb: "Faltam", amount: "R$ 165,31", pix: true });
+  assert.deepEqual(regra.checkoutMissingFreeShipping(300, 29999, false), { amount: "R$ 0,01" });
+  assert.deepEqual(regra.checkoutMissingFreeShipping(300, 13469, false), { amount: "R$ 165,31" });
   // Grátis, sem mínimo no servidor, ou o carrinho mostra o aviso do envelope: sem linha.
-  assert.equal(regra.checkoutMissingFreeShipping(300, 30000, NENHUM, false), null);
-  assert.equal(regra.checkoutMissingFreeShipping(300, 900000, NENHUM, false), null);
-  assert.equal(regra.checkoutMissingFreeShipping(0, 29999, NENHUM, false), null);
-  assert.equal(regra.checkoutMissingFreeShipping(300, 2000, NENHUM, true), null);
-  // Com o booster da outra regra, conta boosters, sem "no Pix".
-  assert.deepEqual(regra.checkoutMissingFreeShipping(300, 5000, { state: "missing", missing: 2 }, false), {
-    verb: "Faltam",
-    amount: "2 boosters",
-    pix: false,
-  });
-  assert.equal(regra.checkoutMissingFreeShipping(300, 5000, { state: "free" }, false), null);
+  assert.equal(regra.checkoutMissingFreeShipping(300, 30000, false), null);
+  assert.equal(regra.checkoutMissingFreeShipping(300, 900000, false), null);
+  assert.equal(regra.checkoutMissingFreeShipping(0, 29999, false), null);
+  assert.equal(regra.checkoutMissingFreeShipping(300, 2000, true), null);
+  // Só reais, nunca boosters (G548): a função nem recebe o estado dos boosters.
+  assert.equal(regra.checkoutMissingFreeShipping.length, 3);
 });
 
 test("G532: a linha fica embaixo de ESCOLHA COMO RECEBER, com link de 44px para o carrinho", () => {
   const i = tela.indexOf("ESCOLHA COMO RECEBER");
   const linha = tela.slice(i, tela.indexOf("</>", i));
   assert.match(linha, /data-linha-frete-entrega className="-mt-1 mb-2 text-\[13px\] leading-snug text-\[#c9c9d1\]"/);
-  assert.match(linha, /\{missingFree\.verb\} <span className="whitespace-nowrap font-bold text-brand">\{missingFree\.amount\}<\/span>/);
-  assert.match(linha, /\{missingFree\.pix \? " no Pix" : ""\} para o frete grátis\./);
+  assert.match(linha, /Faltam <span className="whitespace-nowrap font-bold text-brand">\{missingFree\.amount\}<\/span> no\s+Pix para o frete grátis\./);
+  assert.doesNotMatch(linha, /booster/i);
   // 44px de toque sem abrir espaço entre as linhas do texto (padding e margem negativa iguais).
   assert.match(linha, /href="\/carrinho"\s+className="-my-\[13px\] inline-block whitespace-nowrap py-\[13px\][^"]*"\s*>\s*Voltar ao carrinho/);
   assert.match(pagina, /freeShippingMinBRL: c\.freeShippingMinBRL,\s+boosterDeal: boosterDealFor\(c\.freeShippingBooster, c\.sealed\)/);

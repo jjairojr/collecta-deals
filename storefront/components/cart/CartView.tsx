@@ -31,6 +31,7 @@ import {
   cartFreeShipping,
   FREE_OPTION,
   freeShippingRange,
+  freeShippingRule,
   type BoosterDeal,
 } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
@@ -573,7 +574,7 @@ function FreeShippingProgress({
       <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
         <p className="text-[13px] text-white">{ENVELOPE_NOTE}</p>
         <p className="mt-2 text-[11px] text-muted">
-          O frete grátis vale para compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix.
+          {freeShippingRule(minBRL)}
         </p>
       </div>
     );
@@ -594,8 +595,7 @@ function FreeShippingProgress({
         <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
       </div>
       <p className="mt-2 text-[11px] text-muted">
-        Para todo o Brasil, em compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix
-        {state === "free" ? "" : `: ${FREE_OPTION}`}. As outras opções de envio continuam pagas.
+        {freeShippingRule(minBRL)} As outras opções de envio continuam pagas.
       </p>
     </div>
   );

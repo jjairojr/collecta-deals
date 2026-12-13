@@ -1,0 +1,130 @@
+import "./hooks.mjs";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import ts from "typescript";
+
+// Lote 167 (CEO, G547; Designer, design.md "Lote 167: frase única do frete"): o site diz o frete
+// grátis com uma frase só, "Frete grátis na opção mais barata em compras a partir de R$ 300 (valor
+// no Pix).", e, onde ela não cabe (selo da home, linha embaixo do preço), com a curta "Frete
+// grátis a partir de R$ 300 no Pix". Nenhum texto do frete cita boosters (G548). O checkout
+// mantém as linhas de estado (item 19).
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec === "next/link") {
+      return next("next/link.js", ctx);
+    }
+    if (spec === "next/image") {
+      return { url: "data:text/javascript,export default () => null", shortCircuit: true };
+    }
+    return next(spec, ctx);
+  },
+  load(url, ctx, next) {
+    if (!url.endsWith(".tsx")) {
+      return next(url, ctx);
+    }
+    const { outputText } = ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"), {
+      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    });
+    return { format: "module", source: outputText, shortCircuit: true };
+  },
+});
+
+const regra = await import("../lib/free-shipping.ts");
+const { renderToStaticMarkup } = await import("react-dom/server");
+const { createElement } = await import("react");
+const { default: FreeShippingNote } = await import("../components/product/FreeShippingNote.tsx");
+const { default: ShippingFacts } = await import("../components/ui/ShippingFacts.tsx");
+const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const texto = (html) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim();
+
+const INTEIRA = "Frete grátis na opção mais barata em compras a partir de R$ 300 (valor no Pix).";
+const CURTA = "Frete grátis a partir de R$ 300 no Pix";
+
+test("duas frases: a inteira e a curta, com o mínimo do servidor", () => {
+  assert.equal(regra.freeShippingRule(300), INTEIRA);
+  assert.equal(regra.freeShippingShort(300), CURTA);
+  assert.equal(regra.freeShippingRule(450), "Frete grátis na opção mais barata em compras a partir de R$ 450 (valor no Pix).");
+  assert.match(regra.freeShippingShort(299.9), /^Frete grátis a partir de R\$\s299,90 no Pix$/);
+  // A curta mora num lugar fácil de trocar: o fim dela é uma constante só.
+  assert.equal(regra.FREE_SHIPPING_SHORT_TAIL, "no Pix");
+  // Sem mínimo no servidor, o selo e a linha somem.
+  assert.equal(regra.freeShippingBanner(0), null);
+  assert.equal(regra.productFreeShippingLine(0), null);
+  assert.equal(regra.freeShippingBanner(300), CURTA);
+  assert.equal(regra.productFreeShippingLine(300), CURTA);
+  // As seis antigas viraram duas.
+  assert.equal(regra.freeShippingSentence, undefined);
+  assert.equal(regra.freeShippingProductSentence, undefined);
+  // A faixa do topo fica como está (item 23).
+  assert.equal(regra.freeShippingBarNote(300), "FRETE GRATIS A PARTIR DE R$ 300 (VALOR NO PIX)");
+});
+
+test("caixa Entrega do produto: a frase inteira, sem o Tem, e as outras opções pagas", () => {
+  const html = renderToStaticMarkup(createElement(FreeShippingNote, { minBRL: 300 }));
+  assert.ok(texto(html).includes(`${INTEIRA} As outras opções de envio continuam pagas.`), texto(html));
+  assert.doesNotMatch(texto(html), /Tem frete|booster/i);
+  assert.doesNotMatch(texto(renderToStaticMarkup(createElement(FreeShippingNote, { minBRL: 0 }))), /grátis na opção/);
+});
+
+test("FAQ da carta: a frase inteira depois do texto fixo", () => {
+  const carta = le("app/carta/[slug]/page.tsx");
+  assert.match(carta, /Em Goiânia você pode retirar na loja sem frete\.\s*\{freeShippingMinBRL > 0 && \(\s*<> \{freeShippingRule\(freeShippingMinBRL\)\}<\/>/);
+  assert.doesNotMatch(carta, /Tem \{/);
+});
+
+test("faixa de fatos das listas: a regra curta com a opção mais barata, sem ponto no meio", () => {
+  const html = texto(renderToStaticMarkup(createElement(ShippingFacts, { freeShippingMinBRL: 300 })));
+  assert.ok(
+    html.startsWith("Frete calculado pelo CEP no checkout · Frete grátis na opção mais barata a partir de R$ 300 no Pix · Postagem"),
+    html,
+  );
+  assert.doesNotMatch(texto(renderToStaticMarkup(createElement(ShippingFacts, { freeShippingMinBRL: 0 }))), /grátis na opção/);
+});
+
+test("/frete: a frase inteira em negrito, sem o bloco dos boosters", () => {
+  const pagina = le("app/frete/page.tsx");
+  assert.match(pagina, /<strong>\{freeShippingRule\(freeShippingMinBRL\)\}<\/strong> Vale para todo o Brasil: no checkout,/);
+  assert.match(pagina, /As outras opções de envio continuam pagas\. O\s+valor conta o preço dos produtos no Pix, também quando você paga no cartão, sem o frete\./);
+  assert.doesNotMatch(pagina, /booster|sem limite de valor|seja qual for/i);
+});
+
+test("carrinho: a letra miúda e o aviso do envelope com a frase inteira; os estados ficam", () => {
+  const tela = le("components/cart/CartView.tsx");
+  assert.match(tela, /\{ENVELOPE_NOTE\}<\/p>\s*<p className="mt-2 text-\[11px\] text-muted">\s*\{freeShippingRule\(minBRL\)\}\s*<\/p>/);
+  assert.match(tela, /<p className="mt-2 text-\[11px\] text-muted">\s*\{freeShippingRule\(minBRL\)\} As outras opções de envio continuam pagas\.\s*<\/p>/);
+  // Estado do Resumo e da barra: ficam (itens 15 e 16).
+  assert.match(tela, /`Frete grátis liberado \$\{FREE_OPTION\}\.` : `Faltam \$\{missing\} para o frete grátis\.`/);
+  // A caixa dormente dos boosters (BoosterProgress) fica para o G557: só aparece com a regra ligada.
+});
+
+test("Google: a descrição do frete começa pela frase inteira", async () => {
+  const { shippingService } = await import("../lib/seo.ts");
+  const s = shippingService(300);
+  assert.equal(s.name, "Frete grátis");
+  assert.ok(s.description.startsWith(INTEIRA), s.description);
+  assert.equal(shippingService(0), undefined);
+});
+
+test("nenhuma das telas da regra cita boosters nem as frases antigas", () => {
+  const telas = [
+    "app/frete/page.tsx",
+    "app/llms-full.txt/route.ts",
+    "components/ui/ShippingFacts.tsx",
+    "lib/llms.ts",
+    "lib/seo.ts",
+    "lib/sealed-faq.ts",
+  ];
+  for (const f of telas) {
+    const s = le(f);
+    // "booster box" é nome de produto; o que não pode é a regra: contagem de boosters ou o código dela.
+    assert.doesNotMatch(s, /\d+\s*boosters|leve \d|\bboosters? (avulsos|em kit)|boosterDeal|boosterQty|boosterMissing/i, f);
+    assert.doesNotMatch(s, /freeShippingSentence|freeShippingProductSentence|para todo o Brasil em compras|em produtos, pelo preço no Pix/, f);
+  }
+  // A carta fala de booster só na condição NM ("como saiu do booster"), não no frete.
+  assert.doesNotMatch(le("app/carta/[slug]/page.tsx"), /freeShippingSentence|Tem \{|boosterQty/);
+  // A letra miúda do Resumo e o aviso do envelope também não dizem mais a frase antiga.
+  assert.doesNotMatch(le("components/cart/CartView.tsx"), /O frete grátis vale para compras|Para todo o Brasil, em compras/);
+});

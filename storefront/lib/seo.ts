@@ -1,5 +1,5 @@
 import { absoluteURL, siteURL } from "@/lib/site";
-import { freeShippingSentence, shipsFree } from "@/lib/free-shipping";
+import { freeShippingRule, shipsFree } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
@@ -31,11 +31,10 @@ export function shippingService(freeShippingMinBRL: number) {
   if (!(freeShippingMinBRL > 0)) {
     return undefined;
   }
-  const sentence = freeShippingSentence(freeShippingMinBRL);
   return {
     "@type": "ShippingService",
     name: "Frete grátis",
-    description: `${sentence[0].toUpperCase()}${sentence.slice(1)}, sem limite de valor, pelo preço dos produtos no Pix. As outras opções e as compras abaixo do mínimo pagam o frete calculado pelo CEP no checkout.`,
+    description: `${freeShippingRule(freeShippingMinBRL)} As outras opções e as compras abaixo do mínimo pagam o frete calculado pelo CEP no checkout.`,
     fulfillmentType: "https://schema.org/FulfillmentTypeDelivery",
     handlingTime: { "@type": "ServicePeriod", duration: days(SHIPPING.handlingDays) },
     shippingConditions: {

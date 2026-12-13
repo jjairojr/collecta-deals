@@ -11,7 +11,7 @@ import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
 import { liveCollections } from "@/lib/sealed-guide";
-import { SEALED_SHIPPING } from "@/lib/sealed-faq";
+import { sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd, type FaqItem } from "@/lib/seo";
 import { STORE_ADDRESS_LINE } from "@/lib/store";
 import type { Sealed } from "@/lib/types";
@@ -25,7 +25,7 @@ function cheapest(list: Sealed[], match: RegExp): Sealed | undefined {
 }
 
 async function pokemonShelf() {
-  const { sealed, singles, live } = await loadCatalog();
+  const { sealed, singles, live, freeShippingMinBRL } = await loadCatalog();
   const list = sealed.filter((s) => s.game === "pokemon");
   const cards = singles.filter((s) => s.game === "pokemon");
   return {
@@ -36,6 +36,7 @@ async function pokemonShelf() {
     blister: cheapest(list, /blister/i),
     box: cheapest(list, /caixa de booster|booster box/i),
     live,
+    freeShippingMinBRL,
   };
 }
 
@@ -50,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CartinhasPokemonPage() {
-  const { sealed, list, singles, singlesFrom, blister, box } = await pokemonShelf();
+  const { sealed, list, singles, singlesFrom, blister, box, freeShippingMinBRL } = await pokemonShelf();
   const shown = [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))).slice(0, 8);
   const priceAnswer = [
     blister ? `o blister mais barato está por ${brl(blister.price)} (${blister.headline ?? blister.name})` : "",
@@ -74,7 +75,7 @@ export default async function CartinhasPokemonPage() {
       q: "Tem cartinhas Pokémon em português?",
       a: "Sim. As coleções atuais saem em português pela Copag, e também temos produtos em inglês, japonês e chinês para colecionadores.",
     },
-    SEALED_SHIPPING,
+    sealedShipping(freeShippingMinBRL),
   ];
   return (
     <>

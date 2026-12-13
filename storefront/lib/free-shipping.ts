@@ -28,37 +28,36 @@ export function freeShippingBarNote(minBRL: number): string {
 }
 
 /**
- * The free shipping seal in the home hero (lote 164, G526): "Frete grátis a partir de
- * <minimum>", the server's minimum. Only the reais rule: the CEO dropped the booster rule
- * from the site and the server (lote 164/165, 12/12/2026). Null without a minimum, and then
- * the hero keeps its "PLAYER 1 · READY" sticker.
+ * The one free shipping rule, whole (CEO, G547, lote 167): "Frete grátis na opção mais barata em
+ * compras a partir de R$ 300 (valor no Pix)." With the period. Every place that states the rule
+ * uses it: product Entrega box, FAQs, /frete, cart fine print, llms and the Google data. The
+ * value always comes from the server's minimum. Nothing about boosters (G548).
  */
-export function freeShippingBanner(minBRL: number): string | null {
-  return minBRL > 0 ? `Frete grátis a partir de ${freeShippingMinLabel(minBRL)}` : null;
+export function freeShippingRule(minBRL: number): string {
+  return `Frete grátis ${FREE_OPTION} em compras ${freeShippingRange(minBRL)} (valor no Pix).`;
 }
 
 /**
- * The same sentence for the line under the price of a product page (lote 164), at any price:
- * the server has no ceiling since #226 (Jairo, 13/12/2026: frete grátis em qualquer carrinho
- * a partir do mínimo, sem teto). Null only without a minimum.
+ * Where the whole rule does not fit (home seal, line under the price): "Frete grátis a partir de
+ * R$ 300 no Pix". "na opção mais barata" stays on /frete, where the seal and the line lead.
+ * To change the short text, change only FREE_SHIPPING_SHORT_TAIL (the CEO diff marks it).
  */
+export const FREE_SHIPPING_SHORT_TAIL = "no Pix";
+export function freeShippingShort(minBRL: number): string {
+  return `Frete grátis ${freeShippingRange(minBRL)} ${FREE_SHIPPING_SHORT_TAIL}`;
+}
+
+/** The home hero seal (lote 164, G526): the short text. Null without a minimum, and then the
+ * hero keeps its "PLAYER 1 · READY" sticker. */
+export function freeShippingBanner(minBRL: number): string | null {
+  return minBRL > 0 ? freeShippingShort(minBRL) : null;
+}
+
+/** The line under the price of a product page (lote 164): the short text, at any price (no
+ * ceiling since #226). Null only without a minimum. */
 export function productFreeShippingLine(minBRL: number): string | null {
   return freeShippingBanner(minBRL);
 }
-
-/** "frete grátis para todo o Brasil em compras a partir de <minimum>, na opção mais barata"
- * (no colon: Designer P3 of #227, 13/12/2026). */
-export function freeShippingSentence(minBRL: number): string {
-  return `frete grátis para todo o Brasil em compras ${freeShippingRange(minBRL)}, ${FREE_OPTION}`;
-}
-
-/** The same with "no Pix", for the product page (the Entrega box and the FAQ): the card price on
- * the same page can pass the minimum while the Pix price, the one that counts, does not.
- * "...a partir de R$ 300 no Pix, na opção mais barata" (Designer P3 of #227, 13/12/2026). */
-export function freeShippingProductSentence(minBRL: number): string {
-  return `frete grátis para todo o Brasil em compras ${freeShippingRange(minBRL)} no Pix, ${FREE_OPTION}`;
-}
-
 
 /**
  * What the cart says about the free shipping, before any CEP:
@@ -255,20 +254,15 @@ export function cartBarFreeShipping(
  * Lote 167 (G532): the line under "ESCOLHA COMO RECEBER" in the checkout's Entrega step, when
  * the Pix total is below the minimum: "Faltam R$ 0,01 no Pix para o frete grátis." The same
  * count as the cart's bar line (cartBarFreeShipping), so both say the same; null when the cart
- * earns it, the server has no minimum, or the cart shows the envelope note instead.
- * `pix` says when the amount is money (then "no Pix" goes after it).
+ * earns it, the server has no minimum, or the cart shows the envelope note instead. Only reais,
+ * never boosters (G548), as the cart's bar line.
  */
-export function checkoutMissingFreeShipping(
-  minBRL: number,
-  pixCents: number,
-  booster: ReturnType<typeof cartBoosterState>,
-  envelope: boolean,
-): { verb: "Falta" | "Faltam"; amount: string; pix: boolean } | null {
-  const line = cartBarFreeShipping(minBRL, pixCents, booster, envelope);
+export function checkoutMissingFreeShipping(minBRL: number, pixCents: number, envelope: boolean): { amount: string } | null {
+  const line = cartBarFreeShipping(minBRL, pixCents, envelope);
   if (!line || line.kind === "free") {
     return null;
   }
-  return { verb: line.verb, amount: line.amount, pix: booster.state === "none" };
+  return { amount: line.amount };
 }
 
 /** Lote 167 (G533): the card option's extra line, when the card total reaches the minimum but

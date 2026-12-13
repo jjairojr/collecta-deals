@@ -28,7 +28,11 @@ test("com mínimo no servidor: hasShippingService com a regra", () => {
   });
   // Sem teto: nenhum maxValue no valor do pedido.
   assert.equal("maxValue" in s.shippingConditions.orderValue, false);
-  assert.match(s.description, /^Frete grátis para todo o Brasil em compras a partir de R\$ 300, na opção mais barata, sem limite de valor/);
+  // Lote 167 (G547): começa pela frase única.
+  assert.equal(
+    s.description,
+    "Frete grátis na opção mais barata em compras a partir de R$ 300 (valor no Pix). As outras opções e as compras abaixo do mínimo pagam o frete calculado pelo CEP no checkout.",
+  );
   assert.doesNotMatch(s.description, /—/);
   // O resto do Organization não muda.
   assert.equal(org["@type"], "Organization");

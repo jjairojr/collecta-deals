@@ -184,7 +184,7 @@ export default async function SeladoSlugPage({
             <SealedGrid list={others} listId="selado_mesma_colecao" listName={`Mais produtos de ${collection.short}`} />
           </section>
         )}
-        <FaqSection items={productFaq(item, collection, freeShippingMinBRL, boosterQty)} schema={live} />
+        <FaqSection items={productFaq(item, collection, freeShippingMinBRL)} schema={live} />
       </Container>
     </>
   );

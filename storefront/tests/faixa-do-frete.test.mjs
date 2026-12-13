@@ -42,13 +42,14 @@ const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const texto = (html) => html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
 
 const { default: FreeShippingLine } = await import("../components/product/FreeShippingLine.tsx");
-const FRASE = "Frete grátis a partir de R$ 300";
+// Lote 167 (G547): o texto curto, "no Pix" no fim (o detalhe da opção mais barata fica no /frete).
+const FRASE = "Frete grátis a partir de R$ 300 no Pix";
 const SEM_BOOSTER = /booster|leve \d|quero \d|\d+ anos/i;
 
 test("a frase do selo é só o mínimo do servidor, sem boosters, e some sem mínimo", () => {
   assert.equal(regra.freeShippingBanner(300), FRASE);
-  assert.equal(regra.freeShippingBanner(450), "Frete grátis a partir de R$ 450");
-  assert.match(regra.freeShippingBanner(299.9), /^Frete grátis a partir de R\$\s299,90$/);
+  assert.equal(regra.freeShippingBanner(450), "Frete grátis a partir de R$ 450 no Pix");
+  assert.match(regra.freeShippingBanner(299.9), /^Frete grátis a partir de R\$\s299,90 no Pix$/);
   assert.equal(regra.freeShippingBanner(0), null);
   assert.equal(regra.freeShippingBanner(-1), null);
   // A regra dos boosters não existe mais no selo: nem com os campos do servidor.
@@ -79,7 +80,7 @@ test("Charizard/Case de R$ 9.000: a página monta a linha (o checkout dá a opç
     assert.match(le(f), /const freeShipping = productFreeShippingLine\(freeShippingMinBRL\);/, f);
   }
   const html = renderToStaticMarkup(createElement(FreeShippingLine, { text: regra.productFreeShippingLine(300) }));
-  assert.equal(texto(/<a[^>]*data-linha-frete[^>]*>(.*?)<\/a>/.exec(html)[1]), "Frete grátis a partir de R$ 300 ›");
+  assert.equal(texto(/<a[^>]*data-linha-frete[^>]*>(.*?)<\/a>/.exec(html)[1]), "Frete grátis a partir de R$ 300 no Pix ›");
 });
 
 test("a linha-selo é o selo menor: leva a /frete, 15 px negrito, borda e sombra de 3 px, largura do texto", () => {
@@ -87,7 +88,7 @@ test("a linha-selo é o selo menor: leva a /frete, 15 px negrito, borda e sombra
   const linha = /<a[^>]*data-linha-frete[^>]*>(.*?)<\/a>/.exec(html);
   assert.ok(linha, "a linha é um link");
   assert.match(linha[0], /href="\/frete"/);
-  assert.equal(texto(linha[1]), "Frete grátis a partir de R$ 300 ›");
+  assert.equal(texto(linha[1]), "Frete grátis a partir de R$ 300 no Pix ›");
   assert.match(html, /aria-hidden="true"> ›/, "a seta é só visual");
   assert.match(html, /text-\[15px\]/);
   assert.match(html, /font-bold/);
@@ -105,7 +106,7 @@ test("na carta e no slab a linha é escura, para não parecer o ADICIONAR rosa (
   assert.ok(linha);
   assert.match(linha[0], /href="\/frete"/);
   assert.match(linha[0], /data-tom="escuro"/);
-  assert.equal(texto(linha[1]), "Frete grátis a partir de R$ 300 ›", "mesmo texto");
+  assert.equal(texto(linha[1]), "Frete grátis a partir de R$ 300 no Pix ›", "mesmo texto");
   for (const classe of ["bg-outline", "border-[3px]", "border-brand", "text-white", "shadow-[3px_3px_0_#F6559B]", "text-[15px]", "font-bold", "w-fit"]) {
     assert.ok(html.includes(classe), classe);
   }
