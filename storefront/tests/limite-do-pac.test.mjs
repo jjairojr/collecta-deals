@@ -70,6 +70,11 @@ test("feed do Google: só quem está entre o mínimo e o limite sai com frete gr
   assert.equal(blocos.length, itens.length);
   const comFrete = blocos.filter((b) => b.includes("<g:shipping>")).map((b) => b.match(/<g:id>([^<]+)/)[1]);
   assert.deepEqual(comFrete.sort(), GRATIS);
+  // O grátis é a opção mais barata, não o PAC (Jairo, 12/12/2026).
+  for (const b of blocos.filter((x) => x.includes("<g:shipping>"))) {
+    assert.match(b, /<g:service>Frete grátis<\/g:service>/);
+    assert.doesNotMatch(b, /<g:service>PAC/);
+  }
 });
 
 test("catálogo do Meta não fala de frete", async () => {
@@ -78,10 +83,11 @@ test("catálogo do Meta não fala de frete", async () => {
 });
 
 test("texto para robôs: diz de quanto a quanto o frete é grátis e em qual opção", async () => {
-  assert.match(await (await robos.GET()).text(), /frete grátis em compras de R\$ 600 a R\$ 4\.400 em produtos, pelo preço no Pix: no PAC ou, se ele não atender o CEP, na opção mais barata/);
+  assert.match(await (await robos.GET()).text(), /frete grátis em compras de R\$ 600 a R\$ 4\.400 em produtos, pelo preço no Pix: na opção mais barata;/);
   const completo = await (await robosCompleto.GET()).text();
   assert.match(completo, /Frete grátis para todo o Brasil em compras de R\$ 600 a R\$ 4\.400 em produtos/);
-  assert.match(completo, /Se o PAC não atender o CEP, sai de graça a opção mais barata/);
+  assert.match(completo, /a opção de envio mais barata para o CEP sai de graça/);
+  assert.doesNotMatch(completo, /opção PAC|Se o PAC|Mini Envios/);
   assert.match(completo, /Se a compra passar de R\$ 4\.400 em produtos, não há opção grátis/);
 });
 
@@ -89,7 +95,7 @@ test("o site todo diz a mesma faixa", async () => {
   const { sealedShipping } = await import("../lib/sealed-faq.ts");
   const faixa = /em compras de R\$ 600 a R\$ 4\.400/;
   assert.match(regra.freeShippingSentence(MIN), faixa);
-  assert.match(regra.freeShippingProductSentence(MIN), /de R\$ 600 a R\$ 4\.400 \(valor no Pix\): no PAC ou, se ele não atender o CEP, na opção mais barata$/);
+  assert.match(regra.freeShippingProductSentence(MIN), /de R\$ 600 a R\$ 4\.400 \(valor no Pix\): na opção mais barata$/);
   assert.match(sealedShipping(MIN).a, faixa);
   assert.match(sealedShipping(MIN, LIMITE).a, faixa);
   assert.doesNotMatch(sealedShipping(MIN, LIMITE + 1).a, /grátis/);
@@ -120,8 +126,10 @@ test("o teto do site é o do servidor, e nenhuma tela promete só o PAC", () => 
   const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   assert.equal(Number(le("../internal/shipping/shipping.go").match(/const FreeMaxItemsBRL = (\d+)/)[1]), regra.PAC_MAX_ITEMS_BRL);
   for (const f of ["components/cart/CartView.tsx", "components/ui/ShippingFacts.tsx", "app/frete/page.tsx", "app/llms-full.txt/route.ts", "lib/llms.ts", "lib/free-shipping.ts"]) {
-    assert.doesNotMatch(le(f), /gr[áa]tis no PAC|PAC grátis|não trouxe PAC|o PAC não está disponível/i, f);
+    assert.doesNotMatch(le(f), /gr[áa]tis no PAC|PAC grátis|não trouxe PAC|o PAC não está disponível|no PAC ou|opção PAC|Mini Envios/i, f);
   }
-  assert.match(le("app/frete/page.tsx"), /Se o PAC não atender o seu CEP, sai de graça a opção mais barata/);
+  // Correção do Jairo (12/12/2026): o grátis é sempre a opção mais barata, nas duas regras.
+  assert.equal(regra.FREE_OPTION, "na opção mais barata");
+  assert.match(le("app/frete/page.tsx"), /a opção de envio mais barata para o seu CEP\s+sai de graça/);
   assert.match(le("components/cart/CartView.tsx"), /<FreeShippingProgress minBRL=\{freeShippingMinBRL\} pixCents=\{total\} lines=\{lines\} \/>/);
 });

@@ -444,7 +444,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-// The checkout makes PAC free (or the cheapest option, when the CEP gets no PAC) once the
+// The checkout makes the cheapest option free once the
 // products reach the minimum at the Pix price, whatever the payment
 // (internal/api/orders.go, applyFreeShipping), so the cart counts the Pix total too.
 // Above the limit nothing is free, and the cart says so.

@@ -5,11 +5,11 @@ export function freeShippingMinLabel(minBRL: number): string {
   return Number.isInteger(minBRL) ? `R$ ${minBRL}` : brl(Math.round(minBRL * 100));
 }
 
-// The Correios stop offering PAC above a declared value (insurance = product value).
-// Quoting on the live store to São Paulo (11/12/2026), PAC came back up to R$ 4.461,30
-// in products and not at R$ 4.477,39. This stays a little below. It is also the ceiling
-// of the free cheapest option where the CEP gets no PAC (shipping.FreeMaxItemsBRL in the
-// server), so nothing the store says about free shipping goes past this value.
+// The ceiling of the free option (shipping.FreeMaxItemsBRL in the server). The Correios
+// stop offering PAC above a declared value (insurance = product value): quoting on the
+// live store to São Paulo (11/12/2026), PAC came back up to R$ 4.461,30 in products and
+// not at R$ 4.477,39. This stays a little below, so nothing the store says about free
+// shipping goes past this value.
 export const PAC_MAX_ITEMS_BRL = 4400;
 
 /** "R$ 4.400" */
@@ -20,9 +20,10 @@ export function abovePacLimit(pixCents: number): boolean {
   return pixCents > Math.round(PAC_MAX_ITEMS_BRL * 100);
 }
 
-/** Which option the checkout makes free (applyFreeShipping in the server). Goes after
- * "frete grátis ...". */
-export const FREE_OPTION = "no PAC ou, se ele não atender o CEP, na opção mais barata";
+/** Which option the checkout makes free: always the cheapest one the CEP gets
+ * (applyFreeShipping in the server, lote 156; Jairo, 12/12/2026). Goes after
+ * "frete grátis ...". No carrier by name: the cheapest one changes with the CEP and the cart. */
+export const FREE_OPTION = "na opção mais barata";
 
 /** Whether products worth `pixCents` (Pix price) ship free: from the server's minimum
  * up to the limit. */
@@ -41,7 +42,7 @@ export function freeShippingBarNote(minBRL: number): string {
   return `FRETE GRATIS DE ${freeShippingMinLabel(minBRL)} A ${PAC_MAX_LABEL.replace("R$ ", "")} (VALOR NO PIX)`;
 }
 
-/** "frete grátis para todo o Brasil em compras de R$ 600 a R$ 4.400: no PAC ou, ..." */
+/** "frete grátis para todo o Brasil em compras de R$ 600 a R$ 4.400: na opção mais barata" */
 export function freeShippingSentence(minBRL: number): string {
   return `frete grátis para todo o Brasil em compras ${freeShippingRange(minBRL)}: ${FREE_OPTION}`;
 }

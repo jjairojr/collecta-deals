@@ -113,7 +113,7 @@ export interface Catalog {
   games: Game[]; // games that have singles — home cabinets + /singles JOGO filter
   navGames: Game[]; // games with any stock (singles or sealed) — header nav
   live: boolean; // true when served by the real backend, false when mock fallback
-  // Products total (reais) from which PAC ships free; 0 = no free shipping. Comes
+  // Products total (reais) from which the cheapest option ships free; 0 = no free shipping. Comes
   // from the backend, so the site only promises what the checkout gives.
   freeShippingMinBRL: number;
   pixInSite: boolean;

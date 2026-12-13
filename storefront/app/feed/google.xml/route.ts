@@ -32,7 +32,7 @@ function itemXML(it: FeedItem): string {
       ? [
           "    <g:shipping>",
           `  ${tag("g:country", "BR")}`,
-          `  ${tag("g:service", "PAC")}`,
+          `  ${tag("g:service", "Frete grátis")}`,
           `  ${tag("g:price", "0.00 BRL")}`,
           "    </g:shipping>",
         ]

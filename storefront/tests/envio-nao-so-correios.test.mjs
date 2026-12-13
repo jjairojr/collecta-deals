@@ -22,7 +22,8 @@ test("nenhum texto diz que o envio é só pelos Correios", () => {
   }
 });
 
-test("o PAC continua sendo dos Correios na página de frete", () => {
+test("a página de frete não promete transportadora pelo nome", () => {
   const s = readFileSync(new URL("../app/frete/page.tsx", import.meta.url), "utf8");
-  assert.match(s, /a opção PAC dos Correios sai de graça/);
+  assert.match(s, /a opção de envio mais barata para o seu CEP\s+sai de graça/);
+  assert.doesNotMatch(s.replace(/PAC_MAX_LABEL/g, ""), /PAC|Mini Envios|Jadlog/);
 });
