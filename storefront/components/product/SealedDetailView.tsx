@@ -369,7 +369,6 @@ export default function SealedDetailView({
               <div className="max-lg:order-1 max-lg:mt-2">
                 <FreeShippingNote
                   minBRL={freeShippingMinBRL}
-                  priceCents={item.price}
                   preorder={preorder}
                   boosterQty={boosterQty}
                 />

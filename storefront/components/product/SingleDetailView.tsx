@@ -214,7 +214,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 </p>
               )}
               <div className="max-lg:order-1 max-lg:mt-2">
-                <FreeShippingNote minBRL={freeShippingMinBRL} priceCents={item.price} />
+                <FreeShippingNote minBRL={freeShippingMinBRL} />
               </div>
               {item.marketAvg && (
                 <p className="mt-2 text-[13px] text-muted">

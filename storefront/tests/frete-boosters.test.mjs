@@ -84,7 +84,7 @@ test("o booster sozinho não sai como frete grátis no feed", async () => {
 test("/frete e o texto para robôs citam a regra dos boosters ao lado da de R$ 600", async () => {
   const completo = await (await robosCompleto.GET()).text();
   assert.match(completo, /Frete grátis com boosters: 3 unidades de Booster Coleção de 30 Anos Japonês, avulsas ou em kit, dão frete grátis na opção mais barata para o seu CEP/);
-  assert.match(completo, /Frete grátis para todo o Brasil em compras de R\$ 600/);
+  assert.match(completo, /Frete grátis para todo o Brasil em compras a partir de R\$ 600 em produtos/);
   const pagina = readFileSync(new URL("../app/frete/page.tsx", import.meta.url), "utf8");
   assert.match(pagina, /boosterDealSentence\(booster\)/);
 });

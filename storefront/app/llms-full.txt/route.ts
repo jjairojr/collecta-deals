@@ -1,6 +1,6 @@
 import { loadCatalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
-import { boosterDealFor, boosterDealSentence, freeShippingRange, PAC_MAX_LABEL } from "@/lib/free-shipping";
+import { boosterDealFor, boosterDealSentence, freeShippingRange } from "@/lib/free-shipping";
 import { GAME_NAMES, isGameId } from "@/lib/games";
 import { GUIDES } from "@/lib/guides";
 import { llmsLines } from "@/lib/llms";
@@ -27,7 +27,7 @@ export async function GET(): Promise<Response> {
     `O frete é calculado pelo CEP no checkout, com as opções de entrega disponíveis para o endereço e o preço de cada uma. O envio mais barato começa em cerca de ${brl(SHIPPING.minBRL * 100)}.`,
     ...(freeShippingMinBRL > 0
       ? [
-          `Frete grátis para todo o Brasil em compras ${freeShippingRange(freeShippingMinBRL)} em produtos: no checkout, a opção de envio mais barata para o CEP sai de graça. As outras opções continuam pagas. O valor conta sempre o preço dos produtos no Pix, também quando o pagamento é no cartão, sem o frete. Se a compra passar de ${PAC_MAX_LABEL} em produtos, não há opção grátis.`,
+          `Frete grátis para todo o Brasil em compras ${freeShippingRange(freeShippingMinBRL)} em produtos: no checkout, a opção de envio mais barata para o CEP sai de graça, seja qual for o valor da compra. As outras opções continuam pagas. O valor conta sempre o preço dos produtos no Pix, também quando o pagamento é no cartão, sem o frete.`,
         ]
       : []),
     ...(booster ? [`Frete grátis com boosters: ${boosterDealSentence(booster)}, seja qual for o valor da compra. As outras opções continuam pagas.`] : []),
