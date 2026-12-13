@@ -4,6 +4,7 @@ import "./globals.css";
 import { AccountProvider } from "@/lib/account";
 import { CartProvider } from "@/lib/cart";
 import { gradedGames, loadCatalog } from "@/lib/catalog";
+import { boosterDealFor } from "@/lib/free-shipping";
 import { barBootScript, barConflicts } from "@/lib/deadline-bar";
 import { fontVariables } from "@/lib/fonts";
 import { loadVitrine, popupProduct } from "@/lib/vitrine";
@@ -11,6 +12,7 @@ import { organizationJsonLd, storeJsonLd, webSiteJsonLd } from "@/lib/seo";
 import { siteURL } from "@/lib/site";
 import { measureBootScript, measuredHosts } from "@/lib/measure";
 import AnnouncementBar from "@/components/chrome/AnnouncementBar";
+import FreeShippingStrip from "@/components/chrome/FreeShippingStrip";
 import DeadlineBar from "@/components/promo/DeadlineBar";
 import PromoImage from "@/components/promo/PromoImage";
 import ExitPopup from "@/components/promo/ExitPopup";
@@ -69,6 +71,7 @@ export default async function RootLayout({
   const graded = gradedGames(catalog);
   const games = navGames.map((g) => ({ id: g.id, name: g.name, graded: graded.has(g.id) }));
   const showAccessories = accessories.length > 0;
+  const boosterDeal = boosterDealFor(catalog.freeShippingBooster, catalog.sealed);
   const conflicts = barConflicts(catalog.sealed, { imageAlt: vitrine.barImage?.alt, phrases: vitrine.phrases });
   return (
     <html
@@ -88,6 +91,7 @@ export default async function RootLayout({
           <Scanlines />
           {conflicts.length > 0 && <script dangerouslySetInnerHTML={{ __html: barBootScript(conflicts) }} />}
           <ShopTop>
+            <FreeShippingStrip minBRL={catalog.freeShippingMinBRL} boosterQty={boosterDeal?.qty ?? 0} />
             <DeadlineBar conflicts={conflicts}>
               {vitrine.barImage ? (
                 <div className="overflow-hidden border-b-4 border-outline bg-royal">
@@ -100,7 +104,7 @@ export default async function RootLayout({
                   />
                 </div>
               ) : (
-                <AnnouncementBar extra={vitrine.phrases} freeShippingMinBRL={catalog.freeShippingMinBRL} />
+                <AnnouncementBar extra={vitrine.phrases} />
               )}
             </DeadlineBar>
             <Header />

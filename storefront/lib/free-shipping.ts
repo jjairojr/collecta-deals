@@ -1,6 +1,6 @@
 import { brl } from "@/lib/format";
 
-/** "R$ 600" for whole reais, "R$ 599,90" otherwise. */
+/** The server's minimum as a label: "R$ <n>" for whole reais, "R$ <n>,<cc>" otherwise. */
 export function freeShippingMinLabel(minBRL: number): string {
   return Number.isInteger(minBRL) ? `R$ ${minBRL}` : brl(Math.round(minBRL * 100));
 }
@@ -16,18 +16,28 @@ export function shipsFree(minBRL: number, pixCents: number): boolean {
   return minBRL > 0 && pixCents >= Math.round(minBRL * 100);
 }
 
-/** "a partir de R$ 600": the products total (Pix price) that ships free. */
+/** "a partir de <minimum>": the products total (Pix price) that ships free. */
 export function freeShippingRange(minBRL: number): string {
   return `a partir de ${freeShippingMinLabel(minBRL)}`;
 }
 
-/** The top bar's line. The bar is short: at 1280px a longer text pushes the buyer's name
- * out of the screen. */
-export function freeShippingBarNote(minBRL: number): string {
-  return `FRETE GRATIS A PARTIR DE ${freeShippingMinLabel(minBRL)} (VALOR NO PIX)`;
+/**
+ * The fixed strip at the top of every page (lote 164, G526): both rules in one line, from the
+ * server's minimum and the booster deal's quantity. Null with neither rule, and then no strip.
+ *   both     "Frete grátis a partir de <minimum> ou levando <qty> boosters"
+ *   reais    "Frete grátis a partir de <minimum>"
+ *   booster  "Frete grátis levando <qty> boosters"
+ */
+export function freeShippingBanner(minBRL: number, boosterQty: number): string | null {
+  const reais = minBRL > 0 ? freeShippingRange(minBRL) : "";
+  const boosters = boosterQty > 0 ? `levando ${boosterQty} boosters` : "";
+  if (!reais && !boosters) {
+    return null;
+  }
+  return `Frete grátis ${[reais, boosters].filter(Boolean).join(" ou ")}`;
 }
 
-/** "frete grátis para todo o Brasil em compras a partir de R$ 600: na opção mais barata" */
+/** "frete grátis para todo o Brasil em compras a partir de <minimum>: na opção mais barata" */
 export function freeShippingSentence(minBRL: number): string {
   return `frete grátis para todo o Brasil em compras ${freeShippingRange(minBRL)}: ${FREE_OPTION}`;
 }

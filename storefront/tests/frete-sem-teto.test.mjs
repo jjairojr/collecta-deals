@@ -110,8 +110,8 @@ test("o site todo diz a mesma regra, a partir de R$ 600", async () => {
   for (const cents of [60000, 447200, 900000]) {
     assert.match(sealedShipping(MIN, cents).a, faixa, cents);
   }
-  assert.equal(regra.freeShippingBarNote(MIN), "FRETE GRATIS A PARTIR DE R$ 600 (VALOR NO PIX)");
-  assert.match(le("components/chrome/AnnouncementBar.tsx"), /freeShippingBarNote\(freeShippingMinBRL\)/);
+  // A faixa do topo usa o mesmo "a partir de" (lote 164).
+  assert.equal(regra.freeShippingBanner(MIN, 0), "Frete grátis a partir de R$ 600");
   // Linha do frete, /frete e carrinho usam a mesma regra, nunca só o mínimo.
   for (const f of ["components/ui/ShippingFacts", "app/frete/page", "components/cart/CartView"]) {
     const tela = le(`${f}.tsx`);
