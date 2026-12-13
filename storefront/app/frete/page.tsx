@@ -32,7 +32,7 @@ export default async function FretePage() {
             <p>
               <strong>Frete grátis para todo o Brasil</strong> em compras{" "}
               {freeShippingRange(freeShippingMinBRL)} em produtos: no checkout, a opção de envio mais barata para o seu CEP
-              sai de graça, seja qual for o valor da compra. As outras opções de envio continuam pagas. O valor conta sempre o
+              sai de graça, sem limite de valor. As outras opções de envio continuam pagas. O valor conta sempre o
               preço dos produtos no Pix, também quando você paga no cartão, sem o frete.
             </p>
           )}
