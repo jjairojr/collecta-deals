@@ -72,6 +72,7 @@ import {
 import { itemTraits, soldTraits } from "../itemLabel";
 import { finds } from "../search";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
+import { reservedOrders, reservedWarning, siteNote } from "../counterReserve";
 import { addCostSaved, dropCostSaved, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import CardArt from "./CardArt";
@@ -584,6 +585,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           {sold && (
             <DoneNotice
               className={FLOATING_NOTICE}
+              detail={siteNote(sold.siteOrders)}
               action={
                 <Button variant="ghost" size="sm" onClick={showSold} whileStale>
                   Ver em Vendidos
@@ -1904,6 +1906,10 @@ function SellItemForm({
   const { busy: saving, failed, write, release, inDoubt } = useFormWrite(reread);
   const [sent, setSent] = useState<SentLot[]>([]);
   const [noArt, setNoArt] = useState(false);
+  // Pedidos do site que a venda deixaria sem o item: o 409 do servidor (lote 151).
+  const [reserved, setReserved] = useState<number[] | null>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const sellButton = useRef<HTMLButtonElement>(null);
   const traits = itemTraits(item);
   const lot = lotFor(sent, qty, item.qty, inDoubt);
 
@@ -1920,28 +1926,64 @@ function SellItemForm({
 
   const missing = units === null ? "quantidade" : short ? "quantidade que caiba no lote" : !writeOff && each <= 0 ? (lot > 1 ? "preço por un." : "preço de venda") : null;
 
-  const submit = async () => {
+  // Mudar quantidade ou canal fecha o aviso: o próximo Vender confere de novo.
+  const editQty = (v: string) => {
+    setQty(v);
+    setReserved(null);
+  };
+  const editExit = (v: SaleExit) => {
+    setExit(v);
+    setReserved(null);
+  };
+  useEffect(() => {
+    if (reserved) {
+      back.current?.focus();
+    }
+  }, [reserved]);
+  const goBack = () => {
+    setReserved(null);
+    // O botão Vender volta no próximo desenho.
+    window.setTimeout(() => sellButton.current?.focus(), 0);
+  };
+
+  const sell = async (sellReserved: boolean) => {
     if (units === null || short) {
       return;
     }
     setSent((all) => noteSent(all, qty, item.qty));
     await write(async (code) => {
-      await sellTrade(
-        item.id,
-        {
-          qty: units,
-          sellPrice: writeOff ? 0 : total,
-          sellCurrency: currency,
-          sellDate: date,
-          buyer: buyer.trim(),
-          ...exitFields(exit),
-        },
-        tradeGame(item),
-        code,
-      );
-      await onSold({ name: item.name, traits: soldTraits(item), units, total, currency, exit });
+      let sale;
+      try {
+        sale = await sellTrade(
+          item.id,
+          {
+            qty: units,
+            sellPrice: writeOff ? 0 : total,
+            sellCurrency: currency,
+            sellDate: date,
+            buyer: buyer.trim(),
+            ...exitFields(exit),
+            ...(sellReserved ? { sellReserved: true } : {}),
+          },
+          tradeGame(item),
+          code,
+        );
+      } catch (err: unknown) {
+        const nums = sellReserved ? null : reservedOrders(err);
+        if (!nums) {
+          throw err;
+        }
+        // Não é erro: o aviso troca a fileira de botões e quem vende escolhe.
+        setReserved(nums);
+        return;
+      }
+      setReserved(null);
+      await onSold({ name: item.name, traits: soldTraits(item), units, total, currency, exit, siteOrders: sale?.siteOrders });
     });
   };
+  // Enter no formulário só vende pela fileira normal; com o aviso aberto, só o clique confirma.
+  const submit = () => (reserved ? undefined : sell(false));
+  const warning = reserved && reservedWarning(reserved, writeOff);
 
   return (
     <EnterForm
@@ -1972,17 +2014,17 @@ function SellItemForm({
         {(item.qty > 1 || sent.some((s) => s.lot > 1)) && (
           <div className="w-36">
             <Field label={`Un. (de ${most})`}>
-              <QtyInput value={qty} onChange={setQty} max={most} />
+              <QtyInput value={qty} onChange={editQty} max={most} />
             </Field>
           </div>
         )}
         {(short || (partial && item.qty > 1)) && (
-          <Button variant="outline" size="sm" onClick={() => setQty(String(item.qty))} disabled={saving}>
+          <Button variant="outline" size="sm" onClick={() => editQty(String(item.qty))} disabled={saving}>
             {item.qty === 1 ? "Só 1" : `Todas as ${item.qty}`}
           </Button>
         )}
         <Field label="Canal">
-          <SaleExitSelect value={exit} onChange={setExit} className="w-44" />
+          <SaleExitSelect value={exit} onChange={editExit} className="w-44" />
         </Field>
         {!writeOff && (
           <>
@@ -2016,15 +2058,39 @@ function SellItemForm({
           </Field>
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        <Button type="submit" variant="primary" size="sm" disabled={saving || missing !== null}>
-          {saving ? "Salvando…" : `${writeOff ? "Dar baixa" : "Vender"}${howMany}`}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving} whileStale>
-          <X className="h-4 w-4 max-sm:hidden" />
-          <span className="sm:hidden">Cancelar</span>
-        </Button>
-      </div>
+      {warning ? (
+        <div role="alert" className="space-y-2 rounded-[10px] border-2 border-outline bg-amber-500/10 px-3 py-2 text-sm text-amber-300">
+          <p>
+            <span className="font-bold">{warning.title}</span>
+            <br />
+            {warning.detail}
+          </p>
+          <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void sell(true)}
+              disabled={saving || missing !== null}
+              className="text-amber-300 hover:bg-amber-500/20"
+            >
+              {saving ? "Salvando…" : warning.confirm}
+            </Button>
+            <Button ref={back} variant="ghost" size="sm" onClick={goBack} disabled={saving} whileStale>
+              Voltar
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <Button ref={sellButton} type="submit" variant="primary" size="sm" disabled={saving || missing !== null}>
+            {saving ? "Salvando…" : `${writeOff ? "Dar baixa" : "Vender"}${howMany}`}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving} whileStale>
+            <X className="h-4 w-4 max-sm:hidden" />
+            <span className="sm:hidden">Cancelar</span>
+          </Button>
+        </div>
+      )}
       <WriteError onRelease={release}>{failed}</WriteError>
       {!saving && <Missing>{missing}</Missing>}
       <p className="text-[10px] text-slate-500">

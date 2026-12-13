@@ -11,6 +11,8 @@ export interface Sold {
   total: number;
   currency: "BRL" | "USD";
   exit: SaleExit;
+  // Pedidos do site que ficaram com a nota de item vendido no balcão (lote 151).
+  siteOrders?: number[];
 }
 
 // Quanto tempo o aviso de venda feita fica na tela.
