@@ -36,7 +36,8 @@ test("G532: a linha fica embaixo de ESCOLHA COMO RECEBER, com link de 44px para 
   assert.match(linha, /data-linha-frete-entrega className="-mt-1 mb-2 text-\[13px\] leading-snug text-\[#c9c9d1\]"/);
   assert.match(linha, /\{missingFree\.verb\} <span className="whitespace-nowrap font-bold text-brand">\{missingFree\.amount\}<\/span>/);
   assert.match(linha, /\{missingFree\.pix \? " no Pix" : ""\} para o frete grátis\./);
-  assert.match(linha, /href="\/carrinho"\s+className="inline-flex min-h-\[44px\][^"]*"\s*>\s*Voltar ao carrinho/);
+  // 44px de toque sem abrir espaço entre as linhas do texto (padding e margem negativa iguais).
+  assert.match(linha, /href="\/carrinho"\s+className="-my-\[13px\] inline-block whitespace-nowrap py-\[13px\][^"]*"\s*>\s*Voltar ao carrinho/);
   assert.match(pagina, /freeShippingMinBRL: c\.freeShippingMinBRL,\s+boosterDeal: boosterDealFor\(c\.freeShippingBooster, c\.sealed\)/);
   assert.match(pagina, /freeShippingMinBRL: 0, boosterDeal: null/);
 });

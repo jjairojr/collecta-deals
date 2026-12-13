@@ -1437,7 +1437,7 @@ export default function CheckoutView({
                           {missingFree.pix ? " no Pix" : ""} para o frete grátis.{" "}
                           <Link
                             href="/carrinho"
-                            className="inline-flex min-h-[44px] items-center text-brand-soft underline underline-offset-4"
+                            className="-my-[13px] inline-block whitespace-nowrap py-[13px] text-brand-soft underline underline-offset-4"
                           >
                             Voltar ao carrinho
                           </Link>
