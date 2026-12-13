@@ -4,7 +4,6 @@ import SealedDetailView from "@/components/product/SealedDetailView";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadAccessoryDetail, loadCatalog } from "@/lib/catalog";
 import { accessoryProductJsonLd, breadcrumbJsonLd, productOpenGraph } from "@/lib/seo";
-import { brl } from "@/lib/format";
 
 export const revalidate = 60;
 
@@ -27,8 +26,8 @@ export async function generateMetadata({
   return {
     title: `${item.name} · Acessórios`,
     description: item.soldOut
-      ? `${item.name} está esgotado na Collecta. Último preço ${brl(item.price)}. Pergunte pelo WhatsApp se vai voltar ao estoque.`
-      : `${item.name}, acessório para TCG, produto novo, por ${brl(item.price)}. Serve para qualquer jogo. Retire na loja da Collecta em Goiânia ou receba em todo o Brasil.`,
+      ? `${item.name} está esgotado na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque.`
+      : `${item.name}, acessório para TCG, produto novo. Serve para qualquer jogo. Retire na loja da Collecta em Goiânia ou receba em todo o Brasil.`,
     alternates: { canonical: `/acessorio/${slug}` },
     robots: live ? undefined : { index: false },
     openGraph: productOpenGraph(`/acessorio/${slug}`, item.imageURL),

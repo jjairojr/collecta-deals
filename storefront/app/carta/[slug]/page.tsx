@@ -11,6 +11,9 @@ import SectionHead from "@/components/ui/SectionHead";
 import { loadCatalog, loadSingleDetail } from "@/lib/catalog";
 import { freeShippingProductSentence } from "@/lib/free-shipping";
 import { breadcrumbJsonLd, productOpenGraph, singleProductJsonLd } from "@/lib/seo";
+import { withCardArt } from "@/lib/card-art";
+import { sealedForSet } from "@/lib/sealed-links";
+import SealedLinkLine from "@/components/sealed/SealedLinkLine";
 import { brl } from "@/lib/format";
 import { loadMarket } from "@/lib/market";
 import { relatedCards } from "@/lib/related-cards";
@@ -38,7 +41,8 @@ export async function generateMetadata({
   if (!res || "redirect" in res) {
     return { title: "Carta não encontrada" };
   }
-  const { item, live } = res;
+  const { live } = res;
+  const item = await withCardArt(res.item);
   const label = cardLabel(item);
   const collection = setLabel(item.game, item.set);
   return {
@@ -48,8 +52,8 @@ export async function generateMetadata({
         : `${label} – Preço ${brl(item.price)} | Collecta`,
     },
     description: item.soldOut
-      ? `${label} de ${item.gameLabel} (${collection}) está esgotada na Collecta. Último preço ${brl(item.price)}. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`
-      : `${label} de ${item.gameLabel}, coleção ${collection}, condição ${item.condition}, por ${brl(item.price)}. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`,
+      ? `${label} de ${item.gameLabel} (${collection}) está esgotada na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`
+      : `${label} de ${item.gameLabel}, coleção ${collection}, condição ${item.condition}. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`,
     alternates: { canonical: `/carta/${slug}` },
     robots: live ? undefined : { index: false },
     openGraph: productOpenGraph(`/carta/${slug}`, item.imageURL),
@@ -69,8 +73,9 @@ export default async function CartaPage({
   if ("redirect" in res) {
     permanentRedirect(res.redirect);
   }
-  const { item, live } = res;
-  const [{ singles, freeShippingMinBRL }, market] = await Promise.all([loadCatalog(), loadMarket(item)]);
+  const { live } = res;
+  const item = await withCardArt(res.item);
+  const [{ singles, sealed, freeShippingMinBRL }, market] = await Promise.all([loadCatalog(), loadMarket(item)]);
   const base = baseCardName(item.name);
   const { versions, sameName, sameSet } = relatedCards(item, singles);
   const collection = setLabel(item.game, item.set);
@@ -91,6 +96,11 @@ export default async function CartaPage({
       <Container className="pb-6">
         <div className="-mt-4 mb-10 max-w-2xl lg:ml-auto lg:w-[55%]">
           <MarketPrice rows={market} cardLabel={cardLabel(item)} />
+          <SealedLinkLine
+            lead={`Da mesma coleção, lacrado:`}
+            items={sealedForSet(item.game, item.set, sealed)}
+            className="mt-4"
+          />
         </div>
         <RelatedGrid
           title={`Outras versões de ${base} ${item.number}`}

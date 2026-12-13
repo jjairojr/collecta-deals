@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<{ categoria
   }
   return {
     title: category.title,
-    description: `${items.length} opções de ${category.short.toLowerCase()} em estoque na Collecta, a partir de ${brl(items[0].price)}. Envio para todo o Brasil e retirada na loja em Goiânia.`,
+    description: `${items.length} opções de ${category.short.toLowerCase()} em estoque na Collecta. Envio para todo o Brasil e retirada na loja em Goiânia.`,
     alternates: { canonical: categoryPath(category) },
     robots: live ? undefined : { index: false },
   };

@@ -273,7 +273,10 @@ function ProductSlide({ slide, index, theme, inCart, allInCart, onBuy, onView }:
           <span className={`font-pixel text-[9px] ${theme.accent}`}>{pixelText(slide.gameLabel.toUpperCase())}</span>
         </div>
         <h2 style={{ textShadow: theme.shadow }} className="font-display mt-4 line-clamp-3 text-[28px] font-bold leading-[1.02] text-white sm:text-[42px] lg:text-[50px]">
-          {slide.name}
+          {/* G553: o nome do produto como link, sem mudar o visual. */}
+          <Link href={slide.href} onClick={() => onView(slide, index)}>
+            {slide.name}
+          </Link>
         </h2>
         {slide.phrase && (
           <p className="mt-2 max-w-lg text-[15px] font-semibold leading-snug text-white sm:mt-3 sm:text-[18px]">{slide.phrase}</p>
@@ -307,7 +310,7 @@ function ProductSlide({ slide, index, theme, inCart, allInCart, onBuy, onView }:
             className="arcade-press sticker min-h-11 rounded-[10px] bg-white px-6 py-4 font-pixel text-[11px] text-outline"
             style={{ ["--sh" as string]: "5px" }}
           >
-            VER
+            VER<span className="sr-only"> {slide.name}</span>
           </Link>
         </div>
       </div>
