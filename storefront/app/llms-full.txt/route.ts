@@ -8,7 +8,7 @@ import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { SEALED_GENERAL } from "@/lib/sealed-faq";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
-import { HANDLING_LABEL, SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
+import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
 
 // Versão longa do llms.txt: o mesmo índice, mais as políticas em texto, as
 // perguntas frequentes e um resumo das coleções de cartas avulsas (contagem e
@@ -24,7 +24,7 @@ export async function GET(): Promise<Response> {
   lines.push(
     "",
     "## Frete e entrega",
-    `O frete é calculado pelo CEP no checkout, com as opções de entrega disponíveis para o endereço e o preço de cada uma. O envio mais barato começa em cerca de ${brl(SHIPPING.minBRL * 100)}.`,
+    `O frete é calculado pelo CEP no checkout, com as opções de entrega disponíveis para o endereço e o preço de cada uma.`,
     ...(freeShippingMinBRL > 0
       ? [
           `Frete grátis para todo o Brasil em compras ${freeShippingRange(freeShippingMinBRL)} em produtos: no checkout, a opção de envio mais barata para o CEP sai de graça, sem limite de valor. As outras opções continuam pagas. O valor conta sempre o preço dos produtos no Pix, também quando o pagamento é no cartão, sem o frete.`,

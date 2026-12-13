@@ -4,9 +4,8 @@ import Container from "@/components/ui/Container";
 import Section from "@/components/ui/DocSection";
 import SectionHead from "@/components/ui/SectionHead";
 import { loadCatalog } from "@/lib/catalog";
-import { brl } from "@/lib/format";
 import { boosterDealFor, boosterDealSentence, freeShippingRange } from "@/lib/free-shipping";
-import { HANDLING_LABEL, SHIPPING, STORE_ADDRESS_LINE } from "@/lib/store";
+import { HANDLING_LABEL, STORE_ADDRESS_LINE } from "@/lib/store";
 
 export const metadata: Metadata = {
   title: "Frete e prazo de entrega",
@@ -26,7 +25,7 @@ export default async function FretePage() {
         <Section title="Quanto custa">
           <p>
             O frete é calculado pelo CEP no checkout, com as opções de entrega disponíveis para o seu endereço e o preço
-            de cada uma. O envio mais barato começa em cerca de {brl(SHIPPING.minBRL * 100)}.
+            de cada uma.
           </p>
           {freeShippingMinBRL > 0 && (
             <p>

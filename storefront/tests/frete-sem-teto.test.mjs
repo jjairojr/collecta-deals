@@ -94,7 +94,7 @@ test("catálogo do Meta não fala de frete", async () => {
 });
 
 test("texto para robôs: a partir de R$ 600, em qualquer valor, na opção mais barata", async () => {
-  assert.match(await (await robos.GET()).text(), /frete grátis em compras a partir de R\$ 600 em produtos, pelo preço no Pix: na opção mais barata;/);
+  assert.match(await (await robos.GET()).text(), /frete grátis em compras a partir de R\$ 600 em produtos, pelo preço no Pix, na opção mais barata;/);
   const completo = await (await robosCompleto.GET()).text();
   assert.match(completo, /Frete grátis para todo o Brasil em compras a partir de R\$ 600 em produtos/);
   assert.match(completo, /a opção de envio mais barata para o CEP sai de graça, sem limite de valor\./);

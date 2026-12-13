@@ -10,7 +10,7 @@ import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/s
 import { absoluteURL } from "@/lib/site";
 import { graderWords } from "@/lib/stock-words";
 import { FREE_OPTION, freeShippingRange } from "@/lib/free-shipping";
-import { HANDLING_LABEL, SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT, STORE_PROFILES } from "@/lib/store";
+import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, Sealed } from "@/lib/types";
 
 function link(label: string, path: string, note?: string): string {
@@ -43,7 +43,7 @@ export function llmsLines(catalog: Catalog): string[] {
     `- WhatsApp: ${STORE.phone}`,
     `- Empresa: ${STORE.legalName}, CNPJ ${STORE.cnpj}`,
     `- Pagamento: Pix ou cartão pelo Mercado Pago, no checkout do site; no cartão, em até ${MAX_INSTALLMENTS}x${SEM_JUROS}, sobre o preço no cartão`,
-    `- Entrega: para todo o Brasil com código de rastreio, frete calculado pelo CEP no checkout (a partir de uns ${brl(SHIPPING.minBRL * 100)})${freeShippingMinBRL > 0 ? `; frete grátis em compras ${freeShippingRange(freeShippingMinBRL)} em produtos, pelo preço no Pix: ${FREE_OPTION}` : ""}; postagem em até ${HANDLING_LABEL}; o prazo de entrega depende do CEP e aparece no checkout; retirada grátis na loja em Goiânia`,
+    `- Entrega: para todo o Brasil com código de rastreio, frete calculado pelo CEP no checkout${freeShippingMinBRL > 0 ? `; frete grátis em compras ${freeShippingRange(freeShippingMinBRL)} em produtos, pelo preço no Pix, ${FREE_OPTION}` : ""}; postagem em até ${HANDLING_LABEL}; o prazo de entrega depende do CEP e aparece no checkout; retirada grátis na loja em Goiânia`,
     "- Torneios: toda semana na loja, com torneios com premiação, torneios gratuitos e encontros 4fun; mesas para jogar todos os dias",
     `- Perfis: ${STORE_PROFILES.join(", ")}`,
     "",
