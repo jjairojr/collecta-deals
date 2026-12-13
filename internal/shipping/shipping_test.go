@@ -57,27 +57,63 @@ func TestPackLooseBoosters(t *testing.T) {
 	}
 
 	one := Pack([]Item{{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 1, UnitBRL: 55.9}})
-	if len(one) != 1 || one[0].ID != "boosters" || one[0].Width != 16 || one[0].Height != 4 || one[0].Length != 24 || math.Abs(one[0].Weight-0.14) > 1e-9 || one[0].InsuranceValue != 55.9 || one[0].Quantity != 1 {
+	if len(one) != 1 || one[0].ID != "boosters" || one[0].Width != 16 || one[0].Height != 4 || one[0].Length != 24 || one[0].Weight != 0.075 || one[0].InsuranceValue != 55.9 || one[0].Quantity != 1 {
 		t.Fatalf("1 booster = %+v", one)
 	}
 
-	// 2 de um e 1 de outro: 3 no mesmo envelope, dentro dos 300 g.
+	// 2 de um e 1 de outro: 3 no mesmo envelope; o valor declarado para no teto do Mini Envios.
 	three := Pack([]Item{
 		{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 2, UnitBRL: 55.9},
 		{Kind: "sealed", Name: "Booster One Piece OP18 The Dominance of God", Qty: 1, UnitBRL: 40},
 		{Kind: "", Name: "Luffy", Qty: 1, UnitBRL: 10},
 	})
-	if len(three) != 2 || three[0].ID != "boosters" || math.Abs(three[0].Weight-0.22) > 1e-9 || math.Abs(three[0].InsuranceValue-151.8) > 1e-9 || three[1].ID != "singles" {
+	if len(three) != 2 || three[0].ID != "boosters" || three[0].Weight != 0.125 || three[0].InsuranceValue != MaxEnvelopeInsuranceBRL || three[1].ID != "singles" || three[1].InsuranceValue != 10 {
 		t.Fatalf("3 boosters = %+v", three)
 	}
-	if three[0].Weight > 0.3 {
-		t.Fatalf("envelope passa de 300 g: %v", three[0].Weight)
+
+	// De 1 a 10 boosters: um envelope só, até 300 g e até R$ 116,70 declarados,
+	// no preço do Pix e no do cartão.
+	for n := 1; n <= MaxEnvelopeBoosters; n++ {
+		for _, unit := range []float64{55.9, 61.49} {
+			got := Pack([]Item{{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: n, UnitBRL: unit}})
+			if len(got) != 1 || got[0].ID != "boosters" || got[0].Quantity != 1 || got[0].Width != 16 || got[0].Height != 4 || got[0].Length != 24 {
+				t.Fatalf("%d boosters a %v = %+v", n, unit, got)
+			}
+			if got[0].Weight > 0.3 {
+				t.Fatalf("%d boosters: envelope passa de 300 g: %v", n, got[0].Weight)
+			}
+			if want := math.Min(unit*float64(n), MaxEnvelopeInsuranceBRL); math.Abs(got[0].InsuranceValue-want) > 1e-9 {
+				t.Fatalf("%d boosters a %v: valor declarado %v, quero %v", n, unit, got[0].InsuranceValue, want)
+			}
+		}
+	}
+	if ten := Pack([]Item{{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 10, UnitBRL: 55.9}}); ten[0].Weight != 0.3 {
+		t.Fatalf("10 boosters = %+v", ten)
 	}
 
-	// 4 boosters: volta à caixa padrão, um por unidade, como antes.
-	four := Pack([]Item{{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 4, UnitBRL: 55.9}})
-	if len(four) != 1 || four[0].ID != "sealed-0" || four[0].Width != sealedDefault.width || four[0].Quantity != 4 {
-		t.Fatalf("4 boosters = %+v", four)
+	// Kit de 3 conta como 3 unidades soltas (a loja passa Qty já em unidades).
+	kit := Pack([]Item{
+		{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês · Kit 3 un", Qty: 9, UnitBRL: 49.97},
+		{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 1, UnitBRL: 55.9},
+	})
+	if len(kit) != 1 || kit[0].ID != "boosters" || kit[0].Weight != 0.3 || kit[0].InsuranceValue != MaxEnvelopeInsuranceBRL {
+		t.Fatalf("kits + avulso = %+v", kit)
+	}
+
+	// 11 boosters: volta à caixa padrão, um por unidade, com o valor cheio.
+	eleven := Pack([]Item{{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 11, UnitBRL: 55.9}})
+	if len(eleven) != 1 || eleven[0].ID != "sealed-0" || eleven[0].Width != sealedDefault.width || eleven[0].Quantity != 11 || eleven[0].InsuranceValue != 55.9 {
+		t.Fatalf("11 boosters = %+v", eleven)
+	}
+
+	// O teto vale só para o envelope: a caixa e as cartas do mesmo pedido seguem com o valor cheio.
+	withBox := Pack([]Item{
+		{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: 3, UnitBRL: 55.9},
+		{Kind: "sealed", Name: "Booster Box Coleção 30 Anos Japonesa", Qty: 1, UnitBRL: 900},
+		{Kind: "", Name: "Charizard", Qty: 1, UnitBRL: 300},
+	})
+	if len(withBox) != 3 || withBox[0].ID != "sealed-1" || withBox[0].InsuranceValue != 900 || withBox[1].ID != "boosters" || withBox[1].InsuranceValue != MaxEnvelopeInsuranceBRL || withBox[2].ID != "singles" || withBox[2].InsuranceValue != 300 {
+		t.Fatalf("envelope + caixa + carta = %+v", withBox)
 	}
 
 	// Booster box no carrinho não entra no envelope.

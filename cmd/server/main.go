@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"opdeals/internal/adtestq"
@@ -537,8 +540,16 @@ func run() error {
 		defer stopPostSale()
 		go srv.RunPostSale(postSaleCtx, time.Minute)
 	}
+	// Num deploy o Railway manda SIGTERM: o servidor termina o que está fazendo
+	// (requisições, aviso do Mercado Pago, cupom, aceite) antes de sair (G489).
+	ctx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stopSignals()
+	ln, err := net.Listen("tcp", *addr)
+	if err != nil {
+		return err
+	}
 	logger.Printf("listening on %s (web dir %q)", *addr, *webDir)
-	return newHTTPServer(*addr, srv.Handler()).ListenAndServe()
+	return serve(ctx, newHTTPServer(*addr, srv.Handler()), ln, srv.Drain, shutdownGrace, logger.Printf)
 }
 
 // migrateAccessories moves accessory holdings out of the per-game ledgers into

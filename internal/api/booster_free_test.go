@@ -15,7 +15,9 @@ import (
 )
 
 // Lote 156: com 3 ou mais boosters do 30 Anos JP o frete sai grátis, no Pix e no
-// cartão, mesmo com outros itens e abaixo do mínimo de R$ 600.
+// cartão, mesmo com outros itens e abaixo do mínimo de R$ 600. Desde o lote 165 a
+// regra só vale ligada (FreeShippingBoosterQty, FREE_SHIPPING_BOOSTER_QTY); o padrão é
+// desligada, e então só o mínimo dá frete grátis.
 
 const (
 	boosterPix  = 55.90
@@ -25,8 +27,16 @@ const (
 )
 
 // boosterServer é o checkout de teste com 10 boosters do 30 Anos JP e 10 de outra
-// coleção, o mínimo de R$ 600 ligado e a cotação com PAC.
+// coleção, o mínimo de R$ 600 ligado, a regra dos 3 boosters ligada e a cotação com PAC.
 func boosterServer(t *testing.T) *checkoutFixture {
+	t.Helper()
+	f := boosterServerOff(t)
+	f.s.Checkout.FreeShippingBoosterQty = 3
+	return f
+}
+
+// boosterServerOff é o mesmo checkout com a regra dos boosters no padrão: desligada.
+func boosterServerOff(t *testing.T) *checkoutFixture {
 	t.Helper()
 	f := checkoutServer(t)
 	pkm := trades.NewStore(filepath.Join(t.TempDir(), "pokemon.json"), logx.New(io.Discard))
@@ -174,27 +184,39 @@ func TestThreeBoostersOrderRecordsFreeShipping(t *testing.T) {
 // Kit do mesmo booster conta as unidades; outro sku não conta.
 func TestEarnsFreeShippingCountsStockUnits(t *testing.T) {
 	kit := orders.Line{SKU: "kit|x", StockSKU: freeShippingSKU, Units: 3, Qty: 1}
-	if !earnsFreeShipping(0, 167.7, []orders.Line{kit}) {
+	if !earnsFreeShipping(0, 3, 167.7, []orders.Line{kit}) {
 		t.Fatal("kit de 3 boosters devia ganhar")
 	}
-	if earnsFreeShipping(0, 111.8, []orders.Line{{SKU: freeShippingSKU, Qty: 2}}) {
+	if earnsFreeShipping(0, 3, 111.8, []orders.Line{{SKU: freeShippingSKU, Qty: 2}}) {
 		t.Fatal("2 boosters não ganham")
 	}
-	if earnsFreeShipping(0, 0, []orders.Line{{SKU: otherBoosterSKU, Qty: 9}}) {
+	if earnsFreeShipping(0, 3, 0, []orders.Line{{SKU: otherBoosterSKU, Qty: 9}}) {
 		t.Fatal("outro booster não ganha")
 	}
-	if !earnsFreeShipping(600, 600, nil) || earnsFreeShipping(0, 5000, nil) {
+	if !earnsFreeShipping(600, 3, 600, nil) || earnsFreeShipping(0, 3, 5000, nil) {
 		t.Fatal("o mínimo continua como antes")
+	}
+	// Regra desligada (0, o padrão): nem kit nem 9 boosters ganham; o mínimo segue.
+	if earnsFreeShipping(0, 0, 167.7, []orders.Line{kit}) || earnsFreeShipping(300, 0, 167.7, []orders.Line{{SKU: freeShippingSKU, Qty: 9}}) {
+		t.Fatal("com a regra desligada os boosters não ganham frete grátis")
+	}
+	if !earnsFreeShipping(300, 0, 303, nil) {
+		t.Fatal("com a regra desligada o mínimo continua valendo")
 	}
 }
 
 func TestStorefrontExposesBoosterRule(t *testing.T) {
 	f := checkoutServer(t)
-	rec := f.do(t, http.MethodGet, "/api/storefront", nil, nil)
 	var out struct {
 		SKU string `json:"freeShippingSKU"`
 		Qty int    `json:"freeShippingQty"`
 	}
+	rec := f.do(t, http.MethodGet, "/api/storefront", nil, nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK || out.SKU != "" || out.Qty != 0 {
+		t.Fatalf("regra desligada (padrão) não aparece: %d %+v", rec.Code, out)
+	}
+	f.s.Checkout.FreeShippingBoosterQty = 3
+	rec = f.do(t, http.MethodGet, "/api/storefront", nil, nil)
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK || out.SKU != freeShippingSKU || out.Qty != 3 {
 		t.Fatalf("storefront: %d %+v", rec.Code, out)
 	}
@@ -203,5 +225,41 @@ func TestStorefrontExposesBoosterRule(t *testing.T) {
 	out.SKU, out.Qty = "", 0
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out.SKU != "" || out.Qty != 0 {
 		t.Fatalf("sem frete cotado a regra não aparece: %+v", out)
+	}
+}
+
+// Lote 165 (Jairo, 12/12 23h10): com a regra no padrão (desligada) e o mínimo de
+// R$ 300, 3 boosters (R$ 167,70) pagam frete e R$ 303 ou mais em produtos deixam a
+// opção mais barata grátis, no Pix e no cartão.
+func TestBoosterRuleOffByDefault(t *testing.T) {
+	teach := map[string]interface{}{"sku": teachSKU, "qty": 1, "unitCents": 25000, "cardCents": 28750}
+	for _, method := range []string{"pix", "card"} {
+		t.Run(method, func(t *testing.T) {
+			f := boosterServerOff(t)
+			f.s.Checkout.FreeShippingMin = 300
+			for _, n := range []int{3, 5} {
+				if _, ok := freeOf(t, quoteLines(t, f, []map[string]interface{}{boosterLine(freeShippingSKU, n)}, method)); ok {
+					t.Fatalf("%d boosters com a regra desligada devem pagar frete", n)
+				}
+			}
+			// 250 + 55,90 = R$ 305,90 no Pix: passa do mínimo.
+			services := quoteLines(t, f, []map[string]interface{}{boosterLine(freeShippingSKU, 1), teach}, method)
+			free, ok := freeOf(t, services)
+			if !ok || free.ID != boosterFreeID || free.QuotedBRL != boosterFreeCost || services[0].ID != free.ID {
+				t.Fatalf("acima de R$ 300 a mais barata sai grátis: %+v", services)
+			}
+		})
+	}
+}
+
+// O pedido com 3 boosters e frete 0 é recusado quando a regra está desligada.
+func TestBoosterRuleOffOrderRefusesFreeShipping(t *testing.T) {
+	f := boosterServerOff(t)
+	f.s.Checkout.FreeShippingMin = 300
+	body := validOrderBody(1, 0)
+	body["lines"], body["paymentMethod"] = []map[string]interface{}{boosterLine(freeShippingSKU, 3)}, "pix"
+	body["shipping"] = map[string]interface{}{"serviceID": boosterFreeID, "priceBRL": 0}
+	if rec := f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders()); rec.Code != http.StatusConflict {
+		t.Fatalf("frete 0 com 3 boosters e a regra desligada devia ser recusado: %d %s", rec.Code, rec.Body.String())
 	}
 }

@@ -14,6 +14,7 @@ import { eventLines, homeTournamentAnswer, nextDated, type EventLine } from "@/l
 import { heroSlides } from "@/lib/hero";
 import { loadCatalog } from "@/lib/catalog";
 import { loadVitrine } from "@/lib/vitrine";
+import { freeShippingBanner } from "@/lib/free-shipping";
 import { pixelText } from "@/lib/format";
 import { SEALED_PAYMENT, SEALED_SHIPPING } from "@/lib/sealed-faq";
 import type { FaqItem } from "@/lib/seo";
@@ -65,17 +66,19 @@ export default async function HomePage() {
     pickedAccessories.length > 0 ? pickedAccessories : accessories.slice(0, 4);
   // O torneio marcado do quadro de /torneios; no dia seguinte a ele a faixa some sozinha.
   const nextEvent = nextDated(eventLines());
+  // The free shipping seal of the hero, from the server's minimum; null without one (lote 164).
+  const freeShipping = freeShippingBanner(catalog.freeShippingMinBRL);
   return (
     <>
       {nextEvent && <NextEventBar event={nextEvent} />}
       {slides.length > 0 ? (
         // With a live carousel the home shows only the top bar and the carousel;
         // the gift banner comes back only when there is no live slide.
-        <HeroCarousel slides={slides} variant={vitrine.heroStyle ?? "rosa"} />
+        <HeroCarousel slides={slides} variant={vitrine.heroStyle ?? "rosa"} freeShipping={freeShipping} />
       ) : (
         <>
           {vitrine.banner && <HolidayBanner banner={vitrine.banner} />}
-          <HomeHero />
+          <HomeHero freeShipping={freeShipping} />
         </>
       )}
 

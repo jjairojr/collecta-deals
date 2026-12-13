@@ -10,6 +10,7 @@ import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
+import FreeShippingLine from "@/components/product/FreeShippingLine";
 import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
 import {
   singleItem,
@@ -30,6 +31,7 @@ import {
 import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
 import { brl, pixelText } from "@/lib/format";
+import { productFreeShippingLine } from "@/lib/free-shipping";
 import { gameArtHue, gamePixel } from "@/lib/games";
 import { graderOf } from "@/lib/grade";
 import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/payment";
@@ -42,6 +44,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   const router = useRouter();
   const going = useRef(false);
   const plan = installmentPlan(unitPriceFor(item, "card"));
+  const freeShipping = productFreeShippingLine(freeShippingMinBRL);
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
@@ -213,6 +216,9 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                     : ` em até 6x${SEM_JUROS}`}
                 </p>
               )}
+              {/* Lote 164: a linha do frete grátis colada no preço, antes do botão também no
+                  celular (a caixa Entrega desce para depois dele). Some só sem mínimo, em qualquer preço. */}
+              {freeShipping && <FreeShippingLine text={freeShipping} />}
               <div className="max-lg:order-1 max-lg:mt-2">
                 <FreeShippingNote minBRL={freeShippingMinBRL} />
               </div>

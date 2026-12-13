@@ -11,6 +11,7 @@ import (
 	"opdeals/internal/kits"
 	"opdeals/internal/mercadopago"
 	"opdeals/internal/orders"
+	"opdeals/internal/shipping"
 	"opdeals/internal/trades"
 )
 
@@ -182,8 +183,10 @@ func TestKitOrderReservesUnitsOfTheBaseProduct(t *testing.T) {
 	if got := k.gw.prefs[0].Items[0]; got.Qty != 2 || got.UnitBRL != 80 {
 		t.Fatalf("payment item = %+v", got)
 	}
-	if len(k.quoter.products) != 1 || k.quoter.products[0].Quantity != 6 {
-		t.Fatalf("shipping must pack 6 units: %+v", k.quoter.products)
+	// 2 kits de 3 = 6 boosters soltos: um envelope com o peso de 6 unidades e o valor
+	// declarado no teto do Mini Envios.
+	if p := k.quoter.products; len(p) != 1 || p[0].ID != "boosters" || p[0].Quantity != 1 || p[0].Weight != 0.2 || p[0].InsuranceValue != shipping.MaxEnvelopeInsuranceBRL {
+		t.Fatalf("shipping must pack 6 units in one envelope: %+v", k.quoter.products)
 	}
 	left := 0
 	for _, it := range k.storefront(t).Items {

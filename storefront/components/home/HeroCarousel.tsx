@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import FreeShippingSeal from "@/components/home/FreeShippingSeal";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import { cartLineItem } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
@@ -57,7 +58,17 @@ function promoOf(slide: HeroSlideView, index: number): Promotion {
   return { id: LIST_NAME, name, slot: String(index + 1) };
 }
 
-export default function HeroCarousel({ slides, variant }: { slides: HeroSlideView[]; variant: HeroStyle }) {
+export default function HeroCarousel({
+  slides,
+  variant,
+  freeShipping = null,
+}: {
+  slides: HeroSlideView[];
+  variant: HeroStyle;
+  /** The server's free shipping line (freeShippingBanner): a seal above the slides, still
+   * while they turn. Null with no rule, and then no seal (lote 164). */
+  freeShipping?: string | null;
+}) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -159,6 +170,11 @@ export default function HeroCarousel({ slides, variant }: { slides: HeroSlideVie
     >
       <h1 className="sr-only">Collecta TCG: loja de card games e cartinhas Pokémon em Goiânia</h1>
       <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: theme.glow }} aria-hidden />
+      {freeShipping && (
+        <div className="relative mx-auto max-w-[1360px] px-5 pt-5 sm:px-7">
+          <FreeShippingSeal text={freeShipping} tone={variant === "rosa" ? "soft" : "brand"} />
+        </div>
+      )}
       <div
         ref={trackRef}
         className="relative flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

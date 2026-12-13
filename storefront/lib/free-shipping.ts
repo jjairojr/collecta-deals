@@ -21,20 +21,29 @@ export function freeShippingRange(minBRL: number): string {
   return `a partir de ${freeShippingMinLabel(minBRL)}`;
 }
 
+/** The top bar's line. The bar is short: at 1280px a longer text pushes the buyer's name
+ * out of the screen. */
+export function freeShippingBarNote(minBRL: number): string {
+  return `FRETE GRATIS A PARTIR DE ${freeShippingMinLabel(minBRL)} (VALOR NO PIX)`;
+}
+
 /**
- * The fixed strip at the top of every page (lote 164, G526): both rules in one line, from the
- * server's minimum and the booster deal's quantity. Null with neither rule, and then no strip.
- *   both     "Frete grátis a partir de <minimum> ou levando <qty> boosters"
- *   reais    "Frete grátis a partir de <minimum>"
- *   booster  "Frete grátis levando <qty> boosters"
+ * The free shipping seal in the home hero (lote 164, G526): "Frete grátis a partir de
+ * <minimum>", the server's minimum. Only the reais rule: the CEO dropped the booster rule
+ * from the site and the server (lote 164/165, 12/12/2026). Null without a minimum, and then
+ * the hero keeps its "PLAYER 1 · READY" sticker.
  */
-export function freeShippingBanner(minBRL: number, boosterQty: number): string | null {
-  const reais = minBRL > 0 ? freeShippingRange(minBRL) : "";
-  const boosters = boosterQty > 0 ? `levando ${boosterQty} boosters` : "";
-  if (!reais && !boosters) {
-    return null;
-  }
-  return `Frete grátis ${[reais, boosters].filter(Boolean).join(" ou ")}`;
+export function freeShippingBanner(minBRL: number): string | null {
+  return minBRL > 0 ? `Frete grátis a partir de ${freeShippingMinLabel(minBRL)}` : null;
+}
+
+/**
+ * The same sentence for the line under the price of a product page (lote 164), at any price:
+ * the server has no ceiling since #226 (Jairo, 13/12/2026: frete grátis em qualquer carrinho
+ * a partir do mínimo, sem teto). Null only without a minimum.
+ */
+export function productFreeShippingLine(minBRL: number): string | null {
+  return freeShippingBanner(minBRL);
 }
 
 /** "frete grátis para todo o Brasil em compras a partir de <minimum>: na opção mais barata" */
@@ -108,7 +117,7 @@ export function boosterUnits(deal: BoosterDeal, lines: { sku: string; qty: numbe
   return units;
 }
 
-/** "Leve 3 boosters e o frete é grátis" */
+/** "Leve <qty> boosters e o frete é grátis" */
 export function boosterDealHeadline(qty: number): string {
   return `Leve ${qty} boosters e o frete é grátis`;
 }
@@ -144,7 +153,7 @@ export function cartBoosterState(
   return units >= deal.qty ? { state: "free" } : { state: "missing", missing: deal.qty - units };
 }
 
-/** Lote 162 (G520): "Leve 3 e o frete é grátis", the short line next to the price. */
+/** Lote 162 (G520): "Leve <qty> e o frete é grátis", the short line next to the price. */
 export function boosterBannerHeadline(qty: number): string {
   return `Leve ${qty} e o frete é grátis`;
 }
@@ -157,7 +166,7 @@ export function boosterMoreNote(missing: number): string {
 /**
  * The line under the booster's price (lote 162, G520):
  *   none   not the deal's booster, a kit smaller than the deal, or not enough stock to reach it
- *   pick   the single unit: "Leve 3" with QUERO 3, which puts the deal's quantity in the
+ *   pick   the single unit: "Leve <qty>" with QUERO <qty>, which puts the deal's quantity in the
  *          selector (never in the cart); `done` once the selector already reaches it
  *   kit    a kit that alone reaches the deal
  */

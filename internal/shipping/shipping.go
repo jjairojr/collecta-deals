@@ -33,15 +33,8 @@ type Service struct {
 	QuotedBRL float64 `json:"quotedBRL,omitempty"`
 }
 
-// PACServiceID is Correios PAC in Melhor Envio's numbering. Above FreeMaxItemsBRL it is
-// the only service the free shipping rule can make free.
+// PACServiceID is Correios PAC in Melhor Envio's numbering.
 const PACServiceID = 1
-
-// FreeMaxItemsBRL is the products total (Pix price) up to which the free shipping goes
-// to the cheapest carrier. Above it only PAC can be free: the Correios stop offering PAC
-// a little above it, so past this value "no PAC" says nothing about the CEP. The site
-// says the same limit (PAC_MAX_ITEMS_BRL in storefront/lib/free-shipping.ts).
-const FreeMaxItemsBRL = 4400
 
 // ErrCEP é a transportadora dizendo que o CEP de destino não existe: ela respondeu,
 // então não é falha dela.

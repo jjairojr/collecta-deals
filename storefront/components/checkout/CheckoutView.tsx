@@ -27,6 +27,8 @@ import {
   trackCouponError,
   trackGenerateLead,
   trackInAppCardNotice,
+  trackInAppExitArrive,
+  trackInAppExitClick,
   trackLoginPrompt,
   trackRemoveCoupon,
   trackShippingQuote,
@@ -35,6 +37,16 @@ import { useCart } from "@/lib/cart";
 import type { CartLine } from "@/lib/types";
 import { stockNotice } from "@/lib/cart-add";
 import { rememberCartOrder } from "@/lib/cart-order";
+import {
+  draftLink,
+  markExitArrival,
+  redeemDraft,
+  rememberOrderExit,
+  saveDraft,
+  takeDraftCode,
+  type CheckoutDraft,
+  type ExitApp,
+} from "@/lib/checkout-draft";
 import { useStockCheck } from "@/lib/cart-stock";
 import {
   carriersOf,
@@ -45,6 +57,7 @@ import {
   isOutOfStock,
   isPickup,
   lookupCEP,
+  maskCEP,
   maskCPF,
   maskPhone,
   orderErrorText,
@@ -73,6 +86,7 @@ import {
   cardGoesOutside,
   cartLink,
   checkoutCartPath,
+  DRAFT_LOADED_NOTE,
   externalURL,
   inAppBrowser,
   isIOS,
@@ -164,8 +178,11 @@ export default function CheckoutView({
   cardInSite = false,
   pixInSite = false,
   fromLink = false,
+  exitFrom,
 }: {
   joinOrder?: string;
+  /** Lote 159: chegou pelo link da saída do app (`de=`): mede a chegada e troca o código. */
+  exitFrom?: ExitApp;
   /** Chegou por /carrinho/levar: o carrinho vem do cookie de passagem (G498). */
   fromLink?: boolean;
   /** O formulário do cartão abre aqui, sem ir à página do Mercado Pago. */
@@ -340,28 +357,47 @@ export default function CheckoutView({
     }
     const here = window.location.pathname + window.location.search;
     firstURL.current ??= here;
-    const path = carryCart ? checkoutCartPath(cartRefs) : firstURL.current;
+    const path = carryCart ? checkoutCartPath(cartRefs, inApp) : firstURL.current;
     if (here !== path) {
       window.history.replaceState(window.history.state, "", path);
     }
   }, [inApp, carryCart, cartRefs]);
 
+  // Lote 159: com os dados já preenchidos (passou do passo 2), grava o rascunho e
+  // leva só o código, depois do "#". Antes disso, ou se a gravação falhar, leva só o
+  // carrinho, como no #219.
+  const saving = useRef(false);
   const openOutside = () => {
-    if (!inApp) {
+    if (!inApp || saving.current) {
       return;
     }
     trackInAppCardNotice("open_browser", inApp);
-    window.location.href = externalURL(cartLink(window.location.origin, cartRefs), navigator.userAgent);
-    // Se o app não deixar sair, a página continua aqui: mostra o caminho pelo ⋯.
-    window.setTimeout(() => {
-      if (document.visibilityState === "visible") {
-        setOutsideTried(true);
-        (document.getElementById("inapp-card-notice") ?? document.getElementById("inapp-early-notice"))?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
-      }
-    }, 1500);
+    const origin = window.location.origin;
+    const ua = navigator.userAgent;
+    const go = (url: string) => {
+      window.location.href = externalURL(url, ua);
+      // Se o app não deixar sair, a página continua aqui: mostra o caminho pelo ⋯.
+      window.setTimeout(() => {
+        if (document.visibilityState === "visible") {
+          setOutsideTried(true);
+          (document.getElementById("inapp-card-notice") ?? document.getElementById("inapp-early-notice"))?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+        }
+      }, 1500);
+    };
+    if (reached < STEP_PAYMENT) {
+      trackInAppExitClick(inApp, "passo1", "carrinho");
+      go(cartLink(origin, cartRefs, inApp));
+      return;
+    }
+    saving.current = true;
+    void saveDraft(currentDraft()).then((code) => {
+      saving.current = false;
+      trackInAppExitClick(inApp, "passo3", code ? "codigo" : "carrinho");
+      go(code ? draftLink(origin, cartRefs, inApp, code) : cartLink(origin, cartRefs, inApp));
+    });
   };
 
   const copyCartLink = async () => {
@@ -369,7 +405,7 @@ export default function CheckoutView({
       trackInAppCardNotice("copy_link", inApp);
     }
     try {
-      await navigator.clipboard.writeText(cartLink(window.location.origin, cartRefs));
+      await navigator.clipboard.writeText(cartLink(window.location.origin, cartRefs, inApp));
       setLinkCopied(true);
     } catch {
       setLinkCopied(false);
@@ -543,6 +579,54 @@ export default function CheckoutView({
     };
   }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
 
+  // Lote 159, fora do app: troca o código do "#" pelo rascunho e abre no passo
+  // Pagamento, com Cartão marcado. O frete é cotado de novo aqui e o preço sai do
+  // catálogo. Sem código, ou se a troca falhar, fica no passo 1 com o carrinho.
+  const [draftNote, setDraftNote] = useState<string | null>(null);
+  const restored = useRef(false);
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (!exitFrom || arrived.current) {
+      return;
+    }
+    arrived.current = true;
+    const code = takeDraftCode();
+    if (inAppBrowser(navigator.userAgent)) {
+      // Ainda dentro do app (a página foi recarregada): não é a chegada lá fora.
+      return;
+    }
+    markExitArrival(exitFrom);
+    if (!code) {
+      trackInAppExitArrive(exitFrom, "passo1", "carrinho");
+      return;
+    }
+    void redeemDraft(code).then((draft) => {
+      if (!draft) {
+        trackInAppExitArrive(exitFrom, "passo1", "codigo");
+        return;
+      }
+      const { recipient: draftRecipient, ...draftAddress } = draft.address;
+      setBuyer(draft.buyer);
+      setRecipientInput(draftRecipient);
+      setMode(draft.mode);
+      setJoinOrder(draft.mode === "join" ? draft.joinOrder : "");
+      const cep = maskCEP(draftAddress.cep);
+      setAddress(draft.mode === "ship" ? { ...draftAddress, cep } : { ...EMPTY_ADDRESS, cep });
+      if (digits(cep).length === 8) {
+        // O mesmo CEP: a busca só completa o que estiver vazio.
+        void handleCEP(cep, true);
+      }
+      setCarrierID(draft.mode === "ship" && draft.serviceID > 0 ? draft.serviceID : null);
+      setPayment("card");
+      setStep(STEP_PAYMENT);
+      setReached(STEP_PAYMENT);
+      setDraftNote(DRAFT_LOADED_NOTE);
+      restored.current = draft.mode === "ship";
+      trackInAppExitArrive(exitFrom, "rascunho", "codigo");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exitFrom]);
+
   const pickupOption = local.find((s) => isPickup(s.serviceID)) ?? null;
   const joinOption = local.find((s) => isJoin(s.serviceID)) ?? null;
   const chosen: ShippingOption | null =
@@ -552,6 +636,24 @@ export default function CheckoutView({
         ? joinOption
         : (carriers?.find((s) => s.serviceID === carrierID) ?? null);
   const shippingCents = chosen ? cents(chosen.priceBRL) : 0;
+
+  // O frete do rascunho saiu da cotação nova (ou ela falhou): volta à Entrega.
+  useEffect(() => {
+    if (!restored.current || quoting || carriers === null) {
+      return;
+    }
+    restored.current = false;
+    if (!chosen) {
+      setDraftNote(null);
+      setLinkNote(null);
+      setStep(STEP_DELIVERY);
+      setNotice(
+        quoteError
+          ? "Não conseguimos cotar o frete agora. Tente de novo em instantes."
+          : "O valor do frete mudou. Escolha de novo a forma de envio.",
+      );
+    }
+  }, [quoting, carriers, chosen, quoteError]);
   const minOrderCents = coupons?.[0]?.minOrderCents;
   const applicable = couponsApplicable(coupons?.length ?? 0, itemsCents, minOrderCents);
   const activeCoupons = (coupons ?? []).filter((c) => selectedCoupons.includes(c.id)).slice(0, applicable);
@@ -877,6 +979,20 @@ export default function CheckoutView({
     return addressProblem(address, errors, shipping);
   };
 
+  // O rascunho que vai para o navegador de fora: sem preço, cupom nem nada do Mercado Pago.
+  const currentDraft = (): CheckoutDraft => ({
+    v: 1,
+    lines: cartRefs,
+    buyer,
+    mode,
+    address:
+      mode === "ship"
+        ? { ...address, cep: cepDigits, recipient }
+        : { ...EMPTY_ADDRESS, cep: cepDigits, recipient: "" },
+    serviceID: chosen?.serviceID ?? 0,
+    joinOrder: mode === "join" ? joinOrder.trim() : "",
+  });
+
   const submit = async () => {
     const be = validateBuyer(buyer);
     const ae = mode === "ship" ? deliveryErrors() : {};
@@ -936,6 +1052,7 @@ export default function CheckoutView({
       if (res.ok && data.initPoint) {
         rememberCartOrder(data.id, payloadLines);
         rememberRecentOrder(data.id, data.number);
+        rememberOrderExit(data.id);
         trackGenerateLead(totalCents, "mercadopago");
         if (data.cardForm) {
           setCardPay({ id: data.id, number: data.number ?? 0, initPoint: data.initPoint, form: data.cardForm });
@@ -1178,7 +1295,7 @@ export default function CheckoutView({
             </StepCard>
           )}
 
-          {step === STEP_DELIVERY && linkNote && (
+          {step === STEP_DELIVERY && linkNote && !draftNote && (
             <p
               role="status"
               className="sticker rounded-[12px] bg-royal px-4 py-3 text-[14px] leading-snug text-white [--sh:3px]"
@@ -1405,6 +1522,14 @@ export default function CheckoutView({
             </StepCard>
           )}
 
+          {step === STEP_PAYMENT && draftNote && (
+            <p
+              role="status"
+              className="sticker rounded-[12px] bg-royal px-4 py-3 text-[14px] leading-snug text-white [--sh:3px]"
+            >
+              {draftNote}
+            </p>
+          )}
           {step === STEP_PAYMENT && (
             <StepCard step={STEP_PAYMENT} title="Pagamento" headingRef={stepHeading}>
               <div className="grid gap-3" role="radiogroup" aria-label="Forma de pagamento">

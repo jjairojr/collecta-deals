@@ -60,7 +60,7 @@ type storefrontResponse struct {
 	FreeShippingMinBRL float64 `json:"freeShippingMinBRL,omitempty"`
 	// FreeShippingSKU and FreeShippingQty are the other free shipping rule: this many
 	// units of this SKU in the cart, whatever the total. Empty when the checkout
-	// quotes no freight.
+	// quotes no freight or the rule is off (FREE_SHIPPING_BOOSTER_QTY unset, lote 165).
 	FreeShippingSKU string `json:"freeShippingSKU,omitempty"`
 	FreeShippingQty int    `json:"freeShippingQty,omitempty"`
 	PixInSite       bool   `json:"pixInSite,omitempty"`
@@ -109,7 +109,9 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 	resp := storefrontResponse{Items: []storefrontItem{}, SoldOut: []storefrontItem{}}
 	if s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
 		resp.FreeShippingMinBRL = s.Checkout.FreeShippingMin
-		resp.FreeShippingSKU, resp.FreeShippingQty = freeShippingSKU, freeShippingQty
+		if q := s.Checkout.FreeShippingBoosterQty; q > 0 {
+			resp.FreeShippingSKU, resp.FreeShippingQty = freeShippingSKU, q
+		}
 	}
 	_, resp.PixInSite = s.pixGateway()
 	_, resp.CardInSite = s.cardGateway()
