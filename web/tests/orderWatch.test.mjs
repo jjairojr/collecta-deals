@@ -101,3 +101,43 @@ test("B2: some quando o status sai de Pago, e não vale sem replacedBy", () => {
   }
   assert.equal(watch.paidAfterCancel(paidTwice({ replacedBy: undefined }), false), null);
 });
+
+// Lote 172 (G497): pedido trocado por um pedido novo do mesmo cliente. Textos do
+// design.md, "Lote 172 (G497)", parte 4. Nunca "foi pago": o novo pode estar pendente.
+const superseded = (over = {}) =>
+  order({ status: "cancelled", paymentMethod: "pix", supersededBy: 12, notes: "", expiresAt: "2026-12-11T23:43:00Z", ...over });
+
+test("G497: trocado com o QR já sem valor mostra a linha cinza e a caixa cinza", () => {
+  assert.deepEqual(watch.replacedOf(superseded(), NOW), {
+    qr: false,
+    box: "Trocado pelo #12, nova tentativa do mesmo cliente. Nada a fazer.",
+    line: "Trocado pelo #12",
+  });
+  assert.deepEqual(watch.replacedOf(superseded({ expiresAt: "2026-12-11T22:59:00Z", notes: MAY }), NOW).line, "Trocado pelo #12");
+});
+
+test("G497: trocado com o QR do Pix que ainda pode ser pago fica âmbar", () => {
+  const note = "Pix 5101 não cancelado no Mercado Pago (erro): o QR pode ainda valer até o prazo do pedido";
+  const r = watch.replacedOf(superseded({ notes: note }), NOW);
+  assert.equal(r.qr, true);
+  assert.equal(r.line, "QR do Pix vale até 20:43");
+  assert.equal(
+    r.box,
+    "Trocado pelo #12, nova tentativa do mesmo cliente. O QR do Pix deste pedido ainda pode ser pago até 20:43. Não entregue nem envie nada por ele. Se ele virar Pago, o cliente pagou duas vezes.",
+  );
+});
+
+test("G497: o texto nunca diz que o novo foi pago; cancelado antigo sem o campo segue sem aviso", () => {
+  for (const notes of ["", "Pix 5101 não cancelado no Mercado Pago (erro): o QR pode ainda valer até o prazo do pedido"]) {
+    const r = watch.replacedOf(superseded({ notes }), NOW);
+    assert.ok(!r.box.includes("foi pago") && !r.line.includes("foi pago"), r.box);
+  }
+  assert.equal(watch.replacedOf(superseded({ supersededBy: undefined }), NOW), null);
+  assert.equal(watch.replacedOf(superseded({ supersededBy: 0 }), NOW), null);
+  assert.equal(watch.replacedOf(superseded({ status: "pending" }), NOW), null);
+});
+
+test("G497: com replacedBy, o texto de pago continua igual e sem a linha nova", () => {
+  const r = watch.replacedOf(cancelled({ notes: "", supersededBy: 12 }), NOW);
+  assert.deepEqual(r, { qr: false, box: "Cancelado porque o #7, do mesmo cliente, foi pago. Nada a fazer." });
+});

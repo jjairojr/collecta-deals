@@ -1649,6 +1649,8 @@ export interface Order {
   stockReturnedAt?: string;
   /** Número do pedido anterior do mesmo cliente que foi pago e fez o servidor cancelar este. */
   replacedBy?: number;
+  /** Número do pedido mais novo do mesmo cliente que trocou este quando ele ainda estava aberto (G497). Pode não estar pago. */
+  supersededBy?: number;
   /** De onde veio a visita. Ausente: pedido de antes disto ou navegador sem o cookie. */
   origin?: OrderOrigin;
 }

@@ -5,7 +5,7 @@ import { hasTime } from "./format";
 // confirmação, com o cancelado cujo QR do Pix ainda pode ser pago e com o pedido pago
 // depois de cancelado. Os textos são os do design.md, "Pedidos no balcão".
 
-type Source = Pick<Order, "status" | "paymentMethod" | "mp" | "notes" | "expiresAt" | "replacedBy">;
+type Source = Pick<Order, "status" | "paymentMethod" | "mp" | "notes" | "expiresAt" | "replacedBy" | "supersededBy">;
 
 // Nota que o servidor grava quando não conseguiu cancelar o Pix (pixcancel.go).
 const MAY_STILL_PAY = "pode ainda valer";
@@ -42,16 +42,20 @@ export const CARD_CANCEL =
 export type Replaced =
   // O QR do Pix deste pedido ainda pode ser pago: caixa âmbar.
   | { qr: true; until: string; line: string; box: string }
-  // O QR já não vale, ou o servidor cancelou o Pix: só a linha cinza.
-  | { qr: false; box: string };
+  // O QR já não vale, ou o servidor cancelou o Pix: só a linha cinza. O trocado por um
+  // pedido novo (G497) também tem a linha cinza curta na lista (line).
+  | { qr: false; box: string; line?: string };
 
 // replacedOf explica o pedido que o servidor cancelou porque o anterior, do mesmo
-// cliente, foi pago (replacedBy).
+// cliente, foi pago (replacedBy), ou porque o mesmo cliente fez um pedido novo
+// (supersededBy, lote 172). Este não diz "foi pago": o novo pode estar pendente.
 export function replacedOf(o: Source, now: number): Replaced | null {
-  if (o.status !== "cancelled" || !o.replacedBy) {
+  if (o.status !== "cancelled" || (!o.replacedBy && !o.supersededBy)) {
     return null;
   }
-  const why = `Cancelado porque o #${o.replacedBy}, do mesmo cliente, foi pago.`;
+  const why = o.replacedBy
+    ? `Cancelado porque o #${o.replacedBy}, do mesmo cliente, foi pago.`
+    : `Trocado pelo #${o.supersededBy}, nova tentativa do mesmo cliente.`;
   const notes = o.notes ?? "";
   const open = hasTime(o.expiresAt) && now < Date.parse(o.expiresAt);
   const until = untilLabel(o.expiresAt, now);
@@ -62,6 +66,9 @@ export function replacedOf(o: Source, now: number): Replaced | null {
       line: `QR do Pix vale até ${until}`,
       box: `${why} O QR do Pix deste pedido ainda pode ser pago até ${until}. Não entregue nem envie nada por ele. Se ele virar Pago, o cliente pagou duas vezes.`,
     };
+  }
+  if (!o.replacedBy) {
+    return { qr: false, box: `${why} Nada a fazer.`, line: `Trocado pelo #${o.supersededBy}` };
   }
   return { qr: false, box: `${why} Nada a fazer.` };
 }
