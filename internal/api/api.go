@@ -89,6 +89,8 @@ type Server struct {
 	cards          cardSends
 	imports        *importsCache
 	releasing      sync.Map
+	// pixCancels conta os cancelamentos de Pix em segundo plano (G477).
+	pixCancels sync.WaitGroup
 
 	// Teto por minuto das linhas de aviso recusado (paymentcheck.go).
 	refusedMu     sync.Mutex

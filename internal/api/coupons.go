@@ -75,10 +75,14 @@ func couponsReleasable(o orders.Order, now time.Time) bool {
 
 func (s *Server) reserveCoupons(ctx context.Context, order orders.Order, couponIDs []string) (orders.Order, int, map[string]any) {
 	cancel := func(note string) {
-		s.Checkout.Orders.Update(order.ID, func(o *orders.Order) {
+		_, err := s.Checkout.Orders.Update(order.ID, func(o *orders.Order) {
 			o.Status = orders.StatusCancelled
 			o.Notes = appendNote(o.Notes, note)
 		})
+		// O pedido fica pendente até vencer; o log avisa o balcão (G481).
+		if err != nil {
+			s.logCheckout("cancelar pedido #%d (%s): %v", order.Number, note, err)
+		}
 	}
 	reserved, err := s.Checkout.Coupons.Reserve(ctx, order.CollectaUserID, couponIDs, itemsCents(order.Lines))
 	if err != nil {
@@ -107,7 +111,9 @@ func (s *Server) reserveCoupons(ctx context.Context, order orders.Order, couponI
 			s.logCheckout("release após falha de gravação pedido #%d: %v", order.Number, rerr)
 		}
 		cancel("gravação dos cupons falhou: " + err.Error())
-		return order, http.StatusInternalServerError, map[string]any{"error": err.Error()}
+		// O erro do sistema fica no log; o comprador recebe só erro_interno (G480).
+		s.logCheckout("criar pedido, gravar cupons pedido #%d: %v", order.Number, err)
+		return order, http.StatusInternalServerError, map[string]any{"error": errInternal}
 	}
 	if discount >= items {
 		cancel("desconto cobre o pedido inteiro")

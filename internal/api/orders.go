@@ -745,23 +745,18 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// O pedido com envio de cartão do site em aberto fica: a aprovação ainda pode chegar, e
-	// ele precisa continuar valendo, com o estoque reservado. O checkout já avisa dele.
-	// A decisão roda na trava do arquivo de pedidos, a mesma que registra o envio.
-	superseded, err := s.Checkout.Orders.CancelPending(func(o orders.Order) bool {
-		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil
-	}, "substituído por uma nova tentativa do mesmo comprador")
-	if err != nil {
-		s.internalOrderError(w, "cancelar tentativa anterior", err)
-		return
-	}
-	for _, o := range superseded {
-		s.releaseLater(r.Context(), o)
-	}
-
 	var conflict map[string]any
+	// invalid guarda o erro de pedido mal formado (400). Outro erro é do servidor (G480).
+	var invalid error
 	openOrder := 0
-	order, err := s.Checkout.Orders.Create(func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
+	// As tentativas abertas do mesmo comprador são trocadas pelo pedido novo na mesma trava
+	// que o grava: se ele for recusado, elas seguem valendo (G478). O pedido com envio de
+	// cartão do site em aberto fica: a aprovação ainda pode chegar, e ele precisa continuar
+	// valendo, com o estoque reservado. O checkout já avisa dele.
+	replaces := func(o orders.Order) bool {
+		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil
+	}
+	order, superseded, err := s.Checkout.Orders.CreateReplacing(replaces, "substituído por uma nova tentativa do mesmo comprador", func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
 		openOrder = openCardOrder(existing, in.Buyer, time.Now())
 		idx, err := s.buildSKUIndex()
 		if err != nil {
@@ -773,6 +768,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		res, err := resolveLines(in.Lines, idx, claims, method)
 		if err != nil {
+			invalid = err
 			return orders.Order{}, err
 		}
 		if len(res.priceDiffs) > 0 {
@@ -815,9 +811,20 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusConflict, conflict)
 			return
 		}
-		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		if invalid != nil {
+			writeError(w, http.StatusBadRequest, map[string]any{"error": invalid.Error()})
+			return
+		}
+		// Falha ao ler ou gravar os pedidos ou o estoque: o erro vai para o log, não
+		// para o comprador (G480).
+		s.internalOrderError(w, "gravar pedido", err)
 		return
 	}
+	for _, o := range superseded {
+		s.releaseLater(r.Context(), o)
+	}
+	// O Pix do pedido trocado para de valer: pago depois, tiraria o estoque de outro (G477).
+	s.cancelPixLater(r.Context(), superseded...)
 	if len(couponIDs) > 0 {
 		var status int
 		var body map[string]any
@@ -1410,6 +1417,12 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		o.MP.Installments = pay.Installments
 		switch pay.Status {
 		case "approved":
+			if status == orders.StatusCancelled {
+				done, err := s.paidAfterCancel(o, pay, others, now)
+				if err != nil || done {
+					return err
+				}
+			}
 			if err := s.settle(o, pay, now); err != nil {
 				return err
 			}
@@ -1441,8 +1454,10 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 	for _, r := range replaced {
 		s.logCheckout("pedido #%d cancelado: o pedido #%d, anterior, do mesmo comprador foi pago", r.Number, o.Number)
 		s.releaseLater(ctx, r)
-		s.cancelPix(ctx, r)
 	}
+	// O Pix dos pedidos trocados é cancelado em segundo plano: o aviso do Mercado Pago não
+	// espera mais o Mercado Pago responder (metade do G377).
+	s.cancelPixLater(ctx, replaced...)
 	return nil
 }
 
@@ -1473,6 +1488,33 @@ func replaceNewer(paid orders.Order, others []*orders.Order, now time.Time) []or
 // isSameBuyer é a regra de "mesmo comprador" da criação do pedido: CPF ou e-mail.
 func isSameBuyer(a, b orders.Buyer) bool {
 	return (a.CPF != "" && a.CPF == b.CPF) || (a.Email != "" && a.Email == b.Email)
+}
+
+// paidAfterCancel cuida do pagamento aprovado de um pedido que já estava cancelado (G477):
+// a reserva dele acabou, e a unidade pode ser de outro pedido agora. Confere o estoque
+// como o envio do cartão (stillInStock), descontado o que os outros compradores reservam.
+// Sem unidade livre, quem pagou atrasado fica oversold, com a nota, e o outro comprador
+// segue com a reserva. A reserva do próprio comprador (a nova tentativa dele) não conta:
+// aí o pedido pago segue como antes. Devolve true quando já resolveu o pedido; senão o
+// settle segue como sempre.
+func (s *Server) paidAfterCancel(o *orders.Order, pay mercadopago.Payment, others []*orders.Order, now time.Time) (bool, error) {
+	o.Notes = appendNote(o.Notes, fmt.Sprintf("pagamento %d aprovado com o pedido já cancelado", pay.ID))
+	if math.Abs(pay.AmountBRL-o.Totals.TotalBRL) >= 0.01 {
+		return false, nil // o settle marca o valor diferente
+	}
+	held := make([]orders.Order, 0, len(others))
+	for _, n := range others {
+		if !isSameBuyer(o.Buyer, n.Buyer) {
+			held = append(held, *n)
+		}
+	}
+	err := s.stillInStock(*o, orders.ReservedBy(held, now))
+	if errors.Is(err, errSoldOut) {
+		o.Status = orders.StatusOversold
+		o.Notes = appendNote(o.Notes, "sem estoque livre: a unidade está reservada para outro pedido")
+		return true, nil
+	}
+	return false, err
 }
 
 func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time) error {
@@ -1578,7 +1620,7 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var bad, partial string
-	var opened bool
+	var opened, cancelled bool
 	o, err := s.Checkout.Orders.Transact(r.PathValue("id"), func(o *orders.Order) error {
 		if in.TrackingCode != nil {
 			o.TrackingCode = strings.TrimSpace(*in.TrackingCode)
@@ -1620,6 +1662,7 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		if releasesStock(to) {
 			s.refundStock(o, current, now)
 		}
+		cancelled = to == orders.StatusCancelled && current != orders.StatusCancelled
 		return nil
 	})
 	if errors.Is(err, orders.ErrNotFound) {
@@ -1639,6 +1682,10 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Status != nil {
 		s.releaseLater(r.Context(), o)
+	}
+	if cancelled {
+		// Cancelado no painel, o Pix do pedido para de valer no Mercado Pago (G477).
+		s.cancelPixLater(r.Context(), o)
 	}
 	if partial != "" {
 		halfWritten(w)
