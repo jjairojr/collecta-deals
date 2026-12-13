@@ -20,3 +20,10 @@ export function pixelText(s: string): string {
     .replace(/\p{Diacritic}/gu, "")
     .toUpperCase();
 }
+
+// Lote 167 (G536): the same value with "R$" glued to the number by a no-break space, for
+// narrow cards where "R$" alone at the end of a line reads badly. Only where it is used:
+// brl() stays as it is in the rest of the site.
+export function brlTogether(cents: number): string {
+  return brl(cents).replace("R$ ", "R$\u00a0");
+}

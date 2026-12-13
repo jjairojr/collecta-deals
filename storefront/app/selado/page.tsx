@@ -14,7 +14,7 @@ import { gamePixel, GAME_NAMES, inGameOrder, isGameId } from "@/lib/games";
 import { GUIDES, guideBySlug, guidePath } from "@/lib/guides";
 import { stockCount } from "@/lib/preorder";
 import { liveCollections, liveShelves, sealedShortcuts } from "@/lib/sealed-guide";
-import { SEALED_GENERAL } from "@/lib/sealed-faq";
+import { sealedGeneral } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 
 export const revalidate = 60;
@@ -82,7 +82,7 @@ export default async function SeladoPage() {
         <SealedCollectionLinks title="Coleções seladas" collections={liveCollections(sealed)} />
         <SealedFormatGuide title="Qual selado comprar?" list={sealed} />
         <GuideLinks guides={GUIDES.filter((g) => g.eyebrow === "GUIA DE SELADOS")} title="Guias de selados" />
-        <FaqSection items={SEALED_GENERAL} />
+        <FaqSection items={sealedGeneral(catalog.freeShippingMinBRL)} />
       </Container>
     </>
   );

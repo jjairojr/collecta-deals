@@ -1,14 +1,14 @@
 import { loadCatalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
-import { boosterDealFor, boosterDealSentence, freeShippingRange } from "@/lib/free-shipping";
+import { freeShippingRule } from "@/lib/free-shipping";
 import { GAME_NAMES, isGameId } from "@/lib/games";
 import { GUIDES } from "@/lib/guides";
 import { llmsLines } from "@/lib/llms";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
-import { SEALED_GENERAL } from "@/lib/sealed-faq";
+import { sealedGeneral } from "@/lib/sealed-faq";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
-import { HANDLING_LABEL, SHIPPING, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
+import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
 
 // Versão longa do llms.txt: o mesmo índice, mais as políticas em texto, as
 // perguntas frequentes e um resumo das coleções de cartas avulsas (contagem e
@@ -18,19 +18,17 @@ export const revalidate = 300;
 export async function GET(): Promise<Response> {
   const catalog = await loadCatalog();
   const { singles, games, freeShippingMinBRL } = catalog;
-  const booster = boosterDealFor(catalog.freeShippingBooster, catalog.sealed);
   const lines = llmsLines(catalog);
 
   lines.push(
     "",
     "## Frete e entrega",
-    `O frete é calculado pelo CEP no checkout, com as opções de entrega disponíveis para o endereço e o preço de cada uma. O envio mais barato começa em cerca de ${brl(SHIPPING.minBRL * 100)}.`,
+    `O frete é calculado pelo CEP no checkout, com as opções de entrega disponíveis para o endereço e o preço de cada uma.`,
     ...(freeShippingMinBRL > 0
       ? [
-          `Frete grátis para todo o Brasil em compras ${freeShippingRange(freeShippingMinBRL)} em produtos: no checkout, a opção de envio mais barata para o CEP sai de graça, sem limite de valor. As outras opções continuam pagas. O valor conta sempre o preço dos produtos no Pix, também quando o pagamento é no cartão, sem o frete.`,
+          `${freeShippingRule(freeShippingMinBRL)} Vale para todo o Brasil: no checkout, a opção de envio mais barata para o CEP sai de graça. As outras opções de envio continuam pagas. O valor conta o preço dos produtos no Pix, também quando o pagamento é no cartão, sem o frete.`,
         ]
       : []),
-    ...(booster ? [`Frete grátis com boosters: ${boosterDealSentence(booster)}, seja qual for o valor da compra. As outras opções continuam pagas.`] : []),
     `A loja posta o pedido em até ${HANDLING_LABEL} depois da confirmação do pagamento. O prazo de transporte depende da opção e do CEP, e aparece no checkout antes do pagamento. Todo envio tem código de rastreio.`,
     "Cada carta vai em sleeve e toploader, dentro de embalagem rígida; produto selado segue com proteção extra para não amassar a caixa nem o lacre.",
     `Em Goiânia dá para retirar na loja, sem frete: ${STORE_ADDRESS_LINE}. Depois do pagamento, o dia é combinado pelo WhatsApp.`,
@@ -57,7 +55,7 @@ export async function GET(): Promise<Response> {
     "Cartas graduadas (slabs) são cartas avaliadas e lacradas por uma empresa de graduação, com a nota na etiqueta. A Collecta anuncia cada uma com a graduadora e a nota (PSA, BGS, CGC, SGC ou TAG) e foto real da slab.",
     "",
     "## Perguntas frequentes",
-    ...SEALED_GENERAL.flatMap((f) => [`### ${f.q}`, f.a, ""]),
+    ...sealedGeneral(freeShippingMinBRL).flatMap((f) => [`### ${f.q}`, f.a, ""]),
     ...GUIDES.flatMap((g) => g.faq.map((f) => `### ${f.q}\n${f.a}\n`)),
     "",
     "## Cartas avulsas por coleção",

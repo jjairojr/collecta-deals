@@ -86,7 +86,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: originBootScript(measuredHosts()) }} />
         {/* Lote 159: tira o código do rascunho ("#r=") da barra antes do GA e do Pixel. */}
         <script dangerouslySetInnerHTML={{ __html: draftBootScript() }} />
-        <JsonLd data={organizationJsonLd()} />
+        <JsonLd data={organizationJsonLd(catalog.freeShippingMinBRL)} />
         <JsonLd data={webSiteJsonLd()} />
         <JsonLd data={storeJsonLd()} />
         <AccountProvider>
