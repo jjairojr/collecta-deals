@@ -49,18 +49,14 @@ func (s *Server) recordOptInLater(o orders.Order) {
 	slow := time.AfterFunc(optInSlow, func() {
 		logf("aceite de novidades do pedido #%d ainda não foi gravado depois de %v", o.Number, optInSlow)
 	})
-	go func() {
+	s.goBackground(func() {
 		defer slow.Stop()
-		// Um panic numa goroutine derruba o servidor inteiro.
-		defer func() {
-			if r := recover(); r != nil {
-				logf("aceite de novidades do pedido #%d não foi gravado: panic", o.Number)
-			}
-		}()
 		if err := store.Accept(o.Buyer.Phone, consent.SourceCheckout, o.MarketingText, o.Number, at); err != nil {
 			logf("aceite de novidades do pedido #%d não foi gravado: %v", o.Number, err)
 		}
-	}()
+	}, func(any) {
+		logf("aceite de novidades do pedido #%d não foi gravado: panic", o.Number)
+	})
 }
 
 type consentSummary struct {
