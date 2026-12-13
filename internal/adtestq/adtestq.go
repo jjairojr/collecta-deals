@@ -54,7 +54,10 @@ const (
 	// (rolling 7 days) and R$ 1.000 a calendar month in Goiânia.
 	MessagesWeeklyCapCents  = 25000
 	MessagesMonthlyCapCents = 100000
-	MaxBudgetCents          = 30000
+	// Teste fora do consolidado: até R$ 450 (CEO Collecta, 13/12/2026, para o teste do
+	// Lote A de R$ 150/dia por 3 dias; Jairo: "o conjunto de anuncios deve gastar 150
+	// por dia, vamos testar 3 dias"). O teto da semana continua R$ 900.
+	MaxBudgetCents = 45000
 	// Campanha consolidada (Jairo, 10/12/2026: "Pode fazer a 1 e a 2 ai"; CEO e
 	// Coordenação Tráfego no mesmo dia): 1 campanha e 1 conjunto de vendas que
 	// continuam de semana em semana. Cada semana é um teste consolidado com a sua

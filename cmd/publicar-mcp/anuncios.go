@@ -38,7 +38,7 @@ var adStatusLabel = map[string]string{
 func (a *app) addAdTools(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "propor_teste",
-		Description: "Só para o Social Collecta. Propõe um teste de anúncio no Meta (Instagram e Facebook) com 2 a 5 criativos diferentes, para o dono aprovar pelo chat do CEO Collecta (a saída traz o código; a frase dele precisa ter o valor) ou, com o chat desligado, pelo celular. Depois da aprovação, o teste sobe sozinho com a verba total aprovada e para na data de fim; os criativos que perdem são pausados sozinhos, nunca antes do piso do corte (padrão R$ 50 gastos; em teste de checkout, julgado sempre por checkout iniciado). Até R$ 300 por teste e teto de R$ 900 por semana (segunda a domingo) somando vendas, seguidores e remarketing (mensagens tem verba à parte: R$ 250 por semana e R$ 1.000 por mês). Com consolidado (só vendas), a verba é de uma semana da campanha consolidada: até R$ 900, vai até domingo 23h59 e continua o mesmo conjunto da semana anterior (anúncios ativos e aprendizado mantidos, criativos novos somados até 20 ativos); a verba da semana que vem (semana=proxima) conta no teto da semana que vem.",
+		Description: "Só para o Social Collecta. Propõe um teste de anúncio no Meta (Instagram e Facebook) com 2 a 5 criativos diferentes, para o dono aprovar pelo chat do CEO Collecta (a saída traz o código; a frase dele precisa ter o valor) ou, com o chat desligado, pelo celular. Depois da aprovação, o teste sobe sozinho com a verba total aprovada e para na data de fim; os criativos que perdem são pausados sozinhos, nunca antes do piso do corte (padrão R$ 50 gastos; em teste de checkout, julgado sempre por checkout iniciado). Até R$ 450 por teste e teto de R$ 900 por semana (segunda a domingo) somando vendas, seguidores e remarketing (mensagens tem verba à parte: R$ 250 por semana e R$ 1.000 por mês). Com consolidado (só vendas), a verba é de uma semana da campanha consolidada: até R$ 900, vai até domingo 23h59 e continua o mesmo conjunto da semana anterior (anúncios ativos e aprendizado mantidos, criativos novos somados até 20 ativos); a verba da semana que vem (semana=proxima) conta no teto da semana que vem.",
 	}, a.toolProposeAdTest)
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "conferir_teste",
@@ -56,8 +56,8 @@ type adCreativeInput struct {
 	Post    string `json:"post,omitempty" jsonschema:"no lugar de arquivo: um post, reel ou carrossel que já está no @tcgcollecta, pelo link (https://www.instagram.com/p/... ou /reel/...) ou pelo id da mídia. O anúncio usa a legenda do post, então deixe texto e titulo vazios. Story não vale. Se o Meta não deixar impulsionar (ex.: música com licença), a ferramenta recusa e diz o motivo"`
 	Texto   string `json:"texto,omitempty" jsonschema:"texto principal do anúncio, até 400 letras, sem travessão, com os preços do site; obrigatório com arquivo, vazio com post"`
 	Titulo  string `json:"titulo,omitempty" jsonschema:"título curto, até 40 letras (aparece embaixo da imagem no Facebook)"`
-	Gancho  string `json:"gancho" jsonschema:"o que este criativo testa, até 40 letras (ex.: preço no Pix, contagem, carta rara)"`
-	Link    string `json:"link,omitempty" jsonschema:"só em vendas, opcional: página do site deste criativo (ex.: a caixa do Gem Pack Vol.2); sem ele, vale o link do teste"`
+	Gancho  string `json:"gancho" jsonschema:"o que este criativo testa, até 40 letras (ex.: preço no Pix, contagem, carta rara). Também é o fim do nome do anúncio no Meta (<código do teste> <nº> <gancho>): para ler por anúncio, use aqui o nome dele (ex.: A01-COMPLETO)"`
+	Link    string `json:"link,omitempty" jsonschema:"só em vendas, opcional: página do site deste criativo (ex.: a caixa do Gem Pack Vol.2); sem ele, vale o link do teste. Do link ficam só ?kit= e ?utm_content= (letras, números, . _ -, até 64; ex.: utm_content=A01-COMPLETO)"`
 }
 
 type proposeInput struct {
@@ -66,7 +66,7 @@ type proposeInput struct {
 	Link       string            `json:"link,omitempty" jsonschema:"só em vendas: página do site para onde o anúncio leva (https://www.collectatcg.com.br/...)"`
 	Evento     string            `json:"evento,omitempty" jsonschema:"só em vendas, opcional: o que o Meta otimiza: compra (padrão), checkout (início do checkout) ou carrinho (adição ao carrinho). Com checkout ou carrinho, o resumo continua mostrando as compras e o custo por compra"`
 	Criativos  []adCreativeInput `json:"criativos" jsonschema:"de 2 a 5 criativos, cada um com um gancho diferente"`
-	VerbaReais int               `json:"verba_reais" jsonschema:"verba total do teste em reais, de 30 a 300, dentro do que cabe na semana"`
+	VerbaReais int               `json:"verba_reais" jsonschema:"verba total do teste em reais, de 30 a 450, dentro do que cabe na semana"`
 	Dias       int               `json:"dias" jsonschema:"duração, de 3 a 7 dias"`
 	Motivo     string            `json:"motivo" jsonschema:"uma linha para o dono decidir: o que o teste quer descobrir"`
 	// Corte automático (Jairo, 10/12/2026).
@@ -354,19 +354,29 @@ func (a *app) checkedSiteLink(ctx context.Context, raw string) (string, error) {
 // kitParam é o mesmo formato que a página aceita (storefront/lib/stock.ts).
 var kitParam = regexp.MustCompile(`^[1-9][0-9]{0,2}$`)
 
+// utmContentParam aceita só letras, números, ponto, hífen e sublinhado (nada a
+// escapar no link), até 64.
+var utmContentParam = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
 func siteLink(raw string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Scheme != "https" || (u.Host != siteHost && u.Host != strings.TrimPrefix(siteHost, "www.")) {
 		return "", fmt.Errorf("link %q precisa ser uma página de https://%s", raw, siteHost)
 	}
 	u.Host = siteHost
-	// Só o kit fica no link (?kit=10 abre a página com o kit escolhido); o resto,
-	// como utm, sai.
-	kit := u.Query().Get("kit")
+	// Só o kit (?kit=10 abre a página com o kit escolhido) e o utm_content (o nome do
+	// anúncio, ex.: A01-COMPLETO, para ler o resultado por anúncio; CEO Collecta,
+	// 13/12/2026) ficam no link; o resto, como os outros utm e o fbclid, sai.
+	q := u.Query()
 	u.RawQuery = ""
-	if kitParam.MatchString(kit) {
-		u.RawQuery = "kit=" + kit
+	var keep []string
+	if kit := q.Get("kit"); kitParam.MatchString(kit) {
+		keep = append(keep, "kit="+kit)
 	}
+	if c := q.Get("utm_content"); utmContentParam.MatchString(c) {
+		keep = append(keep, "utm_content="+c)
+	}
+	u.RawQuery = strings.Join(keep, "&")
 	u.Fragment = ""
 	return u.String(), nil
 }
