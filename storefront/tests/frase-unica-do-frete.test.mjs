@@ -128,3 +128,25 @@ test("nenhuma das telas da regra cita boosters nem as frases antigas", () => {
   // A letra miúda do Resumo e o aviso do envelope também não dizem mais a frase antiga.
   assert.doesNotMatch(le("components/cart/CartView.tsx"), /O frete grátis vale para compras|Para todo o Brasil, em compras/);
 });
+
+test("checkout: barra em dois andares abaixo de 360px ou com ABRIR NAVEGADOR, sem tapar o rodapé (item 11)", () => {
+  const tela = le("components/checkout/CheckoutView.tsx");
+  assert.match(tela, /const barTwoFloors = cardOutside && step >= STEP_PAYMENT;/);
+  assert.match(tela, /data-barra-andares=\{barTwoFloors \? "2" : undefined\}/);
+  assert.match(tela, /floors\("flex-wrap", "max-\[359px\]:flex-wrap"\)/);
+  assert.match(tela, /floors\("order-first basis-full", "max-\[359px\]:order-first max-\[359px\]:basis-full"\)/);
+  // A barra abre o espaço dela no fim da página, como no carrinho e no selado.
+  assert.match(tela, /className=\{`barra-fixa barra-checkout \$\{barTwoFloors \? "barra-fixa-dois " : ""\}fixed inset-x-0 bottom-0/);
+  const css = le("app/globals.css");
+  assert.match(css, /body:has\(\.barra-fixa-dois\) \{\s*--barra-fixa-linha: 52px;/);
+  assert.match(css, /@media \(max-width: 359\.98px\) \{\s*body:has\(\.barra-checkout\) \{\s*--barra-fixa-linha: 52px;/);
+  // O preço do card de pagamento desce para baixo do texto a 320, sem passar da borda.
+  const passos = le("components/checkout/steps.tsx");
+  assert.match(passos, /max-\[359px\]:flex-wrap/);
+  assert.match(passos, /data-preco-escolha className="flex shrink-0 flex-col items-end max-\[359px\]:basis-full max-\[359px\]:items-start max-\[359px\]:pl-9"/);
+});
+
+test("aviso do passo 1 no app: \"O carrinho\" sem quebra entre as palavras (170)", async () => {
+  const { EARLY_CARD_AFTER } = await import("../lib/inapp.ts");
+  assert.equal(EARLY_CARD_AFTER, ". O carrinho vai junto.");
+});

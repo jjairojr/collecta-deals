@@ -1274,7 +1274,7 @@ export default function CheckoutView({
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
 
   return (
-    <Container narrow className={`pt-2 lg:pb-9 ${barTwoFloors ? "pb-48" : "pb-32 max-[359px]:pb-48"}`}>
+    <Container narrow className="pb-32 pt-2 lg:pb-9">
       <Link
         href="/carrinho"
         className="inline-flex min-h-[44px] items-center gap-1 text-sm text-brand-soft underline-offset-4 hover:underline"
@@ -1937,10 +1937,12 @@ export default function CheckoutView({
           )}
         </div>
 
-        {/* Phone: the total and the next action always visible at the bottom. */}
+        {/* Phone: the total and the next action always visible at the bottom. barra-fixa
+            (globals.css) opens its room at the end of the page, so the footer is not covered;
+            barra-checkout and barra-fixa-dois open more for the 2 floors (lote 167, item 11). */}
         <div
           ref={payBar}
-          className="fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden"
+          className={`barra-fixa barra-checkout ${barTwoFloors ? "barra-fixa-dois " : ""}fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden`}
         >
           {barItems && (
             <div id="checkout-bar-itens" className="mb-3 border-b-[3px] border-[#3a3a42] pb-2">
