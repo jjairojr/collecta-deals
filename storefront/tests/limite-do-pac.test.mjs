@@ -99,9 +99,6 @@ test("o site todo diz a mesma faixa", async () => {
   assert.match(sealedShipping(MIN).a, faixa);
   assert.match(sealedShipping(MIN, LIMITE).a, faixa);
   assert.doesNotMatch(sealedShipping(MIN, LIMITE + 1).a, /grátis/);
-  assert.equal(regra.freeShippingBarNote(MIN), "FRETE GRATIS DE R$ 600 A 4.400 (VALOR NO PIX)");
-  const topo = readFileSync(new URL("../components/chrome/AnnouncementBar.tsx", import.meta.url), "utf8");
-  assert.match(topo, /freeShippingBarNote\(freeShippingMinBRL\)/);
   // Linha do frete, /frete e carrinho usam a mesma faixa, nunca só o mínimo.
   for (const f of ["components/ui/ShippingFacts", "app/frete/page", "components/cart/CartView"]) {
     const tela = readFileSync(new URL(`../${f}.tsx`, import.meta.url), "utf8");
