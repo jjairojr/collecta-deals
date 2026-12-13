@@ -39,6 +39,9 @@ type Checkout struct {
 	APIURL          string
 	FromCEP         string
 	FreeShippingMin float64
+	// FreeShippingBoosterQty liga o frete grátis por quantidade do booster da regra
+	// (FREE_SHIPPING_BOOSTER_QTY); 0 deixa a regra desligada, o padrão desde o lote 165.
+	FreeShippingBoosterQty int
 	// CardPublicKey (MP_PUBLIC_KEY) e CardInSite (MP_CARTAO_NO_SITE) ligam o
 	// cartão pago no próprio site; veja cardpay.go.
 	CardPublicKey string
@@ -420,20 +423,22 @@ func itemsTotal(lines []orders.Line) float64 {
 	return round2(sum)
 }
 
-// Com freeShippingQty ou mais unidades deste booster no carrinho o frete sai grátis,
-// mesmo abaixo do mínimo e com outros itens junto (regra do Jairo, 12/12, lote 156).
-// Outros boosters não contam. O site lê os dois valores em /api/storefront.
-const (
-	freeShippingSKU = "sealed|pokemon|booster coleção de 30 anos japonês|||"
-	freeShippingQty = 3
-)
+// Com Checkout.FreeShippingBoosterQty ou mais unidades deste booster no carrinho o
+// frete sai grátis, mesmo abaixo do mínimo e com outros itens junto (lote 156). Outros
+// boosters não contam. Desde 12/12 23h10 a regra fica desligada (Jairo: "frete grátis
+// apenas a partir de 300", lote 165); FREE_SHIPPING_BOOSTER_QTY religa sem código.
+// Ligada, o site lê o sku e a quantidade em /api/storefront.
+const freeShippingSKU = "sealed|pokemon|booster coleção de 30 anos japonês|||"
 
 // earnsFreeShipping diz se o carrinho ganha frete grátis: produtos a partir de min
-// (FREE_SHIPPING_MIN_BRL), no preço do Pix em qualquer forma de pagamento, ou
-// freeShippingQty unidades do booster da regra, avulsas ou em kit.
-func earnsFreeShipping(min, pixItems float64, lines []orders.Line) bool {
+// (FREE_SHIPPING_MIN_BRL), no preço do Pix em qualquer forma de pagamento, ou, com
+// boosterQty > 0, boosterQty unidades do booster da regra, avulsas ou em kit.
+func earnsFreeShipping(min float64, boosterQty int, pixItems float64, lines []orders.Line) bool {
 	if min > 0 && pixItems >= min {
 		return true
+	}
+	if boosterQty <= 0 {
+		return false
 	}
 	units := 0
 	for _, l := range lines {
@@ -441,7 +446,7 @@ func earnsFreeShipping(min, pixItems float64, lines []orders.Line) bool {
 			units += l.StockUnits()
 		}
 	}
-	return units >= freeShippingQty
+	return units >= boosterQty
 }
 
 // applyFreeShipping makes one carrier free when the cart earns it (earnsFreeShipping):
@@ -449,8 +454,8 @@ func earnsFreeShipping(min, pixItems float64, lines []orders.Line) bool {
 // Above shipping.FreeMaxItemsBRL it stays as before: only PAC, when the quote has it.
 // It keeps the quoted price so the order records what the store pays. The other
 // services stay paid.
-func applyFreeShipping(services []shipping.Service, min, pixItems float64, lines []orders.Line) {
-	if !earnsFreeShipping(min, pixItems, lines) {
+func applyFreeShipping(services []shipping.Service, min float64, boosterQty int, pixItems float64, lines []orders.Line) {
+	if !earnsFreeShipping(min, boosterQty, pixItems, lines) {
 		return
 	}
 	free := freeService(services, pixItems)
@@ -495,7 +500,7 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 			carriersFailed = !errors.Is(err, shipping.ErrCEP)
 		}
 		services = append(services, quoted...)
-		applyFreeShipping(services, s.Checkout.FreeShippingMin, pixItems, lines)
+		applyFreeShipping(services, s.Checkout.FreeShippingMin, s.Checkout.FreeShippingBoosterQty, pixItems, lines)
 	}
 	return append(services, shipping.Pickup(), shipping.Join()), carriersFailed
 }
