@@ -726,9 +726,8 @@ func withoutPAC(f *checkoutFixture) {
 	}
 }
 
-// A opção paga mais barata sai grátis, com ou sem PAC, do mínimo até R$ 4.400 no Pix,
-// no Pix e no cartão, e o pedido cobra o que a cotação mostrou. Acima de R$ 4.400 fica
-// como antes do lote 156: só o PAC, quando ele vem.
+// A opção paga mais barata sai grátis, com ou sem PAC, a partir do mínimo e sem teto
+// (lote 163), no Pix e no cartão, e o pedido cobra o que a cotação mostrou.
 func TestFreeShippingWithoutPACMakesCheapestFree(t *testing.T) {
 	cases := map[string]struct {
 		pix     float64
@@ -740,11 +739,13 @@ func TestFreeShippingWithoutPACMakesCheapestFree(t *testing.T) {
 		"R$ 600 sem PAC":      {600, false, 3, 25.76},
 		"R$ 599,99 sem PAC":   {599.99, false, 0, 0},
 		"R$ 4.400 sem PAC":    {4400, false, 3, 25.76},
-		"R$ 4.400,01 sem PAC": {4400.01, false, 0, 0},
-		"R$ 4.800 sem PAC":    {4800, false, 0, 0},
+		"R$ 4.400,01 sem PAC": {4400.01, false, 3, 25.76},
+		"R$ 4.800 sem PAC":    {4800, false, 3, 25.76},
+		"R$ 5.000 sem PAC":    {5000, false, 3, 25.76},
 		"R$ 630 com PAC":      {630, true, 17, 12},
 		"R$ 4.400 com PAC":    {4400, true, 17, 12},
-		"R$ 4.430 com PAC":    {4430, true, shipping.PACServiceID, 19.9}, // acima do teto, só o PAC que vem
+		"R$ 4.430 com PAC":    {4430, true, 17, 12}, // sem teto: a mais barata, não o PAC
+		"R$ 5.000 com PAC":    {5000, true, 17, 12},
 	}
 	for name, c := range cases {
 		for _, method := range []string{"pix", "card"} {

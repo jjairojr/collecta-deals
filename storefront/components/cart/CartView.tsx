@@ -30,7 +30,6 @@ import {
   cartFreeShipping,
   FREE_OPTION,
   freeShippingRange,
-  PAC_MAX_LABEL,
   type BoosterDeal,
 } from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
@@ -522,7 +521,6 @@ function BoosterProgress({ deal, missing, minBRL }: { deal: BoosterDeal; missing
 // The checkout makes the cheapest option free once the
 // products reach the minimum at the Pix price, whatever the payment
 // (internal/api/orders.go, applyFreeShipping), so the cart counts the Pix total too.
-// Above the limit nothing is free, and the cart says so.
 // The other rule (lote 157): with the booster of freeShippingSKU in the cart, the box counts
 // its units (kits by their units, as the server) instead of the reais, until the deal or
 // the reais make the cheapest option free.
@@ -539,21 +537,11 @@ function FreeShippingProgress({
 }) {
   const state = cartFreeShipping(minBRL, pixCents);
   const booster = cartBoosterState(boosterDeal, lines);
-  if (boosterDeal && booster.state !== "none" && state !== "above" && state !== "free") {
+  if (boosterDeal && booster.state !== "none" && state !== "free") {
     return <BoosterProgress deal={boosterDeal} missing={booster.state === "missing" ? booster.missing : 0} minBRL={minBRL} />;
   }
   if (state === "off") {
     return null;
-  }
-  if (state === "above") {
-    return (
-      <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
-        <p className="text-[13px] text-white">Acima de {PAC_MAX_LABEL} em produtos, não há opção de frete grátis.</p>
-        <p className="mt-2 text-[11px] text-muted">
-          O frete grátis vale para compras {freeShippingRange(minBRL)} em produtos, pelo preço no Pix.
-        </p>
-      </div>
-    );
   }
   const minCents = Math.round(minBRL * 100);
   const pct = Math.min(100, Math.round((pixCents / minCents) * 100));

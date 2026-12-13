@@ -85,8 +85,8 @@ export default function SealedDetailView({
     ? ({ kind: "none" } as const)
     : pageBoosterOffer(boosterQty, kit ? kit.units : null, lineCap(maxQty), qty);
   const installments = cardPrice !== undefined ? CARD_PRICED_INSTALLMENTS : MAX_INSTALLMENTS;
-  // Lote 164: a linha do frete grátis, pelo preço do que está escolhido (unidade ou kit).
-  const freeShipping = productFreeShippingLine(freeShippingMinBRL, price);
+  // Lote 164: a linha do frete grátis, em qualquer preço (sem teto desde o #226).
+  const freeShipping = productFreeShippingLine(freeShippingMinBRL);
   const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
   const soldPct =
     item.stockTotal > 0
@@ -376,7 +376,6 @@ export default function SealedDetailView({
               <div className="max-lg:order-1 max-lg:mt-2">
                 <FreeShippingNote
                   minBRL={freeShippingMinBRL}
-                  priceCents={item.price}
                   preorder={preorder}
                   boosterQty={boosterQty}
                 />

@@ -9,7 +9,7 @@ import JsonLd from "@/components/seo/JsonLd";
 import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
 import { loadCatalog, loadSingleDetail } from "@/lib/catalog";
-import { freeShippingProductSentence, pageShowsFreeShipping } from "@/lib/free-shipping";
+import { freeShippingProductSentence } from "@/lib/free-shipping";
 import { breadcrumbJsonLd, productOpenGraph, singleProductJsonLd } from "@/lib/seo";
 import { brl } from "@/lib/format";
 import { loadMarket } from "@/lib/market";
@@ -133,7 +133,7 @@ export default async function CartaPage({
               <dt className="font-bold text-white">Como é o envio?</dt>
               <dd className="mt-1">
                 Carta em sleeve e toploader, embalagem rígida e envio para todo o Brasil com código de rastreio. Em Goiânia você pode retirar na loja sem frete.
-                {pageShowsFreeShipping(freeShippingMinBRL, item.price) && (
+                {freeShippingMinBRL > 0 && (
                   <> Tem {freeShippingProductSentence(freeShippingMinBRL)}.</>
                 )}
               </dd>

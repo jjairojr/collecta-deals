@@ -5,41 +5,26 @@ export function freeShippingMinLabel(minBRL: number): string {
   return Number.isInteger(minBRL) ? `R$ ${minBRL}` : brl(Math.round(minBRL * 100));
 }
 
-// The ceiling of the free option (shipping.FreeMaxItemsBRL in the server). The Correios
-// stop offering PAC above a declared value (insurance = product value): quoting on the
-// live store to São Paulo (11/12/2026), PAC came back up to R$ 4.461,30 in products and
-// not at R$ 4.477,39. This stays a little below, so nothing the store says about free
-// shipping goes past this value.
-export const PAC_MAX_ITEMS_BRL = 4400;
-
-/** "R$ 4.400" */
-export const PAC_MAX_LABEL = `R$ ${PAC_MAX_ITEMS_BRL.toLocaleString("pt-BR")}`;
-
-/** Whether products worth `pixCents` (Pix price) are above the free shipping limit. */
-export function abovePacLimit(pixCents: number): boolean {
-  return pixCents > Math.round(PAC_MAX_ITEMS_BRL * 100);
-}
-
 /** Which option the checkout makes free: always the cheapest one the CEP gets
  * (applyFreeShipping in the server, lote 156; Jairo, 12/12/2026). Goes after
  * "frete grátis ...". No carrier by name: the cheapest one changes with the CEP and the cart. */
 export const FREE_OPTION = "na opção mais barata";
 
-/** Whether products worth `pixCents` (Pix price) ship free: from the server's minimum
- * up to the limit. */
+/** Whether products worth `pixCents` (Pix price) ship free: from the server's minimum up,
+ * with no ceiling (lote 163, Jairo 12/12/2026: "Sim, tirar o teto"). */
 export function shipsFree(minBRL: number, pixCents: number): boolean {
-  return minBRL > 0 && pixCents >= Math.round(minBRL * 100) && !abovePacLimit(pixCents);
+  return minBRL > 0 && pixCents >= Math.round(minBRL * 100);
 }
 
-/** "de R$ 600 a R$ 4.400": the products total (Pix price) that ships free. */
+/** "a partir de <minimum>": the products total (Pix price) that ships free. */
 export function freeShippingRange(minBRL: number): string {
-  return `de ${freeShippingMinLabel(minBRL)} a ${PAC_MAX_LABEL}`;
+  return `a partir de ${freeShippingMinLabel(minBRL)}`;
 }
 
-/** The top bar's line. The second "R$" is left out because the bar is short: at 1280px
- * a longer text pushes the buyer's name out of the screen. */
+/** The top bar's line. The bar is short: at 1280px a longer text pushes the buyer's name
+ * out of the screen. */
 export function freeShippingBarNote(minBRL: number): string {
-  return `FRETE GRATIS DE ${freeShippingMinLabel(minBRL)} A ${PAC_MAX_LABEL.replace("R$ ", "")} (VALOR NO PIX)`;
+  return `FRETE GRATIS A PARTIR DE ${freeShippingMinLabel(minBRL)} (VALOR NO PIX)`;
 }
 
 /**
@@ -53,16 +38,15 @@ export function freeShippingBanner(minBRL: number): string | null {
 }
 
 /**
- * The same sentence for the line under the price of a product page (lote 164). Null without
- * a minimum or when the product alone is above the limit (`abovePacLimit`): the checkout has
- * no free option there until the server drops the ceiling (#226), so the page must not
- * promise it. This lock goes away with the ceiling (#227).
+ * The same sentence for the line under the price of a product page (lote 164), at any price:
+ * the server has no ceiling since #226 (Jairo, 13/12/2026: frete grátis em qualquer carrinho
+ * a partir do mínimo, sem teto). Null only without a minimum.
  */
-export function productFreeShippingLine(minBRL: number, pixCents: number): string | null {
-  return pageShowsFreeShipping(minBRL, pixCents) ? freeShippingBanner(minBRL) : null;
+export function productFreeShippingLine(minBRL: number): string | null {
+  return freeShippingBanner(minBRL);
 }
 
-/** "frete grátis para todo o Brasil em compras de R$ 600 a R$ 4.400: na opção mais barata" */
+/** "frete grátis para todo o Brasil em compras a partir de <minimum>: na opção mais barata" */
 export function freeShippingSentence(minBRL: number): string {
   return `frete grátis para todo o Brasil em compras ${freeShippingRange(minBRL)}: ${FREE_OPTION}`;
 }
@@ -73,24 +57,16 @@ export function freeShippingProductSentence(minBRL: number): string {
   return `frete grátis para todo o Brasil em compras ${freeShippingRange(minBRL)} (valor no Pix): ${FREE_OPTION}`;
 }
 
-/** Whether a product page priced at `priceCents` (Pix) can show the free shipping rule. */
-export function pageShowsFreeShipping(minBRL: number, priceCents: number): boolean {
-  return minBRL > 0 && !abovePacLimit(priceCents);
-}
 
 /**
  * What the cart says about the free shipping, before any CEP:
  *   off       the server has no free shipping
- *   above     over the limit: no free option
- *   free      from the minimum to the limit
+ *   free      from the minimum up, with no ceiling
  *   missing   below the minimum
  */
-export function cartFreeShipping(minBRL: number, pixCents: number): "off" | "above" | "free" | "missing" {
+export function cartFreeShipping(minBRL: number, pixCents: number): "off" | "free" | "missing" {
   if (minBRL <= 0) {
     return "off";
-  }
-  if (abovePacLimit(pixCents)) {
-    return "above";
   }
   return shipsFree(minBRL, pixCents) ? "free" : "missing";
 }
@@ -160,7 +136,7 @@ export function boosterMissingNote(missing: number): string {
 /**
  * What the cart says about the booster rule, before any CEP:
  *   none      no deal, or no booster of the deal in the cart
- *   free      enough units: the cheapest option is free (up to the limit, as the other rule)
+ *   free      enough units: the cheapest option is free, at any total
  *   missing   1 or more units, fewer than the deal asks
  */
 export function cartBoosterState(
@@ -214,8 +190,7 @@ export function pageBoosterOffer(
 
 /**
  * The note on a cart line (lote 162, G520), the same count as the summary:
- *   null   not a line of the deal's booster, or the reais rule decides (above the limit or
- *          already free), or the stock cannot reach the deal
+ *   null   not a line of the deal's booster, or the reais rule already makes it free, or the stock cannot reach the deal
  *   more   the loose booster's line: "Mais N" with a "+ N" button that sets the line to `to`
  *   free   enough units: "Frete grátis liberado"
  */
@@ -231,7 +206,7 @@ export function cartLineBoosterNote(
     return null;
   }
   const reais = cartFreeShipping(minBRL, pixCents);
-  if (reais === "above" || reais === "free") {
+  if (reais === "free") {
     return null;
   }
   const state = cartBoosterState(deal, lines);

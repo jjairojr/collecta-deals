@@ -44,7 +44,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   const router = useRouter();
   const going = useRef(false);
   const plan = installmentPlan(unitPriceFor(item, "card"));
-  const freeShipping = productFreeShippingLine(freeShippingMinBRL, item.price);
+  const freeShipping = productFreeShippingLine(freeShippingMinBRL);
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
@@ -217,11 +217,11 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 </p>
               )}
               {/* Lote 164: a linha do frete grátis colada no preço, antes do botão também no
-                  celular (a caixa Entrega desce para depois dele). Some sem mínimo e acima do teto.
+                  celular (a caixa Entrega desce para depois dele). Some só sem mínimo, em qualquer preço.
                   Escura aqui: o botão de compra da carta é rosa, e a linha rosa parecia mais um botão. */}
               {freeShipping && <FreeShippingLine text={freeShipping} tone="escuro" />}
               <div className="max-lg:order-1 max-lg:mt-2">
-                <FreeShippingNote minBRL={freeShippingMinBRL} priceCents={item.price} />
+                <FreeShippingNote minBRL={freeShippingMinBRL} />
               </div>
               {item.marketAvg && (
                 <p className="mt-2 text-[13px] text-muted">

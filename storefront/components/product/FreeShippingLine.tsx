@@ -4,7 +4,7 @@ import Link from "next/link";
 // a smaller size (Designer, design.md "Lote 164"), with a 3px border and shadow, 15px bold
 // and only as wide as its text, so it never looks like the ADICIONAR button. The text comes
 // whole from productFreeShippingLine (the server's minimum), which already leaves the line
-// out without a minimum or above the limit. Tapping it opens /frete.
+// out without a minimum (at any price: no ceiling since #226). Tapping it opens /frete.
 //
 // tone "escuro" is for the single card and slab page (SingleDetailView), where ADICIONAR AO
 // CARRINHO is pink too: a pink line there read as a third buy button (Designer P2, review of
