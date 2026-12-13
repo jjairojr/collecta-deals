@@ -90,8 +90,13 @@ export function decodeCart(s: string): CartRef[] {
 }
 
 /** Link que leva o carrinho para outro navegador. */
-export function cartLink(origin: string, lines: CartRef[]): string {
-  return `${origin}/carrinho/levar?l=${encodeCart(lines)}`;
+export function cartLink(origin: string, lines: CartRef[], app?: InApp | null): string {
+  return `${origin}/carrinho/levar?l=${encodeCart(lines)}${exitSuffix(app)}`;
+}
+
+// O app de onde a pessoa saiu (lote 159): mede a chegada lá fora, sem nada pessoal.
+function exitSuffix(app?: InApp | null): string {
+  return app ? `&de=${app}` : "";
 }
 
 /**
@@ -99,8 +104,8 @@ export function cartLink(origin: string, lines: CartRef[]): string {
  * está escolhido: o "⋯ › Abrir no navegador" do Instagram e do Facebook abre esse
  * endereço, e o checkout manda para /carrinho/levar com o carrinho junto.
  */
-export function checkoutCartPath(lines: CartRef[]): string {
-  return lines.length > 0 ? `/checkout?l=${encodeCart(lines)}` : "/checkout";
+export function checkoutCartPath(lines: CartRef[], app?: InApp | null): string {
+  return lines.length > 0 ? `/checkout?l=${encodeCart(lines)}${exitSuffix(app)}` : "/checkout";
 }
 
 /**
@@ -111,7 +116,8 @@ export function checkoutCartPath(lines: CartRef[]): string {
 export function externalURL(url: string, ua: string): string {
   const u = new URL(url);
   if (/Android/i.test(ua)) {
-    return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+    // O "#r=<código>" do lote 159 vai antes do "#Intent;": o Android separa pelo último "#Intent;".
+    return `intent://${u.host}${u.pathname}${u.search}${u.hash}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(url)};end`;
   }
   if (/iPhone|iPad|iPod/i.test(ua)) {
     return `x-safari-${url}`;
@@ -127,10 +133,13 @@ export function earlyCardText(app: InApp): string {
   return `No ${IN_APP_NAME[app]}, o cartão não funciona. Abra a loja no navegador antes de preencher: o carrinho vai junto. No Pix, dá para pagar aqui mesmo.`;
 }
 
-/** Aviso do passo 3: diz que o CEP e os dados se digitam de novo no outro navegador. */
+/** Aviso do passo 3: o carrinho, a entrega e os dados vão junto (lote 159). */
 export function stepCardText(app: InApp): string {
-  return `Aqui dentro do ${IN_APP_NAME[app]}, o cartão não funciona. Abra a loja no navegador do celular: o carrinho vai junto, e o CEP e os dados você digita de novo. Ou pague no Pix aqui mesmo, com aprovação na hora.`;
+  return `Aqui dentro do ${IN_APP_NAME[app]}, o cartão não funciona. Abra a loja no navegador do celular: o carrinho, a entrega e os seus dados vão junto, e lá você só digita o cartão. Ou pague no Pix aqui mesmo, com aprovação na hora.`;
 }
+
+/** Nota no passo Pagamento quando os dados chegam do app pelo rascunho (lote 159). */
+export const DRAFT_LOADED_NOTE = "Seus dados e a entrega vieram junto. Confira o frete e pague no cartão.";
 
 /** O link chegou sem carrinho (passou dos 5 minutos ou o cookie não veio). */
 export const LINK_EXPIRED =

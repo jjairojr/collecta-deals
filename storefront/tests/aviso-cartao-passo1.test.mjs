@@ -24,10 +24,10 @@ test("aviso do passo 1: texto do Designer, com o nome do app", () => {
   assert.match(early, /min-h-11/);
 });
 
-test("aviso do passo 3 diz que o CEP e os dados se digitam de novo", () => {
+test("aviso do passo 3 diz que os dados vão junto (lote 159)", () => {
   assert.equal(
     stepCardText("instagram"),
-    "Aqui dentro do Instagram, o cartão não funciona. Abra a loja no navegador do celular: o carrinho vai junto, e o CEP e os dados você digita de novo. Ou pague no Pix aqui mesmo, com aprovação na hora.",
+    "Aqui dentro do Instagram, o cartão não funciona. Abra a loja no navegador do celular: o carrinho, a entrega e os seus dados vão junto, e lá você só digita o cartão. Ou pague no Pix aqui mesmo, com aprovação na hora.",
   );
   assert.match(read("components/checkout/InAppCardNotice.tsx"), /stepCardText\(app\)/);
 });
@@ -46,12 +46,12 @@ test("o aviso cedo só existe dentro do app e só no passo 1", () => {
 
 test("no passo 1 dentro do app, a barra de endereço leva o carrinho (⋯ › Abrir no navegador)", () => {
   assert.match(view, /const carryCart = cardOutside \|\| step === STEP_DELIVERY;/);
-  assert.match(view, /carryCart \? checkoutCartPath\(cartRefs\)/);
+  assert.match(view, /carryCart \? checkoutCartPath\(cartRefs, inApp\)/);
 });
 
 test("/carrinho/levar abre o checkout, e o checkout lê o carrinho do link", () => {
   const route = read("app/carrinho/levar/route.ts");
-  assert.match(route, /redirect\("\/checkout\?origem=link"\)/);
+  assert.match(route, /"\/checkout\?origem=link"\);/);
   assert.doesNotMatch(route, /\/carrinho\?origem=link/);
   const page = read("app/checkout/page.tsx");
   assert.match(page, /const fromLink = sp\.origem === "link";/);
