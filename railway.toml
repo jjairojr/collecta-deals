@@ -1,6 +1,10 @@
 [build]
 builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
+# Só reconstrói o servidor quando muda algo que o build lê (G564). Um merge só de
+# site (storefront/) não reinicia mais o servidor. Caminho novo no Dockerfile ou
+# //go:embed fora de cmd/ precisa entrar nesta lista.
+watchPatterns = ["cmd/**", "internal/**", "web/**", "shared/**", "go.mod", "go.sum", "Dockerfile", ".dockerignore", "railway.toml"]
 
 [deploy]
 # Railway overrides the Dockerfile ENTRYPOINT/CMD with this and runs it WITHOUT a
