@@ -13,7 +13,8 @@ import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
-import { boosterBannerHeadline, pageBoosterOffer } from "@/lib/free-shipping";
+import FreeShippingLine from "@/components/product/FreeShippingLine";
+import { boosterBannerHeadline, pageBoosterOffer, productFreeShippingLine } from "@/lib/free-shipping";
 import { sealedItem, trackAddToCart, trackViewItem, trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
@@ -84,6 +85,8 @@ export default function SealedDetailView({
     ? ({ kind: "none" } as const)
     : pageBoosterOffer(boosterQty, kit ? kit.units : null, lineCap(maxQty), qty);
   const installments = cardPrice !== undefined ? CARD_PRICED_INSTALLMENTS : MAX_INSTALLMENTS;
+  // Lote 164: a linha do frete grátis, pelo preço do que está escolhido (unidade ou kit).
+  const freeShipping = productFreeShippingLine(freeShippingMinBRL, price);
   const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
   const soldPct =
     item.stockTotal > 0
@@ -366,6 +369,10 @@ export default function SealedDetailView({
                     ))}
                 </div>
               )}
+              {/* Lote 164: a linha do frete grátis fica no lugar da faixa do booster. A faixa só
+                  volta se o servidor mandar a regra dos boosters de novo; sem ela (#229), toda
+                  página de produto mostra só esta linha, antes do botão também no celular. */}
+              {offer.kind === "none" && freeShipping && <FreeShippingLine text={freeShipping} />}
               <div className="max-lg:order-1 max-lg:mt-2">
                 <FreeShippingNote
                   minBRL={freeShippingMinBRL}

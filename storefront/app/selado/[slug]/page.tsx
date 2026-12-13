@@ -143,7 +143,7 @@ export default async function SeladoSlugPage({
   const siblings = collection ? collectionItems(collection, sealed) : [];
   const others = siblings.filter((s) => s.slug !== item.slug);
   const notice = noticeOf(item);
-  // "Leve 3 boosters" só na página do booster da regra, e só com os campos do servidor.
+  // "Leve N boosters" só na página do booster da regra, e só com os campos do servidor.
   const booster = boosterDealFor(freeShippingBooster, sealed);
   const boosterQty = booster?.sku === item.sku ? booster.qty : 0;
   const withPage = collection !== undefined && hasCollectionPage(collection, siblings.length);

@@ -3,7 +3,8 @@ import Link from "next/link";
 // The free shipping seal at the top of the home hero (lote 164, G526). Jairo wanted the
 // rule inside the hero, big and in reading type, like the "Original e lacrado" stickers
 // of the ads. The text comes whole from freeShippingBanner (server values); the seal only
-// splits off "Frete grátis" to show it larger. Tapping it opens /frete.
+// splits off "Frete grátis" to show it larger, and ends with " ›", the sign the site uses
+// for a tap ("VER HORARIO ›"). Tapping it opens /frete.
 //   tone "brand": pink seal, for the blue hero and the blue carousel.
 //   tone "soft":  light pink seal, for the pink carousel, where pink would blend in.
 export default function FreeShippingSeal({ text, tone = "brand" }: { text: string; tone?: "brand" | "soft" }) {
@@ -22,6 +23,7 @@ export default function FreeShippingSeal({ text, tone = "brand" }: { text: strin
       {rest && (
         <span className="mt-1 block font-display text-[17px] font-bold leading-tight text-balance sm:text-[19px]">
           {rest}
+          <span aria-hidden="true"> ›</span>
         </span>
       )}
     </Link>
