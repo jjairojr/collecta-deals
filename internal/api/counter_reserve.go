@@ -174,6 +174,63 @@ func (s *Server) markCounterSold(nums []int, now time.Time) []int {
 
 var errNotReserving = errors.New("pedido não reserva mais")
 
+// clearCounterSold roda ao desfazer uma venda no balcão (ajuste do CEO no lote
+// 151). O pedido com a marca que ainda reserva o item volta ao normal: sem a
+// marca, sem a nota fixa e de novo na recuperação. O pedido que já não reserva
+// (pago, cancelado ou vencido) mantém a marca. Falha aqui não desfaz o desfazer.
+func (s *Server) clearCounterSold(game string, sale trades.Trade, now time.Time) []int {
+	if s.Checkout.Orders == nil {
+		return nil
+	}
+	sku := trades.SKU(game, sale)
+	skus := map[string]bool{sku: true}
+	if links, err := s.packLinks(); err == nil {
+		if l, ok := packs.ByParent(links, game, sku); ok {
+			skus[l.ChildSKU] = true
+		}
+		if l, ok := packs.ByChild(links, game, sku); ok {
+			skus[l.ParentSKU] = true
+		}
+	} else {
+		fmt.Printf("[BALCAO] falha ao ler vínculos ao desfazer venda de %s: %v\n", sale.ID, err)
+	}
+	all, err := s.Checkout.Orders.List()
+	if err != nil {
+		fmt.Printf("[BALCAO] falha ao ler pedidos ao desfazer venda de %s: %v\n", sale.ID, err)
+		return nil
+	}
+	cleared := []int{}
+	for _, o := range all {
+		if o.CounterSoldAt.IsZero() || !o.Reserves(now) || !holdsAny(o, skus) {
+			continue
+		}
+		_, err := s.Checkout.Orders.Transact(o.ID, func(cur *orders.Order) error {
+			if !cur.Reserves(now) || !holdsAny(*cur, skus) || !cur.ClearCounterSold() {
+				return errNotReserving
+			}
+			return nil
+		})
+		if err != nil {
+			if !errors.Is(err, errNotReserving) {
+				fmt.Printf("[BALCAO] falha ao tirar a marca do pedido #%d: %v\n", o.Number, err)
+			}
+			continue
+		}
+		cleared = append(cleared, o.Number)
+	}
+	sort.Ints(cleared)
+	return cleared
+}
+
+func holdsAny(o orders.Order, skus map[string]bool) bool {
+	for _, l := range o.Lines {
+		if skus[l.StockKey()] {
+			return true
+		}
+	}
+	return false
+}
+
 // counterReservedText é a frase do 409 para quem lê só o texto (o painel monta a sua).
 func counterReservedText(nums []int) string {
 	tags := make([]string, len(nums))

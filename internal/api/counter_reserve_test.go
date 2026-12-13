@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"opdeals/internal/mercadopago"
 	"opdeals/internal/orders"
@@ -149,5 +150,55 @@ func TestCounterSaleOfCaseHoldingReservedBoxes(t *testing.T) {
 	rec := counterSell(t, p.checkoutFixture, left.ID, 1, false)
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"pedidos":[`+itoaTest(o.Number)+`]`) {
 		t.Fatalf("última caixa com boxes reservadas: status %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Ajuste (a) do CEO: desfazer a venda com o pedido ainda reservando o item tira a
+// marca e a nota fixa, e o pedido volta à recuperação.
+func TestCounterSaleUndoWhileReservingClearsMark(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.createOrder(t)
+	if _, err := f.s.Checkout.Orders.Transact(o.ID, func(cur *orders.Order) error {
+		cur.Notes = "nota da loja"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sold := decodeCounterSale(t, counterSell(t, f, f.newer.ID, 2, true))
+	if len(sold.SiteOrders) != 1 {
+		t.Fatalf("venda = %+v", sold)
+	}
+	if rec := f.do(t, http.MethodPost, "/api/trades/"+sold.ID+"/unsell", nil, adminHeaders); rec.Code != http.StatusOK {
+		t.Fatalf("desfazer: status %d body %s", rec.Code, rec.Body.String())
+	}
+	got, _ := f.s.Checkout.Orders.Get(o.ID)
+	if !got.CounterSoldAt.IsZero() || got.Notes != "nota da loja" || got.Status != orders.StatusPending {
+		t.Fatalf("pedido depois de desfazer = %s marca %v notas %q", got.Status, got.CounterSoldAt, got.Notes)
+	}
+	// A recuperação só olha a marca: sem ela, o pedido volta a ser candidato.
+	got.PaymentMethod = orders.PaymentPix
+	got.MP.InitPoint = "https://exemplo.invalido/pix"
+	now := got.CreatedAt.Add(reminderMinAge)
+	got.ExpiresAt = now.Add(reminderMinLeft + time.Hour)
+	if !reminderDue(got, now) {
+		t.Fatalf("pedido sem marca devia voltar ao lembrete: %+v", got)
+	}
+}
+
+// Desfazer a venda depois que o pedido já não reserva o item (pago e em
+// Problemas) mantém a marca e a nota.
+func TestCounterSaleUndoAfterOrderLeftKeepsMark(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.createOrder(t)
+	sold := decodeCounterSale(t, counterSell(t, f, f.newer.ID, 2, true))
+	marked, _ := f.s.Checkout.Orders.Get(o.ID)
+	f.gw.payments[9] = mercadopago.Payment{ID: 9, Status: "approved", ExternalReference: o.ID, AmountBRL: marked.Totals.TotalBRL}
+	f.webhook(t, "9", testWebhookSecret)
+	if rec := f.do(t, http.MethodPost, "/api/trades/"+sold.ID+"/unsell", nil, adminHeaders); rec.Code != http.StatusOK {
+		t.Fatalf("desfazer: status %d body %s", rec.Code, rec.Body.String())
+	}
+	got, _ := f.s.Checkout.Orders.Get(o.ID)
+	if got.Status != orders.StatusOversold || !got.CounterSoldAt.Equal(marked.CounterSoldAt) || !strings.Contains(got.Notes, orders.CounterSoldNote) {
+		t.Fatalf("pedido pago depois de desfazer = %s marca %v notas %q", got.Status, got.CounterSoldAt, got.Notes)
 	}
 }

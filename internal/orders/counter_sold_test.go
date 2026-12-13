@@ -50,3 +50,25 @@ func TestMarkCounterSoldOnceAndRoundTrip(t *testing.T) {
 		t.Fatalf("ida e volta = %+v", back)
 	}
 }
+
+func TestClearCounterSoldKeepsOtherNotes(t *testing.T) {
+	now := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
+	cases := map[string]string{
+		"":                        "",
+		"cliente pediu embalagem": "cliente pediu embalagem",
+		"a; b":                    "a; b",
+	}
+	for before, want := range cases {
+		o := Order{Notes: before}
+		o.MarkCounterSold(now)
+		if !o.ClearCounterSold() {
+			t.Fatalf("%q: devia ter marca", before)
+		}
+		if !o.CounterSoldAt.IsZero() || o.Notes != want {
+			t.Fatalf("%q: depois = marca %v notas %q", before, o.CounterSoldAt, o.Notes)
+		}
+		if o.ClearCounterSold() {
+			t.Fatalf("%q: sem marca não muda nada", before)
+		}
+	}
+}

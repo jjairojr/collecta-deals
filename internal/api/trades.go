@@ -483,6 +483,8 @@ func (s *Server) handleTradesUnsell(w http.ResponseWriter, r *http.Request) {
 	}
 	s.queueStockReturn(game, res.Sale)
 	s.queueLinkedReturn(game, res.Sale)
+	// Venda pelo painel desfeita: o pedido do site que ainda reserva o item perde a marca (lote 151).
+	s.clearCounterSold(game, res.Sale, time.Now())
 	if err := s.reallocateOrderShipping(res.Restored.PurchaseID); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

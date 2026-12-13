@@ -412,6 +412,24 @@ func (o *Order) MarkCounterSold(now time.Time) {
 	o.Notes = appendNote(o.Notes, CounterSoldNote)
 }
 
+// ClearCounterSold desfaz MarkCounterSold: apaga a marca e a nota fixa (a última
+// vez que ela aparece). As outras notas ficam. Diz se havia marca.
+func (o *Order) ClearCounterSold() bool {
+	if o.CounterSoldAt.IsZero() {
+		return false
+	}
+	o.CounterSoldAt = time.Time{}
+	parts := strings.Split(o.Notes, "; ")
+	for i := len(parts) - 1; i >= 0; i-- {
+		if parts[i] == CounterSoldNote {
+			parts = append(parts[:i], parts[i+1:]...)
+			break
+		}
+	}
+	o.Notes = strings.Join(parts, "; ")
+	return true
+}
+
 func (o Order) HoldsStock() bool {
 	for _, l := range o.Lines {
 		if len(l.TradeIDs) > 0 {
