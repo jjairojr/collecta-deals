@@ -36,6 +36,9 @@ func TestWeeklyCap(t *testing.T) {
 	if _, err := s.Decide(first.ID, first.Token, false); err != nil {
 		t.Fatal(err)
 	}
+	if MaxBudgetCents != 45000 {
+		t.Fatalf("teto por teste = %d, quer R$ 450", MaxBudgetCents)
+	}
 	if _, err := s.Add(sample(MaxBudgetCents + 100)); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("acima do teto por teste devia ser recusado: %v", err)
 	}

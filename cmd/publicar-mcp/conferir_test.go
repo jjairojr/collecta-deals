@@ -195,7 +195,7 @@ func TestCheckToolRefusesTheSame(t *testing.T) {
 		"objetivo":       func(a map[string]any, _ []map[string]any) { a["objetivo"] = "alcance" },
 		"público":        func(a map[string]any, _ []map[string]any) { a["publico"] = "mundo" },
 		"público sem id": func(a map[string]any, _ []map[string]any) { a["publico"] = "semelhante" },
-		"verba":          func(a map[string]any, _ []map[string]any) { a["verba_reais"] = 301 },
+		"verba":          func(a map[string]any, _ []map[string]any) { a["verba_reais"] = 451 },
 		"dias":           func(a map[string]any, _ []map[string]any) { a["dias"] = 8 },
 		"um criativo":    func(a map[string]any, cs []map[string]any) { a["criativos"] = cs[:1] },
 		"motivo":         func(a map[string]any, _ []map[string]any) { a["motivo"] = "" },
