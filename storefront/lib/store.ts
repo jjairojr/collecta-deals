@@ -68,7 +68,6 @@ export const STORE_HOURS_BY_DAY = STORE_HOURS.flatMap((h) =>
 export const STORE_PROFILES = [STORE.instagram, STORE.facebook, STORE.ligaStore, STORE.mypcards];
 
 export const SHIPPING = {
-  minBRL: 25,
   handlingDays: [0, 1],
 } as const;
 

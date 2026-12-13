@@ -16,12 +16,13 @@ import { loadCatalog } from "@/lib/catalog";
 import { loadVitrine } from "@/lib/vitrine";
 import { freeShippingBanner } from "@/lib/free-shipping";
 import { pixelText } from "@/lib/format";
-import { SEALED_PAYMENT, SEALED_SHIPPING } from "@/lib/sealed-faq";
+import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
 import type { FaqItem } from "@/lib/seo";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
 
-// A resposta dos torneios depende do quadro de /torneios (ver homeTournamentAnswer).
-const homeFaq = (next: EventLine | null): FaqItem[] => [
+// A resposta dos torneios depende do quadro de /torneios (ver homeTournamentAnswer); a do envio,
+// do mínimo do frete grátis do servidor, igual à do /selado (lote 167, G538).
+const homeFaq = (next: EventLine | null, freeShippingMinBRL: number): FaqItem[] => [
   {
     q: "A Collecta tem loja física?",
     a: `Sim. Fica na ${STORE_ADDRESS_LINE}, aberta todos os dias (${STORE_HOURS_TEXT}). Dá para comprar na hora, retirar pedidos do site e jogar nas mesas da loja.`,
@@ -38,7 +39,7 @@ const homeFaq = (next: EventLine | null): FaqItem[] => [
     q: "A Collecta vende cartinhas Pokémon originais?",
     a: "Sim, só produto oficial: booster box, ETB e blister com lacre de fábrica, e cartas avulsas conferidas uma a uma.",
   },
-  SEALED_SHIPPING,
+  sealedShipping(freeShippingMinBRL),
   SEALED_PAYMENT,
 ];
 
@@ -204,7 +205,7 @@ export default async function HomePage() {
             ))}
           </div>
         </section>
-        <FaqSection title="Perguntas sobre a loja" items={homeFaq(nextEvent)} />
+        <FaqSection title="Perguntas sobre a loja" items={homeFaq(nextEvent, catalog.freeShippingMinBRL)} />
       </Container>
     </>
   );

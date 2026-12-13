@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { boosterDealHeadline, FREE_OPTION, freeShippingProductSentence } from "@/lib/free-shipping";
+import { boosterDealHeadline, FREE_OPTION, freeShippingRule } from "@/lib/free-shipping";
 import { HANDLING_LABEL } from "@/lib/store";
 
 // The delivery box next to the price: when the buyer learns the deadline, and the free
@@ -35,7 +35,7 @@ export default function FreeShippingNote({
       )}
       {minBRL > 0 && (
         <p className="mt-1">
-          Tem {freeShippingProductSentence(minBRL)}. As outras opções de envio continuam pagas.
+          {freeShippingRule(minBRL)} As outras opções de envio continuam pagas.
         </p>
       )}
     </div>

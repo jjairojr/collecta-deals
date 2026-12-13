@@ -138,7 +138,9 @@ export function earlyPixText(app: InApp): string {
 
 export const EARLY_CARD_ASK = "Vai pagar no cartão?";
 export const EARLY_CARD_LINK = "Abra no navegador";
-export const EARLY_CARD_AFTER = ". O carrinho vai junto.";
+// Non-breaking space between "O" and "carrinho": at 390 the "O" was left alone at the end of
+// the line (Designer, lote 170 finish, done in lote 167).
+export const EARLY_CARD_AFTER = ". O\u00a0carrinho vai junto.";
 
 /** Aviso do passo 3: o carrinho, a entrega e os dados vão junto (lote 159). */
 export function stepCardText(app: InApp): string {

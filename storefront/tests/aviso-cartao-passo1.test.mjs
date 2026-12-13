@@ -33,7 +33,7 @@ test("passo 1 no app: o Pix vem primeiro, o cartão é uma linha menor abaixo", 
   assert.equal(`${EARLY_PIX_LEAD} ${earlyPixText("facebook")}`, "Pix: aprovação na hora, sem sair do Facebook.");
   assert.equal(
     `${EARLY_CARD_ASK} ${EARLY_CARD_LINK}${EARLY_CARD_AFTER}`,
-    "Vai pagar no cartão? Abra no navegador. O carrinho vai junto.",
+    "Vai pagar no cartão? Abra no navegador. O\u00a0carrinho vai junto.",
   );
   const pix = early.indexOf('data-testid="inapp-pix-first"');
   const card = early.indexOf('data-testid="inapp-card-line"');

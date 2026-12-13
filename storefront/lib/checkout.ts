@@ -455,3 +455,30 @@ export function rememberedCEP(): string {
     return "";
   }
 }
+
+/** Lote 167 (G534): which quote a payment card reads. The quote follows the method (the card
+ * price changes the declared value), so each card keeps its own, for the same CEP and cart. */
+export function quoteKey(cep: string, lines: OrderLineInput[]): string {
+  return `${cep}|${JSON.stringify(lines)}`;
+}
+
+/** The chosen service's price in a quote, in cents; null when that quote has not arrived, or
+ * lacks the service: then the card shows the items with "+ frete", never a guessed total. */
+export function serviceCents(serviceID: number | null, carriers: ShippingOption[] | undefined): number | null {
+  const found = serviceID === null ? undefined : carriers?.find((s) => s.serviceID === serviceID);
+  return found ? cents(found.priceBRL) : null;
+}
+
+/** Lote 167 (G535): the line under the total in the phone's fixed bar, short enough for 360px
+ * next to the back arrow: "no Pix · frete grátis" (21 letters) and "cartão em 6x sem juros" (22). */
+export function checkoutBarNote(
+  payment: "pix" | "card",
+  installments: number,
+  interestFree: boolean,
+  freeShipping: boolean,
+): string {
+  if (payment === "pix") {
+    return freeShipping ? "no Pix · frete grátis" : "no Pix";
+  }
+  return interestFree ? `cartão em ${installments}x sem juros` : `cartão em até ${installments}x`;
+}

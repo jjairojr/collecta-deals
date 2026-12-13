@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import CheckoutView from "@/components/checkout/CheckoutView";
 import { loadCatalog } from "@/lib/catalog";
+import { boosterDealFor } from "@/lib/free-shipping";
 import { EXIT_PARAM, exitApp } from "@/lib/checkout-draft";
 
 export const metadata = {
@@ -28,15 +29,23 @@ export default async function CheckoutPage({
   const raw = sp.join;
   const joinOrder = typeof raw === "string" && /^\d+$/.test(raw) ? raw : undefined;
   // Só muda três frases: sem o catálogo, o checkout abre com as de sempre.
-  const { cardInSite, pixInSite } = await loadCatalog().then(
-    (c) => ({ cardInSite: c.cardInSite, pixInSite: c.pixInSite }),
-    () => ({ cardInSite: false, pixInSite: false }),
+  // Lote 167 (G532, G533): a regra do frete grátis, a mesma do carrinho; sem catálogo, sem linha.
+  const { cardInSite, pixInSite, freeShippingMinBRL, boosterDeal } = await loadCatalog().then(
+    (c) => ({
+      cardInSite: c.cardInSite,
+      pixInSite: c.pixInSite,
+      freeShippingMinBRL: c.freeShippingMinBRL,
+      boosterDeal: boosterDealFor(c.freeShippingBooster, c.sealed),
+    }),
+    () => ({ cardInSite: false, pixInSite: false, freeShippingMinBRL: 0, boosterDeal: null }),
   );
   return (
     <CheckoutView
       joinOrder={joinOrder}
       cardInSite={cardInSite}
       pixInSite={pixInSite}
+      freeShippingMinBRL={freeShippingMinBRL}
+      boosterDeal={boosterDeal}
       fromLink={fromLink}
       exitFrom={fromLink ? (from ?? undefined) : undefined}
     />

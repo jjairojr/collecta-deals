@@ -16,7 +16,7 @@ import type { GameHub } from "@/lib/game-hubs";
 import { GAME_NAMES } from "@/lib/games";
 import { guidesFor } from "@/lib/guides";
 import { liveCollections, liveShelves } from "@/lib/sealed-guide";
-import { SEALED_PAYMENT, SEALED_SHIPPING } from "@/lib/sealed-faq";
+import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 import { setsOf } from "@/lib/sets";
 
@@ -109,7 +109,7 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
         </div>
 
         <GuideLinks guides={guidesFor(hub.game)} title={`Guias de ${gameName}`} />
-        <FaqSection items={[...hub.faq, SEALED_SHIPPING, SEALED_PAYMENT]} />
+        <FaqSection items={[...hub.faq, sealedShipping(freeShippingMinBRL), SEALED_PAYMENT]} />
       </Container>
     </>
   );

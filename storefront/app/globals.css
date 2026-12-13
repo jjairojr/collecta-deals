@@ -39,6 +39,16 @@ body {
   body:has(.barra-fixa-alta) {
     --barra-fixa-linha: 26px;
   }
+  /* Checkout com a barra em dois andares (lote 167, item 11): ~144px, o total em cima. */
+  body:has(.barra-fixa-dois) {
+    --barra-fixa-linha: 52px;
+  }
+}
+/* Abaixo de 360px a barra do checkout tem sempre dois andares. */
+@media (max-width: 359.98px) {
+  body:has(.barra-checkout) {
+    --barra-fixa-linha: 52px;
+  }
 }
 
 body {

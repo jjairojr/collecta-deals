@@ -1,10 +1,5 @@
 import { brl } from "@/lib/format";
-import {
-  boosterDealHeadline,
-  FREE_OPTION,
-  freeShippingProductSentence,
-  freeShippingSentence,
-} from "@/lib/free-shipping";
+import { freeShippingRule } from "@/lib/free-shipping";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { preorderAnswer } from "@/lib/preorder";
 import { contentsOf, releaseLabel, type SealedCollection, type SealedShelf } from "@/lib/sealed-guide";
@@ -45,7 +40,7 @@ function contentsFaq(items: Sealed[]): FaqItem[] {
   });
 }
 
-export function collectionFaq(collection: SealedCollection, items: Sealed[]): FaqItem[] {
+export function collectionFaq(collection: SealedCollection, items: Sealed[], freeShippingMinBRL = 0): FaqItem[] {
   const out: FaqItem[] = [
     {
       q: `Quanto custam os produtos de ${collection.short} na Collecta?`,
@@ -58,7 +53,7 @@ export function collectionFaq(collection: SealedCollection, items: Sealed[]): Fa
       a: `${collection.name} foi lançada em ${releaseLabel(collection.released)}${collection.nameEN && collection.nameEN !== collection.short ? `; em inglês, a coleção se chama ${collection.nameEN}` : ""}.`,
     });
   }
-  return [...out, ...contentsFaq(items), SEALED_ORIGINAL, SEALED_SHIPPING];
+  return [...out, ...contentsFaq(items), SEALED_ORIGINAL, sealedShipping(freeShippingMinBRL)];
 }
 
 export function shelfPriceFaq(shelf: SealedShelf, items: Sealed[]): FaqItem {
@@ -68,24 +63,24 @@ export function shelfPriceFaq(shelf: SealedShelf, items: Sealed[]): FaqItem {
   };
 }
 
-/** The shipping answer, with the free shipping rule when the server has one (no ceiling since
- * lote 163). With a price it is the answer of that product's page, "(valor no Pix)" included. */
-export function sealedShipping(minBRL: number, priceCents?: number, boosterQty = 0): FaqItem {
-  const free = minBRL > 0;
-  const sentence = priceCents === undefined ? freeShippingSentence : freeShippingProductSentence;
-  // Only on the booster of the other rule (freeShippingSKU): alone it is not free.
-  const booster =
-    boosterQty > 0 ? ` ${boosterDealHeadline(boosterQty)} ${FREE_OPTION}: vale com ${boosterQty} deste booster, avulsos ou em kit.` : "";
-  return free || booster
-    ? { ...SEALED_SHIPPING, a: `${SEALED_SHIPPING.a}${free ? ` Tem ${sentence(minBRL)}.` : ""}${booster}` }
-    : SEALED_SHIPPING;
+/** The shipping answer, with the one free shipping rule when the server has one (lote 167,
+ * G547): the same text on every page (home, /selado, games, collections, accessories,
+ * products, hubs, llms-full). Nothing about boosters (G548). */
+export function sealedShipping(minBRL: number): FaqItem {
+  return minBRL > 0 ? { ...SEALED_SHIPPING, a: `${SEALED_SHIPPING.a} ${freeShippingRule(minBRL)}` } : SEALED_SHIPPING;
+}
+
+/** The general selado FAQ with the shipping answer of the selado page (with the free shipping rule
+ * when the server has one). The home, /selado, /selado/[jogo] and llms-full use it, so the
+ * "Como é o envio dos selados?" answer is the same in all four (lote 167, G538). */
+export function sealedGeneral(minBRL: number): FaqItem[] {
+  return SEALED_GENERAL.map((f) => (f === SEALED_SHIPPING ? sealedShipping(minBRL) : f));
 }
 
 export function productFaq(
   item: Sealed,
   collection: SealedCollection | undefined,
   freeShippingMinBRL = 0,
-  boosterQty = 0,
 ): FaqItem[] {
   const out: FaqItem[] = [];
   if (!item.soldOut) {
@@ -104,5 +99,5 @@ export function productFaq(
       a: `${collection.name} foi lançada em ${releaseLabel(collection.released)}.`,
     });
   }
-  return [...out, ...SEALED_GENERAL.map((f) => (f === SEALED_SHIPPING ? sealedShipping(freeShippingMinBRL, item.price, boosterQty) : f))];
+  return [...out, ...SEALED_GENERAL.map((f) => (f === SEALED_SHIPPING ? sealedShipping(freeShippingMinBRL) : f))];
 }
