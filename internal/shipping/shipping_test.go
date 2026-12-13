@@ -11,6 +11,11 @@ import (
 	"testing"
 )
 
+// melhorEnvioMiniMaxInsurance é o maior valor declarado com que o Melhor Envio
+// ainda cota o Mini Envios (guia do Melhor Envio; no ar, R$ 111,80 passa e
+// R$ 115,50 não).
+const melhorEnvioMiniMaxInsurance = 111.93
+
 func TestPack(t *testing.T) {
 	got := Pack([]Item{
 		{Kind: "", Name: "Luffy", Qty: 2, UnitBRL: 50},
@@ -71,8 +76,10 @@ func TestPackLooseBoosters(t *testing.T) {
 		t.Fatalf("3 boosters = %+v", three)
 	}
 
-	// De 1 a 10 boosters: um envelope só, até 300 g e até R$ 116,70 declarados,
-	// no preço do Pix e no do cartão.
+	// De 1 a 10 boosters: um envelope só, até 300 g e no máximo o teto declarado,
+	// no preço do Pix e no do cartão. O teto cabe no limite do Mini Envios no
+	// Melhor Envio (R$ 111,93); com R$ 116,70 o Mini sumia a partir de 3 boosters
+	// do 30 Anos (lote 169).
 	for n := 1; n <= MaxEnvelopeBoosters; n++ {
 		for _, unit := range []float64{55.9, 61.49} {
 			got := Pack([]Item{{Kind: "sealed", Name: "Booster coleção de 30 Anos Japonês", Qty: n, UnitBRL: unit}})
@@ -81,6 +88,9 @@ func TestPackLooseBoosters(t *testing.T) {
 			}
 			if got[0].Weight > 0.3 {
 				t.Fatalf("%d boosters: envelope passa de 300 g: %v", n, got[0].Weight)
+			}
+			if got[0].InsuranceValue > melhorEnvioMiniMaxInsurance {
+				t.Fatalf("%d boosters a %v: valor declarado %v passa do limite do Mini Envios no Melhor Envio (%v)", n, unit, got[0].InsuranceValue, melhorEnvioMiniMaxInsurance)
 			}
 			if want := math.Min(unit*float64(n), MaxEnvelopeInsuranceBRL); math.Abs(got[0].InsuranceValue-want) > 1e-9 {
 				t.Fatalf("%d boosters a %v: valor declarado %v, quero %v", n, unit, got[0].InsuranceValue, want)
