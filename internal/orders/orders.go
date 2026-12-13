@@ -393,6 +393,23 @@ type Order struct {
 	// válido para envio. Liberado, o pedido não recebe mais a mensagem de expirado,
 	// mesmo que a entrega não tenha sido confirmada (RecoveryNotifiedAt).
 	RecoveryClaimedAt time.Time `json:"recoveryClaimedAt,omitzero"`
+
+	// CounterSoldAt marca quando o painel vendeu no balcão um item que este
+	// pedido reservava no site (lote 151). O pedido segue como está, com a nota
+	// CounterSoldNote, e sai da recuperação de pedidos sem pagamento.
+	CounterSoldAt time.Time `json:"counterSoldAt,omitzero"`
+}
+
+// CounterSoldNote é a nota gravada no pedido cujo item reservado foi vendido no balcão.
+const CounterSoldNote = "item vendido no balcão"
+
+// MarkCounterSold grava a marca de item vendido no balcão e a nota, uma vez só.
+func (o *Order) MarkCounterSold(now time.Time) {
+	if !o.CounterSoldAt.IsZero() {
+		return
+	}
+	o.CounterSoldAt = now
+	o.Notes = appendNote(o.Notes, CounterSoldNote)
 }
 
 func (o Order) HoldsStock() bool {
