@@ -1,13 +1,16 @@
 import sharp from "sharp";
+import { coverFlags } from "@/lib/flag-corner";
 import { isProxiablePhoto, itemPhotoSource } from "@/lib/photo";
 
 export const revalidate = 86400;
 
 const MAX_WIDTH = 900;
 
-async function toWebp(body: ArrayBuffer): Promise<Buffer | null> {
+async function toWebp(body: ArrayBuffer, cleanCorner: boolean): Promise<Buffer | null> {
   try {
-    return await sharp(Buffer.from(body))
+    const input = Buffer.from(body);
+    // "canto=limpo": a foto do feed e do JSON-LD, sem a bandeira do idioma (G542b).
+    return await sharp(cleanCorner ? await coverFlags(input) : input)
       .resize({ width: MAX_WIDTH, withoutEnlargement: true })
       .webp({ quality: 82 })
       .toBuffer();
@@ -30,7 +33,7 @@ export async function GET(req: Request): Promise<Response> {
       return new Response("not found", { status: 404 });
     }
     const body = await res.arrayBuffer();
-    const webp = await toWebp(body);
+    const webp = await toWebp(body, params.get("canto") === "limpo");
     return new Response(webp ? new Uint8Array(webp) : body, {
       headers: {
         "Content-Type": webp ? "image/webp" : (res.headers.get("Content-Type") ?? "image/jpeg"),
