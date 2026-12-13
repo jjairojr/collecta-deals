@@ -223,16 +223,9 @@ func (a *app) proposeAdTest(ctx context.Context, in proposeInput, checkOnly bool
 			}
 		}
 	}
-	available, err := a.adBudgetLeftFor(ctx, t)
+	left, err := a.adBudgetCheck(ctx, t)
 	if err != nil {
 		return nil, proposeOutput{}, err
-	}
-	if t.BudgetCents > available {
-		pool := "na semana"
-		if t.Objective == "mensagens" {
-			pool = "na verba de compra de cartas (R$ 250 por semana e R$ 1.000 por mês)"
-		}
-		return nil, proposeOutput{}, fmt.Errorf("cabem só %s %s: proponha um teste menor ou espere", reais(available), pool)
 	}
 	stage := filepath.Join(a.cfg.DataDir, "anuncios", randomID())
 	if checkOnly {
@@ -253,7 +246,6 @@ func (a *app) proposeAdTest(ctx context.Context, in proposeInput, checkOnly bool
 		creatives[i].Link = creativeLinks[i]
 	}
 	t.Creatives = creatives
-	left := available - t.BudgetCents
 	if checkOnly {
 		out, err := a.checkedAdTest(ctx, t, left)
 		return nil, out, err
@@ -265,7 +257,7 @@ func (a *app) proposeAdTest(ctx context.Context, in proposeInput, checkOnly bool
 	}
 	a.adLog(fmt.Sprintf("proposto %s %s %s %s %d dias %d criativos", created.ID, t.Objective, t.Audience, reais(t.BudgetCents), t.Days, len(creatives)))
 	if _, chat := a.chatApprovers(); chat {
-		ticket := a.ticketForAd(created, available-t.BudgetCents)
+		ticket := a.ticketForAd(created, left)
 		if err := a.saveTicket(ticket); err != nil {
 			return nil, proposeOutput{}, fmt.Errorf("teste %s criado, mas não guardei o código de aprovação: %v", created.ID, err)
 		}
@@ -273,7 +265,7 @@ func (a *app) proposeAdTest(ctx context.Context, in proposeInput, checkOnly bool
 		out := a.proposed(t, left)
 		out.ID, out.Codigo = created.ID, code
 		out.Proximo = "o Jairo decide pelo chat do CEO Collecta, nada vai ao celular, e a frase dele precisa ter o valor. Leve na hora o código " + code + ", a verba e os dias a quem mostra ao Jairo (o CEO Collecta, direto ou pela sua coordenação). Anote o id e o código na seção Meta Ads do seu arquivo do dia e acompanhe com testes_anuncio."
-		byLote, why, err := a.approveByLote(ctx, created, &ticket, available-t.BudgetCents)
+		byLote, why, err := a.approveByLote(ctx, created, &ticket, left)
 		if err != nil {
 			return nil, proposeOutput{}, fmt.Errorf("teste %s criado com o código %s, mas o lote da semana falhou: %v", created.ID, code, err)
 		}
@@ -285,7 +277,7 @@ func (a *app) proposeAdTest(ctx context.Context, in proposeInput, checkOnly bool
 		}
 		return nil, out, nil
 	}
-	if err := a.askAdApproval(ctx, created, available-t.BudgetCents); err != nil {
+	if err := a.askAdApproval(ctx, created, left); err != nil {
 		return nil, proposeOutput{}, fmt.Errorf("teste %s criado, mas o aviso não chegou ao dono: %v", created.ID, err)
 	}
 	out := a.proposed(t, left)
@@ -383,6 +375,58 @@ func siteLink(raw string) (string, error) {
 
 // adBudgetLeft is what a new test of this objective can still spend: mensagens
 // (compra de cartas) has its own budget on the dashboard, apart from sales.
+// adBudgetCheck confere se a verba do teste cabe e diz quanto sobra na semana
+// de agora depois dele. Um teste comum de vendas ou seguidores reparte a verba
+// por dia a partir de agora, cada dia na sua semana (CEO Collecta, 13/12/2026),
+// e precisa caber em cada semana que cobre; mensagens e a consolidada, como antes.
+func (a *app) adBudgetCheck(ctx context.Context, t adtestq.Test) (int64, error) {
+	if t.Objective == "mensagens" || t.Consolidated {
+		available, err := a.adBudgetLeftFor(ctx, t)
+		if err != nil {
+			return 0, err
+		}
+		if t.BudgetCents > available {
+			pool := "na semana"
+			if t.Objective == "mensagens" {
+				pool = "na verba de compra de cartas (R$ 250 por semana e R$ 1.000 por mês)"
+			}
+			return 0, fmt.Errorf("cabem só %s %s: proponha um teste menor ou espere", reais(available), pool)
+		}
+		return available - t.BudgetCents, nil
+	}
+	now := a.now()
+	thisWeek := adtestq.WeekOf(now)
+	var left int64
+	for _, sh := range adtestq.WeekShares(t.BudgetCents, now, t.Days) {
+		var available int64
+		var err error
+		if sh.Week == thisWeek {
+			available, err = a.adBudgetLeft(ctx, t.Objective)
+		} else {
+			available, err = a.adBudgetLeftFor(ctx, adtestq.Test{Consolidated: true, Week: sh.Week})
+		}
+		if err != nil {
+			return 0, err
+		}
+		if sh.Cents > available {
+			start, _ := adtestq.WeekStart(sh.Week)
+			return 0, fmt.Errorf("cabem só %s na semana de %s a %s, e o teste põe %s nela (a verba é repartida por dia, a partir de agora): proponha um teste menor ou espere", reais(available), start.Format("02/01"), start.AddDate(0, 0, 6).Format("02/01"), reais(sh.Cents))
+		}
+		if sh.Week == thisWeek {
+			left = available - sh.Cents
+		}
+	}
+	if left == 0 {
+		// O teste não cai nesta semana (não acontece hoje: ele começa agora).
+		available, err := a.adBudgetLeft(ctx, t.Objective)
+		if err != nil {
+			return 0, err
+		}
+		left = available
+	}
+	return left, nil
+}
+
 // adBudgetLeftFor é a sobra que vale para o teste: a da semana dele, num
 // consolidado da semana que vem; senão, a de agora.
 func (a *app) adBudgetLeftFor(ctx context.Context, t adtestq.Test) (int64, error) {
