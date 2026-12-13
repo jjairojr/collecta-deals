@@ -2,6 +2,7 @@ package shipping
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 )
 
@@ -24,16 +25,23 @@ var (
 	accessoryBox    = box{11, 16, 5, 0.25}
 	playmatTube     = box{8, 36, 8, 0.35}
 
-	// boosterEnvelope é o envelope de 1 a 3 boosters soltos, como a loja envia:
+	// boosterEnvelope é o envelope de 1 a 10 boosters soltos, como a loja envia:
 	// dentro do Mini Envios dos Correios (até 300 g e 24×16×4 cm; largura 16,
-	// altura 4, comprimento 24). O peso é o envelope mais cada booster.
-	boosterEnvelope = box{16, 4, 24, 0.1}
-	boosterWeight   = 0.04
+	// altura 4, comprimento 24). O peso é o envelope mais cada booster, e com
+	// 10 boosters fica em 0,30 kg.
+	boosterEnvelope = box{16, 4, 24, 0.05}
+	boosterWeight   = 0.025
 )
 
-// MaxEnvelopeBoosters é quantos boosters soltos cabem no envelope; acima disso
-// cada um volta a ser cotado na caixa padrão de selado.
-const MaxEnvelopeBoosters = 3
+const (
+	// MaxEnvelopeBoosters é quantos boosters soltos cabem no envelope; acima disso
+	// cada um volta a ser cotado na caixa padrão de selado.
+	MaxEnvelopeBoosters = 10
+	// MaxEnvelopeInsuranceBRL é o maior valor declarado que o Mini Envios aceita.
+	// O envelope de boosters declara no máximo isso, no Pix e no cartão (Jairo,
+	// 12/12); os outros pacotes seguem com o valor cheio.
+	MaxEnvelopeInsuranceBRL = 116.70
+)
 
 // looseBooster é o booster avulso (um pacote), não caixa, bundle, display,
 // combo ou caixa com vários pacotes; o kit da loja (" · Kit N un") é booster solto contado por unidade.
@@ -97,8 +105,8 @@ func Pack(items []Item) []Product {
 	}
 	if envelope {
 		b := boosterEnvelope
-		b.weight += boosterWeight * float64(boosters)
-		out = append(out, product("boosters", b, boostersValue, 1))
+		b.weight = math.Round((b.weight+boosterWeight*float64(boosters))*1000) / 1000
+		out = append(out, product("boosters", b, min(boostersValue, MaxEnvelopeInsuranceBRL), 1))
 	}
 	if singles > 0 {
 		b := singlesEnvelope
