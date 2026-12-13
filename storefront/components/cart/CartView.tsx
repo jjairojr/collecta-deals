@@ -25,6 +25,7 @@ import { ENVELOPE_NOTE, showsEnvelopeNote } from "@/lib/cards-envelope";
 import {
   boosterMissingNote,
   boosterMoreNote,
+  cartBarFreeShipping,
   cartBoosterState,
   cartLineBoosterNote,
   cartFreeShipping,
@@ -192,6 +193,13 @@ export default function CartView({
   const cardTotal = lines.reduce((s, l) => s + unitPriceFor(l, "card") * l.qty, 0);
   const installments = installmentsFor(lines);
   const note = cartNote(lines);
+  // G529: a mesma conta da caixa do Resumo, numa linha curta em cima da barra fixa do celular.
+  const barLine = cartBarFreeShipping(
+    freeShippingMinBRL,
+    total,
+    cartBoosterState(boosterDeal, lines),
+    showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total),
+  );
 
   const startCheckout = () => trackBeginCheckout(lines, total);
 
@@ -425,8 +433,22 @@ export default function CartView({
       </div>
 
       {/* Celular: o total e o próximo passo sempre à vista, como no checkout. A classe
-          barra-fixa (globals.css) abre o espaço no fim da página. */}
+          barra-fixa (globals.css) abre o espaço no fim da página; a linha do frete (G529), com a
+          classe barra-fixa-alta, abre mais. */}
       <div className="barra-fixa fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+        {/* G529: o empurrão para o mínimo sem rolar. A caixa do Resumo segue com o detalhe e o
+            aviso para leitor de tela; esta linha não repete o anúncio. */}
+        {barLine && (
+          <p data-linha-frete-barra className="barra-fixa-alta mb-2 text-[12px] font-bold leading-[18px] text-white">
+            {barLine.kind === "free" ? (
+              <span className="text-brand">✓ Frete grátis liberado</span>
+            ) : (
+              <>
+                {barLine.verb} <span className="text-brand">{barLine.amount}</span> para o frete grátis
+              </>
+            )}
+          </p>
+        )}
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-xs text-[#c9c9d1]">Total sem o frete</div>
@@ -497,7 +519,7 @@ function BoosterProgress({ deal, missing, minBRL }: { deal: BoosterDeal; missing
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
       <p className="text-[13px] text-white">
-        {missing === 0 ? `Frete grátis liberado: ${FREE_OPTION}.` : `${boosterMissingNote(missing)}.`}
+        {missing === 0 ? `Frete grátis liberado ${FREE_OPTION}.` : `${boosterMissingNote(missing)}.`}
       </p>
       <div
         className="mt-2 h-2 overflow-hidden rounded-full bg-outline"
@@ -559,7 +581,7 @@ function FreeShippingProgress({
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
       <p className="text-[13px] text-white">
-        {state === "free" ? `Frete grátis liberado: ${FREE_OPTION}.` : `Faltam ${missing} para o frete grátis.`}
+        {state === "free" ? `Frete grátis liberado ${FREE_OPTION}.` : `Faltam ${missing} para o frete grátis.`}
       </p>
       <div
         className="mt-2 h-2 overflow-hidden rounded-full bg-outline"
