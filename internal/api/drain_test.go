@@ -122,6 +122,27 @@ func TestBackgroundPanicIsCaughtAndCounted(t *testing.T) {
 	}
 }
 
+// Pedido trocado com o Mercado Pago travado: num deploy, o servidor espera o
+// cancelamento do Pix; com o MP parado, desiste no prazo; quando o MP volta, o Pix é
+// cancelado antes de o Drain sair.
+func TestDrainWaitsForThePixCancel(t *testing.T) {
+	f, gw := cancelServer(t)
+	gw.hold = make(chan struct{})
+	a := mustCreate(t, f, pixLines(2))
+	mustCreate(t, f, pixLines(1)) // o mesmo comprador troca o carrinho: o Pix de a é cancelado por fora
+	if err := <-drainIn(f.s, 100*time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("com o Mercado Pago travado, o Drain espera e desiste no prazo: %v", err)
+	}
+	done := drainIn(f.s, 5*time.Second)
+	close(gw.hold) // o Mercado Pago volta
+	if err := <-done; err != nil {
+		t.Fatalf("o Drain sai depois do cancelamento: %v", err)
+	}
+	if gw.status(a.MP.Pix.PaymentID) != "cancelled" {
+		t.Fatalf("o Pix já está cancelado quando o Drain sai: %s", gw.status(a.MP.Pix.PaymentID))
+	}
+}
+
 // O aceite de novidades grava por fora da compra. Num deploy, o servidor espera essa
 // gravação; com o disco parado, desiste no prazo; quando o disco volta, o aceite entra.
 func TestDrainWaitsForTheOptInWrite(t *testing.T) {
