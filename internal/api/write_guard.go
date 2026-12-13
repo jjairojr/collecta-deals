@@ -325,9 +325,10 @@ func halfWritten(w http.ResponseWriter) {
 	}
 }
 
-// O crédito da Arena tem guarda próprio; os demais não gravam nada.
+// O crédito da Arena tem guarda próprio; os demais não gravam nada. O rascunho do
+// checkout tem dado pessoal e não pode ir para o arquivo de respostas do guarda.
 var unguarded = []string{"/api/arena/credit", "/api/refresh", "/api/promos/check"}
-var unguardedPrefixes = []string{"/api/export/", "/api/tracking/", "/api/shipping/", "/api/admin/"}
+var unguardedPrefixes = []string{"/api/export/", "/api/tracking/", "/api/shipping/", "/api/admin/", "/api/checkout-draft"}
 
 func guardedWrite(r *http.Request) bool {
 	switch r.Method {
