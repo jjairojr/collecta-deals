@@ -99,8 +99,8 @@ function days(range: readonly [number, number]) {
   return { "@type": "QuantitativeValue", minValue: range[0], maxValue: range[1], unitCode: "DAY" };
 }
 
-// The checkout makes one option free for the whole of Brazil (PAC or, where it does not
-// go, the cheapest one) once the products reach freeShippingMinBRL
+// The checkout makes one option free for the whole of Brazil (the cheapest one the CEP
+// gets) once the products reach freeShippingMinBRL
 // (internal/api/orders.go, applyFreeShipping), and the offer
 // price here is the Pix one, the lowest: an offer from it up to the limit
 // (PAC_MAX_ITEMS_BRL) ships free on its own. Outside that range the freight depends on the buyer's CEP (from about R$ 25 to

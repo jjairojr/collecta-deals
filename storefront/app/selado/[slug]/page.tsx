@@ -20,6 +20,7 @@ import SealedNotice from "@/components/sealed/SealedNotice";
 import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog, loadSealedDetail } from "@/lib/catalog";
+import { boosterDealFor } from "@/lib/free-shipping";
 import { GAME_NAMES } from "@/lib/games";
 import { guidesFor } from "@/lib/guides";
 import { breadcrumbJsonLd, itemListJsonLd, productOpenGraph, sealedProductJsonLd } from "@/lib/seo";
@@ -137,11 +138,14 @@ export default async function SeladoSlugPage({
     permanentRedirect(res.redirect);
   }
   const { item, live } = res;
-  const { sealed, freeShippingMinBRL } = await loadCatalog();
+  const { sealed, freeShippingMinBRL, freeShippingBooster } = await loadCatalog();
   const collection = collectionOf(item);
   const siblings = collection ? collectionItems(collection, sealed) : [];
   const others = siblings.filter((s) => s.slug !== item.slug);
   const notice = noticeOf(item);
+  // "Leve 3 boosters" só na página do booster da regra, e só com os campos do servidor.
+  const booster = boosterDealFor(freeShippingBooster, sealed);
+  const boosterQty = booster?.sku === item.sku ? booster.qty : 0;
   const withPage = collection !== undefined && hasCollectionPage(collection, siblings.length);
   return (
     <>
@@ -159,6 +163,7 @@ export default async function SeladoSlugPage({
       <SealedDetailView
         item={item}
         freeShippingMinBRL={freeShippingMinBRL}
+        boosterQty={boosterQty}
         notice={notice ? <SealedNotice text={notice} /> : undefined}
         barTitle={barTitleOf(item)}
       />
@@ -179,7 +184,7 @@ export default async function SeladoSlugPage({
             <SealedGrid list={others} listId="selado_mesma_colecao" listName={`Mais produtos de ${collection.short}`} />
           </section>
         )}
-        <FaqSection items={productFaq(item, collection, freeShippingMinBRL)} schema={live} />
+        <FaqSection items={productFaq(item, collection, freeShippingMinBRL, boosterQty)} schema={live} />
       </Container>
     </>
   );

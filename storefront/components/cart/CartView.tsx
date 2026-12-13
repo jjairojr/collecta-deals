@@ -22,7 +22,15 @@ import { lineCap, lineKey } from "@/lib/cart-add";
 import { LINK_EXPIRED } from "@/lib/inapp";
 import { useStockCheck } from "@/lib/cart-stock";
 import { ENVELOPE_NOTE, showsEnvelopeNote } from "@/lib/cards-envelope";
-import { cartFreeShipping, FREE_OPTION, freeShippingRange, PAC_MAX_LABEL } from "@/lib/free-shipping";
+import {
+  boosterMissingNote,
+  cartBoosterState,
+  cartFreeShipping,
+  FREE_OPTION,
+  freeShippingRange,
+  PAC_MAX_LABEL,
+  type BoosterDeal,
+} from "@/lib/free-shipping";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
 import { cartNote, preorderLine } from "@/lib/preorder";
@@ -60,7 +68,8 @@ function handoffNotice(count: number, missing: number, fromLink = false): string
 export default function CartView({
   kitOffer,
   freeShippingMinBRL = 0,
-}: { kitOffer?: BoosterKitOffer; freeShippingMinBRL?: number } = {}) {
+  boosterDeal = null,
+}: { kitOffer?: BoosterKitOffer; freeShippingMinBRL?: number; boosterDeal?: BoosterDeal | null } = {}) {
   const { lines, soldOut, total, setQty, remove, clear, add } = useCart();
   const { refresh } = useAccount();
   const router = useRouter();
@@ -347,7 +356,7 @@ export default function CartView({
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
 
           {/* Sem CEP no carrinho: o frete é cotado só na etapa 1 do checkout, que começa pelo CEP. */}
-          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} lines={lines} />
+          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} lines={lines} boosterDeal={boosterDeal} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />
@@ -443,12 +452,55 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-// The checkout makes PAC free (or the cheapest option, when the CEP gets no PAC) once the
+function BoosterProgress({ deal, missing, minBRL }: { deal: BoosterDeal; missing: number; minBRL: number }) {
+  const pct = Math.round(((deal.qty - missing) / deal.qty) * 100);
+  return (
+    <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
+      <p className="text-[13px] text-white">
+        {missing === 0 ? `Frete grátis liberado: ${FREE_OPTION}.` : `${boosterMissingNote(missing)}.`}
+      </p>
+      <div
+        className="mt-2 h-2 overflow-hidden rounded-full bg-outline"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-label="Progresso para o frete grátis"
+      >
+        <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-2 text-[11px] text-muted">
+        Com {deal.qty} unidades de {deal.name}, avulsas ou em kit, o frete é grátis {FREE_OPTION}
+        {minBRL > 0 ? `. Também vale em compras ${freeShippingRange(minBRL)} em produtos, pelo preço no Pix` : ""}. As
+        outras opções de envio continuam pagas.
+      </p>
+    </div>
+  );
+}
+
+// The checkout makes the cheapest option free once the
 // products reach the minimum at the Pix price, whatever the payment
 // (internal/api/orders.go, applyFreeShipping), so the cart counts the Pix total too.
 // Above the limit nothing is free, and the cart says so.
-function FreeShippingProgress({ minBRL, pixCents, lines }: { minBRL: number; pixCents: number; lines: CartLine[] }) {
+// The other rule (lote 157): with the booster of freeShippingSKU in the cart, the box counts
+// its units (kits by their units, as the server) instead of the reais, until the deal or
+// the reais make the cheapest option free.
+function FreeShippingProgress({
+  minBRL,
+  pixCents,
+  lines,
+  boosterDeal,
+}: {
+  minBRL: number;
+  pixCents: number;
+  lines: CartLine[];
+  boosterDeal: BoosterDeal | null;
+}) {
   const state = cartFreeShipping(minBRL, pixCents);
+  const booster = cartBoosterState(boosterDeal, lines);
+  if (boosterDeal && booster.state !== "none" && state !== "above" && state !== "free") {
+    return <BoosterProgress deal={boosterDeal} missing={booster.state === "missing" ? booster.missing : 0} minBRL={minBRL} />;
+  }
   if (state === "off") {
     return null;
   }
