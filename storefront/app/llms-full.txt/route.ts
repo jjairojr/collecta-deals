@@ -27,7 +27,7 @@ export async function GET(): Promise<Response> {
     `O frete é calculado pelo CEP no checkout, com as opções de entrega disponíveis para o endereço e o preço de cada uma. O envio mais barato começa em cerca de ${brl(SHIPPING.minBRL * 100)}.`,
     ...(freeShippingMinBRL > 0
       ? [
-          `Frete grátis para todo o Brasil em compras ${freeShippingRange(freeShippingMinBRL)} em produtos: no checkout, a opção de envio mais barata para o CEP sai de graça, seja qual for o valor da compra. As outras opções continuam pagas. O valor conta sempre o preço dos produtos no Pix, também quando o pagamento é no cartão, sem o frete.`,
+          `Frete grátis para todo o Brasil em compras ${freeShippingRange(freeShippingMinBRL)} em produtos: no checkout, a opção de envio mais barata para o CEP sai de graça, sem limite de valor. As outras opções continuam pagas. O valor conta sempre o preço dos produtos no Pix, também quando o pagamento é no cartão, sem o frete.`,
         ]
       : []),
     ...(booster ? [`Frete grátis com boosters: ${boosterDealSentence(booster)}, seja qual for o valor da compra. As outras opções continuam pagas.`] : []),
