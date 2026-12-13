@@ -44,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { blister, live } = await pokemonShelf();
   return {
     title: "Cartinhas Pokémon originais: booster, box, blister e cartas avulsas",
-    description: `Onde comprar cartinhas Pokémon originais: ${blister ? `blister a partir de ${brl(blister.price)}, ` : ""}booster box, ETB e cartas avulsas em português, inglês, japonês e chinês. Loja física em Goiânia e envio para todo o Brasil.`,
+    description: `Onde comprar cartinhas Pokémon originais: blister, booster box, ETB e cartas avulsas em português, inglês, japonês e chinês. Loja física em Goiânia e envio para todo o Brasil.`,
     alternates: { canonical: PATH },
     robots: live ? undefined : { index: false },
   };

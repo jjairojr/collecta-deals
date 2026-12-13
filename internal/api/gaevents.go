@@ -43,6 +43,22 @@ func gaItems(o orders.Order) []gaevents.Item {
 	return items
 }
 
+// gaCampaign é a origem da visita no formato do campaign_details, ou nil sem
+// origem. Com utm_source, vão os utm. Sem utm e vinda de outro site, vai como o GA
+// faz no navegador: o domínio como fonte e "referral" como meio. fbclid e gclid
+// ficam só no painel: o GA não usa pelo Measurement Protocol.
+func gaCampaign(o *orders.Origin) *gaevents.Campaign {
+	switch {
+	case o == nil:
+		return nil
+	case o.UTMSource != "":
+		return &gaevents.Campaign{Source: o.UTMSource, Medium: o.UTMMedium, Campaign: o.UTMCampaign, Term: o.UTMTerm, Content: o.UTMContent}
+	case o.Referrer != "":
+		return &gaevents.Campaign{Source: o.Referrer, Medium: "referral"}
+	}
+	return nil
+}
+
 // gaHits devolve as compras pagas e os reembolsos do site dos últimos dias, os
 // que o GA ainda aceita (até 71 horas).
 func gaHits(all []orders.Order, now time.Time) ([]gaevents.Hit, gaSkipped) {
@@ -76,9 +92,15 @@ func gaHits(all []orders.Order, now time.Time) ([]gaevents.Hit, gaSkipped) {
 				o.PaidAt.Sub(time.Unix(sid, 0)) < gaevents.SessionWindow {
 				p.SessionID = o.Ads.GASessionID
 			}
+			events := []gaevents.Event{{Name: gaevents.Purchase, Params: p}}
+			// A origem da visita vai antes da compra, na mesma hora: o GA aplica o
+			// campaign_details aos eventos com hora igual ou depois da dele.
+			if c := gaCampaign(o.Origin); c != nil {
+				events = append([]gaevents.Event{{Name: gaevents.CampaignDetails, Campaign: c}}, events...)
+			}
 			hits = append(hits, gaevents.Hit{Key: "ga-purchase-" + o.ID, At: o.PaidAt, Body: gaevents.Body{
 				ClientID: o.Ads.GAClientID, TimestampMicros: o.PaidAt.UnixMicro(),
-				Events: []gaevents.Event{{Name: gaevents.Purchase, Params: p}},
+				Events: events,
 			}})
 		}
 		if refundRecent {

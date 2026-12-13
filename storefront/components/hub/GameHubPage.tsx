@@ -27,15 +27,17 @@ async function shelfOf(hub: GameHub) {
   return { sealed, boxes, cards, sets: setsOf(singles, hub.game), live };
 }
 
-function stockLine(all: { price: number; shipsFrom?: string }[], cards: { price: number }[]): string {
+// Na descrição (meta e og) vai sem preço: o trecho do Google fica velho quando o preço muda (G550).
+function stockLine(
+  all: { price: number; shipsFrom?: string }[],
+  cards: { price: number }[],
+  prices = true,
+): string {
   const boxes = all.filter((s) => !s.shipsFrom); // a pre-order item is not in stock
+  const from = (list: { price: number }[]) => (prices ? ` a partir de ${brl(Math.min(...list.map((s) => s.price)))}` : "");
   const parts = [
-    boxes.length > 0
-      ? `${boxes.length} produtos selados a partir de ${brl(Math.min(...boxes.map((s) => s.price)))}`
-      : "",
-    cards.length > 0
-      ? `${cards.length} cartas avulsas a partir de ${brl(Math.min(...cards.map((s) => s.price)))}`
-      : "",
+    boxes.length > 0 ? `${boxes.length} produtos selados${from(boxes)}` : "",
+    cards.length > 0 ? `${cards.length} cartas avulsas${from(cards)}` : "",
   ].filter(Boolean);
   return parts.length > 0 ? `Em estoque hoje: ${parts.join(" e ")}.` : "";
 }
@@ -44,7 +46,7 @@ export async function hubMetadata(hub: GameHub): Promise<Metadata> {
   const { boxes, cards, live } = await shelfOf(hub);
   return {
     title: hub.title,
-    description: `${hub.lead} ${stockLine(boxes, cards)} Pix ou cartão.`.replace(/\s+/g, " "),
+    description: `${hub.lead} ${stockLine(boxes, cards, false)} Pix ou cartão.`.replace(/\s+/g, " "),
     alternates: { canonical: hub.path },
     robots: live && boxes.length + cards.length > 0 ? undefined : { index: false },
   };

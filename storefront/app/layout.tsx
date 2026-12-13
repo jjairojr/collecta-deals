@@ -10,6 +10,7 @@ import { loadVitrine, popupProduct } from "@/lib/vitrine";
 import { organizationJsonLd, storeJsonLd, webSiteJsonLd } from "@/lib/seo";
 import { siteURL } from "@/lib/site";
 import { measureBootScript, measuredHosts } from "@/lib/measure";
+import { originBootScript } from "@/lib/visit-origin";
 import { draftBootScript } from "@/lib/checkout-draft";
 import AnnouncementBar from "@/components/chrome/AnnouncementBar";
 import DeadlineBar from "@/components/promo/DeadlineBar";
@@ -81,6 +82,8 @@ export default async function RootLayout({
         <script
           dangerouslySetInnerHTML={{ __html: measureBootScript(measuredHosts(), process.env.NEXT_PUBLIC_GA_ID) }}
         />
+        {/* De onde veio a visita (utm, fbclid, gclid, domínio), antes de o GA e o Pixel mexerem no link. */}
+        <script dangerouslySetInnerHTML={{ __html: originBootScript(measuredHosts()) }} />
         {/* Lote 159: tira o código do rascunho ("#r=") da barra antes do GA e do Pixel. */}
         <script dangerouslySetInnerHTML={{ __html: draftBootScript() }} />
         <JsonLd data={organizationJsonLd(catalog.freeShippingMinBRL)} />

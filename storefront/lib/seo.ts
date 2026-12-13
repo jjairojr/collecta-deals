@@ -2,6 +2,7 @@ import { absoluteURL, siteURL } from "@/lib/site";
 import { freeShippingRule, shipsFree } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
+import { listingPhotoURL } from "@/lib/photo";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
 import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
@@ -244,7 +245,7 @@ export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0) {
       ...property("Idioma", item.language),
       ...property("Coleção", collection?.name),
     ],
-    image: item.imageURL ? absoluteURL(item.imageURL) : undefined,
+    image: item.imageURL ? absoluteURL(listingPhotoURL(item.slug, item.imageURL)!) : undefined,
     brand: { "@type": "Brand", name: maker(item.game, item.gameLabel) },
     category: "Trading Card Game",
     offers: withKitOffers(
@@ -357,6 +358,20 @@ export function itemListJsonLd(name: string, paths: string[], start = 1) {
       position: start + i,
       url: absoluteURL(path),
     })),
+  };
+}
+
+// G544: coleção com 1 ou 2 cartas entrava no Merchant como produto sem preço
+// ("Encontrado pelo Google"). A página diz com todas as letras que é uma coleção:
+// CollectionPage, nunca Product nem Offer no nível de cima.
+export function collectionPageJsonLd(name: string, path: string, description: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name,
+    description,
+    url: absoluteURL(path),
+    isPartOf: { "@type": "WebSite", name: "Collecta", url: siteURL },
   };
 }
 
