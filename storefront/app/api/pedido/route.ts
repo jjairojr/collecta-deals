@@ -3,6 +3,16 @@ import { cookieValue, gaIds } from "@/lib/ga-cookie";
 import { OPT_OUT_COOKIE } from "@/lib/measure";
 import { sessionUser } from "@/lib/session";
 import { siteURL } from "@/lib/site";
+import { visitOrigin, type VisitOrigin } from "@/lib/visit-origin";
+
+/** De onde veio a visita (cookie collecta_origem). Um erro aqui nunca impede o pedido. */
+function origin(req: Request): VisitOrigin | undefined {
+  try {
+    return visitOrigin(req.headers.get("cookie") ?? "") ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** The Meta Pixel cookie (_fbp or _fbc) from the request, or "". */
 function metaCookie(req: Request, name: string): string {
@@ -18,6 +28,7 @@ export async function POST(req: Request): Promise<Response> {
   }
   const { couponIds: rawCoupons, promoCode: rawPromo, ...rest } = payload;
   delete rest.collectaUserId;
+  delete rest.origin;
   const couponIds = Array.isArray(rawCoupons) ? rawCoupons.filter((c): c is string => typeof c === "string") : [];
   const promoCode = typeof rawPromo === "string" ? rawPromo.trim() : "";
   const session = await sessionUser();
@@ -45,6 +56,8 @@ export async function POST(req: Request): Promise<Response> {
           ? {}
           : gaIds(req.headers.get("cookie") ?? "", process.env.NEXT_PUBLIC_GA_ID)),
       },
+      // De onde veio a visita, para o painel e a compra no GA4. Sem dado pessoal.
+      origin: origin(req),
     }),
   });
 }

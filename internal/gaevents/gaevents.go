@@ -6,7 +6,7 @@
 // conta uma vez a compra com o mesmo transaction_id, então a do servidor só
 // soma quando a do navegador não saiu: Pix pago no app do banco sem voltar ao
 // site, aba fechada, bloqueador. Nenhum dado de cliente vai ao GA: só o id do
-// cookie _ga, o id do pedido e os itens.
+// cookie _ga, o id do pedido, os itens e a origem da visita (utm ou domínio).
 package gaevents
 
 import (
@@ -25,6 +25,9 @@ const (
 
 	Purchase = "purchase"
 	Refund   = "refund"
+	// CampaignDetails leva a origem da visita (utm) junto da compra. O GA aplica
+	// aos eventos com hora igual ou depois da dele, e não mostra o evento em si.
+	CampaignDetails = "campaign_details"
 )
 
 type Item struct {
@@ -46,9 +49,58 @@ type Params struct {
 	EngagementTimeMsec int     `json:"engagement_time_msec,omitempty"`
 }
 
+// Campaign são os parâmetros do campaign_details, com os nomes do Measurement Protocol.
+type Campaign struct {
+	Source   string `json:"source,omitempty"`
+	Medium   string `json:"medium,omitempty"`
+	Campaign string `json:"campaign,omitempty"`
+	Term     string `json:"term,omitempty"`
+	Content  string `json:"content,omitempty"`
+}
+
+// Event é um evento do envio. A compra e o reembolso usam Params; o
+// campaign_details usa Campaign. No JSON os dois saem em "params".
 type Event struct {
-	Name   string `json:"name"`
-	Params Params `json:"params"`
+	Name     string
+	Params   Params
+	Campaign *Campaign
+}
+
+type eventJSON struct {
+	Name   string          `json:"name"`
+	Params json.RawMessage `json:"params"`
+}
+
+func (e Event) MarshalJSON() ([]byte, error) {
+	var params any = e.Params
+	if e.Name == CampaignDetails {
+		c := Campaign{}
+		if e.Campaign != nil {
+			c = *e.Campaign
+		}
+		params = c
+	}
+	raw, err := json.Marshal(params)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(eventJSON{Name: e.Name, Params: raw})
+}
+
+func (e *Event) UnmarshalJSON(b []byte) error {
+	var in eventJSON
+	if err := json.Unmarshal(b, &in); err != nil {
+		return err
+	}
+	*e = Event{Name: in.Name}
+	if len(in.Params) == 0 {
+		return nil
+	}
+	if in.Name == CampaignDetails {
+		e.Campaign = &Campaign{}
+		return json.Unmarshal(in.Params, e.Campaign)
+	}
+	return json.Unmarshal(in.Params, &e.Params)
 }
 
 // Body é o corpo de um envio ao /mp/collect.

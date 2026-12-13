@@ -99,6 +99,8 @@ type orderCreateInput struct {
 	DeviceID       string   `json:"deviceId"`
 	// Ads vem do site (navegador e cookies do Pixel), para a Conversions API.
 	Ads *orders.AdsContext `json:"ads"`
+	// Origin vem do cookie collecta_origem do site: de onde veio a visita.
+	Origin *orders.Origin `json:"origin"`
 }
 
 type skuEntry struct {
@@ -788,6 +790,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			MarketingOptIn: in.MarketingOptIn,
 			MarketingText:  marketingText(in.MarketingOptIn, in.MarketingText),
 			Ads:            in.Ads.Clean(),
+			Origin:         in.Origin.Clean(time.Now()),
 			PaymentMethod:  method,
 		}
 		if in.PromoCode == "" {

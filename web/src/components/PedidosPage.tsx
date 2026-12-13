@@ -41,6 +41,7 @@ import {
 } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
+import { originRows, originSummary } from "../orderOrigin";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
   HalfwayError,
@@ -1099,6 +1100,26 @@ function OrderRow({
                       </Button>
                     </div>
                   ))}
+                </div>
+                <div className="space-y-1">
+                  <SectionTitle>Origem da visita</SectionTitle>
+                  <div className="break-words text-sm text-slate-200">{originSummary(order)}</div>
+                  {(originRows(order).length > 0 || order.origin?.landedAt) && (
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+                      {originRows(order).map((r) => (
+                        <Fragment key={r.label}>
+                          <dt className="text-slate-500">{r.label}</dt>
+                          <dd className="break-all text-slate-300">{r.value}</dd>
+                        </Fragment>
+                      ))}
+                      {order.origin?.landedAt && hasTime(order.origin.landedAt) && (
+                        <>
+                          <dt className="text-slate-500">Chegou ao site</dt>
+                          <dd className="tabular-nums text-slate-300">{fullStamp(order.origin.landedAt)}</dd>
+                        </>
+                      )}
+                    </dl>
+                  )}
                 </div>
               </section>
             </div>

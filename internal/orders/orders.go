@@ -384,6 +384,9 @@ type Order struct {
 	// Ads é o navegador e os cookies do Meta de quem fez o pedido, para a compra
 	// chegar ao Meta pelo servidor (Conversions API) e casar com o Pixel.
 	Ads *AdsContext `json:"ads,omitempty"`
+	// Origin é de onde veio a visita que fez o pedido (utm, fbclid, gclid, domínio
+	// de origem), para o painel e para a compra no GA4.
+	Origin *Origin `json:"origin,omitempty"`
 
 	TrackingCode       string    `json:"trackingCode,omitempty"`
 	TrackingNotified   string    `json:"trackingNotified,omitempty"`
