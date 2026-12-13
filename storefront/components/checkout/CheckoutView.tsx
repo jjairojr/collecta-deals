@@ -604,8 +604,9 @@ export default function CheckoutView({
   }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
 
   // Lote 167 (G534): on the Pagamento step, the other method's quote too, so its card shows what
-  // it charges. Once per method, CEP and cart; no retries, and a failure only leaves that card
-  // with "+ frete" (the main quote above handles errors and stock).
+  // it charges. Once per method, CEP and cart; the browser asks once (the /api/frete route may
+  // repeat on a server restart, G565), and a failure only leaves that card with "+ frete" (the
+  // main quote above handles errors and stock).
   const otherMethod: PaymentMethod = payment === "pix" ? "card" : "pix";
   const currentQuoteKey = hasCEP ? quoteKey(cepDigits, payloadLines) : "";
   const otherQuoted = methodQuotes[otherMethod]?.key === currentQuoteKey;
@@ -618,7 +619,7 @@ export default function CheckoutView({
       return;
     }
     prefetching.current.add(flight);
-    quote(cepDigits, payloadLines, otherMethod, [])
+    quote(cepDigits, payloadLines, otherMethod)
       .then((services) => {
         const found = cheapestFirst(carriersOf(services));
         setMethodQuotes((q) => ({ ...q, [otherMethod]: { key: currentQuoteKey, carriers: found } }));
