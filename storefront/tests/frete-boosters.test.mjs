@@ -86,7 +86,7 @@ test("/frete e o texto para robôs não citam boosters, nem com a regra ligada n
   const completo = await (await robosCompleto.GET()).text();
   const frete = completo.slice(completo.indexOf("## Frete e entrega"), completo.indexOf("## Pagamento"));
   assert.doesNotMatch(frete, /booster/i);
-  assert.match(frete, /Frete grátis na opção mais barata em compras a partir de R\$ 600 \(valor no Pix\)\. Vale para todo o Brasil/);
+  assert.match(frete, /Frete grátis na opção mais barata em compras a partir de R\$\u00a0600 \(valor no Pix\)\. Vale para todo o Brasil/);
   const pagina = readFileSync(new URL("../app/frete/page.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(pagina, /booster/i);
 });

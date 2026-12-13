@@ -24,7 +24,7 @@ test("a resposta tem a regra do servidor, sem teto, e é a mesma do FAQ geral", 
   // Lote 167 (G547): a frase única do frete, inteira, depois do texto fixo.
   assert.equal(
     envio.a,
-    "Embalagem reforçada e envio para todo o Brasil com código de rastreio. Em Goiânia você retira na loja física sem pagar frete. Frete grátis na opção mais barata em compras a partir de R$ 300 (valor no Pix).",
+    "Embalagem reforçada e envio para todo o Brasil com código de rastreio. Em Goiânia você retira na loja física sem pagar frete. Frete grátis na opção mais barata em compras a partir de R$\u00a0300 (valor no Pix).",
   );
   assert.doesNotMatch(envio.a, /booster/i);
   assert.deepEqual(faq.sealedGeneral(MIN).find((f) => f.q === PERGUNTA), envio);

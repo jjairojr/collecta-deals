@@ -109,7 +109,7 @@ export function ChoiceCard({
         selected ? "bg-brand text-white" : "bg-outline text-[#c9c9d1] hover:text-white"
       }`}
     >
-      <span className="flex w-full items-center gap-3 max-[359px]:flex-wrap max-[359px]:gap-y-1">
+      <span className="flex w-full items-center gap-3 max-[399px]:flex-wrap max-[399px]:gap-y-1">
         <span
           aria-hidden
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[3px] ${
@@ -127,7 +127,7 @@ export function ChoiceCard({
           ))}
         </span>
         {price && (
-          <span data-preco-escolha className="flex shrink-0 flex-col items-end max-[359px]:basis-full max-[359px]:items-start max-[359px]:pl-9">
+          <span data-preco-escolha className="flex shrink-0 flex-col items-end max-[399px]:basis-full max-[399px]:items-start max-[399px]:pl-9">
             <span className="font-pixel text-[12px]">{price}</span>
             {was && <span className={`text-xs line-through ${selected ? "text-white/70" : "text-faint"}`}>{was}</span>}
             {priceNote && <span className={`text-xs ${selected ? "text-white/90" : "text-muted"}`}>{priceNote}</span>}

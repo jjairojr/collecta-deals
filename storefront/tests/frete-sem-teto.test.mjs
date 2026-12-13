@@ -40,7 +40,7 @@ test("a regra: do mínimo para cima, sem teto", () => {
   assert.deepEqual([59999, 60000, 440000, 440001, 447200, 500000, 900000].map((c) => vale(c)), [false, true, true, true, true, true, true]);
   assert.equal(vale(900000, 0), false); // sem frete grátis no servidor, nada é grátis
   assert.equal(vale(59990, 599.9), true);
-  assert.equal(regra.freeShippingRange(MIN), "a partir de R$ 600");
+  assert.equal(regra.freeShippingRange(MIN), "a partir de R$\u00a0600");
   assert.equal(regra.PAC_MAX_ITEMS_BRL, undefined);
   assert.equal(regra.PAC_MAX_LABEL, undefined);
   assert.equal(regra.abovePacLimit, undefined);
@@ -95,9 +95,9 @@ test("catálogo do Meta não fala de frete", async () => {
 
 test("texto para robôs: a partir de R$ 600, em qualquer valor, na opção mais barata", async () => {
   // Lote 167 (G547): a frase única, minúscula no meio da linha da Entrega.
-  assert.match(await (await robos.GET()).text(), /; frete grátis na opção mais barata em compras a partir de R\$ 600 \(valor no Pix\); postagem/);
+  assert.match(await (await robos.GET()).text(), /; frete grátis na opção mais barata em compras a partir de R\$\u00a0600 \(valor no Pix\); postagem/);
   const completo = await (await robosCompleto.GET()).text();
-  assert.match(completo, /Frete grátis na opção mais barata em compras a partir de R\$ 600 \(valor no Pix\)\. Vale para todo o Brasil/);
+  assert.match(completo, /Frete grátis na opção mais barata em compras a partir de R\$\u00a0600 \(valor no Pix\)\. Vale para todo o Brasil/);
   assert.match(completo, /a opção de envio mais barata para o CEP sai de graça\./);
   assert.doesNotMatch(completo, /seja qual for o valor da compra/);
   assert.doesNotMatch(completo, /opção PAC|Se o PAC|Mini Envios|4\.400|não há opção grátis/);
@@ -105,15 +105,15 @@ test("texto para robôs: a partir de R$ 600, em qualquer valor, na opção mais 
 
 test("o site todo diz a mesma regra, a partir de R$ 600", async () => {
   const { sealedShipping } = await import("../lib/sealed-faq.ts");
-  const faixa = /em compras a partir de R\$ 600/;
+  const faixa = /em compras a partir de R\$\u00a0600/;
   // Lote 167 (G547): uma frase inteira e uma curta, no lugar das seis.
-  assert.equal(regra.freeShippingRule(MIN), "Frete grátis na opção mais barata em compras a partir de R$ 600 (valor no Pix).");
-  assert.equal(regra.freeShippingShort(MIN), "Frete grátis a partir de R$ 600 (valor no Pix)");
+  assert.equal(regra.freeShippingRule(MIN), "Frete grátis na opção mais barata em compras a partir de R$\u00a0600 (valor no Pix).");
+  assert.equal(regra.freeShippingShort(MIN), "Frete grátis a partir de R$\u00a0600 (valor no Pix)");
   assert.equal(regra.freeShippingSentence, undefined);
   assert.equal(regra.freeShippingProductSentence, undefined);
   assert.match(sealedShipping(MIN).a, faixa);
   // O selo e a linha do produto usam a curta (lote 164).
-  assert.equal(regra.freeShippingBanner(MIN), "Frete grátis a partir de R$ 600 (valor no Pix)");
+  assert.equal(regra.freeShippingBanner(MIN), "Frete grátis a partir de R$\u00a0600 (valor no Pix)");
   // Faixa de fatos, /frete e carrinho usam a regra, nunca só o mínimo.
   for (const f of ["components/ui/ShippingFacts", "app/frete/page", "components/cart/CartView"]) {
     const tela = le(`${f}.tsx`);

@@ -1,8 +1,13 @@
 import { brl } from "@/lib/format";
 
-/** The server's minimum as a label: "R$ <n>" for whole reais, "R$ <n>,<cc>" otherwise. */
+/** The server's minimum as a label: "R$ <n>" for whole reais, "R$ <n>,<cc>" otherwise.
+ * "R$" and the number are joined by a no-break space (U+00A0), so a line never ends in a
+ * lone "R$" (lote 167, QA nota 1). brl() turns that space into a plain one, so the cents
+ * branch puts it back; brl() stays as it is in the rest of the site. */
 export function freeShippingMinLabel(minBRL: number): string {
-  return Number.isInteger(minBRL) ? `R$ ${minBRL}` : brl(Math.round(minBRL * 100));
+  return Number.isInteger(minBRL)
+    ? `R$\u00a0${minBRL}`
+    : brl(Math.round(minBRL * 100)).replace("R$ ", "R$\u00a0");
 }
 
 /** Which option the checkout makes free: always the cheapest one the CEP gets

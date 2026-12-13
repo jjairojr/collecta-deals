@@ -31,7 +31,7 @@ test("com mínimo no servidor: hasShippingService com a regra", () => {
   // Lote 167 (G547): começa pela frase única.
   assert.equal(
     s.description,
-    "Frete grátis na opção mais barata em compras a partir de R$ 300 (valor no Pix). As outras opções e as compras abaixo do mínimo pagam o frete calculado pelo CEP no checkout.",
+    "Frete grátis na opção mais barata em compras a partir de R$\u00a0300 (valor no Pix). As outras opções e as compras abaixo do mínimo pagam o frete calculado pelo CEP no checkout.",
   );
   assert.doesNotMatch(s.description, /—/);
   // O resto do Organization não muda.

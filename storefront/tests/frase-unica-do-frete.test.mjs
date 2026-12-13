@@ -38,15 +38,15 @@ const { createElement } = await import("react");
 const { default: FreeShippingNote } = await import("../components/product/FreeShippingNote.tsx");
 const { default: ShippingFacts } = await import("../components/ui/ShippingFacts.tsx");
 const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-const texto = (html) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim();
+const texto = (html) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/[ \t\r\n]+/g, " ").trim();
 
-const INTEIRA = "Frete grátis na opção mais barata em compras a partir de R$ 300 (valor no Pix).";
-const CURTA = "Frete grátis a partir de R$ 300 (valor no Pix)";
+const INTEIRA = "Frete grátis na opção mais barata em compras a partir de R$\u00a0300 (valor no Pix).";
+const CURTA = "Frete grátis a partir de R$\u00a0300 (valor no Pix)";
 
 test("duas frases: a inteira e a curta, com o mínimo do servidor", () => {
   assert.equal(regra.freeShippingRule(300), INTEIRA);
   assert.equal(regra.freeShippingShort(300), CURTA);
-  assert.equal(regra.freeShippingRule(450), "Frete grátis na opção mais barata em compras a partir de R$ 450 (valor no Pix).");
+  assert.equal(regra.freeShippingRule(450), "Frete grátis na opção mais barata em compras a partir de R$\u00a0450 (valor no Pix).");
   assert.match(regra.freeShippingShort(299.9), /^Frete grátis a partir de R\$\s299,90 \(valor no Pix\)$/);
   // A curta mora num lugar fácil de trocar: o fim dela é uma constante só.
   assert.equal(regra.FREE_SHIPPING_SHORT_TAIL, "(valor no Pix)");
@@ -59,7 +59,7 @@ test("duas frases: a inteira e a curta, com o mínimo do servidor", () => {
   assert.equal(regra.freeShippingSentence, undefined);
   assert.equal(regra.freeShippingProductSentence, undefined);
   // A faixa do topo fica como está (item 23).
-  assert.equal(regra.freeShippingBarNote(300), "FRETE GRATIS A PARTIR DE R$ 300 (VALOR NO PIX)");
+  assert.equal(regra.freeShippingBarNote(300), "FRETE GRATIS A PARTIR DE R$\u00a0300 (VALOR NO PIX)");
 });
 
 test("caixa Entrega do produto: a frase inteira, sem o Tem, e as outras opções pagas", () => {
@@ -78,7 +78,7 @@ test("FAQ da carta: a frase inteira depois do texto fixo", () => {
 test("faixa de fatos das listas: a regra curta com a opção mais barata, sem ponto no meio", () => {
   const html = texto(renderToStaticMarkup(createElement(ShippingFacts, { freeShippingMinBRL: 300 })));
   assert.ok(
-    html.startsWith("Frete calculado pelo CEP no checkout · Frete grátis na opção mais barata a partir de R$ 300 (valor no Pix) · Postagem"),
+    html.startsWith("Frete calculado pelo CEP no checkout · Frete grátis na opção mais barata a partir de R$\u00a0300 (valor no Pix) · Postagem"),
     html,
   );
   assert.doesNotMatch(texto(renderToStaticMarkup(createElement(ShippingFacts, { freeShippingMinBRL: 0 }))), /grátis na opção/);
@@ -142,11 +142,20 @@ test("checkout: barra em dois andares abaixo de 360px ou com ABRIR NAVEGADOR, se
   assert.match(css, /@media \(max-width: 359\.98px\) \{\s*body:has\(\.barra-checkout\) \{\s*--barra-fixa-linha: 52px;/);
   // O preço do card de pagamento desce para baixo do texto a 320, sem passar da borda.
   const passos = le("components/checkout/steps.tsx");
-  assert.match(passos, /max-\[359px\]:flex-wrap/);
-  assert.match(passos, /data-preco-escolha className="flex shrink-0 flex-col items-end max-\[359px\]:basis-full max-\[359px\]:items-start max-\[359px\]:pl-9"/);
+  assert.match(passos, /max-\[399px\]:flex-wrap/);
+  assert.match(passos, /data-preco-escolha className="flex shrink-0 flex-col items-end max-\[399px\]:basis-full max-\[399px\]:items-start max-\[399px\]:pl-9"/);
 });
 
 test("aviso do passo 1 no app: \"O carrinho\" sem quebra entre as palavras (170)", async () => {
   const { EARLY_CARD_AFTER } = await import("../lib/inapp.ts");
   assert.equal(EARLY_CARD_AFTER, ". O carrinho vai junto.");
+});
+
+// Lote 167, QA nota 1 (Lead, 13/12): "R$" e o valor ficam juntos na quebra de linha. Os dois ramos
+// de freeShippingMinLabel usam o espaço que não quebra (U+00A0); o brl() geral não muda.
+test("o mínimo do frete grátis junta R$ e o valor com espaço que não quebra", async () => {
+  const { brl } = await import("../lib/format.ts");
+  assert.equal(regra.freeShippingMinLabel(300), "R$\u00a0300");
+  assert.equal(regra.freeShippingMinLabel(299.9), "R$\u00a0299,90");
+  assert.equal(brl(29990), "R$ 299,90");
 });
