@@ -35,7 +35,7 @@ import {
   noticeOf,
   barTitleOf,
 } from "@/lib/sealed-guide";
-import { productFaq, SEALED_GENERAL, SEALED_SHIPPING, sealedShipping } from "@/lib/sealed-faq";
+import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
 import { sealedDescription, sealedStock, sealedTitle } from "@/lib/stock-words";
 
@@ -125,7 +125,7 @@ export default async function SeladoSlugPage({
           <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
           <SealedFormatGuide title={`Qual selado de ${gameName} comprar?`} list={list} />
           <GuideLinks guides={guidesFor(slug)} title={`Guias de ${gameName}`} />
-          <FaqSection items={SEALED_GENERAL.map((f) => (f === SEALED_SHIPPING ? sealedShipping(freeShippingMinBRL) : f))} />
+          <FaqSection items={sealedGeneral(freeShippingMinBRL)} />
         </Container>
       </>
     );

@@ -5,7 +5,7 @@ import { GAME_NAMES, isGameId } from "@/lib/games";
 import { GUIDES } from "@/lib/guides";
 import { llmsLines } from "@/lib/llms";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
-import { SEALED_GENERAL } from "@/lib/sealed-faq";
+import { sealedGeneral } from "@/lib/sealed-faq";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
 import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
@@ -57,7 +57,7 @@ export async function GET(): Promise<Response> {
     "Cartas graduadas (slabs) são cartas avaliadas e lacradas por uma empresa de graduação, com a nota na etiqueta. A Collecta anuncia cada uma com a graduadora e a nota (PSA, BGS, CGC, SGC ou TAG) e foto real da slab.",
     "",
     "## Perguntas frequentes",
-    ...SEALED_GENERAL.flatMap((f) => [`### ${f.q}`, f.a, ""]),
+    ...sealedGeneral(freeShippingMinBRL).flatMap((f) => [`### ${f.q}`, f.a, ""]),
     ...GUIDES.flatMap((g) => g.faq.map((f) => `### ${f.q}\n${f.a}\n`)),
     "",
     "## Cartas avulsas por coleção",

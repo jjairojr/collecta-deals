@@ -81,6 +81,13 @@ export function sealedShipping(minBRL: number, priceCents?: number, boosterQty =
     : SEALED_SHIPPING;
 }
 
+/** The general selado FAQ with the shipping answer of the selado page (with the free shipping rule
+ * when the server has one). The home, /selado, /selado/[jogo] and llms-full use it, so the
+ * "Como é o envio dos selados?" answer is the same in all four (lote 167, G538). */
+export function sealedGeneral(minBRL: number): FaqItem[] {
+  return SEALED_GENERAL.map((f) => (f === SEALED_SHIPPING ? sealedShipping(minBRL) : f));
+}
+
 export function productFaq(
   item: Sealed,
   collection: SealedCollection | undefined,
