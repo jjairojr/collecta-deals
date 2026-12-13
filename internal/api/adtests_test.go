@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"opdeals/internal/adtestq"
 )
@@ -16,7 +17,10 @@ const adTestBody = `{"objective":"seguidores","audience":"goiania","budgetCents"
 func TestAdTestFlow(t *testing.T) {
 	s, _, _ := purchaseServer(t)
 	s.adminToken = "segredo"
-	s.AdTests = adtestq.NewStore(filepath.Join(t.TempDir(), "adtests.json"))
+	// Segunda-feira: os 4 dias de cada teste caem na mesma semana (a verba é
+	// repartida por dia entre as semanas que o teste cobre).
+	monday := time.Date(2026, 11, 2, 10, 0, 0, 0, time.FixedZone("BRT", -3*60*60))
+	s.AdTests = adtestq.NewStoreWithClock(filepath.Join(t.TempDir(), "adtests.json"), func() time.Time { return monday })
 	h := s.Handler()
 	if rec := call(t, h, http.MethodPost, "/api/adtests", adTestBody, false); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("sem token = %d", rec.Code)

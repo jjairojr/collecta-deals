@@ -472,15 +472,17 @@ func weekStart(now time.Time) time.Time {
 	return time.Date(local.Year(), local.Month(), local.Day()-back, 0, 0, 0, 0, saoPaulo)
 }
 
-// salesWeek sums what sales and followers tests hold in the calendar week of
-// `now` (CEO, 07/12/2026: a rolling 7 days kept last week's finished tests on
-// the new week and left R$ 179,88 of a R$ 510 batch). A test counts when it was
-// created this week, when it can still spend now (running, or pending/approved
-// for up to 7 days), or when it finished this week.
-func salesWeek(all []Test, now time.Time) int64 {
-	start := weekStart(now)
+// salesWeek sums what sales and followers tests hold in the calendar week that
+// starts at `week` (Monday 00:00, São Paulo), seen at `now`. A consolidated week
+// counts only in its own week. Any other test spreads what it holds evenly over
+// its days, each day in its own week (CEO Collecta, 13/12/2026: a 3-day test
+// started on Sunday puts 1 day on this week and 2 on the next, instead of the
+// whole budget on the week it starts). A test without known days or start keeps
+// the old rule: the whole amount in a week where it was created, can still spend
+// or finished (CEO, 07/12/2026: calendar week, not a rolling 7 days).
+func salesWeek(all []Test, week, now time.Time) int64 {
+	end := week.AddDate(0, 0, 7)
 	var sum int64
-	week := start.Format(time.DateOnly)
 	for _, t := range all {
 		if t.Status == StatusRejected || messagesPool(t.Objective) {
 			continue
@@ -489,19 +491,26 @@ func salesWeek(all []Test, now time.Time) int64 {
 			// A verba de uma semana da consolidada conta só na semana dela: o conjunto
 			// continua na semana seguinte com outra verba aprovada, e o que já foi gasto
 			// não entra de novo (Coordenação Tráfego, 10/12/2026).
-			if t.Week == week {
+			if t.Week == week.Format(time.DateOnly) {
 				sum += Held(t)
 			}
 			continue
 		}
-		counts := !t.CreatedAt.Before(start)
+		if (t.Status == StatusPending || t.Status == StatusApproved) && t.CreatedAt.Before(now.Add(-BudgetWindow)) && t.CreatedAt.Before(week) {
+			continue // esperando há mais de 7 dias: não sobe mais
+		}
+		if from, days, ok := spendDays(t, now); ok {
+			sum += inWeek(Held(t), from, days, week)
+			continue
+		}
+		counts := !t.CreatedAt.Before(week) && t.CreatedAt.Before(end)
 		switch t.Status {
 		case StatusRunning:
 			counts = true
 		case StatusPending, StatusApproved:
-			counts = counts || !t.CreatedAt.Before(now.Add(-BudgetWindow))
+			counts = true
 		case StatusDone:
-			counts = counts || !t.FinishedAt.IsZero() && !t.FinishedAt.Before(start)
+			counts = counts || !t.FinishedAt.IsZero() && !t.FinishedAt.Before(week) && t.FinishedAt.Before(end)
 		}
 		if counts {
 			sum += Held(t)
@@ -510,35 +519,148 @@ func salesWeek(all []Test, now time.Time) int64 {
 	return sum
 }
 
-// available is what a new test of `objective` can still spend.
+// spendDays é o primeiro dia (São Paulo) e quantos dias o teste gasta: no ar,
+// desde que subiu, pelos dias dele; esperando ou aprovado, a partir de hoje (ou
+// do dia em que foi criado, se for depois); terminado, de quando subiu até o dia
+// em que terminou. ok=false quando não dá para saber.
+func spendDays(t Test, now time.Time) (time.Time, int, bool) {
+	switch t.Status {
+	case StatusRunning:
+		if t.StartedAt.IsZero() || t.Days < 1 {
+			return time.Time{}, 0, false
+		}
+		return dayOf(t.StartedAt), t.Days, true
+	case StatusPending, StatusApproved:
+		if t.Days < 1 {
+			return time.Time{}, 0, false
+		}
+		from := dayOf(now)
+		if c := dayOf(t.CreatedAt); c.After(from) {
+			from = c
+		}
+		return from, t.Days, true
+	case StatusDone:
+		last := t.FinishedAt
+		if last.IsZero() {
+			last = t.EndsAt
+		}
+		if t.StartedAt.IsZero() || last.IsZero() {
+			return time.Time{}, 0, false
+		}
+		from := dayOf(t.StartedAt)
+		days := 1
+		for d := from.AddDate(0, 0, 1); !d.After(last); d = d.AddDate(0, 0, 1) {
+			days++
+		}
+		return from, days, true
+	}
+	return time.Time{}, 0, false
+}
+
+// dayOf é o começo (00:00, São Paulo) do dia de `t`.
+func dayOf(t time.Time) time.Time {
+	local := t.In(saoPaulo)
+	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, saoPaulo)
+}
+
+// WeekShare é a parte de uma verba que cai numa semana (Week é a segunda-feira
+// AAAA-MM-DD).
+type WeekShare struct {
+	Week  string
+	Cents int64
+}
+
+// WeekShares reparte `cents` em `days` dias iguais a partir do dia de `from`
+// (São Paulo), cada dia na sua semana. Os centavos que sobram da divisão vão
+// para os primeiros dias. Ex.: R$ 450 em 3 dias a partir de domingo 13/12 dá
+// R$ 150 na semana de 07/12 e R$ 300 na de 14/12.
+func WeekShares(cents int64, from time.Time, days int) []WeekShare {
+	if days < 1 {
+		return []WeekShare{{Week: WeekOf(from), Cents: cents}}
+	}
+	var out []WeekShare
+	day := dayOf(from)
+	for i := 0; i < days; i++ {
+		part := cents / int64(days)
+		if int64(i) < cents%int64(days) {
+			part++
+		}
+		w := WeekOf(day)
+		if n := len(out); n > 0 && out[n-1].Week == w {
+			out[n-1].Cents += part
+		} else {
+			out = append(out, WeekShare{Week: w, Cents: part})
+		}
+		day = day.AddDate(0, 0, 1)
+	}
+	return out
+}
+
+// inWeek é a parte de `cents`, repartida em `days` dias desde `from`, que cai na
+// semana que começa em `week`.
+func inWeek(cents int64, from time.Time, days int, week time.Time) int64 {
+	want := week.Format(time.DateOnly)
+	for _, s := range WeekShares(cents, from, days) {
+		if s.Week == want {
+			return s.Cents
+		}
+	}
+	return 0
+}
+
+// available is what a new test of `objective` can still spend this week.
 func available(all []Test, now time.Time, objective string) int64 {
 	if !messagesPool(objective) {
-		return max(0, WeeklyCapCents-salesWeek(all, now))
+		return salesLeft(all, weekStart(now), now)
 	}
 	week := committed(all, now.Add(-BudgetWindow), objective)
 	month := committed(all, monthStart(now), objective)
 	return max(0, min(MessagesWeeklyCapCents-week, MessagesMonthlyCapCents-month))
 }
 
-// budgetMoment é o instante em que a verba de um teste é conferida: agora, ou o
-// começo da semana de um consolidado proposto para a semana que vem.
-func budgetMoment(t Test, now time.Time) time.Time {
-	if start, ok := WeekStart(t.Week); ok && t.Consolidated && start.After(now) {
-		return start
-	}
-	return now
+// salesLeft é o que sobra para vendas e seguidores na semana que começa em `week`.
+func salesLeft(all []Test, week, now time.Time) int64 {
+	return max(0, WeeklyCapCents-salesWeek(all, week, now))
 }
 
 // AvailableInWeek é o que sobra para vendas e seguidores na semana AAAA-MM-DD
-// (a de agora, ou uma futura, para a verba da consolidada da semana que vem).
+// (a de agora ou uma futura: a verba da consolidada da semana que vem, ou a parte
+// de um teste que passa para a semana seguinte).
 func (s *Store) AvailableInWeek(week string) (int64, error) {
+	start, ok := WeekStart(week)
+	if !ok {
+		return 0, ErrInvalidInput
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	all, err := s.load()
 	if err != nil {
 		return 0, err
 	}
-	return available(all, budgetMoment(Test{Consolidated: true, Week: week}, s.now()), "vendas"), nil
+	return salesLeft(all, start, s.now()), nil
+}
+
+// fits diz se a verba de um teste novo cabe: mensagens na verba dela; uma semana
+// da consolidada no teto da semana dela; os outros, dia por dia, no teto de cada
+// semana que o teste cobre a partir de hoje.
+func fits(all []Test, t Test, now time.Time) bool {
+	switch {
+	case messagesPool(t.Objective):
+		return t.BudgetCents <= available(all, now, t.Objective)
+	case t.Consolidated:
+		start, ok := WeekStart(t.Week)
+		if !ok {
+			return false
+		}
+		return t.BudgetCents <= salesLeft(all, start, now)
+	}
+	for _, sh := range WeekShares(t.BudgetCents, now, t.Days) {
+		start, _ := WeekStart(sh.Week)
+		if sh.Cents > salesLeft(all, start, now) {
+			return false
+		}
+	}
+	return true
 }
 
 // Available is what is left this week for sales and followers tests.
@@ -568,7 +690,7 @@ func (s *Store) Add(t Test) (Test, error) {
 	if err != nil {
 		return Test{}, err
 	}
-	if t.BudgetCents > available(all, budgetMoment(t, s.now()), t.Objective) {
+	if !fits(all, t, s.now()) {
 		return Test{}, ErrOverBudget
 	}
 	if t.Consolidated {

@@ -398,6 +398,7 @@ func approveAds(t *testing.T, f *fixture) {
 
 func TestProposeAdTestAsksOwner(t *testing.T) {
 	f, _, _ := newAdFixture(t)
+	f.now = time.Date(2026, 11, 2, 10, 0, 0, 0, saoPaulo) // segunda: os dias do teste ficam todos nesta semana
 	out, errText := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), 300))
 	if errText != "" {
 		t.Fatal(errText)
@@ -695,6 +696,7 @@ func (f *fixture) metaEnv(t *testing.T) {
 
 func TestRequestTrialReelNeedsSwitch(t *testing.T) {
 	f := newFixture(t)
+	f.now = time.Date(2026, 11, 2, 10, 0, 0, 0, saoPaulo) // segunda: os 4 dias do teste ficam nesta semana
 	video := f.file(t, "lista.mp4", "v")
 	off := filepath.Join(t.TempDir(), "anuncios.env")
 	if err := os.WriteFile(off, []byte("META_TOKEN=x\nMETA_INSTAGRAM_ID=ig\n"), 0o600); err != nil {
@@ -859,7 +861,8 @@ func TestMessagesMeasuredByConversations(t *testing.T) {
 // mensagens passa mesmo com a semana de vendas cheia.
 func TestMessagesUseOwnBudget(t *testing.T) {
 	f, _, _ := newAdFixture(t)
-	for _, b := range []int{300, 300, 300} { // vendas cheia: R$ 900
+	f.now = time.Date(2026, 11, 2, 10, 0, 0, 0, saoPaulo) // segunda: os dias do teste ficam todos nesta semana
+	for _, b := range []int{300, 300, 300} {              // vendas cheia: R$ 900
 		if _, errText := callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), b)); errText != "" {
 			t.Fatal(errText)
 		}

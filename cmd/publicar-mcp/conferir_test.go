@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -101,6 +102,7 @@ func TestCheckToolWritesNothing(t *testing.T) {
 
 func TestCheckToolShowsWhatWouldGo(t *testing.T) {
 	f, _, _ := newAdFixture(t)
+	f.now = time.Date(2026, 11, 2, 10, 0, 0, 0, saoPaulo) // segunda: os dias do teste ficam todos nesta semana
 	db := newChatDB(t, f)
 	gravaLote(t, f, db, lotePhrase)
 	args := kitArgs(f, t, 150)
@@ -219,6 +221,7 @@ func TestCheckToolRefusesTheSame(t *testing.T) {
 	}
 	// Sem sobra na semana também recusa.
 	f, _, _ := newAdFixture(t)
+	f.now = time.Date(2026, 11, 2, 10, 0, 0, 0, saoPaulo) // segunda: os dias do teste ficam todos nesta semana
 	for _, b := range []int{300, 300, 250} {
 		_, _ = callTool[proposeOutput](t, f, "propor_teste", proposeArgs(f.creatives(t), b))
 	}

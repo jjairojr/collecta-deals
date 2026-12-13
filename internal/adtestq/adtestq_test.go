@@ -18,7 +18,8 @@ func newStore(t *testing.T, now *time.Time) *Store {
 }
 
 func TestWeeklyCap(t *testing.T) {
-	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
+	// Segunda-feira: os 4 dias de cada teste caem todos nesta semana.
+	now := time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)
 	s := newStore(t, &now)
 	// Teto de vendas/seguidores: R$ 900 por semana (3 testes de R$ 300 cabem juntos).
 	first, err := s.Add(sample(30000))
