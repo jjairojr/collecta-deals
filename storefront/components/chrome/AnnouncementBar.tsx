@@ -1,5 +1,6 @@
 import Container from "@/components/ui/Container";
 import { pixelText } from "@/lib/format";
+import { freeShippingBarNote } from "@/lib/free-shipping";
 
 const NOTES = [
   "A LOJA DE CARTAS MAIS RÁPIDA DO BRASIL",
@@ -28,10 +29,21 @@ function NoteRow({ notes, hidden }: { notes: string[]; hidden?: boolean }) {
 }
 
 // `extra` are the phrases from the dashboard's "Vitrine" screen that are live
-// today; they lead the bar. The free shipping rule is not here: it has its own still strip
-// above (FreeShippingStrip, lote 164), so it does not depend on the scroll on the phone.
-export default function AnnouncementBar({ extra = [] }: { extra?: string[] }) {
-  const notes = [...extra, ...NOTES];
+// today; they lead the bar. The free shipping line only shows when the backend
+// reports the rule (freeShippingMinBRL), so the bar never promises what the
+// checkout does not give.
+export default function AnnouncementBar({
+  extra = [],
+  freeShippingMinBRL = 0,
+}: {
+  extra?: string[];
+  freeShippingMinBRL?: number;
+}) {
+  const notes = [
+    ...extra,
+    ...(freeShippingMinBRL > 0 ? [freeShippingBarNote(freeShippingMinBRL)] : []),
+    ...NOTES,
+  ];
   return (
     <div className="overflow-hidden border-b-4 border-outline bg-royal py-2 text-brand-soft">
       <div className="flex w-max animate-marquee sm:hidden">

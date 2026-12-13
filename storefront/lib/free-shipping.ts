@@ -36,9 +36,15 @@ export function freeShippingRange(minBRL: number): string {
   return `de ${freeShippingMinLabel(minBRL)} a ${PAC_MAX_LABEL}`;
 }
 
-/** The short name of the deal's booster for the strip, from its name in the catalog:
+/** The top bar's line. The second "R$" is left out because the bar is short: at 1280px
+ * a longer text pushes the buyer's name out of the screen. */
+export function freeShippingBarNote(minBRL: number): string {
+  return `FRETE GRATIS DE ${freeShippingMinLabel(minBRL)} A ${PAC_MAX_LABEL.replace("R$ ", "")} (VALOR NO PIX)`;
+}
+
+/** The short name of the deal's booster for the seal, from its name in the catalog:
  * "Booster Coleção de 30 Anos Japonês" gives "30 Anos". Null when the name has no
- * "<n> Anos", and then the strip leaves the booster rule out instead of promising it for
+ * "<n> Anos", and then the seal leaves the booster rule out instead of promising it for
  * any booster (lote 164, Jairo 12/12/2026). */
 export function boosterShortName(name: string): string | null {
   const m = /\b(\d+)\s+anos\b/i.exec(name);
@@ -46,9 +52,9 @@ export function boosterShortName(name: string): string | null {
 }
 
 /**
- * The fixed strip at the top of every page (lote 164, G526): both rules in one line, from the
- * server's minimum and the booster deal (quantity and which booster). Null with neither rule,
- * and then no strip.
+ * The free shipping seal in the home hero (lote 164, G526): both rules, from the server's
+ * minimum and the booster deal (quantity and which booster). Null with neither rule, and then
+ * the hero keeps its "PLAYER 1 · READY" sticker.
  *   both     "Frete grátis a partir de <minimum> ou com <qty> boosters <short name>"
  *   reais    "Frete grátis a partir de <minimum>"
  *   booster  "Frete grátis com <qty> boosters <short name>"
