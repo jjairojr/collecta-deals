@@ -24,7 +24,9 @@ import { useStockCheck } from "@/lib/cart-stock";
 import { ENVELOPE_NOTE, showsEnvelopeNote } from "@/lib/cards-envelope";
 import {
   boosterMissingNote,
+  boosterMoreNote,
   cartBoosterState,
+  cartLineBoosterNote,
   cartFreeShipping,
   FREE_OPTION,
   freeShippingRange,
@@ -322,6 +324,11 @@ export default function CartView({
                 </button>
                 <div className="ml-auto font-pixel text-[13px] text-brand sm:ml-0">{brl(l.price * l.qty)}</div>
               </div>
+              <BoosterLineNote
+                note={cartLineBoosterNote(boosterDeal, lines, l, lineCap(l.stock), freeShippingMinBRL, total)}
+                onMore={(to) => setQty(l, to)}
+                name={l.name}
+              />
             </div>
           ))}
 
@@ -448,6 +455,40 @@ function Row({ label, value }: { label: string; value: string }) {
     <div className="flex items-center justify-between">
       <dt className="text-[#c9c9d1]">{label}</dt>
       <dd className="text-white">{value}</dd>
+    </div>
+  );
+}
+
+// G520 (lote 162): o aviso dos boosters na própria linha, ao lado do seletor que resolve.
+// O botão leva a linha até a quantidade da regra, sem passar do estoque.
+function BoosterLineNote({
+  note,
+  onMore,
+  name,
+}: {
+  note: ReturnType<typeof cartLineBoosterNote>;
+  onMore: (to: number) => void;
+  name: string;
+}) {
+  if (!note) {
+    return null;
+  }
+  if (note.kind === "free") {
+    return (
+      <p className="col-span-2 text-[13px] font-bold text-brand sm:col-span-4">✓ Frete grátis liberado</p>
+    );
+  }
+  return (
+    <div className="col-span-2 flex items-center gap-3 sm:col-span-4">
+      <p className="min-w-0 flex-1 text-[13px] text-brand">{boosterMoreNote(note.missing)}</p>
+      <button
+        type="button"
+        onClick={() => onMore(note.to)}
+        aria-label={`Pôr mais ${note.missing} de ${name} no carrinho`}
+        className="sticker h-11 shrink-0 rounded-[10px] bg-brand px-3 font-pixel text-[11px] text-white [--sh:3px]"
+      >
+        + {note.missing}
+      </button>
     </div>
   );
 }
