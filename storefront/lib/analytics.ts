@@ -286,7 +286,7 @@ export function trackPurchase(
   lines: PurchaseLine[],
   totalBRL: number,
   shippingBRL: number,
-  { pixel = true, onGA }: Partial<PurchaseSend> = {},
+  { pixel = true, onGA, inappOrigin }: Partial<PurchaseSend> & { inappOrigin?: string | null } = {},
 ): void {
   const params: GAParams = {
     transaction_id: orderId,
@@ -306,8 +306,11 @@ export function trackPurchase(
     // Same id as the server's Purchase (Conversions API): "pedido-<order id>".
     pixelTrack("Purchase", pixelParams(params), `pedido-${orderId}`);
   }
+  // Lote 159: a compra que veio da saída do Instagram ou do Facebook leva o app
+  // (instagram, facebook ou outro). Só no GA: o Pixel recebe a compra como sempre.
+  const ga: GAParams = inappOrigin ? { ...params, inapp_origin: inappOrigin } : params;
   // event_callback: o gtag chama depois de mandar, não ao pôr na fila.
-  gaSend("purchase", onGA ? { ...params, event_callback: onGA } : params);
+  gaSend("purchase", onGA ? { ...ga, event_callback: onGA } : ga);
 }
 
 export function trackSearch(term: string): void {
@@ -430,4 +433,30 @@ export function trackInAppCardNotice(
 ): void {
   // "app" é reservado no GA (não vira dimensão): o navegador vai em inapp_browser.
   send("inapp_card_notice", { action, inapp_browser: app });
+}
+
+/**
+ * Lote 159, medir a saída: o toque em ABRIR NO NAVEGADOR. `step` diz de onde
+ * (`passo1`, só o carrinho; `passo3`, com os dados) e `link` o que foi junto
+ * (`codigo`, o rascunho gravado; `carrinho`, só o carrinho). Nada pessoal.
+ */
+export function trackInAppExitClick(
+  app: string,
+  step: "passo1" | "passo3",
+  link: "codigo" | "carrinho",
+): void {
+  send("inapp_exit_click", { inapp_browser: app, step, link });
+}
+
+/**
+ * Lote 159: a chegada no navegador de fora. `result` é `rascunho` (os dados
+ * vieram e a tela abriu no Pagamento) ou `passo1` (só o carrinho); `link` diz se o
+ * link trazia código. O código nunca entra no evento.
+ */
+export function trackInAppExitArrive(
+  app: string,
+  result: "rascunho" | "passo1",
+  link: "codigo" | "carrinho",
+): void {
+  send("inapp_exit_arrive", { inapp_browser: app, result, link });
 }

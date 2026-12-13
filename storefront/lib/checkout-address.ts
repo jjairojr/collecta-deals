@@ -66,10 +66,11 @@ export function cepHandler(
   lookup: (cep: string) => Promise<CEPResult | null>,
   update: (change: (a: Address) => Address) => void,
   report: (status: CEPStatus) => void,
-): (raw: string) => Promise<void> {
+): (raw: string, keep?: boolean) => Promise<void> {
   let latest = 0;
   let addressCEP = ""; // o CEP completo a que o endereço na tela pertence
-  return async (raw) => {
+  // `keep`: o endereço na tela já é deste CEP (veio do rascunho do lote 159).
+  return async (raw, keep = false) => {
     const turn = ++latest;
     const cep = maskCEP(raw);
     const full = digits(cep);
@@ -78,7 +79,7 @@ export function cepHandler(
       report(CEP_IDLE);
       return;
     }
-    const same = full === addressCEP;
+    const same = keep || full === addressCEP;
     // No primeiro CEP não há endereço de outro para tirar: fica o que foi escrito.
     const first = addressCEP === "";
     addressCEP = full;

@@ -16,6 +16,7 @@ import type { CardForm } from "@/lib/card-in-site";
 import { awaitingCard, clearCardSent } from "@/lib/card-sent";
 import { useCart } from "@/lib/cart";
 import { markCartOrderHeld } from "@/lib/cart-order";
+import { forgetOrderExit, orderExitApp } from "@/lib/checkout-draft";
 import { purchaseOnce } from "@/lib/purchase-once";
 import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
@@ -262,6 +263,8 @@ export default function OrderStatusView({
     }
     settled.current = true;
     settle(order.id);
+    // Lote 159: o pedido criado depois da saída do app leva o app na compra.
+    const inappOrigin = orderExitApp(order.id);
     purchaseOnce(ORDER_STORAGE_PREFIX + order.id, (sent) =>
       trackPurchase(
         order.id,
@@ -274,7 +277,14 @@ export default function OrderStatusView({
         })),
         order.totals.totalBRL,
         order.totals.shippingBRL,
-        sent,
+        {
+          ...sent,
+          inappOrigin,
+          onGA: () => {
+            sent.onGA();
+            forgetOrderExit(order.id);
+          },
+        },
       ),
     );
   }, [order, settle]);
