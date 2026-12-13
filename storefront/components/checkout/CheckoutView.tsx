@@ -645,6 +645,7 @@ export default function CheckoutView({
     restored.current = false;
     if (!chosen) {
       setDraftNote(null);
+      setLinkNote(null);
       setStep(STEP_DELIVERY);
       setNotice(
         quoteError
