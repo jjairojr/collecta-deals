@@ -94,7 +94,7 @@ export default async function RootLayout({
           <Scanlines />
           {conflicts.length > 0 && <script dangerouslySetInnerHTML={{ __html: barBootScript(conflicts) }} />}
           <ShopTop>
-            <FreeShippingStrip minBRL={catalog.freeShippingMinBRL} boosterQty={boosterDeal?.qty ?? 0} />
+            <FreeShippingStrip minBRL={catalog.freeShippingMinBRL} booster={boosterDeal} />
             <DeadlineBar conflicts={conflicts}>
               {vitrine.barImage ? (
                 <div className="overflow-hidden border-b-4 border-outline bg-royal">

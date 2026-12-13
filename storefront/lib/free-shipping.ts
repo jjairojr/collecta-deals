@@ -36,16 +36,27 @@ export function freeShippingRange(minBRL: number): string {
   return `de ${freeShippingMinLabel(minBRL)} a ${PAC_MAX_LABEL}`;
 }
 
+/** The short name of the deal's booster for the strip, from its name in the catalog:
+ * "Booster Coleção de 30 Anos Japonês" gives "30 Anos". Null when the name has no
+ * "<n> Anos", and then the strip leaves the booster rule out instead of promising it for
+ * any booster (lote 164, Jairo 12/12/2026). */
+export function boosterShortName(name: string): string | null {
+  const m = /\b(\d+)\s+anos\b/i.exec(name);
+  return m ? `${m[1]} Anos` : null;
+}
+
 /**
  * The fixed strip at the top of every page (lote 164, G526): both rules in one line, from the
- * server's minimum and the booster deal's quantity. Null with neither rule, and then no strip.
- *   both     "Frete grátis a partir de <minimum> ou levando <qty> boosters"
+ * server's minimum and the booster deal (quantity and which booster). Null with neither rule,
+ * and then no strip.
+ *   both     "Frete grátis a partir de <minimum> ou com <qty> boosters <short name>"
  *   reais    "Frete grátis a partir de <minimum>"
- *   booster  "Frete grátis levando <qty> boosters"
+ *   booster  "Frete grátis com <qty> boosters <short name>"
  */
-export function freeShippingBanner(minBRL: number, boosterQty: number): string | null {
+export function freeShippingBanner(minBRL: number, booster: { qty: number; name: string } | null): string | null {
   const reais = minBRL > 0 ? `a partir de ${freeShippingMinLabel(minBRL)}` : "";
-  const boosters = boosterQty > 0 ? `levando ${boosterQty} boosters` : "";
+  const short = booster && booster.qty > 0 ? boosterShortName(booster.name) : null;
+  const boosters = booster && short ? `com ${booster.qty} boosters ${short}` : "";
   if (!reais && !boosters) {
     return null;
   }
