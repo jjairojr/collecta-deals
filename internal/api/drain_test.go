@@ -74,6 +74,42 @@ func TestDrainWithNothingRunningIsImmediate(t *testing.T) {
 	}
 }
 
+// Trabalho que começa com o Drain já esperando (uma requisição presa que acaba tarde)
+// ainda roda, mas não entra na conta: somar ao WaitGroup durante o Wait é proibido.
+func TestWorkStartedDuringDrainRunsUncounted(t *testing.T) {
+	s := &Server{}
+	stuck := make(chan struct{})
+	s.goBackground(func() { <-stuck }, nil)
+	done := drainIn(s, 5*time.Second)
+	for {
+		s.drainMu.Lock()
+		on := s.draining
+		s.drainMu.Unlock()
+		if on {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	ran := make(chan struct{})
+	late := make(chan struct{})
+	t.Cleanup(func() { close(late) })
+	s.goBackground(func() { close(ran); <-late }, nil)
+	select {
+	case <-ran:
+	case <-time.After(2 * time.Second):
+		t.Fatal("o trabalho tardio também roda")
+	}
+	close(stuck)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("o Drain não espera o trabalho tardio: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("o trabalho tardio entrou na conta do Drain")
+	}
+}
+
 func TestBackgroundPanicIsCaughtAndCounted(t *testing.T) {
 	s := &Server{}
 	caught := make(chan any, 1)

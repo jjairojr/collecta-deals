@@ -105,6 +105,8 @@ type Server struct {
 
 	// background conta o trabalho em segundo plano que o desligamento espera (drain.go).
 	background sync.WaitGroup
+	drainMu    sync.Mutex
+	draining   bool
 }
 
 // New builds the API server. readOnly gates every scrape-triggering endpoint
