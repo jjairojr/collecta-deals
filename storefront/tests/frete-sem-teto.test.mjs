@@ -108,12 +108,12 @@ test("o site todo diz a mesma regra, a partir de R$ 600", async () => {
   const faixa = /em compras a partir de R\$ 600/;
   // Lote 167 (G547): uma frase inteira e uma curta, no lugar das seis.
   assert.equal(regra.freeShippingRule(MIN), "Frete grátis na opção mais barata em compras a partir de R$ 600 (valor no Pix).");
-  assert.equal(regra.freeShippingShort(MIN), "Frete grátis a partir de R$ 600 no Pix");
+  assert.equal(regra.freeShippingShort(MIN), "Frete grátis a partir de R$ 600 (valor no Pix)");
   assert.equal(regra.freeShippingSentence, undefined);
   assert.equal(regra.freeShippingProductSentence, undefined);
   assert.match(sealedShipping(MIN).a, faixa);
   // O selo e a linha do produto usam a curta (lote 164).
-  assert.equal(regra.freeShippingBanner(MIN), "Frete grátis a partir de R$ 600 no Pix");
+  assert.equal(regra.freeShippingBanner(MIN), "Frete grátis a partir de R$ 600 (valor no Pix)");
   // Faixa de fatos, /frete e carrinho usam a regra, nunca só o mínimo.
   for (const f of ["components/ui/ShippingFacts", "app/frete/page", "components/cart/CartView"]) {
     const tela = le(`${f}.tsx`);

@@ -9,7 +9,7 @@ import ts from "typescript";
 // Lote 167 (CEO, G547; Designer, design.md "Lote 167: frase única do frete"): o site diz o frete
 // grátis com uma frase só, "Frete grátis na opção mais barata em compras a partir de R$ 300 (valor
 // no Pix).", e, onde ela não cabe (selo da home, linha embaixo do preço), com a curta "Frete
-// grátis a partir de R$ 300 no Pix". Nenhum texto do frete cita boosters (G548). O checkout
+// grátis a partir de R$ 300 (valor no Pix)" (CEO, 13/12). Nenhum texto do frete cita boosters (G548). O checkout
 // mantém as linhas de estado (item 19).
 registerHooks({
   resolve(spec, ctx, next) {
@@ -41,15 +41,15 @@ const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const texto = (html) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim();
 
 const INTEIRA = "Frete grátis na opção mais barata em compras a partir de R$ 300 (valor no Pix).";
-const CURTA = "Frete grátis a partir de R$ 300 no Pix";
+const CURTA = "Frete grátis a partir de R$ 300 (valor no Pix)";
 
 test("duas frases: a inteira e a curta, com o mínimo do servidor", () => {
   assert.equal(regra.freeShippingRule(300), INTEIRA);
   assert.equal(regra.freeShippingShort(300), CURTA);
   assert.equal(regra.freeShippingRule(450), "Frete grátis na opção mais barata em compras a partir de R$ 450 (valor no Pix).");
-  assert.match(regra.freeShippingShort(299.9), /^Frete grátis a partir de R\$\s299,90 no Pix$/);
+  assert.match(regra.freeShippingShort(299.9), /^Frete grátis a partir de R\$\s299,90 \(valor no Pix\)$/);
   // A curta mora num lugar fácil de trocar: o fim dela é uma constante só.
-  assert.equal(regra.FREE_SHIPPING_SHORT_TAIL, "no Pix");
+  assert.equal(regra.FREE_SHIPPING_SHORT_TAIL, "(valor no Pix)");
   // Sem mínimo no servidor, o selo e a linha somem.
   assert.equal(regra.freeShippingBanner(0), null);
   assert.equal(regra.productFreeShippingLine(0), null);
@@ -78,7 +78,7 @@ test("FAQ da carta: a frase inteira depois do texto fixo", () => {
 test("faixa de fatos das listas: a regra curta com a opção mais barata, sem ponto no meio", () => {
   const html = texto(renderToStaticMarkup(createElement(ShippingFacts, { freeShippingMinBRL: 300 })));
   assert.ok(
-    html.startsWith("Frete calculado pelo CEP no checkout · Frete grátis na opção mais barata a partir de R$ 300 no Pix · Postagem"),
+    html.startsWith("Frete calculado pelo CEP no checkout · Frete grátis na opção mais barata a partir de R$ 300 (valor no Pix) · Postagem"),
     html,
   );
   assert.doesNotMatch(texto(renderToStaticMarkup(createElement(ShippingFacts, { freeShippingMinBRL: 0 }))), /grátis na opção/);

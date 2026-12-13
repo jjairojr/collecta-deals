@@ -39,10 +39,10 @@ export function freeShippingRule(minBRL: number): string {
 
 /**
  * Where the whole rule does not fit (home seal, line under the price): "Frete grátis a partir de
- * R$ 300 no Pix". "na opção mais barata" stays on /frete, where the seal and the line lead.
+ * R$ 300 (valor no Pix)" (CEO, 13/12: "no Pix" alone reads as if card buyers got no free shipping). "na opção mais barata" stays on /frete, where the seal and the line lead.
  * To change the short text, change only FREE_SHIPPING_SHORT_TAIL (the CEO diff marks it).
  */
-export const FREE_SHIPPING_SHORT_TAIL = "no Pix";
+export const FREE_SHIPPING_SHORT_TAIL = "(valor no Pix)";
 export function freeShippingShort(minBRL: number): string {
   return `Frete grátis ${freeShippingRange(minBRL)} ${FREE_SHIPPING_SHORT_TAIL}`;
 }
