@@ -35,6 +35,14 @@ func buildCheckout(ordersPath, storefrontToken, collectaAPI, collectaToken strin
 		}
 		c.FreeShippingMin = min
 	}
+	// Frete grátis por quantidade do booster da regra: vazio ou 0 = desligado (lote 165).
+	if v := strings.TrimSpace(os.Getenv("FREE_SHIPPING_BOOSTER_QTY")); v != "" {
+		qty, err := strconv.Atoi(v)
+		if err != nil {
+			return c, err
+		}
+		c.FreeShippingBoosterQty = qty
+	}
 	fake, _ := strconv.ParseBool(os.Getenv("CHECKOUT_FAKE"))
 	if token := os.Getenv("MP_ACCESS_TOKEN"); token != "" {
 		gw, err := mercadopago.New(token)
