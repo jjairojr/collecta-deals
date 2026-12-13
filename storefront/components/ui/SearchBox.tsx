@@ -21,6 +21,10 @@ export default function SearchBox() {
     >
       <input
         name="q"
+        enterKeyHint="search"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder={SEARCH_PLACEHOLDER}

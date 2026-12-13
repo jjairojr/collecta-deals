@@ -252,3 +252,59 @@ test("endereço da busca guarda o termo inteiro", () => {
   assert.equal(url.searchParams.get("q"), "203/193 & cia");
   assert.equal(url.searchParams.get("tipo"), "cartas");
 });
+
+test("G440: protetor acha sleeve, shield e toploader, e não as cartas Protector", () => {
+  for (const termo of ["protetor", "protetores", "Protetor"]) {
+    const r = find(termo);
+    assert.equal(r.corrected, undefined, termo);
+    assert.deepEqual(counts(r), [0, 0, find("sleeve").accessories.length + 1], termo);
+    assert.ok(r.accessories.some((a) => /TopLoader/.test(a.name)), termo);
+    assert.ok(r.accessories.some((a) => /Shield/.test(a.name)), termo);
+  }
+  // Quem escreve o nome da carta continua achando a carta.
+  assert.deepEqual(names(find("protector").singles).sort(), ["Pakaa Protector", "Sacred Protector"]);
+  assert.equal(find("protector").accessories.length, 0);
+});
+
+test("G441: capa, capinha, porta deck, pre release e tin acham o que a loja tem", () => {
+  const sleeves = names(find("sleeve").accessories).sort();
+  for (const termo of ["capa", "capinha", "capas"]) {
+    assert.deepEqual(names(find(termo).accessories).sort(), sleeves, termo);
+  }
+  const decks = names(find("deck box").accessories).filter((n) => !/Dice Box/.test(n)).sort();
+  for (const termo of ["porta deck", "portadeck"]) {
+    assert.deepEqual(names(find(termo).accessories).sort(), decks, termo);
+  }
+  for (const termo of ["pre release", "prerelease", "pre-release", "pré lançamento"]) {
+    assert.match(names(find(termo).sealed)[0], /Kit Pré-Lançamento/, termo);
+  }
+  for (const termo of ["tin", "tins"]) {
+    assert.deepEqual(names(find(termo).sealed), names(find("lata").sealed), termo);
+  }
+  for (const termo of ["capa", "capinha", "porta deck", "portadeck", "pre release", "prerelease", "pre-release", "tin"]) {
+    assert.equal(find(termo).corrected, undefined, termo);
+    assert.ok(find(termo).total >= 1, termo);
+  }
+});
+
+test("G465: protetor de carta acha o mesmo que protetor, sem as cartas Protector", () => {
+  const protetor = names(find("protetor").accessories).sort();
+  for (const termo of [
+    "protetor de carta",
+    "protetor para carta",
+    "protetores de cartas",
+    "Protetor pra carta",
+    "protetor carta",
+    "protetor de card",
+  ]) {
+    const r = find(termo);
+    assert.equal(r.corrected, undefined, termo);
+    assert.equal(r.singles.length, 0, termo);
+    assert.equal(r.sealed.length, 0, termo);
+    assert.deepEqual(names(r.accessories).sort(), protetor, termo);
+  }
+  // "carta" sozinha, ou ao lado de outra palavra, segue como antes.
+  assert.ok(find("carta").singles.length > 0);
+  assert.equal(find("carta").accessories.length, 0);
+  assert.deepEqual(names(find("protector").singles).sort(), ["Pakaa Protector", "Sacred Protector"]);
+});

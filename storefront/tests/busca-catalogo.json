@@ -1,5 +1,7 @@
 {
   "singles": [
+    {"slug": "riftbound-sacred-protector-129-nm", "game": "riftbound", "name": "Sacred Protector", "set": "VEN", "number": "129", "condition": "NM"},
+    {"slug": "riftbound-pakaa-protector-33-nm", "game": "riftbound", "name": "Pakaa Protector", "set": "VEN", "number": "33", "condition": "NM"},
     {"slug": "onepiece-usopp-alternate-art-op17-080-aa-alternate-art-nm", "game": "onepiece", "name": "Usopp (Alternate Art)", "set": "OP17", "number": "OP17-080-AA", "variant": "Alternate Art", "condition": "NM"},
     {"slug": "onepiece-scratchmen-apoo-pandaman-op17-070-pa-parallel-nm", "game": "onepiece", "name": "Scratchmen Apoo (Pandaman)", "set": "OP17", "number": "OP17-070-PA", "variant": "Parallel", "condition": "NM"},
     {"slug": "onepiece-kaido-062-op17-062-nm", "game": "onepiece", "name": "Kaido (062)", "set": "OP17", "number": "OP17-062", "condition": "NM"},
