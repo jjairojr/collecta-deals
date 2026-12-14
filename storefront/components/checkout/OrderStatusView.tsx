@@ -45,7 +45,9 @@ import { openOrderWhatsApp, openPickupWhatsApp } from "@/lib/whatsapp";
 const RETRY_MS = 3000;
 const RETRIES = 3;
 const GIVE_UP_MS = 14000;
-// Com a página aberta, a próxima consulta espera esta responder, falhar ou passar disto.
+// Cada consulta espera esta responder, falhar ou passar disto. Com a página aberta, a
+// próxima conta daqui; na abertura, passar disto conta como falha e vai para a próxima
+// das três (G565: antes a primeira não tinha prazo e a tela ficava em "carregando").
 const ANSWER_MS = 10000;
 
 type Phase = "loading" | "missing" | "unreachable" | "ready";
@@ -110,7 +112,7 @@ export default function OrderStatusView({
     askPayment.current = false;
     const query = payment ? `?payment_id=${payment}` : "";
     const giveUp = new AbortController();
-    const late = opened.current ? window.setTimeout(() => giveUp.abort(), ANSWER_MS) : 0;
+    const late = window.setTimeout(() => giveUp.abort(), ANSWER_MS);
     fetch(`/api/pedido/${id}${query}`, { cache: "no-store", signal: giveUp.signal })
       .then(async (res) => {
         if (res.status === 404) {

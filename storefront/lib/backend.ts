@@ -42,13 +42,14 @@ export function podeRepetir(nome: string | undefined, method: string | undefined
 /**
  * Faz a chamada e, se ela pode repetir (veja REPETE), tenta de novo em 502, 503 ou
  * erro de rede, até 3 vezes e dentro de LIMITE_MS. Devolve a última resposta; se a
- * última foi erro de rede, joga o erro como antes.
+ * última foi erro de rede, joga o erro como antes. Cada tentativa recebe o tempo que
+ * sobra até LIMITE_MS (`prazoMs`), para quem quiser pôr um prazo nela.
  */
 export async function comRepeticao(
   nome: string | undefined,
   method: string | undefined,
   path: string,
-  chamar: () => Promise<Response>,
+  chamar: (prazoMs: number) => Promise<Response>,
   esperas: readonly number[] = ESPERAS_MS,
   limite = LIMITE_MS,
   esperar: (ms: number) => Promise<void> = dormir,
@@ -60,7 +61,7 @@ export async function comRepeticao(
     let res: Response | undefined;
     let erro: unknown;
     try {
-      res = await chamar();
+      res = await chamar(Math.max(1, limite - (agora() - inicio)));
     } catch (err) {
       erro = err;
     }
@@ -73,7 +74,9 @@ export async function comRepeticao(
       }
       return res;
     }
-    await res?.body?.cancel().catch(() => {});
+    // Sem await: o corpo de uma resposta copiada (tee) só termina de cancelar quando a
+    // outra cópia também cancela, e a espera ficava presa (G565, leitura do pedido).
+    void res?.body?.cancel().catch(() => {});
     await esperar(espera);
   }
 }
@@ -94,9 +97,19 @@ export async function checkoutFetch(
   const headers = new Headers(init.headers);
   headers.set("X-Storefront-Token", token);
   headers.set("Content-Type", "application/json");
+  // G565: a leitura que repete por GET (o pedido) leva um prazo em cada tentativa. Sem
+  // signal, o fetch do Next junta GETs iguais da mesma requisição: a 2ª tentativa
+  // recebia a cópia do 502 da 1ª, e a conta travava. Com o prazo, nada é juntado e a
+  // conta toda fica dentro de LIMITE_MS. As chamadas que vão uma vez só não mudam.
+  const prazo = podeRepetir(repete, init.method, path) && (init.method ?? "GET").toUpperCase() === "GET";
   try {
-    const res = await comRepeticao(repete, init.method, path, () =>
-      fetch(`${base}${path}`, { ...init, headers, cache: "no-store" }),
+    const res = await comRepeticao(repete, init.method, path, (prazoMs) =>
+      fetch(`${base}${path}`, {
+        ...init,
+        headers,
+        cache: "no-store",
+        ...(prazo ? { signal: AbortSignal.timeout(prazoMs) } : {}),
+      }),
     );
     const body = await res.text();
     return new Response(body, {
