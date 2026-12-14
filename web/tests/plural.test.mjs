@@ -45,6 +45,8 @@ const fixed = [
   ["PurchasesPage.tsx", "${totals.units} unidades", 'plural(totals.units, "unidade", "unidades")'],
   ["PurchasesPage.tsx", "${totals.sold} itens desses pedidos", 'plural(totals.sold, "item", "itens")} desses pedidos'],
   ["PurchasesPage.tsx", "${picked.size} selecionados", 'plural(picked.size, "selecionado", "selecionados")'],
+  // Sobra do QA (d1b1525c): barra "Juntar em um lote" do P4.
+  ["PurchasesPage.tsx", "{items.length} selecionados", 'plural(items.length, "selecionado", "selecionados")'],
   ["FinanceiroPage.tsx", "${totals.items} itens", 'plural(totals.items, "item", "itens")'],
   ["LigaSalesPage.tsx", "${totals.items} vendas", 'plural(totals.items, "venda", "vendas")'],
   ["LigaSalesPage.tsx", "${totals.packages} pedidos", 'plural(totals.packages, "pedido", "pedidos")'],

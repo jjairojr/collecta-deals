@@ -1596,7 +1596,7 @@ function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Prom
 
   return (
     <div className="mb-2 flex flex-wrap items-center gap-2 rounded-[10px] border-2 border-outline bg-panel px-3 py-2">
-      <span className="text-xs text-slate-400">{items.length} selecionados</span>
+      <span className="text-xs text-slate-400">{plural(items.length, "selecionado", "selecionados")}</span>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {!canMerge && <span className="text-[11px] text-slate-500">{why}</span>}
         <Button variant="primary" size="sm" onClick={merge} disabled={busy || !canMerge}>
