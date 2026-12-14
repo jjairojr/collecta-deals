@@ -313,3 +313,38 @@ func TestPromoWholeStoreUnchanged(t *testing.T) {
 		t.Fatalf("pedido do BEMVINDO grava skus: %s", raw)
 	}
 }
+
+// G578: desmarcar e marcar de novo pelo caminho do botão "Entregue" não faz
+// um lote antigo, único do SKU, virar novidade.
+func TestPromoNovidadesToggleDeliveredKeepsOld(t *testing.T) {
+	f := novidadesServer(t, false)
+	all, err := f.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin := map[string]string{"X-Admin-Token": "admin"}
+	toggled := 0
+	for _, x := range all {
+		if x.Name != "Zoro" {
+			continue
+		}
+		toggled++
+		for _, on := range []bool{false, true} {
+			rec := f.do(t, http.MethodPut, "/api/trades/"+x.ID+"?game=onepiece", map[string]any{"delivered": on}, admin)
+			var got trades.Trade
+			if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || got.Delivered != on {
+				t.Fatalf("PUT delivered=%v: %d %s", on, rec.Code, rec.Body.String())
+			}
+			if !got.DeliveredAt.Equal(x.DeliveredAt) {
+				t.Fatalf("PUT delivered=%v mudou a data: %s -> %s", on, x.DeliveredAt, got.DeliveredAt)
+			}
+		}
+	}
+	if toggled != 1 {
+		t.Fatalf("lotes do Zoro: %d", toggled)
+	}
+	code, out := f.promoCheck(t, "COMUNIDADE5", zoroSKU)
+	if code != http.StatusConflict || out.Error != "coupon_invalid" {
+		t.Fatalf("zoro desmarcado e marcado de novo virou novidade: %d %+v", code, out)
+	}
+}

@@ -55,10 +55,91 @@ func TestDeliveredAtOnUpdate(t *testing.T) {
 		t.Fatalf("edição mudou a chegada: %s -> %s", arrived.DeliveredAt, again.DeliveredAt)
 	}
 
-	// Desmarcar apaga.
+	// Trava do G578: desmarcar mantém a data e marcar de novo não troca.
 	undone, _ := st.Update(lot.ID, func(x *Trade) { x.Delivered = false })
-	if !undone.DeliveredAt.IsZero() {
-		t.Fatalf("desmarcado com deliveredAt %s", undone.DeliveredAt)
+	if !undone.DeliveredAt.Equal(arrived.DeliveredAt) {
+		t.Fatalf("desmarcar mudou a data: %s -> %s", arrived.DeliveredAt, undone.DeliveredAt)
+	}
+	redone, _ := st.Update(lot.ID, func(x *Trade) { x.Delivered = true; x.DeliveredAt = fake })
+	if !redone.DeliveredAt.Equal(arrived.DeliveredAt) {
+		t.Fatalf("marcar de novo mudou a data: %s -> %s", arrived.DeliveredAt, redone.DeliveredAt)
+	}
+}
+
+// G578: lote antigo, entregue há dias, desmarcado e marcado de novo, guarda a
+// primeira entrega.
+func TestDeliveredAtToggleKeepsFirstDelivery(t *testing.T) {
+	st := NewStore(filepath.Join(t.TempDir(), "trades.json"), nil)
+	first := time.Now().Add(-10 * 24 * time.Hour).Truncate(time.Second)
+	if err := st.Append([]Trade{{ID: "a", Name: "Nami", Number: "OP01-016", Qty: 1, Delivered: true, DeliveredAt: first, Status: "holding", CreatedAt: first, UpdatedAt: first}}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		off, _ := st.Update("a", func(x *Trade) { x.Delivered = false })
+		on, _ := st.Update("a", func(x *Trade) { x.Delivered = true })
+		if !off.DeliveredAt.Equal(first) || !on.DeliveredAt.Equal(first) || on.DeliveredUndated {
+			t.Fatalf("volta %d: desmarcado %s, marcado %s, want %s", i, off.DeliveredAt, on.DeliveredAt, first)
+		}
+	}
+}
+
+// G578: lote entregue antes do campo existir, desmarcado e marcado de novo,
+// continua sem data (antigo). O corpo da edição não escreve a marca.
+func TestDeliveredAtLegacyToggleStaysOld(t *testing.T) {
+	st := NewStore(filepath.Join(t.TempDir(), "trades.json"), nil)
+	old := time.Now().Add(-90 * 24 * time.Hour)
+	if err := st.Append([]Trade{{ID: "old", Name: "Nami", Number: "OP01-016", Qty: 1, Delivered: true, Status: "holding", CreatedAt: old, UpdatedAt: old}}); err != nil {
+		t.Fatal(err)
+	}
+	off, _ := st.Update("old", func(x *Trade) { x.Delivered = false })
+	if !off.DeliveredAt.IsZero() || !off.DeliveredUndated {
+		t.Fatalf("desmarcado: deliveredAt %s, undated %v", off.DeliveredAt, off.DeliveredUndated)
+	}
+	edited, _ := st.Update("old", func(x *Trade) { x.AskBRL = 9; x.DeliveredUndated = false })
+	if !edited.DeliveredUndated {
+		t.Fatal("o corpo da edição apagou a marca de entregue sem data")
+	}
+	on, _ := st.Update("old", func(x *Trade) { x.Delivered = true })
+	if !on.DeliveredAt.IsZero() || on.DeliveredUndated || !on.Delivered {
+		t.Fatalf("marcado de novo: deliveredAt %s, undated %v", on.DeliveredAt, on.DeliveredUndated)
+	}
+
+	// Lote novo não ganha a marca pelo corpo.
+	fresh, _ := st.Add(Trade{Name: "Zoro", Number: "OP01-025", Qty: 1, DeliveredUndated: true})
+	if fresh.DeliveredUndated {
+		t.Fatal("cadastro aceitou deliveredUndated do corpo")
+	}
+	got, _ := st.Update(fresh.ID, func(x *Trade) { x.DeliveredUndated = true })
+	if got.DeliveredUndated {
+		t.Fatal("edição aceitou deliveredUndated do corpo")
+	}
+	arrived, _ := st.Update(fresh.ID, func(x *Trade) { x.Delivered = true })
+	if arrived.DeliveredAt.IsZero() {
+		t.Fatal("primeira entrega sem data")
+	}
+}
+
+// G578: parte desmarcada que era entregue sem data faz o lote juntado contar
+// como antigo, também depois de marcado de novo.
+func TestDeliveredAtMergeKeepsUndated(t *testing.T) {
+	now := time.Now()
+	st := NewStore(filepath.Join(t.TempDir(), "trades.json"), nil)
+	if err := st.Append([]Trade{
+		{ID: "a", Name: "Luffy", Number: "OP01-001", Qty: 1, Delivered: true, DeliveredAt: now.Add(-time.Hour), Status: "holding", CreatedAt: now, UpdatedAt: now},
+		{ID: "b", Name: "Luffy", Number: "OP01-001", Qty: 1, DeliveredUndated: true, Status: "holding", CreatedAt: now, UpdatedAt: now},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.Merge([]string{"a", "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Delivered || !got.DeliveredAt.IsZero() || !got.DeliveredUndated {
+		t.Fatalf("juntado: delivered %v, deliveredAt %s, undated %v", got.Delivered, got.DeliveredAt, got.DeliveredUndated)
+	}
+	on, _ := st.Update(got.ID, func(x *Trade) { x.Delivered = true })
+	if !on.DeliveredAt.IsZero() {
+		t.Fatalf("marcado de novo ganhou data %s", on.DeliveredAt)
 	}
 }
 
@@ -92,7 +173,8 @@ func TestDeliveredAtOnMerge(t *testing.T) {
 	}{
 		{"fica a entrega mais antiga", []Trade{lot("a", true, late), lot("b", true, early)}, early},
 		{"parte sem data conta como antiga", []Trade{lot("a", true, late), lot("b", true, time.Time{})}, time.Time{}},
-		{"parte não entregue: lote não entregue", []Trade{lot("a", true, late), lot("b", false, time.Time{})}, time.Time{}},
+		{"parte não entregue: guarda a entrega da outra", []Trade{lot("a", true, late), lot("b", false, time.Time{})}, late},
+		{"parte desmarcada guarda a data dela", []Trade{lot("a", true, late), lot("b", false, early)}, early},
 	}
 	for _, c := range cases {
 		st := NewStore(filepath.Join(t.TempDir(), "trades.json"), nil)
@@ -147,7 +229,7 @@ func TestOldTradesFileWithoutDeliveredAt(t *testing.T) {
 		t.Fatal(err)
 	}
 	body, _ := os.ReadFile(path)
-	if strings.Contains(string(body), "deliveredAt") {
-		t.Fatalf("arquivo ganhou deliveredAt vazio: %s", body)
+	if strings.Contains(string(body), "deliveredAt") || strings.Contains(string(body), "deliveredUndated") {
+		t.Fatalf("arquivo ganhou campo de entrega vazio: %s", body)
 	}
 }

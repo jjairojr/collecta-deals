@@ -89,6 +89,7 @@ func (s *Store) Add(t Trade) (Trade, error) {
 	t.CreatedAt = now
 	t.UpdatedAt = now
 	t.DeliveredAt = time.Time{}
+	t.DeliveredUndated = false
 	if t.Delivered {
 		t.DeliveredAt = now
 	}
@@ -169,7 +170,7 @@ func (s *Store) Update(id string, mut func(*Trade)) (Trade, error) {
 			all[i].ID = id
 			all[i].Slug = slug
 			all[i].UpdatedAt = now
-			all[i].DeliveredAt = deliveredAt(before, all[i].Delivered, now)
+			all[i].DeliveredAt, all[i].DeliveredUndated = deliveredAt(before, all[i].Delivered, now)
 			if all[i].Qty <= 0 {
 				all[i].Qty = 1
 			}
@@ -183,15 +184,21 @@ func (s *Store) Update(id string, mut func(*Trade)) (Trade, error) {
 }
 
 // deliveredAt decide a data de entrega depois de uma edição. Só o servidor
-// escreve o campo: o que vier no corpo da edição é ignorado.
-func deliveredAt(before Trade, delivered bool, now time.Time) time.Time {
+// escreve os campos: o que vier no corpo da edição é ignorado. A data é a da
+// primeira entrega (trava do G578): desmarcar e marcar de novo não faz um lote
+// antigo virar novidade.
+func deliveredAt(before Trade, delivered bool, now time.Time) (time.Time, bool) {
 	switch {
-	case !delivered:
-		return time.Time{}
-	case before.Delivered:
-		return before.DeliveredAt
+	case !before.DeliveredAt.IsZero():
+		return before.DeliveredAt, false
+	case before.DeliveredUndated || before.Delivered:
+		// Entregue antes do campo existir: segue sem data, e o lote
+		// desmarcado guarda que já foi entregue.
+		return time.Time{}, !delivered
+	case delivered:
+		return now, false
 	default:
-		return now
+		return time.Time{}, false
 	}
 }
 
@@ -552,10 +559,16 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 		orderShipping += t.OrderShippingBRL
 		if !t.Delivered {
 			delivered = false
-		} else if t.DeliveredAt.IsZero() {
+		}
+		// Vale a primeira entrega de qualquer parte, mesmo desmarcada
+		// (trava do G578). Parte entregue sem data conta como antiga.
+		switch {
+		case !t.DeliveredAt.IsZero():
+			if firstDelivered.IsZero() || t.DeliveredAt.Before(firstDelivered) {
+				firstDelivered = t.DeliveredAt
+			}
+		case t.Delivered || t.DeliveredUndated:
 			legacyDelivered = true
-		} else if firstDelivered.IsZero() || t.DeliveredAt.Before(firstDelivered) {
-			firstDelivered = t.DeliveredAt
 		}
 		if t.BuyDate != "" && (merged.BuyDate == "" || t.BuyDate < merged.BuyDate) {
 			merged.BuyDate = t.BuyDate
@@ -579,9 +592,11 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 	merged.OrderShippingBRL = round2(orderShipping)
 	merged.Delivered = delivered
 	// Fica a entrega mais antiga; parte entregue sem data conta como antiga.
-	merged.DeliveredAt = time.Time{}
-	if delivered && !legacyDelivered {
-		merged.DeliveredAt = firstDelivered
+	merged.DeliveredAt = firstDelivered
+	merged.DeliveredUndated = false
+	if legacyDelivered {
+		merged.DeliveredAt = time.Time{}
+		merged.DeliveredUndated = !delivered
 	}
 	merged.CreatedAt = primary.CreatedAt
 	merged.UpdatedAt = time.Now()
