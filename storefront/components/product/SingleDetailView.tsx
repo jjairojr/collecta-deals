@@ -177,7 +177,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             )}
           </div>
 
-          <h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-[54px]">
+          <h1 className="font-display mt-4 text-[32px] font-bold leading-none text-white sm:text-[54px]">
             {cardHeading(item)}
           </h1>
           <p className="mt-3 text-base text-muted">
@@ -190,7 +190,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
 
           {soldOut ? (
             <SoldOutBox
-              name={`${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`}
+              name={cardHeading(item)}
               price={item.price}
               path={`/carta/${item.slug}`}
             />

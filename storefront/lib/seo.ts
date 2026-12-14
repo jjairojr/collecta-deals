@@ -4,6 +4,7 @@ import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { listingPhotoURL } from "@/lib/photo";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
+import { cardHeading } from "@/lib/titles";
 import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 
@@ -200,7 +201,8 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0) {
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: `${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`,
+    // Lote 185: o mesmo texto do h1 ("Klinklang 141/086"), não o cadastro cru.
+    name: cardHeading(item),
     sku: feedID(item.slug),
     description: `Carta ${item.name} (${item.number}) de ${item.gameLabel}, set ${item.set}${item.variant ? `, versão ${item.variant}` : ""}, condição ${item.condition}.`,
     image: item.imageURL ? absoluteURL(item.imageURL) : undefined,
