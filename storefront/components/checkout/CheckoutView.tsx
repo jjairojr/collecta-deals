@@ -102,6 +102,7 @@ import {
   CARD_COUNTS_PIX,
   cardMissesFreeShipping,
   cartBoosterState,
+  checkoutBarUnlockedNote,
   checkoutMissingFreeShipping,
   type BoosterDeal,
 } from "@/lib/free-shipping";
@@ -1341,7 +1342,10 @@ export default function CheckoutView({
   const methodNote =
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   // Lote 167 (G535): the phone bar's note, short enough for 360px next to the back arrow.
-  const barNote = checkoutBarNote(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0);
+  // Lote 176 (G567): before a shipping is chosen, a cart past the minimum says the free shipping is unlocked.
+  const barNote =
+    checkoutBarUnlockedNote(payment, !!chosen, freeShippingMinBRL, pixCents) ??
+    checkoutBarNote(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0);
   // The phone bar in 2 floors (Designer, lote 167, item 11): the total on top, the whole width,
   // and back + action under it. Below 360px always (at 320 "R$ 342,36" lost its last digit), and
   // on any phone when the button is "ABRIR NAVEGADOR", which takes ~182px. Otherwise 1 floor.
