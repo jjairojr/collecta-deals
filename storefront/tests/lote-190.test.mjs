@@ -1,0 +1,68 @@
+import "./hooks.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+// Lote 190: a página do slab fala de slab. Desenho em review/design.md, seção "Página de
+// slab PSA 10", e decisões do Lead em review/lotes/lote-190.md.
+
+const { cardHeading, cardTitle, TITLE_MAX } = await import("../lib/titles.ts");
+const { singleProductJsonLd } = await import("../lib/seo.ts");
+
+const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+const pk = (fields) => ({ game: "pokemon", gameLabel: "Pokémon", variant: "", condition: "NM", ...fields });
+const slab = (fields) => pk({ condition: "PSA 10", grade: "PSA 10", ...fields });
+
+const charizard = slab({
+  slug: "pokemon-charizard-ex-199-special-illustration-rare-psa-10",
+  name: "Charizard ex",
+  number: "199",
+  set: "MEW",
+  variant: "Special Illustration Rare",
+});
+const erika = slab({
+  slug: "pokemon-erika-s-invitation-203-special-illustration-rare-psa-10",
+  name: "Erika's Invitation",
+  number: "203",
+  set: "MEW",
+  variant: "Special Illustration Rare",
+});
+const zoroark = slab({
+  slug: "pokemon-slab-psa10-zoroark-ex-175-159-nm",
+  name: "N's Zoroark ex",
+  number: "117",
+  set: "SV9",
+  variant: "Super Rare JP",
+});
+const gengar9 = slab({ slug: "pokemon-gengar-ex-088-super-rare-jp-psa-9", name: "Gengar ex", number: "088", set: "SV5K", variant: "Super Rare JP", condition: "PSA 9", grade: "PSA 9" });
+const solta = pk({ slug: "pokemon-slowking-019-131-nm", name: "Slowking", number: "019", set: "PRE", variant: "Foil" });
+
+test("G608: a nota vem depois do número no h1, antes da variante", () => {
+  assert.equal(cardHeading(charizard), "Charizard ex 199/165 PSA 10 Special Illustration Rare");
+  assert.equal(cardHeading(gengar9), "Gengar ex 088 PSA 9 Super Rare");
+  // Carta solta segue igual.
+  assert.equal(cardHeading(solta), "Slowking 019/131 Foil");
+});
+
+test("G608: a nota fica na aba, mesmo quando a variante cai, e a aba tem até 60", () => {
+  assert.equal(cardTitle(charizard), "Charizard ex 199/165 PSA 10 – 151 – Pokémon | Collecta");
+  assert.equal(cardTitle(erika), "Erika's Invitation 203/165 PSA 10 – 151 – Pokémon | Collecta");
+  // Zoroark sem total (exceção do 185, G611): perde "Super Rare", fica a nota.
+  assert.equal(cardTitle(zoroark), "N's Zoroark ex 117 PSA 10 JP – SV9 – Pokémon | Collecta");
+  for (const c of [charizard, erika, zoroark, gengar9]) {
+    assert.ok(cardTitle(c).length <= TITLE_MAX, cardTitle(c));
+    assert.ok(cardTitle(c).includes(c.grade), cardTitle(c));
+  }
+  assert.ok(!cardTitle(solta).includes("PSA"));
+});
+
+test("G608: a nota não repete quando o nome ou a variante já a trazem", () => {
+  const repetida = slab({ name: "Mew", number: "GG10", set: "CRZGG", variant: "Full Art PSA 10" });
+  assert.equal(cardHeading(repetida).match(/PSA 10/g).length, 1);
+});
+
+test("G621: o name do JSON-LD do slab tem a nota, como o h1", () => {
+  const ld = singleProductJsonLd({ ...charizard, kind: "single", price: 900000, qty: 1, imageURL: "/x.jpg", language: "" });
+  assert.equal(ld.name, "Charizard ex 199/165 PSA 10 Special Illustration Rare");
+});
