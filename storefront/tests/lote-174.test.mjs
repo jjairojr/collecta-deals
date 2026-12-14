@@ -208,3 +208,37 @@ test("N2: com JP no título, a coleção perde o (Japanese) e fica no título", 
   // Sem JP no título, o nome da coleção fica inteiro.
   assert.match(cardTitle(carta("pokemon", "Pikachu", "001", "30th Celebration (Japanese)")), /30th Celebration \(Japanese\)/);
 });
+
+test("Número repetido: o \" - CÓDIGO\" no fim do nome sai quando repete o número", () => {
+  const casos = [
+    [carta("onepiece", "Donquixote Doflamingo - OP14-069", "OP14-069", "OP14"), "Donquixote Doflamingo"],
+    [carta("onepiece", "Jewelry Bonney -PRB02-004", "PRB02-004", "PRB2"), "Jewelry Bonney"],
+    [carta("onepiece", "Kikunojo - EB04-012", "EB04-012", "EB04", "Foil"), "Kikunojo"],
+    [carta("onepiece", "Monkey.D.Luffy - ST21-001", "ST21-001", "ST21"), "Monkey.D.Luffy"],
+    [carta("onepiece", "Jewelry Bonney - PRB02-004 (Alternate Art)", "PRB02-004", "PRB2"), "Jewelry Bonney"],
+  ];
+  for (const [item, nome] of casos) {
+    assert.equal(cleanCard(item).name, nome, item.name);
+    const t = cardTitle(item);
+    assert.equal(t.split(item.number).length - 1, 1, t);
+    assert.ok(t.startsWith(`${nome} ${item.number}`), t);
+  }
+  assert.equal(cardTitle(casos[0][0]).split(" – ")[0], "Donquixote Doflamingo OP14-069");
+  // A variante continua em cleanCard; no título ela sai primeiro quando passa de 60 (regra de corte).
+  assert.equal(cleanCard(casos[4][0]).variant, "Alternate Art");
+});
+
+test("Número repetido: hífen legítimo no nome não muda", () => {
+  const casos = [
+    [carta("pokemon", "Ho-Oh", "001", "SVP"), "Ho-Oh"],
+    [carta("pokemon", "Porygon-Z", "142/191", "SSP"), "Porygon-Z"],
+    [carta("onepiece", "Roronoa Zoro - Leader", "OP01-001", "OP01"), "Roronoa Zoro - Leader"],
+    // Código diferente do número da carta: fica, porque não é repetição.
+    [carta("onepiece", "Monkey.D.Luffy - OP01-024", "OP05-119", "OP05"), "Monkey.D.Luffy - OP01-024"],
+    // Sem número cadastrado, nada sai.
+    [carta("onepiece", "Nami - OP01-016", "", "OP01"), "Nami - OP01-016"],
+  ];
+  for (const [item, nome] of casos) {
+    assert.equal(cleanCard(item).name, nome, item.name);
+  }
+});
