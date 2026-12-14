@@ -1878,9 +1878,9 @@ export default function CheckoutView({
               <div className="grid gap-3">
                 <ReviewBlock title="Seus dados" onEdit={() => goTo(STEP_BUYER)}>
                   <p>{buyer.name}</p>
-                  <p className="text-muted">
-                    {buyer.email} · {buyer.phone}
-                  </p>
+                  {/* Lote 176 (G569): one line each, so the phone never breaks in the middle. */}
+                  <p className="text-muted [overflow-wrap:anywhere]">{buyer.email}</p>
+                  <p className="whitespace-nowrap text-muted">{buyer.phone}</p>
                 </ReviewBlock>
                 <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
                   <p>
