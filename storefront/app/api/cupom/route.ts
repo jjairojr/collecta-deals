@@ -1,10 +1,28 @@
 import { checkoutFetch } from "@/lib/backend";
 import { sessionUser } from "@/lib/session";
 
+const MAX_LINES = 100;
+
+/** Lote 177: as linhas do carrinho, para o servidor dizer quais são novidade. Só SKU e quantidade. */
+function checkLines(raw: unknown): { sku: string; qty: number }[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const lines: { sku: string; qty: number }[] = [];
+  for (const l of raw.slice(0, MAX_LINES)) {
+    const sku = (l as { sku?: unknown } | null)?.sku;
+    const qty = (l as { qty?: unknown } | null)?.qty;
+    if (typeof sku === "string" && sku && sku.length <= 200 && Number.isInteger(qty) && (qty as number) > 0) {
+      lines.push({ sku, qty: qty as number });
+    }
+  }
+  return lines;
+}
+
 export async function POST(req: Request): Promise<Response> {
-  let payload: { code?: unknown };
+  let payload: { code?: unknown; lines?: unknown };
   try {
-    payload = (await req.json()) as { code?: unknown };
+    payload = (await req.json()) as { code?: unknown; lines?: unknown };
   } catch {
     return Response.json({ error: "pedido inválido" }, { status: 400 });
   }
@@ -18,6 +36,6 @@ export async function POST(req: Request): Promise<Response> {
   }
   return checkoutFetch("/api/promos/check", {
     method: "POST",
-    body: JSON.stringify({ code, collectaUserId: session.user.id }),
+    body: JSON.stringify({ code, collectaUserId: session.user.id, lines: checkLines(payload.lines) }),
   });
 }
