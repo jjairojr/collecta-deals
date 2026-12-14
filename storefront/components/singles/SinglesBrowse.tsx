@@ -556,7 +556,6 @@ export default function SinglesBrowse({
                 {filtered.length === 1 ? "RESULTADO" : "RESULTADOS"}
               </div>
             )}
-            {shownIntro}
           </div>
           <ScrollRow label="Filtrar e ordenar">
             {/* Always visible in top mode, mobile-only otherwise. */}
@@ -698,6 +697,9 @@ export default function SinglesBrowse({
             />
           </div>
         )}
+        {/* O texto da página e a caixa do frete vêm depois da grade, para o preço do 1º card
+            caber na 1ª tela (lote 179). Continuam no HTML da página. */}
+        {shownIntro && <div className="mt-9">{shownIntro}</div>}
         {footer}
       </div>
     </Container>

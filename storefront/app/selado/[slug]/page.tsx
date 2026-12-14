@@ -114,14 +114,18 @@ export default async function SeladoSlugPage({
             heading="h1"
           />
           <KindToggle singlesHref={`/singles/${slug}`} />
-          <CategoryIntro>
-            {sealedStock(gameName, list) ?? `Nenhum produto selado de ${gameName} em estoque agora`}. Só vendemos com lacre
-            original de fábrica, conferido antes do envio. Pix ou cartão em até 6x{SEM_JUROS}, envio para todo o Brasil ou
-            retirada na loja em Goiânia.
-          </CategoryIntro>
-          <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
           <div className="mt-5">
             <SortableSealedGrid list={list} listId={`selado_${slug}`} listName={`${gameName} · Selado`} />
+          </div>
+          {/* Texto e frete depois da grade (lote 179): o preço do 1º card cabe na 1ª tela.
+              mt-2 + o mt-4 do texto = 24 px abaixo da grade. */}
+          <div className="mt-2">
+            <CategoryIntro>
+              {sealedStock(gameName, list) ?? `Nenhum produto selado de ${gameName} em estoque agora`}. Só vendemos com lacre
+              original de fábrica, conferido antes do envio. Pix ou cartão em até 6x{SEM_JUROS}, envio para todo o Brasil ou
+              retirada na loja em Goiânia.
+            </CategoryIntro>
+            <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
           </div>
           <SealedShelfLinks title={`Selados de ${gameName} por formato e idioma`} shelves={liveShelves(sealed, slug)} />
           <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
