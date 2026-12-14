@@ -44,7 +44,34 @@ const (
 	// o Mini Envios em R$ 111,93 (guia do Melhor Envio). No ar, em 13/12, R$ 111,80
 	// teve Mini Envios e R$ 115,50 não (lote 169): fica o valor provado.
 	MaxEnvelopeInsuranceBRL = 111.80
+
+	// envelopeMaxWeight é o peso máximo do Mini Envios (300 g).
+	envelopeMaxWeight = 0.30
+	// boosterThicknessMM: 10 boosters enchem os 4 cm do envelope.
+	boosterThicknessMM = 4
 )
+
+// Toploader rígido avulso (lote 173). Sem peso no cadastro, a loja usa estes
+// valores com folga (CEO, 13/12): se medir diferente, muda só aqui.
+const (
+	toploaderWeight      = 0.015 // kg por toploader
+	toploaderThicknessMM = 2     // espessura por toploader
+	// singleThicknessMM: cada carta conta como carta protegida (sleeve e
+	// toploader), com folga, para o maço de cartas e toploaders não passar
+	// dos 2 cm do envelope das cartas.
+	singleThicknessMM = 2
+)
+
+// toploaderRe acha o toploader rígido; toploaderPackRe tira o pacote (10, 25 un)
+// e o magnético, mais grosso e pesado, que seguem na caixa de acessório como antes.
+var (
+	toploaderRe     = regexp.MustCompile(`(?i)\btop\s*-?\s*loaders?\b`)
+	toploaderPackRe = regexp.MustCompile(`(?i)\b(pacote|pacotes|pack|kit|caixa|box|pasta|album|binder|fichário|magnético|magnetico|magnetic)\b|álbum|\b\d+\s*(un|und|unid|unidades|pcs|pçs|peças)\b`)
+)
+
+func looseToploader(name string) bool {
+	return toploaderRe.MatchString(name) && !toploaderPackRe.MatchString(name)
+}
 
 // looseBooster é o booster avulso (um pacote), não caixa, bundle, display,
 // combo ou caixa com vários pacotes; o kit da loja (" · Kit N un") é booster solto contado por unidade.
@@ -82,6 +109,14 @@ func Pack(items []Item) []Product {
 	}
 	envelope := boosters > 0 && boosters <= MaxEnvelopeBoosters
 	boostersValue := 0.0
+	type line struct {
+		i   int
+		it  Item
+		qty int
+	}
+	var toploaderLines []line
+	toploaders := 0
+	toploadersValue := 0.0
 	for i, it := range items {
 		qty := it.Qty
 		if qty <= 0 {
@@ -96,6 +131,12 @@ func Pack(items []Item) []Product {
 			b := sealedBox(it.Name)
 			out = append(out, product(fmt.Sprintf("sealed-%d", i), b, it.UnitBRL, qty))
 		case "accessory":
+			if looseToploader(it.Name) {
+				toploaderLines = append(toploaderLines, line{i, it, qty})
+				toploaders += qty
+				toploadersValue += it.UnitBRL * float64(qty)
+				continue
+			}
 			b := accessoryBox
 			if playmatRe.MatchString(it.Name) {
 				b = playmatTube
@@ -106,17 +147,64 @@ func Pack(items []Item) []Product {
 			singlesValue += it.UnitBRL * float64(qty)
 		}
 	}
+	// Os toploaders vão inteiros num envelope só, o primeiro em que cabem no peso,
+	// na espessura e no valor declarado do Mini Envios: o dos boosters, o das cartas
+	// ou um envelope próprio. Se não cabem em nenhum, seguem na caixa de acessório.
+	tpWeight := toploaderWeight * float64(toploaders)
+	tpThickness := toploaderThicknessMM * toploaders
+	tpFits := func(weight float64, thicknessMM, maxThicknessMM int, value float64) bool {
+		return weight+tpWeight <= envelopeMaxWeight+1e-9 && thicknessMM+tpThickness <= maxThicknessMM && value+toploadersValue <= MaxEnvelopeInsuranceBRL+1e-9
+	}
+	tpWith := ""
+	if toploaders > 0 {
+		boosterEnvWeight := boosterEnvelope.weight + boosterWeight*float64(boosters)
+		singlesEnvWeight := singlesEnvelope.weight + singleWeight*float64(singles)
+		switch {
+		case envelope && tpFits(boosterEnvWeight, boosterThicknessMM*boosters, boosterEnvelope.height*10, boostersValue):
+			tpWith = "boosters"
+		// O envelope das cartas tem 2 cm de espessura (o campo length): as cartas
+		// e os toploaders juntos precisam caber nele.
+		case singles > 0 && tpFits(singlesEnvWeight, singleThicknessMM*singles, singlesEnvelope.length*10, singlesValue):
+			tpWith = "singles"
+		case tpFits(boosterEnvelope.weight, 0, boosterEnvelope.height*10, 0):
+			tpWith = "toploaders"
+		default:
+			for _, l := range toploaderLines {
+				out = append(out, product(fmt.Sprintf("accessory-%d", l.i), accessoryBox, l.it.UnitBRL, l.qty))
+			}
+		}
+	}
 	if envelope {
 		b := boosterEnvelope
-		b.weight = math.Round((b.weight+boosterWeight*float64(boosters))*1000) / 1000
-		out = append(out, product("boosters", b, min(boostersValue, MaxEnvelopeInsuranceBRL), 1))
+		weight := b.weight + boosterWeight*float64(boosters)
+		value := min(boostersValue, MaxEnvelopeInsuranceBRL)
+		if tpWith == "boosters" {
+			weight += tpWeight
+			value = boostersValue + toploadersValue
+		}
+		b.weight = grams(weight)
+		out = append(out, product("boosters", b, value, 1))
 	}
 	if singles > 0 {
 		b := singlesEnvelope
 		b.weight += singleWeight * float64(singles)
-		out = append(out, product("singles", b, singlesValue, 1))
+		value := singlesValue
+		if tpWith == "singles" {
+			b.weight = grams(b.weight + tpWeight)
+			value += toploadersValue
+		}
+		out = append(out, product("singles", b, value, 1))
+	}
+	if tpWith == "toploaders" {
+		b := boosterEnvelope
+		b.weight = grams(b.weight + tpWeight)
+		out = append(out, product("toploaders", b, toploadersValue, 1))
 	}
 	return out
+}
+
+func grams(kg float64) float64 {
+	return math.Round(kg*1000) / 1000
 }
 
 func sealedBox(name string) box {
