@@ -209,6 +209,9 @@ type Promo struct {
 	Code       string  `json:"code"`
 	PercentBps int64   `json:"percentBps"`
 	ValueBRL   float64 `json:"valueBRL"`
+	// SKUs são as linhas que tiveram o desconto, num cupom só de novidades
+	// (lote 177). Vazio: o desconto foi sobre todos os itens.
+	SKUs []string `json:"skus,omitempty"`
 }
 
 type MP struct {

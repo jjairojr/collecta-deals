@@ -26,6 +26,16 @@ type Trade struct {
 	Store            string  `json:"store,omitempty"`
 	BuyDate          string  `json:"buyDate,omitempty"`
 	Delivered        bool    `json:"delivered,omitempty"`
+	// DeliveredAt é a hora em que o lote foi marcado entregue pela primeira
+	// vez (lote 177, trava do G578). O servidor grava sozinho: no cadastro já
+	// entregue e quando delivered vira true. Desmarcar não apaga e marcar de
+	// novo não troca a data. Lote entregue antes deste campo fica sem a data
+	// e conta como antigo para o cupom de novidades.
+	DeliveredAt time.Time `json:"deliveredAt,omitzero"`
+	// DeliveredUndated marca um lote desmarcado que tinha sido entregue antes
+	// do campo DeliveredAt existir. Assim, marcado de novo, ele segue sem
+	// data e continua antigo. Só o servidor escreve.
+	DeliveredUndated bool `json:"deliveredUndated,omitempty"`
 
 	// PurchaseID links this item to the buy order it came in, kept in the shared
 	// purchases ledger. Empty means the item was logged on its own, which is how

@@ -23,11 +23,26 @@ function centsText(c: number | undefined): string {
 }
 
 function discountLabel(p: PromoInput): string {
-  return p.kind === "fixed" ? `${brl2((p.valueCents ?? 0) / 100)} nos itens` : `${(p.percentBps ?? 0) / 100}% nos itens`;
+  const where = p.novidadesHoras ? "nas novidades" : "nos itens";
+  return p.kind === "fixed" ? `${brl2((p.valueCents ?? 0) / 100)} ${where}` : `${(p.percentBps ?? 0) / 100}% ${where}`;
+}
+
+// Horas de novidade digitadas no painel: inteiro de 1 a 720.
+function novidadesHorasOf(text: string): number {
+  const t = text.trim();
+  const n = /^\d+$/.test(t) ? Number(t) : NaN;
+  if (!Number.isInteger(n) || n <= 0) {
+    throw new Error("Horas de novidade precisam ser um número inteiro maior que zero.");
+  }
+  if (n > 720) {
+    throw new Error("Horas de novidade vão até 720 (30 dias).");
+  }
+  return n;
 }
 
 function rulesLabel(p: PromoInput): string {
   return [
+    p.novidadesHoras ? `só novidades (${p.novidadesHoras} h)` : "",
     p.firstOrderOnly ? "só 1ª compra" : "",
     p.minItemsCents ? `pedido a partir de ${brl2(p.minItemsCents / 100)}` : "",
   ]
@@ -231,6 +246,8 @@ function PromoForm({
   const [validFrom, setValidFrom] = useState(initial?.validFrom ?? "");
   const [validUntil, setValidUntil] = useState(initial?.validUntil ?? "");
   const [maxUses, setMaxUses] = useState(initial?.maxUses ? String(initial.maxUses) : "");
+  const [onlyNew, setOnlyNew] = useState(Boolean(initial?.novidadesHoras));
+  const [newHours, setNewHours] = useState(String(initial?.novidadesHoras || 48));
   const [active, setActive] = useState(initial?.active ?? true);
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const { busy: saving, failed, write } = useWrite();
@@ -247,6 +264,7 @@ function PromoForm({
         validFrom,
         validUntil,
         maxUses: Math.floor(optionalMoneyOf("Limite de usos", maxUses)),
+        novidadesHoras: onlyNew ? novidadesHorasOf(newHours) : 0,
         active,
         notes: notes.trim(),
       };
@@ -294,6 +312,14 @@ function PromoForm({
         <Field label="Vale até">
           <Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
         </Field>
+        {onlyNew && (
+          <Field label="Novidade por (horas)">
+            <Input value={newHours} onChange={(e) => setNewHours(e.target.value)} inputMode="numeric" placeholder="48" />
+            <span className="text-[11px] text-slate-500">
+              {`Vale para produtos que chegaram à loja pela primeira vez há menos de ${newHours.trim() || "48"} horas. Reposição de produto antigo não conta.`}
+            </span>
+          </Field>
+        )}
         <Field label="Limite de usos">
           <Input value={maxUses} onChange={(e) => setMaxUses(e.target.value)} inputMode="numeric" placeholder="sem limite" />
         </Field>
@@ -305,6 +331,10 @@ function PromoForm({
         <label className="flex items-center gap-2">
           <Checkbox checked={firstOrderOnly} onChange={(e) => setFirstOrderOnly(e.target.checked)} />
           Só na primeira compra
+        </label>
+        <label className="flex items-center gap-2">
+          <Checkbox checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} />
+          Só novidades
         </label>
         <label className="flex items-center gap-2">
           <Checkbox checked={active} onChange={(e) => setActive(e.target.checked)} />

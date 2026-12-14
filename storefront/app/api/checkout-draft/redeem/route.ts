@@ -18,5 +18,5 @@ export async function POST(req: Request): Promise<Response> {
     method: "POST",
     headers: { "X-Buyer-IP": forwarded.split(",")[0].trim() },
     body: JSON.stringify({ code }),
-  });
+  }, "leitura-do-rascunho");
 }
