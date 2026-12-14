@@ -37,7 +37,9 @@ export function toDeliver(items: DeliveryRow[]): ToDeliver {
 }
 
 export const DELIVER_ALL_LABEL = "Marcar compra inteira como entregue";
-export const DELIVER_ALL_SHORT = "Marcar tudo como entregue";
+// Celular: "Marcar tudo como entregue" passa da borda do cartão abaixo de ~388 px
+// (medido a 360 e 375). O texto inteiro fica no title do botão.
+export const DELIVER_ALL_SHORT = "Marcar tudo";
 
 // Compra antiga: 8 dias ou mais, contados pelo dia do calendário, não pela hora.
 export const OLD_PURCHASE_DAYS = 8;
