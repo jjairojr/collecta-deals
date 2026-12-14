@@ -1034,7 +1034,8 @@ function OrderCard({
               : "itens + frete"}
           </div>
         </div>
-        <div className="flex items-center gap-1">
+        {/* Com o botão de entrega, no celular as ações descem para uma linha própria: assim o nome da loja não some. */}
+        <div className={`flex items-center gap-1 ${pending.lots > 0 ? "w-full justify-end sm:w-auto" : ""}`}>
           {pending.lots > 0 && (
             <Button variant="outline" size="sm" onClick={deliverAll} disabled={busy} title={DELIVER_ALL_LABEL}>
               <Truck className="h-4 w-4" />
