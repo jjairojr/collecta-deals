@@ -15,11 +15,14 @@ import (
 	"opdeals/internal/trades"
 )
 
-// Lote 177: cupom só nas novidades. No fixture, o Teach foi cadastrado agora.
+// Lote 177: cupom só nas novidades. Novidade conta da entrega (deliveredAt),
+// não do cadastro. No fixture, o Teach é marcado entregue agora.
 const (
-	luffySKU = "single|onepiece|luffy|op01-001||" // primeiro cadastro há 47h59: novidade
-	zoroSKU  = "single|onepiece|zoro|op01-025||"  // há 48h01: não é
-	namiSKU  = "single|onepiece|nami|op01-016||"  // lote novo agora, mas o primeiro foi há 10 dias
+	luffySKU = "single|onepiece|luffy|op01-001||" // comprado há 10 dias, entregue há 47h59: novidade
+	zoroSKU  = "single|onepiece|zoro|op01-025||"  // entregue há 48h01: não é
+	namiSKU  = "single|onepiece|nami|op01-016||"  // reposição: lote vendido entregue há 10 dias e lote novo entregue agora
+	robinSKU = "single|onepiece|robin|op01-017||" // lote antigo entregue sem deliveredAt e lote novo entregue agora
+	usoppSKU = "single|onepiece|usopp|op01-004||" // cadastrado agora, ainda não entregue
 )
 
 func novidadesServer(t *testing.T, card bool) *checkoutFixture {
@@ -31,21 +34,45 @@ func novidadesServer(t *testing.T, card bool) *checkoutFixture {
 		f = checkoutServer(t)
 	}
 	now := time.Now()
-	lot := func(name, number string, age time.Duration, ask, cardBRL float64, status string) trades.Trade {
-		return trades.Trade{
-			ID: name + "-" + age.String(), Number: number, Name: name, Set: "OP01", Qty: 3, BuyBRL: 10,
+	lot := func(name, number string, bought time.Duration, delivered *time.Duration, ask, cardBRL float64, status string) trades.Trade {
+		t := trades.Trade{
+			ID: name + "-" + status + "-" + bought.String(), Number: number, Name: name, Set: "OP01", Qty: 3, BuyBRL: 10,
 			AskBRL: ask, CardBRL: cardBRL, Listed: status == "holding", Status: status,
-			CreatedAt: now.Add(-age), UpdatedAt: now.Add(-age),
+			CreatedAt: now.Add(-bought), UpdatedAt: now.Add(-bought),
 		}
+		if delivered != nil {
+			t.Delivered = true
+			if *delivered >= 0 {
+				t.DeliveredAt = now.Add(-*delivered)
+			}
+		}
+		return t
 	}
+	at := func(d time.Duration) *time.Duration { return &d }
+	legacy := at(-1) // entregue antes do campo existir: sem deliveredAt
+	day := 24 * time.Hour
 	if err := f.store.Append([]trades.Trade{
-		lot("Luffy", "OP01-001", 47*time.Hour+59*time.Minute, 100, 110, "holding"),
-		lot("Zoro", "OP01-025", 48*time.Hour+time.Minute, 200, 220, "holding"),
-		// Reposição: o lote antigo vendeu tudo e ficou no arquivo; o novo chegou agora.
-		lot("Nami", "OP01-016", 240*time.Hour, 50, 55, "sold"),
-		lot("Nami", "OP01-016", 0, 50, 55, "holding"),
+		lot("Luffy", "OP01-001", 10*day, at(47*time.Hour+59*time.Minute), 100, 110, "holding"),
+		lot("Zoro", "OP01-025", 3*day, at(48*time.Hour+time.Minute), 200, 220, "holding"),
+		lot("Nami", "OP01-016", 12*day, at(10*day), 50, 55, "sold"),
+		lot("Nami", "OP01-016", 2*day, at(0), 50, 55, "holding"),
+		lot("Robin", "OP01-017", 60*day, legacy, 40, 44, "sold"),
+		lot("Robin", "OP01-017", 1*day, at(0), 40, 44, "holding"),
+		lot("Usopp", "OP01-004", 0, nil, 30, 33, "holding"),
 	}); err != nil {
 		t.Fatal(err)
+	}
+	// O Teach chega agora pelo caminho do painel: delivered vira true.
+	all, err := f.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range all {
+		if x.Name == "Teach" {
+			if _, err := f.store.Update(x.ID, func(t *trades.Trade) { t.Delivered = true }); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	if _, err := f.s.Checkout.Promos.Add(promos.Promo{Code: "COMUNIDADE5", Kind: promos.KindPercent, PercentBps: 500, NovidadesHoras: 48, Active: true}); err != nil {
 		t.Fatal(err)
@@ -82,15 +109,15 @@ func (f *checkoutFixture) promoCheck(t *testing.T, code string, skus ...string) 
 
 func TestPromoCheckEligibleSKUs(t *testing.T) {
 	f := novidadesServer(t, false)
-	code, out := f.promoCheck(t, "comunidade5", teachSKU, luffySKU, zoroSKU, namiSKU, "single|onepiece|nada|x||")
+	code, out := f.promoCheck(t, "comunidade5", teachSKU, luffySKU, zoroSKU, namiSKU, robinSKU, usoppSKU, "single|onepiece|nada|x||")
 	if code != http.StatusOK || out.NovidadesHoras != 48 || out.PercentBps != 500 {
 		t.Fatalf("check: %d %+v", code, out)
 	}
 	if !slices.Equal(out.EligibleSKUs, []string{teachSKU, luffySKU}) {
-		t.Fatalf("eligible = %v (agora e 47h59 sim; 48h01, reposição e desconhecido não)", out.EligibleSKUs)
+		t.Fatalf("eligible = %v (entregue agora e há 47h59 sim; 48h01, reposição, antigo sem data, não entregue e desconhecido não)", out.EligibleSKUs)
 	}
 
-	code, out = f.promoCheck(t, "COMUNIDADE5", zoroSKU, namiSKU)
+	code, out = f.promoCheck(t, "COMUNIDADE5", zoroSKU, namiSKU, usoppSKU)
 	if code != http.StatusConflict || out.Error != "coupon_invalid" || out.Message != promoOnlyNew {
 		t.Fatalf("sem novidade: %d %+v", code, out)
 	}
@@ -227,20 +254,48 @@ func TestPromoNovidadesRefusals(t *testing.T) {
 	}
 }
 
-// A reposição de um produto antigo não é novidade: o primeiro cadastro conta,
-// e o lote antigo vendido continua no arquivo.
+// A reposição de um produto antigo não é novidade: vale a primeira entrega do
+// SKU, e o lote antigo vendido continua no arquivo.
 func TestPromoNovidadesRestockIsNotNew(t *testing.T) {
 	f := novidadesServer(t, false)
-	first, err := f.s.skuFirstSeen()
+	first, err := f.s.skuFirstDelivered()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if age := time.Since(first[namiSKU]); age < 239*time.Hour {
-		t.Fatalf("primeiro cadastro da Nami = %s atrás, devia ser o lote vendido", age)
+		t.Fatalf("primeira entrega da Nami = %s atrás, devia ser a do lote vendido", age)
 	}
-	code, _ := f.promoCheck(t, "COMUNIDADE5", namiSKU)
-	if code != http.StatusConflict {
-		t.Fatalf("reposição ganhou o cupom: %d", code)
+	if at, ok := first[robinSKU]; !ok || !at.IsZero() {
+		t.Fatalf("Robin com lote antigo sem data devia contar como antigo: %v %v", at, ok)
+	}
+	if _, ok := first[usoppSKU]; ok {
+		t.Fatal("Usopp não entregue não pode ter entrega")
+	}
+	for _, sku := range []string{namiSKU, robinSKU, usoppSKU} {
+		if code, _ := f.promoCheck(t, "COMUNIDADE5", sku); code != http.StatusConflict {
+			t.Fatalf("%s ganhou o cupom: %d", sku, code)
+		}
+	}
+}
+
+// Comprado e cadastrado há 10 dias, recebido agora: é novidade.
+func TestPromoNovidadesOldPurchaseArrivingNow(t *testing.T) {
+	f := novidadesServer(t, false)
+	if code, _ := f.promoCheck(t, "COMUNIDADE5", usoppSKU); code != http.StatusConflict {
+		t.Fatalf("Usopp antes de chegar: %d", code)
+	}
+	all, _ := f.store.List()
+	for _, x := range all {
+		if x.Name == "Usopp" {
+			x.CreatedAt = time.Now().Add(-10 * 24 * time.Hour)
+			if _, err := f.store.Update(x.ID, func(t *trades.Trade) { t.CreatedAt = x.CreatedAt; t.Delivered = true }); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	code, out := f.promoCheck(t, "COMUNIDADE5", usoppSKU)
+	if code != http.StatusOK || !slices.Equal(out.EligibleSKUs, []string{usoppSKU}) {
+		t.Fatalf("Usopp recebido agora: %d %+v", code, out)
 	}
 }
 

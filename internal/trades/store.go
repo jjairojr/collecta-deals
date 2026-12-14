@@ -88,6 +88,10 @@ func (s *Store) Add(t Trade) (Trade, error) {
 	t.ID = newID()
 	t.CreatedAt = now
 	t.UpdatedAt = now
+	t.DeliveredAt = time.Time{}
+	if t.Delivered {
+		t.DeliveredAt = now
+	}
 	if t.Status == "" {
 		t.Status = "holding"
 	}
@@ -159,10 +163,13 @@ func (s *Store) Update(id string, mut func(*Trade)) (Trade, error) {
 			if slug == "" {
 				slug = SlugBase(all[i])
 			}
+			before := all[i]
 			mut(&all[i])
+			now := time.Now()
 			all[i].ID = id
 			all[i].Slug = slug
-			all[i].UpdatedAt = time.Now()
+			all[i].UpdatedAt = now
+			all[i].DeliveredAt = deliveredAt(before, all[i].Delivered, now)
 			if all[i].Qty <= 0 {
 				all[i].Qty = 1
 			}
@@ -173,6 +180,19 @@ func (s *Store) Update(id string, mut func(*Trade)) (Trade, error) {
 		}
 	}
 	return Trade{}, ErrNotFound
+}
+
+// deliveredAt decide a data de entrega depois de uma edição. Só o servidor
+// escreve o campo: o que vier no corpo da edição é ignorado.
+func deliveredAt(before Trade, delivered bool, now time.Time) time.Time {
+	switch {
+	case !delivered:
+		return time.Time{}
+	case before.Delivered:
+		return before.DeliveredAt
+	default:
+		return now
+	}
 }
 
 // Listing is the storefront state for one holding: its per-unit asking price and
@@ -517,6 +537,8 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 	shipping := 0.0
 	orderShipping := 0.0
 	delivered := true
+	var firstDelivered time.Time
+	legacyDelivered := false
 	notes := make([]string, 0, len(parts))
 	seenNotes := make(map[string]bool, len(parts))
 	for _, t := range parts {
@@ -530,6 +552,10 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 		orderShipping += t.OrderShippingBRL
 		if !t.Delivered {
 			delivered = false
+		} else if t.DeliveredAt.IsZero() {
+			legacyDelivered = true
+		} else if firstDelivered.IsZero() || t.DeliveredAt.Before(firstDelivered) {
+			firstDelivered = t.DeliveredAt
 		}
 		if t.BuyDate != "" && (merged.BuyDate == "" || t.BuyDate < merged.BuyDate) {
 			merged.BuyDate = t.BuyDate
@@ -552,6 +578,11 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 	merged.ShippingBRL = round2(shipping)
 	merged.OrderShippingBRL = round2(orderShipping)
 	merged.Delivered = delivered
+	// Fica a entrega mais antiga; parte entregue sem data conta como antiga.
+	merged.DeliveredAt = time.Time{}
+	if delivered && !legacyDelivered {
+		merged.DeliveredAt = firstDelivered
+	}
 	merged.CreatedAt = primary.CreatedAt
 	merged.UpdatedAt = time.Now()
 	if len(notes) > 0 {

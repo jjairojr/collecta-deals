@@ -41,20 +41,24 @@ func (s *Server) lookupPromo(code string) (promos.Promo, bool) {
 	return p, true
 }
 
-// skuFirstSeen guarda o primeiro cadastro de cada SKU no estoque, em qualquer lote,
-// vendido ou não (lote 177). Lote vendido fica no arquivo com status "sold" e a
-// data de cadastro; só o "excluir" do Estoque tira um lote do arquivo.
-func (s *Server) skuFirstSeen() (map[string]time.Time, error) {
+// skuFirstDelivered guarda a primeira entrega de cada SKU, em qualquer lote,
+// vendido ou não (lote 177). Lote entregue sem deliveredAt (de antes do campo)
+// conta como entrega antiga: o SKU fica com a data zero. SKU sem lote entregue
+// não entra no mapa. Nos dois casos ele não é novidade. Booster de caixa
+// fechada vale a entrega da caixa.
+func (s *Server) skuFirstDelivered() (map[string]time.Time, error) {
 	out := make(map[string]time.Time)
-	add := func(gameID string, all []trades.Trade) {
-		for _, t := range all {
-			if t.CreatedAt.IsZero() {
-				continue
-			}
-			key := trades.SKU(gameID, t)
-			if cur, ok := out[key]; !ok || t.CreatedAt.Before(cur) {
-				out[key] = t.CreatedAt
-			}
+	add := func(key string, t trades.Trade) {
+		if !t.Delivered {
+			return
+		}
+		cur, seen := out[key]
+		switch {
+		case seen && cur.IsZero():
+		case t.DeliveredAt.IsZero():
+			out[key] = time.Time{}
+		case !seen || t.DeliveredAt.Before(cur):
+			out[key] = t.DeliveredAt
 		}
 	}
 	for _, id := range s.orderedGameIDs() {
@@ -66,20 +70,29 @@ func (s *Server) skuFirstSeen() (map[string]time.Time, error) {
 		if err != nil {
 			return nil, err
 		}
-		add(gs.Game.ID, all)
-		// Booster vendido avulso de uma caixa fechada: vale a data da caixa.
-		stock, _, err := s.expandStock(gs.Game.ID, all)
+		byID := make(map[string]trades.Trade, len(all))
+		for _, t := range all {
+			byID[t.ID] = t
+			add(trades.SKU(gs.Game.ID, t), t)
+		}
+		stock, origins, err := s.expandStock(gs.Game.ID, all)
 		if err != nil {
 			return nil, err
 		}
-		add(gs.Game.ID, stock)
+		for _, v := range stock {
+			if o, ok := origins[v.ID]; ok {
+				add(trades.SKU(gs.Game.ID, v), byID[o.ParentID])
+			}
+		}
 	}
 	if s.accessories != nil {
 		all, err := s.accessories.List()
 		if err != nil {
 			return nil, err
 		}
-		add(accessoryGameID, all)
+		for _, t := range all {
+			add(trades.SKU(accessoryGameID, t), t)
+		}
 	}
 	return out, nil
 }
@@ -93,7 +106,7 @@ func (s *Server) promoEligible(p promos.Promo, skus []string, now time.Time) ([]
 	base := map[string]string{}
 	if p.NovidadesHoras > 0 {
 		var err error
-		if first, err = s.skuFirstSeen(); err != nil {
+		if first, err = s.skuFirstDelivered(); err != nil {
 			return nil, err
 		}
 		listed, err := s.listedKits()

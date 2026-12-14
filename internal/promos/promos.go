@@ -35,8 +35,8 @@ type Promo struct {
 	ValidFrom      string `json:"validFrom,omitempty"`
 	ValidUntil     string `json:"validUntil,omitempty"`
 	MaxUses        int    `json:"maxUses,omitempty"`
-	// NovidadesHoras > 0 limita o cupom às novidades: SKUs cujo primeiro cadastro
-	// no estoque foi há menos dessas horas na hora do pedido (lote 177). 0 vale
+	// NovidadesHoras > 0 limita o cupom às novidades: SKUs cuja primeira entrega
+	// na loja foi há menos dessas horas na hora do pedido (lote 177). 0 vale
 	// para a loja toda, como todo cupom antigo (campo ausente no arquivo).
 	NovidadesHoras int       `json:"novidadesHoras,omitempty"`
 	Active         bool      `json:"active"`
@@ -56,9 +56,10 @@ func NormalizeCode(code string) string {
 // MaxNovidadesHoras é o teto do campo novidadesHoras (30 dias).
 const MaxNovidadesHoras = 720
 
-// Novidade diz se um SKU cadastrado pela primeira vez em firstSeen ganha o cupom
-// em now. Sem limite de novidade, todo SKU ganha. Sem data de cadastro, não é
-// novidade. A conta usa o relógio do servidor; 48 h exatas já não valem.
+// Novidade diz se um SKU que chegou à loja pela primeira vez em firstSeen ganha
+// o cupom em now. Sem limite de novidade, todo SKU ganha. Sem data de entrega
+// (não entregue, ou entregue antes do campo existir), não é novidade. A conta
+// usa o relógio do servidor; 48 h exatas já não valem.
 func (p Promo) Novidade(firstSeen, now time.Time) bool {
 	if p.NovidadesHoras <= 0 {
 		return true
