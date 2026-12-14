@@ -183,6 +183,52 @@ func (s *Store) Update(id string, mut func(*Trade)) (Trade, error) {
 	return Trade{}, ErrNotFound
 }
 
+// Marked é o que MarkDelivered fez: os lotes escolhidos como ficaram, quantos
+// viraram entregues agora e quantos ficaram de fora por quantidade zero.
+type Marked struct {
+	Lots    []Trade
+	Marked  int
+	Skipped int
+}
+
+// MarkDelivered marca como entregues os lotes escolhidos, numa gravação só
+// (lote 178). Só marca, nunca desmarca, e segue a data do G578: lote que já
+// tem data fica com ela, e lote entregue antes do campo existir segue sem
+// data. Lote com quantidade zero não muda. Nenhum outro campo muda, nem
+// UpdatedAt.
+func (s *Store) MarkDelivered(pick func(Trade) bool) (Marked, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.load()
+	if err != nil {
+		return Marked{}, err
+	}
+	now := time.Now()
+	var out Marked
+	for i := range all {
+		if !pick(all[i]) {
+			continue
+		}
+		if all[i].Qty <= 0 {
+			out.Skipped++
+			continue
+		}
+		if !all[i].Delivered {
+			before := all[i]
+			all[i].Delivered = true
+			all[i].DeliveredAt, all[i].DeliveredUndated = deliveredAt(before, true, now)
+			out.Marked++
+		}
+		out.Lots = append(out.Lots, all[i])
+	}
+	if out.Marked > 0 {
+		if err := s.persist(all); err != nil {
+			return Marked{}, err
+		}
+	}
+	return out, nil
+}
+
 // deliveredAt decide a data de entrega depois de uma edição. Só o servidor
 // escreve os campos: o que vier no corpo da edição é ignorado. A data é a da
 // primeira entrega (trava do G578): desmarcar e marcar de novo não faz um lote

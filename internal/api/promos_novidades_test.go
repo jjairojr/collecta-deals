@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -10,8 +11,10 @@ import (
 	"time"
 
 	"opdeals/internal/kits"
+	"opdeals/internal/logx"
 	"opdeals/internal/orders"
 	"opdeals/internal/promos"
+	"opdeals/internal/purchases"
 	"opdeals/internal/trades"
 )
 
@@ -346,5 +349,49 @@ func TestPromoNovidadesToggleDeliveredKeepsOld(t *testing.T) {
 	code, out := f.promoCheck(t, "COMUNIDADE5", zoroSKU)
 	if code != http.StatusConflict || out.Error != "coupon_invalid" {
 		t.Fatalf("zoro desmarcado e marcado de novo virou novidade: %d %+v", code, out)
+	}
+}
+
+// Lote 178: caixa aberta antes da marca gera booster sem entrega, e o cupom o
+// recusa. Marcar a compra inteira pela rota nova chega no booster, e o cupom
+// passa a valer para ele. Os casos de data de antes não mudam.
+func TestPromoNovidadesOpenedBoxThenPurchaseDelivered(t *testing.T) {
+	f := novidadesServer(t, false)
+	f.s.purchases = purchases.NewStore(filepath.Join(t.TempDir(), "purchases.json"), logx.New(io.Discard))
+	order, err := f.s.purchases.Add(purchases.Purchase{Date: "2026-12-10", Store: "Loja Exemplo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-5 * 24 * time.Hour)
+	if err := f.store.Append([]trades.Trade{{
+		ID: "caixa", Kind: "sealed", Name: "Caixa Exemplo", Number: "OP01-BOX", Qty: 1, BuyBRL: 240,
+		Status: "holding", PurchaseID: order.ID, CreatedAt: old, UpdatedAt: old,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	booster, err := f.store.Open("caixa", 1, 24, trades.Trade{Kind: "sealed", Name: "Booster Exemplo", Number: "OP01-BST", AskBRL: 30, CardBRL: 33, Listed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sku := trades.SKU("onepiece", booster)
+	if code, _ := f.promoCheck(t, "COMUNIDADE5", sku); code != http.StatusConflict {
+		t.Fatalf("booster antes da marca: %d", code)
+	}
+	admin := map[string]string{"X-Admin-Token": "admin"}
+	if rec := f.do(t, http.MethodPost, "/api/purchases/"+order.ID+"/delivered", nil, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("sem senha: %d", rec.Code)
+	}
+	rec := f.do(t, http.MethodPost, "/api/purchases/"+order.ID+"/delivered", nil, admin)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"marked":1`) {
+		t.Fatalf("marcar compra: %d %s", rec.Code, rec.Body.String())
+	}
+	if code, out := f.promoCheck(t, "COMUNIDADE5", sku); code != http.StatusOK || !slices.Equal(out.EligibleSKUs, []string{sku}) {
+		t.Fatalf("booster depois da marca: %d %+v", code, out)
+	}
+	if code, _ := f.promoCheck(t, "COMUNIDADE5", zoroSKU); code != http.StatusConflict {
+		t.Fatalf("zoro virou novidade: %d", code)
+	}
+	if code, _ := f.promoCheck(t, "COMUNIDADE5", luffySKU); code != http.StatusOK {
+		t.Fatalf("luffy deixou de ser novidade: %d", code)
 	}
 }
