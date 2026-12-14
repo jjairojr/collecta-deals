@@ -788,6 +788,9 @@ export interface PromoInput {
   validFrom?: string;
   validUntil?: string;
   maxUses?: number;
+  // Maior que zero: o cupom vale só nos SKUs cadastrados pela primeira vez há
+  // menos dessas horas. Zero ou ausente: loja toda.
+  novidadesHoras?: number;
   active: boolean;
   notes?: string;
 }
