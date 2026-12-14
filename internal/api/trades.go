@@ -117,6 +117,17 @@ func onLedger[T any](stores []*trades.Store, fn func(*trades.Store) (T, error)) 
 	return fn(stores[len(stores)-1])
 }
 
+// tradesListResponse is the per-game portfolio. Its list still carries the
+// shared accessories, so the stock screen can show and edit them under any
+// game, but its summary counts only the game's own items (G593): summing the
+// games no longer counts the accessories once per game. They are summarized
+// once, apart, in AccessoriesSummary, the same figures as the accessories row
+// of /api/portfolio/all.
+type tradesListResponse struct {
+	trades.PortfolioResponse
+	AccessoriesSummary *trades.Summary `json:"accessoriesSummary,omitempty"`
+}
+
 func (s *Server) handleTradesList(w http.ResponseWriter, r *http.Request) {
 	gs := s.stackFor(r.URL.Query())
 	if gs.Trades == nil {
@@ -129,19 +140,29 @@ func (s *Server) handleTradesList(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// The game's own ledger, before the shared accessories join the list: the
+	// same items handlePortfolioAll counts in this game's row.
+	own := all
+	var accSummary *trades.Summary
 	if s.accessories != nil {
 		acc, err := s.accessories.List()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		// Accessories carry their own manual value, so no price lookup and fx = 1,
+		// as in handlePortfolioAll.
+		sum := trades.BuildPortfolio(acc, pct, 1, nil).Summary
+		accSummary = &sum
 		all = append(all, acc...)
 		sort.SliceStable(all, func(i, j int) bool {
 			return all[i].CreatedAt.After(all[j].CreatedAt)
 		})
 	}
 	lookup, fx := s.priceLookup(gs)
-	writeJSON(w, trades.BuildPortfolio(all, pct, fx, lookup))
+	resp := tradesListResponse{PortfolioResponse: trades.BuildPortfolio(all, pct, fx, lookup), AccessoriesSummary: accSummary}
+	resp.Summary = trades.BuildPortfolio(own, pct, fx, lookup).Summary
+	writeJSON(w, resp)
 }
 
 // errNoIdentity rejects a trade that names no card at all: without a number or a
