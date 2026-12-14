@@ -65,7 +65,7 @@ export default function TopBar({
           )}
           <SnapshotIndicator />
           {dealsEnabled && (
-            <Button variant="accent" size="sm" aria-label="Atualizar ofertas" onClick={() => write(onRefresh)} disabled={refreshing || busy}>
+            <Button variant="accent" size="sm" className="max-sm:h-11" aria-label="Atualizar ofertas" onClick={() => write(onRefresh)} disabled={refreshing || busy}>
               <RefreshCw className={refreshing ? "animate-spin" : ""} />
               <span className="hidden sm:inline">{refreshing ? "Atualizando…" : "Atualizar"}</span>
             </Button>
