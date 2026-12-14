@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"opdeals/internal/compare"
 	"opdeals/internal/model"
@@ -383,6 +384,8 @@ func (s *Server) handleTradesSell(w http.ResponseWriter, r *http.Request) {
 		Buyer        string  `json:"buyer"`
 		Channel      string  `json:"channel"`
 		WriteOff     string  `json:"writeOff"`
+		// SellReserved confirma a venda de item que um pedido do site reserva (lote 151).
+		SellReserved bool `json:"sellReserved"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -408,6 +411,20 @@ func (s *Server) handleTradesSell(w http.ResponseWriter, r *http.Request) {
 		Channel:      in.Channel,
 		WriteOff:     in.WriteOff,
 	}
+	now := time.Now()
+	siteOrders, err := s.counterReservation(gs, r.PathValue("id"), in.Qty, now)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if len(siteOrders) > 0 && !in.SellReserved {
+		writeError(w, http.StatusConflict, map[string]any{
+			"error":   counterReservedText(siteOrders),
+			"motivo":  counterReservedReason,
+			"pedidos": siteOrders,
+		})
+		return
+	}
 	sold, err := onLedger(s.ledgersFor(gs), func(st *trades.Store) (trades.Trade, error) {
 		return st.Sell(r.PathValue("id"), sale)
 	})
@@ -429,7 +446,14 @@ func (s *Server) handleTradesSell(w http.ResponseWriter, r *http.Request) {
 	}
 	s.queueStockExit(game, sold)
 	s.queueLinkedExit(game, sold)
-	writeJSON(w, sold)
+	writeJSON(w, counterSale{Trade: sold, SiteOrders: s.markCounterSold(siteOrders, now)})
+}
+
+// counterSale é o item vendido mais os pedidos do site que ficaram com a nota de
+// item vendido no balcão.
+type counterSale struct {
+	trades.Trade
+	SiteOrders []int `json:"siteOrders,omitempty"`
 }
 
 func (s *Server) handleTradesUnsell(w http.ResponseWriter, r *http.Request) {
@@ -459,6 +483,8 @@ func (s *Server) handleTradesUnsell(w http.ResponseWriter, r *http.Request) {
 	}
 	s.queueStockReturn(game, res.Sale)
 	s.queueLinkedReturn(game, res.Sale)
+	// Venda pelo painel desfeita: o pedido do site que ainda reserva o item perde a marca (lote 151).
+	s.clearCounterSold(game, res.Sale, time.Now())
 	if err := s.reallocateOrderShipping(res.Restored.PurchaseID); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

@@ -3,11 +3,14 @@
 
 export class ApiError extends Error {
   status: number;
+  // data é o corpo JSON da resposta, quando veio um: o 409 de item reservado no site traz os pedidos.
+  data?: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, data?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.data = data;
   }
 }
 

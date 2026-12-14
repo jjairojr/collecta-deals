@@ -248,7 +248,7 @@ export function SidebarMobileTrigger({ className }: { className?: string }) {
       onClick={() => setMobileOpen(true)}
       aria-label="Abrir o menu"
       className={cn(
-        "pill pill-sm arcade-press inline-flex h-9 w-9 items-center justify-center bg-panel text-fg transition-colors hover:bg-raised lg:hidden",
+        "pill pill-sm arcade-press inline-flex h-9 w-9 items-center justify-center bg-panel max-lg:h-11 max-lg:w-11 text-fg transition-colors hover:bg-raised lg:hidden",
         className,
       )}
     >
