@@ -4,6 +4,7 @@ import { brl, pixelText } from "@/lib/format";
 import { GAME_BLURB } from "@/lib/games";
 import { setPath, type SetSummary } from "@/lib/sets";
 import { SEM_JUROS } from "@/lib/payment";
+import { collectionNamed } from "@/lib/titles";
 
 export function CategoryIntro({ children }: { children: React.ReactNode }) {
   return <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-muted">{children}</p>;
@@ -29,16 +30,28 @@ export function GameIntro({
   );
 }
 
-export function SetIntro({ name, set, withCount = true }: { name: string; set: SetSummary; withCount?: boolean }) {
+// O nome da coleção é o mesmo do título da página: "Reinado Delta (DLR)".
+export function SetIntro({
+  game,
+  name,
+  set,
+  withCount = true,
+}: {
+  game: string;
+  name: string;
+  set: SetSummary;
+  withCount?: boolean;
+}) {
+  const named = collectionNamed(game, set.code);
   return (
     <CategoryIntro>
       {withCount ? (
         <>
-          {set.count} {set.count === 1 ? "carta avulsa" : "cartas avulsas"} da coleção {set.label} de {name} em
+          {set.count} {set.count === 1 ? "carta avulsa" : "cartas avulsas"} da coleção {named} de {name} em
           estoque, a partir de {brl(set.minPrice)}.
         </>
       ) : (
-        <>Cartas avulsas da coleção {set.label} de {name}.</>
+        <>Cartas avulsas da coleção {named} de {name}.</>
       )}{" "}
       Cada carta é original, conferida uma a uma e enviada em sleeve e toploader para todo o Brasil.
     </CategoryIntro>

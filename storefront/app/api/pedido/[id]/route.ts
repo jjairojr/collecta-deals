@@ -10,5 +10,5 @@ export async function GET(
   }
   const paymentID = new URL(req.url).searchParams.get("payment_id");
   const query = paymentID && /^\d+$/.test(paymentID) ? `?payment_id=${paymentID}` : "";
-  return checkoutFetch(`/api/orders/${id}${query}`);
+  return checkoutFetch(`/api/orders/${id}${query}`, {}, "leitura-do-pedido");
 }

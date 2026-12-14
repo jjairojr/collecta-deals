@@ -123,6 +123,8 @@ export interface CheckoutError {
   services?: ShippingOption[];
   /** A transportadora não respondeu (lote 37): os fretes vêm sem ela, só com retirada e juntar. */
   carriersFailed?: boolean;
+  /** Lote 177 (promo_changed): os SKUs do carrinho que ainda são novidade, pela hora do servidor. */
+  eligibleSkus?: unknown;
 }
 
 export const UFS = [
@@ -382,33 +384,23 @@ export function orderErrorText(error?: string): string {
 
 export const ORDER_STORAGE_PREFIX = "collecta.purchase.";
 
-// Cada publicação reinicia o servidor por uns 5 s, e a cotação volta 502 ou 503 nesse
-// meio (logs da Railway, 11/12). Em vez de mostrar o erro, o site repete sozinho, com
-// CALCULANDO FRETE... na tela: uma vez aos ~2 s (queda curta) e outra aos ~6 s (o
-// reinício inteiro). Valor, regra e opções do frete não mudam (G397).
-const QUOTE_RETRY_STATUS = new Set([502, 503, 504]);
-/** Espera antes de cada nova tentativa: 2 s e mais 4 s, ou seja, aos ~2 s e aos ~6 s. */
-export const QUOTE_RETRY_WAITS_MS: readonly number[] = [2000, 4000];
-
-/** Cotação do frete pela rota pública do site (sem login): a mesma do checkout. */
+/**
+ * Cotação do frete pela rota pública do site (sem login): a mesma do checkout.
+ * Uma chamada só daqui: quando o servidor reinicia, quem repete é a rota /api/frete
+ * (G565, lib/backend.ts, lista REPETE), e a tela segue em CALCULANDO FRETE... até a
+ * resposta final. Antes (G397) o navegador repetia; agora não, para não somar
+ * tentativas. Valor, regra e opções do frete não mudam.
+ */
 export async function quoteShipping(
   cep: string,
   lines: OrderLineInput[],
   paymentMethod: "pix" | "card",
-  waits: readonly number[] = QUOTE_RETRY_WAITS_MS,
 ): Promise<ShippingOption[]> {
-  const ask = () =>
-    fetch("/api/frete", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cep, lines, paymentMethod }),
-    });
-  let res = await ask();
-  for (const wait of waits) {
-    if (!QUOTE_RETRY_STATUS.has(res.status)) break;
-    await new Promise((done) => setTimeout(done, wait));
-    res = await ask();
-  }
+  const res = await fetch("/api/frete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cep, lines, paymentMethod }),
+  });
   const data = (await res.json()) as { services?: ShippingOption[] } & Partial<CheckoutError>;
   if (data.error === "out_of_stock" && data.lines) {
     throw new OutOfStock(data.lines);

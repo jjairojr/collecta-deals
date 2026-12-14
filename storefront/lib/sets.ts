@@ -14,6 +14,19 @@ const SET_NAMES: Record<string, Record<string, string>> = {
     OP10: "Royal Blood",
     OP11: "A Fist of Divine Speed",
     OP12: "Legacy of the Master",
+    // Lote 174 (G561): nomes da lista oficial da Bandai (en.onepiece-cardgame.com/cardlist),
+    // lida pelo Explorer em 13/12. One Piece não sai em português: só o inglês.
+    OP13: "Carrying On His Will",
+    OP14: "The Azure Sea's Seven",
+    OP15: "Adventure on Kami's Island",
+    OP16: "The Time of Battle",
+    OP17: "The World's Strongest Warriors",
+    OP18: "The Dominance of God",
+    EB01: "Memorial Collection",
+    EB02: "Anime 25th Collection",
+    EB03: "One Piece Heroines Edition",
+    EB05: "One Piece Heroines Edition Vol.2",
+    PRB2: "One Piece Card The Best Vol.2",
     P: "Promo",
   },
   pokemon: {
@@ -43,6 +56,26 @@ const SET_NAMES: Record<string, Record<string, string>> = {
     LORTG: "Lost Origin Trainer Gallery",
     FST: "Fusion Strike",
     HIF: "Hidden Fates",
+    // Lote 174 (G561): nome oficial em inglês do pokemon.com/us, lido pelo Explorer em 13/12.
+    // Onde a sigla da loja não é a oficial, a ligação veio das cartas em estoque.
+    // 30C e SV9 misturam coleções no cadastro e ficam só com a sigla.
+    ASC: "Ascended Heroes",
+    CRI: "Chaos Rising",
+    DLR: "Delta Reign",
+    POR: "Perfect Order",
+    MEP: "Mega Evolution Promo Cards",
+    SVP: "Scarlet & Violet Promo Cards",
+    SCR: "Stellar Crown",
+    LOR: "Lost Origin",
+    ARTG: "Astral Radiance Trainer Gallery",
+    BSTG: "Brilliant Stars Trainer Gallery",
+    SITTG: "Silver Tempest: Trainer Gallery",
+    SFS: "Shining Fates: Shiny Vault",
+    SHF: "Shining Fates",
+    DAA: "Darkness Ablaze",
+    SSPR: "Sword & Shield Promo",
+    GRI: "Guardians Rising",
+    SUM: "Sun & Moon",
   },
   riftbound: {
     OGN: "Origins",
@@ -70,8 +103,76 @@ export function setCode(raw: string): string {
   return /^[A-Za-z0-9-]+$/.test(s) ? s.toUpperCase() : s;
 }
 
+// Lote 174 (G561): nome oficial em português, só com fonte. Pokémon: pokemon.com/br,
+// lido pelo Explorer em 13/12 (review/lotes/lote-174.md). PBL e PFL: o nome do selado
+// oficial que a loja vende (SEALED_NAMES_EN em lib/search.ts e sealed-guide.ts).
+// O travessão do nome oficial ("Megaevolução — Promo") vira dois-pontos.
+const SET_NAMES_PT: Record<string, Record<string, string>> = {
+  pokemon: {
+    PBL: "Escuridão Absoluta",
+    PFL: "Fogo Fantasmagórico",
+    PAL: "Evoluções em Paldea",
+    SSP: "Fagulhas Impetuosas",
+    ASC: "Heróis Excelsos",
+    CRI: "Caos Ascendente",
+    DLR: "Reinado Delta",
+    POR: "Equilíbrio Perfeito",
+    MEP: "Megaevolução: Promo",
+    SVP: "Escarlate e Violeta: Promo",
+    SCR: "Coroa Estelar",
+    LOR: "Origem Perdida",
+    ARTG: "Estrelas Radiantes: Galeria de Treinadores",
+    BSTG: "Astros Cintilantes: Galeria de Treinadores",
+    SITTG: "Tempestade Prateada: Galeria de Treinadores",
+    SFS: "Destinos Brilhantes: Tesouro Brilhante",
+    SHF: "Destinos Brilhantes",
+    DAA: "Escuridão Incandescente",
+    GRI: "Guardiões Ascendentes",
+    SUM: "Sol e Lua",
+  },
+};
+
+// Decks iniciais de One Piece: o nome oficial é o do personagem. Entra só no título e
+// na descrição, nunca na busca (E184): senão "luffy" ou "zoro" trariam o deck inteiro.
+const DECK_NAMES: Record<string, Record<string, string>> = {
+  onepiece: {
+    ST01: "Straw Hat Crew",
+    ST12: "Zoro and Sanji",
+    ST15: "Red Edward.Newgate",
+    ST16: "Green Uta",
+    ST21: "Gear5",
+    ST26: "Purple/Black Monkey.D.Luffy",
+    ST30: "Luffy & Ace",
+  },
+};
+
+function key(code: string): string {
+  return code.replace(/-/g, "").toUpperCase();
+}
+
+function nameEN(game: string, code: string): string | undefined {
+  return SET_NAMES[game]?.[key(code)];
+}
+
+function namePT(game: string, code: string): string | undefined {
+  return SET_NAMES_PT[game]?.[key(code)];
+}
+
+// Os nomes que a busca conhece para a coleção: o oficial em inglês e o em português.
+// Nome de deck fica de fora (E184).
 export function setName(game: string, code: string): string | undefined {
-  return SET_NAMES[game]?.[code.replace(/-/g, "").toUpperCase()];
+  const names = [...new Set([nameEN(game, code), namePT(game, code)].filter(Boolean))];
+  return names.length > 0 ? names.join(" ") : undefined;
+}
+
+// O nome da coleção no título e na descrição (G561): o oficial em português, senão o
+// oficial em inglês (ou o do deck), senão nenhum, e fica só a sigla.
+export function setTitleName(game: string, code: string): { name?: string; pt: boolean } {
+  const pt = namePT(game, code);
+  if (pt) {
+    return { name: pt, pt: true };
+  }
+  return { name: nameEN(game, code) ?? DECK_NAMES[game]?.[key(code)], pt: false };
 }
 
 export function baseCardName(name: string): string {
@@ -79,7 +180,7 @@ export function baseCardName(name: string): string {
 }
 
 export function setLabel(game: string, code: string): string {
-  const name = setName(game, code);
+  const name = nameEN(game, code);
   return name ? `${code} ${name}` : code;
 }
 

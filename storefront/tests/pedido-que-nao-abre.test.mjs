@@ -39,6 +39,6 @@ test("com a página aberta, a próxima consulta conta da resposta ou da falha da
   const tempo = plano.slice(plano.indexOf("setPolls((n) => n + 1)"));
   assert.match(tempo.slice(0, tempo.indexOf("]);") + 3), /\}, \[order, confirming, misses\]\);$/);
   assert.match(plano, /\} else if \(opened\.current\) \{ setMisses\(\(n\) => n \+ 1\);/);
-  // Uma consulta que nunca responde conta como falha.
-  assert.match(plano, /opened\.current \? window\.setTimeout\(\(\) => giveUp\.abort\(\), ANSWER_MS\) : 0/);
+  // Uma consulta que nunca responde conta como falha, também na abertura (G565).
+  assert.match(plano, /const late = window\.setTimeout\(\(\) => giveUp\.abort\(\), ANSWER_MS\);/);
 });

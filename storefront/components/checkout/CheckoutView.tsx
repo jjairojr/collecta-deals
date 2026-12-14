@@ -81,7 +81,21 @@ import {
   type OrderLineInput,
   type ShippingOption,
 } from "@/lib/checkout";
-import { couponsApplicable, promoDiscountCents, promoFrom, promoLabel, type CheckoutCoupon, type PromoCoupon } from "@/lib/coupons";
+import {
+  couponsApplicable,
+  NOVIDADES_REFUSAL,
+  promoChangedNote,
+  promoCheckLines,
+  promoDiscountCents,
+  promoFrom,
+  promoItemsCents,
+  promoLabel,
+  promoLineNote,
+  promoSkusIn,
+  promoUnitsNote,
+  type CheckoutCoupon,
+  type PromoCoupon,
+} from "@/lib/coupons";
 import { brl, brlTogether } from "@/lib/format";
 import { showsEnvelopeNote } from "@/lib/cards-envelope";
 import {
@@ -152,11 +166,12 @@ async function loadCoupons(): Promise<CheckoutCoupon[]> {
   return data.coupons ?? [];
 }
 
-async function checkPromo(code: string): Promise<PromoCoupon> {
+async function checkPromo(code: string, lines: readonly { sku: string; qty: number }[]): Promise<PromoCoupon> {
   const res = await fetch("/api/cupom", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code }),
+    // Lote 177: com as linhas, o servidor diz quais são novidade (eligibleSkus).
+    body: JSON.stringify({ code, lines: promoCheckLines(lines) }),
   });
   const data = (await res.json()) as Partial<PromoCoupon> & { error?: string; message?: string };
   const promo = res.ok ? promoFrom(data) : null;
@@ -224,6 +239,12 @@ export default function CheckoutView({
   const [promoInput, setPromoInput] = useState("");
   const [promoError, setPromoError] = useState<string | null>(null);
   const [promoChecking, setPromoChecking] = useState(false);
+  // As linhas que o /api/promos/check viu: se o carrinho mudar, o cupom de novidades é conferido de novo.
+  const [promoLinesKey, setPromoLinesKey] = useState("");
+  const linesKey = lines
+    .map((l) => l.sku)
+    .sort()
+    .join("\n");
   const [address, setAddress] = useState<Address>(EMPTY_ADDRESS);
   // Fora do endereço: trocar o CEP limpa o endereço, e quem recebe continua o mesmo.
   const [recipientInput, setRecipientInput] = useState("");
@@ -604,8 +625,9 @@ export default function CheckoutView({
   }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
 
   // Lote 167 (G534): on the Pagamento step, the other method's quote too, so its card shows what
-  // it charges. Once per method, CEP and cart; no retries, and a failure only leaves that card
-  // with "+ frete" (the main quote above handles errors and stock).
+  // it charges. Once per method, CEP and cart; the browser asks once (the /api/frete route may
+  // repeat on a server restart, G565), and a failure only leaves that card with "+ frete" (the
+  // main quote above handles errors and stock).
   const otherMethod: PaymentMethod = payment === "pix" ? "card" : "pix";
   const currentQuoteKey = hasCEP ? quoteKey(cepDigits, payloadLines) : "";
   const otherQuoted = methodQuotes[otherMethod]?.key === currentQuoteKey;
@@ -618,7 +640,7 @@ export default function CheckoutView({
       return;
     }
     prefetching.current.add(flight);
-    quote(cepDigits, payloadLines, otherMethod, [])
+    quote(cepDigits, payloadLines, otherMethod)
       .then((services) => {
         const found = cheapestFirst(carriersOf(services));
         setMethodQuotes((q) => ({ ...q, [otherMethod]: { key: currentQuoteKey, carriers: found } }));
@@ -705,7 +727,9 @@ export default function CheckoutView({
   const minOrderCents = coupons?.[0]?.minOrderCents;
   const applicable = couponsApplicable(coupons?.length ?? 0, itemsCents, minOrderCents);
   const activeCoupons = (coupons ?? []).filter((c) => selectedCoupons.includes(c.id)).slice(0, applicable);
-  const promoCents = promo ? promoDiscountCents(itemsCents, promo) : 0;
+  // Lote 177: o cupom de novidades desconta só as linhas elegíveis, no preço do pagamento.
+  const promoOff = (m: PaymentMethod) => (promo ? promoDiscountCents(promoItemsCents(lines, promo, m), promo) : 0);
+  const promoCents = promoOff(payment);
   const discountCents = promo ? promoCents : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
   const discountCodes = promo ? [promo.code] : activeCoupons.map((c) => c.code);
   const totalCents = Math.max(itemsCents + shippingCents - discountCents, 0);
@@ -714,7 +738,7 @@ export default function CheckoutView({
   // then shows the items with "+ frete", never the other method's shipping.
   const itemsFor = (m: PaymentMethod) => {
     const items = m === "card" ? cardCents : pixCents;
-    const off = promo ? promoDiscountCents(items, promo) : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
+    const off = promo ? promoOff(m) : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
     return Math.max(items - off, 0);
   };
   const shippingFor = (m: PaymentMethod): number | null => {
@@ -730,7 +754,7 @@ export default function CheckoutView({
       return null;
     }
     const items = m === "card" ? cardCents : pixCents;
-    const off = promo ? promoDiscountCents(items, promo) : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
+    const off = promo ? promoOff(m) : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
     return Math.max(items + shipping - off, 0);
   };
   // Lote 167 (G532, G533): the cart's free shipping count, in the checkout.
@@ -772,6 +796,9 @@ export default function CheckoutView({
           {l.qty}× {l.name}
         </span>
         <span className="block truncate text-xs text-muted">{l.meta}</span>
+        {promo && promoLineNote(promo, l.sku) && (
+          <span className="block text-xs text-brand-soft">{promoLineNote(promo, l.sku)}</span>
+        )}
         {l.shipsFrom && (
           <span className="block text-xs font-bold text-brand">{preorderLine({ ...l, shipsFrom: l.shipsFrom })}</span>
         )}
@@ -861,11 +888,12 @@ export default function CheckoutView({
     setPromoChecking(true);
     setPromoError(null);
     try {
-      const found = await checkPromo(code);
+      const found = await checkPromo(code, lines);
       setPromo(found);
+      setPromoLinesKey(linesKey);
       setPromoInput("");
       setSelectedCoupons([]);
-      trackApplyCoupon(found.code, promoDiscountCents(itemsCents, found));
+      trackApplyCoupon(found.code, promoDiscountCents(promoItemsCents(lines, found, payment), found));
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Esse cupom não pôde ser aplicado.";
       trackCouponError(message);
@@ -874,6 +902,36 @@ export default function CheckoutView({
       setPromoChecking(false);
     }
   };
+
+  // Lote 177: o carrinho mudou com o cupom de novidades aplicado (item novo, item que saiu).
+  // Pergunta de novo quais linhas são novidade, para a tela não mostrar um desconto que o pedido não dá.
+  useEffect(() => {
+    if (!promo || promo.novidadesHoras <= 0 || promoLinesKey === linesKey || lines.length === 0) {
+      return;
+    }
+    let live = true;
+    const code = promo.code;
+    checkPromo(code, lines)
+      .then((found) => {
+        if (live) {
+          setPromo(found);
+          setPromoLinesKey(linesKey);
+        }
+      })
+      .catch((err: unknown) => {
+        if (live) {
+          const message = err instanceof Error ? err.message : "Esse cupom não pôde ser aplicado.";
+          trackCouponError(message);
+          setPromo(null);
+          setPromoInput(code);
+          setPromoError(message);
+        }
+      });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linesKey, promo, promoLinesKey]);
 
   const removePromo = () => {
     if (promo) {
@@ -1115,6 +1173,8 @@ export default function CheckoutView({
           },
           couponIds: promo ? [] : activeCoupons.map((c) => c.id),
           promoCode: promo?.code ?? "",
+          // Lote 177: as linhas que a tela mostrou com desconto. Se a novidade venceu, volta promo_changed.
+          promoSkus: promo ? promoSkusIn(lines, promo) : [],
           marketingOptIn,
           marketingText: MARKETING_TEXT_VERSION,
           paymentMethod: payment,
@@ -1165,6 +1225,22 @@ export default function CheckoutView({
             ? "Não conseguimos cotar o frete agora. Tente de novo em instantes."
             : "O valor do frete mudou. Escolha de novo a forma de envio.",
         );
+      } else if (data.error === "promo_changed" && promo && Array.isArray(data.eligibleSkus)) {
+        // Lote 177 (T4): a novidade venceu entre aplicar e pagar. Nenhum pedido foi criado:
+        // a tela mostra o total novo, e a pessoa confirma de novo.
+        const eligible = data.eligibleSkus.filter((s): s is string => typeof s === "string");
+        trackCouponError("promo_changed");
+        if (eligible.length === 0) {
+          const message = data.message ?? NOVIDADES_REFUSAL;
+          setPromo(null);
+          setPromoInput(promo.code);
+          setPromoError(message);
+          setNotice(message);
+        } else {
+          setNotice(promoChangedNote(lines, promoSkusIn(lines, promo), eligible));
+          setPromo({ ...promo, eligibleSkus: eligible });
+          setPromoLinesKey(linesKey);
+        }
       } else if (data.error === "coupon_invalid") {
         trackCouponError(data.message ?? "coupon_invalid");
         setSelectedCoupons([]);
@@ -1774,6 +1850,9 @@ export default function CheckoutView({
                             {promoChecking ? "..." : "APLICAR"}
                           </button>
                         </div>
+                      )}
+                      {promo && promoUnitsNote(lines, promo) && (
+                        <p className="mt-3 text-xs text-brand-soft">{promoUnitsNote(lines, promo)}</p>
                       )}
                       {(selectedCoupons.length > 0 || promo) && (
                         <p className="mt-3 text-xs text-muted">

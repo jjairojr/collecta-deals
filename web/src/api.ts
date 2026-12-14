@@ -788,6 +788,9 @@ export interface PromoInput {
   validFrom?: string;
   validUntil?: string;
   maxUses?: number;
+  // Maior que zero: o cupom vale só nos SKUs que chegaram à loja pela primeira vez há
+  // menos dessas horas. Zero ou ausente: loja toda.
+  novidadesHoras?: number;
   active: boolean;
   notes?: string;
 }
@@ -1256,6 +1259,16 @@ export function updateTrade(id: string, t: TradePatch, game?: string): Promise<T
   return sendJSON<Trade>(`${base}/trades/${id}?${params.toString()}`, "PUT", t);
 }
 
+// markTradeDelivered marca um lote como entregue pela rota estreita: só marca,
+// nunca desmarca, e mantém a data da primeira entrega (lote 178).
+export function markTradeDelivered(id: string, game?: string): Promise<Trade> {
+  const params = gp(new URLSearchParams());
+  if (game) {
+    params.set("game", game);
+  }
+  return sendJSON<Trade>(`${base}/trades/${id}/delivered?${params.toString()}`, "POST", {});
+}
+
 export interface SellTradeInput {
   qty: number;
   sellPrice: number;
@@ -1381,6 +1394,18 @@ export function createPurchase(p: Partial<Purchase>, code: FormCode): Promise<Pu
 
 export function updatePurchase(id: string, p: Partial<Purchase>): Promise<Purchase> {
   return sendJSON<Purchase>(`${base}/purchases/${id}`, "PUT", p);
+}
+
+export interface DeliveredCount {
+  marked: number;
+  already: number;
+  skipped: number;
+}
+
+// markPurchaseDelivered marca todos os lotes da compra, em todos os jogos e nos
+// acessórios, inclusive boosters de caixa aberta. Só marca, nunca desmarca.
+export function markPurchaseDelivered(id: string): Promise<DeliveredCount> {
+  return sendJSON<DeliveredCount>(`${base}/purchases/${id}/delivered`, "POST", {});
 }
 
 // deletePurchase refuses while the order still has items — the server answers 409

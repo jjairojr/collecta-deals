@@ -101,6 +101,10 @@ type orderCreateInput struct {
 	Ads *orders.AdsContext `json:"ads"`
 	// Origin vem do cookie collecta_origem do site: de onde veio a visita.
 	Origin *orders.Origin `json:"origin"`
+	// PromoSKUs são as linhas que o site mostrou com o desconto de um cupom de
+	// novidades. Se a conta do servidor mudou (uma novidade venceu), o pedido não
+	// sai: o site mostra o total novo antes (lote 177).
+	PromoSKUs *[]string `json:"promoSkus"`
 }
 
 type skuEntry struct {
@@ -693,6 +697,25 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": preview.shortages})
 		return
 	}
+	// Cupom só de novidades: o Pix nunca abre com um total diferente do que o site
+	// mostrou. A conta é feita uma vez aqui e vale para o pedido gravado.
+	var promoSKUs []string
+	if in.PromoCode != "" && promoRule.NovidadesHoras > 0 {
+		eligible, err := s.promoEligible(promoRule, lineSKUs(preview.lines), time.Now())
+		if err != nil {
+			s.internalOrderError(w, "cupom", err)
+			return
+		}
+		if in.PromoSKUs == nil || !sameSKUSet(*in.PromoSKUs, eligible) {
+			writeError(w, http.StatusConflict, map[string]any{"error": "promo_changed", "eligibleSkus": eligible})
+			return
+		}
+		if len(eligible) == 0 {
+			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoOnlyNew})
+			return
+		}
+		promoSKUs = eligible
+	}
 	services, carriersFailed := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
 	var chosen *shipping.Service
 	for i := range services {
@@ -735,7 +758,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	if same, ok := s.samePixOrder(orders.Order{
 		Lines: preview.lines, Buyer: in.Buyer, Address: in.Address, Shipping: ship, PaymentMethod: method,
 		CollectaUserID: in.CollectaUserID, MarketingOptIn: in.MarketingOptIn,
-	}, in.PromoCode, couponIDs); ok {
+	}, in.PromoCode, couponIDs); ok && samePromoSKUs(same.Promo, promoSKUs) {
 		// O Pix reaproveitado também leva o aviso do pedido com cartão sem resposta (117).
 		openOrder := 0
 		if all, err := s.Checkout.Orders.List(); err == nil {
@@ -803,8 +826,12 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			conflict = map[string]any{"error": "coupon_invalid", "message": msg}
 			return orders.Order{}, errors.New("coupon_invalid")
 		}
-		discount := promos.DiscountCents(itemCents, promoRule)
-		o.Promo = &orders.Promo{Code: in.PromoCode, PercentBps: promoRule.PercentBps, ValueBRL: brl(discount)}
+		discountBase := itemCents
+		if promoRule.NovidadesHoras > 0 {
+			discountBase = eligibleCents(res.lines, promoSKUs)
+		}
+		discount := promos.DiscountCents(discountBase, promoRule)
+		o.Promo = &orders.Promo{Code: in.PromoCode, PercentBps: promoRule.PercentBps, ValueBRL: brl(discount), SKUs: promoSKUs}
 		o.Totals.DiscountBRL = brl(discount)
 		o.Totals.TotalBRL = brl(itemCents + cents(ship.PriceBRL) - discount)
 		return o, nil

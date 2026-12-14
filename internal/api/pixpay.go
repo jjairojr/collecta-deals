@@ -125,6 +125,15 @@ func samePromo(p *orders.Promo, code string) bool {
 	return p.Code == code
 }
 
+// samePromoSKUs diz se o Pix aberto deu o desconto nas mesmas linhas de agora.
+// Uma novidade que venceu muda o total, e o Pix velho não serve mais.
+func samePromoSKUs(p *orders.Promo, skus []string) bool {
+	if p == nil {
+		return len(skus) == 0
+	}
+	return sameSKUSet(p.SKUs, skus)
+}
+
 func sameCoupons(have []orders.Coupon, want []string) bool {
 	ids := make([]string, 0, len(have))
 	for _, c := range have {

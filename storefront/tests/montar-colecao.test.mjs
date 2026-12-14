@@ -91,7 +91,7 @@ test("118.5: com filtro, a abertura não diz a contagem da página inteira", () 
   const extras = le("components/singles/CategoryExtras.tsx");
   assert.match(extras, /\{withCount && count > 0 \? `\$\{count\} cartas em estoque agora\. ` : ""\}/);
   assert.match(le("app/singles/[jogo]/page.tsx"), /filteredIntro=\{\s*<>\s*<GameIntro game=\{jogo\} cards=\{scope\.singles\} withCount=\{false\} \/>/);
-  assert.match(le("app/singles/[jogo]/colecao/[set]/page.tsx"), /filteredIntro=\{<SetIntro name=\{name\} set=\{found\} withCount=\{false\} \/>\}/);
+  assert.match(le("app/singles/[jogo]/colecao/[set]/page.tsx"), /filteredIntro=\{<SetIntro game=\{jogo\} name=\{name\} set=\{found\} withCount=\{false\} \/>\}/);
   const graduadas = le("app/graduadas/[jogo]/page.tsx");
   const filtrada = graduadas.slice(graduadas.indexOf("filteredIntro="));
   assert.doesNotMatch(filtrada.slice(0, filtrada.indexOf("/>")), /length/);
