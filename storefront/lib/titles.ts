@@ -79,6 +79,8 @@ export interface CleanCard {
   variant: string;
   /** Idioma que vai no título: JP, PT... Inglês não entra. */
   language: string;
+  /** Os parênteses que só existem no nome e diferenciam a carta ("Tournament Pack 2026 Vol. 3"). */
+  extras: string[];
 }
 
 const LANG = /^(JP|JPN|JAP|PT|EN|ING|ES|CHN)$/i;
@@ -173,7 +175,56 @@ export function cleanCard(item: CardFields): CleanCard {
     number,
     variant: kept.join(" "),
     language: [...new Set(languages)].filter((l) => l !== "EN").join(" "),
+    extras: extras.filter((e) => kept.includes(e)),
   };
+}
+
+/* ── Na tela (lote 181) ─────────────────────────────────────────── */
+
+/**
+ * O nome do card da lista: sem os parênteses que repetem número, idioma, variante ou
+ * coleção, que a linha de baixo já mostra. Os que diferenciam a carta ficam:
+ * "Pikachu (Tournament Pack 2026 Vol. 3)", "Snorlax (Master Ball Pattern)".
+ */
+export function cardDisplayName(item: CardFields): string {
+  const card = cleanCard(item);
+  return [card.name, ...card.extras.filter((e) => !midNumber(e, card.number)).map((e) => `(${e})`)].join(" ");
+}
+
+/** O h1 da página da carta: "Raikou ex 033/103 Foil". O idioma fica na linha de baixo. */
+export function cardHeading(item: CardFields): string {
+  const card = cleanCard(item);
+  const words = card.variant.split(" ");
+  for (const e of card.extras.filter((x) => midNumber(x, card.number))) {
+    const at = words.indexOf(e);
+    if (at >= 0) {
+      words.splice(at, 1);
+    }
+  }
+  return [card.name, card.number, words.join(" ")].filter(Boolean).join(" ");
+}
+
+// "Shanks (004)" com o número ST16-004-AA: o "004" é o meio do número. Só na tela; o título
+// da aba segue como o #255 deixou.
+function midNumber(extra: string, number: string): boolean {
+  return /^\d+$/.test(extra) && number.split("-").some((seg) => /^\d+$/.test(seg) && Number(seg) === Number(extra));
+}
+
+/**
+ * A coleção como no título da carta: "Reinado Delta (DLR)". Na carta em japonês sai o
+ * " (Japanese)", porque a tela já diz Japonês: "30th Celebration".
+ */
+export function cardCollectionName(item: CardFields): string {
+  const named = collectionNamed(item.game, item.set);
+  if (!cleanCard(item).language.split(" ").includes("JP")) {
+    return named;
+  }
+  return named.replace(/\s*\(Japanese\)/i, "").trim() || named;
+}
+
+/** Se o número da carta já começa com a sigla da coleção ("OP17-040-TR" na OP17). */
+export function numberHasSet(item: Pick<Single, "number" | "set">): boolean {
+  return !!item.set && glued(item.number ?? "").startsWith(glued(item.set));
 }
 
 /**
@@ -212,4 +263,26 @@ export function cardDescription(item: CardFields & { condition: string; soldOut?
     return `${what} de ${item.gameLabel}, coleção ${cardCollection(item)}, está esgotada na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`;
   }
   return `${what} de ${item.gameLabel}, coleção ${cardCollection(item)}, condição ${item.condition}. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`;
+}
+
+/**
+ * O h1 da lista de cartas (lote 181): "Cartas Pokémon avulsas" com 1 jogo, e "Cartas
+ * avulsas Reinado Delta (DLR)" com 1 jogo e 1 coleção. Fora isso, /graduadas e a lista
+ * com mais de um jogo ou coleção ficam como estão (undefined).
+ */
+export function browseHeading({
+  kind,
+  game,
+  gameLabel,
+  sets,
+}: {
+  kind: string;
+  game: string[];
+  gameLabel?: string;
+  sets: string[];
+}): string | undefined {
+  if (kind !== "Singles" || game.length !== 1 || !gameLabel || sets.length > 1) {
+    return undefined;
+  }
+  return sets.length === 1 ? `Cartas avulsas ${collectionNamed(game[0], sets[0])}` : `Cartas ${gameLabel} avulsas`;
 }
