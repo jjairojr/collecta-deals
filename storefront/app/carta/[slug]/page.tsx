@@ -14,12 +14,12 @@ import { breadcrumbJsonLd, productOpenGraph, singleProductJsonLd } from "@/lib/s
 import { withCardArt } from "@/lib/card-art";
 import { sealedForSet } from "@/lib/sealed-links";
 import SealedLinkLine from "@/components/sealed/SealedLinkLine";
-import { brl } from "@/lib/format";
 import { loadMarket } from "@/lib/market";
 import { relatedCards } from "@/lib/related-cards";
 import { baseCardName, setLabel, setPath } from "@/lib/sets";
 import type { Single } from "@/lib/types";
 import { SEM_JUROS } from "@/lib/payment";
+import { cardDescription, cardTitle } from "@/lib/titles";
 
 export const revalidate = 60;
 
@@ -43,17 +43,10 @@ export async function generateMetadata({
   }
   const { live } = res;
   const item = await withCardArt(res.item);
-  const label = cardLabel(item);
-  const collection = setLabel(item.game, item.set);
+  // Lote 174 (G562): nome, número/total, coleção e jogo, sem preço. Igual em estoque e esgotada.
   return {
-    title: {
-      absolute: item.soldOut
-        ? `${label} – Preço e disponibilidade | Collecta`
-        : `${label} – Preço ${brl(item.price)} | Collecta`,
-    },
-    description: item.soldOut
-      ? `${label} de ${item.gameLabel} (${collection}) está esgotada na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`
-      : `${label} de ${item.gameLabel}, coleção ${collection}, condição ${item.condition}. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`,
+    title: { absolute: cardTitle(item) },
+    description: cardDescription(item),
     alternates: { canonical: `/carta/${slug}` },
     robots: live ? undefined : { index: false },
     openGraph: productOpenGraph(`/carta/${slug}`, item.imageURL),

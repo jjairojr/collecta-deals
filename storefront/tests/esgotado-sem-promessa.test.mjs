@@ -33,9 +33,11 @@ test("esgotado: a página, a busca e o Google mandam perguntar", () => {
   assert.match(bloco, />\s*PERGUNTAR NO WHATSAPP\s*</);
   assert.match(ler("components/search/SoldOutResults.tsx"), />\s*PERGUNTAR\s*</);
   assert.match(ler("components/product/SingleDetailView.tsx"), /No momento está esgotada: pergunte no WhatsApp se vai chegar de novo\./);
-  for (const pagina of ["carta", "selado", "acessorio"]) {
+  for (const pagina of ["selado", "acessorio"]) {
     assert.match(ler(`app/${pagina}/[slug]/page.tsx`), /Pergunte pelo WhatsApp se vai voltar ao estoque\./, pagina);
   }
+  // Lote 174: a descrição da carta mora em lib/titles.ts.
+  assert.match(ler("lib/titles.ts"), /Pergunte pelo WhatsApp se vai voltar ao estoque\./, "carta");
 });
 
 test("o nome do evento não muda: dá para comparar com antes", () => {
