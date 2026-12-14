@@ -107,7 +107,11 @@ export default function OrderStatusView({
   useEffect(() => {
     let cancelled = false;
     let retry = 0;
-    const fromURL = paymentID && !opened.current ? paymentID : undefined;
+    // Só a primeira consulta da abertura leva o payment_id da volta do Mercado Pago. Se ela
+    // falhar (MP lento passa do prazo), as próximas leem o pedido gravado, e o pago chega
+    // pelo aviso do MP: a tela não fica em "não abriu" por causa do MP (G565).
+    const firstTry = opening.round === 0 && opening.left === RETRIES;
+    const fromURL = paymentID && !opened.current && firstTry ? paymentID : undefined;
     const payment = paymentToAsk(polls, askPayment.current, fromURL, pixPayment.current);
     askPayment.current = false;
     const query = payment ? `?payment_id=${payment}` : "";
@@ -151,7 +155,10 @@ export default function OrderStatusView({
           setDown((n) => n + 1);
           finishCheck("failed");
         } else if (opening.left > 0) {
-          retry = window.setTimeout(() => setOpening((o) => ({ ...o, left: o.left - 1 })), RETRY_MS);
+          // Depois da consulta com payment_id (até 9 s no servidor), a próxima, sem ele, vai
+          // na hora: cabe com folga antes dos 14 s em que a tela desiste.
+          const wait = fromURL ? 0 : RETRY_MS;
+          retry = window.setTimeout(() => setOpening((o) => ({ ...o, left: o.left - 1 })), wait);
           finishCheck(null);
         } else {
           setPhase("unreachable");

@@ -27,6 +27,16 @@ export const REPETE_STATUS: readonly number[] = [502, 503];
 export const ESPERAS_MS: readonly number[] = [2000, 3000];
 /** Teto da conta toda: não começa outra tentativa se ela passaria de 6,5 s. */
 export const LIMITE_MS = 6500;
+/**
+ * Teto da leitura do pedido com payment_id: o servidor consulta o Mercado Pago antes de
+ * responder, e cortar a conexão cancela essa consulta. Fica abaixo dos 10 s da tela.
+ */
+export const LIMITE_PAGAMENTO_MS = 9000;
+
+/** O teto da conta: 9 s só na leitura do pedido com payment_id; o resto, 6,5 s. */
+export function limiteDe(nome: string | undefined, path: string): number {
+  return nome === "leitura-do-pedido" && /\?payment_id=\d+$/.test(path) ? LIMITE_PAGAMENTO_MS : LIMITE_MS;
+}
 
 const dormir = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -100,16 +110,22 @@ export async function checkoutFetch(
   // G565: a leitura que repete por GET (o pedido) leva um prazo em cada tentativa. Sem
   // signal, o fetch do Next junta GETs iguais da mesma requisição: a 2ª tentativa
   // recebia a cópia do 502 da 1ª, e a conta travava. Com o prazo, nada é juntado e a
-  // conta toda fica dentro de LIMITE_MS. As chamadas que vão uma vez só não mudam.
+  // conta toda fica dentro do teto (limiteDe). As chamadas que vão uma vez só não mudam.
   const prazo = podeRepetir(repete, init.method, path) && (init.method ?? "GET").toUpperCase() === "GET";
   try {
-    const res = await comRepeticao(repete, init.method, path, (prazoMs) =>
-      fetch(`${base}${path}`, {
-        ...init,
-        headers,
-        cache: "no-store",
-        ...(prazo ? { signal: AbortSignal.timeout(prazoMs) } : {}),
-      }),
+    const res = await comRepeticao(
+      repete,
+      init.method,
+      path,
+      (prazoMs) =>
+        fetch(`${base}${path}`, {
+          ...init,
+          headers,
+          cache: "no-store",
+          ...(prazo ? { signal: AbortSignal.timeout(prazoMs) } : {}),
+        }),
+      ESPERAS_MS,
+      limiteDe(repete, path),
     );
     const body = await res.text();
     return new Response(body, {

@@ -9,7 +9,9 @@ import { readFileSync } from "node:fs";
 // quando a outra cancela, e a espera entre tentativas ficava presa. Agora cada
 // tentativa do GET leva um prazo (AbortSignal) dentro de LIMITE_MS, e o cancelamento
 // do corpo não é esperado.
-const { LIMITE_MS, ESPERAS_MS, comRepeticao, checkoutFetch } = await import("../lib/backend.ts");
+const { LIMITE_MS, LIMITE_PAGAMENTO_MS, ESPERAS_MS, comRepeticao, checkoutFetch, limiteDe } = await import(
+  "../lib/backend.ts"
+);
 
 const realFetch = globalThis.fetch;
 test.after(() => {
@@ -170,4 +172,76 @@ test("a tela do pedido: a primeira abertura também tem prazo, maior que o teto 
   const answer = Number(tela.match(/const ANSWER_MS = (\d+);/)[1]);
   assert.match(tela, /const late = window\.setTimeout\(\(\) => giveUp\.abort\(\), ANSWER_MS\);/);
   assert.ok(LIMITE_MS < answer, "o 502 do servidor chega antes de a tela desistir da consulta");
+  assert.ok(LIMITE_PAGAMENTO_MS < answer, "com payment_id também");
+});
+
+// G565, Mercado Pago lento: com payment_id o servidor consulta o MP antes de responder.
+// O teto dessa leitura é 9 s; sem payment_id continua 6,5 s.
+test("o teto é 9 s só na leitura do pedido com payment_id", () => {
+  assert.equal(LIMITE_PAGAMENTO_MS, 9000);
+  assert.equal(limiteDe("leitura-do-pedido", `/api/orders/${ID}?payment_id=123456`), 9000);
+  assert.equal(limiteDe("leitura-do-pedido", `/api/orders/${ID}`), LIMITE_MS);
+  assert.equal(limiteDe("frete", "/api/shipping/quote"), LIMITE_MS);
+  assert.equal(limiteDe(undefined, `/api/orders/${ID}?payment_id=123456`), LIMITE_MS);
+  assert.equal(limiteDe("leitura-do-pedido", `/api/orders/${ID}?payment_id=abc`), LIMITE_MS);
+});
+
+test("com payment_id, os prazos de cada tentativa saem do teto de 9 s", async () => {
+  let relogio = 0;
+  const prazos = [];
+  await comRepeticao(
+    "leitura-do-pedido",
+    "GET",
+    `/api/orders/${ID}?payment_id=123456`,
+    async (prazoMs) => {
+      prazos.push(prazoMs);
+      relogio += 100;
+      return new Response("x", { status: 502 });
+    },
+    ESPERAS_MS,
+    limiteDe("leitura-do-pedido", `/api/orders/${ID}?payment_id=123456`),
+    async (ms) => {
+      relogio += ms;
+    },
+    () => relogio,
+  );
+  assert.deepEqual(prazos, [9000, 6900, 3800]);
+});
+
+test("MP a 8 s: a leitura com payment_id espera e devolve o pedido; sem payment_id corta em 6,5 s", async () => {
+  const lento = (url, init) =>
+    new Promise((ok, falha) => {
+      const t = setTimeout(() => ok(Response.json({ id: ID, status: "paid" })), 8000);
+      init.signal.addEventListener("abort", () => {
+        clearTimeout(t);
+        falha(init.signal.reason);
+      });
+    });
+  let n = 0;
+  globalThis.fetch = (url, init) => {
+    n++;
+    return lento(url, init);
+  };
+  const inicio = Date.now();
+  const [com, sem] = await Promise.all([
+    checkoutFetch(`/api/orders/${ID}?payment_id=123456`, {}, "leitura-do-pedido"),
+    checkoutFetch(`/api/orders/fedcba9876543210`, {}, "leitura-do-pedido"),
+  ]);
+  const levou = Date.now() - inicio;
+  assert.equal(com.status, 200);
+  assert.deepEqual(await com.json(), { id: ID, status: "paid" });
+  assert.equal(sem.status, 502);
+  assert.equal(n, 2, "uma tentativa cada");
+  assert.ok(levou >= 7900 && levou <= 8600, `levou ${levou} ms`);
+});
+
+test("a tela: só a primeira consulta da abertura leva o payment_id, e a próxima vai na hora", () => {
+  const tela = readFileSync(new URL("../components/checkout/OrderStatusView.tsx", import.meta.url), "utf8");
+  assert.match(tela, /const firstTry = opening\.round === 0 && opening\.left === RETRIES;/);
+  assert.match(tela, /const fromURL = paymentID && !opened\.current && firstTry \? paymentID : undefined;/);
+  assert.match(tela, /const wait = fromURL \? 0 : RETRY_MS;/);
+  const giveUp = Number(tela.match(/const GIVE_UP_MS = (\d+);/)[1]);
+  const answer = Number(tela.match(/const ANSWER_MS = (\d+);/)[1]);
+  // Pior caso: a 1ª consulta (com payment_id) vai até o prazo da tela, e a 2ª sai na hora.
+  assert.ok(answer + 2000 <= giveUp, "a 2ª consulta ainda tem 2 s antes de a tela desistir");
 });
