@@ -6,6 +6,7 @@ import SearchSort from "@/components/search/SearchSort";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import Container from "@/components/ui/Container";
+import { FIRST_CARDS, isFirstCard } from "@/lib/first-cards";
 import { GAME_NAMES } from "@/lib/games";
 import type { Product, SearchKind, SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
@@ -105,14 +106,15 @@ export default function Results({
         <div className="mt-6">
           <SearchSort current={ordem} />
           <div className="mt-6">
-            <Grid list={sortProducts(listOf[open], ordem)} />
+            <Grid list={sortProducts(listOf[open], ordem)} first={FIRST_CARDS} />
           </div>
         </div>
       ) : (
         order.map((k, i) => (
           <section key={k} className={i === 0 ? "mt-8" : "mt-11"}>
             <SectionTitle>{KINDS[k].label}</SectionTitle>
-            <Grid list={listOf[k].slice(0, PREVIEW)} />
+            {/* Só a 1ª seção está na 1ª tela: as outras carregam como antes. */}
+            <Grid list={listOf[k].slice(0, PREVIEW)} first={i === 0 ? FIRST_CARDS : 0} />
             {listOf[k].length > PREVIEW && (
               <div className="mt-6 flex justify-center">
                 <Link
@@ -130,12 +132,16 @@ export default function Results({
   );
 }
 
-function Grid({ list }: { list: Product[] }) {
+function Grid({ list, first }: { list: Product[]; first: number }) {
   return (
     <div className={SEARCH_GRID}>
       <TrackViewItemList items={list} listId="busca" listName="Busca do site" />
-      {list.map((p) =>
-        p.kind === "single" ? <SingleCard key={p.slug} item={p} showLanguage /> : <SealedCard key={p.slug} item={p} />,
+      {list.map((p, i) =>
+        p.kind === "single" ? (
+          <SingleCard key={p.slug} item={p} showLanguage priority={isFirstCard(i, first)} />
+        ) : (
+          <SealedCard key={p.slug} item={p} priority={isFirstCard(i, first)} />
+        ),
       )}
     </div>
   );
