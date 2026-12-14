@@ -26,6 +26,11 @@ type Trade struct {
 	Store            string  `json:"store,omitempty"`
 	BuyDate          string  `json:"buyDate,omitempty"`
 	Delivered        bool    `json:"delivered,omitempty"`
+	// DeliveredAt é a hora em que o lote foi marcado entregue (lote 177). O
+	// servidor grava sozinho: no cadastro já entregue e quando delivered vira
+	// true; apaga quando volta a false. Lote entregue antes deste campo fica
+	// sem a data e conta como antigo para o cupom de novidades.
+	DeliveredAt time.Time `json:"deliveredAt,omitzero"`
 
 	// PurchaseID links this item to the buy order it came in, kept in the shared
 	// purchases ledger. Empty means the item was logged on its own, which is how

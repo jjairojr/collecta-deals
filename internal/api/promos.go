@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"opdeals/internal/orders"
 	"opdeals/internal/promos"
+	"opdeals/internal/trades"
 )
 
 const (
@@ -20,6 +22,8 @@ const (
 	promoNotYet     = "Esse cupom ainda não começou a valer"
 	promoExpired    = "Esse cupom expirou"
 	promoExhausted  = "Esse cupom esgotou"
+	// Texto do Designer (design.md, Lote 177).
+	promoOnlyNew = "Esse cupom vale só para as novidades, e o carrinho não tem nenhuma"
 )
 
 func normalizePromoCode(code string) string {
@@ -35,6 +39,125 @@ func (s *Server) lookupPromo(code string) (promos.Promo, bool) {
 		return promos.Promo{}, false
 	}
 	return p, true
+}
+
+// skuFirstDelivered guarda a primeira entrega de cada SKU, em qualquer lote,
+// vendido ou não (lote 177). Lote entregue sem deliveredAt (de antes do campo)
+// conta como entrega antiga: o SKU fica com a data zero. SKU sem lote entregue
+// não entra no mapa. Nos dois casos ele não é novidade. Booster de caixa
+// fechada vale a entrega da caixa.
+func (s *Server) skuFirstDelivered() (map[string]time.Time, error) {
+	out := make(map[string]time.Time)
+	add := func(key string, t trades.Trade) {
+		if !t.Delivered {
+			return
+		}
+		cur, seen := out[key]
+		switch {
+		case seen && cur.IsZero():
+		case t.DeliveredAt.IsZero():
+			out[key] = time.Time{}
+		case !seen || t.DeliveredAt.Before(cur):
+			out[key] = t.DeliveredAt
+		}
+	}
+	for _, id := range s.orderedGameIDs() {
+		gs := s.games[id]
+		if gs.Trades == nil {
+			continue
+		}
+		all, err := gs.Trades.List()
+		if err != nil {
+			return nil, err
+		}
+		byID := make(map[string]trades.Trade, len(all))
+		for _, t := range all {
+			byID[t.ID] = t
+			add(trades.SKU(gs.Game.ID, t), t)
+		}
+		stock, origins, err := s.expandStock(gs.Game.ID, all)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range stock {
+			if o, ok := origins[v.ID]; ok {
+				add(trades.SKU(gs.Game.ID, v), byID[o.ParentID])
+			}
+		}
+	}
+	if s.accessories != nil {
+		all, err := s.accessories.List()
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range all {
+			add(trades.SKU(accessoryGameID, t), t)
+		}
+	}
+	return out, nil
+}
+
+// promoEligible devolve, na ordem dada e sem repetir, os SKUs que ganham o cupom
+// em now. Sem novidadesHoras, todos ganham. Com ele, só as novidades: SKU
+// desconhecido não ganha, e kit ganha quando o produto base é novidade.
+func (s *Server) promoEligible(p promos.Promo, skus []string, now time.Time) ([]string, error) {
+	out := make([]string, 0, len(skus))
+	var first map[string]time.Time
+	base := map[string]string{}
+	if p.NovidadesHoras > 0 {
+		var err error
+		if first, err = s.skuFirstDelivered(); err != nil {
+			return nil, err
+		}
+		listed, err := s.listedKits()
+		if err != nil {
+			return nil, err
+		}
+		for _, k := range listed {
+			base[k.SKU()] = k.BaseSKU
+		}
+	}
+	for _, sku := range skus {
+		if sku == "" || slices.Contains(out, sku) {
+			continue
+		}
+		key := sku
+		if b, ok := base[sku]; ok {
+			key = b
+		}
+		if p.Novidade(first[key], now) {
+			out = append(out, sku)
+		}
+	}
+	return out, nil
+}
+
+func lineSKUs(lines []orders.Line) []string {
+	out := make([]string, 0, len(lines))
+	for _, l := range lines {
+		out = append(out, l.SKU)
+	}
+	return out
+}
+
+// eligibleCents soma só as linhas que ganham o cupom.
+func eligibleCents(lines []orders.Line, skus []string) int64 {
+	var sum int64
+	for _, l := range lines {
+		if slices.Contains(skus, l.SKU) {
+			sum += lineCents(l)
+		}
+	}
+	return sum
+}
+
+// sameSKUSet diz se os dois conjuntos de SKUs são iguais, sem olhar a ordem.
+func sameSKUSet(a, b []string) bool {
+	x := slices.Clone(a)
+	y := slices.Clone(b)
+	slices.Sort(x)
+	slices.Sort(y)
+	return slices.Equal(slices.Compact(x), slices.Compact(y))
 }
 
 func countsAsPurchase(o orders.Order, now time.Time) bool {
@@ -101,6 +224,10 @@ func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Code           string `json:"code"`
 		CollectaUserID string `json:"collectaUserId"`
+		// Lines são as linhas do carrinho, para o site saber quais ganham o cupom.
+		Lines []struct {
+			SKU string `json:"sku"`
+		} `json:"lines"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -125,13 +252,28 @@ func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": msg})
 		return
 	}
+	skus := make([]string, 0, len(in.Lines))
+	for _, l := range in.Lines {
+		skus = append(skus, strings.TrimSpace(l.SKU))
+	}
+	eligible, err := s.promoEligible(p, skus, time.Now())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if p.NovidadesHoras > 0 && len(skus) > 0 && len(eligible) == 0 {
+		writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoOnlyNew})
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, map[string]any{
-		"code":          p.Code,
-		"kind":          p.Kind,
-		"percentBps":    p.PercentBps,
-		"valueCents":    p.ValueCents,
-		"minItemsCents": p.MinItemsCents,
+		"code":           p.Code,
+		"kind":           p.Kind,
+		"percentBps":     p.PercentBps,
+		"valueCents":     p.ValueCents,
+		"minItemsCents":  p.MinItemsCents,
+		"novidadesHoras": p.NovidadesHoras,
+		"eligibleSkus":   eligible,
 	})
 }
 
