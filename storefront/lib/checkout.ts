@@ -123,6 +123,8 @@ export interface CheckoutError {
   services?: ShippingOption[];
   /** A transportadora não respondeu (lote 37): os fretes vêm sem ela, só com retirada e juntar. */
   carriersFailed?: boolean;
+  /** Lote 177 (promo_changed): os SKUs do carrinho que ainda são novidade, pela hora do servidor. */
+  eligibleSkus?: unknown;
 }
 
 export const UFS = [

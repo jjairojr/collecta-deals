@@ -26,11 +26,13 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     return Response.json({ error: "pedido inválido" }, { status: 400 });
   }
-  const { couponIds: rawCoupons, promoCode: rawPromo, ...rest } = payload;
+  const { couponIds: rawCoupons, promoCode: rawPromo, promoSkus: rawPromoSkus, ...rest } = payload;
   delete rest.collectaUserId;
   delete rest.origin;
   const couponIds = Array.isArray(rawCoupons) ? rawCoupons.filter((c): c is string => typeof c === "string") : [];
   const promoCode = typeof rawPromo === "string" ? rawPromo.trim() : "";
+  // Lote 177: os SKUs que a tela mostrou com desconto. O servidor confere e recusa com promo_changed.
+  const promoSkus = Array.isArray(rawPromoSkus) ? rawPromoSkus.filter((s): s is string => typeof s === "string") : [];
   const session = await sessionUser();
   if ((couponIds.length > 0 || promoCode) && !session) {
     return Response.json({ error: "login_required" }, { status: 401 });
@@ -43,6 +45,7 @@ export async function POST(req: Request): Promise<Response> {
       collectaUserId: session?.user.id ?? "",
       couponIds,
       promoCode,
+      ...(promoCode ? { promoSkus } : {}),
       // For the purchase to reach Meta from the server (Conversions API) and match
       // the browser Pixel: the browser and the Pixel cookies, nothing else.
       ads: {
