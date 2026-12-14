@@ -36,6 +36,8 @@ import {
   getGames,
   getPacks,
   listPurchases,
+  markPurchaseDelivered,
+  markTradeDelivered,
   mergeTrades,
   moveTrade,
   productIDFromTcgURL,
@@ -71,6 +73,7 @@ import {
 } from "../sameProduct";
 import { itemTraits, soldTraits } from "../itemLabel";
 import { finds } from "../search";
+import { DELIVER_ALL_LABEL, deliverAllConfirm, toDeliver } from "../deliveryMark";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { addCostSaved, dropCostSaved, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
@@ -988,6 +991,16 @@ function OrderCard({
 
   const gameNames = [...new Set(order.items.map((it) => it.gameName))];
 
+  const pending = toDeliver(order.items);
+  const deliverAll = () => {
+    if (confirm(deliverAllConfirm(pending.lots, pending.units))) {
+      write(async () => {
+        await markPurchaseDelivered(order.id);
+        await onChanged(order.id);
+      });
+    }
+  };
+
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -1022,6 +1035,13 @@ function OrderCard({
           </div>
         </div>
         <div className="flex items-center gap-1">
+          {pending.lots > 0 && (
+            <Button variant="outline" size="sm" onClick={deliverAll} disabled={busy} title={DELIVER_ALL_LABEL}>
+              <Truck className="h-4 w-4" />
+              <span className="hidden sm:inline">{DELIVER_ALL_LABEL}</span>
+              <span className="sm:hidden">Entregue</span>
+            </Button>
+          )}
           <Button variant="ghost" size="sm" onClick={() => setEditing((v) => !v)} title="Editar compra">
             <Pencil className="h-4 w-4" />
           </Button>
@@ -1628,7 +1648,11 @@ function DeliveryToggle({ item, onChanged }: { item: PurchaseItem; onChanged: ()
   const stale = useStale();
   const toggle = () =>
     write(async () => {
-      await updateTrade(item.id, { delivered: !item.delivered }, tradeGame(item));
+      if (item.delivered) {
+        await updateTrade(item.id, { delivered: false }, tradeGame(item));
+      } else {
+        await markTradeDelivered(item.id, tradeGame(item));
+      }
       await onChanged();
     });
   return (
