@@ -243,3 +243,17 @@ test("pacote 30 JP: só o que a página oficial diz, sem 1 Pikachu garantido por
     assert.doesNotMatch(produto.description, /1 Pikachu|Pikachu especial/i, slug);
   }
 });
+
+test("G588: o booster diz avulso, 30th Celebration e M6a no título, no H1 e na descrição, sem preço", async () => {
+  const page = site.SITE_PAGES[BOOSTER];
+  const m = await meta(BOOSTER);
+  for (const t of [m.title, m.description]) {
+    assert.match(t, /avulso/i);
+    assert.match(t, /30th Celebration \(M6a\)/);
+    assert.doesNotMatch(t, /R\$|\d+,\d{2}/);
+  }
+  assert.match(boosterPage, new RegExp(`<h1[^>]*>${page.name.replace(/[()]/g, "\\$&")}</h1>`));
+  assert.equal(m.alternates.canonical, `/selado/${BOOSTER}`);
+  // O Kit 6 continua sem "avulso" no nome: ele é o kit.
+  assert.doesNotMatch(site.sitePack(KIT).name, /avulso/i);
+});
