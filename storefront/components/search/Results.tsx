@@ -7,9 +7,13 @@ import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/compone
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import Container from "@/components/ui/Container";
 import { FIRST_CARDS, isFirstCard } from "@/lib/first-cards";
+import { pixelText } from "@/lib/format";
 import { GAME_NAMES } from "@/lib/games";
 import type { Product, SearchKind, SearchResult } from "@/lib/search";
+import { searchedCollections } from "@/lib/search-collections";
 import { searchPath } from "@/lib/search-path";
+import { setPath } from "@/lib/sets";
+import { collectionNamed } from "@/lib/titles";
 import { sortProducts } from "@/lib/sort";
 import { packSingles } from "@/lib/singles-pack";
 import type { Single } from "@/lib/types";
@@ -42,6 +46,7 @@ export default function Results({
   };
   const open = order.length === 1 ? order[0] : order.find((k) => KINDS[k].tipo === tipo);
   const preorder = order.some((k) => listOf[k].some((p) => p.kind !== "single" && p.shipsFrom));
+  const collections = searchedCollections(corrected ?? term, result.singles);
 
   const head = (
     <>
@@ -60,6 +65,19 @@ export default function Results({
       <p role="status" className="mt-2 text-sm text-muted">
         {total.toLocaleString("pt-BR")} {total === 1 ? "produto" : "produtos"} {preorder ? "à venda" : "em estoque"}
       </p>
+      {collections.length > 0 && (
+        <div className="flex flex-wrap gap-3">
+          {collections.map((c) => (
+            <Link
+              key={`${c.game}/${c.code}`}
+              href={setPath(c.game, c.code)}
+              className="arcade-press sticker mt-4 inline-flex min-h-[44px] items-center rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[9px] text-white [--sh:4px]"
+            >
+              {pixelText(`Ver coleção ${collectionNamed(c.game, c.code)}`)} · {c.count} ›
+            </Link>
+          ))}
+        </div>
+      )}
       {order.length > 1 && (
         <nav
           aria-label="Tipo de produto"
