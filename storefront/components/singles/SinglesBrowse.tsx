@@ -20,6 +20,7 @@ import { brl } from "@/lib/format";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { type PackedSingle, unpackSingles } from "@/lib/singles-pack";
 import { NUMBER_SORT, SINGLE_SORTS, sortProducts } from "@/lib/sort";
+import { browseHeading } from "@/lib/titles";
 import type { Single } from "@/lib/types";
 import { announceQuery, useUrlQuery } from "@/lib/url-query";
 
@@ -301,7 +302,11 @@ export default function SinglesBrowse({
   const setLabel =
     colecaoSel.length === 1 ? (setLabels[colecaoSel[0]] ?? colecaoSel[0]) : undefined;
   const title = [selectedLabel ?? "Todos", setLabel, kindLabel].filter(Boolean).join(" · ");
-  const heading = current > 1 ? `${title} · página ${current}` : title;
+  // Lote 181 (G591, G597): com 1 jogo, ou 1 jogo e 1 coleção, o h1 diz o que a página
+  // vende, com o mesmo nome do título da aba. O resto, e o nome enviado à medição, ficam.
+  const shownTitle =
+    browseHeading({ kind: kindLabel, game: gameSel, gameLabel: selectedLabel, sets: colecaoSel }) ?? title;
+  const heading = current > 1 ? `${shownTitle} · página ${current}` : shownTitle;
 
   useEffect(() => {
     if (shown.length > 0) {
@@ -547,7 +552,7 @@ export default function SinglesBrowse({
         <div className={`mb-6 flex flex-wrap items-end justify-between gap-4 ${searchTerm ? "sm:flex-row-reverse" : ""}`}>
           <div className="max-sm:empty:hidden">
             {!searchTerm && (
-              <h1 className="font-display text-3xl font-bold leading-none text-white sm:text-[38px]">
+              <h1 className="font-display text-[27px] font-bold leading-none text-white min-[380px]:text-3xl sm:text-[38px]">
                 {heading}
               </h1>
             )}
