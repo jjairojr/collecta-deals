@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 // Lote 190: a página do slab fala de slab. Desenho em review/design.md, seção "Página de
 // slab PSA 10", e decisões do Lead em review/lotes/lote-190.md.
 
-const { cardHeading, cardTitle, TITLE_MAX } = await import("../lib/titles.ts");
+const { cardDescription, cardHeading, cardTitle, TITLE_MAX } = await import("../lib/titles.ts");
 const { singleProductJsonLd } = await import("../lib/seo.ts");
 
 const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -65,4 +65,20 @@ test("G608: a nota não repete quando o nome ou a variante já a trazem", () => 
 test("G621: o name do JSON-LD do slab tem a nota, como o h1", () => {
   const ld = singleProductJsonLd({ ...charizard, kind: "single", price: 900000, qty: 1, imageURL: "/x.jpg", language: "" });
   assert.equal(ld.name, "Charizard ex 199/165 PSA 10 Special Illustration Rare");
+});
+
+test("G609: a meta description do slab diz graduada e lacrada, sem 'conferida uma a uma'", () => {
+  const d = cardDescription(charizard);
+  assert.match(d, /graduada PSA 10, lacrada no slab\. Em estoque\./);
+  assert.doesNotMatch(d, /condição PSA|conferida uma a uma/);
+  // Carta solta segue igual.
+  assert.match(cardDescription(solta), /condição NM\. Em estoque, conferida uma a uma\./);
+});
+
+test("G609: a descrição da página do slab fala de slab e tira JP e cert da versão", () => {
+  const view = ler("components/product/SingleDetailView.tsx");
+  assert.match(view, /graduada \{item\.grade\} pela \{graderOf\(item\.grade\)\} e\s+lacrada no slab\. O número do certificado está na etiqueta da foto\./);
+  assert.match(view, /slabVersion = card\.variant\.replace\(\/\\bcert/);
+  // A frase de carta solta segue lá, para quem não tem nota.
+  assert.match(view, /condição \{item\.condition\}, conferida uma a uma antes do envio\./);
 });

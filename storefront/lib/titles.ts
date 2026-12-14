@@ -304,7 +304,11 @@ export function cardDescription(item: CardFields & { condition: string; soldOut?
   if (item.soldOut) {
     return `${what} de ${item.gameLabel}, coleção ${cardCollection(item)}, está esgotada na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`;
   }
-  return `${what} de ${item.gameLabel}, coleção ${cardCollection(item)}, condição ${item.condition}. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`;
+  // Lote 190 (G609): o slab não tem condição de carta solta. A nota é da empresa que avaliou.
+  const state = item.grade
+    ? `graduada ${item.grade}, lacrada no slab. Em estoque.`
+    : `condição ${item.condition}. Em estoque, conferida uma a uma.`;
+  return `${what} de ${item.gameLabel}, coleção ${cardCollection(item)}, ${state} Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`;
 }
 
 /**
