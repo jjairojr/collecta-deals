@@ -88,6 +88,8 @@ func run() error {
 	trackSchedule := flag.Bool("track-schedule", false, "auto-capture tracking snapshots on track-interval; off by default — trigger manually via POST /api/tracking/capture or -capture-once")
 	backfillImages := flag.Bool("backfill-images", false, "resolve and cache card image URLs for all tracked cards then exit")
 	backfillImagesGame := flag.String("backfill-images-game", "onepiece", "game whose tracked cards -backfill-images resolves (onepiece, pokemon, riftbound, lorcana, gundam)")
+	backfillLigaPhotosSheet := flag.String("backfill-liga-photos", "", "CSV of checked photos of our Liga listings (jogo, sku, colecao, numero, variante, url_foto, confere): caches each exact card and variant without art into its game's images.json, then exits")
+	backfillLigaPhotosDry := flag.Bool("backfill-liga-photos-dry", false, "with -backfill-liga-photos, only report what would be cached")
 	trackDir := flag.String("track-dir", "data/tracking", "directory to store daily tracking snapshots")
 	trackSealed := flag.Bool("track-sealed", true, "also capture sealed-product (boxes/packs/decks) per-store stock as the SEALED set")
 	captureSealedOnce := flag.Bool("capture-sealed-once", false, "run one sealed-product capture then exit (skips the singles scan)")
@@ -411,6 +413,10 @@ func run() error {
 			return fmt.Errorf("backfill-images-game: unknown game %q", *backfillImagesGame)
 		}
 		return backfillCardImages(context.Background(), trackLog, gs.Track, gs.Cardimg)
+	}
+
+	if *backfillLigaPhotosSheet != "" {
+		return backfillLigaPhotos(*backfillLigaPhotosSheet, *backfillLigaPhotosDry, games, os.Stdout)
 	}
 
 	if *captureSealedOnce || *captureOnce {

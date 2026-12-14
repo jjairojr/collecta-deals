@@ -214,6 +214,38 @@ func (s *Store) SeedMany(set string, urls map[string]string) {
 	}
 }
 
+// SeedMissing caches image URLs only for cards that have none yet, so a photo
+// added by hand never replaces art the cache already serves. It saves at most
+// once and returns how many cards it added.
+func (s *Store) SeedMissing(set string, urls map[string]string) (int, error) {
+	if len(urls) == 0 {
+		return 0, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	added := 0
+	for number, url := range urls {
+		if url == "" {
+			continue
+		}
+		k := key(set, number)
+		if s.urls[k] != "" {
+			continue
+		}
+		s.urls[k] = url
+		if s.uniqueNums {
+			if _, ok := s.byNum[number]; !ok {
+				s.byNum[number] = url
+			}
+		}
+		added++
+	}
+	if added == 0 {
+		return 0, nil
+	}
+	return added, s.save()
+}
+
 // Resolve returns the CDN image URL for a card, fetching and scraping the card
 // page once and caching the result. pageURL is the card's LigaOnePiece page.
 func (s *Store) Resolve(ctx context.Context, set, number, pageURL string) (string, error) {
