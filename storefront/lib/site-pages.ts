@@ -38,8 +38,9 @@ export interface SitePack extends SitePage {
 const BOOSTER_30_JP = "pokemon-30th-booster-jp";
 const KIT_6_30_JP = "kit-6-boosters-pokemon-30th-celebration-jp";
 
-// Conteúdo do pacote: o mesmo texto do guia (sealed-guide.ts, coleção 30-anos-japao):
-// "1 pacote com 6 cartas, todas foil: 1 é um Pikachu especial dos 30 anos e 1 é Energia Básica."
+// Conteúdo do pacote, só com o que a página oficial diz (https://www.30th.pokemon-card.com/product/m6a):
+// 6 cartas foil por pacote, 1 Energia Básica garantida em cada um e 30 tipos de Pikachu foil
+// na coleção. Ela não garante 1 Pikachu por pacote.
 const PACK_30_JP = [
   { key: "EDICAO", value: "30th Celebration (M6a), Celebração de 30 Anos" },
   { key: "IDIOMA", value: "Japonês" },
@@ -58,12 +59,11 @@ export const SITE_PACKS: readonly SitePack[] = [
     name: "Kit 6 Boosters Pokémon 30th Celebration (M6a) Japonês",
     short: "Kit 6 boosters 30th JP",
     description:
-      "Kit com 6 boosters lacrados de Pokémon 30th Celebration (M6a) em japonês, da coleção Celebração de 30 Anos. Cada pacote tem 6 cartas, todas foil, com 1 Pikachu especial dos 30 anos. O preço do kit é sempre 6 vezes o do booster avulso. Retire na loja em Goiânia ou receba em todo o Brasil.",
+      "Kit com 6 boosters lacrados de Pokémon 30th Celebration (M6a) em japonês, da coleção Celebração de 30 Anos. Cada pacote tem 6 cartas, todas foil, com 1 Energia Básica garantida. A coleção tem 30 tipos de Pikachu foil. O preço do kit é sempre 6 vezes o do booster avulso. Retire na loja em Goiânia ou receba em todo o Brasil.",
     specs: [
       ...PACK_30_JP,
       { key: "PACOTES", value: "6 boosters lacrados" },
       { key: "CARTAS POR PACOTE", value: "6, todas foil" },
-      { key: "RARIDADE GARANTIDA", value: "1 Pikachu especial dos 30 anos em cada pacote" },
     ],
     links: [{ label: "Booster Pokémon 30th Celebration (M6a) Japonês, avulso", href: `/selado/${BOOSTER_30_JP}` }, ...LINKS_30],
   },
@@ -73,11 +73,10 @@ export const SITE_PAGES: Readonly<Record<string, SitePage>> = {
   [BOOSTER_30_JP]: {
     name: "Booster Pokémon 30th Celebration (M6a) Japonês",
     description:
-      "Booster de Pokémon 30th Celebration (M6a) em japonês, da coleção Celebração de 30 Anos: 1 pacote lacrado com 6 cartas, todas foil, com 1 Pikachu especial dos 30 anos. Retire na loja em Goiânia ou receba em todo o Brasil.",
+      "Booster de Pokémon 30th Celebration (M6a) em japonês, da coleção Celebração de 30 Anos: 1 pacote lacrado com 6 cartas, todas foil, com 1 Energia Básica garantida. A coleção tem 30 tipos de Pikachu foil. Retire na loja em Goiânia ou receba em todo o Brasil.",
     specs: [
       ...PACK_30_JP,
       { key: "CARTAS POR PACOTE", value: "6, todas foil" },
-      { key: "RARIDADE GARANTIDA", value: "1 Pikachu especial dos 30 anos" },
     ],
     links: [{ label: "Kit 6 Boosters Pokémon 30th Celebration (M6a) Japonês", href: `/selado/${KIT_6_30_JP}` }, ...LINKS_30],
   },

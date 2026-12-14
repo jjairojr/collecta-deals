@@ -168,7 +168,7 @@ test("título, H1, descrição e ficha com 30th Celebration (M6a) e Celebração
     assert.equal(m.alternates.canonical, `/selado/${slug}`);
     const html = slug === KIT ? kitPage : boosterPage;
     assert.match(html, new RegExp(`<h1[^>]*>${page.name.replace(/[()]/g, "\\$&")}</h1>`));
-    for (const chave of ["EDICAO", "IDIOMA", "CARTAS POR PACOTE", "RARIDADE GARANTIDA"]) {
+    for (const chave of ["EDICAO", "IDIOMA", "CARTAS POR PACOTE"]) {
       assert.ok(texto(html).includes(chave), `${slug}: ${chave}`);
     }
     const produto = jsonLd(html).find((j) => j["@type"] === "Product");
@@ -227,4 +227,19 @@ test("a exceção do 168a acabou e o anúncio do Lote A continua na mesma págin
   assert.doesNotMatch(ler("app/selado/[slug]/page.tsx"), /KEPT_UNTIL_168B/);
   assert.match(boosterPage, /<h1/);
   assert.ok(texto(boosterPage).includes(brl(booster.price)));
+});
+
+test("pacote 30 JP: só o que a página oficial diz, sem 1 Pikachu garantido por pacote", async () => {
+  for (const slug of [BOOSTER, KIT]) {
+    const page = site.SITE_PAGES[slug] ?? site.sitePack(slug);
+    const m = await meta(slug);
+    for (const t of [page.description, m.description]) {
+      assert.match(t, /6 cartas, todas foil, com 1 Energia Básica garantida\. A coleção tem 30 tipos de Pikachu foil\./, slug);
+      assert.doesNotMatch(t, /1 Pikachu|Pikachu especial/i, slug);
+    }
+    assert.doesNotMatch(JSON.stringify(page.specs), /Pikachu|RARIDADE/i, slug);
+    const html = slug === KIT ? kitPage : boosterPage;
+    const produto = jsonLd(html).find((j) => j["@type"] === "Product");
+    assert.doesNotMatch(produto.description, /1 Pikachu|Pikachu especial/i, slug);
+  }
 });
