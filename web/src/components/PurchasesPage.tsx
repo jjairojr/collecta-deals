@@ -73,7 +73,14 @@ import {
 } from "../sameProduct";
 import { itemTraits, soldTraits } from "../itemLabel";
 import { finds } from "../search";
-import { DELIVER_ALL_LABEL, deliverAllConfirm, deliverAllDone, toDeliver } from "../deliveryMark";
+import {
+  DELIVER_ALL_LABEL,
+  DELIVER_ALL_SHORT,
+  deliverAllConfirm,
+  deliverAllDone,
+  deliverAllError,
+  toDeliver,
+} from "../deliveryMark";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { addCostSaved, dropCostSaved, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
@@ -994,10 +1001,12 @@ function OrderCard({
   const pending = toDeliver(order.items);
   const [deliveredNote, setDeliveredNote] = useState<string | null>(null);
   const deliverAll = () => {
-    if (confirm(deliverAllConfirm(pending.lots, pending.units))) {
+    if (confirm(deliverAllConfirm(pending, order.date, new Date()))) {
       setDeliveredNote(null);
       write(async () => {
-        const res = await markPurchaseDelivered(order.id);
+        const res = await markPurchaseDelivered(order.id).catch((err: unknown) => {
+          throw new Error(deliverAllError(err));
+        });
         setDeliveredNote(deliverAllDone(res));
         await onChanged(order.id);
       });
@@ -1043,7 +1052,7 @@ function OrderCard({
             <Button variant="outline" size="sm" onClick={deliverAll} disabled={busy} title={DELIVER_ALL_LABEL}>
               <Truck className="h-4 w-4" />
               <span className="hidden sm:inline">{DELIVER_ALL_LABEL}</span>
-              <span className="sm:hidden">Entregue</span>
+              <span className="sm:hidden">{DELIVER_ALL_SHORT}</span>
             </Button>
           )}
           <Button variant="ghost" size="sm" onClick={() => setEditing((v) => !v)} title="Editar compra">
