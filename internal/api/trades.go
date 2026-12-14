@@ -140,9 +140,12 @@ func (s *Server) handleTradesList(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	// The game's own ledger, before the shared accessories join the list: the
-	// same items handlePortfolioAll counts in this game's row.
-	own := all
+	lookup, fx := s.priceLookup(gs)
+	// The game's own ledger, summarized before the shared accessories join the
+	// list: the same items handlePortfolioAll counts in this game's row. It must
+	// happen before the append below, which may reuse the list's spare capacity
+	// and whose sort reorders that same memory.
+	ownSummary := trades.BuildPortfolio(all, pct, fx, lookup).Summary
 	var accSummary *trades.Summary
 	if s.accessories != nil {
 		acc, err := s.accessories.List()
@@ -159,9 +162,8 @@ func (s *Server) handleTradesList(w http.ResponseWriter, r *http.Request) {
 			return all[i].CreatedAt.After(all[j].CreatedAt)
 		})
 	}
-	lookup, fx := s.priceLookup(gs)
 	resp := tradesListResponse{PortfolioResponse: trades.BuildPortfolio(all, pct, fx, lookup), AccessoriesSummary: accSummary}
-	resp.Summary = trades.BuildPortfolio(own, pct, fx, lookup).Summary
+	resp.Summary = ownSummary
 	writeJSON(w, resp)
 }
 
