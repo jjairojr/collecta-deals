@@ -124,6 +124,7 @@ test("trilha, preço de mercado e aviso de esgotado usam o texto do h1; h1 com 3
   assert.match(pagina, /<MarketPrice rows=\{market\} cardLabel=\{cardLabel\(item\)\} \/>/);
   const tela = ler("components/product/SingleDetailView.tsx");
   assert.match(tela, /<SoldOutBox\s+name=\{cardHeading\(item\)\}/);
-  assert.match(tela, /<h1 className="[^"]*\btext-\[32px\][^"]*\bsm:text-\[54px\][^"]*">\s*\{cardHeading\(item\)\}/);
+  // Lote 190: o slab vai a 48px a partir de sm; a carta solta segue em 54px.
+  assert.match(tela, /<h1\s+className=\{`[^`]*\btext-\[32px\][^`]*"sm:text-\[54px\]"[^`]*`\}\s*>\s*\{cardHeading\(item\)\}/);
   assert.doesNotMatch(tela, /<h1 className="[^"]*\btext-4xl\b/);
 });

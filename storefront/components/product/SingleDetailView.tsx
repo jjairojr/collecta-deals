@@ -302,18 +302,18 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
 
           <p className="mt-6 text-[14px] leading-relaxed text-muted">
             {card.name} ({card.number}) é uma carta original de {item.gameLabel} da coleção{" "}
+            {collectionNamed(item.game, item.set)},{japanese ? " em japonês," : ""}
             {item.grade ? (
               // Lote 190 (G609): o slab fala de slab. A versão sai sem o "JP" (o "em japonês"
               // já diz) e sem o "cert" (o certificado está na etiqueta da foto).
               <>
-                {collectionNamed(item.game, item.set)},{japanese ? " em japonês," : ""}
                 {slabVersion ? ` versão ${slabVersion},` : ""} graduada {item.grade} pela {graderOf(item.grade)} e
                 lacrada no slab. O número do certificado está na etiqueta da foto.
               </>
             ) : (
               <>
-                {collectionNamed(item.game, item.set)},{japanese ? " em japonês," : ""}{item.variant ? ` versão ${item.variant},` : ""} em
-                condição {item.condition}, conferida uma a uma antes do envio.
+                {item.variant ? ` versão ${item.variant},` : ""} em condição {item.condition}, conferida uma a uma antes
+                do envio.
               </>
             )}{" "}
             Pague por Pix ou cartão em até 6x{SEM_JUROS}, receba em todo o Brasil ou retire na loja em Goiânia.
