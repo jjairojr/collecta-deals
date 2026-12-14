@@ -819,12 +819,16 @@ func buildJPCapturer(store *tracking.Store, pkm *api.GameStack, tracked, only []
 	return c, nil
 }
 
-func backfillCardImages(ctx context.Context, logger *logx.Logger, ts *tracking.Store, is *cardimg.Store) error {
+// backfillItems lists the cards whose art -backfill-images resolves: every
+// card of each set's latest capture, plus the photo-only pages of stocked
+// cards below the price minimum (G592), which have no capture day.
+func backfillItems(ts *tracking.Store) ([]cardimg.Item, int, error) {
 	sets, err := ts.ListSets()
 	if err != nil {
-		return fmt.Errorf("backfill list sets: %w", err)
+		return nil, 0, fmt.Errorf("backfill list sets: %w", err)
 	}
 	var items []cardimg.Item
+	seen := map[string]bool{}
 	for _, set := range sets {
 		day, ok, err := ts.LatestDay(set)
 		if err != nil || !ok {
@@ -832,9 +836,24 @@ func backfillCardImages(ctx context.Context, logger *logx.Logger, ts *tracking.S
 		}
 		for _, c := range day.Cards {
 			items = append(items, cardimg.Item{Set: set, Number: c.Number, PageURL: c.URL})
+			seen[set+"|"+model.NormalizeNumber(c.Number)] = true
 		}
 	}
-	logger.Printf("cardimg: backfilling %d cards from %d sets", len(items), len(sets))
+	for _, p := range ts.PhotoPages() {
+		if seen[p.Set+"|"+p.Number] {
+			continue
+		}
+		items = append(items, cardimg.Item{Set: p.Set, Number: p.Number, PageURL: p.URL})
+	}
+	return items, len(sets), nil
+}
+
+func backfillCardImages(ctx context.Context, logger *logx.Logger, ts *tracking.Store, is *cardimg.Store) error {
+	items, sets, err := backfillItems(ts)
+	if err != nil {
+		return err
+	}
+	logger.Printf("cardimg: backfilling %d cards from %d sets", len(items), sets)
 	resolved, total := is.Warm(ctx, items, 2, 700*time.Millisecond)
 	logger.Printf("cardimg: backfill done: %d/%d resolved", resolved, total)
 	return nil

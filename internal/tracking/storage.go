@@ -249,6 +249,34 @@ func (s *Store) PhotoPageURL(set, number string) (string, bool) {
 	return u, ok && u != ""
 }
 
+// PhotoPage is one photo-only page address kept by SavePhotoPages.
+type PhotoPage struct {
+	Set, Number, URL string
+}
+
+// PhotoPages lists every photo-only page address, sorted by set then number,
+// so -backfill-images can resolve their art locally into images.json.
+func (s *Store) PhotoPages() []PhotoPage {
+	s.mu.RLock()
+	m := s.loadPhotoPages()
+	s.mu.RUnlock()
+	var out []PhotoPage
+	for set, pages := range m {
+		for number, u := range pages {
+			if u != "" {
+				out = append(out, PhotoPage{Set: set, Number: number, URL: u})
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Set != out[j].Set {
+			return out[i].Set < out[j].Set
+		}
+		return out[i].Number < out[j].Number
+	})
+	return out
+}
+
 func (s *Store) writeJSON(path string, v any) error {
 	if err := os.MkdirAll(s.dir, 0o755); err != nil {
 		return err
