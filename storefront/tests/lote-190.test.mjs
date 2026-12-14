@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 
 const { cardDescription, cardHeading, cardTitle, TITLE_MAX } = await import("../lib/titles.ts");
 const { singleProductJsonLd } = await import("../lib/seo.ts");
+const { showsJapaneseNote, isJapanese } = await import("../lib/card-language.ts");
 
 const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -87,4 +88,11 @@ test("h1 de 48px a partir de sm só no slab; carta solta segue em 54px", () => {
   const view = ler("components/product/SingleDetailView.tsx");
   assert.match(view, /item\.grade \? "sm:text-\[48px\]" : "sm:text-\[54px\]"/);
   assert.match(view, /text-\[32px\] font-bold/);
+});
+
+test("G612: o slab japonês não mostra o aviso de torneio, mas segue japonês", () => {
+  assert.equal(showsJapaneseNote(zoroark), false);
+  assert.equal(isJapanese(zoroark.variant), true);
+  const solta = pk({ name: "Psyduck", number: "199", set: "M2A", variant: "Art Rare JP" });
+  assert.equal(showsJapaneseNote(solta), true);
 });
