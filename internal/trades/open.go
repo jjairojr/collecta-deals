@@ -77,6 +77,7 @@ func (s *Store) Open(parentID string, qty, units int, template Trade) (Trade, er
 		child.BuyDate = parent.BuyDate
 		child.Delivered = parent.Delivered
 		child.DeliveredAt = parent.DeliveredAt
+		child.DeliveredUndated = parent.DeliveredUndated
 		child.PurchaseID = parent.PurchaseID
 		child.Status = "holding"
 		child.SellPrice = 0
