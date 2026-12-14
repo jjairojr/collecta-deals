@@ -65,6 +65,7 @@ import {
   itemsTitle,
   outOf,
   partialMoney,
+  plural,
   removedUnits,
   resaleNote,
   returnButton,
@@ -341,7 +342,7 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
           label="Enviados"
           value={String(counts.byStatus.shipped)}
           missing={missing}
-          sub={`já postados · ${counts.byStatus.delivered} entregues`}
+          sub={`já postados · ${plural(counts.byStatus.delivered, "entregue", "entregues")}`}
         />
         <Kpi
           icon={<Coins className="h-5 w-5" />}
