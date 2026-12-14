@@ -8,6 +8,7 @@ import { GAME_NAMES } from "@/lib/games";
 import { pageCount, pagePath, parsePage } from "@/lib/paging";
 import { byCardNumber } from "@/lib/sort";
 import { findSet, setsOf } from "@/lib/sets";
+import { collectionNamed } from "@/lib/titles";
 
 export const revalidate = 60;
 
@@ -37,8 +38,8 @@ export async function generateMetadata({
     return {};
   }
   return {
-    title: `Cartas ${found.label} de ${name} (singles) — página ${page}`,
-    description: `Página ${page} das ${found.count} cartas da coleção ${found.label} de ${name} em estoque na Collecta. Conferidas uma a uma, envio para todo o Brasil.`,
+    title: `Cartas ${collectionNamed(jogo, found.code)} de ${name} (singles) — página ${page}`,
+    description: `Página ${page} das ${found.count} cartas da coleção ${collectionNamed(jogo, found.code)} de ${name} em estoque na Collecta. Conferidas uma a uma, envio para todo o Brasil.`,
     alternates: { canonical: `/singles/${jogo}/colecao/${found.slug}/pagina/${page}` },
     robots: live ? undefined : { index: false },
   };
@@ -66,11 +67,11 @@ export default async function SetPagePage({
   return (
     <>
       <ListPageJsonLd
-        name={`Cartas ${found.label} de ${GAME_NAMES[jogo]}`}
+        name={`Cartas ${collectionNamed(jogo, found.code)} de ${GAME_NAMES[jogo]}`}
         crumbs={[
           { name: "Collecta", path: "/" },
           { name: `Cartas ${GAME_NAMES[jogo]}`, path: `/singles/${jogo}` },
-          { name: found.label, path: `/singles/${jogo}/colecao/${found.slug}` },
+          { name: collectionNamed(jogo, found.code), path: `/singles/${jogo}/colecao/${found.slug}` },
           { name: `Página ${page}` },
         ]}
         slugs={scope.singles.filter((s) => s.set === found.code).sort(byCardNumber).map((s) => s.slug)}

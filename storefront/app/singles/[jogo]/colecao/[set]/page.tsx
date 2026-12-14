@@ -9,7 +9,7 @@ import { GAME_NAMES } from "@/lib/games";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { breadcrumbJsonLd, collectionPageJsonLd, itemListJsonLd } from "@/lib/seo";
 import { findSet, setsOf } from "@/lib/sets";
-import { collectionDescription, collectionTitle } from "@/lib/titles";
+import { collectionDescription, collectionNamed, collectionTitle } from "@/lib/titles";
 import { byCardNumber } from "@/lib/sort";
 import { sealedForSet } from "@/lib/sealed-links";
 import SealedLinkLine from "@/components/sealed/SealedLinkLine";
@@ -65,19 +65,19 @@ export default async function SetPage({ params }: { params: Promise<{ jogo: stri
         data={breadcrumbJsonLd([
           { name: "Collecta", path: "/" },
           { name, path: `/singles/${jogo}` },
-          { name: found.label },
+          { name: collectionNamed(jogo, found.code) },
         ])}
       />
       <JsonLd
         data={collectionPageJsonLd(
-          `Cartas ${found.label} de ${name}`,
+          `Cartas ${collectionNamed(jogo, found.code)} de ${name}`,
           `/singles/${jogo}/colecao/${found.slug}`,
           collectionDescription(jogo, found.code, name, found.count),
         )}
       />
       <JsonLd
         data={itemListJsonLd(
-          `Cartas ${found.label} de ${name}`,
+          `Cartas ${collectionNamed(jogo, found.code)} de ${name}`,
           inSet.slice(0, SINGLES_PAGE_SIZE).map((s) => `/carta/${s.slug}`),
         )}
       />
@@ -89,8 +89,8 @@ export default async function SetPage({ params }: { params: Promise<{ jogo: stri
         initialGame={jogo}
         initialSet={found.code}
         basePath={`/singles/${jogo}/colecao/${found.slug}`}
-        intro={<SetIntro name={name} set={found} />}
-        filteredIntro={<SetIntro name={name} set={found} withCount={false} />}
+        intro={<SetIntro game={jogo} name={name} set={found} />}
+        filteredIntro={<SetIntro game={jogo} name={name} set={found} withCount={false} />}
         footer={
           <>
             <SealedLinkLine lead="Também na loja, lacrado:" items={sealedHere} />
