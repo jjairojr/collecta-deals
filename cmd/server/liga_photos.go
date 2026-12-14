@@ -115,6 +115,10 @@ func readLigaPhotoRows(r io.Reader) ([]ligaPhotoRow, []ligaPhotoOutcome, error) 
 		if row.Game == "" && row.SKU == "" {
 			continue
 		}
+		if api.NoAutoArt(row.SKU) {
+			skipped = append(skipped, ligaPhotoOutcome{Row: row, Reason: "excluída (variante errada, decisão do CEO)"})
+			continue
+		}
 		if !confirmedValue(get(rec, "confere")) {
 			skipped = append(skipped, ligaPhotoOutcome{Row: row, Reason: "não conferida"})
 			continue

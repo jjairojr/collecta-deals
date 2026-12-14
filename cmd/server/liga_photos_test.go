@@ -56,6 +56,29 @@ func TestReadLigaPhotoRowsKeepsOnlyConfirmed(t *testing.T) {
 	}
 }
 
+// The 9 cards the CEO excluded on 14/12 never get a photo from the sheet, even
+// with confere=sim, and the run lists them as "excluída".
+func TestReadLigaPhotoRowsSkipsExcludedCards(t *testing.T) {
+	sheet := "jogo,sku,colecao,numero,variante,url_anuncio,url_foto,confere,motivo\n" +
+		"onepiece,single|onepiece|lead performers (alternate art)|op17-061-aa|alternate art jp|nm,OP17,OP17-061-AA,Alternate Art JP,," + photoA + ",sim,\n" +
+		"pokemon,single|pokemon|jynx|062|foil jp|nm,SIT,062,Foil JP,," + photoA + ",não,variante errada, excluída pelo CEO\n"
+	rows, skipped, err := readLigaPhotoRows(strings.NewReader(sheet))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 0 {
+		t.Fatalf("excluded cards came through: %+v", rows)
+	}
+	if len(skipped) != 2 {
+		t.Fatalf("skipped = %+v", skipped)
+	}
+	for _, o := range skipped {
+		if !strings.HasPrefix(o.Reason, "excluída") {
+			t.Fatalf("line %d reason = %q, want excluída", o.Row.Line, o.Reason)
+		}
+	}
+}
+
 func card(set, number, name, variant, cond string) trades.Trade {
 	return trades.Trade{Set: set, Number: number, Name: name, Variant: variant, Condition: cond, Qty: 1, Status: "holding"}
 }
