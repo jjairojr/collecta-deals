@@ -83,7 +83,7 @@ func run() error {
 	refreshInterval := flag.Duration("refresh-interval", 2*time.Hour, "auto-refresh interval for the deals snapshot (0 = disabled)")
 	timeout := flag.Duration("timeout", 30*time.Second, "per-request timeout")
 	track := flag.Bool("track", true, "capture daily collection tracking snapshots")
-	trackSet := flag.String("track-set", "OP-16,OP-15,OP-14,OP-13,OP-12,OP-11,OP-10,OP-09,OP-08,OP-07,OP-06,OP-05,OP-04,OP-03,OP-02,OP-01,EB-04,EB03,EB02,EB01,PRB2,PRB,ST30,ST29,ST28,ST27,ST26,ST25,ST24,ST23,ST22,ST21,ST20,ST19,ST18,ST17,ST16,ST15,ST14,ST-13,ST-12,ST-11,ST-10,ST-09,ST-08,ST-07,ST-06,ST-05,ST-04,ST-03,ST-02,ST-01", "comma-separated Liga set codes to track daily")
+	trackSet := flag.String("track-set", strings.Join(game.OnePiece().DefaultTrackSets, ","), "comma-separated Liga set codes to track daily")
 	captureOnce := flag.Bool("capture-once", false, "run one tracking capture then exit (for cron); does not start the HTTP server")
 	trackSchedule := flag.Bool("track-schedule", false, "auto-capture tracking snapshots on track-interval; off by default — trigger manually via POST /api/tracking/capture or -capture-once")
 	backfillImages := flag.Bool("backfill-images", false, "resolve and cache card image URLs for all tracked cards then exit")
@@ -292,6 +292,9 @@ func run() error {
 		return err
 	}
 	opStack.Deals = st
+	if opCapturer != nil {
+		opCapturer.SetPhotoStock(stockedCardNumbers(tradeStore))
+	}
 
 	pkmLog := logger.WithPrefix("POKEMON")
 	pkmStack, pkmCapturer, err := buildStack(stackParams{
@@ -872,6 +875,28 @@ func heldCardKeys(ledger *trades.Store, m compare.Matcher) func() []string {
 			keys = append(keys, m.LookupKey(t.Number, t.Name, t.Set))
 		}
 		return keys
+	}
+}
+
+// stockedCardNumbers returns the normalized numbers of the cards in stock. The
+// capture uses it to keep the Liga page address (never the price) of a stocked
+// card below -track-min-price, so its photo still loads (G592).
+func stockedCardNumbers(ledger *trades.Store) func() map[string]bool {
+	return func() map[string]bool {
+		all, err := ledger.List()
+		if err != nil {
+			return nil
+		}
+		out := make(map[string]bool, len(all))
+		for _, t := range all {
+			if t.Status == "sold" || t.Qty <= 0 || (t.Kind != "" && t.Kind != trades.KindSingle) {
+				continue
+			}
+			if n := model.NormalizeNumber(t.Number); n != "" {
+				out[n] = true
+			}
+		}
+		return out
 	}
 }
 

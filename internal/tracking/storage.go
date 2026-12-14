@@ -207,6 +207,63 @@ func (s *Store) PageURLByNumber(number string) (string, bool) {
 	return u, ok
 }
 
+// photoPagesFile keeps, per set, the Liga page address of stocked cards below
+// the capture's price minimum (G592). It holds addresses only, never a price,
+// and sits beside the set folders, so ListSets does not see it as a set.
+const photoPagesFile = "photo-pages.json"
+
+func (s *Store) loadPhotoPages() map[string]map[string]string {
+	body, err := os.ReadFile(filepath.Join(s.dir, photoPagesFile))
+	if err != nil {
+		return map[string]map[string]string{}
+	}
+	var m map[string]map[string]string
+	if json.Unmarshal(body, &m) != nil || m == nil {
+		return map[string]map[string]string{}
+	}
+	return m
+}
+
+// SavePhotoPages replaces the photo-only page addresses of one set.
+func (s *Store) SavePhotoPages(set string, pages map[string]string) error {
+	s.mu.Lock()
+	m := s.loadPhotoPages()
+	m[set] = pages
+	err := s.writeJSON(filepath.Join(s.dir, photoPagesFile), m)
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	s.idxMu.Lock()
+	s.urlIdx = nil
+	s.idxMu.Unlock()
+	return nil
+}
+
+// PhotoPageURL returns the photo-only page address of a stocked card below the
+// price minimum, if the last capture of its set kept one.
+func (s *Store) PhotoPageURL(set, number string) (string, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	u, ok := s.loadPhotoPages()[set][model.NormalizeNumber(number)]
+	return u, ok && u != ""
+}
+
+func (s *Store) writeJSON(path string, v any) error {
+	if err := os.MkdirAll(s.dir, 0o755); err != nil {
+		return err
+	}
+	body, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, body, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
 func (s *Store) buildURLIndex() map[string]string {
 	idx := map[string]string{}
 	sets, err := s.ListSets()
@@ -225,6 +282,18 @@ func (s *Store) buildURLIndex() map[string]string {
 			}
 			if _, exists := idx[key]; !exists {
 				idx[key] = c.URL
+			}
+		}
+	}
+	// Photo-only addresses come last: a priced card's own address always wins.
+	s.mu.RLock()
+	photos := s.loadPhotoPages()
+	s.mu.RUnlock()
+	for _, pages := range photos {
+		for number, u := range pages {
+			key := model.NormalizeNumber(number)
+			if _, exists := idx[key]; !exists && key != "" && u != "" {
+				idx[key] = u
 			}
 		}
 	}

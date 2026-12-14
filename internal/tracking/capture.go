@@ -30,6 +30,9 @@ type Capturer struct {
 	floorLangs []string
 	img        *cardimg.Store
 	cardFilter func(model.BrazilListing) bool
+	// photoStock lists the card numbers in stock (G592). A stocked card below
+	// minCardBRL keeps only its Liga page address, for the photo: never its price.
+	photoStock func() map[string]bool
 }
 
 func NewCapturer(log *logx.Logger, ligaClient *liga.Client, store *Store, sets []string, minCardBRL float64, tz *time.Location, interval time.Duration, sealed bool, floorLangs []string, fxProvider func() float64, img *cardimg.Store) *Capturer {
@@ -38,6 +41,13 @@ func NewCapturer(log *logx.Logger, ligaClient *liga.Client, store *Store, sets [
 
 func (c *Capturer) SetCardFilter(keep func(model.BrazilListing) bool) {
 	c.cardFilter = keep
+}
+
+// SetPhotoStock turns on the photo-only page address for stocked cards below
+// minCardBRL (G592). numbers is read once per capture and returns the
+// normalized card numbers in stock.
+func (c *Capturer) SetPhotoStock(numbers func() map[string]bool) {
+	c.photoStock = numbers
 }
 
 func (c *Capturer) Sets() []string { return c.sets }
@@ -133,17 +143,15 @@ func (c *Capturer) captureSingles(ctx context.Context, now time.Time, date strin
 	if err != nil {
 		return fmt.Errorf("tracking listings: %w", err)
 	}
-	bySet := map[string][]model.BrazilListing{}
-	toDetail := make([]model.BrazilListing, 0, len(listings))
-	for _, l := range listings {
-		if !wanted[l.SetCode] || l.LowBRL < c.minCardBRL {
-			continue
+	var stock map[string]bool
+	if c.photoStock != nil {
+		stock = c.photoStock()
+	}
+	bySet, toDetail, photos := c.splitListings(listings, wanted, stock)
+	for set, pages := range photos {
+		if err := c.store.SavePhotoPages(set, pages); err != nil {
+			c.log.Printf("tracking: photo pages %s: %v", set, err)
 		}
-		if c.cardFilter != nil && !c.cardFilter(l) {
-			continue
-		}
-		bySet[l.SetCode] = append(bySet[l.SetCode], l)
-		toDetail = append(toDetail, l)
 	}
 	if len(toDetail) == 0 {
 		return fmt.Errorf("tracking: no listings fetched for sets %v", keysOf(wanted))
@@ -186,6 +194,36 @@ func (c *Capturer) captureSingles(ctx context.Context, now time.Time, date strin
 		c.log.Printf("tracking: captured %s %s (%d cards)", set, date, len(cards))
 	}
 	return nil
+}
+
+// splitListings picks the cards a capture prices: those of a wanted set at or
+// above minCardBRL. A stocked card below minCardBRL is left out of the prices
+// and only its page address goes to photos (set -> number -> URL), so the photo
+// can be found while no price below the minimum is stored or used (G592).
+func (c *Capturer) splitListings(listings []model.BrazilListing, wanted, stock map[string]bool) (map[string][]model.BrazilListing, []model.BrazilListing, map[string]map[string]string) {
+	bySet := map[string][]model.BrazilListing{}
+	toDetail := make([]model.BrazilListing, 0, len(listings))
+	photos := map[string]map[string]string{}
+	for _, l := range listings {
+		if !wanted[l.SetCode] {
+			continue
+		}
+		if c.cardFilter != nil && !c.cardFilter(l) {
+			continue
+		}
+		if l.LowBRL < c.minCardBRL {
+			if stock[model.NormalizeNumber(l.Number)] && l.URL != "" {
+				if photos[l.SetCode] == nil {
+					photos[l.SetCode] = map[string]string{}
+				}
+				photos[l.SetCode][model.NormalizeNumber(l.Number)] = l.URL
+			}
+			continue
+		}
+		bySet[l.SetCode] = append(bySet[l.SetCode], l)
+		toDetail = append(toDetail, l)
+	}
+	return bySet, toDetail, photos
 }
 
 func (c *Capturer) captureSealed(ctx context.Context, now time.Time, date string, fx float64) error {
