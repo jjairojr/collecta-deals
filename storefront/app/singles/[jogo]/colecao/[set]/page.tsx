@@ -9,7 +9,7 @@ import { GAME_NAMES } from "@/lib/games";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { breadcrumbJsonLd, collectionPageJsonLd, itemListJsonLd } from "@/lib/seo";
 import { findSet, setsOf } from "@/lib/sets";
-import { SEM_JUROS } from "@/lib/payment";
+import { collectionDescription, collectionTitle } from "@/lib/titles";
 import { byCardNumber } from "@/lib/sort";
 import { sealedForSet } from "@/lib/sealed-links";
 import SealedLinkLine from "@/components/sealed/SealedLinkLine";
@@ -37,17 +37,11 @@ export async function generateMetadata({
     return {};
   }
   return {
-    title: `Cartas ${found.label} de ${name} — singles e preços`,
-    description: setDescription(found, name),
+    title: collectionTitle(jogo, found.code, name),
+    description: collectionDescription(jogo, found.code, name, found.count),
     alternates: { canonical: `/singles/${jogo}/colecao/${found.slug}` },
     robots: live ? undefined : { index: false },
   };
-}
-
-// Sem preço (G550): o trecho do Google fica velho quando o preço muda.
-function setDescription(found: { count: number; label: string }, name: string): string {
-  const cards = found.count === 1 ? "1 carta" : `${found.count} cartas`;
-  return `${cards} da coleção ${found.label} de ${name} em estoque na Collecta. Conferidas uma a uma, Pix ou cartão em até 6x${SEM_JUROS} e envio para todo o Brasil.`;
 }
 
 export default async function SetPage({ params }: { params: Promise<{ jogo: string; set: string }> }) {
@@ -78,7 +72,7 @@ export default async function SetPage({ params }: { params: Promise<{ jogo: stri
         data={collectionPageJsonLd(
           `Cartas ${found.label} de ${name}`,
           `/singles/${jogo}/colecao/${found.slug}`,
-          setDescription(found, name),
+          collectionDescription(jogo, found.code, name, found.count),
         )}
       />
       <JsonLd
