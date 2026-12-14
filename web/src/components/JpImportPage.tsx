@@ -12,6 +12,7 @@ import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
+import { plural } from "../orderReturn";
 
 type Era = "all" | "mega" | "sv";
 type Rarity = "all" | "AR" | "SAR";
@@ -134,7 +135,7 @@ export default function JpImportPage() {
               onClick={() => setShown((n) => n + pageSize)}
               className="sticker sticker-sm w-full rounded-[12px] bg-panel py-2 text-sm font-medium text-slate-300"
             >
-              Mostrar mais ({rows.length - shown} restantes)
+              Mostrar mais ({plural(rows.length - shown, "restante", "restantes")})
             </button>
           )}
         </>

@@ -20,6 +20,14 @@ const words = [
   ["P8 Variáveis", "lançamento", "lançamentos"],
   ["P9 Total all time", "despesa cadastrada", "despesas cadastradas"],
   ["P10 Enviados", "entregue", "entregues"],
+  ["P11 Buyout", "vendedor", "vendedores"],
+  ["P13 Importar JP", "restante", "restantes"],
+  ["P14 Baixar CSV", "linha", "linhas"],
+  ["P15 Exportar Liga", "unidade", "unidades"],
+  ["P16 edições carregadas", "card", "cards"],
+  ["P17 carta vendida", "vendida", "vendidas"],
+  ["P18 Importar", "coleção", "coleções"],
+  ["P19 menu (leitor de tela)", "novo", "novos"],
 ];
 
 for (const [where, one, many] of words) {
@@ -43,6 +51,18 @@ const fixed = [
   ["ExpensesPage.tsx", "${oneOffs.length} lançamentos", 'plural(oneOffs.length, "lançamento", "lançamentos")'],
   ["ExpensesPage.tsx", "${expenses.length} despesas", 'plural(expenses.length, "despesa cadastrada", "despesas cadastradas")'],
   ["PedidosPage.tsx", "${counts.byStatus.delivered} entregues", 'plural(counts.byStatus.delivered, "entregue", "entregues")'],
+  ["BuyoutGrid.tsx", "{cand.sellers} vendedores", 'plural(cand.sellers, "vendedor", "vendedores")'],
+  ["JpImportPage.tsx", "shown} restantes", 'plural(rows.length - shown, "restante", "restantes")'],
+  ["LigaExportPage.tsx", "{prontos.length} linhas", 'plural(prontos.length, "linha", "linhas")'],
+  ["LigaExportPage.tsx", "0)} unidades", '"unidade", "unidades")} ·'],
+  ["LigaExportPage.tsx", "{a.cards} cards", 'plural(a.cards, "card", "cards")'],
+  ["SoldCardTile.tsx", "${l.units} vendidas", 'plural(l.units, "vendida", "vendidas")'],
+  ["ImportsPage.tsx", "{g.sets} coleções", 'plural(g.sets, "coleção", "coleções")'],
+  ["ui/sidebar.tsx", "${count} novos", 'plural(count, "novo", "novos")'],
+  // P12 e P20 mantêm o número como era (milhar com ponto na Arena, texto digitado nas Promoções).
+  ["ArenaPage.tsx", "check-ins · {points(paid)} pagos", 'event.checkins.length === 1 ? "check-in" : "check-ins"'],
+  ["ArenaPage.tsx", "{points(paid)} pagos com", 'paid === 1 ? "pago" : "pagos"'],
+  ["PromosPage.tsx", '|| "48"} horas.', '=== 1 ? "hora" : "horas"'],
 ];
 
 for (const [file, before, now] of fixed) {
