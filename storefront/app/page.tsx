@@ -14,6 +14,7 @@ import { eventLines, homeTournamentAnswer, nextDated, type EventLine } from "@/l
 import { heroSlides } from "@/lib/hero";
 import { loadCatalog } from "@/lib/catalog";
 import { loadVitrine } from "@/lib/vitrine";
+import { homeGuides } from "@/lib/home-guides";
 import { freeShippingBanner } from "@/lib/free-shipping";
 import { pixelText } from "@/lib/format";
 import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
@@ -69,6 +70,7 @@ export default async function HomePage() {
   const nextEvent = nextDated(eventLines());
   // The free shipping seal of the hero, from the server's minimum; null without one (lote 164).
   const freeShipping = freeShippingBanner(catalog.freeShippingMinBRL);
+  const guides = homeGuides();
   return (
     <>
       {nextEvent && <NextEventBar event={nextEvent} />}
@@ -101,6 +103,33 @@ export default async function HomePage() {
               <SealedCard key={s.slug} item={s} />
             ))}
           </div>
+        </Container>
+      )}
+
+      {/* Guias (G595, lote 182): depois dos selados Pokémon, para o 1º preço não descer. */}
+      {guides.length > 0 && (
+        <Container className="py-6">
+          <SectionHead
+            size="sm"
+            title="Antes de comprar"
+            eyebrow="GUIAS DA COLLECTA"
+            action={{ label: "VER TODOS ›", href: "/guia" }}
+          />
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {guides.map((g) => (
+              <li key={g.href}>
+                <Link
+                  href={g.href}
+                  className="arcade-press sticker flex h-full min-h-11 items-center justify-between gap-3 rounded-[10px] bg-surface px-4 py-2.5 text-sm font-bold leading-snug text-white"
+                >
+                  <span>{g.label}</span>
+                  <span aria-hidden="true" className="shrink-0 font-pixel text-[10px] text-brand">
+                    ›
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Container>
       )}
 
