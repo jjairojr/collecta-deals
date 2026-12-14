@@ -159,7 +159,10 @@ export function cleanCard(item: CardFields): CleanCard {
       return " ";
     })
     .replace(/\s+/g, " ")
-    .trim();
+    .trim()
+    // "Donquixote Doflamingo - OP14-069" e "Jewelry Bonney -PRB02-004": o código no fim,
+    // depois de um hífen solto, repete o número. Hífen colado ("Ho-Oh", "Porygon-Z") fica.
+    .replace(/\s+-\s*(\S+)$/, (all: string, code: string) => (repeatsNumber(code, number) ? "" : all));
   // "(Master Ball Pattern)" com a variante "Master Ball": fica só o mais completo.
   const parts = [...extras, variant].filter(Boolean);
   const kept = parts.filter(
