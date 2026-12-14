@@ -1358,12 +1358,14 @@ export default function CheckoutView({
         <ChevronLeft size={18} strokeWidth={3} aria-hidden />
         Voltar ao carrinho
       </Link>
-      <h1 className="font-display text-4xl font-bold leading-none text-white sm:text-[52px]">
+      {/* Lote 176 (G566): below 640px the title is for screen readers only and the PLAYER 1 line
+          goes, so each step's card starts 78px higher. The computer keeps both. */}
+      <h1 className="max-sm:sr-only font-display text-4xl font-bold leading-none text-white sm:text-[52px]">
         Checkout
       </h1>
-      <div className="mt-3 font-pixel text-[9px] text-brand">PLAYER 1 · 4 PASSOS PARA PAGAR</div>
+      <div className="mt-3 hidden font-pixel text-[9px] text-brand sm:block">PLAYER 1 · 4 PASSOS PARA PAGAR</div>
 
-      <div className="mt-6">
+      <div className="mt-2 sm:mt-6">
         <StepIndicator current={step} reached={reached} onGo={goTo} />
       </div>
 
