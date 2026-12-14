@@ -36,6 +36,8 @@ import {
   getGames,
   getPacks,
   listPurchases,
+  markPurchaseDelivered,
+  markTradeDelivered,
   mergeTrades,
   moveTrade,
   productIDFromTcgURL,
@@ -71,6 +73,14 @@ import {
 } from "../sameProduct";
 import { itemTraits, soldTraits } from "../itemLabel";
 import { finds } from "../search";
+import {
+  DELIVER_ALL_LABEL,
+  DELIVER_ALL_SHORT,
+  deliverAllConfirm,
+  deliverAllDone,
+  deliverAllError,
+  toDeliver,
+} from "../deliveryMark";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { addCostSaved, dropCostSaved, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
@@ -1021,6 +1031,21 @@ function OrderCard({
 
   const gameNames = [...new Set(order.items.map((it) => it.gameName))];
 
+  const pending = toDeliver(order.items);
+  const [deliveredNote, setDeliveredNote] = useState<string | null>(null);
+  const deliverAll = () => {
+    if (confirm(deliverAllConfirm(pending, order.date, new Date()))) {
+      setDeliveredNote(null);
+      write(async () => {
+        const res = await markPurchaseDelivered(order.id).catch((err: unknown) => {
+          throw new Error(deliverAllError(err));
+        });
+        setDeliveredNote(deliverAllDone(res));
+        await onChanged(order.id);
+      });
+    }
+  };
+
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -1054,7 +1079,15 @@ function OrderCard({
               : "itens + frete"}
           </div>
         </div>
-        <div className="flex items-center gap-1">
+        {/* Com o botão de entrega, no celular as ações descem para uma linha própria: assim o nome da loja não some. */}
+        <div className={`flex items-center gap-1 ${pending.lots > 0 ? "w-full justify-end sm:w-auto" : ""}`}>
+          {pending.lots > 0 && (
+            <Button variant="outline" size="sm" onClick={deliverAll} disabled={busy} title={DELIVER_ALL_LABEL}>
+              <Truck className="h-4 w-4" />
+              <span className="hidden sm:inline">{DELIVER_ALL_LABEL}</span>
+              <span className="sm:hidden">{DELIVER_ALL_SHORT}</span>
+            </Button>
+          )}
           <Button variant="ghost" size="sm" onClick={() => setEditing((v) => !v)} title="Editar compra">
             <Pencil className="h-4 w-4" />
           </Button>
@@ -1065,6 +1098,11 @@ function OrderCard({
       </div>
 
       <WriteError className="px-4 pb-2">{failed}</WriteError>
+      {deliveredNote && !failed && (
+        <p role="status" className="px-4 pb-2 text-xs text-emerald-300">
+          {deliveredNote}
+        </p>
+      )}
       <StaleNotice at={order.id} className="m-3" />
 
       {editing && (
@@ -1684,7 +1722,11 @@ function DeliveryToggle({ item, onChanged }: { item: PurchaseItem; onChanged: ()
   const stale = useStale();
   const toggle = () =>
     write(async () => {
-      await updateTrade(item.id, { delivered: !item.delivered }, tradeGame(item));
+      if (item.delivered) {
+        await updateTrade(item.id, { delivered: false }, tradeGame(item));
+      } else {
+        await markTradeDelivered(item.id, tradeGame(item));
+      }
       await onChanged();
     });
   return (
