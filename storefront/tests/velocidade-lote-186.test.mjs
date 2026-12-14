@@ -121,3 +121,10 @@ test("G601: só os 2 primeiros cards de cada lista do topo carregam com priorida
     assert.match(fonte(rel), /priority=\{priority\}/);
   }
 });
+
+test("#418: a página fica num Fragment com chave dentro do <main>, nunca solta nele", () => {
+  const layout = fonte("app/layout.tsx");
+  assert.match(layout, /import \{ Fragment \} from "react";/);
+  assert.match(layout, /<main className="min-h-\[60vh\]">\s*<Fragment key="pagina">\{children\}<\/Fragment>\s*<\/main>/);
+  assert.doesNotMatch(layout, /<main[^>]*>\{children\}<\/main>/);
+});
