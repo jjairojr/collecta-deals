@@ -183,8 +183,11 @@ export function cardTitle(item: CardFields): string {
   const card = cleanCard(item);
   const { name: setName } = setTitleName(item.game, item.set);
   const codeInNumber = !!item.set && glued(card.number).startsWith(glued(item.set));
-  const full = setName ?? (codeInNumber ? undefined : item.set);
-  const short = codeInNumber ? undefined : item.set;
+  // O título já diz JP: "30th Celebration (Japanese)" vira "30th Celebration".
+  const jp = card.language.split(" ").includes("JP");
+  const noJapanese = (c?: string) => (jp && c ? c.replace(/\s*\(Japanese\)\s*$/i, "") || c : c);
+  const full = noJapanese(setName ?? (codeInNumber ? undefined : item.set));
+  const short = noJapanese(codeInNumber ? undefined : item.set);
   const build = (withVariant: boolean, withBrand: boolean, collection?: string) => {
     const head = [card.name, card.number, withVariant ? card.variant : "", card.language].filter(Boolean).join(" ");
     const hasGame = !!collection && plain(collection).includes(plain(item.gameLabel));
