@@ -556,7 +556,6 @@ export default function SinglesBrowse({
                 {filtered.length === 1 ? "RESULTADO" : "RESULTADOS"}
               </div>
             )}
-            {shownIntro}
           </div>
           <ScrollRow label="Filtrar e ordenar">
             {/* Always visible in top mode, mobile-only otherwise. */}
@@ -651,7 +650,9 @@ export default function SinglesBrowse({
           // scroll-mt: a lista para com os botões de filtro e ordem à vista, acima das cartas.
           <div
             ref={grid}
-            className="grid scroll-mt-[166px] grid-cols-2 gap-4 sm:scroll-mt-[110px] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5"
+            // Sem a barra lateral (busca), 5 colunas a partir de 1280 px: o card fica do tamanho do de
+            // /singles e o preço do 1º card entra na 1ª tela. Com a barra, 5 deixaria o card pequeno.
+            className={`grid scroll-mt-[166px] grid-cols-2 gap-4 sm:scroll-mt-[110px] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5 ${filtersOnTop ? "xl:grid-cols-5" : ""}`}
           >
             {shown.map((s) => (
               <SingleCard key={s.slug} item={s} showLanguage hideSet={colecaoSel.length === 1} />
@@ -698,6 +699,9 @@ export default function SinglesBrowse({
             />
           </div>
         )}
+        {/* O texto da página e a caixa do frete vêm depois da grade, para o preço do 1º card
+            caber na 1ª tela (lote 179). Continuam no HTML da página. */}
+        {shownIntro && <div className="mt-9">{shownIntro}</div>}
         {footer}
       </div>
     </Container>
