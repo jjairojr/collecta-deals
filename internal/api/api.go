@@ -103,6 +103,9 @@ type Server struct {
 	// drafts guarda na memória os rascunhos do checkout (lote 159).
 	drafts draftStore
 
+	// photoMirror guarda as cópias das fotos de fora que o catálogo serve (G530, photomirror.go).
+	photoMirror photoMirror
+
 	// background conta o trabalho em segundo plano que o desligamento espera (drain.go).
 	background sync.WaitGroup
 	drainMu    sync.Mutex
