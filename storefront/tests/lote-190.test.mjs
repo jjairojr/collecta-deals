@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 const { cardDescription, cardHeading, cardTitle, TITLE_MAX } = await import("../lib/titles.ts");
 const { singleProductJsonLd } = await import("../lib/seo.ts");
 const { showsJapaneseNote, isJapanese } = await import("../lib/card-language.ts");
+const { gradeAnswer } = await import("../lib/grade.ts");
 
 const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -95,4 +96,25 @@ test("G612: o slab japonês não mostra o aviso de torneio, mas segue japonês",
   assert.equal(isJapanese(zoroark.variant), true);
   const solta = pk({ name: "Psyduck", number: "199", set: "M2A", variant: "Art Rare JP" });
   assert.equal(showsJapaneseNote(solta), true);
+});
+
+test("G607: a pergunta do slab é 'O que é PSA 10?', com o texto do Designer", () => {
+  assert.equal(
+    gradeAnswer("PSA 10"),
+    "É a nota máxima da PSA, empresa que avalia cartas. A carta vem lacrada no slab, a caixa de acrílico com a nota e o número do certificado na etiqueta.",
+  );
+  // PSA 9 não é a nota máxima.
+  assert.doesNotMatch(gradeAnswer("PSA 9"), /máxima/);
+  assert.match(gradeAnswer("PSA 9"), /^É a nota que a PSA/);
+  const page = ler("app/carta/[slug]/page.tsx");
+  assert.match(page, /O que é \{item\.grade\}\?/);
+  assert.match(page, /\{gradeAnswer\(item\.grade\)\}/);
+});
+
+test("G607: o envio do slab não cita sleeve e toploader nem inventa a embalagem", () => {
+  const page = ler("app/carta/[slug]/page.tsx");
+  const envio = page.slice(page.indexOf("Como é o envio?"), page.indexOf("Como pagar?"));
+  const [slabLine] = envio.match(/\? "[^"]*"/);
+  assert.equal(slabLine, '? "Envio para todo o Brasil com código de rastreio."');
+  assert.match(envio, /: "Carta em sleeve e toploader, embalagem rígida/);
 });

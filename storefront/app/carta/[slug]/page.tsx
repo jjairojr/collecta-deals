@@ -10,6 +10,7 @@ import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
 import { loadCatalog, loadSingleDetail } from "@/lib/catalog";
 import { freeShippingRule } from "@/lib/free-shipping";
+import { gradeAnswer } from "@/lib/grade";
 import { breadcrumbJsonLd, productOpenGraph, singleProductJsonLd } from "@/lib/seo";
 import { withCardArt } from "@/lib/card-art";
 import { sealedForSet } from "@/lib/sealed-links";
@@ -125,18 +126,30 @@ export default async function CartaPage({
                 estoque e de novo antes do envio.
               </dd>
             </div>
-            <div>
-              <dt className="font-bold text-white">O que significa condição {item.condition}?</dt>
-              <dd className="mt-1">
-                {item.condition === "NM"
-                  ? "Near Mint: carta sem marcas de uso visíveis, bordas e superfície íntegras, como saiu do booster."
-                  : "A condição descreve o estado de conservação da carta (NM, LP, MP, HP)."}
-              </dd>
-            </div>
+            {/* Lote 190 (G607): o slab não tem condição NM/LP/MP/HP, tem nota. */}
+            {item.grade ? (
+              <div>
+                <dt className="font-bold text-white">O que é {item.grade}?</dt>
+                <dd className="mt-1">{gradeAnswer(item.grade)}</dd>
+              </div>
+            ) : (
+              <div>
+                <dt className="font-bold text-white">O que significa condição {item.condition}?</dt>
+                <dd className="mt-1">
+                  {item.condition === "NM"
+                    ? "Near Mint: carta sem marcas de uso visíveis, bordas e superfície íntegras, como saiu do booster."
+                    : "A condição descreve o estado de conservação da carta (NM, LP, MP, HP)."}
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="font-bold text-white">Como é o envio?</dt>
               <dd className="mt-1">
-                Carta em sleeve e toploader, embalagem rígida e envio para todo o Brasil com código de rastreio. Em Goiânia você pode retirar na loja sem frete.
+                {/* Slab: sem "sleeve e toploader" e sem dizer como embala até a loja confirmar. */}
+                {item.grade
+                  ? "Envio para todo o Brasil com código de rastreio."
+                  : "Carta em sleeve e toploader, embalagem rígida e envio para todo o Brasil com código de rastreio."}{" "}
+                Em Goiânia você pode retirar na loja sem frete.
                 {freeShippingMinBRL > 0 && (
                   <> {freeShippingRule(freeShippingMinBRL)}</>
                 )}
