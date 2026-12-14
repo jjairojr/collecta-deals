@@ -1920,6 +1920,11 @@ export default function CheckoutView({
                         ? "Você escolhe as parcelas no próximo passo."
                         : "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma."}
                   </p>
+                  {/* Lote 176 (G570): the 2-hour hold next to the payment, Pix only (the card's
+                      text already speaks of it). */}
+                  {payment === "pix" && (
+                    <p className="text-muted">Os itens ficam reservados por 2 horas depois que você gera o Pix.</p>
+                  )}
                 </ReviewBlock>
               </div>
             </StepCard>
@@ -2009,7 +2014,7 @@ export default function CheckoutView({
               >
                 ou feche o pedido pelo WhatsApp
               </button>
-              <p className="mt-3 text-center font-pixel text-[8px] leading-relaxed text-faint">
+              <p className="mt-3 hidden text-center font-pixel text-[8px] leading-relaxed text-faint sm:block">
                 {pixHere
                   ? "O QR CODE APARECE NA PROXIMA TELA"
                   : cardInSite && payment === "card"
