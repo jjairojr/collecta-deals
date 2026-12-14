@@ -4,6 +4,7 @@
 import type { Catalog } from "@/lib/catalog";
 import { findBySku } from "@/lib/catalog";
 import { kitToCartLine, sealedToCartLine, singleToCartLine } from "@/lib/cart-lines";
+import { shipsFree } from "@/lib/free-shipping";
 import type { Accessory, CartLine, KitOffer, Sealed } from "@/lib/types";
 
 export interface VitrineTier {
@@ -111,12 +112,46 @@ export async function loadVitrine(): Promise<VitrineLive> {
   }
 }
 
+/** How many units the pop-up's main button puts in the cart at most (lote 180). */
+export const POPUP_PACK = 6;
+
+/**
+ * The pop-up's "put n in the cart" offer (lote 180). `qty` is min(6, stock);
+ * `totalPix` is qty × the catalog's Pix price, in cents; `freeShipping` says the
+ * total reaches the server's minimum, so the pop-up may say "frete grátis".
+ */
+export interface PopupPack {
+  qty: number;
+  totalPix: number;
+  freeShipping: boolean;
+}
+
 /** What the exit pop-up needs to show its product and put it in the cart. */
 export interface PopupProduct {
   title: string;
   text?: string;
   href: string;
   line: Omit<CartLine, "qty">;
+  pack?: PopupPack;
+}
+
+/**
+ * Lote 180: the pop-up offers up to 6 units of a sealed product or accessory sold
+ * one by one (not a kit, not a card), only when 6 × the Pix price reaches the
+ * server's free-shipping minimum. With less stock it offers what there is
+ * (2 to 5), without the free-shipping line; with 1 unit it stays one unit. Price,
+ * total and minimum all come from the catalog: no number is written here.
+ */
+export function popupPack(line: Omit<CartLine, "qty">, freeShippingMinBRL: number): PopupPack | null {
+  if (line.kind === "single" || !(line.price > 0) || !shipsFree(freeShippingMinBRL, POPUP_PACK * line.price)) {
+    return null;
+  }
+  const qty = Math.min(POPUP_PACK, line.stock ?? 0);
+  if (qty < 2) {
+    return null;
+  }
+  const totalPix = qty * line.price;
+  return { qty, totalPix, freeShipping: qty === POPUP_PACK && shipsFree(freeShippingMinBRL, totalPix) };
 }
 
 export function productHref(item: { kind: string; slug: string }): string {
@@ -151,7 +186,8 @@ export function popupProduct(catalog: Catalog, popup: VitrinePopup | undefined):
       return null;
     }
     const line = item.kind === "single" ? singleToCartLine(item) : sealedToCartLine(item, item.qty);
-    return { ...base, href: productHref(item), line };
+    const pack = popupPack(line, catalog.freeShippingMinBRL);
+    return pack ? { ...base, href: productHref(item), line, pack } : { ...base, href: productHref(item), line };
   }
   const found = findKit(catalog, popup.sku);
   if (!found) {
