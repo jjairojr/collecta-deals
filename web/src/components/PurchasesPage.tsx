@@ -73,7 +73,7 @@ import {
 } from "../sameProduct";
 import { itemTraits, soldTraits } from "../itemLabel";
 import { finds } from "../search";
-import { DELIVER_ALL_LABEL, deliverAllConfirm, toDeliver } from "../deliveryMark";
+import { DELIVER_ALL_LABEL, deliverAllConfirm, deliverAllDone, toDeliver } from "../deliveryMark";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { addCostSaved, dropCostSaved, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
@@ -992,10 +992,13 @@ function OrderCard({
   const gameNames = [...new Set(order.items.map((it) => it.gameName))];
 
   const pending = toDeliver(order.items);
+  const [deliveredNote, setDeliveredNote] = useState<string | null>(null);
   const deliverAll = () => {
     if (confirm(deliverAllConfirm(pending.lots, pending.units))) {
+      setDeliveredNote(null);
       write(async () => {
-        await markPurchaseDelivered(order.id);
+        const res = await markPurchaseDelivered(order.id);
+        setDeliveredNote(deliverAllDone(res));
         await onChanged(order.id);
       });
     }
@@ -1053,6 +1056,11 @@ function OrderCard({
       </div>
 
       <WriteError className="px-4 pb-2">{failed}</WriteError>
+      {deliveredNote && !failed && (
+        <p role="status" className="px-4 pb-2 text-xs text-emerald-300">
+          {deliveredNote}
+        </p>
+      )}
       <StaleNotice at={order.id} className="m-3" />
 
       {editing && (
