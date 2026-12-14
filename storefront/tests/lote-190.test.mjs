@@ -82,3 +82,9 @@ test("G609: a descrição da página do slab fala de slab e tira JP e cert da ve
   // A frase de carta solta segue lá, para quem não tem nota.
   assert.match(view, /condição \{item\.condition\}, conferida uma a uma antes do envio\./);
 });
+
+test("h1 de 48px a partir de sm só no slab; carta solta segue em 54px", () => {
+  const view = ler("components/product/SingleDetailView.tsx");
+  assert.match(view, /item\.grade \? "sm:text-\[48px\]" : "sm:text-\[54px\]"/);
+  assert.match(view, /text-\[32px\] font-bold/);
+});

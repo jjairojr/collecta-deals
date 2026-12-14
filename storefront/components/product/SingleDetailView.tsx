@@ -178,7 +178,11 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             )}
           </div>
 
-          <h1 className="font-display mt-4 text-[32px] font-bold leading-none text-white sm:text-[54px]">
+          {/* Lote 190: no slab o h1 ganha a nota, então fica em 48px a partir de sm para o
+              ADICIONAR seguir na 1ª tela a 1440x900. Carta solta segue em 54px. */}
+          <h1
+            className={`font-display mt-4 text-[32px] font-bold leading-none text-white ${item.grade ? "sm:text-[48px]" : "sm:text-[54px]"}`}
+          >
             {cardHeading(item)}
           </h1>
           <p className="mt-3 text-base text-muted">
