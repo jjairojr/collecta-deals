@@ -188,20 +188,36 @@ export function cleanCard(item: CardFields): CleanCard {
  */
 export function cardDisplayName(item: CardFields): string {
   const card = cleanCard(item);
-  return [card.name, ...card.extras.filter((e) => !midNumber(e, card.number)).map((e) => `(${e})`)].join(" ");
+  const glued = gluedToName(item, card.extras);
+  const rest = card.extras.filter((e) => !glued.includes(e) && !midNumber(e, card.number));
+  return [card.name, ...[...glued, ...rest].map((e) => `(${e})`)].join(" ");
 }
 
 /** O h1 da página da carta: "Raikou ex 033/103 Foil". O idioma fica na linha de baixo. */
 export function cardHeading(item: CardFields): string {
   const card = cleanCard(item);
-  const words = card.variant.split(" ");
-  for (const e of card.extras.filter((x) => midNumber(x, card.number))) {
-    const at = words.indexOf(e);
-    if (at >= 0) {
-      words.splice(at, 1);
+  const glued = gluedToName(item, card.extras);
+  let rest = ` ${card.variant} `;
+  for (const e of [...glued, ...card.extras.filter((x) => midNumber(x, card.number))]) {
+    rest = rest.replace(` ${e} `, " ");
+  }
+  const name = [card.name, ...glued.map((e) => `(${e})`)].join(" ");
+  return [name, card.number, rest.trim()].filter(Boolean).join(" ");
+}
+
+// "Miss.Valentine(Mikita)" e "Mr.3(Galdino)": o parêntese colado no nome, sem espaço antes,
+// é parte do nome oficial. Na tela fica junto do nome, com espaço: "Miss.Valentine (Mikita)".
+// ")(" não conta ("Sanji (052)(Alternate Art)"). Só na tela; cleanCard e o título da aba
+// seguem iguais.
+function gluedToName(item: CardFields, extras: string[]): string[] {
+  const out: string[] = [];
+  for (const m of item.name.matchAll(/[^\s)]\(([^)]*)\)/g)) {
+    const inner = m[1].trim();
+    if (extras.includes(inner) && !out.includes(inner)) {
+      out.push(inner);
     }
   }
-  return [card.name, card.number, words.join(" ")].filter(Boolean).join(" ");
+  return out;
 }
 
 // "Shanks (004)" com o número ST16-004-AA: o "004" é o meio do número. Só na tela; o título

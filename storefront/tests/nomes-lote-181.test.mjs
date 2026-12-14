@@ -132,3 +132,28 @@ test("item 6: chips do pé com o nome da coleção, 12 à vista e o resto num de
   assert.match(extras, /<details[^>]*>\s*<summary[^>]*min-h-\[44px\]/);
   assert.match(extras, /VER AS OUTRAS/);
 });
+
+test("parêntese colado no nome fica junto do nome, com espaço, no h1 e no card", async () => {
+  const { cardTitle } = await import("../lib/titles.ts");
+  const valentine = card({
+    game: "onepiece", set: "OP14", name: "Miss.Valentine(Mikita) (Tournament Pack 2026 Vol. 3)", number: "OP14-087",
+    variant: "Normal",
+  });
+  assert.equal(cardHeading(valentine), "Miss.Valentine (Mikita) OP14-087 Tournament Pack 2026 Vol. 3 Normal");
+  assert.equal(cardDisplayName(valentine), "Miss.Valentine (Mikita) (Tournament Pack 2026 Vol. 3)");
+  const mr3 = card({
+    game: "onepiece", set: "OP09", name: "Mr.3(Galdino) (056) (Alternate Art)", number: "OP09-056-AA",
+    variant: "Alternate Art",
+  });
+  assert.equal(cardHeading(mr3), "Mr.3 (Galdino) OP09-056-AA Alternate Art");
+  assert.equal(cardDisplayName(mr3), "Mr.3 (Galdino)");
+  // ")(" não é parêntese colado no nome.
+  const sanji = card({
+    game: "onepiece", set: "EB04", name: "Sanji (052)(Alternate Art)", number: "EB04-052-AA", variant: "Alternate Art",
+  });
+  assert.equal(cardHeading(sanji), "Sanji EB04-052-AA Alternate Art");
+  assert.equal(cardDisplayName(sanji), "Sanji");
+  // cleanCard e o título da aba não mudam.
+  assert.equal(cleanCard(valentine).name, "Miss.Valentine");
+  assert.match(cardTitle(valentine), /^Miss\.Valentine OP14-087 /);
+});
