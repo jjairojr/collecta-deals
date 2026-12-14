@@ -26,15 +26,19 @@ const (
 var codeRe = regexp.MustCompile(`^[A-Z0-9]{3,30}$`)
 
 type Promo struct {
-	Code           string    `json:"code"`
-	Kind           string    `json:"kind"`
-	PercentBps     int64     `json:"percentBps,omitempty"`
-	ValueCents     int64     `json:"valueCents,omitempty"`
-	FirstOrderOnly bool      `json:"firstOrderOnly,omitempty"`
-	MinItemsCents  int64     `json:"minItemsCents,omitempty"`
-	ValidFrom      string    `json:"validFrom,omitempty"`
-	ValidUntil     string    `json:"validUntil,omitempty"`
-	MaxUses        int       `json:"maxUses,omitempty"`
+	Code           string `json:"code"`
+	Kind           string `json:"kind"`
+	PercentBps     int64  `json:"percentBps,omitempty"`
+	ValueCents     int64  `json:"valueCents,omitempty"`
+	FirstOrderOnly bool   `json:"firstOrderOnly,omitempty"`
+	MinItemsCents  int64  `json:"minItemsCents,omitempty"`
+	ValidFrom      string `json:"validFrom,omitempty"`
+	ValidUntil     string `json:"validUntil,omitempty"`
+	MaxUses        int    `json:"maxUses,omitempty"`
+	// NovidadesHoras > 0 limita o cupom às novidades: SKUs cujo primeiro cadastro
+	// no estoque foi há menos dessas horas na hora do pedido (lote 177). 0 vale
+	// para a loja toda, como todo cupom antigo (campo ausente no arquivo).
+	NovidadesHoras int       `json:"novidadesHoras,omitempty"`
 	Active         bool      `json:"active"`
 	Notes          string    `json:"notes,omitempty"`
 	CreatedAt      time.Time `json:"createdAt"`
@@ -49,6 +53,24 @@ func NormalizeCode(code string) string {
 	return strings.ToUpper(strings.TrimSpace(code))
 }
 
+// MaxNovidadesHoras é o teto do campo novidadesHoras (30 dias).
+const MaxNovidadesHoras = 720
+
+// Novidade diz se um SKU cadastrado pela primeira vez em firstSeen ganha o cupom
+// em now. Sem limite de novidade, todo SKU ganha. Sem data de cadastro, não é
+// novidade. A conta usa o relógio do servidor; 48 h exatas já não valem.
+func (p Promo) Novidade(firstSeen, now time.Time) bool {
+	if p.NovidadesHoras <= 0 {
+		return true
+	}
+	if firstSeen.IsZero() {
+		return false
+	}
+	return now.Sub(firstSeen) < time.Duration(p.NovidadesHoras)*time.Hour
+}
+
+// DiscountCents é o desconto sobre itemsCents, a soma só das linhas que ganham
+// o cupom (todas, sem limite de novidade).
 func DiscountCents(itemsCents int64, p Promo) int64 {
 	if p.Kind == KindFixed {
 		return min(p.ValueCents, itemsCents)
@@ -74,6 +96,12 @@ func Validate(p Promo) error {
 	}
 	if p.MinItemsCents < 0 || p.MaxUses < 0 {
 		return errors.New("mínimo e limite de usos não podem ser negativos")
+	}
+	if p.NovidadesHoras < 0 {
+		return errors.New("horas de novidade precisam ser um número inteiro maior que zero")
+	}
+	if p.NovidadesHoras > MaxNovidadesHoras {
+		return errors.New("horas de novidade vão até 720 (30 dias)")
 	}
 	for _, d := range []string{p.ValidFrom, p.ValidUntil} {
 		if d == "" {
