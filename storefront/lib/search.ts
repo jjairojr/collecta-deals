@@ -190,6 +190,8 @@ interface Doc<T extends Product = Product> {
   fields: { glued: Glued; weight: number }[];
   number: string[];
   words: string[];
+  /** Palavras do nome mais curto (o do catálogo ou outro nome dele): desempata os selados. */
+  size: number;
 }
 
 const NAME = 100;
@@ -229,17 +231,22 @@ function docOf<T extends Product>(item: T): Doc<T> {
     nicknames.push(setName(item.game, item.set) ?? "", item.grade ? "graduada graduado slab" : "");
   }
   const group = [item.kind === "accessory" ? "" : (GAME_NAMES[item.game] ?? item.gameLabel), KIND_WORDS[item.kind]];
+  // Lote 168b: o nome que a página do site mostra (e, no kit do site, o do produto dele)
+  // vale como o nome.
+  const also = (item.kind === "single" ? [] : (item.alsoNamed ?? [])).map((n) => tokens(n.replace(/([a-z])([A-Z])/g, "$1 $2")));
 
   return {
     item,
     name: glue(name),
     fields: [
+      ...also.map((a) => ({ glued: glue(a), weight: NAME })),
       ...codes.filter(Boolean).map((c) => ({ glued: glue(tokens(c)), weight: CODE })),
       ...nicknames.filter(Boolean).map((n) => ({ glued: glue(tokens(n)), weight: NICKNAME })),
       ...group.filter(Boolean).map((g) => ({ glued: glue(tokens(g)), weight: GROUP })),
     ],
     number: item.kind === "single" ? tokens(item.number) : [],
-    words: [...name, ...nicknames.flatMap(tokens)],
+    words: [...name, ...also.flat(), ...nicknames.flatMap(tokens)],
+    size: Math.min(name.length, ...also.map((a) => a.length)),
   };
 }
 
@@ -348,11 +355,15 @@ interface Hit<T extends Product> {
   score: number;
 }
 
-function find<T extends Product>(words: Word[], docs: Doc<T>[]): Hit<T>[] {
+// G572 (lote 168b): entre selados com a mesma nota, vem antes o de nome mais curto, em
+// que o termo pesa mais ("30 anos": o booster antes do blister com adesivos e pokémon no
+// nome). Cartas e acessórios ficam na ordem do catálogo, como antes.
+function find<T extends Product>(words: Word[], docs: Doc<T>[], bySize = false): Hit<T>[] {
   return docs
-    .map((doc) => ({ item: doc.item, score: docScore(words, doc) }))
+    .map((doc) => ({ item: doc.item, score: docScore(words, doc), size: doc.size }))
     .filter((h) => h.score > 0)
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score || (bySize ? a.size - b.size : 0))
+    .map(({ item, score }) => ({ item, score }));
 }
 
 /* ── Erro de digitação ─────────────────────────────────────────── */
@@ -444,7 +455,7 @@ export function searchCatalog(
 
   const run = (words: Word[], corrected?: string): SearchResult => {
     const hits = {
-      sealed: find(words, sealed),
+      sealed: find(words, sealed, true),
       single: find(words, singles),
       accessory: find(words, accessories),
     };
