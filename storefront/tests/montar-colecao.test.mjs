@@ -14,8 +14,10 @@ const carta = (set, number, price = 100) => ({
 test("118.1: na lista, o número vem antes da coleção e nunca é cortado", () => {
   const cartao = le("components/SingleCard.tsx");
   // O número fica num pedaço que não encolhe; só coleção e versão podem sumir no fim.
-  assert.match(cartao, /<span className="shrink-0 whitespace-nowrap">\s*\{isJapanese\(item\.variant\)[^\n]*\n\s*\{item\.number\}\s*<\/span>/);
-  assert.match(cartao, /const rest = \[hideSet \? "" : item\.set, variantWithoutLanguage\(item\.variant\)\]/);
+  // Lote 181: o número é o do cleanCard ("033/103"), e a sigla sai quando o número já a tem.
+  assert.match(cartao, /<span className="shrink-0 whitespace-nowrap">\s*\{isJapanese\(item\.variant\)[^\n]*\n\s*\{number\}\s*<\/span>/);
+  assert.match(cartao, /const showSet = !hideSet && !numberHasSet\(item\);/);
+  assert.match(cartao, /const rest = \[showSet \? item\.set : "", variantWithoutLanguage\(item\.variant\)\]/);
   assert.match(cartao, /<span className="min-w-0 truncate">/);
   assert.doesNotMatch(cartao, /\[item\.set, item\.number/);
   // Na página de uma coleção (ou com uma coleção no filtro), o nome dela sai da linha.

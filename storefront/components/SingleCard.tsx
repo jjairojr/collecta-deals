@@ -14,6 +14,7 @@ import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import { singleToCartLine } from "@/lib/cart-lines";
 import { installmentPlan, unitPriceFor, INTEREST_FREE } from "@/lib/payment";
 import { stockLabel } from "@/lib/stock";
+import { cardDisplayName, cleanCard, numberHasSet } from "@/lib/titles";
 import type { Single } from "@/lib/types";
 
 // Grid item used across Home (featured) and Browse. The whole card links to the
@@ -37,7 +38,11 @@ export default function SingleCard({
   // o toque leva ao carrinho em vez de pôr outra unidade sem querer.
   const inCart = lines.find((l) => lineKey(l) === lineKey(item))?.qty ?? 0;
   const plan = installmentPlan(unitPriceFor(item, "card"));
-  const rest = [hideSet ? "" : item.set, variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
+  // Lote 181: o nome sem os parênteses que a linha de baixo já diz, e o número com o total.
+  // A sigla sai da linha quando o número já começa com ela ("OP17-040-TR · Treasure Rare").
+  const number = cleanCard(item).number;
+  const showSet = !hideSet && !numberHasSet(item);
+  const rest = [showSet ? item.set : "", variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
   // A lista pode ter uns minutos: o toque confere só esta carta (G389).
   const [state, setState] = useState<"idle" | "checking" | "gone">("idle");
 
@@ -101,18 +106,18 @@ export default function SingleCard({
       <div className="flex flex-1 flex-col gap-2 p-3.5">
         <div className="min-w-0">
           <h3 className="font-display line-clamp-3 min-h-[2.4em] text-[17px] font-bold leading-[1.2] text-white sm:line-clamp-2 sm:text-[19px]">
-            {item.name}
+            {cardDisplayName(item)}
           </h3>
           {/* O idioma e o número vêm primeiro e nunca são cortados: quem monta coleção procura
               pelo número. Em cartão estreito, só o fim da linha (coleção e versão) some. */}
           <p className="flex min-w-0 text-xs text-muted">
             <span className="shrink-0 whitespace-nowrap">
               {isJapanese(item.variant) && <strong className="text-white">{`${JAPANESE}\u00a0·\u00a0`}</strong>}
-              {item.number}
+              {number}
             </span>
             {rest && (
               // O espaço antes do ponto é fixo: no começo de um item flex, um espaço comum some.
-              <span className="min-w-0 truncate">{item.number ? `\u00a0· ${rest}` : rest}</span>
+              <span className="min-w-0 truncate">{number ? `\u00a0· ${rest}` : rest}</span>
             )}
           </p>
         </div>
