@@ -100,6 +100,9 @@ export interface PublicOrder {
   cardForm?: CardForm;
   /** Cancelado porque o pedido anterior do mesmo comprador, com este número, foi pago. */
   replacedBy?: number;
+  /** Cancelado porque o mesmo comprador fez depois o pedido com este número (lote 172).
+   *  Só o número: a resposta não traz link nem dado do pedido novo. Ausente ou 0 = não trocado. */
+  supersededBy?: number;
   expiresAt: string;
   firstName: string;
   /** Só o primeiro nome de quem recebe, quando é outra pessoa: a página abre só com o link. */
@@ -483,4 +486,21 @@ export function checkoutBarNote(
     return freeShipping ? "no Pix · frete grátis" : "no Pix";
   }
   return interestFree ? `cartão em ${installments}x sem juros` : `cartão em até ${installments}x`;
+}
+
+/**
+ * Lote 172: o número do pedido novo que trocou este, ou undefined. Só vale para cancelado,
+ * e o replacedBy (o anterior foi pago) tem a vez: ali a página diz outra coisa.
+ */
+export function supersededNumber(order: Pick<PublicOrder, "status" | "replacedBy" | "supersededBy">): number | undefined {
+  if (order.status !== "cancelled" || order.replacedBy) {
+    return undefined;
+  }
+  const n = order.supersededBy;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
+/** A frase do pedido trocado (Designer, design.md "Lote 172"). Nunca diz que o #N foi pago. */
+export function supersededLine(newer: number): string {
+  return `Você fez o pedido #${newer} depois. Pague só o #${newer}.`;
 }
