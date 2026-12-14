@@ -273,7 +273,8 @@ test("G553: as vizinhas do booster 30 Anos JP apontam para ele com o nome do pro
   for (const d of colecoes) {
     const html = await render("singles/[jogo]/colecao/[set]/page.tsx", d.params);
     const temLink = html.includes(link);
-    const e30 = /30th Celebration|30C/i.test(d.meta.title);
+    const titulo = typeof d.meta.title === "string" ? d.meta.title : d.meta.title.absolute;
+    const e30 = /30th Celebration|30C/i.test(titulo);
     assert.equal(temLink, e30, `${d.params.set}`);
   }
   const carta = await render("carta/[slug]/page.tsx", { slug: "pokemon-toxtricity-30th-celebration-jp-109-103-foil-jp-nm" });

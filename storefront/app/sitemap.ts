@@ -7,6 +7,7 @@ import { GUIDES, guidePath } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
+import { keepsOld, type SitemapEntry } from "@/lib/sitemap-unique";
 
 export const revalidate = 3600;
 
@@ -123,18 +124,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     });
   }
+  // G563: o mesmo endereço pode vir duas vezes (a mesma carta esgotada em dois cadastros,
+  // de meses diferentes). Fica um só: o em estoque antes do esgotado, senão o mais recente.
+  const seen = new Map<string, number>();
   const product = (
     path: string,
     p: { imageURL?: string; addedAt?: string },
     priority: number,
   ) => {
-    urls.push({
+    const entry: SitemapEntry = {
       url: absoluteURL(path),
       lastModified: p.addedAt,
       changeFrequency: "weekly",
       priority,
       images: p.imageURL ? [xmlSafe(absoluteURL(p.imageURL))] : undefined,
-    });
+    };
+    const at = seen.get(entry.url);
+    if (at === undefined) {
+      seen.set(entry.url, urls.length);
+      urls.push(entry);
+      return;
+    }
+    if (keepsOld(urls[at], entry)) {
+      return;
+    }
+    urls[at] = entry;
   };
   for (const s of singles) {
     product(`/carta/${s.slug}`, s, 0.7);
