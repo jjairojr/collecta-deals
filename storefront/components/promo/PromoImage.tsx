@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { preload } from "react-dom";
 import { trackSelectPromotion, trackViewPromotion, type Promotion } from "@/lib/promo-analytics";
 import type { VitrineImage } from "@/lib/vitrine";
 import { ownArt } from "@/lib/vitrine-art";
@@ -22,9 +21,8 @@ const OWN_WIDTHS: Partial<Record<keyof typeof SIZES, { desktop: number[]; mobile
   faixa_topo: { desktop: [1440], mobile: [640, 828] },
 };
 
-/** When the desktop art shows (the <source> below) and when the phone art does. */
+/** When the desktop art shows (the <source> below); below it the phone art does. */
 const DESKTOP = "(min-width: 640px)";
-const MOBILE = "(max-width: 639.98px)";
 
 /**
  * A campaign image from the Vitrine screen, the whole of it one link. Desktop and
@@ -52,14 +50,8 @@ export default function PromoImage({
   const own = OWN_WIDTHS[slot];
   const desktop = own ? ownArt(image.desktop, own.desktop, size.desktop[0]) : undefined;
   const mobile = own ? ownArt(image.mobile, own.mobile, size.mobile[0]) : undefined;
-  // React does not preload an <img> inside <picture>: ask for it in <head>, with the
-  // same srcset and sizes as the tags below, so the browser reuses the same file.
-  if (priority && mobile) {
-    preload(mobile.src, { as: "image", imageSrcSet: mobile.srcSet, imageSizes: "100vw", fetchPriority: "high", media: MOBILE });
-  }
-  if (priority && desktop) {
-    preload(desktop.src, { as: "image", imageSrcSet: desktop.srcSet, imageSizes: "100vw", fetchPriority: "high", media: DESKTOP });
-  }
+  // No extra preload in <head>: the browser finds this <picture> at the top of the
+  // page on its own. Measured in lote 186, a preload here made /buscar slower.
 
   useEffect(() => {
     const el = ref.current;

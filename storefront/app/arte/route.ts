@@ -31,7 +31,7 @@ export async function GET(req: Request): Promise<Response> {
     return new Response(webp ? new Uint8Array(webp) : body, {
       headers: {
         "Content-Type": webp ? "image/webp" : (res.headers.get("Content-Type") ?? "image/jpeg"),
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
       },
     });
   } catch {

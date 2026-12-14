@@ -63,7 +63,7 @@ test("G600: /arte devolve WebP na largura pedida, com cache longo", async () => 
   assert.equal(res.status, 200);
   assert.deepEqual(pedidos, [ARTE]);
   assert.equal(res.headers.get("Content-Type"), "image/webp");
-  assert.equal(res.headers.get("Cache-Control"), "public, max-age=31536000, immutable");
+  assert.equal(res.headers.get("Cache-Control"), "public, max-age=31536000, s-maxage=31536000, immutable");
   const meta = await sharp(Buffer.from(await res.arrayBuffer())).metadata();
   assert.equal(meta.format, "webp");
   assert.equal(meta.width, 828);
@@ -93,12 +93,13 @@ test("G600: /arte não aumenta a arte nem aceita largura, arquivo ou endereço d
   assert.equal(caiu.status, 502);
 });
 
-test("G600: a faixa usa /arte e pede a carga no <head>; o banner da home fica igual", () => {
+test("G600: a faixa usa /arte, sem preload extra no <head>; o banner da home fica igual", () => {
   const promo = fonte("components/promo/PromoImage.tsx");
   assert.match(promo, /faixa_topo: \{ desktop: \[1440\], mobile: \[640, 828\] \}/);
   assert.doesNotMatch(promo, /OWN_WIDTHS[^;]*banner_home/);
-  assert.match(promo, /preload\(mobile\.src/);
-  assert.match(promo, /preload\(desktop\.src/);
+  assert.doesNotMatch(promo, /from "react-dom"/);
+  assert.match(promo, /loading=\{priority \? "eager" : "lazy"\}/);
+  assert.match(promo, /fetchPriority=\{priority \? "high" : "auto"\}/);
   const layout = fonte("app/layout.tsx");
   assert.match(layout, /slot="faixa_topo"\s+priority/);
 });
