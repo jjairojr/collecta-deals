@@ -186,9 +186,15 @@ function offerJsonLd(
   };
 }
 
-export function productOpenGraph(path: string, imageURL?: string) {
+/**
+ * `product: true` (lote 168b, páginas do site em SITE_PAGES e SITE_PACKS) tira o
+ * og:type daqui: o Next não tem "product" no openGraph, e a página põe
+ * <meta property="og:type" content="product"> no corpo (ProductOgType), que o React
+ * leva para o <head>.
+ */
+export function productOpenGraph(path: string, imageURL?: string, { product = false }: { product?: boolean } = {}) {
   return {
-    type: "website" as const,
+    ...(product ? {} : { type: "website" as const }),
     url: absoluteURL(path),
     siteName: "Collecta",
     locale: "pt_BR",
@@ -223,22 +229,32 @@ function property(name: string, value: string | undefined) {
   return value ? [{ "@type": "PropertyValue", name, value }] : [];
 }
 
-export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0) {
+/**
+ * `page` (lote 168b): o nome e a descrição da página do site (SITE_PAGES, SITE_PACKS)
+ * no lugar dos do catálogo. O kit do site chega aqui já como selado (packAsSealed).
+ */
+export function sealedProductJsonLd(
+  item: Sealed,
+  freeShippingMinBRL = 0,
+  page?: { name: string; description: string },
+) {
   const collection = collectionOf(item);
   const contents = contentsOf(item);
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: item.name,
+    name: page?.name ?? item.name,
     sku: feedID(item.slug),
     gtin: item.gtin,
-    description: [
-      `${item.name} — produto selado de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, lacre original.`,
-      contents ? `O que vem: ${contents}` : "",
-      collection?.summary ?? "",
-    ]
-      .filter(Boolean)
-      .join(" "),
+    description: page
+      ? [page.description, collection?.summary ?? ""].filter(Boolean).join(" ")
+      : [
+          `${item.name} — produto selado de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, lacre original.`,
+          contents ? `O que vem: ${contents}` : "",
+          collection?.summary ?? "",
+        ]
+          .filter(Boolean)
+          .join(" "),
     releaseDate: collection?.released,
     additionalProperty: [
       ...property("Formato", item.format),

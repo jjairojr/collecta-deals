@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
@@ -24,6 +25,7 @@ import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
 import { kitFromSearch, stockLine } from "@/lib/stock";
+import { packStock, type SiteLink } from "@/lib/site-pages";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
@@ -43,6 +45,9 @@ export default function SealedDetailView({
   boosterQty = 0,
   notice,
   barTitle,
+  title,
+  links,
+  pack,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -52,6 +57,16 @@ export default function SealedDetailView({
   notice?: React.ReactNode;
   /** O que a barra do celular diz no lugar do nome (barTitleOf). */
   barTitle?: string;
+  /** Lote 168b: o nome da página do site (SITE_PAGES), no H1 e na trilha. O carrinho fica com o do catálogo. */
+  title?: string;
+  /** Lote 168b: os links da página do site, depois do texto. */
+  links?: SiteLink[];
+  /**
+   * Lote 168b: a página é um kit do site (SITE_PACKS): N unidades deste produto. Preço N
+   * vezes o dele no Pix e no cartão, estoque o dele (com menos de N, esgotado) e N
+   * unidades dele no carrinho. Sem kits do painel e sem a promoção do produto.
+   */
+  pack?: { units: number; slug: string };
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -61,27 +76,30 @@ export default function SealedDetailView({
   const [photoOpen, setPhotoOpen] = useState(false);
 
   const sealed = item.kind === "sealed";
-  const path = `/${sealed ? "selado" : "acessorio"}/${item.slug}`;
+  const name = title ?? item.name;
+  const units = pack?.units ?? 1;
+  const soldOut = item.soldOut || (pack !== undefined && packStock(pack, item.stockLeft) === 0);
+  const path = `/${sealed ? "selado" : "acessorio"}/${pack?.slug ?? item.slug}`;
   // O botão da página: comprar, ou o PERGUNTAR do esgotado. Fora da tela, a barra assume.
   const pageButton = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
-  const barOpen = useOutOfView(pageButton, `${item.slug}:${item.soldOut}`) && sealed;
+  const barOpen = useOutOfView(pageButton, `${path}:${soldOut}`) && sealed;
   const wasPrice =
-    item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price ? item.wasPrice : undefined;
-  const promoLabel = item.kind === "sealed" ? item.promo : undefined;
+    !pack && item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price ? item.wasPrice : undefined;
+  const promoLabel = !pack && item.kind === "sealed" ? item.promo : undefined;
   const preorder = item.badge === "PRE-VENDA";
   const promise = shipsByPromise(item);
-  const kits = item.soldOut ? [] : (item.kits ?? []);
+  const kits = soldOut || pack ? [] : (item.kits ?? []);
   const kit = kits.find((k) => k.sku === kitSKU);
-  const price = kit ? kit.price : item.price;
-  const cardPrice = kit ? kit.cardPrice : item.cardPrice;
+  const price = kit ? kit.price : item.price * units;
+  const cardPrice = kit ? kit.cardPrice : item.cardPrice === undefined ? undefined : item.cardPrice * units;
   const bestKit = kits.reduce<KitOffer | undefined>(
     (best, k) => (!best || k.price / k.units < best.price / best.units ? k : best),
     undefined,
   );
   const bestSaving = bestKit ? savingPct(item.price, bestKit.units, bestKit.price) : 0;
   const bestSKU = bestSaving > 0 ? bestKit?.sku : undefined;
-  const maxQty = kit ? kitStock(item.stockLeft, kit.units) : item.stockLeft;
-  const offer = item.soldOut || preorder
+  const maxQty = kit ? kitStock(item.stockLeft, kit.units) : pack ? packStock(pack, item.stockLeft) : item.stockLeft;
+  const offer = soldOut || preorder || pack
     ? ({ kind: "none" } as const)
     : pageBoosterOffer(boosterQty, kit ? kit.units : null, lineCap(maxQty), qty);
   const installments = cardPrice !== undefined ? CARD_PRICED_INSTALLMENTS : MAX_INSTALLMENTS;
@@ -105,8 +123,8 @@ export default function SealedDetailView({
   // ?kit=10). Read once per product, so it never undoes what the buyer picks; a
   // kit that does not exist or does not fit the stock leaves the single unit.
   useEffect(() => {
-    const units = kitFromSearch(window.location.search);
-    const asked = units > 0 && !item.soldOut ? item.kits?.find((k) => k.units === units) : undefined;
+    const wanted = kitFromSearch(window.location.search);
+    const asked = wanted > 0 && !item.soldOut && !pack ? item.kits?.find((k) => k.units === wanted) : undefined;
     if (asked && kitStock(item.stockLeft, asked.units) > 0) {
       setKitSKU(asked.sku);
       setQty(1);
@@ -142,8 +160,9 @@ export default function SealedDetailView({
       }
       return added > 0 || inCart(line);
     }
+    // No kit do site, cada kit da escolha são N unidades do produto (6 boosters no Kit 6).
     const line = sealedToCartLine(item, item.stockLeft);
-    const added = put(line, qty);
+    const added = put(line, qty * units);
     if (added > 0) {
       trackAddToCart(sealedItem(item, added), origin);
     }
@@ -177,11 +196,11 @@ export default function SealedDetailView({
                   href: `/singles/${item.game}`,
                 },
                 { label: "SELADOS", href: `/selado/${item.game}` },
-                { label: pixelText(item.name), desktopOnly: true },
+                { label: pixelText(name), desktopOnly: true },
               ]
             : [
                 { label: "ACESSORIOS", href: "/acessorios" },
-                { label: pixelText(item.name), desktopOnly: true },
+                { label: pixelText(name), desktopOnly: true },
               ]
         }
       />
@@ -199,7 +218,7 @@ export default function SealedDetailView({
                 angle="45"
                 label={sealed ? "FOTO DA CAIXA\nLACRE VISIVEL" : "FOTO DO PRODUTO"}
                 imageURL={item.imageURL}
-                alt={item.name}
+                alt={name}
                 priority
                 fit="contain-mobile"
               />
@@ -207,17 +226,17 @@ export default function SealedDetailView({
                 <button
                   type="button"
                   onClick={() => setPhotoOpen(true)}
-                  aria-label={`Ver a foto inteira de ${item.name}`}
+                  aria-label={`Ver a foto inteira de ${name}`}
                   className="absolute inset-0 lg:hidden"
                 />
               )}
-              {(item.soldOut || preorder) && (
+              {(soldOut || preorder) && (
                 <span
                   className={`pointer-events-none absolute left-2 top-2 px-1.5 py-1 font-pixel text-[8px] lg:hidden ${
-                    item.soldOut ? "bg-outline text-brand-soft" : "bg-brand text-white"
+                    soldOut ? "bg-outline text-brand-soft" : "bg-brand text-white"
                   }`}
                 >
-                  {item.soldOut ? "ESGOTADO" : "PRE-VENDA"}
+                  {soldOut ? "ESGOTADO" : "PRE-VENDA"}
                 </span>
               )}
             </div>
@@ -240,17 +259,17 @@ export default function SealedDetailView({
 
           <h1
             className={`font-display font-bold text-white lg:mt-4 lg:text-[50px] lg:leading-none ${
-              item.name.length >= LONG_NAME ? "text-[24px] leading-[1.08]" : "text-[28px] leading-[1.05]"
+              name.length >= LONG_NAME ? "text-[24px] leading-[1.08]" : "text-[28px] leading-[1.05]"
             }`}
           >
-            {item.name}
+            {name}
           </h1>
           <p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}</p>
 
-          {item.soldOut ? (
+          {soldOut ? (
             <SoldOutBox
-              name={item.name}
-              price={item.price}
+              name={name}
+              price={item.price * units}
               path={path}
               notice={notice}
               compact
@@ -331,6 +350,16 @@ export default function SealedDetailView({
                   {plan
                     ? ` em ${plan.count}x de ${brl(plan.each)} sem juros`
                     : ` em até ${installments}x${SEM_JUROS} no cartão`}
+                </p>
+              )}
+              {pack && (
+                <p className="mt-2 text-sm text-muted">
+                  {pack.units} x <strong className="text-white">{brl(item.price)}</strong>
+                  {cardPrice !== undefined ? " no Pix" : ""}, o preço do{" "}
+                  <Link href={`/selado/${item.slug}`} className="text-brand-soft underline underline-offset-4">
+                    {item.kind === "sealed" ? "booster avulso" : "produto avulso"}
+                  </Link>
+                  .
                 </p>
               )}
               {kit && (
@@ -465,9 +494,16 @@ export default function SealedDetailView({
           </div>
 
           <p className="mt-6 text-[14px] leading-relaxed text-muted max-lg:order-1">
-            {sealed ? (
+            {pack ? (
               <>
-                {item.name} é um produto selado de {item.gameLabel}
+                {name}: {pack.units} unidades de {item.name}, cada uma com lacre original de fábrica
+                conferido antes do envio. O preço do kit é sempre {pack.units} vezes o do avulso, no Pix e no cartão.
+                Pague por Pix ou cartão em até {installments}x{SEM_JUROS} no checkout do site e receba em todo o
+                Brasil, ou retire na loja em Goiânia.
+              </>
+            ) : sealed ? (
+              <>
+                {name} é um produto selado de {item.gameLabel}
                 {item.language ? ` em ${item.language.toLowerCase()}` : ""}, com
                 lacre original de fábrica conferido antes do envio. Pague por
                 Pix ou cartão em até {installments}x{SEM_JUROS} no checkout do site e receba em todo o
@@ -482,13 +518,30 @@ export default function SealedDetailView({
               </>
             )}
           </p>
+          {links && links.length > 0 && (
+            <nav aria-label="Veja também" className="mt-5 max-lg:order-1">
+              <p className="font-pixel text-[9px] text-brand-soft">VEJA TAMBEM</p>
+              <ul className="mt-2 flex flex-col gap-1 text-[14px]">
+                {links.map((l) => (
+                  <li key={l.href}>
+                    <Link
+                      href={l.href}
+                      className="inline-block py-1.5 text-white underline underline-offset-4 hover:text-brand-soft"
+                    >
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
         </div>
       </div>
       {barOpen &&
-        (item.soldOut ? (
-          <BuyBar title={item.name} price="Esgotado">
+        (soldOut ? (
+          <BuyBar title={name} price="Esgotado">
             <a
-              href={restockURL(item.name, path)}
+              href={restockURL(name, path)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackWhatsAppContact("avise_me")}
@@ -500,7 +553,7 @@ export default function SealedDetailView({
           </BuyBar>
         ) : (
           <BuyBar
-            title={barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name)}
+            title={barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : name)}
             shipping={preorder ? preorderBar(item) : undefined}
             price={brl(price)}
             priceNote={cardPrice !== undefined ? "no Pix" : undefined}
@@ -517,7 +570,7 @@ export default function SealedDetailView({
           </BuyBar>
         ))}
       {photoOpen && item.imageURL && (
-        <ArtViewer src={fullPhoto(item.imageURL)} alt={item.name} onClose={() => setPhotoOpen(false)} />
+        <ArtViewer src={fullPhoto(item.imageURL)} alt={name} onClose={() => setPhotoOpen(false)} />
       )}
     </Container>
   );

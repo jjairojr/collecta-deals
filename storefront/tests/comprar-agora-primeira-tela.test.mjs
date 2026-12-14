@@ -53,7 +53,7 @@ test("no Instagram a 390 x 744, o COMPRAR AGORA inteiro cabe na primeira tela", 
 test("a foto continua com no máximo 220 px no celular e pode ser aberta", () => {
   for (const altura of [640, 664, 744, 844, 932]) assert.ok(alturaDaFoto(altura) <= 220, String(altura));
   assert.ok(alturaDaFoto(TELA) >= 100, "a foto não fica menor que 100 px");
-  assert.match(pagina, /aria-label=\{`Ver a foto inteira de \$\{item\.name\}`\}/);
+  assert.match(pagina, /aria-label=\{`Ver a foto inteira de \$\{name\}`\}/);
 });
 
 test("no computador, a trilha, a foto e a grade não mudam", () => {
