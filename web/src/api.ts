@@ -140,7 +140,18 @@ async function getJSON<T>(url: string, headers?: Record<string, string>): Promis
 // write diz se o pedido gravava algo: aí o aviso manda conferir antes de repetir.
 async function requestError(res: Response, write = true): Promise<ApiError> {
   const text = await res.text().catch(() => "");
-  return new ApiError(res.status, errorMessage(res.status, text, write));
+  return new ApiError(res.status, errorMessage(res.status, text, write), jsonBody(text));
+}
+
+function jsonBody(text: string): unknown {
+  if (!text.trimStart().startsWith("{")) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
 }
 
 async function readJSON<T>(res: Response, write = true): Promise<T> {
@@ -1277,14 +1288,20 @@ export interface SellTradeInput {
   buyer?: string;
   channel?: SaleChannel;
   writeOff?: WriteOffReason;
+  // Confirma a venda de item que um pedido do site reserva (lote 151).
+  sellReserved?: boolean;
 }
 
-export function sellTrade(id: string, sale: SellTradeInput, game: string | undefined, code: FormCode): Promise<Trade | null> {
+// CounterSale é o item vendido; siteOrders, os pedidos do site que ficaram com a nota de
+// item vendido no balcão.
+export type CounterSale = Trade & { siteOrders?: number[] };
+
+export function sellTrade(id: string, sale: SellTradeInput, game: string | undefined, code: FormCode): Promise<CounterSale | null> {
   const params = gp(new URLSearchParams());
   if (game) {
     params.set("game", game);
   }
-  return sendForm<Trade>(`${base}/trades/${id}/sell?${params.toString()}`, sale, code);
+  return sendForm<CounterSale>(`${base}/trades/${id}/sell?${params.toString()}`, sale, code);
 }
 
 export function unsellTrade(id: string, game?: string): Promise<Trade> {

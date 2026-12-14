@@ -573,3 +573,66 @@ func TestReminderTextKeepsItsThreeLines(t *testing.T) {
 		t.Fatalf("Texto 1 mudou: %q", got)
 	}
 }
+
+// Lote 151: pedido com item vendido no balcão sai da recuperação, pendente ou
+// vencido, e não passa na reconferência. Outro pedido do mesmo cliente segue.
+func TestRecoverySkipsCounterSoldOrders(t *testing.T) {
+	now := recoveryClock
+	const phone = "62 99999-0001"
+	pending := reminderOrderAt("pendente", now, 20*time.Minute, phone)
+	expired := recoveryOrderAt("vencido", now.Add(-90*time.Minute), orders.StatusPending, phone)
+	for _, c := range []struct {
+		o        orders.Order
+		reminder bool
+	}{{pending, true}, {expired, true}, {expired, false}} {
+		if got := candidateIDs(recoveryCandidates([]orders.Order{c.o}, now, c.reminder)); len(got) != 1 {
+			t.Fatalf("controle %s: sem a marca entra: %v", c.o.ID, got)
+		}
+		marked := c.o
+		marked.MarkCounterSold(now.Add(-time.Minute))
+		if got := candidateIDs(recoveryCandidates([]orders.Order{marked}, now, c.reminder)); len(got) != 0 {
+			t.Fatalf("%s marcado (lembrete %v) não entra: %v", c.o.ID, c.reminder, got)
+		}
+	}
+	if reminderDue(func() orders.Order { o := pending; o.MarkCounterSold(now); return o }(), now) {
+		t.Fatal("pedido marcado não recebe lembrete")
+	}
+
+	// O pedido mais novo do mesmo cliente, sem marca, continua aparecendo.
+	older := recoveryOrderAt("marcado", now.Add(-150*time.Minute), orders.StatusPending, phone)
+	older.MarkCounterSold(now.Add(-3 * time.Hour))
+	newer := recoveryOrderAt("livre", now.Add(-90*time.Minute), orders.StatusPending, phone)
+	if got := candidateIDs(recoveryCandidates([]orders.Order{older, newer}, now, false)); len(got) != 1 || got[0] != "livre" {
+		t.Fatalf("candidatos = %v, quero só o pedido sem marca", got)
+	}
+	newPix := reminderOrderAt("livre", now, 20*time.Minute, phone)
+	oldPix := reminderOrderAt("marcado", now, 40*time.Minute, phone)
+	oldPix.MarkCounterSold(now.Add(-10 * time.Minute))
+	if got := candidateIDs(recoveryCandidates([]orders.Order{oldPix, newPix}, now, true)); len(got) != 1 || got[0] != "livre" {
+		t.Fatalf("lembrete = %v, quero só o pedido sem marca", got)
+	}
+}
+
+func TestReminderCheckRefusesCounterSold(t *testing.T) {
+	f, o := reminderFixture(t)
+	if _, err := f.s.Checkout.Orders.Transact(o.ID, func(cur *orders.Order) error {
+		cur.MarkCounterSold(recoveryClock.Add(-time.Minute))
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.reminderList(t); len(got.Orders) != 0 {
+		t.Fatalf("pedido marcado fora da lista: %+v", got.Orders)
+	}
+	if got := f.reminderCheck(t, o.ID); got.Send {
+		t.Fatalf("pedido marcado não é liberado: %+v", got)
+	}
+	if again, _ := f.s.Checkout.Orders.Get(o.ID); !again.RecoveryClaimedAt.IsZero() {
+		t.Fatalf("recusado sem marcar a liberação: %v", again.RecoveryClaimedAt)
+	}
+	// Vencido, o mesmo pedido também não volta como Pix expirado.
+	f.s.postSale.now = func() time.Time { return o.ExpiresAt.Add(30 * time.Minute) }
+	if got := f.reminderList(t); len(got.Orders) != 0 {
+		t.Fatalf("vencido e marcado fora da lista: %+v", got.Orders)
+	}
+}
