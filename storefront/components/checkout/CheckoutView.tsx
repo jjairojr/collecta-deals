@@ -1446,7 +1446,7 @@ export default function CheckoutView({
                   <span
                     aria-hidden
                     className={`sticker flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] [--sh:2px] ${
-                      marketingOptIn ? "bg-brand text-white" : "bg-outline"
+                      marketingOptIn ? "bg-brand text-white" : "bg-white"
                     }`}
                   >
                     {marketingOptIn && <Check size={14} strokeWidth={3} />}
