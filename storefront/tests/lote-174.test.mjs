@@ -2,11 +2,33 @@ import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 // Lote 174 (G561, G562, G563). Exemplos do Designer em review/design.md, seção "Lote 174".
 // O catálogo do sitemap é o recorte público do lote 168a, sem dado de cliente.
 process.env.STOREFRONT_API = "https://collecta-deals-production.up.railway.app";
 process.env.STOREFRONT_TOKEN = "teste";
+
+// N1 renderiza o SetIntro: o .tsx passa pelo TypeScript, como em frase-unica-do-frete.
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec === "next/link") {
+      return next("next/link.js", ctx);
+    }
+    return next(spec, ctx);
+  },
+  load(url, ctx, next) {
+    if (!url.endsWith(".tsx")) {
+      return next(url, ctx);
+    }
+    const { outputText } = ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"), {
+      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    });
+    return { format: "module", source: outputText, shortCircuit: true };
+  },
+});
 
 const base = JSON.parse(readFileSync(new URL("./catalogo-168a.json", import.meta.url), "utf8"));
 const viva = base.items.find((i) => i.kind !== "sealed" && i.kind !== "accessory");
@@ -118,8 +140,6 @@ test("G562: sem total no cadastro vai só o número; com total, uma vez só", ()
 });
 
 test("G562: a coleção sai antes do nome, do número e do jogo", () => {
-  const t = cardTitle(carta("pokemon", "Alolan Exeggutor (30th Celebration JP)", "104/103", "30th Celebration (Japanese)", "Foil JP"));
-  assert.equal(t, "Alolan Exeggutor 104/103 JP – Pokémon");
   const longa = cardTitle(carta("pokemon", "Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle (3 cartas)", "101-103", "M-P", "JP"));
   assert.match(longa, /^Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle 101-103 JP – Pokémon$/);
 });
@@ -152,4 +172,39 @@ test("G563: cada endereço uma vez no sitemap; em estoque ganha do esgotado, sen
   assert.equal(reiju[0].lastModified, "2026-09-01T00:00:00Z");
   assert.equal(keepsOld({ url: "x", priority: 0.7 }, { url: "x", priority: 0.4 }), true);
   assert.equal(keepsOld({ url: "x", priority: 0.4, lastModified: "2026-03-01" }, { url: "x", priority: 0.4, lastModified: "2026-09-01" }), false);
+});
+
+test("N1: a página da coleção mostra o mesmo nome do título", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { SetIntro } = await import("../components/singles/CategoryExtras.tsx");
+  const set = { code: "DLR", slug: "dlr", label: "DLR Delta Reign", count: 3, minPrice: 10 };
+  const texto = (el) => renderToStaticMarkup(el).replace(/<!-- -->/g, "");
+  const cheia = texto(createElement(SetIntro, { game: "pokemon", name: "Pokémon", set }));
+  assert.match(cheia, /3 cartas avulsas da coleção Reinado Delta \(DLR\) de Pokémon em/);
+  const filtrada = texto(createElement(SetIntro, { game: "pokemon", name: "Pokémon", set, withCount: false }));
+  assert.match(filtrada, /Cartas avulsas da coleção Reinado Delta \(DLR\) de Pokémon\./);
+  assert.doesNotMatch(cheia + filtrada, /Delta Reign/);
+  assert.match(texto(collectionTitle("pokemon", "DLR", "Pokémon")), /Reinado Delta \(DLR\)/);
+  // Trilha e JSON-LD da coleção (e das páginas 2 em diante) usam o mesmo nome.
+  for (const arquivo of ["../app/singles/[jogo]/colecao/[set]/page.tsx", "../app/singles/[jogo]/colecao/[set]/pagina/[n]/page.tsx"]) {
+    const fonte = readFileSync(new URL(arquivo, import.meta.url), "utf8");
+    assert.doesNotMatch(fonte, /found\.label/, arquivo);
+    assert.match(fonte, /name: collectionNamed\(jogo, found\.code\)/, arquivo);
+  }
+});
+
+test("N2: com JP no título, a coleção perde o (Japanese) e fica no título", () => {
+  const casos = [
+    [carta("pokemon", "Scraggy (30th Celebration JP)", "116/103", "30th Celebration (Japanese)", "JP"), "Scraggy 116/103 JP – 30th Celebration – Pokémon | Collecta"],
+    [carta("pokemon", "Alolan Exeggutor (30th Celebration JP)", "104/103", "30th Celebration (Japanese)", "Foil JP"), "Alolan Exeggutor 104/103 JP – 30th Celebration – Pokémon"],
+  ];
+  for (const [item, esperado] of casos) {
+    const t = cardTitle(item);
+    assert.equal(t, esperado, item.name);
+    assert.ok(t.length <= TITLE_MAX, `${t.length}`);
+  }
+  // A marca entra quando cabe (como no Gothorita); a coleção fica nas duas.
+  // Sem JP no título, o nome da coleção fica inteiro.
+  assert.match(cardTitle(carta("pokemon", "Pikachu", "001", "30th Celebration (Japanese)")), /30th Celebration \(Japanese\)/);
 });
