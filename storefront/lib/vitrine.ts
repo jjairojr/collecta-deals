@@ -112,13 +112,14 @@ export async function loadVitrine(): Promise<VitrineLive> {
   }
 }
 
-/** How many units the pop-up's main button puts in the cart at most (lote 180). */
+/** The most units the pop-up's main button ever puts in the cart (lote 180). */
 export const POPUP_PACK = 6;
 
 /**
- * The pop-up's "put n in the cart" offer (lote 180). `qty` is min(6, stock);
- * `totalPix` is qty × the catalog's Pix price, in cents; `freeShipping` says the
- * total reaches the server's minimum, so the pop-up may say "frete grátis".
+ * The pop-up's "put N in the cart" offer (lote 180, regra do CEO de 14/12). `qty` is N,
+ * the fewest units whose Pix total reaches the server's free-shipping minimum;
+ * `totalPix` is N × the catalog's Pix price, in cents. `freeShipping` is always true
+ * (the offer only exists when the total reaches the minimum); the pop-up still reads it.
  */
 export interface PopupPack {
   qty: number;
@@ -136,22 +137,28 @@ export interface PopupProduct {
 }
 
 /**
- * Lote 180: the pop-up offers up to 6 units of a sealed product or accessory sold
- * one by one (not a kit, not a card), only when 6 × the Pix price reaches the
- * server's free-shipping minimum. With less stock it offers what there is
- * (2 to 5), without the free-shipping line; with 1 unit it stays one unit. Price,
- * total and minimum all come from the catalog: no number is written here.
+ * Lote 180 (regra do CEO de 14/12): for a sealed product or accessory sold one by one
+ * (not a kit, not a card), N is the fewest units, up to 6, whose Pix total reaches the
+ * server's free-shipping minimum. The pop-up offers N only when there are at least N in
+ * stock. With N = 1 (one unit already ships free), with less stock than N, or when not
+ * even 6 reach the minimum, there is no offer and the pop-up stays one unit, as before.
+ * Price, total and minimum all come from the catalog: no number is written here.
  */
 export function popupPack(line: Omit<CartLine, "qty">, freeShippingMinBRL: number): PopupPack | null {
-  if (line.kind === "single" || !(line.price > 0) || !shipsFree(freeShippingMinBRL, POPUP_PACK * line.price)) {
+  if (line.kind === "single" || !(line.price > 0)) {
     return null;
   }
-  const qty = Math.min(POPUP_PACK, line.stock ?? 0);
-  if (qty < 2) {
-    return null;
+  for (let qty = 1; qty <= POPUP_PACK; qty += 1) {
+    const totalPix = qty * line.price;
+    if (!shipsFree(freeShippingMinBRL, totalPix)) {
+      continue;
+    }
+    if (qty < 2 || (line.stock ?? 0) < qty) {
+      return null;
+    }
+    return { qty, totalPix, freeShipping: true };
   }
-  const totalPix = qty * line.price;
-  return { qty, totalPix, freeShipping: qty === POPUP_PACK && shipsFree(freeShippingMinBRL, totalPix) };
+  return null;
 }
 
 export function productHref(item: { kind: string; slug: string }): string {

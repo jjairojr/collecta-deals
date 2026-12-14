@@ -51,11 +51,13 @@ test("180.2: sem frete grátis quando 6 × Pix fica abaixo do mínimo do servido
   assert.equal(popupProduct(catalogo(booster(550), 335.4), POPUP).pack.freeShipping, true);
 });
 
-test("180.3: estoque de 2 a 5 põe o que houver, sem prometer frete grátis", () => {
+test("180.3: estoque menor que N (2 a 5 no booster): igual à main, sem oferta de 2 a 5", () => {
+  // Regra do CEO de 14/12: sai a oferta "o que houver, sem frete grátis".
   for (const qty of [2, 3, 4, 5]) {
-    const p = popupProduct(catalogo(booster(qty)), POPUP);
-    assert.deepEqual(p.pack, { qty, totalPix: qty * 5590, freeShipping: false }, `estoque ${qty}`);
+    assert.equal(popupProduct(catalogo(booster(qty)), POPUP).pack, undefined, `estoque ${qty}`);
   }
+  // Estoque igual a N oferece N.
+  assert.deepEqual(popupProduct(catalogo(booster(6)), POPUP).pack, { qty: 6, totalPix: 33540, freeShipping: true });
 });
 
 test("180.4: estoque 1, carta, kit ou preço zerado: o pop-up segue de 1 unidade, como hoje", () => {
@@ -98,4 +100,36 @@ test("180.6: medição com a quantidade certa", () => {
   assert.match(src, /const chosen = qty === 1 \? item : cartLineItem\(\{ \.\.\.product\.line, qty \}\);/);
   assert.match(src, /const added = add\(product\.line, qty\);\s*trackSelectPromotion\(promo, \[chosen\]\);/);
   assert.match(src, /if \(added > 0\) \{\s*trackAddToCartFrom\(chosen, LIST_NAME\);/);
+});
+
+test("180.7: N é o mínimo que chega ao frete grátis, com teto 6 (regra do CEO de 14/12)", () => {
+  const item = (price, stock) => ({ kind: "sealed", slug: "x", sku: "x", name: "Item", price, stock });
+  // Mínimo de exemplo: R$ 300. Os preços são de exemplo, como os do lab do QA.
+  // Booster R$ 55,90: N = 6 (5 × 55,90 = 279,50 não chega).
+  assert.deepEqual(popupPack(item(5590, 10), 300), { qty: 6, totalPix: 33540, freeShipping: true });
+  // Sylveon R$ 289,90 com estoque 9: N = 2, 2 × 289,90 = 579,80.
+  assert.deepEqual(popupPack(item(28990, 9), 300), { qty: 2, totalPix: 57980, freeShipping: true });
+  // Item de R$ 120: N = 3 (2 × 120 = 240 não chega; 3 × 120 = 360).
+  assert.deepEqual(popupPack(item(12000, 8), 300), { qty: 3, totalPix: 36000, freeShipping: true });
+  // Estoque menor que N: igual à main.
+  assert.equal(popupPack(item(12000, 2), 300), null);
+  assert.equal(popupPack(item(28990, 1), 300), null);
+  // N = 1 (R$ 300 ou mais): uma unidade já tem frete grátis, igual à main.
+  assert.equal(popupPack(item(30000, 9), 300), null);
+  assert.equal(popupPack(item(45000, 9), 300), null);
+  // No limite exato vale: 2 × 150 = 300.
+  assert.deepEqual(popupPack(item(15000, 5), 300), { qty: 2, totalPix: 30000, freeShipping: true });
+  // Nem 6 chegam ao mínimo (6 × 40 = 240): sem oferta.
+  assert.equal(popupPack(item(4000, 20), 300), null);
+  // Acessório segue a mesma regra; carta não.
+  assert.deepEqual(popupPack({ ...item(12000, 8), kind: "accessory" }, 300), { qty: 3, totalPix: 36000, freeShipping: true });
+  assert.equal(popupPack({ ...item(12000, 8), kind: "single" }, 300), null);
+  // Pelo pop-up inteiro, com o mínimo vindo do catálogo.
+  const sylveon = booster(9, { price: 28990, cardPrice: 31889 });
+  assert.deepEqual(popupProduct(catalogo(sylveon, 300), POPUP).pack, { qty: 2, totalPix: 57980, freeShipping: true });
+});
+
+test("180.8: nenhum texto de oferta inventado", () => {
+  const src = le("components/promo/ExitPopup.tsx") + le("lib/vitrine.ts");
+  assert.doesNotMatch(src, /Leve \d|leve \d|promoç[aã]o|PROMOCAO/i);
 });
