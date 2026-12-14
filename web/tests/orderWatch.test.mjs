@@ -151,9 +151,12 @@ test("G497: trocado e pago depois mostra as duas linhas e a caixa", () => {
   assert.equal(watch.supersededPaidLine(supersededPaid()), "Trocado pelo #12");
   assert.equal(
     watch.paidAfterCancel(supersededPaid(), false),
-    "Este pedido foi trocado pelo #12, nova tentativa do mesmo cliente, e depois o cliente pagou este. Veja o #12: se ele também for pago, o cliente pagou duas vezes. Pergunte no WhatsApp se quer os dois. Se não, envie só um e devolva o pagamento do outro no Mercado Pago. Se o #12 não for pago, ele expira sozinho.",
+    "O cliente pagou este pedido depois de fazer o #12. Abra o #12 antes de enviar. Se o #12 também estiver Pago, o cliente pagou duas vezes: pergunte no WhatsApp se quer os dois; se não, envie só um e devolva o outro pagamento no Mercado Pago. Se o #12 estiver Aguardando pagamento, espere ele virar Expirado e então envie este.",
   );
-  assert.ok(watch.paidAfterCancel(supersededPaid(), true).includes("Se não, entregue só um"));
+  assert.equal(
+    watch.paidAfterCancel(supersededPaid(), true),
+    "O cliente pagou este pedido depois de fazer o #12. Abra o #12 antes de entregar. Se o #12 também estiver Pago, o cliente pagou duas vezes: pergunte no WhatsApp se quer os dois; se não, entregue só um e devolva o outro pagamento no Mercado Pago. Se o #12 estiver Aguardando pagamento, espere ele virar Expirado e então entregue este.",
+  );
   assert.ok(!watch.paidAfterCancel(supersededPaid(), false).includes("foi pago"));
   assert.equal(watch.replacedOf(supersededPaid(), NOW), null);
 });

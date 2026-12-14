@@ -93,8 +93,11 @@ export function paidAfterCancel(o: Source, pickup: boolean): string | null {
     return null;
   }
   if (!o.replacedBy) {
+    // Texto do Designer (design.md, "Lote 172", parte 4). Com o #N aguardando, enviar este
+    // agora dobra o envio se o cliente pagar o #N depois: por isso espera ele expirar.
     const n = o.supersededBy;
-    return `Este pedido foi trocado pelo #${n}, nova tentativa do mesmo cliente, e depois o cliente pagou este. Veja o #${n}: se ele também for pago, o cliente pagou duas vezes. Pergunte no WhatsApp se quer os dois. Se não, ${pickup ? "entregue" : "envie"} só um e devolva o pagamento do outro no Mercado Pago. Se o #${n} não for pago, ele expira sozinho.`;
+    const [send, sendNow] = pickup ? ["entregar", "entregue"] : ["enviar", "envie"];
+    return `O cliente pagou este pedido depois de fazer o #${n}. Abra o #${n} antes de ${send}. Se o #${n} também estiver Pago, o cliente pagou duas vezes: pergunte no WhatsApp se quer os dois; se não, ${sendNow} só um e devolva o outro pagamento no Mercado Pago. Se o #${n} estiver Aguardando pagamento, espere ele virar Expirado e então ${sendNow} este.`;
   }
   const keep = `${pickup ? "entregue" : "envie"} só o #${o.replacedBy}`;
   const refund = o.mp.paymentID ? `devolva o pagamento ${o.mp.paymentID}` : "devolva o pagamento deste pedido";
