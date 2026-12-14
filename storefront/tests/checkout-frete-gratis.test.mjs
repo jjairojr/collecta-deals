@@ -63,9 +63,10 @@ test("G534: cada card lê a cotação da sua forma; sem ela, só os itens e \"+ 
   assert.doesNotMatch(total, /items \+ shippingCents/);
   assert.match(tela, /price=\{brl\(totalFor\("pix"\) \?\? itemsFor\("pix"\)\)\}\s+priceNote=\{totalFor\("pix"\) === null \? "\+ frete" : undefined\}/);
   assert.match(tela, /price=\{brl\(totalFor\("card"\) \?\? itemsFor\("card"\)\)\}\s+priceNote=\{totalFor\("card"\) === null \? "\+ frete" : undefined\}/);
-  // A cotação da outra forma: só no Pagamento, com envio, uma vez por forma, CEP e carrinho, sem repetir.
+  // A cotação da outra forma: só no Pagamento, com envio, uma vez por forma, CEP e carrinho.
+  // O navegador pergunta uma vez só; se o servidor reiniciar, quem repete é a rota (G565).
   assert.match(tela, /if \(step !== STEP_PAYMENT \|\| mode !== "ship" \|\| !currentQuoteKey \|\| payloadLines\.length === 0 \|\| otherQuoted\)/);
-  assert.match(tela, /quote\(cepDigits, payloadLines, otherMethod, \[\]\)/);
+  assert.match(tela, /quote\(cepDigits, payloadLines, otherMethod\)/);
   assert.match(passos, /\{priceNote && <span className=\{`text-xs \$\{selected \? "text-white\/90" : "text-muted"\}`\}>\{priceNote\}<\/span>\}/);
 });
 

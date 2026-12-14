@@ -1,4 +1,5 @@
 import "server-only";
+import { comRepeticao } from "@/lib/backend";
 import { promoOf } from "@/lib/promo";
 import {
   CATALOG,
@@ -661,7 +662,10 @@ export async function resolveCartLines(
   return { lines: resolved, missing };
 }
 
-/** Uma tentativa só, sem a cópia de 60 segundos: quem pergunta está na tela de pagar. */
+/**
+ * Sem a cópia de 60 segundos: quem pergunta está na tela de pagar. Se o servidor
+ * estiver reiniciando (502, 503 ou rede), repete pela lista REPETE de lib/backend.ts.
+ */
 const STOCK_TIMEOUT_MS = 8000;
 
 /**
@@ -676,10 +680,12 @@ export async function cartStock(
   if (!base) {
     return null;
   }
-  const res = await fetch(`${base}/api/storefront`, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(STOCK_TIMEOUT_MS),
-  });
+  const res = await comRepeticao("estoque-do-carrinho", "GET", "/api/storefront", () =>
+    fetch(`${base}/api/storefront`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(STOCK_TIMEOUT_MS),
+    }),
+  );
   if (!res.ok) {
     return null;
   }
