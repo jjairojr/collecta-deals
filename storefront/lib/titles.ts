@@ -1,4 +1,5 @@
 import { numberWithTotal } from "@/lib/card-totals";
+import { gradeWords } from "@/lib/grade";
 import { SEM_JUROS } from "@/lib/payment";
 import { setTitleName } from "@/lib/sets";
 import type { Single } from "@/lib/types";
@@ -313,20 +314,28 @@ export function cardDescription(item: CardFields & { condition: string; soldOut?
 
 /**
  * O h1 da lista de cartas (lote 181): "Cartas Pokémon avulsas" com 1 jogo, e "Cartas
- * avulsas Reinado Delta (DLR)" com 1 jogo e 1 coleção. Fora isso, /graduadas e a lista
- * com mais de um jogo ou coleção ficam como estão (undefined).
+ * avulsas Reinado Delta (DLR)" com 1 jogo e 1 coleção. Lote 190 (G620): /graduadas com
+ * 1 jogo diz as notas à venda, "Cartas Pokémon graduadas PSA 10". Fora isso, a lista com
+ * mais de um jogo ou coleção fica como está (undefined).
  */
 export function browseHeading({
   kind,
   game,
   gameLabel,
   sets,
+  grades = [],
 }: {
   kind: string;
   game: string[];
   gameLabel?: string;
   sets: string[];
+  /** As notas das slabs do jogo, só em /graduadas. */
+  grades?: string[];
 }): string | undefined {
+  if (kind === "Graduadas" && game.length === 1 && gameLabel && sets.length === 0) {
+    const words = gradeWords(grades);
+    return words ? `Cartas ${gameLabel} graduadas ${words}` : undefined;
+  }
   if (kind !== "Singles" || game.length !== 1 || !gameLabel || sets.length > 1) {
     return undefined;
   }

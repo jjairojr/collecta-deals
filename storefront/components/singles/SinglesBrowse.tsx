@@ -304,8 +304,13 @@ export default function SinglesBrowse({
   const title = [selectedLabel ?? "Todos", setLabel, kindLabel].filter(Boolean).join(" · ");
   // Lote 181 (G591, G597): com 1 jogo, ou 1 jogo e 1 coleção, o h1 diz o que a página
   // vende, com o mesmo nome do título da aba. O resto, e o nome enviado à medição, ficam.
+  // Lote 190 (G620): em /graduadas o h1 diz as notas à venda do jogo ("PSA 10").
+  const grades =
+    kindLabel === "Graduadas" && gameSel.length === 1
+      ? catalog.flatMap((c) => (c.game === gameSel[0] && c.grade ? [c.grade] : []))
+      : [];
   const shownTitle =
-    browseHeading({ kind: kindLabel, game: gameSel, gameLabel: selectedLabel, sets: colecaoSel }) ?? title;
+    browseHeading({ kind: kindLabel, game: gameSel, gameLabel: selectedLabel, sets: colecaoSel, grades }) ?? title;
   const heading = current > 1 ? `${shownTitle} · página ${current}` : shownTitle;
 
   useEffect(() => {

@@ -350,7 +350,8 @@ export function breadcrumbJsonLd(items: { name: string; path?: string }[]) {
   };
 }
 
-export function itemListJsonLd(name: string, paths: string[], start = 1) {
+// Lote 190 (G620): `names` põe o nome de cada item na lista (o h1 da carta).
+export function itemListJsonLd(name: string, paths: string[], start = 1, names?: string[]) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -358,6 +359,7 @@ export function itemListJsonLd(name: string, paths: string[], start = 1) {
     itemListElement: paths.map((path, i) => ({
       "@type": "ListItem",
       position: start + i,
+      ...(names?.[i] ? { name: names[i] } : {}),
       url: absoluteURL(path),
     })),
   };

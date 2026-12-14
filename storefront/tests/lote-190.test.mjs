@@ -6,10 +6,11 @@ import { readFileSync } from "node:fs";
 // Lote 190: a página do slab fala de slab. Desenho em review/design.md, seção "Página de
 // slab PSA 10", e decisões do Lead em review/lotes/lote-190.md.
 
-const { cardDescription, cardHeading, cardTitle, TITLE_MAX } = await import("../lib/titles.ts");
-const { singleProductJsonLd } = await import("../lib/seo.ts");
+const { browseHeading, cardDescription, cardHeading, cardTitle, TITLE_MAX } = await import("../lib/titles.ts");
+const { itemListJsonLd, singleProductJsonLd } = await import("../lib/seo.ts");
+const { gradedIntro } = await import("../lib/stock-words.ts");
 const { showsJapaneseNote, isJapanese } = await import("../lib/card-language.ts");
-const { gradeAnswer } = await import("../lib/grade.ts");
+const { gradeAnswer, gradeWords } = await import("../lib/grade.ts");
 
 const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -82,7 +83,7 @@ test("G609: a descrição da página do slab fala de slab e tira JP e cert da ve
   assert.match(view, /graduada \{item\.grade\} pela \{graderOf\(item\.grade\)\} e\s+lacrada no slab\. O número do certificado está na etiqueta da foto\./);
   assert.match(view, /slabVersion = card\.variant\.replace\(\/\\bcert/);
   // A frase de carta solta segue lá, para quem não tem nota.
-  assert.match(view, /condição \{item\.condition\}, conferida uma a uma antes do envio\./);
+  assert.match(view, /em condição \{item\.condition\}, conferida uma a uma antes\s+do envio\./);
 });
 
 test("h1 de 48px a partir de sm só no slab; carta solta segue em 54px", () => {
@@ -117,4 +118,38 @@ test("G607: o envio do slab não cita sleeve e toploader nem inventa a embalagem
   const [slabLine] = envio.match(/\? "[^"]*"/);
   assert.equal(slabLine, '? "Envio para todo o Brasil com código de rastreio."');
   assert.match(envio, /: "Carta em sleeve e toploader, embalagem rígida/);
+});
+
+test("G620: o h1 de /graduadas/pokemon diz as notas à venda", () => {
+  const h = (grades, sets = []) => browseHeading({ kind: "Graduadas", game: ["pokemon"], gameLabel: "Pokémon", sets, grades });
+  assert.equal(h(["PSA 10", "PSA 10"]), "Cartas Pokémon graduadas PSA 10");
+  // Com PSA 9 à venda, o h1 não diz só PSA 10.
+  assert.equal(h(["PSA 10", "PSA 9", "PSA 10"]), "Cartas Pokémon graduadas PSA 10 e 9");
+  assert.equal(gradeWords(["CGC 9.5", "PSA 10", "PSA 9"]), "PSA 10 e 9 e CGC 9.5");
+  // Sem nota ou com coleção escolhida, fica como estava.
+  assert.equal(h([]), undefined);
+  assert.equal(h(["PSA 10"], ["MEW"]), undefined);
+  assert.match(ler("components/singles/SinglesBrowse.tsx"), /sets: colecaoSel, grades \}/);
+});
+
+test("G620: a abertura de /graduadas diz o que é slab, sem preço nem parcela", () => {
+  const slabs = [{ grade: "PSA 10" }, { grade: "PSA 9" }];
+  const t = gradedIntro(slabs);
+  assert.equal(
+    t,
+    "2 slabs em estoque. Slab é a carta lacrada pela PSA numa caixa de acrílico, com a nota e o número do certificado na etiqueta. PSA 10 é a nota máxima. Retire na loja em Goiânia ou receba em todo o Brasil.",
+  );
+  assert.doesNotMatch(t, /R\$|6x|Pix|preço/i);
+  assert.doesNotMatch(gradedIntro(slabs, false), /em estoque/);
+  assert.doesNotMatch(gradedIntro([{ grade: "PSA 9" }]), /máxima/);
+});
+
+test("G620: o ItemList de /graduadas leva o nome de cada carta", () => {
+  const ld = itemListJsonLd("Cartas Pokémon graduadas", ["/carta/a", "/carta/b"], 1, [cardHeading(charizard), cardHeading(erika)]);
+  assert.equal(ld.itemListElement[0].name, "Charizard ex 199/165 PSA 10 Special Illustration Rare");
+  assert.equal(ld.itemListElement[1].position, 2);
+  // Sem nomes, a lista segue como era.
+  assert.equal("name" in itemListJsonLd("x", ["/a"]).itemListElement[0], false);
+  assert.match(ler("app/graduadas/[jogo]/page.tsx"), /map\(\(s\) => cardHeading\(s\)\)/);
+  assert.match(ler("app/graduadas/[jogo]/pagina/[n]/page.tsx"), /names=\{scope\.singles\.map\(\(s\) => cardHeading\(s\)\)\}/);
 });
