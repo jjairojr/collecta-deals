@@ -225,8 +225,10 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
         text: "20 pacotes com 6 cartas cada, 120 no total, todas foil. Em japonês.",
       },
       {
+        // Página oficial (https://www.30th.pokemon-card.com/product/m6a): 6 cartas foil, 1 Energia
+        // Básica garantida por pacote e 30 tipos de Pikachu foil. Não garante 1 Pikachu por pacote.
         match: /^booster\b/i,
-        text: "1 pacote com 6 cartas, todas foil: 1 é um Pikachu especial dos 30 anos e 1 é Energia Básica. Em japonês.",
+        text: "1 pacote com 6 cartas, todas foil, com 1 Energia Básica garantida. A coleção tem 30 tipos de Pikachu foil. Em japonês.",
       },
     ],
   },

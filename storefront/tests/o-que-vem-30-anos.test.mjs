@@ -15,7 +15,7 @@ const BOX_JP = item("Booster Box Coleção 30 Anos Japonesa", undefined);
 
 // Fonte de cada linha: conteudo-selados.md, só o que está "Confirmado".
 const ESPERADO = [
-  [BOOSTER_JP, "1 pacote com 6 cartas, todas foil: 1 é um Pikachu especial dos 30 anos e 1 é Energia Básica. Em japonês."],
+  [BOOSTER_JP, "1 pacote com 6 cartas, todas foil, com 1 Energia Básica garantida. A coleção tem 30 tipos de Pikachu foil. Em japonês."],
   [
     BOX_JP,
     "20 pacotes com 6 cartas cada, 120 no total, todas foil. Em japonês.",
@@ -171,4 +171,11 @@ test("boxes Hiroshima e Tohoku: o aviso e o quadro contam a mesma coisa", async 
     assert.ok(aviso.length < quadro.length, "o aviso é o curto");
     assert.ok(quadro.includes(`Pikachu de ${cidade}`));
   }
+});
+
+test("booster 30 JP: nada promete 1 Pikachu por pacote, só o que a página oficial diz", () => {
+  const t = contentsOf(BOOSTER_JP);
+  assert.match(t, /1 Energia Básica garantida/);
+  assert.match(t, /30 tipos de Pikachu foil/);
+  assert.doesNotMatch(t, /1 é um Pikachu|Pikachu especial/i);
 });
