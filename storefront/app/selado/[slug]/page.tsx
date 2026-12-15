@@ -150,7 +150,7 @@ export default async function SeladoSlugPage({
   const siblings = collection ? collectionItems(collection, sealed) : [];
   const others = siblings.filter((s) => s.slug !== item.slug);
   const notice = noticeOf(item);
-  const { line: boxLine } = boxLineOf(item);
+  const { line: boxLine, packs } = boxLineOf(item);
   // "Leve N boosters" só na página do booster da regra, e só com os campos do servidor.
   const booster = boosterDealFor(freeShippingBooster, sealed);
   const boosterQty = booster?.sku === item.sku ? booster.qty : 0;
@@ -175,6 +175,7 @@ export default async function SeladoSlugPage({
         notice={notice ? <SealedNotice text={notice} /> : undefined}
         barTitle={barTitleOf(item)}
         boxLine={boxLine}
+        packs={packs}
       />
       <Container className="pb-6">
         {collection ? (

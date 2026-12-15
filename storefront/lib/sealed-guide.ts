@@ -12,6 +12,8 @@ export interface BoxContents {
    * na 1ª tela. Sem ele, a linha não aparece.
    */
   short?: string;
+  /** G615: só nos produtos que são só pacotes (caixa, combo). A página mostra o preço por pacote. */
+  packs?: number;
 }
 
 export interface SealedCollection {
@@ -54,6 +56,7 @@ const POKEMON_30_YEARS: BoxContents[] = [
     language: "Português",
     text: "6 pacotes de booster com 6 cartas cada, 36 no total. Só os pacotes, sem acessórios.",
     short: "6 pacotes de booster",
+    packs: 6,
   },
   {
     match: /cole[cç][aã]o com p[oô]ster/i,
@@ -92,6 +95,7 @@ const POKEMON_MAIN_SET: BoxContents[] = [
     match: /caixa de booster|booster box/i,
     text: "36 pacotes de booster da coleção na caixa display lacrada.",
     short: "36 pacotes de booster",
+    packs: 36,
   },
   {
     match: /\betb\b|treinador avan[cç]ado|elite trainer/i,
@@ -101,6 +105,7 @@ const POKEMON_MAIN_SET: BoxContents[] = [
     match: /combo de pacotes/i,
     text: "18 pacotes de booster da coleção numa só embalagem, sem acessórios.",
     short: "18 pacotes de booster",
+    packs: 18,
   },
   { match: /blister triplo/i, text: "3 pacotes de booster e 1 carta promocional." },
   { match: /blister qu[aá]druplo/i, text: "4 pacotes de booster e 1 carta promocional." },
@@ -165,17 +170,20 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
         match: /gem pack vol\.?\s*0?2\b/i,
         text: "Caixa lacrada com 15 pacotes de 4 cartas, todas foil (60 cartas), em chinês simplificado.",
         short: "15 pacotes com 4 cartas foil",
+        packs: 15,
       },
       {
         match: /gem pack vol\.?\s*0?3\b/i,
         text: "Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado.",
         short: "18 pacotes com 4 cartas foil",
+        packs: 18,
       },
       // 18: nas regras de venda da Pokémon China, 36 pacotes são 2 caixas (11/12/2026).
       {
         match: /gem pack vol\.?\s*0?4\b/i,
         text: "Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado.",
         short: "18 pacotes com 4 cartas foil",
+        packs: 18,
       },
       { match: /gem pack/i, text: "Caixa lacrada com pacotes de 4 cartas, todas foil, em chinês simplificado." },
     ],
@@ -246,6 +254,7 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
         match: /booster box/i,
         text: "20 pacotes com 6 cartas cada, 120 no total, todas foil. Em japonês.",
         short: "20 pacotes com 6 cartas foil",
+        packs: 20,
       },
       {
         // Página oficial (https://www.30th.pokemon-card.com/product/m6a): 6 cartas foil, 1 Energia
@@ -326,6 +335,7 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
         match: /caixa de booster|booster box/i,
         text: "24 pacotes de booster de 14 cartas cada.",
         short: "24 pacotes de booster",
+        packs: 24,
       },
     ],
   },
@@ -358,12 +368,14 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
       untagged: true,
       text: "10 pacotes com 10 cartas cada, 100 no total. Em japonês.",
       short: "10 pacotes com 10 cartas",
+      packs: 10,
     },
     {
       match: /storm emeralda booster box/i,
       language: "Japonês",
       text: "30 pacotes com 5 cartas cada, 150 no total. Em japonês.",
       short: "30 pacotes com 5 cartas",
+      packs: 30,
     },
     {
       match: /^\(CHN\) gem badge vol\.?\s*0?2\b/i,
@@ -398,6 +410,7 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
       language: "Inglês",
       text: "24 pacotes com 12 cartas cada, 288 no total. Em inglês.",
       short: "24 pacotes com 12 cartas",
+      packs: 24,
     },
     {
       match: /gift collection.*heroines/i,
@@ -441,6 +454,7 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
       untagged: true,
       text: "24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 2 foil raras ou melhores, 1 foil de qualquer raridade e 1 ficha.",
       short: "24 pacotes de booster",
+      packs: 24,
     },
   ],
 };
@@ -524,17 +538,17 @@ export function contentsOf(item: CollectionItem): string | undefined {
 }
 
 /**
- * G613 (lote 191): a linha embaixo do nome ("36 pacotes de booster · Português").
- * Sem o resumo, sem linha.
+ * G613 e G615 (lote 191): a linha embaixo do nome ("36 pacotes de booster · Português") e
+ * quantos pacotes a caixa tem, para a conta do preço por pacote. Sem o resumo, sem linha.
  * O idioma é o do cadastro ou, sem a etiqueta, o do nome (languageOf).
  */
-export function boxLineOf(item: Sealed): { line?: string } {
+export function boxLineOf(item: Sealed): { line?: string; packs?: number } {
   const entry = contentsEntryOf(item);
   if (!entry?.short) {
     return {};
   }
   const language = languageOf(item);
-  return { line: language ? `${entry.short} · ${language}` : entry.short };
+  return { line: language ? `${entry.short} · ${language}` : entry.short, packs: entry.packs };
 }
 
 /** Frase que o texto de "o que vem" e o aviso põem em destaque. */

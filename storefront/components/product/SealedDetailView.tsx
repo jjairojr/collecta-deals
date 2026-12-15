@@ -44,6 +44,7 @@ export default function SealedDetailView({
   notice,
   barTitle,
   boxLine,
+  packs,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -55,6 +56,8 @@ export default function SealedDetailView({
   barTitle?: string;
   /** G613: o que vem e o idioma, embaixo do nome ("36 pacotes de booster · Português"; boxLineOf). */
   boxLine?: string;
+  /** G615: quantos pacotes a caixa tem, para a conta do preço por pacote (boxLineOf). */
+  packs?: number;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -251,6 +254,14 @@ export default function SealedDetailView({
           {/* G613 (lote 191): o que vem na caixa e o idioma, colado no nome, na 1ª tela.
               Sem o resumo no guia, sem linha. */}
           {boxLine && <p className="mt-1 truncate text-[14px] leading-5 font-semibold text-white">{boxLine}</p>}
+          {/* G615: a conta do preço por pacote, só com o preço da caixa (sem kit escolhido).
+              Não muda o preço: é o preço no Pix dividido pelos pacotes. */}
+          {packs !== undefined && packs > 1 && !kit && !item.soldOut && (
+            <p className="text-[14px] leading-5 text-muted">
+              sai <strong className="text-white">{brl(Math.round(item.price / packs))}</strong> cada pacote
+              {cardPrice !== undefined ? " no Pix" : ""}
+            </p>
+          )}
           <p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}</p>
 
           {item.soldOut ? (
