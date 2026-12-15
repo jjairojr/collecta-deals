@@ -27,6 +27,8 @@ interface CartContext {
   lastAdded: LastAdded | null;
   /** Adds up to the stock cap and returns how many units really went in. `pack`: só múltiplos de N (Kit 6). */
   add: (line: Omit<CartLine, "qty">, qty?: number, pack?: number) => number;
+  /** Diz de onde vem o próximo `add` ou `ensure`: o aviso aparece perto dali (lote 55). Sem isso, no pé da tela. */
+  toastNear: (spot: ToastSpot) => void;
   /** COMPRAR AGORA: a linha fica com pelo menos qty, sem somar; devolve quantas unidades entraram. */
   ensure: (line: Omit<CartLine, "qty">, qty?: number) => number;
   setQty: (line: CartLine, qty: number) => void;
@@ -52,6 +54,15 @@ export interface LastAdded {
   sku: string;
   kind: CartLine["kind"];
   nonce: number;
+  /** De onde veio o toque. Sem ele, o aviso fica no pé da tela. */
+  spot?: ToastSpot;
+}
+
+/** O lugar do toque, para o aviso do carrinho não cobrir os botões de compra (lote 55). */
+export interface ToastSpot {
+  /** "photos": cartão de uma lista de cartas, com o aviso em cima das fotos. */
+  where: "photos";
+  button: HTMLElement | null;
 }
 
 const Ctx = createContext<CartContext | null>(null);
@@ -61,6 +72,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [lastAdded, setLastAdded] = useState<LastAdded | null>(null);
   const [storage] = useState(cartStorage);
   const hydrated = useRef(false);
+  const taps = useRef(0);
+  const spot = useRef<ToastSpot | undefined>(undefined);
 
   // O carrinho guardado entra ao abrir e sempre que outra página mexeu nele: o pedido
   // pago numa outra aba, ou a página que o Safari devolve da memória no voltar. Na
@@ -70,6 +83,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const saved = storage.changed();
       if (saved && (hydrated.current || saved.length > 0)) {
         setLines(saved);
+        // O aviso é do toque nesta página: com o carrinho de outra, ele fecha, e não muda sozinho.
+        setLastAdded(null);
       }
     };
     const onVisible = () => {
@@ -112,7 +127,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const put = useCallback((line: Omit<CartLine, "qty">, qty: number, buyNow: boolean, pack = 1) => {
     const before = change((cart) => (buyNow ? atLeastLine(cart, line, qty) : addLine(cart, line, qty, pack)));
     const added = buyNow ? ensuredUnits(before, line, qty) : addedUnits(before, line, qty, pack);
-    setLastAdded((prev) => ({
+    taps.current += 1;
+    setLastAdded({
       key: lineKey(line),
       entered: added > 0,
       wholePacks: pack > 1,
@@ -120,12 +136,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       name: line.name,
       sku: line.sku,
       kind: line.kind,
-      nonce: (prev?.nonce ?? 0) + 1,
-    }));
+      nonce: taps.current,
+      spot: spot.current,
+    });
+    spot.current = undefined;
     return added;
   }, [change]);
 
   const add = useCallback((line: Omit<CartLine, "qty">, qty = 1, pack = 1) => put(line, qty, false, pack), [put]);
+  const toastNear = useCallback((next: ToastSpot) => {
+    spot.current = next;
+  }, []);
   const ensure = useCallback((line: Omit<CartLine, "qty">, qty = 1) => put(line, qty, true), [put]);
 
   const setQty = useCallback((line: CartLine, qty: number) => {
@@ -188,11 +209,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [all],
   );
 
-  const value = useMemo<CartContext>(() => {
+  const cart = useMemo<Omit<CartContext, "toastNear">>(() => {
     const count = lines.reduce((n, l) => n + l.qty, 0);
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
     return { lines, soldOut, count, total, lastAdded, add, ensure, setQty, remove, clear, settle, reprice, cap };
   }, [lines, soldOut, lastAdded, add, ensure, setQty, remove, clear, settle, reprice, cap]);
+
+  const value = useMemo<CartContext>(() => ({ ...cart, toastNear }), [cart, toastNear]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import ToastBox from "@/components/cart/ToastBox";
 import { sealedItem, trackAddToCart, trackViewItemList } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineKey } from "@/lib/cart-add";
@@ -19,7 +20,7 @@ const OFFER_LIST = "oferta_toast_acessorio";
 // one-tap add. Without an offer it closes after 2.6 s; with one, or when no whole
 // kit fits, it stays longer, and pauses while the mouse is over it.
 export default function CartToast({ accessory }: { accessory?: Accessory }) {
-  const { lastAdded, lines, add } = useCart();
+  const { lastAdded, lines, add, toastNear } = useCart();
   // O COMPRAR AGORA põe no carrinho e abre o checkout: lá o aviso só atrapalharia.
   const onCheckout = usePathname() === "/checkout";
   const [visible, setVisible] = useState(false);
@@ -75,14 +76,20 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
     if (!offer) {
       return;
     }
+    // O aviso do acessório aparece no mesmo lugar.
+    if (lastAdded?.spot) {
+      toastNear(lastAdded.spot);
+    }
     if (add(sealedToCartLine(offer, offer.qty)) > 0) {
       trackAddToCart(sealedItem(offer), OFFER_LIST);
     }
   };
 
   const card = shown && (
-    <div
-      className="fixed inset-x-4 bottom-[calc(1rem+var(--barra-fixa,0px))] z-50 sm:inset-x-auto sm:right-6 sm:w-[360px]"
+    <ToastBox
+      spot={shown.spot}
+      onClose={() => setVisible(false)}
+      footClassName="bottom-[calc(1rem+var(--barra-fixa,0px))]"
       // Só o mouse para em cima. No iPhone o toque também conta como mouse, e o aviso não fechava mais.
       onPointerEnter={(e) => setHover(e.pointerType === "mouse")}
       onPointerLeave={() => setHover(false)}
@@ -133,7 +140,7 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
           </div>
         )}
       </div>
-    </div>
+    </ToastBox>
   );
 
   // The region stays on the page: a screen reader only announces text that gets into

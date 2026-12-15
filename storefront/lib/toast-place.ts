@@ -1,0 +1,40 @@
+/**
+ * Onde o aviso do carrinho aparece no celular (lote 55, G168): perto do botão tocado, sem
+ * ficar em cima de nenhum botão de compra. Aqui só a conta, em pontos da tela.
+ */
+export interface Band {
+  top: number;
+  bottom: number;
+}
+
+export interface PlaceInput {
+  /** O que se vê da página: do cabeçalho preso até o fim da tela. */
+  screen: Band;
+  /** A altura do aviso. */
+  height: number;
+}
+
+/** A folga até a beira da tela e até a beira da foto. */
+const SLACK = 8;
+/** A distância até o botão. */
+const GAP = 12;
+
+const fits = (y: number, { screen, height }: PlaceInput) =>
+  y >= screen.top + SLACK && y + height <= screen.bottom - SLACK;
+
+/**
+ * Lista de cartas: em cima das fotos, entre uma fileira de botões e a outra. Vale o primeiro
+ * que couber inteiro: o fim das fotos da fileira tocada, o começo das fotos da fileira de
+ * baixo, logo acima do botão. Nulo: nenhum coube, e o aviso fica no pé da tela.
+ */
+export function overPhotos(input: PlaceInput & { button: Band; photo: Band; nextPhoto?: Band }): number | null {
+  const { button, photo, nextPhoto, height } = input;
+  const inPhoto = photo.bottom - SLACK - height;
+  const places = [
+    // Mais alto que a foto, ele chegaria nos botões da fileira de cima.
+    ...(inPhoto >= photo.top ? [inPhoto] : []),
+    ...(nextPhoto ? [nextPhoto.top + SLACK] : []),
+    button.top - GAP - height,
+  ];
+  return places.find((y) => fits(y, input)) ?? null;
+}

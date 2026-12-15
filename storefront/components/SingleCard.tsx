@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { singleItem, trackAddToCart, trackSelectItem } from "@/lib/analytics";
@@ -35,7 +35,8 @@ export default function SingleCard({
   /** Na página de uma coleção o nome dela já está no título: a linha fica só com o número e a versão. */
   hideSet?: boolean;
 }) {
-  const { add, lines } = useCart();
+  const { add, toastNear, lines } = useCart();
+  const button = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   // Quem monta coleção pega várias cartas: a lista mostra o que já está no carrinho, e
   // o toque leva ao carrinho em vez de pôr outra unidade sem querer.
@@ -70,6 +71,7 @@ export default function SingleCard({
     }
     setState("idle");
     const line = singleToCartLine(item);
+    toastNear({ where: "photos", button: button.current });
     // At the stock cap the tap changes nothing, so it is not an add to cart.
     if (add(left === null ? line : { ...line, stock: left }) > 0) {
       trackAddToCart(singleItem(item));
@@ -83,7 +85,7 @@ export default function SingleCard({
       onClick={() => trackSelectItem(singleItem(item))}
       className="arcade-press sticker animate-rise flex flex-col overflow-hidden rounded-[14px] bg-surface"
     >
-      <div className="relative aspect-[5/7] border-b-4 border-outline">
+      <div data-foto className="relative aspect-[5/7] border-b-4 border-outline">
         <ArtPlaceholder
           hue={gameArtHue(item.game)}
           angle="90"
@@ -141,6 +143,7 @@ export default function SingleCard({
             )
           )}
           <button
+            ref={button}
             type="button"
             onClick={onAdd}
             aria-label={
