@@ -291,19 +291,19 @@ func (s *Server) stillInStock(o orders.Order, others map[string]int) error {
 	if err != nil {
 		return fmt.Errorf("%w: %v", errStockUnknown, err)
 	}
-	claims, err := s.packClaims(others)
-	if err != nil {
-		return fmt.Errorf("%w: %v", errStockUnknown, err)
-	}
 	in := make([]orderLineInput, 0, len(o.Lines))
 	for _, l := range o.Lines {
 		in = append(in, orderLineInput{SKU: l.SKU, Qty: l.Qty})
 	}
-	res, err := resolveLines(in, idx, claims, o.PaymentMethod)
+	res, err := resolveLines(in, idx, others, o.PaymentMethod)
 	if err != nil {
 		return fmt.Errorf("%w: %v", errStockUnknown, err)
 	}
-	if len(res.shortages) > 0 {
+	short, err := s.cartShortages(in, idx, res, others)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errStockUnknown, err)
+	}
+	if len(short) > 0 {
 		return errSoldOut
 	}
 	return nil
