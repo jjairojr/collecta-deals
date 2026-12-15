@@ -203,7 +203,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 imageURL={item.imageURL}
                 alt={`${item.name} ${item.number} · ${item.set} · carta ${item.gameLabel}${item.variant ? ` ${item.variant}` : ""}`}
                 priority
-                sizes="(min-width: 1024px) 520px, 90vw"
+                sizes="(min-width: 1024px) 520px, 185px"
               />
               {/* Lote 145: a foto ficou menor no celular; o toque abre ela inteira, como no selado. */}
               {item.imageURL && (
