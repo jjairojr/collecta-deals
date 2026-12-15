@@ -410,7 +410,8 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
   const limit = word.glued.length >= 8 ? 2 : 1;
   let best: { word: string; off: number; count: number } | undefined;
   for (const [known, count] of vocabulary) {
-    // Com 4 letras, só a letra que faltou: "lufy" vira Luffy, "gato" não vira nada.
+    // Com 4 letras, só a letra que faltou: "lufy" vira Luffy, "gato" não vira nada. Nome
+    // de 4 letras só a partir de 5 digitadas (G625): "zorro" vira Zoro, "gato" segue igual.
     if (known[0] !== word.glued[0] || (word.glued.length < MIN_FIX && known.length !== MIN_FIX)) {
       continue;
     }
@@ -422,11 +423,13 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
   return best?.word;
 }
 
+// As palavras do estoque que a correção pode dar. Desde o G625, com 4 letras também
+// (Zoro, Nami, Jinx, Ahri); quem digitou 4 letras continua sem ganhar uma de 4 (fix).
 function vocabularyOf(docs: Doc[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const doc of docs) {
     for (const w of new Set(doc.words)) {
-      if (w.length >= MIN_FIX && !isNumber(w)) {
+      if (w.length >= MIN_FIX - 1 && !isNumber(w) && !REAL_NAMES.has(w)) {
         out.set(w, (out.get(w) ?? 0) + 1);
       }
     }

@@ -171,3 +171,34 @@ test("G624: sem resultado, botão RIFTBOUND e a sugestão de uma busca de cada j
   assert.doesNotMatch(sem, /href="\/riftbound"/);
   assert.doesNotMatch(sem.replace(/<[^>]+>/g, ""), /riftbound/);
 });
+
+test("G625: nome de 4 letras corrige a partir de 5 digitadas, e palavra comum não vira carta", () => {
+  const op = (slug, name, number) => ({ ...carta(slug, name, "OP01", number), game: "onepiece" });
+  const rb = (slug, name, number) => ({ ...carta(slug, name, "OGN", number), game: "riftbound" });
+  const cat = catalogo({
+    singles: [
+      op("zoro", "Roronoa Zoro", "OP01-025"),
+      op("nami", "Nami", "OP01-016"),
+      rb("jinx", "Jinx, Loose Cannon", "OGN-030"),
+      rb("ahri", "Ahri, Alluring", "OGN-066"),
+      carta("charizard", "Charizard ex", "MEW", "199"),
+      carta("gardevoir", "Gardevoir ex", "PAL", "86"),
+    ],
+    sealed: [selado("mega", "Booster Mega Evolução"), selado("lata", "Lata Pokémon")],
+  });
+  for (const [typed, fixed] of [["zorro", "zoro"], ["namii", "nami"], ["nammi", "nami"], ["jinxx", "jinx"], ["ahrri", "ahri"]]) {
+    const r = searchCatalog(cat, typed);
+    assert.equal(r.corrected, fixed, typed);
+    assert.ok(r.total > 0, typed);
+  }
+  // 4 letras digitadas seguem a regra de antes: só a letra que faltou, e para 5.
+  for (const typed of ["gato", "zorr", "nams"]) {
+    assert.equal(searchCatalog(cat, typed).corrected, undefined, typed);
+  }
+  // Palavra comum de 5 letras não vira nome de carta.
+  for (const typed of ["gatos", "casas", "carro", "mesas", "nadas", "zorra", "jinga", "natal", "festa"]) {
+    assert.equal(searchCatalog(cat, typed).corrected, undefined, typed);
+  }
+  // Nome de verdade a uma letra de outro não é erro de escrita.
+  assert.equal(searchCatalog(cat, "latias").corrected, undefined);
+});
