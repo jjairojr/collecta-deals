@@ -2,10 +2,34 @@ import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 // Lote 194: busca no celular (G616 a G626). Casos do Designer em review/design.md,
 // rodadas de 14/12 "busca no celular até o carrinho" e "One Piece e Riftbound".
 const { searchCatalog } = await import("../lib/search.ts");
+
+// G624 renderiza a tela sem resultado: o .tsx passa pelo TypeScript, como no lote 174.
+registerHooks({
+  resolve(spec, ctx, next) {
+    // O pacote do Next não tem mapa de exports: "next/link" é "next/link.js".
+    if (/^next\/[a-z-]+$/.test(spec) && spec !== "next/server") {
+      return next(`${spec}.js`, ctx);
+    }
+    return next(spec, ctx);
+  },
+  load(url, ctx, next) {
+    if (!url.endsWith(".tsx")) {
+      return next(url, ctx);
+    }
+    const { outputText } = ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"), {
+      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    });
+    return { format: "module", source: outputText, shortCircuit: true };
+  },
+});
+const renderizavel = async (p) => (await import(new URL(p, import.meta.url).href)).default;
 
 const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -115,4 +139,35 @@ test("G623: league of legends, lol e legends trazem Riftbound", () => {
     assert.deepEqual(r.singles.map((p) => p.slug), ["rb-ahri"], term);
   }
   assert.equal(searchCatalog(cat, "lol").corrected, undefined);
+});
+
+test("G624: sem resultado, botão RIFTBOUND e a sugestão de uma busca de cada jogo", async () => {
+  const NoResults = await renderizavel("../components/search/NoResults.tsx");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const rb = { ...selado("rb-box", "Booster Box Origins"), game: "riftbound" };
+  const cat = catalogo({
+    sealed: [selado("booster-jp", "Booster coleção de 30 Anos Japonês"), rb],
+    singles: [
+      carta("charizard", "Charizard ex", "MEW", "199"),
+      { ...carta("luffy", "Monkey.D.Luffy", "OP05", "OP05-119"), game: "onepiece" },
+    ],
+    accessories: [{ kind: "accessory", slug: "sleeve", game: "acessorios", name: "Sleeve Dragon Shield", set: "", price: 100, qty: 1 }],
+  });
+  const html = renderToStaticMarkup(createElement(NoResults, { term: "xyzw", parts: [], catalog: cat })).replace(/<!-- -->/g, "");
+  const texto = html.replace(/<[^>]+>/g, "");
+  assert.match(texto, /ou busque uma palavra só, como booster, charizard, luffy ou riftbound\./);
+  const botoes = [...html.matchAll(/<a [^>]*>/g)]
+    .map(([tag]) => [tag, tag.match(/href="([^"]*)"/)?.[1], tag.match(/class="([^"]*)"/)?.[1]])
+    .filter(([, href]) =>
+    ["/selado/pokemon", "/singles/pokemon", "/one-piece-card-game", "/riftbound", "/acessorios"].includes(href),
+  );
+  assert.deepEqual(botoes.map(([, href]) => href), ["/selado/pokemon", "/singles/pokemon", "/one-piece-card-game", "/riftbound", "/acessorios"]);
+  assert.match(botoes[4][2], /col-span-2 sm:col-span-4 lg:col-span-1/);
+  assert.match(html, /grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 lg:grid-cols-5/);
+  // Sem Riftbound em estoque, o botão e a sugestão somem.
+  const semRb = { ...cat, sealed: cat.sealed.filter((p) => p.game !== "riftbound") };
+  const sem = renderToStaticMarkup(createElement(NoResults, { term: "xyzw", parts: [], catalog: semRb }));
+  assert.doesNotMatch(sem, /href="\/riftbound"/);
+  assert.doesNotMatch(sem.replace(/<[^>]+>/g, ""), /riftbound/);
 });
