@@ -146,8 +146,24 @@ const DECK_NAMES: Record<string, Record<string, string>> = {
   },
 };
 
+// O total impresso da coleção (o "165" de "199/165"), G616. Só coleção em inglês com o
+// total oficial (api.pokemontcg.io/v2/sets, printedTotal, lido em 14/12/2026). Serve só
+// para pôr antes, na busca pelo número, a carta da coleção pedida: nunca tira ninguém.
+const PRINTED_TOTALS: Record<string, Record<string, number>> = {
+  pokemon: {
+    ASC: 217, ASR: 189, BLK: 86, BRS: 172, CRE: 198, CRI: 86, CRZ: 159, DAA: 189, DLR: 103,
+    DRI: 182, FST: 264, GRI: 145, JTG: 159, LOR: 196, MEG: 132, MEW: 165, OBF: 197, PAF: 91,
+    PAL: 193, PAR: 182, PBL: 84, PFL: 94, PGO: 78, POR: 88, PRE: 131, SCR: 142, SFA: 64,
+    SIT: 195, SSP: 191, SUM: 149, TEF: 162, TWM: 167, VIV: 185, WHT: 86,
+  },
+};
+
 function key(code: string): string {
   return code.replace(/-/g, "").toUpperCase();
+}
+
+export function printedTotal(game: string, code: string): number | undefined {
+  return PRINTED_TOTALS[game]?.[key(code)];
 }
 
 function nameEN(game: string, code: string): string | undefined {

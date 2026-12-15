@@ -49,7 +49,8 @@ const COUNTS = {
   "mega rayquaza ex": [1, 0, 0],
   umbreon: [1, 0, 0],
   gengar: [0, 1, 0],
-  pikachu: [0, 1, 0],
+  // G618 (lote 194): o booster e a caixa 30 JP têm "pikachu" no apelido.
+  pikachu: [2, 1, 0],
   "gem pack vol 2": [1, 0, 0],
   sleeve: [0, 0, 18],
   "deck box": [0, 0, 26],
