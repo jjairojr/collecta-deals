@@ -1,0 +1,48 @@
+import "./hooks.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const ler = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const pagina = ler("components/product/SingleDetailView.tsx");
+const barras = pagina.match(/<BuyBar[\s\S]*?<\/BuyBar>/g);
+
+test("G456: a barra de baixo entra quando o botão da página sai da tela, com estoque ou esgotada", () => {
+  assert.match(pagina, /const barOpen = useOutOfView\(soldOut \? askButton : addButton, `\$\{item\.slug\}:\$\{soldOut\}`\);/);
+  assert.match(pagina, /\{barOpen &&/);
+  assert.match(pagina, /<SoldOutBox[\s\S]*?buttonRef=\{askButton\}[\s\S]*?\/>/);
+  assert.equal(barras.length, 2);
+});
+
+test("G456: com estoque, nome com o número uma vez só, preço no Pix e ADICIONAR", () => {
+  const b = barras[1];
+  assert.match(b, /title=\{`\$\{card\.name\} \$\{card\.number\}`\}/);
+  assert.match(b, /price=\{brl\(item\.price\)\}/);
+  assert.match(b, /priceNote=\{item\.cardPrice !== undefined \? "no Pix" : undefined\}/);
+  assert.match(b, /onClick=\{addFromBar\}[\s\S]*?ADICIONAR/);
+});
+
+test("G456: esgotada, a barra diz Esgotado e leva ao WhatsApp, sem preço e sem ADICIONAR", () => {
+  const b = barras[0];
+  assert.match(b, /price="Esgotado"/);
+  assert.match(b, /href=\{restockURL\(cardHeading\(item\), `\/carta\/\$\{item\.slug\}`\)\}/);
+  assert.match(b, /PERGUNTAR/);
+  assert.doesNotMatch(b, /brl\(|ADICIONAR/);
+});
+
+test("G456: a barra confere o estoque, vale um toque por vez e leva a marca barra_carta", () => {
+  assert.match(pagina, /const BAR_LIST = "barra_carta";/);
+  const f = pagina.match(/const addFromBar = async \(\) => \{[\s\S]*?\n  \};/)[0];
+  assert.match(f, /if \(barBusy\.current\) \{\s+return;/);
+  assert.match(f, /await checkStock\(\);\s+if \(ok\) \{\s+addMain\(BAR_LIST, left\);/);
+  assert.match(f, /barBusy\.current = false;\s+\};$/);
+  // o aviso NO CARRINHO fica acima da barra, e não sobre o botão que está fora da tela
+  assert.match(pagina, /if \(origin !== BAR_LIST\) \{\s+toastNear\(/);
+});
+
+test("G456: só no celular a foto fica com 260 px de altura e o botão numa linha a 360", () => {
+  assert.match(pagina, /bg-brand p-6 max-lg:p-3"/);
+  assert.match(pagina, /aspect-\[5\/7\] max-lg:mx-auto max-lg:max-w-\[185px\]/);
+  assert.ok((185 * 7) / 5 <= 260);
+  assert.match(pagina, /<span className="max-\[374px\]:text-\[10px\]">ADICIONAR AO CARRINHO<\/span>/);
+});
