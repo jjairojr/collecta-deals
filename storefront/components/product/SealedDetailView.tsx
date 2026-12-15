@@ -182,10 +182,12 @@ export default function SealedDetailView({
   };
 
   return (
-    <Container className="pb-9 pt-3 lg:pt-9">
+    <Container className="pb-9 pt-2 lg:pt-9">
       {/* G549 (lote 171): no celular a trilha some e a foto fica mais baixa, para o
           COMPRAR AGORA caber inteiro na primeira tela do Instagram (390 x 744). O menu
-          de cima já leva ao jogo; no computador a trilha e a foto não mudam. */}
+          de cima já leva ao jogo; no computador a trilha e a foto não mudam.
+          G662 (lote 204): no Safari do iPhone a tela útil é menor (390 x 699). Os respiros
+          da foto, do preço e dos botões encolhem só no celular; nenhum texto sai. */}
       <Breadcrumb
         className="max-lg:hidden"
         items={
@@ -210,10 +212,10 @@ export default function SealedDetailView({
         {/* Left — gallery */}
         <div className="min-w-0">
           <div
-            className="sticker sticker-5 rounded-[18px] bg-brand-soft p-2 lg:p-[26px]"
+            className="sticker sticker-5 rounded-[18px] bg-brand-soft p-1 max-lg:border-[3px]! lg:p-[26px]"
             style={{ ["--sh" as string]: "8px" }}
           >
-            <div className="relative h-[clamp(112px,15svh,200px)] overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto">
+            <div className="relative h-[clamp(104px,15svh,200px)] overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto">
               <ArtPlaceholder
                 hue="royal"
                 angle="45"
@@ -330,10 +332,11 @@ export default function SealedDetailView({
                 </div>
               )}
               {/* G447: no celular o selo e o "de ... por" ficam na mesma linha, acima do preço,
-                  na primeira tela. O selo fica 4 px mais baixo e a margem 4 px menor, para o ADICIONAR
-                  caber inteiro também a 360. No computador o bloco não muda (selo em cima). */}
+                  na primeira tela. O selo fica 4 px mais baixo, para o ADICIONAR caber inteiro também
+                  a 360. Os 8 px até o preço (G662) separam os dois rosas, porque a linha do preço
+                  ficou justa. No computador o bloco não muda (selo em cima). */}
               {wasPrice !== undefined && (promoLabel || !kit) && (
-                <div className="max-lg:mb-1 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1.5">
+                <div className="max-lg:mb-2 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1.5">
                   {promoLabel && (
                     <p className="mb-3 inline-block bg-brand px-2.5 py-1.5 font-display text-sm font-bold text-white max-lg:mb-0 max-lg:py-1">
                       {promoLabel}
@@ -346,7 +349,7 @@ export default function SealedDetailView({
                   )}
                 </div>
               )}
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 max-lg:leading-none">
                 <span className="font-pixel text-[22px] text-brand sm:text-[32px]">{brl(price)}</span>
                 {cardPrice !== undefined && (
                   <span className="font-pixel text-[9px] text-brand-soft">NO PIX</span>
@@ -356,7 +359,7 @@ export default function SealedDetailView({
                 )}
               </div>
               {cardPrice !== undefined && (
-                <p className="mt-2 text-sm text-muted">
+                <p className="mt-2 text-sm text-muted max-lg:mt-1">
                   {/* G449: parcela mínima de R$ 5, como na carta avulsa. */}
                   ou <strong className="text-white">{brl(cardPrice)}</strong>
                   {plan
@@ -365,7 +368,7 @@ export default function SealedDetailView({
                 </p>
               )}
               {kit && (
-                <p className="mt-2 text-sm text-muted">
+                <p className="mt-2 text-sm text-muted max-lg:mt-1">
                   Kit com {kit.units} unidades: sai a{" "}
                   <strong className="text-white">{brl(Math.round(kit.price / kit.units))}</strong> cada
                   {kit.price < item.price * kit.units && (
@@ -451,7 +454,7 @@ export default function SealedDetailView({
               )}
 
               {notice}
-              <div className={`mt-3.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "" : "lg:mt-5"}`}>
+              <div className={`mt-2.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "lg:mt-3.5" : "lg:mt-5"}`}>
                 <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} touch />
                 <button
                   ref={pageButton}
