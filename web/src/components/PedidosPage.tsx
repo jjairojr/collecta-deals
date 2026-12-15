@@ -41,7 +41,7 @@ import {
   supersededPaidLine,
 } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
-import { addressLabel, isPickup, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
+import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
@@ -335,7 +335,8 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
           label="Pagos para enviar"
           value={String(counts.byStatus.paid)}
           missing={missing}
-          sub="aguardando postagem"
+          sub={paidWaitLine(orders)}
+          subWraps
         />
         <Kpi
           icon={<Truck className="h-5 w-5" />}
