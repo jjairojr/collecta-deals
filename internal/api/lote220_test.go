@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -261,5 +262,24 @@ func TestLote220CouponFailureHasNoClientData(t *testing.T) {
 				t.Errorf("nota = %q; quero %q", all[0].Notes, tc.note)
 			}
 		})
+	}
+}
+
+func TestLote220NtfyFailureHidesTheTopic(t *testing.T) {
+	const topic = "topico-inventado"
+	old := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = old })
+	asked := ""
+	http.DefaultTransport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		asked = r.URL.String()
+		return nil, errors.New("dial " + r.URL.String())
+	})
+	for bad, want := range map[string]string{topic: "falha de conexão", topic + "\x7f": "endereço inválido"} {
+		if err := sendNtfy(bad, "título", clientText); err == nil || err.Error() != want {
+			t.Errorf("err = %v; quero %s", err, want)
+		}
+	}
+	if asked != "https://ntfy.sh/"+topic {
+		t.Errorf("endereço chamado = %q", asked)
 	}
 }
