@@ -52,7 +52,16 @@ export function ConfirmDialog({
       >
         <h2 className="font-display text-lg font-extrabold text-fg">{title}</h2>
         {children && <div className="mt-2 space-y-1 text-sm text-slate-300">{children}</div>}
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
+        {/* O 2º clique de um clique duplo cai na pergunta seguinte, que abre no mesmo lugar:
+            sem isto ele a responde antes de ser lida. */}
+        <div
+          className="mt-5 flex flex-wrap justify-end gap-2"
+          onClickCapture={(e) => {
+            if (e.detail > 1) {
+              e.stopPropagation();
+            }
+          }}
+        >
           <Button ref={safe} variant={stayFirst ? "primary" : "outline"} onClick={onCancel}>
             {confirm ? cancel : "Fechar"}
           </Button>

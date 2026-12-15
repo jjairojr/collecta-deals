@@ -29,7 +29,11 @@ export function serviceLabel(o: Pick<Order, "shipping">): string {
 }
 
 const storeDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
-const dayNumber = (at: Date) => Date.parse(storeDay.format(at)) / 86_400_000;
+
+/** O dia (AAAA-MM-DD) em Brasília. */
+export const storeDayOf = (at: Date) => storeDay.format(at);
+
+const dayNumber = (at: Date) => Date.parse(storeDayOf(at)) / 86_400_000;
 
 /**
  * Há quantos dias o cliente pagou e ainda não retirou, pelo calendário de Brasília.
@@ -47,8 +51,8 @@ export function pickupWait(o: Pick<Order, "shipping" | "status" | "paidAt">, now
   return `Retirada · ${days === 0 ? "hoje" : `há ${days} ${days === 1 ? "dia" : "dias"}`}`;
 }
 
-/** O que falta fazer com os pedidos pagos: "4 para postar · 2 para retirar". Só entra o que existe. */
-export function paidWaitLine(orders: Pick<Order, "shipping" | "status">[]): string {
+/** O que falta fazer com os pedidos pagos: "4 para postar", "2 para retirar". Só entra o que existe. */
+export function paidWaitParts(orders: Pick<Order, "shipping" | "status">[]): string[] {
   const paid = orders.filter((o) => o.status === "paid");
   const pickups = paid.filter(isPickup).length;
   const joined = paid.filter((o) => o.shipping.serviceID === JOIN_SERVICE).length;
@@ -57,12 +61,7 @@ export function paidWaitLine(orders: Pick<Order, "shipping" | "status">[]): stri
     [pickups, "para retirar"],
     [joined, "para juntar"],
   ];
-  // Espaço que não quebra: o número nunca fica numa linha e o nome em outra.
-  const line = parts
-    .filter(([n]) => n > 0)
-    .map(([n, what]) => `${n} ${what}`.replace(/ /g, "\u00a0"))
-    .join(" · ");
-  return line || "nenhum esperando";
+  return paid.length === 0 ? ["nenhum esperando"] : parts.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`);
 }
 
 /** Quem recebe o pacote, quando é outra pessoa (presente). Retirada não tem. */

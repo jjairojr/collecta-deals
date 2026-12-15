@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressLabel, paidWaitLine, pickupWait, recipientOf, serviceLabel } from "../src/orderAddress.ts";
+import { addressLabel, paidWaitParts, pickupWait, recipientOf, serviceLabel } from "../src/orderAddress.ts";
 
 // Pedido de exemplo (dados inventados).
 const order = (address, shipping = { serviceName: "PAC", company: "Correios" }) => ({
@@ -76,8 +76,7 @@ test("a espera some depois de retirado e não aparece em envio nem em pedido sem
   assert.equal(pickupWait({ status: "paid", paidAt, shipping: { serviceID: 1, serviceName: "PAC", company: "Correios" } }, now), "");
 });
 
-// Na tela cada parte usa espaço que não quebra; aqui a frase é comparada como se lê.
-const line = (orders) => paidWaitLine(orders).replaceAll("\u00a0", " ");
+const line = (orders) => paidWaitParts(orders).join(" · ");
 
 test("contador dos pagos separa o que vai pelo correio, a retirada e o que vai junto de outro pedido", () => {
   const of = (serviceID, status = "paid") => ({ status, shipping: { serviceID, serviceName: "x", company: "y" } });
@@ -94,9 +93,4 @@ test("contador dos pagos soma só pedido pago", () => {
   const orders = other.flatMap((status) => [1, -1, -2].map((serviceID) => ({ status, shipping: { serviceID } })));
   assert.equal(line(orders), "nenhum esperando");
   assert.equal(line([...orders, { status: "paid", shipping: { serviceID: -1 } }]), "1 para retirar");
-});
-
-test("contador dos pagos só quebra de linha entre uma parte e outra", () => {
-  const orders = [1, -1, -2].map((serviceID) => ({ status: "paid", shipping: { serviceID } }));
-  assert.deepEqual(paidWaitLine(orders).split(" "), ["1\u00a0para\u00a0postar", "·", "1\u00a0para\u00a0retirar", "·", "1\u00a0para\u00a0juntar"]);
 });

@@ -271,6 +271,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("PATCH /api/orders/{id}", s.handleOrderPatch)
 		mux.HandleFunc("POST /api/orders/{id}/return-stock", s.handleOrderReturnStock)
 		mux.HandleFunc("POST /api/orders/{id}/undo-return", s.handleOrderUndoReturn)
+		mux.HandleFunc("POST /api/orders/{id}/tracking-told", s.handleTrackingTold)
+		mux.HandleFunc("POST /api/orders/{id}/undo-tracking-told", s.handleUndoTrackingTold)
 		mux.HandleFunc("POST /api/orders/{id}/card", s.handleOrderCard)
 		mux.HandleFunc("POST /api/orders/mp-webhook", s.handleMPWebhook)
 		mux.HandleFunc("GET /api/recovery/orders", s.adminOnly(s.handleRecoveryList))
