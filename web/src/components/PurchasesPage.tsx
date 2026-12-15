@@ -79,6 +79,7 @@ import {
   deliverAllConfirm,
   deliverAllDone,
   deliverAllError,
+  purchaseLots,
   toDeliver,
 } from "../deliveryMark";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
@@ -1033,7 +1034,8 @@ function OrderCard({
 
   const gameNames = [...new Set(order.items.map((it) => it.gameName))];
 
-  const pending = toDeliver(order.items);
+  // order.items vem filtrado; a conta usa a compra inteira, como o servidor (G587).
+  const pending = toDeliver(purchaseLots(order.id, orders, order.items));
   const [deliveredNote, setDeliveredNote] = useState<string | null>(null);
   const deliverAll = () => {
     if (confirm(deliverAllConfirm(pending, order.date, new Date()))) {
