@@ -1,7 +1,9 @@
 package orders
 
 import (
+	"opdeals/internal/packs"
 	"opdeals/internal/pricing"
+	"slices"
 	"sort"
 
 	"opdeals/internal/trades"
@@ -103,7 +105,7 @@ func Allocate(ts []trades.Trade, qty int) ([]Pick, bool) {
 	}
 	picks := make([]Pick, 0, 2)
 	left := qty
-	for _, t := range Eligible(ts) {
+	for _, t := range looseFirst(Eligible(ts)) {
 		take := t.Qty
 		if take > left {
 			take = left
@@ -115,4 +117,19 @@ func Allocate(ts []trades.Trade, qty int) ([]Pick, bool) {
 		}
 	}
 	return nil, false
+}
+
+// looseFirst deixa para o fim a unidade de dentro da embalagem fechada: ela só sai depois
+// de todas as soltas, com ou sem data de compra (G705). A ordem entre as soltas não muda.
+func looseFirst(ts []trades.Trade) []trades.Trade {
+	slices.SortStableFunc(ts, func(a, b trades.Trade) int {
+		switch inA, inB := packs.IsVirtual(a.ID), packs.IsVirtual(b.ID); {
+		case inA == inB:
+			return 0
+		case inA:
+			return 1
+		}
+		return -1
+	})
+	return ts
 }
