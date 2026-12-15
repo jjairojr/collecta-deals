@@ -92,6 +92,9 @@ export interface Sealed {
   set: string;
   meta: string;
   language?: string;
+  // Só quando o cadastro não diz o idioma e o nome diz (languageOf): o card mostra (G229). Não
+  // entra em meta nem em language, que também vão para o carrinho, o feed e a medição.
+  nameLanguage?: string;
   price: number;
   // Card (installment) price in cents when it differs from the Pix price.
   cardPrice?: number;
@@ -109,6 +112,9 @@ export interface Sealed {
   addedAt?: string;
   gtin?: string;
   kits?: KitOffer[];
+  // Só na busca (lib/site-pages.ts, withSitePages): outros nomes do produto, que contam
+  // como o nome. O nome da página do site e, no kit do site, o nome do produto dele.
+  alsoNamed?: string[];
 }
 
 export interface SealedDetail extends Sealed {

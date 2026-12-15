@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Hue = "brand" | "royal" | "soft";
 type Angle = "90" | "45" | "135";
@@ -44,6 +44,7 @@ export default function ArtPlaceholder({
   sizes = "(min-width: 1024px) 240px, (min-width: 640px) 30vw, 45vw",
   fit = "cover",
   blend = false,
+  onFail,
 }: {
   hue?: Hue;
   angle?: Angle;
@@ -60,10 +61,22 @@ export default function ArtPlaceholder({
   fit?: keyof typeof fits;
   /** Multiplies the photo over its tray, so a product shot on white loses the white box. */
   blend?: boolean;
+  /** A foto não carregou: quem abre ela inteira no toque tira o botão. */
+  onFail?: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  const art = useRef<HTMLImageElement>(null);
+  const fail = () => {
+    setFailed(true);
+    onFail?.();
+  };
   useEffect(() => {
     setFailed(false);
+    // A foto que falhou antes de a página ficar pronta não avisa o onError (lote 233).
+    if (art.current?.complete && art.current.naturalWidth === 0) {
+      fail();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imageURL]);
 
   if (imageURL && !failed && isItemPhoto(imageURL)) {
@@ -75,7 +88,7 @@ export default function ArtPlaceholder({
         height={700}
         sizes={sizes}
         priority={priority}
-        onError={() => setFailed(true)}
+        onError={fail}
         className={`h-full w-full ${fits[fit]}${blend ? " mix-blend-multiply" : ""}`}
       />
     );
@@ -84,6 +97,7 @@ export default function ArtPlaceholder({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
+        ref={art}
         src={imageURL}
         alt={alt}
         width={500}
@@ -91,7 +105,7 @@ export default function ArtPlaceholder({
         loading={priority ? "eager" : "lazy"}
         fetchPriority={priority ? "high" : "auto"}
         decoding="async"
-        onError={() => setFailed(true)}
+        onError={fail}
         className={`h-full w-full ${fits[fit]}${blend ? " mix-blend-multiply" : ""}`}
       />
     );

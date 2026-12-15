@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { manyJapanese } from "@/lib/card-language";
+import { CONDITION_CODES } from "@/lib/condition";
 import { brl, pixelText } from "@/lib/format";
 import { GAME_BLURB } from "@/lib/games";
 import { setPath, type SetSummary } from "@/lib/sets";
@@ -58,6 +59,26 @@ export function SetIntro({
   );
 }
 
+/** Chips à vista no pé da página; já vêm do que tem mais cartas para o que tem menos. */
+export const SHOWN_SETS = 12;
+
+// O nome do chip é o da página que ele abre: "HEROIS EXCELSOS (ASC)" (lote 181).
+function SetChips({ game, sets }: { game: string; sets: SetSummary[] }) {
+  return (
+    <div className="mt-5 flex flex-wrap gap-3">
+      {sets.map((s) => (
+        <Link
+          key={s.code}
+          href={setPath(game, s.code)}
+          className="arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[9px] text-white [--sh:4px]"
+        >
+          {pixelText(collectionNamed(game, s.code))} · {s.count} · {brl(s.minPrice)}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export function SetLinks({
   game,
   name,
@@ -79,17 +100,16 @@ export function SetLinks({
         {current ? `Outras coleções de ${name}` : `Coleções de ${name}`}
       </h2>
       <p className="mt-3 text-sm text-muted">Cartas avulsas por coleção, com preço a partir de:</p>
-      <div className="mt-5 flex flex-wrap gap-3">
-        {others.map((s) => (
-          <Link
-            key={s.code}
-            href={setPath(game, s.code)}
-            className="arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[9px] text-white [--sh:4px]"
-          >
-            {pixelText(s.label)} · {s.count} · {brl(s.minPrice)}
-          </Link>
-        ))}
-      </div>
+      <SetChips game={game} sets={others.slice(0, SHOWN_SETS)} />
+      {/* Lote 181: o resto fica num details. Os links seguem no HTML, e o Google lê. */}
+      {others.length > SHOWN_SETS && (
+        <details className="mt-4">
+          <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-pixel text-[9px] text-brand-soft underline-offset-4 hover:underline">
+            VER AS OUTRAS {others.length - SHOWN_SETS} COLECOES ›
+          </summary>
+          <SetChips game={game} sets={others.slice(SHOWN_SETS)} />
+        </details>
+      )}
       <Link
         href={`/selado/${game}`}
         className="mt-6 inline-block font-pixel text-[9px] text-brand-soft underline-offset-4 hover:underline"
@@ -114,7 +134,7 @@ export function GameFaq({ name }: { name: string }) {
         <div>
           <dt className="font-bold text-white">Como sei a condição da carta?</dt>
           <dd className="mt-1">
-            Cada anúncio informa a condição (NM, LP, MP, HP). NM é Near Mint: sem marcas de uso visíveis.
+            Cada anúncio informa a condição ({CONDITION_CODES}). NM é Near Mint: sem marcas de uso visíveis.
           </dd>
         </div>
         <div>

@@ -126,7 +126,7 @@ async function descricoes() {
 const todas = await descricoes();
 const daRota = (route, key, value) => todas.find((d) => d.route === route && d.params[key] === value);
 
-test("G550: nenhuma descrição de página traz valor em reais, menos o booster e a box 30 Anos JP (168b)", () => {
+test("G550: nenhuma descrição de página traz valor em reais (no 168b, nem o booster e a box 30 Anos JP)", () => {
   const rotas = new Set(todas.map((d) => d.route));
   for (const r of [
     "carta/[slug]",
@@ -142,15 +142,15 @@ test("G550: nenhuma descrição de página traz valor em reais, menos o booster 
   }
   assert.ok(todas.length > 150, `só ${todas.length} páginas`);
   const comReal = todas
-    .filter((d) => !(d.route === "selado/[slug]" && [BOOSTER, BOX].includes(d.params.slug)))
     .filter((d) => d.textos.some((t) => /R\$/.test(t)))
     .map((d) => `${d.route} ${JSON.stringify(d.params)}: ${d.textos.find((t) => /R\$/.test(t))}`);
   assert.deepEqual(comReal, []);
 });
 
-test("G550: a descrição do booster e da box 30 Anos JP fica como na main", () => {
-  assert.match(daRota("selado/[slug]", "slug", BOOSTER).meta.description, /, por R\$ 55,90\. Retire/);
-  assert.match(daRota("selado/[slug]", "slug", BOX).meta.description, /, por R\$ 1\.199,00\. Retire/);
+test("G550 no 168b: o booster e a box 30 Anos JP perdem o preço da descrição", () => {
+  assert.doesNotMatch(daRota("selado/[slug]", "slug", BOOSTER).meta.description, /R\$|por \d/);
+  assert.match(daRota("selado/[slug]", "slug", BOX).meta.description, /com lacre original\. Retire/);
+  assert.doesNotMatch(daRota("selado/[slug]", "slug", BOX).meta.description, /R\$/);
 });
 
 test("G550: a coleção Celebração de 30 Anos e a de cartas com 1 carta não citam preço", () => {
@@ -213,12 +213,12 @@ test("G542b: acha a bandeira solta no canto e não mexe no produto que encosta n
   assert.equal(await coverFlags(semBandeira), semBandeira, "sem bandeira, a foto não muda");
 });
 
-test("G542b: feed, JSON-LD e og usam a foto sem bandeira, menos o booster e a box 30 Anos JP", async () => {
+test("G542b: feed, JSON-LD e og usam a foto sem bandeira (no 168b, também o booster e a box 30 Anos JP)", async () => {
   assert.equal(listingPhotoURL("outro", "/foto?item=a.jpg"), "/foto?item=a.jpg&canto=limpo");
   assert.equal(listingPhotoURL("outro", "/img?game=pokemon&number=1"), "/img?game=pokemon&number=1&canto=limpo");
   assert.equal(listingPhotoURL("outro", "https://exemplo.test/a.jpg"), "https://exemplo.test/a.jpg");
-  assert.equal(listingPhotoURL(BOOSTER, "/foto?item=a.jpg"), "/foto?item=a.jpg");
-  assert.equal(listingPhotoURL(BOX, "/foto?item=a.jpg"), "/foto?item=a.jpg");
+  assert.equal(listingPhotoURL(BOOSTER, "/foto?item=a.jpg"), "/foto?item=a.jpg&canto=limpo");
+  assert.equal(listingPhotoURL(BOX, "/foto?item=a.jpg"), "/foto?item=a.jpg&canto=limpo");
   assert.equal(listingPhotoURL("outro", undefined), undefined);
 
   const { sealed } = await loadCatalog();
@@ -226,13 +226,13 @@ test("G542b: feed, JSON-LD e og usam a foto sem bandeira, menos o booster e a bo
   assert.match(booster.imageURL, /^\/foto\?/);
   const feed = await buildFeed();
   const doFeed = (slug) => feed.find((f) => f.link.endsWith(`/selado/${slug}`));
-  assert.doesNotMatch(doFeed(BOOSTER).imageLink, /canto=limpo/);
-  assert.doesNotMatch(doFeed(BOX).imageLink, /canto=limpo/);
-  assert.doesNotMatch(JSON.stringify(sealedProductJsonLd(booster)), /canto=limpo/);
+  assert.match(doFeed(BOOSTER).imageLink, /canto=limpo$/);
+  assert.match(doFeed(BOX).imageLink, /canto=limpo$/);
+  assert.match(JSON.stringify(sealedProductJsonLd(booster)), /canto=limpo/);
   const outro = sealed.find((s) => s.slug !== BOOSTER && s.slug !== BOX && s.imageURL?.startsWith("/foto?"));
   assert.match(doFeed(outro.slug).imageLink, /canto=limpo$/);
   assert.match(JSON.stringify(sealedProductJsonLd(outro)), /canto=limpo/);
-  assert.doesNotMatch(JSON.stringify(daRota("selado/[slug]", "slug", BOOSTER).meta.openGraph), /canto=limpo/);
+  assert.match(JSON.stringify(daRota("selado/[slug]", "slug", BOOSTER).meta.openGraph), /canto=limpo/);
   assert.match(JSON.stringify(daRota("selado/[slug]", "slug", outro.slug).meta.openGraph), /canto=limpo/);
 });
 

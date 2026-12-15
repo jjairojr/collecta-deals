@@ -77,16 +77,18 @@ export function sealedGeneral(minBRL: number): FaqItem[] {
   return SEALED_GENERAL.map((f) => (f === SEALED_SHIPPING ? sealedShipping(minBRL) : f));
 }
 
+/** `contents` é o "O que vem" do kit do site (lote 168b); sem ele, vale o texto do produto. */
 export function productFaq(
   item: Sealed,
   collection: SealedCollection | undefined,
   freeShippingMinBRL = 0,
+  contents?: string,
 ): FaqItem[] {
   const out: FaqItem[] = [];
   if (!item.soldOut) {
     out.push({ q: `Quanto custa o ${item.headline ?? item.name}?`, a: `${priceLine(item)}, na Collecta.` });
   }
-  out.push(...contentsFaq([item]));
+  out.push(...(contents ? [{ q: `O que vem no ${item.name}?`, a: contents }] : contentsFaq([item])));
   if (item.shipsFrom) {
     out.push({
       q: "Quando a pré-venda é enviada?",

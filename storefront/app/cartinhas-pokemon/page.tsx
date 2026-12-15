@@ -3,13 +3,15 @@ import type { Metadata } from "next";
 import Container from "@/components/ui/Container";
 import DocSection from "@/components/ui/DocSection";
 import FaqSection from "@/components/ui/FaqSection";
-import SectionHead from "@/components/ui/SectionHead";
+import SectionHead, { SectionLink } from "@/components/ui/SectionHead";
 import SealedGrid from "@/components/SealedGrid";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import { SealedCollectionLinks } from "@/components/sealed/SealedExtras";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
+import { FIRST_CARDS } from "@/lib/first-cards";
 import { brl } from "@/lib/format";
+import { onePerType } from "@/lib/one-per-type";
 import { liveCollections } from "@/lib/sealed-guide";
 import { sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd, type FaqItem } from "@/lib/seo";
@@ -19,6 +21,7 @@ import type { Sealed } from "@/lib/types";
 export const revalidate = 300;
 
 const PATH = "/cartinhas-pokemon";
+const ALL = { label: "VER TODOS ›", href: "/selado/pokemon" };
 
 function cheapest(list: Sealed[], match: RegExp): Sealed | undefined {
   return list.filter((s) => match.test(s.name)).sort((a, b) => a.price - b.price)[0];
@@ -28,13 +31,16 @@ async function pokemonShelf() {
   const { sealed, singles, live, freeShippingMinBRL } = await loadCatalog();
   const list = sealed.filter((s) => s.game === "pokemon");
   const cards = singles.filter((s) => s.game === "pokemon");
+  const shown = onePerType([...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))));
   return {
     sealed,
     list,
     singles: cards.length,
     singlesFrom: cards.length > 0 ? Math.min(...cards.map((s) => s.price)) : undefined,
-    blister: cheapest(list, /blister/i),
-    box: cheapest(list, /caixa de booster|booster box/i),
+    shown,
+    // O preço que o texto promete é sempre o de um produto da lista (G228).
+    blister: cheapest(shown, /blister/i),
+    box: cheapest(shown, /caixa de booster|booster box/i),
     live,
     freeShippingMinBRL,
   };
@@ -51,8 +57,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CartinhasPokemonPage() {
-  const { sealed, list, singles, singlesFrom, blister, box, freeShippingMinBRL } = await pokemonShelf();
-  const shown = [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))).slice(0, 8);
+  const { sealed, list, shown, singles, singlesFrom, blister, box, freeShippingMinBRL } = await pokemonShelf();
   const priceAnswer = [
     blister ? `o blister mais barato está por ${brl(blister.price)} (${blister.headline ?? blister.name})` : "",
     box ? `a booster box mais em conta por ${brl(box.price)} (${box.headline ?? box.name})` : "",
@@ -88,52 +93,59 @@ export default async function CartinhasPokemonPage() {
       {shown.length > 0 && (
         <JsonLd data={itemListJsonLd("Cartinhas Pokémon seladas", shown.map((s) => `/selado/${s.slug}`))} />
       )}
-      <Container className="py-9">
-        <SectionHead title="Cartinhas Pokémon" eyebrow="ONDE COMPRAR ORIGINAIS" size="md" heading="h1" />
-        <CategoryIntro>
-          Na Collecta você compra cartinhas Pokémon originais: {list.length} produtos selados
-          {blister ? `, com blister a partir de ${brl(blister.price)}` : ""}, booster box e ETB lacrados, e {singles}{" "}
-          cartas avulsas conferidas uma a uma. Tem produto em português, inglês, japonês e chinês, loja física em Goiânia
-          e envio para todo o Brasil.
-        </CategoryIntro>
+      <Container className="py-9 max-sm:pt-4">
+        <SectionHead title="Cartinhas Pokémon" eyebrow="ONDE COMPRAR ORIGINAIS" size="md" heading="h1" tight />
+        {/* No celular, os produtos vêm antes do texto, sem mudar a ordem no HTML (lote 240). */}
+        <div className="max-sm:flex max-sm:flex-col">
+          <div className="max-sm:order-last">
+            <CategoryIntro>
+              Na Collecta você compra cartinhas Pokémon originais: {list.length} produtos selados
+              {blister ? `, com blister a partir de ${brl(blister.price)}` : ""}, booster box e ETB lacrados, e {singles}{" "}
+              cartas avulsas conferidas uma a uma. Tem produto em português, inglês, japonês e chinês, loja física em Goiânia
+              e envio para todo o Brasil.
+            </CategoryIntro>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          <DocSection title="Por onde começar">
-            <p>
-              <strong className="text-white">Para presentear ou começar a colecionar:</strong> um blister (alguns boosters
-              com carta promocional) ou uma Coleção Treinador Avançado (ETB).
-            </p>
-            <p>
-              <strong className="text-white">Para abrir em quantidade ou guardar lacrado:</strong> a booster box, que nas
-              coleções principais traz 36 pacotes.
-            </p>
-            <p>
-              <strong className="text-white">Para buscar uma carta específica:</strong> as{" "}
-              <Link href="/singles/pokemon" className="text-brand-soft underline-offset-4 hover:underline">
-                cartas Pokémon avulsas
-              </Link>
-              , com a condição descrita em cada anúncio.
-            </p>
-          </DocSection>
-          <DocSection title="Como saber se a cartinha é original">
-            <p>Compre de loja com CNPJ e endereço. A Collecta tem loja física: {STORE_ADDRESS_LINE}.</p>
-            <p>
-              No Brasil, os produtos em português são distribuídos pela Copag. Desconfie de caixa sem lacre de fábrica ou
-              com plástico refeito.
-            </p>
-            <p>Preço muito abaixo do mercado é o sinal mais comum de falsificação ou de produto relacrado.</p>
-          </DocSection>
+            <div className="mt-8 grid gap-4 sm:grid-cols-2">
+              <DocSection title="Por onde começar">
+                <p>
+                  <strong className="text-white">Para presentear ou começar a colecionar:</strong> um blister (alguns boosters
+                  com carta promocional) ou uma Coleção Treinador Avançado (ETB).
+                </p>
+                <p>
+                  <strong className="text-white">Para abrir em quantidade ou guardar lacrado:</strong> a booster box, que nas
+                  coleções principais traz 36 pacotes.
+                </p>
+                <p>
+                  <strong className="text-white">Para buscar uma carta específica:</strong> as{" "}
+                  <Link href="/singles/pokemon" className="text-brand-soft underline-offset-4 hover:underline">
+                    cartas Pokémon avulsas
+                  </Link>
+                  , com a condição descrita em cada anúncio.
+                </p>
+              </DocSection>
+              <DocSection title="Como saber se a cartinha é original">
+                <p>Compre de loja com CNPJ e endereço. A Collecta tem loja física: {STORE_ADDRESS_LINE}.</p>
+                <p>
+                  No Brasil, os produtos em português são distribuídos pela Copag. Desconfie de caixa sem lacre de fábrica ou
+                  com plástico refeito.
+                </p>
+                <p>Preço muito abaixo do mercado é o sinal mais comum de falsificação ou de produto relacrado.</p>
+              </DocSection>
+            </div>
+          </div>
+
+          <section className="mt-10 max-sm:mt-3">
+            <SectionHead
+              title="Selados Pokémon em estoque"
+              eyebrow="BOOSTER BOX · ETB · BLISTER"
+              size="xs"
+              action={ALL}
+              tight
+            />
+            <SealedGrid list={shown} listId="cartinhas_pokemon" listName="Cartinhas Pokémon" first={FIRST_CARDS} row />
+            <SectionLink {...ALL} className="mt-3 sm:hidden" />
+          </section>
         </div>
-
-        <section className="mt-10">
-          <SectionHead
-            title="Selados Pokémon em estoque"
-            eyebrow="BOOSTER BOX · ETB · BLISTER"
-            size="md"
-            action={{ label: "VER TODOS ›", href: "/selado/pokemon" }}
-          />
-          <SealedGrid list={shown} listId="cartinhas_pokemon" listName="Cartinhas Pokémon" />
-        </section>
 
         <SealedCollectionLinks title="Coleções Pokémon" collections={liveCollections(sealed, "pokemon")} />
         <FaqSection items={faq} />

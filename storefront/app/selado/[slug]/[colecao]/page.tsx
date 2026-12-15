@@ -14,6 +14,7 @@ import ContentsText from "@/components/sealed/ContentsText";
 import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
+import { FIRST_CARDS } from "@/lib/first-cards";
 import { brl, pixelText } from "@/lib/format";
 import { GAME_NAMES, gamePixel } from "@/lib/games";
 import { guidesFor } from "@/lib/guides";
@@ -213,7 +214,7 @@ export default async function SealedCollectionPage({
         ])}
       />
       <JsonLd data={itemListJsonLd(`Selados ${name}`, sorted.map((s) => `/selado/${s.slug}`))} />
-      <Container className="py-9">
+      <Container className="py-9 max-sm:pt-4">
         <Breadcrumb
           items={[
             { label: gamePixel(slug, gameName), href: `/selado/${slug}` },
@@ -223,7 +224,7 @@ export default async function SealedCollectionPage({
         />
         {found.kind === "collection" ? (
           <>
-            <div className="mt-6">
+            <div className="mt-6 max-sm:mt-3">
               <SectionHead
                 title={found.collection.name}
                 eyebrow={
@@ -233,37 +234,50 @@ export default async function SealedCollectionPage({
                 }
                 size="md"
                 heading="h1"
+                tight
               />
             </div>
-            <CategoryIntro>{found.collection.summary}</CategoryIntro>
-            {also && <AlsoInCollection {...also} />}
-            <CategoryIntro>
-              {stockCount(items, "produto selado", "produtos selados", ` de ${short}`)} na Collecta, a partir de {brl(lowest(items))}, com
-              lacre original e conferidos antes do envio. Pix ou cartão, envio para todo o Brasil ou retirada na loja em
-              Goiânia.
-              {found.collection.nameEN && found.collection.nameEN !== short
-                ? ` Em inglês, a coleção se chama ${found.collection.nameEN}.`
-                : ""}
-            </CategoryIntro>
-            <div className="mt-8">
-              <SealedGrid list={sorted} listId={`colecao_${colecao}`} listName={name} />
+            {/* No celular, os produtos vêm antes do texto, sem mudar a ordem no HTML (lote 239). A fila
+                "Também" fica logo abaixo do título: ela mostra o produto do anúncio. */}
+            <div className="max-sm:flex max-sm:flex-col">
+              <div className="max-sm:order-last">
+                <CategoryIntro>{found.collection.summary}</CategoryIntro>
+              </div>
+              {also && <AlsoInCollection {...also} />}
+              <div className="max-sm:order-last">
+                <CategoryIntro>
+                  {stockCount(items, "produto selado", "produtos selados", ` de ${short}`)} na Collecta, a partir de{" "}
+                  {brl(lowest(items))}, com lacre original e conferidos antes do envio. Pix ou cartão, envio para todo o
+                  Brasil ou retirada na loja em Goiânia.
+                  {found.collection.nameEN && found.collection.nameEN !== short
+                    ? ` Em inglês, a coleção se chama ${found.collection.nameEN}.`
+                    : ""}
+                </CategoryIntro>
+              </div>
+              <div className={`mt-8 ${also ? "max-sm:mt-3" : "max-sm:mt-0"}`}>
+                <SealedGrid list={sorted} listId={`colecao_${colecao}`} listName={name} first={FIRST_CARDS} row />
+              </div>
             </div>
             <PriceTable title={`O que vem em cada produto de ${short}`} items={sorted} />
             <FaqSection items={collectionFaq(found.collection, sorted, found.freeShippingMinBRL)} />
           </>
         ) : (
           <>
-            <div className="mt-6">
-              <SectionHead title={name} eyebrow={`SELADOS ${gamePixel(slug, gameName)}`} size="md" heading="h1" />
+            <div className="mt-6 max-sm:mt-3">
+              <SectionHead title={name} eyebrow={`SELADOS ${gamePixel(slug, gameName)}`} size="md" heading="h1" tight />
             </div>
-            <CategoryIntro>{found.shelf.summary}</CategoryIntro>
-            <CategoryIntro>
-              Hoje são {stockCount(items, "produto", "produtos")} na Collecta, de {brl(lowest(items))} a{" "}
-              {brl(Math.max(...items.map((s) => s.price)))} no Pix, com lacre original e conferidos antes do envio. Envio
-              para todo o Brasil ou retirada na loja em Goiânia.
-            </CategoryIntro>
-            <div className="mt-8">
-              <SealedGrid list={sorted} listId={`prateleira_${colecao}`} listName={name} />
+            <div className="max-sm:flex max-sm:flex-col">
+              <div className="max-sm:order-last">
+                <CategoryIntro>{found.shelf.summary}</CategoryIntro>
+                <CategoryIntro>
+                  Hoje são {stockCount(items, "produto", "produtos")} na Collecta, de {brl(lowest(items))} a{" "}
+                  {brl(Math.max(...items.map((s) => s.price)))} no Pix, com lacre original e conferidos antes do envio.
+                  Envio para todo o Brasil ou retirada na loja em Goiânia.
+                </CategoryIntro>
+              </div>
+              <div className="mt-8 max-sm:mt-0">
+                <SealedGrid list={sorted} listId={`prateleira_${colecao}`} listName={name} first={FIRST_CARDS} row />
+              </div>
             </div>
             <PriceTable title={`Preços de ${short} hoje`} items={sorted} />
             {!found.shelf.adOnly && (

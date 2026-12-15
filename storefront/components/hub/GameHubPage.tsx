@@ -4,17 +4,19 @@ import ShippingFacts from "@/components/ui/ShippingFacts";
 import Container from "@/components/ui/Container";
 import DocSection from "@/components/ui/DocSection";
 import FaqSection from "@/components/ui/FaqSection";
-import SectionHead from "@/components/ui/SectionHead";
+import SectionHead, { SectionLink } from "@/components/ui/SectionHead";
 import SealedGrid from "@/components/SealedGrid";
 import GuideLinks from "@/components/guide/GuideLinks";
 import { SealedCollectionLinks, SealedShelfLinks } from "@/components/sealed/SealedExtras";
 import { CategoryIntro, SetLinks } from "@/components/singles/CategoryExtras";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
+import { FIRST_CARDS } from "@/lib/first-cards";
 import { brl, pixelText } from "@/lib/format";
 import type { GameHub } from "@/lib/game-hubs";
 import { GAME_NAMES } from "@/lib/games";
 import { guidesFor } from "@/lib/guides";
+import { onePerType } from "@/lib/one-per-type";
 import { liveCollections, liveShelves } from "@/lib/sealed-guide";
 import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
@@ -55,44 +57,53 @@ export async function hubMetadata(hub: GameHub): Promise<Metadata> {
 export default async function GameHubPage({ hub }: { hub: GameHub }) {
   const [{ sealed, boxes, cards, sets }, { freeShippingMinBRL }] = await Promise.all([shelfOf(hub), loadCatalog()]);
   const gameName = GAME_NAMES[hub.game];
-  const shown = [...boxes].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))).slice(0, 8);
-  const chip = "arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[10px] text-white [--sh:4px]";
+  const featured = [...boxes].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+  const shown = hub.oneOfEach ? onePerType(featured) : featured.slice(0, 8);
+  const chip = "arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[10px] text-white [--sh:4px] max-sm:inline-flex max-sm:min-h-11 max-sm:shrink-0 max-sm:items-center max-sm:whitespace-nowrap";
+  const all = { label: "VER TODOS ›", href: `/selado/${hub.game}` };
   return (
     <>
       <JsonLd data={breadcrumbJsonLd([{ name: "Collecta", path: "/" }, { name: hub.name }])} />
       {shown.length > 0 && (
         <JsonLd data={itemListJsonLd(`Selados ${gameName}`, shown.map((s) => `/selado/${s.slug}`))} />
       )}
-      <Container className="py-9">
-        <SectionHead title={hub.name} eyebrow={hub.eyebrow} size="md" heading="h1" />
-        <CategoryIntro>
-          {hub.lead} {stockLine(boxes, cards)} Pague por Pix ou cartão e receba em casa ou retire na loja.
-        </CategoryIntro>
-        <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
-        <div className="mt-5 flex flex-wrap gap-3">
-          {boxes.length > 0 && (
-            <Link href={`/selado/${hub.game}`} className={chip}>
-              SELADOS {pixelText(gameName)} · {boxes.length}
-            </Link>
-          )}
-          {cards.length > 0 && (
-            <Link href={`/singles/${hub.game}`} className={chip}>
-              CARTAS AVULSAS · {cards.length}
-            </Link>
+      <Container className="py-9 max-sm:pt-4">
+        <SectionHead title={hub.name} eyebrow={hub.eyebrow} size="md" heading="h1" tight />
+        {/* No celular, os produtos vêm antes do texto, sem mudar a ordem no HTML (lote 240). */}
+        <div className="max-sm:flex max-sm:flex-col">
+          <div className="max-sm:order-last">
+            <CategoryIntro>
+              {hub.lead} {stockLine(boxes, cards)} Pague por Pix ou cartão e receba em casa ou retire na loja.
+            </CategoryIntro>
+            <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
+          </div>
+          <div className="mt-5 flex flex-wrap gap-3 max-sm:-mx-5 max-sm:mt-0 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-5 max-sm:pb-1.5 max-sm:[scrollbar-width:none]">
+            {boxes.length > 0 && (
+              <Link href={all.href} className={chip}>
+                SELADOS {pixelText(gameName)} · {boxes.length}
+              </Link>
+            )}
+            {cards.length > 0 && (
+              <Link href={`/singles/${hub.game}`} className={chip}>
+                CARTAS AVULSAS · {cards.length}
+              </Link>
+            )}
+          </div>
+
+          {shown.length > 0 && (
+            <section className="mt-10 max-sm:mt-3">
+              <SectionHead
+                title={`Selados ${gameName} em estoque`}
+                eyebrow="LACRADO E CONFERIDO"
+                size="xs"
+                action={all}
+                tight
+              />
+              <SealedGrid list={shown} listId={`hub_${hub.game}`} listName={hub.name} first={FIRST_CARDS} row />
+              <SectionLink {...all} className="mt-3 sm:hidden" />
+            </section>
           )}
         </div>
-
-        {shown.length > 0 && (
-          <section className="mt-10">
-            <SectionHead
-              title={`Selados ${gameName} em estoque`}
-              eyebrow="LACRADO E CONFERIDO"
-              size="md"
-              action={{ label: "VER TODOS ›", href: `/selado/${hub.game}` }}
-            />
-            <SealedGrid list={shown} listId={`hub_${hub.game}`} listName={hub.name} />
-          </section>
-        )}
 
         <SealedShelfLinks title={`Selados de ${gameName} por formato e idioma`} shelves={liveShelves(sealed, hub.game)} />
         <SealedCollectionLinks title={`Coleções seladas de ${gameName}`} collections={liveCollections(sealed, hub.game)} />

@@ -55,8 +55,8 @@ test("182.2: as datas dos modelos são dias válidos e não estão no futuro", (
 test("182.3: o sitemap tem o mesmo número de endereços, sem repetidos, e nenhuma data no futuro", async () => {
   catalogo = base;
   const mapa = await sitemap();
-  // 686 é o número da main 474c1b17 com este catálogo.
-  assert.equal(mapa.length, 686);
+  // 686 é o número da main 474c1b17 com este catálogo; a página do Kit 6 (lote 168b) é a 687ª.
+  assert.equal(mapa.length, 687);
   const urls = mapa.map((u) => u.url);
   assert.deepEqual(urls.filter((u, i) => urls.indexOf(u) !== i), []);
   const agora = Date.now();
@@ -149,11 +149,12 @@ test("182.6: a home tem os 4 guias do Designer, e nenhum dá 404", () => {
 
 test("182.7: o bloco fica entre Selados Pokémon e Outros selados, com sombra que existe", () => {
   const home = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+  // A ordem na tela, com e sem selado Pokémon, está em lote-235.test.mjs.
   const pokemon = home.indexOf('title="Selados Pokémon"');
-  const guias = home.indexOf('title="Antes de comprar"');
+  const guias = home.indexOf("{pokemonSealed.length > 0 && guidesBlock}");
   const outros = home.indexOf("{/* Outros selados */}");
   assert.ok(pokemon > 0 && pokemon < guias && guias < outros);
-  const bloco = home.slice(guias - 200, outros);
+  const bloco = home.slice(home.indexOf("const guidesBlock"), home.indexOf("return (", home.indexOf("const guidesBlock")));
   assert.match(bloco, /eyebrow="GUIAS DA COLLECTA"/);
   assert.match(bloco, /size="sm"/);
   assert.match(bloco, /href: "\/guia"/);

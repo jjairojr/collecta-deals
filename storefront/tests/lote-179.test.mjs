@@ -25,7 +25,7 @@ test("179.2: 5 colunas a partir de 1280 px só na busca, sem a barra lateral", (
   const browse = le("components/singles/SinglesBrowse.tsx");
   assert.match(
     browse,
-    /className=\{`grid scroll-mt-\[166px\] grid-cols-2 gap-4 sm:scroll-mt-\[110px\] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5 \$\{filtersOnTop \? "xl:grid-cols-5" : ""\}`\}/,
+    /className=\{`grid \$\{tight \? "scroll-mt-\[154px\]" : "scroll-mt-\[166px\]"\} grid-cols-2 gap-4 sm:scroll-mt-\[110px\] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5 \$\{filtersOnTop \? "xl:grid-cols-5" : ""\}`\}/,
   );
   assert.equal(browse.split("xl:grid-cols-5").length, 2);
   // Só a busca de cartas usa a grade sem barra lateral.
@@ -55,5 +55,5 @@ test("179.4: a página do produto selado (booster 30 Anos JP, Kit 6) não muda",
   const pagina = le("app/selado/[slug]/page.tsx");
   const produto = pagina.slice(pagina.indexOf("const res = await loadSealedDetail(slug);\n  if (!res)"));
   assert.doesNotMatch(produto, /CategoryIntro|ShippingFacts/);
-  assert.match(produto, /<SealedDetailView\s+item=\{item\}\s+freeShippingMinBRL=\{freeShippingMinBRL\}\s+boosterQty=\{boosterQty\}/);
+  assert.match(produto, /<SealedDetailView\s+item=\{page \? \{ \.\.\.item, specs: siteSpecs\(page, item\.specs\) \} : item\}\s+freeShippingMinBRL=\{freeShippingMinBRL\}\s+boosterQty=\{boosterQty\}/);
 });
