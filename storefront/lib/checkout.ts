@@ -332,14 +332,31 @@ export class OutOfStock extends Error {
   }
 }
 
+/** Por que a cotação do frete falhou. Só para medir (lote 197, G643): a tela é a mesma em todos. */
+export type QuoteErrorReason = "sem_rede" | "http_4xx" | "http_5xx" | "nao_json" | "transportadora";
+
+export class QuoteFailed extends Error {
+  readonly reason: QuoteErrorReason;
+
+  constructor(reason: QuoteErrorReason, message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+/** O motivo para o evento de erro; um erro que não veio da cotação fica sem motivo, não com um chutado. */
+export function quoteErrorReason(err: unknown): QuoteErrorReason | undefined {
+  return err instanceof QuoteFailed ? err.reason : undefined;
+}
+
 /**
  * A transportadora não respondeu: o servidor devolve 200 só com retirada e juntar e
  * carriersFailed. A tela trata como falha da cotação ("tentar de novo"), não como CEP
  * sem frete, que culparia o cliente.
  */
-export class CarriersFailed extends Error {
+export class CarriersFailed extends QuoteFailed {
   constructor() {
-    super("carriers_failed");
+    super("transportadora", "carriers_failed");
   }
 }
 
@@ -400,13 +417,25 @@ export async function quoteShipping(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ cep, lines, paymentMethod }),
+  }).catch(() => {
+    throw new QuoteFailed("sem_rede", "sem conexão");
   });
-  const data = (await res.json()) as { services?: ShippingOption[] } & Partial<CheckoutError>;
+  // Com status de erro, o status diz mais que o corpo: a página HTML de um 502 é http_5xx.
+  const badStatus = res.status >= 500 ? "http_5xx" : "http_4xx";
+  const data = (await res.json().catch((err: unknown) => {
+    if (!res.ok) {
+      throw new QuoteFailed(badStatus, "frete indisponível");
+    }
+    // O corpo veio inteiro e não é JSON, ou a conexão caiu no meio dele.
+    throw err instanceof SyntaxError
+      ? new QuoteFailed("nao_json", "frete indisponível")
+      : new QuoteFailed("sem_rede", "sem conexão");
+  })) as { services?: ShippingOption[] } & Partial<CheckoutError>;
   if (data.error === "out_of_stock" && data.lines) {
     throw new OutOfStock(data.lines);
   }
   if (!res.ok) {
-    throw new Error(data.error ?? "frete indisponível");
+    throw new QuoteFailed(badStatus, data.error ?? "frete indisponível");
   }
   if (data.carriersFailed === true) {
     throw new CarriersFailed();

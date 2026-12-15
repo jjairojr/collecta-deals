@@ -66,6 +66,7 @@ import {
   otherRecipient,
   PICKUP_TIER,
   checkoutBarNote,
+  quoteErrorReason,
   quoteKey,
   quoteShipping as quote,
   quoteSummary,
@@ -611,7 +612,7 @@ export default function CheckoutView({
         setQuoteError(true);
         if (quotedCEP.current !== cepDigits) {
           quotedCEP.current = cepDigits;
-          trackShippingQuote("checkout", "error", quoteSummary([]), itemsCents);
+          trackShippingQuote("checkout", "error", quoteSummary([]), itemsCents, quoteErrorReason(err));
         }
       })
       .finally(() => {
