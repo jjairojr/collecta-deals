@@ -137,6 +137,8 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /deck inicial/, words: "starter deck" },
   { match: /\b30th\b/, words: "30 anos" },
   { match: /\b30 anos\b/, words: "30th" },
+  // G618: o booster e a caixa 30 JP são o produto dos 30 Pikachu foil.
+  { match: /\b30 anos japones/, words: "pikachu" },
   { match: /\bluffy\b/, words: "monkey d luffy" },
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
   // G441: "pre release" e "tin" são como o cliente chama o kit e a lata.

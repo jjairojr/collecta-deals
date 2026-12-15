@@ -84,3 +84,21 @@ test("G617: nota igual desempata pelo destaque, depois pela ordem do catálogo",
   assert.equal(searchCatalog(cat, "booster japones").sealed[0].slug, "booster-jp");
   assert.deepEqual(searchCatalog(cat, "mini lata").sealed.map((p) => p.slug), ["mini-lata"]);
 });
+
+test("G618: pikachu 30 anos acha o booster e a caixa 30 JP, e só eles", () => {
+  const cat = catalogo({
+    sealed: [
+      selado("mini-lata", "Mini Lata - Celebração de 30 Anos"),
+      selado("caixa-jp", "Booster Box Coleção 30 Anos Japonesa"),
+      selado("booster-jp", "Booster coleção de 30 Anos Japonês"),
+    ],
+    singles: [carta("pikachu-vmax", "Pikachu VMAX", "CRZ", "TG29")],
+  });
+  const r = searchCatalog(cat, "pikachu 30 anos");
+  assert.deepEqual(r.sealed.map((p) => p.slug), ["caixa-jp", "booster-jp"]);
+  assert.equal(r.singles.length, 0);
+  // "pikachu" sozinho: a carta continua em 1º, o booster vem em Selados.
+  const so = searchCatalog(cat, "pikachu");
+  assert.equal(so.order[0], "single");
+  assert.deepEqual(so.sealed.map((p) => p.slug), ["caixa-jp", "booster-jp"]);
+});
