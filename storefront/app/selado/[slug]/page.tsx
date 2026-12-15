@@ -36,6 +36,8 @@ import {
   hasCollectionPage,
   noticeOf,
   barTitleOf,
+  boxLineOf,
+  sealedPageTitle,
 } from "@/lib/sealed-guide";
 import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
@@ -74,7 +76,7 @@ export async function generateMetadata({
   }
   const { item, live } = res;
   return {
-    title: `${item.headline ?? item.name} · ${item.gameLabel}`,
+    title: sealedPageTitle(item),
     description: item.soldOut
       ? `${item.name} está esgotado na Collecta.${KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""} Pergunte pelo WhatsApp se vai voltar ao estoque.`
       : `Comprar ${item.name} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original${KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
@@ -149,6 +151,7 @@ export default async function SeladoSlugPage({
   const siblings = collection ? collectionItems(collection, sealed) : [];
   const others = siblings.filter((s) => s.slug !== item.slug);
   const notice = noticeOf(item);
+  const { line: boxLine, packs } = boxLineOf(item);
   // "Leve N boosters" só na página do booster da regra, e só com os campos do servidor.
   const booster = boosterDealFor(freeShippingBooster, sealed);
   const boosterQty = booster?.sku === item.sku ? booster.qty : 0;
@@ -172,6 +175,8 @@ export default async function SeladoSlugPage({
         boosterQty={boosterQty}
         notice={notice ? <SealedNotice text={notice} /> : undefined}
         barTitle={barTitleOf(item)}
+        boxLine={boxLine}
+        packs={packs}
       />
       <Container className="pb-6">
         {collection ? (

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Fragment } from "react";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import "./globals.css";
 import { AccountProvider } from "@/lib/account";
@@ -112,7 +113,13 @@ export default async function RootLayout({
             <Header />
             <TabBar games={games} showAccessories={showAccessories} />
           </ShopTop>
-          <main className="min-h-[60vh]">{children}</main>
+          {/* Lote 186: a página fica num Fragment com chave dentro do <main>. Sem ele, quando o
+              conteúdo da página ainda não chegou na hidratação, o React 19.0 refaz o próprio <main>
+              e acusa erro #418 (o cursor da hidratação já estava dentro dele). Com o Fragment, quem
+              espera e é refeito é o Fragment, que não ocupa nada no HTML. A tela não muda. */}
+          <main className="min-h-[60vh]">
+            <Fragment key="pagina">{children}</Fragment>
+          </main>
           <Footer />
           <CartToast accessory={pickCardAccessory(accessories)} />
           <ExitPopup product={popupProduct(catalog, vitrine.popup)} />

@@ -8,8 +8,8 @@ import { loadCatalog, scopeToGraded } from "@/lib/catalog";
 import { GAME_IDS, GAME_NAMES } from "@/lib/games";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
-import { SEM_JUROS } from "@/lib/payment";
-import { gradedDescription, gradedTitle } from "@/lib/stock-words";
+import { gradedDescription, gradedIntro, gradedTitle } from "@/lib/stock-words";
+import { cardHeading } from "@/lib/titles";
 
 export const revalidate = 60;
 
@@ -64,6 +64,8 @@ export default async function GradedGamePage({
         data={itemListJsonLd(
           `Cartas ${name} graduadas`,
           scope.singles.slice(0, SINGLES_PAGE_SIZE).map((s) => `/carta/${s.slug}`),
+          1,
+          scope.singles.slice(0, SINGLES_PAGE_SIZE).map((s) => cardHeading(s)),
         )}
       />
       <SinglesBrowse
@@ -74,19 +76,8 @@ export default async function GradedGamePage({
         initialGame={jogo}
         basePath={`/graduadas/${jogo}`}
         kindLabel="Graduadas"
-        intro={
-          <CategoryIntro>
-            {scope.singles.length} {scope.singles.length === 1 ? "carta graduada" : "cartas graduadas"} em estoque
-            agora, cada uma com a foto real da slab e a nota da etiqueta. Pague por Pix ou cartão em até 6x{SEM_JUROS}, receba em
-            todo o Brasil ou retire na loja em Goiânia.
-          </CategoryIntro>
-        }
-        filteredIntro={
-          <CategoryIntro>
-            Cartas graduadas com a foto real da slab e a nota da etiqueta. Pague por Pix ou cartão em até 6x{SEM_JUROS},
-            receba em todo o Brasil ou retire na loja em Goiânia.
-          </CategoryIntro>
-        }
+        intro={<CategoryIntro>{gradedIntro(scope.singles)}</CategoryIntro>}
+        filteredIntro={<CategoryIntro>{gradedIntro(scope.singles, false)}</CategoryIntro>}
       />
     </>
   );

@@ -6,9 +6,14 @@ import SearchSort from "@/components/search/SearchSort";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import Container from "@/components/ui/Container";
+import { FIRST_CARDS, isFirstCard } from "@/lib/first-cards";
+import { pixelText } from "@/lib/format";
 import { GAME_NAMES } from "@/lib/games";
 import type { Product, SearchKind, SearchResult } from "@/lib/search";
+import { searchedCollections } from "@/lib/search-collections";
 import { searchPath } from "@/lib/search-path";
+import { setPath } from "@/lib/sets";
+import { collectionNamed } from "@/lib/titles";
 import { sortProducts } from "@/lib/sort";
 import { packSingles } from "@/lib/singles-pack";
 import type { Single } from "@/lib/types";
@@ -41,6 +46,7 @@ export default function Results({
   };
   const open = order.length === 1 ? order[0] : order.find((k) => KINDS[k].tipo === tipo);
   const preorder = order.some((k) => listOf[k].some((p) => p.kind !== "single" && p.shipsFrom));
+  const collections = searchedCollections(corrected ?? term, result.singles);
 
   const head = (
     <>
@@ -59,6 +65,19 @@ export default function Results({
       <p role="status" className="mt-2 text-sm text-muted">
         {total.toLocaleString("pt-BR")} {total === 1 ? "produto" : "produtos"} {preorder ? "à venda" : "em estoque"}
       </p>
+      {collections.length > 0 && (
+        <div className="flex flex-wrap gap-3">
+          {collections.map((c) => (
+            <Link
+              key={`${c.game}/${c.code}`}
+              href={setPath(c.game, c.code)}
+              className="arcade-press sticker mt-4 inline-flex min-h-[44px] items-center rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[9px] text-white [--sh:4px]"
+            >
+              {pixelText(`Ver coleção ${collectionNamed(c.game, c.code)}`)} · {c.count} ›
+            </Link>
+          ))}
+        </div>
+      )}
       {order.length > 1 && (
         <nav
           aria-label="Tipo de produto"
@@ -105,14 +124,15 @@ export default function Results({
         <div className="mt-6">
           <SearchSort current={ordem} />
           <div className="mt-6">
-            <Grid list={sortProducts(listOf[open], ordem)} />
+            <Grid list={sortProducts(listOf[open], ordem)} first={FIRST_CARDS} />
           </div>
         </div>
       ) : (
         order.map((k, i) => (
           <section key={k} className={i === 0 ? "mt-8" : "mt-11"}>
             <SectionTitle>{KINDS[k].label}</SectionTitle>
-            <Grid list={listOf[k].slice(0, PREVIEW)} />
+            {/* Só a 1ª seção está na 1ª tela: as outras carregam como antes. */}
+            <Grid list={listOf[k].slice(0, PREVIEW)} first={i === 0 ? FIRST_CARDS : 0} />
             {listOf[k].length > PREVIEW && (
               <div className="mt-6 flex justify-center">
                 <Link
@@ -130,12 +150,16 @@ export default function Results({
   );
 }
 
-function Grid({ list }: { list: Product[] }) {
+function Grid({ list, first }: { list: Product[]; first: number }) {
   return (
     <div className={SEARCH_GRID}>
       <TrackViewItemList items={list} listId="busca" listName="Busca do site" />
-      {list.map((p) =>
-        p.kind === "single" ? <SingleCard key={p.slug} item={p} showLanguage /> : <SealedCard key={p.slug} item={p} />,
+      {list.map((p, i) =>
+        p.kind === "single" ? (
+          <SingleCard key={p.slug} item={p} showLanguage priority={isFirstCard(i, first)} />
+        ) : (
+          <SealedCard key={p.slug} item={p} priority={isFirstCard(i, first)} />
+        ),
       )}
     </div>
   );
