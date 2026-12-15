@@ -150,7 +150,10 @@ func (m *MelhorEnvio) Quote(ctx context.Context, fromCEP, toCEP string, products
 	return parseServices(rows), nil
 }
 
-// refusesCEP diz se a validação da transportadora reclamou do CEP de destino.
+// refusesCEP diz se a validação da transportadora reclamou do CEP de destino. No ar a
+// chave vem "postal_code", sem dizer qual dos dois CEPs; quem diz é a mensagem, com
+// "cep_destino" (G643). Sem ela continua sendo falha: CEP de origem errado é problema
+// nosso, não de quem compra.
 func refusesCEP(raw []byte) bool {
 	var body struct {
 		Errors map[string]json.RawMessage `json:"errors"`
@@ -158,8 +161,10 @@ func refusesCEP(raw []byte) bool {
 	if json.Unmarshal(raw, &body) != nil {
 		return false
 	}
-	_, ok := body.Errors["to.postal_code"]
-	return ok
+	if _, ok := body.Errors["to.postal_code"]; ok {
+		return true
+	}
+	return bytes.Contains(body.Errors["postal_code"], []byte("cep_destino"))
 }
 
 func parseServices(rows []calculateResponse) []Service {
