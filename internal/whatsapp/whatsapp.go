@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"opdeals/internal/netfail"
 )
 
 const DefaultBase = "https://graph.facebook.com"
@@ -87,6 +89,8 @@ func (c *Client) SendText(ctx context.Context, to, body string) (string, error) 
 	return c.send(ctx, outbound{MessagingProduct: "whatsapp", RecipientType: "individual", To: to, Type: "text", Text: &textBody{Body: body, PreviewURL: true}})
 }
 
+// send nunca devolve o texto da resposta no erro: ele pode citar o telefone do cliente, e
+// o erro vai para o log e para a tela de conversas.
 func (c *Client) send(ctx context.Context, msg outbound) (string, error) {
 	payload, err := json.Marshal(msg)
 	if err != nil {
@@ -101,32 +105,39 @@ func (c *Client) send(ctx context.Context, msg outbound) (string, error) {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return "", err
+		return "", errors.New("whatsapp: " + netfail.Kind(err))
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return "", err
+		return "", errors.New("whatsapp: " + netfail.Kind(err))
 	}
 	var out struct {
 		Messages []struct {
 			ID string `json:"id"`
 		} `json:"messages"`
 		Error *struct {
-			Message string `json:"message"`
-			Code    int    `json:"code"`
+			Code int `json:"code"`
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(body, &out); err != nil {
-		return "", fmt.Errorf("whatsapp HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return "", fmt.Errorf("whatsapp: HTTP %d, resposta ilegível", resp.StatusCode)
 	}
 	if out.Error != nil {
-		return "", fmt.Errorf("whatsapp %d: %s", out.Error.Code, out.Error.Message)
+		return "", fmt.Errorf("whatsapp: HTTP %d, código %s", resp.StatusCode, errorCode(out.Error.Code))
 	}
 	if resp.StatusCode >= 300 || len(out.Messages) == 0 {
-		return "", fmt.Errorf("whatsapp HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return "", fmt.Errorf("whatsapp: HTTP %d, resposta sem mensagem", resp.StatusCode)
 	}
 	return out.Messages[0].ID, nil
+}
+
+// errorCode aceita só o tamanho dos códigos da Meta (até 6 números, como 131047).
+func errorCode(code int) string {
+	if code < 0 || code > 999_999 {
+		return "outro"
+	}
+	return strconv.Itoa(code)
 }
 
 func TemplateSafe(s string) string {
