@@ -125,6 +125,7 @@ export const GUIDES: Guide[] = [
         body: [
           "Não abra o lacre. Produto selado só pode ser devolvido com o lacre original intacto.",
           "As cartas de cada pacote são sorteadas. Nem a loja sabe quais vêm dentro, então não prometa uma carta específica.",
+          'Vai mandar direto para quem ganha? No checkout, na Entrega, preencha "Quem vai receber?".',
         ],
       },
     ],
