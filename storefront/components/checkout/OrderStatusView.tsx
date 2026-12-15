@@ -12,9 +12,11 @@ import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
 import { bankWaiting, clearChallenge } from "@/lib/bank-challenge";
+import { buyAgainLines, buyAgainView, type AgainLine } from "@/lib/buy-again";
 import type { CardForm } from "@/lib/card-in-site";
 import { awaitingCard, clearCardSent } from "@/lib/card-sent";
 import { useCart } from "@/lib/cart";
+import { cartLink, decodeCart, encodeCart } from "@/lib/inapp";
 import { markCartOrderHeld } from "@/lib/cart-order";
 import { forgetOrderExit, orderExitApp } from "@/lib/checkout-draft";
 import { purchaseOnce } from "@/lib/purchase-once";
@@ -46,6 +48,7 @@ import { orderLine, orderNote } from "@/lib/preorder";
 import { retryAction } from "@/lib/order-retry";
 import { refusedText } from "@/lib/refused-text";
 import { forgetRecentOrder } from "@/lib/recent-order";
+import { fetchStock, TAP_CHECK_MS } from "@/lib/stock-now";
 import { openRange, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
 import { openOrderWhatsApp, openPickupWhatsApp } from "@/lib/whatsapp";
 
@@ -246,6 +249,22 @@ export default function OrderStatusView({
     setPolls(polls + 1);
   }, [polls]);
 
+  // Lote 242: o que há agora dos itens de um pedido que dá para comprar de novo. Uma pergunta
+  // só, com prazo: o título depende dela e não troca depois de aparecer.
+  const again = order && buyAgainLines(order);
+  const againKey = again ? encodeCart(again) : "";
+  const [stock, setStock] = useState<Record<string, number> | null>();
+  useEffect(() => {
+    if (!againKey) {
+      return;
+    }
+    let left = false;
+    void fetchStock(decodeCart(againKey), AbortSignal.timeout(TAP_CHECK_MS)).then((s) => !left && setStock(s));
+    return () => {
+      left = true;
+    };
+  }, [againKey]);
+
   const pix = order ? pixStage(order) : { kind: "none" as const };
   // Pix no site ou pedido pendente pela página do Mercado Pago: quem paga em outro app e
   // volta à aba vê a resposta na hora, também depois das consultas rápidas.
@@ -346,13 +365,7 @@ export default function OrderStatusView({
   }
 
   if (phase === "loading" || !order) {
-    return (
-      <Shell title="Conferindo seu pedido" eyebrow="LOADING">
-        <p className="font-pixel text-[9px] text-brand-soft animate-blink">
-          AGUARDE...
-        </p>
-      </Shell>
-    );
+    return <Loading />;
   }
 
   const number = `#${order.number}`;
@@ -467,6 +480,48 @@ export default function OrderStatusView({
   // Lote 172: trocado por um pedido novo do mesmo comprador. Sem link para o #N (quem tem
   // só o link deste abriria o outro) e sem chamar a fazer outro pedido nem ao carrinho.
   const newer = supersededNumber(order);
+  if (again && stock === undefined) {
+    return <Loading />;
+  }
+
+  if (again) {
+    const view = buyAgainView(order, again, stock ?? null);
+    const pixOver = pix.kind === "over";
+    const label = pixOver ? "PIX VENCIDO" : order.status === "failed" ? "TRY AGAIN" : "PRAZO ENCERRADO";
+    return (
+      <Shell title={view.title} eyebrow={pixelText(`PEDIDO ${number} · ${label}`)}>
+        <p className="text-sm text-[#c9c9d1]">{view.text}</p>
+        {pixOver && <p className="mt-2 text-sm font-bold text-white">Não pague com o código Pix antigo.</p>}
+        {view.missing && (
+          <p role="status" className="mt-3 rounded-[8px] border-[3px] border-brand px-3 py-2 text-sm text-white">
+            {view.missing}
+          </p>
+        )}
+        <div className="mt-5">
+          {view.soldOut ? (
+            <button
+              type="button"
+              onClick={() => {
+                trackWhatsAppContact("pedido_esgotado");
+                openOrderWhatsApp(order.number);
+              }}
+              className={AGAIN_BUTTON}
+            >
+              FALAR NO WHATSAPP
+            </button>
+          ) : (
+            // Link comum: o do Next buscaria o endereço antes do toque, e ele grava o carrinho.
+            <a href={cartLink("", view.cart)} rel="nofollow" className={AGAIN_BUTTON}>
+              COMPRAR DE NOVO
+            </a>
+          )}
+        </div>
+        {pixOver && <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />}
+        <AgainLines lines={view.lines} />
+      </Shell>
+    );
+  }
+
   if (pix.kind === "over" && newer) {
     return (
       <Shell title="Este Pix não vale mais" eyebrow={pixelText(`PEDIDO ${number} · TROCADO PELO #${newer}`)}>
@@ -646,6 +701,7 @@ export default function OrderStatusView({
 
 const BUTTON =
   "arcade-press sticker inline-block rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
+const AGAIN_BUTTON = `${BUTTON} min-h-12 w-full text-center sm:w-auto`;
 const SECOND_BUTTON =
   "arcade-press sticker inline-block rounded-[10px] bg-outline px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
 const TEXT_LINK = "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
@@ -679,6 +735,16 @@ function Shell({
         <div className="mt-4">{children}</div>
       </div>
     </Container>
+  );
+}
+
+function Loading() {
+  return (
+    <Shell title="Conferindo seu pedido" eyebrow="LOADING">
+      <p className="font-pixel text-[9px] text-brand-soft animate-blink">
+        AGUARDE...
+      </p>
+    </Shell>
   );
 }
 
@@ -934,11 +1000,64 @@ function OrderLines({
   );
 }
 
-function LineArt({ src, alt, onOpen }: { src?: string; alt: string; onOpen: () => void }) {
+// Comprar de novo (lote 242): os itens do pedido, sem o preço antigo, que pareceria valer agora.
+function AgainLines({ lines }: { lines: AgainLine[] }) {
+  const [viewing, setViewing] = useState<string | null>(null);
+  return (
+    <div className="mt-5 border-t-[3px] border-brand pt-4">
+      {viewing && <ArtViewer src={viewing} onClose={() => setViewing(null)} />}
+      <ul className="space-y-3 text-sm">
+        {lines.map((l) => (
+          <li key={l.sku} className="flex items-center gap-3 sm:gap-4">
+            <div className={l.take === 0 ? "opacity-60" : undefined}>
+              <LineArt
+                small
+                src={l.imageURL}
+                alt={l.name}
+                onOpen={() => {
+                  trackViewOrderArt(l.name);
+                  setViewing(l.imageURL ?? null);
+                }}
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <span
+                className={`block font-display text-[15px] font-bold leading-tight [overflow-wrap:anywhere] sm:text-lg ${l.take === 0 ? "text-muted" : "text-white"}`}
+              >
+                {l.take > 0 && `${l.take}× `}
+                {l.name}
+              </span>
+              {l.meta && !l.note && <span className="block text-xs text-muted">{l.meta}</span>}
+              {(l.note || l.shipsFrom) && (
+                <span className="block text-xs font-bold text-brand">
+                  {l.note ?? orderLine({ ...l, shipsFrom: l.shipsFrom ?? "" }, false)}
+                </span>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function LineArt({
+  src,
+  alt,
+  onOpen,
+  small = false,
+}: {
+  src?: string;
+  alt: string;
+  onOpen: () => void;
+  /** Menor no celular (lote 242). */
+  small?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
+  const size = small ? "h-[67px] w-12 sm:h-32 sm:w-[92px]" : "h-32 w-[92px]";
   if (!src || failed) {
     return (
-      <span className="art-stripes-90 block h-32 w-[92px] shrink-0 rounded-[8px] border-[3px] border-outline bg-royal" aria-hidden />
+      <span className={`art-stripes-90 block ${size} shrink-0 rounded-[8px] border-[3px] border-outline bg-royal`} aria-hidden />
     );
   }
   return (
@@ -955,7 +1074,7 @@ function LineArt({ src, alt, onOpen }: { src?: string; alt: string; onOpen: () =
         height={128}
         loading="lazy"
         onError={() => setFailed(true)}
-        className="h-32 w-[92px] object-cover"
+        className={`${size} object-cover`}
       />
     </button>
   );
