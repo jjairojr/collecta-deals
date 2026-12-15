@@ -102,6 +102,7 @@ import {
   CARD_COUNTS_PIX,
   cardMissesFreeShipping,
   cartBoosterState,
+  checkoutBarUnlockedNote,
   checkoutMissingFreeShipping,
   type BoosterDeal,
 } from "@/lib/free-shipping";
@@ -1341,7 +1342,10 @@ export default function CheckoutView({
   const methodNote =
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   // Lote 167 (G535): the phone bar's note, short enough for 360px next to the back arrow.
-  const barNote = checkoutBarNote(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0);
+  // Lote 176 (G567): before a shipping is chosen, a cart past the minimum says the free shipping is unlocked.
+  const barNote =
+    checkoutBarUnlockedNote(payment, !!chosen, freeShippingMinBRL, pixCents) ??
+    checkoutBarNote(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0);
   // The phone bar in 2 floors (Designer, lote 167, item 11): the total on top, the whole width,
   // and back + action under it. Below 360px always (at 320 "R$ 342,36" lost its last digit), and
   // on any phone when the button is "ABRIR NAVEGADOR", which takes ~182px. Otherwise 1 floor.
@@ -1358,12 +1362,14 @@ export default function CheckoutView({
         <ChevronLeft size={18} strokeWidth={3} aria-hidden />
         Voltar ao carrinho
       </Link>
-      <h1 className="font-display text-4xl font-bold leading-none text-white sm:text-[52px]">
+      {/* Lote 176 (G566): below 640px the title is for screen readers only and the PLAYER 1 line
+          goes, so each step's card starts 78px higher. The computer keeps both. */}
+      <h1 className="max-sm:sr-only font-display text-4xl font-bold leading-none text-white sm:text-[52px]">
         Checkout
       </h1>
-      <div className="mt-3 font-pixel text-[9px] text-brand">PLAYER 1 · 4 PASSOS PARA PAGAR</div>
+      <div className="mt-3 hidden font-pixel text-[9px] text-brand sm:block">PLAYER 1 · 4 PASSOS PARA PAGAR</div>
 
-      <div className="mt-6">
+      <div className="mt-2 sm:mt-6">
         <StepIndicator current={step} reached={reached} onGo={goTo} />
       </div>
 
@@ -1440,7 +1446,7 @@ export default function CheckoutView({
                   <span
                     aria-hidden
                     className={`sticker flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] [--sh:2px] ${
-                      marketingOptIn ? "bg-brand text-white" : "bg-outline"
+                      marketingOptIn ? "bg-brand text-white" : "bg-white"
                     }`}
                   >
                     {marketingOptIn && <Check size={14} strokeWidth={3} />}
@@ -1872,9 +1878,9 @@ export default function CheckoutView({
               <div className="grid gap-3">
                 <ReviewBlock title="Seus dados" onEdit={() => goTo(STEP_BUYER)}>
                   <p>{buyer.name}</p>
-                  <p className="text-muted">
-                    {buyer.email} · {buyer.phone}
-                  </p>
+                  {/* Lote 176 (G569): one line each, so the phone never breaks in the middle. */}
+                  <p className="text-muted [overflow-wrap:anywhere]">{buyer.email}</p>
+                  <p className="whitespace-nowrap text-muted">{buyer.phone}</p>
                 </ReviewBlock>
                 <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
                   <p>
@@ -1914,6 +1920,11 @@ export default function CheckoutView({
                         ? "Você escolhe as parcelas no próximo passo."
                         : "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma."}
                   </p>
+                  {/* Lote 176 (G570): the 2-hour hold next to the payment, Pix only (the card's
+                      text already speaks of it). */}
+                  {payment === "pix" && (
+                    <p className="text-muted">Os itens ficam reservados por 2 horas depois que você gera o Pix.</p>
+                  )}
                 </ReviewBlock>
               </div>
             </StepCard>
@@ -2003,7 +2014,7 @@ export default function CheckoutView({
               >
                 ou feche o pedido pelo WhatsApp
               </button>
-              <p className="mt-3 text-center font-pixel text-[8px] leading-relaxed text-faint">
+              <p className="mt-3 hidden text-center font-pixel text-[8px] leading-relaxed text-faint sm:block">
                 {pixHere
                   ? "O QR CODE APARECE NA PROXIMA TELA"
                   : cardInSite && payment === "card"
