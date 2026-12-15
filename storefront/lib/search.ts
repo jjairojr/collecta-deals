@@ -349,12 +349,16 @@ interface Hit<T extends Product> {
   score: number;
 }
 
+// Nota igual desempata pelo destaque da loja e depois pela ordem do catálogo (G617). O
+// catálogo não tem número de vendas, então o "mais vendido" fica de fora.
 function find<T extends Product>(words: Word[], docs: Doc<T>[]): Hit<T>[] {
   return docs
     .map((doc) => ({ item: doc.item, score: docScore(words, doc) }))
     .filter((h) => h.score > 0)
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score || featured(b.item) - featured(a.item));
 }
+
+const featured = (item: Product) => ("featured" in item && item.featured ? 1 : 0);
 
 /* ── Erro de digitação ─────────────────────────────────────────── */
 

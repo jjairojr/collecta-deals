@@ -65,3 +65,22 @@ test("G616: sem carta da coleção pedida, o exemplo é só o número, sem nome"
   const { byNumber } = searchCatalog(catalogo({ singles: [carta("psyduck", "Psyduck", "M2A", "199")] }), "199/165");
   assert.equal(byNumber.sameTotal, 0);
 });
+
+test("G617: nota igual desempata pelo destaque, depois pela ordem do catálogo", () => {
+  const cat = catalogo({
+    sealed: [
+      selado("mini-lata", "Mini Lata - Celebração de 30 Anos"),
+      selado("blister", "Blister Triplo - Celebração de 30 Anos"),
+      selado("caixa-jp", "Booster Box Coleção 30 Anos Japonesa", { featured: true }),
+      selado("combo", "Combo de Pacotes - Celebração de 30 Anos"),
+      selado("booster-jp", "Booster coleção de 30 Anos Japonês", { featured: true }),
+    ],
+  });
+  assert.deepEqual(
+    searchCatalog(cat, "30 anos").sealed.map((p) => p.slug),
+    ["caixa-jp", "booster-jp", "mini-lata", "blister", "combo"],
+  );
+  // O destaque só desempata: nota maior continua na frente.
+  assert.equal(searchCatalog(cat, "booster japones").sealed[0].slug, "booster-jp");
+  assert.deepEqual(searchCatalog(cat, "mini lata").sealed.map((p) => p.slug), ["mini-lata"]);
+});
