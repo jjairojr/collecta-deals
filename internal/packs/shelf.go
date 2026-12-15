@@ -1,6 +1,11 @@
 package packs
 
-import "opdeals/internal/trades"
+import (
+	"maps"
+	"sort"
+
+	"opdeals/internal/trades"
+)
 
 // Shelf é o estoque real das embalagens ligadas de um jogo: o case, a caixa e o booster.
 // A mesma unidade física aparece à venda de dois jeitos, inteira e dentro da embalagem
@@ -79,6 +84,18 @@ func (s Shelf) Fits(sku string, want map[string]int) bool {
 	}
 	top := family[len(family)-1].ParentSKU
 	return want[top] <= s.listed[top] && s.opens(top, opened, want)
+}
+
+// Room é quantas unidades de sku ainda cabem num pedido novo, até limit, descontado o que os
+// outros pedidos reservam.
+func (s Shelf) Room(sku string, reserved map[string]int, limit int) int {
+	want := make(map[string]int, len(reserved)+1)
+	maps.Copy(want, reserved)
+	refused := sort.Search(limit+1, func(n int) bool {
+		want[sku] = reserved[sku] + n
+		return !s.Fits(sku, want)
+	})
+	return max(refused-1, 0)
 }
 
 // opens diz se sobram na loja as embalagens a abrir, depois das que saem fechadas.

@@ -122,8 +122,8 @@ func TestShelfCountsStockOutOfTheSite(t *testing.T) {
 	}
 }
 
-// Com case e caixa, o que o site mostra (Claims) é o mesmo que o pedido aceita (Fits).
-func TestShelfAgreesWithTheStockOnTheSite(t *testing.T) {
+// Com case e caixa, a reserva que o balcão confere (Claims) dá o mesmo que o pedido aceita (Fits).
+func TestShelfAgreesWithTheClaims(t *testing.T) {
 	links := chain()[:1]
 	links[0].Units = 3
 	for n := 0; n < 3*4*3*10; n++ {
@@ -145,7 +145,34 @@ func TestShelfAgreesWithTheStockOnTheSite(t *testing.T) {
 				}
 			}
 			if shown := qtyOf(stock, sku) - claims[sku]; shown != room {
-				t.Fatalf("loja %v, reservado %v: o site mostra %d de %s, o pedido aceita %d", have, held, shown, sku, room)
+				t.Fatalf("loja %v, reservado %v: pela reserva sobram %d de %s, o pedido aceita %d", have, held, shown, sku, room)
+			}
+		}
+	}
+}
+
+// Room acha de uma vez o que Fits acha de um em um, com três níveis e reserva de todo tipo.
+func TestRoomIsTheLastQuantityThatFits(t *testing.T) {
+	links := chain()
+	links[0].Units, links[1].Units = 3, 2
+	for n := 0; n < 3*4*3*3*8*8; n++ {
+		have := [3]int{n % 3, n / 3 % 4, n / 12 % 3}
+		held := map[string]int{caseSKU: n / 36 % 3, boxSKU: n / 108 % 8, boosterSKU: n / 864}
+		shelf := NewShelf("onepiece", shelfStock(have), links)
+		for _, sku := range []string{caseSKU, boxSKU, boosterSKU} {
+			room := 0
+			for k := 1; k <= 30; k++ {
+				want := map[string]int{caseSKU: held[caseSKU], boxSKU: held[boxSKU], boosterSKU: held[boosterSKU]}
+				want[sku] += k
+				if shelf.Fits(sku, want) {
+					room = k
+				}
+			}
+			if got := shelf.Room(sku, held, 30); got != room {
+				t.Fatalf("loja %v, reservado %v: cabem %d de %s, quero %d", have, held, got, sku, room)
+			}
+			if got := shelf.Room(sku, held, 1); got != min(room, 1) {
+				t.Fatalf("loja %v, reservado %v: com limite 1, %d", have, held, got)
 			}
 		}
 	}

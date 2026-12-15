@@ -106,3 +106,39 @@ func TestAcceptedCartsLeaveTheStoreWithoutPurchaseDates(t *testing.T) {
 		t.Fatalf("poucos casos: %d", paid)
 	}
 }
+
+// G704: com case, caixa e booster, o número do site é o que um pedido novo aceita.
+func TestSiteShowsWhatANewOrderTakesInThreeLevels(t *testing.T) {
+	others := [][]cartLine{nil, {{linkBoosterSKU, 1}}, {{linkBoosterSKU, 2}}, {{linkBoosterSKU, 3}}, {{linkBoxSKU, 1}}, {{linkBoxSKU, 2}}, {{linkCaseSKU, 1}}, {{linkBoxSKU, 1}, {linkBoosterSKU, 2}}, {{linkCaseSKU, 1}, {linkBoosterSKU, 1}}}
+	checked := 0
+	for _, have := range [][3]int{{1, 1, 0}, {1, 2, 1}, {2, 0, 1}, {0, 3, 0}, {2, 3, 2}} {
+		for _, other := range others {
+			p := chainServer(t, have)
+			if other != nil {
+				if id, _ := p.orderCart(t, 1, other...); id == "" {
+					continue
+				}
+			}
+			for _, sku := range []string{linkCaseSKU, linkBoxSKU, linkBoosterSKU} {
+				shown := p.shelf(t, sku)
+				where := fmt.Sprintf("loja %v, outro %v: o site mostra %d de %s", have, other, shown, sku)
+				// A recusa mostra o total que um pedido novo leva.
+				if id, left := p.orderCart(t, 0, cartLine{sku, shown + 1}); id != "" || left[sku] != shown {
+					t.Fatalf("%s, e o pedido de %d responde %q %v", where, shown+1, id, left)
+				}
+				if shown == 0 {
+					continue
+				}
+				id, left := p.orderCart(t, 0, cartLine{sku, shown})
+				if id == "" {
+					t.Fatalf("%s, e o pedido só aceita %v", where, left)
+				}
+				p.release(t, id, orders.StatusCancelled)
+				checked++
+			}
+		}
+	}
+	if checked < 50 {
+		t.Fatalf("poucos casos: %d", checked)
+	}
+}
