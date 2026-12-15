@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
 import Container from "@/components/ui/Container";
+import CartWaiting from "@/components/cart/CartWaiting";
 import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
@@ -45,6 +46,7 @@ import {
   trackShippingQuote,
 } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import { useCartRead } from "@/lib/cart-read";
 import type { CartLine } from "@/lib/types";
 import { stockNotice } from "@/lib/cart-add";
 import { rememberCartOrder } from "@/lib/cart-order";
@@ -360,6 +362,7 @@ export default function CheckoutView({
   // Igual ao carrinho: troca o carrinho deste navegador pelo do link.
   const [linkNote, setLinkNote] = useState<string | null>(null);
   const [importing, setImporting] = useState(fromLink);
+  const cartRead = useCartRead();
   const imported = useRef(false);
   useEffect(() => {
     if (!fromLink || imported.current) {
@@ -1003,13 +1006,12 @@ export default function CheckoutView({
     );
   }
 
-  // Enquanto o carrinho do link chega, nada de "Nada para pagar" piscando.
-  if (importing) {
+  // Enquanto o carrinho do link chega, ou o guardado não foi lido (lote 245), nada de "Nada
+  // para pagar" piscando.
+  if (importing || !cartRead) {
     return (
       <Container narrow className="py-16">
-        <p role="status" className="text-center font-pixel text-[10px] text-brand-soft animate-blink">
-          CARREGANDO SEU CARRINHO...
-        </p>
+        <CartWaiting />
       </Container>
     );
   }

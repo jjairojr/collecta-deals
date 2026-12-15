@@ -3,6 +3,7 @@ import { GoogleAnalytics } from "@next/third-parties/google";
 import "./globals.css";
 import { AccountProvider } from "@/lib/account";
 import { CartProvider } from "@/lib/cart";
+import { CartReadProvider } from "@/lib/cart-read";
 import { gradedGames, loadCatalog } from "@/lib/catalog";
 import { barBootScript, barConflicts } from "@/lib/deadline-bar";
 import { fontVariables } from "@/lib/fonts";
@@ -97,6 +98,7 @@ export default async function RootLayout({
         <JsonLd data={webSiteJsonLd()} />
         <JsonLd data={storeJsonLd()} />
         <AccountProvider>
+        <CartReadProvider>
         <CartProvider>
           <Scanlines />
           {conflicts.length > 0 && <script dangerouslySetInnerHTML={{ __html: barBootScript(conflicts) }} />}
@@ -124,6 +126,7 @@ export default async function RootLayout({
           <CartToast accessory={pickCardAccessory(accessories)} />
           <ExitPopup product={popupProduct(catalog, vitrine.popup)} />
         </CartProvider>
+        </CartReadProvider>
         </AccountProvider>
         <MetaPixel />
         {process.env.NEXT_PUBLIC_GA_ID && (
