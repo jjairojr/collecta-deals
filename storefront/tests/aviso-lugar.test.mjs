@@ -73,7 +73,7 @@ test("o cartão diz qual botão foi tocado, e a oferta aparece no mesmo lugar", 
   assert.match(aviso, /toastNear\(lastAdded\.spot\);\s+\}\s+if \(add\(sealedToCartLine/);
 });
 
-test("selado, acessório, banner e pop-up seguem no pé da tela, acima da barra fixa", () => {
+test("banner, pop-up e a oferta do carrinho seguem no pé da tela, acima da barra fixa", () => {
   for (const f of ["components/home/HeroCarousel.tsx", "components/promo/ExitPopup.tsx", "components/cart/CartKitOffer.tsx"]) {
     assert.doesNotMatch(ler(f), /toastNear/, f);
   }
@@ -137,7 +137,7 @@ test("selado, com a página rolada: o pé só se estiver livre; senão, no alto,
   assert.match(ler("components/cart/ToastBox.tsx"), /onPage && spot\?\.where === "top" \? "border-brand"/);
 });
 
-test("selado: no alto, sem cobrir do preço ao COMPRAR AGORA; com a página rolada, no pé da tela", () => {
+test("selado e acessório: no alto, sem cobrir do preço ao COMPRAR AGORA; com a página rolada, no pé da tela", () => {
   // Medidas do Kit 6, com a página no topo: fim do menu, preço e fim do COMPRAR AGORA.
   for (const [menu, preco, fim, alto] of [
     [215, 439, 725, 568],
@@ -156,5 +156,5 @@ test("selado: no alto, sem cobrir do preço ao COMPRAR AGORA; com a página rola
   const rolada = { screen: { top: 65, bottom: 699 }, height: 74, first: { top: 124, bottom: 146 }, button: { top: 261, bottom: 313 }, last: { top: 325, bottom: 377 }, foot: 683 };
   assert.equal(underMenu(rolada), null);
   const tela = ler("components/product/SealedDetailView.tsx");
-  assert.match(tela, /if \(sealed && origin !== BAR_LIST\) \{\s+toastNear\(\{ where: "top", first: priceTag\.current, button: pageButton\.current, last: buyButton\.current \}\);/);
+  assert.match(tela, /\n    if \(origin !== BAR_LIST\) \{\s+toastNear\(\{ where: "top", first: priceTag\.current, button: pageButton\.current, last: buyButton\.current \}\);/);
 });

@@ -168,7 +168,7 @@ export default function SealedDetailView({
   // Devolve se o produto está no carrinho depois do toque (entrou agora ou já estava no limite).
   const addToCart = (origin?: string): boolean => {
     // Dos botões da página, o aviso vai para o alto; da barra fixa, fica em cima dela (G703).
-    if (sealed && origin !== BAR_LIST) {
+    if (origin !== BAR_LIST) {
       toastNear({ where: "top", first: priceTag.current, button: pageButton.current, last: buyButton.current });
     }
     // COMPRAR AGORA não soma de novo: deixa a maior entre o carrinho e a escolha (lote 111).
