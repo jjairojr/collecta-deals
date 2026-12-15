@@ -173,3 +173,16 @@ test("149.6: rastreio fora dos Correios diz em que site consultar, sem link para
   assert.equal(consulte({ trackingCode: "10000000000001" }), undefined);
   assert.equal(consulte({ shipping: { ...JADLOG, company: " " }, trackingCode: "10000000000001" }), undefined);
 });
+
+test("149.5: entrar para ver Meus pedidos avisa do pedido feito sem conta", async () => {
+  const { default: EntrarPage } = await import("../app/conta/entrar/page.tsx");
+  const abrir = async (sp) => renderToStaticMarkup(await EntrarPage({ searchParams: Promise.resolve(sp) }));
+  const AVISO = "Comprou sem conta? Esse pedido não aparece aqui. Abra pelo link do pedido ou fale com a gente no ¦WhatsApp¦.";
+  const html = await abrir({ next: "/conta/pedidos" });
+  assert.ok(texto(html).includes(`Entrar na sua conta¦${AVISO}¦`), texto(html));
+  assert.match(html, /<a href="https:\/\/wa\.me\/\d+\?text=[^"]+"[^>]*>WhatsApp<\/a>/);
+  for (const sp of [{}, { next: "/conta" }, { next: "/checkout" }, { next: "//fora.example/conta/pedidos" }]) {
+    assert.ok(!(await abrir(sp)).includes("Comprou sem conta?"), JSON.stringify(sp));
+  }
+  assert.match(le("app/conta/entrar/page.tsx"), /origin="entrar_pedidos"/);
+});
