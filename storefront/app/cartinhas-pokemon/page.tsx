@@ -11,6 +11,7 @@ import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { FIRST_CARDS } from "@/lib/first-cards";
 import { brl } from "@/lib/format";
+import { onePerType } from "@/lib/one-per-type";
 import { liveCollections } from "@/lib/sealed-guide";
 import { sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd, type FaqItem } from "@/lib/seo";
@@ -30,13 +31,16 @@ async function pokemonShelf() {
   const { sealed, singles, live, freeShippingMinBRL } = await loadCatalog();
   const list = sealed.filter((s) => s.game === "pokemon");
   const cards = singles.filter((s) => s.game === "pokemon");
+  const shown = onePerType([...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))));
   return {
     sealed,
     list,
     singles: cards.length,
     singlesFrom: cards.length > 0 ? Math.min(...cards.map((s) => s.price)) : undefined,
-    blister: cheapest(list, /blister/i),
-    box: cheapest(list, /caixa de booster|booster box/i),
+    shown,
+    // O preço que o texto promete é sempre o de um produto da lista (G228).
+    blister: cheapest(shown, /blister/i),
+    box: cheapest(shown, /caixa de booster|booster box/i),
     live,
     freeShippingMinBRL,
   };
@@ -53,8 +57,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CartinhasPokemonPage() {
-  const { sealed, list, singles, singlesFrom, blister, box, freeShippingMinBRL } = await pokemonShelf();
-  const shown = [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))).slice(0, 8);
+  const { sealed, list, shown, singles, singlesFrom, blister, box, freeShippingMinBRL } = await pokemonShelf();
   const priceAnswer = [
     blister ? `o blister mais barato está por ${brl(blister.price)} (${blister.headline ?? blister.name})` : "",
     box ? `a booster box mais em conta por ${brl(box.price)} (${box.headline ?? box.name})` : "",

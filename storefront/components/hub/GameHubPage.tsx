@@ -16,6 +16,7 @@ import { brl, pixelText } from "@/lib/format";
 import type { GameHub } from "@/lib/game-hubs";
 import { GAME_NAMES } from "@/lib/games";
 import { guidesFor } from "@/lib/guides";
+import { onePerType } from "@/lib/one-per-type";
 import { liveCollections, liveShelves } from "@/lib/sealed-guide";
 import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
@@ -56,7 +57,8 @@ export async function hubMetadata(hub: GameHub): Promise<Metadata> {
 export default async function GameHubPage({ hub }: { hub: GameHub }) {
   const [{ sealed, boxes, cards, sets }, { freeShippingMinBRL }] = await Promise.all([shelfOf(hub), loadCatalog()]);
   const gameName = GAME_NAMES[hub.game];
-  const shown = [...boxes].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))).slice(0, 8);
+  const featured = [...boxes].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+  const shown = hub.oneOfEach ? onePerType(featured) : featured.slice(0, 8);
   const chip = "arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[10px] text-white [--sh:4px] max-sm:inline-flex max-sm:min-h-11 max-sm:shrink-0 max-sm:items-center max-sm:whitespace-nowrap";
   const all = { label: "VER TODOS ›", href: `/selado/${hub.game}` };
   return (

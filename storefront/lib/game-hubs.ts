@@ -7,6 +7,8 @@ export interface GameHub {
   title: string;
   eyebrow: string;
   lead: string;
+  /** A lista do alto mostra um produto de cada tipo, o mais barato (lib/one-per-type.ts). */
+  oneOfEach?: boolean;
   about: { title: string; body: string[] }[];
   faq: FaqItem[];
 }
@@ -61,6 +63,7 @@ export const GAME_HUBS: GameHub[] = [
     title: "One Piece Card Game: decks, promos e cartas avulsas",
     eyebrow: "LOJA DE ONE PIECE",
     lead: "A Collecta vende One Piece Card Game com loja física em Goiânia e envio para todo o Brasil.",
+    oneOfEach: true,
     about: [
       {
         title: "O que tem de One Piece na Collecta",

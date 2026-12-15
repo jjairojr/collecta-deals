@@ -82,3 +82,71 @@ test("240.2: o card diz o idioma que está só no nome; carrinho, feed e mediç�
     assert.doesNotMatch(le(f), /nameLanguage/, f);
   }
 });
+
+const { onePerType } = await import("../lib/one-per-type.ts");
+const { GAME_HUBS } = await import("../lib/game-hubs.ts");
+const nomes = (lista) => lista.map((s) => s.name);
+
+test("240.3: um de cada tipo, o mais barato, do menor para o maior preço, e os 8 completos", async () => {
+  const lista = await selados([
+    ["pokemon", "(CHN) Kit Colecionável - Sylveon", 289.9, { featured: true }],
+    ["pokemon", "(PT-BR) Blister Triplo - Spritzee", 38.9],
+    ["pokemon", "(PT-BR) Blister Unitário - Reinado Delta", 14.9],
+    ["pokemon", "Elite Trainer Box Pitch Black (ING)", 349.9],
+    ["pokemon", "(PT-BR) Caixa de Booster - Reinado Delta", 389.5],
+    ["pokemon", "(PT-BR) Combo de Pacotes de Booster - Reinado Delta", 210],
+    ["pokemon", "Booster coleção de 30 Anos Japonês", 55.9],
+    ["pokemon", "(PT-BR) Mini Lata - Celebração de 30 Anos", 90],
+    ["pokemon", "(PT-BR) Baralho Pré Construído - Espeon ex", 110],
+    ["pokemon", "(PT-BR) Box Coleção Mega Forças - Mega Darkrai", 119.9],
+    ["pokemon", "(ING) Coleção Treinador Avançado - Pokémon Center", 2600],
+  ]);
+  assert.deepEqual(onePerType(lista).map((s) => s.price), [1490, 5590, 9000, 11000, 11990, 21000, 34990, 38950]);
+});
+
+test("240.3: sem tipos para 8, completa pela ordem de hoje, e acima de R$ 1.000 fica por último", async () => {
+  const lista = await selados([
+    ["onepiece", "Case OP18", 9000],
+    ["onepiece", "Playmat Vol.5", 2000, { featured: true }],
+    ["onepiece", "Playmat Vol.2", 875],
+    ["onepiece", "Booster Box OP18", 1200],
+    ["onepiece", "Booster One Piece OP18", 35],
+    ["onepiece", "(ING) Deck Inicial - ST-35", 67.98],
+    ["onepiece", "(ING) Deck Inicial - ST-34", 79.97],
+  ]);
+  const esperado = ["Booster One Piece OP18", "Deck Inicial - ST-35", "Playmat Vol.2", "Deck Inicial - ST-34", "Booster Box OP18"];
+  assert.deepEqual(nomes(onePerType(lista)).slice(0, 5), esperado);
+  assert.equal(onePerType(lista).length, 7);
+  assert.equal(new Set(nomes(onePerType(lista))).size, 7);
+  // Com menos lugares, o tipo tem a vez antes de quem só completa.
+  assert.deepEqual(nomes(onePerType(lista, 4)), ["Booster One Piece OP18", "Deck Inicial - ST-35", "Playmat Vol.2", "Booster Box OP18"]);
+  assert.deepEqual(onePerType([]), []);
+});
+
+test("240.3: a pré-venda vem depois do que sai agora, mesmo mais barata", async () => {
+  const lista = await selados([
+    ["pokemon", "(PT-BR) Blister Pré-venda", 10, { shipsFrom: "2027-02-01" }],
+    ["pokemon", "(PT-BR) Blister Unitário", 14.9],
+    ["pokemon", "(ING) Coleção Treinador Avançado", 2600],
+  ]);
+  assert.deepEqual(onePerType(lista).map((s) => s.price), [1490, 260000, 1000]);
+});
+
+test("240.3: o preço que o texto promete está sempre na lista do alto", async () => {
+  // O mais barato de todos entra mesmo sem tipo conhecido: é o "a partir de" da página do jogo.
+  const tipos = ["Blister", "Booster avulso", "Mini Lata", "Deck", "Box Coleção", "Combo de Pacotes", "Double Pack", "Carta Promo", "Booster Box"];
+  const lista = await selados([...tipos.map((n, i) => ["onepiece", `${n} ${i}`, 50 + i]), ["onepiece", "Item sem tipo", 5]]);
+  const alto = onePerType(lista);
+  assert.equal(alto.length, 8);
+  assert.equal(alto[0].name, "Item sem tipo");
+  const pagina = le(CARTINHAS);
+  assert.match(pagina, /blister: cheapest\(shown, /);
+  assert.match(pagina, /box: cheapest\(shown, /);
+});
+
+test("240.3: só /cartinhas-pokemon e /one-piece-card-game; /pokemon-tcg e a inicial seguem o destaque", () => {
+  assert.deepEqual(GAME_HUBS.filter((h) => h.oneOfEach).map((h) => h.path), ["/one-piece-card-game"]);
+  assert.match(le(JOGO), /hub\.oneOfEach \? onePerType\(featured\) : featured\.slice\(0, 8\)/);
+  assert.match(le(CARTINHAS), /onePerType\(/);
+  assert.doesNotMatch(le("app/page.tsx"), /onePerType/);
+});
