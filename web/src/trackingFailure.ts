@@ -11,13 +11,16 @@ const reasons: Record<string, string> = {
   numero_invalido: "o WhatsApp diz que o número é inválido",
 };
 
-/** A caixa do pedido aberto. null: não falhou, ou é pedido de antes de a loja guardar a falha. */
-export function trackingFailureBox(o: Pick<Order, "trackingFailure">): string | null {
+/**
+ * A caixa do pedido aberto. null: não falhou, é pedido de antes de a loja guardar a falha ou
+ * não está mais em Enviado (entregue, reembolsado ou cancelado, não há mais o que avisar).
+ */
+export function trackingFailureBox(o: Pick<Order, "status" | "trackingFailure">): string | null {
   const failure = o.trackingFailure;
-  if (!failure) {
+  if (!failure || o.status !== "shipped") {
     return null;
   }
-  const reason = reasons[failure.reason] ?? "a mensagem não foi entregue";
+  const reason = reasons[failure.reason] ?? "a mensagem do WhatsApp falhou";
   const when = hasTime(failure.at) ? ` Tentativa de ${fullStamp(failure.at)}.` : "";
-  return `${TRACKING_FAILED_LINE}: ${reason}. O cliente não recebeu o código.${when}`;
+  return `${TRACKING_FAILED_LINE}: ${reason}. Envie o código pelo e-mail que está em Contato.${when}`;
 }
