@@ -153,3 +153,24 @@ func TestG670LateOrderInThreeLevels(t *testing.T) {
 		t.Fatalf("poucos casos: %d vendidos, %d seguros", sold, held)
 	}
 }
+
+// O balcão vendeu um case que o outro comprador segura: o pedido atrasado ainda leva as caixas
+// soltas, como um pedido novo, e só quem reservou o case fica sem.
+func TestG670LateBoxesSellWhenTheCounterSoldTheReservedCase(t *testing.T) {
+	for _, c := range []struct {
+		boxes int
+		want  orders.Status
+	}{{14, orders.StatusPaid}, {15, orders.StatusOversold}} {
+		p := familyServer(t, [3]int{2, 14, 0}, 12, 24)
+		late, _ := p.orderCart(t, 0, cartLine{linkBoxSKU, c.boxes})
+		p.expire(t, late)
+		other, _ := p.orderCart(t, 1, cartLine{linkCaseSKU, 2})
+		p.counterSells(t, linkCaseSKU)
+		if got := p.paid(t, p.order(t, late), 700); got.Status != c.want {
+			t.Fatalf("%d caixas atrasadas: %s %q, quero %s", c.boxes, got.Status, got.Notes, c.want)
+		}
+		if got := p.paid(t, p.order(t, other), 701); got.Status != orders.StatusOversold {
+			t.Fatalf("quem perdeu o case ficou %s %q", got.Status, got.Notes)
+		}
+	}
+}
