@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 
 // Quadro que ainda não leu, ou não conseguiu ler, nunca mostra zero: R$ 0,00 só
@@ -29,17 +29,22 @@ function Kpi({
   label: string;
   value: string;
   sub?: string;
-  /** A linha de baixo tem números que não podem ser cortados: quebra em vez de "…". */
+  /**
+   * A linha de baixo tem números que não podem ser cortados: quebra entre as partes (" · ") em vez de "…".
+   * De 1024 a 1279 px, uma parte por linha e sem o ponto (G723).
+   */
   subWraps?: boolean;
   missing?: Missing;
   /** Tom do quadro (ex.: fundo âmbar quando pede atenção). */
   className?: string;
 }) {
+  const parts = subWraps && sub ? sub.split(" · ") : null;
   return (
     // No celular o ícone fica na linha do nome: ao lado do valor, ele cortava o dinheiro.
     <div
       className={cn(
         "sticker grid grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-2 rounded-[14px] bg-panel p-3 sm:flex sm:gap-3 sm:p-4",
+        parts && "lg:max-xl:gap-2 lg:max-xl:pr-2",
         className,
       )}
     >
@@ -52,7 +57,16 @@ function Kpi({
           <KpiValue value={value} missing={missing} className="mt-1 text-[15px] font-bold text-fg sm:text-lg xl:text-xl" />
         </div>
         {sub && !missing && (
-          <div className={cn("text-[11px] text-slate-500 max-sm:col-span-2", !subWraps && "truncate")}>{sub}</div>
+          <div className={cn("text-[11px] text-slate-500 max-sm:col-span-2", !parts && "truncate")}>
+            {parts
+              ? parts.map((part, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && <span className="lg:max-xl:hidden"> · </span>}
+                    <span className="whitespace-nowrap lg:max-xl:block">{part}</span>
+                  </Fragment>
+                ))
+              : sub}
+          </div>
         )}
       </div>
     </div>
