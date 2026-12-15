@@ -2,6 +2,7 @@
 
 import SealedGrid from "@/components/SealedGrid";
 import FilterChip from "@/components/ui/FilterChip";
+import { FIRST_CARDS } from "@/lib/first-cards";
 import { trackSortChange } from "@/lib/analytics";
 import { byLowestPrice } from "@/lib/sealed-sort";
 import type { Sealed } from "@/lib/types";
@@ -48,7 +49,8 @@ export default function SortableSealedGrid({
           </FilterChip>
         </div>
       )}
-      <SealedGrid list={lowest ? byLowestPrice(list) : list} listId={listId} listName={listName} />
+      {/* A grade é o topo de /selado e de /selado/<jogo> (lote 186). */}
+      <SealedGrid list={lowest ? byLowestPrice(list) : list} listId={listId} listName={listName} first={FIRST_CARDS} />
     </>
   );
 }
