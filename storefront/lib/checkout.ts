@@ -426,8 +426,9 @@ export async function quoteShipping(
     if (!res.ok) {
       throw new QuoteFailed(badStatus, "frete indisponível");
     }
-    // O corpo veio inteiro e não é JSON, ou a conexão caiu no meio dele.
-    throw err instanceof SyntaxError
+    // O corpo veio inteiro e não é JSON, ou a conexão caiu no meio dele. Pelo nome, não pela
+    // classe: no Safari o erro de JSON é um DOMException de nome "SyntaxError".
+    throw (err as Error | undefined)?.name === "SyntaxError"
       ? new QuoteFailed("nao_json", "frete indisponível")
       : new QuoteFailed("sem_rede", "sem conexão");
   })) as { services?: ShippingOption[] } & Partial<CheckoutError>;

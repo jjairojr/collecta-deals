@@ -2,6 +2,7 @@ import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import http from "node:http";
 
 // G643 (lote 197): o evento de erro do frete diz o motivo. Só medição: a tela, os textos e o
 // que a cotação devolve são os mesmos.
@@ -44,6 +45,31 @@ test("página de erro em HTML conta pelo status, não como não-JSON", async () 
 test("a conexão que cai no meio da resposta é sem_rede", async () => {
   const cai = () => new Response(new ReadableStream({ start: (c) => c.error(new TypeError("network error")) }));
   assert.equal(await motivo(async () => cai()), "sem_rede");
+});
+
+// O corpo que falha na leitura com o erro que cada navegador lança (medido pelo QA, 15/12).
+const leituraFalha = (err) => async () => ({ ok: true, status: 200, json: () => Promise.reject(err) });
+
+test("Safari: a resposta que não é JSON é nao_json, mesmo com um DOMException no lugar do SyntaxError", async () => {
+  const err = new DOMException("The string did not match the expected pattern.", "SyntaxError");
+  assert.equal(err instanceof SyntaxError, false);
+  assert.equal(await motivo(leituraFalha(err)), "nao_json");
+  assert.equal(await motivo(leituraFalha(new TypeError("Load failed"))), "sem_rede");
+});
+
+test("internet que cai de verdade no meio da resposta é sem_rede", async () => {
+  const servidor = http.createServer((_, res) => {
+    res.writeHead(200, { "content-type": "application/json", "content-length": 5000 });
+    res.write('{"services":[');
+    setTimeout(() => res.destroy(), 50);
+  });
+  await new Promise((pronto) => servidor.listen(0, "127.0.0.1", pronto));
+  try {
+    const url = `http://127.0.0.1:${servidor.address().port}/`;
+    assert.equal(await motivo(() => realFetch(url)), "sem_rede");
+  } finally {
+    servidor.close();
+  }
 });
 
 test("sem estoque continua sendo sem estoque, e um erro de fora da cotação não ganha motivo", async () => {
