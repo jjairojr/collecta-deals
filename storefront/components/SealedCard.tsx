@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { sealedItem, trackSelectItem } from "@/lib/analytics";
 import { brl } from "@/lib/format";
+import { GAME_NAMES } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderCard } from "@/lib/preorder";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
@@ -14,12 +15,18 @@ import type { Accessory, Sealed } from "@/lib/types";
 export default function SealedCard({
   item,
   priority = false,
+  showGame = false,
 }: {
   item: Sealed | Accessory;
   /** Lote 186 (G601): um dos 2 primeiros da lista, na 1ª tela do celular: a foto carrega já, sem esperar. */
   priority?: boolean;
+  /** Busca que mistura jogos (G626): o nome do jogo abre a linha, se ainda não está nela. */
+  showGame?: boolean;
 }) {
   const sealed = item.kind === "sealed";
+  const game = sealed ? (GAME_NAMES[item.game] ?? item.gameLabel) : "";
+  const meta =
+    showGame && game && !item.meta.includes(game) ? [game, item.meta].filter(Boolean).join(" · ") : item.meta;
   const promo =
     item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price
       ? { was: item.wasPrice, label: item.promo }
@@ -60,7 +67,7 @@ export default function SealedCard({
         <h3 className="font-display line-clamp-8 text-base font-bold leading-tight text-outline sm:line-clamp-4 sm:text-xl">
           {item.name}
         </h3>
-        <p className="text-xs text-on-soft">{item.meta}</p>
+        <p className="text-xs text-on-soft">{meta}</p>
         {item.shipsFrom && (
           <p className="text-xs font-bold text-royal">
             {preorderCard({ ...item, shipsFrom: item.shipsFrom })}

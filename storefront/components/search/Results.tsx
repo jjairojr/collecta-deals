@@ -47,6 +47,9 @@ export default function Results({
   const open = order.length === 1 ? order[0] : order.find((k) => KINDS[k].tipo === tipo);
   const preorder = order.some((k) => listOf[k].some((p) => p.kind !== "single" && p.shipsFrom));
   const collections = searchedCollections(corrected ?? term, result.singles);
+  // G626: a busca que mistura jogos ("radiance": caixas Riftbound e cartas Pokémon) diz o
+  // jogo em cada card. Acessório não tem jogo.
+  const mixed = new Set([...result.sealed, ...result.singles].map((p) => p.game)).size > 1;
 
   const head = (
     <>
@@ -124,7 +127,7 @@ export default function Results({
         <div className="mt-6">
           <SearchSort current={ordem} />
           <div className="mt-6">
-            <Grid list={sortProducts(listOf[open], ordem)} first={FIRST_CARDS} />
+            <Grid list={sortProducts(listOf[open], ordem)} first={FIRST_CARDS} showGame={mixed} />
           </div>
         </div>
       ) : (
@@ -132,7 +135,7 @@ export default function Results({
           <section key={k} className={i === 0 ? "mt-8" : "mt-11"}>
             <SectionTitle>{KINDS[k].label}</SectionTitle>
             {/* Só a 1ª seção está na 1ª tela: as outras carregam como antes. */}
-            <Grid list={listOf[k].slice(0, PREVIEW)} first={i === 0 ? FIRST_CARDS : 0} />
+            <Grid list={listOf[k].slice(0, PREVIEW)} first={i === 0 ? FIRST_CARDS : 0} showGame={mixed} />
             {listOf[k].length > PREVIEW && (
               <div className="mt-6 flex justify-center">
                 <Link
@@ -150,15 +153,15 @@ export default function Results({
   );
 }
 
-function Grid({ list, first }: { list: Product[]; first: number }) {
+function Grid({ list, first, showGame }: { list: Product[]; first: number; showGame: boolean }) {
   return (
     <div className={SEARCH_GRID}>
       <TrackViewItemList items={list} listId="busca" listName="Busca do site" />
       {list.map((p, i) =>
         p.kind === "single" ? (
-          <SingleCard key={p.slug} item={p} showLanguage priority={isFirstCard(i, first)} />
+          <SingleCard key={p.slug} item={p} showLanguage showGame={showGame} priority={isFirstCard(i, first)} />
         ) : (
-          <SealedCard key={p.slug} item={p} priority={isFirstCard(i, first)} />
+          <SealedCard key={p.slug} item={p} showGame={showGame} priority={isFirstCard(i, first)} />
         ),
       )}
     </div>

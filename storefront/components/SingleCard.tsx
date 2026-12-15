@@ -9,7 +9,7 @@ import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
 import { brl } from "@/lib/format";
 import { isJapanese, JAPANESE, variantWithoutLanguage } from "@/lib/card-language";
-import { gameArtHue } from "@/lib/games";
+import { GAME_NAMES, gameArtHue } from "@/lib/games";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import { singleToCartLine } from "@/lib/cart-lines";
 import { installmentPlan, unitPriceFor, INTEREST_FREE } from "@/lib/payment";
@@ -24,11 +24,14 @@ export default function SingleCard({
   showLanguage = false,
   hideSet = false,
   priority = false,
+  showGame = false,
 }: {
   item: Single;
   showLanguage?: boolean;
   /** Lote 186 (G601): um dos 2 primeiros da lista, na 1ª tela do celular: a foto carrega já, sem esperar. */
   priority?: boolean;
+  /** Busca que mistura jogos (G626): o nome do jogo entra na linha, depois do número. */
+  showGame?: boolean;
   /** Na página de uma coleção o nome dela já está no título: a linha fica só com o número e a versão. */
   hideSet?: boolean;
 }) {
@@ -42,7 +45,8 @@ export default function SingleCard({
   // A sigla sai da linha quando o número já começa com ela ("OP17-040-TR · Treasure Rare").
   const number = cleanCard(item).number;
   const showSet = !hideSet && !numberHasSet(item);
-  const rest = [showSet ? item.set : "", variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
+  const game = showGame ? (GAME_NAMES[item.game] ?? item.gameLabel) : "";
+  const rest = [game, showSet ? item.set : "", variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
   // A lista pode ter uns minutos: o toque confere só esta carta (G389).
   const [state, setState] = useState<"idle" | "checking" | "gone">("idle");
 

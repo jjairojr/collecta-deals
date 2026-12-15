@@ -10,9 +10,17 @@ import ts from "typescript";
 // rodadas de 14/12 "busca no celular até o carrinho" e "One Piece e Riftbound".
 const { searchCatalog } = await import("../lib/search.ts");
 
+const NAVEGACAO =
+  "data:text/javascript,export const useRouter=()=>({push(){},refresh(){},replace(){}});" +
+  "export const usePathname=()=>'/buscar';export const useSearchParams=()=>new URLSearchParams();";
+
 // G624 renderiza a tela sem resultado: o .tsx passa pelo TypeScript, como no lote 174.
 registerHooks({
   resolve(spec, ctx, next) {
+    // G626 renderiza os cards fora do App Router: a navegação é de mentira.
+    if (spec === "next/navigation") {
+      return { url: NAVEGACAO, shortCircuit: true };
+    }
     // O pacote do Next não tem mapa de exports: "next/link" é "next/link.js".
     if (/^next\/[a-z-]+$/.test(spec) && spec !== "next/server") {
       return next(`${spec}.js`, ctx);
@@ -201,4 +209,28 @@ test("G625: nome de 4 letras corrige a partir de 5 digitadas, e palavra comum n�
   }
   // Nome de verdade a uma letra de outro não é erro de escrita.
   assert.equal(searchCatalog(cat, "latias").corrected, undefined);
+});
+
+test("G626: busca que mistura jogos diz o jogo em cada card; de um jogo só, não", async () => {
+  const Results = await renderizavel("../components/search/Results.tsx");
+  const { CartProvider } = await import("../lib/cart.tsx");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const cat = catalogo({
+    sealed: [{ ...selado("rb-radiance", "Booster Box Radiance"), game: "riftbound", gameLabel: "Riftbound", meta: "OGN" }],
+    singles: [carta("samurott", "Hisuian Samurott VSTAR", "ASR", "102", { gameLabel: "Pokémon", variant: "Foil" })],
+  });
+  const tela = (term) =>
+    renderToStaticMarkup(
+      createElement(CartProvider, null, createElement(Results, { term, result: searchCatalog(cat, term), tipo: "", ordem: "" })),
+    )
+      .replace(/<!-- -->/g, "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ");
+  const misto = tela("radiance");
+  assert.match(misto, /102\/189 · Pokémon · ASR · Foil/);
+  assert.match(misto, /Riftbound · OGN/);
+  const so = tela("samurott");
+  assert.match(so, /102\/189 · ASR · Foil/);
+  assert.doesNotMatch(so, /Pokémon · ASR/);
 });
