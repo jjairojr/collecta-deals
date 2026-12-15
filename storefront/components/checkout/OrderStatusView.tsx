@@ -525,8 +525,8 @@ export default function OrderStatusView({
           {storeDown && !late && <StoreDown />}
           {late && (
             <p className="mt-3 text-sm text-brand">
-              Está demorando mais que o normal. Se o pagamento foi feito, ele vai
-              confirmar e avisamos por e-mail e WhatsApp.
+              Está demorando mais que o normal. Se você já pagou, não pague de novo: o pagamento
+              ainda pode cair, e esta página muda sozinha.
             </p>
           )}
           <OrderLines order={order} />
