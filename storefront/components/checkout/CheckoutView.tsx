@@ -16,7 +16,7 @@ import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { CEP_IDLE, cepHandler, manualAddressNote, type CEPStatus } from "@/lib/checkout-address";
 import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
-import { CHRISTMAS_NOTE, mayMissChristmas } from "@/lib/christmas";
+import { CHRISTMAS_NOTE, businessDaysLabel, deliveryBy, deliveryLabel, mayMissChristmas } from "@/lib/christmas";
 import { useAccount } from "@/lib/account";
 import {
   trackAddContactInfo,
@@ -1356,6 +1356,7 @@ export default function CheckoutView({
   const barTwoFloors = cardOutside && step >= STEP_PAYMENT;
   const floors = (two: string, narrow: string) => (barTwoFloors ? two : narrow);
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
+  const reviewBy = deliveryBy(deliveryDays, lines);
 
   return (
     <Container narrow className="pb-32 pt-2 lg:pb-9">
@@ -1581,12 +1582,15 @@ export default function CheckoutView({
                       {hasCEP &&
                         carriers?.map((s) => {
                           const free = s.priceBRL === 0;
+                          // G614 (lote 192): no cartão, só a data. A 360 "· até N dias úteis" quebra
+                          // em 2 linhas; o prazo em dias fica na Revisão.
+                          const by = deliveryBy(s.deliveryDays, lines);
                           return (
                             <ChoiceCard
                               key={s.serviceID}
                               title={`${s.company} ${s.name}`}
                               lines={[
-                                `até ${s.deliveryDays} ${s.deliveryDays === 1 ? "dia útil" : "dias úteis"} após a postagem`,
+                                by ? `Previsão: ${deliveryLabel(by)}` : `${businessDaysLabel(s.deliveryDays)} após a postagem`,
                                 ...(free ? ["frete grátis nesta compra"] : []),
                               ]}
                               price={free ? "GRATIS" : brl(cents(s.priceBRL))}
@@ -1910,7 +1914,10 @@ export default function CheckoutView({
                   )}
                   {deliveryDays > 0 && (
                     <p className="text-muted">
-                      Chega em até {deliveryDays} {deliveryDays === 1 ? "dia útil" : "dias úteis"} depois da postagem.
+                      {/* G614: "Previsão: ter, 22/12 · até 5 dias úteis". Sem data, o texto de antes. */}
+                      {reviewBy
+                        ? `Previsão: ${deliveryLabel(reviewBy)} · ${businessDaysLabel(deliveryDays)}`
+                        : `Chega em ${businessDaysLabel(deliveryDays)} depois da postagem.`}
                       {mayMissChristmas(deliveryDays, lines) && (
                         <strong className="block text-white">{CHRISTMAS_NOTE}</strong>
                       )}
