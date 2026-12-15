@@ -22,6 +22,14 @@ export const CHECK_CEP = "Confira os 8 números e digite de novo.";
 /** O aviso do botão com o CEP recusado. */
 export const NO_CARRIER_NOTICE = `Não achamos frete para esse CEP. ${CHECK_CEP}`;
 
+/** O aviso quando o servidor recusa o frete na hora de fechar. Sem opção nova (G654), o assunto é o CEP. */
+export function shippingChangedNotice(failed: boolean, options: number): string {
+  if (failed) {
+    return "Não conseguimos cotar o frete agora. Tente de novo em instantes.";
+  }
+  return options === 0 ? NO_CARRIER_NOTICE : "O valor do frete mudou. Escolha de novo a forma de envio.";
+}
+
 /** A cotação terminou sem nenhuma transportadora. Transportadora fora do ar (`failed`) não é recusa. */
 export function cepRefused(q: { hasCEP: boolean; quoting: boolean; failed: boolean; carriers: unknown[] | null }): boolean {
   return q.hasCEP && !q.quoting && !q.failed && q.carriers?.length === 0;

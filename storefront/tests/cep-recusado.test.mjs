@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // Lote 201: a tela do CEP recusado, quando a cotação volta sem nenhuma transportadora.
-const { addressForCEP, CHECK_CEP, cepHandler, cepRefused, NO_CARRIER_NOTICE } = await import("../lib/checkout-address.ts");
+const { addressForCEP, CHECK_CEP, cepHandler, cepRefused, NO_CARRIER_NOTICE, shippingChangedNotice } = await import("../lib/checkout-address.ts");
 const view = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8");
 
 test("G652: a mensagem e o aviso do CONTINUAR dizem a mesma ação", () => {
@@ -104,4 +104,13 @@ test("G651: corrigido para um CEP diferente, o endereço do antigo não vai junt
   await s.type("00000-123");
   await s.type("76150-000");
   assert.deepEqual(s.address, { ...addressForCEP("76150-000"), city: "Mossâmedes", state: "GO" });
+});
+
+test("G654: recusado só ao fechar o pedido, o aviso é o do CEP", () => {
+  assert.equal(shippingChangedNotice(false, 0), NO_CARRIER_NOTICE);
+  assert.equal(shippingChangedNotice(false, 3), "O valor do frete mudou. Escolha de novo a forma de envio.");
+  assert.equal(shippingChangedNotice(true, 0), "Não conseguimos cotar o frete agora. Tente de novo em instantes.");
+  const block = view.match(/data\.error === "shipping_changed"[\s\S]*?\} else if/)[0];
+  assert.match(block, /const found = cheapestFirst\(carriersOf\(data\.services\)\);\s+setCarriers\(failed \? \[\] : found\);/);
+  assert.match(block, /setNotice\(shippingChangedNotice\(failed, found\.length\)\);/);
 });

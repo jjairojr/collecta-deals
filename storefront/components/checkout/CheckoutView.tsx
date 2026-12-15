@@ -20,6 +20,7 @@ import {
   CHECK_CEP,
   manualAddressNote,
   NO_CARRIER_NOTICE,
+  shippingChangedNotice,
   type CEPStatus,
 } from "@/lib/checkout-address";
 import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
@@ -1235,16 +1236,13 @@ export default function CheckoutView({
       } else if (data.error === "shipping_changed" && data.services) {
         // Sem resposta da transportadora: a mesma tela da cotação que falhou, com o tentar de novo.
         const failed = data.carriersFailed === true;
-        setCarriers(failed ? [] : cheapestFirst(carriersOf(data.services)));
+        const found = cheapestFirst(carriersOf(data.services));
+        setCarriers(failed ? [] : found);
         setQuoteError(failed);
         setCarrierID(null);
         setStep(STEP_DELIVERY);
         scrollToStep();
-        setNotice(
-          failed
-            ? "Não conseguimos cotar o frete agora. Tente de novo em instantes."
-            : "O valor do frete mudou. Escolha de novo a forma de envio.",
-        );
+        setNotice(shippingChangedNotice(failed, found.length));
       } else if (data.error === "promo_changed" && promo && Array.isArray(data.eligibleSkus)) {
         // Lote 177 (T4): a novidade venceu entre aplicar e pagar. Nenhum pedido foi criado:
         // a tela mostra o total novo, e a pessoa confirma de novo.
