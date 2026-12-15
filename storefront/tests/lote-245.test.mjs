@@ -10,7 +10,7 @@ import ts from "typescript";
 // para pagar" antes de o carrinho guardado ser lido; o /carrinho não fica em branco; e o
 // FINALIZAR mostra que recebeu o toque. As telas são desenhadas de verdade; o carrinho, a leitura
 // e a troca de página vêm daqui.
-const de = globalThis.lote245 = { lines: [], lida: false, abrindo: false };
+const de = globalThis.lote245 = { lines: [], lida: false, abrindo: false, endereco: "" };
 const faz = (fonte) => ({ url: `data:text/javascript,${encodeURIComponent(fonte)}`, shortCircuit: true });
 registerHooks({
   resolve(spec, ctx, next) {
@@ -23,12 +23,12 @@ registerHooks({
       return faz("export default () => null");
     }
     if (spec === "next/navigation") {
-      return faz(`export const useSearchParams = () => new URLSearchParams();
+      return faz(`export const useSearchParams = () => new URLSearchParams(globalThis.lote245.endereco);
         export const useRouter = () => ({ replace() {}, push() {} }); export const usePathname = () => "/";`);
     }
     if (spec === "@/lib/cart") {
       return faz(`const n = () => {}; export const useCart = () => { const { lines } = globalThis.lote245;
-        return { lines, all: lines, soldOut: [], count: lines.reduce((s, l) => s + l.qty, 0), total: lines.reduce((s, l) => s + l.price * l.qty, 0), lastAdded: null,
+        return { lines, soldOut: globalThis.lote245.soldOut ?? [], count: lines.reduce((s, l) => s + l.qty, 0), total: lines.reduce((s, l) => s + l.price * l.qty, 0), lastAdded: null,
           add: n, ensure: n, setQty: n, remove: n, clear: n, settle: n, reprice: n, cap: n }; };`);
     }
     if (spec === "@/lib/cart-read") {
@@ -57,11 +57,11 @@ const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
 const item = { slug: "booster-de-teste", sku: "sealed|pokemon|booster de teste|||", kind: "sealed", name: "Booster de teste", meta: "Pokémon", seller: "collecta", price: 1000, cardPrice: 1100, qty: 1, stock: 20 };
 const carrinho = (estado) => {
-  Object.assign(de, { lines: [], lida: false, abrindo: false }, estado);
+  Object.assign(de, { lines: [], soldOut: [], lida: false, abrindo: false, endereco: "" }, estado);
   return desenha(CartView, { freeShippingMinBRL: 300, boosterDeal: null });
 };
 const checkout = (estado) => {
-  Object.assign(de, { lines: [], lida: false, abrindo: false }, estado);
+  Object.assign(de, { lines: [], soldOut: [], lida: false, abrindo: false, endereco: "" }, estado);
   return desenha(CheckoutView, { freeShippingMinBRL: 300 });
 };
 const ESPERA = /role="status"[^>]*>CARREGANDO SEU CARRINHO\.\.\./;
@@ -87,6 +87,21 @@ test("lido com itens: o checkout e o carrinho de hoje, sem espera", () => {
     assert.doesNotMatch(tela, VAZIO);
     assert.match(tela, /Booster de teste|Entrega/);
   }
+});
+
+test("chegada pelo app ou por link: espera o carrinho de lá, sem mostrar vazio nem o carrinho velho", () => {
+  for (const endereco of ["origem=app", "origem=link"]) {
+    for (const velho of [{ lines: [] }, { lines: [item] }, { lines: [], soldOut: [item] }]) {
+      const tela = carrinho({ lida: true, ...velho, endereco });
+      assert.match(tela, ESPERA);
+      assert.doesNotMatch(tela, VAZIO);
+      assert.doesNotMatch(tela, /Booster de teste/);
+    }
+  }
+  // Código vencido: nada vem de lá, o carrinho deste navegador fica à vista como hoje.
+  assert.match(carrinho({ lida: true, lines: [item], endereco: "origem=app&erro=1" }), /Booster de teste/);
+  // Chegou, veio vazio ou falhou: a espera acaba nos três casos.
+  assert.match(le("components/cart/CartView.tsx"), /\.finally\(\(\) => \{\s*setImporting\(false\);/);
 });
 
 test("a leitura não depende do armazenamento: bloqueado, a espera acaba do mesmo jeito", () => {

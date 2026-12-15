@@ -86,6 +86,7 @@ export default function CartView({
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
   const cartRead = useCartRead();
+  const [importing, setImporting] = useState(fromApp && !handoffFailed);
   const opening = useRef(false);
   useStockCheck({ onCut: setNotice });
   const [taken, setTaken] = useState<Taken[]>([]);
@@ -99,7 +100,9 @@ export default function CartView({
     order.current = [...keep, ...[...live.keys()].filter((k) => !keep.includes(k))];
     return order.current.map((k) => ({ key: k, line: live.get(k), taken: gone.get(k) }));
   }, [lines, taken]);
-  const undoing = rows.some((r) => r.taken);
+  // Com o carrinho do app a caminho, nem os esgotados do carrinho velho aparecem: vale a tela de
+  // espera, mais abaixo (lote 245).
+  const undoing = importing || rows.some((r) => r.taken);
   const viewed = useRef(false);
   const imported = useRef(false);
 
@@ -130,6 +133,7 @@ export default function CartView({
       })
       .catch(() => setNotice(fromLink ? LINK_EXPIRED : HANDOFF_EXPIRED))
       .finally(() => {
+        setImporting(false);
         void refresh();
         router.replace("/carrinho");
       });
@@ -163,11 +167,11 @@ export default function CartView({
     );
   }
 
-  // Lote 245: antes de ler o carrinho guardado, ele ainda não é um carrinho vazio.
-  if (!cartRead) {
+  // Lote 245: antes de ler o carrinho guardado, ele ainda não é um carrinho vazio. E quem chega
+  // do app não vê o carrinho velho deste navegador enquanto o de lá não vem.
+  if (!cartRead || importing) {
     return (
       <Container narrow className="py-16">
-        {banner}
         <CartWaiting />
       </Container>
     );
