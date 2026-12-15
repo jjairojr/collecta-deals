@@ -1669,6 +1669,13 @@ export interface OrderOrigin {
   landedAt?: string;
 }
 
+/** O aviso de rastreio que falhou de vez (G719). O servidor só manda quando vale para o código de agora. */
+export interface TrackingFailure {
+  code: string;
+  at: string;
+  reason: string;
+}
+
 export interface Order {
   id: string;
   number: number;
@@ -1681,6 +1688,8 @@ export interface Order {
   mp: OrderPayment;
   paymentMethod?: "pix" | "card";
   trackingCode?: string;
+  /** Ausente não prova que o aviso chegou: os pedidos de antes do lote 227 não guardavam a falha. */
+  trackingFailure?: TrackingFailure;
   notes?: string;
   createdAt: string;
   updatedAt: string;
