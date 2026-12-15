@@ -7,6 +7,13 @@ export interface BoxContents {
   /** A loja cadastrou sem a etiqueta de idioma: vale também quando o produto não diz qual é. */
   untagged?: boolean;
   text: string;
+  /**
+   * G613 (lote 191): o resumo da linha embaixo do nome na página ("36 pacotes de booster"),
+   * na 1ª tela. Sem ele, a linha não aparece.
+   */
+  short?: string;
+  /** G615: só nos produtos que são só pacotes (caixa, combo). A página mostra o preço por pacote. */
+  packs?: number;
 }
 
 export interface SealedCollection {
@@ -14,6 +21,8 @@ export interface SealedCollection {
   slug: string;
   name: string;
   short: string;
+  /** Código da coleção, como as lojas escrevem no título (ME06). Só com fonte. */
+  code?: string;
   nameEN?: string;
   released?: string;
   match: RegExp;
@@ -48,6 +57,8 @@ const POKEMON_30_YEARS: BoxContents[] = [
     match: /combo de pacotes/i,
     language: "Português",
     text: "6 pacotes de booster com 6 cartas cada, 36 no total. Só os pacotes, sem acessórios.",
+    short: "6 pacotes de booster",
+    packs: 6,
   },
   {
     match: /cole[cç][aã]o com p[oô]ster/i,
@@ -82,12 +93,22 @@ const POKEMON_30_YEARS: BoxContents[] = [
 ];
 
 const POKEMON_MAIN_SET: BoxContents[] = [
-  { match: /caixa de booster|booster box/i, text: "36 pacotes de booster da coleção na caixa display lacrada." },
+  {
+    match: /caixa de booster|booster box/i,
+    text: "36 pacotes de booster da coleção na caixa display lacrada.",
+    short: "36 pacotes de booster",
+    packs: 36,
+  },
   {
     match: /\betb\b|treinador avan[cç]ado|elite trainer/i,
     text: "9 pacotes de booster, 1 carta promocional, sleeves, cartas de energia, dados e marcadores, numa caixa que serve de organizador.",
   },
-  { match: /combo de pacotes/i, text: "18 pacotes de booster da coleção numa só embalagem, sem acessórios." },
+  {
+    match: /combo de pacotes/i,
+    text: "18 pacotes de booster da coleção numa só embalagem, sem acessórios.",
+    short: "18 pacotes de booster",
+    packs: 18,
+  },
   { match: /blister triplo/i, text: "3 pacotes de booster e 1 carta promocional." },
   { match: /blister qu[aá]druplo/i, text: "4 pacotes de booster e 1 carta promocional." },
 ];
@@ -98,13 +119,19 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     slug: "reinado-delta",
     name: "Megaevolução — Reinado Delta",
     short: "Reinado Delta",
+    code: "ME06",
     nameEN: "Mega Evolution—Delta Reign",
     released: "2026-11-06",
     match: /reinado delta/i,
     summary:
       "Sexta expansão da série Megaevolução de Pokémon Estampas Ilustradas, com lançamento mundial em 6 de novembro de 2026. A carta de destaque é Mega Rayquaza ex, de volta ao jogo pela primeira vez desde a era XY, e a coleção estreia os Estádios Lendários, formados pela combinação de duas cartas de Estádio.",
     contents: [
-      { match: /blister unit[aá]rio/i, language: "Português", text: "1 pacote de booster com 6 cartas, sem carta promocional." },
+      {
+        match: /blister unit[aá]rio/i,
+        language: "Português",
+        text: "1 pacote de booster com 6 cartas, sem carta promocional.",
+        short: "1 pacote com 6 cartas",
+      },
       ...POKEMON_MAIN_SET,
     ],
   },
@@ -145,15 +172,21 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
       {
         match: /gem pack vol\.?\s*0?2\b/i,
         text: "Caixa lacrada com 15 pacotes de 4 cartas, todas foil (60 cartas), em chinês simplificado.",
+        short: "15 pacotes com 4 cartas foil",
+        packs: 15,
       },
       {
         match: /gem pack vol\.?\s*0?3\b/i,
         text: "Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado.",
+        short: "18 pacotes com 4 cartas foil",
+        packs: 18,
       },
       // 18: nas regras de venda da Pokémon China, 36 pacotes são 2 caixas (11/12/2026).
       {
         match: /gem pack vol\.?\s*0?4\b/i,
         text: "Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado.",
+        short: "18 pacotes com 4 cartas foil",
+        packs: 18,
       },
       { match: /gem pack/i, text: "Caixa lacrada com pacotes de 4 cartas, todas foil, em chinês simplificado." },
     ],
@@ -223,12 +256,15 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
       {
         match: /booster box/i,
         text: "20 pacotes com 6 cartas cada, 120 no total, todas foil. Em japonês.",
+        short: "20 pacotes com 6 cartas foil",
+        packs: 20,
       },
       {
         // Página oficial (https://www.30th.pokemon-card.com/product/m6a): 6 cartas foil, 1 Energia
         // Básica garantida por pacote e 30 tipos de Pikachu foil. Não garante 1 Pikachu por pacote.
         match: /^booster\b/i,
         text: "1 pacote com 6 cartas, todas foil, com 1 Energia Básica garantida. A coleção tem 30 tipos de Pikachu foil. Em japonês.",
+        short: "1 pacote com 6 cartas foil",
       },
     ],
   },
@@ -297,7 +333,14 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     match: /vendetta/i,
     summary:
       "Quarta coleção do Riftbound, o TCG de League of Legends, lançada em inglês em 31 de julho de 2026.",
-    contents: [{ match: /caixa de booster|booster box/i, text: "24 pacotes de booster de 14 cartas cada." }],
+    contents: [
+      {
+        match: /caixa de booster|booster box/i,
+        text: "24 pacotes de booster de 14 cartas cada.",
+        short: "24 pacotes de booster",
+        packs: 24,
+      },
+    ],
   },
 ];
 
@@ -327,11 +370,15 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
       language: "Japonês",
       untagged: true,
       text: "10 pacotes com 10 cartas cada, 100 no total. Em japonês.",
+      short: "10 pacotes com 10 cartas",
+      packs: 10,
     },
     {
       match: /storm emeralda booster box/i,
       language: "Japonês",
       text: "30 pacotes com 5 cartas cada, 150 no total. Em japonês.",
+      short: "30 pacotes com 5 cartas",
+      packs: 30,
     },
     {
       match: /^\(CHN\) gem badge vol\.?\s*0?2\b/i,
@@ -359,11 +406,14 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
       match: /^booster one piece op-?18\b/i,
       language: "Inglês",
       text: "1 pacote com 12 cartas. Em inglês.",
+      short: "1 pacote com 12 cartas",
     },
     {
       match: /^booster box one piece op-?18\b/i,
       language: "Inglês",
       text: "24 pacotes com 12 cartas cada, 288 no total. Em inglês.",
+      short: "24 pacotes com 12 cartas",
+      packs: 24,
     },
     {
       match: /gift collection.*heroines/i,
@@ -406,6 +456,8 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
       language: "Inglês",
       untagged: true,
       text: "24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 2 foil raras ou melhores, 1 foil de qualquer raridade e 1 ficha.",
+      short: "24 pacotes de booster",
+      packs: 24,
     },
   ],
 };
@@ -475,13 +527,45 @@ export function hasCollectionPage(collection: SealedCollection, siblings: number
   return !collection.aboutOnly && siblings >= MIN_COLLECTION_ITEMS;
 }
 
-export function contentsOf(item: CollectionItem): string | undefined {
+function contentsEntryOf(item: CollectionItem): BoxContents | undefined {
   const lines = collectionOf(item)?.contents ?? OTHER_CONTENTS[item.game] ?? [];
   return lines.find(
     (c) =>
       c.match.test(item.name) &&
       (!c.language || c.language === item.language || (c.untagged === true && !item.language)),
-  )?.text;
+  );
+}
+
+export function contentsOf(item: CollectionItem): string | undefined {
+  return contentsEntryOf(item)?.text;
+}
+
+/**
+ * G613 e G615 (lote 191): a linha embaixo do nome ("36 pacotes de booster · Português") e
+ * quantos pacotes a caixa tem, para a conta do preço por pacote. Sem o resumo, sem linha.
+ * O idioma é o do cadastro ou, sem a etiqueta, o do nome (languageOf).
+ */
+export function boxLineOf(item: Sealed): { line?: string; packs?: number } {
+  const entry = contentsEntryOf(item);
+  if (!entry?.short) {
+    return {};
+  }
+  const language = languageOf(item);
+  return { line: language ? `${entry.short} · ${language}` : entry.short, packs: entry.packs };
+}
+
+/**
+ * Título da aba do selado. G619 (lote 191): a caixa em português de uma coleção com código
+ * fala como as lojas que aparecem na busca ("Booster Box Reinado Delta (ME06) PT-BR · 36
+ * pacotes"). O nome da página, o feed e o resto não mudam.
+ */
+export function sealedPageTitle(item: Sealed): string {
+  const code = collectionOf(item)?.code;
+  const packs = contentsEntryOf(item)?.packs;
+  if (code && packs && item.format === "Booster Box" && item.language === "Português") {
+    return `Booster Box ${collectionOf(item)?.short} (${code}) PT-BR · ${packs} pacotes`;
+  }
+  return `${item.headline ?? item.name} · ${item.gameLabel}`;
 }
 
 /** Frase que o texto de "o que vem" e o aviso põem em destaque. */
@@ -572,7 +656,8 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Booster Box Pokémon",
     count: ["booster box Pokémon", "booster boxes Pokémon"],
     short: "Booster Box",
-    title: "Booster Box Pokémon: caixas de booster lacradas e preços",
+    // G622 (lote 191): "português" e "36 pacotes" no título, como a busca pede.
+    title: "Booster Box Pokémon em português (36 pacotes): caixas lacradas e preços",
     test: named(/caixa de booster|booster box|box display/i),
     summary:
       "A booster box é a caixa display fechada com os pacotes de booster de uma coleção. Nas coleções principais em português e inglês são 36 pacotes; caixas japonesas e chinesas têm contagens próprias, informadas em cada produto. É o menor preço por pacote e o formato preferido de quem abre em quantidade ou guarda lacrado.",
