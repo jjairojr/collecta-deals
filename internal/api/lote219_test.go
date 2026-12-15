@@ -516,3 +516,78 @@ func TestCounterSaleOnlyStopsTheOrderThatLostTheUnit(t *testing.T) {
 		}
 	}
 }
+
+// Quem reservou a caixa abre o case, e a caixa que sobra dele abre para quem reservou booster. O
+// pedido novo leva o que o site mostra, pague quem pagar primeiro. Só quem reservou a unidade que
+// o balcão vendeu pode ficar sem.
+func TestCounterSaleCountsWhatTheOthersTakeInOneOrder(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		have   [3]int
+		held   []cartLine // um comprador cada; o último, que reservou caixa, nunca perde
+		sold   cartLine
+		room   map[string]int
+		takes  string
+		orders int
+	}{
+		{
+			"1 case e 5 boosters, balcão vende 1 booster", [3]int{1, 0, 5}, []cartLine{{linkBoosterSKU, 5}, {linkBoxSKU, 1}}, cartLine{linkBoosterSKU, 1},
+			map[string]int{linkCaseSKU: 0, linkBoxSKU: 10, linkBoosterSKU: 0}, linkBoxSKU, 6,
+		},
+		{
+			"3 cases, 10 caixas e 161 boosters, balcão vende 8 caixas", [3]int{3, 10, 161}, []cartLine{{linkBoosterSKU, 99}, {linkBoosterSKU, 99}, {linkBoxSKU, 1}}, cartLine{linkBoxSKU, 8},
+			map[string]int{linkCaseSKU: 2}, linkCaseSKU, 24,
+		},
+	} {
+		setup := func(t *testing.T) (*packFixture, []string) {
+			p := familyServer(t, c.have, 12, 24)
+			ids := []string{""}
+			for i, l := range c.held {
+				id, left := p.orderCart(t, i+1, l)
+				if id == "" {
+					t.Fatalf("a reserva devia caber: %v", left)
+				}
+				ids = append(ids, id)
+			}
+			for range c.sold.qty {
+				p.counterSells(t, c.sold.sku)
+			}
+			return p, ids
+		}
+		t.Run(c.name, func(t *testing.T) {
+			p, _ := setup(t)
+			p.takes(t, "reservas abertas", c.room)
+			seen := 0
+			var pay func(order, left []int)
+			pay = func(order, left []int) {
+				for i, who := range left {
+					pay(append(slices.Clone(order), who), slices.Delete(slices.Clone(left), i, i+1))
+				}
+				if len(left) > 0 {
+					return
+				}
+				seen++
+				p, ids := setup(t)
+				id, short := p.orderCart(t, 0, cartLine{c.takes, c.room[c.takes]})
+				if id == "" {
+					t.Fatalf("o pedido devia caber: %v", short)
+				}
+				ids[0] = id
+				for i, who := range order {
+					o := p.paid(t, p.order(t, ids[who]), int64(700+i))
+					if o.Status != orders.StatusPaid && (who == 0 || who == len(ids)-1) {
+						t.Errorf("ordem %v: o pedido %d ficou %s %q", order, who, o.Status, o.Notes)
+					}
+				}
+			}
+			who := make([]int, len(c.held)+1)
+			for i := range who {
+				who[i] = i
+			}
+			pay(nil, who)
+			if seen != c.orders {
+				t.Fatalf("conferi %d ordens de pagamento, quero %d", seen, c.orders)
+			}
+		})
+	}
+}
