@@ -545,12 +545,29 @@ async function fetchStorefront(base: string): Promise<RawResponse> {
   }
 }
 
-export async function loadCatalog(): Promise<Catalog> {
+/** Sem a cópia de 60 segundos, numa tentativa só. Sem resposta boa, fica a cópia. */
+async function fetchStorefrontNow(base: string): Promise<RawResponse> {
+  try {
+    const res = await fetch(`${base}/api/storefront`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(STOCK_TIMEOUT_MS),
+    });
+    const data = res.ok ? ((await res.json()) as RawResponse) : null;
+    if (data?.items?.length) {
+      return data;
+    }
+  } catch {
+    // servidor fora do ar ou lento
+  }
+  return fetchStorefront(base);
+}
+
+export async function loadCatalog(now = false): Promise<Catalog> {
   const base = process.env.STOREFRONT_API;
   if (!base) {
     return mockCatalog();
   }
-  const data = await fetchStorefront(base);
+  const data = await (now ? fetchStorefrontNow(base) : fetchStorefront(base));
   const version = artVersion(data.artVersion);
   const aliases = new Map<string, string>();
   const shelf = (raw: RawItem[]) => ({
@@ -638,7 +655,11 @@ function findKit(
 export async function resolveCartLines(
   lines: { sku: string; qty: number }[],
 ): Promise<{ lines: CartLine[]; missing: number }> {
-  const catalog = await loadCatalog();
+  if (lines.length === 0) {
+    return { lines: [], missing: 0 };
+  }
+  // Estoque de agora: o pedido que acabou de vencer ainda segurava o item na cópia (lote 242).
+  const catalog = await loadCatalog(true);
   const resolved: CartLine[] = [];
   let missing = 0;
   for (const line of lines) {

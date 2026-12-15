@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { resolveCartLines } from "@/lib/catalog";
 import { setHandoffCookie } from "@/lib/handoff";
 import { EXIT_PARAM, exitApp } from "@/lib/checkout-draft";
 import { decodeCart } from "@/lib/inapp";
@@ -14,7 +13,7 @@ export async function GET(req: Request): Promise<Response> {
   if (lines.length === 0) {
     redirect("/carrinho");
   }
-  await setHandoffCookie(await resolveCartLines(lines));
+  await setHandoffCookie(lines);
   // Lote 159: o app de onde a pessoa saiu segue para medir a chegada. O "#r=<código>"
   // não passa por aqui: o navegador o leva sozinho para o endereço novo.
   const from = exitApp(params.get(EXIT_PARAM));
