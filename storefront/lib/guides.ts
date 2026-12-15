@@ -22,8 +22,16 @@ export const SHELF_ID = "prateleira";
 /** Endereço da resposta sobre o Natal, nas perguntas do guia de presente. */
 const CHRISTMAS_ID = "chega-antes-do-natal";
 
-/** Parágrafo simples, ou um que abre com o assunto em destaque e pode levar a uma página. */
-export type GuideText = string | { lead: string; text: string; link?: { label: string; href: string } };
+export interface GuideLink {
+  label: string;
+  href: string;
+}
+
+/**
+ * Parágrafo simples, ou um que abre com o assunto em destaque e pode levar a uma página
+ * (`link`) ou a duas (`also`, depois da primeira).
+ */
+export type GuideText = string | { lead: string; text: string; link?: GuideLink; also?: GuideLink };
 
 export interface Guide {
   slug: string;
@@ -36,7 +44,7 @@ export interface Guide {
   sections: { title: string; body: GuideText[] }[];
   faq: FaqItem[];
   /** Link ao lado do botão do alto, para uma pergunta desta página (o `id` dela). */
-  question?: { label: string; href: string };
+  question?: GuideLink;
   shelf?: GuideShelf;
   links: { label: string; href: string }[];
   updated: string;
@@ -102,7 +110,8 @@ export const GUIDES: Guide[] = [
           {
             lead: "De R$ 125 a R$ 300.",
             text: "Coleções com mais cartas promocionais e combos com vários pacotes para abrir.",
-            link: { label: "Ver os combos de pacotes", href: "/selado/pokemon/combo-de-pacotes" },
+            link: { label: "Ver as boxes de coleção", href: "/selado/pokemon/box-de-colecao" },
+            also: { label: "Ver os combos de pacotes", href: "/selado/pokemon/combo-de-pacotes" },
           },
           {
             lead: "Acima de R$ 300.",

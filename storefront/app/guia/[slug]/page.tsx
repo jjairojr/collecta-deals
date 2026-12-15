@@ -126,6 +126,14 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
                         </Link>
                       </>
                     )}
+                    {p.also && (
+                      <>
+                        {" · "}
+                        <Link href={p.also.href} className="text-brand-soft underline underline-offset-4">
+                          {p.also.label}
+                        </Link>
+                      </>
+                    )}
                   </p>
                 ),
               )}
