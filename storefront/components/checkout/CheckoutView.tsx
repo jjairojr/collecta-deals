@@ -766,7 +766,8 @@ export default function CheckoutView({
     showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - pixCents),
   );
   const cardCountsPix = cardMissesFreeShipping(freeShippingMinBRL, pixCents, cardCents, booster);
-  // Com o teclado do iPhone aberto, a barra do total sobe e fica logo acima dele.
+  // Com o teclado do iPhone aberto, a barra do total sobe e fica logo acima dele. Menos no
+  // CEP (G659): ali ela cobriria as entregas, e não há o que continuar antes de escolher uma.
   const payBar = useRef<HTMLDivElement>(null);
   // No celular, a lista de itens só aparece na Revisão: a barra abre a lista em qualquer etapa.
   const [barItems, setBarItems] = useState(false);
@@ -777,7 +778,7 @@ export default function CheckoutView({
       return;
     }
     const place = () => {
-      const up = keyboardLift(window.innerHeight, vv);
+      const up = cepFocused() ? 0 : keyboardLift(window.innerHeight, vv);
       if (payBar.current) {
         payBar.current.style.transform = up ? `translateY(-${up}px)` : "";
       }
@@ -785,9 +786,12 @@ export default function CheckoutView({
     place();
     vv.addEventListener("resize", place);
     vv.addEventListener("scroll", place);
+    // Do CEP para outro campo o teclado não muda de tamanho: sem isto a barra não subiria.
+    document.addEventListener("focusin", place);
     return () => {
       vv.removeEventListener("resize", place);
       vv.removeEventListener("scroll", place);
+      document.removeEventListener("focusin", place);
     };
   }, []);
   const itemRows = lines.map((l) => (
@@ -1590,6 +1594,7 @@ export default function CheckoutView({
                               note={mayMissChristmas(s.deliveryDays, lines) ? CHRISTMAS_NOTE : undefined}
                               selected={mode === "ship" && s.serviceID === carrierID}
                               onSelect={() => {
+                                leaveCEP();
                                 setCarrierID(s.serviceID);
                                 pickMode("ship");
                               }}
@@ -1602,7 +1607,10 @@ export default function CheckoutView({
                           lines={["Goiânia. Dia combinado pelo WhatsApp."]}
                           price="GRATIS"
                           selected={mode === "pickup"}
-                          onSelect={() => pickMode("pickup")}
+                          onSelect={() => {
+                            leaveCEP();
+                            pickMode("pickup");
+                          }}
                         />
                       )}
                     </div>
@@ -2181,6 +2189,19 @@ function RetryNote({ onRetry, children }: { onRetry: () => void; children: React
       </button>
     </div>
   );
+}
+
+/** O campo do CEP está em uso, com o teclado do celular aberto nele. */
+function cepFocused(): boolean {
+  return document.activeElement?.getAttribute("name") === "cep";
+}
+
+// No iPhone, tocar numa opção não tira o foco do campo: sem isto o teclado ficaria aberto e
+// esconderia o total e o CONTINUAR.
+function leaveCEP() {
+  if (cepFocused()) {
+    (document.activeElement as HTMLElement).blur();
+  }
 }
 
 function ModeLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
