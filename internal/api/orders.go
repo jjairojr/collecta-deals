@@ -693,6 +693,16 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "price_changed", "lines": preview.priceDiffs})
 		return
 	}
+	others, err := s.reservedByOthers(in.Buyer)
+	if err != nil {
+		s.internalOrderError(w, "ler pedidos", err)
+		return
+	}
+	preview.shortages, err = s.cartShortages(in.Lines, idx, preview, others)
+	if err != nil {
+		s.internalOrderError(w, "estoque", err)
+		return
+	}
 	if len(preview.shortages) > 0 {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": preview.shortages})
 		return
@@ -778,22 +788,20 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	// que o grava: se ele for recusado, elas seguem valendo (G478). O pedido com envio de
 	// cartão do site em aberto fica: a aprovação ainda pode chegar, e ele precisa continuar
 	// valendo, com o estoque reservado. O checkout já avisa dele.
-	replaces := func(o orders.Order) bool {
-		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil
-	}
+	replaces := ownAttempt(in.Buyer)
 	order, superseded, err := s.Checkout.Orders.CreateReplacing(replaces, "substituído por uma nova tentativa do mesmo comprador", func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
 		openOrder = openCardOrder(existing, in.Buyer, time.Now())
 		idx, err := s.buildSKUIndex()
 		if err != nil {
 			return orders.Order{}, err
 		}
-		claims, err := s.packClaims(reserved)
-		if err != nil {
-			return orders.Order{}, err
-		}
-		res, err := resolveLines(in.Lines, idx, claims, method)
+		res, err := resolveLines(in.Lines, idx, reserved, method)
 		if err != nil {
 			invalid = err
+			return orders.Order{}, err
+		}
+		res.shortages, err = s.cartShortages(in.Lines, idx, res, reserved)
+		if err != nil {
 			return orders.Order{}, err
 		}
 		if len(res.priceDiffs) > 0 {
