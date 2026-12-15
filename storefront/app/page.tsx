@@ -16,6 +16,7 @@ import { loadCatalog } from "@/lib/catalog";
 import { loadVitrine } from "@/lib/vitrine";
 import { freeShippingBanner } from "@/lib/free-shipping";
 import { pixelText } from "@/lib/format";
+import { onePerGame } from "@/lib/sort";
 import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
 import type { FaqItem } from "@/lib/seo";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
@@ -65,7 +66,7 @@ export default async function HomePage() {
   const featured = [...singles].sort((a, b) => b.price - a.price).slice(0, 8);
   const byFeatured = [...sealed].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
   const pokemonSealed = byFeatured.filter((s) => s.game === "pokemon").slice(0, 8);
-  const otherSealed = byFeatured.filter((s) => s.game !== "pokemon").slice(0, 4);
+  const otherSealed = onePerGame(byFeatured.filter((s) => s.game !== "pokemon"), 4);
   const pickedAccessories = accessories.filter((a) => a.featured);
   const featuredAccessories =
     pickedAccessories.length > 0 ? pickedAccessories : accessories.slice(0, 4);

@@ -19,6 +19,26 @@ export function byCardNumber(a: { number?: string }, b: { number?: string }): nu
   return a.number.localeCompare(b.number, "pt-BR", { numeric: true, sensitivity: "base" });
 }
 
+// Os n primeiros com pelo menos 1 de cada jogo (lote 195, G630): pega o primeiro de cada
+// jogo, completa com os seguintes da lista e devolve na ordem da lista. Quem já estava
+// entre os n não muda de lugar; o jogo que faltava entra no lugar do último.
+export function onePerGame<T extends { game: string }>(list: T[], n: number): T[] {
+  const picked = new Set<number>();
+  const games = new Set<string>();
+  list.forEach((item, i) => {
+    if (picked.size < n && !games.has(item.game)) {
+      games.add(item.game);
+      picked.add(i);
+    }
+  });
+  list.forEach((_, i) => {
+    if (picked.size < n) {
+      picked.add(i);
+    }
+  });
+  return list.filter((_, i) => picked.has(i));
+}
+
 export function sortProducts<T extends { price: number; addedAt?: string; number?: string }>(list: T[], sort: string): T[] {
   switch (sort) {
     case "menor-preco":
