@@ -8,6 +8,15 @@ const CONDITIONS: Record<string, string> = {
   HP: "Muito uso",
 };
 
+/** "NM, SP, MP, HP", para os textos que falam das condições (lote 233, G735). */
+export const CONDITION_CODES = Object.keys(CONDITIONS).join(", ");
+
+/** "NM é quase nova, SP é pouco uso, MP é uso moderado e HP é muito uso". */
+export const CONDITION_MEANINGS = Object.entries(CONDITIONS)
+  .map(([code, words]) => `${code} é ${words.toLowerCase()}`)
+  .join(", ")
+  .replace(/, (?=[^,]*$)/, " e ");
+
 /** Lote 145 (G458): "MP · Uso moderado". Sigla fora da lista fica como veio. */
 export function conditionLabel(condition: string): string {
   const words = CONDITIONS[condition];

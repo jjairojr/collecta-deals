@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { manyJapanese } from "@/lib/card-language";
+import { CONDITION_CODES } from "@/lib/condition";
 import { brl, pixelText } from "@/lib/format";
 import { GAME_BLURB } from "@/lib/games";
 import { setPath, type SetSummary } from "@/lib/sets";
@@ -133,7 +134,7 @@ export function GameFaq({ name }: { name: string }) {
         <div>
           <dt className="font-bold text-white">Como sei a condição da carta?</dt>
           <dd className="mt-1">
-            Cada anúncio informa a condição (NM, LP, MP, HP). NM é Near Mint: sem marcas de uso visíveis.
+            Cada anúncio informa a condição ({CONDITION_CODES}). NM é Near Mint: sem marcas de uso visíveis.
           </dd>
         </div>
         <div>

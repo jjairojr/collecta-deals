@@ -9,6 +9,7 @@ import JsonLd from "@/components/seo/JsonLd";
 import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
 import { loadCatalog, loadSingleDetail } from "@/lib/catalog";
+import { CONDITION_MEANINGS } from "@/lib/condition";
 import { freeShippingRule } from "@/lib/free-shipping";
 import { gradeAnswer } from "@/lib/grade";
 import { breadcrumbJsonLd, productOpenGraph, singleProductJsonLd } from "@/lib/seo";
@@ -126,7 +127,7 @@ export default async function CartaPage({
                 estoque e de novo antes do envio.
               </dd>
             </div>
-            {/* Lote 190 (G607): o slab não tem condição NM/LP/MP/HP, tem nota. */}
+            {/* Lote 190 (G607): o slab não tem condição NM/SP/MP/HP, tem nota. */}
             {item.grade ? (
               <div>
                 <dt className="font-bold text-white">O que é {item.grade}?</dt>
@@ -137,8 +138,8 @@ export default async function CartaPage({
                 <dt className="font-bold text-white">O que significa condição {item.condition}?</dt>
                 <dd className="mt-1">
                   {item.condition === "NM"
-                    ? "Near Mint: carta sem marcas de uso visíveis, bordas e superfície íntegras, como saiu do booster."
-                    : "A condição descreve o estado de conservação da carta (NM, LP, MP, HP)."}
+                    ? "Quase nova (Near Mint): carta sem marcas de uso visíveis, bordas e superfície íntegras, como saiu do booster."
+                    : `A condição descreve o estado de conservação da carta: ${CONDITION_MEANINGS}.`}
                 </dd>
               </div>
             )}
