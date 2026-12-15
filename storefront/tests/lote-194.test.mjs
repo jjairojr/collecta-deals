@@ -102,3 +102,17 @@ test("G618: pikachu 30 anos acha o booster e a caixa 30 JP, e só eles", () => {
   assert.equal(so.order[0], "single");
   assert.deepEqual(so.sealed.map((p) => p.slug), ["caixa-jp", "booster-jp"]);
 });
+
+test("G623: league of legends, lol e legends trazem Riftbound", () => {
+  const rb = (slug, name, extra) => ({ ...selado(slug, name), game: "riftbound", gameLabel: "Riftbound", ...extra });
+  const cat = catalogo({
+    sealed: [rb("rb-box", "Booster Box Origins"), selado("pk-box", "Booster Box Coleção 30 Anos Japonesa")],
+    singles: [carta("rb-ahri", "Ahri, Alluring", "OGN", "66", { game: "riftbound" })],
+  });
+  for (const term of ["league of legends", "lol", "legends", "LoL"]) {
+    const r = searchCatalog(cat, term);
+    assert.deepEqual(r.sealed.map((p) => p.slug), ["rb-box"], term);
+    assert.deepEqual(r.singles.map((p) => p.slug), ["rb-ahri"], term);
+  }
+  assert.equal(searchCatalog(cat, "lol").corrected, undefined);
+});

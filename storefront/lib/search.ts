@@ -231,7 +231,12 @@ function docOf<T extends Product>(item: T): Doc<T> {
     codes.push(item.number, item.grade ?? "", variant);
     nicknames.push(setName(item.game, item.set) ?? "", item.grade ? "graduada graduado slab" : "");
   }
-  const group = [item.kind === "accessory" ? "" : (GAME_NAMES[item.game] ?? item.gameLabel), KIND_WORDS[item.kind]];
+  const group = [
+    item.kind === "accessory" ? "" : (GAME_NAMES[item.game] ?? item.gameLabel),
+    // G623: Riftbound é o jogo de cartas de League of Legends; o cliente busca assim.
+    item.kind !== "accessory" && item.game === "riftbound" ? "league of legends lol" : "",
+    KIND_WORDS[item.kind],
+  ];
 
   return {
     item,
