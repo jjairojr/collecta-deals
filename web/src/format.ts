@@ -73,6 +73,12 @@ export function dayOf(iso: string): string {
   return hasTime(iso) && !Number.isNaN(d.getTime()) ? spDay.format(d) : "";
 }
 
+// dayAndTime é "DD/MM às HH:MM" de um instante, pelo relógio de Brasília.
+export function dayAndTime(iso: string): string {
+  const day = dayOf(iso);
+  return day && `${day} às ${spTime.format(new Date(iso))}`;
+}
+
 export function spClock(iso: string, now: number): string {
   const d = new Date(iso);
   if (!hasTime(iso) || Number.isNaN(d.getTime())) {

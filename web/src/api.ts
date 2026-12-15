@@ -1679,6 +1679,12 @@ export interface TrackingFailure {
   reason: string;
 }
 
+/** A loja avisou o rastreio por fora (G751). O servidor só manda quando vale para o código de agora. */
+export interface TrackingTold {
+  code: string;
+  at: string;
+}
+
 export interface Order {
   id: string;
   number: number;
@@ -1693,6 +1699,7 @@ export interface Order {
   trackingCode?: string;
   /** Ausente não prova que o aviso chegou: os pedidos de antes do lote 227 não guardavam a falha. */
   trackingFailure?: TrackingFailure;
+  trackingToldByHand?: TrackingTold;
   notes?: string;
   createdAt: string;
   updatedAt: string;
@@ -1739,6 +1746,15 @@ export function returnOrderStock(id: string, lines: ReturnChoice[] | null): Prom
 
 export function undoOrderReturn(id: string, returnID: string): Promise<Order> {
   return sendJSON<Order>(`${base}/orders/${id}/undo-return`, "POST", { id: returnID }, adminHeaders());
+}
+
+/** Só registra que a loja avisou por fora: nada é enviado. code é o código que a tela mostrava. */
+export function markTrackingTold(id: string, code: string): Promise<Order> {
+  return sendJSON<Order>(`${base}/orders/${id}/tracking-told`, "POST", { code }, adminHeaders());
+}
+
+export function undoTrackingTold(id: string, code: string): Promise<Order> {
+  return sendJSON<Order>(`${base}/orders/${id}/undo-tracking-told`, "POST", { code }, adminHeaders());
 }
 
 export type ConversationState = "compose" | "draft" | "queued" | "waiting" | "active" | "human" | "closed";

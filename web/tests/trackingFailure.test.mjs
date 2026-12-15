@@ -5,7 +5,8 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { anyTrackingUntold, trackingFailureBox } = await vite.ssrLoadModule("/src/trackingFailure.ts");
+const { anyTrackingUntold, trackingFailureBox, trackingToldError, trackingToldLine } = await vite.ssrLoadModule("/src/trackingFailure.ts");
+const { ApiError, networkError } = await vite.ssrLoadModule("/src/errors.ts");
 
 const failed = (reason, at = "2026-12-15T16:40:00-03:00") => ({ status: "shipped", trackingFailure: { code: "BR1", at, reason } });
 
@@ -56,4 +57,24 @@ test("o ponto da aba Enviados só aparece enquanto houver pedido enviado sem o a
   assert.equal(anyTrackingUntold([{ status: "shipped" }, { status: "paid" }]), false);
   assert.equal(anyTrackingUntold([{ status: "shipped" }, untold]), true);
   assert.equal(anyTrackingUntold([{ ...untold, status: "delivered" }, { ...untold, status: "refunded" }]), false);
+});
+
+test("avisado à mão: linha com dia e hora de Brasília, só em Enviado (G751)", () => {
+  const told = { status: "shipped", trackingToldByHand: { code: "BR1", at: "2026-12-20T01:05:00Z" } };
+  assert.equal(trackingToldLine(told), "Cliente avisado à mão em 19/12 às 22:05");
+  assert.equal(trackingToldLine({ status: "shipped" }), null);
+  for (const status of ["delivered", "refunded", "cancelled", "paid"]) {
+    assert.equal(trackingToldLine({ ...told, status }), null, status);
+  }
+  // Sem a marca na resposta do servidor, a caixa e o ponto saem.
+  assert.equal(trackingFailureBox(told), null);
+  assert.equal(anyTrackingUntold([told]), false);
+});
+
+test("não gravou: a tela diz que não salvou e por quê, sem mandar conferir antes de repetir (G751)", () => {
+  assert.equal(trackingToldError(networkError(true)), "Não deu para salvar. A conexão caiu.");
+  assert.equal(
+    trackingToldError(new ApiError(409, "Esse pedido mudou. Atualize a página.")),
+    "Não deu para salvar. Esse pedido mudou. Atualize a página.",
+  );
 });
