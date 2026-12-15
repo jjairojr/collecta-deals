@@ -43,6 +43,7 @@ import { Input } from "./ui/input";
 import { ChartContainer, ChartTooltip, axisTick, chartColors, tooltipCursor } from "./ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
+import { plural } from "../orderReturn";
 
 const PRESETS = [
   { value: "3", label: "3 meses" },
@@ -289,7 +290,7 @@ export default function FinanceiroPage() {
           icon={<Coins className="h-5 w-5" />}
           label="Venda total"
           value={brl2(totals.revenueBRL)}
-          sub={`${totals.units} un. em ${totals.items} itens`}
+          sub={`${totals.units} un. em ${plural(totals.items, "item", "itens")}`}
         />
         <Kpi
           icon={<Store className="h-5 w-5" />}
