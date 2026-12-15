@@ -157,6 +157,11 @@ func TestCartIsCheckedAgainWhenTheOrderIsSaved(t *testing.T) {
 // chainServer tem case, caixa e booster ligados: 3 caixas no case, 2 boosters na caixa.
 func chainServer(t *testing.T, have [3]int) *packFixture {
 	t.Helper()
+	return familyServer(t, have, 3, 2)
+}
+
+func familyServer(t *testing.T, have [3]int, perCase, perBox int) *packFixture {
+	t.Helper()
 	p := &packFixture{kitFixture: &kitFixture{checkoutFixture: checkoutServer(t)}}
 	p.s.Packs = packs.NewStore(filepath.Join(t.TempDir(), "packs.json"))
 	p.s.SyncQueue = syncqueue.NewStore(filepath.Join(t.TempDir(), "syncqueue.json"))
@@ -176,8 +181,8 @@ func chainServer(t *testing.T, have [3]int) *packFixture {
 		}
 	}
 	for _, l := range []packs.Link{
-		{Game: "onepiece", ParentSKU: linkCaseSKU, ChildSKU: linkBoxSKU, Units: 3},
-		{Game: "onepiece", ParentSKU: linkBoxSKU, ChildSKU: linkBoosterSKU, Units: 2},
+		{Game: "onepiece", ParentSKU: linkCaseSKU, ChildSKU: linkBoxSKU, Units: perCase},
+		{Game: "onepiece", ParentSKU: linkBoxSKU, ChildSKU: linkBoosterSKU, Units: perBox},
 	} {
 		if _, err := p.s.Packs.Add(l); err != nil {
 			t.Fatal(err)
@@ -355,5 +360,159 @@ func TestQuoteIgnoresTheSharedStock(t *testing.T) {
 	}, storefrontHeaders())
 	if rec.Code != http.StatusOK {
 		t.Fatalf("cotação = %d %s", rec.Code, rec.Body)
+	}
+}
+
+// takes confere que o número do site é o que um pedido novo leva: nem 1 a mais, nem 1 a menos.
+// O teto de 99 por item é do pedido, não do estoque.
+func (p *packFixture) takes(t *testing.T, where string, want map[string]int) {
+	t.Helper()
+	for _, sku := range []string{linkCaseSKU, linkBoxSKU, linkBoosterSKU} {
+		shown := p.shelf(t, sku)
+		if n, ok := want[sku]; ok && shown != n {
+			t.Fatalf("%s: o site mostra %d de %s, quero %d", where, shown, sku, n)
+		}
+		if shown < maxLineQty {
+			if id, left := p.orderCart(t, 0, cartLine{sku, shown + 1}); id != "" || left[sku] != shown {
+				t.Fatalf("%s: o site mostra %d de %s, e o pedido de 1 a mais responde %q %v", where, shown, sku, id, left)
+			}
+		}
+		if shown == 0 {
+			continue
+		}
+		id, left := p.orderCart(t, 0, cartLine{sku, min(shown, maxLineQty)})
+		if id == "" {
+			t.Fatalf("%s: o site mostra %d de %s, e o pedido só aceita %v", where, shown, sku, left)
+		}
+		p.move(t, id, orders.StatusCancelled)
+	}
+}
+
+// Com case, caixa e booster, o número do site é o que um pedido novo aceita (G704).
+func TestSiteShowsWhatANewOrderTakesInThreeLevels(t *testing.T) {
+	others := [][]cartLine{nil, {{linkBoosterSKU, 1}}, {{linkBoosterSKU, 2}}, {{linkBoosterSKU, 3}}, {{linkBoxSKU, 1}}, {{linkBoxSKU, 2}}, {{linkCaseSKU, 1}}, {{linkBoxSKU, 1}, {linkBoosterSKU, 2}}, {{linkCaseSKU, 1}, {linkBoosterSKU, 1}}}
+	checked := 0
+	for _, have := range [][3]int{{1, 1, 0}, {1, 2, 1}, {2, 0, 1}, {0, 3, 0}, {2, 3, 2}} {
+		for _, other := range others {
+			p := chainServer(t, have)
+			if other != nil {
+				if id, _ := p.orderCart(t, 1, other...); id == "" {
+					continue
+				}
+			}
+			p.takes(t, fmt.Sprintf("loja %v, outro %v", have, other), nil)
+			checked++
+		}
+	}
+	if checked < 30 {
+		t.Fatalf("poucos casos: %d", checked)
+	}
+}
+
+// counterSells vende 1 no balcão, com a confirmação que o painel pede quando há reserva.
+func (p *packFixture) counterSells(t *testing.T, sku string) {
+	t.Helper()
+	all, err := p.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tr := range all {
+		if tr.Status == "holding" && trades.SKU("onepiece", tr) == sku {
+			if rec := counterSell(t, p.checkoutFixture, tr.ID, 1, true); rec.Code != http.StatusOK {
+				t.Fatalf("venda no balcão: %d %s", rec.Code, rec.Body)
+			}
+			return
+		}
+	}
+	t.Fatalf("a loja não tem %s", sku)
+}
+
+// O balcão vendeu uma embalagem que um pedido do site segura. Ela falta só para aquele pedido:
+// o resto continua à venda, no site e no pedido, e nada é vendido duas vezes.
+func TestCounterSaleOnlyStopsTheOrderThatLostTheUnit(t *testing.T) {
+	const perCase, perBox = 12, 24
+	for _, c := range []struct {
+		name       string
+		have       [3]int
+		held       []cartLine
+		sold       string
+		room, free map[string]int // o que o site mostra depois da venda, e depois que a reserva sai
+		pays       orders.Status  // como fica o pedido que reservou, quando paga
+	}{
+		{
+			"2 cases e 14 caixas, 2 cases reservados", [3]int{2, 14, 0}, []cartLine{{linkCaseSKU, 2}}, linkCaseSKU,
+			map[string]int{linkCaseSKU: 0, linkBoxSKU: 14}, map[string]int{linkCaseSKU: 1, linkBoxSKU: 26}, orders.StatusOversold,
+		},
+		{
+			"1 case e 6 caixas, 1 case reservado", [3]int{1, 6, 0}, []cartLine{{linkCaseSKU, 1}}, linkCaseSKU,
+			map[string]int{linkCaseSKU: 0, linkBoxSKU: 6}, map[string]int{linkCaseSKU: 0, linkBoxSKU: 6}, orders.StatusOversold,
+		},
+		{
+			"3 cases, 10 caixas e 161 boosters, 3 cases reservados", [3]int{3, 10, 161}, []cartLine{{linkCaseSKU, 3}}, linkCaseSKU,
+			map[string]int{linkCaseSKU: 0, linkBoxSKU: 10, linkBoosterSKU: 401}, map[string]int{linkCaseSKU: 2, linkBoxSKU: 34, linkBoosterSKU: 401}, orders.StatusOversold,
+		},
+		{
+			"2 cases e 14 caixas, 1 case reservado: nada falta", [3]int{2, 14, 0}, []cartLine{{linkCaseSKU, 1}}, linkCaseSKU,
+			map[string]int{linkCaseSKU: 0, linkBoxSKU: 14}, map[string]int{linkCaseSKU: 1, linkBoxSKU: 26}, orders.StatusPaid,
+		},
+		{
+			"2 cases e 14 caixas, 38 caixas reservadas", [3]int{2, 14, 0}, []cartLine{{linkBoxSKU, 38}}, linkBoxSKU,
+			map[string]int{linkCaseSKU: 0, linkBoxSKU: 0}, map[string]int{linkCaseSKU: 2, linkBoxSKU: 37}, orders.StatusOversold,
+		},
+		{
+			"1 case e 6 caixas, 1 case e 6 caixas reservados", [3]int{1, 6, 0}, []cartLine{{linkCaseSKU, 1}, {linkBoxSKU, 6}}, linkCaseSKU,
+			map[string]int{linkCaseSKU: 0, linkBoxSKU: 0}, map[string]int{linkCaseSKU: 0, linkBoxSKU: 6}, orders.StatusOversold,
+		},
+	} {
+		setup := func(t *testing.T) (*packFixture, string) {
+			p := familyServer(t, c.have, perCase, perBox)
+			id, left := p.orderCart(t, 1, c.held...)
+			if id == "" {
+				t.Fatalf("a reserva devia caber: %v", left)
+			}
+			p.counterSells(t, c.sold)
+			return p, id
+		}
+		t.Run(c.name, func(t *testing.T) {
+			p, held := setup(t)
+			p.takes(t, "reserva aberta", c.room)
+			for _, back := range []orders.Status{orders.StatusCancelled, orders.StatusExpired} {
+				q, id := setup(t)
+				if back == orders.StatusExpired {
+					q.expire(t, id)
+				} else {
+					q.move(t, id, back)
+				}
+				q.takes(t, "reserva "+string(back), c.free)
+			}
+			// O cartão em análise segura o mesmo que o pedido que espera o pagamento.
+			p.gw.mu.Lock()
+			p.gw.payments[50] = cardPayment(50, held, "in_process", "pending_review_manual", 2)
+			p.gw.mu.Unlock()
+			p.notify(t, 50)
+			p.takes(t, "cartão em análise", c.room)
+		})
+		// Os dois pagam, nas duas ordens: quem comprou depois leva o que o site mostrou, e quem
+		// reservou só fica sem estoque quando a unidade dele já saiu no balcão.
+		for sku, n := range c.room {
+			if n == 0 {
+				continue
+			}
+			for _, first := range []int{0, 1} {
+				t.Run(fmt.Sprintf("%s/leva %s, paga primeiro %d", c.name, sku, first), func(t *testing.T) {
+					p, held := setup(t)
+					mine, left := p.orderCart(t, 0, cartLine{sku, min(n, maxLineQty)})
+					if mine == "" {
+						t.Fatalf("o pedido devia caber: %v", left)
+					}
+					ids, want := [2]string{mine, held}, [2]orders.Status{orders.StatusPaid, c.pays}
+					for i, who := range []int{first, 1 - first} {
+						if o := p.paid(t, p.order(t, ids[who]), int64(700+i)); o.Status != want[who] {
+							t.Fatalf("o pedido %d ficou %s %q, quero %s", who, o.Status, o.Notes, want[who])
+						}
+					}
+				})
+			}
+		}
 	}
 }

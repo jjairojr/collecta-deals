@@ -1,7 +1,6 @@
 package api
 
 import (
-	"maps"
 	"slices"
 	"time"
 
@@ -56,15 +55,14 @@ func (s *Server) cartShortages(in []orderLineInput, idx skuIndex, res resolveRes
 		ea, eb := idx[a.SKU], idx[b.SKU]
 		return shelves[eb.game].Level(stockSKU(eb)) - shelves[ea.game].Level(stockSKU(ea))
 	})
-	want := make(map[string]int, len(reserved)+len(linked))
-	maps.Copy(want, reserved)
+	cart := make(map[string]int, len(linked))
 	for _, l := range linked {
 		e := idx[l.SKU]
 		sku, qty := stockSKU(e), left[l.SKU]
-		want[sku] += qty * e.units()
-		for qty > 0 && !shelves[e.game].Fits(sku, want) {
+		cart[sku] += qty * e.units()
+		for qty > 0 && !shelves[e.game].Fits(sku, reserved, cart) {
 			qty--
-			want[sku] -= e.units()
+			cart[sku] -= e.units()
 		}
 		left[l.SKU] = qty
 	}
