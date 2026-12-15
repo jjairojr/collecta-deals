@@ -32,23 +32,21 @@ function Kpi({
 }) {
   const parts = Array.isArray(sub) ? sub : null;
   return (
-    // No celular o ícone fica na linha do nome: ao lado do valor, ele cortava o dinheiro.
+    // No celular e de 1024 a 1279 px (quatro cartões ao lado do menu) o ícone fica na linha do
+    // nome: ao lado do valor, ele cortava o dinheiro.
     <div
-      className={cn(
-        "sticker grid grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-2 rounded-[14px] bg-panel p-3 sm:flex sm:gap-3 sm:p-4",
-        parts && "lg:max-xl:gap-2 lg:max-xl:pr-2",
-      )}
+      className="sticker grid grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-2 rounded-[14px] bg-panel p-3 sm:flex sm:gap-3 sm:p-4 lg:max-xl:grid lg:max-xl:gap-x-2 lg:max-xl:gap-y-0"
     >
-      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border-2 border-outline bg-brand text-white max-sm:[&>svg]:size-4 sm:h-10 sm:w-10">
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border-2 border-outline bg-brand text-white max-sm:[&>svg]:size-4 sm:h-10 sm:w-10 lg:max-xl:h-7 lg:max-xl:w-7 lg:max-xl:[&>svg]:size-4">
         {icon}
       </div>
-      <div className="min-w-0 max-sm:contents">
+      <div className="min-w-0 max-sm:contents lg:max-xl:contents">
         <div className="font-pixel text-[8px] uppercase leading-[1.5] text-brand-label">{label}</div>
-        <div className="min-w-0 max-sm:col-span-2">
+        <div className="col-span-2 min-w-0">
           <KpiValue value={value} missing={missing} className="mt-1 text-[15px] font-bold text-fg sm:text-lg xl:text-xl" />
         </div>
         {sub && !missing && (
-          <div className={cn("text-[11px] text-slate-500 max-sm:col-span-2", !parts && "truncate")}>
+          <div className={cn("col-span-2 text-[11px] text-slate-500", !parts && "truncate")}>
             {parts
               ? parts.map((part, i) => (
                   <Fragment key={part}>
