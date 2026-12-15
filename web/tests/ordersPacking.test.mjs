@@ -43,6 +43,16 @@ test("em \"A enviar\" a lista diz quantos itens vão na caixa e quais, com o ser
   assert.match(cells[2], /São Paulo - SP\|SEDEX · 5 un\./);
 });
 
+test("com mais de 100 pagos, o cartão quebra entre uma parte e outra, e nunca corta o número (G723)", () => {
+  const pickup = { serviceID: -1, serviceName: "Retirar em mãos", company: "Goiânia" };
+  const many = Array.from({ length: 112 }, (_, i) => order(i + 1, i < 8 ? { shipping: pickup } : {}));
+  const { html } = screen(many);
+  const line = html.match(/<div class="([^"]*)">(<span class="[^"]*">104 para postar.*?)<\/div>/);
+  assert.equal(line[2].replace(/<[^>]+>/g, ""), "104 para postar · 8 para retirar");
+  assert.doesNotMatch(line[1], /truncate/);
+  assert.match(line[2], /^<span class="whitespace-nowrap[^"]*">104 para postar<\/span><span class="[^"]*hidden"> · <\/span>/);
+});
+
 test("nas outras abas a coluna continua Rastreio, e o frete como era", () => {
   const { heads, cells } = screen([order(206, { status: "shipped", trackingCode: "AA123456789BR" })]);
   assert.equal(heads[6], "Rastreio");
