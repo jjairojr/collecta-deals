@@ -16,12 +16,18 @@ export default function SealedCard({
   item,
   priority = false,
   showGame = false,
+  row = false,
 }: {
   item: Sealed | Accessory;
   /** Lote 186 (G601): um dos 2 primeiros da lista, na 1ª tela do celular: a foto carrega já, sem esperar. */
   priority?: boolean;
   /** Busca que mistura jogos (G626): o nome do jogo abre a linha, se ainda não está nela. */
   showGame?: boolean;
+  /**
+   * Lote 236 (G740): abaixo de 640 px, a foto vai para a esquerda e o preço cabe na 1ª tela.
+   * A altura do card vem do texto, por isso a foto fica solta dentro da caixa dela.
+   */
+  row?: boolean;
 }) {
   const sealed = item.kind === "sealed";
   const game = sealed ? (GAME_NAMES[item.game] ?? item.gameLabel) : "";
@@ -39,9 +45,9 @@ export default function SealedCard({
     <Link
       href={`${sealed ? "/selado" : "/acessorio"}/${item.slug}`}
       onClick={() => trackSelectItem(sealedItem(item))}
-      className="arcade-press sticker animate-rise flex flex-col overflow-hidden rounded-[14px] bg-brand-soft"
+      className={`arcade-press sticker animate-rise flex flex-col overflow-hidden rounded-[14px] bg-brand-soft ${row ? "max-sm:flex-row" : ""}`}
     >
-      <div className={`relative h-[196px] border-b-4 border-outline ${item.imageURL ? "bg-white p-2" : ""}`}>
+      <div className={`relative h-[196px] border-b-4 border-outline ${item.imageURL ? "bg-white p-2" : ""} ${row ? "max-sm:h-auto max-sm:min-h-[132px] max-sm:w-[124px] max-sm:shrink-0 max-sm:border-b-0 max-sm:border-r-4 max-[359px]:w-[104px] max-sm:[&_img]:absolute max-sm:[&_img]:inset-2 max-sm:[&_img]:h-[calc(100%-16px)] max-sm:[&_img]:w-[calc(100%-16px)]" : ""}`}>
         <ArtPlaceholder
           hue="royal"
           angle="45"
@@ -50,6 +56,7 @@ export default function SealedCard({
           alt={item.name}
           fit="contain"
           priority={priority}
+          sizes={row ? "(min-width: 1024px) 240px, (min-width: 640px) 30vw, 124px" : undefined}
         />
         {item.badge && (
           <span className="absolute left-2 top-2 bg-brand px-1.5 py-1 font-pixel text-[8px] text-white">
@@ -63,7 +70,7 @@ export default function SealedCard({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-1.5 p-4">
+      <div className={`flex flex-1 flex-col gap-1.5 p-4 ${row ? "max-sm:min-w-0 max-sm:gap-1 max-sm:p-3" : ""}`}>
         <h3 className="font-display line-clamp-8 text-base font-bold leading-tight text-outline sm:line-clamp-4 sm:text-xl">
           {item.name}
         </h3>
@@ -80,7 +87,7 @@ export default function SealedCard({
           </span>
         )}
         <span
-          className={`${promo ? "" : "mt-auto pt-1 "}font-pixel text-[10px] leading-relaxed text-royal sm:text-[12px]`}
+          className={`${promo ? "" : "mt-auto pt-1 "}font-pixel text-[10px] leading-relaxed text-royal sm:text-[12px] ${row ? "max-sm:text-[12px]" : ""}`}
         >
           <span className="whitespace-nowrap">{brl(item.price)}</span>
           {item.cardPrice !== undefined && <span className="block text-[8px] sm:text-[9px]">NO PIX</span>}
@@ -94,7 +101,7 @@ export default function SealedCard({
           </span>
         )}
         {bestSaving > 0 && (
-          <span className="mt-2 flex items-center gap-2 rounded-[8px] border-[3px] border-outline bg-brand px-2 py-1.5 text-white">
+          <span className={`mt-2 flex items-center gap-2 rounded-[8px] border-[3px] border-outline bg-brand px-2 py-1.5 text-white ${row ? "max-sm:flex-wrap max-sm:gap-y-1" : ""}`}>
             <span className="shrink-0 font-pixel text-[8px] sm:text-[9px]">KIT -{bestSaving}%</span>
             <span className="text-xs font-bold leading-tight">
               a partir de {brl(bestUnit)} cada

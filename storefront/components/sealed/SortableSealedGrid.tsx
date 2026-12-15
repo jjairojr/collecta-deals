@@ -51,7 +51,7 @@ export default function SortableSealedGrid({
         </div>
       )}
       {/* A grade é o topo de /selado e de /selado/<jogo> (lote 186). */}
-      <SealedGrid list={lowest ? byLowestPrice(list) : list} listId={listId} listName={listName} first={FIRST_CARDS} />
+      <SealedGrid list={lowest ? byLowestPrice(list) : list} listId={listId} listName={listName} first={FIRST_CARDS} row />
     </>
   );
 }

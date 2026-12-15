@@ -41,3 +41,35 @@ test("236.3: one-piece e /graduadas levam para a lista certa, e nenhum deles est
   const mapa = le("app/sitemap.ts");
   assert.doesNotMatch(mapa, /one-piece"|\/graduadas["`]/);
 });
+
+test("236.2: o card em linha é desligado por padrão e só a lista de /selado liga", () => {
+  const card = le("components/SealedCard.tsx");
+  const grade = le("components/SealedGrid.tsx");
+  assert.match(card, /row = false,/);
+  assert.match(grade, /row = false,/);
+  // Tudo o que o card em linha muda é do celular.
+  const extras = [...card.matchAll(/\$\{row \? "([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(extras.length, 5);
+  for (const extra of extras) {
+    assert.ok(extra.split(" ").every((c) => c.startsWith("max-sm:") || c.startsWith("max-[359px]:")), extra);
+  }
+  // De 640 px para cima a foto baixa no tamanho de hoje.
+  const hoje = le("components/ui/ArtPlaceholder.tsx").match(/sizes = "(.+), 45vw"/)[1];
+  assert.ok(card.includes(`sizes={row ? "${hoje}, 124px" : undefined}`));
+  assert.match(grade, /\$\{row \? "grid-cols-1 gap-3\.5 sm:gap-4" : "grid-cols-2 gap-4"\} sm:grid-cols-3 lg:grid-cols-4 lg:gap-5/);
+  assert.match(le("components/sealed/SortableSealedGrid.tsx"), /<SealedGrid [^>]* row \/>/);
+  for (const f of [
+    "app/page.tsx",
+    "app/cartinhas-pokemon/page.tsx",
+    "app/guia/[slug]/page.tsx",
+    "app/acessorios/page.tsx",
+    "app/acessorios/[categoria]/page.tsx",
+    "app/selado/[slug]/page.tsx",
+    "app/selado/[slug]/[colecao]/page.tsx",
+    "components/search/Results.tsx",
+    "components/search/InStockNow.tsx",
+    "components/hub/GameHubPage.tsx",
+  ]) {
+    assert.doesNotMatch(le(f), /<Sealed(Card|Grid)[^>]*\srow[\s/]/, f);
+  }
+});
