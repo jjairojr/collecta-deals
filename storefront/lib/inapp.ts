@@ -135,9 +135,40 @@ export const EARLY_PIX = "Pix aqui.";
 export const EARLY_CARD_ASK = "Cartão?";
 export const EARLY_CARD_LINK = "Abra no navegador";
 
-/** Aviso do passo 3: o carrinho, a entrega e os dados vão junto (lote 159). */
+/**
+ * Aviso do passo 3: pelo botão vão o carrinho, a entrega e os dados (lote 159). Só por ele:
+ * pelo ⋯ e pelo link copiado vai só o carrinho (G665, lote 205).
+ */
 export function stepCardText(app: InApp): string {
-  return `Aqui dentro do ${IN_APP_NAME[app]}, o cartão não funciona. Abra a loja no navegador do celular: o carrinho, a entrega e os seus dados vão junto, e lá você só digita o cartão. Ou pague no Pix aqui mesmo, com aprovação na hora.`;
+  return `Aqui dentro do ${IN_APP_NAME[app]}, o cartão não funciona. O botão abaixo abre a loja no navegador do celular com o carrinho, a entrega e os seus dados: lá você só digita o cartão. Ou pague no Pix aqui, com aprovação na hora.`;
+}
+
+// O que vai pelo ⋯ e pelo link copiado no passo 3: o endereço só leva SKU e quantidade.
+export const MENU_CARRIES = "Vai só o carrinho, sem a entrega e os dados.";
+export const COPY_LINK = "Ou copie o link (só o carrinho)";
+export const LINK_COPIED = "Link copiado, só com o carrinho. Cole no Safari ou no Chrome.";
+
+/** Folga, em px, entre a caixa do ⋯ e a barra do total. */
+const PATH_GAP = 12;
+
+/**
+ * iPhone (lote 205): desce a tela até o botão do cartão e a caixa do ⋯ ficarem inteiros acima
+ * da barra do total. Sem isso, o aviso nasce atrás da barra. Com os dois já à vista, não mexe.
+ * A altura da barra vem medida na hora, porque ela muda. Só rola: o foco fica onde está.
+ */
+export function showCardPath(
+  button: Pick<HTMLElement, "getBoundingClientRect">,
+  box: Pick<HTMLElement, "getBoundingClientRect" | "scrollIntoView" | "style">,
+  bar: number,
+  viewport: number,
+  reducedMotion: boolean,
+): boolean {
+  if (button.getBoundingClientRect().top >= 0 && box.getBoundingClientRect().bottom <= viewport - bar) {
+    return false;
+  }
+  box.style.scrollMarginBottom = `${bar + PATH_GAP}px`;
+  box.scrollIntoView({ block: "end", behavior: reducedMotion ? "instant" : "smooth" });
+  return true;
 }
 
 /** Nota no passo Pagamento quando os dados chegam do app pelo rascunho (lote 159). */

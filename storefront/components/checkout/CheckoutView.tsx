@@ -39,6 +39,7 @@ import {
   trackGenerateLead,
   trackInAppCardNotice,
   trackInAppExitArrive,
+  trackInAppExitBack,
   trackInAppExitClick,
   trackLoginPrompt,
   trackRemoveCoupon,
@@ -130,6 +131,7 @@ import {
   isIOS,
   LINK_EXPIRED,
   linkLoadedNote,
+  showCardPath,
   type InApp,
 } from "@/lib/inapp";
 import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
@@ -401,12 +403,31 @@ export default function CheckoutView({
   const cardOutside = cardGoesOutside(inApp, payment);
   const [outsideTried, setOutsideTried] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  // Lote 205, só no iPhone dentro do app: cada toque em cartão, e cada toque em abrir que não
+  // sai, mostra o botão e a caixa do ⋯ acima da barra. Conta os toques, e só eles: abrir o
+  // passo, voltar a ele ou trocar para Pix não rola a tela.
+  const [pathShown, setPathShown] = useState(0);
+  const askCardPath = () => {
+    if (inApp && ios) {
+      setPathShown((n) => n + 1);
+    }
+  };
+  useEffect(() => {
+    const note = pathShown > 0 ? document.getElementById("inapp-card-notice") : null;
+    const button = note?.querySelector<HTMLElement>("[data-cartao-fora]");
+    const box = note?.querySelector<HTMLElement>("[data-caixa-menu]");
+    if (button && box) {
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      showCardPath(button, box, payBar.current?.offsetHeight ?? 0, window.innerHeight, still);
+    }
+  }, [pathShown]);
   const cartRefs = useMemo(() => lines.map((l) => ({ sku: l.sku, qty: l.qty })), [lines]);
 
   // Com o cartão escolhido no app, a barra de endereço leva o carrinho: é o que o
   // "⋯ › Abrir no navegador externo" do Instagram e do Facebook abre. No passo 1 também,
-  // onde o aviso cedo do cartão manda abrir fora (G498).
-  const carryCart = cardOutside || step === STEP_DELIVERY;
+  // onde o aviso cedo do cartão manda abrir fora (G498), e no passo 2, de onde a pessoa
+  // ainda pode sair pelo ⋯ (G666).
+  const carryCart = cardOutside || step === STEP_DELIVERY || step === STEP_BUYER;
   const firstURL = useRef<string | null>(null);
   useEffect(() => {
     if (!inApp) {
@@ -437,6 +458,10 @@ export default function CheckoutView({
       window.setTimeout(() => {
         if (document.visibilityState === "visible") {
           setOutsideTried(true);
+          if (ios && document.getElementById("inapp-card-notice")) {
+            askCardPath();
+            return;
+          }
           (document.getElementById("inapp-card-notice") ?? document.getElementById("inapp-early-notice"))?.scrollIntoView({
             behavior: "smooth",
             block: "center",
@@ -586,6 +611,11 @@ export default function CheckoutView({
   }, [payloadLines, payment, quoteTries, cap]);
 
   useEffect(() => {
+    // O carrinho do link ainda não chegou (G664): a entrega do rascunho espera por ele. Zerar
+    // aqui fazia a cotação certa voltar sem a entrega e a tela dizer que o frete mudou.
+    if (importing) {
+      return;
+    }
     // Com a retirada marcada os fretes continuam na lista; só "juntar" dispensa a cotação.
     if (joining || !hasCEP || payloadLines.length === 0) {
       setCarriers(null);
@@ -635,7 +665,7 @@ export default function CheckoutView({
     return () => {
       cancelled = true;
     };
-  }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
+  }, [importing, joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
 
   // Lote 167 (G534): on the Pagamento step, the other method's quote too, so its card shows what
   // it charges. Once per method, CEP and cart; the browser asks once (the /api/frete route may
@@ -728,16 +758,16 @@ export default function CheckoutView({
     }
     restored.current = false;
     if (!chosen) {
+      if (exitFrom) {
+        trackInAppExitBack(exitFrom, quoteError ? "nao_cotou" : "entrega_sumiu");
+      }
       setDraftNote(null);
       setLinkNote(null);
       setStep(STEP_DELIVERY);
-      setNotice(
-        quoteError
-          ? "Não conseguimos cotar o frete agora. Tente de novo em instantes."
-          : "O valor do frete mudou. Escolha de novo a forma de envio.",
-      );
+      // Sem nenhuma transportadora para o CEP (G669), não há o que escolher de novo: o assunto é o CEP.
+      setNotice(shippingChangedNotice(quoteError, carriers.length, cepDigits));
     }
-  }, [quoting, carriers, chosen, quoteError]);
+  }, [quoting, carriers, chosen, quoteError, exitFrom, cepDigits]);
   const minOrderCents = coupons?.[0]?.minOrderCents;
   const applicable = couponsApplicable(coupons?.length ?? 0, itemsCents, minOrderCents);
   const activeCoupons = (coupons ?? []).filter((c) => selectedCoupons.includes(c.id)).slice(0, applicable);
@@ -1790,7 +1820,10 @@ export default function CheckoutView({
                   price={brl(totalFor("card") ?? itemsFor("card"))}
                   priceNote={totalFor("card") === null ? "+ frete" : undefined}
                   selected={payment === "card"}
-                  onSelect={() => setPayment("card")}
+                  onSelect={() => {
+                    setPayment("card");
+                    askCardPath();
+                  }}
                 />
               </div>
               {inAppNotice}

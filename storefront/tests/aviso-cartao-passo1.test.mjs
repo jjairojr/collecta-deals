@@ -62,10 +62,11 @@ test("fora do Instagram e do Facebook, o aviso cedo não aparece", () => {
   assert.equal(inAppBrowser(`${iphoneSafari} Instagram 330.0.0.0`), "instagram");
 });
 
-test("aviso do passo 3 diz que os dados vão junto (lote 159)", () => {
+// G665 (lote 205): só o botão leva a entrega e os dados; o texto diz isso.
+test("aviso do passo 3 diz que os dados vão pelo botão (lotes 159 e 205)", () => {
   assert.equal(
     stepCardText("instagram"),
-    "Aqui dentro do Instagram, o cartão não funciona. Abra a loja no navegador do celular: o carrinho, a entrega e os seus dados vão junto, e lá você só digita o cartão. Ou pague no Pix aqui mesmo, com aprovação na hora.",
+    "Aqui dentro do Instagram, o cartão não funciona. O botão abaixo abre a loja no navegador do celular com o carrinho, a entrega e os seus dados: lá você só digita o cartão. Ou pague no Pix aqui, com aprovação na hora.",
   );
   assert.match(read("components/checkout/InAppCardNotice.tsx"), /stepCardText\(app\)/);
 });
@@ -82,8 +83,9 @@ test("o aviso cedo só existe dentro do app e só no passo 1", () => {
   assert.match(view, /\{inAppNotice\}/);
 });
 
-test("no passo 1 dentro do app, a barra de endereço leva o carrinho (⋯ › Abrir no navegador)", () => {
-  assert.match(view, /const carryCart = cardOutside \|\| step === STEP_DELIVERY;/);
+// G666 (lote 205): no passo 2 também; antes, sair por ali abria a loja com o carrinho vazio.
+test("nos passos 1 e 2 dentro do app, a barra de endereço leva o carrinho (⋯ › Abrir no navegador)", () => {
+  assert.match(view, /const carryCart = cardOutside \|\| step === STEP_DELIVERY \|\| step === STEP_BUYER;/);
   assert.match(view, /carryCart \? checkoutCartPath\(cartRefs, inApp\)/);
 });
 
