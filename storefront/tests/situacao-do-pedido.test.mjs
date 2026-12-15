@@ -9,10 +9,12 @@ const ENVIO = { serviceID: 1, company: "Correios", serviceName: "PAC" };
 const RETIRADA = { serviceID: -1, company: "Goiânia", serviceName: "Retirada" };
 const JUNTAR = { serviceID: -2, company: "pedido #12", serviceName: "Junto" };
 const CODIGO = "AA123456789BR";
+const PRONTO = { name: "Carta", kind: "single", qty: 1, unitBRL: 10 };
+const PREVENDA = { lines: [PRONTO, { ...PRONTO, name: "Caixa", kind: "sealed", shipsFrom: "2099-12-01" }] };
 
 /** A frase como o desenho escreve: **negrito** e [link]. */
 function situacao(status, shipping, extra = {}) {
-  const s = orderSituation({ status, shipping, firstName: "João", ...extra });
+  const s = orderSituation({ status, shipping, firstName: "João", number: 12, lines: [PRONTO], ...extra });
   const text = s.text.map((p) => (typeof p === "string" ? p : "strong" in p ? `**${p.strong}**` : `[${p.whatsapp}]`)).join("");
   return { ...s, text, trackingCode: s.trackingCode };
 }
@@ -24,6 +26,7 @@ const ENVIADO = ["ENVIADO", "Pedido enviado, João!"];
 const ENTREGUE = ["ENTREGUE", "Pedido entregue, João!"];
 const SEM_CODIGO = "O código de rastreio ainda não foi registrado. Quando for, ele aparece nesta página.";
 const ACOMPANHE = "Acompanhe a entrega pelo código de rastreio abaixo.";
+const BUSCAR = "Recebemos seu pagamento. Quando for buscar na **loja**, avise pelo botão abaixo e diga o número do pedido, #12, no balcão.";
 const COMBINAR = "Recebemos seu pagamento. Vamos combinar a **retirada na loja** pelo [WhatsApp].";
 const FALE = "fale com a gente pelo [WhatsApp].";
 
@@ -31,8 +34,9 @@ const FALE = "fale com a gente pelo [WhatsApp].";
 const CASOS = [
   ["pago, envio", "paid", ENVIO, {}, PAGO, "Recebemos seu pagamento. Vamos preparar o envio por **Correios PAC** e te avisamos pelo WhatsApp com o código de rastreio.", false, undefined],
   ["pago, envio para outra pessoa", "paid", ENVIO, MARIA, PAGO, "Recebemos seu pagamento. Vamos preparar o envio para **Maria** por **Correios PAC** e te avisamos pelo WhatsApp com o código de rastreio.", false, undefined],
-  ["pago, retirada", "paid", RETIRADA, {}, PAGO, COMBINAR, false, undefined],
-  ["enviado, retirada: igual a pago", "shipped", RETIRADA, COM_CODIGO, PAGO, COMBINAR, false, undefined],
+  ["pago, retirada", "paid", RETIRADA, {}, PAGO, BUSCAR, false, undefined],
+  ["enviado, retirada: igual a pago", "shipped", RETIRADA, COM_CODIGO, PAGO, BUSCAR, false, undefined],
+  ["pago, retirada com pré-venda: sem botão, o WhatsApp fica na frase", "paid", RETIRADA, PREVENDA, PAGO, COMBINAR, false, undefined],
   ["pago, juntar", "paid", JUNTAR, MARIA, PAGO, "Recebemos seu pagamento. Estes itens vão na mesma encomenda do **pedido #12**.", false, undefined],
   ["enviado, com código", "shipped", ENVIO, COM_CODIGO, ENVIADO, `Enviamos por **Correios PAC**. ${ACOMPANHE}`, true, CODIGO],
   ["enviado para outra pessoa, com código", "shipped", ENVIO, { ...MARIA, ...COM_CODIGO }, ENVIADO, `Enviamos para **Maria** por **Correios PAC**. ${ACOMPANHE}`, true, CODIGO],
