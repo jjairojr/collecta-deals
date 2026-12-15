@@ -534,12 +534,16 @@ export default function SinglesBrowse({
     </>
   );
 
+  // Lote 234 (G460): no celular, o preço da 1ª fileira cabe na 1ª tela. Só nas listas; a busca
+  // já tem o topo dela.
+  const tight = !searchTerm;
+
   return (
     <Container
       className={
         filtersOnTop
-          ? searchTerm ? "pb-9 pt-5" : "py-9"
-          : "grid gap-7 py-9 md:grid-cols-[270px_1fr] md:items-start"
+          ? searchTerm ? "pb-9 pt-5" : "py-9 max-sm:pt-4"
+          : "grid gap-7 py-9 max-sm:pt-4 md:grid-cols-[270px_1fr] md:items-start"
       }
     >
       {!filtersOnTop && (
@@ -553,7 +557,7 @@ export default function SinglesBrowse({
       <div className="min-w-0">
         {/* Toolbar */}
         {/* Na busca não há título aqui: os botões ficam à esquerda, como na aba de selados. */}
-        <div className={`mb-6 flex flex-wrap items-end justify-between gap-4 ${searchTerm ? "sm:flex-row-reverse" : ""}`}>
+        <div className={`mb-6 flex flex-wrap items-end justify-between gap-4 ${tight ? "max-sm:mb-3 max-sm:gap-y-2.5" : "sm:flex-row-reverse"}`}>
           <div className="max-sm:empty:hidden">
             {!searchTerm && (
               <h1 className="font-display text-[27px] font-bold leading-none text-white min-[380px]:text-3xl sm:text-[38px]">
@@ -572,7 +576,7 @@ export default function SinglesBrowse({
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-[8px] border-[3px] border-outline bg-surface px-3 font-pixel text-[10px] text-white ${filtersOnTop ? "" : "md:hidden"}`}
+              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-[8px] border-[3px] border-outline bg-surface px-3 font-pixel text-[10px] text-white ${tight ? "max-sm:gap-1.5 max-sm:px-2 max-sm:text-[9px]" : ""} ${filtersOnTop ? "" : "md:hidden"}`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" /> FILTROS
               {activeFilters > 0 && (
@@ -585,6 +589,7 @@ export default function SinglesBrowse({
               <FilterChip
                 key={s.id}
                 large
+                tight={tight}
                 active={sort === s.id}
                 onClick={() => {
                   if (sort !== s.id) {
@@ -596,7 +601,14 @@ export default function SinglesBrowse({
                   });
                 }}
               >
-                {s.label}
+                {tight && s.id === "relevancia" ? (
+                  <>
+                    <span className="sm:hidden">Relevantes</span>
+                    <span className="max-sm:hidden">{s.label}</span>
+                  </>
+                ) : (
+                  s.label
+                )}
               </FilterChip>
             ))}
           </ScrollRow>
@@ -662,7 +674,7 @@ export default function SinglesBrowse({
             ref={grid}
             // Sem a barra lateral (busca), 5 colunas a partir de 1280 px: o card fica do tamanho do de
             // /singles e o preço do 1º card entra na 1ª tela. Com a barra, 5 deixaria o card pequeno.
-            className={`grid scroll-mt-[166px] grid-cols-2 gap-4 sm:scroll-mt-[110px] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5 ${filtersOnTop ? "xl:grid-cols-5" : ""}`}
+            className={`grid ${tight ? "scroll-mt-[154px]" : "scroll-mt-[166px]"} grid-cols-2 gap-4 sm:scroll-mt-[110px] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5 ${filtersOnTop ? "xl:grid-cols-5" : ""}`}
           >
             {shown.map((s, i) => (
               <SingleCard key={s.slug} item={s} showLanguage hideSet={colecaoSel.length === 1} priority={isFirstCard(i)} />
