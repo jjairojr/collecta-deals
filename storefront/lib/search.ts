@@ -1,7 +1,8 @@
 import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
-import { setName } from "@/lib/sets";
+import { printedTotal, setName } from "@/lib/sets";
+import { isFeatured } from "@/lib/sort";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
 // Busca do site: cartas, selados e acessórios do catálogo que o servidor já
@@ -36,9 +37,10 @@ export interface SearchResult {
    * Só quando o termo é só um número com o total ("199/165", "GG30/GG70") e não acha
    * nada: as cartas em estoque com aquele número, de qualquer coleção. A regra fica: o
    * número sozinho não entra no resultado; a tela mostra estas cartas à parte (G390).
-   * `number` é o termo como foi digitado, em maiúscula.
+   * `number` é o termo como foi digitado, em maiúscula. As `sameTotal` primeiras são da
+   * coleção pedida (total igual), G616.
    */
-  byNumber?: { number: string; singles: Single[] };
+  byNumber?: { number: string; singles: Single[]; sameTotal: number };
 }
 
 /* ── Texto ─────────────────────────────────────────────────────── */
@@ -136,6 +138,8 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /deck inicial/, words: "starter deck" },
   { match: /\b30th\b/, words: "30 anos" },
   { match: /\b30 anos\b/, words: "30th" },
+  // G618: o booster e a caixa 30 JP são o produto dos 30 Pikachu foil.
+  { match: /\b30 anos japones/, words: "pikachu" },
   { match: /\bluffy\b/, words: "monkey d luffy" },
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
   // G441: "pre release" e "tin" são como o cliente chama o kit e a lata.
@@ -230,7 +234,12 @@ function docOf<T extends Product>(item: T): Doc<T> {
     codes.push(item.number, item.grade ?? "", variant);
     nicknames.push(setName(item.game, item.set) ?? "", item.grade ? "graduada graduado slab" : "");
   }
-  const group = [item.kind === "accessory" ? "" : (GAME_NAMES[item.game] ?? item.gameLabel), KIND_WORDS[item.kind]];
+  const group = [
+    item.kind === "accessory" ? "" : (GAME_NAMES[item.game] ?? item.gameLabel),
+    // G623: Riftbound é o jogo de cartas de League of Legends; o cliente busca assim.
+    item.kind !== "accessory" && item.game === "riftbound" ? "league of legends lol" : "",
+    KIND_WORDS[item.kind],
+  ];
   // Lote 168b: o nome que a página do site mostra (e, no kit do site, o do produto dele)
   // vale como o nome.
   const also = (item.kind === "single" ? [] : (item.alsoNamed ?? [])).map((n) => tokens(n.replace(/([a-z])([A-Z])/g, "$1 $2")));
@@ -355,14 +364,15 @@ interface Hit<T extends Product> {
   score: number;
 }
 
-// G572 (lote 168b): entre selados com a mesma nota, vem antes o de nome mais curto, em
-// que o termo pesa mais ("30 anos": o booster antes do blister com adesivos e pokémon no
-// nome). Cartas e acessórios ficam na ordem do catálogo, como antes.
+// Nota igual desempata pelo destaque da loja e depois pela ordem do catálogo (G617). O
+// catálogo não tem número de vendas, então o "mais vendido" fica de fora.
+// Entre selados (G572, lote 168b), depois do destaque vem o de nome mais curto, em que o termo
+// pesa mais ("30 anos": o booster antes do blister com adesivos e pokémon no nome).
 function find<T extends Product>(words: Word[], docs: Doc<T>[], bySize = false): Hit<T>[] {
   return docs
     .map((doc) => ({ item: doc.item, score: docScore(words, doc), size: doc.size }))
     .filter((h) => h.score > 0)
-    .sort((a, b) => b.score - a.score || (bySize ? a.size - b.size : 0))
+    .sort((a, b) => b.score - a.score || isFeatured(b.item) - isFeatured(a.item) || (bySize ? a.size - b.size : 0))
     .map(({ item, score }) => ({ item, score }));
 }
 
@@ -409,7 +419,8 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
   const limit = word.glued.length >= 8 ? 2 : 1;
   let best: { word: string; off: number; count: number } | undefined;
   for (const [known, count] of vocabulary) {
-    // Com 4 letras, só a letra que faltou: "lufy" vira Luffy, "gato" não vira nada.
+    // Com 4 letras, só a letra que faltou: "lufy" vira Luffy, "gato" não vira nada. Nome
+    // de 4 letras só a partir de 5 digitadas (G625): "zorro" vira Zoro, "gato" segue igual.
     if (known[0] !== word.glued[0] || (word.glued.length < MIN_FIX && known.length !== MIN_FIX)) {
       continue;
     }
@@ -421,11 +432,13 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
   return best?.word;
 }
 
+// As palavras do estoque que a correção pode dar. Desde o G625, com 4 letras também
+// (Zoro, Nami, Jinx, Ahri); quem digitou 4 letras continua sem ganhar uma de 4 (fix).
 function vocabularyOf(docs: Doc[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const doc of docs) {
     for (const w of new Set(doc.words)) {
-      if (w.length >= MIN_FIX && !isNumber(w)) {
+      if (w.length >= MIN_FIX - 1 && !isNumber(w) && !REAL_NAMES.has(w)) {
         out.set(w, (out.get(w) ?? 0) + 1);
       }
     }
@@ -488,10 +501,30 @@ export function searchCatalog(
     const same = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
     // A carta gravada só com o número ("199", "GG30") ou com o mesmo total. Com outro
     // total ("199/298") é de outra coleção: fica de fora.
-    const found = singles
-      .filter((d) => same(d.number, left) || same(d.number, [...left, ...right]))
-      .map((d) => d.item);
-    return { ...asTyped, byNumber: { number: words[0].raw.toUpperCase(), singles: found } };
+    const found = singles.filter((d) => same(d.number, left) || same(d.number, [...left, ...right]));
+    // G616: primeiro a de total igual (gravado na carta ou o da coleção), depois a de
+    // coleção sem total conhecido, por fim a de outro total. Só ordena, ninguém sai.
+    const total = Number(right.join(""));
+    // Com letras ("GG30/GG70"), o número já diz a subcoleção: todas contam como iguais.
+    const rank = (d: Doc<Single>) => {
+      if (same(d.number, [...left, ...right]) || !/^\d+$/.test(right.join(""))) {
+        return 0;
+      }
+      const known = printedTotal(d.item.game, d.item.set);
+      return known === undefined ? 1 : known === total ? 0 : 2;
+    };
+    const ranked = found
+      .map((d) => ({ d, r: rank(d) }))
+      .sort((a, b) => a.r - b.r)
+      .map(({ d, r }) => ({ item: d.item, sameTotal: r === 0 }));
+    return {
+      ...asTyped,
+      byNumber: {
+        number: words[0].raw.toUpperCase(),
+        singles: ranked.map((x) => x.item),
+        sameTotal: ranked.filter((x) => x.sameTotal).length,
+      },
+    };
   }
   if (!exact) {
     const vocabulary = vocabularyOf(live);

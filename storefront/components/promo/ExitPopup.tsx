@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cartLineItem } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { brl, pixelText } from "@/lib/format";
+import { FREE_OPTION } from "@/lib/free-shipping";
 import { GAME_IDS } from "@/lib/games";
 import { trackAddToCartFrom, trackSelectPromotion, trackViewPromotion, type Promotion } from "@/lib/promo-analytics";
 import type { PopupProduct } from "@/lib/vitrine";
@@ -124,7 +125,7 @@ export default function ExitPopup({ product }: { product: PopupProduct | null })
     if (!open || !product || !promo) {
       return;
     }
-    trackViewPromotion(promo, [cartLineItem({ ...product.line, qty: 1 })]);
+    trackViewPromotion(promo, [cartLineItem({ ...product.line, qty: product.pack?.qty ?? 1 })]);
     dialogRef.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -141,15 +142,21 @@ export default function ExitPopup({ product }: { product: PopupProduct | null })
     return null;
   }
 
+  // Lote 180: with a pack, the main button puts pack.qty (up to 6) and "ou só 1
+  // unidade" puts 1; the measurement carries the quantity of the button pressed.
+  const pack = product.pack;
   const item = cartLineItem({ ...product.line, qty: 1 });
-  const addToCart = () => {
-    const added = add(product.line, 1);
-    trackSelectPromotion(promo, [item]);
+  const addToCart = (qty: number) => {
+    const chosen = qty === 1 ? item : cartLineItem({ ...product.line, qty });
+    const added = add(product.line, qty);
+    trackSelectPromotion(promo, [chosen]);
     if (added > 0) {
-      trackAddToCartFrom(item, LIST_NAME);
+      trackAddToCartFrom(chosen, LIST_NAME);
     }
     close();
   };
+  // "no Pix" only when the card price differs, as on the product page.
+  const showCard = Boolean(product.line.cardPrice && product.line.cardPrice !== product.line.price);
 
   return (
     <div
@@ -205,15 +212,35 @@ export default function ExitPopup({ product }: { product: PopupProduct | null })
             )}
           </div>
         </div>
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+        {pack && (
+          <>
+            <p className="mt-4 text-sm text-muted">
+              {pack.qty} × {brl(product.line.price)} = <strong className="text-white">{brl(pack.totalPix)}</strong>
+              {showCard ? " no Pix" : ""}
+            </p>
+            {pack.freeShipping && (
+              <p className="mt-1 text-[13px] font-bold text-brand">✓ Frete grátis {FREE_OPTION}</p>
+            )}
+          </>
+        )}
+        <div className={`mt-5 flex flex-col gap-2 ${pack ? "" : "sm:flex-row-reverse"}`}>
           <button
             type="button"
             data-autofocus
-            onClick={addToCart}
+            onClick={() => addToCart(pack?.qty ?? 1)}
             className="arcade-press sticker flex-1 rounded-[10px] bg-brand px-4 py-3 font-pixel text-[10px] text-white [--sh:4px]"
           >
-            {pixelText("Adicionar ao carrinho")}
+            {pixelText(pack ? `Adicionar ${pack.qty} ao carrinho` : "Adicionar ao carrinho")}
           </button>
+          {pack && (
+            <button
+              type="button"
+              onClick={() => addToCart(1)}
+              className="min-h-[44px] text-[13px] text-muted underline underline-offset-2"
+            >
+              ou só 1 unidade
+            </button>
+          )}
           <button
             type="button"
             onClick={close}

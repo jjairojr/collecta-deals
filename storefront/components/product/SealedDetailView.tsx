@@ -21,6 +21,7 @@ import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
+import { HUB_PATHS } from "@/lib/game-hubs";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
@@ -48,6 +49,8 @@ export default function SealedDetailView({
   title,
   links,
   pack,
+  boxLine,
+  packs,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -67,6 +70,10 @@ export default function SealedDetailView({
    * unidades dele no carrinho. Sem kits do painel e sem a promoção do produto.
    */
   pack?: { units: number; slug: string };
+  /** G613: o que vem e o idioma, embaixo do nome ("36 pacotes de booster · Português"; boxLineOf). */
+  boxLine?: string;
+  /** G615: quantos pacotes a caixa tem, para a conta do preço por pacote (boxLineOf). */
+  packs?: number;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -105,6 +112,18 @@ export default function SealedDetailView({
   const installments = cardPrice !== undefined ? CARD_PRICED_INSTALLMENTS : MAX_INSTALLMENTS;
   // Lote 164: a linha do frete grátis, em qualquer preço (sem teto desde o #226).
   const freeShipping = productFreeShippingLine(freeShippingMinBRL);
+  // G613: caixa e combo (mais de 1 pacote) e o esgotado mostram o que vem colado no nome também
+  // no celular; pacote avulso, só embaixo do COMPRAR AGORA (Proposta 2 do #273).
+  const boxLineFirst = (packs ?? 0) > 1 || item.soldOut;
+  // G615: a conta do preço por pacote, só com o preço da caixa (sem kit escolhido) e com
+  // estoque. Não muda o preço: é o preço no Pix dividido pelos pacotes.
+  const perPack =
+    packs !== undefined && packs > 1 && !kit && !item.soldOut ? (
+      <>
+        sai <strong className="text-white">{brl(Math.round(item.price / packs))}</strong> cada pacote
+        {cardPrice !== undefined ? " no Pix" : ""}
+      </>
+    ) : null;
   const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
   const soldPct =
     item.stockTotal > 0
@@ -182,10 +201,12 @@ export default function SealedDetailView({
   };
 
   return (
-    <Container className="pb-9 pt-3 lg:pt-9">
+    <Container className="pb-9 pt-2 lg:pt-9">
       {/* G549 (lote 171): no celular a trilha some e a foto fica mais baixa, para o
           COMPRAR AGORA caber inteiro na primeira tela do Instagram (390 x 744). O menu
-          de cima já leva ao jogo; no computador a trilha e a foto não mudam. */}
+          de cima já leva ao jogo; no computador a trilha e a foto não mudam.
+          G662 (lote 204): no Safari do iPhone a tela útil é menor (390 x 699). Os respiros
+          da foto, do preço e dos botões encolhem só no celular; nenhum texto sai. */}
       <Breadcrumb
         className="max-lg:hidden"
         items={
@@ -193,7 +214,8 @@ export default function SealedDetailView({
             ? [
                 {
                   label: gamePixel(item.game, item.gameLabel),
-                  href: `/singles/${item.game}`,
+                  // G631 (lote 195): o nome do jogo leva à página do jogo.
+                  href: HUB_PATHS[item.game] ?? `/singles/${item.game}`,
                 },
                 { label: "SELADOS", href: `/selado/${item.game}` },
                 { label: pixelText(name), desktopOnly: true },
@@ -209,10 +231,10 @@ export default function SealedDetailView({
         {/* Left — gallery */}
         <div className="min-w-0">
           <div
-            className="sticker sticker-5 rounded-[18px] bg-brand-soft p-2 lg:p-[26px]"
+            className="sticker sticker-5 rounded-[18px] bg-brand-soft p-1 max-lg:border-[3px]! lg:p-[26px]"
             style={{ ["--sh" as string]: "8px" }}
           >
-            <div className="relative h-[clamp(112px,15svh,200px)] overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto">
+            <div className="relative h-[clamp(104px,15svh,200px)] overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto">
               <ArtPlaceholder
                 hue="royal"
                 angle="45"
@@ -264,6 +286,17 @@ export default function SealedDetailView({
           >
             {name}
           </h1>
+          {/* G613 (lote 191): o que vem e o idioma, colado no nome. Sem o resumo no guia, sem
+              linha. Proposta 2 do #273: no celular fica aqui só em caixa e combo (explica o preço)
+              e no esgotado (sem botão para empurrar); em pacote avulso desce para baixo do
+              COMPRAR AGORA. No computador fica sempre aqui. */}
+          {boxLine && (
+            <p className={`mt-1 truncate text-[14px] leading-5 font-semibold text-white ${boxLineFirst ? "" : "max-lg:hidden"}`}>
+              {boxLine}
+            </p>
+          )}
+          {/* G615: no computador, embaixo do nome; no celular, embaixo do COMPRAR AGORA. */}
+          {perPack && <p className="text-[14px] leading-5 text-muted max-lg:hidden">{perPack}</p>}
           <p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}</p>
 
           {soldOut ? (
@@ -318,10 +351,11 @@ export default function SealedDetailView({
                 </div>
               )}
               {/* G447: no celular o selo e o "de ... por" ficam na mesma linha, acima do preço,
-                  na primeira tela. O selo fica 4 px mais baixo e a margem 4 px menor, para o ADICIONAR
-                  caber inteiro também a 360. No computador o bloco não muda (selo em cima). */}
+                  na primeira tela. O selo fica 4 px mais baixo, para o ADICIONAR caber inteiro também
+                  a 360. Os 8 px até o preço (G662) separam os dois rosas, porque a linha do preço
+                  ficou justa. No computador o bloco não muda (selo em cima). */}
               {wasPrice !== undefined && (promoLabel || !kit) && (
-                <div className="max-lg:mb-1 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1.5">
+                <div className="max-lg:mb-2 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1.5">
                   {promoLabel && (
                     <p className="mb-3 inline-block bg-brand px-2.5 py-1.5 font-display text-sm font-bold text-white max-lg:mb-0 max-lg:py-1">
                       {promoLabel}
@@ -334,7 +368,7 @@ export default function SealedDetailView({
                   )}
                 </div>
               )}
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 max-lg:leading-none">
                 <span className="font-pixel text-[22px] text-brand sm:text-[32px]">{brl(price)}</span>
                 {cardPrice !== undefined && (
                   <span className="font-pixel text-[9px] text-brand-soft">NO PIX</span>
@@ -344,7 +378,7 @@ export default function SealedDetailView({
                 )}
               </div>
               {cardPrice !== undefined && (
-                <p className="mt-2 text-sm text-muted">
+                <p className="mt-2 text-sm text-muted max-lg:mt-1">
                   {/* G449: parcela mínima de R$ 5, como na carta avulsa. */}
                   ou <strong className="text-white">{brl(cardPrice)}</strong>
                   {plan
@@ -363,7 +397,7 @@ export default function SealedDetailView({
                 </p>
               )}
               {kit && (
-                <p className="mt-2 text-sm text-muted">
+                <p className="mt-2 text-sm text-muted max-lg:mt-1">
                   Kit com {kit.units} unidades: sai a{" "}
                   <strong className="text-white">{brl(Math.round(kit.price / kit.units))}</strong> cada
                   {kit.price < item.price * kit.units && (
@@ -449,7 +483,7 @@ export default function SealedDetailView({
               )}
 
               {notice}
-              <div className={`mt-3.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "" : "lg:mt-5"}`}>
+              <div className={`mt-2.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "lg:mt-3.5" : "lg:mt-5"}`}>
                 <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} touch />
                 <button
                   ref={pageButton}
@@ -473,6 +507,16 @@ export default function SealedDetailView({
               >
                 COMPRAR AGORA
               </button>
+              {/* Proposta 2 do #273, só no celular: as linhas que empurravam o botão para fora da
+                  1ª tela ficam logo embaixo dele, antes da caixa Entrega. */}
+              {((boxLine && !boxLineFirst) || perPack) && (
+                <div className="mt-3 lg:hidden">
+                  {boxLine && !boxLineFirst && (
+                    <p className="truncate text-[14px] leading-5 font-semibold text-white">{boxLine}</p>
+                  )}
+                  {perPack && <p className="text-[14px] leading-5 text-muted">{perPack}</p>}
+                </div>
+              )}
             </div>
           )}
 

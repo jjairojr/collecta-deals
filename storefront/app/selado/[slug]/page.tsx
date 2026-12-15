@@ -36,6 +36,8 @@ import {
   hasCollectionPage,
   noticeOf,
   barTitleOf,
+  boxLineOf,
+  sealedPageTitle,
 } from "@/lib/sealed-guide";
 import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
@@ -80,7 +82,7 @@ export async function generateMetadata({
   const page = pack ?? SITE_PAGES[item.slug];
   const name = page?.name ?? item.name;
   return {
-    title: page ? page.name : `${item.headline ?? item.name} · ${item.gameLabel}`,
+    title: page ? page.name : sealedPageTitle(item),
     description: item.soldOut
       ? `${name} está esgotado na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque.`
       : page
@@ -122,14 +124,18 @@ export default async function SeladoSlugPage({
             heading="h1"
           />
           <KindToggle singlesHref={`/singles/${slug}`} />
-          <CategoryIntro>
-            {sealedStock(gameName, list) ?? `Nenhum produto selado de ${gameName} em estoque agora`}. Só vendemos com lacre
-            original de fábrica, conferido antes do envio. Pix ou cartão em até 6x{SEM_JUROS}, envio para todo o Brasil ou
-            retirada na loja em Goiânia.
-          </CategoryIntro>
-          <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
           <div className="mt-5">
             <SortableSealedGrid list={list} listId={`selado_${slug}`} listName={`${gameName} · Selado`} />
+          </div>
+          {/* Texto e frete depois da grade (lote 179): o preço do 1º card cabe na 1ª tela.
+              mt-2 + o mt-4 do texto = 24 px abaixo da grade. */}
+          <div className="mt-2">
+            <CategoryIntro>
+              {sealedStock(gameName, list) ?? `Nenhum produto selado de ${gameName} em estoque agora`}. Só vendemos com lacre
+              original de fábrica, conferido antes do envio. Pix ou cartão em até 6x{SEM_JUROS}, envio para todo o Brasil ou
+              retirada na loja em Goiânia.
+            </CategoryIntro>
+            <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
           </div>
           <SealedShelfLinks title={`Selados de ${gameName} por formato e idioma`} shelves={liveShelves(sealed, slug)} />
           <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
@@ -158,6 +164,7 @@ export default async function SeladoSlugPage({
   const siblings = collection ? collectionItems(collection, sealed) : [];
   const others = siblings.filter((s) => s.slug !== item.slug);
   const notice = noticeOf(item);
+  const { line: boxLine, packs } = boxLineOf(item);
   // "Leve N boosters" só na página do booster da regra, e só com os campos do servidor.
   const booster = boosterDealFor(freeShippingBooster, sealed);
   const boosterQty = booster?.sku === item.sku ? booster.qty : 0;
@@ -184,6 +191,8 @@ export default async function SeladoSlugPage({
         barTitle={barTitleOf(item)}
         title={page?.name}
         links={page?.links}
+        boxLine={boxLine}
+        packs={packs}
       />
       <Container className="pb-6">
         {collection ? (

@@ -4,6 +4,7 @@ import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { listingPhotoURL } from "@/lib/photo";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
+import { cardHeading } from "@/lib/titles";
 import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 
@@ -206,7 +207,8 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0) {
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: `${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`,
+    // Lote 185: o mesmo texto do h1 ("Klinklang 141/086"), não o cadastro cru.
+    name: cardHeading(item),
     sku: feedID(item.slug),
     description: `Carta ${item.name} (${item.number}) de ${item.gameLabel}, set ${item.set}${item.variant ? `, versão ${item.variant}` : ""}, condição ${item.condition}.`,
     image: item.imageURL ? absoluteURL(item.imageURL) : undefined,
@@ -364,7 +366,8 @@ export function breadcrumbJsonLd(items: { name: string; path?: string }[]) {
   };
 }
 
-export function itemListJsonLd(name: string, paths: string[], start = 1) {
+// Lote 190 (G620): `names` põe o nome de cada item na lista (o h1 da carta).
+export function itemListJsonLd(name: string, paths: string[], start = 1, names?: string[]) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -372,6 +375,7 @@ export function itemListJsonLd(name: string, paths: string[], start = 1) {
     itemListElement: paths.map((path, i) => ({
       "@type": "ListItem",
       position: start + i,
+      ...(names?.[i] ? { name: names[i] } : {}),
       url: absoluteURL(path),
     })),
   };

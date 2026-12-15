@@ -4,6 +4,7 @@
 import type { Catalog } from "@/lib/catalog";
 import { findBySku } from "@/lib/catalog";
 import { kitToCartLine, sealedToCartLine, singleToCartLine } from "@/lib/cart-lines";
+import { shipsFree } from "@/lib/free-shipping";
 import type { Accessory, CartLine, KitOffer, Sealed } from "@/lib/types";
 
 export interface VitrineTier {
@@ -111,12 +112,53 @@ export async function loadVitrine(): Promise<VitrineLive> {
   }
 }
 
+/** The most units the pop-up's main button ever puts in the cart (lote 180). */
+export const POPUP_PACK = 6;
+
+/**
+ * The pop-up's "put N in the cart" offer (lote 180, regra do CEO de 14/12). `qty` is N,
+ * the fewest units whose Pix total reaches the server's free-shipping minimum;
+ * `totalPix` is N × the catalog's Pix price, in cents. `freeShipping` is always true
+ * (the offer only exists when the total reaches the minimum); the pop-up still reads it.
+ */
+export interface PopupPack {
+  qty: number;
+  totalPix: number;
+  freeShipping: boolean;
+}
+
 /** What the exit pop-up needs to show its product and put it in the cart. */
 export interface PopupProduct {
   title: string;
   text?: string;
   href: string;
   line: Omit<CartLine, "qty">;
+  pack?: PopupPack;
+}
+
+/**
+ * Lote 180 (regra do CEO de 14/12): for a sealed product or accessory sold one by one
+ * (not a kit, not a card), N is the fewest units, up to 6, whose Pix total reaches the
+ * server's free-shipping minimum. The pop-up offers N only when there are at least N in
+ * stock. With N = 1 (one unit already ships free), with less stock than N, or when not
+ * even 6 reach the minimum, there is no offer and the pop-up stays one unit, as before.
+ * Price, total and minimum all come from the catalog: no number is written here.
+ */
+export function popupPack(line: Omit<CartLine, "qty">, freeShippingMinBRL: number): PopupPack | null {
+  if (line.kind === "single" || !(line.price > 0)) {
+    return null;
+  }
+  for (let qty = 1; qty <= POPUP_PACK; qty += 1) {
+    const totalPix = qty * line.price;
+    if (!shipsFree(freeShippingMinBRL, totalPix)) {
+      continue;
+    }
+    if (qty < 2 || (line.stock ?? 0) < qty) {
+      return null;
+    }
+    return { qty, totalPix, freeShipping: true };
+  }
+  return null;
 }
 
 export function productHref(item: { kind: string; slug: string }): string {
@@ -151,7 +193,8 @@ export function popupProduct(catalog: Catalog, popup: VitrinePopup | undefined):
       return null;
     }
     const line = item.kind === "single" ? singleToCartLine(item) : sealedToCartLine(item, item.qty);
-    return { ...base, href: productHref(item), line };
+    const pack = popupPack(line, catalog.freeShippingMinBRL);
+    return pack ? { ...base, href: productHref(item), line, pack } : { ...base, href: productHref(item), line };
   }
   const found = findKit(catalog, popup.sku);
   if (!found) {
