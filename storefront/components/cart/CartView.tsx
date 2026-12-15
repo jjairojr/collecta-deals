@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -9,6 +9,7 @@ import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutLines from "@/components/cart/SoldOutLines";
 import CartWaiting from "@/components/cart/CartWaiting";
+import OpeningCheckout from "@/components/cart/OpeningCheckout";
 import {
   cartLineItem,
   trackAddToCart,
@@ -85,6 +86,7 @@ export default function CartView({
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
   const cartRead = useCartRead();
+  const opening = useRef(false);
   useStockCheck({ onCut: setNotice });
   const [taken, setTaken] = useState<Taken[]>([]);
   const rowEls = useRef(new Map<string, HTMLDivElement>());
@@ -215,7 +217,14 @@ export default function CartView({
     showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total),
   );
 
-  const startCheckout = () => trackBeginCheckout(lines, total);
+  // Com o checkout já abrindo, outro toque não faz nada a mais (lote 245).
+  const startCheckout = (e: MouseEvent) => {
+    if (opening.current) {
+      e.preventDefault();
+      return;
+    }
+    trackBeginCheckout(lines, total);
+  };
 
   // Lixeira do "−" e botão Tirar: o mesmo caminho, um evento por item tirado. No lugar da
   // linha fica "Item tirado · DESFAZER" por alguns segundos, com a mesma altura.
@@ -419,9 +428,10 @@ export default function CartView({
           <Link
             href="/checkout"
             onClick={startCheckout}
-            className="mt-5 hidden w-full rounded-[10px] border-4 border-white bg-brand px-6 py-3.5 text-center font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5 lg:block"
+            className="relative mt-5 hidden w-full rounded-[10px] border-4 border-white bg-brand px-6 py-3.5 text-center font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5 lg:block"
             style={{ boxShadow: "0 0 0 4px #0b0b0c" }}
           >
+            <OpeningCheckout opening={opening} />
             FINALIZAR COMPRA
           </Link>
           <button
@@ -475,8 +485,9 @@ export default function CartView({
           <Link
             href="/checkout"
             onClick={startCheckout}
-            className="flex min-h-[48px] shrink-0 items-center rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white"
+            className="relative flex min-h-[48px] shrink-0 items-center rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white"
           >
+            <OpeningCheckout opening={opening} />
             FINALIZAR
           </Link>
         </div>
