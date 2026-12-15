@@ -179,8 +179,8 @@ export default function SingleDetailView({
                 angle="90"
                 label={
                   item.grade
-                    ? `FOTO REAL DA CARTA\nSLAB ${graderOf(item.grade)}`
-                    : "FOTO REAL DA CARTA"
+                    ? `FOTO EM BREVE\nSLAB ${graderOf(item.grade)}`
+                    : "FOTO EM BREVE"
                 }
                 imageURL={item.imageURL}
                 alt={`${item.name} ${item.number} · ${item.set} · carta ${item.gameLabel}${item.variant ? ` ${item.variant}` : ""}`}

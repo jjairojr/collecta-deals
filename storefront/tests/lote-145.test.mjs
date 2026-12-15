@@ -46,3 +46,8 @@ test("G456: só no celular a foto fica com 260 px de altura e o botão numa linh
   assert.ok((185 * 7) / 5 <= 260);
   assert.match(pagina, /<span className="max-\[374px\]:text-\[10px\]">ADICIONAR AO CARRINHO<\/span>/);
 });
+
+test("G457: sem foto, o quadro diz FOTO EM BREVE, e não que a foto é real", () => {
+  assert.doesNotMatch(pagina, /FOTO REAL/);
+  assert.match(pagina, /\? `FOTO EM BREVE\\nSLAB \$\{graderOf\(item\.grade\)\}`\s+: "FOTO EM BREVE"/);
+});
