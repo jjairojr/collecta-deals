@@ -15,8 +15,10 @@ import {
   trackViewItemList,
 } from "@/lib/analytics";
 import { languageKey, LANGUAGE_FILTER } from "@/lib/card-language";
+import { conditionLabel, conditionOptions } from "@/lib/condition";
 import { isFirstCard } from "@/lib/first-cards";
 import { brl } from "@/lib/format";
+import { isGradedCondition } from "@/lib/grade";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { type PackedSingle, unpackSingles } from "@/lib/singles-pack";
 import { NUMBER_SORT, SINGLE_SORTS, isGameList, sortSingles } from "@/lib/sort";
@@ -136,10 +138,7 @@ export default function SinglesBrowse({
   }, [urlParams, defaultGames, navGames]);
 
   // Estado options come from the real conditions in stock.
-  const estadoOpts = useMemo(
-    () => [...new Set(catalog.map((c) => c.condition).filter(Boolean))].sort(),
-    [catalog],
-  );
+  const estadoOpts = useMemo(() => conditionOptions(catalog.map((c) => c.condition)), [catalog]);
   // O filtro só aparece quando separa alguma coisa: há japonesas e outras.
   const hasLanguages = useMemo(() => {
     const keys = new Set(catalog.map(languageKey));
@@ -448,7 +447,7 @@ export default function SinglesBrowse({
       )}
 
       {estadoOpts.length > 0 && (
-        <FilterGroup heading="ESTADO">
+        <FilterGroup heading={estadoOpts.some(isGradedCondition) ? "NOTA" : "ESTADO"}>
           {estadoOpts.map((o) => (
             <FilterChip
               key={o}
@@ -462,7 +461,7 @@ export default function SinglesBrowse({
                 });
               }}
             >
-              {o}
+              {conditionLabel(o)}
             </FilterChip>
           ))}
         </FilterGroup>

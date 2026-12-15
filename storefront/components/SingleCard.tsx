@@ -104,6 +104,12 @@ export default function SingleCard({
             {item.language}
           </span>
         )}
+        {/* Lote 145 (G458): NM é quase tudo e fica sem selo; carta com uso mostra a sigla. */}
+        {!item.grade && item.condition !== "NM" && (
+          <span className="absolute bottom-2 left-2 bg-white px-1.5 py-1 font-pixel text-[8px] text-outline">
+            {item.condition}
+          </span>
+        )}
         <span className="absolute bottom-2 right-2 bg-outline px-1.5 py-1 font-pixel text-[8px] text-white">
           {gone ? "ESGOTADO" : stockLabel(item.qty)}
         </span>
