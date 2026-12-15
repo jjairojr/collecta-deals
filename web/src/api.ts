@@ -688,7 +688,10 @@ export interface PortfolioSummary {
 export interface PortfolioResponse {
   targetPct: number;
   fxRate: number;
+  // The game's own items only. The shared accessories stay in trades but are
+  // summarized once, apart, in accessoriesSummary (G593).
   summary: PortfolioSummary;
+  accessoriesSummary?: PortfolioSummary;
   trades: TradeView[];
 }
 
