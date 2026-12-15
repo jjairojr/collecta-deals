@@ -147,7 +147,7 @@ test("#273: no celular, as linhas ficam logo embaixo do COMPRAR AGORA, antes da 
   assert.match(view, /<div className="max-lg:order-1 max-lg:mt-2">\s*<FreeShippingNote/);
 });
 
-test("#273: a faixa do frete grátis cai para 13 px abaixo de 380 px, nos dois tons", () => {
+test("#273: a faixa rosa do frete grátis cai para 13 px abaixo de 380 px (a escura, para 12: lote 196)", () => {
   const faixa = ler("components/product/FreeShippingLine.tsx");
-  assert.equal(faixa.match(/text-\[15px\] font-bold leading-tight max-\[379px\]:text-\[13px\]/g)?.length, 2);
+  assert.equal(faixa.match(/text-\[15px\] font-bold leading-tight max-\[379px\]:text-\[13px\]/g)?.length, 1);
 });

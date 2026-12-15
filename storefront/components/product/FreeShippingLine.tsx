@@ -13,6 +13,8 @@ import Link from "next/link";
 //
 // Abaixo de 380 px de largura a letra cai para 13 px (Proposta 2 do #273): a 360 a faixa cabe
 // numa linha em vez de duas e devolve 22 px ao COMPRAR AGORA. Mesmo texto. A 390 nada muda.
+// Na carta e no slab a caixa do preço é mais estreita, então a escura vai a 12 px e 8 px de
+// lado (lote 196, G645), junto com os 16 px de lado da caixa em SingleDetailView.
 export default function FreeShippingLine({ text, tone = "rosa" }: { text: string; tone?: "rosa" | "escuro" }) {
   const rest = text.replace(/^Frete grátis\s*/i, "");
   const escuro = tone === "escuro";
@@ -23,7 +25,7 @@ export default function FreeShippingLine({ text, tone = "rosa" }: { text: string
       data-tom={tone}
       className={
         escuro
-          ? "mt-3 inline-flex w-fit max-w-full items-center self-start rounded-[8px] border-[3px] border-brand bg-outline px-3 py-2 font-display text-[15px] font-bold leading-tight max-[379px]:text-[13px] text-white shadow-[3px_3px_0_#F6559B] transition-transform duration-75 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
+          ? "mt-3 inline-flex w-fit max-w-full items-center self-start rounded-[8px] border-[3px] border-brand bg-outline px-3 py-2 font-display text-[15px] font-bold leading-tight max-[379px]:px-2 max-[379px]:text-[12px] text-white shadow-[3px_3px_0_#F6559B] transition-transform duration-75 active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
           : "arcade-press sticker mt-3 inline-flex w-fit max-w-full items-center self-start rounded-[8px] border-[3px]! bg-brand px-3 py-2 font-display text-[15px] font-bold leading-tight max-[379px]:text-[13px] text-outline"
       }
       style={escuro ? undefined : { ["--sh" as string]: "3px" }}
