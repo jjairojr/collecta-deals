@@ -29,7 +29,14 @@ import {
   type PublicOrder,
 } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
-import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
+import {
+  carrierToConsult,
+  correiosTrackingURL,
+  openCorreiosTracking,
+  orderSituation,
+  plainCode,
+  type TextPart,
+} from "@/lib/order-situation";
 import {
   CHECK_HELP,
   CHECKING_MIN_MS,
@@ -506,7 +513,7 @@ export default function OrderStatusView({
           <SituationText parts={situation.text} />
           {!situation.sent && <PreorderNote order={order} />}
           {!situation.sent && isPickup(order.shipping.serviceID) && <PickupBox order={order} />}
-          {situation.trackingCode && <TrackingBox code={situation.trackingCode} />}
+          {situation.trackingCode && <TrackingBox code={situation.trackingCode} company={carrierToConsult(situation.trackingCode, order.shipping)} />}
           <OrderLines order={order} sent={situation.sent} />
           <Actions primary={{ href: "/singles", label: "CONTINUAR COMPRANDO" }} />
         </Shell>
@@ -758,7 +765,14 @@ function SituationText({ parts }: { parts: TextPart[] }) {
   );
 }
 
-function TrackingBox({ code }: { code: string }) {
+function TrackingBox({
+  code,
+  company,
+}: {
+  code: string;
+  /** Sem link dos Correios: o nome da transportadora, sem endereço que não conferimos. */
+  company?: string;
+}) {
   return (
     <div className="sticker mt-4 rounded-[10px] bg-brand-soft p-4 text-outline [--sh:3px] sm:max-w-[360px]">
       <span className="block text-[12px] leading-4 font-bold">Código de rastreio</span>
@@ -785,6 +799,7 @@ function TrackingBox({ code }: { code: string }) {
         label="COPIAR CODIGO"
         className="mt-3 block h-11 w-full rounded-[10px] bg-white px-3 [--sh:3px]"
       />
+      {company && <p className="mt-2 text-[12px] leading-4">Copie o código e consulte no site da {company}.</p>}
     </div>
   );
 }

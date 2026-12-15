@@ -103,6 +103,19 @@ export function plainCode(code: string): string {
 }
 
 /**
+ * Transportadora a consultar com o código, quando não há link dos Correios. Sem nome no
+ * "juntar" (ali vem o outro pedido) e nos Correios com código fora do formato deles: a loja
+ * pode ter trocado o envio.
+ */
+export function carrierToConsult(code: string, shipping: Pick<PublicOrder["shipping"], "serviceID" | "company">): string | undefined {
+  const company = shipping.company.trim();
+  if (correiosTrackingURL(code) || isJoin(shipping.serviceID) || /^correios$/i.test(company)) {
+    return undefined;
+  }
+  return company || undefined;
+}
+
+/**
  * Página de rastreio dos Correios, só para código no formato deles. Vale o código,
  * e não a transportadora do pedido: a loja pode ter trocado o envio.
  */
