@@ -1001,8 +1001,8 @@ function OrderRow({
                 </ul>
               </div>
             ))}
-            <div className="grid gap-4 lg:grid-cols-3">
-              <section className="space-y-2 lg:col-span-2">
+            <div className={cn("grid grid-cols-1 gap-4 lg:grid-cols-3", PHONE_WIDTH)}>
+              <section className="min-w-0 space-y-2 lg:col-span-2">
                 <SectionTitle>{itemsTitle(order)}</SectionTitle>
                 <div className="sticker sticker-sm overflow-x-auto rounded-[10px] bg-panel">
                   <table className="w-full text-sm">
@@ -1101,11 +1101,11 @@ function OrderRow({
                 </dl>
               </section>
 
-              <section className="space-y-3">
+              <section className="min-w-0 space-y-3">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <SectionTitle>Endereço</SectionTitle>
-                    <Button variant="outline" size="sm" onClick={() => copy(addressLabel(order))}>
+                    <Button variant="outline" size="sm" className="max-md:h-11" onClick={() => copy(addressLabel(order))}>
                       <Copy className="h-3 w-3" /> {copied ? "Copiado" : "Copiar endereço"}
                     </Button>
                   </div>
