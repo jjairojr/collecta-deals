@@ -1590,7 +1590,12 @@ export default function CheckoutView({
                               key={s.serviceID}
                               title={`${s.company} ${s.name}`}
                               lines={[
-                                by ? `Previsão: ${deliveryLabel(by)}` : `${businessDaysLabel(s.deliveryDays)} após a postagem`,
+                                // Prazo 0 (o servidor não descarta): sem data e sem "até 0 dias úteis".
+                                ...(by
+                                  ? [`Previsão: ${deliveryLabel(by)}`]
+                                  : s.deliveryDays > 0
+                                    ? [`${businessDaysLabel(s.deliveryDays)} após a postagem`]
+                                    : []),
                                 ...(free ? ["frete grátis nesta compra"] : []),
                               ]}
                               price={free ? "GRATIS" : brl(cents(s.priceBRL))}
