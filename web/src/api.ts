@@ -1672,6 +1672,13 @@ export interface OrderOrigin {
   landedAt?: string;
 }
 
+/** O aviso de rastreio que falhou de vez (G719). O servidor só manda quando vale para o código de agora. */
+export interface TrackingFailure {
+  code: string;
+  at: string;
+  reason: string;
+}
+
 export interface Order {
   id: string;
   number: number;
@@ -1684,6 +1691,8 @@ export interface Order {
   mp: OrderPayment;
   paymentMethod?: "pix" | "card";
   trackingCode?: string;
+  /** Ausente não prova que o aviso chegou: os pedidos de antes do lote 227 não guardavam a falha. */
+  trackingFailure?: TrackingFailure;
   notes?: string;
   createdAt: string;
   updatedAt: string;
@@ -1698,6 +1707,8 @@ export interface Order {
   supersededBy?: number;
   /** De onde veio a visita. Ausente: pedido de antes disto ou navegador sem o cookie. */
   origin?: OrderOrigin;
+  /** Pago, mas a baixa no estoque falhou: o servidor segue tentando (G679). Some quando resolve. */
+  stockPending?: { paymentID: number; since: string; lastTry: string; tries: number };
 }
 
 export interface OrderPatch {

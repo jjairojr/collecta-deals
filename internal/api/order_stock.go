@@ -41,14 +41,15 @@ type packOpening struct {
 }
 
 // planStock diz também se abriu embalagem: aí o estoque já mudou, mesmo que falte item.
+// short é falta de estoque; err é leitura ou gravação que falhou e pode ser tentada de novo.
 func (s *Server) planStock(o orders.Order) (plan [][]orders.Pick, opened bool, short string, err error) {
 	plan, openings, short, err := s.planStockOnce(o)
 	if err != nil || short != "" || len(openings) == 0 {
 		return plan, false, short, err
 	}
 	for _, op := range openings {
-		if failed := s.openForOrder(op); failed != "" {
-			return nil, true, failed, nil
+		if short, err := s.openForOrder(op); err != nil || short != "" {
+			return nil, true, short, err
 		}
 	}
 	plan, openings, short, err = s.planStockOnce(o)
@@ -58,33 +59,33 @@ func (s *Server) planStock(o orders.Order) (plan [][]orders.Pick, opened bool, s
 	return plan, true, short, err
 }
 
-func (s *Server) openForOrder(op packOpening) string {
+func (s *Server) openForOrder(op packOpening) (short string, err error) {
 	st := s.ledgerForGame(op.game)
 	all, err := st.List()
 	if err != nil {
-		return "abertura falhou: " + err.Error()
+		return "", fmt.Errorf("abertura falhou: %w", err)
 	}
 	parent, ok := holdingByID(all, op.parent)
 	if !ok {
-		return "embalagem " + op.parent + " sumiu do estoque"
+		return "embalagem " + op.parent + " sumiu do estoque", nil
 	}
 	links, err := s.packLinks()
 	if err != nil {
-		return "abertura falhou: " + err.Error()
+		return "", fmt.Errorf("abertura falhou: %w", err)
 	}
 	link, ok := packs.ByParent(links, op.game, trades.SKU(op.game, parent))
 	if !ok {
-		return "embalagem " + parent.Name + " sem vínculo"
+		return "embalagem " + parent.Name + " sem vínculo", nil
 	}
 	template, ok := packs.Template(op.game, all, link.ChildSKU)
 	if !ok {
-		return "conteúdo de " + parent.Name + " sem registro"
+		return "conteúdo de " + parent.Name + " sem registro", nil
 	}
 	qty := (op.need + link.Units - 1) / link.Units
 	if _, err := s.openPack(op.game, st, parent, qty, link, template); err != nil {
-		return fmt.Sprintf("abertura de %s falhou: %v", parent.Name, err)
+		return "", fmt.Errorf("abertura de %s falhou: %w", parent.Name, err)
 	}
-	return ""
+	return "", nil
 }
 
 func (s *Server) planStockOnce(o orders.Order) ([][]orders.Pick, []packOpening, string, error) {
@@ -134,6 +135,42 @@ func (s *Server) planStockOnce(o orders.Order) ([][]orders.Pick, []packOpening, 
 		plan[i] = picks
 	}
 	return plan, openings, "", nil
+}
+
+// takesReserved diz se vender o pedido agora tiraria unidades de reserved, a reserva dos
+// outros compradores. Parte do mesmo plano da venda: só conta o que ainda falta baixar, e o
+// kit fora do ar conta pelas unidades dele. Estoque que falta de qualquer jeito é com o settle.
+func (s *Server) takesReserved(o orders.Order, reserved map[string]int) (bool, error) {
+	plan, _, short, err := s.planStockOnce(o)
+	if err != nil || short != "" {
+		return false, err
+	}
+	claims, err := s.packClaims(reserved)
+	if err != nil {
+		return false, err
+	}
+	need := make(map[string]int)
+	for i, picks := range plan {
+		if len(picks) == 0 {
+			continue
+		}
+		l := o.Lines[i]
+		for _, p := range picks {
+			need[l.StockKey()] += p.Qty
+		}
+		all, err := s.ledgerForGame(l.Game).List()
+		if err != nil {
+			return false, err
+		}
+		stock, _, err := s.expandStock(l.Game, all)
+		if err != nil {
+			return false, err
+		}
+		if orders.Available(bySKU(stock, l.Game, l.StockKey()))-claims[l.StockKey()] < need[l.StockKey()] {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func withoutTaken(ts []trades.Trade, taken map[string]int) []trades.Trade {
@@ -227,7 +264,9 @@ func (s *Server) adoptRecordedSales(o *orders.Order) error {
 	return nil
 }
 
-func (s *Server) sellStock(o *orders.Order, plan [][]orders.Pick, now time.Time) string {
+// sellStock para na primeira baixa que falha. As que já gravaram ficam nas linhas do
+// pedido, para a próxima tentativa não vender a mesma unidade de novo.
+func (s *Server) sellStock(o *orders.Order, plan [][]orders.Pick, now time.Time) error {
 	buyer := siteBuyer(o)
 	date := now.In(saoPaulo).Format("2006-01-02")
 	for i, picks := range plan {
@@ -243,14 +282,14 @@ func (s *Server) sellStock(o *orders.Order, plan [][]orders.Pick, now time.Time)
 				Channel:      trades.ChannelSite,
 			})
 			if err != nil {
-				return fmt.Sprintf("baixa falhou em %s: %v", p.TradeID, err)
+				return fmt.Errorf("baixa falhou em %s: %w", p.TradeID, err)
 			}
 			l.TradeIDs = append(l.TradeIDs, sold.ID)
 			s.queueStockExit(l.Game, sold)
 			s.queueLinkedExit(l.Game, sold)
 		}
 	}
-	return ""
+	return nil
 }
 
 func (s *Server) returnStock(o *orders.Order, now time.Time) {

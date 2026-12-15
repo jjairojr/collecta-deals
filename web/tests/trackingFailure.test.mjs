@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { createServer } from "vite";
+
+const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
+after(() => vite.close());
+
+const { trackingFailureBox } = await vite.ssrLoadModule("/src/trackingFailure.ts");
+
+const failed = (reason, at = "2026-12-15T16:40:00-03:00") => ({ status: "shipped", trackingFailure: { code: "BR1", at, reason } });
+
+test("sem falha gravada, o painel não afirma nada", () => {
+  assert.equal(trackingFailureBox({ status: "shipped" }), null);
+});
+
+test("cada motivo da lista vira uma frase", () => {
+  assert.match(trackingFailureBox(failed("sem_whatsapp")), /^Rastreio não avisado: o número não tem WhatsApp\. Envie o código pelo e-mail que está em Contato\. Tentativa de /);
+  assert.match(trackingFailureBox(failed("numero_invalido")), /número é inválido/);
+  assert.match(trackingFailureBox(failed("outro")), /a mensagem do WhatsApp falhou/);
+});
+
+test("motivo que o painel não conhece não aparece cru", () => {
+  const text = trackingFailureBox(failed("motivo_novo"));
+  assert.match(text, /a mensagem do WhatsApp falhou/);
+  assert.doesNotMatch(text, /motivo_novo/);
+});
+
+test("sem hora, a frase sai inteira sem a tentativa", () => {
+  assert.equal(
+    trackingFailureBox(failed("sem_whatsapp", "0001-01-01T00:00:00Z")),
+    "Rastreio não avisado: o número não tem WhatsApp. Envie o código pelo e-mail que está em Contato.",
+  );
+});
+
+test("só em Enviado: depois de entregue, reembolsado ou cancelado não há o que avisar", () => {
+  for (const status of ["delivered", "refunded", "cancelled", "paid"]) {
+    assert.equal(trackingFailureBox({ ...failed("sem_whatsapp"), status }), null, status);
+  }
+});
