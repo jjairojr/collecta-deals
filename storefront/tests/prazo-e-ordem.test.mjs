@@ -9,12 +9,13 @@ const { shippingDetails } = await import("../lib/seo.ts");
 
 const HOJE = "2026-12-11"; // sexta-feira
 
-test("dias úteis: pula sábado e domingo", () => {
+test("dias úteis: pula sábado, domingo, 25/12 e 01/01", () => {
   assert.equal(addBusinessDays(HOJE, 0), HOJE);
   assert.equal(addBusinessDays(HOJE, 1), "2026-12-14");
   assert.equal(addBusinessDays("2026-12-12", 1), "2026-12-14");
   assert.equal(addBusinessDays(HOJE, 6), "2026-12-21");
-  assert.equal(addBusinessDays("2026-12-30", 3), "2027-01-04");
+  // Lote 192: 01/01 não é dia útil.
+  assert.equal(addBusinessDays("2026-12-30", 3), "2027-01-05");
 });
 
 test("aviso de Natal: só quando o prazo máximo passa de 24/12, contando 1 dia útil para postar", () => {

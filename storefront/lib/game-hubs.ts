@@ -11,10 +11,18 @@ export interface GameHub {
   faq: FaqItem[];
 }
 
+// Os endereços das páginas de jogo, sem os textos: o menu e a trilha do selado
+// (cliente) importam só isto (lote 195, G631).
+export const HUB_PATHS: Record<string, string> = {
+  pokemon: "/pokemon-tcg",
+  onepiece: "/one-piece-card-game",
+  riftbound: "/riftbound",
+};
+
 export const GAME_HUBS: GameHub[] = [
   {
     game: "pokemon",
-    path: "/pokemon-tcg",
+    path: HUB_PATHS.pokemon,
     name: "Pokémon TCG",
     title: "Pokémon TCG: loja de cartas Pokémon, selados e avulsas",
     eyebrow: "LOJA DE POKEMON",
@@ -48,7 +56,7 @@ export const GAME_HUBS: GameHub[] = [
   },
   {
     game: "onepiece",
-    path: "/one-piece-card-game",
+    path: HUB_PATHS.onepiece,
     name: "One Piece Card Game",
     title: "One Piece Card Game: decks, promos e cartas avulsas",
     eyebrow: "LOJA DE ONE PIECE",
@@ -81,7 +89,7 @@ export const GAME_HUBS: GameHub[] = [
   },
   {
     game: "riftbound",
-    path: "/riftbound",
+    path: HUB_PATHS.riftbound,
     name: "Riftbound",
     title: "Riftbound: cartas avulsas e selados do TCG de League of Legends",
     eyebrow: "LOJA DE RIFTBOUND",
