@@ -16,6 +16,7 @@ import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import {
   CEP_IDLE,
   cepHandler,
+  cepRefused,
   CHECK_CEP,
   manualAddressNote,
   NO_CARRIER_NOTICE,
@@ -715,6 +716,7 @@ export default function CheckoutView({
         ? joinOption
         : (carriers?.find((s) => s.serviceID === carrierID) ?? null);
   const shippingCents = chosen ? cents(chosen.priceBRL) : 0;
+  const noCarrier = cepRefused({ hasCEP, quoting, failed: quoteError, carriers });
 
   // O frete do rascunho saiu da cotação nova (ou ela falhou): volta à Entrega.
   useEffect(() => {
@@ -1115,7 +1117,7 @@ export default function CheckoutView({
 
   // O que falta na Entrega, com o frete na ordem em que a tela mostra.
   const deliveryProblem = (errors: AddressErrors): Problem | null => {
-    if (!errors.cep && !quoteError && carriers?.length === 0) {
+    if (!errors.cep && noCarrier) {
       return { field: "cep", notice: NO_CARRIER_NOTICE };
     }
     const shipping = chosen
@@ -1287,8 +1289,7 @@ export default function CheckoutView({
     window.open(whatsappURL(buildOrder(lines, itemsCents, promo ? [{ code: promo.code, valueCents: promoCents }] : activeCoupons, mode === "pickup")), "_blank", "noopener");
   };
 
-  // Sem frete para o CEP, o recado é conferir o CEP; o de preencher só confunde.
-  const addressNote = !quoteError && carriers?.length === 0 ? null : manualAddressNote(cepStatus);
+  const addressNote = manualAddressNote(cepStatus);
 
   const goTo = (n: StepNumber) => {
     setNotice(null);
@@ -1638,7 +1639,8 @@ export default function CheckoutView({
                     <ModeLink onClick={enterPickup}>É de Goiânia-GO? Retire na loja, grátis</ModeLink>
                   )}
 
-                  {hasCEP && mode === "ship" && (
+                  {/* G651: com o CEP recusado não há o que entregar; o bloco volta com o CEP corrigido. */}
+                  {hasCEP && mode === "ship" && !noCarrier && (
                 <div className="mt-5 border-t-[3px] border-outline pt-4">
                   <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">ENDERECO DE ENTREGA</h3>
                   {addressNote && (

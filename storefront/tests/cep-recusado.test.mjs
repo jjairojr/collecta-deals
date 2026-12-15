@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // Lote 201: a tela do CEP recusado, quando a cotação volta sem nenhuma transportadora.
-const { CHECK_CEP, NO_CARRIER_NOTICE } = await import("../lib/checkout-address.ts");
+const { addressForCEP, CHECK_CEP, cepHandler, cepRefused, NO_CARRIER_NOTICE } = await import("../lib/checkout-address.ts");
 const view = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8");
 
 test("G652: a mensagem e o aviso do CONTINUAR dizem a mesma ação", () => {
@@ -17,4 +17,91 @@ test("G652: a mensagem e o aviso do CONTINUAR dizem a mesma ação", () => {
     /Se o CEP estiver certo,\{" "\}\s*\{pickupOption \? "retire na loja em Goiânia ou fale com a gente\." : "fale com a gente\."\}/,
   );
   assert.ok(!/Confira se ele está certo|Se estiver,|CEP não existe/.test(view));
+});
+
+test("G651: só a cotação terminada, sem erro e sem transportadora é recusa", () => {
+  const q = (over) => cepRefused({ hasCEP: true, quoting: false, failed: false, carriers: [], ...over });
+  assert.equal(q(), true, "recusado");
+  assert.equal(q({ failed: true }), false, "transportadora fora do ar");
+  assert.equal(q({ failed: false, quoting: true }), false, "TENTAR DE NOVO, cotando");
+  assert.equal(q({ hasCEP: false, carriers: null }), false, "sem CEP");
+  assert.equal(q({ hasCEP: false }), false, "CEP pela metade");
+  assert.equal(q({ quoting: true, carriers: null }), false, "cotando");
+  assert.equal(q({ carriers: [{ serviceID: 1 }] }), false, "com opções");
+});
+
+test("G651: recusado, o endereço some e o CONTINUAR só fala do CEP", () => {
+  assert.match(view, /const noCarrier = cepRefused\(\{ hasCEP, quoting, failed: quoteError, carriers \}\);/);
+  const block = view.indexOf('{hasCEP && mode === "ship" && !noCarrier && (');
+  const title = view.indexOf("ENDERECO DE ENTREGA");
+  assert.ok(block > 0 && title - block < 200, "o bloco do endereço é o que some");
+  // Sem frete escolhido só o CEP é cobrado, e a recusa vem antes de qualquer outro aviso.
+  assert.match(view, /return chosen \? errors : \{\};/);
+  assert.match(view, /const deliveryProblem = [^\n]+\n\s+if \(!errors\.cep && noCarrier\) \{\s+return \{ field: "cep"/);
+});
+
+const BASE = {
+  "01310100": { street: "Avenida Paulista", district: "Bela Vista", city: "São Paulo", state: "SP" },
+  "76150000": { street: "", district: "", city: "Mossâmedes", state: "GO" },
+};
+function screen() {
+  const s = { address: addressForCEP("") };
+  s.type = cepHandler(
+    async (cep) => BASE[cep] ?? null,
+    (change) => {
+      // O React pode rodar a mudança duas vezes: o resultado tem de ser o mesmo.
+      change(s.address);
+      s.address = change(s.address);
+    },
+    () => {},
+  );
+  return s;
+}
+
+test("G651: recusado e de volta ao CEP certo, a rua e o número digitados voltam", async () => {
+  const s = screen();
+  await s.type("01310-100");
+  const written = { ...s.address, street: "Av. Paulista, fundos", number: "1000", complement: "apto 12" };
+  s.address = written;
+  await s.type("01310-10");
+  await s.type("00000-123");
+  assert.deepEqual(s.address, addressForCEP("00000-123"), "nada do endereço vai com o CEP recusado");
+  await s.type("00000-124");
+  await s.type("01310-100");
+  assert.deepEqual(s.address, written);
+});
+
+test("G651: errar duas vezes o mesmo CEP também devolve a rua e o número", async () => {
+  const s = screen();
+  await s.type("00000-123");
+  await s.type("01310-100");
+  const written = { ...s.address, street: "Av. Paulista, fundos", number: "1000" };
+  s.address = written;
+  await s.type("00000-123");
+  assert.equal(s.address.number, "");
+  await s.type("01310-100");
+  assert.deepEqual(s.address, written);
+});
+
+test("G651: rua escrita à mão, sem número, também volta; número apagado não ressuscita", async () => {
+  const s = screen();
+  await s.type("76150-000");
+  s.address = { ...s.address, street: "Rua das Flores", number: "7" };
+  await s.type("00000-123");
+  await s.type("76150-000");
+  assert.equal(s.address.street, "Rua das Flores");
+  s.address = { ...s.address, number: "" };
+  await s.type("00000-123");
+  await s.type("76150-000");
+  assert.equal(s.address.street, "Rua das Flores");
+  assert.equal(s.address.number, "");
+});
+
+test("G651: corrigido para um CEP diferente, o endereço do antigo não vai junto", async () => {
+  const s = screen();
+  await s.type("01310-100");
+  s.address = { ...s.address, number: "1000", complement: "apto 12" };
+  await s.type("00000-123");
+  await s.type("76150-000");
+  assert.deepEqual(s.address, { ...addressForCEP("76150-000"), city: "Mossâmedes", state: "GO" });
 });

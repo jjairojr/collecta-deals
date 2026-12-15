@@ -22,6 +22,11 @@ export const CHECK_CEP = "Confira os 8 números e digite de novo.";
 /** O aviso do botão com o CEP recusado. */
 export const NO_CARRIER_NOTICE = `Não achamos frete para esse CEP. ${CHECK_CEP}`;
 
+/** A cotação terminou sem nenhuma transportadora. Transportadora fora do ar (`failed`) não é recusa. */
+export function cepRefused(q: { hasCEP: boolean; quoting: boolean; failed: boolean; carriers: unknown[] | null }): boolean {
+  return q.hasCEP && !q.quoting && !q.failed && q.carriers?.length === 0;
+}
+
 export const CEP_IDLE: CEPStatus = { state: "idle", missing: [] };
 
 /** Endereço vazio, só com o CEP novo. */
@@ -48,6 +53,9 @@ export function missingFrom(found: CEPResult | null): (keyof CEPResult)[] {
   return FIELDS.filter((key) => !found?.[key]);
 }
 
+/** Algo que só a pessoa escreve: a busca do CEP não traz número nem complemento. */
+const typedByHand = (a: Address) => Boolean(a.number || a.complement);
+
 /** "rua, bairro e cidade" */
 function listed(fields: (keyof CEPResult)[]): string {
   const names = fields.map((f) => LABELS[f]);
@@ -67,6 +75,7 @@ export function manualAddressNote(status: CEPStatus): string | null {
 /**
  * Trata cada mudança no campo de CEP. Só a resposta do último CEP digitado vale:
  * com internet lenta, a do anterior chegava depois e trazia o endereço antigo.
+ * Quem erra um número e volta ao CEP certo (lote 201) acha o que já tinha escrito para ele.
  */
 export function cepHandler(
   lookup: (cep: string) => Promise<CEPResult | null>,
@@ -75,6 +84,7 @@ export function cepHandler(
 ): (raw: string, keep?: boolean) => Promise<void> {
   let latest = 0;
   let addressCEP = ""; // o CEP completo a que o endereço na tela pertence
+  let left: { cep: string; address: Address } | null = null; // o endereço escrito para o CEP que saiu
   // `keep`: o endereço na tela já é deste CEP (veio do rascunho do lote 159).
   return async (raw, keep = false) => {
     const turn = ++latest;
@@ -88,15 +98,31 @@ export function cepHandler(
     const same = keep || full === addressCEP;
     // No primeiro CEP não há endereço de outro para tirar: fica o que foi escrito.
     const first = addressCEP === "";
+    const before = addressCEP;
+    let held: typeof left | undefined; // o guardado de antes desta troca: o React pode rodar a mudança duas vezes
     addressCEP = full;
-    update((a) => (same || first ? { ...a, cep } : addressForCEP(cep)));
+    update((a) => {
+      if (same || first) {
+        return { ...a, cep };
+      }
+      if (held === undefined) {
+        held = left;
+      }
+      const back = held?.cep === full ? held.address : null;
+      // Passar por outro CEP sem escrever nada nele não apaga o que ficou guardado.
+      left = back || !held || held.cep === before || typedByHand(a) ? { cep: before, address: a } : held;
+      if (back) {
+        return { ...back, cep };
+      }
+      return addressForCEP(cep);
+    });
     report({ state: "loading", missing: [] });
     const found = await lookup(full);
     if (turn !== latest) {
       return;
     }
     if (found) {
-      update((a) => fillAddress(a, found, same));
+      update((a) => fillAddress(a, found, same || held?.cep === full));
     }
     report({ state: "done", missing: missingFrom(found) });
   };
