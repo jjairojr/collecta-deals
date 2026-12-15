@@ -26,17 +26,17 @@ import {
   JAPANESE,
   JAPANESE_TOURNAMENT_NOTE,
   showsJapaneseNote,
-  variantWithoutLanguage,
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
-import { brl, pixelText } from "@/lib/format";
+import { brl, brlTogether, pixelText } from "@/lib/format";
 import { productFreeShippingLine } from "@/lib/free-shipping";
 import { gameArtHue, gamePixel } from "@/lib/games";
 import { graderOf } from "@/lib/grade";
 import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/payment";
 import { LOW_STOCK, stockLabel } from "@/lib/stock";
-import { setLabel, setPath } from "@/lib/sets";
+import { setPath } from "@/lib/sets";
+import { cardCollectionName, cardHeading, cleanCard, collectionNamed } from "@/lib/titles";
 import type { SingleDetail } from "@/lib/types";
 
 export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { item: SingleDetail; freeShippingMinBRL?: number }) {
@@ -53,9 +53,12 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   const checking = useRef(false);
 
   const japanese = isJapanese(item.variant);
-  const meta = [item.set, item.number, variantWithoutLanguage(item.variant), item.rarity]
-    .filter(Boolean)
-    .join(" · ");
+  // Lote 181: o h1 já diz nome, número e variante; a linha de baixo diz a coleção, com o
+  // mesmo nome do título da aba ("Reinado Delta (DLR)").
+  const card = cleanCard(item);
+  const slabVersion = card.variant.replace(/\bcert\s*\d+\b/gi, "").replace(/\s+/g, " ").trim();
+  const collection = cardCollectionName(item);
+  const meta = [collection, item.rarity].filter(Boolean).join(" · ");
 
   useEffect(() => {
     trackViewItem(singleItem(item));
@@ -126,8 +129,8 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             label: gamePixel(item.game, item.gameLabel),
             href: `/singles/${item.game}`,
           },
-          { label: pixelText(item.set), href: setPath(item.game, item.set) },
-          { label: pixelText(item.name) },
+          { label: pixelText(collection), href: setPath(item.game, item.set) },
+          { label: pixelText(card.name), desktopOnly: true },
         ]}
       />
 
@@ -175,9 +178,12 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             )}
           </div>
 
-          <h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-[54px]">
-            {item.name} {item.number}
-            {item.variant ? ` ${item.variant}` : ""}
+          {/* Lote 190: no slab o h1 ganha a nota, então fica em 48px a partir de sm para o
+              ADICIONAR seguir na 1ª tela a 1440x900. Carta solta segue em 54px. */}
+          <h1
+            className={`font-display mt-4 text-[32px] font-bold leading-none text-white ${item.grade ? "sm:text-[48px]" : "sm:text-[54px]"}`}
+          >
+            {cardHeading(item)}
           </h1>
           <p className="mt-3 text-base text-muted">
             {meta}
@@ -189,13 +195,13 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
 
           {soldOut ? (
             <SoldOutBox
-              name={`${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`}
+              name={cardHeading(item)}
               price={item.price}
               path={`/carta/${item.slug}`}
             />
           ) : (
             <div
-              className="sticker mt-6 rounded-[14px] bg-surface p-6 max-lg:flex max-lg:flex-col"
+              className="sticker mt-6 rounded-[14px] bg-surface p-6 max-[379px]:px-4 max-lg:flex max-lg:flex-col"
               style={{ ["--sh" as string]: "6px" }}
             >
               <div className="flex flex-wrap items-baseline gap-3">
@@ -212,7 +218,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 <p className="mt-2 text-[13px] text-muted">
                   no Pix · ou <strong className="text-white">{brl(item.cardPrice)}</strong> no cartão
                   {plan && INTEREST_FREE
-                    ? `, em ${plan.count}x de ${brl(plan.each)} sem juros`
+                    ? `, em ${plan.count}x de ${brlTogether(plan.each)} sem juros`
                     : ` em até 6x${SEM_JUROS}`}
                 </p>
               )}
@@ -295,10 +301,22 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
           </div>
 
           <p className="mt-6 text-[14px] leading-relaxed text-muted">
-            {item.name} ({item.number}) é uma carta original de {item.gameLabel} da coleção{" "}
-            {setLabel(item.game, item.set)},{japanese ? " em japonês," : ""}{item.variant ? ` versão ${item.variant},` : ""} em
-            condição {item.condition}, conferida uma a uma antes do envio. Pague por Pix ou cartão em até 6x{SEM_JUROS},
-            receba em todo o Brasil ou retire na loja em Goiânia.
+            {card.name} ({card.number}) é uma carta original de {item.gameLabel} da coleção{" "}
+            {collectionNamed(item.game, item.set)},{japanese ? " em japonês," : ""}
+            {item.grade ? (
+              // Lote 190 (G609): o slab fala de slab. A versão sai sem o "JP" (o "em japonês"
+              // já diz) e sem o "cert" (o certificado está na etiqueta da foto).
+              <>
+                {slabVersion ? ` versão ${slabVersion},` : ""} graduada {item.grade} pela {graderOf(item.grade)} e
+                lacrada no slab. O número do certificado está na etiqueta da foto.
+              </>
+            ) : (
+              <>
+                {item.variant ? ` versão ${item.variant},` : ""} em condição {item.condition}, conferida uma a uma antes
+                do envio.
+              </>
+            )}{" "}
+            Pague por Pix ou cartão em até 6x{SEM_JUROS}, receba em todo o Brasil ou retire na loja em Goiânia.
             {soldOut ? " No momento está esgotada: pergunte no WhatsApp se vai chegar de novo." : ""}
           </p>
         </div>
