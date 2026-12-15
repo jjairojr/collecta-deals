@@ -130,7 +130,7 @@ test("149.1: pago e enviado mostram Guarde este pedido, entre o rastreio e os it
 test("149.1: com a conta aberta, aponta para Meus pedidos", () => {
   globalThis.conta = { status: "ready", user: { id: "conta-1" } };
   const html = pagina();
-  assert.match(texto(html), /Ele também fica em ¦Meus pedidos¦\./);
+  assert.match(texto(html), /Pedido feito com a conta aberta também fica em ¦Meus pedidos¦\./);
   assert.match(html, /href="\/conta\/pedidos"/);
   assert.ok(!html.includes(CONVITE));
 });

@@ -26,7 +26,7 @@ export default function SaveOrderBox({ number }: { number: number }) {
       <p className="mt-1 text-sm leading-5 text-[#c9c9d1]">
         {status === "ready" ? (
           <>
-            Ele também fica em{" "}
+            Pedido feito com a conta aberta também fica em{" "}
             <Link href="/conta/pedidos" className="font-bold text-white underline underline-offset-4">
               Meus pedidos
             </Link>
