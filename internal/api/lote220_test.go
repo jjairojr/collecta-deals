@@ -1,9 +1,14 @@
 package api
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"opdeals/internal/mercadopago"
+	"opdeals/internal/orders"
 	"opdeals/internal/whatsapp"
 )
 
@@ -31,5 +36,76 @@ func TestLote220PhoneOutsidePostSaleStaysOutOfTheLog(t *testing.T) {
 	noClientData(t, "log", out)
 	if out != "[POSVENDA] mensagem fora do pós-venda, ignorada\n" {
 		t.Fatalf("log = %q", out)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// outsideReplies faz todo serviço de fora responder isto, sem sair para a rede.
+func outsideReplies(t *testing.T, status int, body string) {
+	t.Helper()
+	old := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = old })
+	http.DefaultTransport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	})
+}
+
+func realGateway(t *testing.T) *mercadopago.Client {
+	t.Helper()
+	gw, err := mercadopago.New("TEST-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return gw
+}
+
+func TestLote220PreferenceRefusalNoteHasNoClientData(t *testing.T) {
+	const note = "página de pagamento recusada pelo Mercado Pago, HTTP 400, código invalid_items"
+	f := checkoutServer(t)
+	f.s.Checkout.Gateway = realGateway(t)
+	outsideReplies(t, http.StatusBadRequest, `{"message":"`+clientText+`","error":"invalid_items","cause":[{"code":"`+clientText+`"}]}`)
+
+	rec := f.do(t, http.MethodPost, "/api/orders", validOrderBody(1, 25000), storefrontHeaders())
+	if rec.Code != http.StatusBadGateway || strings.TrimSpace(rec.Body.String()) != `{"error":"pagamento indisponível no momento"}` {
+		t.Fatalf("resposta = %d %s", rec.Code, rec.Body.String())
+	}
+	all, err := f.s.Checkout.Orders.List()
+	if err != nil || len(all) != 1 || all[0].Status != orders.StatusCancelled {
+		t.Fatalf("pedidos = %+v %v", all, err)
+	}
+	noClientData(t, "nota do pedido", all[0].Notes)
+	if !strings.Contains(all[0].Notes, note) {
+		t.Fatalf("nota = %q; quero %q", all[0].Notes, note)
+	}
+
+	// Se a nota não grava, o mesmo texto vai ao log.
+	out := captureStdout(t, func() {
+		f.s.abandonOrder(t.Context(), orders.Order{ID: "sumiu", Number: 7}, all[0].Notes)
+	})
+	noClientData(t, "log", out)
+}
+
+func TestLote220PaymentLookupFailureHasNoClientData(t *testing.T) {
+	f := checkoutServer(t)
+	f.s.Checkout.Gateway = realGateway(t)
+	outsideReplies(t, http.StatusNotFound, `{"message":"`+clientText+`"}`)
+
+	var rec *httptest.ResponseRecorder
+	out := captureStdout(t, func() { rec = f.webhook(t, "456", testWebhookSecret) })
+	// O 500 faz o Mercado Pago mandar o aviso de novo.
+	if rec.Code != http.StatusInternalServerError || rec.Body.String() != "mercadopago payment 456: HTTP 404\n" {
+		t.Fatalf("aviso = %d %q", rec.Code, rec.Body.String())
+	}
+	noClientData(t, "log", out)
+
+	o := orders.Order{ID: "abc", Number: 7}
+	o.MP.Attempts = []orders.PaymentAttempt{{PaymentID: 456, Status: "pending"}}
+	out = captureStdout(t, func() { f.s.checkCard(t.Context(), o) })
+	noClientData(t, "log", out)
+	if want := "consulta do pagamento 456: mercadopago payment 456: HTTP 404"; !strings.Contains(out, want) {
+		t.Fatalf("log = %q; quero %q", out, want)
 	}
 }

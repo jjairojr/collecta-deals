@@ -892,7 +892,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		Installments:    installments(order),
 	})
 	if err != nil {
-		s.abandonOrder(r.Context(), order, "preferência MP falhou: "+err.Error())
+		s.abandonOrder(r.Context(), order, err.Error())
 		writeError(w, http.StatusBadGateway, map[string]any{"error": "pagamento indisponível no momento"})
 		return
 	}
