@@ -109,3 +109,41 @@ func TestLote220PaymentLookupFailureHasNoClientData(t *testing.T) {
 		t.Fatalf("log = %q; quero %q", out, want)
 	}
 }
+
+func TestLote220WhatsAppRefusalHasNoClientData(t *testing.T) {
+	f := postSaleServer(t)
+	o := f.shippedOrder(t, "BR123")
+	f.s.PostSale.WhatsApp = whatsapp.New(whatsapp.DefaultBase, "v23.0", "PNID", "tok")
+	for body, want := range map[string]string{
+		`{"error":{"message":"` + clientText + `","code":131047}}`: "whatsapp: HTTP 400, código 131047",
+		clientText:                      "whatsapp: HTTP 400, resposta ilegível",
+		`{"para":"` + clientText + `"}`: "whatsapp: HTTP 400, resposta sem mensagem",
+	} {
+		outsideReplies(t, http.StatusBadRequest, body)
+		out := captureStdout(t, func() { f.s.notifyTracking(t.Context(), []orders.Order{o}, f.now) })
+		noClientData(t, "log", out)
+		if !strings.HasSuffix(out, want+"\n") {
+			t.Errorf("log = %q; quero %q", out, want)
+		}
+	}
+}
+
+func TestLote220CardRefusalHasNoClientData(t *testing.T) {
+	f, _ := cardServer(t, true, "APP_USR-pub")
+	order := createCardOrder(t, f, cardOrderBody())
+	f.s.Checkout.Gateway = realGateway(t)
+	outsideReplies(t, http.StatusBadRequest, `{"message":"`+clientText+`","cause":[{"code":2067,"description":"`+clientText+`"},{"code":"`+clientText+`"}]}`)
+
+	var rec *httptest.ResponseRecorder
+	out := captureStdout(t, func() {
+		rec = f.do(t, http.MethodPost, "/api/orders/"+order.ID+"/card", payBody(1), storefrontHeaders())
+	})
+	// O que o cliente recebe não muda.
+	if rec.Code != http.StatusUnprocessableEntity || strings.TrimSpace(rec.Body.String()) != `{"error":"cartao_invalido","mayHaveCharged":false}` {
+		t.Fatalf("resposta = %d %s", rec.Code, rec.Body.String())
+	}
+	noClientData(t, "log", out)
+	if !strings.HasSuffix(out, "HTTP 400, código 2067,outro\n") {
+		t.Fatalf("log = %q", out)
+	}
+}

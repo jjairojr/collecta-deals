@@ -9,16 +9,12 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"regexp"
-	"strings"
 	"time"
 
 	"github.com/mercadopago/sdk-go/pkg/payment"
 )
 
 const pixTimeLayout = "2006-01-02T15:04:05.000-07:00"
-
-var pixCauseRe = regexp.MustCompile(`^\d{1,8}$`)
 
 type PixPaymentInput struct {
 	OrderID         string
@@ -98,7 +94,7 @@ func (c *Client) CreatePixPayment(ctx context.Context, in PixPaymentInput) (PixP
 		return PixPayment{}, errors.New("mercadopago pix: falha ao ler a resposta")
 	}
 	if resp.StatusCode >= 400 {
-		return PixPayment{}, fmt.Errorf("mercadopago pix: HTTP %d, causa %q", resp.StatusCode, pixCauses(raw))
+		return PixPayment{}, fmt.Errorf("mercadopago pix: HTTP %d, causa %q", resp.StatusCode, failureCodes(raw, paymentCodes))
 	}
 	var out payment.Response
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -128,22 +124,4 @@ func (c *Client) CreatePixPayment(ctx context.Context, in PixPaymentInput) (PixP
 		Code:     data.QRCode,
 		QRBase64: data.QRCodeBase64,
 	}, nil
-}
-
-func pixCauses(raw []byte) string {
-	var body struct {
-		Cause []struct {
-			Code any `json:"code"`
-		} `json:"cause"`
-	}
-	if json.Unmarshal(raw, &body) != nil {
-		return ""
-	}
-	codes := make([]string, 0, len(body.Cause))
-	for _, c := range body.Cause {
-		if code := fmt.Sprint(c.Code); pixCauseRe.MatchString(code) {
-			codes = append(codes, code)
-		}
-	}
-	return strings.Join(codes, ",")
 }
