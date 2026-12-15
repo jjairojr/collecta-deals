@@ -38,6 +38,7 @@ import {
   notesRows,
   paidAfterCancel,
   replacedOf,
+  supersededPaidLine,
 } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
@@ -707,6 +708,7 @@ function OrderRow({
   const confirming = cardConfirming(order);
   const replaced = replacedOf(order, Date.now());
   const doublePaid = paidAfterCancel(order, pickup);
+  const supersededLine = supersededPaidLine(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
 
@@ -724,6 +726,10 @@ function OrderRow({
     <>
       {confirming && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{CARD_LINE}</div>}
       {replaced?.qr && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{replaced.line}</div>}
+      {replaced && !replaced.qr && replaced.line && (
+        <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-slate-400">{replaced.line}</div>
+      )}
+      {supersededLine && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-slate-400">{supersededLine}</div>}
       {doublePaid && (
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">{PAID_AFTER_CANCEL_LINE}</div>
       )}

@@ -101,3 +101,72 @@ test("B2: some quando o status sai de Pago, e não vale sem replacedBy", () => {
   }
   assert.equal(watch.paidAfterCancel(paidTwice({ replacedBy: undefined }), false), null);
 });
+
+// Lote 172 (G497): pedido trocado por um pedido novo do mesmo cliente. Textos do
+// design.md, "Lote 172 (G497)", parte 4. Nunca "foi pago": o novo pode estar pendente.
+const superseded = (over = {}) =>
+  order({ status: "cancelled", paymentMethod: "pix", supersededBy: 12, notes: "", expiresAt: "2026-12-11T23:43:00Z", ...over });
+
+test("G497: trocado com o QR já sem valor mostra a linha cinza e a caixa cinza", () => {
+  assert.deepEqual(watch.replacedOf(superseded(), NOW), {
+    qr: false,
+    box: "Trocado pelo #12, nova tentativa do mesmo cliente. Nada a fazer.",
+    line: "Trocado pelo #12",
+  });
+  assert.deepEqual(watch.replacedOf(superseded({ expiresAt: "2026-12-11T22:59:00Z", notes: MAY }), NOW).line, "Trocado pelo #12");
+});
+
+test("G497: trocado com o QR do Pix que ainda pode ser pago fica âmbar", () => {
+  const note = "Pix 5101 não cancelado no Mercado Pago (erro): o QR pode ainda valer até o prazo do pedido";
+  const r = watch.replacedOf(superseded({ notes: note }), NOW);
+  assert.equal(r.qr, true);
+  assert.equal(r.line, "QR do Pix vale até 20:43");
+  assert.equal(
+    r.box,
+    "Trocado pelo #12, nova tentativa do mesmo cliente. O QR do Pix deste pedido ainda pode ser pago até 20:43. Não entregue nem envie nada por ele. Se ele virar Pago, o cliente pagou duas vezes.",
+  );
+});
+
+test("G497: o texto nunca diz que o novo foi pago; cancelado antigo sem o campo segue sem aviso", () => {
+  for (const notes of ["", "Pix 5101 não cancelado no Mercado Pago (erro): o QR pode ainda valer até o prazo do pedido"]) {
+    const r = watch.replacedOf(superseded({ notes }), NOW);
+    assert.ok(!r.box.includes("foi pago") && !r.line.includes("foi pago"), r.box);
+  }
+  assert.equal(watch.replacedOf(superseded({ supersededBy: undefined }), NOW), null);
+  assert.equal(watch.replacedOf(superseded({ supersededBy: 0 }), NOW), null);
+  assert.equal(watch.replacedOf(superseded({ status: "pending" }), NOW), null);
+});
+
+test("G497: com replacedBy, o texto de pago continua igual e sem a linha nova", () => {
+  const r = watch.replacedOf(cancelled({ notes: "", supersededBy: 12 }), NOW);
+  assert.deepEqual(r, { qr: false, box: "Cancelado porque o #7, do mesmo cliente, foi pago. Nada a fazer." });
+});
+
+// Lote 172 (G497): o #A trocado pelo #N e pago depois (página do Mercado Pago ainda aberta).
+// A lista mostra "Trocado pelo #N" e "Pago depois de cancelado" juntas, sem dizer que o #N foi pago.
+const supersededPaid = (over = {}) =>
+  order({ status: "paid", paymentMethod: "card", supersededBy: 12, mp: { paymentID: 1201, status: "approved" }, ...over });
+
+test("G497: trocado e pago depois mostra as duas linhas e a caixa", () => {
+  assert.equal(watch.supersededPaidLine(supersededPaid()), "Trocado pelo #12");
+  assert.equal(
+    watch.paidAfterCancel(supersededPaid(), false),
+    "O cliente pagou este pedido depois de fazer o #12. Abra o #12 antes de enviar. Se o #12 também estiver Pago, o cliente pagou duas vezes: pergunte no WhatsApp se quer os dois; se não, envie só um e devolva o outro pagamento no Mercado Pago. Se o #12 estiver Aguardando pagamento, espere ele virar Expirado e então envie este.",
+  );
+  assert.equal(
+    watch.paidAfterCancel(supersededPaid(), true),
+    "O cliente pagou este pedido depois de fazer o #12. Abra o #12 antes de entregar. Se o #12 também estiver Pago, o cliente pagou duas vezes: pergunte no WhatsApp se quer os dois; se não, entregue só um e devolva o outro pagamento no Mercado Pago. Se o #12 estiver Aguardando pagamento, espere ele virar Expirado e então entregue este.",
+  );
+  assert.ok(!watch.paidAfterCancel(supersededPaid(), false).includes("foi pago"));
+  assert.equal(watch.replacedOf(supersededPaid(), NOW), null);
+});
+
+test("G497: trocado e pago depois some fora de Pago; com replacedBy fica o texto de antes", () => {
+  for (const status of ["shipped", "delivered", "refunded", "oversold", "pending", "cancelled"]) {
+    assert.equal(watch.paidAfterCancel(supersededPaid({ status }), false), null, status);
+    assert.equal(watch.supersededPaidLine(supersededPaid({ status })), null, status);
+  }
+  assert.equal(watch.supersededPaidLine(supersededPaid({ supersededBy: undefined })), null);
+  assert.equal(watch.supersededPaidLine(paidTwice({ supersededBy: 12 })), null);
+  assert.ok(watch.paidAfterCancel(paidTwice({ supersededBy: 12 }), false).startsWith("O cliente pagou duas vezes: este pedido foi cancelado porque o #9 foi pago"));
+});

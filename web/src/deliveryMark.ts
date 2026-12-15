@@ -36,6 +36,13 @@ export function toDeliver(items: DeliveryRow[]): ToDeliver {
   return { lots, units, already };
 }
 
+// G587: o servidor marca todo lote da compra, também o que o filtro da tela
+// esconde (o lote vendido, com o filtro padrão "Em estoque"). Por isso a conta
+// usa os itens da compra inteira, não a lista filtrada do cartão.
+export function purchaseLots<T>(id: string, all: { id: string; items: T[] }[], shown: T[]): T[] {
+  return all.find((o) => o.id === id)?.items ?? shown;
+}
+
 export const DELIVER_ALL_LABEL = "Marcar compra inteira como entregue";
 // Celular: "Marcar tudo como entregue" passa da borda do cartão abaixo de ~388 px
 // (medido a 360 e 375). O texto inteiro fica no title do botão.

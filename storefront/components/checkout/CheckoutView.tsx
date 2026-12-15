@@ -102,6 +102,7 @@ import {
   CARD_COUNTS_PIX,
   cardMissesFreeShipping,
   cartBoosterState,
+  checkoutBarUnlockedNote,
   checkoutMissingFreeShipping,
   type BoosterDeal,
 } from "@/lib/free-shipping";
@@ -765,7 +766,8 @@ export default function CheckoutView({
     showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - pixCents),
   );
   const cardCountsPix = cardMissesFreeShipping(freeShippingMinBRL, pixCents, cardCents, booster);
-  // Com o teclado do iPhone aberto, a barra do total sobe e fica logo acima dele.
+  // Com o teclado do iPhone aberto, a barra do total sobe e fica logo acima dele. Menos no
+  // CEP (G659): ali ela cobriria as entregas, e não há o que continuar antes de escolher uma.
   const payBar = useRef<HTMLDivElement>(null);
   // No celular, a lista de itens só aparece na Revisão: a barra abre a lista em qualquer etapa.
   const [barItems, setBarItems] = useState(false);
@@ -776,7 +778,7 @@ export default function CheckoutView({
       return;
     }
     const place = () => {
-      const up = keyboardLift(window.innerHeight, vv);
+      const up = cepFocused() ? 0 : keyboardLift(window.innerHeight, vv);
       if (payBar.current) {
         payBar.current.style.transform = up ? `translateY(-${up}px)` : "";
       }
@@ -784,9 +786,12 @@ export default function CheckoutView({
     place();
     vv.addEventListener("resize", place);
     vv.addEventListener("scroll", place);
+    // Do CEP para outro campo o teclado não muda de tamanho: sem isto a barra não subiria.
+    document.addEventListener("focusin", place);
     return () => {
       vv.removeEventListener("resize", place);
       vv.removeEventListener("scroll", place);
+      document.removeEventListener("focusin", place);
     };
   }, []);
   const itemRows = lines.map((l) => (
@@ -1341,7 +1346,10 @@ export default function CheckoutView({
   const methodNote =
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   // Lote 167 (G535): the phone bar's note, short enough for 360px next to the back arrow.
-  const barNote = checkoutBarNote(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0);
+  // Lote 176 (G567): before a shipping is chosen, a cart past the minimum says the free shipping is unlocked.
+  const barNote =
+    checkoutBarUnlockedNote(payment, !!chosen, freeShippingMinBRL, pixCents) ??
+    checkoutBarNote(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0);
   // The phone bar in 2 floors (Designer, lote 167, item 11): the total on top, the whole width,
   // and back + action under it. Below 360px always (at 320 "R$ 342,36" lost its last digit), and
   // on any phone when the button is "ABRIR NAVEGADOR", which takes ~182px. Otherwise 1 floor.
@@ -1359,12 +1367,14 @@ export default function CheckoutView({
         <ChevronLeft size={18} strokeWidth={3} aria-hidden />
         Voltar ao carrinho
       </Link>
-      <h1 className="font-display text-4xl font-bold leading-none text-white sm:text-[52px]">
+      {/* Lote 176 (G566): below 640px the title is for screen readers only and the PLAYER 1 line
+          goes, so each step's card starts 78px higher. The computer keeps both. */}
+      <h1 className="max-sm:sr-only font-display text-4xl font-bold leading-none text-white sm:text-[52px]">
         Checkout
       </h1>
-      <div className="mt-3 font-pixel text-[9px] text-brand">PLAYER 1 · 4 PASSOS PARA PAGAR</div>
+      <div className="mt-3 hidden font-pixel text-[9px] text-brand sm:block">PLAYER 1 · 4 PASSOS PARA PAGAR</div>
 
-      <div className="mt-6">
+      <div className="mt-2 sm:mt-6">
         <StepIndicator current={step} reached={reached} onGo={goTo} />
       </div>
 
@@ -1441,7 +1451,7 @@ export default function CheckoutView({
                   <span
                     aria-hidden
                     className={`sticker flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] [--sh:2px] ${
-                      marketingOptIn ? "bg-brand text-white" : "bg-outline"
+                      marketingOptIn ? "bg-brand text-white" : "bg-white"
                     }`}
                   >
                     {marketingOptIn && <Check size={14} strokeWidth={3} />}
@@ -1462,7 +1472,7 @@ export default function CheckoutView({
           )}
           {step === STEP_DELIVERY && (
             <StepCard step={STEP_DELIVERY} title="Entrega" headingRef={stepHeading}>
-              {inApp && <InAppEarlyNotice app={inApp} tried={outsideTried} onOpenBrowser={openOutside} />}
+              {inApp && <InAppEarlyNotice tried={outsideTried} onOpenBrowser={openOutside} />}
               {mode === "join" ? (
                 <div className="sm:max-w-sm">
                   <div className="mb-4 flex items-center justify-between gap-3 font-pixel">
@@ -1593,6 +1603,7 @@ export default function CheckoutView({
                               note={mayMissChristmas(s.deliveryDays, lines) ? CHRISTMAS_NOTE : undefined}
                               selected={mode === "ship" && s.serviceID === carrierID}
                               onSelect={() => {
+                                leaveCEP();
                                 setCarrierID(s.serviceID);
                                 pickMode("ship");
                               }}
@@ -1605,7 +1616,10 @@ export default function CheckoutView({
                           lines={["Goiânia. Dia combinado pelo WhatsApp."]}
                           price="GRATIS"
                           selected={mode === "pickup"}
-                          onSelect={() => pickMode("pickup")}
+                          onSelect={() => {
+                            leaveCEP();
+                            pickMode("pickup");
+                          }}
                         />
                       )}
                     </div>
@@ -1881,9 +1895,9 @@ export default function CheckoutView({
               <div className="grid gap-3">
                 <ReviewBlock title="Seus dados" onEdit={() => goTo(STEP_BUYER)}>
                   <p>{buyer.name}</p>
-                  <p className="text-muted">
-                    {buyer.email} · {buyer.phone}
-                  </p>
+                  {/* Lote 176 (G569): one line each, so the phone never breaks in the middle. */}
+                  <p className="text-muted [overflow-wrap:anywhere]">{buyer.email}</p>
+                  <p className="whitespace-nowrap text-muted">{buyer.phone}</p>
                 </ReviewBlock>
                 <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
                   <p>
@@ -1932,6 +1946,11 @@ export default function CheckoutView({
                         ? "Você escolhe as parcelas no próximo passo."
                         : "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma."}
                   </p>
+                  {/* Lote 176 (G570): the 2-hour hold next to the payment, Pix only (the card's
+                      text already speaks of it). */}
+                  {payment === "pix" && (
+                    <p className="text-muted">Os itens ficam reservados por 2 horas depois que você gera o Pix.</p>
+                  )}
                 </ReviewBlock>
               </div>
             </StepCard>
@@ -2021,7 +2040,7 @@ export default function CheckoutView({
               >
                 ou feche o pedido pelo WhatsApp
               </button>
-              <p className="mt-3 text-center font-pixel text-[8px] leading-relaxed text-faint">
+              <p className="mt-3 hidden text-center font-pixel text-[8px] leading-relaxed text-faint sm:block">
                 {pixHere
                   ? "O QR CODE APARECE NA PROXIMA TELA"
                   : cardInSite && payment === "card"
@@ -2188,6 +2207,19 @@ function RetryNote({ onRetry, children }: { onRetry: () => void; children: React
       </button>
     </div>
   );
+}
+
+/** O campo do CEP está em uso, com o teclado do celular aberto nele. */
+function cepFocused(): boolean {
+  return document.activeElement?.getAttribute("name") === "cep";
+}
+
+// No iPhone, tocar numa opção não tira o foco do campo: sem isto o teclado ficaria aberto e
+// esconderia o total e o CONTINUAR.
+function leaveCEP() {
+  if (cepFocused()) {
+    (document.activeElement as HTMLElement).blur();
+  }
 }
 
 function ModeLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -409,6 +410,11 @@ type Order struct {
 	// ser cancelado (lote 117). A página diz que este pedido não vale mais.
 	ReplacedBy int `json:"replacedBy,omitempty"`
 
+	// SupersededBy é o número do pedido mais novo do mesmo comprador que trocou este
+	// quando ele ainda estava aberto (G497, lote 172). O pedido novo pode não estar pago.
+	// 0 (ou ausente nos arquivos de antes): não foi trocado.
+	SupersededBy int `json:"supersededBy,omitempty"`
+
 	// RecoveryNotifiedAt marca quando o cliente recebeu a mensagem de recuperação
 	// do pedido não pago. Uma por pedido.
 	RecoveryNotifiedAt time.Time `json:"recoveryNotifiedAt,omitzero"`
@@ -417,6 +423,41 @@ type Order struct {
 	// válido para envio. Liberado, o pedido não recebe mais a mensagem de expirado,
 	// mesmo que a entrega não tenha sido confirmada (RecoveryNotifiedAt).
 	RecoveryClaimedAt time.Time `json:"recoveryClaimedAt,omitzero"`
+
+	// CounterSoldAt marca quando o painel vendeu no balcão um item que este
+	// pedido reservava no site (lote 151). O pedido segue como está, com a nota
+	// CounterSoldNote, e sai da recuperação de pedidos sem pagamento.
+	CounterSoldAt time.Time `json:"counterSoldAt,omitzero"`
+}
+
+// CounterSoldNote é a nota gravada no pedido cujo item reservado foi vendido no balcão.
+const CounterSoldNote = "item vendido no balcão"
+
+// MarkCounterSold grava a marca de item vendido no balcão e a nota, uma vez só.
+func (o *Order) MarkCounterSold(now time.Time) {
+	if !o.CounterSoldAt.IsZero() {
+		return
+	}
+	o.CounterSoldAt = now
+	o.Notes = appendNote(o.Notes, CounterSoldNote)
+}
+
+// ClearCounterSold desfaz MarkCounterSold: apaga a marca e a nota fixa (a última
+// vez que ela aparece). As outras notas ficam. Diz se havia marca.
+func (o *Order) ClearCounterSold() bool {
+	if o.CounterSoldAt.IsZero() {
+		return false
+	}
+	o.CounterSoldAt = time.Time{}
+	parts := strings.Split(o.Notes, "; ")
+	for i := len(parts) - 1; i >= 0; i-- {
+		if parts[i] == CounterSoldNote {
+			parts = append(parts[:i], parts[i+1:]...)
+			break
+		}
+	}
+	o.Notes = strings.Join(parts, "; ")
+	return true
 }
 
 func (o Order) HoldsStock() bool {
@@ -632,19 +673,22 @@ func (s *Store) CreateReplacing(match func(Order) bool, note string, build func(
 		return Order{}, nil, err
 	}
 	now := time.Now()
-	cancelled := cancelPending(all, match, note, now)
-	o, err := build(reserved(all, now), all)
-	if err != nil {
-		return Order{}, nil, err
-	}
+	// O número do pedido novo vem antes da troca: os trocados guardam qual pedido ficou no
+	// lugar deles (G497). Se o build recusar, nada é gravado e o número não é usado.
 	number := 0
 	for _, e := range all {
 		if e.Number > number {
 			number = e.Number
 		}
 	}
+	number++
+	cancelled := cancelPending(all, match, note, number, now)
+	o, err := build(reserved(all, now), all)
+	if err != nil {
+		return Order{}, nil, err
+	}
 	o.ID = newID()
-	o.Number = number + 1
+	o.Number = number
 	o.Status = StatusPending
 	o.CreatedAt = now
 	o.UpdatedAt = now
@@ -659,8 +703,9 @@ func (s *Store) CreateReplacing(match func(Order) bool, note string, build func(
 }
 
 // cancelPending cancela, só na lista em memória, as tentativas pendentes ou recusadas
-// que match escolhe.
-func cancelPending(all []Order, match func(Order) bool, note string, now time.Time) []Order {
+// que match escolhe. Cada uma guarda em SupersededBy o número do pedido novo, que também
+// vai na nota.
+func cancelPending(all []Order, match func(Order) bool, note string, by int, now time.Time) []Order {
 	var cancelled []Order
 	for i := range all {
 		status := EffectiveStatus(all[i], now)
@@ -673,11 +718,20 @@ func cancelPending(all []Order, match func(Order) bool, note string, now time.Ti
 			continue
 		}
 		all[i].Status = StatusCancelled
-		all[i].Notes = appendNote(all[i].Notes, note)
+		all[i].SupersededBy = by
+		all[i].Notes = appendNote(all[i].Notes, supersededNote(note, by))
 		all[i].UpdatedAt = now
 		cancelled = append(cancelled, all[i])
 	}
 	return cancelled
+}
+
+// supersededNote é a nota do pedido trocado, com o número do pedido novo.
+func supersededNote(note string, by int) string {
+	if note == "" {
+		return fmt.Sprintf("trocado pelo pedido #%d", by)
+	}
+	return fmt.Sprintf("%s, o pedido #%d", note, by)
 }
 
 func (s *Store) Update(id string, mut func(*Order)) (Order, error) {

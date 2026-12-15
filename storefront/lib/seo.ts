@@ -423,6 +423,8 @@ export function articleJsonLd(a: {
 export interface FaqItem {
   q: string;
   a: string;
+  /** Endereço da pergunta na página, para um link levar até ela. Não vai para o Google. */
+  id?: string;
 }
 
 export function faqJsonLd(items: FaqItem[]) {

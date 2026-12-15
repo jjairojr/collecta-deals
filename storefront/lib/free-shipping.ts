@@ -282,3 +282,26 @@ export function cardMissesFreeShipping(
 ): boolean {
   return booster.state !== "free" && !shipsFree(minBRL, pixCents) && shipsFree(minBRL, cardCents);
 }
+
+/** Lote 176 (G567, R2 do Designer): "frete grátis liberado", the same words as the cart. */
+export const FREE_SHIPPING_UNLOCKED = "frete grátis liberado";
+
+/**
+ * The phone bar's note in the checkout while no shipping is chosen yet, when the Pix total of
+ * the products already reaches the minimum: "no Pix · frete grátis liberado". The label stays
+ * "SEM O FRETE" (the total has no shipping yet). Null otherwise: card payment, a shipping
+ * already chosen (then checkoutBarNote says "no Pix · frete grátis"), the server has no
+ * minimum, or the cart is below it (then the note says nothing about free shipping). Only reais,
+ * never a number of boosters (G548).
+ */
+export function checkoutBarUnlockedNote(
+  payment: "pix" | "card",
+  chosen: boolean,
+  minBRL: number,
+  pixCents: number,
+): string | null {
+  if (payment !== "pix" || chosen || cartFreeShipping(minBRL, pixCents) !== "free") {
+    return null;
+  }
+  return `no Pix · ${FREE_SHIPPING_UNLOCKED}`;
+}

@@ -89,13 +89,25 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
         >
           {guide.answer}
         </p>
-        {jump && (
-          <a
-            href={`#${SHELF_ID}`}
-            className="arcade-press sticker mt-4 inline-flex min-h-11 items-center justify-center rounded-[10px] bg-brand px-5 font-pixel text-[10px] uppercase text-outline sm:mt-6 [--sh:4px]"
-          >
-            {jump}
-          </a>
+        {(jump || guide.question) && (
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 sm:mt-6">
+            {jump && (
+              <a
+                href={`#${SHELF_ID}`}
+                className="arcade-press sticker inline-flex min-h-11 items-center justify-center rounded-[10px] bg-brand px-5 font-pixel text-[10px] uppercase text-outline [--sh:4px]"
+              >
+                {jump}
+              </a>
+            )}
+            {guide.question && (
+              <a
+                href={guide.question.href}
+                className="inline-flex min-h-11 items-center text-[15px] text-brand-soft underline underline-offset-4"
+              >
+                {guide.question.label}
+              </a>
+            )}
+          </div>
         )}
         <div className="mt-8 grid gap-4">
           {guide.sections.map((s) => (
@@ -111,6 +123,14 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
                         {" "}
                         <Link href={p.link.href} className="text-brand-soft underline underline-offset-4">
                           {p.link.label}
+                        </Link>
+                      </>
+                    )}
+                    {p.also && (
+                      <>
+                        {" · "}
+                        <Link href={p.also.href} className="text-brand-soft underline underline-offset-4">
+                          {p.also.label}
                         </Link>
                       </>
                     )}

@@ -37,7 +37,9 @@ test("envelope: faltando menos de R$ 200, continua quanto falta para o frete gr�
 });
 
 test("envelope: o servidor p천e as cartas num envelope s처, e a frase n찾o promete quanto o frete muda", () => {
-  assert.match(le("../internal/shipping/packaging.go"), /if singles > 0 \{\s*b := singlesEnvelope/);
+  // Um volume s처 (o 1 do fim), seja qual for a espessura que o servidor escolher.
+  const volumes = le("../internal/shipping/packaging.go").match(/product\("singles",[^\n]*/g);
+  assert.deepEqual(volumes, ['product("singles", b, value, 1))']);
   assert.equal(ENVELOPE_NOTE, "As cartas v찾o juntas, com um frete s처.");
   const resposta = le("components/singles/CategoryExtras.tsx").replace(/\s+/g, " ");
   assert.match(resposta, /As cartas avulsas comuns v찾o juntas, com um frete s처\./);
