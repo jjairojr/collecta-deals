@@ -56,6 +56,7 @@ const { cardTitle, cardDescription, cleanCard, collectionTitle, collectionDescri
 const { searchCatalog } = await import("../lib/search.ts");
 const { SEM_JUROS } = await import("../lib/payment.ts");
 const { keepsOld } = await import("../lib/sitemap-unique.ts");
+const { MODEL_UPDATED } = await import("../lib/sitemap-dates.ts");
 const { default: sitemap } = await import("../app/sitemap.ts");
 
 const texto = (t) => (typeof t === "string" ? `${t} — Collecta` : t.absolute);
@@ -170,7 +171,9 @@ test("G563: cada endereço uma vez no sitemap; em estoque ganha do esgotado, sen
   assert.equal(daViva.priority, 0.7);
   const reiju = mapa.filter((u) => u.url.endsWith("/carta/onepiece-vinsmoke-reiju-op12-063-nm"));
   assert.equal(reiju.length, 1);
-  assert.equal(reiju[0].lastModified, "2026-09-01T00:00:00Z");
+  // Lote 182 (G594): os dois cadastros são mais velhos que o modelo da página, então a data
+  // publicada é a do modelo. A escolha pelo addedAt segue testada em lote-182 (182.5).
+  assert.equal(reiju[0].lastModified, MODEL_UPDATED.produto);
   assert.equal(keepsOld({ url: "x", priority: 0.7 }, { url: "x", priority: 0.4 }), true);
   assert.equal(keepsOld({ url: "x", priority: 0.4, lastModified: "2026-03-01" }, { url: "x", priority: 0.4, lastModified: "2026-09-01" }), false);
 });

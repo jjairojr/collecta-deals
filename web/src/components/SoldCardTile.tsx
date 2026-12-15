@@ -5,6 +5,7 @@ import { brl0 } from "../format";
 import { langLabel, langTone } from "../lang";
 import CardArt from "./CardArt";
 import { Card } from "./ui/card";
+import { plural } from "../orderReturn";
 
 function cleanName(n: string): string {
   return n.replace(/\s*\([^)]*\)\s*$/, "");
@@ -20,7 +21,7 @@ function LanguageSplit({ languages }: { languages: LangSale[] }) {
       {languages.map((l) => (
         <span
           key={l.code}
-          title={`${l.units} vendidas em ${langLabel(l.code)} · ${brl0(l.revenueBRL)} no total · ${brl0(
+          title={`${plural(l.units, "vendida", "vendidas")} em ${langLabel(l.code)} · ${brl0(l.revenueBRL)} no total · ${brl0(
             l.units > 0 ? l.revenueBRL / l.units : 0,
           )} em média`}
           className={`rounded px-1 py-px text-[10px] font-medium tabular-nums ring-1 ring-inset ${langTone(l.code)}`}

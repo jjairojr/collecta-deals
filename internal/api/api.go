@@ -1163,6 +1163,10 @@ func (s *Server) cardPageURL(gs *GameStack, set, number string) string {
 				}
 			}
 		}
+		// G592: a stocked card below the price minimum keeps only its address.
+		if u, ok := gs.Track.PhotoPageURL(set, number); ok {
+			return u
+		}
 	}
 	// The cross-set number index is only safe when numbers are globally unique;
 	// for per-set-numbered games it would resolve another set's card.

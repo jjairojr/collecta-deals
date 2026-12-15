@@ -18,7 +18,16 @@ import { useCart } from "@/lib/cart";
 import { markCartOrderHeld } from "@/lib/cart-order";
 import { forgetOrderExit, orderExitApp } from "@/lib/checkout-draft";
 import { purchaseOnce } from "@/lib/purchase-once";
-import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
+import {
+  ORDER_STORAGE_PREFIX,
+  cents,
+  isJoin,
+  isPickup,
+  serviceLabel,
+  supersededLine,
+  supersededNumber,
+  type PublicOrder,
+} from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
 import {
@@ -455,6 +464,20 @@ export default function OrderStatusView({
     );
   }
 
+  // Lote 172: trocado por um pedido novo do mesmo comprador. Sem link para o #N (quem tem
+  // só o link deste abriria o outro) e sem chamar a fazer outro pedido nem ao carrinho.
+  const newer = supersededNumber(order);
+  if (pix.kind === "over" && newer) {
+    return (
+      <Shell title="Este Pix não vale mais" eyebrow={pixelText(`PEDIDO ${number} · TROCADO PELO #${newer}`)}>
+        <p className="text-sm text-[#c9c9d1]">
+          {supersededLine(newer)} <strong className="text-white">Não pague o Pix deste pedido.</strong>
+        </p>
+        <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
+      </Shell>
+    );
+  }
+
   if (pix.kind === "over") {
     return (
       <Shell title="Este Pix não vale mais" eyebrow={pixelText(`PEDIDO ${number} · ${order.status === "cancelled" ? "CANCELADO" : "PIX VENCIDO"}`)}>
@@ -545,6 +568,29 @@ export default function OrderStatusView({
               <strong className="text-white">não pague este pedido nem o Pix dele.</strong>
             </p>
             <Actions primary={{ href: "/", label: "VOLTAR À LOJA" }} />
+          </Shell>
+        );
+      }
+      if (newer) {
+        return (
+          <Shell title="Este pedido foi trocado" eyebrow={pixelText(`PEDIDO ${number} · TROCADO PELO #${newer}`)}>
+            <p className="text-sm text-[#c9c9d1]">
+              {supersededLine(newer)}{" "}
+              <strong className="text-white">Não pague este pedido, nem pela página do Mercado Pago.</strong>
+            </p>
+            <Actions primary={{ href: "/", label: "VOLTAR À LOJA" }} />
+          </Shell>
+        );
+      }
+      // Cancelado sem o número do pedido novo (antes do lote 172, ou cancelado pela loja):
+      // não venceu, então não diz "expirado". "Pedido expirado" fica só para expired.
+      if (order.status === "cancelled") {
+        return (
+          <Shell title="Este pedido foi cancelado" eyebrow={pixelText(`PEDIDO ${number} · CANCELADO`)}>
+            <p className="text-sm text-[#c9c9d1]">
+              Este pedido não vale mais. Se você fez outro pedido depois, pague só ele.
+            </p>
+            <Actions primary={{ href: "/carrinho", label: "VOLTAR AO CARRINHO" }} />
           </Shell>
         );
       }

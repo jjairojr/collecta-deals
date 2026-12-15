@@ -131,6 +131,7 @@ import { MoneyInput, moneyRow } from "./ui/money-input";
 import { QtyInput } from "./ui/qty-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
+import { plural } from "../orderReturn";
 
 // Depois de anos de lançamentos os avulsos são centenas: a tabela corta aqui e
 // diz quantos ficaram de fora, para a busca continuar respondendo.
@@ -509,13 +510,13 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           icon={<Package className="h-5 w-5" />}
           label="Itens comprados"
           value={String(totals.items)}
-          sub={`${totals.units} unidades`}
+          sub={plural(totals.units, "unidade", "unidades")}
         />
         <Kpi
           icon={<ShoppingCart className="h-5 w-5" />}
           label="Já vendido"
           value={brl2(totals.proceeds)}
-          sub={`${totals.sold} itens desses pedidos`}
+          sub={`${plural(totals.sold, "item", "itens")} desses pedidos`}
         />
         <Kpi
           icon={<Boxes className="h-5 w-5" />}
@@ -1066,7 +1067,7 @@ function OrderCard({
             <div className="truncate text-[11px] text-slate-500">
               {[
                 order.date ? dayLabel(order.date) : "sem data",
-                `${order.items.length} itens · ${order.units} un.`,
+                `${plural(order.items.length, "item", "itens")} · ${order.units} un.`,
                 gameNames.join(" · "),
                 order.notes,
               ]
@@ -1653,7 +1654,7 @@ function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Prom
 
   return (
     <div className="mb-2 flex flex-wrap items-center gap-2 rounded-[10px] border-2 border-outline bg-panel px-3 py-2">
-      <span className="text-xs text-slate-400">{items.length} selecionados</span>
+      <span className="text-xs text-slate-400">{plural(items.length, "selecionado", "selecionados")}</span>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {!canMerge && <span className="text-[11px] text-slate-500">{why}</span>}
         <Button variant="primary" size="sm" className="max-sm:h-11" onClick={merge} disabled={busy || !canMerge}>
@@ -2807,8 +2808,8 @@ function ItemsList({
         <span className="text-xs text-slate-500">
           {picked.size > 0 ? (
             <>
-              <span className="sm:hidden">{`${picked.size} ${picked.size === 1 ? "marcado" : "marcados"}`}</span>
-              <span className="max-sm:hidden">{`${picked.size} selecionados`}</span>
+              <span className="sm:hidden">{plural(picked.size, "marcado", "marcados")}</span>
+              <span className="max-sm:hidden">{plural(picked.size, "selecionado", "selecionados")}</span>
             </>
           ) : (
             "Selecione itens para vincular a uma compra"

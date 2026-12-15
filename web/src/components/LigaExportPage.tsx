@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Download, FileUp, Info, Loader2, X } from "lucide
 import { getGame, getPortfolio, type TradeView } from "../api";
 import { brl } from "../format";
 import EmptyState from "./EmptyState";
+import { plural } from "../orderReturn";
 
 const COL = {
   edicaoId: 1,
@@ -246,7 +247,7 @@ export default function LigaExportPage() {
           <div className="mt-2 flex flex-wrap gap-2">
             {catalogo.arquivos.map((a) => (
               <span key={a.nome} className="rounded-[6px] border-[2px] border-outline bg-raised px-2 py-1 text-xs text-slate-200">
-                {a.sigla} · {a.cards} cards
+                {a.sigla} · {plural(a.cards, "card", "cards")}
               </span>
             ))}
           </div>
@@ -328,10 +329,10 @@ export default function LigaExportPage() {
               className="arcade-press sticker sticker-sm flex items-center gap-2 rounded-[10px] bg-brand px-4 py-2 font-bold text-white disabled:opacity-40"
             >
               <Download className="h-4 w-4" />
-              Baixar CSV ({prontos.length} linhas)
+              Baixar CSV ({plural(prontos.length, "linha", "linhas")})
             </button>
             <span className="text-xs text-slate-400">
-              {prontos.reduce((s, r) => s + r.trade.qty, 0)} unidades ·{" "}
+              {plural(prontos.reduce((s, r) => s + r.trade.qty, 0), "unidade", "unidades")} ·{" "}
               {brl(prontos.reduce((s, r) => s + r.trade.qty * (r.trade.askBRL ?? 0), 0))}
             </span>
           </div>
