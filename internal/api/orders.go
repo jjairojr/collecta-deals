@@ -1194,6 +1194,9 @@ type publicOrder struct {
 	CardOpen bool `json:"cardOpen"`
 	// CardReview: o Mercado Pago respondeu que está analisando esse envio.
 	CardReview bool `json:"cardReview,omitempty"`
+	// PaymentReceived: o dinheiro já entrou, no cartão ou no Pix, e o pedido ainda não
+	// passou a pago (lote 231). Some quando ele passa.
+	PaymentReceived bool `json:"paymentReceived,omitempty"`
 	// Held: recusado, e os itens continuam reservados até ExpiresAt.
 	Held bool `json:"held,omitempty"`
 	// SiteRefusal: a última recusa foi do cartão no site, que soltou a reserva (lote 110).
@@ -1240,7 +1243,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 	if o.StockPending != nil {
 		// Pago, esperando a baixa no estoque: a página diz "não pague de novo" e segue
 		// atualizando, no cartão e no Pix (G679).
-		out.CardOpen, out.CardReview = true, true
+		out.CardOpen, out.CardReview, out.PaymentReceived = true, true, true
 	}
 	out.Held = status == orders.StatusFailed && o.Reserves(now)
 	out.SiteRefusal = status == orders.StatusFailed && o.MP.SiteCardTries > 0 && !o.MP.HeldAfterRefusal
