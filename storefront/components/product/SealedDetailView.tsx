@@ -114,7 +114,7 @@ export default function SealedDetailView({
   const freeShipping = productFreeShippingLine(freeShippingMinBRL);
   // G613: caixa e combo (mais de 1 pacote) e o esgotado mostram o que vem colado no nome também
   // no celular; pacote avulso, só embaixo do COMPRAR AGORA (Proposta 2 do #273).
-  const boxLineFirst = (packs ?? 0) > 1 || item.soldOut;
+  const boxLineFirst = (packs ?? 0) > 1 || soldOut;
   // G615: a conta do preço por pacote, só com o preço da caixa (sem kit escolhido) e com
   // estoque. Não muda o preço: é o preço no Pix dividido pelos pacotes.
   const perPack =

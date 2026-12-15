@@ -71,6 +71,7 @@ const { loadCatalog } = await import("../lib/catalog.ts");
 const { brl } = await import("../lib/format.ts");
 const { searchCatalog } = await import("../lib/search.ts");
 const site = await import("../lib/site-pages.ts");
+const { boxLineOf } = await import("../lib/sealed-guide.ts");
 const pagina = await import("../app/selado/[slug]/page.tsx");
 const { default: sitemap } = await import("../app/sitemap.ts");
 
@@ -149,12 +150,45 @@ test("com menos de 6 no estoque o kit fica esgotado, fora da busca e do sitemap"
 
 test("frete: a frase única, sem número de boosters, no kit e no booster", () => {
   for (const [nome, html] of [["kit", kitPage], ["booster", boosterPage]]) {
-    const t = texto(html);
+    // O resumo embaixo do nome ("6 pacotes de 6 cartas foil") é outro parágrafo e não tem ponto
+    // final: sai da conta só ele, inteiro, para não grudar na frase do frete.
+    const linha = nome === "kit" ? site.sitePack(KIT).boxLine : boxLineOf(booster).line;
+    assert.doesNotMatch(linha, /frete|gr[áa]tis/i, nome);
+    assert.equal(texto(html).split(linha).length - 1, 2, `${nome}: a linha aparece no nome e embaixo do botão`);
+    const t = texto(html).replaceAll(linha, ".");
     assert.ok(t.includes("Frete grátis a partir de R$\u00a0300 (valor no Pix)") || t.includes("Frete grátis na opção mais barata"), nome);
     for (const frase of t.split(/(?<=[.!?])\s/).filter((f) => /frete/i.test(f))) {
       assert.doesNotMatch(frase, /\d+\s*(boosters?|pacotes?|unidades)/i, `${nome}: ${frase}`);
     }
   }
+});
+
+test("G613 no Kit 6: a linha do que vem é a do kit, nunca a do pacote avulso", async () => {
+  const { default: SealedDetailView } = await import("../components/product/SealedDetailView.tsx");
+  const { loadSealedDetail } = await import("../lib/catalog.ts");
+  const { item } = await loadSealedDetail(BOOSTER);
+  const pack = site.sitePack(KIT);
+  const avulso = boxLineOf(booster).line;
+  assert.match(avulso, /^1 pacote com 6 cartas foil/);
+  assert.equal(pack.boxLine, `${pack.units} pacotes de 6 cartas foil · Japonês`);
+  const t = texto(kitPage);
+  assert.ok(t.includes(pack.boxLine));
+  assert.ok(!t.includes(avulso), "o kit não diz 1 pacote");
+  assert.ok(texto(boosterPage).includes(avulso), "o avulso continua dizendo 1 pacote");
+  // Quem explica o preço no kit é "6 x R$ … no Pix, o preço do booster avulso": sem a conta da caixa.
+  assert.doesNotMatch(t, /cada pacote/);
+  // Com 5 boosters o kit está esgotado: não há botão para empurrar, então a linha fica no nome também no celular.
+  const ver = (stockLeft) =>
+    renderToStaticMarkup(
+      createElement(CartProvider, null, createElement(SealedDetailView, {
+        item: { ...item, stockLeft }, title: pack.name, boxLine: pack.boxLine, pack: { units: pack.units, slug: pack.slug },
+      })),
+    );
+  const linhas = (html) => [...html.matchAll(/<p class="([^"]*)">([^<]*)<\/p>/g)].filter((m) => m[2] === pack.boxLine).map((m) => m[1]);
+  assert.equal(linhas(ver(5)).length, 1);
+  assert.doesNotMatch(linhas(ver(5))[0], /max-lg:hidden/);
+  assert.equal(linhas(ver(6)).length, 2);
+  assert.match(linhas(ver(6))[0], /max-lg:hidden/);
 });
 
 test("título, H1, descrição e ficha com 30th Celebration (M6a) e Celebração de 30 Anos, sem preço", async () => {

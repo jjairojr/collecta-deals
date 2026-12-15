@@ -249,6 +249,7 @@ async function packPage(pack: SitePack) {
         barTitle={pack.short}
         title={pack.name}
         links={pack.links}
+        boxLine={pack.boxLine}
         pack={{ units: pack.units, slug: pack.slug }}
       />
       <Container className="pb-6">

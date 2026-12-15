@@ -129,7 +129,7 @@ test("G622: a prateleira de booster box fala de português e 36 pacotes", () => 
 // Proposta 2 do #273 (Lead 14/12): o COMPRAR AGORA não sai da 1ª tela no celular.
 test("#273: no celular, só caixa e combo têm a linha do que vem embaixo do nome", () => {
   const view = ler("components/product/SealedDetailView.tsx");
-  assert.match(view, /const boxLineFirst = \(packs \?\? 0\) > 1 \|\| item\.soldOut;/);
+  assert.match(view, /const boxLineFirst = \(packs \?\? 0\) > 1 \|\| soldOut;/);
   assert.match(view, /font-semibold text-white \$\{boxLineFirst \? "" : "max-lg:hidden"\}/);
   // O preço por pacote embaixo do nome só no computador.
   assert.match(view, /\{perPack && <p className="text-\[14px\] leading-5 text-muted max-lg:hidden">\{perPack\}<\/p>\}/);
