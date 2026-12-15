@@ -13,7 +13,14 @@ import RecentOrderNotice from "@/components/checkout/RecentOrderNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
-import { CEP_IDLE, cepHandler, manualAddressNote, type CEPStatus } from "@/lib/checkout-address";
+import {
+  CEP_IDLE,
+  cepHandler,
+  CHECK_CEP,
+  manualAddressNote,
+  NO_CARRIER_NOTICE,
+  type CEPStatus,
+} from "@/lib/checkout-address";
 import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
 import { CHRISTMAS_NOTE, mayMissChristmas } from "@/lib/christmas";
@@ -1109,7 +1116,7 @@ export default function CheckoutView({
   // O que falta na Entrega, com o frete na ordem em que a tela mostra.
   const deliveryProblem = (errors: AddressErrors): Problem | null => {
     if (!errors.cep && !quoteError && carriers?.length === 0) {
-      return { field: "cep", notice: "Não achamos frete para esse CEP. Confira se ele está certo." };
+      return { field: "cep", notice: NO_CARRIER_NOTICE };
     }
     const shipping = chosen
       ? undefined
@@ -1565,10 +1572,10 @@ export default function CheckoutView({
                         ) : (
                           <div className="text-white">
                             <p>
-                              Não achamos frete para o CEP <strong>{address.cep}</strong>. Confira se ele está certo.
+                              Não achamos frete para o CEP <strong>{address.cep}</strong>. {CHECK_CEP}
                             </p>
                             <p className="mt-2 text-muted">
-                              Se estiver,{" "}
+                              Se o CEP estiver certo,{" "}
                               {pickupOption ? "retire na loja em Goiânia ou fale com a gente." : "fale com a gente."}
                             </p>
                             <WhatsAppLink

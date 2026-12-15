@@ -16,6 +16,12 @@ const LABELS: Record<keyof CEPResult, string> = {
 };
 const FIELDS: (keyof CEPResult)[] = ["street", "district", "city", "state"];
 
+// G652 (lote 201): o CEP recusado diz o que fazer. Não dizer que ele não existe: a mesma tela
+// serve ao CEP que existe e não tem entrega.
+export const CHECK_CEP = "Confira os 8 números e digite de novo.";
+/** O aviso do botão com o CEP recusado. */
+export const NO_CARRIER_NOTICE = `Não achamos frete para esse CEP. ${CHECK_CEP}`;
+
 export const CEP_IDLE: CEPStatus = { state: "idle", missing: [] };
 
 /** Endereço vazio, só com o CEP novo. */
