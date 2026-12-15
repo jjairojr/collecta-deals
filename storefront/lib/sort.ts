@@ -19,6 +19,48 @@ export function byCardNumber(a: { number?: string }, b: { number?: string }): nu
   return a.number.localeCompare(b.number, "pt-BR", { numeric: true, sensitivity: "base" });
 }
 
+// Os n primeiros com pelo menos 1 de cada jogo (lote 195, G630): pega o primeiro de cada
+// jogo, completa com os seguintes da lista e devolve na ordem da lista. Quem já estava
+// entre os n não muda de lugar; o jogo que faltava entra no lugar do último.
+export function onePerGame<T extends { game: string }>(list: T[], n: number): T[] {
+  const picked = new Set<number>();
+  const games = new Set<string>();
+  list.forEach((item, i) => {
+    if (picked.size < n && !games.has(item.game)) {
+      games.add(item.game);
+      picked.add(i);
+    }
+  });
+  list.forEach((_, i) => {
+    if (picked.size < n) {
+      picked.add(i);
+    }
+  });
+  return list.filter((_, i) => picked.has(i));
+}
+
+// Destaque da loja primeiro (a mesma régua do desempate da busca, G617).
+export const isFeatured = (item: object) => ("featured" in item && item.featured ? 1 : 0);
+
+// /singles/pokemon, /singles/onepiece e /singles/riftbound. Ficam de fora /singles (os jogos
+// juntos), as páginas de coleção e /graduadas.
+export const isGameList = (basePath: string | null) => /^\/singles\/[^/]+$/.test(basePath ?? "");
+
+// "Mais relevantes" na lista de cartas de um jogo, sem coleção escolhida (lote 195, G632):
+// destaque, depois o maior preço. O catálogo não tem número de vendas (G635), então esse
+// passo fica de fora. Preço igual mantém a ordem do catálogo, e a página 2 continua a mesma
+// fila. Com coleção escolhida, em outra ordem, em /singles e em /graduadas, nada muda.
+export function sortSingles<T extends { price: number; addedAt?: string; number?: string }>(
+  list: T[],
+  sort: string,
+  wholeGame: boolean,
+): T[] {
+  if (sort === "relevancia" && wholeGame) {
+    return [...list].sort((a, b) => isFeatured(b) - isFeatured(a) || b.price - a.price);
+  }
+  return sortProducts(list, sort);
+}
+
 export function sortProducts<T extends { price: number; addedAt?: string; number?: string }>(list: T[], sort: string): T[] {
   switch (sort) {
     case "menor-preco":

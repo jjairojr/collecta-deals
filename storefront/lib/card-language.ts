@@ -10,8 +10,10 @@ export const JAPANESE = "Japonês";
 export const JAPANESE_TOURNAMENT_NOTE =
   "Para coleção. Não vale em torneio oficial no Brasil, onde se joga com cartas em português e inglês.";
 
-export function showsJapaneseNote(item: { game: string; variant?: string }): boolean {
-  return item.game === "pokemon" && isJapanese(item.variant);
+// Lote 190 (G612): slab lacrado não vai para torneio em nenhuma língua, então a linha
+// confunde. O selo "Japonês" da linha de cima segue no slab.
+export function showsJapaneseNote(item: { game: string; variant?: string; grade?: string }): boolean {
+  return item.game === "pokemon" && !item.grade && isJapanese(item.variant);
 }
 
 export function isJapanese(variant: string | undefined): boolean {
