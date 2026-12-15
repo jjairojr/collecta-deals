@@ -19,7 +19,7 @@ import { relatedCards } from "@/lib/related-cards";
 import { baseCardName, setPath } from "@/lib/sets";
 import type { Single } from "@/lib/types";
 import { SEM_JUROS } from "@/lib/payment";
-import { cardDescription, cardTitle, collectionNamed } from "@/lib/titles";
+import { cardDescription, cardHeading, cardTitle, collectionNamed } from "@/lib/titles";
 
 export const revalidate = 60;
 
@@ -160,8 +160,9 @@ export default async function CartaPage({
   );
 }
 
+// Lote 185: a trilha e o preço de mercado usam o texto do h1 ("Klinklang 141/086").
 function cardLabel(item: Single): string {
-  return `${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`;
+  return cardHeading(item);
 }
 
 function RelatedGrid({

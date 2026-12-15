@@ -1,3 +1,4 @@
+import { numberWithTotal } from "@/lib/card-totals";
 import { SEM_JUROS } from "@/lib/payment";
 import { setTitleName } from "@/lib/sets";
 import type { Single } from "@/lib/types";
@@ -68,12 +69,12 @@ export function collectionDescription(game: string, code: string, gameName: stri
 
 /* ── Carta ─────────────────────────────────────────────────────── */
 
-type CardFields = Pick<Single, "game" | "gameLabel" | "name" | "number" | "set" | "variant">;
+type CardFields = Pick<Single, "game" | "gameLabel" | "name" | "number" | "set" | "variant"> & Partial<Pick<Single, "slug">>;
 
 export interface CleanCard {
   /** O nome sem os parênteses que repetem número, variante, idioma ou coleção. */
   name: string;
-  /** O número, com o total quando o cadastro traz ("059/195"). */
+  /** O número, com o total do nome ("059/195") ou da tabela da coleção ("141/086", lote 185). */
   number: string;
   /** Variante e os outros parênteses do nome ("Alternate Art Foil", "Reprint"). */
   variant: string;
@@ -138,10 +139,12 @@ export function cleanCard(item: CardFields): CleanCard {
   }
   const variant = variantWords.join(" ");
   const extras: string[] = [];
+  let totalInName = false;
   const name = item.name
     .replace(/\s*\(([^)]*)\)/g, (_all, raw: string) => {
       const inner = raw.trim();
       const total = /^#?([A-Za-z]*\d+)\s*\/\s*([A-Za-z]*\d+)$/.exec(inner);
+      totalInName ||= !!total;
       if (total && !number.includes("/") && sameNumber(total[1], number)) {
         number = `${number}/${total[2]}`;
         return " ";
@@ -165,6 +168,11 @@ export function cleanCard(item: CardFields): CleanCard {
     // "Donquixote Doflamingo - OP14-069" e "Jewelry Bonney -PRB02-004": o código no fim,
     // depois de um hífen solto, repete o número. Hífen colado ("Ho-Oh", "Porygon-Z") fica.
     .replace(/\s+-\s*(\S+)$/, (all: string, code: string) => (repeatsNumber(code, number) ? "" : all));
+  // Lote 185: o total da coleção ("141/086"). Se o nome já traz um total, fica o do nome,
+  // mesmo diferente do da coleção (Darkrai 99/102 na 30C): a tabela nunca soma nem troca.
+  if (!totalInName && !number.includes("/")) {
+    number = numberWithTotal(item.game, item.set, number, { slug: item.slug, japanese: languages.includes("JP") });
+  }
   // "(Master Ball Pattern)" com a variante "Master Ball": fica só o mais completo.
   const parts = [...extras, variant].filter(Boolean);
   const kept = parts.filter(
