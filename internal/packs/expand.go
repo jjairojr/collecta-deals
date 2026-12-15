@@ -101,9 +101,7 @@ func Claims(game string, all []trades.Trade, links []Link, reserved map[string]i
 	opened := make(map[string]int, len(scoped))
 	for _, l := range scoped {
 		excess := reserved[l.ChildSKU] + opened[l.ChildSKU] - own[l.ChildSKU]
-		if excess > 0 {
-			opened[l.ParentSKU] += (excess + l.Units - 1) / l.Units
-		}
+		opened[l.ParentSKU] += packsFor(excess, l.Units)
 	}
 	for _, l := range scoped {
 		out[l.ParentSKU] += opened[l.ParentSKU]

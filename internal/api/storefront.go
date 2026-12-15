@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"opdeals/internal/pricing"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"opdeals/internal/kits"
+	"opdeals/internal/packs"
 	"opdeals/internal/trades"
 )
 
@@ -129,12 +131,14 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		reserved, err = s.packClaims(held)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
+		reserved = held
 	}
+	links, err := s.packLinks()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	shelves := make(map[string]packs.Shelf, len(s.games))
 	for _, id := range s.orderedGameIDs() {
 		gs := s.games[id]
 		if gs.Cardimg != nil {
@@ -149,6 +153,7 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
+		shelves[gs.Game.ID] = packs.NewShelf(gs.Game.ID, all, links)
 		panel := panelPrices(gs.Game.ID, all)
 		all, _, err = s.expandStock(gs.Game.ID, all)
 		if err != nil {
@@ -184,7 +189,7 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var drained []storefrontItem
-	resp.Items, drained = subtractReserved(resp.Items, reserved)
+	resp.Items, drained = subtractReserved(resp.Items, linkedReserved(resp.Items, shelves, reserved))
 	sold = append(drained, sold...)
 	resp.SoldOut = soldOutOnly(resp.Items, sold)
 	listed, err := s.listedKits()
@@ -303,6 +308,24 @@ func publicItem(t trades.Trade, gameID, gameLabel string, qty int, fx float64, l
 		item.AskUSD = round2(t.AskBRL * fx)
 	}
 	return item
+}
+
+// linkedReserved troca, nos itens de embalagem ligada, a reserva pelo que falta descontar
+// para o site mostrar o mesmo que um pedido novo aceita: a conta é a do pedido (G704).
+func linkedReserved(items []storefrontItem, shelves map[string]packs.Shelf, reserved map[string]int) map[string]int {
+	out := maps.Clone(reserved)
+	offered := make(map[string]int)
+	for _, it := range items {
+		if shelves[it.Game].Linked(it.SKU) {
+			offered[it.SKU] += it.Qty
+		}
+	}
+	for _, it := range items {
+		if n := offered[it.SKU]; n > 0 {
+			out[it.SKU] = max(reserved[it.SKU], n-shelves[it.Game].Room(it.SKU, reserved, n))
+		}
+	}
+	return out
 }
 
 func subtractReserved(items []storefrontItem, reserved map[string]int) ([]storefrontItem, []storefrontItem) {
