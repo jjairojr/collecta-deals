@@ -3,7 +3,8 @@ import SingleCard from "@/components/SingleCard";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import type { Catalog } from "@/lib/catalog";
-import { searchCatalog, type SearchResult } from "@/lib/search";
+import { guideBySlug, guidePath } from "@/lib/guides";
+import { isGiftSearch, searchCatalog, type SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { whatsappURL } from "@/lib/whatsapp";
 
@@ -28,8 +29,12 @@ export default function NoResults({
   if (byNumber) {
     return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
   }
+  // Busca de presente leva ao guia, sem sugerir carta ou booster (G306).
+  const giftGuide = isGiftSearch(term) ? guideBySlug("presente-pokemon") : undefined;
   // Só sugere palavra que acha produto em estoque agora.
-  const examples = EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
+  const examples = giftGuide
+    ? []
+    : EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
   const suggestions = parts.length > 0 ? parts : examples;
   return (
     <>
@@ -51,6 +56,17 @@ export default function NoResults({
         )}
         .
       </p>
+
+      {giftGuide && (
+        <>
+          <p className="mt-4 max-w-[680px] text-base leading-relaxed text-white">
+            Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.
+          </p>
+          <Link href={guidePath(giftGuide)} className={`${SEARCH_BUTTON} mt-3 bg-brand text-outline`}>
+            VER O GUIA DE PRESENTES
+          </Link>
+        </>
+      )}
 
       <AskWhatsApp term={term} />
 
