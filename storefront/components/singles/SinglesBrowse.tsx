@@ -565,7 +565,8 @@ export default function SinglesBrowse({
               </h1>
             )}
             {(!searchTerm || activeFilters > 0) && (
-              <div className="mt-2 font-pixel text-[9px] text-faint">
+              // Sem filtro, o texto do pé já diz quantas cartas há: no celular fica só para o leitor de tela.
+              <div className={`mt-2 font-pixel text-[9px] text-faint ${tight && sameCards ? "max-sm:sr-only" : ""}`}>
                 {filtered.length.toLocaleString("pt-BR")}{" "}
                 {filtered.length === 1 ? "RESULTADO" : "RESULTADOS"}
               </div>

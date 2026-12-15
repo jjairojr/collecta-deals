@@ -38,3 +38,8 @@ test("234.2: o cartão compacto é desligado por padrão e só as listas ligam",
     assert.doesNotMatch(le(f), /<SingleCard[^>]*compact/, f);
   }
 });
+
+test("234.3: a contagem some da tela do celular sem filtro, mas o leitor de tela lê sempre", () => {
+  assert.match(lista, /\$\{tight && sameCards \? "max-sm:sr-only" : ""\}/);
+  assert.doesNotMatch(lista, /sameCards \? "(max-sm:)?hidden/);
+});
