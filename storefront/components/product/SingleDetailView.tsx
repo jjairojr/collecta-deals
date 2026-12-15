@@ -8,6 +8,7 @@ import { Heart } from "lucide-react";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
+import ArtViewer, { fullPhoto } from "@/components/ui/ArtViewer";
 import Stepper from "@/components/ui/Stepper";
 import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import SoldOutBox from "@/components/product/SoldOutBox";
@@ -65,6 +66,7 @@ export default function SingleDetailView({
   const freeShipping = productFreeShippingLine(freeShippingMinBRL);
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
   const [gone, setGone] = useState(false);
   const soldOut = item.soldOut || gone;
@@ -188,6 +190,15 @@ export default function SingleDetailView({
                 priority
                 sizes="(min-width: 1024px) 520px, 90vw"
               />
+              {/* Lote 145: a foto ficou menor no celular; o toque abre ela inteira, como no selado. */}
+              {item.imageURL && (
+                <button
+                  type="button"
+                  onClick={() => setPhotoOpen(true)}
+                  aria-label={`Ver a foto inteira de ${card.name}`}
+                  className="absolute inset-0 lg:hidden"
+                />
+              )}
             </div>
           </div>
         </div>
@@ -376,6 +387,9 @@ export default function SingleDetailView({
             </button>
           </BuyBar>
         ))}
+      {photoOpen && item.imageURL && (
+        <ArtViewer src={fullPhoto(item.imageURL)} alt={cardHeading(item)} onClose={() => setPhotoOpen(false)} />
+      )}
     </Container>
   );
 }

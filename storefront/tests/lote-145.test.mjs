@@ -85,3 +85,8 @@ test("G459: NO PIX ao lado do preço e a linha do cartão com a frase do selado"
   assert.match(pagina, /` em até 6x\$\{SEM_JUROS\} no cartão`/);
   assert.doesNotMatch(pagina, /no Pix · ou/);
 });
+
+test("a foto menor abre inteira no toque, só no celular e só quando há foto", () => {
+  assert.match(pagina, /\{item\.imageURL && \(\s+<button[\s\S]*?setPhotoOpen\(true\)[\s\S]*?className="absolute inset-0 lg:hidden"/);
+  assert.match(pagina, /\{photoOpen && item\.imageURL && \(\s+<ArtViewer src=\{fullPhoto\(item\.imageURL\)\}/);
+});
