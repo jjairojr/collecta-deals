@@ -82,3 +82,44 @@ test("meus pedidos: pedido da conta aparece com o link dele", async () => {
   assert.match(html, /href="\/pedido\/p1"/);
   assert.doesNotMatch(html, /Aqui aparecem/);
 });
+
+// Lote 149, item 7 (G474): a conta certa, o código de quem já foi postado e a lista curta.
+const pedido = (extra) => ({
+  id: "p1",
+  number: 7,
+  status: "paid",
+  firstName: "Ana",
+  createdAt: "2026-12-01T12:00:00Z",
+  lines: [{ name: "Carta A", qty: 1, meta: "" }],
+  totals: { totalBRL: 10, discountBRL: 0 },
+  shipping: { serviceID: 1, serviceName: "PAC", company: "Correios", priceBRL: 0, deliveryDays: 5 },
+  ...extra,
+});
+const texto = async (extra) => (await abrir([pedido(extra)])).html.replace(/<[^>]+>/g, "¦").replace(/¦+/g, "¦");
+const linhas = (...qty) => qty.map((q, i) => ({ name: `Carta ${"ABCDE"[i]}`, qty: q, meta: "" }));
+
+test("meus pedidos: 1 item, 2 itens, e só as 3 primeiras linhas", async () => {
+  assert.match(await texto({}), /· 1 item¦/);
+  assert.match(await texto({ lines: linhas(2) }), /· 2 itens¦/);
+  const tres = await texto({ lines: linhas(1, 1, 1) });
+  assert.match(tres, /Carta C/);
+  assert.doesNotMatch(tres, /e mais/);
+  const cinco = await texto({ lines: linhas(1, 1, 1, 1, 1) });
+  assert.match(cinco, /· 5 itens¦/);
+  assert.match(cinco, /1× Carta C¦e mais 2 itens¦VER PEDIDO/);
+  assert.doesNotMatch(cinco, /Carta D/);
+  assert.match(await texto({ lines: linhas(1, 1, 1, 1) }), /¦e mais 1 item¦/);
+  // Conta unidades, como em cima: 3 + 4 = 7.
+  const unidades = await texto({ lines: linhas(1, 1, 1, 4) });
+  assert.match(unidades, /· 7 itens¦/);
+  assert.match(unidades, /¦e mais 4 itens¦/);
+});
+
+test("meus pedidos: o código de rastreio aparece só no enviado, e nunca na retirada", async () => {
+  const codigo = { trackingCode: "AA123456789BR" };
+  assert.match(await texto({ status: "shipped", ...codigo }), /· 1 item¦Rastreio: AA123456789BR¦/);
+  const retirada = { serviceID: -1, serviceName: "Retirar em mãos", company: "Goiânia", priceBRL: 0, deliveryDays: 0 };
+  for (const extra of [{ status: "shipped" }, { status: "shipped", trackingCode: " " }, { status: "paid", ...codigo }, { status: "delivered", ...codigo }, { status: "shipped", ...codigo, shipping: retirada }]) {
+    assert.doesNotMatch(await texto(extra), /Rastreio/, JSON.stringify(extra));
+  }
+});
