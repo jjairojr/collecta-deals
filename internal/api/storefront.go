@@ -193,6 +193,7 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 	base := publicBase(r)
 	for _, list := range [][]storefrontItem{resp.Items, resp.SoldOut} {
 		for i := range list {
+			list[i].ImageURL = s.mirroredPhotoURL(list[i].ImageURL)
 			if strings.HasPrefix(list[i].ImageURL, "/") {
 				list[i].ImageURL = base + list[i].ImageURL
 			}
