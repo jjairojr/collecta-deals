@@ -8,7 +8,8 @@ const vite = await createServer({ server: { middlewareMode: true, hmr: false }, 
 after(() => vite.close());
 
 const { default: PostBox } = await vite.ssrLoadModule("/src/components/PostBox.tsx");
-const { oldestPaidFirst, paidWait } = await vite.ssrLoadModule("/src/orderPosting.ts");
+const { leaves, oldestPaidFirst, paidWait, preorderQuestion, togetherQuestion, waitNote } = await vite.ssrLoadModule("/src/orderPosting.ts");
+const { riderLabel } = await vite.ssrLoadModule("/src/orderShipping.ts");
 
 const line = (sku, more = {}) => ({ sku, game: "pokemon", name: sku, qty: 1, unitBRL: 10, ...more });
 const order = (number, more = {}) => ({
@@ -129,4 +130,75 @@ test("retirada, pedido já enviado e pedido sem a hora do pagamento não têm a 
   assert.equal(paidWait(paidOn("2026-12-01", { shipping: { serviceID: -1 } }), now), null);
   assert.equal(paidWait(paidOn("2026-12-01", { status: "shipped" }), now), null);
   assert.equal(paidWait(order(1, { paidAt: "0001-01-01T00:00:00Z" }), now), null);
+});
+
+const eve = noon("2026-12-15");
+const early = (number, shipsFrom, more = {}) => order(number, { lines: [line("p", { shipsFrom })], ...more });
+const pickup = { shipping: { serviceID: -1, serviceName: "Retirada", company: "Collecta" } };
+
+test("marcar antes da data da pré-venda pergunta se o produto chegou (G729)", () => {
+  assert.deepEqual(preorderQuestion(early(1044, "2026-12-28"), "shipped", eve), {
+    title: "O #1044 tem pré-venda de 28/12. O produto já chegou?",
+    reasons: [],
+    stay: "Ainda não",
+    go: "Já chegou, marcar enviado",
+  });
+  assert.equal(preorderQuestion(early(1041, "2026-12-28", pickup), "delivered", eve).go, "Já chegou, marcar retirado");
+  assert.equal(preorderQuestion(early(1044, "2026-12-28"), "delivered", eve).go, "Já chegou, marcar entregue");
+});
+
+test("sem data futura não há pergunta; com duas datas, vale a maior", () => {
+  for (const o of [order(1), early(1, "2026-12-15"), early(1, "2026-12-05")]) {
+    assert.equal(preorderQuestion(o, "shipped", eve), null);
+  }
+  const kit = order(2, { lines: [line("k4", { units: 4, shipsFrom: "2026-12-28" }), line("b", { shipsFrom: "2027-01-15" })] });
+  assert.match(preorderQuestion(kit, "shipped", eve).title, /pré-venda de 15\/01/);
+});
+
+test("só pergunta ao sair de Pago ou Sem estoque", () => {
+  assert.equal(leaves({ status: "paid" }, "shipped"), true);
+  assert.equal(leaves({ status: "oversold" }, "delivered"), true);
+  assert.equal(leaves({ status: "shipped" }, "delivered"), false);
+  assert.equal(leaves({ status: "refunded" }, "shipped"), false);
+  assert.equal(leaves({ status: "paid" }, "refunded"), false);
+  assert.equal(leaves({ status: "paid" }, undefined), false);
+});
+
+const together = (riders, status = "shipped") => togetherQuestion(order(1042), riders, status, false, eve);
+const numbers = (list) => list.map((o) => o.number);
+
+test("quem vai junto e espera pré-venda: o destaque é deixar esse pedido na loja", () => {
+  const ask = together([early(1043, "2027-01-15")]);
+  assert.equal(ask.title, "O #1043 tem pré-venda de 15/01. Ele já está no pacote?");
+  assert.deepEqual([ask.waiting, ask.all, ask.only, numbers(ask.onlyRiders)], [true, "Marcar os dois", "Só o #1042", []]);
+  assert.equal(riderLabel(ask.riders[0], waitNote(ask.riders[0], eve)), "#1043 (1 item, pré-venda 15/01)");
+  assert.equal(
+    together([early(1043, "2027-01-15")], "delivered").title,
+    "O #1043 tem pré-venda de 15/01. Ele já foi entregue junto?",
+  );
+});
+
+test("vão dois e um espera: o destaque marca o base e o que já pode ir", () => {
+  const ask = together([early(1043, "2027-01-15"), order(1045)]);
+  assert.equal(ask.title, "O #1043 tem pré-venda de 15/01. Ele já está no pacote?");
+  assert.deepEqual([ask.all, ask.only, numbers(ask.onlyRiders)], ["Marcar os 3", "Só #1042 e #1045", [1045]]);
+});
+
+test("dois esperam: cada um com a sua data, e a data igual aparece uma vez", () => {
+  const ask = together([early(1043, "2027-01-20"), early(1046, "2027-01-15")]);
+  assert.equal(ask.title, "O #1043 e o #1046 têm pré-venda de 20/01 e 15/01. Eles já estão no pacote?");
+  assert.deepEqual([ask.all, ask.only], ["Marcar os 3", "Só o #1042"]);
+  assert.match(together([early(1043, "2027-01-15"), early(1046, "2027-01-15")]).title, /têm pré-venda de 15\/01\. Eles/);
+});
+
+test("sem pré-venda à frente, a pergunta de quem vai junto é a de hoje", () => {
+  for (const r of [order(1043), early(1043, "2026-12-05"), early(1043, "2027-01-15", { status: "shipped" })]) {
+    const ask = together([r]);
+    assert.equal(ask.title, "O #1043 vai no mesmo pacote. Marcar os dois?");
+    assert.deepEqual([ask.waiting, ask.all, ask.only], [false, "Marcar os dois", "Só o #1042"]);
+  }
+  assert.equal(
+    togetherQuestion(order(1042), [order(1043)], "delivered", true, eve).title,
+    "O #1043 foi no mesmo pacote. Marcar os dois?",
+  );
 });
