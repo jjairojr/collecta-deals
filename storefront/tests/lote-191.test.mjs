@@ -78,7 +78,7 @@ test("G615: só caixa e combo têm pacotes; pacote avulso, blister e ETB não", 
 
 test("G615: a linha do preço por pacote é só conta, sem kit e sem esgotado", () => {
   const view = ler("components/product/SealedDetailView.tsx");
-  assert.match(view, /packs !== undefined && packs > 1 && !kit && !item\.soldOut/);
+  assert.match(view, /packs !== undefined && packs > 1 && !kit && !item\.soldOut \? \(/);
   assert.match(view, /brl\(Math\.round\(item\.price \/ packs\)\)/);
   assert.match(view, /cada pacote\s*\{cardPrice !== undefined \? " no Pix" : ""\}/);
   // R$ 389,50 / 36 = R$ 10,82, como no desenho S3.
@@ -88,8 +88,8 @@ test("G615: a linha do preço por pacote é só conta, sem kit e sem esgotado", 
 test("G613: a linha fica colada no nome, 14 px, branca, numa linha só", () => {
   const view = ler("components/product/SealedDetailView.tsx");
   const h1 = view.indexOf("</h1>");
-  const line = view.indexOf("{boxLine && <p");
-  assert.ok(h1 > 0 && line > h1 && line - h1 < 300);
+  const line = view.indexOf("{boxLine && (", h1);
+  assert.ok(h1 > 0 && line > h1 && line - h1 < 500);
   assert.match(view, /mt-1 truncate text-\[14px\] leading-5 font-semibold text-white/);
   const page = ler("app/selado/[slug]/page.tsx");
   assert.match(page, /boxLine=\{boxLine\}/);
@@ -124,4 +124,30 @@ test("G619: a home leva à caixa só com ela em estoque", () => {
 test("G622: a prateleira de booster box fala de português e 36 pacotes", () => {
   const shelf = SEALED_SHELVES.find((s) => s.slug === "booster-box");
   assert.equal(shelf.title, "Booster Box Pokémon em português (36 pacotes): caixas lacradas e preços");
+});
+
+// Proposta 2 do #273 (Lead 14/12): o COMPRAR AGORA não sai da 1ª tela no celular.
+test("#273: no celular, só caixa e combo têm a linha do que vem embaixo do nome", () => {
+  const view = ler("components/product/SealedDetailView.tsx");
+  assert.match(view, /const boxLineFirst = \(packs \?\? 0\) > 1 \|\| item\.soldOut;/);
+  assert.match(view, /font-semibold text-white \$\{boxLineFirst \? "" : "max-lg:hidden"\}/);
+  // O preço por pacote embaixo do nome só no computador.
+  assert.match(view, /\{perPack && <p className="text-\[14px\] leading-5 text-muted max-lg:hidden">\{perPack\}<\/p>\}/);
+});
+
+test("#273: no celular, as linhas ficam logo embaixo do COMPRAR AGORA, antes da caixa Entrega", () => {
+  const view = ler("components/product/SealedDetailView.tsx");
+  const comprar = view.indexOf("COMPRAR AGORA\n");
+  const bloco = view.indexOf('<div className="mt-3 lg:hidden">');
+  assert.ok(comprar > 0 && bloco > comprar && bloco - comprar < 700);
+  const trecho = view.slice(bloco, view.indexOf("</div>", bloco));
+  assert.match(trecho, /boxLine && !boxLineFirst/);
+  assert.match(trecho, /\{perPack && <p className="text-\[14px\] leading-5 text-muted">\{perPack\}<\/p>\}/);
+  // A caixa Entrega (FreeShippingNote) fica com order-1, então desce para depois do bloco.
+  assert.match(view, /<div className="max-lg:order-1 max-lg:mt-2">\s*<FreeShippingNote/);
+});
+
+test("#273: a faixa do frete grátis cai para 13 px abaixo de 380 px, nos dois tons", () => {
+  const faixa = ler("components/product/FreeShippingLine.tsx");
+  assert.equal(faixa.match(/text-\[15px\] font-bold leading-tight max-\[379px\]:text-\[13px\]/g)?.length, 2);
 });
