@@ -16,10 +16,10 @@ import { sealedForSet } from "@/lib/sealed-links";
 import SealedLinkLine from "@/components/sealed/SealedLinkLine";
 import { loadMarket } from "@/lib/market";
 import { relatedCards } from "@/lib/related-cards";
-import { baseCardName, setLabel, setPath } from "@/lib/sets";
+import { baseCardName, setPath } from "@/lib/sets";
 import type { Single } from "@/lib/types";
 import { SEM_JUROS } from "@/lib/payment";
-import { cardDescription, cardTitle } from "@/lib/titles";
+import { cardDescription, cardTitle, collectionNamed } from "@/lib/titles";
 
 export const revalidate = 60;
 
@@ -71,7 +71,8 @@ export default async function CartaPage({
   const [{ singles, sealed, freeShippingMinBRL }, market] = await Promise.all([loadCatalog(), loadMarket(item)]);
   const base = baseCardName(item.name);
   const { versions, sameName, sameSet } = relatedCards(item, singles);
-  const collection = setLabel(item.game, item.set);
+  // Lote 181: o mesmo nome do título da aba, "Reinado Delta (DLR)".
+  const collection = collectionNamed(item.game, item.set);
   return (
     <>
       {live && <JsonLd data={singleProductJsonLd(item, freeShippingMinBRL)} />}

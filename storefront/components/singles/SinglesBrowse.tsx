@@ -15,10 +15,12 @@ import {
   trackViewItemList,
 } from "@/lib/analytics";
 import { languageKey, LANGUAGE_FILTER } from "@/lib/card-language";
+import { isFirstCard } from "@/lib/first-cards";
 import { brl } from "@/lib/format";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { type PackedSingle, unpackSingles } from "@/lib/singles-pack";
 import { NUMBER_SORT, SINGLE_SORTS, sortProducts } from "@/lib/sort";
+import { browseHeading } from "@/lib/titles";
 import type { Single } from "@/lib/types";
 import { announceQuery, useUrlQuery } from "@/lib/url-query";
 
@@ -300,7 +302,11 @@ export default function SinglesBrowse({
   const setLabel =
     colecaoSel.length === 1 ? (setLabels[colecaoSel[0]] ?? colecaoSel[0]) : undefined;
   const title = [selectedLabel ?? "Todos", setLabel, kindLabel].filter(Boolean).join(" · ");
-  const heading = current > 1 ? `${title} · página ${current}` : title;
+  // Lote 181 (G591, G597): com 1 jogo, ou 1 jogo e 1 coleção, o h1 diz o que a página
+  // vende, com o mesmo nome do título da aba. O resto, e o nome enviado à medição, ficam.
+  const shownTitle =
+    browseHeading({ kind: kindLabel, game: gameSel, gameLabel: selectedLabel, sets: colecaoSel }) ?? title;
+  const heading = current > 1 ? `${shownTitle} · página ${current}` : shownTitle;
 
   useEffect(() => {
     if (shown.length > 0) {
@@ -546,7 +552,7 @@ export default function SinglesBrowse({
         <div className={`mb-6 flex flex-wrap items-end justify-between gap-4 ${searchTerm ? "sm:flex-row-reverse" : ""}`}>
           <div className="max-sm:empty:hidden">
             {!searchTerm && (
-              <h1 className="font-display text-3xl font-bold leading-none text-white sm:text-[38px]">
+              <h1 className="font-display text-[27px] font-bold leading-none text-white min-[380px]:text-3xl sm:text-[38px]">
                 {heading}
               </h1>
             )}
@@ -654,8 +660,8 @@ export default function SinglesBrowse({
             // /singles e o preço do 1º card entra na 1ª tela. Com a barra, 5 deixaria o card pequeno.
             className={`grid scroll-mt-[166px] grid-cols-2 gap-4 sm:scroll-mt-[110px] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5 ${filtersOnTop ? "xl:grid-cols-5" : ""}`}
           >
-            {shown.map((s) => (
-              <SingleCard key={s.slug} item={s} showLanguage hideSet={colecaoSel.length === 1} />
+            {shown.map((s, i) => (
+              <SingleCard key={s.slug} item={s} showLanguage hideSet={colecaoSel.length === 1} priority={isFirstCard(i)} />
             ))}
           </div>
         )}
