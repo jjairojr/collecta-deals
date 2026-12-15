@@ -65,6 +65,7 @@ import {
   replyBody,
   otherRecipient,
   PICKUP_TIER,
+  pickupIsCard,
   checkoutBarNote,
   quoteKey,
   quoteShipping as quote,
@@ -1072,6 +1073,11 @@ export default function CheckoutView({
     fieldAt("joinOrder")?.focus({ preventScroll: true });
     stepHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
   };
+  // O cartão da retirada entra marcado no lugar da linha tocada, e o foco vai com ele.
+  const enterPickup = () => {
+    flushSync(() => pickMode("pickup"));
+    fieldAt("shipping")?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus({ preventScroll: true });
+  };
   const leaveJoin = () => {
     flushSync(() => pickMode("ship"));
     stepHeading.current?.focus();
@@ -1341,6 +1347,7 @@ export default function CheckoutView({
             ? "PAGAR COM PIX"
             : "PAGAR COM MERCADO PAGO"
         : "CONTINUAR";
+  const pickupAsCard = pickupIsCard(mode === "pickup", hasCEP && !quoting && carriers !== null);
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
   const actionDisabled = submitting || (quoting && mode === "ship");
   const methodNote =
@@ -1601,10 +1608,10 @@ export default function CheckoutView({
                             />
                           );
                         })}
-                      {pickupOption && (
+                      {pickupOption && pickupAsCard && (
                         <ChoiceCard
-                          title="Retirar na loja"
-                          lines={["Goiânia. Dia combinado pelo WhatsApp."]}
+                          title="Retirar em Goiânia-GO"
+                          lines={["Você busca. Dia combinado pelo WhatsApp."]}
                           price="GRATIS"
                           selected={mode === "pickup"}
                           onSelect={() => {
@@ -1620,6 +1627,9 @@ export default function CheckoutView({
                       </div>
                     )}
                   </div>
+                  {pickupOption && !pickupAsCard && (
+                    <ModeLink onClick={enterPickup}>É de Goiânia-GO? Retire na loja, grátis</ModeLink>
+                  )}
 
                   {hasCEP && mode === "ship" && (
                 <div className="mt-5 border-t-[3px] border-outline pt-4">

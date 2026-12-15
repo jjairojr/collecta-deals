@@ -429,6 +429,13 @@ export function cheapestFirst(carriers: ShippingOption[]): ShippingOption[] {
   return [...carriers].sort((a, b) => a.priceBRL - b.priceBRL);
 }
 
+// G649 (lote 200): antes do frete a retirada era o único cartão da tela, com GRÁTIS, e quem não
+// é de Goiânia podia marcá-la sem querer. Até a cotação terminar ela é só uma linha de link;
+// com entregas, CEP recusado ou erro na cotação, o cartão fecha a lista. Marcada, é sempre cartão.
+export function pickupIsCard(picked: boolean, quoteDone: boolean): boolean {
+  return picked || quoteDone;
+}
+
 /** O que a cotação mostrou, para medir onde a pessoa para no frete. */
 export function quoteSummary(carriers: ShippingOption[]): { options: number; cheapestBRL: number; free: boolean } {
   if (carriers.length === 0) {

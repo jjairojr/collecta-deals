@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const { carriersOf, cheapestFirst, quoteSummary } = await import("../lib/checkout.ts");
+const { carriersOf, cheapestFirst, pickupIsCard, quoteSummary } = await import("../lib/checkout.ts");
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(path.join(root, file), "utf8");
@@ -25,12 +25,27 @@ test("PAC grátis vem primeiro, e preço igual mantém a ordem do servidor", () 
   assert.deepEqual(shown.map((s) => s.name), ["PAC", "SEDEX", "Jadlog"]);
 });
 
-test("Entrega: CEP, fretes, retirada, endereço e juntar, nessa ordem", () => {
+test("Entrega: CEP, fretes, cartão e linha da retirada, endereço e juntar, nessa ordem", () => {
   const from = view.indexOf('title="Entrega"');
-  const order = ['name="cep"', "ESCOLHA COMO RECEBER", "carriers?.map", 'title="Retirar na loja"', "ENDERECO DE ENTREGA", "Já tem um pedido pago?"];
+  const order = ['name="cep"', "ESCOLHA COMO RECEBER", "carriers?.map", 'title="Retirar em Goiânia-GO"', "É de Goiânia-GO? Retire na loja, grátis", "ENDERECO DE ENTREGA", "Já tem um pedido pago?"];
   const at = order.map((text) => view.indexOf(text, from));
   assert.ok(at.every((n) => n > 0), String(at));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
+});
+
+test("G649: a retirada é linha até a cotação terminar, e depois o último cartão", () => {
+  assert.equal(pickupIsCard(false, false), false, "sem CEP ou calculando: linha");
+  assert.equal(pickupIsCard(false, true), true, "com entregas, recusado ou erro: cartão");
+  assert.equal(pickupIsCard(true, false), true, "marcada antes do CEP: cartão rosa");
+  // "Terminou" inclui a lista vazia (CEP recusado) e o erro, que também grava a lista vazia.
+  assert.match(view, /pickupIsCard\(mode === "pickup", hasCEP && !quoting && carriers !== null\)/);
+  assert.match(view, /setCarriers\(\[\]\);\s*setQuoteError\(true\);/);
+  // Nunca os dois juntos, e o toque na linha leva o foco ao cartão marcado.
+  assert.match(view, /\{pickupOption && pickupAsCard && \(\s*<ChoiceCard/);
+  assert.match(view, /\{pickupOption && !pickupAsCard && \(\s*<ModeLink onClick=\{enterPickup\}>/);
+  assert.match(view, /flushSync\(\(\) => pickMode\("pickup"\)\);[\s\S]{0,120}aria-checked="true"[\s\S]{0,40}\.focus\(/);
+  // O texto do CEP recusado continua oferecendo a loja.
+  assert.ok(view.includes("retire na loja em Goiânia ou fale com a gente."));
 });
 
 test("nada vem marcado, e a retirada não apaga os fretes", () => {
