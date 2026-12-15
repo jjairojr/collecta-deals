@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import CopyButton from "@/components/account/CopyButton";
 import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import PixPanel from "@/components/checkout/PixPanel";
+import SaveOrderBox from "@/components/checkout/SaveOrderBox";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
@@ -523,7 +524,11 @@ export default function OrderStatusView({
           {order.vaultShip && order.vaultShip.length > 0 && <VaultShipNote numbers={order.vaultShip} />}
           {!situation.sent && <PreorderNote order={order} />}
           {!situation.sent && isPickup(order.shipping.serviceID) && <PickupBox order={order} />}
-          {situation.trackingCode && <TrackingBox code={situation.trackingCode} company={carrierToConsult(situation.trackingCode, order.shipping)} />}
+          {/* No computador, o rastreio e o link do pedido ficam lado a lado. */}
+          <div className={situation.trackingCode && order.status !== "delivered" ? "sm:grid sm:grid-cols-2 sm:gap-4" : undefined}>
+            {situation.trackingCode && <TrackingBox code={situation.trackingCode} company={carrierToConsult(situation.trackingCode, order.shipping)} />}
+            {order.status !== "delivered" && <SaveOrderBox number={order.number} />}
+          </div>
           <ReviewBox order={order} />
           <OrderLines order={order} sent={situation.sent} />
           <Actions primary={{ href: "/singles", label: "CONTINUAR COMPRANDO" }} />
