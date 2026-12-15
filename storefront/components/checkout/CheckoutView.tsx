@@ -764,13 +764,10 @@ export default function CheckoutView({
       setDraftNote(null);
       setLinkNote(null);
       setStep(STEP_DELIVERY);
-      setNotice(
-        quoteError
-          ? "Não conseguimos cotar o frete agora. Tente de novo em instantes."
-          : "O valor do frete mudou. Escolha de novo a forma de envio.",
-      );
+      // Sem nenhuma transportadora para o CEP (G669), não há o que escolher de novo: o assunto é o CEP.
+      setNotice(shippingChangedNotice(quoteError, carriers.length, cepDigits));
     }
-  }, [quoting, carriers, chosen, quoteError, exitFrom]);
+  }, [quoting, carriers, chosen, quoteError, exitFrom, cepDigits]);
   const minOrderCents = coupons?.[0]?.minOrderCents;
   const applicable = couponsApplicable(coupons?.length ?? 0, itemsCents, minOrderCents);
   const activeCoupons = (coupons ?? []).filter((c) => selectedCoupons.includes(c.id)).slice(0, applicable);

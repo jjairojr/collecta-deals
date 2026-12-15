@@ -176,3 +176,12 @@ test("a volta à Entrega tem marca própria: só o app e o motivo", async () => 
     /restored\.current = false;\s*if \(!chosen\) \{\s*if \(exitFrom\) \{\s*trackInAppExitBack\(exitFrom, quoteError \? "nao_cotou" : "entrega_sumiu"\);/,
   );
 });
+
+// Item 5 (G669): com o CEP recusado não há forma de envio para escolher de novo.
+test("rascunho com CEP recusado: o aviso fala do CEP, não de frete que mudou", () => {
+  const volta = view.slice(view.indexOf("if (!restored.current || quoting || carriers === null)"));
+  const efeito = volta.slice(0, volta.indexOf("]);"));
+  // Os três textos (falha, CEP recusado, opções novas) são os de cep-recusado.test.mjs.
+  assert.match(efeito, /setNotice\(shippingChangedNotice\(quoteError, carriers\.length, cepDigits\)\);/);
+  assert.doesNotMatch(efeito, /O valor do frete mudou/);
+});
