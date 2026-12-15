@@ -477,6 +477,10 @@ const (
 	TrackingNoWhatsApp    TrackingFailureReason = "sem_whatsapp"
 	TrackingInvalidNumber TrackingFailureReason = "numero_invalido"
 	TrackingOtherReason   TrackingFailureReason = "outro"
+
+	// Estes dois o servidor calcula ao mostrar o pedido no painel e nunca grava (G722).
+	TrackingShortPhone TrackingFailureReason = "telefone_incompleto"
+	TrackingTooLate    TrackingFailureReason = "passou_do_prazo"
 )
 
 // CounterSoldNote é a nota gravada no pedido cujo item reservado foi vendido no balcão.
