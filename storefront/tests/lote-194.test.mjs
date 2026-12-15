@@ -234,6 +234,8 @@ test("G626: busca que mistura jogos diz o jogo em cada card; de um jogo só, nã
   assert.equal(misto.match(/Pokémon/g).length, 1);
   assert.match(html("radiance"), /<p class="truncate text-xs text-muted">Pokémon<\/p>/);
   assert.match(misto, /Riftbound · OGN/);
+  // G672: a setinha do botão da coleção não cai sozinha na última linha.
+  assert.match(html("radiance"), /\(ASR\) · 1\u00a0›/);
   const so = tela("samurott");
   assert.match(so, /102\/189 · ASR · Foil/);
   assert.doesNotMatch(so, /Pokémon/);

@@ -76,7 +76,7 @@ export default function Results({
               href={setPath(c.game, c.code)}
               className="arcade-press sticker mt-4 inline-flex min-h-[44px] items-center rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[9px] text-white [--sh:4px]"
             >
-              {pixelText(`Ver coleção ${collectionNamed(c.game, c.code)}`)} · {c.count} ›
+              {pixelText(`Ver coleção ${collectionNamed(c.game, c.code)}`)} · {`${c.count}\u00a0›`}
             </Link>
           ))}
         </div>
