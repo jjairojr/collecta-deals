@@ -55,8 +55,8 @@ test("182.2: as datas dos modelos são dias válidos e não estão no futuro", (
 test("182.3: o sitemap tem o mesmo número de endereços, sem repetidos, e nenhuma data no futuro", async () => {
   catalogo = base;
   const mapa = await sitemap();
-  // 686 é o número da main 474c1b17 com este catálogo.
-  assert.equal(mapa.length, 686);
+  // 686 é o número da main 474c1b17 com este catálogo; a página do Kit 6 (lote 168b) é a 687ª.
+  assert.equal(mapa.length, 687);
   const urls = mapa.map((u) => u.url);
   assert.deepEqual(urls.filter((u, i) => urls.indexOf(u) !== i), []);
   const agora = Date.now();
