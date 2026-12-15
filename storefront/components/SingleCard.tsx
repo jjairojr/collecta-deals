@@ -30,7 +30,7 @@ export default function SingleCard({
   showLanguage?: boolean;
   /** Lote 186 (G601): um dos 2 primeiros da lista, na 1ª tela do celular: a foto carrega já, sem esperar. */
   priority?: boolean;
-  /** Busca que mistura jogos (G626): o nome do jogo entra na linha, depois do número. */
+  /** Busca que mistura jogos (G626, G672): o nome do jogo vem numa linha só dele, abaixo do número. */
   showGame?: boolean;
   /** Na página de uma coleção o nome dela já está no título: a linha fica só com o número e a versão. */
   hideSet?: boolean;
@@ -46,7 +46,7 @@ export default function SingleCard({
   const number = cleanCard(item).number;
   const showSet = !hideSet && !numberHasSet(item);
   const game = showGame ? (GAME_NAMES[item.game] ?? item.gameLabel) : "";
-  const rest = [game, showSet ? item.set : "", variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
+  const rest = [showSet ? item.set : "", variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
   // A lista pode ter uns minutos: o toque confere só esta carta (G389).
   const [state, setState] = useState<"idle" | "checking" | "gone">("idle");
 
@@ -124,6 +124,8 @@ export default function SingleCard({
               <span className="min-w-0 truncate">{number ? `\u00a0· ${rest}` : rest}</span>
             )}
           </p>
+          {/* Na linha de cima o nome do jogo tirava a coleção e a versão no celular (G672). */}
+          {game && <p className="truncate text-xs text-muted">{game}</p>}
         </div>
 
         <div className="mt-auto flex flex-col gap-2 pt-1">

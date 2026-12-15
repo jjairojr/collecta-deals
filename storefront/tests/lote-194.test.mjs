@@ -220,17 +220,23 @@ test("G626: busca que mistura jogos diz o jogo em cada card; de um jogo só, nã
     sealed: [{ ...selado("rb-radiance", "Booster Box Radiance"), game: "riftbound", gameLabel: "Riftbound", meta: "OGN" }],
     singles: [carta("samurott", "Hisuian Samurott VSTAR", "ASR", "102", { gameLabel: "Pokémon", variant: "Foil" })],
   });
-  const tela = (term) =>
+  const html = (term) =>
     renderToStaticMarkup(
       createElement(CartProvider, null, createElement(Results, { term, result: searchCatalog(cat, term), tipo: "", ordem: "" })),
-    )
-      .replace(/<!-- -->/g, "")
+    ).replace(/<!-- -->/g, "");
+  const tela = (term) =>
+    html(term)
       .replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " ");
   const misto = tela("radiance");
-  assert.match(misto, /102\/189 · Pokémon · ASR · Foil/);
+  // G672: a linha do número fica inteira, e o jogo vem numa linha só dele, uma vez por card.
+  assert.match(misto, /102\/189 · ASR · Foil Pokémon /);
+  assert.equal(misto.match(/Pokémon/g).length, 1);
+  assert.match(html("radiance"), /<p class="truncate text-xs text-muted">Pokémon<\/p>/);
   assert.match(misto, /Riftbound · OGN/);
   const so = tela("samurott");
   assert.match(so, /102\/189 · ASR · Foil/);
-  assert.doesNotMatch(so, /Pokémon · ASR/);
+  assert.doesNotMatch(so, /Pokémon/);
+  const linhaDoNumero = (term) => html(term).match(/<p class="flex min-w-0 text-xs text-muted">.*?<\/p>/)[0];
+  assert.equal(linhaDoNumero("radiance"), linhaDoNumero("samurott"));
 });
