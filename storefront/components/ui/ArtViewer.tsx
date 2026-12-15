@@ -1,13 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { getImageProps } from "next/image";
-import { isItemPhoto } from "@/components/ui/ArtPlaceholder";
-
-// A foto original da loja pesa; inteira na tela do celular, 1080px bastam.
-export function fullPhoto(url: string): string {
-  return isItemPhoto(url) ? getImageProps({ src: url, alt: "", width: 1080, height: 1512 }).props.src : url;
-}
 
 /** A foto inteira por cima da página. Fecha no botão, no fundo ou com Esc. */
 export default function ArtViewer({ src, alt = "", onClose }: { src: string; alt?: string; onClose: () => void }) {
