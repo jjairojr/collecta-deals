@@ -56,6 +56,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   // Lote 181: o h1 já diz nome, número e variante; a linha de baixo diz a coleção, com o
   // mesmo nome do título da aba ("Reinado Delta (DLR)").
   const card = cleanCard(item);
+  const slabVersion = card.variant.replace(/\bcert\s*\d+\b/gi, "").replace(/\s+/g, " ").trim();
   const collection = cardCollectionName(item);
   const meta = [collection, item.rarity].filter(Boolean).join(" · ");
 
@@ -177,7 +178,11 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             )}
           </div>
 
-          <h1 className="font-display mt-4 text-[32px] font-bold leading-none text-white sm:text-[54px]">
+          {/* Lote 190: no slab o h1 ganha a nota, então fica em 48px a partir de sm para o
+              ADICIONAR seguir na 1ª tela a 1440x900. Carta solta segue em 54px. */}
+          <h1
+            className={`font-display mt-4 text-[32px] font-bold leading-none text-white ${item.grade ? "sm:text-[48px]" : "sm:text-[54px]"}`}
+          >
             {cardHeading(item)}
           </h1>
           <p className="mt-3 text-base text-muted">
@@ -297,9 +302,21 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
 
           <p className="mt-6 text-[14px] leading-relaxed text-muted">
             {card.name} ({card.number}) é uma carta original de {item.gameLabel} da coleção{" "}
-            {collectionNamed(item.game, item.set)},{japanese ? " em japonês," : ""}{item.variant ? ` versão ${item.variant},` : ""} em
-            condição {item.condition}, conferida uma a uma antes do envio. Pague por Pix ou cartão em até 6x{SEM_JUROS},
-            receba em todo o Brasil ou retire na loja em Goiânia.
+            {collectionNamed(item.game, item.set)},{japanese ? " em japonês," : ""}
+            {item.grade ? (
+              // Lote 190 (G609): o slab fala de slab. A versão sai sem o "JP" (o "em japonês"
+              // já diz) e sem o "cert" (o certificado está na etiqueta da foto).
+              <>
+                {slabVersion ? ` versão ${slabVersion},` : ""} graduada {item.grade} pela {graderOf(item.grade)} e
+                lacrada no slab. O número do certificado está na etiqueta da foto.
+              </>
+            ) : (
+              <>
+                {item.variant ? ` versão ${item.variant},` : ""} em condição {item.condition}, conferida uma a uma antes
+                do envio.
+              </>
+            )}{" "}
+            Pague por Pix ou cartão em até 6x{SEM_JUROS}, receba em todo o Brasil ou retire na loja em Goiânia.
             {soldOut ? " No momento está esgotada: pergunte no WhatsApp se vai chegar de novo." : ""}
           </p>
         </div>
