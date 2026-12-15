@@ -2,6 +2,7 @@ import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
 import { printedTotal, setName } from "@/lib/sets";
+import { isFeatured } from "@/lib/sort";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
 // Busca do site: cartas, selados e acessórios do catálogo que o servidor já
@@ -362,10 +363,8 @@ function find<T extends Product>(words: Word[], docs: Doc<T>[]): Hit<T>[] {
   return docs
     .map((doc) => ({ item: doc.item, score: docScore(words, doc) }))
     .filter((h) => h.score > 0)
-    .sort((a, b) => b.score - a.score || featured(b.item) - featured(a.item));
+    .sort((a, b) => b.score - a.score || isFeatured(b.item) - isFeatured(a.item));
 }
-
-const featured = (item: Product) => ("featured" in item && item.featured ? 1 : 0);
 
 /* ── Erro de digitação ─────────────────────────────────────────── */
 

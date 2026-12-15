@@ -19,7 +19,7 @@ import { isFirstCard } from "@/lib/first-cards";
 import { brl } from "@/lib/format";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { type PackedSingle, unpackSingles } from "@/lib/singles-pack";
-import { NUMBER_SORT, SINGLE_SORTS, sortProducts } from "@/lib/sort";
+import { NUMBER_SORT, SINGLE_SORTS, isGameList, sortSingles } from "@/lib/sort";
 import { browseHeading } from "@/lib/titles";
 import type { Single } from "@/lib/types";
 import { announceQuery, useUrlQuery } from "@/lib/url-query";
@@ -281,8 +281,8 @@ export default function SinglesBrowse({
       if (c.price < priceMin || c.price > priceMax) return false;
       return true;
     });
-    return sortProducts(list, sort);
-  }, [catalog, gameSel, estado, idioma, colecaoSel, priceMin, priceMax, sort]);
+    return sortSingles(list, sort, isGameList(basePath) && colecaoSel.length === 0);
+  }, [catalog, gameSel, estado, idioma, colecaoSel, priceMin, priceMax, sort, basePath]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / SINGLES_PAGE_SIZE));
   const current = Math.min(page, pages);

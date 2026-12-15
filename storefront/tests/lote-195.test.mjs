@@ -101,3 +101,74 @@ test("G631: VER TUDO no topo do menu de cada jogo leva à página do jogo, e a t
   const selado = ler("components/product/SealedDetailView.tsx").replace(/\s+/g, " ");
   assert.match(selado, /label: gamePixel\(item\.game, item\.gameLabel\), \/\/ [^\n]*? href: HUB_PATHS\[item\.game\] \?\? `\/singles\/\$\{item\.game\}`, \}, \{ label: "SELADOS", href: `\/selado\/\$\{item\.game\}` \}/);
 });
+
+test("G632: Mais relevantes na lista de um jogo abre com destaque e depois o maior preço, sem repetir nem pular carta", async () => {
+  const { sortSingles, sortProducts } = await import("../lib/sort.ts");
+  const { SINGLES_PAGE_SIZE } = await import("../lib/paging.ts");
+  // A ordem de hoje no Riftbound: Ivern de R$ 1 na frente.
+  const hoje = [
+    { name: "Ivern", price: 100 },
+    { name: "Aphelios", price: 100 },
+    { name: "Jinx", price: 35000 },
+    { name: "Kai'Sa", price: 8000, featured: true },
+    { name: "Viktor", price: 35000 },
+  ];
+  assert.deepEqual(nomes(sortSingles(hoje, "relevancia", true)), ["Kai'Sa", "Jinx", "Viktor", "Ivern", "Aphelios"]);
+  assert.deepEqual(nomes(hoje), ["Ivern", "Aphelios", "Jinx", "Kai'Sa", "Viktor"], "não mexe na lista do catálogo");
+  // Fora da lista inteira de um jogo, ou em outra ordem, fica como antes.
+  assert.deepEqual(sortSingles(hoje, "relevancia", false), sortProducts(hoje, "relevancia"));
+  for (const ordem of ["menor-preco", "maior-preco", "novidades", "numero"]) {
+    assert.deepEqual(sortSingles(hoje, ordem, true), sortProducts(hoje, ordem), ordem);
+  }
+  // As páginas são fatias da mesma fila: somadas, dão o total, sem carta repetida.
+  for (const total of [316, 171, 154]) {
+    const lista = Array.from({ length: total }, (_, i) => ({ name: `c${i}`, price: (i * 37) % 11 }));
+    const fila = sortSingles(lista, "relevancia", true);
+    const paginas = [];
+    for (let p = 0; p * SINGLES_PAGE_SIZE < total; p++) {
+      paginas.push(...fila.slice(p * SINGLES_PAGE_SIZE, (p + 1) * SINGLES_PAGE_SIZE));
+    }
+    assert.equal(paginas.length, total);
+    assert.equal(new Set(nomes(paginas)).size, total);
+  }
+  const lista = ler("components/singles/SinglesBrowse.tsx");
+  assert.match(lista, /const defaultSort = initialSet \? NUMBER_SORT : "relevancia";/);
+});
+
+test("G632: a ordem nova vale só na lista dos 3 jogos; /singles, /graduadas, coleção e busca seguem o catálogo", async () => {
+  const SinglesBrowse = await renderizavel("../components/singles/SinglesBrowse.tsx");
+  const { CartProvider } = await import("../lib/cart.tsx");
+  // O catálogo chega do mais barato para o mais caro: a ordem nova inverte a lista.
+  const carta = (game, n, price) => ({
+    id: `${game}${n}`,
+    slug: `${game}-${n}`,
+    name: `Carta ${game} ${n}`,
+    game,
+    set: "ABC",
+    setName: "Coleção ABC",
+    number: `${n}/9`,
+    condition: "NM",
+    price,
+    qty: 1,
+    image: "",
+  });
+  const ordem = (props) => {
+    const html = renderToStaticMarkup(
+      createElement(CartProvider, null, createElement(SinglesBrowse, { games: [], navGames: [], ...props })),
+    );
+    const vistos = [...html.matchAll(/Carta [a-z]+ (\d)/g)].map((m) => m[1]);
+    return [...new Set(vistos)].join("");
+  };
+  for (const game of ["pokemon", "onepiece", "riftbound"]) {
+    const props = {
+      catalog: [carta(game, 1, 100), carta(game, 2, 8000), carta(game, 3, 35000)],
+      navGames: [{ id: game, label: game }],
+      initialGame: game,
+    };
+    assert.equal(ordem({ ...props, basePath: `/singles/${game}` }), "321", `/singles/${game}`);
+    assert.equal(ordem({ ...props, initialGame: null, basePath: "/singles" }), "123", "/singles");
+    assert.equal(ordem({ ...props, basePath: `/graduadas/${game}` }), "123", `/graduadas/${game}`);
+    assert.equal(ordem({ ...props, basePath: `/singles/${game}/colecao/abc`, initialSet: "ABC" }), "123", "coleção");
+    assert.equal(ordem({ ...props, initialGame: null, searchTerm: "carta" }), "123", "busca");
+  }
+});
