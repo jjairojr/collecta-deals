@@ -2,8 +2,9 @@ import { isGradedCondition } from "@/lib/grade";
 import type { CartLine } from "@/lib/types";
 
 // As cartas avulsas vão todas num envelope só (internal/shipping/packaging.go,
-// singlesEnvelope), com um frete só. O servidor não tem limite de cartas por
-// envelope; este é o da loja, até ela confirmar quantas cabem.
+// singlesBox), com um frete só. O servidor só muda a espessura: 2 cm até 10
+// cartas, 4 cm de 11 a 20 e 2 cm de novo acima disso, sem recusar nenhuma. Este
+// limite é o da loja, até ela confirmar quantas cabem.
 export const MAX_ENVELOPE_CARDS = 20;
 
 // Faltando menos que isto para o frete grátis, vale mais dizer quanto falta.
