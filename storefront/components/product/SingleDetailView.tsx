@@ -201,7 +201,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             />
           ) : (
             <div
-              className="sticker mt-6 rounded-[14px] bg-surface p-6 max-lg:flex max-lg:flex-col"
+              className="sticker mt-6 rounded-[14px] bg-surface p-6 max-[379px]:px-4 max-lg:flex max-lg:flex-col"
               style={{ ["--sh" as string]: "6px" }}
             >
               <div className="flex flex-wrap items-baseline gap-3">
