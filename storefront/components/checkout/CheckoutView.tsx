@@ -130,6 +130,7 @@ import {
   isIOS,
   LINK_EXPIRED,
   linkLoadedNote,
+  showCardPath,
   type InApp,
 } from "@/lib/inapp";
 import { deviceID, loadDeviceScript } from "@/lib/mercadopago-device";
@@ -401,6 +402,24 @@ export default function CheckoutView({
   const cardOutside = cardGoesOutside(inApp, payment);
   const [outsideTried, setOutsideTried] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  // Lote 205, só no iPhone dentro do app: cada toque em cartão, e cada toque em abrir que não
+  // sai, mostra o botão e a caixa do ⋯ acima da barra. Conta os toques, e só eles: abrir o
+  // passo, voltar a ele ou trocar para Pix não rola a tela.
+  const [pathShown, setPathShown] = useState(0);
+  const askCardPath = () => {
+    if (inApp && ios) {
+      setPathShown((n) => n + 1);
+    }
+  };
+  useEffect(() => {
+    const note = pathShown > 0 ? document.getElementById("inapp-card-notice") : null;
+    const button = note?.querySelector<HTMLElement>("[data-cartao-fora]");
+    const box = note?.querySelector<HTMLElement>("[data-caixa-menu]");
+    if (button && box) {
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      showCardPath(button, box, payBar.current?.offsetHeight ?? 0, window.innerHeight, still);
+    }
+  }, [pathShown]);
   const cartRefs = useMemo(() => lines.map((l) => ({ sku: l.sku, qty: l.qty })), [lines]);
 
   // Com o cartão escolhido no app, a barra de endereço leva o carrinho: é o que o
@@ -437,6 +456,10 @@ export default function CheckoutView({
       window.setTimeout(() => {
         if (document.visibilityState === "visible") {
           setOutsideTried(true);
+          if (ios && document.getElementById("inapp-card-notice")) {
+            askCardPath();
+            return;
+          }
           (document.getElementById("inapp-card-notice") ?? document.getElementById("inapp-early-notice"))?.scrollIntoView({
             behavior: "smooth",
             block: "center",
@@ -1790,7 +1813,10 @@ export default function CheckoutView({
                   price={brl(totalFor("card") ?? itemsFor("card"))}
                   priceNote={totalFor("card") === null ? "+ frete" : undefined}
                   selected={payment === "card"}
-                  onSelect={() => setPayment("card")}
+                  onSelect={() => {
+                    setPayment("card");
+                    askCardPath();
+                  }}
                 />
               </div>
               {inAppNotice}
