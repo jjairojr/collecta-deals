@@ -36,6 +36,9 @@ export const metadata: Metadata = {
   description:
     "Loja de card games (TCG) com cartinhas Pokémon, One Piece e Riftbound: booster box, ETB, blister e cartas avulsas originais, conferidos um a um. Pix ou cartão, envio para todo o Brasil e loja física em Goiânia.",
   applicationName: "Collecta",
+  // O Safari do iPhone transformava o telefone do rodapé em link antes de o React ligar, e
+  // a página inteira era refeita a cada abertura (erro #418, G231).
+  formatDetection: { telephone: false },
   // Merchant Center verifies by reading the served HTML, so the tag has to be
   // rendered server-side — the GA snippet only appears after hydration and is
   // invisible to the verifier.
