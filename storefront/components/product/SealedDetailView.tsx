@@ -43,6 +43,7 @@ export default function SealedDetailView({
   boosterQty = 0,
   notice,
   barTitle,
+  boxLine,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -52,6 +53,8 @@ export default function SealedDetailView({
   notice?: React.ReactNode;
   /** O que a barra do celular diz no lugar do nome (barTitleOf). */
   barTitle?: string;
+  /** G613: o que vem e o idioma, embaixo do nome ("36 pacotes de booster · Português"; boxLineOf). */
+  boxLine?: string;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -245,6 +248,9 @@ export default function SealedDetailView({
           >
             {item.name}
           </h1>
+          {/* G613 (lote 191): o que vem na caixa e o idioma, colado no nome, na 1ª tela.
+              Sem o resumo no guia, sem linha. */}
+          {boxLine && <p className="mt-1 truncate text-[14px] leading-5 font-semibold text-white">{boxLine}</p>}
           <p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}</p>
 
           {item.soldOut ? (
