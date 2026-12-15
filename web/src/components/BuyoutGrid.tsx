@@ -5,6 +5,7 @@ import { type PickedCard } from "../selection";
 import CardArt from "./CardArt";
 import { Card } from "./ui/card";
 import { Checkbox } from "./ui/checkbox";
+import { plural } from "../orderReturn";
 
 function liftTier(lift: number): { text: string; bar: string; ring: string } {
   if (lift >= 60) {
@@ -143,7 +144,7 @@ function BuyoutCard({
 
         <div className="flex items-center justify-between text-[11px] text-slate-500">
           <span>
-            {cand.nmSupply} NM à venda · {cand.sellers} vendedores
+            {cand.nmSupply} NM à venda · {plural(cand.sellers, "vendedor", "vendedores")}
           </span>
         </div>
 
