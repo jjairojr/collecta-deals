@@ -39,12 +39,20 @@ registerHooks({
 
 const base = { game: "pokemon", set: "", price: 1000, qty: 1, language: "" };
 const CATALOG = {
-  sealed: [{ ...base, kind: "sealed", slug: "booster", name: "Booster coleção de 30 Anos Japonês" }],
+  sealed: [
+    { ...base, kind: "sealed", slug: "booster", name: "Booster coleção de 30 Anos Japonês" },
+    { ...base, kind: "sealed", slug: "etb", name: "Coleção Treinador Avançado - Reinado Delta" },
+  ],
   singles: [
     { ...base, kind: "single", slug: "charizard", name: "Charizard ex", set: "MEW", number: "199", condition: "NM" },
     { ...base, kind: "single", slug: "carta-100", name: "Pikachu", set: "ASC", number: "100", condition: "NM" },
+    // No ar, o número também vem dentro do nome da carta.
+    { ...base, kind: "single", slug: "zacian", name: "Zacian (#100/094)", set: "ASC", number: "100/094", condition: "NM" },
+    { ...base, kind: "single", slug: "carta-165", name: "Mew ex", set: "ASC", number: "165", condition: "NM" },
   ],
-  accessories: [],
+  accessories: [
+    { ...base, kind: "accessory", game: "acessorios", slug: "meeple", name: "Shield Meeple BR - Transparente (100 Unidades)" },
+  ],
   soldOut: { singles: [], sealed: [], accessories: [] },
 };
 const { default: NoResults } = await import("../components/search/NoResults.tsx");
@@ -81,13 +89,50 @@ test("presente com o nome de um produto mantém a sugestão do nome", () => {
   assert.match(html, /VER O GUIA DE PRESENTES/);
 });
 
+const sugere = (term) => searchCatalog(CATALOG, term).parts;
+
 test("número solto só sai da sugestão quando há outras palavras", () => {
-  assert.deepEqual(searchCatalog(CATALOG, "até 100 reais").parts, []);
-  assert.deepEqual(searchCatalog(CATALOG, "presente charizard 100").parts, ["charizard"]);
-  // Sozinho, continua achando a carta 100.
-  assert.deepEqual(searchCatalog(CATALOG, "100").singles.map((s) => s.slug), ["carta-100"]);
+  assert.deepEqual(sugere("presente charizard 100"), ["charizard"]);
+  // Sozinho, continua achando a carta 100 e o protetor.
+  assert.deepEqual(searchCatalog(CATALOG, "100").singles.map((s) => s.slug), ["zacian", "carta-100"]);
   // Com o nome, o número continua na parte sugerida.
-  assert.deepEqual(searchCatalog(CATALOG, "pikachu 100 xyzw").parts, ["pikachu 100"]);
+  assert.deepEqual(sugere("pikachu 100 xyzw"), ["pikachu 100"]);
+});
+
+test("o número que é nome de produto ou de coleção em estoque continua sugerido", () => {
+  // 151 é a coleção do Charizard (MEW).
+  assert.deepEqual(sugere("etb 151"), ["etb", "151"]);
+  assert.deepEqual(sugere("coleção 151"), ["coleção", "151"]);
+  assert.deepEqual(sugere("expansão 151"), ["151"]);
+  assert.deepEqual(sugere("expansão 30"), ["30"]);
+  // Sem produto da coleção em estoque, o 151 não é sugerido.
+  const semMew = { ...CATALOG, singles: CATALOG.singles.filter((s) => s.set !== "MEW") };
+  assert.deepEqual(searchCatalog(semMew, "expansão 151").parts, []);
+});
+
+test("a busca só de números continua com as sugestões de antes", () => {
+  assert.deepEqual(sugere("199 165"), ["199", "165"]);
+});
+
+test("número em frase de preço nunca é sugerido", () => {
+  for (const term of [
+    "até 100 reais",
+    "presente até 100 reais",
+    "presente até 150",
+    "até 30 reais",
+    "ATÉ 30",
+    "por 30",
+    "R$ 30 presente",
+    "presente 30 reais",
+    "presente 1 real",
+    "expansão até 151",
+  ]) {
+    assert.deepEqual(sugere(term), [], term);
+  }
+  // Nem grudado no nome: "booster 30" seria o dos 30 Anos.
+  assert.deepEqual(sugere("booster 30 reais"), ["booster"]);
+  // O 151 fora do preço continua.
+  assert.deepEqual(sugere("expansão 151 até 30 reais"), ["151"]);
 });
 
 test("as outras buscas sem resultado não mudam", () => {

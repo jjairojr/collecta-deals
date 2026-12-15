@@ -1,7 +1,7 @@
 import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
-import { printedTotal, setName } from "@/lib/sets";
+import { baseCardName, printedTotal, setName } from "@/lib/sets";
 import { isFeatured } from "@/lib/sort";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
@@ -540,18 +540,30 @@ export function isGiftSearch(term: string): boolean {
 
 // Termo inteiro sem resultado: os maiores pedaços dele que acham algo em estoque.
 function workingParts(words: Word[], live: Doc[]): string[] {
+  // Número solto no meio de outras palavras acharia uma carta qualquer (G306). Só vale o que
+  // é palavra do nome ou da coleção de um produto em estoque ("etb 151"), sem o que vem entre
+  // parênteses: número da carta, "(100 Unidades)".
+  const digits = words.map((w) => /^\d+$/.test(w.raw));
+  const onlyNumbers = digits.every(Boolean);
+  const named = new Set(
+    live.flatMap(({ item }) => `${baseCardName(item.name)} ${setName(item.game, item.set) ?? ""}`.split(/\s+/)),
+  );
+  // "até 30", "por 30", "R$ 30" e "30 reais" são preço, mesmo com os 30 Anos no estoque.
+  const price = words.map(
+    (_, i) =>
+      digits[i] &&
+      (/^(ate|por|r\$)$/.test(plain(words[i - 1]?.raw ?? "")) || /^rea(l|is)$/.test(plain(words[i + 1]?.raw ?? ""))),
+  );
   const out: string[] = [];
   const used = new Set<number>();
   for (let size = words.length - 1; size > 0; size -= 1) {
     for (let at = 0; at + size <= words.length && out.length < MAX_PARTS; at += 1) {
       const range = Array.from({ length: size }, (_, i) => at + i);
-      if (range.some((i) => used.has(i))) {
+      if (range.some((i) => used.has(i) || price[i])) {
         continue;
       }
       const part = range.map((i) => words[i]);
-      // Número solto no meio de outras palavras ("até 100 reais") é preço ou quantidade, e
-      // acharia uma carta qualquer (G306).
-      if (part.every((w) => /^\d+$/.test(w.raw))) {
+      if (!onlyNumbers && range.every((i) => digits[i]) && !part.every((w) => named.has(w.raw))) {
         continue;
       }
       if (live.some((d) => docScore(part, d) > 0)) {
