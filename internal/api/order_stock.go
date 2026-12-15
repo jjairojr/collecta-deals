@@ -145,28 +145,28 @@ func (s *Server) takesReserved(o orders.Order, reserved map[string]int) (bool, e
 	if err != nil || short != "" {
 		return false, err
 	}
-	claims, err := s.packClaims(reserved)
+	need := make(map[string]int)
+	games := make(map[string]string)
+	for i, picks := range plan {
+		for _, p := range picks {
+			need[o.Lines[i].StockKey()] += p.Qty
+			games[o.Lines[i].StockKey()] = o.Lines[i].Game
+		}
+	}
+	links, err := s.packLinks()
 	if err != nil {
 		return false, err
 	}
-	need := make(map[string]int)
-	for i, picks := range plan {
-		if len(picks) == 0 {
-			continue
-		}
-		l := o.Lines[i]
-		for _, p := range picks {
-			need[l.StockKey()] += p.Qty
-		}
-		all, err := s.ledgerForGame(l.Game).List()
+	for sku, units := range need {
+		all, err := s.ledgerForGame(games[sku]).List()
 		if err != nil {
 			return false, err
 		}
-		stock, _, err := s.expandStock(l.Game, all)
-		if err != nil {
-			return false, err
-		}
-		if orders.Available(bySKU(stock, l.Game, l.StockKey()))-claims[l.StockKey()] < need[l.StockKey()] {
+		shelf := packs.NewShelf(games[sku], all, links)
+		// O case que o pedido leva fechado não abre para as caixas que o outro comprador
+		// reservou: o pedido inteiro entra na conta, não um item por vez (G670).
+		// Se o pedido sozinho já não cabe, é falta de estoque, não reserva.
+		if !shelf.Fits(sku, reserved, need) && (!shelf.Fits(sku, reserved, map[string]int{sku: units}) || shelf.Fits(sku, nil, need)) {
 			return true, nil
 		}
 	}
