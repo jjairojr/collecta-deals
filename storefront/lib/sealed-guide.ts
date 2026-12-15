@@ -93,6 +93,8 @@ const POKEMON_30_YEARS: BoxContents[] = [
 ];
 
 const POKEMON_MAIN_SET: BoxContents[] = [
+  // Reinado Delta: o 36 vem de outra loja; a página da Copag e a foto da caixa não dizem a
+  // quantidade. O CEO decidiu manter (15/12/2026). Se a caixa disser outro número, corrigir aqui.
   {
     match: /caixa de booster|booster box/i,
     text: "36 pacotes de booster da coleção na caixa display lacrada.",
@@ -175,6 +177,8 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
         short: "15 pacotes com 4 cartas foil",
         packs: 15,
       },
+      // 18: vem de lojas (Poke Unlimited, Pokipair, Midwest Cards), não do fabricante. O CEO decidiu
+      // manter (15/12/2026). As 4 cartas são da Pokémon China. Se a caixa disser outro número, corrigir aqui.
       {
         match: /gem pack vol\.?\s*0?3\b/i,
         text: "Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado.",
