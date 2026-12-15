@@ -153,47 +153,29 @@ func (s *Server) takesReserved(o orders.Order, reserved map[string]int) (bool, e
 			games[o.Lines[i].StockKey()] = o.Lines[i].Game
 		}
 	}
+	links, err := s.packLinks()
+	if err != nil {
+		return false, err
+	}
 	for sku, units := range need {
-		free, err := s.stockOf(games[sku], sku)
+		all, err := s.ledgerForGame(games[sku]).List()
 		if err != nil {
 			return false, err
 		}
-		// O resto do pedido pode sair da mesma embalagem: o case que ele leva fechado não
-		// abre para as caixas que o outro comprador reservou (G670).
-		rest := maps.Clone(need)
-		delete(rest, sku)
-		both := maps.Clone(rest)
+		shelf := packs.NewShelf(games[sku], all, links)
+		// O case que o pedido leva fechado não abre para as caixas que o outro comprador
+		// reservou: o pedido inteiro entra na conta, não um item por vez (G670).
+		both, item := maps.Clone(need), map[string]int{sku: units}
 		for k, n := range reserved {
 			both[k] += n
-		}
-		var failed error
-		fits := func(claimed map[string]int) bool {
-			claims, err := s.packClaims(claimed)
-			if err != nil {
-				failed = err
-			}
-			return free-claims[sku] >= units
+			item[k] += n
 		}
 		// Se o pedido sozinho já não cabe, é falta de estoque, não reserva.
-		taken := !fits(both) && (!fits(reserved) || fits(rest))
-		if failed != nil || taken {
-			return failed == nil, failed
+		if !shelf.Fits(sku, both) && (!shelf.Fits(sku, item) || shelf.Fits(sku, need)) {
+			return true, nil
 		}
 	}
 	return false, nil
-}
-
-// stockOf soma o que a loja tem à venda do item, com o que está dentro de embalagem fechada.
-func (s *Server) stockOf(game, sku string) (int, error) {
-	all, err := s.ledgerForGame(game).List()
-	if err != nil {
-		return 0, err
-	}
-	stock, _, err := s.expandStock(game, all)
-	if err != nil {
-		return 0, err
-	}
-	return orders.Available(bySKU(stock, game, sku)), nil
 }
 
 func withoutTaken(ts []trades.Trade, taken map[string]int) []trades.Trade {

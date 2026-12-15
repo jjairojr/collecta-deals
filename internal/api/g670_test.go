@@ -105,3 +105,51 @@ func TestG670ShortageAloneDoesNotBlameAnotherBuyer(t *testing.T) {
 		})
 	}
 }
+
+// Com case, caixa e booster (3 caixas por case, 2 boosters por caixa), o pedido atrasado só é
+// pago quando caberia depois da reserva do outro, e quem reservou em dia nunca fica sem.
+func TestG670LateOrderInThreeLevels(t *testing.T) {
+	others := [][]cartLine{{{linkBoosterSKU, 1}}, {{linkBoosterSKU, 2}}, {{linkBoxSKU, 1}}, {{linkBoxSKU, 2}}, {{linkCaseSKU, 1}}}
+	sold, held := 0, 0
+	for _, have := range [][3]int{{1, 1, 0}, {1, 2, 0}, {1, 1, 1}, {2, 0, 1}} {
+		for n := 1; n < 2*4*4; n++ {
+			var cart []cartLine
+			for _, l := range []cartLine{{linkBoosterSKU, n / 8}, {linkCaseSKU, n % 2}, {linkBoxSKU, n / 2 % 4}} {
+				if l.qty > 0 {
+					cart = append(cart, l)
+				}
+			}
+			for _, other := range others {
+				p := chainServer(t, have)
+				late, _ := p.orderCart(t, 0, cart...)
+				if late == "" {
+					break
+				}
+				p.expire(t, late)
+				onTime, _ := p.orderCart(t, 1, other...)
+				if onTime == "" {
+					continue
+				}
+				fresh := chainServer(t, have)
+				fresh.orderCart(t, 1, other...)
+				after, _ := fresh.orderCart(t, 0, cart...)
+
+				got := p.paid(t, p.order(t, late), 700)
+				if (got.Status == orders.StatusPaid) != (after != "") {
+					t.Fatalf("loja %v, atrasado %v, reserva %v: %s %q; um pedido novo igual passa: %t", have, cart, other, got.Status, got.Notes, after != "")
+				}
+				if b := p.paid(t, p.order(t, onTime), 701); b.Status != orders.StatusPaid {
+					t.Fatalf("loja %v, atrasado %v: quem reservou %v ficou sem: %s %q", have, cart, other, b.Status, b.Notes)
+				}
+				if after != "" {
+					sold++
+				} else {
+					held++
+				}
+			}
+		}
+	}
+	if sold < 30 || held < 30 {
+		t.Fatalf("poucos casos: %d vendidos, %d seguros", sold, held)
+	}
+}
