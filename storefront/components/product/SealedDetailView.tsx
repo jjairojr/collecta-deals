@@ -83,6 +83,8 @@ export default function SealedDetailView({
   const [qty, setQty] = useState(1);
   const [kitSKU, setKitSKU] = useState<string | null>(null);
   const [photoOpen, setPhotoOpen] = useState(false);
+  // Lote 233 (G734): a foto que não carregou. Sem foto na tela, não há o que abrir.
+  const [brokenPhoto, setBrokenPhoto] = useState<string>();
 
   const sealed = item.kind === "sealed";
   const name = title ?? item.name;
@@ -272,8 +274,9 @@ export default function SealedDetailView({
                 alt={name}
                 priority
                 fit="contain-mobile"
+                onFail={() => setBrokenPhoto(item.imageURL)}
               />
-              {item.imageURL && (
+              {item.imageURL && item.imageURL !== brokenPhoto && (
                 <button
                   type="button"
                   onClick={() => setPhotoOpen(true)}

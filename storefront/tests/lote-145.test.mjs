@@ -87,6 +87,6 @@ test("G459: NO PIX ao lado do preço e a linha do cartão com a frase do selado"
 });
 
 test("a foto menor abre inteira no toque, só no celular e só quando há foto", () => {
-  assert.match(pagina, /\{item\.imageURL && \(\s+<button[\s\S]*?setPhotoOpen\(true\)[\s\S]*?className="absolute inset-0 lg:hidden"/);
+  assert.match(pagina, /\{item\.imageURL && item\.imageURL !== brokenPhoto && \(\s+<button[\s\S]*?setPhotoOpen\(true\)[\s\S]*?className="absolute inset-0 lg:hidden"/);
   assert.match(pagina, /\{photoOpen && item\.imageURL && \(\s+<ArtViewer src=\{fullPhoto\(item\.imageURL\)\}/);
 });

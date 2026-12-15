@@ -60,6 +60,8 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  // Lote 233 (G734): a foto que não carregou. Sem foto na tela, não há o que abrir.
+  const [brokenPhoto, setBrokenPhoto] = useState<string>();
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
   const [gone, setGone] = useState(false);
   const soldOut = item.soldOut || gone;
@@ -204,9 +206,10 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 alt={`${item.name} ${item.number} · ${item.set} · carta ${item.gameLabel}${item.variant ? ` ${item.variant}` : ""}`}
                 priority
                 sizes="(min-width: 1024px) 520px, 185px"
+                onFail={() => setBrokenPhoto(item.imageURL)}
               />
               {/* Lote 145: a foto ficou menor no celular; o toque abre ela inteira, como no selado. */}
-              {item.imageURL && (
+              {item.imageURL && item.imageURL !== brokenPhoto && (
                 <button
                   type="button"
                   onClick={() => setPhotoOpen(true)}
