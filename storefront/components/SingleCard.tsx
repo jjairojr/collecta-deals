@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { singleItem, trackAddToCart, trackSelectItem } from "@/lib/analytics";
@@ -9,11 +9,12 @@ import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
 import { brl } from "@/lib/format";
 import { isJapanese, JAPANESE, variantWithoutLanguage } from "@/lib/card-language";
-import { gameArtHue } from "@/lib/games";
+import { GAME_NAMES, gameArtHue } from "@/lib/games";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import { singleToCartLine } from "@/lib/cart-lines";
 import { installmentPlan, unitPriceFor, INTEREST_FREE } from "@/lib/payment";
 import { stockLabel } from "@/lib/stock";
+import { cardDisplayName, cleanCard, numberHasSet } from "@/lib/titles";
 import type { Single } from "@/lib/types";
 
 // Grid item used across Home (featured) and Browse. The whole card links to the
@@ -22,19 +23,31 @@ export default function SingleCard({
   item,
   showLanguage = false,
   hideSet = false,
+  priority = false,
+  showGame = false,
 }: {
   item: Single;
   showLanguage?: boolean;
+  /** Lote 186 (G601): um dos 2 primeiros da lista, na 1ª tela do celular: a foto carrega já, sem esperar. */
+  priority?: boolean;
+  /** Busca que mistura jogos (G626): o nome do jogo entra na linha, depois do número. */
+  showGame?: boolean;
   /** Na página de uma coleção o nome dela já está no título: a linha fica só com o número e a versão. */
   hideSet?: boolean;
 }) {
-  const { add, lines } = useCart();
+  const { add, toastNear, lines } = useCart();
+  const button = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   // Quem monta coleção pega várias cartas: a lista mostra o que já está no carrinho, e
   // o toque leva ao carrinho em vez de pôr outra unidade sem querer.
   const inCart = lines.find((l) => lineKey(l) === lineKey(item))?.qty ?? 0;
   const plan = installmentPlan(unitPriceFor(item, "card"));
-  const rest = [hideSet ? "" : item.set, variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
+  // Lote 181: o nome sem os parênteses que a linha de baixo já diz, e o número com o total.
+  // A sigla sai da linha quando o número já começa com ela ("OP17-040-TR · Treasure Rare").
+  const number = cleanCard(item).number;
+  const showSet = !hideSet && !numberHasSet(item);
+  const game = showGame ? (GAME_NAMES[item.game] ?? item.gameLabel) : "";
+  const rest = [game, showSet ? item.set : "", variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
   // A lista pode ter uns minutos: o toque confere só esta carta (G389).
   const [state, setState] = useState<"idle" | "checking" | "gone">("idle");
 
@@ -58,6 +71,7 @@ export default function SingleCard({
     }
     setState("idle");
     const line = singleToCartLine(item);
+    toastNear({ where: "photos", button: button.current });
     // At the stock cap the tap changes nothing, so it is not an add to cart.
     if (add(left === null ? line : { ...line, stock: left }) > 0) {
       trackAddToCart(singleItem(item));
@@ -71,13 +85,14 @@ export default function SingleCard({
       onClick={() => trackSelectItem(singleItem(item))}
       className="arcade-press sticker animate-rise flex flex-col overflow-hidden rounded-[14px] bg-surface"
     >
-      <div className="relative aspect-[5/7] border-b-4 border-outline">
+      <div data-foto className="relative aspect-[5/7] border-b-4 border-outline">
         <ArtPlaceholder
           hue={gameArtHue(item.game)}
           angle="90"
           label="FOTO DA CARTA"
           imageURL={item.imageURL}
           alt={`${item.name} ${item.number} · ${item.set} · carta ${item.gameLabel}`}
+          priority={priority}
         />
         {item.grade && (
           <span className="absolute left-2 top-2 bg-outline px-1.5 py-1 font-pixel text-[8px] text-brand-soft">
@@ -97,18 +112,18 @@ export default function SingleCard({
       <div className="flex flex-1 flex-col gap-2 p-3.5">
         <div className="min-w-0">
           <h3 className="font-display line-clamp-3 min-h-[2.4em] text-[17px] font-bold leading-[1.2] text-white sm:line-clamp-2 sm:text-[19px]">
-            {item.name}
+            {cardDisplayName(item)}
           </h3>
           {/* O idioma e o número vêm primeiro e nunca são cortados: quem monta coleção procura
               pelo número. Em cartão estreito, só o fim da linha (coleção e versão) some. */}
           <p className="flex min-w-0 text-xs text-muted">
             <span className="shrink-0 whitespace-nowrap">
               {isJapanese(item.variant) && <strong className="text-white">{`${JAPANESE}\u00a0·\u00a0`}</strong>}
-              {item.number}
+              {number}
             </span>
             {rest && (
               // O espaço antes do ponto é fixo: no começo de um item flex, um espaço comum some.
-              <span className="min-w-0 truncate">{item.number ? `\u00a0· ${rest}` : rest}</span>
+              <span className="min-w-0 truncate">{number ? `\u00a0· ${rest}` : rest}</span>
             )}
           </p>
         </div>
@@ -128,6 +143,7 @@ export default function SingleCard({
             )
           )}
           <button
+            ref={button}
             type="button"
             onClick={onAdd}
             aria-label={

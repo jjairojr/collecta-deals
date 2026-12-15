@@ -21,8 +21,8 @@ test("tudo o que muda no esgotado vale só abaixo de 1024px", () => {
 
 test("no celular, PRE-VENDA e ESGOTADO ficam na foto, sem repetir embaixo", () => {
   const pagina = ler("components/product/SealedDetailView.tsx");
-  assert.match(pagina, /\{item\.soldOut \? "ESGOTADO" : "PRE-VENDA"\}/);
-  assert.match(pagina, /lg:hidden \$\{\s*item\.soldOut \? "bg-outline text-brand-soft" : "bg-brand text-white"/);
+  assert.match(pagina, /\{soldOut \? "ESGOTADO" : "PRE-VENDA"\}/);
+  assert.match(pagina, /lg:hidden \$\{\s*soldOut \? "bg-outline text-brand-soft" : "bg-brand text-white"/);
   assert.match(pagina, /text-white max-lg:hidden">\s*PRE-VENDA/);
   assert.match(bloco, /compact \? "max-lg:hidden" : ""\}`\}>\s*ESGOTADO/);
 });
@@ -32,5 +32,5 @@ test("nome com 45 letras ou mais fica em 24px no celular", () => {
   const pagina = ler("components/product/SealedDetailView.tsx");
   assert.equal("Blister Duplo - Celebração de 30 Anos - Eevee".length, 45);
   assert.match(pagina, /const LONG_NAME = 45;/);
-  assert.match(pagina, /item\.name\.length >= LONG_NAME \? "text-\[24px\]/);
+  assert.match(pagina, /name\.length >= LONG_NAME \? "text-\[24px\]/);
 });

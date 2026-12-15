@@ -55,5 +55,5 @@ test("179.4: a página do produto selado (booster 30 Anos JP, Kit 6) não muda",
   const pagina = le("app/selado/[slug]/page.tsx");
   const produto = pagina.slice(pagina.indexOf("const res = await loadSealedDetail(slug);\n  if (!res)"));
   assert.doesNotMatch(produto, /CategoryIntro|ShippingFacts/);
-  assert.match(produto, /<SealedDetailView\s+item=\{item\}\s+freeShippingMinBRL=\{freeShippingMinBRL\}\s+boosterQty=\{boosterQty\}/);
+  assert.match(produto, /<SealedDetailView\s+item=\{page \? \{ \.\.\.item, specs: siteSpecs\(page, item\.specs\) \} : item\}\s+freeShippingMinBRL=\{freeShippingMinBRL\}\s+boosterQty=\{boosterQty\}/);
 });
