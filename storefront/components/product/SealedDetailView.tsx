@@ -166,7 +166,8 @@ export default function SealedDetailView({
   // Devolve se o produto está no carrinho depois do toque (entrou agora ou já estava no limite).
   const addToCart = (origin?: string): boolean => {
     // COMPRAR AGORA não soma de novo: deixa a maior entre o carrinho e a escolha (lote 111).
-    const put = origin === BUY_NOW_LIST ? ensure : add;
+    // No kit do site, ADICIONAR só põe kits inteiros: o que sobra do limite fica de fora.
+    const put = origin === BUY_NOW_LIST ? ensure : (line: Parameters<typeof add>[0], n: number) => add(line, n, units);
     const inCart = (line: { slug: string; sku: string }) => lines.some((l) => lineKey(l) === lineKey(line));
     if (kit) {
       const line = kitToCartLine(item, kit, item.stockLeft);

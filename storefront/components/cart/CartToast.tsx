@@ -7,7 +7,7 @@ import { sealedItem, trackAddToCart, trackViewItemList } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineKey } from "@/lib/cart-add";
 import { sealedToCartLine } from "@/lib/cart-lines";
-import { capText, inCartText } from "@/lib/cart-notice";
+import { capText, inCartText, packCapText } from "@/lib/cart-notice";
 import { brl } from "@/lib/format";
 import type { Accessory } from "@/lib/types";
 
@@ -59,6 +59,8 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
   const qty = lines.find((l) => lineKey(l) === lastAdded?.key)?.qty ?? 0;
   const shown = visible && qty > 0 && !onCheckout ? lastAdded : null;
 
+  const capped = shown && (shown.wholePacks ? packCapText(qty, shown.stock) : capText(shown.stock));
+
   const addOffer = () => {
     if (!offer) {
       return;
@@ -89,7 +91,7 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
               </>
             ) : (
               <>
-                <div className="text-sm font-bold leading-snug text-white">{capText(shown.stock)}</div>
+                <div className="text-sm font-bold leading-snug text-white">{capped}</div>
                 <div className="truncate text-xs text-muted">{shown.name}</div>
               </>
             )}
@@ -130,7 +132,7 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
       <p role="status" className="sr-only">
         {shown && (
           <span key={shown.nonce}>
-            {shown.entered ? inCartText(qty) : capText(shown.stock)} {shown.name}
+            {shown.entered ? inCartText(qty) : capped} {shown.name}
           </span>
         )}
       </p>

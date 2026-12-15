@@ -12,3 +12,10 @@ export function capText(stock?: number): string {
   }
   return `Só temos ${stock}, e já ${stock === 1 ? "está" : "estão"} no carrinho.`;
 }
+
+/** O mesmo na página do Kit 6: sobra lugar para boosters avulsos, mas não para um kit inteiro. */
+export function packCapText(inCart: number, stock?: number): string {
+  const limit =
+    stock === undefined || stock > MAX_LINE_QTY ? `o limite é ${MAX_LINE_QTY} por compra` : `só temos ${stock}`;
+  return `Não cabe mais um kit inteiro: já tem ${inCart} ${inCart === 1 ? "booster" : "boosters"} no carrinho, e ${limit}.`;
+}

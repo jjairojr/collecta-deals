@@ -29,19 +29,26 @@ export function isSoldOut(l: Pick<CartLine, "stock">): boolean {
 
 const unitsIn = (l: CartLine) => (isSoldOut(l) ? 0 : l.qty);
 
-/** The cart after adding qty of a line, capped by its stock and by MAX_LINE_QTY. */
-export function addLine(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1): CartLine[] {
+/**
+ * The cart after adding qty of a line, capped by its stock and by MAX_LINE_QTY. `pack`
+ * (o Kit 6 do site): só entram pacotes inteiros de N unidades, os que ainda cabem.
+ */
+export function addLine(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1, pack = 1): CartLine[] {
   const key = lineKey(line);
   const cap = lineCap(line.stock);
+  const fits = (inCart: number) => Math.min(qty, Math.floor(Math.max(0, cap - inCart) / pack) * pack);
   if (cap === 0) {
     return lines.map((l) => (lineKey(l) === key ? { ...line, qty: l.qty } : l));
   }
   if (lines.some((l) => lineKey(l) === key)) {
     return lines.map((l) =>
-      lineKey(l) === key ? { ...line, qty: Math.min(unitsIn(l) + qty, cap) } : l,
+      lineKey(l) === key ? { ...line, qty: Math.min(unitsIn(l) + fits(unitsIn(l)), cap) } : l,
     );
   }
-  return [...lines, { ...line, qty: Math.min(qty, cap) }];
+  if (pack > 1 && fits(0) === 0) {
+    return lines;
+  }
+  return [...lines, { ...line, qty: fits(0) }];
 }
 
 /**
@@ -92,8 +99,8 @@ export function stockNotice(lines: CartLine[], stock: Record<string, number>): s
  * How many units adding really puts in the cart: less than qty when the stock
  * cuts part of it, 0 at the cap. A kit counts as one unit of its line.
  */
-export function addedUnits(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1): number {
-  return Math.max(0, units(addLine(lines, line, qty)) - units(lines));
+export function addedUnits(lines: CartLine[], line: Omit<CartLine, "qty">, qty = 1, pack = 1): number {
+  return Math.max(0, units(addLine(lines, line, qty, pack)) - units(lines));
 }
 
 /** O mesmo para o COMPRAR AGORA (atLeastLine): 0 quando o carrinho já tinha o bastante. */
