@@ -2,7 +2,6 @@ package api
 
 import (
 	"fmt"
-	"maps"
 	"strings"
 	"time"
 
@@ -165,13 +164,8 @@ func (s *Server) takesReserved(o orders.Order, reserved map[string]int) (bool, e
 		shelf := packs.NewShelf(games[sku], all, links)
 		// O case que o pedido leva fechado não abre para as caixas que o outro comprador
 		// reservou: o pedido inteiro entra na conta, não um item por vez (G670).
-		both, item := maps.Clone(need), map[string]int{sku: units}
-		for k, n := range reserved {
-			both[k] += n
-			item[k] += n
-		}
 		// Se o pedido sozinho já não cabe, é falta de estoque, não reserva.
-		if !shelf.Fits(sku, both) && (!shelf.Fits(sku, item) || shelf.Fits(sku, need)) {
+		if !shelf.Fits(sku, reserved, need) && (!shelf.Fits(sku, reserved, map[string]int{sku: units}) || shelf.Fits(sku, nil, need)) {
 			return true, nil
 		}
 	}
