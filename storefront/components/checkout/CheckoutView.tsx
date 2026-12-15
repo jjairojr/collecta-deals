@@ -18,9 +18,11 @@ import {
   cepHandler,
   cepRefused,
   CHECK_CEP,
+  isCityCEP,
   manualAddressNote,
-  NO_CARRIER_NOTICE,
+  noCarrierNotice,
   shippingChangedNotice,
+  USE_STREET_CEP,
   type CEPStatus,
 } from "@/lib/checkout-address";
 import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
@@ -1119,7 +1121,7 @@ export default function CheckoutView({
   // O que falta na Entrega, com o frete na ordem em que a tela mostra.
   const deliveryProblem = (errors: AddressErrors): Problem | null => {
     if (!errors.cep && noCarrier) {
-      return { field: "cep", notice: NO_CARRIER_NOTICE };
+      return { field: "cep", notice: noCarrierNotice(cepDigits) };
     }
     const shipping = chosen
       ? undefined
@@ -1242,7 +1244,7 @@ export default function CheckoutView({
         setCarrierID(null);
         setStep(STEP_DELIVERY);
         scrollToStep();
-        setNotice(shippingChangedNotice(failed, found.length));
+        setNotice(shippingChangedNotice(failed, found.length, cepDigits));
       } else if (data.error === "promo_changed" && promo && Array.isArray(data.eligibleSkus)) {
         // Lote 177 (T4): a novidade venceu entre aplicar e pagar. Nenhum pedido foi criado:
         // a tela mostra o total novo, e a pessoa confirma de novo.
@@ -1571,7 +1573,8 @@ export default function CheckoutView({
                         ) : (
                           <div className="text-white">
                             <p>
-                              Não achamos frete para o CEP <strong>{address.cep}</strong>. {CHECK_CEP}
+                              Não achamos frete para o CEP <strong className="whitespace-nowrap">{address.cep}</strong>.{" "}
+                              {isCityCEP(cepDigits) ? `Parece ser o CEP geral da cidade. ${USE_STREET_CEP}` : CHECK_CEP}
                             </p>
                             <p className="mt-2 text-muted">
                               Se o CEP estiver certo,{" "}

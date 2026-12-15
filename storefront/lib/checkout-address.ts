@@ -19,15 +19,27 @@ const FIELDS: (keyof CEPResult)[] = ["street", "district", "city", "state"];
 // G652 (lote 201): o CEP recusado diz o que fazer. Não dizer que ele não existe: a mesma tela
 // serve ao CEP que existe e não tem entrega.
 export const CHECK_CEP = "Confira os 8 números e digite de novo.";
+export const USE_STREET_CEP = "Use o CEP da sua rua.";
+
+/**
+ * Termina em 000, como o CEP geral antigo de cidade que hoje só cota pela rua (G658). Cidade de CEP
+ * único também termina assim e cota: só perguntar isto depois que a cotação recusou o CEP.
+ */
+export function isCityCEP(cep: string): boolean {
+  return /^\d{5}000$/.test(digits(cep));
+}
+
 /** O aviso do botão com o CEP recusado. */
-export const NO_CARRIER_NOTICE = `Não achamos frete para esse CEP. ${CHECK_CEP}`;
+export function noCarrierNotice(cep: string): string {
+  return `Não achamos frete para esse CEP. ${isCityCEP(cep) ? USE_STREET_CEP : CHECK_CEP}`;
+}
 
 /** O aviso quando o servidor recusa o frete na hora de fechar. Sem opção nova (G654), o assunto é o CEP. */
-export function shippingChangedNotice(failed: boolean, options: number): string {
+export function shippingChangedNotice(failed: boolean, options: number, cep: string): string {
   if (failed) {
     return "Não conseguimos cotar o frete agora. Tente de novo em instantes.";
   }
-  return options === 0 ? NO_CARRIER_NOTICE : "O valor do frete mudou. Escolha de novo a forma de envio.";
+  return options === 0 ? noCarrierNotice(cep) : "O valor do frete mudou. Escolha de novo a forma de envio.";
 }
 
 /** A cotação terminou sem nenhuma transportadora. Transportadora fora do ar (`failed`) não é recusa. */

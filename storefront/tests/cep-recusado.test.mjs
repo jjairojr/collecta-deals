@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // Lote 201: a tela do CEP recusado, quando a cotação volta sem nenhuma transportadora.
-const { addressForCEP, CHECK_CEP, cepHandler, cepRefused, NO_CARRIER_NOTICE, shippingChangedNotice } = await import("../lib/checkout-address.ts");
+const { addressForCEP, CHECK_CEP, cepHandler, cepRefused, isCityCEP, noCarrierNotice, shippingChangedNotice } = await import("../lib/checkout-address.ts");
 const view = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8");
 
 test("G652: a mensagem e o aviso do CONTINUAR dizem a mesma ação", () => {
   assert.equal(CHECK_CEP, "Confira os 8 números e digite de novo.");
-  assert.equal(NO_CARRIER_NOTICE, "Não achamos frete para esse CEP. Confira os 8 números e digite de novo.");
-  assert.match(view, /Não achamos frete para o CEP <strong>\{address\.cep\}<\/strong>\. \{CHECK_CEP\}/);
-  assert.match(view, /\{ field: "cep", notice: NO_CARRIER_NOTICE \}/);
+  assert.equal(noCarrierNotice("00000123"), "Não achamos frete para esse CEP. Confira os 8 números e digite de novo.");
+  assert.match(view, /Não achamos frete para o CEP <strong className="whitespace-nowrap">\{address\.cep\}<\/strong>\./);
+  assert.match(view, /\{ field: "cep", notice: noCarrierNotice\(cepDigits\) \}/);
   assert.match(
     view,
     /Se o CEP estiver certo,\{" "\}\s*\{pickupOption \? "retire na loja em Goiânia ou fale com a gente\." : "fale com a gente\."\}/,
@@ -107,10 +107,29 @@ test("G651: corrigido para um CEP diferente, o endereço do antigo não vai junt
 });
 
 test("G654: recusado só ao fechar o pedido, o aviso é o do CEP", () => {
-  assert.equal(shippingChangedNotice(false, 0), NO_CARRIER_NOTICE);
-  assert.equal(shippingChangedNotice(false, 3), "O valor do frete mudou. Escolha de novo a forma de envio.");
-  assert.equal(shippingChangedNotice(true, 0), "Não conseguimos cotar o frete agora. Tente de novo em instantes.");
+  assert.equal(shippingChangedNotice(false, 0, "00000123"), noCarrierNotice("00000123"));
+  assert.equal(shippingChangedNotice(false, 3, "00000123"), "O valor do frete mudou. Escolha de novo a forma de envio.");
+  assert.equal(shippingChangedNotice(true, 0, "00000123"), "Não conseguimos cotar o frete agora. Tente de novo em instantes.");
   const block = view.match(/data\.error === "shipping_changed"[\s\S]*?\} else if/)[0];
   assert.match(block, /const found = cheapestFirst\(carriersOf\(data\.services\)\);\s+setCarriers\(failed \? \[\] : found\);/);
-  assert.match(block, /setNotice\(shippingChangedNotice\(failed, found\.length\)\);/);
+  assert.match(block, /setNotice\(shippingChangedNotice\(failed, found\.length, cepDigits\)\);/);
+});
+
+test("G658: CEP recusado terminado em 000 pede o CEP da rua", () => {
+  assert.ok(isCityCEP("13560-000") && isCityCEP("13560000"));
+  for (const cep of ["13560-001", "00000-123", "13560-00", "1356000", ""]) {
+    assert.equal(isCityCEP(cep), false, cep);
+  }
+  const street = "Não achamos frete para esse CEP. Use o CEP da sua rua.";
+  assert.equal(noCarrierNotice("13560-000"), street);
+  assert.equal(shippingChangedNotice(false, 0, "13560000"), street);
+  assert.equal(shippingChangedNotice(false, 2, "98700000"), "O valor do frete mudou. Escolha de novo a forma de envio.");
+  assert.equal(shippingChangedNotice(true, 0, "13560000"), "Não conseguimos cotar o frete agora. Tente de novo em instantes.");
+  assert.match(
+    view,
+    /\{isCityCEP\(cepDigits\) \? `Parece ser o CEP geral da cidade\. \$\{USE_STREET_CEP\}` : CHECK_CEP\}/,
+  );
+  // Quem cota nunca vê isto: o final 000 só é olhado depois da recusa, e não barra a cotação.
+  assert.equal(view.split("isCityCEP(").length - 1, 1);
+  assert.ok(view.indexOf("isCityCEP(") > view.indexOf(") : quoteError ? ("), "dentro do ramo da recusa");
 });
