@@ -392,10 +392,13 @@ type Order struct {
 	// de origem), para o painel e para a compra no GA4.
 	Origin *Origin `json:"origin,omitempty"`
 
-	TrackingCode       string    `json:"trackingCode,omitempty"`
-	TrackingNotified   string    `json:"trackingNotified,omitempty"`
-	TrackingNotifiedAt time.Time `json:"trackingNotifiedAt,omitempty"`
-	Notes              string    `json:"notes,omitempty"`
+	TrackingCode string `json:"trackingCode,omitempty"`
+	// TrackingNotified é o código cujo aviso ao cliente terminou e não volta à fila:
+	// chegou ou falhou de vez. Falhou de vez quando TrackingFailure está preenchido.
+	TrackingNotified   string           `json:"trackingNotified,omitempty"`
+	TrackingNotifiedAt time.Time        `json:"trackingNotifiedAt,omitempty"`
+	TrackingFailure    *TrackingFailure `json:"trackingFailure,omitempty"`
+	Notes              string           `json:"notes,omitempty"`
 
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
@@ -456,6 +459,25 @@ func (o *Order) HoldPaid(paymentID int64, was Status, held bool, now time.Time) 
 	o.StockPending.LastTry = now
 	o.Status = StatusPending
 }
+
+// TrackingFailure diz que o aviso de rastreio falhou de vez e o cliente não o recebeu
+// (G719, lote 227). Ausente não prova que chegou: os pedidos de antes disto não guardavam.
+type TrackingFailure struct {
+	// Code é o código que não foi avisado. Com outro código no pedido, não vale mais.
+	Code   string                `json:"code"`
+	At     time.Time             `json:"at"`
+	Reason TrackingFailureReason `json:"reason"`
+}
+
+// TrackingFailureReason é uma lista fixa: o texto do atendente pode citar o cliente e não
+// entra no pedido.
+type TrackingFailureReason string
+
+const (
+	TrackingNoWhatsApp    TrackingFailureReason = "sem_whatsapp"
+	TrackingInvalidNumber TrackingFailureReason = "numero_invalido"
+	TrackingOtherReason   TrackingFailureReason = "outro"
+)
 
 // CounterSoldNote é a nota gravada no pedido cujo item reservado foi vendido no balcão.
 const CounterSoldNote = "item vendido no balcão"
