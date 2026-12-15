@@ -292,8 +292,17 @@ func (s *Server) listingArt() map[string]string {
 }
 
 // orderLineImage replaces the number-based guess older orders stored for a
-// listing-art-only game with the listing's own art.
+// listing-art-only game with the listing's own art. A card on the no-auto-art
+// list never shows the number-based guess, only a photo someone saved.
 func orderLineImage(l orders.Line, art map[string]string) string {
+	img := savedOrderLineImage(l, art)
+	if NoAutoArt(l.SKU) && strings.HasPrefix(img, cardImagePath) {
+		return ""
+	}
+	return img
+}
+
+func savedOrderLineImage(l orders.Line, art map[string]string) string {
 	if !listingArtOnly(l.Game) {
 		return legacyLineImage(l)
 	}
