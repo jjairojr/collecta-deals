@@ -21,12 +21,15 @@ function Kpi({
   label,
   value,
   sub,
+  subWraps,
   missing,
 }: {
   icon: ReactNode;
   label: string;
   value: string;
   sub?: string;
+  /** A linha de baixo tem números que não podem ser cortados: quebra em vez de "…". */
+  subWraps?: boolean;
   missing?: Missing;
 }) {
   return (
@@ -40,7 +43,9 @@ function Kpi({
         <div className="min-w-0 max-sm:col-span-2">
           <KpiValue value={value} missing={missing} className="mt-1 text-[15px] font-bold text-fg sm:text-lg xl:text-xl" />
         </div>
-        {sub && !missing && <div className="truncate text-[11px] text-slate-500 max-sm:col-span-2">{sub}</div>}
+        {sub && !missing && (
+          <div className={cn("text-[11px] text-slate-500 max-sm:col-span-2", !subWraps && "truncate")}>{sub}</div>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressLabel, pickupWait, recipientOf, serviceLabel } from "../src/orderAddress.ts";
+import { addressLabel, paidWaitLine, pickupWait, recipientOf, serviceLabel } from "../src/orderAddress.ts";
 
 // Pedido de exemplo (dados inventados).
 const order = (address, shipping = { serviceName: "PAC", company: "Correios" }) => ({
@@ -74,4 +74,29 @@ test("a espera some depois de retirado e não aparece em envio nem em pedido sem
   }
   assert.equal(pickupWait(pickup({ status: "shipped", paidAt }), now), "Retirada · há 10 dias");
   assert.equal(pickupWait({ status: "paid", paidAt, shipping: { serviceID: 1, serviceName: "PAC", company: "Correios" } }, now), "");
+});
+
+// Na tela cada parte usa espaço que não quebra; aqui a frase é comparada como se lê.
+const line = (orders) => paidWaitLine(orders).replaceAll("\u00a0", " ");
+
+test("contador dos pagos separa o que vai pelo correio, a retirada e o que vai junto de outro pedido", () => {
+  const of = (serviceID, status = "paid") => ({ status, shipping: { serviceID, serviceName: "x", company: "y" } });
+  const mails = [of(1), of(2), of(33), of(17)];
+  assert.equal(line([...mails, of(-1), of(-1)]), "4 para postar · 2 para retirar");
+  assert.equal(line([of(-2), of(-1), of(1)]), "1 para postar · 1 para retirar · 1 para juntar");
+  assert.equal(line(mails), "4 para postar");
+  assert.equal(line([of(-1)]), "1 para retirar");
+  assert.equal(line([]), "nenhum esperando");
+});
+
+test("contador dos pagos soma só pedido pago", () => {
+  const other = ["pending", "failed", "expired", "cancelled", "oversold", "shipped", "delivered", "refunded"];
+  const orders = other.flatMap((status) => [1, -1, -2].map((serviceID) => ({ status, shipping: { serviceID } })));
+  assert.equal(line(orders), "nenhum esperando");
+  assert.equal(line([...orders, { status: "paid", shipping: { serviceID: -1 } }]), "1 para retirar");
+});
+
+test("contador dos pagos só quebra de linha entre uma parte e outra", () => {
+  const orders = [1, -1, -2].map((serviceID) => ({ status: "paid", shipping: { serviceID } }));
+  assert.deepEqual(paidWaitLine(orders).split(" "), ["1\u00a0para\u00a0postar", "·", "1\u00a0para\u00a0retirar", "·", "1\u00a0para\u00a0juntar"]);
 });
