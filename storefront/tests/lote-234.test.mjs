@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 // 640 px e só nas listas: início, busca e "Mais cartas" ficam como estão.
 const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const lista = le("components/singles/SinglesBrowse.tsx");
+const cartao = le("components/SingleCard.tsx");
 
 test("234.1: o topo enxuto vale só nas listas, e a busca fica igual", () => {
   assert.match(lista, /const tight = !searchTerm;/);
@@ -23,4 +24,17 @@ test("234.1: o topo enxuto vale só nas listas, e a busca fica igual", () => {
 test("234.1: \"Relevantes\" é só da lista no celular; o texto da ordem não muda", () => {
   assert.match(lista, /<span className="sm:hidden">Relevantes<\/span>\s*<span className="max-sm:hidden">\{s\.label\}<\/span>/);
   assert.match(le("lib/sort.ts"), /\{ id: "relevancia", label: "Mais relevantes" \}/);
+});
+
+test("234.2: o cartão compacto é desligado por padrão e só as listas ligam", () => {
+  assert.match(cartao, /compact = false,/);
+  for (const extra of cartao.match(/\$\{compact \? "([^"]+)"/g)) {
+    assert.ok(extra.match(/"([^"]+)"/)[1].split(" ").every((c) => c.startsWith("max-sm:")), extra);
+  }
+  // A foto corta embaixo: o alto da carta (nome, etiqueta da graduadora) fica.
+  assert.match(cartao, /max-sm:\[&_img\]:object-top/);
+  assert.match(lista, /compact=\{tight\}/);
+  for (const f of ["app/page.tsx", "app/carta/[slug]/page.tsx", "components/search/Results.tsx", "components/search/NoResults.tsx"]) {
+    assert.doesNotMatch(le(f), /<SingleCard[^>]*compact/, f);
+  }
 });

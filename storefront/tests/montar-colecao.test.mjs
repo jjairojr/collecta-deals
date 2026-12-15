@@ -22,7 +22,7 @@ test("118.1: na lista, o número vem antes da coleção e nunca é cortado", () 
   assert.match(cartao, /<span className="min-w-0 truncate">/);
   assert.doesNotMatch(cartao, /\[item\.set, item\.number/);
   // Na página de uma coleção (ou com uma coleção no filtro), o nome dela sai da linha.
-  assert.match(le("components/singles/SinglesBrowse.tsx"), /<SingleCard key=\{s\.slug\} item=\{s\} showLanguage hideSet=\{colecaoSel\.length === 1\}( priority=\{isFirstCard\(i\)\})? \/>/);
+  assert.match(le("components/singles/SinglesBrowse.tsx"), /<SingleCard key=\{s\.slug\} item=\{s\} showLanguage hideSet=\{colecaoSel\.length === 1\}( priority=\{isFirstCard\(i\)\})?( compact=\{tight\})? \/>/);
 });
 
 test("118.2: o filtro de coleção mostra o rótulo da lista do pé (MEW 151)", () => {

@@ -677,7 +677,7 @@ export default function SinglesBrowse({
             className={`grid ${tight ? "scroll-mt-[154px]" : "scroll-mt-[166px]"} grid-cols-2 gap-4 sm:scroll-mt-[110px] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5 ${filtersOnTop ? "xl:grid-cols-5" : ""}`}
           >
             {shown.map((s, i) => (
-              <SingleCard key={s.slug} item={s} showLanguage hideSet={colecaoSel.length === 1} priority={isFirstCard(i)} />
+              <SingleCard key={s.slug} item={s} showLanguage hideSet={colecaoSel.length === 1} priority={isFirstCard(i)} compact={tight} />
             ))}
           </div>
         )}

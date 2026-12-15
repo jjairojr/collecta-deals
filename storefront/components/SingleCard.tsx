@@ -25,6 +25,7 @@ export default function SingleCard({
   hideSet = false,
   priority = false,
   showGame = false,
+  compact = false,
 }: {
   item: Single;
   showLanguage?: boolean;
@@ -34,6 +35,8 @@ export default function SingleCard({
   showGame?: boolean;
   /** Na página de uma coleção o nome dela já está no título: a linha fica só com o número e a versão. */
   hideSet?: boolean;
+  /** Lote 234 (G460): nas listas, no celular, a foto corta embaixo para o preço caber na 1ª tela. */
+  compact?: boolean;
 }) {
   const { add, toastNear, lines } = useCart();
   const button = useRef<HTMLButtonElement>(null);
@@ -85,7 +88,8 @@ export default function SingleCard({
       onClick={() => trackSelectItem(singleItem(item))}
       className="arcade-press sticker animate-rise flex flex-col overflow-hidden rounded-[14px] bg-surface"
     >
-      <div data-foto className="relative aspect-[5/7] border-b-4 border-outline">
+      {/* min-h-0: sem ele a foto não encolhe, porque a imagem empurra a caixa. */}
+      <div data-foto className={`relative aspect-[5/7] border-b-4 border-outline ${compact ? "max-sm:aspect-[6/7] max-sm:min-h-0 max-sm:[&_img]:object-top" : ""}`}>
         <ArtPlaceholder
           hue={gameArtHue(item.game)}
           angle="90"
@@ -115,9 +119,9 @@ export default function SingleCard({
         </span>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-3.5">
+      <div className={`flex flex-1 flex-col gap-2 p-3.5 ${compact ? "max-sm:pt-2.5" : ""}`}>
         <div className="min-w-0">
-          <h3 className="font-display line-clamp-3 min-h-[2.4em] text-[17px] font-bold leading-[1.2] text-white sm:line-clamp-2 sm:text-[19px]">
+          <h3 className={`font-display line-clamp-3 min-h-[2.4em] text-[17px] font-bold leading-[1.2] text-white sm:line-clamp-2 sm:text-[19px] ${compact ? "max-sm:min-h-0" : ""}`}>
             {cardDisplayName(item)}
           </h3>
           {/* O idioma e o número vêm primeiro e nunca são cortados: quem monta coleção procura
@@ -136,7 +140,7 @@ export default function SingleCard({
           {game && <p className="truncate text-xs text-muted">{game}</p>}
         </div>
 
-        <div className="mt-auto flex flex-col gap-2 pt-1">
+        <div className={`mt-auto flex flex-col gap-2 pt-1 ${compact ? "max-sm:pt-0" : ""}`}>
           <span className="font-pixel text-[10px] leading-relaxed text-brand sm:text-[12px]">
             <span className="whitespace-nowrap">{brl(item.price)}</span>
             {item.cardPrice !== undefined && <span className="block text-[8px] sm:text-[9px]">NO PIX</span>}
