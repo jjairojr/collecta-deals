@@ -4,10 +4,10 @@ import { pageCount } from "@/lib/paging";
 import { categoryPath, liveCategories } from "@/lib/accessory-guide";
 import { GAME_HUBS } from "@/lib/game-hubs";
 import { GUIDES, guidePath } from "@/lib/guides";
+import { SITE_PACKS, packAsSealed } from "@/lib/site-pages";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
-import { SITE_PACKS, packAsSealed } from "@/lib/site-pages";
 import { keepsOld, type SitemapEntry } from "@/lib/sitemap-unique";
 
 export const revalidate = 3600;
