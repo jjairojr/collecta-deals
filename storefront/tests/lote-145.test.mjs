@@ -36,7 +36,7 @@ test("G456: a barra confere o estoque, vale um toque por vez e leva a marca barr
   assert.match(pagina, /const BAR_LIST = "barra_carta";/);
   const f = pagina.match(/const addFromBar = async \(\) => \{[\s\S]*?\n  \};/)[0];
   assert.match(f, /if \(barBusy\.current\) \{\s+return;/);
-  assert.match(f, /await checkStock\(\);\s+if \(ok\) \{\s+addMain\(BAR_LIST, left\);/);
+  assert.match(f, /const mine = \+\+turn\.current;\s+const \{ ok, left \} = await checkStock\(\);\s+if \(ok && mine === turn\.current\) \{\s+addMain\(BAR_LIST, left\);/);
   assert.match(f, /barBusy\.current = false;\s+\};$/);
   // o aviso NO CARRINHO fica acima da barra, e não sobre o botão que está fora da tela
   assert.match(pagina, /if \(origin !== BAR_LIST\) \{\s+toastNear\(/);

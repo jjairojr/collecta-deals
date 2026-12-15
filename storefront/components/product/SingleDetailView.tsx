@@ -85,6 +85,9 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   const askButton = useRef<HTMLAnchorElement>(null);
   const barOpen = useOutOfView(soldOut ? askButton : addButton, `${item.slug}:${soldOut}`);
   const barBusy = useRef(false);
+  // ADICIONAR, COMPRAR AGORA e a barra põem a mesma carta no carrinho, cada um depois da sua
+  // conferência. Vale o último toque, com a quantidade dele: os de antes não põem de novo.
+  const turn = useRef(0);
 
   // Confere só esta carta antes de pôr no carrinho. Com 0, a página vira esgotada e
   // se atualiza; sem resposta, segue como antes. Devolve o estoque de agora, se veio.
@@ -104,8 +107,9 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
       return;
     }
     barBusy.current = true;
+    const mine = ++turn.current;
     const { ok, left } = await checkStock();
-    if (ok) {
+    if (ok && mine === turn.current) {
       addMain(BAR_LIST, left);
     }
     barBusy.current = false;
@@ -147,8 +151,9 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
     if (going.current) {
       return;
     }
+    const mine = ++turn.current;
     const { ok, left } = await checkStock();
-    if (ok && tapLives(tap) && addMain(BUY_NOW_LIST, left)) {
+    if (ok && mine === turn.current && tapLives(tap) && addMain(BUY_NOW_LIST, left)) {
       going.current = true;
       router.push("/checkout");
     } else {
@@ -156,10 +161,11 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
     }
   };
 
-  // ADICIONAR: só perde a vez se a pessoa tocou no COMPRAR AGORA durante a conferência.
+  // ADICIONAR: só perde a vez para outro toque de compra dado durante a conferência.
   const addNow = async (tap: Tap) => {
+    const mine = ++turn.current;
     const { ok, left } = await checkStock();
-    if (ok && !tap.replaced) {
+    if (ok && mine === turn.current && !tap.replaced) {
       addMain(undefined, left);
     }
     endTap(tap);
