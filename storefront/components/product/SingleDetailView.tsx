@@ -29,7 +29,7 @@ import {
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
-import { brl, pixelText } from "@/lib/format";
+import { brl, brlTogether, pixelText } from "@/lib/format";
 import { productFreeShippingLine } from "@/lib/free-shipping";
 import { gameArtHue, gamePixel } from "@/lib/games";
 import { graderOf } from "@/lib/grade";
@@ -218,7 +218,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 <p className="mt-2 text-[13px] text-muted">
                   no Pix · ou <strong className="text-white">{brl(item.cardPrice)}</strong> no cartão
                   {plan && INTEREST_FREE
-                    ? `, em ${plan.count}x de ${brl(plan.each)} sem juros`
+                    ? `, em ${plan.count}x de ${brlTogether(plan.each)} sem juros`
                     : ` em até 6x${SEM_JUROS}`}
                 </p>
               )}

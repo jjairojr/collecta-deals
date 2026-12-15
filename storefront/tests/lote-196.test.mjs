@@ -32,3 +32,8 @@ test("G645: a caixa do preço da carta perde só os lados, e só abaixo de 380 p
   assert.equal(carta.split("max-[379px]:").length, 2);
   assert.doesNotMatch(ler("components/product/SealedDetailView.tsx"), /max-\[379px\]:px-4/);
 });
+
+test("196: com a caixa mais estreita, o valor da parcela não se parte entre linhas", () => {
+  const view = ler("components/product/SingleDetailView.tsx");
+  assert.match(view, /em \$\{plan\.count\}x de \$\{brlTogether\(plan\.each\)\} sem juros/);
+});
