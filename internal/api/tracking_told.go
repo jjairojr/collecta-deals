@@ -26,8 +26,20 @@ type toldInput struct {
 	Code string `json:"code"`
 }
 
-func (in toldInput) fits(o *orders.Order) bool {
-	return o.Status == orders.StatusShipped && o.TrackingCode != "" && sameTracking(in.Code, o.TrackingCode)
+// O painel mostra estas duas como vêm, sem outro começo.
+const (
+	toldLeftShipped = "O pedido não está mais em Enviado. Nada foi salvo. Atualize a página."
+	toldCodeChanged = "O código de rastreio mudou e nada foi salvo. Atualize a página e envie o código novo ao cliente."
+)
+
+func (in toldInput) check(o *orders.Order) error {
+	if o.Status != orders.StatusShipped {
+		return refuse(toldLeftShipped)
+	}
+	if o.TrackingCode == "" || !sameTracking(in.Code, o.TrackingCode) {
+		return refuse(toldCodeChanged)
+	}
+	return nil
 }
 
 // handleTrackingTold grava que a loja avisou o rastreio por fora (G751). Não manda mensagem e
@@ -35,8 +47,8 @@ func (in toldInput) fits(o *orders.Order) bool {
 func (s *Server) handleTrackingTold(w http.ResponseWriter, r *http.Request) {
 	var in toldInput
 	s.changeReturns(w, r, &in, func(o *orders.Order, _ time.Time) (string, error) {
-		if !in.fits(o) {
-			return "", refuse(orderChanged)
+		if err := in.check(o); err != nil {
+			return "", err
 		}
 		if toldByHand(*o) {
 			return "", nil
@@ -54,8 +66,8 @@ func (s *Server) handleTrackingTold(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleUndoTrackingTold(w http.ResponseWriter, r *http.Request) {
 	var in toldInput
 	s.changeReturns(w, r, &in, func(o *orders.Order, _ time.Time) (string, error) {
-		if !in.fits(o) {
-			return "", refuse(orderChanged)
+		if err := in.check(o); err != nil {
+			return "", err
 		}
 		o.TrackingToldByHand = nil
 		return "", nil

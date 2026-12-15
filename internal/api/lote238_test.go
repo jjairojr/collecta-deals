@@ -120,7 +120,7 @@ func TestLote238NewCodeBringsTheMarkBack(t *testing.T) {
 
 	// A tela ainda aberta no código velho não marca nem desfaz o novo.
 	for _, rec := range []*httptest.ResponseRecorder{f.told(t, o.ID, "BR1"), f.undoTold(t, o.ID, "BR1")} {
-		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), orderChanged) {
+		if rec.Code != http.StatusConflict || strings.TrimSpace(rec.Body.String()) != toldCodeChanged {
 			t.Errorf("código velho: %d %s", rec.Code, rec.Body)
 		}
 	}
@@ -128,6 +128,40 @@ func TestLote238NewCodeBringsTheMarkBack(t *testing.T) {
 	f.now = f.now.Add(time.Hour)
 	if got := wantOK(t, f.told(t, o.ID, "BR2")).TrackingToldByHand; got == nil || got.Code != "BR2" || !got.At.Equal(f.now) {
 		t.Errorf("código novo avisado = %+v", got)
+	}
+}
+
+// Os três casos do código trocado depois de avisar à mão: o aviso à mão deixa de valer na
+// hora, e a marca só volta já quando o sistema não vai mandar o código novo.
+func TestLote238NewCodeFollowsTheQueue(t *testing.T) {
+	failed := func(o *orders.Order) {
+		o.TrackingNotified = "BR1"
+		o.TrackingFailure = &orders.TrackingFailure{Code: "BR1", At: trackingUntoldSince, Reason: orders.TrackingNoWhatsApp}
+	}
+	for name, c := range map[string]struct {
+		age  time.Duration
+		edit func(*orders.Order)
+		want orders.TrackingFailureReason
+		due  int
+	}{
+		"até 3 dias, telefone bom":        {time.Hour, failed, "", 1},
+		"até 3 dias, telefone incompleto": {time.Hour, func(o *orders.Order) { o.Buyer.Phone = shortPhone }, orders.TrackingShortPhone, 0},
+		"mais de 3 dias":                  {trackingFreshness + time.Hour, failed, orders.TrackingTooLate, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := openBotServer(t)
+			o := f.postedOrder(t, trackingUntoldSince.Add(34*time.Hour), c.age, c.edit)
+			wantOK(t, f.told(t, o.ID, "BR1"))
+			f.setTracking(t, o.ID, "BR2")
+			if p := f.panelTold(t, o.ID); p != nil {
+				t.Errorf("o aviso à mão do código velho ficou: %+v", p)
+			}
+			f.wantReason(t, o.ID, c.want)
+			f.now = f.now.Add(trackingRetry)
+			if due := trackingDue([]orders.Order{f.order(t, o.ID)}, f.now); len(due) != c.due {
+				t.Errorf("a fila tem %d avisos, quero %d", len(due), c.due)
+			}
+		})
 	}
 }
 
@@ -168,8 +202,12 @@ func TestLote238OnlyWithAMarkAndInShipped(t *testing.T) {
 			f := openBotServer(t)
 			o := f.postedOrder(t, posted, c.age, c.edit)
 			before := f.order(t, o.ID)
-			if rec := f.told(t, o.ID, o.TrackingCode); rec.Code != http.StatusConflict {
+			rec := f.told(t, o.ID, o.TrackingCode)
+			if rec.Code != http.StatusConflict {
 				t.Errorf("resposta %d: %s", rec.Code, rec.Body)
+			}
+			if left := strings.TrimSpace(rec.Body.String()) == toldLeftShipped; left != (o.Status != orders.StatusShipped) {
+				t.Errorf("o motivo não combina com a situação %s: %s", o.Status, rec.Body)
 			}
 			if !reflect.DeepEqual(f.order(t, o.ID), before) {
 				t.Error("a recusa gravou no pedido")
