@@ -15,9 +15,9 @@ import type { Sealed } from "@/lib/types";
 
 const panel = "sticker mt-10 rounded-[14px] bg-surface p-6 sm:p-8 [--sh:6px]";
 
-/** O mesmo quadro do "Sobre", para o produto que não é de nenhuma coleção do guia. */
-export function SealedContents({ item }: { item: Sealed }) {
-  const contents = contentsOf(item);
+/** O mesmo quadro do "Sobre", para o produto que não é de nenhuma coleção do guia.
+ * `contents` é o texto do kit do site; sem ele, vale o do produto. */
+export function SealedContents({ item, contents = contentsOf(item) }: { item: Sealed; contents?: string }) {
   return contents ? (
     <section className={panel}>
       <h2 className="font-display text-3xl font-bold leading-none text-white">O que vem</h2>
@@ -32,12 +32,14 @@ export function SealedCollectionAbout({
   collection,
   item,
   siblings,
+  contents = contentsOf(item),
 }: {
   collection: SealedCollection;
   item: Sealed;
   siblings: number;
+  /** O texto do kit do site; sem ele, vale o do produto. */
+  contents?: string;
 }) {
-  const contents = contentsOf(item);
   return (
     <section className={panel}>
       <h2 className="font-display text-3xl font-bold leading-none text-white">Sobre {collection.short}</h2>

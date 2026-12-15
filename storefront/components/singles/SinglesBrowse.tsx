@@ -15,10 +15,14 @@ import {
   trackViewItemList,
 } from "@/lib/analytics";
 import { languageKey, LANGUAGE_FILTER } from "@/lib/card-language";
+import { conditionLabel, conditionOptions } from "@/lib/condition";
+import { isFirstCard } from "@/lib/first-cards";
 import { brl } from "@/lib/format";
+import { isGradedCondition } from "@/lib/grade";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { type PackedSingle, unpackSingles } from "@/lib/singles-pack";
-import { NUMBER_SORT, SINGLE_SORTS, sortProducts } from "@/lib/sort";
+import { NUMBER_SORT, SINGLE_SORTS, isGameList, sortSingles } from "@/lib/sort";
+import { browseHeading } from "@/lib/titles";
 import type { Single } from "@/lib/types";
 import { announceQuery, useUrlQuery } from "@/lib/url-query";
 
@@ -134,10 +138,7 @@ export default function SinglesBrowse({
   }, [urlParams, defaultGames, navGames]);
 
   // Estado options come from the real conditions in stock.
-  const estadoOpts = useMemo(
-    () => [...new Set(catalog.map((c) => c.condition).filter(Boolean))].sort(),
-    [catalog],
-  );
+  const estadoOpts = useMemo(() => conditionOptions(catalog.map((c) => c.condition)), [catalog]);
   // O filtro só aparece quando separa alguma coisa: há japonesas e outras.
   const hasLanguages = useMemo(() => {
     const keys = new Set(catalog.map(languageKey));
@@ -279,8 +280,8 @@ export default function SinglesBrowse({
       if (c.price < priceMin || c.price > priceMax) return false;
       return true;
     });
-    return sortProducts(list, sort);
-  }, [catalog, gameSel, estado, idioma, colecaoSel, priceMin, priceMax, sort]);
+    return sortSingles(list, sort, isGameList(basePath) && colecaoSel.length === 0);
+  }, [catalog, gameSel, estado, idioma, colecaoSel, priceMin, priceMax, sort, basePath]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / SINGLES_PAGE_SIZE));
   const current = Math.min(page, pages);
@@ -300,7 +301,16 @@ export default function SinglesBrowse({
   const setLabel =
     colecaoSel.length === 1 ? (setLabels[colecaoSel[0]] ?? colecaoSel[0]) : undefined;
   const title = [selectedLabel ?? "Todos", setLabel, kindLabel].filter(Boolean).join(" · ");
-  const heading = current > 1 ? `${title} · página ${current}` : title;
+  // Lote 181 (G591, G597): com 1 jogo, ou 1 jogo e 1 coleção, o h1 diz o que a página
+  // vende, com o mesmo nome do título da aba. O resto, e o nome enviado à medição, ficam.
+  // Lote 190 (G620): em /graduadas o h1 diz as notas à venda do jogo ("PSA 10").
+  const grades =
+    kindLabel === "Graduadas" && gameSel.length === 1
+      ? catalog.flatMap((c) => (c.game === gameSel[0] && c.grade ? [c.grade] : []))
+      : [];
+  const shownTitle =
+    browseHeading({ kind: kindLabel, game: gameSel, gameLabel: selectedLabel, sets: colecaoSel, grades }) ?? title;
+  const heading = current > 1 ? `${shownTitle} · página ${current}` : shownTitle;
 
   useEffect(() => {
     if (shown.length > 0) {
@@ -437,7 +447,7 @@ export default function SinglesBrowse({
       )}
 
       {estadoOpts.length > 0 && (
-        <FilterGroup heading="ESTADO">
+        <FilterGroup heading={estadoOpts.some(isGradedCondition) ? "NOTA" : "ESTADO"}>
           {estadoOpts.map((o) => (
             <FilterChip
               key={o}
@@ -451,7 +461,7 @@ export default function SinglesBrowse({
                 });
               }}
             >
-              {o}
+              {conditionLabel(o)}
             </FilterChip>
           ))}
         </FilterGroup>
@@ -524,12 +534,16 @@ export default function SinglesBrowse({
     </>
   );
 
+  // Lote 234 (G460): no celular, o preço da 1ª fileira cabe na 1ª tela. Só nas listas; a busca
+  // já tem o topo dela.
+  const tight = !searchTerm;
+
   return (
     <Container
       className={
         filtersOnTop
-          ? searchTerm ? "pb-9 pt-5" : "py-9"
-          : "grid gap-7 py-9 md:grid-cols-[270px_1fr] md:items-start"
+          ? searchTerm ? "pb-9 pt-5" : "py-9 max-sm:pt-4"
+          : "grid gap-7 py-9 max-sm:pt-4 md:grid-cols-[270px_1fr] md:items-start"
       }
     >
       {!filtersOnTop && (
@@ -543,15 +557,16 @@ export default function SinglesBrowse({
       <div className="min-w-0">
         {/* Toolbar */}
         {/* Na busca não há título aqui: os botões ficam à esquerda, como na aba de selados. */}
-        <div className={`mb-6 flex flex-wrap items-end justify-between gap-4 ${searchTerm ? "sm:flex-row-reverse" : ""}`}>
+        <div className={`mb-6 flex flex-wrap items-end justify-between gap-4 ${tight ? "max-sm:mb-3 max-sm:gap-y-2.5" : "sm:flex-row-reverse"}`}>
           <div className="max-sm:empty:hidden">
             {!searchTerm && (
-              <h1 className="font-display text-3xl font-bold leading-none text-white sm:text-[38px]">
+              <h1 className="font-display text-[27px] font-bold leading-none text-white min-[380px]:text-3xl sm:text-[38px]">
                 {heading}
               </h1>
             )}
             {(!searchTerm || activeFilters > 0) && (
-              <div className="mt-2 font-pixel text-[9px] text-faint">
+              // Sem filtro, o texto do pé já diz quantas cartas há: no celular fica só para o leitor de tela.
+              <div className={`mt-2 font-pixel text-[9px] text-faint ${tight && sameCards ? "max-sm:sr-only" : ""}`}>
                 {filtered.length.toLocaleString("pt-BR")}{" "}
                 {filtered.length === 1 ? "RESULTADO" : "RESULTADOS"}
               </div>
@@ -562,7 +577,7 @@ export default function SinglesBrowse({
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-[8px] border-[3px] border-outline bg-surface px-3 font-pixel text-[10px] text-white ${filtersOnTop ? "" : "md:hidden"}`}
+              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-[8px] border-[3px] border-outline bg-surface px-3 font-pixel text-[10px] text-white ${tight ? "max-sm:gap-1.5 max-sm:px-2 max-sm:text-[9px]" : ""} ${filtersOnTop ? "" : "md:hidden"}`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" /> FILTROS
               {activeFilters > 0 && (
@@ -575,6 +590,7 @@ export default function SinglesBrowse({
               <FilterChip
                 key={s.id}
                 large
+                tight={tight}
                 active={sort === s.id}
                 onClick={() => {
                   if (sort !== s.id) {
@@ -586,7 +602,14 @@ export default function SinglesBrowse({
                   });
                 }}
               >
-                {s.label}
+                {tight && s.id === "relevancia" ? (
+                  <>
+                    <span className="sm:hidden">Relevantes</span>
+                    <span className="max-sm:hidden">{s.label}</span>
+                  </>
+                ) : (
+                  s.label
+                )}
               </FilterChip>
             ))}
           </ScrollRow>
@@ -652,10 +675,10 @@ export default function SinglesBrowse({
             ref={grid}
             // Sem a barra lateral (busca), 5 colunas a partir de 1280 px: o card fica do tamanho do de
             // /singles e o preço do 1º card entra na 1ª tela. Com a barra, 5 deixaria o card pequeno.
-            className={`grid scroll-mt-[166px] grid-cols-2 gap-4 sm:scroll-mt-[110px] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5 ${filtersOnTop ? "xl:grid-cols-5" : ""}`}
+            className={`grid ${tight ? "scroll-mt-[154px]" : "scroll-mt-[166px]"} grid-cols-2 gap-4 sm:scroll-mt-[110px] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5 ${filtersOnTop ? "xl:grid-cols-5" : ""}`}
           >
-            {shown.map((s) => (
-              <SingleCard key={s.slug} item={s} showLanguage hideSet={colecaoSel.length === 1} />
+            {shown.map((s, i) => (
+              <SingleCard key={s.slug} item={s} showLanguage hideSet={colecaoSel.length === 1} priority={isFirstCard(i)} compact={tight} />
             ))}
           </div>
         )}

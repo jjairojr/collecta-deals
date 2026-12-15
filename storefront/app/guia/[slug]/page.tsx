@@ -148,7 +148,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
               size="md"
               action={{ label: guide.shelf.hrefLabel, href: guide.shelf.href }}
             />
-            <SealedGrid list={products.slice(0, 8)} listId={`guia_${guide.slug}`} listName={guide.title} />
+            <SealedGrid list={products.slice(0, 8)} listId={`guia_${guide.slug}`} listName={guide.title} row />
             <ul className="mt-6 space-y-1 text-sm text-muted">
               {products.slice(0, 8).map((p) => (
                 <li key={p.slug}>

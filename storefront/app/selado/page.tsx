@@ -35,8 +35,8 @@ export default async function SeladoPage() {
   const sealed = inGameOrder(catalog.sealed);
   const games = [...new Set(sealed.map((s) => s.game))].filter(isGameId);
   const gift = guideBySlug("presente-pokemon");
-  const shortcuts: { label: string; href: string; wide?: boolean }[] = [
-    ...(gift ? [{ label: "PRESENTE POKEMON", href: guidePath(gift), wide: true }] : []),
+  const shortcuts: { label: string; href: string }[] = [
+    ...(gift ? [{ label: "PRESENTE POKEMON", href: guidePath(gift) }] : []),
     ...sealedShortcuts(sealed),
     ...games.map((g) => ({ label: gamePixel(g, GAME_NAMES[g]), href: `/selado/${g}` })),
   ];
@@ -51,33 +51,40 @@ export default async function SeladoPage() {
       {sealed.length > 0 && (
         <JsonLd data={itemListJsonLd("Produtos selados de TCG", sealed.map((s) => `/selado/${s.slug}`))} />
       )}
-      <Container className="py-9">
+      <Container className="py-9 max-sm:pt-4">
         <SectionHead
           title="Produtos selados"
           eyebrow="LACRADO E CONFERIDO"
           size="md"
           heading="h1"
+          tight
         />
         <KindToggle singlesHref="/singles" />
-        <CategoryIntro>
-          {sealed.length > 0 ? `${stockCount(sealed, "produto selado", "produtos selados")}: ` : "Produtos selados: "}
-          booster box, ETB, blister, boxes de coleção e decks de card games com lacre original de fábrica, conferidos
-          antes do envio. Pix ou cartão, envio para todo o Brasil ou retirada na loja em Goiânia.
-        </CategoryIntro>
-        {shortcuts.length > 0 && (
-          <nav aria-label="Atalhos dos selados" className="mb-8 mt-5 grid grid-cols-3 gap-x-2 gap-y-3 sm:flex sm:flex-wrap sm:gap-3">
-            {shortcuts.map((s) => (
-              <Link
-                key={s.href}
-                href={s.href}
-                className={`arcade-press sticker inline-flex min-h-11 items-center justify-center rounded-[10px] bg-royal px-1 text-center font-pixel text-[9px] text-white [--sh:4px] sm:px-4 sm:text-[10px] ${s.wide ? "col-span-3" : ""}`}
-              >
-                {s.label}
-              </Link>
-            ))}
-          </nav>
-        )}
-        <SortableSealedGrid list={sealed} />
+        {/* No celular o texto vai para depois dos cards, para o preço subir; no código ele segue
+            em primeiro, e de 640 px para cima nada muda (lote 236). */}
+        <div className="max-sm:flex max-sm:flex-col">
+          <div className="max-sm:order-last">
+            <CategoryIntro>
+              {sealed.length > 0 ? `${stockCount(sealed, "produto selado", "produtos selados")}: ` : "Produtos selados: "}
+              booster box, ETB, blister, boxes de coleção e decks de card games com lacre original de fábrica, conferidos
+              antes do envio. Pix ou cartão, envio para todo o Brasil ou retirada na loja em Goiânia.
+            </CategoryIntro>
+          </div>
+          {shortcuts.length > 0 && (
+            <nav aria-label="Atalhos dos selados" className="flex gap-2 max-sm:-mx-5 max-sm:-mt-1.5 max-sm:mb-1.5 max-sm:overflow-x-auto max-sm:px-5 max-sm:py-1.5 max-sm:[scrollbar-width:none] sm:mb-8 sm:mt-5 sm:flex-wrap sm:gap-3">
+              {shortcuts.map((s) => (
+                <Link
+                  key={s.href}
+                  href={s.href}
+                  className="arcade-press sticker inline-flex min-h-11 items-center justify-center rounded-[10px] bg-royal text-center font-pixel text-[9px] text-white [--sh:4px] max-sm:shrink-0 max-sm:px-3 sm:px-4 sm:text-[10px]"
+                >
+                  {s.label}
+                </Link>
+              ))}
+            </nav>
+          )}
+          <SortableSealedGrid list={sealed} />
+        </div>
         <SealedShelfLinks title="Selados por formato e idioma" shelves={liveShelves(sealed)} />
         <SealedCollectionLinks title="Coleções seladas" collections={liveCollections(sealed)} />
         <SealedFormatGuide title="Qual selado comprar?" list={sealed} />

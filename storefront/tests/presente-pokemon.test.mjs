@@ -55,7 +55,7 @@ test("atalho do alto de /selado: primeiro do grupo, e some se o guia não existi
   const pagina = readFileSync(new URL("../app/selado/page.tsx", import.meta.url), "utf8");
   assert.match(
     pagina,
-    /= \[\s*\.\.\.\(gift \? \[\{ label: "PRESENTE POKEMON", href: guidePath\(gift\), wide: true \}\] : \[\]\),\s*\.\.\.sealedShortcuts\(sealed\)/,
+    /= \[\s*\.\.\.\(gift \? \[\{ label: "PRESENTE POKEMON", href: guidePath\(gift\) \}\] : \[\]\),\s*\.\.\.sealedShortcuts\(sealed\)/,
   );
 });
 

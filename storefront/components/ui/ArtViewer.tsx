@@ -2,7 +2,10 @@
 
 import { useEffect } from "react";
 
-/** A foto inteira por cima da página. Fecha no botão, no fundo ou com Esc. */
+/**
+ * A foto inteira por cima da página e do aviso "No carrinho", que é z-50 (lote 233, G736).
+ * Fecha no botão, no fundo ou com Esc.
+ */
 export default function ArtViewer({ src, alt = "", onClose }: { src: string; alt?: string; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -18,7 +21,7 @@ export default function ArtViewer({ src, alt = "", onClose }: { src: string; alt
       role="dialog"
       aria-modal="true"
       aria-label="Foto em tamanho grande"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-outline/90 p-6"
+      className="fixed inset-0 z-[55] flex items-center justify-center bg-outline/90 p-6"
       onClick={onClose}
     >
       <button

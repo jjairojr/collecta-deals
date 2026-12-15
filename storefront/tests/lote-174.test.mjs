@@ -120,8 +120,9 @@ test("G562: título da carta igual aos exemplos do Designer", () => {
     // DLR ganhou nome na tabela do Explorer (Reinado Delta): a coleção vem antes da variante e da marca.
     [carta("pokemon", "Mega Rayquaza ex (#138/103)", "138", "DLR", "Foil"), "Mega Rayquaza ex 138/103 – Reinado Delta – Pokémon"],
     [carta("pokemon", "Mega Delphox ex", "008/084", "PBL"), "Mega Delphox ex 008/084 – Escuridão Absoluta – Pokémon"],
-    [carta("pokemon", "Gothorita", "213", "PAL", "EN"), "Gothorita 213 – Evoluções em Paldea – Pokémon | Collecta"],
-    [carta("pokemon", "Hop's Trevenant", "204", "M2A", "Foil JP"), "Hop's Trevenant 204 Foil JP – M2A – Pokémon | Collecta"],
+    // Lote 185: PAL e M2A estão na tabela de totais, então o número ganha o total impresso.
+    [carta("pokemon", "Gothorita", "213", "PAL", "EN"), "Gothorita 213/193 – Evoluções em Paldea – Pokémon | Collecta"],
+    [carta("pokemon", "Hop's Trevenant", "204", "M2A", "Foil JP"), "Hop's Trevenant 204/193 Foil JP – M2A – Pokémon | Collecta"],
     [carta("onepiece", "Sabo (Alternate Art)", "OP15-046-AA", "OP15", "Alternate Art"), "Sabo OP15-046-AA – Adventure on Kami's Island – One Piece"],
     [carta("onepiece", "Nefeltari Vivi (001) (Alternate Art) (EB03-001-AA)", "EB03-001", "EB03", "Foil"), "Nefeltari Vivi EB03-001 – One Piece Heroines Edition"],
     [carta("onepiece", "Tony Tony.Chopper", "OP08-007", "OP08"), "Tony Tony.Chopper OP08-007 – Two Legends – One Piece"],
