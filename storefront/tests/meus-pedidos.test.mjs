@@ -123,3 +123,9 @@ test("meus pedidos: o código de rastreio aparece só no enviado, e nunca na ret
     assert.doesNotMatch(await texto(extra), /Rastreio/, JSON.stringify(extra));
   }
 });
+
+// Sem a coluna travada, um nome comprido alarga o cartão e o preço sai da tela do celular.
+test("meus pedidos: a lista tem uma coluna que não passa da tela", async () => {
+  const { html } = await abrir([pedido({})]);
+  assert.match(html, /<ul class="mt-7 grid grid-cols-1 gap-4">/);
+});
