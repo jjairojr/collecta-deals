@@ -194,8 +194,8 @@ interface Doc<T extends Product = Product> {
   fields: { glued: Glued; weight: number }[];
   number: string[];
   words: string[];
-  /** Palavras do nome mais curto (o do catálogo ou outro nome dele): desempata os selados. */
-  size: number;
+  /** Tem página do site (lib/site-pages.ts): desempata os selados. */
+  page: boolean;
 }
 
 const NAME = 100;
@@ -255,7 +255,7 @@ function docOf<T extends Product>(item: T): Doc<T> {
     ],
     number: item.kind === "single" ? tokens(item.number) : [],
     words: [...name, ...also.flat(), ...nicknames.flatMap(tokens)],
-    size: Math.min(name.length, ...also.map((a) => a.length)),
+    page: also.length > 0,
   };
 }
 
@@ -366,13 +366,13 @@ interface Hit<T extends Product> {
 
 // Nota igual desempata pelo destaque da loja e depois pela ordem do catálogo (G617). O
 // catálogo não tem número de vendas, então o "mais vendido" fica de fora.
-// Entre selados (G572, lote 168b), depois do destaque vem o de nome mais curto, em que o termo
-// pesa mais ("30 anos": o booster antes do blister com adesivos e pokémon no nome).
-function find<T extends Product>(words: Word[], docs: Doc<T>[], bySize = false): Hit<T>[] {
+// Entre selados (G572, lote 168b), depois do destaque vem o que tem página do site ("30 anos": o
+// booster avulso e o Kit 6 antes dos blisters). O resto fica na ordem do catálogo, como antes.
+function find<T extends Product>(words: Word[], docs: Doc<T>[]): Hit<T>[] {
   return docs
-    .map((doc) => ({ item: doc.item, score: docScore(words, doc), size: doc.size }))
+    .map((doc) => ({ item: doc.item, score: docScore(words, doc), page: doc.page }))
     .filter((h) => h.score > 0)
-    .sort((a, b) => b.score - a.score || isFeatured(b.item) - isFeatured(a.item) || (bySize ? a.size - b.size : 0))
+    .sort((a, b) => b.score - a.score || isFeatured(b.item) - isFeatured(a.item) || Number(b.page) - Number(a.page))
     .map(({ item, score }) => ({ item, score }));
 }
 
@@ -468,7 +468,7 @@ export function searchCatalog(
 
   const run = (words: Word[], corrected?: string): SearchResult => {
     const hits = {
-      sealed: find(words, sealed, true),
+      sealed: find(words, sealed),
       single: find(words, singles),
       accessory: find(words, accessories),
     };

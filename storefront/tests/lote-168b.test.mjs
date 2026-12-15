@@ -256,6 +256,16 @@ test("G571 e G572: a busca acha o Kit 6 e põe o booster antes dos blisters", ()
   assert.ok(!searchCatalog(pouco, "kit 6").sealed.some((s) => s.slug === KIT));
 });
 
+test("a busca só muda o lugar do booster e do Kit 6: os outros selados seguem na ordem de antes", () => {
+  const cru = { singles: [], sealed, accessories: [], soldOut: { singles: [], sealed: [], accessories: [] } };
+  const cat = site.withSitePages(cru);
+  const outros = (c, t) => searchCatalog(c, t).sealed.map((s) => s.slug).filter((s) => s !== BOOSTER && s !== KIT);
+  // As 5 com empate que o QA pediu, as do lote 194 e as gerais.
+  for (const t of ["reinado delta", "caixa de booster", "box pokemon", "etb 30 anos", "starter deck one piece", "lol", "league of legends", "riftbound", "30 anos", "pokemon 30 anos", "pikachu", "booster", "box", "japones", "blister", "one piece"]) {
+    assert.deepEqual(outros(cat, t), outros(cru, t), t);
+  }
+});
+
 test("a exceção do 168a acabou e o anúncio do Lote A continua na mesma página", () => {
   assert.doesNotMatch(ler("lib/photo.ts"), /KEPT_UNTIL_168B/);
   assert.doesNotMatch(ler("app/selado/[slug]/page.tsx"), /KEPT_UNTIL_168B/);
