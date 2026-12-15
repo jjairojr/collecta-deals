@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -144,32 +145,55 @@ func (s *Server) takesReserved(o orders.Order, reserved map[string]int) (bool, e
 	if err != nil || short != "" {
 		return false, err
 	}
-	claims, err := s.packClaims(reserved)
-	if err != nil {
-		return false, err
-	}
 	need := make(map[string]int)
+	games := make(map[string]string)
 	for i, picks := range plan {
-		if len(picks) == 0 {
-			continue
-		}
-		l := o.Lines[i]
 		for _, p := range picks {
-			need[l.StockKey()] += p.Qty
+			need[o.Lines[i].StockKey()] += p.Qty
+			games[o.Lines[i].StockKey()] = o.Lines[i].Game
 		}
-		all, err := s.ledgerForGame(l.Game).List()
+	}
+	for sku, units := range need {
+		free, err := s.stockOf(games[sku], sku)
 		if err != nil {
 			return false, err
 		}
-		stock, _, err := s.expandStock(l.Game, all)
-		if err != nil {
-			return false, err
+		// O resto do pedido pode sair da mesma embalagem: o case que ele leva fechado não
+		// abre para as caixas que o outro comprador reservou (G670).
+		rest := maps.Clone(need)
+		delete(rest, sku)
+		both := maps.Clone(rest)
+		for k, n := range reserved {
+			both[k] += n
 		}
-		if orders.Available(bySKU(stock, l.Game, l.StockKey()))-claims[l.StockKey()] < need[l.StockKey()] {
-			return true, nil
+		var failed error
+		fits := func(claimed map[string]int) bool {
+			claims, err := s.packClaims(claimed)
+			if err != nil {
+				failed = err
+			}
+			return free-claims[sku] >= units
+		}
+		// Se o pedido sozinho já não cabe, é falta de estoque, não reserva.
+		taken := !fits(both) && (!fits(reserved) || fits(rest))
+		if failed != nil || taken {
+			return failed == nil, failed
 		}
 	}
 	return false, nil
+}
+
+// stockOf soma o que a loja tem à venda do item, com o que está dentro de embalagem fechada.
+func (s *Server) stockOf(game, sku string) (int, error) {
+	all, err := s.ledgerForGame(game).List()
+	if err != nil {
+		return 0, err
+	}
+	stock, _, err := s.expandStock(game, all)
+	if err != nil {
+		return 0, err
+	}
+	return orders.Available(bySKU(stock, game, sku)), nil
 }
 
 func withoutTaken(ts []trades.Trade, taken map[string]int) []trades.Trade {
