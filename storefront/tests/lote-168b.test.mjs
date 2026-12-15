@@ -71,7 +71,7 @@ const { loadCatalog } = await import("../lib/catalog.ts");
 const { brl } = await import("../lib/format.ts");
 const { searchCatalog } = await import("../lib/search.ts");
 const site = await import("../lib/site-pages.ts");
-const { boxLineOf } = await import("../lib/sealed-guide.ts");
+const { boxLineOf, contentsOf } = await import("../lib/sealed-guide.ts");
 const pagina = await import("../app/selado/[slug]/page.tsx");
 const { default: sitemap } = await import("../app/sitemap.ts");
 
@@ -189,6 +189,45 @@ test("G613 no Kit 6: a linha do que vem é a do kit, nunca a do pacote avulso", 
   assert.doesNotMatch(linhas(ver(5))[0], /max-lg:hidden/);
   assert.equal(linhas(ver(6)).length, 2);
   assert.match(linhas(ver(6))[0], /max-lg:hidden/);
+});
+
+test("Kit 6, O QUE VEM: a caixa fala dos 6 pacotes; a do booster avulso não muda", async () => {
+  const quadro = (html) => texto(html.slice(html.indexOf(">O QUE VEM<") + 1).split("</p>")[0]);
+  const pack = site.sitePack(KIT);
+  assert.ok(quadro(kitPage).includes(pack.contents), quadro(kitPage));
+  assert.match(pack.contents, /^6 pacotes com 6 cartas cada, 36 no total, todas foil\./);
+  assert.equal(pack.units * 6, 36);
+  assert.match(pack.contents, /Cada pacote tem 1 Energia Básica garantida\. A coleção tem 30 tipos de Pikachu foil\./);
+  assert.ok(quadro(boosterPage).includes(contentsOf(booster)));
+  assert.match(contentsOf(booster), /^1 pacote com 6 cartas/);
+  // Nem na tela, nem no título, na descrição ou no que vai ao Google: o kit não diz 1 pacote.
+  for (const t of [kitPage, JSON.stringify(await meta(KIT))]) {
+    assert.doesNotMatch(t, /\b1 (pacote|booster)\b|\bum (pacote|booster)\b/i);
+  }
+  assert.match(boosterPage, /1 pacote com 6 cartas/);
+});
+
+test("Kit 6, perguntas: quanto custa e o que vem são do kit, com 6 vezes o preço do booster", async () => {
+  const { productFaq } = await import("../lib/sealed-faq.ts");
+  const pack = site.sitePack(KIT);
+  const faq = (html) => texto(html.slice(html.indexOf("Perguntas frequentes")));
+  const t = faq(kitPage);
+  assert.ok(t.includes(`Quanto custa o ${pack.name}?`), t);
+  assert.ok(t.includes(`${pack.name}: ${brl(booster.price * 6)} no Pix (${brl(booster.cardPrice * 6)} no cartão), na Collecta.`), t);
+  assert.ok(t.includes(`O que vem no ${pack.name}?`), t);
+  assert.ok(t.includes(pack.contents), t);
+  // Nada do avulso nas perguntas do kit: nem o preço, nem o nome, nem o texto do pacote.
+  for (const avulso of [brl(booster.price), brl(booster.cardPrice), booster.name, contentsOf(booster)]) {
+    assert.ok(!t.includes(avulso), avulso);
+  }
+  // O preço acompanha o booster, e o kit esgotado não responde preço.
+  const de = (item) => productFaq(site.packAsSealed(pack, item), undefined, 0, pack.contents);
+  assert.equal(de({ ...booster, price: 1000, cardPrice: 1100 })[0].a, `${pack.name}: ${brl(6000)} no Pix (${brl(6600)} no cartão), na Collecta.`);
+  assert.ok(!de({ ...booster, qty: 5 }).some((f) => f.q.startsWith("Quanto custa")));
+  // A página do booster avulso segue igual.
+  const b = faq(boosterPage);
+  assert.ok(b.includes(`${booster.name}: ${brl(booster.price)} no Pix (${brl(booster.cardPrice)} no cartão), na Collecta.`), b);
+  assert.ok(b.includes(contentsOf(booster)));
 });
 
 test("título, H1, descrição e ficha com 30th Celebration (M6a) e Celebração de 30 Anos, sem preço", async () => {

@@ -35,6 +35,8 @@ export interface SitePack extends SitePage {
   short: string;
   /** O que vem e o idioma, embaixo do nome (G613). Do kit, não do pacote avulso. */
   boxLine: string;
+  /** O texto do "O que vem" e da pergunta "O que vem no kit?". Do kit, não do pacote avulso. */
+  contents: string;
 }
 
 const BOOSTER_30_JP = "pokemon-30th-booster-jp";
@@ -61,6 +63,8 @@ export const SITE_PACKS: readonly SitePack[] = [
     name: "Kit 6 Boosters Pokémon 30th Celebration (M6a) Japonês",
     short: "Kit 6 boosters 30th JP",
     boxLine: "6 pacotes de 6 cartas foil · Japonês",
+    contents:
+      "6 pacotes com 6 cartas cada, 36 no total, todas foil. Cada pacote tem 1 Energia Básica garantida. A coleção tem 30 tipos de Pikachu foil. Em japonês.",
     description:
       "Kit com 6 boosters lacrados de Pokémon 30th Celebration (M6a) em japonês, da coleção Celebração de 30 Anos. Cada pacote tem 6 cartas, todas foil, com 1 Energia Básica garantida. A coleção tem 30 tipos de Pikachu foil. O preço do kit é sempre 6 vezes o do booster avulso. Retire na loja em Goiânia ou receba em todo o Brasil.",
     specs: [

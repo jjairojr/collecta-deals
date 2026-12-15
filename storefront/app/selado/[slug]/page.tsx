@@ -229,11 +229,12 @@ async function packPage(pack: SitePack) {
   const { sealed, freeShippingMinBRL } = await loadCatalog();
   const collection = collectionOf(item);
   const siblings = collection ? collectionItems(collection, sealed) : [];
+  const kit = packAsSealed(pack, item);
   return (
     <>
       <ProductOgType />
       {/* O nome do booster fica no item só para achar a coleção dele; o JSON-LD usa o do kit. */}
-      {live && <JsonLd data={sealedProductJsonLd({ ...packAsSealed(pack, item), name: item.name }, freeShippingMinBRL, pack)} />}
+      {live && <JsonLd data={sealedProductJsonLd({ ...kit, name: item.name }, freeShippingMinBRL, pack)} />}
       {live && (
         <JsonLd
           data={breadcrumbJsonLd([
@@ -254,11 +255,11 @@ async function packPage(pack: SitePack) {
       />
       <Container className="pb-6">
         {collection ? (
-          <SealedCollectionAbout collection={collection} item={item} siblings={siblings.length} />
+          <SealedCollectionAbout collection={collection} item={item} siblings={siblings.length} contents={pack.contents} />
         ) : (
-          <SealedContents item={item} />
+          <SealedContents item={item} contents={pack.contents} />
         )}
-        <FaqSection items={productFaq(item, collection, freeShippingMinBRL)} schema={false} />
+        <FaqSection items={productFaq(kit, collection, freeShippingMinBRL, pack.contents)} schema={false} />
       </Container>
     </>
   );
