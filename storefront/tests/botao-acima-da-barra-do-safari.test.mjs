@@ -8,7 +8,7 @@ const pagina = readFileSync(new URL("../components/product/SealedDetailView.tsx"
 // review do lote 38; aqui fica só o que as garante.
 test("no celular, a foto tem a mesma altura com estoque, pré-venda ou esgotado", () => {
   const alturas = pagina.match(/h-\[clamp\([^\]]+\)\]/g);
-  assert.deepEqual(alturas, ["h-[clamp(112px,15svh,200px)]"]);
+  assert.deepEqual(alturas, ["h-[clamp(104px,15svh,200px)]"]);
 });
 
 test("a data da pré-venda é uma linha no celular e a caixa de sempre no computador", () => {

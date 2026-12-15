@@ -1,5 +1,3 @@
-import { KEPT_UNTIL_168B } from "@/lib/kept-until-168b";
-
 const EXTERNAL_PHOTO_HOSTS = ["repositorio.sbrauble.com", "http2.mlstatic.com"];
 
 function backendHost(): string | undefined {
@@ -66,7 +64,7 @@ export function ownPhotoURL(url: string | undefined): string | undefined {
  * (lib/flag-corner.ts). A loja continua mostrando a foto original.
  */
 export function listingPhotoURL(slug: string, url: string | undefined): string | undefined {
-  if (!url || KEPT_UNTIL_168B.has(slug)) {
+  if (!url) {
     return url;
   }
   return url.startsWith("/foto?") || url.startsWith("/img?") ? `${url}&canto=limpo` : url;

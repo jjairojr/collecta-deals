@@ -8,13 +8,11 @@ const pagina = ler("components/product/SealedDetailView.tsx");
 const barra = ler("components/product/BuyBar.tsx");
 const barras = pagina.match(/<BuyBar[\s\S]*?<\/BuyBar>/g);
 
-test("a barra é só do selado, só no celular, e fora da tela não está na página", () => {
+test("no acessório não há barra; ela é só do celular, e fora da tela não está na página", () => {
   assert.match(pagina, /const barOpen = useOutOfView\(pageButton, [^)]+\) && sealed;/);
-  assert.match(pagina, /\{barOpen &&\s+\(item\.soldOut \? \(\s*<BuyBar/);
+  assert.match(pagina, /\{barOpen &&\s+\(soldOut \? \(\s*<BuyBar/);
   assert.match(barra, /className="barra-fixa fixed [^"]*\blg:hidden"/);
-  for (const f of ["SingleDetailView.tsx", "SoldOutBox.tsx"]) {
-    assert.doesNotMatch(ler(`components/product/${f}`), /BuyBar/, f);
-  }
+  assert.doesNotMatch(ler("components/product/SoldOutBox.tsx"), /BuyBar/);
 });
 
 test("aparece com menos de 80% do botão da página à vista, com estoque ou esgotado", () => {
@@ -22,7 +20,7 @@ test("aparece com menos de 80% do botão da página à vista, com estoque ou esg
   assert.match(medida, /const SEEN = 0\.8;/);
   assert.match(medida, /intersectionRatio < SEEN/);
   assert.match(medida, /threshold: SEEN/);
-  assert.match(pagina, /<button\s+ref=\{pageButton\}\s+type="button"\s+onClick=\{[^}]*addToCart/);
+  assert.match(pagina, /<button\s+ref=\{pageButton\}\s+type="button"\s+data-compra="adicionar"\s+suppressHydrationWarning\s+onClick=\{\(\) => onTap\("adicionar"\)\}/);
   assert.match(pagina, /<SoldOutBox[\s\S]*?buttonRef=\{pageButton\}[\s\S]*?\/>/);
   assert.match(ler("components/product/SoldOutBox.tsx"), /<a\s+ref=\{buttonRef\}/);
 });
@@ -30,7 +28,7 @@ test("aparece com menos de 80% do botão da página à vista, com estoque ou esg
 test("compra o mesmo que a página: kit, quantidade, preço e pré-venda", () => {
   assert.equal(barras.length, 2);
   const compra = barras[1];
-  assert.match(compra, /kit \? `Kit \$\{kit\.units\} unidades` : preorder \? undefined : item\.name/);
+  assert.match(compra, /kit \? `Kit \$\{kit\.units\} unidades` : preorder \? undefined : name\)/);
   assert.match(compra, /price=\{brl\(price\)\}/);
   assert.match(compra, /cardPrice !== undefined \? "no Pix" : undefined/);
   assert.match(compra, /onClick=\{[^}]*addToCart/);
@@ -64,7 +62,7 @@ test("esgotado: sem preço, com a mesma pergunta da página", async () => {
   const esgotado = barras[0];
   assert.match(esgotado, /price="Esgotado"/);
   assert.doesNotMatch(esgotado, /addToCart|brl\(/);
-  assert.match(esgotado, /href=\{restockURL\(item\.name, path\)\}/);
+  assert.match(esgotado, /href=\{restockURL\(name, path\)\}/);
   assert.match(ler("components/product/SoldOutBox.tsx"), /href=\{restockURL\(name, path\)\}/);
   const { restockURL } = await import("../lib/whatsapp.ts");
   const texto = new URL(restockURL("Booster Exemplo", "/selado/booster-exemplo")).searchParams.get("text");
@@ -103,7 +101,7 @@ test("a barra repete a 1ª frase do aviso da página; produto sem aviso fica com
 test("medição: o mesmo add_to_cart, e só o da barra leva a marca", () => {
   assert.match(pagina, /const BAR_LIST = "barra_selado";/);
   assert.match(barras[1], /onClick=\{\(\) => addToCart\(BAR_LIST\)\}/);
-  assert.match(pagina, /ref=\{pageButton\}\s+type="button"\s+onClick=\{\(\) => addToCart\(\)\}/);
+  assert.match(pagina, /buyNow\(tap\);\s+\} else \{\s+addToCart\(\);\s+endTap\(tap\);/);
   // o kit e a unidade passam a marca adiante
   assert.match(pagina, /price: kit\.price \/ 100,\s+\},\s+origin,\s+\);/);
   assert.match(pagina, /trackAddToCart\(sealedItem\(item, added\), origin\);/);

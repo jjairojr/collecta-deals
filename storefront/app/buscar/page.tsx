@@ -9,6 +9,7 @@ import Container from "@/components/ui/Container";
 import { loadCatalog } from "@/lib/catalog";
 import { searchCatalog } from "@/lib/search";
 import { cleanTerm } from "@/lib/search-path";
+import { withSitePages } from "@/lib/site-pages";
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
 
@@ -27,7 +28,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   const params = await searchParams;
   const term = cleanTerm(params.q);
   const catalog = await loadCatalog();
-  const result = searchCatalog(catalog, term, { exact: params.exato === "1" });
+  // G571/G572 (lote 168b): a busca também acha o kit do site e o nome da página do produto.
+  const result = searchCatalog(withSitePages(catalog), term, { exact: params.exato === "1" });
 
   if (result.total > 0) {
     return (
