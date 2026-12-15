@@ -13,7 +13,7 @@ test("só o mouse segura o aviso aberto: o toque do iPhone não conta", () => {
   assert.doesNotMatch(aviso, /onMouse(Enter|Leave)/);
 });
 
-const { besideButtons, overPhotos } = await import("../lib/toast-place.ts");
+const { besideButtons, overPhotos, underMenu } = await import("../lib/toast-place.ts");
 
 // Um cartão de 390 px de largura: foto de 237 px, nome e preço, botão de 44 px, 16 px até o de baixo.
 const cartao = (topo) => ({
@@ -103,4 +103,58 @@ test("página da carta: 12 px embaixo do COMPRAR AGORA, ou 12 px em cima do ADIC
     ler("components/product/SingleDetailView.tsx"),
     /toastNear\(\{ where: "buttons", first: addButton\.current, last: buyButton\.current \}\);\s+\/\/[^\n]+\s+const added = /,
   );
+});
+
+test("selado, com a página rolada: o pé só se estiver livre; senão, no alto, por cima do preço e nunca dos botões", () => {
+  // Kit 6 a 320x568 e a 1366x650. `y0` é o alto do ADICIONAR; o COMPRAR AGORA começa 64 px abaixo.
+  for (const { menu, alto, height, preco } of [
+    { menu: 65, alto: 568, height: 129, preco: 170 },
+    { menu: 0, alto: 650, height: 110, preco: 324 },
+  ]) {
+    const lugar = (y0, barra = 0) => {
+      const first = { top: y0 - preco, bottom: y0 - preco + 22 };
+      const button = { top: y0, bottom: y0 + 52 };
+      const last = { top: y0 + 64, bottom: y0 + 116 };
+      const foot = alto - 16 - barra;
+      return { y: underMenu({ screen: { top: menu, bottom: alto }, height, first, button, last, foot }), first, button, last, foot };
+    };
+    let porCimaDoPreco = 0;
+    for (let y0 = alto; y0 > menu; y0--) {
+      const { y, first, button, last, foot } = lugar(y0);
+      if (y === null) {
+        assert.ok(foot - height >= last.bottom, `${alto}: o pé cobre o COMPRAR AGORA em ${last.top}`);
+        continue;
+      }
+      assert.ok(y + height <= button.top - 8, `${alto}: cobre o ADICIONAR em ${y0}`);
+      porCimaDoPreco += y < first.bottom && y + height > first.top ? 1 : 0;
+    }
+    assert.ok(porCimaDoPreco > 0);
+    // O pé sobe com a barra fixa: na mesma altura ele deixa de estar livre, e vale o alto.
+    const y0 = alto - 16 - height - 116;
+    assert.equal(lugar(y0).y, null);
+    assert.equal(lugar(y0, 104).y, menu + 8);
+  }
+  assert.match(ler("components/cart/ToastBox.tsx"), /onPage && spot\?\.where === "top" \? "border-brand"/);
+});
+
+test("selado: no alto, sem cobrir do preço ao COMPRAR AGORA; com a página rolada, no pé da tela", () => {
+  // Medidas do Kit 6, com a página no topo: fim do menu, preço e fim do COMPRAR AGORA.
+  for (const [menu, preco, fim, alto] of [
+    [215, 439, 725, 568],
+    [221, 419, 669, 652],
+    [221, 426, 676, 740],
+    [226, 424, 677, 699],
+    [226, 446, 699, 844],
+    [205, 552, 998, 900],
+  ]) {
+    for (const height of [74, 93, 112, 131]) {
+      const y = underMenu({ screen: { top: menu, bottom: alto }, height, first: { top: preco, bottom: preco + 22 }, button: { top: fim - 116, bottom: fim - 64 }, last: { top: fim - 52, bottom: fim }, foot: alto - 16 });
+      assert.equal(y, menu + 8);
+      assert.ok(y + height < preco, `${alto}: ${height}`);
+    }
+  }
+  const rolada = { screen: { top: 65, bottom: 699 }, height: 74, first: { top: 124, bottom: 146 }, button: { top: 261, bottom: 313 }, last: { top: 325, bottom: 377 }, foot: 683 };
+  assert.equal(underMenu(rolada), null);
+  const tela = ler("components/product/SealedDetailView.tsx");
+  assert.match(tela, /if \(sealed && origin !== BAR_LIST\) \{\s+toastNear\(\{ where: "top", first: priceTag\.current, button: pageButton\.current, last: buyButton\.current \}\);/);
 });

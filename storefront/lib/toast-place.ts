@@ -1,6 +1,6 @@
 /**
- * Onde o aviso do carrinho aparece no celular (lote 55, G168): perto do botão tocado, sem
- * ficar em cima de nenhum botão de compra. Aqui só a conta, em pontos da tela.
+ * Onde o aviso do carrinho aparece (lote 55, G168 e G703): sem ficar em cima de nenhum botão
+ * de compra. Aqui só a conta, em pontos da tela.
  */
 export interface Band {
   top: number;
@@ -46,4 +46,22 @@ export function overPhotos(input: PlaceInput & { button: Band; photo: Band; next
 export function besideButtons(input: PlaceInput & { first: Band; last: Band }): number | null {
   const { first, last, height } = input;
   return [last.bottom + GAP, first.top - GAP - height].find((y) => fits(y, input)) ?? null;
+}
+
+/**
+ * Página de produto, no celular e no computador (G703): no alto, logo abaixo do menu, em cima
+ * da foto, sem cobrir do preço (`first`) ao COMPRAR AGORA (`last`). Com a página rolada, se ali
+ * não dá, vale o pé da tela, quando ele fica livre do COMPRAR AGORA (`foot` é onde o aviso do pé
+ * termina). Se nem isso, volta para o alto, por cima do preço, que a pessoa já viu, mas nunca do
+ * ADICIONAR (`button`). Nulo: o pé da tela.
+ */
+export function underMenu(input: PlaceInput & { first: Band; button: Band; last: Band; foot: number }): number | null {
+  const { screen, first, button, last, foot, height } = input;
+  const y = screen.top + SLACK;
+  if (!fits(y, input)) {
+    return null;
+  }
+  const free = y + height <= first.top - SLACK || y >= last.bottom + SLACK;
+  const footFree = foot - height >= last.bottom;
+  return free || (!footFree && y + height <= button.top - SLACK) ? y : null;
 }

@@ -63,7 +63,9 @@ export type ToastSpot =
   /** Cartão de uma lista de cartas: em cima das fotos. */
   | { where: "photos"; button: HTMLElement | null }
   /** Página da carta: embaixo do último botão de compra, ou em cima do primeiro. */
-  | { where: "buttons"; first: HTMLElement | null; last: HTMLElement | null };
+  | { where: "buttons"; first: HTMLElement | null; last: HTMLElement | null }
+  /** Página de produto: no alto, sem cobrir do preço (`first`) ao COMPRAR AGORA (`last`), e nunca o ADICIONAR (`button`). */
+  | { where: "top"; first: HTMLElement | null; button: HTMLElement | null; last: HTMLElement | null };
 
 const Ctx = createContext<CartContext | null>(null);
 

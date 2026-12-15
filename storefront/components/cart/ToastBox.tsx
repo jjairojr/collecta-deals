@@ -3,10 +3,12 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEventHandler } from "react";
 import type { ToastSpot } from "@/lib/cart";
-import { besideButtons, overPhotos, type Band } from "@/lib/toast-place";
+import { besideButtons, overPhotos, underMenu, type Band } from "@/lib/toast-place";
 
 /** Até 639 px. Dali para cima o aviso da lista de cartas fica no canto da tela. */
 const PHONE = 640;
+/** A folga do aviso no pé da tela (`1rem` em `footClassName`). */
+const FOOT = 16;
 /** Enquanto o aviso chega, o toque passa para o que está embaixo dele. */
 const PASS_MS = 500;
 
@@ -18,7 +20,16 @@ const bandOf = (el: Element | null | undefined): Band | undefined => {
 /** O lugar do aviso na tela, ou nulo para o pé dela. */
 function placeOf(spot: ToastSpot, height: number): number | null {
   // `innerHeight`, e não `visualViewport`: no toque que fecha o teclado, este ainda dá a tela menor.
-  const screen = { top: Math.max(0, bandOf(document.querySelector(".topo-fixo"))?.bottom ?? 0), bottom: window.innerHeight };
+  const menu = [...document.querySelectorAll(".topo-fixo, .topo-fixo ~ nav")].map((el) => el.getBoundingClientRect().bottom);
+  const screen = { top: Math.max(0, ...menu), bottom: window.innerHeight };
+  if (spot.where === "top") {
+    const first = bandOf(spot.first);
+    const button = bandOf(spot.button);
+    const last = bandOf(spot.last);
+    // O pé da tela sobe com a barra fixa, que também é o espaço no fim da página (globals.css).
+    const foot = screen.bottom - FOOT - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0);
+    return first && button && last ? underMenu({ screen, height, first, button, last, foot }) : null;
+  }
   if (window.innerWidth >= PHONE) {
     return null;
   }
@@ -40,8 +51,9 @@ function placeOf(spot: ToastSpot, height: number): number | null {
 }
 
 // A caixa do aviso do carrinho (lote 55, G168). Com o lugar do toque (`spot`), no celular ela
-// vai para perto do botão sem cobrir outro, e rola com a página. Sem ele, ou no computador,
-// fica no pé da tela, como sempre.
+// vai para perto do botão sem cobrir outro, e rola com a página. Na página de produto, ela vai
+// para o alto, também no computador (G703), e ganha a borda rosa: ali é preto sobre preto.
+// Sem ele, fica no pé da tela, como sempre.
 export default function ToastBox({
   spot,
   onClose,
@@ -68,7 +80,7 @@ export default function ToastBox({
     const place = () => {
       const height = (box.current?.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0;
       const y = spot ? placeOf(spot, height) : null;
-      setAt(spot && window.innerWidth < PHONE ? { top: y === null ? null : y + window.scrollY, height } : null);
+      setAt(y !== null || (spot && window.innerWidth < PHONE) ? { top: y === null ? null : y + window.scrollY, height } : null);
     };
     place();
     // Só a largura muda as cartas de lugar. A altura muda sozinha no iPhone, quando a barra do
@@ -112,7 +124,9 @@ export default function ToastBox({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      {children}
+      <div className={`sticker animate-rise rounded-[12px] bg-outline p-3.5 [--sh:5px] ${onPage && spot?.where === "top" ? "border-brand" : ""}`}>
+        {children}
+      </div>
     </div>
   );
 }

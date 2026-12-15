@@ -75,7 +75,7 @@ export default function SealedDetailView({
   /** G615: quantos pacotes a caixa tem, para a conta do preço por pacote (boxLineOf). */
   packs?: number;
 }) {
-  const { add, ensure, lines } = useCart();
+  const { add, ensure, toastNear, lines } = useCart();
   const router = useRouter();
   const going = useRef(false);
   const [qty, setQty] = useState(1);
@@ -89,6 +89,8 @@ export default function SealedDetailView({
   const path = `/${sealed ? "selado" : "acessorio"}/${pack?.slug ?? item.slug}`;
   // O botão da página: comprar, ou o PERGUNTAR do esgotado. Fora da tela, a barra assume.
   const pageButton = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
+  const priceTag = useRef<HTMLSpanElement>(null);
+  const buyButton = useRef<HTMLButtonElement>(null);
   const barOpen = useOutOfView(pageButton, `${path}:${soldOut}`) && sealed;
   const wasPrice =
     !pack && item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price ? item.wasPrice : undefined;
@@ -165,6 +167,10 @@ export default function SealedDetailView({
   // `origin` says it came from the phone bar; the page button sends none, as always.
   // Devolve se o produto está no carrinho depois do toque (entrou agora ou já estava no limite).
   const addToCart = (origin?: string): boolean => {
+    // Dos botões da página, o aviso vai para o alto; da barra fixa, fica em cima dela (G703).
+    if (sealed && origin !== BAR_LIST) {
+      toastNear({ where: "top", first: priceTag.current, button: pageButton.current, last: buyButton.current });
+    }
     // COMPRAR AGORA não soma de novo: deixa a maior entre o carrinho e a escolha (lote 111).
     // No kit do site, ADICIONAR só põe kits inteiros: o que sobra do limite fica de fora.
     const put = origin === BUY_NOW_LIST ? ensure : (line: Parameters<typeof add>[0], n: number) => add(line, n, units);
@@ -374,7 +380,7 @@ export default function SealedDetailView({
                 </div>
               )}
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 max-lg:leading-none">
-                <span className="font-pixel text-[22px] text-brand sm:text-[32px]">{brl(price)}</span>
+                <span className="font-pixel text-[22px] text-brand sm:text-[32px]" ref={priceTag}>{brl(price)}</span>
                 {cardPrice !== undefined && (
                   <span className="font-pixel text-[9px] text-brand-soft">NO PIX</span>
                 )}
@@ -504,6 +510,7 @@ export default function SealedDetailView({
                 </button>
               </div>
               <button
+                ref={buyButton}
                 type="button"
                 onClick={buyNow}
                 aria-label="Comprar agora e ir para o checkout"

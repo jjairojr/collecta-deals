@@ -94,52 +94,50 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
       onPointerEnter={(e) => setHover(e.pointerType === "mouse")}
       onPointerLeave={() => setHover(false)}
     >
-      <div className="sticker animate-rise rounded-[12px] bg-outline p-3.5 [--sh:5px]">
-        <div className="flex items-center gap-3">
-          {shown.entered && (
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border-2 border-outline bg-brand-soft font-pixel text-[8px] text-outline">
-              OK
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            {shown.entered ? (
-              <>
-                <div className="font-pixel text-[8px] text-brand-soft">{inCartText(qty)}</div>
-                <div className="truncate text-sm font-bold text-white">{shown.name}</div>
-              </>
-            ) : (
-              <>
-                <div className="text-sm font-bold leading-snug text-white">{capped}</div>
-                <div className="truncate text-xs text-muted">{shown.name}</div>
-              </>
-            )}
-          </div>
-          <Link
-            href="/carrinho"
-            onClick={() => setVisible(false)}
-            className="arcade-press sticker shrink-0 rounded-[8px] bg-brand px-3 py-2 font-pixel text-[9px] text-white [--sh:3px]"
-          >
-            VER
-          </Link>
-        </div>
-        {offer && (
-          <div className="mt-3 flex items-center gap-3 border-t-2 border-surface pt-3">
-            <div className="min-w-0 flex-1">
-              <div className="font-pixel text-[8px] text-brand-soft">PROTEJA A CARTA</div>
-              <div className="truncate text-sm text-white">{offer.name}</div>
-              <div className="font-pixel text-[9px] text-brand">{brl(offer.price)}</div>
-            </div>
-            <button
-              type="button"
-              onClick={addOffer}
-              aria-label={`Adicionar ${offer.name} ao carrinho`}
-              className="arcade-press sticker shrink-0 rounded-[8px] bg-royal px-3 py-2 font-pixel text-[9px] text-white [--sh:3px]"
-            >
-              + ADD
-            </button>
-          </div>
+      <div className="flex items-center gap-3">
+        {shown.entered && (
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border-2 border-outline bg-brand-soft font-pixel text-[8px] text-outline">
+            OK
+          </span>
         )}
+        <div className="min-w-0 flex-1">
+          {shown.entered ? (
+            <>
+              <div className="font-pixel text-[8px] text-brand-soft">{inCartText(qty)}</div>
+              <div className="truncate text-sm font-bold text-white">{shown.name}</div>
+            </>
+          ) : (
+            <>
+              <div className="text-sm font-bold leading-snug text-white">{capped}</div>
+              <div className="truncate text-xs text-muted">{shown.name}</div>
+            </>
+          )}
+        </div>
+        <Link
+          href="/carrinho"
+          onClick={() => setVisible(false)}
+          className="arcade-press sticker shrink-0 rounded-[8px] bg-brand px-3 py-2 font-pixel text-[9px] text-white [--sh:3px]"
+        >
+          VER
+        </Link>
       </div>
+      {offer && (
+        <div className="mt-3 flex items-center gap-3 border-t-2 border-surface pt-3">
+          <div className="min-w-0 flex-1">
+            <div className="font-pixel text-[8px] text-brand-soft">PROTEJA A CARTA</div>
+            <div className="truncate text-sm text-white">{offer.name}</div>
+            <div className="font-pixel text-[9px] text-brand">{brl(offer.price)}</div>
+          </div>
+          <button
+            type="button"
+            onClick={addOffer}
+            aria-label={`Adicionar ${offer.name} ao carrinho`}
+            className="arcade-press sticker shrink-0 rounded-[8px] bg-royal px-3 py-2 font-pixel text-[9px] text-white [--sh:3px]"
+          >
+            + ADD
+          </button>
+        </div>
+      )}
     </ToastBox>
   );
 
