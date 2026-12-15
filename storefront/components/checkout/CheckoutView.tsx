@@ -39,6 +39,7 @@ import {
   trackGenerateLead,
   trackInAppCardNotice,
   trackInAppExitArrive,
+  trackInAppExitBack,
   trackInAppExitClick,
   trackLoginPrompt,
   trackRemoveCoupon,
@@ -757,6 +758,9 @@ export default function CheckoutView({
     }
     restored.current = false;
     if (!chosen) {
+      if (exitFrom) {
+        trackInAppExitBack(exitFrom, quoteError ? "nao_cotou" : "entrega_sumiu");
+      }
       setDraftNote(null);
       setLinkNote(null);
       setStep(STEP_DELIVERY);
@@ -766,7 +770,7 @@ export default function CheckoutView({
           : "O valor do frete mudou. Escolha de novo a forma de envio.",
       );
     }
-  }, [quoting, carriers, chosen, quoteError]);
+  }, [quoting, carriers, chosen, quoteError, exitFrom]);
   const minOrderCents = coupons?.[0]?.minOrderCents;
   const applicable = couponsApplicable(coupons?.length ?? 0, itemsCents, minOrderCents);
   const activeCoupons = (coupons ?? []).filter((c) => selectedCoupons.includes(c.id)).slice(0, applicable);

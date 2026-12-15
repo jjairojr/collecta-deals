@@ -7,6 +7,11 @@ import ts from "typescript";
 
 // Lote 205: sair do Instagram ou do Facebook para pagar no cartão sem perder a entrega.
 
+// Lidos na importação da medição: antes de qualquer import de componente.
+process.env.NEXT_PUBLIC_GA_ID = "G-TESTE";
+process.env.NEXT_PUBLIC_META_PIXEL_ID = "123";
+process.env.NODE_ENV = "production";
+
 registerHooks({
   load(url, ctx, next) {
     if (url.startsWith("file:") && url.endsWith(".tsx")) {
@@ -142,4 +147,32 @@ test("enquanto o carrinho do link carrega, a cotação não zera a entrega do ra
   // Refaz quando o carrinho chega, e o carregando acaba também quando ele não vem.
   assert.match(view, /\}, \[importing, joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap\]\);/);
   assert.match(view, /\.catch\(\(\) => setLinkNote\(LINK_EXPIRED\)\)\s*\.finally\(\(\) => \{\s*setImporting\(false\);/);
+});
+
+// Item 3 (G664): medir quem chega com os dados e volta à Entrega, e por quê.
+test("a volta à Entrega tem marca própria: só o app e o motivo", async () => {
+  const fb = [];
+  globalThis.window = {
+    location: new URL("https://www.collectatcg.com.br/checkout"),
+    dataLayer: [],
+    gtag: () => {},
+    fbq: (...a) => fb.push(a),
+    __collectaMedir: true,
+  };
+  const { trackInAppExitBack } = await import(`../lib/analytics.ts?p=${Math.random()}`);
+  trackInAppExitBack("instagram", "entrega_sumiu");
+  trackInAppExitBack("facebook", "nao_cotou");
+  const eventos = globalThis.window.dataLayer.filter((e) => e[0] === "event").map((e) => [e[1], e[2]]);
+  delete globalThis.window;
+  assert.deepEqual(eventos, [
+    ["inapp_exit_back", { inapp_browser: "instagram", result: "entrega_sumiu" }],
+    ["inapp_exit_back", { inapp_browser: "facebook", result: "nao_cotou" }],
+  ]);
+  assert.equal(fb.length, 0);
+  // Um lugar só, e só quando a entrega do rascunho não está na cotação nova.
+  assert.equal(view.split("trackInAppExitBack(").length - 1, 1);
+  assert.match(
+    view,
+    /restored\.current = false;\s*if \(!chosen\) \{\s*if \(exitFrom\) \{\s*trackInAppExitBack\(exitFrom, quoteError \? "nao_cotou" : "entrega_sumiu"\);/,
+  );
 });

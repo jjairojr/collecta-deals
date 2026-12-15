@@ -460,3 +460,12 @@ export function trackInAppExitArrive(
 ): void {
   send("inapp_exit_arrive", { inapp_browser: app, result, link });
 }
+
+/**
+ * Lote 205 (G664): chegou com os dados, mas voltou à Entrega. `result` diz por quê:
+ * `entrega_sumiu` (a cotação nova veio sem a entrega escolhida) ou `nao_cotou` (a
+ * cotação falhou). Sem CEP, nome nem valor. Soma-se à chegada, que já saiu antes.
+ */
+export function trackInAppExitBack(app: string, result: "entrega_sumiu" | "nao_cotou"): void {
+  send("inapp_exit_back", { inapp_browser: app, result });
+}
