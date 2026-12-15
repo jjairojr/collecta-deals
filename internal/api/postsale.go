@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"opdeals/internal/conversations"
+	"opdeals/internal/netfail"
 	"opdeals/internal/orders"
 	"opdeals/internal/postsale"
 	"opdeals/internal/shipping"
@@ -92,20 +93,28 @@ func (s *Server) notify(title, msg string) {
 		return
 	}
 	go func() {
-		req, err := http.NewRequest(http.MethodPost, "https://ntfy.sh/"+topic, strings.NewReader(msg))
-		if err != nil {
-			return
-		}
-		req.Header.Set("Title", title)
-		req.Header.Set("Tags", "speech_balloon")
-		client := &http.Client{Timeout: 10 * time.Second}
-		resp, err := client.Do(req)
-		if err != nil {
+		if err := sendNtfy(topic, title, msg); err != nil {
 			s.logPostSale("ntfy: %v", err)
-			return
 		}
-		resp.Body.Close()
 	}()
+}
+
+// sendNtfy não repete o erro original: ele traz o endereço com o tópico, e quem tem o
+// tópico lê os avisos da loja.
+func sendNtfy(topic, title, msg string) error {
+	req, err := http.NewRequest(http.MethodPost, "https://ntfy.sh/"+topic, strings.NewReader(msg))
+	if err != nil {
+		return errors.New("endereço inválido")
+	}
+	req.Header.Set("Title", title)
+	req.Header.Set("Tags", "speech_balloon")
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return errors.New(netfail.Kind(err))
+	}
+	resp.Body.Close()
+	return nil
 }
 
 func renderOffer(firstName string, number int, pitch string) string {
@@ -674,7 +683,7 @@ func (s *Server) receive(in whatsapp.Inbound) {
 	}
 	c, ok := matchConversation(all, in.From, s.psNow())
 	if !ok {
-		s.logPostSale("mensagem de %s fora do pós-venda, ignorada", in.From)
+		s.logPostSale("mensagem fora do pós-venda, ignorada")
 		return
 	}
 	updated, answer, _, err := s.recordInbound(c.ID, in)

@@ -349,7 +349,7 @@ func (s *Server) reviewFailed(orderID, key, reason string, permanent bool, now t
 	if err != nil {
 		return err
 	}
-	s.logPostSale("avaliação do pedido #%d não enviada (%s): %s", after.OrderNumber, after.Status, reason)
+	s.logPostSale("avaliação do pedido #%d não enviada (%s)", after.OrderNumber, after.Status)
 	return nil
 }
 

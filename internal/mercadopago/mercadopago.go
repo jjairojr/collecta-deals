@@ -130,7 +130,7 @@ func New(accessToken string) (*Client, error) {
 func (c *Client) CreatePreference(ctx context.Context, in PreferenceInput) (Preference, error) {
 	resp, err := c.prefs.Create(ctx, buildRequest(in, time.Now()))
 	if err != nil {
-		return Preference{}, fmt.Errorf("mercadopago preference: %w", err)
+		return Preference{}, preferenceError(err)
 	}
 	return Preference{ID: resp.ID, InitPoint: resp.InitPoint}, nil
 }
@@ -222,7 +222,7 @@ func shipments(a Address) *preference.ShipmentsRequest {
 func (c *Client) GetPayment(ctx context.Context, id int64) (Payment, error) {
 	resp, err := c.payments.Get(ctx, int(id))
 	if err != nil {
-		return Payment{}, fmt.Errorf("mercadopago payment %d: %w", id, err)
+		return Payment{}, paymentError(id, err)
 	}
 	return Payment{
 		ID:                int64(resp.ID),
