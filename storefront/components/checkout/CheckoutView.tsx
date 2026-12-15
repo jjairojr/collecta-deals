@@ -13,7 +13,18 @@ import RecentOrderNotice from "@/components/checkout/RecentOrderNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
-import { CEP_IDLE, cepHandler, manualAddressNote, type CEPStatus } from "@/lib/checkout-address";
+import {
+  CEP_IDLE,
+  cepHandler,
+  cepRefused,
+  CHECK_CEP,
+  isCityCEP,
+  manualAddressNote,
+  noCarrierNotice,
+  shippingChangedNotice,
+  USE_STREET_CEP,
+  type CEPStatus,
+} from "@/lib/checkout-address";
 import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
 import { CHRISTMAS_NOTE, mayMissChristmas } from "@/lib/christmas";
@@ -65,6 +76,7 @@ import {
   replyBody,
   otherRecipient,
   PICKUP_TIER,
+  pickupIsCard,
   checkoutBarNote,
   quoteKey,
   quoteShipping as quote,
@@ -707,6 +719,7 @@ export default function CheckoutView({
         ? joinOption
         : (carriers?.find((s) => s.serviceID === carrierID) ?? null);
   const shippingCents = chosen ? cents(chosen.priceBRL) : 0;
+  const noCarrier = cepRefused({ hasCEP, quoting, failed: quoteError, carriers });
 
   // O frete do rascunho saiu da cotação nova (ou ela falhou): volta à Entrega.
   useEffect(() => {
@@ -1072,6 +1085,16 @@ export default function CheckoutView({
     fieldAt("joinOrder")?.focus({ preventScroll: true });
     stepHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
   };
+  // Lote 216 (G693): o endereço abre embaixo do cartão marcado, e aparece inteiro acima da
+  // barra do total. Se já cabe, a página não anda.
+  const showPickupPlace = () =>
+    fieldAt("shipping")?.querySelector("[data-escolha-caixa]")?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  // O cartão da retirada entra marcado no lugar da linha tocada, e o foco vai com ele.
+  const enterPickup = () => {
+    flushSync(() => pickMode("pickup"));
+    fieldAt("shipping")?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus({ preventScroll: true });
+    showPickupPlace();
+  };
   const leaveJoin = () => {
     flushSync(() => pickMode("ship"));
     stepHeading.current?.focus();
@@ -1102,8 +1125,8 @@ export default function CheckoutView({
 
   // O que falta na Entrega, com o frete na ordem em que a tela mostra.
   const deliveryProblem = (errors: AddressErrors): Problem | null => {
-    if (!errors.cep && !quoteError && carriers?.length === 0) {
-      return { field: "cep", notice: "Não achamos frete para esse CEP. Confira se ele está certo." };
+    if (!errors.cep && noCarrier) {
+      return { field: "cep", notice: noCarrierNotice(cepDigits) };
     }
     const shipping = chosen
       ? undefined
@@ -1220,16 +1243,13 @@ export default function CheckoutView({
       } else if (data.error === "shipping_changed" && data.services) {
         // Sem resposta da transportadora: a mesma tela da cotação que falhou, com o tentar de novo.
         const failed = data.carriersFailed === true;
-        setCarriers(failed ? [] : cheapestFirst(carriersOf(data.services)));
+        const found = cheapestFirst(carriersOf(data.services));
+        setCarriers(failed ? [] : found);
         setQuoteError(failed);
         setCarrierID(null);
         setStep(STEP_DELIVERY);
         scrollToStep();
-        setNotice(
-          failed
-            ? "Não conseguimos cotar o frete agora. Tente de novo em instantes."
-            : "O valor do frete mudou. Escolha de novo a forma de envio.",
-        );
+        setNotice(shippingChangedNotice(failed, found.length, cepDigits));
       } else if (data.error === "promo_changed" && promo && Array.isArray(data.eligibleSkus)) {
         // Lote 177 (T4): a novidade venceu entre aplicar e pagar. Nenhum pedido foi criado:
         // a tela mostra o total novo, e a pessoa confirma de novo.
@@ -1274,8 +1294,7 @@ export default function CheckoutView({
     window.open(whatsappURL(buildOrder(lines, itemsCents, promo ? [{ code: promo.code, valueCents: promoCents }] : activeCoupons, mode === "pickup")), "_blank", "noopener");
   };
 
-  // Sem frete para o CEP, o recado é conferir o CEP; o de preencher só confunde.
-  const addressNote = !quoteError && carriers?.length === 0 ? null : manualAddressNote(cepStatus);
+  const addressNote = manualAddressNote(cepStatus);
 
   const goTo = (n: StepNumber) => {
     setNotice(null);
@@ -1341,6 +1360,7 @@ export default function CheckoutView({
             ? "PAGAR COM PIX"
             : "PAGAR COM MERCADO PAGO"
         : "CONTINUAR";
+  const pickupAsCard = pickupIsCard(mode === "pickup", hasCEP && !quoting && carriers !== null);
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
   const actionDisabled = submitting || (quoting && mode === "ship");
   const methodNote =
@@ -1558,10 +1578,11 @@ export default function CheckoutView({
                         ) : (
                           <div className="text-white">
                             <p>
-                              Não achamos frete para o CEP <strong>{address.cep}</strong>. Confira se ele está certo.
+                              Não achamos frete para o CEP <strong className="whitespace-nowrap">{address.cep}</strong>.{" "}
+                              {isCityCEP(cepDigits) ? `Parece ser o CEP geral da cidade. ${USE_STREET_CEP}` : CHECK_CEP}
                             </p>
                             <p className="mt-2 text-muted">
-                              Se estiver,{" "}
+                              Se o CEP estiver certo,{" "}
                               {pickupOption ? "retire na loja em Goiânia ou fale com a gente." : "fale com a gente."}
                             </p>
                             <WhatsAppLink
@@ -1601,15 +1622,17 @@ export default function CheckoutView({
                             />
                           );
                         })}
-                      {pickupOption && (
+                      {pickupOption && pickupAsCard && (
                         <ChoiceCard
-                          title="Retirar na loja"
-                          lines={["Goiânia. Dia combinado pelo WhatsApp."]}
+                          title="Retirar em Goiânia-GO"
+                          lines={["Você busca. Dia combinado pelo WhatsApp."]}
                           price="GRATIS"
+                          details={mode === "pickup" && <PickupPlace />}
                           selected={mode === "pickup"}
                           onSelect={() => {
                             leaveCEP();
                             pickMode("pickup");
+                            requestAnimationFrame(showPickupPlace);
                           }}
                         />
                       )}
@@ -1620,8 +1643,12 @@ export default function CheckoutView({
                       </div>
                     )}
                   </div>
+                  {pickupOption && !pickupAsCard && (
+                    <ModeLink onClick={enterPickup}>É de Goiânia-GO? Retire na loja, grátis</ModeLink>
+                  )}
 
-                  {hasCEP && mode === "ship" && (
+                  {/* G651: com o CEP recusado não há o que entregar; o bloco volta com o CEP corrigido. */}
+                  {hasCEP && mode === "ship" && !noCarrier && (
                 <div className="mt-5 border-t-[3px] border-outline pt-4">
                   <h3 className="mb-3 font-pixel text-[9px] text-brand-soft">ENDERECO DE ENTREGA</h3>
                   {addressNote && (
@@ -1722,7 +1749,7 @@ export default function CheckoutView({
                     itens e frete em duas linhas (G536). */}
                 <ChoiceCard
                   title="Pix"
-                  lines={["aprovação na hora", ...moneyLines(pixCents, chosen ? shippingFor("pix") : undefined)]}
+                  lines={["aprovação na hora", ...moneyLines(pixCents, chosen ? shippingFor("pix") : undefined, mode === "pickup")]}
                   price={brl(totalFor("pix") ?? itemsFor("pix"))}
                   priceNote={totalFor("pix") === null ? "+ frete" : undefined}
                   selected={payment === "pix"}
@@ -1745,7 +1772,7 @@ export default function CheckoutView({
                     ) : (
                       `em até ${installments}x · juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}`
                     ),
-                    ...moneyLines(cardCents, chosen ? shippingFor("card") : undefined),
+                    ...moneyLines(cardCents, chosen ? shippingFor("card") : undefined, mode === "pickup"),
                     ...(cardCountsPix ? [CARD_COUNTS_PIX] : []),
                   ]}
                   price={brl(totalFor("card") ?? itemsFor("card"))}
@@ -1964,6 +1991,7 @@ export default function CheckoutView({
             <Row label="Itens" value={brl(itemsCents)} />
             <Row
               label={shippingLabel(mode, chosen, joinOrder)}
+              city={mode === "pickup" ? "Goiânia-GO" : undefined}
               value={chosen ? (shippingCents === 0 ? "Grátis" : brl(shippingCents)) : `escolha na etapa ${STEP_DELIVERY}`}
             />
             {discountCents > 0 && (
@@ -2131,8 +2159,9 @@ export default function CheckoutView({
   );
 }
 
-/** Onde e quando retirar, sem link: nesta etapa a pessoa confere e paga. Hora não quebra no meio. */
-function PickupPlace() {
+/** Onde e quando retirar, no cartão marcado e na Revisão, sem link: aqui a pessoa confere e paga.
+ * Hora não quebra no meio. */
+export function PickupPlace() {
   return (
     <>
       <p className="text-muted">{STORE_ADDRESS_SHORT}</p>
@@ -2153,10 +2182,18 @@ function PickupPlace() {
 
 /** Lote 167 (G536): "itens R$ 299,99" and "+ frete R$ 30,97" (or "+ frete grátis") as two
  * lines, each value kept whole. `shipping` undefined: nothing chosen yet, so no shipping line;
- * null: that method's quote has not arrived, so the price shows "+ frete" instead. */
-function moneyLines(itemsCents: number, shipping: number | null | undefined): React.ReactNode[] {
+ * null: that method's quote has not arrived, so the price shows "+ frete" instead.
+ * Lote 216 (G692): a retirada diz a cidade em vez de "+ frete grátis", e só quebra antes dela. */
+export function moneyLines(itemsCents: number, shipping: number | null | undefined, pickup = false): React.ReactNode[] {
   const out: React.ReactNode[] = [<span key="itens" className="whitespace-nowrap">itens {brlTogether(itemsCents)}</span>];
-  if (shipping !== undefined && shipping !== null) {
+  if (pickup && shipping === 0) {
+    out.push(
+      <Fragment key="frete">
+        <span className="whitespace-nowrap">+ retirada em</span>{" "}
+        <span className="whitespace-nowrap">Goiânia-GO, grátis</span>
+      </Fragment>,
+    );
+  } else if (shipping !== undefined && shipping !== null) {
     out.push(
       <span key="frete" className="whitespace-nowrap">
         + frete {shipping === 0 ? "grátis" : brlTogether(shipping)}
@@ -2166,9 +2203,9 @@ function moneyLines(itemsCents: number, shipping: number | null | undefined): Re
   return out;
 }
 
-function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: string): string {
+export function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: string): string {
   if (mode === "pickup") {
-    return "Retirada na loja";
+    return "Retirada em Goiânia-GO";
   }
   if (mode === "join") {
     return joinOrder ? `Junto com o pedido #${joinOrder}` : "Junto com outro pedido";
@@ -2216,10 +2253,14 @@ function ModeLink({ onClick, children }: { onClick: () => void; children: React.
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, city }: { label: string; value: string; city?: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <dt className="truncate text-[#c9c9d1]">{label}</dt>
+      {/* city: o fim da frase, que desce inteiro para a 2ª linha em vez de ser cortado (lote 216). */}
+      <dt className={`${city ? "min-w-0" : "truncate"} text-[#c9c9d1]`}>
+        {city ? label.slice(0, -city.length) : label}
+        {city && <span className="whitespace-nowrap">{city}</span>}
+      </dt>
       <dd className="shrink-0 text-white">{value}</dd>
     </div>
   );
