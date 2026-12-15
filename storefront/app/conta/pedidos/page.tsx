@@ -4,7 +4,7 @@ import TrackPageEvent from "@/components/analytics/TrackPageEvent";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import Container from "@/components/ui/Container";
 import { checkoutFetch } from "@/lib/backend";
-import { type OrderStatus, type PublicOrder, cents } from "@/lib/checkout";
+import { type OrderStatus, type PublicOrder, cents, supersededLine, supersededNumber } from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
 import { sessionUser } from "@/lib/session";
 import { whatsappURL } from "@/lib/whatsapp";
@@ -67,54 +67,59 @@ export default async function PedidosPage() {
         </p>
       ) : (
         <ul className="mt-7 grid gap-4">
-          {orders.map((o) => (
-            <li key={o.id} className="sticker rounded-[14px] bg-surface p-5 [--sh:5px]">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="font-pixel text-[9px] text-brand-soft">
-                    {pixelText(`PEDIDO #${o.number} · ${STATUS_LABEL[o.status]}`)}
+          {orders.map((o) => {
+            // Lote 172: trocado por um pedido novo do mesmo comprador, que aparece logo acima.
+            const newer = supersededNumber(o);
+            return (
+              <li key={o.id} className="sticker rounded-[14px] bg-surface p-5 [--sh:5px]">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="font-pixel text-[9px] text-brand-soft">
+                      {pixelText(`PEDIDO #${o.number} · ${newer ? `TROCADO PELO #${newer}` : STATUS_LABEL[o.status]}`)}
+                    </div>
+                    <div className="mt-1 text-xs text-muted">
+                      {new Date(o.createdAt).toLocaleDateString("pt-BR")} · {o.lines.reduce((n, l) => n + l.qty, 0)} item(ns)
+                    </div>
+                    {newer && <div className="mt-1 text-xs text-muted">{supersededLine(newer)}</div>}
                   </div>
-                  <div className="mt-1 text-xs text-muted">
-                    {new Date(o.createdAt).toLocaleDateString("pt-BR")} · {o.lines.reduce((n, l) => n + l.qty, 0)} item(ns)
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="font-pixel text-[14px] text-brand">{brl(cents(o.totals.totalBRL))}</div>
-                  {o.totals.discountBRL > 0 && (
-                    <div className="text-xs text-muted">cupom −{brl(cents(o.totals.discountBRL))}</div>
-                  )}
-                </div>
-              </div>
-              <ul className="mt-3 space-y-2 text-sm text-[#c9c9d1]">
-                {o.lines.map((l, i) => (
-                  <li key={`${l.name}-${i}`} className="flex items-center gap-3">
-                    {l.imageURL ? (
-                      <img
-                        src={l.imageURL}
-                        alt={l.name}
-                        width={64}
-                        height={90}
-                        loading="lazy"
-                        className="h-[90px] w-16 shrink-0 rounded-[6px] border-[3px] border-outline object-cover"
-                      />
-                    ) : (
-                      <span className="art-stripes-90 block h-[90px] w-16 shrink-0 rounded-[6px] border-[3px] border-outline bg-royal" aria-hidden />
+                  <div className="text-right">
+                    <div className="font-pixel text-[14px] text-brand">{brl(cents(o.totals.totalBRL))}</div>
+                    {o.totals.discountBRL > 0 && (
+                      <div className="text-xs text-muted">cupom −{brl(cents(o.totals.discountBRL))}</div>
                     )}
-                    <span className="truncate">
-                      {l.qty}× {l.name}
-                      {l.meta ? <span className="text-muted"> · {l.meta}</span> : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Link
-                href={`/pedido/${o.id}`}
-                className="arcade-press sticker mt-4 inline-block rounded-[10px] bg-outline px-4 py-2 font-pixel text-[8px] text-white [--sh:3px]"
-              >
-                VER PEDIDO
-              </Link>
-            </li>
-          ))}
+                  </div>
+                </div>
+                <ul className="mt-3 space-y-2 text-sm text-[#c9c9d1]">
+                  {o.lines.map((l, i) => (
+                    <li key={`${l.name}-${i}`} className="flex items-center gap-3">
+                      {l.imageURL ? (
+                        <img
+                          src={l.imageURL}
+                          alt={l.name}
+                          width={64}
+                          height={90}
+                          loading="lazy"
+                          className="h-[90px] w-16 shrink-0 rounded-[6px] border-[3px] border-outline object-cover"
+                        />
+                      ) : (
+                        <span className="art-stripes-90 block h-[90px] w-16 shrink-0 rounded-[6px] border-[3px] border-outline bg-royal" aria-hidden />
+                      )}
+                      <span className="truncate">
+                        {l.qty}× {l.name}
+                        {l.meta ? <span className="text-muted"> · {l.meta}</span> : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  href={`/pedido/${o.id}`}
+                  className="arcade-press sticker mt-4 inline-block rounded-[10px] bg-outline px-4 py-2 font-pixel text-[8px] text-white [--sh:3px]"
+                >
+                  VER PEDIDO
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </Container>
