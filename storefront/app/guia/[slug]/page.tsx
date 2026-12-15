@@ -90,7 +90,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
           {guide.answer}
         </p>
         {(jump || guide.question) && (
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 sm:mt-6">
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 sm:mt-6">
             {jump && (
               <a
                 href={`#${SHELF_ID}`}
