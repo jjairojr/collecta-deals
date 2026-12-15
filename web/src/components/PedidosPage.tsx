@@ -92,7 +92,7 @@ import {
   type StopQuestion,
   type TogetherQuestion,
 } from "../orderPosting";
-import { repeatLabel, repeatOf } from "../repeatPurchase";
+import { repeatLabel, repeatOf, repeatQuestion } from "../repeatPurchase";
 import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
@@ -602,7 +602,7 @@ function OrderRow({
   }, []);
 
   // Grava depois de perguntar o que precisa, uma pergunta de cada vez: o rastreio, a
-  // pré-venda deste pedido e quem vai junto.
+  // pré-venda deste pedido, a compra repetida e quem vai junto.
   const ask = (sent: OrderPatch, from: Place = "foot") => {
     const mark = { sent, from };
     const doubt = trackingDoubt(order, sent, orders);
@@ -613,8 +613,8 @@ function OrderRow({
     }
   };
 
-  // Relê os pedidos antes de perguntar: o Pix de quem vai junto pode ter caído agora. Se
-  // a leitura falhar, vale o que está na tela.
+  // Relê os pedidos antes de perguntar: o Pix de quem vai junto pode ter caído agora, e a
+  // outra compra igual, saído ou sido cancelada. Se a leitura falhar, vale o que está na tela.
   const askLeaving = async (mark: Mark) => {
     setQuestion(null);
     const { status } = mark.sent;
@@ -626,9 +626,14 @@ function OrderRow({
     const read = await write(async () => {
       const list = await listOrders().catch(() => orders);
       const now = new Date();
-      const early = leaves(order, status) ? preorderQuestion(order, status, now) : null;
+      const leaving = leaves(order, status);
+      const early = leaving ? preorderQuestion(order, status, now) : null;
       if (early) {
         steps.push({ about: "stop", ask: early });
+      }
+      const twin = leaving ? repeatQuestion(order, status, list) : null;
+      if (twin) {
+        steps.push({ about: "stop", ask: twin });
       }
       const ready = ridersToMark(order, status, list);
       if (ready.length > 0) {

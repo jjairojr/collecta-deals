@@ -75,7 +75,7 @@ export function leaves(o: Pick<Order, "status">, status: Order["status"] | undef
 }
 
 /** "enviado", "entregue" ou, em retirada, "retirado". */
-export function markedAs(o: Pick<Order, "shipping">, status: Leaving): string {
+export function markedAs(o: Pick<Order, "shipping">, status: Leaving): "enviado" | "entregue" | "retirado" {
   return status === "shipped" ? "enviado" : isPickup(o) ? "retirado" : "entregue";
 }
 

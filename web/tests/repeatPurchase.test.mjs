@@ -4,7 +4,7 @@ import { createServer } from "vite";
 
 const vite = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
-const { repeatLabel, repeatOf } = await vite.ssrLoadModule("/src/repeatPurchase.ts");
+const { repeatLabel, repeatOf, repeatQuestion } = await vite.ssrLoadModule("/src/repeatPurchase.ts");
 
 const T0 = Date.parse("2026-12-10T15:00:00Z");
 const MIN = 60_000;
@@ -98,4 +98,65 @@ test("o tempo em minutos e em horas inteiras", () => {
   assert.equal(label(59 * MIN), "Mesma compra do #101, paga 59 min antes");
   assert.equal(label(3 * HOUR + 50 * MIN), "Mesma compra do #101, paga 3 h antes");
   assert.equal(label(24 * HOUR), "Mesma compra do #101, paga 24 h antes");
+});
+
+const ask = (o, others, status = "shipped") => repeatQuestion(o, status, [o, ...others]);
+const pickup = { shipping: { serviceID: -1, serviceName: "Retirada", company: "Collecta", priceBRL: 0, deliveryDays: 0 } };
+
+test("marcar o segundo ou o primeiro da dupla pergunta se o cliente quer os dois (G730)", () => {
+  const second = order(102, 3 * MIN);
+  assert.deepEqual(ask(second, [first]), {
+    title: "O #102 é igual ao #101. O cliente quer os dois?",
+    reasons: ["O #101 foi pago 3 min antes e ainda não saiu.", "Na dúvida, pergunte no WhatsApp antes de enviar."],
+    stay: "Não enviar agora",
+    go: "Quer os dois, marcar enviado",
+  });
+  assert.equal(ask(first, [second]).title, "O #101 é igual ao #102. O cliente quer os dois?");
+  assert.equal(ask(first, [second]).reasons[0], "O #102 foi pago 3 min depois e ainda não saiu.");
+});
+
+test("a pergunta diz se o outro já saiu, pelo jeito de entrega dele", () => {
+  const state = (over) => ask(order(102, 3 * MIN), [order(101, 0, over)]).reasons[0];
+  assert.equal(state({ status: "shipped" }), "O #101 já foi enviado.");
+  assert.equal(state({ status: "delivered" }), "O #101 já foi entregue.");
+  assert.equal(state({ status: "delivered", ...pickup }), "O #101 já foi retirado.");
+  // Marcando o primeiro, com o segundo já enviado.
+  assert.equal(ask(first, [order(102, MIN, { status: "shipped" })]).reasons[0], "O #102 já foi enviado.");
+});
+
+test("retirada e Mudar status para Entregue têm os botões deles", () => {
+  const atStore = ask(order(102, MIN, pickup), [first], "delivered");
+  assert.deepEqual(
+    [atStore.reasons[1], atStore.stay, atStore.go],
+    [
+      "Na dúvida, pergunte a quem veio retirar, ou no WhatsApp, antes de entregar.",
+      "Não entregar agora",
+      "Quer os dois, marcar retirado",
+    ],
+  );
+  const sent = ask(order(102, MIN), [first], "delivered");
+  assert.deepEqual([sent.stay, sent.go], ["Não marcar agora", "Quer os dois, marcar entregue"]);
+});
+
+test("o outro cancelado, devolvido, não pago ou na mesma caixa não pergunta", () => {
+  const second = order(102, MIN);
+  for (const status of ["cancelled", "refunded", "pending", "expired", "failed", "oversold"]) {
+    assert.equal(ask(second, [order(101, 0, { status })]), null);
+  }
+  const joined = order(102, MIN, { shipping: { serviceID: -2, joinOrder: 101 } });
+  assert.equal(ask(joined, [first]), null);
+  assert.equal(ask(first, [joined]), null);
+  assert.equal(ask(second, [order(101, 0, { lines: [line("a")] })]), null);
+  assert.equal(ask(order(102, 25 * HOUR), [first]), null);
+});
+
+test("pedido sem estoque e pago depois de cancelado também perguntam", () => {
+  assert.notEqual(ask(order(102, MIN, { status: "oversold" }), [first]), null);
+  assert.notEqual(ask(order(102, MIN, { replacedBy: 101 }), [first]), null);
+});
+
+test("três iguais: uma pergunta só, sobre o que já saiu, ou o pago mais perto", () => {
+  const middle = order(102, 10 * MIN);
+  assert.match(ask(middle, [first, order(103, 12 * MIN)]).title, /igual ao #103/);
+  assert.match(ask(middle, [order(101, 0, { status: "shipped" }), order(103, 12 * MIN)]).title, /igual ao #101/);
 });
