@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const { conditionLabel, conditionOptions } = await import("../lib/condition.ts");
+
 const ler = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const pagina = ler("components/product/SingleDetailView.tsx");
 const barras = pagina.match(/<BuyBar[\s\S]*?<\/BuyBar>/g);
@@ -50,4 +52,25 @@ test("G456: só no celular a foto fica com 260 px de altura e o botão numa linh
 test("G457: sem foto, o quadro diz FOTO EM BREVE, e não que a foto é real", () => {
   assert.doesNotMatch(pagina, /FOTO REAL/);
   assert.match(pagina, /\? `FOTO EM BREVE\\nSLAB \$\{graderOf\(item\.grade\)\}`\s+: "FOTO EM BREVE"/);
+});
+
+test("G458: a sigla vem com o que ela quer dizer; sigla desconhecida fica como veio", () => {
+  assert.equal(conditionLabel("NM"), "NM · Quase nova");
+  assert.equal(conditionLabel("SP"), "SP · Pouco uso");
+  assert.equal(conditionLabel("MP"), "MP · Uso moderado");
+  assert.equal(conditionLabel("HP"), "HP · Muito uso");
+  assert.equal(conditionLabel("LP"), "LP");
+  assert.equal(conditionLabel("PSA 10"), "PSA 10");
+});
+
+test("G458: o filtro vai do melhor estado para o pior, sem PSA no meio; só em Graduadas mostra as notas", () => {
+  assert.deepEqual(conditionOptions(["MP", "PSA 10", "NM", "SP", "NM", "", "PSA 9"]), ["NM", "SP", "MP"]);
+  assert.deepEqual(conditionOptions(["HP", "LP", "MP"]), ["MP", "HP", "LP"]);
+  assert.deepEqual(conditionOptions(["PSA 9", "PSA 10", "PSA 10"]), ["PSA 10", "PSA 9"]);
+  assert.deepEqual(conditionOptions([]), []);
+});
+
+test("G458: selo do estado na página e na lista, nunca em carta com nota", () => {
+  assert.match(pagina, /\{!item\.grade && item\.condition && \(\s+<Badge className="border-2 border-white bg-outline uppercase text-white">\s+\{conditionLabel\(item\.condition\)\}/);
+  assert.match(ler("components/SingleCard.tsx"), /\{!item\.grade && item\.condition !== "NM" && \(\s+<span className="absolute bottom-2 left-2 bg-white/);
 });

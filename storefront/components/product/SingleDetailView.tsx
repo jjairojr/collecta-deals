@@ -33,6 +33,7 @@ import {
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
+import { conditionLabel } from "@/lib/condition";
 import { brl, pixelText } from "@/lib/format";
 import { productFreeShippingLine } from "@/lib/free-shipping";
 import { gameArtHue, gamePixel } from "@/lib/games";
@@ -202,6 +203,11 @@ export default function SingleDetailView({
             )}
             {item.language && (
               <Badge className="bg-royal text-white">{item.language}</Badge>
+            )}
+            {!item.grade && item.condition && (
+              <Badge className="border-2 border-white bg-outline uppercase text-white">
+                {conditionLabel(item.condition)}
+              </Badge>
             )}
             {!soldOut && item.qty > 0 && item.qty <= LOW_STOCK && (
               <Badge className="border-2 border-brand bg-outline text-brand">
