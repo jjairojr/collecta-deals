@@ -20,6 +20,7 @@ import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
+import { HUB_PATHS } from "@/lib/game-hubs";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
@@ -192,7 +193,8 @@ export default function SealedDetailView({
             ? [
                 {
                   label: gamePixel(item.game, item.gameLabel),
-                  href: `/singles/${item.game}`,
+                  // G631 (lote 195): o nome do jogo leva à página do jogo.
+                  href: HUB_PATHS[item.game] ?? `/singles/${item.game}`,
                 },
                 { label: "SELADOS", href: `/selado/${item.game}` },
                 { label: pixelText(item.name), desktopOnly: true },
