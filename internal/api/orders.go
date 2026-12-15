@@ -1443,6 +1443,7 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 	o, err := s.Checkout.Orders.TransactAll(pay.ExternalReference, func(o *orders.Order, others []*orders.Order) error {
 		now := time.Now()
 		status := orders.EffectiveStatus(*o, now)
+		reserved := o.Reserves(now)
 		hadOpenSend := o.MP.SiteCardOpen != nil
 		// Toda tentativa fica registrada, também a que não muda o pedido: recusa de
 		// pedido cancelado (substituído por outro) ou já pago.
@@ -1489,14 +1490,17 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		o.MP.Installments = pay.Installments
 		switch pay.Status {
 		case "approved":
-			if status == orders.StatusCancelled {
-				done, err := s.paidAfterCancel(o, pay, others, now)
-				if err != nil || done {
+			soldOut := false
+			if !reserved {
+				var err error
+				if soldOut, err = s.paidWithoutHold(o, pay, status, others, now); err != nil {
 					return err
 				}
 			}
-			if err := s.settle(o, pay, now); err != nil {
-				return err
+			if !soldOut {
+				if err := s.settle(o, pay, now); err != nil {
+					return err
+				}
 			}
 			// Cobrado com o envio do site em aberto: os pedidos que o mesmo comprador fez
 			// depois, enquanto esperava, ficariam pagos em dobro (lote 117).
@@ -1562,15 +1566,24 @@ func isSameBuyer(a, b orders.Buyer) bool {
 	return (a.CPF != "" && a.CPF == b.CPF) || (a.Email != "" && a.Email == b.Email)
 }
 
-// paidAfterCancel cuida do pagamento aprovado de um pedido que já estava cancelado (G477):
-// a reserva dele acabou, e a unidade pode ser de outro pedido agora. Confere o estoque
-// como o envio do cartão (stillInStock), descontado o que os outros compradores reservam.
-// Sem unidade livre, quem pagou atrasado fica oversold, com a nota, e o outro comprador
-// segue com a reserva. A reserva do próprio comprador (a nova tentativa dele) não conta:
-// aí o pedido pago segue como antes. Devolve true quando já resolveu o pedido; senão o
-// settle segue como sempre.
-func (s *Server) paidAfterCancel(o *orders.Order, pay mercadopago.Payment, others []*orders.Order, now time.Time) (bool, error) {
-	o.Notes = appendNote(o.Notes, fmt.Sprintf("pagamento %d aprovado com o pedido já cancelado", pay.ID))
+// lateReason diz, na nota, por que o pedido pago não segurava mais o estoque.
+var lateReason = map[orders.Status]string{
+	orders.StatusCancelled: "cancelado",
+	orders.StatusExpired:   "vencido",
+	orders.StatusFailed:    "recusado",
+}
+
+// paidWithoutHold cuida do pagamento aprovado de um pedido que não segurava mais o estoque:
+// cancelado (G477), vencido ou recusado (G667). A unidade pode ser de outro pedido agora.
+// Se o que falta só cabe no que outros compradores reservam, quem pagou atrasado fica
+// oversold, com a nota, e o outro segue com a reserva. A reserva do próprio comprador (a
+// nova tentativa dele) não conta. Devolve true quando já resolveu o pedido; senão o settle
+// segue como sempre.
+func (s *Server) paidWithoutHold(o *orders.Order, pay mercadopago.Payment, was orders.Status, others []*orders.Order, now time.Time) (bool, error) {
+	note := fmt.Sprintf("pagamento %d aprovado com o pedido já %s", pay.ID, lateReason[was])
+	if was == orders.StatusCancelled {
+		o.Notes = appendNote(o.Notes, note)
+	}
 	if math.Abs(pay.AmountBRL-o.Totals.TotalBRL) >= 0.01 {
 		return false, nil // o settle marca o valor diferente
 	}
@@ -1580,13 +1593,19 @@ func (s *Server) paidAfterCancel(o *orders.Order, pay mercadopago.Payment, other
 			held = append(held, *n)
 		}
 	}
-	err := s.stillInStock(*o, orders.ReservedBy(held, now))
-	if errors.Is(err, errSoldOut) {
-		o.Status = orders.StatusOversold
-		o.Notes = appendNote(o.Notes, "sem estoque livre: a unidade está reservada para outro pedido")
-		return true, nil
+	if err := s.adoptRecordedSales(o); err != nil {
+		return false, err
 	}
-	return false, err
+	taken, err := s.takesReserved(*o, orders.ReservedBy(held, now))
+	if err != nil || !taken {
+		return false, err
+	}
+	if was != orders.StatusCancelled {
+		o.Notes = appendNote(o.Notes, note)
+	}
+	o.Status = orders.StatusOversold
+	o.Notes = appendNote(o.Notes, "sem estoque livre: a unidade está reservada para outro pedido")
+	return true, nil
 }
 
 func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time) error {
