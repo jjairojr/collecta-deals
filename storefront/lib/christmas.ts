@@ -1,7 +1,7 @@
 import { storeToday } from "@/lib/preorder";
 import { SHIPPING } from "@/lib/store";
 
-/** Último dia em que um presente ainda chega a tempo. De 25/12 em diante não há aviso. */
+/** A véspera. Entrega prevista para ela já traz o aviso; de 25/12 em diante não há aviso. */
 const CHRISTMAS_EVE = "2026-12-24";
 
 export const CHRISTMAS_NOTE = "Pode não chegar antes do Natal.";
@@ -19,7 +19,7 @@ export function addBusinessDays(date: string, days: number): string {
 }
 
 /**
- * Se a entrega, no prazo máximo da cotação, passa de 24/12. O prazo dos Correios conta
+ * Se a entrega, no prazo máximo da cotação, cai em 24/12 ou depois. O prazo dos Correios conta
  * depois da postagem, então soma o dia útil que a loja tem para postar. Item de pré-venda
  * segura o pedido até a data dele; com a data vencida não há como contar, e o aviso entra.
  */
@@ -36,5 +36,5 @@ export function mayMissChristmas(
     return true;
   }
   const posted = [addBusinessDays(today, SHIPPING.handlingDays[1]), ...preorder].sort().at(-1) as string;
-  return addBusinessDays(posted, deliveryDays) > CHRISTMAS_EVE;
+  return addBusinessDays(posted, deliveryDays) >= CHRISTMAS_EVE;
 }
