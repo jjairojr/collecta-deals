@@ -1,7 +1,7 @@
 import type { Order } from "./api";
 import { fullStamp, hasTime } from "./format";
 
-// O aviso de rastreio que falhou de vez (G719, lote 227). O painel só avisa: nada é
+// O aviso de rastreio que falhou de vez (G719, lote 227) ou que nunca vai sair (G722). O painel só avisa: nada é
 // reenviado, e quem fala com o cliente é a loja.
 
 export const TRACKING_FAILED_LINE = "Rastreio não avisado";
@@ -9,6 +9,9 @@ export const TRACKING_FAILED_LINE = "Rastreio não avisado";
 const reasons: Record<string, string> = {
   sem_whatsapp: "o número não tem WhatsApp",
   numero_invalido: "o WhatsApp diz que o número é inválido",
+  // Os dois que o servidor calcula, sem hora de tentativa (G722).
+  telefone_incompleto: "o telefone do pedido está incompleto",
+  passou_do_prazo: "a mensagem do WhatsApp não saiu em até 3 dias da postagem, e o sistema não tenta mais",
 };
 
 /**
