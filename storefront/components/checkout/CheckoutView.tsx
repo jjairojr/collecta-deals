@@ -1085,10 +1085,15 @@ export default function CheckoutView({
     fieldAt("joinOrder")?.focus({ preventScroll: true });
     stepHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
   };
+  // Lote 216 (G693): o endereço abre embaixo do cartão marcado, e aparece inteiro acima da
+  // barra do total. Se já cabe, a página não anda.
+  const showPickupPlace = () =>
+    fieldAt("shipping")?.querySelector("[data-escolha-caixa]")?.scrollIntoView({ block: "nearest", behavior: "instant" });
   // O cartão da retirada entra marcado no lugar da linha tocada, e o foco vai com ele.
   const enterPickup = () => {
     flushSync(() => pickMode("pickup"));
     fieldAt("shipping")?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus({ preventScroll: true });
+    showPickupPlace();
   };
   const leaveJoin = () => {
     flushSync(() => pickMode("ship"));
@@ -1622,10 +1627,12 @@ export default function CheckoutView({
                           title="Retirar em Goiânia-GO"
                           lines={["Você busca. Dia combinado pelo WhatsApp."]}
                           price="GRATIS"
+                          details={mode === "pickup" && <PickupPlace />}
                           selected={mode === "pickup"}
                           onSelect={() => {
                             leaveCEP();
                             pickMode("pickup");
+                            requestAnimationFrame(showPickupPlace);
                           }}
                         />
                       )}
@@ -2152,8 +2159,9 @@ export default function CheckoutView({
   );
 }
 
-/** Onde e quando retirar, sem link: nesta etapa a pessoa confere e paga. Hora não quebra no meio. */
-function PickupPlace() {
+/** Onde e quando retirar, no cartão marcado e na Revisão, sem link: aqui a pessoa confere e paga.
+ * Hora não quebra no meio. */
+export function PickupPlace() {
   return (
     <>
       <p className="text-muted">{STORE_ADDRESS_SHORT}</p>

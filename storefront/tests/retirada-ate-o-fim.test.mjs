@@ -23,7 +23,9 @@ registerHooks({
 });
 const React = (await import("react")).default;
 const { renderToStaticMarkup } = await import("react-dom/server");
-const { moneyLines, shippingLabel } = await import("../components/checkout/CheckoutView.tsx");
+const { moneyLines, PickupPlace, shippingLabel } = await import("../components/checkout/CheckoutView.tsx");
+const { ChoiceCard } = await import("../components/checkout/steps.tsx");
+const { STORE_ADDRESS_SHORT } = await import("../lib/store.ts");
 const { PICKUP_TIER } = await import("../lib/checkout.ts");
 const tela = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8");
 
@@ -69,4 +71,47 @@ test("Revisão, resumo e lista da barra: \"Retirada em Goiânia-GO\"; envio e ju
 test("o nome da retirada no GA4 não usa a frase da tela", () => {
   assert.equal(PICKUP_TIER, "Retirada em mãos");
   assert.match(tela, /trackAddShippingInfo\(lines, totalCents, mode === "pickup" \? PICKUP_TIER : shippingLabel\(mode, chosen, joinOrder\)\)/);
+});
+
+// Commit 2 (G693): o endereço e o horário abrem embaixo do cartão marcado.
+const cartao = (mais) =>
+  renderToStaticMarkup(
+    React.createElement(ChoiceCard, { title: "Retirar em Goiânia-GO", lines: ["Você busca."], price: "GRATIS", onSelect() {}, selected: false, ...mais }),
+  );
+const lugar = React.createElement(PickupPlace);
+const conta = (texto, pedaco) => texto.split(pedaco).length - 1;
+
+test("cartão marcado mostra endereço e horário uma vez, fora do nome da opção", () => {
+  const aberto = cartao({ selected: true, details: lugar });
+  const [botao, faixa] = aberto.split("</button>");
+  assert.equal(conta(aberto, STORE_ADDRESS_SHORT), 1);
+  assert.equal(conta(aberto, "Seg a sex"), 1);
+  assert.ok(faixa.includes(STORE_ADDRESS_SHORT) && faixa.includes("Seg a sex"));
+  assert.ok(!botao.includes(STORE_ADDRESS_SHORT) && !/13h|22h/.test(botao), "o leitor de tela não lê o horário no nome do cartão");
+  assert.match(botao, /role="radio" aria-checked="true"/);
+});
+
+test("desmarcado some; e a caixa em volta é a mesma, para o foco não se perder", () => {
+  const fechado = cartao({ details: false });
+  assert.ok(!fechado.includes(STORE_ADDRESS_SHORT));
+  assert.match(fechado, /^<div data-escolha-caixa="true"[^>]*><button /);
+  assert.equal(fechado.match(/^<div[^>]*>/)[0], cartao({ selected: true, details: lugar }).match(/^<div[^>]*>/)[0]);
+});
+
+test("os outros cartões (frete, Pix e cartão) não ganham caixa", () => {
+  const comum = cartao({});
+  assert.match(comum, /^<button [^>]*class="sticker rounded-\[12px\] \[--sh:3px\] flex /);
+  assert.ok(!comum.includes("data-escolha-caixa"));
+  assert.equal(tela.split("details={").length - 1, 1, "só o cartão da retirada abre");
+});
+
+test("a faixa e a Revisão usam o mesmo componente, só com a retirada marcada", () => {
+  assert.match(tela, /details=\{mode === "pickup" && <PickupPlace \/>\}/);
+  assert.match(tela, /\{mode === "pickup" && <PickupPlace \/>\}\s*\{mode === "ship" && recipient/);
+  assert.equal(tela.split("<PickupPlace />").length - 1, 2);
+  // Marcar pelo cartão ou pelo atalho mostra a faixa inteira.
+  assert.match(tela, /leaveCEP\(\);\s*pickMode\("pickup"\);\s*requestAnimationFrame\(showPickupPlace\);/);
+  assert.match(tela, /\.focus\(\{ preventScroll: true \}\);\s*showPickupPlace\(\);/);
+  // Promessas que esperam o Jairo (lote 216): nada disso pode entrar junto.
+  assert.ok(!/no mesmo dia|24\/12|feriado/i.test(renderToStaticMarkup(lugar)));
 });
