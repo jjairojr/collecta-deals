@@ -272,7 +272,7 @@ test("a frase do kit que não cabe fica 7 s; os outros avisos, 2,6 s", (t) => {
 
 test("a barra de baixo do celular usa a mesma função do botão da página", () => {
   const src = readFileSync(new URL("../components/product/SealedDetailView.tsx", import.meta.url), "utf8");
-  assert.match(src, /onClick=\{\(\) => addToCart\(\)\}/);
+  assert.match(src, /\} else \{\s+addToCart\(\);\s+endTap\(tap\);/);
   assert.match(src, /onClick=\{\(\) => addToCart\(BAR_LIST\)\}/);
 });
 

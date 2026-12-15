@@ -27,6 +27,8 @@ import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from 
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
 import { kitFromSearch, packStockLine, stockLine } from "@/lib/stock";
 import { packStock, type SiteLink } from "@/lib/site-pages";
+import { endTap, type Tap } from "@/lib/first-tap";
+import { useFirstTap } from "@/lib/use-first-tap";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
@@ -201,15 +203,31 @@ export default function SealedDetailView({
 
   // COMPRAR AGORA: põe no carrinho sem apagar o resto e sem somar ao que já estava
   // (fica a maior quantidade) e abre o checkout, que conta o InitiateCheckout.
-  const buyNow = () => {
+  // O botão segue com o sinal do toque até o checkout abrir.
+  const buyNow = (tap: Tap) => {
     if (going.current) {
       return;
     }
     if (addToCart(BUY_NOW_LIST)) {
       going.current = true;
       router.push("/checkout");
+    } else {
+      endTap(tap);
     }
   };
+
+  // Lote 222: o toque dado antes de a página ficar pronta também passa por aqui.
+  const onTap = useFirstTap(
+    (tap) => {
+      if (tap.kind === "comprar") {
+        buyNow(tap);
+      } else {
+        addToCart();
+        endTap(tap);
+      }
+    },
+    (kind) => (kind === "comprar" ? buyButton : pageButton).current,
+  );
 
   return (
     <Container className="pb-9 pt-2 lg:pt-9">
@@ -499,7 +517,9 @@ export default function SealedDetailView({
                 <button
                   ref={pageButton}
                   type="button"
-                  onClick={() => addToCart()}
+                  data-compra="adicionar"
+                  suppressHydrationWarning
+                  onClick={() => onTap("adicionar")}
                   aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
                   aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
                   className="arcade-press sticker h-[52px] min-w-0 flex-1 rounded-[10px] bg-royal px-2 font-pixel text-[11px] text-white lg:h-auto lg:min-w-[220px] lg:px-6 lg:py-3.5"
@@ -512,7 +532,9 @@ export default function SealedDetailView({
               <button
                 ref={buyButton}
                 type="button"
-                onClick={buyNow}
+                data-compra="comprar"
+                suppressHydrationWarning
+                onClick={() => onTap("comprar")}
                 aria-label="Comprar agora e ir para o checkout"
                 className={`mt-3 w-full max-lg:shrink-0 ${BUY_NOW_BUTTON}`}
                 style={{ ["--sh" as string]: "6px" }}

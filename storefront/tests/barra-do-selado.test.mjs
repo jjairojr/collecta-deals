@@ -20,7 +20,7 @@ test("aparece com menos de 80% do botão da página à vista, com estoque ou esg
   assert.match(medida, /const SEEN = 0\.8;/);
   assert.match(medida, /intersectionRatio < SEEN/);
   assert.match(medida, /threshold: SEEN/);
-  assert.match(pagina, /<button\s+ref=\{pageButton\}\s+type="button"\s+onClick=\{[^}]*addToCart/);
+  assert.match(pagina, /<button\s+ref=\{pageButton\}\s+type="button"\s+data-compra="adicionar"\s+suppressHydrationWarning\s+onClick=\{\(\) => onTap\("adicionar"\)\}/);
   assert.match(pagina, /<SoldOutBox[\s\S]*?buttonRef=\{pageButton\}[\s\S]*?\/>/);
   assert.match(ler("components/product/SoldOutBox.tsx"), /<a\s+ref=\{buttonRef\}/);
 });
@@ -101,7 +101,7 @@ test("a barra repete a 1ª frase do aviso da página; produto sem aviso fica com
 test("medição: o mesmo add_to_cart, e só o da barra leva a marca", () => {
   assert.match(pagina, /const BAR_LIST = "barra_selado";/);
   assert.match(barras[1], /onClick=\{\(\) => addToCart\(BAR_LIST\)\}/);
-  assert.match(pagina, /ref=\{pageButton\}\s+type="button"\s+onClick=\{\(\) => addToCart\(\)\}/);
+  assert.match(pagina, /buyNow\(tap\);\s+\} else \{\s+addToCart\(\);\s+endTap\(tap\);/);
   // o kit e a unidade passam a marca adiante
   assert.match(pagina, /price: kit\.price \/ 100,\s+\},\s+origin,\s+\);/);
   assert.match(pagina, /trackAddToCart\(sealedItem\(item, added\), origin\);/);

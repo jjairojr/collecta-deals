@@ -13,6 +13,7 @@ import { siteURL } from "@/lib/site";
 import { measureBootScript, measuredHosts } from "@/lib/measure";
 import { originBootScript } from "@/lib/visit-origin";
 import { draftBootScript } from "@/lib/checkout-draft";
+import { tapBootScript } from "@/lib/first-tap";
 import AnnouncementBar from "@/components/chrome/AnnouncementBar";
 import DeadlineBar from "@/components/promo/DeadlineBar";
 import PromoImage from "@/components/promo/PromoImage";
@@ -87,6 +88,8 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: originBootScript(measuredHosts()) }} />
         {/* Lote 159: tira o código do rascunho ("#r=") da barra antes do GA e do Pixel. */}
         <script dangerouslySetInnerHTML={{ __html: draftBootScript() }} />
+        {/* Lote 222: guarda o toque de COMPRAR AGORA e ADICIONAR até a página ficar pronta. */}
+        <script dangerouslySetInnerHTML={{ __html: tapBootScript() }} />
         <JsonLd data={organizationJsonLd(catalog.freeShippingMinBRL)} />
         <JsonLd data={webSiteJsonLd()} />
         <JsonLd data={storeJsonLd()} />

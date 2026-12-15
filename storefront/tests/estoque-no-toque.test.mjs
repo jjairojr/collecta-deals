@@ -67,7 +67,7 @@ test("a página da carta e o + ADICIONAR das listas conferem antes de pôr no ca
   const ler = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   const carta = ler("components/product/SingleDetailView.tsx");
   assert.match(carta, /const left = await stockNow\(item\.sku, qty\);[\s\S]*?if \(left === 0\) \{\s+setGone\(true\);\s+router\.refresh\(\);/);
-  assert.match(carta, /onClick=\{async \(\) => \{\s+const \{ ok, left \} = await checkStock\(\);\s+if \(ok\) \{\s+addMain\(undefined, left\);/);
+  assert.match(carta, /const addNow = async \(tap: Tap\) => \{\s+const \{ ok, left \} = await checkStock\(\);\s+if \(ok && !tap\.replaced\) \{\s+addMain\(undefined, left\);/);
   assert.match(carta, /stock: left \?\? item\.qty/);
   const card = ler("components/SingleCard.tsx");
   assert.match(card, /const left = await stockNow\(item\.sku\);\s+if \(left === 0\) \{\s+setState\("gone"\);\s+router\.refresh\(\);\s+return;/);

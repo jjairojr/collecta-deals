@@ -32,6 +32,8 @@ import {
   showsJapaneseNote,
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
+import { endTap, tapLives, type Tap } from "@/lib/first-tap";
+import { useFirstTap } from "@/lib/use-first-tap";
 import { stockNow } from "@/lib/stock-now";
 import { conditionLabel } from "@/lib/condition";
 import { brl, brlTogether, pixelText } from "@/lib/format";
@@ -61,7 +63,6 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
   const [gone, setGone] = useState(false);
   const soldOut = item.soldOut || gone;
-  const checking = useRef(false);
 
   const japanese = isJapanese(item.variant);
   // Lote 181: o h1 já diz nome, número e variante; a linha de baixo diz a coleção, com o
@@ -86,12 +87,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   // Confere só esta carta antes de pôr no carrinho. Com 0, a página vira esgotada e
   // se atualiza; sem resposta, segue como antes. Devolve o estoque de agora, se veio.
   const checkStock = async (): Promise<{ ok: boolean; left: number | null }> => {
-    if (checking.current) {
-      return { ok: false, left: null };
-    }
-    checking.current = true;
     const left = await stockNow(item.sku, qty);
-    checking.current = false;
     if (left === 0) {
       setGone(true);
       router.refresh();
@@ -143,16 +139,36 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   };
 
   // COMPRAR AGORA: põe sem somar ao que já estava (fica a maior quantidade) e abre o checkout.
-  const buyNow = async () => {
+  // Só segue se, durante a conferência, a pessoa não tocou em outra coisa nem saiu da página.
+  // O botão segue com o sinal do toque até o checkout abrir.
+  const buyNow = async (tap: Tap) => {
     if (going.current) {
       return;
     }
     const { ok, left } = await checkStock();
-    if (ok && addMain(BUY_NOW_LIST, left)) {
+    if (ok && tapLives(tap) && addMain(BUY_NOW_LIST, left)) {
       going.current = true;
       router.push("/checkout");
+    } else {
+      endTap(tap);
     }
   };
+
+  // ADICIONAR: só perde a vez se a pessoa tocou no COMPRAR AGORA durante a conferência.
+  const addNow = async (tap: Tap) => {
+    const { ok, left } = await checkStock();
+    if (ok && !tap.replaced) {
+      addMain(undefined, left);
+    }
+    endTap(tap);
+  };
+
+  // Lote 222: o toque dado antes de a página ficar pronta também passa por aqui. Com um toque
+  // por vez (lib/first-tap.ts), repetir o botão durante a conferência não põe a carta de novo.
+  const onTap = useFirstTap(
+    (tap) => void (tap.kind === "comprar" ? buyNow(tap) : addNow(tap)),
+    (kind) => (kind === "comprar" ? buyButton : addButton).current,
+  );
 
   return (
     <Container className="py-9">
@@ -293,12 +309,9 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 <button
                   ref={addButton}
                   type="button"
-                  onClick={async () => {
-                    const { ok, left } = await checkStock();
-                    if (ok) {
-                      addMain(undefined, left);
-                    }
-                  }}
+                  data-compra="adicionar"
+                  suppressHydrationWarning
+                  onClick={() => onTap("adicionar")}
                   className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
                 >
                   <span className="max-[374px]:text-[10px]">ADICIONAR AO CARRINHO</span>
@@ -320,7 +333,9 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 <button
                   ref={buyButton}
                   type="button"
-                  onClick={buyNow}
+                  data-compra="comprar"
+                  suppressHydrationWarning
+                  onClick={() => onTap("comprar")}
                   aria-label="Comprar agora e ir para o checkout"
                   className={`order-4 basis-full ${BUY_NOW_BUTTON}`}
                   style={{ ["--sh" as string]: "6px" }}
