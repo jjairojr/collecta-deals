@@ -25,7 +25,7 @@ import { HUB_PATHS } from "@/lib/game-hubs";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
-import { kitFromSearch, stockLine } from "@/lib/stock";
+import { kitFromSearch, packStockLine, stockLine } from "@/lib/stock";
 import { packStock, type SiteLink } from "@/lib/site-pages";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
@@ -125,8 +125,9 @@ export default function SealedDetailView({
       </>
     ) : null;
   const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
+  // No kit, o total vendido é em unidades do produto: nem a barra nem o "DE" entram (G686).
   const soldPct =
-    item.stockTotal > 0
+    !pack && item.stockTotal > 0
       ? Math.round(((item.stockTotal - item.stockLeft) / item.stockTotal) * 100)
       : 0;
 
@@ -466,7 +467,7 @@ export default function SealedDetailView({
               )}
               {!preorder && (
                 <div className="mt-4 font-pixel text-[9px] text-brand-soft max-lg:order-1">
-                  {stockLine(item.name, sealed, item.stockLeft, item.stockTotal, soldPct > 0)}
+                  {pack ? packStockLine(maxQty) : stockLine(item.name, sealed, item.stockLeft, item.stockTotal, soldPct > 0)}
                 </div>
               )}
               {!preorder && soldPct > 0 && (
