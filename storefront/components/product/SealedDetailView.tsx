@@ -106,6 +106,9 @@ export default function SealedDetailView({
   const bestSaving = bestKit ? savingPct(item.price, bestKit.units, bestKit.price) : 0;
   const bestSKU = bestSaving > 0 ? bestKit?.sku : undefined;
   const maxQty = kit ? kitStock(item.stockLeft, kit.units) : pack ? packStock(pack, item.stockLeft) : item.stockLeft;
+  // O contador do kit também respeita o teto da linha do carrinho, que é em boosters: com ele,
+  // nenhuma escolha passa de MAX_LINE_QTY e quebra um kit. O estoque mostrado segue inteiro.
+  const maxPick = pack && !kit ? packStock(pack, lineCap(item.stockLeft)) : lineCap(maxQty);
   const offer = soldOut || preorder || pack
     ? ({ kind: "none" } as const)
     : pageBoosterOffer(boosterQty, kit ? kit.units : null, lineCap(maxQty), qty);
@@ -485,7 +488,7 @@ export default function SealedDetailView({
 
               {notice}
               <div className={`mt-2.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "lg:mt-3.5" : "lg:mt-5"}`}>
-                <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} touch />
+                <Stepper value={qty} onChange={setQty} max={maxPick} touch />
                 <button
                   ref={pageButton}
                   type="button"

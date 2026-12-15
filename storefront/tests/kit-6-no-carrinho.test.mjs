@@ -155,15 +155,24 @@ test("o booster avulso segue 1 para 1", () => {
   assert.deepEqual(orderLines(p.carrinho().lines).map((l) => [l.sku, l.qty]), [[item.sku, 2]]);
 });
 
-test("o contador da página para no estoque dividido por 6, para baixo", () => {
-  for (const [estoque, kits] of [[6, 1], [11, 1], [12, 2], [542, 90]]) {
+test("o contador para no menor entre o estoque em kits e o que cabe na linha do carrinho", () => {
+  for (const [estoque, kits] of [[6, 1], [11, 1], [12, 2], [96, 16], [102, 16], [542, 16]]) {
     const p = abrir(estoque);
     for (let toques = 0; toques < 120 && !p.mais().disabled; toques += 1) {
       p.mais().onClick();
     }
     assert.equal(p.contador().value, kits, String(estoque));
     assert.equal(p.mais().disabled, true, String(estoque));
+    // O máximo do contador entra inteiro: 16 kits são 96 boosters no carrinho e no pedido.
+    p.tocar("Adicionar ao carrinho");
+    assert.deepEqual(orderLines(p.carrinho().lines).map((l) => l.qty), [kits * 6], String(estoque));
   }
+});
+
+test("o booster avulso segue com o contador até 99", () => {
+  const p = abrir(542, null);
+  assert.equal(p.contador().max, 99);
+  assert.equal(abrir(60, null).contador().max, 60);
 });
 
 const tela = (props) => {
