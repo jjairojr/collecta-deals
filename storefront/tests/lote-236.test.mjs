@@ -42,7 +42,7 @@ test("236.3: one-piece e /graduadas levam para a lista certa, e nenhum deles est
   assert.doesNotMatch(mapa, /one-piece"|\/graduadas["`]/);
 });
 
-test("236.2: o card em linha é desligado por padrão e só a lista de /selado liga", () => {
+test("236.2: o card em linha é desligado por padrão e as outras listas não ligam", () => {
   const card = le("components/SealedCard.tsx");
   const grade = le("components/SealedGrid.tsx");
   assert.match(card, /row = false,/);
@@ -65,7 +65,6 @@ test("236.2: o card em linha é desligado por padrão e só a lista de /selado l
     "app/acessorios/page.tsx",
     "app/acessorios/[categoria]/page.tsx",
     "app/selado/[slug]/page.tsx",
-    "app/selado/[slug]/[colecao]/page.tsx",
     "components/search/Results.tsx",
     "components/search/InStockNow.tsx",
     "components/hub/GameHubPage.tsx",

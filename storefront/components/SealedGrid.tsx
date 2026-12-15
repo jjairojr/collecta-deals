@@ -17,7 +17,7 @@ export default function SealedGrid({
   empty?: string;
   /** Lote 186 (G601): quantos cards do começo carregam a foto com prioridade (só a lista do topo da página). */
   first?: number;
-  /** No celular, um produto por linha com a foto à esquerda (lote 236): só /selado e /selado/<jogo>. */
+  /** No celular, um produto por linha com a foto à esquerda (lotes 236 e 239): as listas de selados. */
   row?: boolean;
 }) {
   if (list.length === 0) {
