@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { getImageProps } from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
-import ArtPlaceholder, { isItemPhoto } from "@/components/ui/ArtPlaceholder";
-import ArtViewer from "@/components/ui/ArtViewer";
+import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
+import ArtViewer, { fullPhoto } from "@/components/ui/ArtViewer";
 import Stepper from "@/components/ui/Stepper";
 import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
@@ -630,11 +629,6 @@ export default function SealedDetailView({
       )}
     </Container>
   );
-}
-
-// A foto original da loja pesa; inteira na tela do celular, 1080px bastam.
-function fullPhoto(url: string): string {
-  return isItemPhoto(url) ? getImageProps({ src: url, alt: "", width: 1080, height: 1512 }).props.src : url;
 }
 
 function savingPct(unitPrice: number, units: number, kitPrice: number): number {
