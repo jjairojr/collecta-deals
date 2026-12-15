@@ -30,3 +30,14 @@ test("236.1: o topo curto vale nas duas páginas de lista, e só no celular", ()
   const ordem = le("components/sealed/SortableSealedGrid.tsx");
   assert.match(ordem, /<span className="sm:hidden">Relevantes<\/span>\s*<span className="max-sm:hidden">Mais relevantes<\/span>/);
 });
+
+test("236.3: one-piece e /graduadas levam para a lista certa, e nenhum deles está no sitemap", async () => {
+  const { default: config } = await import("../next.config.mjs");
+  const regras = Object.fromEntries((await config.redirects()).map((r) => [r.source, r]));
+  assert.deepEqual(regras["/selado/one-piece"], { source: "/selado/one-piece", destination: "/selado/onepiece", permanent: true });
+  assert.deepEqual(regras["/singles/one-piece"], { source: "/singles/one-piece", destination: "/singles/onepiece", permanent: true });
+  // Temporário: um dia pode existir a página geral de graduadas.
+  assert.deepEqual(regras["/graduadas"], { source: "/graduadas", destination: "/graduadas/pokemon", permanent: false });
+  const mapa = le("app/sitemap.ts");
+  assert.doesNotMatch(mapa, /one-piece"|\/graduadas["`]/);
+});
