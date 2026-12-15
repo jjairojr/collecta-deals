@@ -4,9 +4,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 
+	"opdeals/internal/collecta"
 	"opdeals/internal/mercadopago"
 	"opdeals/internal/orders"
 	"opdeals/internal/whatsapp"
@@ -145,5 +148,118 @@ func TestLote220CardRefusalHasNoClientData(t *testing.T) {
 	noClientData(t, "log", out)
 	if !strings.HasSuffix(out, "HTTP 400, código 2067,outro\n") {
 		t.Fatalf("log = %q", out)
+	}
+}
+
+func TestLote220ArenaSearchStaysOutOfTheLog(t *testing.T) {
+	down := httptest.NewServer(nil)
+	down.Close()
+	s, _ := storefrontServer(t)
+	s.adminToken = "secret"
+	s.Arena = collecta.New(down.URL, "secret")
+	h := s.Handler()
+	for target, want := range map[string]string{
+		"/api/arena/members?q=" + url.QueryEscape(clientText):                     "[ARENA] GET /members: collecta: falha de conexão\n",
+		"/api/arena/members/" + url.PathEscape(clientPhone) + "/statement?q=bia.": "[ARENA] GET /members/{id}/statement: collecta: falha de conexão\n",
+	} {
+		var rec *httptest.ResponseRecorder
+		out := captureStdout(t, func() { rec = arenaRequest(h, http.MethodGet, target, "", "secret") })
+		if rec.Code != http.StatusBadGateway {
+			t.Errorf("resposta = %d %s", rec.Code, rec.Body.String())
+		}
+		noClientData(t, "log", out)
+		if out != want {
+			t.Errorf("log = %q; quero %q", out, want)
+		}
+	}
+}
+
+// O motivo do atendente sai do log e segue guardado na conversa.
+func TestLote220DeliveryFailureReasonStaysOutOfTheLog(t *testing.T) {
+	fail := func(t *testing.T, f *postSaleFixture, permanent bool) string {
+		t.Helper()
+		items := f.claim(t).Items
+		if len(items) != 1 {
+			t.Fatalf("fila = %+v", items)
+		}
+		return captureStdout(t, func() {
+			rec := f.agentPost(t, "/api/postsale/agent/outbox/"+items[0].ID+"/failed", map[string]any{"error": clientText, "permanent": permanent})
+			if rec.Code != http.StatusOK {
+				t.Errorf("resposta = %d %s", rec.Code, rec.Body.String())
+			}
+		})
+	}
+	check := func(t *testing.T, out, want string) {
+		t.Helper()
+		noClientData(t, "log", out)
+		if !strings.Contains(out, want) {
+			t.Errorf("log = %q; quero %q", out, want)
+		}
+	}
+	t.Run("rastreio", func(t *testing.T) {
+		f := openBotServer(t)
+		f.shippedOrder(t, "BR123")
+		check(t, fail(t, f, true), "não entregue (definitivo: true)\n")
+	})
+	t.Run("mensagem", func(t *testing.T) {
+		f := openBotServer(t)
+		f.approvedOffer(t)
+		check(t, fail(t, f, false), "de volta à fila\n")
+		if got := f.only(t).Messages[0].Error; got != clientText {
+			t.Errorf("motivo guardado = %q", got)
+		}
+	})
+	t.Run("avaliação", func(t *testing.T) {
+		f := reviewServer(t, true)
+		f.receivedOrder(t, "Cliente", "62999990100", 3*24*time.Hour)
+		check(t, fail(t, f, false), "não enviada (")
+		asks, err := f.s.PostSale.Reviews.List()
+		if err != nil || len(asks) != 1 {
+			t.Fatalf("avaliações = %+v %v", asks, err)
+		}
+		for _, ask := range asks {
+			if ask.Error != clientText {
+				t.Errorf("motivo guardado = %q", ask.Error)
+			}
+		}
+	})
+}
+
+func TestLote220CouponFailureHasNoClientData(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		status     int
+		body, note string
+		code       int
+	}{
+		{"recusado", http.StatusConflict, `{"message":"` + clientText + `"}`, "cupom recusado: collecta: HTTP 409", http.StatusConflict},
+		{"fora do ar", http.StatusBadGateway, clientText, "cupom recusado: collecta: HTTP 502", http.StatusBadGateway},
+		{"ilegível", http.StatusOK, clientText, "cupom recusado: collecta: HTTP 200, resposta ilegível", http.StatusBadGateway},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, _ := couponServer(t)
+			f.s.Checkout.Coupons = collecta.New("https://collecta.test", "secret")
+			outsideReplies(t, tc.status, tc.body)
+			var rec *httptest.ResponseRecorder
+			out := captureStdout(t, func() {
+				rec = f.do(t, http.MethodPost, "/api/orders", couponBody(1, 25000, "c1"), storefrontHeaders())
+			})
+			if rec.Code != tc.code {
+				t.Fatalf("resposta = %d %s", rec.Code, rec.Body.String())
+			}
+			// A mensagem da recusa segue na resposta a quem está comprando.
+			if tc.code == http.StatusConflict && !strings.Contains(rec.Body.String(), clientText) {
+				t.Errorf("resposta mudou: %s", rec.Body.String())
+			}
+			all, err := f.s.Checkout.Orders.List()
+			if err != nil || len(all) != 1 || all[0].Status != orders.StatusCancelled {
+				t.Fatalf("pedidos = %+v %v", all, err)
+			}
+			noClientData(t, "log", out)
+			noClientData(t, "nota do pedido", all[0].Notes)
+			if !strings.Contains(all[0].Notes, tc.note) {
+				t.Errorf("nota = %q; quero %q", all[0].Notes, tc.note)
+			}
+		})
 	}
 }

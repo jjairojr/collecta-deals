@@ -90,3 +90,41 @@ func TestReleaseRequiresAck(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+const buyerText = "Beatriz Fictícia, 5562988887777, bia.ficticia@example.com, CPF 52998224725, Rua das Acácias Falsas 4321"
+
+// O erro vai para o log e para a nota do pedido. A mensagem da recusa segue inteira em
+// Message, que é o que o comprador lê.
+func TestErrorsCarryNoOutsideText(t *testing.T) {
+	for _, tc := range []struct {
+		status     int
+		body, want string
+	}{
+		{409, `{"message":"` + buyerText + `"}`, "collecta: HTTP 409"},
+		{502, buyerText, "collecta: HTTP 502"},
+		{200, buyerText, "collecta: HTTP 200, resposta ilegível"},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(tc.status)
+			w.Write([]byte(tc.body))
+		}))
+		_, err := New(srv.URL, "secret").Reserve(context.Background(), "u1", []string{"c1"}, 25000)
+		srv.Close()
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("err = %v; quero %s", err, tc.want)
+		}
+		var apiErr *APIError
+		if errors.As(err, &apiErr) && apiErr.Message != buyerText {
+			t.Errorf("mensagem ao comprador mudou: %q", apiErr.Message)
+		}
+	}
+	srv := httptest.NewServer(nil)
+	srv.Close()
+	c := New(srv.URL, "secret")
+	if err := c.Release(context.Background(), []string{"IND-A"}); err == nil || err.Error() != "collecta: falha de conexão" {
+		t.Errorf("cupom: %v", err)
+	}
+	if _, _, err := c.Arena(context.Background(), http.MethodGet, "/store/arena/members", "q=Beatriz+Fict", nil); err == nil || err.Error() != "collecta: falha de conexão" {
+		t.Errorf("busca de membro: %v", err)
+	}
+}
