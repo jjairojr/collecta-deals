@@ -1742,7 +1742,7 @@ export default function CheckoutView({
                     itens e frete em duas linhas (G536). */}
                 <ChoiceCard
                   title="Pix"
-                  lines={["aprovação na hora", ...moneyLines(pixCents, chosen ? shippingFor("pix") : undefined)]}
+                  lines={["aprovação na hora", ...moneyLines(pixCents, chosen ? shippingFor("pix") : undefined, mode === "pickup")]}
                   price={brl(totalFor("pix") ?? itemsFor("pix"))}
                   priceNote={totalFor("pix") === null ? "+ frete" : undefined}
                   selected={payment === "pix"}
@@ -1765,7 +1765,7 @@ export default function CheckoutView({
                     ) : (
                       `em até ${installments}x · juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}`
                     ),
-                    ...moneyLines(cardCents, chosen ? shippingFor("card") : undefined),
+                    ...moneyLines(cardCents, chosen ? shippingFor("card") : undefined, mode === "pickup"),
                     ...(cardCountsPix ? [CARD_COUNTS_PIX] : []),
                   ]}
                   price={brl(totalFor("card") ?? itemsFor("card"))}
@@ -1984,6 +1984,7 @@ export default function CheckoutView({
             <Row label="Itens" value={brl(itemsCents)} />
             <Row
               label={shippingLabel(mode, chosen, joinOrder)}
+              city={mode === "pickup" ? "Goiânia-GO" : undefined}
               value={chosen ? (shippingCents === 0 ? "Grátis" : brl(shippingCents)) : `escolha na etapa ${STEP_DELIVERY}`}
             />
             {discountCents > 0 && (
@@ -2173,10 +2174,18 @@ function PickupPlace() {
 
 /** Lote 167 (G536): "itens R$ 299,99" and "+ frete R$ 30,97" (or "+ frete grátis") as two
  * lines, each value kept whole. `shipping` undefined: nothing chosen yet, so no shipping line;
- * null: that method's quote has not arrived, so the price shows "+ frete" instead. */
-function moneyLines(itemsCents: number, shipping: number | null | undefined): React.ReactNode[] {
+ * null: that method's quote has not arrived, so the price shows "+ frete" instead.
+ * Lote 216 (G692): a retirada diz a cidade em vez de "+ frete grátis", e só quebra antes dela. */
+export function moneyLines(itemsCents: number, shipping: number | null | undefined, pickup = false): React.ReactNode[] {
   const out: React.ReactNode[] = [<span key="itens" className="whitespace-nowrap">itens {brlTogether(itemsCents)}</span>];
-  if (shipping !== undefined && shipping !== null) {
+  if (pickup && shipping === 0) {
+    out.push(
+      <Fragment key="frete">
+        <span className="whitespace-nowrap">+ retirada em</span>{" "}
+        <span className="whitespace-nowrap">Goiânia-GO, grátis</span>
+      </Fragment>,
+    );
+  } else if (shipping !== undefined && shipping !== null) {
     out.push(
       <span key="frete" className="whitespace-nowrap">
         + frete {shipping === 0 ? "grátis" : brlTogether(shipping)}
@@ -2186,9 +2195,9 @@ function moneyLines(itemsCents: number, shipping: number | null | undefined): Re
   return out;
 }
 
-function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: string): string {
+export function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: string): string {
   if (mode === "pickup") {
-    return "Retirada na loja";
+    return "Retirada em Goiânia-GO";
   }
   if (mode === "join") {
     return joinOrder ? `Junto com o pedido #${joinOrder}` : "Junto com outro pedido";
@@ -2236,10 +2245,14 @@ function ModeLink({ onClick, children }: { onClick: () => void; children: React.
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, city }: { label: string; value: string; city?: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <dt className="truncate text-[#c9c9d1]">{label}</dt>
+      {/* city: o fim da frase, que desce inteiro para a 2ª linha em vez de ser cortado (lote 216). */}
+      <dt className={`${city ? "min-w-0" : "truncate"} text-[#c9c9d1]`}>
+        {city ? label.slice(0, -city.length) : label}
+        {city && <span className="whitespace-nowrap">{city}</span>}
+      </dt>
       <dd className="shrink-0 text-white">{value}</dd>
     </div>
   );
