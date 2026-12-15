@@ -1,4 +1,6 @@
+import { CHRISTMAS_NOTE } from "@/lib/christmas";
 import type { FaqItem } from "@/lib/seo";
+import { HANDLING_LABEL } from "@/lib/store";
 import type { Accessory, Sealed } from "@/lib/types";
 
 type Product = Sealed | Accessory;
@@ -17,8 +19,19 @@ export interface GuideShelf {
 /** Endereço da prateleira dentro da página do guia. */
 export const SHELF_ID = "prateleira";
 
-/** Parágrafo simples, ou um que abre com o assunto em destaque e pode levar a uma página. */
-export type GuideText = string | { lead: string; text: string; link?: { label: string; href: string } };
+/** Endereço da resposta sobre o Natal, nas perguntas do guia de presente. */
+const CHRISTMAS_ID = "chega-antes-do-natal";
+
+export interface GuideLink {
+  label: string;
+  href: string;
+}
+
+/**
+ * Parágrafo simples, ou um que abre com o assunto em destaque e pode levar a uma página
+ * (`link`) ou a duas (`also`, depois da primeira).
+ */
+export type GuideText = string | { lead: string; text: string; link?: GuideLink; also?: GuideLink };
 
 export interface Guide {
   slug: string;
@@ -30,6 +43,8 @@ export interface Guide {
   answer: string;
   sections: { title: string; body: GuideText[] }[];
   faq: FaqItem[];
+  /** Link ao lado do botão do alto, para uma pergunta desta página (o `id` dela). */
+  question?: GuideLink;
   shelf?: GuideShelf;
   links: { label: string; href: string }[];
   updated: string;
@@ -41,7 +56,8 @@ const named = (re: RegExp) => (p: Product) => re.test(p.name);
 
 export const GUIDES: Guide[] = [
   // Depois de 24/12 sai a palavra Natal: título "Presente Pokémon: o que comprar" e sem a
-  // pergunta "O presente chega antes do Natal?". O endereço continua o mesmo.
+  // pergunta "O presente chega antes do Natal?" nem o link para ela (`question`). O
+  // endereço continua o mesmo.
   {
     slug: "presente-pokemon",
     title: "Presente de Natal Pokémon: o que comprar",
@@ -94,7 +110,8 @@ export const GUIDES: Guide[] = [
           {
             lead: "De R$ 125 a R$ 300.",
             text: "Coleções com mais cartas promocionais e combos com vários pacotes para abrir.",
-            link: { label: "Ver os combos de pacotes", href: "/selado/pokemon/combo-de-pacotes" },
+            link: { label: "Ver as boxes de coleção", href: "/selado/pokemon/box-de-colecao" },
+            also: { label: "Ver os combos de pacotes", href: "/selado/pokemon/combo-de-pacotes" },
           },
           {
             lead: "Acima de R$ 300.",
@@ -108,6 +125,7 @@ export const GUIDES: Guide[] = [
         body: [
           "Não abra o lacre. Produto selado só pode ser devolvido com o lacre original intacto.",
           "As cartas de cada pacote são sorteadas. Nem a loja sabe quais vêm dentro, então não prometa uma carta específica.",
+          'Vai mandar direto para quem ganha? No checkout, na Entrega, preencha "Quem vai receber?".',
         ],
       },
     ],
@@ -122,7 +140,9 @@ export const GUIDES: Guide[] = [
       },
       {
         q: "O presente chega antes do Natal?",
-        a: "Depende do seu CEP e do envio que você escolher. O prazo aparece no checkout antes de você pagar. Em Goiânia, dá para escolher a retirada na loja.",
+        // O dia da postagem e o aviso são os mesmos do frete e do checkout. Sem data.
+        a: `Depende do seu CEP e do envio que você escolher. A loja posta em até ${HANDLING_LABEL}, e o prazo do envio conta depois da postagem. No checkout, antes de pagar, você vê o prazo de cada opção, e a que pode atrasar traz o aviso "${CHRISTMAS_NOTE}" Em Goiânia, dá para escolher a retirada na loja.`,
+        id: CHRISTMAS_ID,
       },
       {
         q: "E se a pessoa não gostar do presente?",
@@ -133,6 +153,7 @@ export const GUIDES: Guide[] = [
         a: "Sim. A Collecta só vende produto oficial, com lacre de fábrica. Os selados em português são os distribuídos pela Copag.",
       },
     ],
+    question: { label: "Chega antes do Natal?", href: `#${CHRISTMAS_ID}` },
     shelf: {
       // Espaço que não quebra: o "R$" não fica sozinho no fim da linha no celular.
       title: "Presentes de R$\u00a060 a R$\u00a0125",
@@ -160,7 +181,7 @@ export const GUIDES: Guide[] = [
       { label: "Frete e entrega", href: "/frete" },
       { label: "Política de devolução", href: "/politica-de-devolucao" },
     ],
-    updated: "2026-12-11",
+    updated: "2026-12-15",
     published: "2026-12-11",
   },
   {

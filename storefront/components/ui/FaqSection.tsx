@@ -19,7 +19,7 @@ export default function FaqSection({
       <h2 className="font-display text-3xl font-bold leading-none text-white">{title}</h2>
       <dl className="mt-5 grid gap-5 text-sm leading-relaxed text-[#c9c9d1] sm:grid-cols-2">
         {items.map((it) => (
-          <div key={it.q}>
+          <div key={it.q} id={it.id} className={it.id ? "scroll-mt-5" : undefined}>
             <dt className="font-bold text-white">{it.q}</dt>
             <dd className="mt-1">{it.a}</dd>
           </div>
