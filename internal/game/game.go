@@ -177,10 +177,13 @@ func OnePiece() Game {
 			"hancock", "trafalgar",
 		},
 		DefaultSet: "OP-16",
+		// cmd/server uses this list as the -track-set default (G592).
 		DefaultTrackSets: []string{
+			"OP-18", "OP-17",
 			"OP-16", "OP-15", "OP-14", "OP-13", "OP-12", "OP-11", "OP-10", "OP-09",
 			"OP-08", "OP-07", "OP-06", "OP-05", "OP-04", "OP-03", "OP-02", "OP-01",
-			"EB-04", "EB03", "EB02", "EB01", "PRB2", "PRB",
+			"EB-05", "EB-04", "EB03", "EB02", "EB01", "PRB2", "PRB",
+			"ST36", "ST35", "ST34", "ST33", "ST32", "ST31",
 			"ST30", "ST29", "ST28", "ST27", "ST26", "ST25", "ST24", "ST23", "ST22",
 			"ST21", "ST20", "ST19", "ST18", "ST17", "ST16", "ST15", "ST14",
 			"ST-13", "ST-12", "ST-11", "ST-10", "ST-09", "ST-08", "ST-07", "ST-06",
