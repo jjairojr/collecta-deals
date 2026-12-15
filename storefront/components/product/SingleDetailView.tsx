@@ -9,6 +9,7 @@ import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
+import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
@@ -19,6 +20,7 @@ import {
   trackAddToWishlist,
   trackCardButtonView,
   trackViewItem,
+  trackWhatsAppContact,
 } from "@/lib/analytics";
 import { watchButton } from "@/lib/card-button";
 import { useCart } from "@/lib/cart";
@@ -39,6 +41,11 @@ import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/p
 import { LOW_STOCK, stockLabel } from "@/lib/stock";
 import { setLabel, setPath } from "@/lib/sets";
 import type { SingleDetail } from "@/lib/types";
+import { useOutOfView } from "@/lib/use-out-of-view";
+import { restockURL } from "@/lib/whatsapp";
+
+/** A marca do add_to_cart da barra de baixo do celular, como a do selado. */
+const BAR_LIST = "barra_carta";
 
 export default function SingleDetailView({
   item,
@@ -73,6 +80,10 @@ export default function SingleDetailView({
 
   const addButton = useRef<HTMLButtonElement>(null);
   useEffect(() => watchButton(addButton.current, trackCardButtonView), [item.slug]);
+  // Lote 145 (G456): fora da tela, a barra de baixo do celular assume o botão da página.
+  const askButton = useRef<HTMLAnchorElement>(null);
+  const barOpen = useOutOfView(soldOut ? askButton : addButton, `${item.slug}:${soldOut}`);
+  const barBusy = useRef(false);
 
   // Confere só esta carta antes de pôr no carrinho. Com 0, a página vira esgotada e
   // se atualiza; sem resposta, segue como antes. Devolve o estoque de agora, se veio.
@@ -89,6 +100,19 @@ export default function SingleDetailView({
       return { ok: false, left };
     }
     return { ok: true, left };
+  };
+
+  // ADICIONAR da barra: o mesmo caminho do botão da página, um toque por vez.
+  const addFromBar = async () => {
+    if (barBusy.current) {
+      return;
+    }
+    barBusy.current = true;
+    const { ok, left } = await checkStock();
+    if (ok) {
+      addMain(BAR_LIST, left);
+    }
+    barBusy.current = false;
   };
 
   // Devolve se a carta está no carrinho depois do toque (entrou agora ou já estava no limite).
@@ -145,10 +169,11 @@ export default function SingleDetailView({
         {/* Left — gallery */}
         <div className="min-w-0">
           <div
-            className="sticker sticker-5 rounded-[18px] bg-brand p-6"
+            className="sticker sticker-5 rounded-[18px] bg-brand p-6 max-lg:p-3"
             style={{ ["--sh" as string]: "8px" }}
           >
-            <div className="relative aspect-[5/7] overflow-hidden rounded-[8px] border-4 border-outline">
+            {/* Lote 145: no celular a foto tem no máximo 260 px de altura, para o nome subir. */}
+            <div className="relative aspect-[5/7] max-lg:mx-auto max-lg:max-w-[185px] overflow-hidden rounded-[8px] border-4 border-outline">
               <ArtPlaceholder
                 hue={gameArtHue(item.game)}
                 angle="90"
@@ -203,6 +228,7 @@ export default function SingleDetailView({
               name={`${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`}
               price={item.price}
               path={`/carta/${item.slug}`}
+              buttonRef={askButton}
             />
           ) : (
             <div
@@ -253,7 +279,7 @@ export default function SingleDetailView({
                   }}
                   className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
                 >
-                  ADICIONAR AO CARRINHO
+                  <span className="max-[374px]:text-[10px]">ADICIONAR AO CARRINHO</span>
                 </button>
                 <button
                   type="button"
@@ -315,6 +341,31 @@ export default function SingleDetailView({
           </p>
         </div>
       </div>
+      {barOpen &&
+        (soldOut ? (
+          <BuyBar title={`${card.name} ${card.number}`} price="Esgotado">
+            <a
+              href={restockURL(cardHeading(item), `/carta/${item.slug}`)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackWhatsAppContact("avise_me")}
+              aria-label="Perguntar no WhatsApp"
+              className={BUY_BAR_BUTTON}
+            >
+              PERGUNTAR
+            </a>
+          </BuyBar>
+        ) : (
+          <BuyBar
+            title={`${card.name} ${card.number}`}
+            price={brl(item.price)}
+            priceNote={item.cardPrice !== undefined ? "no Pix" : undefined}
+          >
+            <button type="button" onClick={addFromBar} aria-label="Adicionar ao carrinho" className={BUY_BAR_BUTTON}>
+              ADICIONAR
+            </button>
+          </BuyBar>
+        ))}
     </Container>
   );
 }
