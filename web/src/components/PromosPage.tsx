@@ -316,7 +316,7 @@ function PromoForm({
           <Field label="Novidade por (horas)">
             <Input value={newHours} onChange={(e) => setNewHours(e.target.value)} inputMode="numeric" placeholder="48" />
             <span className="text-[11px] text-slate-500">
-              {`Vale para produtos que chegaram à loja pela primeira vez há menos de ${newHours.trim() || "48"} horas. Reposição de produto antigo não conta.`}
+              {`Vale para produtos que chegaram à loja pela primeira vez há menos de ${newHours.trim() || "48"} ${Number(newHours.trim() || "48") === 1 ? "hora" : "horas"}. Reposição de produto antigo não conta.`}
             </span>
           </Field>
         )}

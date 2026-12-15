@@ -29,6 +29,7 @@ import { FilterPriceInput, moneyRow } from "./ui/money-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
+import { plural } from "../orderReturn";
 
 const importGames = [
   { id: "onepiece", label: "One Piece" },
@@ -110,7 +111,7 @@ function GameStamps({ games }: { games: ImportsGame[] }) {
       {games.map((g) => (
         <span key={g.game.id} className="pill pill-sm bg-panel px-2.5 py-1">
           <span className="font-bold text-slate-300">{brandFor(g.game.id).short}</span> · Liga{" "}
-          {g.trackingDate ? stampLabel(g.trackingDate) : "—"} · {g.sets} coleções · TCG {stampLabel(g.updatedAt.slice(0, 13))}
+          {g.trackingDate ? stampLabel(g.trackingDate) : "—"} · {plural(g.sets, "coleção", "coleções")} · TCG {stampLabel(g.updatedAt.slice(0, 13))}
         </span>
       ))}
     </div>
