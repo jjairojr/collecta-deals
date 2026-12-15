@@ -123,6 +123,7 @@ export function packAsSealed(pack: SitePack, base: Sealed): Sealed {
     set: base.set,
     meta: base.meta,
     language: base.language,
+    nameLanguage: base.nameLanguage,
     price: base.price * pack.units,
     cardPrice: base.cardPrice === undefined ? undefined : base.cardPrice * pack.units,
     shipsFrom: base.shipsFrom,

@@ -31,8 +31,9 @@ export default function SealedCard({
 }) {
   const sealed = item.kind === "sealed";
   const game = sealed ? (GAME_NAMES[item.game] ?? item.gameLabel) : "";
-  const meta =
-    showGame && game && !item.meta.includes(game) ? [game, item.meta].filter(Boolean).join(" · ") : item.meta;
+  const meta = [showGame && game && !item.meta.includes(game) ? game : "", item.meta, item.nameLanguage]
+    .filter(Boolean)
+    .join(" · ");
   const promo =
     item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price
       ? { was: item.wasPrice, label: item.promo }

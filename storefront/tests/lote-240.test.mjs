@@ -45,3 +45,40 @@ test("240.1: o título curto só muda o celular", () => {
   assert.match(cabeca, /md: "text-3xl sm:text-\[38px\]"/);
   assert.match(cabeca, /size === "xs" \? "max-sm:hidden" : ""/);
 });
+
+const { loadCatalog } = await import("../lib/catalog.ts");
+const { languageOf } = await import("../lib/sealed-guide.ts");
+
+async function selados(linhas) {
+  process.env.STOREFRONT_API = "http://loja";
+  globalThis.fetch = async () =>
+    Response.json({
+      items: linhas.map(([game, name, askBRL, extra], i) => ({
+        sku: `s${i}`, kind: "sealed", game, gameLabel: game === "pokemon" ? "Pokémon" : "One Piece", name, set: "SEALED", qty: 5, askBRL, ...extra,
+      })),
+    });
+  return (await loadCatalog()).sealed;
+}
+
+test("240.2: o card diz o idioma que está só no nome; carrinho, feed e medição ficam como estavam", async () => {
+  const lista = await selados([
+    ["pokemon", "Booster coleção de 30 Anos Japonês", 55.9],
+    ["pokemon", "Mega Dream BB", 689.9],
+    ["pokemon", "(CHN) Kit Colecionável - Card Display 30th Celebration - Sylveon", 289.9],
+    ["pokemon", "(JAP) Box Coleção - Pokémon Center Tohoku", 997.99],
+    ["pokemon", "(PT-BR) Blister Unitário - Reinado Delta", 14.9],
+    ["onepiece", "Strong Pack Saikyo Jump", 240],
+  ]);
+  const doNome = lista.map((s) => s.nameLanguage);
+  assert.deepEqual(doNome, ["Japonês", "Japonês", "Chinês", undefined, undefined, undefined]);
+  assert.deepEqual(lista.map((s) => s.meta), ["Pokémon", "Pokémon", "Pokémon", "Pokémon · Japonês", "Pokémon · Português", "One Piece"]);
+  assert.deepEqual(lista.map((s) => s.language), [undefined, undefined, undefined, "Japonês", "Português", undefined]);
+  // O card e a tabela da página dizem sempre a mesma coisa, e nunca o idioma duas vezes.
+  for (const s of lista) {
+    assert.equal(s.language ?? s.nameLanguage, languageOf(s), s.name);
+  }
+  assert.match(le("components/SealedCard.tsx"), /item\.meta, item\.nameLanguage\]\s*\.filter\(Boolean\)\s*\.join\(" · "\)/);
+  for (const f of ["lib/cart-lines.ts", "lib/feed.ts", "lib/analytics.ts", "lib/whatsapp.ts", "lib/seo.ts"]) {
+    assert.doesNotMatch(le(f), /nameLanguage/, f);
+  }
+});

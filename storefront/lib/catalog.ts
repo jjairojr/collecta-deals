@@ -13,6 +13,7 @@ import {
 import { kitStock, kitToCartLine, sealedToCartLine, singleToCartLine } from "@/lib/cart-lines";
 import { gameSurface } from "@/lib/games";
 import { ownPhotoURL } from "@/lib/photo";
+import { languageOf } from "@/lib/sealed-guide";
 import { SEALED_LANGUAGE } from "@/lib/sealed-language";
 import { setCode, setsOf } from "@/lib/sets";
 import LEGACY_SLUGS from "@/lib/legacy-slugs.json";
@@ -304,7 +305,7 @@ function mapSealed(it: RawItem, version: string): Sealed {
   // The slug still hashes the raw name: it is the public URL and the Merchant
   // Center product id, so cleaning the label must not move it.
   const name = stripLangTag(it.name);
-  return {
+  const item: Sealed = {
     kind: "sealed",
     slug,
     sku: skuFor(it),
@@ -327,6 +328,8 @@ function mapSealed(it: RawItem, version: string): Sealed {
     addedAt: it.addedAt,
     gtin: it.gtin,
   };
+  const nameLanguage = language ? undefined : languageOf(item);
+  return nameLanguage ? { ...item, nameLanguage } : item;
 }
 
 // Accessories belong to no game — the backend publishes them under a neutral
