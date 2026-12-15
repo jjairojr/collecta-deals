@@ -17,7 +17,7 @@ const OFFER_LIST = "oferta_toast_acessorio";
 // tap put nothing in. After a single or a graded slab it also offers one card
 // accessory (sleeve or toploader, picked from real stock by the layout) with a
 // one-tap add. Without an offer it closes after 2.6 s; with one, or when no whole
-// kit fits, it stays longer, and pauses while the pointer is over it.
+// kit fits, it stays longer, and pauses while the mouse is over it.
 export default function CartToast({ accessory }: { accessory?: Accessory }) {
   const { lastAdded, lines, add } = useCart();
   // O COMPRAR AGORA põe no carrinho e abre o checkout: lá o aviso só atrapalharia.
@@ -52,6 +52,13 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
     return () => clearTimeout(t);
   }, [visible, hover, longer, lastAdded]);
 
+  // Fechou com o mouse em cima (VER): a saída do mouse não chega, e o próximo aviso ficaria preso.
+  useEffect(() => {
+    if (!visible) {
+      setHover(false);
+    }
+  }, [visible]);
+
   useEffect(() => {
     if (visible && offer && lastAdded && seen.current !== lastAdded.nonce) {
       seen.current = lastAdded.nonce;
@@ -76,8 +83,9 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
   const card = shown && (
     <div
       className="fixed inset-x-4 bottom-[calc(1rem+var(--barra-fixa,0px))] z-50 sm:inset-x-auto sm:right-6 sm:w-[360px]"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      // Só o mouse para em cima. No iPhone o toque também conta como mouse, e o aviso não fechava mais.
+      onPointerEnter={(e) => setHover(e.pointerType === "mouse")}
+      onPointerLeave={() => setHover(false)}
     >
       <div className="sticker animate-rise rounded-[12px] bg-outline p-3.5 [--sh:5px]">
         <div className="flex items-center gap-3">
