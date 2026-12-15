@@ -2,6 +2,7 @@
 
 import type { Accessory, CartLine, ProductKind, Sealed, Single } from "@/lib/types";
 import type { ButtonWait } from "@/lib/card-button";
+import type { QuoteErrorReason } from "@/lib/checkout";
 import { firstBeginCheckout } from "@/lib/checkout-once";
 import { gaSend } from "@/lib/ga";
 import { measuring } from "@/lib/measure";
@@ -227,12 +228,14 @@ export function trackAddContactInfo(lines: CartLine[], totalCents: number): void
 /**
  * Frete cotado: `origin` é `checkout` ou `cart`; `quote_status` é `ok`, `empty`
  * (nenhuma transportadora) ou `error`; `value` é o frete mais barato mostrado.
+ * `reason` diz por que falhou e só vai no `error` (G643). Nunca leva CEP nem dado do cliente.
  */
 export function trackShippingQuote(
   origin: "checkout" | "cart",
   status: "ok" | "empty" | "error",
   quote: { options: number; cheapestBRL: number; free: boolean },
   itemsCents: number,
+  reason?: QuoteErrorReason,
 ): void {
   send("shipping_quote", {
     origin,
@@ -242,6 +245,7 @@ export function trackShippingQuote(
     shipping_options: quote.options,
     free_shipping: quote.free,
     items_value: reais(itemsCents),
+    ...(status === "error" && reason ? { reason } : {}),
   });
 }
 

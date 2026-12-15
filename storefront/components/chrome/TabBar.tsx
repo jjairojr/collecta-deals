@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import Container from "@/components/ui/Container";
+import { HUB_PATHS } from "@/lib/game-hubs";
 import { gamePixel } from "@/lib/games";
 
 interface NavGame {
@@ -115,6 +116,9 @@ function TabLink({
 function GameMenu({ game }: { game: NavGame }) {
   const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  // G631 (lote 195): a página do jogo no topo do menu. "VER TUDO", sem o nome do jogo,
+  // para caber nos 188 px do menu do celular. O toque na aba segue indo para SINGLES.
+  const hub = HUB_PATHS[game.id];
 
   useEffect(() => {
     if (!menu) {
@@ -175,6 +179,7 @@ function GameMenu({ game }: { game: NavGame }) {
           role="menu"
           className="sticker mt-1 overflow-hidden rounded-[10px] bg-surface [--sh:5px]"
         >
+          {hub && <MenuLink href={hub} label="VER TUDO" />}
           <MenuLink href={`/singles/${game.id}`} label="SINGLES" />
           <MenuLink href={`/selado/${game.id}`} label="SELADOS" />
           {game.graded && <MenuLink href={`/graduadas/${game.id}`} label="GRADUADAS" />}
@@ -190,6 +195,9 @@ function GameMenu({ game }: { game: NavGame }) {
             role="menu"
             className="sticker w-[188px] overflow-hidden rounded-[10px] bg-surface [--sh:5px]"
           >
+            {hub && (
+              <MenuLink href={hub} label="VER TUDO" onNavigate={() => setMenu(null)} />
+            )}
             <MenuLink
               href={`/singles/${game.id}`}
               label="SINGLES"

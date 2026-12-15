@@ -22,6 +22,7 @@ O código já dispara todos os eventos abaixo. Tudo fica **desligado** até `NEX
    | Contact origin | `origin` |
    | Lead source | `lead_source` |
    | Trust target | `trust_target` |
+   | Motivo do erro | `reason` |
 6. **Retenção de dados**: Admin → Data settings → Data retention → **14 months**.
 7. **Google Signals** (opcional): Admin → Data settings → Data collection → ativar, para demografia/interesses e cross-device.
 8. **Search Console**: Admin → Product links → Search Console link, para ver queries orgânicas dentro do GA.
@@ -57,6 +58,7 @@ Itens carregam: `item_id` (slug), `item_name`, `item_category` (jogo), `item_cat
 
 | Evento | Parâmetros | Quando |
 |---|---|---|
+| `shipping_quote` | `origin` (checkout), `quote_status` (ok/empty/error), `value` (frete mais barato), `shipping_options`, `free_shipping`, `items_value`; só no `error`, `reason`: `sem_rede`, `http_4xx`, `http_5xx`, `nao_json` ou `transportadora` | frete cotado no checkout, uma vez por CEP. O TENTAR DE NOVO do mesmo CEP não manda outro |
 | `filter_change` | `filter_type` (jogo/colecao/estado/idioma), `filter_value`, `filter_active` | toggle de filtro no browse |
 | `sort_change` | `sort_id` | troca de ordenação |
 | `apply_coupon` | `coupon`, `discount` | cupom de indicação marcado no checkout |
