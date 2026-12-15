@@ -497,7 +497,7 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 		}
 		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(items))
 		if err != nil {
-			s.logCheckout("frete %s: %v", cep, err)
+			s.logCheckout("frete: %v", err)
 			carriersFailed = !errors.Is(err, shipping.ErrCEP)
 		}
 		services = append(services, quoted...)
