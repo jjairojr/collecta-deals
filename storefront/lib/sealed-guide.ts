@@ -21,6 +21,8 @@ export interface SealedCollection {
   slug: string;
   name: string;
   short: string;
+  /** Código da coleção, como as lojas escrevem no título (ME06). Só com fonte. */
+  code?: string;
   nameEN?: string;
   released?: string;
   match: RegExp;
@@ -117,6 +119,7 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     slug: "reinado-delta",
     name: "Megaevolução — Reinado Delta",
     short: "Reinado Delta",
+    code: "ME06",
     nameEN: "Mega Evolution—Delta Reign",
     released: "2026-11-06",
     match: /reinado delta/i,
@@ -549,6 +552,20 @@ export function boxLineOf(item: Sealed): { line?: string; packs?: number } {
   }
   const language = languageOf(item);
   return { line: language ? `${entry.short} · ${language}` : entry.short, packs: entry.packs };
+}
+
+/**
+ * Título da aba do selado. G619 (lote 191): a caixa em português de uma coleção com código
+ * fala como as lojas que aparecem na busca ("Booster Box Reinado Delta (ME06) PT-BR · 36
+ * pacotes"). O nome da página, o feed e o resto não mudam.
+ */
+export function sealedPageTitle(item: Sealed): string {
+  const code = collectionOf(item)?.code;
+  const packs = contentsEntryOf(item)?.packs;
+  if (code && packs && item.format === "Booster Box" && item.language === "Português") {
+    return `Booster Box ${collectionOf(item)?.short} (${code}) PT-BR · ${packs} pacotes`;
+  }
+  return `${item.headline ?? item.name} · ${item.gameLabel}`;
 }
 
 /** Frase que o texto de "o que vem" e o aviso põem em destaque. */

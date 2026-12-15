@@ -37,6 +37,7 @@ import {
   noticeOf,
   barTitleOf,
   boxLineOf,
+  sealedPageTitle,
 } from "@/lib/sealed-guide";
 import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
@@ -75,7 +76,7 @@ export async function generateMetadata({
   }
   const { item, live } = res;
   return {
-    title: `${item.headline ?? item.name} · ${item.gameLabel}`,
+    title: sealedPageTitle(item),
     description: item.soldOut
       ? `${item.name} está esgotado na Collecta.${KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""} Pergunte pelo WhatsApp se vai voltar ao estoque.`
       : `Comprar ${item.name} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original${KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""}. Retire na loja em Goiânia ou receba em todo o Brasil.`,

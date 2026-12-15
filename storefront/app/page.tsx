@@ -45,6 +45,9 @@ const homeFaq = (next: EventLine | null, freeShippingMinBRL: number): FaqItem[] 
 
 export const revalidate = 60;
 
+// G619 (lote 191): a caixa que a busca procura ganha um link no texto da loja, só com ela em estoque.
+const HOME_BOX = "pokemon-pt-br-caixa-de-booster-megaevolucao-6-reinado-delta-lacrado";
+
 export async function generateMetadata(): Promise<Metadata> {
   const { live } = await loadCatalog();
   return {
@@ -58,6 +61,7 @@ export default async function HomePage() {
   const [catalog, vitrine] = await Promise.all([loadCatalog(), loadVitrine()]);
   const { singles, sealed, accessories, games } = catalog;
   const slides = heroSlides(catalog, vitrine.heroSlides);
+  const homeBox = sealed.find((s) => s.slug === HOME_BOX && !s.soldOut);
   const featured = [...singles].sort((a, b) => b.price - a.price).slice(0, 8);
   const byFeatured = [...sealed].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
   const pokemonSealed = byFeatured.filter((s) => s.game === "pokemon").slice(0, 8);
@@ -182,7 +186,16 @@ export default async function HomePage() {
             <Link href="/cartinhas-pokemon" className="text-brand-soft underline-offset-4 hover:underline">
               cartinhas Pokémon
             </Link>
-            ? Tem selado em português, inglês, japonês e chinês. Cada produto é
+            ? Tem selado em português, inglês, japonês e chinês
+            {homeBox && (
+              <>
+                , como a{" "}
+                <Link href={`/selado/${homeBox.slug}`} className="text-brand-soft underline-offset-4 hover:underline">
+                  booster box Reinado Delta em português, com 36 pacotes
+                </Link>
+              </>
+            )}
+            . Cada produto é
             conferido antes do envio; você paga por Pix ou cartão e retira na
             loja ou recebe em todo o Brasil.
           </p>
