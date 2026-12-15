@@ -76,7 +76,7 @@ func TestShelfFitsOnlyWhatTheRealStockDelivers(t *testing.T) {
 					demand := map[string]int{caseSKU: want[0], boxSKU: want[1], boosterSKU: want[2]}
 					real := delivers(have[0], have[1], have[2], 3, 2, want)
 					for _, sku := range []string{caseSKU, boxSKU} {
-						if got := shelf.Fits(sku, demand); got != real {
+						if got := shelf.Fits(sku, nil, demand); got != real {
 							t.Fatalf("loja %v, pedido %v (case, caixa, booster): cabe = %v, quero %v", have, want, got, real)
 						}
 					}
@@ -111,13 +111,13 @@ func TestShelfCountsStockOutOfTheSite(t *testing.T) {
 		{"e não passa das que há", true, false, map[string]int{boosterSKU: 50}, false},
 	} {
 		shelf := NewShelf("onepiece", stock(c.cases, c.boxes), chain())
-		if got := shelf.Fits(boxSKU, c.want); got != c.fits {
+		if got := shelf.Fits(boxSKU, nil, c.want); got != c.fits {
 			t.Errorf("%s: cabe = %v", c.name, got)
 		}
 	}
 	single := "sealed|onepiece|booster 30 anos|||"
 	shelf := NewShelf("onepiece", append(stock(true, true), holding("z", "Booster 30 Anos", 6, true)), chain())
-	if shelf.Linked(single) || !shelf.Linked(boosterSKU) || !shelf.Fits(single, map[string]int{single: 6, caseSKU: 9}) || shelf.Fits(single, map[string]int{single: 7}) {
+	if shelf.Linked(single) || !shelf.Linked(boosterSKU) || !shelf.Fits(single, nil, map[string]int{single: 6, caseSKU: 9}) || shelf.Fits(single, nil, map[string]int{single: 7}) {
 		t.Error("o item sem embalagem não depende das outras")
 	}
 }
@@ -131,7 +131,7 @@ func TestShelfAgreesWithTheClaims(t *testing.T) {
 		held := map[string]int{caseSKU: n / 12 % 3, boxSKU: n / 36}
 		all := shelfStock(have)
 		shelf := NewShelf("onepiece", all, links)
-		if !shelf.Fits(boxSKU, held) {
+		if !shelf.Fits(boxSKU, nil, held) {
 			continue
 		}
 		stock, _ := Expand("onepiece", all, links)
@@ -140,7 +140,7 @@ func TestShelfAgreesWithTheClaims(t *testing.T) {
 			room := 0
 			for want := (map[string]int{caseSKU: held[caseSKU], boxSKU: held[boxSKU]}); room < 99; room++ {
 				want[sku]++
-				if !shelf.Fits(sku, want) {
+				if !shelf.Fits(sku, nil, want) {
 					break
 				}
 			}
@@ -151,28 +151,83 @@ func TestShelfAgreesWithTheClaims(t *testing.T) {
 	}
 }
 
-// Room acha de uma vez o que Fits acha de um em um, com três níveis e reserva de todo tipo.
-func TestRoomIsTheLastQuantityThatFits(t *testing.T) {
-	links := chain()
-	links[0].Units, links[1].Units = 3, 2
-	for n := 0; n < 3*4*3*3*8*8; n++ {
-		have := [3]int{n % 3, n / 3 % 4, n / 12 % 3}
-		held := map[string]int{caseSKU: n / 36 % 3, boxSKU: n / 108 % 8, boosterSKU: n / 864}
-		shelf := NewShelf("onepiece", shelfStock(have), links)
-		for _, sku := range []string{caseSKU, boxSKU, boosterSKU} {
-			room := 0
-			for k := 1; k <= 30; k++ {
-				want := map[string]int{caseSKU: held[caseSKU], boxSKU: held[boxSKU], boosterSKU: held[boosterSKU]}
-				want[sku] += k
-				if shelf.Fits(sku, want) {
-					room = k
+// parts chama f com cada parte de held que a loja ainda entrega: é o que os outros compradores
+// podem levar até o carrinho novo pagar.
+func parts(shelf Shelf, held map[string]int, f func(taken map[string]int)) {
+	for c := range held[caseSKU] + 1 {
+		for x := range held[boxSKU] + 1 {
+			for o := range held[boosterSKU] + 1 {
+				if taken := (map[string]int{caseSKU: c, boxSKU: x, boosterSKU: o}); shelf.Fits(boxSKU, nil, taken) {
+					f(taken)
 				}
 			}
-			if got := shelf.Room(sku, held, 30); got != room {
-				t.Fatalf("loja %v, reservado %v: cabem %d de %s, quero %d", have, held, got, sku, room)
+		}
+	}
+}
+
+// Com reserva que a loja ainda entrega ou que o balcão já vendeu: o carrinho cabe quando sai
+// depois de qualquer parte que os outros ainda possam levar. Room é a última quantidade assim.
+func TestCartFitsAfterWhateverTheOthersTake(t *testing.T) {
+	links := chain()
+	links[0].Units, links[1].Units = 3, 2
+	lost, sold := 0, 0
+	for n := 0; n < 3*4*3*3*6*6; n++ {
+		have := [3]int{n % 3, n / 3 % 4, n / 12 % 3}
+		held := map[string]int{caseSKU: n / 36 % 3, boxSKU: n / 108 % 6, boosterSKU: n / 648}
+		shelf := NewShelf("onepiece", shelfStock(have), links)
+		for _, base := range []map[string]int{{}, {caseSKU: 1}, {boxSKU: 1}, {caseSKU: 1, boxSKU: 2, boosterSKU: 1}} {
+			for _, sku := range []string{caseSKU, boxSKU, boosterSKU} {
+				room := 30
+				parts(shelf, held, func(taken map[string]int) {
+					for k := 0; k <= room; k++ {
+						if !shelf.Fits(sku, nil, sum(sum(taken, base), map[string]int{sku: k})) {
+							room = k - 1
+						}
+					}
+				})
+				for _, k := range []int{max(room, 0), room + 1} {
+					if got := shelf.Fits(sku, held, sum(base, map[string]int{sku: k})); got != (k <= room) {
+						t.Fatalf("loja %v, reservado %v, carrinho %v e %d de %s: cabe = %v", have, held, base, k, sku, got)
+					}
+				}
+				if len(base) > 0 {
+					continue
+				}
+				if got := shelf.Room(sku, held, 30); got != room {
+					t.Fatalf("loja %v, reservado %v: cabem %d de %s, quero %d", have, held, got, sku, room)
+				}
+				if got := shelf.Room(sku, held, 1); got != min(room, 1) {
+					t.Fatalf("loja %v, reservado %v: com limite 1, %d", have, held, got)
+				}
+				if !shelf.Fits(sku, nil, held) {
+					lost++
+					if room > 0 {
+						sold++
+					}
+				}
 			}
-			if got := shelf.Room(sku, held, 1); got != min(room, 1) {
-				t.Fatalf("loja %v, reservado %v: com limite 1, %d", have, held, got)
+		}
+	}
+	if lost == 0 || sold == 0 || sold == lost {
+		t.Fatalf("com reserva perdida no balcão: %d lojas, %d ainda vendem", lost, sold)
+	}
+}
+
+// A loja grande, com a reserva de um case que o balcão vendeu.
+func TestLostCaseDoesNotStopTheRest(t *testing.T) {
+	for _, c := range []struct {
+		have, held, room [3]int
+	}{
+		{[3]int{1, 14, 0}, [3]int{2, 0, 0}, [3]int{0, 14, 14 * 24}},
+		{[3]int{0, 6, 0}, [3]int{1, 0, 0}, [3]int{0, 6, 6 * 24}},
+		{[3]int{2, 10, 161}, [3]int{3, 0, 0}, [3]int{0, 10, 401}},
+		{[3]int{2, 10, 161}, [3]int{3, 4, 50}, [3]int{0, 6, 255}},
+	} {
+		shelf := NewShelf("onepiece", shelfStock(c.have), chain())
+		held := map[string]int{caseSKU: c.held[0], boxSKU: c.held[1], boosterSKU: c.held[2]}
+		for i, sku := range []string{caseSKU, boxSKU, boosterSKU} {
+			if got := shelf.Room(sku, held, 999); got != c.room[i] {
+				t.Errorf("loja %v, reservado %v: cabem %d de %s, quero %d", c.have, c.held, got, sku, c.room[i])
 			}
 		}
 	}
