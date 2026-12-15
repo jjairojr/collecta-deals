@@ -530,6 +530,14 @@ export function searchCatalog(
   return { ...asTyped, parts: workingParts(words, live) };
 }
 
+// Quem busca um presente não tem produto em mente: sem resultado, vai para o guia (G306).
+const GIFT_WORD = /^(presentes?|presentear|natal|natalin[oa]s?)$/;
+
+/** "presente", "presente até 100 reais", "kit de Natal". */
+export function isGiftSearch(term: string): boolean {
+  return (plain(term).match(/[a-z]+/g) ?? []).some((w) => GIFT_WORD.test(w));
+}
+
 // Termo inteiro sem resultado: os maiores pedaços dele que acham algo em estoque.
 function workingParts(words: Word[], live: Doc[]): string[] {
   const out: string[] = [];
@@ -541,6 +549,11 @@ function workingParts(words: Word[], live: Doc[]): string[] {
         continue;
       }
       const part = range.map((i) => words[i]);
+      // Número solto no meio de outras palavras ("até 100 reais") é preço ou quantidade, e
+      // acharia uma carta qualquer (G306).
+      if (part.every((w) => /^\d+$/.test(w.raw))) {
+        continue;
+      }
       if (live.some((d) => docScore(part, d) > 0)) {
         out.push(part.map((w) => w.raw).join(" "));
         range.forEach((i) => used.add(i));
