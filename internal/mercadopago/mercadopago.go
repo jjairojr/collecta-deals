@@ -132,6 +132,10 @@ func (c *Client) CreatePreference(ctx context.Context, in PreferenceInput) (Pref
 	if err != nil {
 		return Preference{}, preferenceError(err)
 	}
+	// 204, corpo vazio ou null: a biblioteca devolve nil sem erro.
+	if resp == nil {
+		return Preference{}, errors.New("página de pagamento não criada, resposta vazia do Mercado Pago")
+	}
 	return Preference{ID: resp.ID, InitPoint: resp.InitPoint}, nil
 }
 
