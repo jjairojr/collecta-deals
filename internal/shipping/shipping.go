@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"sort"
@@ -137,23 +136,23 @@ func (m *MelhorEnvio) Quote(ctx context.Context, fromCEP, toCEP string, products
 	req.Header.Set("User-Agent", m.userAgent)
 	resp, err := m.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("melhor envio: %w", err)
+		return nil, connError(err)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return nil, err
+		return nil, connError(err)
 	}
 	if resp.StatusCode == http.StatusUnprocessableEntity && refusesCEP(raw) {
 		return nil, ErrCEP
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("melhor envio: HTTP %d: %s", resp.StatusCode, truncate(raw, 300))
+		return nil, statusError(resp.StatusCode, raw)
 	}
 	logPrices(raw)
 	var rows []calculateResponse
 	if err := json.Unmarshal(raw, &rows); err != nil {
-		return nil, fmt.Errorf("melhor envio: %w: %s", err, truncate(raw, 300))
+		return nil, errUnreadable
 	}
 	return parseServices(rows), nil
 }
@@ -211,11 +210,4 @@ func numberOf(n json.Number) (float64, bool) {
 		return 0, false
 	}
 	return v, true
-}
-
-func truncate(b []byte, n int) string {
-	if len(b) <= n {
-		return string(b)
-	}
-	return string(b[:n]) + "…"
 }
