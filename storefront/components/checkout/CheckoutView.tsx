@@ -844,8 +844,11 @@ export default function CheckoutView({
   const fieldAt = (name: string) =>
     formRef.current?.querySelector<HTMLElement>(`[name="${name}"], [data-field="${name}"]`);
   const [pointed, setPointed] = useState<{ field: string } | null>(null);
+  // G685: o aviso que conta os campos do endereço, enquanto é ele que está na tela.
+  const [addressNotice, setAddressNotice] = useState<string | null>(null);
   const showProblem = (at: StepNumber, p: Problem) => {
     setNotice(p.notice);
+    setAddressNotice(at === STEP_DELIVERY && mode === "ship" && chosen ? p.notice : null);
     setStep(at);
     setPointed({ field: p.field });
     fieldAt(p.field)?.focus({ preventScroll: true });
@@ -1361,6 +1364,15 @@ export default function CheckoutView({
     step === STEP_DELIVERY && mode === "ship" && chosen && !quoting && cepStatus.state === "done"
       ? missingLabel(deliveryErrors())
       : null;
+  // G685: com internet lenta, o CEP preenchia a rua e o aviso aberto seguia em "Faltam 5 campos". Ele
+  // refaz a conta no mesmo desenho que o botão, para os dois nunca mostrarem números diferentes.
+  if (notice !== null && notice === addressNotice) {
+    const now = deliveryProblem(deliveryErrors())?.notice ?? null;
+    if (now !== notice) {
+      setNotice(now);
+      setAddressNotice(now);
+    }
+  }
   const pickupAsCard = pickupIsCard(mode === "pickup", hasCEP && !quoting && carriers !== null);
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
   const actionDisabled = submitting || (quoting && mode === "ship");

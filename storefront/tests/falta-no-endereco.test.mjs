@@ -1,4 +1,5 @@
-// Lote 217: no celular, o botão do checkout diz o que falta no endereço (G656).
+// Lote 217: no celular, o botão do checkout diz o que falta no endereço (G656), e o aviso rosa
+// refaz a conta quando o CEP preenche a rua (G685).
 import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const { addressForCEP } = await import("../lib/checkout-address.ts");
+const { addressForCEP, cepHandler } = await import("../lib/checkout-address.ts");
 const { addressProblem, missingLabel } = await import("../lib/checkout-problems.ts");
 const { validateAddress } = await import("../lib/checkout.ts");
 
@@ -71,6 +72,35 @@ test("o botão conta igual ao aviso do toque, em toda combinação", () => {
   }
 });
 
+test("rede lenta: o CEP preenche a rua e o aviso passa a contar só o que sobrou", async () => {
+  const noticeOf = (a) => addressProblem(a, validateAddress(a))?.notice ?? null;
+  const screen = (found) => {
+    const s = { address: addressForCEP("") };
+    const lookup = () => new Promise((resolve) => (s.answer = () => resolve(found)));
+    s.type = cepHandler(
+      lookup,
+      (change) => (s.address = change(s.address)),
+      () => {},
+    );
+    return s;
+  };
+  const street = { street: "Avenida Paulista", district: "Bela Vista", city: "São Paulo", state: "SP" };
+  const s = screen(street);
+  const done = s.type("01310-100");
+  assert.equal(noticeOf(s.address), "Faltam 5 campos. Comece pela rua.");
+  s.answer();
+  await done;
+  assert.equal(noticeOf(s.address), "Falta o número.");
+
+  // Quem digitou o número enquanto a busca corria não deve mais nada.
+  const typed = screen(street);
+  const filled = typed.type("01310-100");
+  typed.address = { ...typed.address, number: "120" };
+  typed.answer();
+  await filled;
+  assert.equal(noticeOf(typed.address), null);
+});
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const view = readFileSync(path.join(root, "components/checkout/CheckoutView.tsx"), "utf8");
 
@@ -92,4 +122,12 @@ test("só o botão da barra do celular muda; o do computador segue CONTINUAR", (
 
 test("o campo Número dá o exemplo, com o S/N", () => {
   assert.match(view, /name="number"[^/]*placeholder="ex\. 120 ou S\/N"/);
+});
+
+test("o aviso do endereço refaz a conta com a função do toque, e só ele", () => {
+  assert.match(view, /setAddressNotice\(at === STEP_DELIVERY && mode === "ship" && chosen \? p\.notice : null\);/);
+  assert.match(
+    view,
+    /if \(notice !== null && notice === addressNotice\) \{\s*const now = deliveryProblem\(deliveryErrors\(\)\)\?\.notice \?\? null;\s*if \(now !== notice\) \{\s*setNotice\(now\);\s*setAddressNotice\(now\);/,
+  );
 });
