@@ -92,7 +92,7 @@ export default async function HomePage() {
 
       {/* Selados Pokémon */}
       {pokemonSealed.length > 0 && (
-        <Container className="py-10">
+        <Container className="pb-10 pt-6 sm:pt-10">
           <SectionHead
             title="Selados Pokémon"
             eyebrow="BOOSTER BOX · BLISTER · BOX COLEÇÃO"
