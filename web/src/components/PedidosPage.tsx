@@ -538,7 +538,7 @@ type Question =
   | { about: "leaving"; mark: Mark; status: Leaving; step: Step; left: Step[]; riders: Order[] };
 
 // Onde a pessoa tocou para gravar: o erro aparece ali.
-type Place = "post" | "foot" | "told";
+type Place = "post" | "foot" | "tell" | "untell";
 
 interface Mark {
   sent: OrderPatch;
@@ -547,6 +547,9 @@ interface Mark {
 
 // Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
 const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
+// Com botão à direita, a caixa também para na parte visível da tabela até ela caber inteira. A partir de 1024 px desconta o menu lateral.
+const VISIBLE_WIDTH =
+  "max-w-[calc(100vw-81px)] sm:max-w-[calc(100vw-100px)] lg:max-w-[calc(100vw-372px)] xl:max-w-none";
 
 function OrderRow({
   rowRef,
@@ -819,18 +822,30 @@ function OrderRow({
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
 
-  const sendTold = (send: typeof markTrackingTold) =>
-    run(
+  // Só um dos dois botões existe por vez. O que foi tocado some ao salvar, e o foco cairia no topo da página.
+  const toldButton = useRef<HTMLButtonElement>(null);
+  const toldTapped = useRef(false);
+  useEffect(() => {
+    if (toldTapped.current && !busy) {
+      toldTapped.current = false;
+      if (document.activeElement === document.body) {
+        toldButton.current?.focus({ preventScroll: true });
+      }
+    }
+  }, [busy]);
+
+  // Na falha a lista não é relida: com o código novo na tela, o próximo toque marcaria um código que o cliente não tem.
+  const sendTold = (from: "tell" | "untell") => {
+    toldTapped.current = true;
+    const send = from === "tell" ? markTrackingTold : undoTrackingTold;
+    return run(
       () =>
         send(order.id, order.trackingCode ?? "").catch((err: unknown) => {
-          if (isUnauthorized(err)) {
-            throw err;
-          }
-          onReread();
-          throw new Error(trackingToldError(err));
+          throw isUnauthorized(err) ? err : new Error(trackingToldError(err, from === "untell"));
         }),
-      { sent: {}, from: "told" },
+      { sent: {}, from },
     );
+  };
 
   // Grava só o "resolvido", por cima da nota que já estava salva.
   const settle = (paymentID: number) =>
@@ -1023,36 +1038,40 @@ function OrderRow({
               <div
                 className={cn(
                   "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
-                  PHONE_WIDTH,
+                  VISIBLE_WIDTH,
                 )}
               >
-                <p>{untold}</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mb-1 mt-2 max-md:h-11"
-                  disabled={busy}
-                  onClick={() => sendTold(markTrackingTold)}
-                >
-                  Já avisei o cliente
-                </Button>
-                {wrote === "told" && <WriteError className="mt-1">{failed}</WriteError>}
+                <div className="flex flex-col items-start gap-x-4 gap-y-2 pb-1 sm:flex-row sm:items-center sm:justify-between sm:pb-0">
+                  <p>{untold}</p>
+                  <Button
+                    ref={toldButton}
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 max-md:h-11"
+                    disabled={busy}
+                    onClick={() => sendTold("tell")}
+                  >
+                    {busy && wrote === "tell" ? "Salvando…" : "Já avisei o cliente"}
+                  </Button>
+                </div>
+                {wrote === "tell" && <WriteError className="mt-2 font-normal">{failed}</WriteError>}
               </div>
             )}
             {told && (
               <div className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>
                 <div className="flex flex-wrap items-center gap-x-3">
-                  <p>{told}</p>
+                  <p role="status">{told}</p>
                   <button
+                    ref={toldButton}
                     type="button"
                     disabled={busy}
-                    onClick={() => sendTold(undoTrackingTold)}
-                    className="flex min-h-11 items-center text-xs font-bold text-brand-label underline underline-offset-4 disabled:opacity-50 sm:min-h-8"
+                    onClick={() => sendTold("untell")}
+                    className="flex min-h-11 min-w-[74px] items-center text-xs font-bold text-brand-label underline underline-offset-4 disabled:opacity-50 sm:min-h-8"
                   >
-                    Desfazer
+                    {busy && wrote === "untell" ? "Desfazendo…" : "Desfazer"}
                   </button>
                 </div>
-                {wrote === "told" && <WriteError>{failed}</WriteError>}
+                {wrote === "untell" && <WriteError>{failed}</WriteError>}
               </div>
             )}
             {repeat && (

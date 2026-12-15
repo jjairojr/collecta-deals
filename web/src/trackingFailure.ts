@@ -1,5 +1,5 @@
 import type { Order } from "./api";
-import { reasonOf } from "./errors";
+import { ApiError, isSwitchedOff, reasonOf } from "./errors";
 import { dayAndTime, fullStamp, hasTime } from "./format";
 
 // O aviso de rastreio que falhou de vez (G719, lote 227) ou que nunca vai sair (G722). O painel só avisa: nada é
@@ -35,12 +35,22 @@ export function trackingToldLine(o: Pick<Order, "status" | "trackingToldByHand">
   if (!told || o.status !== "shipped") {
     return null;
   }
-  return ["Cliente avisado à mão", dayAndTime(told.at)].filter(Boolean).join(" em ");
+  return `${["Cliente avisado à mão", dayAndTime(told.at)].filter(Boolean).join(" em ")}.`;
 }
 
-/** Por que o toque não gravou. Repetir é seguro: o servidor guarda a hora do primeiro toque. */
-export function trackingToldError(err: unknown): string {
-  return ["Não deu para salvar.", reasonOf(err)].filter(Boolean).join(" ");
+/**
+ * O que dizer quando o toque falha. Só a recusa do servidor prova que não salvou: sem resposta, pode ter salvado,
+ * e repetir é seguro porque o servidor guarda a hora do primeiro toque.
+ */
+export function trackingToldError(err: unknown, undoing: boolean): string {
+  const refused = err instanceof ApiError && (isSwitchedOff(err) || (err.status >= 400 && err.status < 500));
+  if (!refused) {
+    return undoing
+      ? "Não deu para confirmar que desfez. Toque de novo em instantes."
+      : "Não deu para confirmar que salvou. Toque de novo em instantes: repetir não muda a hora.";
+  }
+  const reason = reasonOf(err);
+  return /nada foi salvo/i.test(reason) ? reason : `Não salvou: ${reason}`;
 }
 
 /** Algum pedido de Enviados está sem o aviso: põe o ponto na aba (G726). */

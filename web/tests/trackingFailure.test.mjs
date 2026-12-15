@@ -6,7 +6,7 @@ const vite = await createServer({ server: { middlewareMode: true, hmr: false }, 
 after(() => vite.close());
 
 const { anyTrackingUntold, trackingFailureBox, trackingToldError, trackingToldLine } = await vite.ssrLoadModule("/src/trackingFailure.ts");
-const { ApiError, networkError } = await vite.ssrLoadModule("/src/errors.ts");
+const { ApiError, errorMessage, networkError, unreadableError } = await vite.ssrLoadModule("/src/errors.ts");
 
 const failed = (reason, at = "2026-12-15T16:40:00-03:00") => ({ status: "shipped", trackingFailure: { code: "BR1", at, reason } });
 
@@ -61,7 +61,7 @@ test("o ponto da aba Enviados só aparece enquanto houver pedido enviado sem o a
 
 test("avisado à mão: linha com dia e hora de Brasília, só em Enviado (G751)", () => {
   const told = { status: "shipped", trackingToldByHand: { code: "BR1", at: "2026-12-20T01:05:00Z" } };
-  assert.equal(trackingToldLine(told), "Cliente avisado à mão em 19/12 às 22:05");
+  assert.equal(trackingToldLine(told), "Cliente avisado à mão em 19/12 às 22:05.");
   assert.equal(trackingToldLine({ status: "shipped" }), null);
   for (const status of ["delivered", "refunded", "cancelled", "paid"]) {
     assert.equal(trackingToldLine({ ...told, status }), null, status);
@@ -71,10 +71,21 @@ test("avisado à mão: linha com dia e hora de Brasília, só em Enviado (G751)"
   assert.equal(anyTrackingUntold([told]), false);
 });
 
-test("não gravou: a tela diz que não salvou e por quê, sem mandar conferir antes de repetir (G751)", () => {
-  assert.equal(trackingToldError(networkError(true)), "Não deu para salvar. A conexão caiu.");
-  assert.equal(
-    trackingToldError(new ApiError(409, "Esse pedido mudou. Atualize a página.")),
-    "Não deu para salvar. Esse pedido mudou. Atualize a página.",
-  );
+test("a resposta se perdeu: a tela não diz que não salvou e manda tocar de novo (G751)", () => {
+  const lost = [networkError(true), unreadableError(200, false, true), new Error("outro erro"), ...[500, 502, 503, 504].map((s) => new ApiError(s, errorMessage(s, "", true)))];
+  for (const err of lost) {
+    assert.equal(trackingToldError(err, false), "Não deu para confirmar que salvou. Toque de novo em instantes: repetir não muda a hora.");
+    assert.equal(trackingToldError(err, true), "Não deu para confirmar que desfez. Toque de novo em instantes.");
+  }
+});
+
+test("o servidor recusou: a tela diz que nada foi salvo e por quê, uma vez só (G751)", () => {
+  const refused = (status, body) => trackingToldError(new ApiError(status, errorMessage(status, body, true)), false);
+  const code = "O código de rastreio mudou e nada foi salvo. Atualize a página e envie o código novo ao cliente.";
+  const left = "O pedido não está mais em Enviado. Nada foi salvo. Atualize a página.";
+  assert.equal(refused(409, `${code}\n`), code);
+  assert.equal(refused(409, `${left}\n`), left);
+  assert.equal(refused(409, "Esse pedido mudou. Atualize a página."), "Não salvou: Esse pedido mudou. Atualize a página.");
+  assert.equal(refused(404, "not found"), "Não salvou: Esse registro não existe mais. Atualize a página.");
+  assert.equal(trackingToldError(unreadableError(200, true, true), true), "Não salvou: Essa função está desligada neste servidor.");
 });
