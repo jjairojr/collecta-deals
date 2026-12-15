@@ -93,6 +93,18 @@ export default function SealedDetailView({
   const installments = cardPrice !== undefined ? CARD_PRICED_INSTALLMENTS : MAX_INSTALLMENTS;
   // Lote 164: a linha do frete grátis, em qualquer preço (sem teto desde o #226).
   const freeShipping = productFreeShippingLine(freeShippingMinBRL);
+  // G613: caixa e combo (mais de 1 pacote) e o esgotado mostram o que vem colado no nome também
+  // no celular; pacote avulso, só embaixo do COMPRAR AGORA (Proposta 2 do #273).
+  const boxLineFirst = (packs ?? 0) > 1 || item.soldOut;
+  // G615: a conta do preço por pacote, só com o preço da caixa (sem kit escolhido) e com
+  // estoque. Não muda o preço: é o preço no Pix dividido pelos pacotes.
+  const perPack =
+    packs !== undefined && packs > 1 && !kit && !item.soldOut ? (
+      <>
+        sai <strong className="text-white">{brl(Math.round(item.price / packs))}</strong> cada pacote
+        {cardPrice !== undefined ? " no Pix" : ""}
+      </>
+    ) : null;
   const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
   const soldPct =
     item.stockTotal > 0
@@ -251,17 +263,17 @@ export default function SealedDetailView({
           >
             {item.name}
           </h1>
-          {/* G613 (lote 191): o que vem na caixa e o idioma, colado no nome, na 1ª tela.
-              Sem o resumo no guia, sem linha. */}
-          {boxLine && <p className="mt-1 truncate text-[14px] leading-5 font-semibold text-white">{boxLine}</p>}
-          {/* G615: a conta do preço por pacote, só com o preço da caixa (sem kit escolhido).
-              Não muda o preço: é o preço no Pix dividido pelos pacotes. */}
-          {packs !== undefined && packs > 1 && !kit && !item.soldOut && (
-            <p className="text-[14px] leading-5 text-muted">
-              sai <strong className="text-white">{brl(Math.round(item.price / packs))}</strong> cada pacote
-              {cardPrice !== undefined ? " no Pix" : ""}
+          {/* G613 (lote 191): o que vem e o idioma, colado no nome. Sem o resumo no guia, sem
+              linha. Proposta 2 do #273: no celular fica aqui só em caixa e combo (explica o preço)
+              e no esgotado (sem botão para empurrar); em pacote avulso desce para baixo do
+              COMPRAR AGORA. No computador fica sempre aqui. */}
+          {boxLine && (
+            <p className={`mt-1 truncate text-[14px] leading-5 font-semibold text-white ${boxLineFirst ? "" : "max-lg:hidden"}`}>
+              {boxLine}
             </p>
           )}
+          {/* G615: no computador, embaixo do nome; no celular, embaixo do COMPRAR AGORA. */}
+          {perPack && <p className="text-[14px] leading-5 text-muted max-lg:hidden">{perPack}</p>}
           <p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}</p>
 
           {item.soldOut ? (
@@ -461,6 +473,16 @@ export default function SealedDetailView({
               >
                 COMPRAR AGORA
               </button>
+              {/* Proposta 2 do #273, só no celular: as linhas que empurravam o botão para fora da
+                  1ª tela ficam logo embaixo dele, antes da caixa Entrega. */}
+              {((boxLine && !boxLineFirst) || perPack) && (
+                <div className="mt-3 lg:hidden">
+                  {boxLine && !boxLineFirst && (
+                    <p className="truncate text-[14px] leading-5 font-semibold text-white">{boxLine}</p>
+                  )}
+                  {perPack && <p className="text-[14px] leading-5 text-muted">{perPack}</p>}
+                </div>
+              )}
             </div>
           )}
 
