@@ -11,7 +11,14 @@ import type { Accessory, Sealed } from "@/lib/types";
 
 // Grid item for a boxy product (sealed or accessory). Light-pink sticker with a
 // blue box-art block. Links to the product page for its kind.
-export default function SealedCard({ item }: { item: Sealed | Accessory }) {
+export default function SealedCard({
+  item,
+  priority = false,
+}: {
+  item: Sealed | Accessory;
+  /** Lote 186 (G601): um dos 2 primeiros da lista, na 1ª tela do celular: a foto carrega já, sem esperar. */
+  priority?: boolean;
+}) {
   const sealed = item.kind === "sealed";
   const promo =
     item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price
@@ -35,6 +42,7 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
           imageURL={item.imageURL}
           alt={item.name}
           fit="contain"
+          priority={priority}
         />
         {item.badge && (
           <span className="absolute left-2 top-2 bg-brand px-1.5 py-1 font-pixel text-[8px] text-white">
