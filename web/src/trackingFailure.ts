@@ -27,3 +27,8 @@ export function trackingFailureBox(o: Pick<Order, "status" | "trackingFailure">)
   const when = hasTime(failure.at) ? ` Tentativa de ${fullStamp(failure.at)}.` : "";
   return `${TRACKING_FAILED_LINE}: ${reason}. Envie o código pelo e-mail que está em Contato.${when}`;
 }
+
+/** Algum pedido de Enviados está sem o aviso: põe o ponto na aba (G726). */
+export function anyTrackingUntold(orders: Pick<Order, "status" | "trackingFailure">[]): boolean {
+  return orders.some((o) => trackingFailureBox(o) !== null);
+}

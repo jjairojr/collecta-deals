@@ -56,7 +56,7 @@ import {
   trackingDoubt,
   type TrackingDoubt,
 } from "../orderShipping";
-import { TRACKING_FAILED_LINE, trackingFailureBox } from "../trackingFailure";
+import { TRACKING_FAILED_LINE, anyTrackingUntold, trackingFailureBox } from "../trackingFailure";
 import { moneyStatus, moneyWarning, stockOnly } from "../orderRefund";
 import { STOCK_WAIT_LABEL, STOCK_WAIT_RULE, stockWaitLine, stockWaitOf, stockWaits } from "../stockPending";
 import {
@@ -217,6 +217,16 @@ function mpStatusLabel(status?: string): string {
   return status === "in_process" ? "em análise" : (status ?? "");
 }
 
+// Pedidos abre em "A enviar": sem o ponto, ninguém vê o aviso que está em Enviados (G726).
+function UntoldDot() {
+  return (
+    <>
+      <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-amber-400 ring-2 ring-outline" aria-hidden />
+      <span className="sr-only">, tem rastreio não avisado</span>
+    </>
+  );
+}
+
 export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
   // A lista é a mesma do número do menu e se renova sozinha.
   const { orders, loaded, failure, since, refresh, replace: replaceOrder, markSeen } = alerts;
@@ -306,6 +316,8 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
   const extra = useMemo(() => extraPayments(orders), [orders]);
   const stockWait = useMemo(() => stockWaits(orders), [orders]);
 
+  const untold = useMemo(() => anyTrackingUntold(orders), [orders]);
+
   const countOf = (f: Filter) => orders.filter((o) => inFilter(o, f)).length;
 
   const missing = missingOf(loaded, error !== null || unauthorized);
@@ -333,7 +345,14 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
           }}
           options={FILTER_ORDER.map((f) => ({
             value: f,
-            label: missing ? filterLabels[f] : `${filterLabels[f]} · ${countOf(f)}`,
+            label: missing ? (
+              filterLabels[f]
+            ) : (
+              <>
+                {`${filterLabels[f]} · ${countOf(f)}`}
+                {f === "shipped" && untold && <UntoldDot />}
+              </>
+            ),
           }))}
         />
         <div className="flex items-center gap-3">

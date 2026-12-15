@@ -5,7 +5,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { trackingFailureBox } = await vite.ssrLoadModule("/src/trackingFailure.ts");
+const { anyTrackingUntold, trackingFailureBox } = await vite.ssrLoadModule("/src/trackingFailure.ts");
 
 const failed = (reason, at = "2026-12-15T16:40:00-03:00") => ({ status: "shipped", trackingFailure: { code: "BR1", at, reason } });
 
@@ -48,4 +48,12 @@ test("os dois motivos que o servidor calcula, sem hora de tentativa (G722)", () 
     trackingFailureBox(failed("telefone_incompleto", none)),
     "Rastreio não avisado: o telefone do pedido está incompleto. Envie o código pelo e-mail que está em Contato.",
   );
+});
+
+test("o ponto da aba Enviados só aparece enquanto houver pedido enviado sem o aviso (G726)", () => {
+  const untold = failed("telefone_incompleto");
+  assert.equal(anyTrackingUntold([]), false);
+  assert.equal(anyTrackingUntold([{ status: "shipped" }, { status: "paid" }]), false);
+  assert.equal(anyTrackingUntold([{ status: "shipped" }, untold]), true);
+  assert.equal(anyTrackingUntold([{ ...untold, status: "delivered" }, { ...untold, status: "refunded" }]), false);
 });
