@@ -51,3 +51,13 @@ export function whatsappURL(text: string): string {
 export function openPickupWhatsApp(orderNumber: number): void {
   window.open(whatsappURL(`Oi! Paguei o pedido #${orderNumber} e quero retirar na loja.`), "_blank", "noopener,noreferrer");
 }
+
+/**
+ * O WhatsApp da própria pessoa, com o link do pedido escrito: sem telefone no endereço, é ela
+ * quem escolhe a conversa e envia. É um botão, nunca um link: o GA4 registra o endereço de
+ * todo link externo tocado, e o do pedido iria junto.
+ */
+export function openSaveOrderWhatsApp(orderNumber: number, link: string): void {
+  const text = encodeURIComponent(`Meu pedido #${orderNumber} na Collecta: ${link}`);
+  window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
+}
