@@ -45,6 +45,11 @@ const nextConfig = {
       // tenta primeiro; o termo e o resto do endereço (utm, gclid) vão junto.
       { source: "/search", destination: "/buscar", permanent: true },
       { source: "/singles", has: [{ type: "query", key: "q", value: ".+" }], destination: "/buscar", permanent: false },
+      // O jeito natural de digitar One Piece (G739): a lista mora em `onepiece`.
+      { source: "/selado/one-piece", destination: "/selado/onepiece", permanent: true },
+      { source: "/singles/one-piece", destination: "/singles/onepiece", permanent: true },
+      // Não existe página geral de graduadas (G745). Temporário: um dia pode existir.
+      { source: "/graduadas", destination: "/graduadas/pokemon", permanent: false },
     ];
   },
 };

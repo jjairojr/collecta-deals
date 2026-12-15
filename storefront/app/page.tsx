@@ -17,6 +17,7 @@ import { loadVitrine } from "@/lib/vitrine";
 import { homeGuides } from "@/lib/home-guides";
 import { freeShippingBanner } from "@/lib/free-shipping";
 import { pixelText } from "@/lib/format";
+import { onePerGame } from "@/lib/sort";
 import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
 import type { FaqItem } from "@/lib/seo";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
@@ -46,6 +47,9 @@ const homeFaq = (next: EventLine | null, freeShippingMinBRL: number): FaqItem[] 
 
 export const revalidate = 60;
 
+// G619 (lote 191): a caixa que a busca procura ganha um link no texto da loja, só com ela em estoque.
+const HOME_BOX = "pokemon-pt-br-caixa-de-booster-megaevolucao-6-reinado-delta-lacrado";
+
 export async function generateMetadata(): Promise<Metadata> {
   const { live } = await loadCatalog();
   return {
@@ -59,10 +63,11 @@ export default async function HomePage() {
   const [catalog, vitrine] = await Promise.all([loadCatalog(), loadVitrine()]);
   const { singles, sealed, accessories, games } = catalog;
   const slides = heroSlides(catalog, vitrine.heroSlides);
+  const homeBox = sealed.find((s) => s.slug === HOME_BOX && !s.soldOut);
   const featured = [...singles].sort((a, b) => b.price - a.price).slice(0, 8);
   const byFeatured = [...sealed].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
   const pokemonSealed = byFeatured.filter((s) => s.game === "pokemon").slice(0, 8);
-  const otherSealed = byFeatured.filter((s) => s.game !== "pokemon").slice(0, 4);
+  const otherSealed = onePerGame(byFeatured.filter((s) => s.game !== "pokemon"), 4);
   const pickedAccessories = accessories.filter((a) => a.featured);
   const featuredAccessories =
     pickedAccessories.length > 0 ? pickedAccessories : accessories.slice(0, 4);
@@ -71,6 +76,33 @@ export default async function HomePage() {
   // The free shipping seal of the hero, from the server's minimum; null without one (lote 164).
   const freeShipping = freeShippingBanner(catalog.freeShippingMinBRL);
   const guides = homeGuides();
+  // Guias (G595, lote 182): depois do primeiro bloco de selados, para o 1º preço não descer. Sem
+  // selado Pokémon, esse bloco é o "Outros selados" (G732, lote 235).
+  const guidesBlock = guides.length > 0 && (
+    <Container className="py-6">
+      <SectionHead
+        size="sm"
+        title="Antes de comprar"
+        eyebrow="GUIAS DA COLLECTA"
+        action={{ label: "VER TODOS ›", href: "/guia" }}
+      />
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {guides.map((g) => (
+          <li key={g.href}>
+            <Link
+              href={g.href}
+              className="arcade-press sticker flex h-full min-h-11 items-center justify-between gap-3 rounded-[10px] bg-surface px-4 py-2.5 text-sm font-bold leading-snug text-white"
+            >
+              <span>{g.label}</span>
+              <span aria-hidden="true" className="shrink-0 font-pixel text-[10px] text-brand">
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Container>
+  );
   return (
     <>
       {nextEvent && <NextEventBar event={nextEvent} />}
@@ -87,7 +119,7 @@ export default async function HomePage() {
 
       {/* Selados Pokémon */}
       {pokemonSealed.length > 0 && (
-        <Container className="py-10">
+        <Container className="pb-10 pt-6 sm:pt-10">
           <SectionHead
             title="Selados Pokémon"
             eyebrow="BOOSTER BOX · BLISTER · BOX COLEÇÃO"
@@ -106,32 +138,7 @@ export default async function HomePage() {
         </Container>
       )}
 
-      {/* Guias (G595, lote 182): depois dos selados Pokémon, para o 1º preço não descer. */}
-      {guides.length > 0 && (
-        <Container className="py-6">
-          <SectionHead
-            size="sm"
-            title="Antes de comprar"
-            eyebrow="GUIAS DA COLLECTA"
-            action={{ label: "VER TODOS ›", href: "/guia" }}
-          />
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {guides.map((g) => (
-              <li key={g.href}>
-                <Link
-                  href={g.href}
-                  className="arcade-press sticker flex h-full min-h-11 items-center justify-between gap-3 rounded-[10px] bg-surface px-4 py-2.5 text-sm font-bold leading-snug text-white"
-                >
-                  <span>{g.label}</span>
-                  <span aria-hidden="true" className="shrink-0 font-pixel text-[10px] text-brand">
-                    ›
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Container>
-      )}
+      {pokemonSealed.length > 0 && guidesBlock}
 
       {/* Outros selados */}
       {otherSealed.length > 0 && (
@@ -152,6 +159,8 @@ export default async function HomePage() {
           </div>
         </Container>
       )}
+
+      {pokemonSealed.length === 0 && guidesBlock}
 
       {/* Singles em destaque */}
       {featured.length > 0 && (
@@ -211,7 +220,16 @@ export default async function HomePage() {
             <Link href="/cartinhas-pokemon" className="text-brand-soft underline-offset-4 hover:underline">
               cartinhas Pokémon
             </Link>
-            ? Tem selado em português, inglês, japonês e chinês. Cada produto é
+            ? Tem selado em português, inglês, japonês e chinês
+            {homeBox && (
+              <>
+                , como a{" "}
+                <Link href={`/selado/${homeBox.slug}`} className="text-brand-soft underline-offset-4 hover:underline">
+                  booster box Reinado Delta em português, com 36 pacotes
+                </Link>
+              </>
+            )}
+            . Cada produto é
             conferido antes do envio; você paga por Pix ou cartão e retira na
             loja ou recebe em todo o Brasil.
           </p>

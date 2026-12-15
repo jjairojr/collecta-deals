@@ -82,6 +82,40 @@
   box-shadow: 0 0 0 var(--color-outline);
 }
 
+/* Lote 222: o botão recebeu o toque e a compra ainda não seguiu (lib/first-tap.ts). Fica
+   afundado, com uma barra correndo embaixo do texto; ela espera 0,15 s para não piscar. */
+.arcade-press[data-toque] {
+  position: relative;
+  overflow: hidden;
+  transform: translate(var(--sh), var(--sh));
+  box-shadow: 0 0 0 var(--color-outline);
+}
+.arcade-press[data-toque]::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  width: 40%;
+  height: 4px;
+  background: currentColor;
+  animation: toque-recebido 0.9s linear 0.15s infinite both;
+}
+@keyframes toque-recebido {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arcade-press[data-toque]::after {
+    width: 100%;
+    transform: none;
+    animation: none;
+  }
+}
+
 /* Focus rings are never removed — light-pink outline per the handoff. */
 :where(a, button, input, select, [tabindex]):focus-visible {
   outline: 3px solid var(--color-brand-soft);

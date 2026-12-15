@@ -13,7 +13,7 @@ test("selo da promoção e 'de ... por' na mesma linha no celular, acima do pre�
   const bloco = selado.slice(inicio, selado.indexOf("{brl(price)}", inicio));
   assert.match(
     bloco,
-    /^[^\n]*\n\s*<div className="max-lg:mb-1 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1\.5">/,
+    /^[^\n]*\n\s*<div className="max-lg:mb-2 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1\.5">/,
   );
   assert.ok(bloco.indexOf("{promoLabel}") < bloco.indexOf("line-through"), "selo antes do preço de antes");
   assert.doesNotMatch(bloco, /max-lg:order-1|max-lg:mt-5|max-lg:self-start/, "o selo não desce mais para o fim");

@@ -6,9 +6,9 @@
 /** Último dia em que cada tipo de página mudou (AAAA-MM-DD). */
 export const MODEL_UPDATED = {
   /** A home. */
-  home: "2026-12-14",
+  home: "2026-12-15",
   /** Listas: /singles, jogo, coleção, páginas 2+, /selado, prateleiras, acessórios, hubs. */
-  lista: "2026-12-14",
+  lista: "2026-12-15",
   /** Página de produto: /carta, /selado/<slug>, /acessorio. */
   produto: "2026-12-14",
   /** Página de guia: /guia/<slug>. */
