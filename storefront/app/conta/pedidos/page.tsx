@@ -74,7 +74,7 @@ export default async function PedidosPage() {
           .
         </p>
       ) : (
-        <ul className="mt-7 grid gap-4">
+        <ul className="mt-7 grid grid-cols-1 gap-4">
           {orders.map((o) => {
             // Lote 172: trocado por um pedido novo do mesmo comprador, que aparece logo acima.
             const newer = supersededNumber(o);
