@@ -37,3 +37,15 @@ test("só em Enviado: depois de entregue, reembolsado ou cancelado não há o qu
     assert.equal(trackingFailureBox({ ...failed("sem_whatsapp"), status }), null, status);
   }
 });
+
+test("os dois motivos que o servidor calcula, sem hora de tentativa (G722)", () => {
+  const none = "0001-01-01T00:00:00Z";
+  assert.equal(
+    trackingFailureBox(failed("passou_do_prazo", none)),
+    "Rastreio não avisado: a mensagem do WhatsApp não saiu em até 3 dias da postagem, e o sistema não tenta mais. Envie o código pelo e-mail que está em Contato.",
+  );
+  assert.equal(
+    trackingFailureBox(failed("telefone_incompleto", none)),
+    "Rastreio não avisado: o telefone do pedido está incompleto. Envie o código pelo e-mail que está em Contato.",
+  );
+});

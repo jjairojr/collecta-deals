@@ -1672,7 +1672,7 @@ export interface OrderOrigin {
   landedAt?: string;
 }
 
-/** O aviso de rastreio que falhou de vez (G719). O servidor só manda quando vale para o código de agora. */
+/** O aviso de rastreio que falhou de vez (G719) ou que nunca vai sair (G722, sem hora em at). O servidor só manda quando vale para o código de agora. */
 export interface TrackingFailure {
   code: string;
   at: string;
