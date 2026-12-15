@@ -29,7 +29,11 @@ export function serviceLabel(o: Pick<Order, "shipping">): string {
 }
 
 const storeDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
-const dayNumber = (at: Date) => Date.parse(storeDay.format(at)) / 86_400_000;
+
+/** O dia (AAAA-MM-DD) em Brasília. */
+export const storeDayOf = (at: Date) => storeDay.format(at);
+
+const dayNumber = (at: Date) => Date.parse(storeDayOf(at)) / 86_400_000;
 
 /**
  * Há quantos dias o cliente pagou e ainda não retirou, pelo calendário de Brasília.

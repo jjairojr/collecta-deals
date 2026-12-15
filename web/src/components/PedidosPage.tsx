@@ -82,6 +82,7 @@ import {
   wholeQuestion,
   type ReturnDone,
 } from "../orderReturn";
+import { oldestPaidFirst, paidWait } from "../orderPosting";
 import { repeatLabel, repeatOf } from "../repeatPurchase";
 import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
@@ -255,7 +256,10 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
   const { followUps, followUpsError, reloadFollowUps } = useOrderFollowUps(counts.byStatus.paid > 0);
 
   // O pedido aberto fica na tela mesmo quando outra pessoa muda o status dele.
-  const visible = useMemo(() => orders.filter((o) => inFilter(o, filter) || o.id === open), [orders, filter, open]);
+  const visible = useMemo(() => {
+    const list = orders.filter((o) => inFilter(o, filter) || o.id === open);
+    return filter === "paid" ? oldestPaidFirst(list) : list;
+  }, [orders, filter, open]);
 
   const pick = (next: Filter) => {
     setPicked(next);
@@ -438,6 +442,7 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
                   order={o}
                   orders={orders}
                   fresh={isNewOrder(o, since)}
+                  wait={filter === "paid" ? paidWait(o, new Date()) : null}
                   followUp={o.status === "paid" ? followUps[o.id] : undefined}
                   open={open === o.id}
                   onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
@@ -509,6 +514,7 @@ function OrderRow({
   order,
   orders,
   fresh,
+  wait,
   followUp,
   open,
   onToggle,
@@ -519,6 +525,7 @@ function OrderRow({
   order: Order;
   orders: Order[];
   fresh: boolean;
+  wait: ReturnType<typeof paidWait>;
   followUp?: string;
   open: boolean;
   onToggle: () => void;
@@ -825,6 +832,9 @@ function OrderRow({
         </TableCell>
         <TableCell className="whitespace-nowrap tabular-nums text-slate-400">
           {fullStamp(order.createdAt)}
+          {wait && (
+            <div className={cn("text-xs font-semibold", wait.late ? "text-amber-300" : "text-slate-400")}>{wait.text}</div>
+          )}
         </TableCell>
         <TableCell>
           <div className="min-w-0">
