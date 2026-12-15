@@ -1,5 +1,6 @@
 import type { Order } from "./api";
-import { fullStamp, hasTime } from "./format";
+import { reasonOf } from "./errors";
+import { dayAndTime, fullStamp, hasTime } from "./format";
 
 // O aviso de rastreio que falhou de vez (G719, lote 227) ou que nunca vai sair (G722). O painel só avisa: nada é
 // reenviado, e quem fala com o cliente é a loja.
@@ -26,6 +27,20 @@ export function trackingFailureBox(o: Pick<Order, "status" | "trackingFailure">)
   const reason = reasons[failure.reason] ?? "a mensagem do WhatsApp falhou";
   const when = hasTime(failure.at) ? ` Tentativa de ${fullStamp(failure.at)}.` : "";
   return `${TRACKING_FAILED_LINE}: ${reason}. Envie o código pelo e-mail que está em Contato.${when}`;
+}
+
+/** A linha que fica no lugar da caixa depois de "Já avisei o cliente" (G751). null: não há o que dizer. */
+export function trackingToldLine(o: Pick<Order, "status" | "trackingToldByHand">): string | null {
+  const told = o.trackingToldByHand;
+  if (!told || o.status !== "shipped") {
+    return null;
+  }
+  return ["Cliente avisado à mão", dayAndTime(told.at)].filter(Boolean).join(" em ");
+}
+
+/** Por que o toque não gravou. Repetir é seguro: o servidor guarda a hora do primeiro toque. */
+export function trackingToldError(err: unknown): string {
+  return ["Não deu para salvar.", reasonOf(err)].filter(Boolean).join(" ");
 }
 
 /** Algum pedido de Enviados está sem o aviso: põe o ponto na aba (G726). */

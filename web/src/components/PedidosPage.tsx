@@ -16,8 +16,10 @@ import {
 } from "lucide-react";
 import {
   listOrders,
+  markTrackingTold,
   returnOrderStock,
   undoOrderReturn,
+  undoTrackingTold,
   updateOrder,
   type Order,
   type OrderLine,
@@ -56,7 +58,13 @@ import {
   trackingDoubt,
   type TrackingDoubt,
 } from "../orderShipping";
-import { TRACKING_FAILED_LINE, anyTrackingUntold, trackingFailureBox } from "../trackingFailure";
+import {
+  TRACKING_FAILED_LINE,
+  anyTrackingUntold,
+  trackingFailureBox,
+  trackingToldError,
+  trackingToldLine,
+} from "../trackingFailure";
 import { moneyStatus, moneyWarning, stockOnly } from "../orderRefund";
 import { STOCK_WAIT_LABEL, STOCK_WAIT_RULE, stockWaitLine, stockWaitOf, stockWaits } from "../stockPending";
 import {
@@ -530,7 +538,7 @@ type Question =
   | { about: "leaving"; mark: Mark; status: Leaving; step: Step; left: Step[]; riders: Order[] };
 
 // Onde a pessoa tocou para gravar: o erro aparece ali.
-type Place = "post" | "foot";
+type Place = "post" | "foot" | "told";
 
 interface Mark {
   sent: OrderPatch;
@@ -807,8 +815,22 @@ function OrderRow({
   const doublePaid = paidAfterCancel(order, pickup);
   const supersededLine = supersededPaidLine(order);
   const untold = trackingFailureBox(order);
+  const told = trackingToldLine(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
+
+  const sendTold = (send: typeof markTrackingTold) =>
+    run(
+      () =>
+        send(order.id, order.trackingCode ?? "").catch((err: unknown) => {
+          if (isUnauthorized(err)) {
+            throw err;
+          }
+          onReread();
+          throw new Error(trackingToldError(err));
+        }),
+      { sent: {}, from: "told" },
+    );
 
   // Grava só o "resolvido", por cima da nota que já estava salva.
   const settle = (paymentID: number) =>
@@ -1004,7 +1026,33 @@ function OrderRow({
                   PHONE_WIDTH,
                 )}
               >
-                {untold}
+                <p>{untold}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mb-1 mt-2 max-md:h-11"
+                  disabled={busy}
+                  onClick={() => sendTold(markTrackingTold)}
+                >
+                  Já avisei o cliente
+                </Button>
+                {wrote === "told" && <WriteError className="mt-1">{failed}</WriteError>}
+              </div>
+            )}
+            {told && (
+              <div className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>
+                <div className="flex flex-wrap items-center gap-x-3">
+                  <p>{told}</p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => sendTold(undoTrackingTold)}
+                    className="flex min-h-11 items-center text-xs font-bold text-brand-label underline underline-offset-4 disabled:opacity-50 sm:min-h-8"
+                  >
+                    Desfazer
+                  </button>
+                </div>
+                {wrote === "told" && <WriteError>{failed}</WriteError>}
               </div>
             )}
             {repeat && (
