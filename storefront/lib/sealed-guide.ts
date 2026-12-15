@@ -656,7 +656,8 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Booster Box Pokémon",
     count: ["booster box Pokémon", "booster boxes Pokémon"],
     short: "Booster Box",
-    title: "Booster Box Pokémon: caixas de booster lacradas e preços",
+    // G622 (lote 191): "português" e "36 pacotes" no título, como a busca pede.
+    title: "Booster Box Pokémon em português (36 pacotes): caixas lacradas e preços",
     test: named(/caixa de booster|booster box|box display/i),
     summary:
       "A booster box é a caixa display fechada com os pacotes de booster de uma coleção. Nas coleções principais em português e inglês são 36 pacotes; caixas japonesas e chinesas têm contagens próprias, informadas em cada produto. É o menor preço por pacote e o formato preferido de quem abre em quantidade ou guarda lacrado.",
