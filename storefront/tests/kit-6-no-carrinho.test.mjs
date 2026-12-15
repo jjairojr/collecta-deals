@@ -249,6 +249,27 @@ test("segundo toque no kit: só entram os kits inteiros que ainda cabem", () => 
   }
 });
 
+test("a frase do kit que não cabe fica 7 s; os outros avisos, 2,6 s", (t) => {
+  const tempos = [];
+  t.mock.method(globalThis, "setTimeout", (_, ms) => tempos.push(ms));
+  const tempo = (p) => {
+    tempos.length = 0;
+    p.tocar(ADICIONAR);
+    p.aviso();
+    return [...new Set(tempos)];
+  };
+  for (const estoque of [542, 15]) {
+    const kit = abrir(estoque);
+    kit.escolher(kit.contador().max);
+    assert.deepEqual(tempo(kit), [2600], `entrou, estoque ${estoque}`);
+    assert.deepEqual(tempo(kit), [7000], `não cabe, estoque ${estoque}`);
+  }
+  const booster = abrir(542, null);
+  booster.escolher(99);
+  assert.deepEqual(tempo(booster), [2600], "booster entrou");
+  assert.deepEqual(tempo(booster), [2600], "booster no limite");
+});
+
 test("a barra de baixo do celular usa a mesma função do botão da página", () => {
   const src = readFileSync(new URL("../components/product/SealedDetailView.tsx", import.meta.url), "utf8");
   assert.match(src, /onClick=\{\(\) => addToCart\(\)\}/);
