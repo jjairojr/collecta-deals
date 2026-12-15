@@ -129,3 +129,17 @@ test("a rolagem só sai do toque em cartão e do botão que não abriu, no iPhon
   // Android e aviso do passo 1: a rolagem de antes.
   assert.match(view, /getElementById\("inapp-early-notice"\)\)\?\.scrollIntoView\(\{\s*behavior: "smooth",\s*block: "center",/);
 });
+
+// Item 1 (G664): lá fora, os dados podem chegar antes do carrinho do link. A conferência com as
+// duas ordens de chegada é no navegador: review/lotes/lote-205-teste/chegada.cjs.
+test("enquanto o carrinho do link carrega, a cotação não zera a entrega do rascunho", () => {
+  const at = view.indexOf("// Com a retirada marcada os fretes continuam na lista;");
+  const efeito = view.slice(view.lastIndexOf("useEffect(() => {", at), view.indexOf("let cancelled = false;", at));
+  // Espera antes de zerar; o CEP apagado e o "juntar" continuam zerando.
+  assert.match(efeito, /^useEffect\(\(\) => \{[^{}]*if \(importing\) \{\s*return;\s*\}/);
+  assert.ok(efeito.indexOf("if (importing)") < efeito.indexOf("setCarrierID(null)"));
+  assert.match(efeito, /if \(joining \|\| !hasCEP \|\| payloadLines\.length === 0\) \{\s*setCarriers\(null\);\s*setCarrierID\(null\);/);
+  // Refaz quando o carrinho chega, e o carregando acaba também quando ele não vem.
+  assert.match(view, /\}, \[importing, joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap\]\);/);
+  assert.match(view, /\.catch\(\(\) => setLinkNote\(LINK_EXPIRED\)\)\s*\.finally\(\(\) => \{\s*setImporting\(false\);/);
+});

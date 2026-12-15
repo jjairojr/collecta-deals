@@ -610,6 +610,11 @@ export default function CheckoutView({
   }, [payloadLines, payment, quoteTries, cap]);
 
   useEffect(() => {
+    // O carrinho do link ainda não chegou (G664): a entrega do rascunho espera por ele. Zerar
+    // aqui fazia a cotação certa voltar sem a entrega e a tela dizer que o frete mudou.
+    if (importing) {
+      return;
+    }
     // Com a retirada marcada os fretes continuam na lista; só "juntar" dispensa a cotação.
     if (joining || !hasCEP || payloadLines.length === 0) {
       setCarriers(null);
@@ -659,7 +664,7 @@ export default function CheckoutView({
     return () => {
       cancelled = true;
     };
-  }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
+  }, [importing, joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
 
   // Lote 167 (G534): on the Pagamento step, the other method's quote too, so its card shows what
   // it charges. Once per method, CEP and cart; the browser asks once (the /api/frete route may
