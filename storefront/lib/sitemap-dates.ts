@@ -12,7 +12,7 @@ export const MODEL_UPDATED = {
   /** Página de produto: /carta, /selado/<slug>, /acessorio. */
   produto: "2026-12-14",
   /** Página de guia: /guia/<slug>. */
-  guia: "2026-12-14",
+  guia: "2026-12-15",
 } as const;
 
 export type PageModel = keyof typeof MODEL_UPDATED;

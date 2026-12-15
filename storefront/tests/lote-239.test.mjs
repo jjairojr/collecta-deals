@@ -28,3 +28,12 @@ test("239.1: as duas listas usam o card em linha e carregam já as primeiras fot
     assert.match(lista, /first=\{FIRST_CARDS\} row \/>$/);
   }
 });
+
+test("239.2: os guias usam o card em linha, e os produtos continuam depois do texto do guia", () => {
+  const guia = le("app/guia/[slug]/page.tsx");
+  assert.match(guia, /<SealedGrid list=\{products\.slice\(0, 8\)\} [^\n]* row \/>/);
+  // A lista fica longe do alto: as fotos dela esperam a pessoa chegar.
+  assert.doesNotMatch(guia, /first=\{/);
+  assert.ok(guia.indexOf("<DocSection") < guia.indexOf("<SealedGrid"));
+  assert.doesNotMatch(guia, /max-sm:order/);
+});

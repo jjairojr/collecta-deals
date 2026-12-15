@@ -61,7 +61,6 @@ test("236.2: o card em linha é desligado por padrão e as outras listas não li
   for (const f of [
     "app/page.tsx",
     "app/cartinhas-pokemon/page.tsx",
-    "app/guia/[slug]/page.tsx",
     "app/acessorios/page.tsx",
     "app/acessorios/[categoria]/page.tsx",
     "app/selado/[slug]/page.tsx",
