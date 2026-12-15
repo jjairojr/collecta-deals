@@ -13,7 +13,7 @@ test("só o mouse segura o aviso aberto: o toque do iPhone não conta", () => {
   assert.doesNotMatch(aviso, /onMouse(Enter|Leave)/);
 });
 
-const { overPhotos } = await import("../lib/toast-place.ts");
+const { besideButtons, overPhotos } = await import("../lib/toast-place.ts");
 
 // Um cartão de 390 px de largura: foto de 237 px, nome e preço, botão de 44 px, 16 px até o de baixo.
 const cartao = (topo) => ({
@@ -86,4 +86,21 @@ test("o carrinho mudou em outra aba ou na volta do pagamento: o aviso fecha, e n
   // O número do aviso não recomeça depois disso: com número repetido a oferta não seria contada.
   assert.match(cart, /taps\.current \+= 1;/);
   assert.match(cart, /nonce: taps\.current,/);
+});
+
+test("página da carta: 12 px embaixo do COMPRAR AGORA, ou 12 px em cima do ADICIONAR", () => {
+  const botoes = (topo) => ({ first: { top: topo, bottom: topo + 46 }, last: { top: topo + 58, bottom: topo + 110 } });
+  const y = (topo, screen = tela) => besideButtons({ screen, height: ALTURA, ...botoes(topo) });
+  assert.equal(y(300), 300 + 110 + 12);
+  assert.equal(y(500), 500 - 12 - ALTURA);
+  // Com os botões à vista, sempre há um dos dois lugares, também no iPhone SE (320x568).
+  for (const screen of [tela, { top: 65, bottom: 568 }]) {
+    for (let topo = screen.top; topo + 110 <= screen.bottom; topo++) {
+      assert.notEqual(y(topo, screen), null, `${screen.bottom}: ${topo}`);
+    }
+  }
+  assert.match(
+    ler("components/product/SingleDetailView.tsx"),
+    /toastNear\(\{ where: "buttons", first: addButton\.current, last: buyButton\.current \}\);\s+\/\/[^\n]+\s+const added = /,
+  );
 });

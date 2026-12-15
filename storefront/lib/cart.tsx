@@ -59,11 +59,11 @@ export interface LastAdded {
 }
 
 /** O lugar do toque, para o aviso do carrinho não cobrir os botões de compra (lote 55). */
-export interface ToastSpot {
-  /** "photos": cartão de uma lista de cartas, com o aviso em cima das fotos. */
-  where: "photos";
-  button: HTMLElement | null;
-}
+export type ToastSpot =
+  /** Cartão de uma lista de cartas: em cima das fotos. */
+  | { where: "photos"; button: HTMLElement | null }
+  /** Página da carta: embaixo do último botão de compra, ou em cima do primeiro. */
+  | { where: "buttons"; first: HTMLElement | null; last: HTMLElement | null };
 
 const Ctx = createContext<CartContext | null>(null);
 

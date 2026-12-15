@@ -3,7 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEventHandler } from "react";
 import type { ToastSpot } from "@/lib/cart";
-import { overPhotos, type Band } from "@/lib/toast-place";
+import { besideButtons, overPhotos, type Band } from "@/lib/toast-place";
 
 /** Até 639 px. Dali para cima o aviso da lista de cartas fica no canto da tela. */
 const PHONE = 640;
@@ -17,18 +17,26 @@ const bandOf = (el: Element | null | undefined): Band | undefined => {
 
 /** O lugar do aviso na tela, ou nulo para o pé dela. */
 function placeOf(spot: ToastSpot, height: number): number | null {
-  const { button } = spot;
   // `innerHeight`, e não `visualViewport`: no toque que fecha o teclado, este ainda dá a tela menor.
   const screen = { top: Math.max(0, bandOf(document.querySelector(".topo-fixo"))?.bottom ?? 0), bottom: window.innerHeight };
-  const card = button?.closest("a");
+  if (window.innerWidth >= PHONE) {
+    return null;
+  }
+  if (spot.where === "buttons") {
+    const first = bandOf(spot.first);
+    const last = bandOf(spot.last);
+    return first && last ? besideButtons({ screen, height, first, last }) : null;
+  }
+  const button = bandOf(spot.button);
+  const card = spot.button?.closest("a");
   const photo = bandOf(card?.querySelector("[data-foto]"));
-  if (window.innerWidth >= PHONE || !button || !card || !photo) {
+  if (!button || !card || !photo) {
     return null;
   }
   const end = card.getBoundingClientRect().bottom;
   const nextCard = [...(card.parentElement?.children ?? [])].find((el) => el.getBoundingClientRect().top >= end);
   const nextPhoto = bandOf(nextCard?.querySelector("[data-foto]"));
-  return overPhotos({ screen, height, button: button.getBoundingClientRect(), photo, nextPhoto });
+  return overPhotos({ screen, height, button, photo, nextPhoto });
 }
 
 // A caixa do aviso do carrinho (lote 55, G168). Com o lugar do toque (`spot`), no celular ela

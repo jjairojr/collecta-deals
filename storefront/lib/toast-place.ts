@@ -38,3 +38,12 @@ export function overPhotos(input: PlaceInput & { button: Band; photo: Band; next
   ];
   return places.find((y) => fits(y, input)) ?? null;
 }
+
+/**
+ * Página da carta: embaixo dos botões de compra ou, se não couber, em cima deles. `first` é o
+ * ADICIONAR e `last` o COMPRAR AGORA, que fica logo abaixo e também não pode ser coberto.
+ */
+export function besideButtons(input: PlaceInput & { first: Band; last: Band }): number | null {
+  const { first, last, height } = input;
+  return [last.bottom + GAP, first.top - GAP - height].find((y) => fits(y, input)) ?? null;
+}

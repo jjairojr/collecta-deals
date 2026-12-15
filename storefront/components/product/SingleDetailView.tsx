@@ -40,7 +40,7 @@ import { cardCollectionName, cardHeading, cleanCard, collectionNamed } from "@/l
 import type { SingleDetail } from "@/lib/types";
 
 export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { item: SingleDetail; freeShippingMinBRL?: number }) {
-  const { add, ensure, lines } = useCart();
+  const { add, ensure, toastNear, lines } = useCart();
   const router = useRouter();
   const going = useRef(false);
   const plan = installmentPlan(unitPriceFor(item, "card"));
@@ -65,6 +65,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
   }, [item]);
 
   const addButton = useRef<HTMLButtonElement>(null);
+  const buyButton = useRef<HTMLButtonElement>(null);
   useEffect(() => watchButton(addButton.current, trackCardButtonView), [item.slug]);
 
   // Confere só esta carta antes de pôr no carrinho. Com 0, a página vira esgotada e
@@ -100,6 +101,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
       stock: left ?? item.qty,
       imageURL: item.imageURL,
     };
+    toastNear({ where: "buttons", first: addButton.current, last: buyButton.current });
     // COMPRAR AGORA não soma de novo: deixa a maior entre o carrinho e a escolha (lote 111).
     const added = (origin === BUY_NOW_LIST ? ensure : add)(line, qty);
     // What went in the cart, not what was asked (the stock may cut it).
@@ -265,6 +267,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                   <Heart className={`h-5 w-5 ${wished ? "fill-brand-soft" : ""}`} />
                 </button>
                 <button
+                  ref={buyButton}
                   type="button"
                   onClick={buyNow}
                   aria-label="Comprar agora e ir para o checkout"
