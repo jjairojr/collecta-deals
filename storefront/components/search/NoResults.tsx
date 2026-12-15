@@ -7,7 +7,8 @@ import { searchCatalog, type SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { whatsappURL } from "@/lib/whatsapp";
 
-const EXAMPLES = ["booster", "sleeve", "charizard"];
+// G624: com Riftbound, uma busca de cada jogo.
+const EXAMPLES = ["booster", "charizard", "luffy", "riftbound"];
 
 // Busca só pelo número com o total ("199/165"), G390. Textos do Designer (lote-128.md).
 const BY_NUMBER_SHOWN = 8;
@@ -67,7 +68,7 @@ function NoResultsByNumber({
   byNumber: NonNullable<SearchResult["byNumber"]>;
   catalog: Catalog;
 }) {
-  const { number, singles } = byNumber;
+  const { number, singles, sameTotal } = byNumber;
   if (singles.length === 0) {
     return (
       <>
@@ -81,13 +82,14 @@ function NoResultsByNumber({
       </>
     );
   }
-  // O exemplo é a 1ª carta da grade, sem o que vem entre parênteses, e acha a carta de
-  // fato. Número só de algarismos vai com o total ("charizard ex 199/165"); com letras
-  // ("GG30/GG70"), com o número da carta ("pikachu GG30"), que é o que acha.
-  const first = singles[0];
-  const example = `${first.name.replace(/\s*\([^)]*\)/g, "").toLowerCase()} ${
-    /^\d+\/\d+$/.test(number) ? number : first.number
-  }`;
+  // O exemplo é a 1ª carta da coleção pedida (total igual, G616), sem o que vem entre
+  // parênteses, e acha a carta de fato. Número só de algarismos vai com o total
+  // ("charizard ex 199/165"); com letras ("GG30/GG70"), com o número da carta ("pikachu
+  // GG30"), que é o que acha. Sem carta da coleção pedida, só o número, sem nome.
+  const first = sameTotal > 0 ? singles[0] : undefined;
+  const example =
+    first &&
+    `${first.name.replace(/\s*\([^)]*\)/g, "").toLowerCase()} ${/^\d+\/\d+$/.test(number) ? number : first.number}`;
   const more = singles.length - BY_NUMBER_SHOWN;
   return (
     <>
@@ -105,11 +107,17 @@ function NoResultsByNumber({
       <p className="mt-6 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
         {more === 1 && "Mais 1 carta com este número. "}
         {more > 1 && `Mais ${more} cartas com este número. Busque com o nome para achar a sua. `}
-        Para ir direto, busque com o nome:{" "}
-        <Link href={searchPath(example)} className="text-brand-soft underline underline-offset-2">
-          {example}
-        </Link>
-        .
+        {example ? (
+          <>
+            Para ir direto, busque com o nome:{" "}
+            <Link href={searchPath(example)} className="text-brand-soft underline underline-offset-2">
+              {example}
+            </Link>
+            .
+          </>
+        ) : (
+          `Para ir direto, busque com o nome da carta e o número ${number}.`
+        )}
       </p>
       <AskWhatsApp term={number} />
       <ByKind catalog={catalog} />
@@ -152,17 +160,34 @@ function ByKind({ catalog }: { catalog: Catalog }) {
       href: "/one-piece-card-game",
       show: [...sealed, ...singles].some((s) => s.game === "onepiece"),
     },
+    {
+      label: "RIFTBOUND",
+      href: "/riftbound",
+      show: [...sealed, ...singles].some((s) => s.game === "riftbound"),
+    },
     { label: "ACESSORIOS", href: "/acessorios", show: accessories.length > 0 },
   ].filter((l) => l.show);
   if (links.length === 0) {
     return null;
   }
+  // Número ímpar de botões: o último ocupa a linha no celular. Com 5 (G624), cabem numa
+  // linha só no computador; no tablet, o 5º fica sozinho na 2ª linha, inteiro.
+  const five = links.length === 5;
+  const last = five
+    ? "col-span-2 sm:col-span-4 lg:col-span-1"
+    : links.length % 2 === 1
+      ? "col-span-2 sm:col-span-1"
+      : "";
   return (
     <nav aria-label="Ver por tipo" className="mt-8">
       <SectionTitle>Ver por tipo</SectionTitle>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-        {links.map((l) => (
-          <Link key={l.href} href={l.href} className={`${SEARCH_BUTTON} bg-royal text-white`}>
+      <div className={`grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 ${five ? "lg:grid-cols-5" : ""}`}>
+        {links.map((l, i) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            className={`${SEARCH_BUTTON} bg-royal text-white ${i === links.length - 1 ? last : ""}`}
+          >
             {l.label}
           </Link>
         ))}

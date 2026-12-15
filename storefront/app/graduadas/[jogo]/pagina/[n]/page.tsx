@@ -6,6 +6,7 @@ import ListPageJsonLd from "@/components/seo/ListPageJsonLd";
 import { loadCatalog, scopeToGraded } from "@/lib/catalog";
 import { GAME_IDS, GAME_NAMES } from "@/lib/games";
 import { pageCount, pagePath, parsePage } from "@/lib/paging";
+import { cardHeading } from "@/lib/titles";
 
 export const revalidate = 60;
 
@@ -64,6 +65,7 @@ export default async function GradedGamePagePage({
         name={`Cartas ${GAME_NAMES[jogo]} graduadas`}
         crumbs={[{ name: "Collecta", path: "/" }, { name: "Graduadas", path: `/graduadas/${jogo}` }, { name: `Página ${page}` }]}
         slugs={scope.singles.map((s) => s.slug)}
+        names={scope.singles.map((s) => cardHeading(s))}
         page={page}
       />
     <SinglesBrowse

@@ -6,16 +6,36 @@ const CHRISTMAS_EVE = "2026-12-24";
 
 export const CHRISTMAS_NOTE = "Pode não chegar antes do Natal.";
 
-/** A data (AAAA-MM-DD) `days` dias úteis depois de `date`, de segunda a sexta. Feriado não entra na conta. */
+/**
+ * Feriados nacionais (MM-DD) que caem no fim do ano, quando a conta mais pesa. Lote 192:
+ * sem eles, o PAC para Porto Alegre comprado em 14/12 leria "sex, 25/12". Os outros
+ * feriados ficam de fora: a cotação já é um prazo máximo, e a data diz "Previsão".
+ */
+const HOLIDAYS = new Set(["12-25", "01-01"]);
+
+/** A data (AAAA-MM-DD) `days` dias úteis depois de `date`: de segunda a sexta, sem 25/12 e 01/01. */
 export function addBusinessDays(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00Z`);
   for (let left = days; left > 0; ) {
     d.setUTCDate(d.getUTCDate() + 1);
-    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) {
+    const weekday = d.getUTCDay();
+    if (weekday !== 0 && weekday !== 6 && !HOLIDAYS.has(d.toISOString().slice(5, 10))) {
       left--;
     }
   }
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * O dia em que a loja posta: hoje mais o dia útil de despacho ou, com pré-venda, a saída
+ * mais tarde. Pré-venda com a data vencida não tem dia: undefined.
+ */
+function postedOn(lines: { shipsFrom?: string }[], today: string): string | undefined {
+  const preorder = lines.flatMap((l) => (l.shipsFrom ? [l.shipsFrom] : []));
+  if (preorder.some((d) => d < today)) {
+    return undefined;
+  }
+  return [addBusinessDays(today, SHIPPING.handlingDays[1]), ...preorder].sort().at(-1);
 }
 
 /**
@@ -31,10 +51,36 @@ export function mayMissChristmas(
   if (today > CHRISTMAS_EVE || deliveryDays <= 0) {
     return false;
   }
-  const preorder = lines.flatMap((l) => (l.shipsFrom ? [l.shipsFrom] : []));
-  if (preorder.some((d) => d < today)) {
-    return true;
+  const posted = postedOn(lines, today);
+  return posted === undefined || addBusinessDays(posted, deliveryDays) > CHRISTMAS_EVE;
+}
+
+/**
+ * G614 (lote 192): a previsão de entrega (AAAA-MM-DD), a mesma conta do aviso de Natal:
+ * dia da postagem mais o prazo da cotação, em dias úteis. Sem prazo (0) ou com pré-venda
+ * vencida, nenhuma data: o checkout não inventa dia.
+ */
+export function deliveryBy(
+  deliveryDays: number,
+  lines: { shipsFrom?: string }[] = [],
+  today: string = storeToday(),
+): string | undefined {
+  if (!(deliveryDays > 0)) {
+    return undefined;
   }
-  const posted = [addBusinessDays(today, SHIPPING.handlingDays[1]), ...preorder].sort().at(-1) as string;
-  return addBusinessDays(posted, deliveryDays) > CHRISTMAS_EVE;
+  const posted = postedOn(lines, today);
+  return posted && addBusinessDays(posted, deliveryDays);
+}
+
+const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+/** "2026-12-22" → "ter, 22/12". */
+export function deliveryLabel(date: string): string {
+  const weekday = WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()];
+  return `${weekday}, ${date.slice(8, 10)}/${date.slice(5, 7)}`;
+}
+
+/** "até 5 dias úteis". */
+export function businessDaysLabel(days: number): string {
+  return `até ${days} ${days === 1 ? "dia útil" : "dias úteis"}`;
 }
