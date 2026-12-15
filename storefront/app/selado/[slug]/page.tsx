@@ -116,15 +116,16 @@ export default async function SeladoSlugPage({
         {list.length > 0 && (
           <JsonLd data={itemListJsonLd(`Selados ${gameName}`, list.map((s) => `/selado/${s.slug}`))} />
         )}
-        <Container className="py-9">
+        <Container className="py-9 max-sm:pt-4">
           <SectionHead
             title={`Selados ${gameName}`}
             eyebrow="LACRADO E CONFERIDO"
             size="md"
             heading="h1"
+            tight
           />
           <KindToggle singlesHref={`/singles/${slug}`} />
-          <div className="mt-5">
+          <div className="mt-5 max-sm:mt-3">
             <SortableSealedGrid list={list} listId={`selado_${slug}`} listName={`${gameName} · Selado`} />
           </div>
           {/* Texto e frete depois da grade (lote 179): o preço do 1º card cabe na 1ª tela.

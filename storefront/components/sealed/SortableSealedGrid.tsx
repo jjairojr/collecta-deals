@@ -40,9 +40,10 @@ export default function SortableSealedGrid({
   return (
     <>
       {list.length > 1 && (
-        <div role="group" aria-label="Ordenar" className="mb-4 flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Ordenar" className="mb-4 flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:-mx-5 max-sm:-mt-1.5 max-sm:mb-1.5 max-sm:overflow-x-auto max-sm:px-5 max-sm:py-1.5 max-sm:[scrollbar-width:none]">
           <FilterChip large active={!lowest} onClick={() => choose(false)}>
-            Mais relevantes
+            <span className="sm:hidden">Relevantes</span>
+            <span className="max-sm:hidden">Mais relevantes</span>
           </FilterChip>
           <FilterChip large active={lowest} onClick={() => choose(true)}>
             Menor preço

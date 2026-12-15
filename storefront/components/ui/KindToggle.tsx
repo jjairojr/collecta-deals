@@ -6,7 +6,7 @@ const chip = "rounded-[8px] border-[3px] border-outline px-3 py-2 text-xs font-b
 
 export default function KindToggle({ singlesHref }: { singlesHref: string }) {
   return (
-    <div className="mb-6 flex flex-wrap gap-2">
+    <div className="mb-6 flex flex-wrap gap-2 max-sm:mb-3">
       <Link
         href={singlesHref}
         className={`${chip} bg-outline text-[#c9c9d1] hover:text-white`}
