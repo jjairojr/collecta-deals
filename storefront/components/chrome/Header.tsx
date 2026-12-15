@@ -87,7 +87,7 @@ export default function Header() {
             aria-label={status === "ready" ? "Minha conta" : "Entrar"}
             className="linha-1 flex items-center gap-2 text-right leading-tight max-sm:order-2 max-sm:justify-self-end"
           >
-            <span className="sticker grid h-10 w-10 place-items-center rounded-[10px] bg-white text-outline [--sh:3px] max-sm:[--sh:3px]!">
+            <span className="sticker grid h-10 w-10 place-items-center rounded-[10px] bg-white text-outline [--sh:4px] max-sm:[--sh:3px]!">
               <User size={18} strokeWidth={2.5} aria-hidden />
             </span>
             <span className="hidden sm:block">
