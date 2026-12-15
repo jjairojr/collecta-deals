@@ -143,6 +143,7 @@ func (m *MelhorEnvio) Quote(ctx context.Context, fromCEP, toCEP string, products
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("melhor envio: HTTP %d: %s", resp.StatusCode, truncate(raw, 300))
 	}
+	logPrices(raw)
 	var rows []calculateResponse
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		return nil, fmt.Errorf("melhor envio: %w: %s", err, truncate(raw, 300))
