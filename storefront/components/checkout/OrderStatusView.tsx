@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import CopyButton from "@/components/account/CopyButton";
 import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import PixPanel from "@/components/checkout/PixPanel";
+import SaveOrderBox from "@/components/checkout/SaveOrderBox";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
@@ -18,9 +19,25 @@ import { useCart } from "@/lib/cart";
 import { markCartOrderHeld } from "@/lib/cart-order";
 import { forgetOrderExit, orderExitApp } from "@/lib/checkout-draft";
 import { purchaseOnce } from "@/lib/purchase-once";
-import { ORDER_STORAGE_PREFIX, cents, isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
+import {
+  ORDER_STORAGE_PREFIX,
+  cents,
+  isJoin,
+  isPickup,
+  serviceLabel,
+  supersededLine,
+  supersededNumber,
+  type PublicOrder,
+} from "@/lib/checkout";
 import { brl, pixelText } from "@/lib/format";
-import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
+import {
+  carrierToConsult,
+  correiosTrackingURL,
+  openCorreiosTracking,
+  orderSituation,
+  plainCode,
+  type TextPart,
+} from "@/lib/order-situation";
 import {
   CHECK_HELP,
   CHECKING_MIN_MS,
@@ -455,6 +472,20 @@ export default function OrderStatusView({
     );
   }
 
+  // Lote 172: trocado por um pedido novo do mesmo comprador. Sem link para o #N (quem tem
+  // só o link deste abriria o outro) e sem chamar a fazer outro pedido nem ao carrinho.
+  const newer = supersededNumber(order);
+  if (pix.kind === "over" && newer) {
+    return (
+      <Shell title="Este Pix não vale mais" eyebrow={pixelText(`PEDIDO ${number} · TROCADO PELO #${newer}`)}>
+        <p className="text-sm text-[#c9c9d1]">
+          {supersededLine(newer)} <strong className="text-white">Não pague o Pix deste pedido.</strong>
+        </p>
+        <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
+      </Shell>
+    );
+  }
+
   if (pix.kind === "over") {
     return (
       <Shell title="Este Pix não vale mais" eyebrow={pixelText(`PEDIDO ${number} · ${order.status === "cancelled" ? "CANCELADO" : "PIX VENCIDO"}`)}>
@@ -483,7 +514,13 @@ export default function OrderStatusView({
           <SituationText parts={situation.text} />
           {!situation.sent && <PreorderNote order={order} />}
           {!situation.sent && isPickup(order.shipping.serviceID) && <PickupBox order={order} />}
-          {situation.trackingCode && <TrackingBox code={situation.trackingCode} />}
+          {/* No computador, o rastreio e o link do pedido ficam lado a lado. */}
+          <div className={situation.trackingCode && order.status !== "delivered" ? "sm:grid sm:grid-cols-2 sm:gap-4" : undefined}>
+            {situation.trackingCode && (
+              <TrackingBox code={situation.trackingCode} company={carrierToConsult(situation.trackingCode, order.shipping)} />
+            )}
+            {order.status !== "delivered" && <SaveOrderBox number={order.number} />}
+          </div>
           <OrderLines order={order} sent={situation.sent} />
           <Actions primary={{ href: "/singles", label: "CONTINUAR COMPRANDO" }} />
         </Shell>
@@ -502,8 +539,8 @@ export default function OrderStatusView({
           {storeDown && !late && <StoreDown />}
           {late && (
             <p className="mt-3 text-sm text-brand">
-              Está demorando mais que o normal. Se o pagamento foi feito, ele vai
-              confirmar e avisamos por e-mail e WhatsApp.
+              Está demorando mais que o normal. Se você já pagou, não pague de novo: o pagamento
+              ainda pode cair, e esta página muda sozinha.
             </p>
           )}
           <OrderLines order={order} />
@@ -545,6 +582,29 @@ export default function OrderStatusView({
               <strong className="text-white">não pague este pedido nem o Pix dele.</strong>
             </p>
             <Actions primary={{ href: "/", label: "VOLTAR À LOJA" }} />
+          </Shell>
+        );
+      }
+      if (newer) {
+        return (
+          <Shell title="Este pedido foi trocado" eyebrow={pixelText(`PEDIDO ${number} · TROCADO PELO #${newer}`)}>
+            <p className="text-sm text-[#c9c9d1]">
+              {supersededLine(newer)}{" "}
+              <strong className="text-white">Não pague este pedido, nem pela página do Mercado Pago.</strong>
+            </p>
+            <Actions primary={{ href: "/", label: "VOLTAR À LOJA" }} />
+          </Shell>
+        );
+      }
+      // Cancelado sem o número do pedido novo (antes do lote 172, ou cancelado pela loja):
+      // não venceu, então não diz "expirado". "Pedido expirado" fica só para expired.
+      if (order.status === "cancelled") {
+        return (
+          <Shell title="Este pedido foi cancelado" eyebrow={pixelText(`PEDIDO ${number} · CANCELADO`)}>
+            <p className="text-sm text-[#c9c9d1]">
+              Este pedido não vale mais. Se você fez outro pedido depois, pague só ele.
+            </p>
+            <Actions primary={{ href: "/carrinho", label: "VOLTAR AO CARRINHO" }} />
           </Shell>
         );
       }
@@ -712,7 +772,14 @@ function SituationText({ parts }: { parts: TextPart[] }) {
   );
 }
 
-function TrackingBox({ code }: { code: string }) {
+function TrackingBox({
+  code,
+  company,
+}: {
+  code: string;
+  /** Sem link dos Correios: o nome da transportadora, sem endereço que não conferimos. */
+  company?: string;
+}) {
   return (
     <div className="sticker mt-4 rounded-[10px] bg-brand-soft p-4 text-outline [--sh:3px] sm:max-w-[360px]">
       <span className="block text-[12px] leading-4 font-bold">Código de rastreio</span>
@@ -739,6 +806,7 @@ function TrackingBox({ code }: { code: string }) {
         label="COPIAR CODIGO"
         className="mt-3 block h-11 w-full rounded-[10px] bg-white px-3 [--sh:3px]"
       />
+      {company && <p className="mt-2 text-[12px] leading-4">Copie o código e consulte no site da {company}.</p>}
     </div>
   );
 }

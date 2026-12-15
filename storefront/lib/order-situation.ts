@@ -2,6 +2,7 @@
 // cada situação (pago, enviado, entregue, retirado), e quando o código aparece.
 
 import { isJoin, isPickup, serviceLabel, type PublicOrder } from "@/lib/checkout";
+import { orderNote } from "@/lib/preorder";
 
 /** Pedaço da frase: texto, trecho em negrito ou o link do WhatsApp da loja. */
 export type TextPart = string | { strong: string } | { whatsapp: string };
@@ -15,7 +16,7 @@ export interface OrderSituation {
   trackingCode?: string;
 }
 
-type SettledOrder = Pick<PublicOrder, "firstName" | "recipientFirstName" | "trackingCode"> & {
+type SettledOrder = Pick<PublicOrder, "number" | "lines" | "firstName" | "recipientFirstName" | "trackingCode"> & {
   status: "paid" | "shipped" | "delivered";
   shipping: Pick<PublicOrder["shipping"], "serviceID" | "serviceName" | "company">;
 };
@@ -37,10 +38,15 @@ export function orderSituation(order: SettledOrder): OrderSituation {
       };
     }
     // "Enviado" não quer dizer nada para quem busca na loja: fica igual a pago.
+    // Quem avisa é o cliente, pelo botão de "Onde retirar". Com item de pré-venda o botão
+    // não aparece, e o WhatsApp fica na frase.
+    const ready = orderNote(order.lines, false) === null;
     return {
       eyebrow: "PAGO",
       title: `Pagamento confirmado, ${firstName}!`,
-      text: ["Recebemos seu pagamento. Vamos combinar a ", { strong: "retirada na loja" }, " pelo ", { whatsapp: "WhatsApp" }, "."],
+      text: ready
+        ? ["Recebemos seu pagamento. Quando for buscar na ", { strong: "loja" }, `, avise pelo botão abaixo e diga o número do pedido, #${order.number}, no balcão.`]
+        : ["Recebemos seu pagamento. Vamos combinar a ", { strong: "retirada na loja" }, " pelo ", { whatsapp: "WhatsApp" }, "."],
       sent: false,
     };
   }
@@ -94,6 +100,19 @@ export function orderSituation(order: SettledOrder): OrderSituation {
 /** O código sem espaços, como o site da transportadora pede. */
 export function plainCode(code: string): string {
   return code.replace(/\s+/g, "");
+}
+
+/**
+ * Transportadora a consultar com o código, quando não há link dos Correios. Sem nome no
+ * "juntar" (ali vem o outro pedido) e nos Correios com código fora do formato deles: a loja
+ * pode ter trocado o envio.
+ */
+export function carrierToConsult(code: string, shipping: Pick<PublicOrder["shipping"], "serviceID" | "company">): string | undefined {
+  const company = shipping.company.trim();
+  if (correiosTrackingURL(code) || isJoin(shipping.serviceID) || /^correios$/i.test(company)) {
+    return undefined;
+  }
+  return company || undefined;
 }
 
 /**

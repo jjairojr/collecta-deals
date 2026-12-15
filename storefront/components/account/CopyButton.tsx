@@ -7,11 +7,13 @@ export default function CopyButton({
   text,
   label = "COPIAR",
   share,
+  onCopied,
   className = "rounded-[10px] bg-brand-soft px-4 py-2.5 [--sh:4px]",
 }: {
   text: string;
   label?: string;
   share?: "copy_code" | "copy_link";
+  onCopied?: () => void;
   /** Tamanho, fundo e sombra; a letra é sempre a mesma. */
   className?: string;
 }) {
@@ -23,6 +25,7 @@ export default function CopyButton({
       if (share) {
         trackShareReferral(share);
       }
+      onCopied?.();
       setDone(true);
       setTimeout(() => setDone(false), 1500);
     } catch {
