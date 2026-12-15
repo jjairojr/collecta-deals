@@ -83,8 +83,9 @@ test("o aviso cedo só existe dentro do app e só no passo 1", () => {
   assert.match(view, /\{inAppNotice\}/);
 });
 
-test("no passo 1 dentro do app, a barra de endereço leva o carrinho (⋯ › Abrir no navegador)", () => {
-  assert.match(view, /const carryCart = cardOutside \|\| step === STEP_DELIVERY;/);
+// G666 (lote 205): no passo 2 também; antes, sair por ali abria a loja com o carrinho vazio.
+test("nos passos 1 e 2 dentro do app, a barra de endereço leva o carrinho (⋯ › Abrir no navegador)", () => {
+  assert.match(view, /const carryCart = cardOutside \|\| step === STEP_DELIVERY \|\| step === STEP_BUYER;/);
   assert.match(view, /carryCart \? checkoutCartPath\(cartRefs, inApp\)/);
 });
 

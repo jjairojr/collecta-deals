@@ -424,8 +424,9 @@ export default function CheckoutView({
 
   // Com o cartão escolhido no app, a barra de endereço leva o carrinho: é o que o
   // "⋯ › Abrir no navegador externo" do Instagram e do Facebook abre. No passo 1 também,
-  // onde o aviso cedo do cartão manda abrir fora (G498).
-  const carryCart = cardOutside || step === STEP_DELIVERY;
+  // onde o aviso cedo do cartão manda abrir fora (G498), e no passo 2, de onde a pessoa
+  // ainda pode sair pelo ⋯ (G666).
+  const carryCart = cardOutside || step === STEP_DELIVERY || step === STEP_BUYER;
   const firstURL = useRef<string | null>(null);
   useEffect(() => {
     if (!inApp) {
