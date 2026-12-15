@@ -1695,6 +1695,8 @@ export interface Order {
   supersededBy?: number;
   /** De onde veio a visita. Ausente: pedido de antes disto ou navegador sem o cookie. */
   origin?: OrderOrigin;
+  /** Pago, mas a baixa no estoque falhou: o servidor segue tentando (G679). Some quando resolve. */
+  stockPending?: { paymentID: number; since: string; lastTry: string; tries: number };
 }
 
 export interface OrderPatch {
