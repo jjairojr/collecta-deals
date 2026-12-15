@@ -4,6 +4,7 @@ import { pageCount } from "@/lib/paging";
 import { categoryPath, liveCategories } from "@/lib/accessory-guide";
 import { GAME_HUBS } from "@/lib/game-hubs";
 import { GUIDES, guidePath } from "@/lib/guides";
+import { SITE_PACKS, packAsSealed } from "@/lib/site-pages";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
@@ -155,6 +156,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   for (const s of sealed) {
     product(`/selado/${s.slug}`, s, 0.7);
+    // Lote 168b: o kit do site entra junto do produto dele, enquanto há kit inteiro.
+    for (const pack of SITE_PACKS.filter((p) => p.base === s.slug)) {
+      if (!packAsSealed(pack, s).soldOut) {
+        product(`/selado/${pack.slug}`, s, 0.7);
+      }
+    }
   }
   for (const a of accessories) {
     product(`/acessorio/${a.slug}`, a, 0.7);

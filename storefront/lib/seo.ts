@@ -4,6 +4,7 @@ import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { listingPhotoURL } from "@/lib/photo";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
+import { cardHeading } from "@/lib/titles";
 import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 
@@ -186,9 +187,15 @@ function offerJsonLd(
   };
 }
 
-export function productOpenGraph(path: string, imageURL?: string) {
+/**
+ * `product: true` (lote 168b, páginas do site em SITE_PAGES e SITE_PACKS) tira o
+ * og:type daqui: o Next não tem "product" no openGraph, e a página põe
+ * <meta property="og:type" content="product"> no corpo (ProductOgType), que o React
+ * leva para o <head>.
+ */
+export function productOpenGraph(path: string, imageURL?: string, { product = false }: { product?: boolean } = {}) {
   return {
-    type: "website" as const,
+    ...(product ? {} : { type: "website" as const }),
     url: absoluteURL(path),
     siteName: "Collecta",
     locale: "pt_BR",
@@ -200,7 +207,8 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0) {
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: `${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`,
+    // Lote 185: o mesmo texto do h1 ("Klinklang 141/086"), não o cadastro cru.
+    name: cardHeading(item),
     sku: feedID(item.slug),
     description: `Carta ${item.name} (${item.number}) de ${item.gameLabel}, set ${item.set}${item.variant ? `, versão ${item.variant}` : ""}, condição ${item.condition}.`,
     image: item.imageURL ? absoluteURL(item.imageURL) : undefined,
@@ -223,22 +231,32 @@ function property(name: string, value: string | undefined) {
   return value ? [{ "@type": "PropertyValue", name, value }] : [];
 }
 
-export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0) {
+/**
+ * `page` (lote 168b): o nome e a descrição da página do site (SITE_PAGES, SITE_PACKS)
+ * no lugar dos do catálogo. O kit do site chega aqui já como selado (packAsSealed).
+ */
+export function sealedProductJsonLd(
+  item: Sealed,
+  freeShippingMinBRL = 0,
+  page?: { name: string; description: string },
+) {
   const collection = collectionOf(item);
   const contents = contentsOf(item);
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: item.name,
+    name: page?.name ?? item.name,
     sku: feedID(item.slug),
     gtin: item.gtin,
-    description: [
-      `${item.name} — produto selado de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, lacre original.`,
-      contents ? `O que vem: ${contents}` : "",
-      collection?.summary ?? "",
-    ]
-      .filter(Boolean)
-      .join(" "),
+    description: page
+      ? [page.description, collection?.summary ?? ""].filter(Boolean).join(" ")
+      : [
+          `${item.name} — produto selado de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, lacre original.`,
+          contents ? `O que vem: ${contents}` : "",
+          collection?.summary ?? "",
+        ]
+          .filter(Boolean)
+          .join(" "),
     releaseDate: collection?.released,
     additionalProperty: [
       ...property("Formato", item.format),
@@ -348,7 +366,8 @@ export function breadcrumbJsonLd(items: { name: string; path?: string }[]) {
   };
 }
 
-export function itemListJsonLd(name: string, paths: string[], start = 1) {
+// Lote 190 (G620): `names` põe o nome de cada item na lista (o h1 da carta).
+export function itemListJsonLd(name: string, paths: string[], start = 1, names?: string[]) {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -356,6 +375,7 @@ export function itemListJsonLd(name: string, paths: string[], start = 1) {
     itemListElement: paths.map((path, i) => ({
       "@type": "ListItem",
       position: start + i,
+      ...(names?.[i] ? { name: names[i] } : {}),
       url: absoluteURL(path),
     })),
   };

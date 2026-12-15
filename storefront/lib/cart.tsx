@@ -25,8 +25,8 @@ interface CartContext {
   count: number;
   total: number;
   lastAdded: LastAdded | null;
-  /** Adds up to the stock cap and returns how many units really went in. */
-  add: (line: Omit<CartLine, "qty">, qty?: number) => number;
+  /** Adds up to the stock cap and returns how many units really went in. `pack`: só múltiplos de N (Kit 6). */
+  add: (line: Omit<CartLine, "qty">, qty?: number, pack?: number) => number;
   /** COMPRAR AGORA: a linha fica com pelo menos qty, sem somar; devolve quantas unidades entraram. */
   ensure: (line: Omit<CartLine, "qty">, qty?: number) => number;
   setQty: (line: CartLine, qty: number) => void;
@@ -45,6 +45,8 @@ export interface LastAdded {
   key: string;
   /** False when the tap put nothing in: the line was already at its cap. */
   entered: boolean;
+  /** O toque pedia kits inteiros (Kit 6): o aviso do limite é outro. */
+  wholePacks: boolean;
   stock?: number;
   name: string;
   sku: string;
@@ -107,12 +109,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [storage],
   );
 
-  const put = useCallback((line: Omit<CartLine, "qty">, qty: number, buyNow: boolean) => {
-    const before = change((cart) => (buyNow ? atLeastLine : addLine)(cart, line, qty));
-    const added = (buyNow ? ensuredUnits : addedUnits)(before, line, qty);
+  const put = useCallback((line: Omit<CartLine, "qty">, qty: number, buyNow: boolean, pack = 1) => {
+    const before = change((cart) => (buyNow ? atLeastLine(cart, line, qty) : addLine(cart, line, qty, pack)));
+    const added = buyNow ? ensuredUnits(before, line, qty) : addedUnits(before, line, qty, pack);
     setLastAdded((prev) => ({
       key: lineKey(line),
       entered: added > 0,
+      wholePacks: pack > 1,
       stock: line.stock,
       name: line.name,
       sku: line.sku,
@@ -122,7 +125,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return added;
   }, [change]);
 
-  const add = useCallback((line: Omit<CartLine, "qty">, qty = 1) => put(line, qty, false), [put]);
+  const add = useCallback((line: Omit<CartLine, "qty">, qty = 1, pack = 1) => put(line, qty, false, pack), [put]);
   const ensure = useCallback((line: Omit<CartLine, "qty">, qty = 1) => put(line, qty, true), [put]);
 
   const setQty = useCallback((line: CartLine, qty: number) => {

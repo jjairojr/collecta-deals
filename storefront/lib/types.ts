@@ -109,6 +109,9 @@ export interface Sealed {
   addedAt?: string;
   gtin?: string;
   kits?: KitOffer[];
+  // Só na busca (lib/site-pages.ts, withSitePages): outros nomes do produto, que contam
+  // como o nome. O nome da página do site e, no kit do site, o nome do produto dele.
+  alsoNamed?: string[];
 }
 
 export interface SealedDetail extends Sealed {

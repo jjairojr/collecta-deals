@@ -30,6 +30,11 @@ export function stockLine(name: string, sealed: boolean, left: number, total: nu
   return sold ? `${verb} ${left} DE ${total} ${total === 1 ? one : many}` : `${verb} ${left} ${left === 1 ? one : many}`;
 }
 
+// A mesma linha na página de um kit do site (G686): conta kits, como o contador ao lado.
+export function packStockLine(kits: number): string {
+  return kits === 1 ? "RESTA 1 KIT" : `RESTAM ${kits} KITS`;
+}
+
 // The kit a link asks for (?kit=10): the number of units, or 0.
 export function kitFromSearch(search: string): number {
   const raw = new URLSearchParams(search).get("kit") ?? "";

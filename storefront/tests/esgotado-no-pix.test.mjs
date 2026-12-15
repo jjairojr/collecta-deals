@@ -12,6 +12,6 @@ test("esgotado: 'último preço na loja, no Pix', com o preço no Pix", () => {
   for (const pagina of ["components/product/SealedDetailView.tsx", "components/product/SingleDetailView.tsx"]) {
     const uso = ler(pagina).match(/<SoldOutBox[\s\S]*?\/>/);
     assert.ok(uso, pagina);
-    assert.match(uso[0], /price=\{item\.price\}/, `${pagina}: o preço da caixa é o do Pix`);
+    assert.match(uso[0], /price=\{item\.price( \* units)?\}/, `${pagina}: o preço da caixa é o do Pix`);
   }
 });

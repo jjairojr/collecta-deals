@@ -55,7 +55,7 @@ test("o aviso de item no carrinho não aparece no checkout", () => {
 });
 
 test("lote 111: COMPRAR AGORA usa ensure (maior quantidade), ADICIONAR segue somando", () => {
-  assert.match(selado, /const put = origin === BUY_NOW_LIST \? ensure : add;/);
-  assert.equal((selado.match(/= put\(line, qty\)/g) ?? []).length, 2);
+  assert.match(selado, /const put = origin === BUY_NOW_LIST \? ensure : \(.*\) => add\(line, n, units\);/);
+  assert.equal((selado.match(/= put\(line, qty( \* units)?\)/g) ?? []).length, 2);
   assert.match(carta, /\(origin === BUY_NOW_LIST \? ensure : add\)\(line, qty\)/);
 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
@@ -20,10 +21,12 @@ import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
+import { HUB_PATHS } from "@/lib/game-hubs";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
-import { kitFromSearch, stockLine } from "@/lib/stock";
+import { kitFromSearch, packStockLine, stockLine } from "@/lib/stock";
+import { packStock, type SiteLink } from "@/lib/site-pages";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
@@ -43,6 +46,11 @@ export default function SealedDetailView({
   boosterQty = 0,
   notice,
   barTitle,
+  title,
+  links,
+  pack,
+  boxLine,
+  packs,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -52,6 +60,20 @@ export default function SealedDetailView({
   notice?: React.ReactNode;
   /** O que a barra do celular diz no lugar do nome (barTitleOf). */
   barTitle?: string;
+  /** Lote 168b: o nome da página do site (SITE_PAGES), no H1 e na trilha. O carrinho fica com o do catálogo. */
+  title?: string;
+  /** Lote 168b: os links da página do site, depois do texto. */
+  links?: SiteLink[];
+  /**
+   * Lote 168b: a página é um kit do site (SITE_PACKS): N unidades deste produto. Preço N
+   * vezes o dele no Pix e no cartão, estoque o dele (com menos de N, esgotado) e N
+   * unidades dele no carrinho. Sem kits do painel e sem a promoção do produto.
+   */
+  pack?: { units: number; slug: string };
+  /** G613: o que vem e o idioma, embaixo do nome ("36 pacotes de booster · Português"; boxLineOf). */
+  boxLine?: string;
+  /** G615: quantos pacotes a caixa tem, para a conta do preço por pacote (boxLineOf). */
+  packs?: number;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -61,35 +83,54 @@ export default function SealedDetailView({
   const [photoOpen, setPhotoOpen] = useState(false);
 
   const sealed = item.kind === "sealed";
-  const path = `/${sealed ? "selado" : "acessorio"}/${item.slug}`;
+  const name = title ?? item.name;
+  const units = pack?.units ?? 1;
+  const soldOut = item.soldOut || (pack !== undefined && packStock(pack, item.stockLeft) === 0);
+  const path = `/${sealed ? "selado" : "acessorio"}/${pack?.slug ?? item.slug}`;
   // O botão da página: comprar, ou o PERGUNTAR do esgotado. Fora da tela, a barra assume.
   const pageButton = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
-  const barOpen = useOutOfView(pageButton, `${item.slug}:${item.soldOut}`) && sealed;
+  const barOpen = useOutOfView(pageButton, `${path}:${soldOut}`) && sealed;
   const wasPrice =
-    item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price ? item.wasPrice : undefined;
-  const promoLabel = item.kind === "sealed" ? item.promo : undefined;
+    !pack && item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price ? item.wasPrice : undefined;
+  const promoLabel = !pack && item.kind === "sealed" ? item.promo : undefined;
   const preorder = item.badge === "PRE-VENDA";
   const promise = shipsByPromise(item);
-  const kits = item.soldOut ? [] : (item.kits ?? []);
+  const kits = soldOut || pack ? [] : (item.kits ?? []);
   const kit = kits.find((k) => k.sku === kitSKU);
-  const price = kit ? kit.price : item.price;
-  const cardPrice = kit ? kit.cardPrice : item.cardPrice;
+  const price = kit ? kit.price : item.price * units;
+  const cardPrice = kit ? kit.cardPrice : item.cardPrice === undefined ? undefined : item.cardPrice * units;
   const bestKit = kits.reduce<KitOffer | undefined>(
     (best, k) => (!best || k.price / k.units < best.price / best.units ? k : best),
     undefined,
   );
   const bestSaving = bestKit ? savingPct(item.price, bestKit.units, bestKit.price) : 0;
   const bestSKU = bestSaving > 0 ? bestKit?.sku : undefined;
-  const maxQty = kit ? kitStock(item.stockLeft, kit.units) : item.stockLeft;
-  const offer = item.soldOut || preorder
+  const maxQty = kit ? kitStock(item.stockLeft, kit.units) : pack ? packStock(pack, item.stockLeft) : item.stockLeft;
+  // O contador do kit também respeita o teto da linha do carrinho, que é em boosters: com ele,
+  // nenhuma escolha passa de MAX_LINE_QTY e quebra um kit. O estoque mostrado segue inteiro.
+  const maxPick = pack && !kit ? packStock(pack, lineCap(item.stockLeft)) : lineCap(maxQty);
+  const offer = soldOut || preorder || pack
     ? ({ kind: "none" } as const)
     : pageBoosterOffer(boosterQty, kit ? kit.units : null, lineCap(maxQty), qty);
   const installments = cardPrice !== undefined ? CARD_PRICED_INSTALLMENTS : MAX_INSTALLMENTS;
   // Lote 164: a linha do frete grátis, em qualquer preço (sem teto desde o #226).
   const freeShipping = productFreeShippingLine(freeShippingMinBRL);
+  // G613: caixa e combo (mais de 1 pacote) e o esgotado mostram o que vem colado no nome também
+  // no celular; pacote avulso, só embaixo do COMPRAR AGORA (Proposta 2 do #273).
+  const boxLineFirst = (packs ?? 0) > 1 || soldOut;
+  // G615: a conta do preço por pacote, só com o preço da caixa (sem kit escolhido) e com
+  // estoque. Não muda o preço: é o preço no Pix dividido pelos pacotes.
+  const perPack =
+    packs !== undefined && packs > 1 && !kit && !item.soldOut ? (
+      <>
+        sai <strong className="text-white">{brl(Math.round(item.price / packs))}</strong> cada pacote
+        {cardPrice !== undefined ? " no Pix" : ""}
+      </>
+    ) : null;
   const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
+  // No kit, o total vendido é em unidades do produto: nem a barra nem o "DE" entram (G686).
   const soldPct =
-    item.stockTotal > 0
+    !pack && item.stockTotal > 0
       ? Math.round(((item.stockTotal - item.stockLeft) / item.stockTotal) * 100)
       : 0;
 
@@ -105,8 +146,8 @@ export default function SealedDetailView({
   // ?kit=10). Read once per product, so it never undoes what the buyer picks; a
   // kit that does not exist or does not fit the stock leaves the single unit.
   useEffect(() => {
-    const units = kitFromSearch(window.location.search);
-    const asked = units > 0 && !item.soldOut ? item.kits?.find((k) => k.units === units) : undefined;
+    const wanted = kitFromSearch(window.location.search);
+    const asked = wanted > 0 && !item.soldOut && !pack ? item.kits?.find((k) => k.units === wanted) : undefined;
     if (asked && kitStock(item.stockLeft, asked.units) > 0) {
       setKitSKU(asked.sku);
       setQty(1);
@@ -125,7 +166,8 @@ export default function SealedDetailView({
   // Devolve se o produto está no carrinho depois do toque (entrou agora ou já estava no limite).
   const addToCart = (origin?: string): boolean => {
     // COMPRAR AGORA não soma de novo: deixa a maior entre o carrinho e a escolha (lote 111).
-    const put = origin === BUY_NOW_LIST ? ensure : add;
+    // No kit do site, ADICIONAR só põe kits inteiros: o que sobra do limite fica de fora.
+    const put = origin === BUY_NOW_LIST ? ensure : (line: Parameters<typeof add>[0], n: number) => add(line, n, units);
     const inCart = (line: { slug: string; sku: string }) => lines.some((l) => lineKey(l) === lineKey(line));
     if (kit) {
       const line = kitToCartLine(item, kit, item.stockLeft);
@@ -142,8 +184,9 @@ export default function SealedDetailView({
       }
       return added > 0 || inCart(line);
     }
+    // No kit do site, cada kit da escolha são N unidades do produto (6 boosters no Kit 6).
     const line = sealedToCartLine(item, item.stockLeft);
-    const added = put(line, qty);
+    const added = put(line, qty * units);
     if (added > 0) {
       trackAddToCart(sealedItem(item, added), origin);
     }
@@ -163,10 +206,12 @@ export default function SealedDetailView({
   };
 
   return (
-    <Container className="pb-9 pt-3 lg:pt-9">
+    <Container className="pb-9 pt-2 lg:pt-9">
       {/* G549 (lote 171): no celular a trilha some e a foto fica mais baixa, para o
           COMPRAR AGORA caber inteiro na primeira tela do Instagram (390 x 744). O menu
-          de cima já leva ao jogo; no computador a trilha e a foto não mudam. */}
+          de cima já leva ao jogo; no computador a trilha e a foto não mudam.
+          G662 (lote 204): no Safari do iPhone a tela útil é menor (390 x 699). Os respiros
+          da foto, do preço e dos botões encolhem só no celular; nenhum texto sai. */}
       <Breadcrumb
         className="max-lg:hidden"
         items={
@@ -174,14 +219,15 @@ export default function SealedDetailView({
             ? [
                 {
                   label: gamePixel(item.game, item.gameLabel),
-                  href: `/singles/${item.game}`,
+                  // G631 (lote 195): o nome do jogo leva à página do jogo.
+                  href: HUB_PATHS[item.game] ?? `/singles/${item.game}`,
                 },
                 { label: "SELADOS", href: `/selado/${item.game}` },
-                { label: pixelText(item.name), desktopOnly: true },
+                { label: pixelText(name), desktopOnly: true },
               ]
             : [
                 { label: "ACESSORIOS", href: "/acessorios" },
-                { label: pixelText(item.name), desktopOnly: true },
+                { label: pixelText(name), desktopOnly: true },
               ]
         }
       />
@@ -190,16 +236,16 @@ export default function SealedDetailView({
         {/* Left — gallery */}
         <div className="min-w-0">
           <div
-            className="sticker sticker-5 rounded-[18px] bg-brand-soft p-2 lg:p-[26px]"
+            className="sticker sticker-5 rounded-[18px] bg-brand-soft p-1 max-lg:border-[3px]! lg:p-[26px]"
             style={{ ["--sh" as string]: "8px" }}
           >
-            <div className="relative h-[clamp(112px,15svh,200px)] overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto">
+            <div className="relative h-[clamp(104px,15svh,200px)] overflow-hidden rounded-[8px] border-4 border-outline max-lg:bg-white lg:aspect-[5/7] lg:h-auto">
               <ArtPlaceholder
                 hue="royal"
                 angle="45"
                 label={sealed ? "FOTO DA CAIXA\nLACRE VISIVEL" : "FOTO DO PRODUTO"}
                 imageURL={item.imageURL}
-                alt={item.name}
+                alt={name}
                 priority
                 fit="contain-mobile"
               />
@@ -207,17 +253,17 @@ export default function SealedDetailView({
                 <button
                   type="button"
                   onClick={() => setPhotoOpen(true)}
-                  aria-label={`Ver a foto inteira de ${item.name}`}
+                  aria-label={`Ver a foto inteira de ${name}`}
                   className="absolute inset-0 lg:hidden"
                 />
               )}
-              {(item.soldOut || preorder) && (
+              {(soldOut || preorder) && (
                 <span
                   className={`pointer-events-none absolute left-2 top-2 px-1.5 py-1 font-pixel text-[8px] lg:hidden ${
-                    item.soldOut ? "bg-outline text-brand-soft" : "bg-brand text-white"
+                    soldOut ? "bg-outline text-brand-soft" : "bg-brand text-white"
                   }`}
                 >
-                  {item.soldOut ? "ESGOTADO" : "PRE-VENDA"}
+                  {soldOut ? "ESGOTADO" : "PRE-VENDA"}
                 </span>
               )}
             </div>
@@ -240,17 +286,28 @@ export default function SealedDetailView({
 
           <h1
             className={`font-display font-bold text-white lg:mt-4 lg:text-[50px] lg:leading-none ${
-              item.name.length >= LONG_NAME ? "text-[24px] leading-[1.08]" : "text-[28px] leading-[1.05]"
+              name.length >= LONG_NAME ? "text-[24px] leading-[1.08]" : "text-[28px] leading-[1.05]"
             }`}
           >
-            {item.name}
+            {name}
           </h1>
+          {/* G613 (lote 191): o que vem e o idioma, colado no nome. Sem o resumo no guia, sem
+              linha. Proposta 2 do #273: no celular fica aqui só em caixa e combo (explica o preço)
+              e no esgotado (sem botão para empurrar); em pacote avulso desce para baixo do
+              COMPRAR AGORA. No computador fica sempre aqui. */}
+          {boxLine && (
+            <p className={`mt-1 truncate text-[14px] leading-5 font-semibold text-white ${boxLineFirst ? "" : "max-lg:hidden"}`}>
+              {boxLine}
+            </p>
+          )}
+          {/* G615: no computador, embaixo do nome; no celular, embaixo do COMPRAR AGORA. */}
+          {perPack && <p className="text-[14px] leading-5 text-muted max-lg:hidden">{perPack}</p>}
           <p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}</p>
 
-          {item.soldOut ? (
+          {soldOut ? (
             <SoldOutBox
-              name={item.name}
-              price={item.price}
+              name={name}
+              price={item.price * units}
               path={path}
               notice={notice}
               compact
@@ -299,10 +356,11 @@ export default function SealedDetailView({
                 </div>
               )}
               {/* G447: no celular o selo e o "de ... por" ficam na mesma linha, acima do preço,
-                  na primeira tela. O selo fica 4 px mais baixo e a margem 4 px menor, para o ADICIONAR
-                  caber inteiro também a 360. No computador o bloco não muda (selo em cima). */}
+                  na primeira tela. O selo fica 4 px mais baixo, para o ADICIONAR caber inteiro também
+                  a 360. Os 8 px até o preço (G662) separam os dois rosas, porque a linha do preço
+                  ficou justa. No computador o bloco não muda (selo em cima). */}
               {wasPrice !== undefined && (promoLabel || !kit) && (
-                <div className="max-lg:mb-1 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1.5">
+                <div className="max-lg:mb-2 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1.5">
                   {promoLabel && (
                     <p className="mb-3 inline-block bg-brand px-2.5 py-1.5 font-display text-sm font-bold text-white max-lg:mb-0 max-lg:py-1">
                       {promoLabel}
@@ -315,7 +373,7 @@ export default function SealedDetailView({
                   )}
                 </div>
               )}
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 max-lg:leading-none">
                 <span className="font-pixel text-[22px] text-brand sm:text-[32px]">{brl(price)}</span>
                 {cardPrice !== undefined && (
                   <span className="font-pixel text-[9px] text-brand-soft">NO PIX</span>
@@ -325,7 +383,7 @@ export default function SealedDetailView({
                 )}
               </div>
               {cardPrice !== undefined && (
-                <p className="mt-2 text-sm text-muted">
+                <p className="mt-2 text-sm text-muted max-lg:mt-1">
                   {/* G449: parcela mínima de R$ 5, como na carta avulsa. */}
                   ou <strong className="text-white">{brl(cardPrice)}</strong>
                   {plan
@@ -333,8 +391,18 @@ export default function SealedDetailView({
                     : ` em até ${installments}x${SEM_JUROS} no cartão`}
                 </p>
               )}
-              {kit && (
+              {pack && (
                 <p className="mt-2 text-sm text-muted">
+                  {pack.units} x <strong className="text-white">{brl(item.price)}</strong>
+                  {cardPrice !== undefined ? " no Pix" : ""}, o preço do{" "}
+                  <Link href={`/selado/${item.slug}`} className="text-brand-soft underline underline-offset-4">
+                    {item.kind === "sealed" ? "booster avulso" : "produto avulso"}
+                  </Link>
+                  .
+                </p>
+              )}
+              {kit && (
+                <p className="mt-2 text-sm text-muted max-lg:mt-1">
                   Kit com {kit.units} unidades: sai a{" "}
                   <strong className="text-white">{brl(Math.round(kit.price / kit.units))}</strong> cada
                   {kit.price < item.price * kit.units && (
@@ -403,7 +471,7 @@ export default function SealedDetailView({
               )}
               {!preorder && (
                 <div className="mt-4 font-pixel text-[9px] text-brand-soft max-lg:order-1">
-                  {stockLine(item.name, sealed, item.stockLeft, item.stockTotal, soldPct > 0)}
+                  {pack ? packStockLine(maxQty) : stockLine(item.name, sealed, item.stockLeft, item.stockTotal, soldPct > 0)}
                 </div>
               )}
               {!preorder && soldPct > 0 && (
@@ -420,8 +488,8 @@ export default function SealedDetailView({
               )}
 
               {notice}
-              <div className={`mt-3.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "" : "lg:mt-5"}`}>
-                <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} touch />
+              <div className={`mt-2.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "lg:mt-3.5" : "lg:mt-5"}`}>
+                <Stepper value={qty} onChange={setQty} max={maxPick} touch />
                 <button
                   ref={pageButton}
                   type="button"
@@ -444,6 +512,16 @@ export default function SealedDetailView({
               >
                 COMPRAR AGORA
               </button>
+              {/* Proposta 2 do #273, só no celular: as linhas que empurravam o botão para fora da
+                  1ª tela ficam logo embaixo dele, antes da caixa Entrega. */}
+              {((boxLine && !boxLineFirst) || perPack) && (
+                <div className="mt-3 lg:hidden">
+                  {boxLine && !boxLineFirst && (
+                    <p className="truncate text-[14px] leading-5 font-semibold text-white">{boxLine}</p>
+                  )}
+                  {perPack && <p className="text-[14px] leading-5 text-muted">{perPack}</p>}
+                </div>
+              )}
             </div>
           )}
 
@@ -465,9 +543,16 @@ export default function SealedDetailView({
           </div>
 
           <p className="mt-6 text-[14px] leading-relaxed text-muted max-lg:order-1">
-            {sealed ? (
+            {pack ? (
               <>
-                {item.name} é um produto selado de {item.gameLabel}
+                {name}: {pack.units} unidades de {item.name}, cada uma com lacre original de fábrica
+                conferido antes do envio. O preço do kit é sempre {pack.units} vezes o do avulso, no Pix e no cartão.
+                Pague por Pix ou cartão em até {installments}x{SEM_JUROS} no checkout do site e receba em todo o
+                Brasil, ou retire na loja em Goiânia.
+              </>
+            ) : sealed ? (
+              <>
+                {name} é um produto selado de {item.gameLabel}
                 {item.language ? ` em ${item.language.toLowerCase()}` : ""}, com
                 lacre original de fábrica conferido antes do envio. Pague por
                 Pix ou cartão em até {installments}x{SEM_JUROS} no checkout do site e receba em todo o
@@ -482,13 +567,30 @@ export default function SealedDetailView({
               </>
             )}
           </p>
+          {links && links.length > 0 && (
+            <nav aria-label="Veja também" className="mt-5 max-lg:order-1">
+              <p className="font-pixel text-[9px] text-brand-soft">VEJA TAMBEM</p>
+              <ul className="mt-2 flex flex-col gap-1 text-[14px]">
+                {links.map((l) => (
+                  <li key={l.href}>
+                    <Link
+                      href={l.href}
+                      className="inline-block py-1.5 text-white underline underline-offset-4 hover:text-brand-soft"
+                    >
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
         </div>
       </div>
       {barOpen &&
-        (item.soldOut ? (
-          <BuyBar title={item.name} price="Esgotado">
+        (soldOut ? (
+          <BuyBar title={name} price="Esgotado">
             <a
-              href={restockURL(item.name, path)}
+              href={restockURL(name, path)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackWhatsAppContact("avise_me")}
@@ -500,7 +602,7 @@ export default function SealedDetailView({
           </BuyBar>
         ) : (
           <BuyBar
-            title={barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name)}
+            title={barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : name)}
             shipping={preorder ? preorderBar(item) : undefined}
             price={brl(price)}
             priceNote={cardPrice !== undefined ? "no Pix" : undefined}
@@ -517,7 +619,7 @@ export default function SealedDetailView({
           </BuyBar>
         ))}
       {photoOpen && item.imageURL && (
-        <ArtViewer src={fullPhoto(item.imageURL)} alt={item.name} onClose={() => setPhotoOpen(false)} />
+        <ArtViewer src={fullPhoto(item.imageURL)} alt={name} onClose={() => setPhotoOpen(false)} />
       )}
     </Container>
   );
