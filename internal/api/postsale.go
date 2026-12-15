@@ -674,7 +674,7 @@ func (s *Server) receive(in whatsapp.Inbound) {
 	}
 	c, ok := matchConversation(all, in.From, s.psNow())
 	if !ok {
-		s.logPostSale("mensagem de %s fora do pós-venda, ignorada", in.From)
+		s.logPostSale("mensagem fora do pós-venda, ignorada")
 		return
 	}
 	updated, answer, _, err := s.recordInbound(c.ID, in)
