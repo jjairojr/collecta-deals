@@ -1,0 +1,67 @@
+import "./hooks.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+// Lote 194: busca no celular (G616 a G626). Casos do Designer em review/design.md,
+// rodadas de 14/12 "busca no celular até o carrinho" e "One Piece e Riftbound".
+const { searchCatalog } = await import("../lib/search.ts");
+
+const ler = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+const carta = (slug, name, set, number, extra = {}) => ({
+  kind: "single",
+  slug,
+  game: "pokemon",
+  name,
+  set,
+  number,
+  condition: "NM",
+  language: "",
+  price: 1000,
+  qty: 1,
+  ...extra,
+});
+const selado = (slug, name, extra = {}) => ({ kind: "sealed", slug, game: "pokemon", name, set: "", price: 1000, qty: 1, ...extra });
+const catalogo = ({ singles = [], sealed = [], accessories = [] } = {}) => ({
+  singles,
+  sealed,
+  accessories,
+  soldOut: { singles: [], sealed: [], accessories: [] },
+});
+
+// G616: os 3 Psyduck 199 (coleção de 193) vêm antes no catálogo, como no ar.
+const NUMERO = catalogo({
+  singles: [
+    carta("psyduck-1", "Psyduck", "M2A", "199", { variant: "Art Rare JP" }),
+    carta("psyduck-2", "Psyduck", "M2A", "199", { variant: "Art Rare JP" }),
+    carta("psyduck-3", "Psyduck", "M2A", "199", { variant: "Art Rare JP" }),
+    carta("charizard", "Charizard ex", "MEW", "199", { variant: "Special Illustration Rare" }),
+    carta("outra-199", "Gardevoir ex", "PAL", "199"),
+  ],
+});
+
+test("G616: 199/165 abre com a carta da coleção de 165 e nunca tira as outras", () => {
+  const { byNumber } = searchCatalog(NUMERO, "199/165");
+  assert.ok(byNumber);
+  assert.deepEqual(
+    byNumber.singles.map((s) => s.slug),
+    ["charizard", "psyduck-1", "psyduck-2", "psyduck-3", "outra-199"],
+  );
+  assert.equal(byNumber.sameTotal, 1);
+});
+
+test("G616: número com letras (GG30/GG70) fica como estava", () => {
+  const gg = catalogo({ singles: [carta("pikachu", "Pikachu", "CZGG", "GG30"), carta("mew", "Mew", "CZGG", "GG30")] });
+  const r = searchCatalog(gg, "GG30/GG70");
+  assert.deepEqual(r.byNumber.singles.map((s) => s.slug), ["pikachu", "mew"]);
+  assert.equal(r.byNumber.sameTotal, 2);
+});
+
+test("G616: sem carta da coleção pedida, o exemplo é só o número, sem nome", () => {
+  const src = ler("components/search/NoResults.tsx");
+  assert.match(src, /const first = sameTotal > 0 \? singles\[0\] : undefined;/);
+  assert.match(src, /Para ir direto, busque com o nome da carta e o número \$\{number\}\./);
+  const { byNumber } = searchCatalog(catalogo({ singles: [carta("psyduck", "Psyduck", "M2A", "199")] }), "199/165");
+  assert.equal(byNumber.sameTotal, 0);
+});

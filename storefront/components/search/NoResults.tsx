@@ -67,7 +67,7 @@ function NoResultsByNumber({
   byNumber: NonNullable<SearchResult["byNumber"]>;
   catalog: Catalog;
 }) {
-  const { number, singles } = byNumber;
+  const { number, singles, sameTotal } = byNumber;
   if (singles.length === 0) {
     return (
       <>
@@ -81,13 +81,14 @@ function NoResultsByNumber({
       </>
     );
   }
-  // O exemplo é a 1ª carta da grade, sem o que vem entre parênteses, e acha a carta de
-  // fato. Número só de algarismos vai com o total ("charizard ex 199/165"); com letras
-  // ("GG30/GG70"), com o número da carta ("pikachu GG30"), que é o que acha.
-  const first = singles[0];
-  const example = `${first.name.replace(/\s*\([^)]*\)/g, "").toLowerCase()} ${
-    /^\d+\/\d+$/.test(number) ? number : first.number
-  }`;
+  // O exemplo é a 1ª carta da coleção pedida (total igual, G616), sem o que vem entre
+  // parênteses, e acha a carta de fato. Número só de algarismos vai com o total
+  // ("charizard ex 199/165"); com letras ("GG30/GG70"), com o número da carta ("pikachu
+  // GG30"), que é o que acha. Sem carta da coleção pedida, só o número, sem nome.
+  const first = sameTotal > 0 ? singles[0] : undefined;
+  const example =
+    first &&
+    `${first.name.replace(/\s*\([^)]*\)/g, "").toLowerCase()} ${/^\d+\/\d+$/.test(number) ? number : first.number}`;
   const more = singles.length - BY_NUMBER_SHOWN;
   return (
     <>
@@ -105,11 +106,17 @@ function NoResultsByNumber({
       <p className="mt-6 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
         {more === 1 && "Mais 1 carta com este número. "}
         {more > 1 && `Mais ${more} cartas com este número. Busque com o nome para achar a sua. `}
-        Para ir direto, busque com o nome:{" "}
-        <Link href={searchPath(example)} className="text-brand-soft underline underline-offset-2">
-          {example}
-        </Link>
-        .
+        {example ? (
+          <>
+            Para ir direto, busque com o nome:{" "}
+            <Link href={searchPath(example)} className="text-brand-soft underline underline-offset-2">
+              {example}
+            </Link>
+            .
+          </>
+        ) : (
+          `Para ir direto, busque com o nome da carta e o número ${number}.`
+        )}
       </p>
       <AskWhatsApp term={number} />
       <ByKind catalog={catalog} />

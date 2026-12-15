@@ -1,7 +1,7 @@
 import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
-import { setName } from "@/lib/sets";
+import { printedTotal, setName } from "@/lib/sets";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
 // Busca do site: cartas, selados e acessórios do catálogo que o servidor já
@@ -36,9 +36,10 @@ export interface SearchResult {
    * Só quando o termo é só um número com o total ("199/165", "GG30/GG70") e não acha
    * nada: as cartas em estoque com aquele número, de qualquer coleção. A regra fica: o
    * número sozinho não entra no resultado; a tela mostra estas cartas à parte (G390).
-   * `number` é o termo como foi digitado, em maiúscula.
+   * `number` é o termo como foi digitado, em maiúscula. As `sameTotal` primeiras são da
+   * coleção pedida (total igual), G616.
    */
-  byNumber?: { number: string; singles: Single[] };
+  byNumber?: { number: string; singles: Single[]; sameTotal: number };
 }
 
 /* ── Texto ─────────────────────────────────────────────────────── */
@@ -477,10 +478,30 @@ export function searchCatalog(
     const same = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
     // A carta gravada só com o número ("199", "GG30") ou com o mesmo total. Com outro
     // total ("199/298") é de outra coleção: fica de fora.
-    const found = singles
-      .filter((d) => same(d.number, left) || same(d.number, [...left, ...right]))
-      .map((d) => d.item);
-    return { ...asTyped, byNumber: { number: words[0].raw.toUpperCase(), singles: found } };
+    const found = singles.filter((d) => same(d.number, left) || same(d.number, [...left, ...right]));
+    // G616: primeiro a de total igual (gravado na carta ou o da coleção), depois a de
+    // coleção sem total conhecido, por fim a de outro total. Só ordena, ninguém sai.
+    const total = Number(right.join(""));
+    // Com letras ("GG30/GG70"), o número já diz a subcoleção: todas contam como iguais.
+    const rank = (d: Doc<Single>) => {
+      if (same(d.number, [...left, ...right]) || !/^\d+$/.test(right.join(""))) {
+        return 0;
+      }
+      const known = printedTotal(d.item.game, d.item.set);
+      return known === undefined ? 1 : known === total ? 0 : 2;
+    };
+    const ranked = found
+      .map((d) => ({ d, r: rank(d) }))
+      .sort((a, b) => a.r - b.r)
+      .map(({ d, r }) => ({ item: d.item, sameTotal: r === 0 }));
+    return {
+      ...asTyped,
+      byNumber: {
+        number: words[0].raw.toUpperCase(),
+        singles: ranked.map((x) => x.item),
+        sameTotal: ranked.filter((x) => x.sameTotal).length,
+      },
+    };
   }
   if (!exact) {
     const vocabulary = vocabularyOf(live);
