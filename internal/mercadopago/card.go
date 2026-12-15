@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptrace"
-	"strings"
 	"time"
 
 	"github.com/mercadopago/sdk-go/pkg/payment"
@@ -193,11 +192,11 @@ func (c *Client) CreateCardPayment(ctx context.Context, in CardPaymentInput) (Ca
 		return CardPayment{}, errors.New("mercadopago pagamento: falha ao ler a resposta")
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		// O corpo pode ter dado do comprador: só o código e a causa vão adiante.
+		// O corpo pode ter dado do comprador: só os códigos vão adiante.
 		if refused := refusal(resp.StatusCode); refused != nil {
-			return CardPayment{}, fmt.Errorf("%w: HTTP %d %s", refused, resp.StatusCode, causeOf(raw))
+			return CardPayment{}, fmt.Errorf("%w: %s", refused, withCodes(resp.StatusCode, raw, paymentCodes))
 		}
-		return CardPayment{}, fmt.Errorf("mercadopago pagamento: HTTP %d %s", resp.StatusCode, causeOf(raw))
+		return CardPayment{}, fmt.Errorf("mercadopago pagamento: %s", withCodes(resp.StatusCode, raw, paymentCodes))
 	}
 	var out payment.Response
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -222,26 +221,4 @@ func (c *Client) CreateCardPayment(ctx context.Context, in CardPaymentInput) (Ca
 		ChallengeURL:  out.ThreeDSInfo.ExternalResourceURL,
 		ChallengeCreq: out.ThreeDSInfo.Creq,
 	}, nil
-}
-
-// causeOf tira do erro do Mercado Pago só os códigos da causa, sem eco do pedido.
-func causeOf(raw []byte) string {
-	var body struct {
-		Message string `json:"message"`
-		Cause   []struct {
-			Code any `json:"code"`
-		} `json:"cause"`
-	}
-	if json.Unmarshal(raw, &body) != nil {
-		return ""
-	}
-	codes := make([]string, 0, len(body.Cause))
-	for _, c := range body.Cause {
-		codes = append(codes, fmt.Sprint(c.Code))
-	}
-	msg := body.Message
-	if len(msg) > 120 {
-		msg = msg[:120]
-	}
-	return strings.TrimSpace(msg + " " + strings.Join(codes, ","))
 }

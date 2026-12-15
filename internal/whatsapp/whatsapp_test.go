@@ -105,14 +105,30 @@ func TestSendTemplate(t *testing.T) {
 	}
 }
 
-func TestSendErrorSurfaces(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = w.Write([]byte(`{"error":{"message":"Re-engagement message","code":131047}}`))
-	}))
-	defer srv.Close()
-	_, err := New(srv.URL, "v23.0", "P", "t").SendText(context.Background(), "55", "oi")
-	if err == nil || err.Error() != "whatsapp 131047: Re-engagement message" {
-		t.Fatalf("err = %v", err)
+func TestSendErrorCarriesOnlyTheCode(t *testing.T) {
+	const client = "Beatriz Fictícia, 5562988887777, bia.ficticia@example.com, CPF 52998224725, Rua das Acácias Falsas 4321"
+	for _, tc := range []struct {
+		status     int
+		body, want string
+	}{
+		{400, `{"error":{"message":"Re-engagement message ` + client + `","code":131047}}`, "whatsapp: HTTP 400, código 131047"},
+		{400, `{"error":{"message":"` + client + `","code":5562988887777}}`, "whatsapp: HTTP 400, código outro"},
+		{502, client, "whatsapp: HTTP 502, resposta ilegível"},
+		{200, `{"para":"` + client + `"}`, "whatsapp: HTTP 200, resposta sem mensagem"},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(tc.status)
+			_, _ = w.Write([]byte(tc.body))
+		}))
+		_, err := New(srv.URL, "v23.0", "P", "t").SendText(context.Background(), "5562988887777", client)
+		srv.Close()
+		if err == nil || err.Error() != tc.want {
+			t.Errorf("err = %v; quero %s", err, tc.want)
+		}
+	}
+	srv := httptest.NewServer(nil)
+	srv.Close()
+	if _, err := New(srv.URL, "v23.0", "P", "t").SendText(context.Background(), "5562988887777", client); err == nil || err.Error() != "whatsapp: falha de conexão" {
+		t.Errorf("fora do ar: %v", err)
 	}
 }
