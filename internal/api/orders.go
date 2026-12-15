@@ -1201,9 +1201,12 @@ type publicOrder struct {
 	// enquanto ele ainda aceita tentativa. Vai só na página do pedido.
 	CardForm *cardForm `json:"cardForm,omitempty"`
 	// ReplacedBy: cancelado porque o pedido anterior do mesmo comprador foi pago.
-	ReplacedBy int       `json:"replacedBy,omitempty"`
-	ExpiresAt  time.Time `json:"expiresAt"`
-	FirstName  string    `json:"firstName"`
+	ReplacedBy int `json:"replacedBy,omitempty"`
+	// SupersededBy: cancelado porque o mesmo comprador fez o pedido #N depois (G497). Só o
+	// número: nada do pedido novo vai nesta página. Ausente: não foi trocado.
+	SupersededBy int       `json:"supersededBy,omitempty"`
+	ExpiresAt    time.Time `json:"expiresAt"`
+	FirstName    string    `json:"firstName"`
 	// RecipientFirstName é o primeiro nome de quem recebe, quando é outra pessoa.
 	// Só o primeiro, como o de quem comprou: a página abre só com o link.
 	RecipientFirstName string    `json:"recipientFirstName,omitempty"`
@@ -1235,6 +1238,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 	out.SiteRefusal = status == orders.StatusFailed && o.MP.SiteCardTries > 0 && !o.MP.HeldAfterRefusal
 	if status == orders.StatusCancelled {
 		out.ReplacedBy = o.ReplacedBy
+		out.SupersededBy = o.SupersededBy
 	}
 	if parts := strings.Fields(o.Buyer.Name); len(parts) > 0 {
 		out.FirstName = parts[0]
