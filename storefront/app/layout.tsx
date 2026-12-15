@@ -78,6 +78,13 @@ export default async function RootLayout({
       suppressHydrationWarning
       className={fontVariables}
     >
+      <head>
+        {/* O Safari do iPhone transforma o telefone do rodapé em link antes de o React ligar, e a
+            página inteira é refeita (erro #418, G231). Fica aqui, e não no `metadata`: nas páginas
+            montadas na hora (checkout, busca, conta, pedido) o Next manda o `metadata` depois do
+            rodapé, e aí o Safari já criou o link. */}
+        <meta name="format-detection" content="telephone=no" />
+      </head>
       <body>
         <script
           dangerouslySetInnerHTML={{ __html: measureBootScript(measuredHosts(), process.env.NEXT_PUBLIC_GA_ID) }}
