@@ -103,7 +103,7 @@ test("página da carta: 12 px embaixo do COMPRAR AGORA, ou 12 px em cima do ADIC
   }
   assert.match(
     ler("components/product/SingleDetailView.tsx"),
-    /toastNear\(\{ where: "buttons", first: addButton\.current, last: buyButton\.current \}\);\s+\/\/[^\n]+\s+const added = /,
+    /toastNear\(\{ where: "buttons", first: addButton\.current, last: buyButton\.current \}\);\s+\}\s+\/\/[^\n]+\s+const added = /,
   );
 });
 
