@@ -8,6 +8,7 @@ import Container from "@/components/ui/Container";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutLines from "@/components/cart/SoldOutLines";
+import CartWaiting from "@/components/cart/CartWaiting";
 import {
   cartLineItem,
   trackAddToCart,
@@ -17,6 +18,7 @@ import {
   trackViewCart,
 } from "@/lib/analytics";
 import { useAccount } from "@/lib/account";
+import { useCartRead } from "@/lib/cart-read";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { LINK_EXPIRED } from "@/lib/inapp";
@@ -82,6 +84,7 @@ export default function CartView({
   const fromApp = origin === "app" || fromLink;
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
+  const cartRead = useCartRead();
   useStockCheck({ onCut: setNotice });
   const [taken, setTaken] = useState<Taken[]>([]);
   const rowEls = useRef(new Map<string, HTMLDivElement>());
@@ -154,6 +157,16 @@ export default function CartView({
         <div className="max-w-xl">
           <SoldOutLines />
         </div>
+      </Container>
+    );
+  }
+
+  // Lote 245: antes de ler o carrinho guardado, ele ainda não é um carrinho vazio.
+  if (!cartRead) {
+    return (
+      <Container narrow className="py-16">
+        {banner}
+        <CartWaiting />
       </Container>
     );
   }
