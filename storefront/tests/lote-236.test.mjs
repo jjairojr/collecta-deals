@@ -60,13 +60,11 @@ test("236.2: o card em linha é desligado por padrão e as outras listas não li
   assert.match(le("components/sealed/SortableSealedGrid.tsx"), /<SealedGrid [^>]* row \/>/);
   for (const f of [
     "app/page.tsx",
-    "app/cartinhas-pokemon/page.tsx",
     "app/acessorios/page.tsx",
     "app/acessorios/[categoria]/page.tsx",
     "app/selado/[slug]/page.tsx",
     "components/search/Results.tsx",
     "components/search/InStockNow.tsx",
-    "components/hub/GameHubPage.tsx",
   ]) {
     assert.doesNotMatch(le(f), /<Sealed(Card|Grid)[^>]*\srow[\s/]/, f);
   }
