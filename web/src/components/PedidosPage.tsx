@@ -50,7 +50,6 @@ import {
   HalfwayError,
   cleanTracking,
   goesIn,
-  halfway,
   leftBehind,
   riderLabel,
   ridersOf,
@@ -91,6 +90,8 @@ import {
 } from "../orderReturn";
 import {
   leaves,
+  markTogether,
+  marksOut,
   oldestPaidFirst,
   packing,
   paidWait,
@@ -110,6 +111,7 @@ import CopyByHand from "./CopyByHand";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import { ExtraPaymentAlert, MispaidAlert, NoStockAlert, StockWaitAlert } from "./OrderAlert";
+import MarkedNote from "./MarkedNote";
 import PostBox from "./PostBox";
 import ReturnDialog from "./ReturnDialog";
 import TokenCard from "./TokenCard";
@@ -243,6 +245,8 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
   const [showToken, setShowToken] = useState(false);
   const [picked, setPicked] = useState<Filter | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  // Quem acabou de ser marcado, com quem foi na mesma caixa: o servidor já confirmou.
+  const [marked, setMarked] = useState<string[]>([]);
   const unauthorized = isUnauthorized(failure);
   const error =
     failure === null || unauthorized ? null : failure instanceof Error ? failure.message : "falha ao carregar os pedidos";
@@ -291,6 +295,7 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
 
   const pick = (next: Filter) => {
     setPicked(next);
+    setMarked([]);
     setOpen((id) => (orders.some((o) => o.id === id && inFilter(o, next)) ? id : null));
   };
 
@@ -320,6 +325,24 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
   }, [showsPaid, markSeen]);
 
   const openRow = useRef<HTMLTableRowElement>(null);
+
+  // O pedido marcado está noutra aba, talvez longe do começo: leva a tela e o foco até ele.
+  const goToOpen = useRef(false);
+  const openMarked = (o: Order) => {
+    if (!inFilter(o, filter)) {
+      setPicked(o.status === "delivered" ? "delivered" : "shipped");
+    }
+    goToOpen.current = true;
+    setOpen(o.id);
+    setMarked([]);
+  };
+  useEffect(() => {
+    if (goToOpen.current) {
+      goToOpen.current = false;
+      openRow.current?.focus({ preventScroll: true });
+      openRow.current?.scrollIntoView({ block: "start" });
+    }
+  }, [open, marked]);
 
   const mispaid = useMemo(() => mispaidOrders(orders), [orders]);
   const extra = useMemo(() => extraPayments(orders), [orders]);
@@ -448,6 +471,8 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
         </LoadError>
       )}
 
+      <MarkedNote ids={marked} orders={orders} onOpen={openMarked} />
+
       {unauthorized && !loaded ? (
         <EmptyState hint="informe o token acima">Os pedidos pedem o token de administrador.</EmptyState>
       ) : missing ? (
@@ -457,7 +482,7 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
       ) : visible.length === 0 ? (
         <EmptyState hint="troque o filtro">Nenhum pedido em “{filterLabels[filter]}”.</EmptyState>
       ) : (
-        <KeepInPlace anchor={openRow} openID={open} orders={orders}>
+        <KeepInPlace anchor={openRow} openID={open} orders={orders} marked={marked}>
           <Table className="min-w-[900px]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -483,8 +508,14 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
                   toPack={filter === "paid"}
                   followUp={o.status === "paid" ? followUps[o.id] : undefined}
                   open={open === o.id}
-                  onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
+                  onToggle={() => {
+                    setOpen(open === o.id ? null : o.id);
+                    if (open !== o.id && marked.includes(o.id)) {
+                      setMarked([]);
+                    }
+                  }}
                   onChanged={replace}
+                  onMarked={setMarked}
                   onReread={refresh}
                 />
               ))}
@@ -500,11 +531,12 @@ interface KeepInPlaceProps {
   anchor: RefObject<HTMLElement | null>;
   openID: string | null;
   orders: Order[];
+  marked: string[];
   children: ReactNode;
 }
 
-// KeepInPlace segura o pedido aberto na mesma altura da tela quando uma linha nova entra
-// acima dele. O Safari não faz isso sozinho; nos outros, overflow-anchor evita contar duas vezes.
+// KeepInPlace segura o pedido aberto na mesma altura da tela quando uma linha nova, ou o aviso
+// de pedido marcado, entra ou sai acima dele. O Safari não faz isso sozinho; nos outros, overflow-anchor evita contar duas vezes.
 class KeepInPlace extends Component<KeepInPlaceProps> {
   getSnapshotBeforeUpdate(): number | null {
     return this.props.anchor.current?.getBoundingClientRect().top ?? null;
@@ -512,7 +544,8 @@ class KeepInPlace extends Component<KeepInPlaceProps> {
 
   componentDidUpdate(prev: KeepInPlaceProps, _: unknown, before: number | null) {
     const now = this.props.anchor.current?.getBoundingClientRect().top;
-    if (before !== null && now !== undefined && prev.orders !== this.props.orders && prev.openID === this.props.openID) {
+    const changed = prev.orders !== this.props.orders || prev.marked !== this.props.marked;
+    if (before !== null && now !== undefined && changed && prev.openID === this.props.openID) {
       window.scrollBy({ top: now - before, behavior: "instant" });
     }
   }
@@ -564,6 +597,7 @@ function OrderRow({
   open,
   onToggle,
   onChanged,
+  onMarked,
   onReread,
 }: {
   rowRef?: RefObject<HTMLTableRowElement | null>;
@@ -577,6 +611,7 @@ function OrderRow({
   open: boolean;
   onToggle: () => void;
   onChanged: (o: Order, unsaved: boolean) => void;
+  onMarked: (ids: string[]) => void;
   onReread: () => void;
 }) {
   const [draft, setDraft] = useState(emptyDraft);
@@ -601,8 +636,13 @@ function OrderRow({
     setTarget(order.status);
   }, [order.status]);
 
-  const run = (call: () => Promise<Order>, { sent, from }: Mark = { sent: {}, from: "foot" }) =>
+  // went são os que foram junto e já entraram: o aviso de marcado só cita o que o servidor confirmou.
+  const run = (call: () => Promise<Order>, { sent, from }: Mark = { sent: {}, from: "foot" }, went: string[] = []) =>
     write(async () => {
+      const marking = marksOut(order, sent.status);
+      if (marking) {
+        onMarked([]);
+      }
       setWrote(from);
       setHalted(null);
       setReturned(null);
@@ -610,7 +650,13 @@ function OrderRow({
         const updated = await call();
         onChanged(updated, hasUnsaved(afterWrite(draft, sent), updated));
         setDraft((d) => afterWrite(d, sent));
+        if (marking) {
+          onMarked([updated.id, ...went]);
+        }
       } catch (err: unknown) {
+        if (went.length > 0) {
+          onMarked(went);
+        }
         if (isUnauthorized(err)) {
           onReread();
         } else if (err instanceof HalfwayError) {
@@ -693,30 +739,18 @@ function OrderRow({
     }
   };
 
-  // Quem vai junto é gravado antes: se algum falhar, este pedido ainda está na tela para
-  // dizer qual foi, e tentar de novo só repete o que faltou.
-  const patchTogether = (mark: Mark, status: Leaving, together: Order[]) =>
-    run(async () => {
-      const left = [...together, order];
-      const done: number[] = [];
-      for (;;) {
-        const next = left[0];
-        try {
-          const updated = await updateOrder(next.id, next.id === order.id ? mark.sent : { status });
-          if (next.id === order.id) {
-            return updated;
-          }
-          onChanged(updated, false);
-        } catch (err: unknown) {
-          if (isUnauthorized(err)) {
-            throw err;
-          }
-          throw halfway(status, done, left.map((o) => o.number), reasonOf(err));
-        }
-        done.push(next.number);
-        left.shift();
-      }
-    }, mark);
+  const patchTogether = (mark: Mark, status: Leaving, together: Order[]) => {
+    const went: string[] = [];
+    return run(
+      () =>
+        markTogether(order, mark.sent, status, together, updateOrder, (rider) => {
+          onChanged(rider, false);
+          went.push(rider.id);
+        }),
+      mark,
+      went,
+    );
+  };
 
   // A janela guarda o pedido como ele estava ao abrir: é o que a pessoa leu para escolher.
   const [returning, setReturning] = useState<Returning | null>(null);
@@ -919,7 +953,7 @@ function OrderRow({
 
   return (
     <>
-      <TableRow ref={rowRef} className={cn("cursor-pointer", rowNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
+      <TableRow ref={rowRef} tabIndex={open ? -1 : undefined} className={cn("cursor-pointer scroll-mt-20", rowNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
         <TableCell className="whitespace-nowrap font-semibold tabular-nums text-slate-100">
           {/* A coluna guarda o lugar do selo: pedido novo não empurra as outras. */}
           <div className="sm:min-w-[88px]">

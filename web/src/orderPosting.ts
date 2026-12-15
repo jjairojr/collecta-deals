@@ -1,8 +1,9 @@
-import type { Order } from "./api";
+import type { Order, OrderPatch } from "./api";
+import { isUnauthorized, reasonOf } from "./errors";
 import { hasTime, shipsFromLabel } from "./format";
 import { isPickup, serviceLabel, storeDayOf } from "./orderAddress";
 import { boxOf, boxUnits } from "./orderReturn";
-import { names, togetherTitle } from "./orderShipping";
+import { halfway, names, togetherTitle } from "./orderShipping";
 
 // O que a loja precisa saber para postar o pedido certo e na ordem (lote 232).
 
@@ -98,6 +99,65 @@ export function leaves(o: Pick<Order, "status">, status: Order["status"] | undef
 /** "enviado", "entregue" ou, em retirada, "retirado". */
 export function markedAs(o: Pick<Order, "shipping">, status: Leaving): "enviado" | "entregue" | "retirado" {
   return status === "shipped" ? "enviado" : isPickup(o) ? "retirado" : "entregue";
+}
+
+/** Marcar assim tira o pedido da mão da loja: saiu da lista de envio, ou o cliente já retirou. */
+export function marksOut(o: Pick<Order, "status" | "shipping">, status: Order["status"] | undefined): boolean {
+  return (isPickup(o) && o.status === "shipped" && status === "delivered") || leaves(o, status);
+}
+
+/**
+ * Marca a caixa inteira. Quem vai junto é gravado antes: se algum falhar, este pedido ainda está na
+ * tela para dizer qual foi, e tentar de novo só repete o que faltou. `onRider` recebe cada um que entrou.
+ */
+export async function markTogether(
+  order: Order,
+  sent: OrderPatch,
+  status: Leaving,
+  together: Order[],
+  save: (id: string, sent: OrderPatch) => Promise<Order>,
+  onRider: (updated: Order) => void,
+): Promise<Order> {
+  const left = [...together, order];
+  const done: number[] = [];
+  for (;;) {
+    const next = left[0];
+    try {
+      const updated = await save(next.id, next.id === order.id ? sent : { status });
+      if (next.id === order.id) {
+        return updated;
+      }
+      onRider(updated);
+    } catch (err: unknown) {
+      if (isUnauthorized(err)) {
+        throw err;
+      }
+      throw halfway(status, done, left.map((o) => o.number), reasonOf(err));
+    }
+    done.push(next.number);
+    left.shift();
+  }
+}
+
+/**
+ * O aviso de qual pedido acabou de ser marcado, com quem foi na mesma caixa. Lê o pedido como está
+ * agora: código corrigido aparece corrigido, e pedido que voltou para a loja sai do aviso.
+ */
+export function markedNote(ids: string[], orders: Order[]): { order: Order; text: string; code: string } | null {
+  const marked = ids
+    .flatMap((id) => orders.find((o) => o.id === id) ?? [])
+    .filter((o) => o.status === "shipped" || o.status === "delivered");
+  const [order] = marked;
+  if (!order) {
+    return null;
+  }
+  const word = markedAs(order, order.status === "shipped" ? "shipped" : "delivered");
+  const text = `${names(marked.map((o) => o.number))} ${word}${marked.length > 1 ? "s" : ""}, ${order.buyer.name}.`;
+  if (isPickup(order)) {
+    return { order, text, code: "" };
+  }
+  const code = order.trackingCode ?? "";
+  return { order, text: `${text} ${sentBy(order)} · ${code ? "" : "sem rastreio"}`, code };
 }
 
 /** Marcar antes da data da pré-venda pergunta se o produto chegou (G729). */
