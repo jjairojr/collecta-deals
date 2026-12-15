@@ -7,8 +7,10 @@ const ler = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const aviso = ler("components/cart/CartToast.tsx");
 
 // Lote 55 (G168, G703): o aviso do carrinho sai de cima dos botões.
-test("só o mouse segura o aviso aberto: o toque do iPhone não conta", () => {
-  assert.match(aviso, /onPointerEnter=\{\(e\) => setHover\(e\.pointerType === "mouse"\)\}/);
+test("só o mouse mexendo em cima segura o aviso aberto: nem o toque do iPhone, nem o mouse parado", () => {
+  assert.match(aviso, /if \(e\.pointerType === "mouse" && \(e\.movementX !== 0 \|\| e\.movementY !== 0\)\) \{\s+setHover\(true\);/);
+  assert.equal(aviso.match(/setHover\(true\)/g).length, 1);
+  assert.doesNotMatch(aviso, /onPointerEnter/);
   assert.match(aviso, /onPointerLeave=\{\(\) => setHover\(false\)\}/);
   assert.doesNotMatch(aviso, /onMouse(Enter|Leave)/);
 });

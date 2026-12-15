@@ -18,7 +18,7 @@ const OFFER_LIST = "oferta_toast_acessorio";
 // tap put nothing in. After a single or a graded slab it also offers one card
 // accessory (sleeve or toploader, picked from real stock by the layout) with a
 // one-tap add. Without an offer it closes after 2.6 s; with one, or when no whole
-// kit fits, it stays longer, and pauses while the mouse is over it.
+// kit fits, it stays longer, and pauses while the mouse moves over it, until it leaves.
 export default function CartToast({ accessory }: { accessory?: Accessory }) {
   const { lastAdded, lines, add, toastNear } = useCart();
   // O COMPRAR AGORA põe no carrinho e abre o checkout: lá o aviso só atrapalharia.
@@ -90,8 +90,13 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
       spot={shown.spot}
       onClose={() => setVisible(false)}
       footClassName="bottom-[calc(1rem+var(--barra-fixa,0px))]"
-      // Só o mouse para em cima. No iPhone o toque também conta como mouse, e o aviso não fechava mais.
-      onPointerEnter={(e) => setHover(e.pointerType === "mouse")}
+      // Só o mouse para em cima, e mexendo: no iPhone o toque também contava, e o aviso que aparece
+      // embaixo do mouse parado não fechava mais. Sem movimento, o navegador manda o evento com zero.
+      onPointerMove={(e) => {
+        if (e.pointerType === "mouse" && (e.movementX !== 0 || e.movementY !== 0)) {
+          setHover(true);
+        }
+      }}
       onPointerLeave={() => setHover(false)}
     >
       <div className="flex items-center gap-3">

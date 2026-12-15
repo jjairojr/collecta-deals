@@ -58,14 +58,14 @@ export default function ToastBox({
   spot,
   onClose,
   footClassName,
-  onPointerEnter,
+  onPointerMove,
   onPointerLeave,
   children,
 }: {
   spot?: ToastSpot;
   onClose: () => void;
   footClassName: string;
-  onPointerEnter: PointerEventHandler;
+  onPointerMove: PointerEventHandler;
   onPointerLeave: PointerEventHandler;
   children: React.ReactNode;
 }) {
@@ -121,7 +121,7 @@ export default function ToastBox({
         passing ? "pointer-events-none" : ""
       }`}
       style={at ? { top: at.top ?? undefined, minHeight: at.height } : undefined}
-      onPointerEnter={onPointerEnter}
+      onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
     >
       <div className={`sticker animate-rise rounded-[12px] bg-outline p-3.5 [--sh:5px] ${onPage && spot?.where === "top" ? "border-brand" : ""}`}>
