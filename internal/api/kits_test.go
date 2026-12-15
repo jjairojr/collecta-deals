@@ -68,7 +68,7 @@ func (k *kitFixture) createKit(t *testing.T, units int, askBRL float64) kitView 
 func kitOrderBody(buyer int, lines ...map[string]interface{}) map[string]interface{} {
 	body := validOrderBody(1, 0)
 	body["lines"] = lines
-	cpfs := []string{"529.982.247-25", "111.444.777-35"}
+	cpfs := []string{"529.982.247-25", "111.444.777-35", "390.533.447-05", "123.456.789-09"}
 	body["buyer"] = map[string]string{
 		"name": "Ana Souza", "email": fmt.Sprintf("buyer%d@example.com", buyer), "phone": "(11) 99999-8888", "cpf": cpfs[buyer],
 	}

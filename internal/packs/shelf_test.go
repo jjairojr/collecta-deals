@@ -120,6 +120,22 @@ func TestShelfCountsStockOutOfTheSite(t *testing.T) {
 	if shelf.Linked(single) || !shelf.Linked(boosterSKU) || !shelf.Fits(single, nil, map[string]int{single: 6, caseSKU: 9}) || shelf.Fits(single, nil, map[string]int{single: 7}) {
 		t.Error("o item sem embalagem não depende das outras")
 	}
+	if over := map[string]int{single: 7}; shelf.Room(single, over, 9) != 0 || !shelf.Fits(single, over, nil) {
+		t.Error("o item sem embalagem, com reserva que o balcão vendeu, não tem mais para vender")
+	}
+	// O case fora do site também abre para a caixa reservada, e dela saem os boosters.
+	offSite := shelfStock([3]int{1, 0, 4})
+	offSite[0].Listed = false
+	shelf = NewShelf("onepiece", offSite, chain())
+	if got := shelf.Room(boxSKU, map[string]int{boxSKU: 1, boosterSKU: 5}, 99); got != 10 {
+		t.Errorf("com o case fora do site cabem %d caixas, quero 10", got)
+	}
+	// Dos 3 cases, 2 à venda, as reservas abrem 2. O que sobra pode ser o de fora do site.
+	offSite = append(shelfStock([3]int{2, 0, 0}), holding("c", "Case", 1, false))
+	shelf = NewShelf("onepiece", offSite, chain())
+	if got := shelf.Room(caseSKU, map[string]int{boxSKU: 12, boosterSKU: 1}, 9); got != 0 {
+		t.Errorf("com 1 dos 3 cases fora do site cabem %d, quero 0", got)
+	}
 }
 
 // Com case e caixa, a reserva que o balcão confere (Claims) dá o mesmo que o pedido aceita (Fits).
@@ -165,12 +181,51 @@ func parts(shelf Shelf, held map[string]int, f func(taken map[string]int)) {
 	}
 }
 
+// inTurn chama f com cada loja em que os outros podem deixar a nossa, contada à mão: eles levam
+// uma unidade por vez, em toda ordem, e cada uma é a solta ou sai da embalagem de cima.
+func inTurn(have, held [3]int, perCase, perBox int, f func(have [3]int)) {
+	seen := map[[6]int]bool{}
+	var visit func(h, w [3]int)
+	visit = func(h, w [3]int) {
+		at := [6]int{h[0], h[1], h[2], w[0], w[1], w[2]}
+		if seen[at] {
+			return
+		}
+		seen[at] = true
+		f(h)
+		for i := range h {
+			next, left := h, w
+			if left[i]--; left[i] < 0 {
+				continue
+			}
+			if next[i] == 0 {
+				if i == 0 || next[i-1] == 0 {
+					continue
+				}
+				next[i-1]--
+				next[i] = []int{0, perCase, perBox}[i]
+			}
+			next[i]--
+			visit(next, left)
+		}
+	}
+	visit(have, held)
+}
+
 // Com reserva que a loja ainda entrega ou que o balcão já vendeu: o carrinho cabe quando sai
-// depois de qualquer parte que os outros ainda possam levar. Room é a última quantidade assim.
+// depois de qualquer parte que os outros ainda possam levar, em qualquer ordem ou numa só.
+// Room é a última quantidade assim.
 func TestCartFitsAfterWhateverTheOthersTake(t *testing.T) {
 	links := chain()
 	links[0].Units, links[1].Units = 3, 2
 	lost, sold := 0, 0
+	shelves := map[[3]int]Shelf{}
+	after := func(have [3]int) Shelf {
+		if _, ok := shelves[have]; !ok {
+			shelves[have] = NewShelf("onepiece", shelfStock(have), links)
+		}
+		return shelves[have]
+	}
 	for n := 0; n < 3*4*3*3*6*6; n++ {
 		have := [3]int{n % 3, n / 3 % 4, n / 12 % 3}
 		held := map[string]int{caseSKU: n / 36 % 3, boxSKU: n / 108 % 6, boosterSKU: n / 648}
@@ -185,6 +240,15 @@ func TestCartFitsAfterWhateverTheOthersTake(t *testing.T) {
 						}
 					}
 				})
+				if !shelf.Fits(sku, nil, held) {
+					inTurn(have, [3]int{held[caseSKU], held[boxSKU], held[boosterSKU]}, 3, 2, func(left [3]int) {
+						for k := 0; k <= room; k++ {
+							if !after(left).Fits(sku, nil, sum(base, map[string]int{sku: k})) {
+								room = k - 1
+							}
+						}
+					})
+				}
 				for _, k := range []int{max(room, 0), room + 1} {
 					if got := shelf.Fits(sku, held, sum(base, map[string]int{sku: k})); got != (k <= room) {
 						t.Fatalf("loja %v, reservado %v, carrinho %v e %d de %s: cabe = %v", have, held, base, k, sku, got)
@@ -222,6 +286,9 @@ func TestLostCaseDoesNotStopTheRest(t *testing.T) {
 		{[3]int{0, 6, 0}, [3]int{1, 0, 0}, [3]int{0, 6, 6 * 24}},
 		{[3]int{2, 10, 161}, [3]int{3, 0, 0}, [3]int{0, 10, 401}},
 		{[3]int{2, 10, 161}, [3]int{3, 4, 50}, [3]int{0, 6, 255}},
+		// A caixa reservada abre o case, e dele sai a caixa que abre para os boosters.
+		{[3]int{1, 0, 4}, [3]int{0, 1, 5}, [3]int{0, 10, 0}},
+		{[3]int{3, 2, 161}, [3]int{0, 1, 198}, [3]int{2, 0, 0}},
 	} {
 		shelf := NewShelf("onepiece", shelfStock(c.have), chain())
 		held := map[string]int{caseSKU: c.held[0], boxSKU: c.held[1], boosterSKU: c.held[2]}

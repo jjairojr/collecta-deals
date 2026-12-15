@@ -70,19 +70,21 @@ func (s Shelf) Level(sku string) int {
 // pagar primeiro. A reserva que o balcão vendeu não sai mais da loja, então a conta não desconta
 // a reserva inteira: passa por tudo o que os outros ainda podem levar, e o carrinho tem de
 // caber depois de cada um desses casos. Assim a unidade que falta falta só para quem reservou.
+// São duas contas: fitsAfter cuida do que os outros levam em qualquer ordem de pagamento, e
+// fitsInTurn, do que eles só levam se um pagar antes do outro.
 func (s Shelf) Fits(sku string, reserved, cart map[string]int) bool {
 	if s.holds(sku, reserved) {
 		return s.holds(sku, sum(reserved, cart))
 	}
 	family := s.families[sku]
+	if len(family) == 0 {
+		return s.fitsAfter([]string{sku}, nil, reserved, cart)
+	}
 	levels := make([]string, 0, len(family)+1)
 	for _, l := range slices.Backward(family) {
 		levels = append(levels, l.ParentSKU)
 	}
-	if len(family) > 0 {
-		sku = family[0].ChildSKU
-	}
-	return s.fitsAfter(append(levels, sku), nil, reserved, cart)
+	return s.fitsAfter(append(levels, family[0].ChildSKU), nil, reserved, cart) && s.fitsInTurn(family, 0, reserved, cart)
 }
 
 // fitsAfter percorre, da embalagem para o conteúdo, o que os outros ainda podem levar. No
@@ -100,6 +102,47 @@ func (s Shelf) fitsAfter(levels []string, taken, reserved, cart map[string]int) 
 		}
 	}
 	return true
+}
+
+// fitsInTurn percorre, do conteúdo para a embalagem, como a loja pode ficar depois que os outros
+// pagam numa ordem possível. Quem compra uma caixa abre o case, e as caixas que sobram dele podem
+// abrir para quem reservou booster: sozinho, esse booster não saía. opened são as unidades deste
+// nível que já abriram para o de baixo. Para cada número de embalagens abertas basta os outros
+// levarem o máximo: com mais na loja, o carrinho também cabe.
+func (s Shelf) fitsInTurn(family []Link, opened int, reserved, cart map[string]int) bool {
+	sku, units := family[0].ChildSKU, family[0].Units
+	for n := 0; n == 0 || s.inside[sku]; n++ {
+		if want := reserved[sku]; n > 0 && want+opened <= s.listed[sku]+(n-1)*units {
+			return true // ninguém precisa abrir mais uma
+		}
+		taken, after := s.take(sku, n*units, opened, reserved[sku])
+		if after.held[sku] < 0 || taken < n {
+			continue // só com mais uma aberta os outros chegam a este ponto
+		}
+		if len(family) > 1 {
+			if !after.fitsInTurn(family[1:], n, reserved, cart) {
+				return false
+			}
+			continue
+		}
+		top := family[0].ParentSKU
+		if _, after = after.take(top, 0, n, reserved[top]); after.held[top] >= 0 && !after.holds(sku, cart) {
+			return false
+		}
+	}
+	return true
+}
+
+// take tira da loja as unidades de sku que abriram para o nível de baixo e até want das que
+// estão à venda, com added a mais, saídas da embalagem de cima. Qual unidade abriu, a à venda ou
+// a fora do site, não dá para saber: os outros levam pela conta maior, e sobra a menor.
+func (s Shelf) take(sku string, added, opened, want int) (int, Shelf) {
+	listed, held := s.listed[sku]+added, s.held[sku]+added-opened
+	taken := max(min(want, listed, held), 0)
+	s.listed, s.held = maps.Clone(s.listed), maps.Clone(s.held)
+	s.held[sku] = held - taken
+	s.listed[sku] = max(min(listed-opened, held)-taken, 0)
+	return taken, s
 }
 
 func sum(a, b map[string]int) map[string]int {
