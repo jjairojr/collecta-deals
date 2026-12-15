@@ -136,6 +136,42 @@ func (s *Server) planStockOnce(o orders.Order) ([][]orders.Pick, []packOpening, 
 	return plan, openings, "", nil
 }
 
+// takesReserved diz se vender o pedido agora tiraria unidades de reserved, a reserva dos
+// outros compradores. Parte do mesmo plano da venda: só conta o que ainda falta baixar, e o
+// kit fora do ar conta pelas unidades dele. Estoque que falta de qualquer jeito é com o settle.
+func (s *Server) takesReserved(o orders.Order, reserved map[string]int) (bool, error) {
+	plan, _, short, err := s.planStockOnce(o)
+	if err != nil || short != "" {
+		return false, err
+	}
+	claims, err := s.packClaims(reserved)
+	if err != nil {
+		return false, err
+	}
+	need := make(map[string]int)
+	for i, picks := range plan {
+		if len(picks) == 0 {
+			continue
+		}
+		l := o.Lines[i]
+		for _, p := range picks {
+			need[l.StockKey()] += p.Qty
+		}
+		all, err := s.ledgerForGame(l.Game).List()
+		if err != nil {
+			return false, err
+		}
+		stock, _, err := s.expandStock(l.Game, all)
+		if err != nil {
+			return false, err
+		}
+		if orders.Available(bySKU(stock, l.Game, l.StockKey()))-claims[l.StockKey()] < need[l.StockKey()] {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func withoutTaken(ts []trades.Trade, taken map[string]int) []trades.Trade {
 	out := make([]trades.Trade, 0, len(ts))
 	for _, t := range ts {
