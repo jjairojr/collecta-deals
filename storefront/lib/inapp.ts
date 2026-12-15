@@ -128,19 +128,12 @@ export function externalURL(url: string, ua: string): string {
 // G498: quem vem do anúncio descobria só no passo 3 que o cartão não funciona aqui
 // dentro, depois de digitar tudo. O aviso vem no passo 1, antes do CEP.
 // G546 (lote 170): no app, o Pix vem primeiro (no cartão, 3 de 24 pedidos foram
-// pagos; no Pix, 18 de 26). O aviso do cartão vira uma linha menor, abaixo, com o link.
-// Texto do Designer (lote-170.md, 13/12).
-export const EARLY_PIX_LEAD = "Pix:";
-
-export function earlyPixText(app: InApp): string {
-  return `aprovação na hora, sem sair do ${IN_APP_NAME[app]}.`;
-}
-
-export const EARLY_CARD_ASK = "Vai pagar no cartão?";
+// pagos; no Pix, 18 de 26).
+// G655 (lote 202): tudo em 1 linha. Com 4, a barra do total cobria o preço da 1ª entrega
+// a 360x652. Texto do Designer (lote-202.md, 15/12), igual no Instagram e no Facebook.
+export const EARLY_PIX = "Pix aqui.";
+export const EARLY_CARD_ASK = "Cartão?";
 export const EARLY_CARD_LINK = "Abra no navegador";
-// Non-breaking space between "O" and "carrinho": at 390 the "O" was left alone at the end of
-// the line (Designer, lote 170 finish, done in lote 167).
-export const EARLY_CARD_AFTER = ". O\u00a0carrinho vai junto.";
 
 /** Aviso do passo 3: o carrinho, a entrega e os dados vão junto (lote 159). */
 export function stepCardText(app: InApp): string {

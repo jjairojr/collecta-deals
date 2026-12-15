@@ -10,11 +10,9 @@ const {
   stepCardText,
   linkLoadedNote,
   LINK_EXPIRED,
-  EARLY_PIX_LEAD,
-  earlyPixText,
+  EARLY_PIX,
   EARLY_CARD_ASK,
   EARLY_CARD_LINK,
-  EARLY_CARD_AFTER,
   inAppBrowser,
   encodeCart,
   decodeCart,
@@ -26,26 +24,26 @@ const view = read("components/checkout/CheckoutView.tsx");
 const early = read("components/checkout/InAppEarlyNotice.tsx");
 
 // G546 (lote 170): no Instagram, 18 de 26 pedidos no Pix foram pagos e 3 de 24 no
-// cartão. O passo 1 abria com o aviso grande do cartão; agora o Pix vem primeiro.
-test("passo 1 no app: o Pix vem primeiro, o cartão é uma linha menor abaixo", () => {
-  // Texto do Designer (lote-170.md, 13/12).
-  assert.equal(`${EARLY_PIX_LEAD} ${earlyPixText("instagram")}`, "Pix: aprovação na hora, sem sair do Instagram.");
-  assert.equal(`${EARLY_PIX_LEAD} ${earlyPixText("facebook")}`, "Pix: aprovação na hora, sem sair do Facebook.");
-  assert.equal(
-    `${EARLY_CARD_ASK} ${EARLY_CARD_LINK}${EARLY_CARD_AFTER}`,
-    "Vai pagar no cartão? Abra no navegador. O\u00a0carrinho vai junto.",
-  );
-  const pix = early.indexOf('data-testid="inapp-pix-first"');
-  const card = early.indexOf('data-testid="inapp-card-line"');
-  assert.ok(pix > 0 && card > pix, "o Pix aparece antes da linha do cartão");
+// cartão: o Pix vem primeiro. G655 (lote 202): o aviso tinha 4 linhas, e a 360x652 a barra
+// do total cobria o preço da primeira entrega. Agora é 1 linha, com o mesmo link.
+test("passo 1 no app: Pix e cartão em 1 linha, o Pix primeiro", () => {
+  // Texto do Designer (lote-202.md, 15/12).
+  assert.equal(`${EARLY_PIX} ${EARLY_CARD_ASK} ${EARLY_CARD_LINK}.`, "Pix aqui. Cartão? Abra no navegador.");
+  const line = early.indexOf('data-testid="inapp-early-line"');
+  const tried = early.indexOf("{tried && (");
+  assert.ok(line > 0 && tried > line);
+  const html = early.slice(line, tried);
+  // Um parágrafo só, em 13 px, com o Pix antes do cartão.
+  assert.equal(early.slice(0, tried).split("<p").length - 1, 1);
+  assert.match(html, /text-\[13px\]/);
+  assert.ok(html.indexOf("{EARLY_PIX}") > 0 && html.indexOf("{EARLY_PIX}") < html.indexOf("{EARLY_CARD_ASK}"));
   // Sem o aviso azul de antes: sem caixa, sem título em letra de pixel, sem botão em caixa alta.
   assert.doesNotMatch(early, /VAI PAGAR NO CART|ABRIR NO NAVEGADOR|font-pixel|bg-royal/);
-  // A linha do cartão é menor que a do Pix.
-  assert.match(early.slice(pix, card), /text-\[15px\]/);
-  assert.match(early.slice(card), /text-\[13px\]/);
   // O link continua abrindo fora, com área de toque de 44 px sem abrir espaço na linha.
-  assert.match(early.slice(card), /onClick=\{onOpenBrowser\}/);
-  assert.match(early.slice(card), /-my-\[13px\] inline-block py-\[13px\]/);
+  assert.match(html, /onClick=\{onOpenBrowser\}/);
+  assert.match(html, /-my-\[13px\] inline-block py-\[13px\]/);
+  // Quem tocou e continuou aqui ainda lê que o carrinho vai junto.
+  assert.match(early.slice(tried), /Abrir no navegador externo[\s\S]*O carrinho vai junto\./);
 });
 
 test("o Pix vem marcado; só o toque e o rascunho do cartão marcam o cartão", () => {

@@ -146,11 +146,6 @@ test("checkout: barra em dois andares abaixo de 360px ou com ABRIR NAVEGADOR, se
   assert.match(passos, /data-preco-escolha className="flex shrink-0 flex-col items-end max-\[399px\]:basis-full max-\[399px\]:items-start max-\[399px\]:pl-9"/);
 });
 
-test("aviso do passo 1 no app: \"O carrinho\" sem quebra entre as palavras (170)", async () => {
-  const { EARLY_CARD_AFTER } = await import("../lib/inapp.ts");
-  assert.equal(EARLY_CARD_AFTER, ". O carrinho vai junto.");
-});
-
 // Lote 167, QA nota 1 (Lead, 13/12): "R$" e o valor ficam juntos na quebra de linha. Os dois ramos
 // de freeShippingMinLabel usam o espaço que não quebra (U+00A0); o brl() geral não muda.
 test("o mínimo do frete grátis junta R$ e o valor com espaço que não quebra", async () => {

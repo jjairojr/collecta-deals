@@ -1467,7 +1467,7 @@ export default function CheckoutView({
           )}
           {step === STEP_DELIVERY && (
             <StepCard step={STEP_DELIVERY} title="Entrega" headingRef={stepHeading}>
-              {inApp && <InAppEarlyNotice app={inApp} tried={outsideTried} onOpenBrowser={openOutside} />}
+              {inApp && <InAppEarlyNotice tried={outsideTried} onOpenBrowser={openOutside} />}
               {mode === "join" ? (
                 <div className="sm:max-w-sm">
                   <div className="mb-4 flex items-center justify-between gap-3 font-pixel">
