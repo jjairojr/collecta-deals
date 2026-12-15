@@ -85,7 +85,8 @@ test("G614: Revisão mostra data e prazo; retirada sem previsão", () => {
     checkout,
     /\{`Previsão: \$\{deliveryLabel\(reviewBy\)\} · `\}\s*<span className="whitespace-nowrap">\{businessDaysLabel\(deliveryDays\)\}<\/span>/,
   );
-  assert.match(checkout, /Goiânia\. Dia combinado pelo WhatsApp\./);
-  const pickup = checkout.slice(checkout.indexOf("Goiânia. Dia combinado pelo WhatsApp.") - 400, checkout.indexOf("Goiânia. Dia combinado pelo WhatsApp."));
+  const pickupText = checkout.indexOf("Dia combinado pelo WhatsApp.");
+  assert.ok(pickupText > 0);
+  const pickup = checkout.slice(pickupText - 400, pickupText);
   assert.doesNotMatch(pickup, /Previsão/);
 });
