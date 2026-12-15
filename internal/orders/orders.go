@@ -392,10 +392,13 @@ type Order struct {
 	// de origem), para o painel e para a compra no GA4.
 	Origin *Origin `json:"origin,omitempty"`
 
-	TrackingCode       string    `json:"trackingCode,omitempty"`
-	TrackingNotified   string    `json:"trackingNotified,omitempty"`
-	TrackingNotifiedAt time.Time `json:"trackingNotifiedAt,omitempty"`
-	Notes              string    `json:"notes,omitempty"`
+	TrackingCode string `json:"trackingCode,omitempty"`
+	// TrackingNotified é o código cujo aviso ao cliente terminou e não volta à fila:
+	// chegou ou falhou de vez. Falhou de vez quando TrackingFailure está preenchido.
+	TrackingNotified   string           `json:"trackingNotified,omitempty"`
+	TrackingNotifiedAt time.Time        `json:"trackingNotifiedAt,omitempty"`
+	TrackingFailure    *TrackingFailure `json:"trackingFailure,omitempty"`
+	Notes              string           `json:"notes,omitempty"`
 
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
@@ -428,7 +431,57 @@ type Order struct {
 	// pedido reservava no site (lote 151). O pedido segue como está, com a nota
 	// CounterSoldNote, e sai da recuperação de pedidos sem pagamento.
 	CounterSoldAt time.Time `json:"counterSoldAt,omitzero"`
+
+	// StockPending: o pagamento foi aprovado e a baixa no estoque não gravou (G679).
+	StockPending *StockPending `json:"stockPending,omitempty"`
 }
+
+// StockPending é o pagamento aprovado que espera a baixa no estoque. O pedido segue
+// "pending", mas não vence, não solta a reserva e não pode ser cobrado de novo. As
+// unidades que já saíram ficam nas linhas (TradeIDs): a nova tentativa só baixa o resto.
+type StockPending struct {
+	PaymentID int64     `json:"paymentID"`
+	Since     time.Time `json:"since"`
+	LastTry   time.Time `json:"lastTry"`
+	Tries     int       `json:"tries"`
+	// Was e Held são a situação do pedido e se ele reservava o estoque quando o pagamento
+	// chegou. A nova tentativa decide com eles, e não com o "pending" de agora.
+	Was  Status `json:"was"`
+	Held bool   `json:"held,omitempty"`
+}
+
+// HoldPaid marca, ou conta mais uma tentativa, do pagamento aprovado sem baixa no estoque.
+func (o *Order) HoldPaid(paymentID int64, was Status, held bool, now time.Time) {
+	if o.StockPending == nil {
+		o.StockPending = &StockPending{PaymentID: paymentID, Since: now, Was: was, Held: held}
+	}
+	o.StockPending.Tries++
+	o.StockPending.LastTry = now
+	o.Status = StatusPending
+}
+
+// TrackingFailure diz que o aviso de rastreio falhou de vez e o cliente não o recebeu
+// (G719, lote 227). Ausente não prova que chegou: os pedidos de antes disto não guardavam.
+type TrackingFailure struct {
+	// Code é o código que não foi avisado. Com outro código no pedido, não vale mais.
+	Code   string                `json:"code"`
+	At     time.Time             `json:"at"`
+	Reason TrackingFailureReason `json:"reason"`
+}
+
+// TrackingFailureReason é uma lista fixa: o texto do atendente pode citar o cliente e não
+// entra no pedido.
+type TrackingFailureReason string
+
+const (
+	TrackingNoWhatsApp    TrackingFailureReason = "sem_whatsapp"
+	TrackingInvalidNumber TrackingFailureReason = "numero_invalido"
+	TrackingOtherReason   TrackingFailureReason = "outro"
+
+	// Estes dois o servidor calcula ao mostrar o pedido no painel e nunca grava (G722).
+	TrackingShortPhone TrackingFailureReason = "telefone_incompleto"
+	TrackingTooLate    TrackingFailureReason = "passou_do_prazo"
+)
 
 // CounterSoldNote é a nota gravada no pedido cujo item reservado foi vendido no balcão.
 const CounterSoldNote = "item vendido no balcão"
@@ -470,6 +523,9 @@ func (o Order) HoldsStock() bool {
 }
 
 func EffectiveStatus(o Order, now time.Time) Status {
+	if o.StockPending != nil { // pago, esperando a baixa: não vence
+		return o.Status
+	}
 	if o.Status == StatusPending && !o.ExpiresAt.IsZero() && now.After(o.ExpiresAt) {
 		return StatusExpired
 	}
@@ -478,7 +534,7 @@ func EffectiveStatus(o Order, now time.Time) Status {
 
 func (o Order) PixPayable(now time.Time) bool {
 	pix := o.MP.Pix
-	if pix == nil || pix.Code == "" || !now.Before(pix.ExpiresAt) || EffectiveStatus(o, now) != StatusPending {
+	if o.StockPending != nil || pix == nil || pix.Code == "" || !now.Before(pix.ExpiresAt) || EffectiveStatus(o, now) != StatusPending {
 		return false
 	}
 	for _, a := range o.MP.Attempts {
@@ -511,6 +567,13 @@ func CanSetStatus(o Order, to Status, now time.Time) error {
 	if to == current {
 		return nil
 	}
+	// Já foi pago: cancelar deixaria o próximo aviso aprovado reviver o pedido.
+	if o.StockPending != nil {
+		if to == StatusRefunded {
+			return nil
+		}
+		return ErrTransition
+	}
 	for _, s := range manualTargets[current] {
 		if s == to {
 			return nil
@@ -527,6 +590,7 @@ func SetStatus(o *Order, to Status, now time.Time) error {
 		return nil
 	}
 	o.Status = to
+	o.StockPending = nil
 	switch to {
 	case StatusPaid:
 		stamp(&o.PaidAt, now)

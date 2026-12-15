@@ -82,7 +82,7 @@ func (s *Server) arenaProxy(pattern string) http.HandlerFunc {
 		call := func(ctx context.Context) arenaReply {
 			status, data, err := s.Arena.Arena(ctx, r.Method, path, r.URL.RawQuery, body)
 			if err != nil {
-				fmt.Printf("[ARENA] %s %s: %v\n", r.Method, path, err)
+				fmt.Printf("[ARENA] %s %s: %v\n", r.Method, pattern, err)
 			}
 			return arenaReply{status: status, body: data, err: err}
 		}

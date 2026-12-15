@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"opdeals/internal/conversations"
+	"opdeals/internal/netfail"
 	"opdeals/internal/orders"
 	"opdeals/internal/postsale"
 	"opdeals/internal/shipping"
@@ -92,20 +93,28 @@ func (s *Server) notify(title, msg string) {
 		return
 	}
 	go func() {
-		req, err := http.NewRequest(http.MethodPost, "https://ntfy.sh/"+topic, strings.NewReader(msg))
-		if err != nil {
-			return
-		}
-		req.Header.Set("Title", title)
-		req.Header.Set("Tags", "speech_balloon")
-		client := &http.Client{Timeout: 10 * time.Second}
-		resp, err := client.Do(req)
-		if err != nil {
+		if err := sendNtfy(topic, title, msg); err != nil {
 			s.logPostSale("ntfy: %v", err)
-			return
 		}
-		resp.Body.Close()
 	}()
+}
+
+// sendNtfy não repete o erro original: ele traz o endereço com o tópico, e quem tem o
+// tópico lê os avisos da loja.
+func sendNtfy(topic, title, msg string) error {
+	req, err := http.NewRequest(http.MethodPost, "https://ntfy.sh/"+topic, strings.NewReader(msg))
+	if err != nil {
+		return errors.New("endereço inválido")
+	}
+	req.Header.Set("Title", title)
+	req.Header.Set("Tags", "speech_balloon")
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return errors.New(netfail.Kind(err))
+	}
+	resp.Body.Close()
+	return nil
 }
 
 func renderOffer(firstName string, number int, pitch string) string {
@@ -564,6 +573,12 @@ func sameTracking(a, b string) bool {
 	return strings.EqualFold(strings.Join(strings.Fields(a), ""), strings.Join(strings.Fields(b), ""))
 }
 
+// trackingSent marca que o aviso do código chegou ao cliente.
+func trackingSent(o *orders.Order, code string) {
+	o.TrackingNotified = code
+	o.TrackingFailure = nil
+}
+
 func trackingDue(all []orders.Order, now time.Time) []orders.Order {
 	var due []orders.Order
 	for _, o := range all {
@@ -588,6 +603,36 @@ func trackingDue(all []orders.Order, now time.Time) []orders.Order {
 	return due
 }
 
+// trackingUntoldSince é de quando em diante o painel diz que o rastreio não saiu (G722).
+// Pedido postado antes não diz nada: a loja pode ter avisado à mão.
+var trackingUntoldSince = time.Date(2026, time.December, 19, 0, 0, 0, 0, saoPaulo)
+
+// trackingUntold diz por que trackingDue nunca vai mandar o rastreio deste pedido, sem
+// falha gravada que explique: telefone incompleto ou prazo vencido. É só para o painel,
+// nada disso é gravado nem muda a fila. nil: o aviso saiu, ainda pode sair ou não se aplica.
+func trackingUntold(o orders.Order, now time.Time) *orders.TrackingFailure {
+	if o.Status != orders.StatusShipped || o.TrackingCode == "" || sameTracking(o.TrackingNotified, o.TrackingCode) {
+		return nil
+	}
+	if o.Shipping.ServiceID == shipping.JoinServiceID || o.Shipping.ServiceID == shipping.PickupServiceID {
+		return nil
+	}
+	if o.ShippedAt.Before(trackingUntoldSince) {
+		return nil
+	}
+	if len(whatsapp.BrazilE164(o.Buyer.Phone)) < 12 {
+		return &orders.TrackingFailure{Code: o.TrackingCode, Reason: orders.TrackingShortPhone}
+	}
+	if now.Sub(o.ShippedAt) <= trackingFreshness {
+		return nil
+	}
+	// Retirado da fila no fim do prazo, o aviso ainda pode estar sendo enviado agora.
+	if !o.TrackingNotifiedAt.IsZero() && now.Sub(o.TrackingNotifiedAt) < trackingRetry {
+		return nil
+	}
+	return &orders.TrackingFailure{Code: o.TrackingCode, Reason: orders.TrackingTooLate}
+}
+
 func renderTracking(o orders.Order) string {
 	carrier := strings.TrimSpace(o.Shipping.Company)
 	if carrier != "" {
@@ -607,7 +652,7 @@ func (s *Server) notifyTracking(ctx context.Context, all []orders.Order, now tim
 		if _, uerr := s.Checkout.Orders.Update(o.ID, func(ord *orders.Order) {
 			ord.TrackingNotifiedAt = now
 			if err == nil {
-				ord.TrackingNotified = code
+				trackingSent(ord, code)
 			}
 		}); uerr != nil {
 			s.logPostSale("marcar rastreio #%d: %v", o.Number, uerr)
@@ -674,7 +719,7 @@ func (s *Server) receive(in whatsapp.Inbound) {
 	}
 	c, ok := matchConversation(all, in.From, s.psNow())
 	if !ok {
-		s.logPostSale("mensagem de %s fora do pós-venda, ignorada", in.From)
+		s.logPostSale("mensagem fora do pós-venda, ignorada")
 		return
 	}
 	updated, answer, _, err := s.recordInbound(c.ID, in)
