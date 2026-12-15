@@ -228,6 +228,9 @@ func (c *Client) GetPayment(ctx context.Context, id int64) (Payment, error) {
 	if err != nil {
 		return Payment{}, paymentError(id, err)
 	}
+	if resp == nil {
+		return Payment{}, fmt.Errorf("mercadopago payment %d: resposta vazia", id)
+	}
 	return Payment{
 		ID:                int64(resp.ID),
 		Status:            resp.Status,
