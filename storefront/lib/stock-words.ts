@@ -66,6 +66,21 @@ export function graderWords(slabs: Pick<Single, "grade">[]): string {
   return listWords(byCount(slabs.flatMap((s) => (s.grade ? [graderOf(s.grade)] : []))));
 }
 
+/**
+ * Lote 190 (G620): a abertura de /graduadas. O que é slab, a nota máxima e a retirada em
+ * Goiânia, sem preço nem parcela. `withCount` é falso na lista filtrada.
+ */
+export function gradedIntro(slabs: Pick<Single, "grade">[], withCount = true): string {
+  const n = slabs.length;
+  const count = withCount && n > 0 ? `${n} ${n === 1 ? "slab" : "slabs"} em estoque. ` : "";
+  const graders = graderWords(slabs) || "empresa que avalia";
+  const top = byCount(slabs.flatMap((s) => (s.grade && /\b10$/.test(s.grade.trim()) ? [`${graderOf(s.grade)} 10`] : [])))[0];
+  return (
+    `${count}Slab é a carta lacrada pela ${graders} numa caixa de acrílico, com a nota e o número do certificado na etiqueta.` +
+    `${top ? ` ${top} é a nota máxima.` : ""} Retire na loja em Goiânia ou receba em todo o Brasil.`
+  );
+}
+
 export function gradedTitle(game: string, slabs: Pick<Single, "grade">[]): string {
   return `Cartas ${game} graduadas${slabs.length > 0 ? `: slabs ${graderWords(slabs)}` : ""}`;
 }
