@@ -74,3 +74,14 @@ test("G458: selo do estado na página e na lista, nunca em carta com nota", () =
   assert.match(pagina, /\{!item\.grade && item\.condition && \(\s+<Badge className="border-2 border-white bg-outline uppercase text-white">\s+\{conditionLabel\(item\.condition\)\}/);
   assert.match(ler("components/SingleCard.tsx"), /\{!item\.grade && item\.condition !== "NM" && \(\s+<span className="absolute bottom-2 left-2 bg-white/);
 });
+
+test("G459: NO PIX ao lado do preço e a linha do cartão com a frase do selado", () => {
+  const selado = ler("components/product/SealedDetailView.tsx");
+  for (const f of [pagina, selado]) {
+    assert.match(f, /<span className="font-pixel text-\[9px\] text-brand-soft">NO PIX<\/span>/);
+    assert.match(f, /ou <strong className="text-white">\{brl\((item\.)?cardPrice\)\}<\/strong>\s+\{plan/);
+    assert.match(f, /` em \$\{plan\.count\}x de \$\{brl\w*\(plan\.each\)\} sem juros`/);
+  }
+  assert.match(pagina, /` em até 6x\$\{SEM_JUROS\} no cartão`/);
+  assert.doesNotMatch(pagina, /no Pix · ou/);
+});

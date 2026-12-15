@@ -245,6 +245,9 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 <span className="font-pixel text-[22px] text-brand sm:text-[34px]">
                   {brl(item.price)}
                 </span>
+                {item.cardPrice !== undefined && (
+                  <span className="font-pixel text-[9px] text-brand-soft">NO PIX</span>
+                )}
                 {item.wasPrice && (
                   <span className="text-sm text-faint line-through">
                     {brl(item.wasPrice)}
@@ -253,10 +256,11 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
               </div>
               {item.cardPrice !== undefined && (
                 <p className="mt-2 text-[13px] text-muted">
-                  no Pix · ou <strong className="text-white">{brl(item.cardPrice)}</strong> no cartão
+                  {/* Lote 145 (G459): a mesma frase do selado. */}
+                  ou <strong className="text-white">{brl(item.cardPrice)}</strong>
                   {plan && INTEREST_FREE
-                    ? `, em ${plan.count}x de ${brlTogether(plan.each)} sem juros`
-                    : ` em até 6x${SEM_JUROS}`}
+                    ? ` em ${plan.count}x de ${brlTogether(plan.each)} sem juros`
+                    : ` em até 6x${SEM_JUROS} no cartão`}
                 </p>
               )}
               {/* Lote 164: a linha do frete grátis colada no preço, antes do botão também no
