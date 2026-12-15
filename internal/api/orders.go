@@ -1169,6 +1169,9 @@ type publicLine struct {
 	UnitBRL   float64 `json:"unitBRL"`
 	ImageURL  string  `json:"imageURL,omitempty"`
 	ShipsFrom string  `json:"shipsFrom,omitempty"`
+	// SKU só vai no pedido que dá para comprar de novo (canBuyAgain). Sem ele, a página
+	// não oferece a compra.
+	SKU string `json:"sku,omitempty"`
 }
 
 type publicCoupon struct {
@@ -1252,6 +1255,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 	if o.Promo != nil {
 		out.Coupons = append(out.Coupons, publicCoupon{Code: o.Promo.Code, ValueBRL: o.Promo.ValueBRL})
 	}
+	again := canBuyAgain(o, now)
 	for _, l := range o.Lines {
 		out.Lines = append(out.Lines, publicLine{
 			Name:      l.Name,
@@ -1262,11 +1266,45 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 			ImageURL:  storefrontImage(orderLineImage(l, art)),
 			ShipsFrom: l.ShipsFrom,
 		})
+		if again {
+			out.Lines[len(out.Lines)-1].SKU = l.SKU
+		}
 	}
 	if (status == orders.StatusPending || status == orders.StatusFailed) && o.MP.Pix == nil {
 		out.InitPoint = o.MP.InitPoint
 	}
 	return out
+}
+
+// canBuyAgain diz se a página do pedido pode oferecer os mesmos itens de novo (lote 242):
+// vencido, ou recusado com a reserva já solta. Nunca quando já houve pagamento aprovado (de
+// valor diferente, por exemplo) ou um cartão ainda pode cobrar, para ninguém pagar duas
+// vezes, nem quando o item foi vendido no balcão.
+func canBuyAgain(o orders.Order, now time.Time) bool {
+	switch orders.EffectiveStatus(o, now) {
+	case orders.StatusExpired, orders.StatusFailed:
+	default:
+		return false
+	}
+	return !o.Reserves(now) && !o.MP.HasApproved() && !cardMayCharge(o.MP) && o.CounterSoldAt.IsZero()
+}
+
+// cardMayCharge: envio do cartão no site em aberto, ou pagamento em análise no Mercado Pago,
+// também o da página dele, que não deixa SiteCardOpen. O Pix sem pagar fica "pending" e não conta.
+func cardMayCharge(mp orders.MP) bool {
+	if mp.SiteCardOpen != nil || inReview(mp.Status) {
+		return true
+	}
+	for _, a := range mp.Attempts {
+		if inReview(a.Status) {
+			return true
+		}
+	}
+	return false
+}
+
+func inReview(status string) bool {
+	return status == "in_process" || status == "authorized" || status == "in_mediation"
 }
 
 var internalCode = regexp.MustCompile(`^\d{5,}$`)
