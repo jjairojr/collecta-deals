@@ -169,6 +169,9 @@ func TestQuoteTellsCarrierFailureFromBadCEP(t *testing.T) {
 	}{
 		{"não entrega no cep", 200, `[{"id":1,"name":"PAC","error":"Serviço indisponível para o trecho."}]`, false, false},
 		{"cep recusado", 422, `{"message":"inválido","errors":{"to.postal_code":["inválido"]}}`, true, true},
+		// Resposta do Melhor Envio no ar, 13 e 14/12 (G643).
+		{"cep recusado no ar", 422, `{"errors":{"postal_code":["O campo cep_destino está invalido"]},"message":"The given data was invalid."}`, true, true},
+		{"cep da loja recusado", 422, `{"errors":{"postal_code":["O campo cep_origem está invalido"]},"message":"The given data was invalid."}`, false, true},
 		{"outra recusa", 422, `{"errors":{"products":["inválido"]}}`, false, true},
 		{"chave vencida", 401, `{"message":"Unauthenticated."}`, false, true},
 		{"fora do ar", 503, `<html>`, false, true},
