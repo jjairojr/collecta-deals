@@ -573,6 +573,12 @@ func sameTracking(a, b string) bool {
 	return strings.EqualFold(strings.Join(strings.Fields(a), ""), strings.Join(strings.Fields(b), ""))
 }
 
+// trackingSent marca que o aviso do código chegou ao cliente.
+func trackingSent(o *orders.Order, code string) {
+	o.TrackingNotified = code
+	o.TrackingFailure = nil
+}
+
 func trackingDue(all []orders.Order, now time.Time) []orders.Order {
 	var due []orders.Order
 	for _, o := range all {
@@ -616,7 +622,7 @@ func (s *Server) notifyTracking(ctx context.Context, all []orders.Order, now tim
 		if _, uerr := s.Checkout.Orders.Update(o.ID, func(ord *orders.Order) {
 			ord.TrackingNotifiedAt = now
 			if err == nil {
-				ord.TrackingNotified = code
+				trackingSent(ord, code)
 			}
 		}); uerr != nil {
 			s.logPostSale("marcar rastreio #%d: %v", o.Number, uerr)
