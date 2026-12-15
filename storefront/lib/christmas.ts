@@ -6,12 +6,20 @@ const CHRISTMAS_EVE = "2026-12-24";
 
 export const CHRISTMAS_NOTE = "Pode não chegar antes do Natal.";
 
-/** A data (AAAA-MM-DD) `days` dias úteis depois de `date`, de segunda a sexta. Feriado não entra na conta. */
+/**
+ * Feriados nacionais (MM-DD) que caem no fim do ano, quando a conta mais pesa. Lote 192:
+ * sem eles, o PAC para Porto Alegre comprado em 14/12 leria "sex, 25/12". Os outros
+ * feriados ficam de fora: a cotação já é um prazo máximo, e a data diz "Previsão".
+ */
+const HOLIDAYS = new Set(["12-25", "01-01"]);
+
+/** A data (AAAA-MM-DD) `days` dias úteis depois de `date`: de segunda a sexta, sem 25/12 e 01/01. */
 export function addBusinessDays(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00Z`);
   for (let left = days; left > 0; ) {
     d.setUTCDate(d.getUTCDate() + 1);
-    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) {
+    const weekday = d.getUTCDay();
+    if (weekday !== 0 && weekday !== 6 && !HOLIDAYS.has(d.toISOString().slice(5, 10))) {
       left--;
     }
   }
