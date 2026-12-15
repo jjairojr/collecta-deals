@@ -81,7 +81,10 @@ test("G614: cartão do frete mostra só a data; sem prazo, nenhuma linha de praz
 
 test("G614: Revisão mostra data e prazo; retirada sem previsão", () => {
   assert.match(checkout, /const reviewBy = deliveryBy\(deliveryDays, lines\);/);
-  assert.match(checkout, /`Previsão: \$\{deliveryLabel\(reviewBy\)\} · \$\{businessDaysLabel\(deliveryDays\)\}`/);
+  assert.match(
+    checkout,
+    /\{`Previsão: \$\{deliveryLabel\(reviewBy\)\} · `\}\s*<span className="whitespace-nowrap">\{businessDaysLabel\(deliveryDays\)\}<\/span>/,
+  );
   assert.match(checkout, /Goiânia\. Dia combinado pelo WhatsApp\./);
   const pickup = checkout.slice(checkout.indexOf("Goiânia. Dia combinado pelo WhatsApp.") - 400, checkout.indexOf("Goiânia. Dia combinado pelo WhatsApp."));
   assert.doesNotMatch(pickup, /Previsão/);

@@ -1905,10 +1905,16 @@ export default function CheckoutView({
                   )}
                   {deliveryDays > 0 && (
                     <p className="text-muted">
-                      {/* G614: "Previsão: ter, 22/12 · até 5 dias úteis". Sem data, o texto de antes. */}
-                      {reviewBy
-                        ? `Previsão: ${deliveryLabel(reviewBy)} · ${businessDaysLabel(deliveryDays)}`
-                        : `Chega em ${businessDaysLabel(deliveryDays)} depois da postagem.`}
+                      {/* G614: "Previsão: ter, 22/12 · até 5 dias úteis". Sem data, o texto de antes. A 360,
+                          "até 10 dias úteis" desce inteiro para a 2ª linha, sem "úteis" sozinho. */}
+                      {reviewBy ? (
+                        <>
+                          {`Previsão: ${deliveryLabel(reviewBy)} · `}
+                          <span className="whitespace-nowrap">{businessDaysLabel(deliveryDays)}</span>
+                        </>
+                      ) : (
+                        `Chega em ${businessDaysLabel(deliveryDays)} depois da postagem.`
+                      )}
                       {mayMissChristmas(deliveryDays, lines) && (
                         <strong className="block text-white">{CHRISTMAS_NOTE}</strong>
                       )}
