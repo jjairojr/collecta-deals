@@ -25,7 +25,7 @@ import {
   USE_STREET_CEP,
   type CEPStatus,
 } from "@/lib/checkout-address";
-import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
+import { addressProblem, buyerProblem, missingLabel, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
 import { CHRISTMAS_NOTE, mayMissChristmas } from "@/lib/christmas";
 import { useAccount } from "@/lib/account";
@@ -1355,6 +1355,12 @@ export default function CheckoutView({
             ? "PAGAR COM PIX"
             : "PAGAR COM MERCADO PAGO"
         : "CONTINUAR";
+  // G656: no celular, o botão da barra diz o que falta no endereço, que fica quase 2 telas abaixo da
+  // entrega escolhida. Só depois da escolha, com o frete calculado e a busca do CEP terminada.
+  const missing =
+    step === STEP_DELIVERY && mode === "ship" && chosen && !quoting && cepStatus.state === "done"
+      ? missingLabel(deliveryErrors())
+      : null;
   const pickupAsCard = pickupIsCard(mode === "pickup", hasCEP && !quoting && carriers !== null);
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
   const actionDisabled = submitting || (quoting && mode === "ship");
@@ -1665,6 +1671,7 @@ export default function CheckoutView({
                       value={address.number}
                       onChange={(v) => setAddressField("number", v)}
                       error={addressErrors.number}
+                      placeholder="ex. 120 ou S/N"
                       autoComplete="address-line2"
                       className="sm:col-span-2"
                     />
@@ -2130,7 +2137,8 @@ export default function CheckoutView({
             <button
               type="submit"
               disabled={actionDisabled}
-              className={`min-h-[48px] shrink-0 rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 ${floors("flex-1", "max-[359px]:flex-1")}`}
+              aria-label={missing?.spoken}
+              className={`min-h-[48px] shrink-0 rounded-[10px] bg-brand ${missing ? "min-w-[122px] px-3 leading-[16px]" : "px-4"} font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 ${floors("flex-1", "max-[359px]:flex-1")}`}
             >
               {cardOutside && step >= STEP_PAYMENT
                 ? "ABRIR NAVEGADOR"
@@ -2142,7 +2150,15 @@ export default function CheckoutView({
                     : pixHere
                       ? "GERAR PIX" // G433: diz que vem o QR, não que cobra agora
                       : "PAGAR"
-                  : "CONTINUAR"}
+                  : missing ? (
+                      <>
+                        {/* Duas linhas na mesma altura do CONTINUAR; abaixo de 360px, uma só. */}
+                        <span className="block max-[359px]:inline">{missing.lines[0]}</span>{" "}
+                        <span className="block max-[359px]:inline">{missing.lines[1]}</span>
+                      </>
+                    ) : (
+                      "CONTINUAR"
+                    )}
             </button>
           </div>
         </div>
