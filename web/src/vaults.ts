@@ -6,10 +6,13 @@ export interface VaultLike {
   daysKept: number;
   warning?: number;
   overdue?: boolean;
+  orders?: { number: number; lines: { name: string }[] }[];
 }
 
-// Filtro por local: "" mostra todos; noPlace mostra os cofres ainda sem local.
+// Filtro por local: "" mostra todos; noPlace mostra os cofres ainda sem local;
+// onlyOverdue mostra só os que passaram da data limite.
 export const noPlace = "\u0000sem-local";
+export const onlyOverdue = "\u0000vencidos";
 
 const fold = (s: string) =>
   s
@@ -37,19 +40,48 @@ export function byPlace<T extends VaultLike>(list: T[], place: string): T[] {
   if (place === noPlace) {
     return list.filter((v) => !v.place.trim());
   }
+  if (place === onlyOverdue) {
+    return list.filter((v) => v.overdue);
+  }
   return list.filter((v) => fold(v.place) === fold(place));
 }
 
-// Busca pelo nome do cliente ou pelo local.
+// Busca pelo cliente, pelo local, pelo nome da carta ou do selado e pelo número do
+// pedido ("#123" ou "123").
 export function byText<T extends VaultLike>(list: T[], text: string): T[] {
   const q = fold(text);
-  return q ? list.filter((v) => fold(v.name).includes(q) || fold(v.place).includes(q)) : list;
+  if (!q) {
+    return list;
+  }
+  return list.filter((v) => {
+    const words = [v.name, v.place];
+    for (const o of v.orders ?? []) {
+      words.push(`#${o.number}`, ...o.lines.map((l) => l.name));
+    }
+    return words.some((w) => fold(w).includes(q));
+  });
 }
 
-export type VaultTone = "overdue" | "warn" | "ok";
+// warn é o primeiro aviso (âmbar); late é o último antes de vencer (rosa).
+export type VaultTone = "overdue" | "late" | "warn" | "ok";
 
-export function toneOf(v: Pick<VaultLike, "warning" | "overdue">): VaultTone {
-  return v.overdue ? "overdue" : v.warning ? "warn" : "ok";
+export function toneOf(v: Pick<VaultLike, "warning" | "overdue">, warnDays: number[] = []): VaultTone {
+  if (v.overdue) {
+    return "overdue";
+  }
+  if (!v.warning) {
+    return "ok";
+  }
+  return warnDays.length > 1 && v.warning >= Math.max(...warnDays) ? "late" : "warn";
+}
+
+// badgeText é o selo do aviso: quanto falta, não o dia do aviso.
+export function badgeText(v: Pick<VaultLike, "daysKept" | "overdue">, keepDays: number): string {
+  if (v.overdue) {
+    return "Vencido";
+  }
+  const left = Math.max(0, keepDays - v.daysKept);
+  return left === 0 ? "Vence hoje" : left === 1 ? "Falta 1 dia" : `Faltam ${left} dias`;
 }
 
 // deadlineText é o prazo como a tela mostra: dias guardados e o que falta (ou passou).
