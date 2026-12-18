@@ -250,6 +250,9 @@ export default function App() {
   };
   // Anúncios aberto pelo cadastro: o item novo, ou só o filtro quando o servidor não disse qual é.
   const [published, setPublished] = useState<{ id?: string } | null>(null);
+  // Pedido que outra tela pediu para abrir em Pedidos (ex.: "Pedido #N" em Avaliações).
+  const [focusOrder, setFocusOrder] = useState<string | null>(null);
+  const clearFocus = useCallback(() => setFocusOrder(null), []);
   const openView = (next: View) => {
     if (next === activeView) {
       setView(next);
@@ -364,7 +367,7 @@ export default function App() {
                   </div>
                 ) : activeView === "pedidos" ? (
                   <div className="mt-6">
-                    <PedidosPage alerts={orderAlerts} />
+                    <PedidosPage alerts={orderAlerts} focus={focusOrder} onFocused={clearFocus} />
                   </div>
                 ) : activeView === "conversas" ? (
                   <div className="mt-6">
@@ -416,7 +419,13 @@ export default function App() {
                   </div>
                 ) : activeView === "avaliacoes" ? (
                   <div className="mt-6">
-                    <AvaliacoesPage onSeen={lowReviews.refresh} />
+                    <AvaliacoesPage
+                      onSeen={lowReviews.refresh}
+                      onOpenOrder={(id) => {
+                        setFocusOrder(id);
+                        openView("pedidos");
+                      }}
+                    />
                   </div>
                 ) : activeView === "sincronizar" ? (
                   <div className="mt-6">
