@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AboutReviews } from "@/components/avaliacoes/StoreReviewsBlock";
 import Container from "@/components/ui/Container";
 import Section from "@/components/ui/DocSection";
 import SectionHead from "@/components/ui/SectionHead";
+import { loadStoreReviews } from "@/lib/avaliacoes-server";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
 
 export const metadata: Metadata = {
@@ -11,7 +13,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/sobre" },
 };
 
-export default function SobrePage() {
+// Lote 257: as avaliações entram com a vitrine, guardadas por 60 s.
+export const revalidate = 60;
+
+export default async function SobrePage() {
+  const reviews = await loadStoreReviews();
   return (
     <Container narrow className="py-9">
       <SectionHead title="Sobre a Collecta" eyebrow="LOJA DE CARTAS TCG" size="md" heading="h1" />
@@ -26,6 +32,7 @@ export default function SobrePage() {
             descrita no anúncio.
           </p>
         </Section>
+        <AboutReviews reviews={reviews} />
         <Section title="Loja física">
           <p>
             {STORE_ADDRESS_LINE}. Horário: {STORE_HOURS_TEXT}.{" "}

@@ -1,0 +1,97 @@
+import { StarRow } from "@/components/avaliacoes/Stars";
+import { averageText, countText, reviewDate, roundStars, type StoreReview, type StoreReviews } from "@/lib/avaliacoes";
+
+// Lote 257 (B3): "O que dizem os clientes", na home e em /sobre. Só com avaliação real:
+// quem chama passa null quando não há nenhuma, e nada aparece, nem o título.
+
+function Summary({ reviews }: { reviews: StoreReviews }) {
+  return (
+    <div className="sticker rounded-[14px] bg-royal p-5 text-white [--sh:5px] sm:p-6">
+      <div className="font-pixel text-[9px] text-brand-soft">NOTA DA LOJA</div>
+      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="font-display text-[48px] font-bold leading-none">{averageText(reviews.media)}</span>
+        <StarRow value={roundStars(reviews.media)} size={22} empty="#fdc4e5" />
+      </p>
+      <p className="mt-2 text-sm font-bold">de 5 · {countText(reviews.total)}</p>
+      <p className="mt-3 text-sm leading-relaxed text-[#dfe8f7]">
+        Só quem recebeu um pedido do site pode avaliar. A loja não esconde nota baixa.
+      </p>
+    </div>
+  );
+}
+
+function ReviewCard({ review, className }: { review: StoreReview; className: string }) {
+  return (
+    <article className={`sticker flex flex-col rounded-[14px] p-5 [--sh:5px] ${className}`}>
+      <p className="flex items-center gap-2">
+        <StarRow value={review.nota} size={18} />
+        <span className="sr-only">Nota {review.nota} de 5</span>
+      </p>
+      {review.comentario ? (
+        <p className="mt-3 line-clamp-6 text-[15px] leading-relaxed whitespace-pre-line text-white [overflow-wrap:anywhere]">
+          {review.comentario}
+        </p>
+      ) : (
+        <p className="mt-3 text-sm text-faint italic">Deu a nota sem comentário.</p>
+      )}
+      {review.resposta && (
+        <div className="mt-4 border-l-4 border-brand pl-3">
+          <div className="font-pixel text-[8px] text-brand">RESPOSTA DA COLLECTA</div>
+          <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-[#c9c9d1] [overflow-wrap:anywhere]">
+            {review.resposta.texto}
+          </p>
+        </div>
+      )}
+      <p className="mt-auto pt-4 text-xs text-muted">
+        <strong className="text-white">{review.nomeExibido}</strong>
+        {review.cidade ? ` · ${review.cidade}` : ""} · {reviewDate(review.em)}
+      </p>
+    </article>
+  );
+}
+
+/** Home: resumo na largura toda e os cartões numa faixa no celular; grade de 3 no computador. */
+export function HomeReviews({ reviews }: { reviews: StoreReviews | null }) {
+  if (!reviews) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="avaliacoes-titulo" className="pt-10">
+      <div className="mb-6">
+        <div className="mb-2 font-pixel text-[10px] text-brand">AVALIACOES DE QUEM COMPROU</div>
+        <h2 id="avaliacoes-titulo" className="font-display text-3xl font-bold leading-none text-white sm:text-[38px]">
+          O que dizem os clientes
+        </h2>
+      </div>
+      <div className="lg:grid lg:grid-cols-3 lg:gap-5">
+        <Summary reviews={reviews} />
+        <ul role="list" className="-mr-5 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pr-5 pb-3 sm:-mr-7 sm:pr-7 [scrollbar-width:none] lg:contents [&::-webkit-scrollbar]:hidden">
+          {reviews.recentes.map((r, i) => (
+            <li key={`${r.em}-${i}`} className="flex w-[82%] shrink-0 snap-start lg:w-auto">
+              <ReviewCard review={r} className="w-full bg-surface" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** /sobre: no mesmo sticker dos outros blocos, resumo e cartões um embaixo do outro. */
+export function AboutReviews({ reviews }: { reviews: StoreReviews | null }) {
+  if (!reviews) {
+    return null;
+  }
+  return (
+    <section id="avaliacoes" className="sticker scroll-mt-24 rounded-[14px] bg-surface p-6 sm:p-7 [--sh:6px]">
+      <div className="font-pixel text-[9px] text-brand">AVALIACOES DE QUEM COMPROU</div>
+      <h2 className="mt-2 font-display text-2xl font-bold leading-tight text-white">O que dizem os clientes</h2>
+      <div className="mt-4 grid gap-4">
+        <Summary reviews={reviews} />
+        {reviews.recentes.map((r, i) => (
+          <ReviewCard key={`${r.em}-${i}`} review={r} className="bg-ink" />
+        ))}
+      </div>
+    </section>
+  );
+}
