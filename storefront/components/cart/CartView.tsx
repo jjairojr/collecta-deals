@@ -41,6 +41,7 @@ import type { CartLine } from "@/lib/types";
 import type { BoosterKitOffer } from "@/lib/offers";
 import CartKitOffer from "@/components/cart/CartKitOffer";
 import TrustBlock from "@/components/cart/TrustBlock";
+import CofreBox from "@/components/cart/CofreBox";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 
 // Quanto tempo o "Item tirado · DESFAZER" fica no lugar da linha.
@@ -372,6 +373,8 @@ export default function CartView({
 
           {/* Sem CEP no carrinho: o frete é cotado só na etapa 1 do checkout, que começa pelo CEP. */}
           <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} lines={lines} boosterDeal={boosterDeal} />
+          {/* Lote 258 B2: com o cofre ligado e o carrinho cabendo nele, a caixa do cofre. */}
+          <CofreBox lines={lines} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />
