@@ -100,6 +100,7 @@ import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
+import { paidRevenue } from "../revenue";
 
 type Filter = "all" | "paid" | "shipped" | "delivered" | "pending" | "problems" | "closed";
 
@@ -262,14 +263,10 @@ export default function PedidosPage({
       refunded: 0,
       vault: 0,
     };
-    let revenue = 0;
     for (const o of orders) {
       byStatus[o.status] += 1;
-      if (fulfilled.includes(o.status)) {
-        revenue += o.totals.totalBRL;
-      }
     }
-    return { byStatus, revenue };
+    return { byStatus, revenue: paidRevenue(orders) };
   }, [orders]);
 
   const filter: Filter = picked ?? (counts.byStatus.paid > 0 ? "paid" : "all");
@@ -388,9 +385,13 @@ export default function PedidosPage({
         <Kpi
           icon={<Coins className="h-5 w-5" />}
           label="Receita paga"
-          value={brl2(counts.revenue)}
+          value={brl2(counts.revenue.salesBRL)}
           missing={missing}
-          sub="pagos, enviados e entregues, com frete"
+          sub={
+            counts.revenue.vaultFreightBRL > 0
+              ? `pagos, enviados e entregues, com frete · frete do cofre à parte: ${brl2(counts.revenue.vaultFreightBRL)}`
+              : "pagos, enviados e entregues, com frete"
+          }
         />
         <Kpi
           icon={<Clock className="h-5 w-5" />}
