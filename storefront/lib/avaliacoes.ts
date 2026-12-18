@@ -226,3 +226,36 @@ export type DeadReason = "invalid" | "done" | "not_yet";
 export function deadReason(status: number): DeadReason | null {
   return status === 404 ? "invalid" : status === 409 ? "done" : status === 403 ? "not_yet" : null;
 }
+
+/** O id de um pedido do site: 16 letras de a a f ou números. */
+const ORDER_ID = /^[a-f0-9]{16}$/;
+
+/** O link de AVALIAR MEU PEDIDO leva o pedido junto, para a tela de avaliar voltar a ele. */
+export function reviewLink(path: string, orderId: string): string {
+  return ORDER_ID.test(orderId) ? `${path}?pedido=${orderId}` : path;
+}
+
+/**
+ * Para onde vai VER MEU PEDIDO na tela de avaliar. Primeiro o ?pedido= do link (só no
+ * formato de id), depois a página do pedido de onde a pessoa veio, senão a lista da
+ * conta. Sem pedido conhecido, o botão fala no plural.
+ */
+export function orderLink(
+  search: string,
+  referrer: string,
+  origin: string,
+): { href: string; label: "VER MEU PEDIDO" | "VER MEUS PEDIDOS" } {
+  const pedido = new URLSearchParams(search).get("pedido") ?? "";
+  if (ORDER_ID.test(pedido)) {
+    return { href: `/pedido/${pedido}`, label: "VER MEU PEDIDO" };
+  }
+  try {
+    const from = new URL(referrer);
+    if (from.origin === origin && /^\/pedido\/[a-f0-9]{16}$/.test(from.pathname)) {
+      return { href: from.pathname, label: "VER MEU PEDIDO" };
+    }
+  } catch {
+    // sem referrer: segue para a lista
+  }
+  return { href: "/conta/pedidos", label: "VER MEUS PEDIDOS" };
+}

@@ -11,6 +11,7 @@ import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
+import { reviewLink } from "@/lib/avaliacoes";
 import { bankWaiting, clearChallenge } from "@/lib/bank-challenge";
 import type { CardForm } from "@/lib/card-in-site";
 import { awaitingCard, clearCardSent } from "@/lib/card-sent";
@@ -777,7 +778,7 @@ function ReviewBox({ order }: { order: PublicOrder }) {
         <strong>Seu pedido chegou? Conte como foi.</strong> Leva menos de 1 minuto.
       </p>
       <Link
-        href={path}
+        href={reviewLink(path, order.id)}
         className="arcade-press sticker mt-3 flex min-h-12 w-full items-center justify-center rounded-[10px] bg-brand px-3 font-pixel text-[9px] text-white [--sh:3px]"
       >
         AVALIAR MEU PEDIDO

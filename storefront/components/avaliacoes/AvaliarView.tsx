@@ -10,6 +10,7 @@ import {
   COMMENT_MAX,
   deadReason,
   itemQuestion,
+  orderLink,
   reviewBody,
   sendErrorText,
   starText,
@@ -352,13 +353,14 @@ function Dead({ reason }: { reason: DeadReason }) {
     );
   }
   if (reason === "not_yet") {
+    const order = orderPage();
     return (
       <DeadEnd
         title="Seu pedido ainda não chegou"
         text="Você poderá avaliar quando ele for entregue. Enquanto isso, acompanhe o envio na página do pedido."
       >
-        <Link href={orderPage()} className={DEAD_END_BUTTON.main}>
-          VER MEU PEDIDO
+        <Link href={order.href} className={DEAD_END_BUTTON.main}>
+          {order.label}
         </Link>
         <WhatsAppLink
           href={whatsappURL("Olá! Quero avaliar meu pedido, mas o site diz que ele ainda não chegou. Podem me ajudar?")}
@@ -389,18 +391,7 @@ function Dead({ reason }: { reason: DeadReason }) {
   );
 }
 
-/**
- * A página do pedido de onde a pessoa veio (o link só aparece nela). Sem ela no
- * histórico, a lista de pedidos da conta. A página só monta isto no navegador.
- */
-function orderPage(): string {
-  try {
-    const from = new URL(document.referrer);
-    if (from.origin === window.location.origin && /^\/pedido\/[a-f0-9]{16}$/.test(from.pathname)) {
-      return from.pathname;
-    }
-  } catch {
-    // sem referrer: segue para a lista
-  }
-  return "/conta/pedidos";
+/** A página só monta isto no navegador, depois da resposta do servidor. */
+function orderPage() {
+  return orderLink(window.location.search, document.referrer, window.location.origin);
 }
