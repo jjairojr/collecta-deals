@@ -428,6 +428,10 @@ type Order struct {
 	// pedido reservava no site (lote 151). O pedido segue como está, com a nota
 	// CounterSoldNote, e sai da recuperação de pedidos sem pagamento.
 	CounterSoldAt time.Time `json:"counterSoldAt,omitzero"`
+
+	// Vault e VaultShip são do cofre "Guarda na Collecta" (lote 258, vault.go).
+	Vault     *Vault     `json:"vault,omitempty"`
+	VaultShip *VaultShip `json:"vaultShip,omitempty"`
 }
 
 // CounterSoldNote é a nota gravada no pedido cujo item reservado foi vendido no balcão.
@@ -495,11 +499,12 @@ var manualTargets = map[Status][]Status{
 	StatusPending:   {StatusCancelled},
 	StatusFailed:    {StatusCancelled},
 	StatusExpired:   {StatusCancelled},
-	StatusOversold:  {StatusPaid, StatusShipped, StatusDelivered, StatusRefunded, StatusCancelled},
+	StatusOversold:  {StatusPaid, StatusShipped, StatusDelivered, StatusRefunded, StatusCancelled, StatusVault},
 	StatusPaid:      {StatusShipped, StatusDelivered, StatusRefunded},
 	StatusShipped:   {StatusPaid, StatusDelivered, StatusRefunded},
 	StatusDelivered: {StatusPaid, StatusShipped, StatusRefunded},
-	StatusRefunded:  {StatusPaid, StatusShipped, StatusDelivered},
+	StatusRefunded:  {StatusPaid, StatusShipped, StatusDelivered, StatusVault},
+	StatusVault:     {StatusDelivered, StatusRefunded},
 }
 
 func ManualTargets(from Status) []Status {
@@ -510,6 +515,9 @@ func CanSetStatus(o Order, to Status, now time.Time) error {
 	current := EffectiveStatus(o, now)
 	if to == current {
 		return nil
+	}
+	if err := vaultTransition(o, to); err != nil {
+		return err
 	}
 	for _, s := range manualTargets[current] {
 		if s == to {
@@ -539,6 +547,14 @@ func SetStatus(o *Order, to Status, now time.Time) error {
 	case StatusDelivered:
 		stamp(&o.PaidAt, now)
 		stamp(&o.DeliveredAt, now)
+	case StatusVault:
+		stamp(&o.PaidAt, now)
+		o.ShippedAt = time.Time{}
+		o.DeliveredAt = time.Time{}
+	}
+	// Retirada na loja do pedido guardado: ele sai do cofre.
+	if to == StatusDelivered && o.Kept() {
+		o.Vault.ReleasedAt = now
 	}
 	return nil
 }

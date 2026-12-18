@@ -49,6 +49,9 @@ type Quoter interface {
 const (
 	PickupServiceID = -1
 	JoinServiceID   = -2
+	// VaultServiceID é "Guardar no meu cofre" (lote 258): sem frete agora, as cartas
+	// ficam na loja até o cliente pedir o envio.
+	VaultServiceID = -3
 )
 
 func Pickup() Service {
@@ -57,6 +60,10 @@ func Pickup() Service {
 
 func Join() Service {
 	return Service{ID: JoinServiceID, Name: "Juntar com outro pedido", Company: "Collecta", PriceBRL: 0}
+}
+
+func Vault() Service {
+	return Service{ID: VaultServiceID, Name: "Guardar no meu cofre", Company: "Collecta", PriceBRL: 0}
 }
 
 const (
