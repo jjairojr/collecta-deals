@@ -207,12 +207,18 @@ func TestDisplayNameAndCity(t *testing.T) {
 }
 
 func TestComment(t *testing.T) {
-	for _, bad := range []string{"veja http://x.y", "www.loja", "compre em loja.com.br", "site.COM"} {
+	for _, bad := range []string{"veja http://x.y", "www.loja", "compre em loja.com.br", "site.COM",
+		// Lote 257 A3: link de verdade segue recusado, em qualquer caixa.
+		"HTTPS://golpe.test", "Www.Golpe", "chama no wa.me/5562999999999", "Chama no Wa.Me",
+		"compre em golpe.com", "golpe.net", "golpe.Com.br", "golpe.COM.BR", "bit.ly", "loja.xyz/oferta", "Loja.Site/promo"} {
 		if _, err := CleanComment(bad); !errors.Is(err, ErrLink) {
 			t.Errorf("%q deveria dar link: %v", bad, err)
 		}
 	}
-	for _, ok := range []string{"Muito bom. Com certeza volto", "Chegou rápido, 10/10", "Carta perfeita.Obrigado"} {
+	for _, ok := range []string{"Muito bom. Com certeza volto", "Chegou rápido, 10/10", "Carta perfeita.Obrigado",
+		// Lote 257 A3: ponto colado seguido de maiúscula ou de palavra comum não é link.
+		"Gostei muito.Com certeza volto", "Chegou rápido.Br de qualidade", "Recomendo.Site organizado",
+		"Gostei muito.comprei de novo", "Chegou certinho.recomendo", "Tudo ok.Net zero de problema"} {
 		if _, err := CleanComment(ok); err != nil {
 			t.Errorf("%q não tem link: %v", ok, err)
 		}
