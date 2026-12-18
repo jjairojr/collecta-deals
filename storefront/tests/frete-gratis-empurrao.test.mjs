@@ -177,3 +177,22 @@ test("3: R$ 299,99 falta R$ 0,01 no Pix; R$ 300,00 libera, como o servidor", () 
   assert.equal(nudge.nudgeBar(MIN, 27990 + 2009, false).kind, "missing");
   assert.equal(nudge.nudgeBar(MIN, 27990 + 2010, false).kind, "free");
 });
+
+test("5: bordas: mínimo 0 sem barra e sem faixa; cartão e kit contam o Pix", async () => {
+  const regra = await import("../lib/free-shipping.ts");
+  // Mínimo 0: nenhuma barra (aviso, carrinho, checkout) e a faixa recebe null.
+  assert.equal(nudge.nudgeBar(0, 29999, false), null);
+  assert.equal(regra.cartFreeShipping(0, 29999), "off");
+  assert.deepEqual(nudge.suggestPool([carta("a", "pokemon", 100)], 0), []);
+  assert.match(ler("components/cart/CartView.tsx"), /missingCents=\{cartFreeShipping\(freeShippingMinBRL, total\) === "missing" \?/);
+  // Cartão: o total do cartão passa do mínimo, o do Pix não; a barra segue o Pix.
+  assert.equal(regra.cardMissesFreeShipping(MIN, 29999, 32998, { state: "none" }), true);
+  assert.equal(nudge.nudgeBar(MIN, 29999, false).kind, "missing");
+  // >= como o servidor (earnsFreeShipping): exatamente no mínimo já é grátis.
+  assert.equal(nudge.nudgeBar(MIN, 30000, false).kind, "free");
+  assert.equal(nudge.nudgeBar(299.99, 29999, false).kind, "free");
+  // A faixa nunca sugere esgotada nem o que já está no carrinho, nem com várias unidades.
+  const cartas = [carta("a", "pokemon", 1000), carta("b", "pokemon", 1000, { qty: 0 }), carta("c", "pokemon", 900)];
+  const picks = nudge.completeWith(cartas, [linha("a", 1000, 3)], { "sku-a": "pokemon" }, 5000);
+  assert.deepEqual(picks.map((c) => c.slug), ["c"]);
+});
