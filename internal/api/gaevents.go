@@ -67,7 +67,7 @@ func gaHits(all []orders.Order, now time.Time) ([]gaevents.Hit, gaSkipped) {
 	since := now.Add(-gaevents.MaxAge)
 	for _, o := range all {
 		paid := paidSale(o)
-		refunded := o.Status == orders.StatusRefunded && !o.PaidAt.IsZero()
+		refunded := o.Status == orders.StatusRefunded && !o.PaidAt.IsZero() && o.VaultShip == nil
 		if !paid && !refunded {
 			continue
 		}
