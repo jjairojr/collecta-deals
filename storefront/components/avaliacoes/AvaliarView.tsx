@@ -30,8 +30,8 @@ type State =
   | { kind: "form"; form: ReviewForm }
   | { kind: "thanks"; form: ReviewForm; nota: number };
 
-const DOWN_TEXT = "A loja não respondeu agora. Tente de novo em alguns minutos.";
-const BUSY_TEXT = "Muitas tentativas. Espere alguns minutos e abra o link de novo.";
+const DOWN_TEXT = "A loja não respondeu agora. Seu link continua valendo: toque em TENTAR DE NOVO em alguns minutos.";
+const BUSY_TEXT = "Muitas tentativas seguidas. Seu link continua valendo: espere 10 minutos e toque em TENTAR DE NOVO.";
 
 export default function AvaliarView({ token }: { token: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
