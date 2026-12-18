@@ -43,6 +43,7 @@ export interface SuggestCard {
   number: string;
   variant?: string;
   condition: string;
+  language?: string;
   price: number;
   cardPrice?: number;
   qty: number;
@@ -138,4 +139,72 @@ export function crossedFreeShipping(minBRL: number, before: number, after: numbe
   }
   const min = Math.round(minBRL * 100);
   return before < min && after >= min && (touched || before > 0);
+}
+
+/** O jogo de cada sku que pode estar no carrinho: avulsas, selados e seus kits. */
+export function gameIndex(
+  singles: { sku: string; game: string }[],
+  sealed: { sku: string; game: string; kits?: { sku: string }[] }[],
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const s of singles) {
+    out[s.sku] = s.game;
+  }
+  for (const s of sealed) {
+    out[s.sku] = s.game;
+    for (const k of s.kits ?? []) {
+      out[k.sku] = s.game;
+    }
+  }
+  return out;
+}
+
+/**
+ * As candidatas que a página do carrinho manda ao navegador, para a página ir leve: avulsas
+ * com estoque e sem nota, até o mínimo (o que falta nunca passa dele), uma por preço em cada
+ * jogo, mais as 4 mais baratas de cada jogo acima do mínimo (para completar a faixa quando
+ * nada cabe no que falta). Sem mínimo no servidor, nenhuma.
+ */
+export function suggestPool(singles: SuggestCard[], minBRL: number): SuggestCard[] {
+  if (minBRL <= 0) {
+    return [];
+  }
+  const min = Math.round(minBRL * 100);
+  const sorted = singles
+    .filter((c) => c.qty > 0 && !c.soldOut && !c.grade && c.price > 0)
+    .sort((a, b) => a.price - b.price || a.slug.localeCompare(b.slug));
+  const seen = new Set<string>();
+  const above = new Map<string, number>();
+  const out: SuggestCard[] = [];
+  for (const c of sorted) {
+    if (c.price < min) {
+      const key = `${c.game}:${c.price}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(c);
+      }
+      continue;
+    }
+    const n = above.get(c.game) ?? 0;
+    if (n < COMPLETE_MIN) {
+      above.set(c.game, n + 1);
+      out.push(c);
+    }
+  }
+  return out.map(({ slug, sku, game, gameLabel, name, set, number, variant, condition, language, price, cardPrice, qty, imageURL }) => ({
+    slug,
+    sku,
+    game,
+    gameLabel,
+    name,
+    set,
+    number,
+    ...(variant ? { variant } : {}),
+    condition,
+    ...(language ? { language } : {}),
+    price,
+    ...(cardPrice !== undefined ? { cardPrice } : {}),
+    qty,
+    ...(imageURL ? { imageURL } : {}),
+  }));
 }
