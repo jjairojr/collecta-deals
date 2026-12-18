@@ -1401,13 +1401,13 @@ export default function CheckoutView({
         <StepIndicator current={step} reached={reached} onGo={goTo} />
       </div>
       {/* Lote 256: no celular o resumo só aparece na Revisão, então a barra fica aqui antes dela.
-          É a única no celular: a linha da Entrega (G532) fica só no computador. */}
+          É a única no celular: a linha da Entrega (G532) fica só no computador. Sem link próprio:
+          o "Voltar ao carrinho" do topo, logo acima, já é o caminho de volta. */}
       <BarViewEvent place="checkout" bar={freeBar} />
       {freeBar && step !== STEP_REVIEW && (
         <FreeShippingNudgeBar
           bar={freeBar}
           pix
-          back
           track="bg-outline"
           className="mt-3 rounded-[10px] border-2 border-brand bg-surface p-3 lg:hidden"
         />

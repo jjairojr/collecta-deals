@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { trackFreeShippingBarView, trackFreeShippingUnlocked } from "@/lib/analytics";
@@ -79,18 +78,16 @@ export function useFreeShippingUnlocked(minBRL: number): void {
 
 /**
  * A barra: o que falta (ou "liberado") e o progresso. `pix` acrescenta "no Pix" ao que falta
- * (checkout, onde o cartão tem outro preço). `back` põe o link "Voltar ao carrinho".
+ * (checkout, onde o cartão tem outro preço).
  */
 export function FreeShippingNudgeBar({
   bar,
   pix = false,
-  back = false,
   className = "",
   track = "bg-surface",
 }: {
   bar: NudgeBar;
   pix?: boolean;
-  back?: boolean;
   className?: string;
   /** A cor do trilho: a do fundo do aviso (bg-outline) não serve numa caixa bg-outline. */
   track?: string;
@@ -107,17 +104,6 @@ export function FreeShippingNudgeBar({
           <>
             Faltam <span className="whitespace-nowrap font-bold text-brand">{bar.amount}</span>
             {pix ? " no Pix" : ""} para o frete grátis.
-          </>
-        )}
-        {back && (
-          <>
-            {" "}
-            <Link
-              href="/carrinho"
-              className="-my-[13px] inline-block whitespace-nowrap py-[13px] text-brand-soft underline underline-offset-4"
-            >
-              Voltar ao carrinho
-            </Link>
           </>
         )}
       </p>

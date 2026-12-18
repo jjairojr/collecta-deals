@@ -168,9 +168,12 @@ test("3: a barra no checkout conta o Pix, também no cartão, e só uma no celul
   const resumo = regra.indexOf('<div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>');
   const barraResumo = regra.indexOf("<FreeShippingNudgeBar bar={freeBar} pix track", resumo);
   assert.ok(resumo > 0 && barraResumo > resumo && barraResumo < regra.indexOf("{itemRows}", resumo));
-  // No celular, fora da Revisão: a barra do topo, com o "Voltar ao carrinho"; a linha da
-  // Entrega fica só no computador, para não dizer o mesmo duas vezes no 360.
-  assert.match(regra, /freeBar && step !== STEP_REVIEW && \(\s*<FreeShippingNudgeBar\s+bar=\{freeBar\}\s+pix\s+back/);
+  // No celular, fora da Revisão: a barra do topo; a linha da Entrega fica só no computador,
+  // para não dizer o mesmo duas vezes no 360.
+  assert.match(regra, /freeBar && step !== STEP_REVIEW && \(\s*<FreeShippingNudgeBar\s+bar=\{freeBar\}\s+pix\s+track=/);
+  // Um só "Voltar ao carrinho" no checkout: o do topo. A barra não traz outro (QA, lote 256).
+  assert.equal(regra.match(/>\s*Voltar ao carrinho\s*</g)?.length, 2, "o do topo e o da linha da Entrega, que é só do computador");
+  assert.doesNotMatch(regra, /<FreeShippingNudgeBar[^>]*\bback\b/);
   assert.match(regra, /className="mt-3 rounded-\[10px\] border-2 border-brand bg-surface p-3 lg:hidden"/);
   assert.match(regra, /data-linha-frete-entrega className="[^"]* max-lg:hidden"/);
   assert.match(regra, /<BarViewEvent place="checkout" bar=\{freeBar\} \/>/);
