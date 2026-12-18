@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -218,7 +219,9 @@ func TestComment(t *testing.T) {
 	for _, ok := range []string{"Muito bom. Com certeza volto", "Chegou rápido, 10/10", "Carta perfeita.Obrigado",
 		// Lote 257 A3: ponto colado seguido de maiúscula ou de palavra comum não é link.
 		"Gostei muito.Com certeza volto", "Chegou rápido.Br de qualidade", "Recomendo.Site organizado",
-		"Gostei muito.comprei de novo", "Chegou certinho.recomendo", "Tudo ok.Net zero de problema"} {
+		"Gostei muito.comprei de novo", "Chegou certinho.recomendo", "Tudo ok.Net zero de problema",
+		// Lote 257 A3, reprovação do QA: barra depois de frase colada não é caminho de link.
+		"Chegou certinho.Carta/caixa perfeitas"} {
 		if _, err := CleanComment(ok); err != nil {
 			t.Errorf("%q não tem link: %v", ok, err)
 		}
@@ -231,6 +234,73 @@ func TestComment(t *testing.T) {
 	}
 	if got, _ := CleanComment("linha 1\nlinha\t2\x07"); got != "linha 1\nlinha 2" {
 		t.Errorf("limpeza: %q", got)
+	}
+}
+
+// oldLink é a regra de link de antes do lote 257 A3, guardada aqui só para comparar.
+var oldLink = regexp.MustCompile(`(?i)(https?://|www\.|\b[a-z0-9-]+\.(com|net|org|br|io|ly|gg|xyz|app|site|shop|store|link|info)\b)`)
+
+// TestLinkOldVsNew compara a regra antiga e a nova caso a caso, como o QA fez na reprovação do #340.
+func TestLinkOldVsNew(t *testing.T) {
+	for _, c := range []struct {
+		text     string
+		old, new bool
+	}{
+		// Subdomínio: a antiga recusava, a 9801d86 deixava passar, a nova recusa.
+		{"m.facebook.com", true, true},
+		{"loja.golpe.com", true, true},
+		{"pay.golpe.net", true, true},
+		{"Visite loja.golpe.com hoje", true, true},
+		{"compre em www.loja.golpe.com.br/x", true, true},
+		{"golpe.com.", true, true},
+		{"loja.golpe.COM", true, true},
+		// Caminho: só vale com final da lista ou final que não é começo de frase.
+		{"loja.xyz/oferta", true, true},
+		{"Loja.Site/promo", true, true},
+		{"golpe.top/oferta", false, true},
+		{"Chegou certinho.Carta/caixa perfeitas", false, false},
+		// Começo de frase colado: a antiga recusava, a nova aceita.
+		{"Gostei muito.Com certeza volto", true, false},
+		{"Recomendo.Site organizado", true, false},
+		// Sem link nas duas.
+		{"Carta perfeita.Obrigado", false, false},
+		{"Chegou rápido, 10/10", false, false},
+		{"Nota 10. Com certeza", false, false},
+		{"Muito bom...Com certeza", false, false},
+		{"café.com", false, false},
+	} {
+		if got := oldLink.MatchString(c.text); got != c.old {
+			t.Errorf("regra antiga %q = %v, esperado %v", c.text, got, c.old)
+		}
+		if got := HasLink(c.text); got != c.new {
+			t.Errorf("regra nova %q = %v, esperado %v", c.text, got, c.new)
+		}
+	}
+}
+
+// TestLinkNoLooser garante que tudo que a regra antiga recusava, com final em minúscula ou
+// tudo em maiúscula, a nova também recusa, inclusive com subdomínio na frente.
+func TestLinkNoLooser(t *testing.T) {
+	ends := make([]string, 0, len(linkEnds)*2)
+	for e := range linkEnds {
+		ends = append(ends, e, strings.ToUpper(e))
+	}
+	n := 0
+	for _, pre := range []string{"", "Visite ", "m.", "loja.", "pay.golpe.", "Muito bom.", "10.", "a-b."} {
+		for _, label := range []string{"golpe", "x", "Loja", "loja-1", "facebook"} {
+			for _, end := range ends {
+				for _, post := range []string{"", " hoje", "/promo", ".", "!", ".br", "?x=1"} {
+					s := pre + label + "." + end + post
+					if oldLink.MatchString(s) && !HasLink(s) {
+						t.Errorf("%q: a antiga recusava e a nova deixa passar", s)
+					}
+					n++
+				}
+			}
+		}
+	}
+	if n < 1000 {
+		t.Fatalf("poucos casos: %d", n)
 	}
 }
 

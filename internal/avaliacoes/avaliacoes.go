@@ -479,29 +479,52 @@ func CityLabel(city, state string) string {
 var (
 	// linkAlways é link em qualquer caixa: http(s)://, www., wa.me e palavra.com.br.
 	linkAlways = regexp.MustCompile(`(?i)https?://|\bwww\.|\bwa\.me\b|\b[a-z0-9-]+\.com\.br\b`)
-	// linkPath é domínio seguido de caminho (golpe.xyz/oferta, Loja.Site/promo), em qualquer caixa.
-	linkPath = regexp.MustCompile(`\b[A-Za-z0-9-]+\.[A-Za-z]{2,}/`)
-	// linkDomain pega palavra.final; o final só conta se estiver na lista linkEnds.
-	linkDomain = regexp.MustCompile(`\b[A-Za-z0-9-]+\.([A-Za-z]+)\b`)
-	linkEnds   = map[string]bool{"com": true, "net": true, "org": true, "br": true, "io": true, "ly": true, "gg": true, "xyz": true,
+	// linkEnds são os finais de domínio que contam como link.
+	linkEnds = map[string]bool{"com": true, "net": true, "org": true, "br": true, "io": true, "ly": true, "gg": true, "xyz": true,
 		"app": true, "site": true, "shop": true, "store": true, "link": true, "info": true}
 )
 
 // HasLink diz se o texto parece ter um link. Ponto colado no começo da frase seguinte
 // ("Gostei muito.Com certeza volto") não é link: final com só a primeira letra maiúscula
 // é palavra (lote 257 A3). Em minúscula ou tudo em maiúscula (golpe.com, site.COM) é.
+//
+// Cada ponto é conferido sozinho, pelo caractere colado antes dele e pelo final depois,
+// para que um subdomínio (m.facebook.com, loja.golpe.com) não esconda o .com.
 func HasLink(s string) bool {
-	if linkAlways.MatchString(s) || linkPath.MatchString(s) {
+	if linkAlways.MatchString(s) {
 		return true
 	}
-	for _, m := range linkDomain.FindAllStringSubmatch(s, -1) {
-		end := m[1]
-		if linkEnds[strings.ToLower(end)] && !startsSentence(end) {
+	for i := 1; i < len(s); i++ {
+		if s[i] != '.' || !isHostByte(s[i-1]) {
+			continue
+		}
+		j := i + 1
+		for j < len(s) && isASCIILetter(s[j]) {
+			j++
+		}
+		end := s[i+1 : j]
+		if end == "" || (j < len(s) && isWordByte(s[j])) {
+			continue
+		}
+		known := linkEnds[strings.ToLower(end)]
+		if j < len(s) && s[j] == '/' && len(end) >= 2 && (known || !startsSentence(end)) {
+			// Domínio com caminho (golpe.xyz/oferta, Loja.Site/promo); "certinho.Carta/caixa" é frase.
+			return true
+		}
+		if known && !startsSentence(end) {
 			return true
 		}
 	}
 	return false
 }
+
+// isHostByte diz se o caractere pode fechar o nome antes do ponto: letra sem acento, número ou hífen.
+func isHostByte(c byte) bool { return isASCIILetter(c) || (c >= '0' && c <= '9') || c == '-' }
+
+func isASCIILetter(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
+
+// isWordByte espelha o \b do Go: o final só conta se depois dele não vier letra, número ou _.
+func isWordByte(c byte) bool { return isASCIILetter(c) || (c >= '0' && c <= '9') || c == '_' }
 
 // startsSentence diz se a palavra tem só a primeira letra maiúscula (Com, Site, Br).
 func startsSentence(w string) bool {
