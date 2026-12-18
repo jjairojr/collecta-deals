@@ -19,6 +19,7 @@ import (
 	"opdeals/internal/adtestq"
 	"opdeals/internal/avaliacoes"
 	"opdeals/internal/cardimg"
+	"opdeals/internal/cofre"
 	"opdeals/internal/collecta"
 	"opdeals/internal/compare"
 	"opdeals/internal/consent"
@@ -80,16 +81,18 @@ type Server struct {
 	Vitrine        *vitrine.Store
 	Packs          *packs.Store
 	Consents       *consent.Store
-	Publish        *publishq.Store
-	AdTests        *adtestq.Store
-	JPImport       *JPImport
-	Arena          collecta.Arena
-	credits        creditGuard
-	WritesPath     string
-	writes         writeGuard
-	cards          cardSends
-	imports        *importsCache
-	releasing      sync.Map
+	// Cofre é a configuração do cofre (lote 258); nil usa cofre.Default.
+	Cofre      *cofre.Config
+	Publish    *publishq.Store
+	AdTests    *adtestq.Store
+	JPImport   *JPImport
+	Arena      collecta.Arena
+	credits    creditGuard
+	WritesPath string
+	writes     writeGuard
+	cards      cardSends
+	imports    *importsCache
+	releasing  sync.Map
 	// pixCancels conta os cancelamentos de Pix em segundo plano (G477).
 	pixCancels sync.WaitGroup
 
@@ -279,6 +282,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("POST /api/orders/{id}/undo-return", s.handleOrderUndoReturn)
 		mux.HandleFunc("POST /api/orders/{id}/card", s.handleOrderCard)
 		mux.HandleFunc("POST /api/orders/mp-webhook", s.handleMPWebhook)
+		s.cofreRoutes(mux)
 		mux.HandleFunc("GET /api/recovery/orders", s.adminOnly(s.handleRecoveryList))
 		mux.HandleFunc("POST /api/recovery/orders/{id}/sent", s.adminOnly(s.handleRecoverySent))
 		// O Atendente usa as mesmas rotas com o token de agente do pós-venda

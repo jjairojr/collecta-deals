@@ -56,7 +56,7 @@ type metaSkipped struct {
 
 func paidSale(o orders.Order) bool {
 	switch o.Status {
-	case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+	case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 		return !o.PaidAt.IsZero()
 	}
 	return false

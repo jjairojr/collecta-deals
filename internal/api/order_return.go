@@ -260,7 +260,7 @@ func (s *Server) returnChosen(o *orders.Order, status orders.Status, chosen []re
 		total -= c.Units
 	}
 	if status.Live() && total == 0 {
-		if status == orders.StatusPaid {
+		if status == orders.StatusPaid || status == orders.StatusVault {
 			return "", refuse("Isso é o pedido inteiro. Mude o status para Reembolsado.")
 		}
 		return "", refuse("Isso é o pedido inteiro. Mude o status para Reembolsado e depois toque em Devolver ao estoque.")
@@ -340,7 +340,7 @@ func (s *Server) undoReturn(o *orders.Order, id string, now time.Time) error {
 	if !status.Live() || !back.Live {
 		return refuse("só dá para desfazer com o pedido pago, enviado ou entregue")
 	}
-	if !back.Shipped && status != orders.StatusPaid {
+	if !back.Shipped && status != orders.StatusPaid && status != orders.StatusVault {
 		return refuse("esse item saiu antes do envio, e o pedido já foi enviado: não dá para desfazer")
 	}
 	st := s.ledgerForGame(l.Game)

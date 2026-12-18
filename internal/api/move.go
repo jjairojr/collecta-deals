@@ -40,7 +40,7 @@ func (s *Server) moveBlocker(from string, t trades.Trade) (string, error) {
 		now := time.Now()
 		for _, o := range all {
 			status := orders.EffectiveStatus(o, now)
-			open := status == orders.StatusPending || status == orders.StatusPaid || status == orders.StatusOversold
+			open := status == orders.StatusPending || status == orders.StatusPaid || status == orders.StatusOversold || status == orders.StatusVault
 			for _, l := range o.Lines {
 				if slices.Contains(l.TradeIDs, t.ID) {
 					return "o item saiu num pedido do site: o pedido guarda o jogo dele, então não dá para trocar o jogo", nil
