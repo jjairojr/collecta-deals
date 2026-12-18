@@ -143,6 +143,8 @@ import { useRecentOrder } from "@/lib/use-recent-order";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import SoldOutLines from "@/components/cart/SoldOutLines";
 import TrustBlock from "@/components/cart/TrustBlock";
+import { BarViewEvent, FreeShippingNudgeBar } from "@/components/cart/FreeShippingNudge";
+import { nudgeBar } from "@/lib/free-shipping-nudge";
 
 const EMPTY_BUYER: Buyer = { name: "", email: "", phone: "", cpf: "" };
 const EMPTY_ADDRESS: Address = {
@@ -779,6 +781,12 @@ export default function CheckoutView({
     showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - pixCents),
   );
   const cardCountsPix = cardMissesFreeShipping(freeShippingMinBRL, pixCents, cardCents, booster);
+  // Lote 256: a barra do carrinho no checkout. Conta o Pix em qualquer pagamento, como o
+  // servidor; só na entrega (retirada e juntar pedido não têm frete).
+  const freeBar =
+    mode === "ship"
+      ? nudgeBar(freeShippingMinBRL, pixCents, showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - pixCents))
+      : null;
   // Com o teclado do iPhone aberto, a barra do total sobe e fica logo acima dele. Menos no
   // CEP (G659): ali ela cobriria as entregas, e não há o que continuar antes de escolher uma.
   const payBar = useRef<HTMLDivElement>(null);
@@ -1392,6 +1400,18 @@ export default function CheckoutView({
       <div className="mt-2 sm:mt-6">
         <StepIndicator current={step} reached={reached} onGo={goTo} />
       </div>
+      {/* Lote 256: no celular o resumo só aparece na Revisão, então a barra fica aqui antes dela.
+          É a única no celular: a linha da Entrega (G532) fica só no computador. */}
+      <BarViewEvent place="checkout" bar={freeBar} />
+      {freeBar && step !== STEP_REVIEW && (
+        <FreeShippingNudgeBar
+          bar={freeBar}
+          pix
+          back
+          track="bg-outline"
+          className="mt-3 rounded-[10px] border-2 border-brand bg-surface p-3 lg:hidden"
+        />
+      )}
 
       <form
         ref={formRef}
@@ -1538,7 +1558,7 @@ export default function CheckoutView({
                       </h3>
                       {/* Lote 167 (G532): a conta do carrinho, para o frete cobrado não parecer falha. */}
                       {missingFree && (
-                        <p data-linha-frete-entrega className="-mt-1 mb-2 text-[13px] leading-snug text-[#c9c9d1]">
+                        <p data-linha-frete-entrega className="-mt-1 mb-2 text-[13px] leading-snug text-[#c9c9d1] max-lg:hidden">
                           Faltam <span className="whitespace-nowrap font-bold text-brand">{missingFree.amount}</span> no
                           Pix para o frete grátis.{" "}
                           <Link
@@ -1995,6 +2015,10 @@ export default function CheckoutView({
               Editar carrinho
             </Link>
           </div>
+          {/* Lote 256: a mesma barra do carrinho, desde a Entrega, antes de escolher o frete. */}
+          {freeBar && (
+            <FreeShippingNudgeBar bar={freeBar} pix track="bg-outline" className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" />
+          )}
 
           <ul className="mt-4 space-y-2 text-sm">{itemRows}</ul>
 

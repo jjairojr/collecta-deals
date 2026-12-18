@@ -86,11 +86,14 @@ export function FreeShippingNudgeBar({
   pix = false,
   back = false,
   className = "",
+  track = "bg-surface",
 }: {
   bar: NudgeBar;
   pix?: boolean;
   back?: boolean;
   className?: string;
+  /** A cor do trilho: a do fundo do aviso (bg-outline) não serve numa caixa bg-outline. */
+  track?: string;
 }) {
   const pct = bar.kind === "free" ? 100 : bar.pct;
   return (
@@ -119,7 +122,7 @@ export function FreeShippingNudgeBar({
         )}
       </p>
       <div
-        className="mt-2 h-2 overflow-hidden rounded-full bg-surface"
+        className={`mt-2 h-2 overflow-hidden rounded-full ${track}`}
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}

@@ -148,3 +148,32 @@ test("2: a faixa fica logo abaixo da barra do carrinho e põe 1 unidade", () => 
   const pagina = ler("app/carrinho/page.tsx");
   assert.match(pagina, /suggestions=\{suggestPool\(singles, freeShippingMinBRL\)\}/);
 });
+
+test("3: a barra no checkout conta o Pix, também no cartão, e só uma no celular", () => {
+  const regra = ler("components/checkout/CheckoutView.tsx");
+  // Pix em qualquer pagamento: nudgeBar recebe pixCents, nunca cardCents.
+  assert.match(regra, /nudgeBar\(freeShippingMinBRL, pixCents, showsEnvelopeNote\(lines, Math\.round\(freeShippingMinBRL \* 100\) - pixCents\)\)/);
+  assert.doesNotMatch(regra, /nudgeBar\([^)]*cardCents/);
+  // No resumo (computador em toda etapa, celular na Revisão), antes da lista dos itens.
+  const resumo = regra.indexOf('<div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>');
+  const barraResumo = regra.indexOf("<FreeShippingNudgeBar bar={freeBar} pix track", resumo);
+  assert.ok(resumo > 0 && barraResumo > resumo && barraResumo < regra.indexOf("{itemRows}", resumo));
+  // No celular, fora da Revisão: a barra do topo, com o "Voltar ao carrinho"; a linha da
+  // Entrega fica só no computador, para não dizer o mesmo duas vezes no 360.
+  assert.match(regra, /freeBar && step !== STEP_REVIEW && \(\s*<FreeShippingNudgeBar\s+bar=\{freeBar\}\s+pix\s+back/);
+  assert.match(regra, /className="mt-3 rounded-\[10px\] border-2 border-brand bg-surface p-3 lg:hidden"/);
+  assert.match(regra, /data-linha-frete-entrega className="[^"]* max-lg:hidden"/);
+  assert.match(regra, /<BarViewEvent place="checkout" bar=\{freeBar\} \/>/);
+  // Retirada e juntar pedido não têm frete: sem barra.
+  assert.match(regra, /const freeBar =\s+mode === "ship"/);
+});
+
+test("3: R$ 299,99 falta R$ 0,01 no Pix; R$ 300,00 libera, como o servidor", () => {
+  const barra = ler("components/cart/FreeShippingNudge.tsx");
+  assert.match(barra, /\{pix \? " no Pix" : ""\} para o frete grátis\./);
+  assert.equal(nudge.nudgeBar(MIN, 29999, false).amount, "R$ 0,01");
+  assert.equal(nudge.nudgeBar(MIN, 30000, false).kind, "free");
+  // Kit conta o preço do kit no Pix, como qualquer linha (useCart().total soma price × qty).
+  assert.equal(nudge.nudgeBar(MIN, 27990 + 2009, false).kind, "missing");
+  assert.equal(nudge.nudgeBar(MIN, 27990 + 2010, false).kind, "free");
+});
