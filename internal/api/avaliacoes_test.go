@@ -239,7 +239,9 @@ func TestAvalNotDelivered(t *testing.T) {
 	setOrder(t, f, o.ID, delivered)
 	tok := tokenOf(t, func() string { p, _, _ := avalOrderPage(t, f, o.ID); return p }())
 	// O painel volta o pedido para pago (marcou entregue por engano).
-	setOrder(t, f, o.ID, func(o *orders.Order) { o.Status, o.DeliveredAt, o.ShippedAt = orders.StatusPaid, time.Time{}, time.Time{} })
+	setOrder(t, f, o.ID, func(o *orders.Order) {
+		o.Status, o.DeliveredAt, o.ShippedAt = orders.StatusPaid, time.Time{}, time.Time{}
+	})
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		rec := f.do(t, method, "/api/storefront/avaliar/"+tok, map[string]any{"nota": 5}, avalHeaders("10.0.0.3"))
 		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "pedido_nao_entregue") {
