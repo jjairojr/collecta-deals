@@ -127,6 +127,7 @@ type vaultReply struct {
 	KeepDays          int         `json:"keepDays"`
 	WarnDays          []int       `json:"warnDays"`
 	Kinds             []string    `json:"kinds"`
+	MinOrderBRL       float64     `json:"minOrderBRL"`
 	PixBRL            float64     `json:"pixBRL"`
 	MissingForFreeBRL float64     `json:"missingForFreeBRL"`
 	Orders            []vaultView `json:"orders"`
@@ -268,6 +269,31 @@ func TestVaultKindsComeFromConfig(t *testing.T) {
 	}
 	if got := f.quote(t, vaultUser, "04538132", vaultLine(f.sealedSKU, 1, 3000)); hasService(got, shipping.VaultServiceID) {
 		t.Fatal("Sealed false: selado não vai ao cofre")
+	}
+}
+
+// O mínimo do cofre vai ao site do mesmo cofre.Config que decide a cotação: abaixo dele
+// o servidor não oferece o cofre, a partir dele oferece. A conta é pelos itens no Pix.
+func TestVaultMinOrderComesFromConfig(t *testing.T) {
+	f := vaultServer(t)
+	if v := f.vault(t); v.MinOrderBRL != 0 {
+		t.Fatalf("minOrderBRL = %v, quero 0", v.MinOrderBRL)
+	}
+	cfg := *f.s.Cofre
+	cfg.MinOrderBRL = 1000
+	f.s.Cofre = &cfg
+	if v := f.vault(t); v.MinOrderBRL != 1000 {
+		t.Fatalf("minOrderBRL = %v, quero 1000", v.MinOrderBRL)
+	}
+	if got := f.quote(t, vaultUser, "04538132", vaultLine(f.zoroSKU, 1, 8000)); hasService(got, shipping.VaultServiceID) {
+		t.Fatal("abaixo do mínimo: o cofre não pode aparecer")
+	}
+	cfg.MinOrderBRL = 50
+	if v := f.vault(t); v.MinOrderBRL != 50 {
+		t.Fatalf("minOrderBRL = %v, quero 50", v.MinOrderBRL)
+	}
+	if got := f.quote(t, vaultUser, "04538132", vaultLine(f.zoroSKU, 1, 8000)); !hasService(got, shipping.VaultServiceID) {
+		t.Fatal("a partir do mínimo: o cofre tem que aparecer")
 	}
 }
 

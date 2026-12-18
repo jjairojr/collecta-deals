@@ -25,7 +25,7 @@ type Config struct {
 	// prazo. Só na tela: nenhum aviso vai ao cliente por WhatsApp ou e-mail.
 	WarnDays []int
 	// MinOrderBRL é o valor mínimo dos itens no Pix para o pedido poder ir ao cofre. 0:
-	// sem mínimo.
+	// sem mínimo. GET /api/storefront/cofre manda este valor ao site, junto com Kinds.
 	MinOrderBRL float64
 	// Sealed deixa selado entrar no cofre, ao lado das cartas avulsas. O frete do envio é
 	// cotado com o pacote real (envelope ou caixa), como no checkout.
