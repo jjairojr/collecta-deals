@@ -15,6 +15,7 @@ import (
 
 	"opdeals/internal/adtestq"
 	"opdeals/internal/api"
+	"opdeals/internal/avaliacoes"
 	"opdeals/internal/cardimg"
 	"opdeals/internal/clearance"
 	"opdeals/internal/collecta"
@@ -70,6 +71,7 @@ func run() error {
 	publishPath := flag.String("publishq", "data/publishq.json", "path to the social posting approval queue (fila do Publicador)")
 	adTestsPath := flag.String("adtests", "data/adtests.json", "path to the Meta ad test approval queue (testes de anúncio do Social)")
 	consentsPath := flag.String("consents", "data/consents.json", "path to the WhatsApp news opt-in ledger (aceite de novidades)")
+	avaliacoesPath := flag.String("avaliacoes", "data/avaliacoes.json", "path to the site's customer reviews (avaliações pelo link /avaliar, lote 257); not the Google review ledger")
 	ordersPath := flag.String("orders", "data/orders.json", "path to the storefront order ledger (pedidos pagos pelo site)")
 	conversationsPath := flag.String("conversations", "data/conversations.json", "path to the post-sale WhatsApp conversation ledger (pós-venda)")
 	reviewsPath := flag.String("reviews", "data/reviews.json", "path to the Google review request ledger (pedido de avaliação, um por telefone)")
@@ -529,6 +531,7 @@ func run() error {
 	srv.Vitrine = vitrine.NewStore(*vitrinePath)
 	srv.Packs = packs.NewStore(*packsPath)
 	srv.Consents = consent.NewStore(*consentsPath)
+	srv.Avaliacoes = avaliacoes.NewStore(*avaliacoesPath)
 	if checkout.Coupons != nil {
 		sweepCtx, stopSweep := context.WithCancel(context.Background())
 		defer stopSweep()
