@@ -17,6 +17,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Sparkles,
+  Star,
   Store,
   Swords,
   Ticket,
@@ -34,6 +35,7 @@ export type View =
   | "vendas"
   | "pedidos"
   | "conversas"
+  | "avaliacoes"
   | "compras"
   | "importar"
   | "importarjp"
@@ -92,6 +94,7 @@ export const navGroups: NavGroup[] = [
       { key: "vendas", label: "Vendas", icon: ShoppingBag },
       { key: "pedidos", label: "Pedidos", icon: Truck },
       { key: "conversas", label: "Conversas", icon: MessageCircle },
+      { key: "avaliacoes", label: "Avaliações", icon: Star },
       { key: "cupons", label: "Cupons", icon: Ticket },
       { key: "vitrine", label: "Vitrine", icon: Megaphone },
       { key: "arena", label: "Arena", icon: Trophy },

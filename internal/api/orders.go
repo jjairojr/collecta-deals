@@ -1227,6 +1227,13 @@ type publicOrder struct {
 	PaymentMethod orders.PaymentMethod `json:"paymentMethod,omitempty"`
 
 	Pix *publicPix `json:"pix,omitempty"`
+
+	// ReviewPath é o link para avaliar o pedido ("/avaliar/<token>", lote 257). Só vai
+	// na página do pedido, quando ele foi entregue ou saiu há 7 dias ou mais, e ainda
+	// não foi avaliado.
+	ReviewPath string `json:"reviewPath,omitempty"`
+	// Reviewed: o cliente já avaliou este pedido.
+	Reviewed bool `json:"reviewed,omitempty"`
 }
 
 func publicView(o orders.Order, now time.Time, art map[string]string) publicOrder {
@@ -1361,6 +1368,7 @@ func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 	view.CardForm = s.siteCardRetry(o, view)
 	out := withPhotoBase(view, publicBase(r))
 	out.Pix = pixView(o, now)
+	out.ReviewPath, out.Reviewed = s.avalPath(o, now)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, out)
 }

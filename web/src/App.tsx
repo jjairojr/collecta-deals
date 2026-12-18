@@ -25,6 +25,7 @@ import { lazyScreen } from "./lazyScreen";
 import { useOrderAlerts } from "./orderAlerts";
 import { unsavedAddress, unsavedCount, unsavedLabel } from "./unsaved";
 import { useSyncPending } from "./useSyncPending";
+import { useLowReviews } from "./useLowReviews";
 import { SidebarInset, SidebarProvider } from "./components/ui/sidebar";
 import { Button } from "./components/ui/button";
 import { ConfirmDialog } from "./components/ui/confirm";
@@ -50,6 +51,7 @@ const ArenaPage = lazyScreen(() => import("./components/ArenaPage"));
 const ConversasPage = lazyScreen(() => import("./components/ConversasPage"));
 const PedidosPage = lazyScreen(() => import("./components/PedidosPage"));
 const SyncQueuePage = lazyScreen(() => import("./components/SyncQueuePage"));
+const AvaliacoesPage = lazyScreen(() => import("./components/AvaliacoesPage"));
 
 const pageMeta: Record<View, { title: string; description: string }> = {
   deals: {
@@ -128,6 +130,10 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   arena: {
     title: "Arena Collecta",
     description: "Pontos da loja: membros, torneios com check-in, lançamento de Collectas e X1 entre jogadores.",
+  },
+  avaliacoes: {
+    title: "Avaliações",
+    description: "O que os clientes contaram depois de receber o pedido. Responder aparece no site; ocultar só por spam ou ofensa.",
   },
   sincronizar: {
     title: "Sincronizar",
@@ -244,6 +250,9 @@ export default function App() {
   };
   // Anúncios aberto pelo cadastro: o item novo, ou só o filtro quando o servidor não disse qual é.
   const [published, setPublished] = useState<{ id?: string } | null>(null);
+  // Pedido que outra tela pediu para abrir em Pedidos (ex.: "Pedido #N" em Avaliações).
+  const [focusOrder, setFocusOrder] = useState<string | null>(null);
+  const clearFocus = useCallback(() => setFocusOrder(null), []);
   const openView = (next: View) => {
     if (next === activeView) {
       setView(next);
@@ -270,6 +279,7 @@ export default function App() {
   };
   const orderAlerts = useOrderAlerts(activeView === "pedidos" && !needsToken);
   const syncPending = useSyncPending();
+  const lowReviews = useLowReviews();
   const meta = pageMeta[activeView];
   const ViewIcon = iconOf(activeView);
   const scopeBadge = (
@@ -293,6 +303,7 @@ export default function App() {
           counts={{
             pedidos: orderAlerts.pending,
             sincronizar: syncPending,
+            avaliacoes: lowReviews.count,
           }}
         />
         <SidebarInset>
@@ -356,7 +367,7 @@ export default function App() {
                   </div>
                 ) : activeView === "pedidos" ? (
                   <div className="mt-6">
-                    <PedidosPage alerts={orderAlerts} />
+                    <PedidosPage alerts={orderAlerts} focus={focusOrder} onFocused={clearFocus} />
                   </div>
                 ) : activeView === "conversas" ? (
                   <div className="mt-6">
@@ -405,6 +416,16 @@ export default function App() {
                 ) : activeView === "arena" ? (
                   <div className="mt-6">
                     <ArenaPage />
+                  </div>
+                ) : activeView === "avaliacoes" ? (
+                  <div className="mt-6">
+                    <AvaliacoesPage
+                      onSeen={lowReviews.refresh}
+                      onOpenOrder={(id) => {
+                        setFocusOrder(id);
+                        openView("pedidos");
+                      }}
+                    />
                   </div>
                 ) : activeView === "sincronizar" ? (
                   <div className="mt-6">

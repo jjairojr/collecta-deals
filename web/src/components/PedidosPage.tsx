@@ -201,13 +201,22 @@ function mpStatusLabel(status?: string): string {
   return status === "in_process" ? "em análise" : (status ?? "");
 }
 
-export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
+export default function PedidosPage({
+  alerts,
+  focus,
+  onFocused,
+}: {
+  alerts: OrderAlerts;
+  /** Pedido para abrir ao entrar, vindo de outra tela (ex.: Avaliações). */
+  focus?: string | null;
+  onFocused?: () => void;
+}) {
   // A lista é a mesma do número do menu e se renova sozinha.
   const { orders, loaded, failure, since, refresh, replace: replaceOrder, markSeen } = alerts;
   const [refreshing, setRefreshing] = useState(false);
   const [showToken, setShowToken] = useState(false);
-  const [picked, setPicked] = useState<Filter | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Filter | null>(focus ? "all" : null);
+  const [open, setOpen] = useState<string | null>(focus ?? null);
   const unauthorized = isUnauthorized(failure);
   const error =
     failure === null || unauthorized ? null : failure instanceof Error ? failure.message : "falha ao carregar os pedidos";
@@ -282,6 +291,17 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
   }, [showsPaid, markSeen]);
 
   const openRow = useRef<HTMLTableRowElement>(null);
+
+  // O pedido que veio de outra tela abre e rola até ficar à vista, uma vez só.
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!focus || focused.current || !loaded) {
+      return;
+    }
+    focused.current = true;
+    openRow.current?.scrollIntoView({ block: "center" });
+    onFocused?.();
+  }, [focus, loaded, onFocused]);
 
   const mispaid = useMemo(() => mispaidOrders(orders), [orders]);
   const extra = useMemo(() => extraPayments(orders), [orders]);

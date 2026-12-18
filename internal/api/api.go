@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"opdeals/internal/adtestq"
+	"opdeals/internal/avaliacoes"
 	"opdeals/internal/cardimg"
 	"opdeals/internal/collecta"
 	"opdeals/internal/compare"
@@ -102,6 +103,11 @@ type Server struct {
 
 	// drafts guarda na memória os rascunhos do checkout (lote 159).
 	drafts draftStore
+
+	// Avaliacoes guarda as avaliações do site (lote 257). nil: rotas desligadas.
+	Avaliacoes *avaliacoes.Store
+	// avalLimits conta as tentativas no link de avaliação (lote 257).
+	avalLimits avalLimits
 
 	// background conta o trabalho em segundo plano que o desligamento espera (drain.go).
 	background sync.WaitGroup
@@ -283,6 +289,9 @@ func (s *Server) Handler() http.Handler {
 	}
 	if s.Consents != nil && s.Checkout.Orders != nil {
 		s.consentRoutes(mux)
+	}
+	if s.Avaliacoes != nil && s.Checkout.Orders != nil {
+		s.avaliacoesRoutes(mux)
 	}
 	if s.PostSaleEnabled() {
 		s.postSaleRoutes(mux)
