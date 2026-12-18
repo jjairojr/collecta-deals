@@ -1,0 +1,141 @@
+// Lote 256: o empurrão para o frete grátis fora da caixa do carrinho. A barra do aviso de
+// adicionado, a do resumo do checkout e a faixa "Complete com" do carrinho. Tudo parte da
+// mesma conta do carrinho (cartBarFreeShipping): preço no Pix, mínimo do servidor
+// (freeShippingMinBRL), ">=" como o servidor (earnsFreeShipping). Nada aqui muda preço,
+// mínimo ou regra; nenhum valor fixo de mínimo.
+import { cartBarFreeShipping } from "@/lib/free-shipping";
+
+/** O que a barra mostra. `pct` é a mesma conta da barra do carrinho (FreeShippingProgress). */
+export type NudgeBar =
+  | { kind: "free" }
+  | { kind: "missing"; amount: string; missingCents: number; pct: number };
+
+/**
+ * A barra do aviso, do carrinho e do checkout. Null quando o servidor não tem mínimo, ou
+ * quando o carrinho troca o "Faltam" pelo aviso do envelope (`envelope`, showsEnvelopeNote):
+ * a barra nova diz o mesmo que a do carrinho, nunca outra coisa.
+ */
+export function nudgeBar(minBRL: number, pixCents: number, envelope: boolean): NudgeBar | null {
+  const line = cartBarFreeShipping(minBRL, pixCents, envelope);
+  if (!line) {
+    return null;
+  }
+  if (line.kind === "free") {
+    return { kind: "free" };
+  }
+  const minCents = Math.round(minBRL * 100);
+  return {
+    kind: "missing",
+    amount: line.amount,
+    missingCents: minCents - pixCents,
+    pct: Math.max(0, Math.min(100, Math.round((pixCents / minCents) * 100))),
+  };
+}
+
+/** Uma carta avulsa que a faixa pode sugerir. Só o que a faixa usa, para a página ir leve. */
+export interface SuggestCard {
+  slug: string;
+  sku: string;
+  game: string;
+  gameLabel: string;
+  name: string;
+  set: string;
+  number: string;
+  variant?: string;
+  condition: string;
+  price: number;
+  cardPrice?: number;
+  qty: number;
+  grade?: string;
+  imageURL?: string;
+  soldOut?: boolean;
+}
+
+/** O jogo do carrinho: o que soma mais valor no Pix (empate: ordem alfabética). Null sem jogo. */
+export function cartGame(
+  lines: { sku: string; price: number; qty: number }[],
+  gameBySku: Record<string, string>,
+): string | null {
+  const value = new Map<string, number>();
+  for (const l of lines) {
+    const game = gameBySku[l.sku];
+    if (game) {
+      value.set(game, (value.get(game) ?? 0) + l.price * l.qty);
+    }
+  }
+  let best: string | null = null;
+  for (const [game, cents] of value) {
+    const top = best === null ? -1 : value.get(best)!;
+    if (cents > top || (cents === top && best !== null && game < best)) {
+      best = game;
+    }
+  }
+  return best;
+}
+
+export const COMPLETE_MIN = 4;
+export const COMPLETE_MAX = 6;
+
+/**
+ * As cartas da faixa "Complete com": avulsas com estoque, sem nota (as graduadas têm a sua
+ * vitrine), fora do carrinho, do jogo do carrinho. Primeiro as que cabem no que falta
+ * (preço no Pix <= falta), da mais perto da falta para baixo; se não chegam a 4, completa
+ * com as mais baratas acima da falta. No máximo 6. Sem jogo no carrinho (só acessório, por
+ * exemplo), vale o critério da vitrine "Singles em destaque" da home (app/page.tsx: as de
+ * maior preço primeiro), dentro do que falta.
+ */
+export function completeWith(
+  cards: SuggestCard[],
+  lines: { sku: string; slug: string; price: number; qty: number }[],
+  gameBySku: Record<string, string>,
+  missingCents: number,
+): SuggestCard[] {
+  if (missingCents <= 0) {
+    return [];
+  }
+  const game = cartGame(lines, gameBySku);
+  const inCart = new Set(lines.flatMap((l) => [l.sku, l.slug]));
+  const ok = cards.filter(
+    (c) =>
+      c.qty > 0 &&
+      !c.soldOut &&
+      !c.grade &&
+      c.price > 0 &&
+      !inCart.has(c.sku) &&
+      !inCart.has(c.slug) &&
+      (game === null || c.game === game),
+  );
+  const under = ok
+    .filter((c) => c.price <= missingCents)
+    .sort((a, b) => b.price - a.price || a.slug.localeCompare(b.slug));
+  const over = ok
+    .filter((c) => c.price > missingCents)
+    .sort((a, b) => a.price - b.price || a.slug.localeCompare(b.slug));
+  const picked = under.slice(0, COMPLETE_MAX);
+  if (picked.length < COMPLETE_MIN) {
+    picked.push(...over.slice(0, COMPLETE_MIN - picked.length));
+  }
+  return picked;
+}
+
+/** Onde a barra aparece, para o evento: carrinho, aviso de adicionado ou checkout. */
+export type BarPlace = "cart" | "toast" | "checkout";
+
+/** "missing_brl" do evento: o que falta em reais, 0 quando já é grátis. */
+export function missingBRL(bar: NudgeBar): number {
+  return bar.kind === "missing" ? bar.missingCents / 100 : 0;
+}
+
+/**
+ * O frete grátis acabou de ser liberado por um toque de quem compra: o total no Pix passou
+ * de abaixo para o mínimo ou acima. Não conta a entrada do carrinho guardado ao abrir a
+ * página (de 0 para o total, sem toque): `touched` diz se houve toque nesta mudança, ou se o
+ * total de antes já não era zero (um + ou um - no carrinho).
+ */
+export function crossedFreeShipping(minBRL: number, before: number, after: number, touched: boolean): boolean {
+  if (minBRL <= 0) {
+    return false;
+  }
+  const min = Math.round(minBRL * 100);
+  return before < min && after >= min && (touched || before > 0);
+}
