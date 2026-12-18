@@ -11,7 +11,7 @@ import { sealedToCartLine } from "@/lib/cart-lines";
 import { capText, inCartText } from "@/lib/cart-notice";
 import { showsEnvelopeNote } from "@/lib/cards-envelope";
 import { brl } from "@/lib/format";
-import { nudgeBar } from "@/lib/free-shipping-nudge";
+import { nudgeBar, toastShowsNudge } from "@/lib/free-shipping-nudge";
 import type { Accessory } from "@/lib/types";
 
 const OFFER_LIST = "oferta_toast_acessorio";
@@ -30,8 +30,9 @@ export default function CartToast({
 }) {
   const { lastAdded, lines, total, add } = useCart();
   useFreeShippingUnlocked(freeShippingMinBRL);
+  const pathname = usePathname();
   // O COMPRAR AGORA põe no carrinho e abre o checkout: lá o aviso só atrapalharia.
-  const onCheckout = usePathname() === "/checkout";
+  const onCheckout = pathname === "/checkout";
   const [visible, setVisible] = useState(false);
   const [hover, setHover] = useState(false);
   const seen = useRef<number | null>(null);
@@ -68,12 +69,11 @@ export default function CartToast({
 
   const qty = lines.find((l) => lineKey(l) === lastAdded?.key)?.qty ?? 0;
   const shown = visible && qty > 0 && !onCheckout ? lastAdded : null;
-  // Lote 256: a mesma conta da barra do carrinho, no Pix (useCart().total).
-  const bar = nudgeBar(
-    freeShippingMinBRL,
-    total,
-    showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total),
-  );
+  // Lote 256: a mesma conta da barra do carrinho, no Pix (useCart().total). No /carrinho o
+  // aviso vai sem a barra: a barra fixa do carrinho já mostra o que falta.
+  const bar = toastShowsNudge(pathname)
+    ? nudgeBar(freeShippingMinBRL, total, showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total))
+    : null;
 
   const addOffer = () => {
     if (!offer) {

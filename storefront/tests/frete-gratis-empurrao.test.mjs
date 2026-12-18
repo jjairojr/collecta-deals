@@ -30,11 +30,21 @@ test("1: o aviso de adicionado mostra a barra com o mínimo do servidor", () => 
   const toast = ler("components/cart/CartToast.tsx");
   assert.match(toast, /freeShippingMinBRL = 0/);
   assert.match(toast, /nudgeBar\(\s*freeShippingMinBRL,\s*total,/);
+  // No /carrinho o aviso vai sem a barra: a barra fixa do carrinho já diz o que falta.
+  assert.match(toast, /const bar = toastShowsNudge\(pathname\)\s*\?\s*nudgeBar\(/);
   assert.match(toast, /<FreeShippingNudgeBar bar=\{bar\}/);
   assert.match(ler("app/layout.tsx"), /<CartToast accessory=\{pickCardAccessory\(accessories\)\} freeShippingMinBRL=\{catalog\.freeShippingMinBRL\} \/>/);
   const barra = ler("components/cart/FreeShippingNudge.tsx");
   assert.match(barra, /Frete grátis liberado \{FREE_OPTION\}/);
   assert.match(barra, /para o frete grátis\./);
+});
+
+test("1: no /carrinho o aviso não repete a frase da barra fixa; nas outras páginas, sim", () => {
+  assert.equal(nudge.toastShowsNudge("/carrinho"), false);
+  assert.equal(nudge.toastShowsNudge("/carrinho/"), false);
+  for (const p of ["/", "/selado/pokemon-30th-booster-jp", "/carta/x", "/busca", "/carrinhos", "/conta/carrinho", null, undefined]) {
+    assert.equal(nudge.toastShowsNudge(p), true, String(p));
+  }
 });
 
 test("nenhum valor fixo de mínimo nem transportadora no código novo", () => {

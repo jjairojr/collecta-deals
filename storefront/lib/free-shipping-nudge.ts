@@ -32,6 +32,15 @@ export function nudgeBar(minBRL: number, pixCents: number, envelope: boolean): N
   };
 }
 
+/**
+ * Se o aviso de adicionado leva a barra do frete grátis nesta página. No /carrinho, não: a
+ * barra fixa do carrinho já diz o mesmo, e a frase apareceria duas vezes na mesma tela
+ * (QA, lote 256, a 360 e 390). Nas outras páginas, sim.
+ */
+export function toastShowsNudge(pathname: string | null | undefined): boolean {
+  return !/^\/carrinho\/?$/.test(pathname ?? "");
+}
+
 /** Uma carta avulsa que a faixa pode sugerir. Só o que a faixa usa, para a página ir leve. */
 export interface SuggestCard {
   slug: string;
