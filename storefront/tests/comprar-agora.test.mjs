@@ -50,7 +50,8 @@ test("eventos: um AddToCart na página e o InitiateCheckout só no checkout, uma
 });
 
 test("o aviso de item no carrinho não aparece no checkout", () => {
-  assert.match(toast, /const onCheckout = usePathname\(\) === "\/checkout";/);
+  assert.match(toast, /const pathname = usePathname\(\);/);
+  assert.match(toast, /const onCheckout = pathname === "\/checkout";/);
   assert.match(toast, /const shown = visible && qty > 0 && !onCheckout \? lastAdded : null;/);
 });
 
