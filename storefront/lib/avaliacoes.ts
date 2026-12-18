@@ -1,0 +1,228 @@
+// Lote 257: avaliações de quem comprou e recebeu. Só formato e textos: nada aqui
+// chama o servidor, para o formulário (no navegador) e as páginas usarem igual.
+// Regra 10: nada de avaliação de exemplo. Sem avaliação real, nada aparece.
+
+/** Uma avaliação como o site mostra (GET /api/storefront/avaliacoes). */
+export interface StoreReview {
+  nota: number;
+  comentario?: string;
+  nomeExibido: string;
+  cidade?: string;
+  em: string;
+  resposta?: { texto: string; em: string };
+}
+
+/** A nota da loja: média, total e as mais recentes visíveis. */
+export interface StoreReviews {
+  media: number;
+  total: number;
+  recentes: StoreReview[];
+}
+
+/** A nota de um produto (GET /api/storefront/avaliacoes/produto?sku=). */
+export interface ProductReviews {
+  media: number;
+  total: number;
+  recentes: { nota: number; nomeExibido: string; em: string }[];
+}
+
+/** Um item do pedido no formulário (GET /api/storefront/avaliar/{token}). */
+export interface ReviewItem {
+  linha: number;
+  nome: string;
+  meta?: string;
+  tipo?: string;
+  qtd: number;
+  imagem?: string;
+}
+
+export interface ReviewForm {
+  pedido: number;
+  itens: ReviewItem[];
+  nomeExibido: string;
+  cidade?: string;
+}
+
+/** O que o site mostra no máximo: a API já manda só 5. */
+export const LATEST = 5;
+export const COMMENT_MAX = 1000;
+/** O mesmo teto do servidor (8 KB): o corpo maior nem sai do site. */
+export const REVIEW_MAX_BYTES = 8 * 1024;
+
+export const STAR_LABELS = ["Muito ruim", "Ruim", "Regular", "Boa", "Excelente"] as const;
+
+/** O token do link: 32 letras hexadecimais (128 bits), como o servidor gera. */
+export function isReviewToken(t: string): boolean {
+  return /^[a-f0-9]{32}$/.test(t);
+}
+
+/** "4 de 5, Boa": o nome de cada estrela para o leitor de tela. */
+export function starLabel(n: number): string {
+  return `${n} de 5, ${STAR_LABELS[n - 1]}`;
+}
+
+/** "5 de 5 · Excelente", embaixo das estrelas da loja. */
+export function starText(n: number): string {
+  return `${n} de 5 · ${STAR_LABELS[n - 1]}`;
+}
+
+/** A média sempre com vírgula e uma casa: 4,6. */
+export function averageText(media: number): string {
+  return (Math.round(media * 10) / 10).toFixed(1).replace(".", ",");
+}
+
+/** "1 avaliação", "37 avaliações". */
+export function countText(total: number): string {
+  return total === 1 ? "1 avaliação" : `${total} avaliações`;
+}
+
+/** As estrelas cheias de uma média: a estrela inteira mais próxima, de 0 a 5. */
+export function roundStars(media: number): number {
+  return Math.min(5, Math.max(0, Math.round(media)));
+}
+
+const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+function spParts(iso: string): { y: string; m: number; d: string } | null {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) {
+    return null;
+  }
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(at);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return { y: get("year"), m: Number(get("month")), d: get("day") };
+}
+
+/** "16 dez 2026", pela hora de Goiânia. */
+export function reviewDate(iso: string): string {
+  const p = spParts(iso);
+  return p ? `${Number(p.d)} ${MONTHS[p.m - 1]} ${p.y}` : "";
+}
+
+/** "2026-12-16" para o JSON-LD. */
+function isoDay(iso: string): string | undefined {
+  const p = spParts(iso);
+  return p ? `${p.y}-${String(p.m).padStart(2, "0")}-${p.d.padStart(2, "0")}` : undefined;
+}
+
+/** A pergunta de cada item: carta (e slab) ou produto (selado e acessório). */
+export function itemQuestion(tipo: string | undefined): string {
+  return tipo === "sealed" || tipo === "accessory"
+    ? "O produto chegou como no anúncio?"
+    : "A carta chegou como no anúncio?";
+}
+
+const text = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+const stars = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5;
+const average = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 5;
+
+/**
+ * A nota da loja, conferida. Sem avaliação (total 0) ou com resposta estranha: null,
+ * e o bloco não aparece.
+ */
+export function cleanStoreReviews(data: unknown): StoreReviews | null {
+  const d = data as Partial<StoreReviews> | null;
+  if (!d || !Number.isInteger(d.total) || (d.total as number) < 1 || !average(d.media) || !Array.isArray(d.recentes)) {
+    return null;
+  }
+  const recentes = d.recentes
+    .filter((r) => r && stars(r.nota) && text(r.nomeExibido) && text(r.em) && reviewDate(r.em) !== "")
+    .slice(0, LATEST)
+    .map((r) => ({
+      nota: r.nota,
+      comentario: text(r.comentario) ? r.comentario : undefined,
+      nomeExibido: r.nomeExibido,
+      cidade: text(r.cidade) ? r.cidade : undefined,
+      em: r.em,
+      resposta: r.resposta && text(r.resposta.texto) ? { texto: r.resposta.texto, em: String(r.resposta.em ?? "") } : undefined,
+    }));
+  return { media: d.media, total: d.total as number, recentes };
+}
+
+/** A nota de um produto, conferida. Sem avaliação real dele: null, e nada aparece. */
+export function cleanProductReviews(data: unknown): ProductReviews | null {
+  const d = data as Partial<ProductReviews> | null;
+  if (!d || !Number.isInteger(d.total) || (d.total as number) < 1 || !average(d.media) || !Array.isArray(d.recentes)) {
+    return null;
+  }
+  const recentes = d.recentes
+    .filter((r) => r && stars(r.nota) && text(r.nomeExibido) && text(r.em) && reviewDate(r.em) !== "")
+    .slice(0, LATEST)
+    .map((r) => ({ nota: r.nota, nomeExibido: r.nomeExibido, em: r.em }));
+  return { media: d.media, total: d.total as number, recentes };
+}
+
+/**
+ * Os campos de nota do Product no JSON-LD, só com avaliação real daquele produto.
+ * Sem ela, nenhum campo. Nunca vai para Organization nem LocalBusiness.
+ */
+export function productRatingJsonLd(reviews: ProductReviews | null | undefined) {
+  if (!reviews || reviews.total < 1) {
+    return {};
+  }
+  return {
+    aggregateRating: {
+      "@type": "AggregateRating",
+      ratingValue: Math.round(reviews.media * 10) / 10,
+      reviewCount: reviews.total,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    review: reviews.recentes.map((r) => ({
+      "@type": "Review",
+      reviewRating: { "@type": "Rating", ratingValue: r.nota, bestRating: 5, worstRating: 1 },
+      author: { "@type": "Person", name: r.nomeExibido },
+      datePublished: isoDay(r.em),
+    })),
+  };
+}
+
+/** O corpo do envio: a nota da loja, o comentário e só os itens com nota. */
+export function reviewBody(nota: number, comentario: string, itens: Record<number, number>) {
+  return {
+    nota,
+    comentario: comentario.trim(),
+    itens: Object.entries(itens)
+      .map(([linha, n]) => ({ linha: Number(linha), nota: n }))
+      .filter((it) => Number.isInteger(it.linha) && it.linha >= 0 && stars(it.nota))
+      .sort((a, b) => a.linha - b.linha),
+  };
+}
+
+/** Onde aparece o erro do envio: embaixo das estrelas, do comentário ou do botão. */
+export type SendErrorPlace = "stars" | "comment" | "button";
+
+/**
+ * O texto de cada resposta ruim do envio. null: a resposta é de outra tela (404, 409
+ * e 403 trocam o cartão inteiro).
+ */
+export function sendErrorText(status: number, code: string | undefined): { place: SendErrorPlace; text: string } | null {
+  if (status === 404 || status === 409 || status === 403) {
+    return null;
+  }
+  if (status === 429) {
+    return { place: "button", text: "Muitas tentativas. Espere alguns minutos e toque em ENVIAR de novo." };
+  }
+  switch (code) {
+    case "nota_invalida":
+      return { place: "stars", text: "Escolha de 1 a 5 estrelas para a loja." };
+    case "comentario_com_link":
+      return { place: "comment", text: "Tire o link do comentário para enviar." };
+    case "comentario_longo":
+    case "corpo_grande":
+      return { place: "comment", text: "O comentário passou de 1.000 letras. Encurte um pouco." };
+  }
+  return { place: "button", text: "Não conseguimos enviar agora. Sua nota não se perdeu: toque em ENVIAR de novo." };
+}
+
+/** A tela de um link que não serve, pela resposta do servidor. */
+export type DeadReason = "invalid" | "done" | "not_yet";
+
+export function deadReason(status: number): DeadReason | null {
+  return status === 404 ? "invalid" : status === 409 ? "done" : status === 403 ? "not_yet" : null;
+}
