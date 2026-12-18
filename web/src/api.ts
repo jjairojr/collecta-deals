@@ -790,6 +790,62 @@ export function retrySync(id: string): Promise<SyncTask> {
   return sendJSON<SyncTask>(`${base}/syncqueue/${id}/retry`, "POST", {});
 }
 
+// Avaliações do site (lote 257): só as que o cliente mandou pelo link do pedido.
+export type ReviewHideReason = "spam" | "ofensa";
+
+export interface ReviewItemStars {
+  linha: number;
+  sku: string;
+  stockSku?: string;
+  nome: string;
+  nota: number;
+}
+
+export interface Review {
+  orderId: string;
+  orderNumber: number;
+  stars: number;
+  comment?: string;
+  items?: ReviewItemStars[];
+  displayName: string;
+  city?: string;
+  at: string;
+  reply?: { texto: string; em: string };
+  hidden?: { motivo: ReviewHideReason; em: string };
+  seen: boolean;
+}
+
+export interface ReviewList {
+  reviews: Review[];
+  average: number;
+  count: number;
+  lowUnseen: number;
+}
+
+export function listReviews(): Promise<ReviewList> {
+  return getJSON<ReviewList>(`${base}/avaliacoes`);
+}
+
+export function lowReviewsUnseen(): Promise<{ lowUnseen: number }> {
+  return getJSON<{ lowUnseen: number }>(`${base}/avaliacoes/pendentes`);
+}
+
+export function markReviewsSeen(): Promise<{ marked: number }> {
+  return sendJSON<{ marked: number }>(`${base}/avaliacoes/vistas`, "POST", {});
+}
+
+export function replyReview(orderId: string, text: string): Promise<Review> {
+  return sendJSON<Review>(`${base}/avaliacoes/${encodeURIComponent(orderId)}/resposta`, "POST", { text });
+}
+
+export function hideReview(orderId: string, reason: ReviewHideReason): Promise<Review> {
+  return sendJSON<Review>(`${base}/avaliacoes/${encodeURIComponent(orderId)}/ocultar`, "POST", { reason });
+}
+
+export function showReview(orderId: string): Promise<Review> {
+  return sendJSON<Review>(`${base}/avaliacoes/${encodeURIComponent(orderId)}/mostrar`, "POST", {});
+}
+
 export type PromoKind = "percent" | "fixed";
 
 export interface PromoInput {
