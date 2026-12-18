@@ -168,6 +168,7 @@ func (s *Server) handleVaultGet(w http.ResponseWriter, r *http.Request) {
 		"enabled":            cfg.Enabled,
 		"keepDays":           cfg.KeepDays,
 		"warnDays":           cfg.WarnDays,
+		"kinds":              cfg.Kinds(),
 		"freeShippingMinBRL": s.Checkout.FreeShippingMin,
 		"pixBRL":             pix,
 		"orders":             views,

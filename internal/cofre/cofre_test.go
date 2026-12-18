@@ -1,6 +1,7 @@
 package cofre
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -53,6 +54,26 @@ func TestOfferSinglesAndSealed(t *testing.T) {
 	c.Sealed = false
 	if c.Offer("u1", []orders.Line{single, sealed}, 10) {
 		t.Fatal("Sealed false: selado não entra")
+	}
+}
+
+func TestKindsAreWhatFits(t *testing.T) {
+	c := on()
+	if got := c.Kinds(); !slices.Equal(got, []string{"single", "sealed"}) {
+		t.Fatalf("Kinds = %v, quer [single sealed]", got)
+	}
+	for _, kind := range []string{"", "single", "sealed", "accessory", "outro"} {
+		want := kind == "" || slices.Contains(c.Kinds(), kind)
+		if got := c.Fits(orders.Line{Kind: kind}); got != want {
+			t.Errorf("Fits(%q) = %v, Kinds = %v", kind, got, c.Kinds())
+		}
+	}
+	c.Sealed = false
+	if got := c.Kinds(); !slices.Equal(got, []string{"single"}) {
+		t.Fatalf("Sealed false: Kinds = %v, quer [single]", got)
+	}
+	if c.Fits(orders.Line{Kind: "sealed"}) {
+		t.Fatal("Sealed false: selado não cabe")
 	}
 }
 
