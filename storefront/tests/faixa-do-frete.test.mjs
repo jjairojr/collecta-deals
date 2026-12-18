@@ -142,8 +142,8 @@ test("a linha entra nas páginas de produto, depois das parcelas e antes do bot�
   assert.ok(naCarta > carta.indexOf("<SoldOutBox"));
 
   // As páginas passam o mínimo do servidor para as duas telas.
-  assert.match(le("app/carta/[slug]/page.tsx"), /<SingleDetailView item=\{item\} freeShippingMinBRL=\{freeShippingMinBRL\} \/>/);
-  assert.match(le("app/acessorio/[slug]/page.tsx"), /<SealedDetailView item=\{item\} freeShippingMinBRL=\{freeShippingMinBRL\} \/>/);
+  assert.match(le("app/carta/[slug]/page.tsx"), /<SingleDetailView\s+item=\{item\}\s+freeShippingMinBRL=\{freeShippingMinBRL\}/);
+  assert.match(le("app/acessorio/[slug]/page.tsx"), /<SealedDetailView\s+item=\{item\}\s+freeShippingMinBRL=\{freeShippingMinBRL\}/);
   assert.match(le("app/selado/[slug]/page.tsx"), /freeShippingMinBRL=\{freeShippingMinBRL\}/);
 });
 

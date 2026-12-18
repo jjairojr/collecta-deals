@@ -43,6 +43,7 @@ export default function SealedDetailView({
   boosterQty = 0,
   notice,
   barTitle,
+  rating,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -52,6 +53,9 @@ export default function SealedDetailView({
   notice?: React.ReactNode;
   /** O que a barra do celular diz no lugar do nome (barTitleOf). */
   barTitle?: string;
+  /** Lote 257: a linha de estrelas embaixo do título, só com avaliação real do produto.
+   *  Fica junto do título também no celular (sem order), longe da caixa de compra. */
+  rating?: React.ReactNode;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -245,6 +249,7 @@ export default function SealedDetailView({
           >
             {item.name}
           </h1>
+          {rating}
           <p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}</p>
 
           {item.soldOut ? (

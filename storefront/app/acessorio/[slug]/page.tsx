@@ -2,6 +2,9 @@ import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import SealedDetailView from "@/components/product/SealedDetailView";
 import JsonLd from "@/components/seo/JsonLd";
+import { ProductRatingLink, ProductReviewsSection } from "@/components/avaliacoes/ProductReviews";
+import Container from "@/components/ui/Container";
+import { loadProductReviews } from "@/lib/avaliacoes-server";
 import { loadAccessoryDetail, loadCatalog } from "@/lib/catalog";
 import { accessoryProductJsonLd, breadcrumbJsonLd, productOpenGraph } from "@/lib/seo";
 
@@ -48,10 +51,10 @@ export default async function AcessorioSlugPage({
     permanentRedirect(res.redirect);
   }
   const { item, live } = res;
-  const { freeShippingMinBRL } = await loadCatalog();
+  const [{ freeShippingMinBRL }, reviews] = await Promise.all([loadCatalog(), loadProductReviews(item.sku)]);
   return (
     <>
-      {live && <JsonLd data={accessoryProductJsonLd(item, freeShippingMinBRL)} />}
+      {live && <JsonLd data={accessoryProductJsonLd(item, freeShippingMinBRL, reviews)} />}
       {live && (
         <JsonLd
           data={breadcrumbJsonLd([
@@ -61,7 +64,16 @@ export default async function AcessorioSlugPage({
           ])}
         />
       )}
-      <SealedDetailView item={item} freeShippingMinBRL={freeShippingMinBRL} />
+      <SealedDetailView
+        item={item}
+        freeShippingMinBRL={freeShippingMinBRL}
+        rating={<ProductRatingLink reviews={reviews} />}
+      />
+      {reviews && (
+        <Container className="pb-6">
+          <ProductReviewsSection reviews={reviews} card={false} />
+        </Container>
+      )}
     </>
   );
 }
