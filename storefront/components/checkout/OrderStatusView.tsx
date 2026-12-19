@@ -6,13 +6,13 @@ import { useRouter } from "next/navigation";
 import CopyButton from "@/components/account/CopyButton";
 import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import PixPanel from "@/components/checkout/PixPanel";
+import ReviewBox from "@/components/checkout/ReviewBox";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
-import { reviewLink } from "@/lib/avaliacoes";
 import { bankWaiting, clearChallenge } from "@/lib/bank-challenge";
 import type { CardForm } from "@/lib/card-in-site";
 import { awaitingCard, clearCardSent } from "@/lib/card-sent";
@@ -797,33 +797,6 @@ function SituationText({ parts }: { parts: TextPart[] }) {
         );
       })}
     </p>
-  );
-}
-
-/**
- * Lote 257 (B2): o convite para avaliar, só quando o servidor manda o link (pedido
- * entregue, ou enviado há 7 dias). Depois de avaliar, só o obrigado, sem botão.
- */
-function ReviewBox({ order }: { order: PublicOrder }) {
-  if (order.reviewed) {
-    return <p className="mt-4 text-sm font-bold text-white">Obrigado pela avaliação.</p>;
-  }
-  const path = order.reviewPath;
-  if (!path || !/^\/avaliar\/[a-f0-9]{32}$/.test(path)) {
-    return null;
-  }
-  return (
-    <div className="sticker mt-4 rounded-[10px] bg-surface p-4 [--sh:3px] sm:max-w-[360px]">
-      <p className="text-[15px] leading-snug text-white">
-        <strong>Seu pedido chegou? Conte como foi.</strong> Leva menos de 1 minuto.
-      </p>
-      <Link
-        href={reviewLink(path, order.id)}
-        className="arcade-press sticker mt-3 flex min-h-12 w-full items-center justify-center rounded-[10px] bg-brand px-3 font-pixel text-[9px] text-white [--sh:3px]"
-      >
-        AVALIAR MEU PEDIDO
-      </Link>
-    </div>
   );
 }
 

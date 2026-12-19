@@ -13,6 +13,7 @@ import {
   nameSentenceEnd,
   orderLink,
   reviewBody,
+  reviewEyebrow,
   sendErrorText,
   starText,
   type DeadReason,
@@ -21,7 +22,7 @@ import {
 } from "@/lib/avaliacoes";
 import { whatsappURL } from "@/lib/whatsapp";
 
-// Lote 257 (B1): a página de avaliar um pedido entregue. Um cartão só, no padrão da
+// Lote 257 (B1): a página de avaliar um pedido entregue ou enviado há 7 dias. Um cartão só, no padrão da
 // página do pedido. Só a nota da loja é obrigatória. Nada do que foi marcado some
 // depois de um erro. Sem cupom nem brinde.
 
@@ -204,7 +205,7 @@ function Form({
     ) : null;
 
   return (
-    <Card eyebrow={`PEDIDO #${form.pedido} · ENTREGUE`} title="Como foi comprar na Collecta?">
+    <Card eyebrow={reviewEyebrow(form.pedido)} title="Como foi comprar na Collecta?">
       <p className="mt-2 text-[15px] text-muted">Leva menos de 1 minuto. Só a nota da loja é obrigatória.</p>
 
       <div ref={starsBox} className="mt-6 scroll-mt-24">

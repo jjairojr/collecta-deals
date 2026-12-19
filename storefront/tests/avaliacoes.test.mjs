@@ -249,8 +249,11 @@ test("páginas: /avaliar fora do Google; bloco e link só com dado do servidor",
   const box = order.indexOf("<ReviewBox order={order} />");
   const lines = order.indexOf("<OrderLines order={order} sent={situation.sent} />");
   assert.ok(tracking > 0 && tracking < box && box < lines, "o convite fica entre o rastreio e os itens");
-  assert.match(order, /AVALIAR MEU PEDIDO/);
-  assert.match(order, /Obrigado pela avaliação\./);
+  // Lote 257 C (G813): a caixa mora em ReviewBox.tsx.
+  assert.match(order, /import ReviewBox from "@\/components\/checkout\/ReviewBox";/);
+  const reviewBox = read("components/checkout/ReviewBox.tsx");
+  assert.match(reviewBox, /AVALIAR MEU PEDIDO/);
+  assert.match(reviewBox, /Obrigado pela avaliação\./);
 
   const blocks = read("components/avaliacoes/StoreReviewsBlock.tsx");
   assert.equal((blocks.match(/if \(!reviews\) \{\n\s+return null;/g) ?? []).length, 2);

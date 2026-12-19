@@ -307,6 +307,14 @@ export function deadReason(status: number): DeadReason | null {
 /** O id de um pedido do site: 16 letras de a a f ou números. */
 const ORDER_ID = /^[a-f0-9]{16}$/;
 
+/**
+ * Lote 257 C (G813): o selo do cartão de avaliar. O servidor libera também o pedido
+ * enviado há 7 dias, que pode não ter chegado: o selo não diz ENTREGUE.
+ */
+export function reviewEyebrow(pedido: number): string {
+  return `PEDIDO #${pedido} · AVALIAR`;
+}
+
 /** O link de AVALIAR MEU PEDIDO leva o pedido junto, para a tela de avaliar voltar a ele. */
 export function reviewLink(path: string, orderId: string): string {
   return ORDER_ID.test(orderId) ? `${path}?pedido=${orderId}` : path;
