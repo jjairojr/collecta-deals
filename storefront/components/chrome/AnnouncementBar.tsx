@@ -51,18 +51,20 @@ export default function AnnouncementBar({
         <NoteRow notes={notes} hidden />
       </div>
       <Container className="hidden items-center gap-5 sm:flex">
-        <span className="flex items-center gap-x-5 whitespace-nowrap font-pixel text-[9px] leading-none">
-          <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-x-5 overflow-hidden whitespace-nowrap font-pixel text-[9px] leading-none">
+          <span className="flex min-w-0 items-center gap-2">
             <span
-              className="inline-block h-2 w-2 rounded-full bg-brand-soft animate-blink"
+              className="inline-block h-2 w-2 shrink-0 rounded-full bg-brand-soft animate-blink"
               aria-hidden
             />
-            {pixelText(notes[0])}
+            <span className="truncate">{pixelText(notes[0])}</span>
           </span>
-          <span>{pixelText(notes[1])}</span>
-          <span className="hidden md:inline">{pixelText(notes[2])}</span>
+          {/* Cada frase visível encolhe e corta com "…": com 3 frases longas do painel,
+              nenhuma some nem corta no meio da palavra (QA do #347). */}
+          <span className="hidden min-w-0 truncate lg:block">{pixelText(notes[1])}</span>
+          <span className="hidden min-w-0 truncate xl:block">{pixelText(notes[2])}</span>
         </span>
-        <span className="ml-auto hidden whitespace-nowrap font-pixel text-[9px] leading-none text-white sm:block">
+        <span className="ml-auto hidden shrink-0 whitespace-nowrap font-pixel text-[9px] leading-none text-white sm:block">
           P1 · CONVIDADO
         </span>
       </Container>
