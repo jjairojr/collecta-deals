@@ -1372,8 +1372,10 @@ func withPhotoBase(o publicOrder, base string) publicOrder {
 
 func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	var asked int64
 	if pid := r.URL.Query().Get("payment_id"); pid != "" && s.Checkout.Gateway != nil {
 		if n, err := strconv.ParseInt(pid, 10, 64); err == nil {
+			asked = n
 			if pay, err := s.Checkout.Gateway.GetPayment(r.Context(), n); err == nil && pay.ExternalReference == id {
 				if err := s.applyPayment(r.Context(), pay); err != nil {
 					s.logCheckout("sync payment %d: %v", n, err)
@@ -1390,6 +1392,7 @@ func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	o, _ = s.checkSitePix(r.Context(), o, asked)
 	now := time.Now()
 	view := publicView(o, now, s.listingArt())
 	view.CardForm = s.siteCardRetry(o, view)
@@ -1465,6 +1468,9 @@ func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	pay, err := s.Checkout.Gateway.GetPayment(r.Context(), id)
 	if err != nil {
+		// Só o número do pagamento e o HTTP (ou o tipo da falha de rede): o erro já
+		// sai limpo de mercadopago.paymentError, sem resposta nem dado de quem pagou.
+		s.logCheckout("aviso do pagamento: leitura no Mercado Pago falhou, %v", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
