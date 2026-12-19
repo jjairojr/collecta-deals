@@ -30,7 +30,7 @@ registerHooks({
 });
 
 const lib = await import("../lib/avaliacoes.ts");
-const { passaDeLinhas } = lib;
+const { passaDeLinhas, linkDoCartao } = lib;
 const { HomeReviews, AboutReviews } = await import("../components/avaliacoes/StoreReviewsBlock.tsx");
 const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
@@ -78,11 +78,69 @@ test("passaDeLinhas: linha vazia conta como 1, e 4 parágrafos curtos cabem em 4
   assert.equal(passaDeLinhas("a\n\nb\nc\nd", 4, 30), true);
 });
 
-test("limites do cartão: 6 linhas no comentário e 4 na resposta", () => {
+test("limites do cartão: 6 linhas no comentário e 4 na resposta, letras por faixa de tela", () => {
   assert.equal(lib.COMENTARIO_LINHAS, 6);
   assert.equal(lib.RESPOSTA_LINHAS, 4);
-  // As letras por linha saem da medida no lab (G791); o comentário (15 px) cabe menos que a resposta (14 px).
-  assert.ok(lib.COMENTARIO_LETRAS_POR_LINHA > 0 && lib.COMENTARIO_LETRAS_POR_LINHA <= lib.RESPOSTA_LETRAS_POR_LINHA);
+  assert.deepEqual([...lib.FAIXAS], ["celular", "tablet", "computador"]);
+  assert.deepEqual(lib.LETRAS_POR_LINHA, {
+    comentario: { celular: 21, tablet: 53, computador: 30 },
+    resposta: { celular: 20, tablet: 55, computador: 31 },
+  });
+});
+
+// Medida do lab (19/12, calib791, quebra real do Chrome, 8 começos de texto diferentes): o menor
+// texto que passa do limite no cartão mais estreito de cada faixa. Com o divisor da faixa, esse
+// texto (e qualquer maior) tem de ganhar o link: nada fica cortado sem saída.
+const MEDIDA_DO_LAB = {
+  comentario: { celular: 133, tablet: 341, computador: 197 }, // a 320, 640 e 1024
+  resposta: { celular: 87, tablet: 233, computador: 136 },
+};
+
+test("letras por linha: o menor texto cortado no lab sempre ganha link, em cada faixa", () => {
+  for (const f of lib.FAIXAS) {
+    const c = MEDIDA_DO_LAB.comentario[f];
+    const r = MEDIDA_DO_LAB.resposta[f];
+    assert.equal(linkDoCartao({ comentario: "a".repeat(c) }, f), "avaliacao", `comentário ${c} no ${f}`);
+    assert.equal(linkDoCartao({ comentario: "x", resposta: { texto: "a".repeat(r) } }, f), "resposta", `resposta ${r} no ${f}`);
+  }
+});
+
+test("linkDoCartao: bordas de cada faixa e o comentário ganha da resposta", () => {
+  // comentário: 6 × 21 = 126 no celular, 6 × 53 = 318 no tablet, 6 × 30 = 180 no computador
+  const com = (n) => lib.FAIXAS.map((f) => linkDoCartao({ comentario: "a".repeat(n) }, f));
+  assert.deepEqual(com(126), [null, null, null]);
+  assert.deepEqual(com(127), ["avaliacao", null, null]);
+  assert.deepEqual(com(181), ["avaliacao", null, "avaliacao"]);
+  assert.deepEqual(com(319), ["avaliacao", "avaliacao", "avaliacao"]);
+  // resposta: 4 × 20 = 80, 4 × 55 = 220, 4 × 31 = 124
+  const res = (n) => lib.FAIXAS.map((f) => linkDoCartao({ comentario: "x", resposta: { texto: "a".repeat(n) } }, f));
+  assert.deepEqual(res(80), [null, null, null]);
+  assert.deepEqual(res(81), ["resposta", null, null]);
+  assert.deepEqual(res(125), ["resposta", null, "resposta"]);
+  assert.deepEqual(res(221), ["resposta", "resposta", "resposta"]);
+  // os dois passam: só o do comentário
+  assert.deepEqual(
+    lib.FAIXAS.map((f) => linkDoCartao({ comentario: "a".repeat(400), resposta: { texto: LONGA } }, f)),
+    ["avaliacao", "avaliacao", "avaliacao"],
+  );
+});
+
+test("home: o link só aparece nas faixas de tela em que o texto passa", () => {
+  const cls = (html) => links(html).map((l) => [l.texto, l.cls.filter((c) => /(^|:)(hidden|inline-flex)$/.test(c)).join(" ")]);
+  // 150 letras: passa só no celular (126); no tablet (318) e no computador (180) cabe.
+  assert.deepEqual(cls(home(["a".repeat(150), ""])), [["Ver avaliação inteira", "inline-flex sm:hidden"]]);
+  // 200 letras: passa no celular e no computador, cabe no tablet (cartão mais largo).
+  assert.deepEqual(cls(home(["a".repeat(200), ""])), [["Ver avaliação inteira", "inline-flex sm:hidden lg:inline-flex"]]);
+  // 1000: em todas.
+  assert.deepEqual(cls(home(["a".repeat(1000), ""])), [["Ver avaliação inteira", "inline-flex"]]);
+  // Resposta de 100: só no celular.
+  assert.deepEqual(cls(home(["x", "a".repeat(100)])), [["Ver resposta inteira", "inline-flex sm:hidden"]]);
+  // Comentário de 150 e resposta de 1000: no celular fica o do comentário; no tablet e no
+  // computador o comentário cabe e fica o da resposta. Nunca 2 links na mesma tela.
+  assert.deepEqual(cls(home(["a".repeat(150), LONGA])), [
+    ["Ver avaliação inteira", "inline-flex sm:hidden"],
+    ["Ver resposta inteira", "hidden sm:inline-flex"],
+  ]);
 });
 
 test("home, resposta de 1000 letras: 4 linhas e o link Ver resposta inteira, 44 px de toque", () => {

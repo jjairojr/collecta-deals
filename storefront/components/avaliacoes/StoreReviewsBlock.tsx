@@ -3,11 +3,8 @@ import { StarRow } from "@/components/avaliacoes/Stars";
 import {
   averageText,
   countText,
-  COMENTARIO_LETRAS_POR_LINHA,
-  COMENTARIO_LINHAS,
-  passaDeLinhas,
-  RESPOSTA_LETRAS_POR_LINHA,
-  RESPOSTA_LINHAS,
+  FAIXAS,
+  linkDoCartao,
   reviewDate,
   roundStars,
   type StoreReview,
@@ -33,13 +30,32 @@ function Summary({ reviews }: { reviews: StoreReviews }) {
   );
 }
 
+// Classes de exibição por faixa de tela (celular, tablet, computador), escritas por inteiro para
+// o Tailwind achar.
+const MOSTRA = [
+  ["inline-flex", "hidden"],
+  ["sm:inline-flex", "sm:hidden"],
+  ["lg:inline-flex", "lg:hidden"],
+] as const;
+
+/** Classes para mostrar um link só nas faixas marcadas; null quando não aparece em nenhuma. */
+function exibicao(mostra: boolean[]): string | null {
+  if (!mostra.some(Boolean)) {
+    return null;
+  }
+  return mostra
+    .map((m, i) => (i > 0 && m === mostra[i - 1] ? "" : MOSTRA[i][m ? 0 : 1]))
+    .filter(Boolean)
+    .join(" ");
+}
+
 // Link para o texto inteiro em /sobre (44 px de toque). self-start: no cartão (coluna flex),
 // a área de toque fica do tamanho do texto, não da largura toda.
-function VerInteira({ texto, nome }: { texto: string; nome: string }) {
+function VerInteira({ texto, nome, classes }: { texto: string; nome: string; classes: string }) {
   return (
     <Link
       href="/sobre#avaliacoes"
-      className="mt-1 inline-flex min-h-11 items-center self-start text-sm text-brand-soft underline underline-offset-4"
+      className={`mt-1 ${classes} min-h-11 items-center self-start text-sm text-brand-soft underline underline-offset-4`}
     >
       {texto}
       <span className="sr-only"> de {nome}</span>
@@ -50,6 +66,8 @@ function VerInteira({ texto, nome }: { texto: string; nome: string }) {
 // G791 e G792: na home (compacto), o comentário mostra até 6 linhas e a resposta da loja até 4.
 // Quando um deles passa disso, um link leva ao texto inteiro em /sobre: no máximo 1 link por
 // cartão, e o do comentário ganha. Em /sobre, os dois aparecem inteiros, sem corte e sem link.
+// A quebra muda com a largura do cartão, então a conta é feita para cada faixa de tela e o link
+// só aparece nas faixas em que o texto passa do limite.
 function ReviewCard({
   review,
   className,
@@ -59,13 +77,9 @@ function ReviewCard({
   className: string;
   compacto?: boolean;
 }) {
-  const comentarioPassa =
-    compacto && !!review.comentario && passaDeLinhas(review.comentario, COMENTARIO_LINHAS, COMENTARIO_LETRAS_POR_LINHA);
-  const respostaPassa =
-    compacto &&
-    !comentarioPassa &&
-    !!review.resposta &&
-    passaDeLinhas(review.resposta.texto, RESPOSTA_LINHAS, RESPOSTA_LETRAS_POR_LINHA);
+  const links = compacto ? FAIXAS.map((f) => linkDoCartao(review, f)) : [];
+  const linkAvaliacao = exibicao(links.map((l) => l === "avaliacao"));
+  const linkResposta = exibicao(links.map((l) => l === "resposta"));
   return (
     // G793: relative prende os textos sr-only (absolutos) no cartão. Sem ele, na faixa do
     // celular, eles escapam do recorte da rolagem e a página alarga para o lado.
@@ -83,7 +97,7 @@ function ReviewCard({
       ) : (
         <p className="mt-3 text-sm text-faint italic">Deu a nota sem comentário.</p>
       )}
-      {comentarioPassa && <VerInteira texto="Ver avaliação inteira" nome={review.nomeExibido} />}
+      {linkAvaliacao && <VerInteira texto="Ver avaliação inteira" nome={review.nomeExibido} classes={linkAvaliacao} />}
       {review.resposta && (
         <div className="mt-4 border-l-4 border-brand pl-3">
           <div className="font-pixel text-[8px] text-brand">RESPOSTA DA COLLECTA</div>
@@ -92,7 +106,9 @@ function ReviewCard({
           >
             {review.resposta.texto}
           </p>
-          {respostaPassa && <VerInteira texto="Ver resposta inteira" nome={review.nomeExibido} />}
+          {linkResposta && (
+            <VerInteira texto="Ver resposta inteira" nome={review.nomeExibido} classes={linkResposta} />
+          )}
         </div>
       )}
       <p className="mt-auto pt-4 text-xs text-muted">
