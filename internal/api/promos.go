@@ -162,7 +162,7 @@ func sameSKUSet(a, b []string) bool {
 
 func countsAsPurchase(o orders.Order, now time.Time) bool {
 	switch orders.EffectiveStatus(o, now) {
-	case orders.StatusPending, orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusRefunded:
+	case orders.StatusPending, orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusRefunded, orders.StatusVault:
 		return true
 	}
 	return false

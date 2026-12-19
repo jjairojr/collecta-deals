@@ -52,6 +52,7 @@ const ConversasPage = lazyScreen(() => import("./components/ConversasPage"));
 const PedidosPage = lazyScreen(() => import("./components/PedidosPage"));
 const SyncQueuePage = lazyScreen(() => import("./components/SyncQueuePage"));
 const AvaliacoesPage = lazyScreen(() => import("./components/AvaliacoesPage"));
+const CofresPage = lazyScreen(() => import("./components/CofresPage"));
 
 const pageMeta: Record<View, { title: string; description: string }> = {
   deals: {
@@ -134,6 +135,10 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   avaliacoes: {
     title: "Avaliações",
     description: "O que os clientes contaram depois de receber o pedido. Responder aparece no site; ocultar só por spam ou ofensa.",
+  },
+  cofres: {
+    title: "Cofres",
+    description: "Pedidos pagos que os clientes deixaram guardados na loja, com o prazo e o local de cada cofre.",
   },
   sincronizar: {
     title: "Sincronizar",
@@ -426,6 +431,10 @@ export default function App() {
                         openView("pedidos");
                       }}
                     />
+                  </div>
+                ) : activeView === "cofres" ? (
+                  <div className="mt-6">
+                    <CofresPage />
                   </div>
                 ) : activeView === "sincronizar" ? (
                   <div className="mt-6">

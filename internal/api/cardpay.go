@@ -216,7 +216,7 @@ func cardBlock(o orders.Order, key string, now time.Time) error {
 		return errNotCardOrder
 	}
 	switch orders.EffectiveStatus(o, now) {
-	case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+	case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 		return errOrderPaid
 	case orders.StatusPending, orders.StatusFailed:
 	default:

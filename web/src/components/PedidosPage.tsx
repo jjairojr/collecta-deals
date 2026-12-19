@@ -104,7 +104,7 @@ import { ToggleGroup } from "./ui/toggle-group";
 type Filter = "all" | "paid" | "shipped" | "delivered" | "pending" | "problems" | "closed";
 
 const filterStatuses: Record<Filter, OrderStatus[]> = {
-  all: ["pending", "paid", "failed", "expired", "cancelled", "oversold", "shipped", "delivered", "refunded"],
+  all: ["pending", "paid", "failed", "expired", "cancelled", "oversold", "shipped", "delivered", "refunded", "vault"],
   paid: ["paid"],
   shipped: ["shipped"],
   delivered: ["delivered"],
@@ -144,6 +144,7 @@ const statusLabels: Record<OrderStatus, string> = {
   shipped: "Enviado",
   delivered: "Entregue",
   refunded: "Reembolsado",
+  vault: "No cofre",
 };
 
 const statusVariants: Record<OrderStatus, BadgeProps["variant"]> = {
@@ -156,6 +157,7 @@ const statusVariants: Record<OrderStatus, BadgeProps["variant"]> = {
   shipped: "sky",
   delivered: "default",
   refunded: "rose",
+  vault: "violet",
 };
 
 const manualTargets: Record<OrderStatus, OrderStatus[]> = {
@@ -168,9 +170,25 @@ const manualTargets: Record<OrderStatus, OrderStatus[]> = {
   delivered: ["paid", "shipped", "refunded"],
   refunded: ["paid", "shipped", "delivered"],
   cancelled: [],
+  // Do cofre só sai pela retirada (entregue) ou pelo envio que o cliente pede no site.
+  vault: ["delivered", "refunded"],
 };
 
-const fulfilled: OrderStatus[] = ["paid", "shipped", "delivered"];
+// stillKept: comprado para o cofre e ainda não saiu. Só ele volta ao cofre (estorno desfeito).
+const stillKept = (o: Order) => Boolean(o.vault && !o.vault.shipOrder && !o.vault.releasedAt);
+
+function targetsOf(o: Order): OrderStatus[] {
+  const list = manualTargets[o.status];
+  if (!stillKept(o)) {
+    return list;
+  }
+  if (o.status === "oversold" || o.status === "refunded") {
+    return ["vault", ...list.filter((s) => s !== "paid" && s !== "shipped")];
+  }
+  return list;
+}
+
+const fulfilled: OrderStatus[] = ["paid", "shipped", "delivered", "vault"];
 
 function holdsStock(o: Order): boolean {
   return o.lines.some((l) => (l.tradeIDs ?? []).length > 0);
@@ -242,6 +260,7 @@ export default function PedidosPage({
       shipped: 0,
       delivered: 0,
       refunded: 0,
+      vault: 0,
     };
     let revenue = 0;
     for (const o of orders) {
@@ -708,7 +727,7 @@ function OrderRow({
     ask(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
   };
 
-  const targets = manualTargets[order.status];
+  const targets = targetsOf(order);
   const shipped = order.status === "shipped" || order.status === "delivered";
   const canShip = order.status === "paid";
   const pickup = isPickup(order);

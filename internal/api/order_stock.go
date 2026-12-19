@@ -14,7 +14,7 @@ func needsStock(from, to orders.Status) bool {
 	if from != orders.StatusOversold && from != orders.StatusRefunded {
 		return false
 	}
-	return to == orders.StatusPaid || to == orders.StatusShipped || to == orders.StatusDelivered
+	return to == orders.StatusPaid || to == orders.StatusShipped || to == orders.StatusDelivered || to == orders.StatusVault
 }
 
 func releasesStock(to orders.Status) bool {

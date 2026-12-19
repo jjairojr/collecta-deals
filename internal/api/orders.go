@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -586,6 +587,9 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		CEP           string           `json:"cep"`
 		Lines         []orderLineInput `json:"lines"`
 		PaymentMethod string           `json:"paymentMethod"`
+		// CollectaUserID é a conta logada: com o cofre ligado, ela recebe "Guardar no meu
+		// cofre" (lote 258).
+		CollectaUserID string `json:"collectaUserId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -616,6 +620,7 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	services, carriersFailed := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
+	services = s.withVault(services, in.CollectaUserID, res.lines, res.pixBRL)
 	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
 }
 
@@ -726,6 +731,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		promoSKUs = eligible
 	}
 	services, carriersFailed := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
+	services = s.withVault(services, in.CollectaUserID, preview.lines, preview.pixBRL)
 	var chosen *shipping.Service
 	for i := range services {
 		if services[i].ID == in.Shipping.ServiceID {
@@ -788,7 +794,8 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	// cartão do site em aberto fica: a aprovação ainda pode chegar, e ele precisa continuar
 	// valendo, com o estoque reservado. O checkout já avisa dele.
 	replaces := func(o orders.Order) bool {
-		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil
+		// O frete do cofre em aberto fica: ele tem a troca própria (cofre.go).
+		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil && o.VaultShip == nil
 	}
 	order, superseded, err := s.Checkout.Orders.CreateReplacing(replaces, "substituído por uma nova tentativa do mesmo comprador", func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
 		openOrder = openCardOrder(existing, in.Buyer, time.Now())
@@ -826,6 +833,11 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			Ads:            in.Ads.Clean(),
 			Origin:         in.Origin.Clean(time.Now()),
 			PaymentMethod:  method,
+		}
+		if ship.ServiceID == shipping.VaultServiceID {
+			// Fica no cofre quando for pago (settle). O valor no Pix vale para o frete
+			// grátis do envio, somado aos outros pedidos guardados.
+			o.Vault = &orders.Vault{PixBRL: res.pixBRL, Place: placeOf(existing, in.CollectaUserID)}
 		}
 		if in.PromoCode == "" {
 			return o, nil
@@ -1052,7 +1064,7 @@ func lastPurchase(all []orders.Order, buyer orders.Buyer, now time.Time) time.Ti
 			continue
 		}
 		switch orders.EffectiveStatus(o, now) {
-		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 			if o.PaidAt.After(last) {
 				last = o.PaidAt
 			}
@@ -1234,6 +1246,12 @@ type publicOrder struct {
 	ReviewPath string `json:"reviewPath,omitempty"`
 	// Reviewed: o cliente já avaliou este pedido.
 	Reviewed bool `json:"reviewed,omitempty"`
+	// VaultUntil: pedido guardado no cofre, com a data limite (lote 258). VaultShipOrder:
+	// já saiu do cofre, no envio do pedido #N. VaultShip: este pedido é só o frete do
+	// "Enviar meu cofre", com os números que ele leva.
+	VaultUntil     time.Time `json:"vaultUntil,omitzero"`
+	VaultShipOrder int       `json:"vaultShipOrder,omitempty"`
+	VaultShip      []int     `json:"vaultShip,omitempty"`
 }
 
 func publicView(o orders.Order, now time.Time, art map[string]string) publicOrder {
@@ -1288,6 +1306,15 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 	}
 	if (status == orders.StatusPending || status == orders.StatusFailed) && o.MP.Pix == nil {
 		out.InitPoint = o.MP.InitPoint
+	}
+	if o.Vault != nil {
+		if o.Kept() {
+			out.VaultUntil = o.Vault.Until
+		}
+		out.VaultShipOrder = o.Vault.ShipOrder
+	}
+	if o.VaultShip != nil {
+		out.VaultShip = slices.Clone(o.VaultShip.Orders)
 	}
 	return out
 }
@@ -1472,7 +1499,7 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			o.MP.SiteCardOpen = nil
 		}
 		switch status {
-		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 			if pay.ID != o.MP.PaymentID && pay.Status == "approved" {
 				o.Notes = appendNote(o.Notes, fmt.Sprintf("pagamento duplicado %d", pay.ID))
 			}
@@ -1518,6 +1545,7 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 				if err := s.settle(o, pay, now); err != nil {
 					return err
 				}
+				settleVaultShip(o, others, now)
 			}
 			// Cobrado com o envio do site em aberto: os pedidos que o mesmo comprador fez
 			// depois, enquanto esperava, ficariam pagos em dobro (lote 117).
@@ -1654,6 +1682,10 @@ func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time)
 	}
 	o.Status = orders.StatusPaid
 	o.PaidAt = now
+	if o.Vault != nil && o.Shipping.ServiceID == shipping.VaultServiceID {
+		o.Status = orders.StatusVault
+		o.Vault.Until = s.cofreConfig().Until(now)
+	}
 	return nil
 }
 
@@ -1766,6 +1798,9 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := orders.SetStatus(o, to, now); err != nil {
 			return err
+		}
+		if to == orders.StatusVault && o.Vault.Until.IsZero() {
+			o.Vault.Until = s.cofreConfig().Until(o.PaidAt)
 		}
 		if releasesStock(to) {
 			s.refundStock(o, current, now)

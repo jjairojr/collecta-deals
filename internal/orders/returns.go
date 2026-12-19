@@ -40,7 +40,7 @@ func NewReturn(status Status, now time.Time) Return {
 
 // Live diz se o pedido foi pago e continua valendo.
 func (s Status) Live() bool {
-	return s == StatusPaid || s == StatusShipped || s == StatusDelivered
+	return s == StatusPaid || s == StatusShipped || s == StatusDelivered || s == StatusVault
 }
 
 // Removed é quantas unidades saíram da linha com o pedido valendo.

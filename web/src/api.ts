@@ -1627,7 +1627,9 @@ export type OrderStatus =
   | "oversold"
   | "shipped"
   | "delivered"
-  | "refunded";
+  | "refunded"
+  // Pago e guardado no cofre da loja (lote 258), até o cliente pedir o envio.
+  | "vault";
 
 export interface OrderLine {
   sku: string;
@@ -1754,6 +1756,60 @@ export interface Order {
   supersededBy?: number;
   /** De onde veio a visita. Ausente: pedido de antes disto ou navegador sem o cookie. */
   origin?: OrderOrigin;
+  /** Comprado para o cofre (lote 258). shipOrder: já saiu, no envio do pedido #N. */
+  vault?: OrderVault;
+  /** Pedido só do frete do "Enviar meu cofre", com os números que ele leva. */
+  vaultShip?: { orders: number[]; shipping: OrderShipping };
+}
+
+export interface OrderVault {
+  pixBRL: number;
+  until?: string;
+  place?: string;
+  shipOrder?: number;
+  releasedAt?: string;
+}
+
+/** Um pedido guardado no cofre, como o painel mostra. */
+export interface VaultOrder {
+  id: string;
+  number: number;
+  lines: { name: string; meta?: string; kind?: string; qty: number; unitBRL: number; imageURL?: string }[];
+  pixBRL: number;
+  paidAt: string;
+  until?: string;
+  daysKept: number;
+  warning?: number;
+  overdue?: boolean;
+  itemCount: number;
+}
+
+/** O cofre de um cliente: os pedidos ainda guardados dele. */
+export interface Vault {
+  collectaUserId: string;
+  name: string;
+  place: string;
+  pixBRL: number;
+  until?: string;
+  daysKept: number;
+  warning?: number;
+  overdue?: boolean;
+  orders: VaultOrder[];
+}
+
+export interface VaultList {
+  vaults: Vault[];
+  enabled: boolean;
+  keepDays: number;
+  warnDays: number[];
+}
+
+export function listVaults(): Promise<VaultList> {
+  return getJSON<VaultList>(`${base}/cofres`, adminHeaders());
+}
+
+export function setVaultPlace(collectaUserId: string, place: string): Promise<{ place: string; orders: number }> {
+  return sendJSON<{ place: string; orders: number }>(`${base}/cofres/local`, "PATCH", { collectaUserId, place }, adminHeaders());
 }
 
 export interface OrderPatch {
