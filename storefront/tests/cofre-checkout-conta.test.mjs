@@ -28,10 +28,10 @@ test("B1: a nota do cartão escolhido, com e sem o mínimo do frete grátis", ()
   assert.equal(n.forte, "Meu cofre");
   assert.equal(
     n.antes + n.forte + n.depois,
-    "Junte esta compra com as próximas e envie tudo de uma vez pela sua conta, em Meu cofre. O frete é cobrado só no envio, um só para tudo, e sai grátis se o cofre somar R$ 300 no Pix.",
+    "Junte esta compra com as próximas e envie tudo de uma vez pela sua conta, em Meu cofre. Você paga o frete só quando enviar, um para tudo. Nesse envio, se o cofre somar R$ 300 ou mais no Pix, o frete mais barato sai grátis.",
   );
   const sem = cofre.cofreNota("");
-  assert.equal(sem.depois, ". O frete é cobrado só no envio, um só para tudo.");
+  assert.equal(sem.depois, ". Você paga o frete só quando enviar, um para tudo.");
   assert.equal(cofre.COFRE_SEM_ENDERECO, "Agora não precisa. Você informa o endereço quando enviar o cofre.");
 });
 

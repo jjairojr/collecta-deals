@@ -108,8 +108,8 @@ export function cofreNota(minLabel: string): { antes: string; forte: string; dep
     antes: "Junte esta compra com as próximas e envie tudo de uma vez pela sua conta, em ",
     forte: "Meu cofre",
     depois: minLabel
-      ? `. O frete é cobrado só no envio, um só para tudo, e sai grátis se o cofre somar ${minLabel} no Pix.`
-      : ". O frete é cobrado só no envio, um só para tudo.",
+      ? `. Você paga o frete só quando enviar, um para tudo. Nesse envio, se o cofre somar ${minLabel} ou mais no Pix, o frete mais barato sai grátis.`
+      : ". Você paga o frete só quando enviar, um para tudo.",
   };
 }
 
