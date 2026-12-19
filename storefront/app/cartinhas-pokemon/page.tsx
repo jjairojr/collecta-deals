@@ -114,6 +114,13 @@ export default async function CartinhasPokemonPage() {
               </Link>
               , com a condição descrita em cada anúncio.
             </p>
+            <p>
+              <strong className="text-white">Para colecionar em japonês:</strong> o{" "}
+              <Link href="/selado/pokemon/japones" className="text-brand-soft underline-offset-4 hover:underline">
+                booster Pokémon japonês
+              </Link>{" "}
+              e os outros selados em japonês, importados lacrados de origem.
+            </p>
           </DocSection>
           <DocSection title="Como saber se a cartinha é original">
             <p>Compre de loja com CNPJ e endereço. A Collecta tem loja física: {STORE_ADDRESS_LINE}.</p>
