@@ -822,6 +822,8 @@ export default function CheckoutView({
   // frase e a barra olhadas ainda são as mesmas. QA G788: useLayoutEffect mede antes da
   // pintura, então quem abre com a caixa à vista já vê a nota certa no 1º quadro; a rolagem
   // acerta antes do quadro (flushSync).
+  // QA G789 (a454667): ao voltar pelo app, a rolagem devolvida é medida no rAF dos primeiros
+  // quadros e também acerta antes da pintura (flushSync).
   const topPhrase = useRef<HTMLParagraphElement>(null);
   const [topInView, setTopInView] = useState(false);
   const topShown = useRef(false);
@@ -839,7 +841,7 @@ export default function CheckoutView({
         return;
       }
       topShown.current = inView;
-      if (source === "rolagem") {
+      if (source === "rolagem" || source === "quadro") {
         flushSync(() => setTopInView(inView));
       } else {
         setTopInView(inView);

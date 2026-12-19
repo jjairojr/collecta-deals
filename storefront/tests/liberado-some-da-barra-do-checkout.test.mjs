@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 // fica só com "no Pix"; com a caixa fora da tela, volta o "no Pix · frete grátis liberado".
 // QA G788: começar "fora de vista" e esperar o observer pisca no 1º quadro; no checkout a
 // caixa do topo já está à vista ao abrir.
+// QA G789 (a454667, 18/18): voltar pelo app com o checkout rolado ainda piscava 1 quadro.
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const topo = await import("../lib/barra-frete-topo.ts");
@@ -60,6 +61,29 @@ const el = (top, height) => {
 const phraseAt = (top) => el(top, 18);
 const barOf = (h = 96, top = 844 - h) => ({ ...el(top, h), offsetHeight: h });
 
+// requestAnimationFrame de mentira: o teste anda um quadro por vez.
+function fakeFrames() {
+  const pending = new Map();
+  let next = 0;
+  return {
+    pending,
+    request(cb) {
+      next += 1;
+      pending.set(next, cb);
+      return next;
+    },
+    cancel(id) {
+      pending.delete(id);
+    },
+    step() {
+      const cbs = [...pending.values()];
+      pending.clear();
+      for (const cb of cbs) cb();
+      return cbs.length;
+    },
+  };
+}
+
 test("abrir com a caixa do topo à vista: avisa na hora, antes de qualquer observer ou rolagem", () => {
   // Na 66dafcb nada era avisado aqui: a nota dizia "liberado" até o observer responder.
   const { IO, made } = fakeIO();
@@ -88,6 +112,57 @@ test("a rolagem mede de novo na hora; o observer também, sem confiar no isInter
     [true, "rolagem"],
     [false, "observer"],
   ]);
+});
+
+test("voltar pelo app com o checkout rolado: a rolagem devolvida é medida no 1º quadro, sem esperar o evento", () => {
+  // QA G789 (a454667, 18/18): o checkout monta em y=0 (caixa do topo à vista, nota "no Pix") e
+  // o navegador devolve a rolagem (y=400) logo depois. O evento de rolagem da janela só chega no
+  // quadro seguinte; o rAF do mesmo quadro já vê a caixa fora da tela e acerta antes da pintura.
+  const { IO } = fakeIO();
+  const win = fakeWin();
+  const frames = fakeFrames();
+  const p = phraseAt(180);
+  const got = [];
+  watchTopPhrase(p, barOf(), (...a) => got.push(a), IO, win, frames);
+  assert.deepEqual(got, [[true, "inicio"]]);
+  p.box.top = -220; // rolagem devolvida, sem evento de rolagem
+  assert.equal(frames.step(), 1);
+  assert.deepEqual(got, [
+    [true, "inicio"],
+    [false, "quadro"],
+  ]);
+  // O evento da janela que chega depois só confirma.
+  win.emit("scroll");
+  assert.deepEqual(got.at(-1), [false, "rolagem"]);
+});
+
+test("os quadros medem por ~0,5 s e param sozinhos, ou ao parar de olhar", () => {
+  const { SETTLE_FRAMES, settleFrames } = topo;
+  assert.equal(SETTLE_FRAMES, 30);
+  const { IO } = fakeIO();
+  const frames = fakeFrames();
+  const got = [];
+  watchTopPhrase(phraseAt(180), barOf(), (...a) => got.push(a), IO, fakeWin(), frames);
+  let n = 0;
+  while (frames.step()) n += 1;
+  assert.equal(n, SETTLE_FRAMES);
+  assert.equal(got.filter(([, s]) => s === "quadro").length, SETTLE_FRAMES);
+  // Parar no meio cancela o próximo quadro.
+  const f2 = fakeFrames();
+  const got2 = [];
+  const stop = watchTopPhrase(phraseAt(180), barOf(), (...a) => got2.push(a), IO, fakeWin(), f2);
+  f2.step();
+  stop();
+  assert.equal(f2.pending.size, 0);
+  assert.equal(f2.step(), 0);
+  assert.equal(got2.length, 2);
+  // Sem requestAnimationFrame (servidor, Node): nada de quadro, e parar não quebra.
+  assert.equal(typeof globalThis.requestAnimationFrame, "undefined");
+  assert.doesNotThrow(settleFrames(() => {}, undefined));
+  // Sem observer ou sem a frase, nenhum quadro é pedido.
+  const f3 = fakeFrames();
+  watchTopPhrase(null, barOf(), () => {}, IO, fakeWin(), f3);
+  assert.equal(f3.pending.size, 0);
 });
 
 test("a conta usa o alto da barra medido na hora: 2 andares a 320 e barra subida pelo teclado", () => {
@@ -162,7 +237,8 @@ test("o checkout mede antes da pintura e refaz quando a barra monta depois (risc
   assert.doesNotMatch(bloco, /useEffect\(\(\) => \{\s*const phrase/);
   assert.match(bloco, /if \(w && w\.phrase === phrase && w\.bar === bar\) \{\s*return;/);
   assert.match(bloco, /watchedTop\.current = \{ phrase, bar, stop: watchTopPhrase\(phrase, bar, show\) \};/);
-  assert.match(bloco, /if \(source === "rolagem"\) \{\s*flushSync\(\(\) => setTopInView\(inView\)\);/);
+  // QA G789: o rAF dos primeiros quadros ("quadro") também acerta antes da pintura.
+  assert.match(bloco, /if \(source === "rolagem" \|\| source === "quadro"\) \{\s*flushSync\(\(\) => setTopInView\(inView\)\);/);
   // A barra é declarada antes, então o efeito sempre lê o ref dela.
   assert.ok(src.indexOf("const payBar = useRef<HTMLDivElement>(null);") < inicio);
 });
