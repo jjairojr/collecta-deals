@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { StarRow } from "@/components/avaliacoes/Stars";
-import { averageText, countText, reviewDate, roundStars, type StoreReview, type StoreReviews } from "@/lib/avaliacoes";
+import {
+  averageText,
+  countText,
+  respostaPassaDe4Linhas,
+  reviewDate,
+  roundStars,
+  type StoreReview,
+  type StoreReviews,
+} from "@/lib/avaliacoes";
 
 // Lote 257 (B3): "O que dizem os clientes", na home e em /sobre. Só com avaliação real:
 // quem chama passa null quando não há nenhuma, e nada aparece, nem o título.
@@ -21,7 +29,17 @@ function Summary({ reviews }: { reviews: StoreReviews }) {
   );
 }
 
-function ReviewCard({ review, className }: { review: StoreReview; className: string }) {
+// G791: na home (respostaCurta), a resposta da loja mostra no máximo 4 linhas e, quando passa
+// disso, um link leva à resposta inteira em /sobre. Em /sobre ela aparece toda, sem link.
+function ReviewCard({
+  review,
+  className,
+  respostaCurta = false,
+}: {
+  review: StoreReview;
+  className: string;
+  respostaCurta?: boolean;
+}) {
   return (
     <article className={`sticker flex flex-col rounded-[14px] p-5 [--sh:5px] ${className}`}>
       <p className="flex items-center gap-2">
@@ -38,9 +56,19 @@ function ReviewCard({ review, className }: { review: StoreReview; className: str
       {review.resposta && (
         <div className="mt-4 border-l-4 border-brand pl-3">
           <div className="font-pixel text-[8px] text-brand">RESPOSTA DA COLLECTA</div>
-          <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-[#c9c9d1] [overflow-wrap:anywhere]">
+          <p
+            className={`mt-1 text-sm leading-relaxed whitespace-pre-line text-[#c9c9d1] [overflow-wrap:anywhere]${respostaCurta ? " line-clamp-4" : ""}`}
+          >
             {review.resposta.texto}
           </p>
+          {respostaCurta && respostaPassaDe4Linhas(review.resposta.texto) && (
+            <Link
+              href="/sobre#avaliacoes"
+              className="mt-1 inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+            >
+              Ver resposta inteira<span className="sr-only"> de {review.nomeExibido}</span>
+            </Link>
+          )}
         </div>
       )}
       <p className="mt-auto pt-4 text-xs text-muted">
@@ -72,7 +100,7 @@ export function HomeReviews({ reviews }: { reviews: StoreReviews | null }) {
         <ul role="list" className="-mr-5 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pr-5 pb-3 sm:-mr-7 sm:pr-7 [scrollbar-width:none] lg:contents [&::-webkit-scrollbar]:hidden">
           {reviews.recentes.map((r, i) => (
             <li key={`${r.em}-${i}`} className={`flex w-[82%] shrink-0 snap-start lg:w-auto${i >= 2 ? " lg:hidden" : ""}`}>
-              <ReviewCard review={r} className="w-full bg-surface" />
+              <ReviewCard review={r} className="w-full bg-surface" respostaCurta />
             </li>
           ))}
         </ul>

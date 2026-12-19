@@ -104,6 +104,21 @@ function spParts(iso: string): { y: string; m: number; d: string } | null {
   return { y: get("year"), m: Number(get("month")), d: get("day") };
 }
 
+/** Letras por linha da resposta da loja no cartão mais estreito da home (medida no lab, G791). */
+export const RESPOSTA_LETRAS_POR_LINHA = 30;
+
+/**
+ * Lote 257 B, G791: a resposta da loja passa de 4 linhas no cartão da home? Conta cada
+ * parágrafo (quebra de linha) como pelo menos 1 linha. Na dúvida, diz que passa, e o link
+ * "Ver resposta inteira" aparece: melhor um link a mais do que texto escondido sem saída.
+ */
+export function respostaPassaDe4Linhas(texto: string): boolean {
+  const linhas = texto
+    .split("\n")
+    .reduce((n, p) => n + Math.max(1, Math.ceil(p.trim().length / RESPOSTA_LETRAS_POR_LINHA)), 0);
+  return linhas > 4;
+}
+
 /** "16 dez 2026", pela hora de Goiânia. */
 export function reviewDate(iso: string): string {
   const p = spParts(iso);
