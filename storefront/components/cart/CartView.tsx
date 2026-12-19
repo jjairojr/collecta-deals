@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -8,6 +8,8 @@ import Container from "@/components/ui/Container";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutLines from "@/components/cart/SoldOutLines";
+import CartWaiting from "@/components/cart/CartWaiting";
+import OpeningCheckout from "@/components/cart/OpeningCheckout";
 import {
   cartLineItem,
   trackAddToCart,
@@ -17,6 +19,7 @@ import {
   trackViewCart,
 } from "@/lib/analytics";
 import { useAccount } from "@/lib/account";
+import { useCartRead } from "@/lib/cart-read";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { LINK_EXPIRED } from "@/lib/inapp";
@@ -93,6 +96,9 @@ export default function CartView({
   const fromApp = origin === "app" || fromLink;
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
+  const cartRead = useCartRead();
+  const [importing, setImporting] = useState(fromApp && !handoffFailed);
+  const opening = useRef(false);
   useStockCheck({ onCut: setNotice });
   const [taken, setTaken] = useState<Taken[]>([]);
   const rowEls = useRef(new Map<string, HTMLDivElement>());
@@ -105,7 +111,9 @@ export default function CartView({
     order.current = [...keep, ...[...live.keys()].filter((k) => !keep.includes(k))];
     return order.current.map((k) => ({ key: k, line: live.get(k), taken: gone.get(k) }));
   }, [lines, taken]);
-  const undoing = rows.some((r) => r.taken);
+  // Com o carrinho do app a caminho, nem os esgotados do carrinho velho aparecem: vale a tela de
+  // espera, mais abaixo (lote 245).
+  const undoing = importing || rows.some((r) => r.taken);
   const viewed = useRef(false);
   const imported = useRef(false);
 
@@ -136,6 +144,7 @@ export default function CartView({
       })
       .catch(() => setNotice(fromLink ? LINK_EXPIRED : HANDOFF_EXPIRED))
       .finally(() => {
+        setImporting(false);
         void refresh();
         router.replace("/carrinho");
       });
@@ -165,6 +174,16 @@ export default function CartView({
         <div className="max-w-xl">
           <SoldOutLines />
         </div>
+      </Container>
+    );
+  }
+
+  // Lote 245: antes de ler o carrinho guardado, ele ainda não é um carrinho vazio. E quem chega
+  // do app não vê o carrinho velho deste navegador enquanto o de lá não vem.
+  if (!cartRead || importing) {
+    return (
+      <Container narrow className="py-16">
+        <CartWaiting />
       </Container>
     );
   }
@@ -213,7 +232,14 @@ export default function CartView({
     showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total),
   );
 
-  const startCheckout = () => trackBeginCheckout(lines, total);
+  // Com o checkout já abrindo, outro toque não faz nada a mais (lote 245).
+  const startCheckout = (e: MouseEvent) => {
+    if (opening.current) {
+      e.preventDefault();
+      return;
+    }
+    trackBeginCheckout(lines, total);
+  };
 
   // Lixeira do "−" e botão Tirar: o mesmo caminho, um evento por item tirado. No lugar da
   // linha fica "Item tirado · DESFAZER" por alguns segundos, com a mesma altura.
@@ -424,9 +450,10 @@ export default function CartView({
           <Link
             href="/checkout"
             onClick={startCheckout}
-            className="mt-5 hidden w-full rounded-[10px] border-4 border-white bg-brand px-6 py-3.5 text-center font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5 lg:block"
+            className="relative mt-5 hidden w-full rounded-[10px] border-4 border-white bg-brand px-6 py-3.5 text-center font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5 lg:block"
             style={{ boxShadow: "0 0 0 4px #0b0b0c" }}
           >
+            <OpeningCheckout opening={opening} />
             FINALIZAR COMPRA
           </Link>
           <button
@@ -480,8 +507,9 @@ export default function CartView({
           <Link
             href="/checkout"
             onClick={startCheckout}
-            className="flex min-h-[48px] shrink-0 items-center rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white"
+            className="relative flex min-h-[48px] shrink-0 items-center rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white"
           >
+            <OpeningCheckout opening={opening} />
             FINALIZAR
           </Link>
         </div>
