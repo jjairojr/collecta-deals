@@ -1,19 +1,16 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import type { CartLine } from "@/lib/types";
+import { decodeCart, encodeCart, type CartRef } from "@/lib/inapp";
 
 export const HANDOFF_COOKIE = "collecta_handoff";
 const MAX_AGE = 5 * 60;
 
-export interface HandoffPayload {
-  lines: CartLine[];
-  missing: number;
-}
-
-export async function setHandoffCookie(payload: HandoffPayload): Promise<void> {
+// Só SKU e quantidade: com nome, preço e foto, 7 itens já passavam dos 4 KB de um cookie e o
+// carrinho se perdia (lote 242). O resto sai do catálogo na leitura.
+export async function setHandoffCookie(lines: CartRef[]): Promise<void> {
   const jar = await cookies();
-  jar.set(HANDOFF_COOKIE, JSON.stringify(payload), {
+  jar.set(HANDOFF_COOKIE, encodeCart(lines), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -22,20 +19,12 @@ export async function setHandoffCookie(payload: HandoffPayload): Promise<void> {
   });
 }
 
-export async function takeHandoffCookie(): Promise<HandoffPayload | null> {
+export async function takeHandoffCookie(): Promise<CartRef[]> {
   const jar = await cookies();
   const raw = jar.get(HANDOFF_COOKIE)?.value;
   if (!raw) {
-    return null;
+    return [];
   }
   jar.set(HANDOFF_COOKIE, "", { path: "/", maxAge: 0 });
-  try {
-    const parsed = JSON.parse(raw) as Partial<HandoffPayload>;
-    return {
-      lines: Array.isArray(parsed.lines) ? parsed.lines : [],
-      missing: typeof parsed.missing === "number" ? parsed.missing : 0,
-    };
-  } catch {
-    return null;
-  }
+  return decodeCart(raw);
 }
