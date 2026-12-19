@@ -28,6 +28,7 @@ import {
 } from "../api";
 import { ApiError, isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
+import { followUpLine } from "../followUpLine";
 import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
 import {
@@ -777,6 +778,7 @@ function OrderRow({
   const deadline = postDeadline(order, new Date());
   const posted = postedAge(order, new Date());
   const quoted = quotedLine(order);
+  const hold = followUpLine(followUp);
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
   const returnsStock = releasing && !shipped;
@@ -891,6 +893,12 @@ function OrderRow({
                 </div>
               )}
               {statusLines}
+              {preorder && (
+                <div className="mt-1">
+                  <Badge variant="amber">Pré-venda · {shipsFromLabel(preorder)}</Badge>
+                </div>
+              )}
+              {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{followUp}</div>}
             </div>
           </div>
         </TableCell>
@@ -1258,6 +1266,8 @@ function OrderRow({
               </div>
 
               <div className={cn("mt-4 flex flex-wrap items-end gap-2 border-t-2 border-outline/20 pt-4", PHONE_WIDTH)}>
+                {/* Acima do campo do rastreio, na mesma tela do botão de postar (G806). Sem trava. */}
+                {hold && <p className="basis-full text-sm font-semibold text-amber-300">{hold}</p>}
                 {pickup ? (
                   (canShip || order.status === "shipped") && (
                     <Button
