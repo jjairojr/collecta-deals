@@ -116,11 +116,26 @@ export type Faixa = (typeof FAIXAS)[number];
 // Letras por linha no cartão mais estreito de cada faixa, medidas no lab em 19/12 com a quebra
 // real do navegador (calib791): celular a 320, tablet a 640 e computador a 1024. O divisor seguro
 // medido foi 22/21 (comentário/resposta) a 320, 56/58 a 640 e 32/33 a 1024; aqui vai com uns 5%
-// de folga para baixo, para o link errar para o lado de aparecer.
+// de folga para baixo, para o link errar para o lado de aparecer. Essas contas são de texto
+// comum; maiúscula é mais larga e pesa PESO_MAIUSCULA (G795).
 export const LETRAS_POR_LINHA: Record<"comentario" | "resposta", Record<Faixa, number>> = {
   comentario: { celular: 21, tablet: 53, computador: 30 },
   resposta: { celular: 20, tablet: 55, computador: 31 },
 };
+
+// G795: texto TODO EM MAIÚSCULAS quebra antes. No lab (19/12, valid795b, 320 a 1440), com cada
+// maiúscula valendo 1,4 letra, nenhum texto comum nem em maiúsculas ficou cortado sem link.
+export const PESO_MAIUSCULA = 1.4;
+
+/** Tamanho do texto em "letras comuns": cada maiúscula conta PESO_MAIUSCULA. */
+function tamanhoNaLinha(texto: string): number {
+  let n = 0;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    n += c !== c.toLowerCase() ? PESO_MAIUSCULA : 1;
+  }
+  return n;
+}
 
 /**
  * O texto passa de maxLinhas no cartão? Cada parágrafo (quebra de linha) conta pelo menos
@@ -130,7 +145,7 @@ export const LETRAS_POR_LINHA: Record<"comentario" | "resposta", Record<Faixa, n
 export function passaDeLinhas(texto: string, maxLinhas: number, letrasPorLinha: number): boolean {
   const linhas = texto
     .split("\n")
-    .reduce((n, p) => n + Math.max(1, Math.ceil(p.trim().length / letrasPorLinha)), 0);
+    .reduce((n, p) => n + Math.max(1, Math.ceil(tamanhoNaLinha(p.trim()) / letrasPorLinha)), 0);
   return linhas > maxLinhas;
 }
 

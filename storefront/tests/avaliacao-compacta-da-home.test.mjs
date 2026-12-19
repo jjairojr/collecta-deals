@@ -105,6 +105,43 @@ test("letras por linha: o menor texto cortado no lab sempre ganha link, em cada 
   }
 });
 
+// G795: texto TODO EM MAIÚSCULAS no começo de cada faixa (320, 640, 1024). Antes, esses textos
+// ficavam cortados sem link: o QA do #345 achou os de cima (lote-257.md, "QA (257 B, #345)",
+// divisores.json) e o lab do G795 (valid795) os de baixo, que são ainda mais curtos.
+const CAPS = (n) => "CHEGOU TUDO CERTO, BEM EMBALADO E RAPIDO. RECOMENDO MUITO A LOJA! ".repeat(20).slice(0, n);
+const CAPS_MEDIDOS = [
+  { quem: "QA", faixa: "celular", largura: 320, comentario: 121 },
+  { quem: "QA", faixa: "tablet", largura: 640, comentario: 299, resposta: 210 },
+  { quem: "QA", faixa: "computador", largura: 1024, comentario: 162, resposta: 107 },
+  { quem: "lab", faixa: "celular", largura: 320, comentario: 117, resposta: 68 },
+  { quem: "lab", faixa: "tablet", largura: 640, comentario: 291, resposta: 193 },
+  { quem: "lab", faixa: "computador", largura: 1024, comentario: 170, resposta: 99 },
+];
+
+test("G795: texto em MAIÚSCULAS no começo de cada faixa (320, 640, 1024) ganha o link", () => {
+  assert.equal(lib.PESO_MAIUSCULA, 1.4);
+  for (const c of CAPS_MEDIDOS) {
+    assert.equal(
+      linkDoCartao({ comentario: CAPS(c.comentario) }, c.faixa),
+      "avaliacao",
+      `comentário de ${c.comentario} em maiúsculas a ${c.largura} (${c.quem})`,
+    );
+    assert.equal(
+      linkDoCartao({ comentario: "x", resposta: { texto: CAPS(c.resposta ?? 81) } }, c.faixa),
+      "resposta",
+      `resposta de ${c.resposta ?? 81} em maiúsculas a ${c.largura} (${c.quem})`,
+    );
+  }
+});
+
+test("G795: o mesmo tamanho em minúsculas não ganha link à toa, e a 1ª letra maiúscula quase não pesa", () => {
+  // 117 letras comuns cabem nas 6 linhas do celular (6 × 21 = 126); em maiúsculas, não.
+  assert.equal(linkDoCartao({ comentario: CAPS(117).toLowerCase() }, "celular"), null);
+  assert.equal(linkDoCartao({ comentario: CAPS(117) }, "celular"), "avaliacao");
+  // Frase normal com maiúscula só no começo: 126 letras ainda cabem.
+  assert.equal(linkDoCartao({ comentario: "C" + "a".repeat(124) }, "celular"), null);
+});
+
 test("linkDoCartao: bordas de cada faixa e o comentário ganha da resposta", () => {
   // comentário: 6 × 21 = 126 no celular, 6 × 53 = 318 no tablet, 6 × 30 = 180 no computador
   const com = (n) => lib.FAIXAS.map((f) => linkDoCartao({ comentario: "a".repeat(n) }, f));
