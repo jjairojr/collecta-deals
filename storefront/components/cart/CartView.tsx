@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -34,7 +35,7 @@ import {
   freeShippingRule,
   type BoosterDeal,
 } from "@/lib/free-shipping";
-import { watchSummaryPhrase } from "@/lib/barra-frete-resumo";
+import { watchSummaryPhrase, type SummarySource } from "@/lib/barra-frete-resumo";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
 import { cartNote, preorderLine } from "@/lib/preorder";
@@ -150,19 +151,35 @@ export default function CartView({
   }, [lines]);
 
   // G788: a linha do frete na barra fixa some enquanto a frase do Resumo está na tela acima da
-  // barra. Depois de cada render, só volta a olhar se a frase ou a linha trocaram de elemento.
+  // barra. Depois de cada render, só volta a olhar se a frase, a linha ou a barra trocaram de
+  // elemento. QA G788: useLayoutEffect mede antes da pintura, então quem abre com o Resumo à
+  // vista já vê a linha escondida no 1º quadro; a rolagem acerta antes do quadro (flushSync).
   const [summaryInView, setSummaryInView] = useState(false);
-  const watched = useRef<{ phrase: Element | null; line: Element | null; stop: () => void } | null>(null);
-  useEffect(() => {
+  const summaryShown = useRef(false);
+  const watched = useRef<{ phrase: Element | null; line: Element | null; bar: Element | null; stop: () => void } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
     const phrase = document.querySelector("[data-frete-resumo]");
     const line = document.querySelector<HTMLElement>("[data-linha-frete-barra]");
+    const bar = line?.closest<HTMLElement>(".barra-fixa") ?? null;
     const w = watched.current;
-    if (w && w.phrase === phrase && w.line === line) {
+    if (w && w.phrase === phrase && w.line === line && w.bar === bar) {
       return;
     }
     w?.stop();
-    const bar = line?.closest<HTMLElement>(".barra-fixa") ?? null;
-    watched.current = { phrase, line, stop: watchSummaryPhrase(phrase, bar, line, setSummaryInView) };
+    const show = (inView: boolean, source: SummarySource) => {
+      if (inView === summaryShown.current) {
+        return;
+      }
+      summaryShown.current = inView;
+      if (source === "rolagem") {
+        flushSync(() => setSummaryInView(inView));
+      } else {
+        setSummaryInView(inView);
+      }
+    };
+    watched.current = { phrase, line, bar, stop: watchSummaryPhrase(phrase, bar, line, show) };
   });
   useEffect(
     () => () => {
