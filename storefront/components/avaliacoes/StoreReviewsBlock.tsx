@@ -67,7 +67,9 @@ function ReviewCard({
     !!review.resposta &&
     passaDeLinhas(review.resposta.texto, RESPOSTA_LINHAS, RESPOSTA_LETRAS_POR_LINHA);
   return (
-    <article className={`sticker flex flex-col rounded-[14px] p-5 [--sh:5px] ${className}`}>
+    // G793: relative prende os textos sr-only (absolutos) no cartão. Sem ele, na faixa do
+    // celular, eles escapam do recorte da rolagem e a página alarga para o lado.
+    <article className={`sticker relative flex flex-col rounded-[14px] p-5 [--sh:5px] ${className}`}>
       <p className="flex items-center gap-2">
         <StarRow value={review.nota} size={18} />
         <span className="sr-only">Nota {review.nota} de 5</span>
