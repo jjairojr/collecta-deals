@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { BarViewEvent, FreeShippingNudgeBar, useFreeShippingUnlocked } from "@/components/cart/FreeShippingNudge";
 import { sealedItem, trackAddToCart, trackViewItemList } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineKey } from "@/lib/cart-add";
 import { sealedToCartLine } from "@/lib/cart-lines";
 import { capText, inCartText } from "@/lib/cart-notice";
+import { showsEnvelopeNote } from "@/lib/cards-envelope";
 import { brl } from "@/lib/format";
+import { nudgeBar, toastShowsNudge } from "@/lib/free-shipping-nudge";
 import type { Accessory } from "@/lib/types";
 
 const OFFER_LIST = "oferta_toast_acessorio";
@@ -17,11 +20,19 @@ const OFFER_LIST = "oferta_toast_acessorio";
 // tap put nothing in. After a single or a graded slab it also offers one card
 // accessory (sleeve or toploader, picked from real stock by the layout) with a
 // one-tap add. Without an offer it closes after 2.6 s; with one it stays longer
-// and pauses while the pointer is over it.
-export default function CartToast({ accessory }: { accessory?: Accessory }) {
-  const { lastAdded, lines, add } = useCart();
+// and pauses while the pointer is over it. Lote 256: the cart's free shipping bar, too.
+export default function CartToast({
+  accessory,
+  freeShippingMinBRL = 0,
+}: {
+  accessory?: Accessory;
+  freeShippingMinBRL?: number;
+}) {
+  const { lastAdded, lines, total, add } = useCart();
+  useFreeShippingUnlocked(freeShippingMinBRL);
+  const pathname = usePathname();
   // O COMPRAR AGORA põe no carrinho e abre o checkout: lá o aviso só atrapalharia.
-  const onCheckout = usePathname() === "/checkout";
+  const onCheckout = pathname === "/checkout";
   const [visible, setVisible] = useState(false);
   const [hover, setHover] = useState(false);
   const seen = useRef<number | null>(null);
@@ -58,6 +69,11 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
 
   const qty = lines.find((l) => lineKey(l) === lastAdded?.key)?.qty ?? 0;
   const shown = visible && qty > 0 && !onCheckout ? lastAdded : null;
+  // Lote 256: a mesma conta da barra do carrinho, no Pix (useCart().total). No /carrinho o
+  // aviso vai sem a barra: a barra fixa do carrinho já mostra o que falta.
+  const bar = toastShowsNudge(pathname)
+    ? nudgeBar(freeShippingMinBRL, total, showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total))
+    : null;
 
   const addOffer = () => {
     if (!offer) {
@@ -102,6 +118,12 @@ export default function CartToast({ accessory }: { accessory?: Accessory }) {
             VER
           </Link>
         </div>
+        {bar && (
+          <>
+            <BarViewEvent place="toast" bar={bar} />
+            <FreeShippingNudgeBar bar={bar} className="mt-3 border-t-2 border-surface pt-3" />
+          </>
+        )}
         {offer && (
           <div className="mt-3 flex items-center gap-3 border-t-2 border-surface pt-3">
             <div className="min-w-0 flex-1">
