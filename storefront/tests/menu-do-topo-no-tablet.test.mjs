@@ -172,12 +172,74 @@ test("barra de cima: a 1ª frase corta com …, a 2ª aparece de 1024 e a 3ª de
   const grupo = html.match(/<span class="([^"]*)"><span class="flex min-w-0/)[1].split(" ");
   assert.ok(grupo.includes("min-w-0") && grupo.includes("overflow-hidden") && grupo.includes("whitespace-nowrap"));
   assert.match(html, /<span class="truncate">X{120}<\/span>/);
-  assert.match(html, /<span class="hidden lg:inline">A LOJA DE CARTAS/);
-  assert.match(html, /<span class="hidden xl:inline">CARTA ORIGINAL/);
+  assert.match(html, /<span class="hidden min-w-0 truncate lg:block">A LOJA DE CARTAS/);
+  assert.match(html, /<span class="hidden min-w-0 truncate xl:block">CARTA ORIGINAL/);
   const p1 = html.match(/<span class="([^"]*)">P1 · CONVIDADO/)[1].split(" ");
   assert.ok(p1.includes("shrink-0") && p1.includes("ml-auto") && p1.includes("sm:block"));
   // o ponto que pisca não some quando a frase corta
   assert.match(html, /inline-block h-2 w-2 shrink-0 rounded-full/);
   // o celular continua com a faixa que corre, sem corte
   assert.match(html, /flex w-max animate-marquee sm:hidden/);
+});
+
+// QA do #347 (ponta 9468830): com 3 frases do painel de 70, 69 e 70 letras, de 1280 a 1440 a
+// 1ª sumia (só ela encolhia) e a 3ª cortava no meio da palavra, sem "…". Aqui cada frase visível
+// numa largura precisa poder encolher (min-w-0 no item do flex) e cortar com "…" (truncate).
+const PASSOS = [["sm", 640], ["md", 768], ["lg", 1024], ["xl", 1280]];
+const DISPLAY = new Set(["hidden", "block", "inline", "inline-block", "flex", "inline-flex"]);
+const visivelEm = (cls, w) => {
+  let d = cls.find((c) => DISPLAY.has(c)) ?? "inline";
+  for (const [p, min] of PASSOS) {
+    if (w < min) continue;
+    const c = cls.find((x) => x.startsWith(p + ":") && DISPLAY.has(x.slice(p.length + 1)));
+    if (c) d = c.slice(p.length + 1);
+  }
+  return d !== "hidden";
+};
+// árvore só dos <span> da barra do computador (o grupo das frases e o P1)
+const arvore = (html) => {
+  const raiz = { cls: [], filhos: [], texto: "" };
+  const pilha = [raiz];
+  for (const m of html.matchAll(/<span([^>]*)>|<\/span>|([^<]+)/g)) {
+    const topo = pilha[pilha.length - 1];
+    if (m[0] === "</span>") pilha.pop();
+    else if (m[2] !== undefined) topo.texto += m[2];
+    else {
+      const no = { cls: (m[1].match(/class="([^"]*)"/)?.[1] ?? "").split(/\s+/), filhos: [], texto: "", pai: topo };
+      topo.filhos.push(no);
+      pilha.push(no);
+    }
+  }
+  return raiz;
+};
+const acha = (no, ok) => (ok(no) ? no : no.filhos.map((f) => acha(f, ok)).find(Boolean));
+
+test("barra de cima com 3 frases de 70, 69 e 70 letras: a 1280 e a 1440 as 3 aparecem e cortam com …", () => {
+  const frases = [
+    "NATAL NA COLLECTA: PEDIDOS NO PIX ATE AS 14H SAEM NO MESMO DIA UTIL JA",
+    "BOOSTER BOX ONE PIECE OP13 CHEGOU NA LOJA DE GOIANIA RETIRE SEM CUSTO",
+    "TORNEIO DE SABADO COM PREMIACAO EM BOOSTER E INSCRICAO NO BALCAO, VEM!",
+  ];
+  assert.deepEqual(frases.map((f) => f.length), [70, 69, 70]);
+  const html = renderToStaticMarkup(createElement(AnnouncementBar, { extra: frases }));
+  const comp = html.slice(html.indexOf("sm:flex"));
+  const raiz = arvore(comp.slice(comp.indexOf("<span")));
+  const grupo = acha(raiz, (n) => n.cls.includes("overflow-hidden") && n.cls.includes("whitespace-nowrap"));
+  assert.ok(grupo, "sem o grupo das frases");
+  for (const w of [1280, 1440]) {
+    for (const f of frases) {
+      const no = acha(grupo, (n) => n.texto === f);
+      assert.ok(no, `sem a frase ${f.slice(0, 20)}`);
+      let item = no;
+      for (let n = no; n !== grupo; n = n.pai) {
+        assert.ok(visivelEm(n.cls, w), `a ${w}, "${f.slice(0, 20)}…" está escondida`);
+        item = n;
+      }
+      assert.ok(item.cls.includes("min-w-0"), `a ${w}, "${f.slice(0, 20)}…" não encolhe (sem min-w-0)`);
+      assert.ok(no.cls.includes("truncate"), `a ${w}, "${f.slice(0, 20)}…" corta sem … (sem truncate)`);
+    }
+  }
+  // a 1024 aparecem só a 1ª e a 2ª; a 3ª só de 1280 em diante
+  const vis1024 = grupo.filhos.filter((n) => visivelEm(n.cls, 1024)).length;
+  assert.equal(vis1024, 2);
 });

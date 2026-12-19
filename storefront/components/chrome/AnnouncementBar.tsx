@@ -59,8 +59,10 @@ export default function AnnouncementBar({
             />
             <span className="truncate">{pixelText(notes[0])}</span>
           </span>
-          <span className="hidden lg:inline">{pixelText(notes[1])}</span>
-          <span className="hidden xl:inline">{pixelText(notes[2])}</span>
+          {/* Cada frase visível encolhe e corta com "…": com 3 frases longas do painel,
+              nenhuma some nem corta no meio da palavra (QA do #347). */}
+          <span className="hidden min-w-0 truncate lg:block">{pixelText(notes[1])}</span>
+          <span className="hidden min-w-0 truncate xl:block">{pixelText(notes[2])}</span>
         </span>
         <span className="ml-auto hidden shrink-0 whitespace-nowrap font-pixel text-[9px] leading-none text-white sm:block">
           P1 · CONVIDADO
