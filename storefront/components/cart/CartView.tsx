@@ -34,6 +34,7 @@ import {
   freeShippingRule,
   type BoosterDeal,
 } from "@/lib/free-shipping";
+import { watchSummaryPhrase } from "@/lib/barra-frete-resumo";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
 import { cartNote, preorderLine } from "@/lib/preorder";
@@ -147,6 +148,29 @@ export default function CartView({
       trackViewCart(lines);
     }
   }, [lines]);
+
+  // G788: a linha do frete na barra fixa some enquanto a frase do Resumo está na tela acima da
+  // barra. Depois de cada render, só volta a olhar se a frase ou a linha trocaram de elemento.
+  const [summaryInView, setSummaryInView] = useState(false);
+  const watched = useRef<{ phrase: Element | null; line: Element | null; stop: () => void } | null>(null);
+  useEffect(() => {
+    const phrase = document.querySelector("[data-frete-resumo]");
+    const line = document.querySelector<HTMLElement>("[data-linha-frete-barra]");
+    const w = watched.current;
+    if (w && w.phrase === phrase && w.line === line) {
+      return;
+    }
+    w?.stop();
+    const bar = line?.closest<HTMLElement>(".barra-fixa") ?? null;
+    watched.current = { phrase, line, stop: watchSummaryPhrase(phrase, bar, line, setSummaryInView) };
+  });
+  useEffect(
+    () => () => {
+      watched.current?.stop();
+      watched.current = null;
+    },
+    [],
+  );
 
   const banner = notice ? (
     <div
@@ -456,9 +480,11 @@ export default function CartView({
           classe barra-fixa-alta, abre mais. */}
       <div className="barra-fixa fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
         {/* G529: o empurrão para o mínimo sem rolar. A caixa do Resumo segue com o detalhe e o
-            aviso para leitor de tela; esta linha não repete o anúncio. */}
+            aviso para leitor de tela; esta linha não repete o anúncio. G788: com a frase do Resumo
+            na tela, a linha só ganha hidden. Fica no DOM com a barra-fixa-alta, então o espaço no
+            fim da página não muda durante a rolagem. */}
         {barLine && (
-          <p data-linha-frete-barra className="barra-fixa-alta mb-2 text-[12px] font-bold leading-[18px] text-white">
+          <p data-linha-frete-barra className="barra-fixa-alta mb-2 text-[12px] font-bold leading-[18px] text-white" hidden={summaryInView}>
             {barLine.kind === "free" ? (
               <span className="text-brand">✓ Frete grátis liberado</span>
             ) : (
@@ -537,7 +563,7 @@ function BoosterProgress({ deal, missing, minBRL }: { deal: BoosterDeal; missing
   const pct = Math.round(((deal.qty - missing) / deal.qty) * 100);
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
-      <p className="text-[13px] text-white">
+      <p data-frete-resumo className="text-[13px] text-white">
         {missing === 0 ? `Frete grátis liberado ${FREE_OPTION}.` : `${boosterMissingNote(missing)}.`}
       </p>
       <div
@@ -599,7 +625,7 @@ function FreeShippingProgress({
   }
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
-      <p className="text-[13px] text-white">
+      <p data-frete-resumo className="text-[13px] text-white">
         {state === "free" ? `Frete grátis liberado ${FREE_OPTION}.` : `Faltam ${missing} para o frete grátis.`}
       </p>
       <div
