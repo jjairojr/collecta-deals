@@ -1,5 +1,6 @@
 import { Component, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -41,7 +42,16 @@ import {
   supersededPaidLine,
 } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
-import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
+import {
+  addressLabel,
+  isPickup,
+  paidWaitLine,
+  phoneLabel,
+  pickupWait,
+  postedAge,
+  recipientOf,
+  serviceLabel,
+} from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
 import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
 import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
@@ -764,6 +774,7 @@ function OrderRow({
   const declared = declaredLabel(order);
   const waiting = pickupWait(order, new Date());
   const deadline = postDeadline(order, new Date());
+  const posted = postedAge(order, new Date());
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
   const returnsStock = releasing && !shipped;
@@ -797,6 +808,16 @@ function OrderRow({
   // repetem na célula do comprador.
   const statusLines = (
     <>
+      {posted && (
+        <div
+          className={cn(
+            "mt-1 whitespace-nowrap text-[10px] font-semibold",
+            posted.late ? "text-amber-300" : "text-slate-400",
+          )}
+        >
+          {posted.text}
+        </div>
+      )}
       {confirming && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{CARD_LINE}</div>}
       {replaced?.qr && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{replaced.line}</div>}
       {replaced && !replaced.qr && replaced.line && (
@@ -892,7 +913,9 @@ function OrderRow({
           {[order.shipping.company, serviceLabel(order)].filter(Boolean).join(" · ") || "—"}
           {deadline && <PostDeadlineLines deadline={deadline} className="hidden xl:block" stacked />}
         </TableCell>
-        <TableCell className="font-mono text-[11px] text-slate-300">{order.trackingCode || "—"}</TableCell>
+        <TableCell className="font-mono text-[11px] text-slate-300">
+          {order.trackingCode ? <TrackingCopy code={order.trackingCode} /> : "—"}
+        </TableCell>
         <TableCell className="text-right">
           {open ? (
             <ChevronDown className="h-4 w-4 text-slate-500" />
@@ -1483,6 +1506,33 @@ function OrderRow({
 
 // BoxNote é o aviso de envio em conjunto na linha do pedido. Quebra a linha quando falta
 // espaço, para a tabela não passar da largura da tela.
+// O código do rastreio com um botão que copia só ele. O toque não abre o pedido. Se o
+// navegador recusar, o código fica selecionável com um toque (select-all).
+function TrackingCopy({ code }: { code: string }) {
+  const { copied, refused, copy } = useCopy();
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <span className="select-all" onClick={refused ? (e) => e.stopPropagation() : undefined}>
+        {code}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-7 w-7"
+        aria-label="Copiar rastreio"
+        title={refused ? "Não copiou: toque no código e copie" : "Copiar rastreio"}
+        onClick={(e) => {
+          e.stopPropagation();
+          void copy(code.trim());
+        }}
+      >
+        {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+      </Button>
+      {refused && <span className="font-sans text-[10px] font-semibold text-rose-300">não copiou</span>}
+    </span>
+  );
+}
+
 function BoxNote({ className, children }: { className: string; children: ReactNode }) {
   return <div className={cn("mt-1 text-[11px] font-semibold leading-tight", className)}>{children}</div>;
 }
