@@ -7,6 +7,7 @@ import { CARD_PRICED_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderCard } from "@/lib/preorder";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import { stockLabel } from "@/lib/stock";
+import { shownName } from "@/lib/display-names";
 import type { Accessory, Sealed } from "@/lib/types";
 
 // Grid item for a boxy product (sealed or accessory). Light-pink sticker with a
@@ -50,7 +51,7 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
 
       <div className="flex flex-1 flex-col gap-1.5 p-4">
         <h3 className="font-display line-clamp-8 text-base font-bold leading-tight text-outline sm:line-clamp-4 sm:text-xl">
-          {item.name}
+          {shownName(item)}
         </h3>
         <p className="text-xs text-on-soft">{item.meta}</p>
         {item.shipsFrom && (

@@ -42,6 +42,7 @@ import {
 import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
 import { sealedDescription, sealedStock, sealedTitle } from "@/lib/stock-words";
+import { shownName, shownTitle } from "@/lib/display-names";
 
 export const revalidate = 60;
 
@@ -76,7 +77,7 @@ export async function generateMetadata({
   }
   const { item, live } = res;
   return {
-    title: `${item.headline ?? item.name} · ${item.gameLabel}`,
+    title: `${shownTitle(item)} · ${item.gameLabel}`,
     description: item.soldOut
       ? `${item.name} está esgotado na Collecta.${KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""} Pergunte pelo WhatsApp se vai voltar ao estoque.`
       : `Comprar ${item.name} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original${KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
@@ -167,7 +168,7 @@ export default async function SeladoSlugPage({
             { name: "Collecta", path: "/" },
             { name: `Selados ${item.gameLabel}`, path: `/selado/${item.game}` },
             ...(collection && withPage ? [{ name: collection.short, path: collectionPath(collection) }] : []),
-            { name: item.name },
+            { name: shownName(item) },
           ])}
         />
       )}
