@@ -223,7 +223,7 @@ function Form({
 
       {form.itens.length > 0 && (
         <div className="mt-7 border-t-[3px] border-brand pt-5">
-          <h2 className="font-display text-xl font-bold leading-tight text-white">Os itens chegaram como no anúncio?</h2>
+          <h2 className="font-display text-xl font-bold leading-tight text-white">Os itens estão como no anúncio?</h2>
           <p className="mt-1 text-sm text-muted">Opcional. Uma nota por item. Ela aparece na página do produto.</p>
           <ul className="mt-4 space-y-4">
             {form.itens.map((it) => (

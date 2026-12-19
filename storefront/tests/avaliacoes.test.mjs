@@ -44,10 +44,10 @@ test("data pela hora de Goiânia, no formato 16 dez 2026", () => {
 });
 
 test("pergunta por item: carta e slab x selado e acessório", () => {
-  assert.equal(lib.itemQuestion("single"), "A carta chegou como no anúncio?");
-  assert.equal(lib.itemQuestion(undefined), "A carta chegou como no anúncio?");
-  assert.equal(lib.itemQuestion("sealed"), "O produto chegou como no anúncio?");
-  assert.equal(lib.itemQuestion("accessory"), "O produto chegou como no anúncio?");
+  assert.equal(lib.itemQuestion("single"), "A carta está como no anúncio?");
+  assert.equal(lib.itemQuestion(undefined), "A carta está como no anúncio?");
+  assert.equal(lib.itemQuestion("sealed"), "O produto está como no anúncio?");
+  assert.equal(lib.itemQuestion("accessory"), "O produto está como no anúncio?");
 });
 
 test("nota da loja: com 0 avaliações ou resposta estranha, nada aparece", () => {

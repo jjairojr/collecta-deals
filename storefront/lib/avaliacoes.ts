@@ -187,11 +187,12 @@ function isoDay(iso: string): string | undefined {
   return p ? `${p.y}-${String(p.m).padStart(2, "0")}-${p.d.padStart(2, "0")}` : undefined;
 }
 
-/** A pergunta de cada item: carta (e slab) ou produto (selado e acessório). */
+/** A pergunta de cada item: carta (e slab) ou produto (selado e acessório). Lote 257 C (G813):
+ * "está", não "chegou", porque a /avaliar abre também para pedido enviado. */
 export function itemQuestion(tipo: string | undefined): string {
   return tipo === "sealed" || tipo === "accessory"
-    ? "O produto chegou como no anúncio?"
-    : "A carta chegou como no anúncio?";
+    ? "O produto está como no anúncio?"
+    : "A carta está como no anúncio?";
 }
 
 const text = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";

@@ -156,6 +156,32 @@ test("/avaliar: o selo diz AVALIAR, nunca ENTREGUE", () => {
   assert.equal(reviewEyebrow(77), "PEDIDO #77 · AVALIAR");
   const view = readFileSync(new URL("../components/avaliacoes/AvaliarView.tsx", import.meta.url), "utf8");
   assert.match(view, /<Card eyebrow=\{reviewEyebrow\(form\.pedido\)\} title="Como foi comprar na Collecta\?">/);
-  assert.ok(!view.includes("ENTREGUE"));
-  assert.doesNotMatch(view, /pedido (foi )?entregue[.!]/i);
+});
+
+// Condição do CEO (msg 8285): a /avaliar abre também para pedido enviado, então nenhum texto
+// dela afirma que o pacote foi entregue. Só sobra a tela de "ainda não chegou" (403), que nega.
+test("/avaliar: nenhum texto afirma entrega (ENTREGUE, chegou, chegaram, recebido)", async () => {
+  const { itemQuestion } = await import("../lib/avaliacoes.ts");
+  for (const tipo of ["single", "slab", "sealed", "accessory", undefined]) {
+    assert.doesNotMatch(itemQuestion(tipo), SAYS_DELIVERED, String(tipo));
+  }
+  assert.equal(itemQuestion("single"), "A carta está como no anúncio?");
+  assert.equal(itemQuestion("sealed"), "O produto está como no anúncio?");
+
+  // Textos da tela: o código sem comentários.
+  const view = readFileSync(new URL("../components/avaliacoes/AvaliarView.tsx", import.meta.url), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+  assert.ok(view.includes(">Os itens estão como no anúncio?<"));
+  assert.ok(!/ENTREGUE/.test(view), "sem ENTREGUE");
+  assert.ok(!/chegaram/i.test(view), "sem chegaram");
+  assert.ok(!/recebid/i.test(view), "sem recebido");
+  // "chegou" só negado ("ainda não chegou"); "entregue" só no futuro ("for entregue") e no nome do evento.
+  for (const m of view.matchAll(/chegou/gi)) {
+    assert.match(view.slice(m.index - 10, m.index), /ainda não $/, view.slice(m.index - 40, m.index + 10));
+  }
+  for (const m of view.matchAll(/entregue/gi)) {
+    const before = view.slice(m.index - 15, m.index);
+    assert.ok(/ele for $/.test(before) || /avaliar_nao_$/.test(before), view.slice(m.index - 40, m.index + 10));
+  }
 });
