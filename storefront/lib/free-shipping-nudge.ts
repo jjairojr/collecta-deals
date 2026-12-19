@@ -88,11 +88,10 @@ export const COMPLETE_MAX = 6;
 
 /**
  * As cartas da faixa "Complete com": avulsas com estoque, sem nota (as graduadas têm a sua
- * vitrine), fora do carrinho, do jogo do carrinho. Primeiro as que cabem no que falta
- * (preço no Pix <= falta), da mais perto da falta para baixo; se não chegam a 4, completa
- * com as mais baratas acima da falta. No máximo 6. Sem jogo no carrinho (só acessório, por
- * exemplo), vale o critério da vitrine "Singles em destaque" da home (app/page.tsx: as de
- * maior preço primeiro), dentro do que falta.
+ * vitrine), fora do carrinho, do jogo do carrinho. G798: primeiro as que liberam o frete com
+ * um toque (preço no Pix >= falta), da mais barata para cima; se não chegam a 4, completa com
+ * as que custam menos que a falta, da mais perto para baixo. No máximo 6. Sem jogo no
+ * carrinho (só acessório, por exemplo), vale o mesmo, entre todos os jogos.
  */
 export function completeWith(
   cards: SuggestCard[],
@@ -115,17 +114,36 @@ export function completeWith(
       !inCart.has(c.slug) &&
       (game === null || c.game === game),
   );
-  const under = ok
-    .filter((c) => c.price <= missingCents)
-    .sort((a, b) => b.price - a.price || a.slug.localeCompare(b.slug));
-  const over = ok
-    .filter((c) => c.price > missingCents)
+  const frees = ok
+    .filter((c) => c.price >= missingCents)
     .sort((a, b) => a.price - b.price || a.slug.localeCompare(b.slug));
-  const picked = under.slice(0, COMPLETE_MAX);
+  const under = ok
+    .filter((c) => c.price < missingCents)
+    .sort((a, b) => b.price - a.price || a.slug.localeCompare(b.slug));
+  const picked = frees.slice(0, COMPLETE_MAX);
   if (picked.length < COMPLETE_MIN) {
-    picked.push(...over.slice(0, COMPLETE_MIN - picked.length));
+    picked.push(...under.slice(0, COMPLETE_MIN - picked.length));
   }
   return picked;
+}
+
+/**
+ * A faixa do carrinho, a mesma conta para a faixa e para o "Ver cartas" da barra fixa (G799).
+ * `missingCents` é o que falta no Pix, null quando o frete já é grátis ou o servidor não tem
+ * mínimo. G800: some quando falta mais que o próprio carrinho no Pix (carrinho de R$ 55,90
+ * com R$ 244,10 faltando): a carta sugerida custaria mais que o carrinho. O "Faltam" fica.
+ */
+export function cartCompleteWith(
+  cards: SuggestCard[],
+  lines: { sku: string; slug: string; price: number; qty: number }[],
+  gameBySku: Record<string, string>,
+  missingCents: number | null,
+  cartPixCents: number,
+): SuggestCard[] {
+  if (missingCents === null || missingCents <= 0 || missingCents > cartPixCents) {
+    return [];
+  }
+  return completeWith(cards, lines, gameBySku, missingCents);
 }
 
 /** Onde a barra aparece, para o evento: carrinho, aviso de adicionado ou checkout. */
@@ -172,7 +190,7 @@ export function gameIndex(
  * As candidatas que a página do carrinho manda ao navegador, para a página ir leve: avulsas
  * com estoque e sem nota, até o mínimo (o que falta nunca passa dele), uma por preço em cada
  * jogo, mais as 4 mais baratas de cada jogo acima do mínimo (para completar a faixa quando
- * nada cabe no que falta). Sem mínimo no servidor, nenhuma.
+ * nenhuma abaixo do mínimo libera o frete). Sem mínimo no servidor, nenhuma.
  */
 export function suggestPool(singles: SuggestCard[], minBRL: number): SuggestCard[] {
   if (minBRL <= 0) {

@@ -44,7 +44,7 @@ import type { BoosterKitOffer } from "@/lib/offers";
 import CartKitOffer from "@/components/cart/CartKitOffer";
 import CompleteWith from "@/components/cart/CompleteWith";
 import { BarViewEvent } from "@/components/cart/FreeShippingNudge";
-import { nudgeBar, type SuggestCard } from "@/lib/free-shipping-nudge";
+import { cartCompleteWith, nudgeBar, type SuggestCard } from "@/lib/free-shipping-nudge";
 import TrustBlock from "@/components/cart/TrustBlock";
 import CofreBox from "@/components/cart/CofreBox";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
@@ -257,6 +257,11 @@ export default function CartView({
     showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total),
   );
 
+  // A faixa "Complete com": o que falta no Pix, null com o frete grátis ou sem mínimo. G799: o
+  // "Ver cartas" da barra fixa só aparece quando a faixa tem carta (a mesma conta dela).
+  const stripMissing = cartFreeShipping(freeShippingMinBRL, total) === "missing" ? Math.round(freeShippingMinBRL * 100) - total : null;
+  const stripHasCards = cartCompleteWith(suggestions, lines, gameBySku, stripMissing, total).length > 0;
+
   const startCheckout = () => trackBeginCheckout(lines, total);
 
   // Lixeira do "−" e botão Tirar: o mesmo caminho, um evento por item tirado. No lugar da
@@ -429,11 +434,7 @@ export default function CartView({
           <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} lines={lines} boosterDeal={boosterDeal} />
           {/* Lote 256: o evento da barra e a faixa "Complete com", logo abaixo dela. */}
           <BarViewEvent place="cart" bar={nudgeBar(freeShippingMinBRL, total, showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total))} />
-          <CompleteWith
-            missingCents={cartFreeShipping(freeShippingMinBRL, total) === "missing" ? Math.round(freeShippingMinBRL * 100) - total : null}
-            cards={suggestions}
-            gameBySku={gameBySku}
-          />
+          <CompleteWith missingCents={stripMissing} cartPixCents={total} cards={suggestions} gameBySku={gameBySku} />
           {/* Lote 258 B2: com o cofre ligado e o carrinho cabendo nele, a caixa do cofre. */}
           <CofreBox lines={lines} />
 
@@ -512,6 +513,16 @@ export default function CartView({
             ) : (
               <>
                 Faltam <span className="text-brand">{barLine.amount}</span> para o frete grátis
+                {stripHasCards && (
+                  <>
+                    {" · "}
+                    {/* G799: leva à faixa "Complete com". O py-3 com -my-3 dá área de toque sem
+                        aumentar a linha nem a barra. */}
+                    <a href="#complete-com" className="-my-3 inline-block py-3 text-brand underline">
+                      Ver cartas ›
+                    </a>
+                  </>
+                )}
               </>
             )}
           </p>
