@@ -378,7 +378,10 @@ export default function PedidosPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* No celular os cartões repetem as abas e escondem o 1º pedido: fica só a linha do que falta (G807). */}
+      {!missing && <p className="-mt-4 text-xs text-slate-400 md:hidden">{paidWaitLine(orders)}</p>}
+
+      <div className="hidden grid-cols-2 gap-3 md:grid lg:grid-cols-4">
         <Kpi
           icon={<PackageCheck className="h-5 w-5" />}
           label="Pagos para enviar"

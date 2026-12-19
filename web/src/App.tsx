@@ -78,7 +78,7 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   },
   pedidos: {
     title: "Pedidos",
-    description: "Pedidos pagos pelo site — endereço, frete escolhido, rastreio e baixa automática no estoque.",
+    description: "Pedidos do site: endereço, frete, rastreio e baixa no estoque.",
   },
   conversas: {
     title: "Conversas",
