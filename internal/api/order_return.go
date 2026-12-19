@@ -46,6 +46,9 @@ func (s *Server) adminOrders(all []orders.Order) []adminOrder {
 	out := make([]adminOrder, 0, len(all))
 	for _, o := range all {
 		view := adminOrder{Order: o, Lines: make([]adminLine, 0, len(o.Lines))}
+		if f := o.TrackingFailure; f != nil && !sameTracking(f.Code, o.TrackingCode) {
+			view.TrackingFailure = nil
+		}
 		shares := discountShares(o.Lines, cents(o.Totals.DiscountBRL))
 		for i, l := range o.Lines {
 			line := adminLine{Line: l, PaidBRL: brl(lineCents(l) - shares[i])}

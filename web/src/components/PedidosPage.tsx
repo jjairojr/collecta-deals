@@ -57,6 +57,7 @@ import {
   trackingDoubt,
   type TrackingDoubt,
 } from "../orderShipping";
+import { TRACKING_FAILED_LINE, trackingFailureBox } from "../trackingFailure";
 import { moneyStatus, moneyWarning, stockOnly } from "../orderRefund";
 import {
   boxOf,
@@ -731,6 +732,7 @@ function OrderRow({
   const replaced = replacedOf(order, Date.now());
   const doublePaid = paidAfterCancel(order, pickup);
   const supersededLine = supersededPaidLine(order);
+  const untold = trackingFailureBox(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
 
@@ -755,6 +757,7 @@ function OrderRow({
       {doublePaid && (
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">{PAID_AFTER_CANCEL_LINE}</div>
       )}
+      {untold && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{TRACKING_FAILED_LINE}</div>}
       {mispaid && (
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
           {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
@@ -891,6 +894,16 @@ function OrderRow({
               ) : (
                 <p className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>{replaced.box}</p>
               ))}
+            {untold && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                  PHONE_WIDTH,
+                )}
+              >
+                {untold}
+              </div>
+            )}
             {repeat && (
               <div
                 className={cn(
