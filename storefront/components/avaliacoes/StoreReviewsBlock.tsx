@@ -1,6 +1,15 @@
 import Link from "next/link";
 import { StarRow } from "@/components/avaliacoes/Stars";
-import { averageText, countText, reviewDate, roundStars, type StoreReview, type StoreReviews } from "@/lib/avaliacoes";
+import {
+  averageText,
+  countText,
+  FAIXAS,
+  linkDoCartao,
+  reviewDate,
+  roundStars,
+  type StoreReview,
+  type StoreReviews,
+} from "@/lib/avaliacoes";
 
 // Lote 257 (B3): "O que dizem os clientes", na home e em /sobre. Só com avaliação real:
 // quem chama passa null quando não há nenhuma, e nada aparece, nem o título.
@@ -21,26 +30,85 @@ function Summary({ reviews }: { reviews: StoreReviews }) {
   );
 }
 
-function ReviewCard({ review, className }: { review: StoreReview; className: string }) {
+// Classes de exibição por faixa de tela (celular, tablet, computador), escritas por inteiro para
+// o Tailwind achar.
+const MOSTRA = [
+  ["inline-flex", "hidden"],
+  ["sm:inline-flex", "sm:hidden"],
+  ["lg:inline-flex", "lg:hidden"],
+] as const;
+
+/** Classes para mostrar um link só nas faixas marcadas; null quando não aparece em nenhuma. */
+function exibicao(mostra: boolean[]): string | null {
+  if (!mostra.some(Boolean)) {
+    return null;
+  }
+  return mostra
+    .map((m, i) => (i > 0 && m === mostra[i - 1] ? "" : MOSTRA[i][m ? 0 : 1]))
+    .filter(Boolean)
+    .join(" ");
+}
+
+// Link para o texto inteiro em /sobre (44 px de toque). self-start: no cartão (coluna flex),
+// a área de toque fica do tamanho do texto, não da largura toda.
+function VerInteira({ texto, nome, classes }: { texto: string; nome: string; classes: string }) {
   return (
-    <article className={`sticker flex flex-col rounded-[14px] p-5 [--sh:5px] ${className}`}>
+    <Link
+      href="/sobre#avaliacoes"
+      className={`mt-1 ${classes} min-h-11 items-center self-start text-sm text-brand-soft underline underline-offset-4`}
+    >
+      {texto}
+      <span className="sr-only"> de {nome}</span>
+    </Link>
+  );
+}
+
+// G791 e G792: na home (compacto), o comentário mostra até 6 linhas e a resposta da loja até 4.
+// Quando um deles passa disso, um link leva ao texto inteiro em /sobre: no máximo 1 link por
+// cartão, e o do comentário ganha. Em /sobre, os dois aparecem inteiros, sem corte e sem link.
+// A quebra muda com a largura do cartão, então a conta é feita para cada faixa de tela e o link
+// só aparece nas faixas em que o texto passa do limite.
+function ReviewCard({
+  review,
+  className,
+  compacto = false,
+}: {
+  review: StoreReview;
+  className: string;
+  compacto?: boolean;
+}) {
+  const links = compacto ? FAIXAS.map((f) => linkDoCartao(review, f)) : [];
+  const linkAvaliacao = exibicao(links.map((l) => l === "avaliacao"));
+  const linkResposta = exibicao(links.map((l) => l === "resposta"));
+  return (
+    // G793: relative prende os textos sr-only (absolutos) no cartão. Sem ele, na faixa do
+    // celular, eles escapam do recorte da rolagem e a página alarga para o lado.
+    <article className={`sticker relative flex flex-col rounded-[14px] p-5 [--sh:5px] ${className}`}>
       <p className="flex items-center gap-2">
         <StarRow value={review.nota} size={18} />
         <span className="sr-only">Nota {review.nota} de 5</span>
       </p>
       {review.comentario ? (
-        <p className="mt-3 line-clamp-6 text-[15px] leading-relaxed whitespace-pre-line text-white [overflow-wrap:anywhere]">
+        <p
+          className={`mt-3${compacto ? " line-clamp-6" : ""} text-[15px] leading-relaxed whitespace-pre-line text-white [overflow-wrap:anywhere]`}
+        >
           {review.comentario}
         </p>
       ) : (
         <p className="mt-3 text-sm text-faint italic">Deu a nota sem comentário.</p>
       )}
+      {linkAvaliacao && <VerInteira texto="Ver avaliação inteira" nome={review.nomeExibido} classes={linkAvaliacao} />}
       {review.resposta && (
         <div className="mt-4 border-l-4 border-brand pl-3">
           <div className="font-pixel text-[8px] text-brand">RESPOSTA DA COLLECTA</div>
-          <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-[#c9c9d1] [overflow-wrap:anywhere]">
+          <p
+            className={`mt-1 text-sm leading-relaxed whitespace-pre-line text-[#c9c9d1] [overflow-wrap:anywhere]${compacto ? " line-clamp-4" : ""}`}
+          >
             {review.resposta.texto}
           </p>
+          {linkResposta && (
+            <VerInteira texto="Ver resposta inteira" nome={review.nomeExibido} classes={linkResposta} />
+          )}
         </div>
       )}
       <p className="mt-auto pt-4 text-xs text-muted">
@@ -72,7 +140,7 @@ export function HomeReviews({ reviews }: { reviews: StoreReviews | null }) {
         <ul role="list" className="-mr-5 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pr-5 pb-3 sm:-mr-7 sm:pr-7 [scrollbar-width:none] lg:contents [&::-webkit-scrollbar]:hidden">
           {reviews.recentes.map((r, i) => (
             <li key={`${r.em}-${i}`} className={`flex w-[82%] shrink-0 snap-start lg:w-auto${i >= 2 ? " lg:hidden" : ""}`}>
-              <ReviewCard review={r} className="w-full bg-surface" />
+              <ReviewCard review={r} className="w-full bg-surface" compacto />
             </li>
           ))}
         </ul>

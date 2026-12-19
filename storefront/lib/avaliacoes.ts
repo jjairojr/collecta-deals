@@ -104,6 +104,53 @@ function spParts(iso: string): { y: string; m: number; d: string } | null {
   return { y: get("year"), m: Number(get("month")), d: get("day") };
 }
 
+// Lote 257 B, G791 e G792: no cartão da home, o comentário mostra até 6 linhas e a resposta da
+// loja até 4.
+export const COMENTARIO_LINHAS = 6;
+export const RESPOSTA_LINHAS = 4;
+
+/** Faixas de tela da home: celular (< 640), tablet (sm, 640 a 1023) e computador (lg, 1024+). */
+export const FAIXAS = ["celular", "tablet", "computador"] as const;
+export type Faixa = (typeof FAIXAS)[number];
+
+// Letras por linha no cartão mais estreito de cada faixa, medidas no lab em 19/12 com a quebra
+// real do navegador (calib791): celular a 320, tablet a 640 e computador a 1024. O divisor seguro
+// medido foi 22/21 (comentário/resposta) a 320, 56/58 a 640 e 32/33 a 1024; aqui vai com uns 5%
+// de folga para baixo, para o link errar para o lado de aparecer.
+export const LETRAS_POR_LINHA: Record<"comentario" | "resposta", Record<Faixa, number>> = {
+  comentario: { celular: 21, tablet: 53, computador: 30 },
+  resposta: { celular: 20, tablet: 55, computador: 31 },
+};
+
+/**
+ * O texto passa de maxLinhas no cartão? Cada parágrafo (quebra de linha) conta pelo menos
+ * 1 linha. Na dúvida, diz que passa, e o link para o texto inteiro aparece: melhor um link a
+ * mais do que texto escondido sem saída.
+ */
+export function passaDeLinhas(texto: string, maxLinhas: number, letrasPorLinha: number): boolean {
+  const linhas = texto
+    .split("\n")
+    .reduce((n, p) => n + Math.max(1, Math.ceil(p.trim().length / letrasPorLinha)), 0);
+  return linhas > maxLinhas;
+}
+
+/**
+ * Qual link o cartão compacto da home mostra nessa faixa de tela: no máximo 1, e o do
+ * comentário ganha do da resposta.
+ */
+export function linkDoCartao(
+  review: { comentario?: string; resposta?: { texto: string } },
+  faixa: Faixa,
+): "avaliacao" | "resposta" | null {
+  if (review.comentario && passaDeLinhas(review.comentario, COMENTARIO_LINHAS, LETRAS_POR_LINHA.comentario[faixa])) {
+    return "avaliacao";
+  }
+  if (review.resposta && passaDeLinhas(review.resposta.texto, RESPOSTA_LINHAS, LETRAS_POR_LINHA.resposta[faixa])) {
+    return "resposta";
+  }
+  return null;
+}
+
 /** "16 dez 2026", pela hora de Goiânia. */
 export function reviewDate(iso: string): string {
   const p = spParts(iso);
