@@ -24,6 +24,7 @@ import { SelectionProvider } from "./selection";
 import { lazyScreen } from "./lazyScreen";
 import { useOrderAlerts } from "./orderAlerts";
 import { unsavedAddress, unsavedCount, unsavedLabel } from "./unsaved";
+import { syncBadge } from "./syncCount";
 import { useSyncPending } from "./useSyncPending";
 import { useLowReviews } from "./useLowReviews";
 import { SidebarInset, SidebarProvider } from "./components/ui/sidebar";
@@ -307,7 +308,7 @@ export default function App() {
           status={status}
           counts={{
             pedidos: orderAlerts.pending,
-            sincronizar: syncPending,
+            sincronizar: syncBadge(syncPending),
             avaliacoes: lowReviews.count,
           }}
         />
