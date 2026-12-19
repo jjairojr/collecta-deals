@@ -1692,6 +1692,8 @@ export interface OrderShipping {
   serviceName: string;
   company: string;
   priceBRL: number;
+  /** O que a transportadora cotou para o serviço escolhido, também com frete grátis. Ausente em pedido antigo. */
+  costBRL?: number;
   deliveryDays: number;
   // Número do pedido em que este vai junto.
   joinOrder?: number;
