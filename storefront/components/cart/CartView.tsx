@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -34,6 +35,7 @@ import {
   freeShippingRule,
   type BoosterDeal,
 } from "@/lib/free-shipping";
+import { watchSummaryPhrase, type SummarySource } from "@/lib/barra-frete-resumo";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
 import { cartNote, preorderLine } from "@/lib/preorder";
@@ -148,6 +150,47 @@ export default function CartView({
       trackViewCart(lines);
     }
   }, [lines]);
+
+  // G788: a linha do frete na barra fixa some enquanto a frase do Resumo está na tela acima da
+  // barra. Depois de cada render, só volta a olhar se a frase, a linha ou a barra trocaram de
+  // elemento. QA G788: useLayoutEffect mede antes da pintura, então quem abre com o Resumo à
+  // vista já vê a linha escondida no 1º quadro; a rolagem acerta antes do quadro (flushSync).
+  // QA G788 (5ec40a6): ao voltar pelo app, a rolagem devolvida é medida no rAF dos primeiros
+  // quadros e também acerta antes da pintura (flushSync).
+  const [summaryInView, setSummaryInView] = useState(false);
+  const summaryShown = useRef(false);
+  const watched = useRef<{ phrase: Element | null; line: Element | null; bar: Element | null; stop: () => void } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    const phrase = document.querySelector("[data-frete-resumo]");
+    const line = document.querySelector<HTMLElement>("[data-linha-frete-barra]");
+    const bar = line?.closest<HTMLElement>(".barra-fixa") ?? null;
+    const w = watched.current;
+    if (w && w.phrase === phrase && w.line === line && w.bar === bar) {
+      return;
+    }
+    w?.stop();
+    const show = (inView: boolean, source: SummarySource) => {
+      if (inView === summaryShown.current) {
+        return;
+      }
+      summaryShown.current = inView;
+      if (source === "rolagem" || source === "quadro") {
+        flushSync(() => setSummaryInView(inView));
+      } else {
+        setSummaryInView(inView);
+      }
+    };
+    watched.current = { phrase, line, bar, stop: watchSummaryPhrase(phrase, bar, line, show) };
+  });
+  useEffect(
+    () => () => {
+      watched.current?.stop();
+      watched.current = null;
+    },
+    [],
+  );
 
   const banner = notice ? (
     <div
@@ -459,9 +502,11 @@ export default function CartView({
           classe barra-fixa-alta, abre mais. */}
       <div className="barra-fixa fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
         {/* G529: o empurrão para o mínimo sem rolar. A caixa do Resumo segue com o detalhe e o
-            aviso para leitor de tela; esta linha não repete o anúncio. */}
+            aviso para leitor de tela; esta linha não repete o anúncio. G788: com a frase do Resumo
+            na tela, a linha só ganha hidden. Fica no DOM com a barra-fixa-alta, então o espaço no
+            fim da página não muda durante a rolagem. */}
         {barLine && (
-          <p data-linha-frete-barra className="barra-fixa-alta mb-2 text-[12px] font-bold leading-[18px] text-white">
+          <p data-linha-frete-barra className="barra-fixa-alta mb-2 text-[12px] font-bold leading-[18px] text-white" hidden={summaryInView}>
             {barLine.kind === "free" ? (
               <span className="text-brand">✓ Frete grátis liberado</span>
             ) : (
@@ -540,7 +585,7 @@ function BoosterProgress({ deal, missing, minBRL }: { deal: BoosterDeal; missing
   const pct = Math.round(((deal.qty - missing) / deal.qty) * 100);
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
-      <p className="text-[13px] text-white">
+      <p data-frete-resumo className="text-[13px] text-white">
         {missing === 0 ? `Frete grátis liberado ${FREE_OPTION}.` : `${boosterMissingNote(missing)}.`}
       </p>
       <div
@@ -602,7 +647,7 @@ function FreeShippingProgress({
   }
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
-      <p className="text-[13px] text-white">
+      <p data-frete-resumo className="text-[13px] text-white">
         {state === "free" ? `Frete grátis liberado ${FREE_OPTION}.` : `Faltam ${missing} para o frete grátis.`}
       </p>
       <div
