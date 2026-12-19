@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
 import { useRouter } from "next/navigation";
+import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder, { isItemPhoto } from "@/components/ui/ArtPlaceholder";
@@ -486,6 +487,7 @@ export default function SealedDetailView({
                 retire na loja em Goiânia.
               </>
             )}
+            <ChristmasClosedNote className="mt-2 font-bold text-white" />
           </p>
         </div>
       </div>

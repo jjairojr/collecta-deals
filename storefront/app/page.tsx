@@ -9,6 +9,8 @@ import TrackViewItemList from "@/components/analytics/TrackViewItemList";
 import HolidayBanner from "@/components/promo/HolidayBanner";
 import HeroCarousel from "@/components/home/HeroCarousel";
 import HomeHero from "@/components/home/HomeHero";
+import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
+import { CHRISTMAS_CLOSED_NOTE, showChristmasClosed } from "@/lib/christmas";
 import NextEventBar from "@/components/home/NextEventBar";
 import { eventLines, homeTournamentAnswer, nextDated, type EventLine } from "@/lib/events";
 import { heroSlides } from "@/lib/hero";
@@ -28,7 +30,7 @@ import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/
 const homeFaq = (next: EventLine | null, freeShippingMinBRL: number): FaqItem[] => [
   {
     q: "A Collecta tem loja física?",
-    a: `Sim. Fica na ${STORE_ADDRESS_LINE}, aberta todos os dias (${STORE_HOURS_TEXT}). Dá para comprar na hora, retirar pedidos do site e jogar nas mesas da loja.`,
+    a: `Sim. Fica na ${STORE_ADDRESS_LINE}, aberta todos os dias (${STORE_HOURS_TEXT}). Dá para comprar na hora, retirar pedidos do site e jogar nas mesas da loja.${showChristmasClosed() ? ` ${CHRISTMAS_CLOSED_NOTE}` : ""}`,
   },
   {
     q: "A Collecta tem torneios?",
@@ -230,6 +232,7 @@ export default async function HomePage() {
             </Link>
             .
           </p>
+          <ChristmasClosedNote initial={showChristmasClosed()} className="mt-2 max-w-3xl text-[15px] font-bold leading-relaxed text-white" />
           <div className="mt-6 flex flex-wrap gap-3">
             {games.map((g) => (
               <Link

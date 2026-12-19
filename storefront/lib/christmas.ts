@@ -13,6 +13,19 @@ export const CHRISTMAS_NOTE = "Pode não chegar antes do Natal.";
  */
 const HOLIDAYS = new Set(["12-25", "01-01"]);
 
+/** Lote 264 (G828): 25/12 a loja não abre. Em 24/12 e 26/12 o horário é o normal. */
+const STORE_CLOSED_DAY = "2026-12-25";
+
+export const CHRISTMAS_CLOSED_NOTE = "Natal: loja fechada em 25/12. Retirada até 24/12 às 20h ou a partir de 26/12.";
+
+/**
+ * Se o aviso da loja fechada no Natal aparece: até 25/12, pela data de Brasília. De 26/12
+ * em diante, nada. Página estática ou ISR confere de novo no navegador (useChristmasClosed).
+ */
+export function showChristmasClosed(today: string = storeToday()): boolean {
+  return today <= STORE_CLOSED_DAY;
+}
+
 /** A data (AAAA-MM-DD) `days` dias úteis depois de `date`: de segunda a sexta, sem 25/12 e 01/01. */
 export function addBusinessDays(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00Z`);

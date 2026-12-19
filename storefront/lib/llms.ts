@@ -1,8 +1,9 @@
+import { CHRISTMAS_CLOSED_NOTE, showChristmasClosed } from "@/lib/christmas";
 import { gradedGames, scopeToGraded, type Catalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
 import { GAME_NAMES, isGameId } from "@/lib/games";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
-import { preorderNote } from "@/lib/preorder";
+import { preorderNote, storeToday } from "@/lib/preorder";
 import { categoryPath, liveCategories } from "@/lib/accessory-guide";
 import { GAME_HUBS } from "@/lib/game-hubs";
 import { GUIDES, guidePath } from "@/lib/guides";
@@ -28,7 +29,7 @@ function productLine(p: Sealed | Accessory, base: string): string {
 }
 
 /** Lines of /llms.txt: the store, its main pages and what is in stock. */
-export function llmsLines(catalog: Catalog): string[] {
+export function llmsLines(catalog: Catalog, today: string = storeToday()): string[] {
   const { sealed, accessories, games, freeShippingMinBRL } = catalog;
   const graded = [...gradedGames(catalog)].filter(isGameId);
   const sealedGames = [...new Set(sealed.map((s) => s.game))].filter(isGameId);
@@ -40,6 +41,8 @@ export function llmsLines(catalog: Catalog): string[] {
     "## A loja",
     `- Endereço: ${STORE_ADDRESS_LINE}`,
     `- Horário: ${STORE_HOURS_TEXT}`,
+    // Lote 264 (G828): até 25/12, o dia em que a loja fecha.
+    ...(showChristmasClosed(today) ? [`- ${CHRISTMAS_CLOSED_NOTE}`] : []),
     `- WhatsApp: ${STORE.phone}`,
     `- Empresa: ${STORE.legalName}, CNPJ ${STORE.cnpj}`,
     `- Pagamento: Pix ou cartão pelo Mercado Pago, no checkout do site; no cartão, em até ${MAX_INSTALLMENTS}x${SEM_JUROS}, sobre o preço no cartão`,

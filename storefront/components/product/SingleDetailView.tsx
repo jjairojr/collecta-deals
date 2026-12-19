@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import { Heart } from "lucide-react";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
@@ -310,6 +311,7 @@ export default function SingleDetailView({
             condição {item.condition}, conferida uma a uma antes do envio. Pague por Pix ou cartão em até 6x{SEM_JUROS},
             receba em todo o Brasil ou retire na loja em Goiânia.
             {soldOut ? " No momento está esgotada: pergunte no WhatsApp se vai chegar de novo." : ""}
+            <ChristmasClosedNote className="mt-2 font-bold text-white" />
           </p>
         </div>
       </div>
