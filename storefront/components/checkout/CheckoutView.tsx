@@ -145,7 +145,7 @@ import SoldOutLines from "@/components/cart/SoldOutLines";
 import TrustBlock from "@/components/cart/TrustBlock";
 import { BarViewEvent, FreeShippingNudgeBar } from "@/components/cart/FreeShippingNudge";
 import { nudgeBar } from "@/lib/free-shipping-nudge";
-import { watchTopPhrase } from "@/lib/barra-frete-topo";
+import { watchTopPhrase, type TopSource } from "@/lib/barra-frete-topo";
 
 const EMPTY_BUYER: Buyer = { name: "", email: "", phone: "", cpf: "" };
 const EMPTY_ADDRESS: Address = {
@@ -817,19 +817,35 @@ export default function CheckoutView({
     };
   }, []);
   // Lote 256 (G789): enquanto a frase da caixa do topo está à vista acima da barra, a nota da
-  // barra não repete o "liberado". Começa "fora de vista", como hoje. A caixa nasce e some com
-  // a etapa e o frete, então a cada render confere se a frase olhada ainda é a mesma.
+  // barra não repete o "liberado". A caixa nasce e some com a etapa e o frete, e a barra pode
+  // montar depois (risco 1 do CEO: payBar nulo no 1º efeito), então a cada render confere se a
+  // frase e a barra olhadas ainda são as mesmas. QA G788: useLayoutEffect mede antes da
+  // pintura, então quem abre com a caixa à vista já vê a nota certa no 1º quadro; a rolagem
+  // acerta antes do quadro (flushSync).
   const topPhrase = useRef<HTMLParagraphElement>(null);
   const [topInView, setTopInView] = useState(false);
-  const watchedTop = useRef<{ phrase: Element | null; stop: () => void } | null>(null);
-  useEffect(() => {
+  const topShown = useRef(false);
+  const watchedTop = useRef<{ phrase: Element | null; bar: Element | null; stop: () => void } | null>(null);
+  useLayoutEffect(() => {
     const phrase = topPhrase.current;
+    const bar = payBar.current;
     const w = watchedTop.current;
-    if (w && w.phrase === phrase) {
+    if (w && w.phrase === phrase && w.bar === bar) {
       return;
     }
     w?.stop();
-    watchedTop.current = { phrase, stop: watchTopPhrase(phrase, payBar.current, setTopInView) };
+    const show = (inView: boolean, source: TopSource) => {
+      if (inView === topShown.current) {
+        return;
+      }
+      topShown.current = inView;
+      if (source === "rolagem") {
+        flushSync(() => setTopInView(inView));
+      } else {
+        setTopInView(inView);
+      }
+    };
+    watchedTop.current = { phrase, bar, stop: watchTopPhrase(phrase, bar, show) };
   });
   useEffect(
     () => () => {
