@@ -210,6 +210,54 @@ test("2: a página manda poucas candidatas, e nenhuma sem mínimo no servidor", 
   assert.deepEqual(jogos, { s1: "pokemon", b1: "onepiece", "b1-6": "onepiece" });
 });
 
+test("G805: uma candidata por real inteiro em cada jogo, a mais cara daquele real", () => {
+  const cartas = [
+    carta("p2049", "pokemon", 2049),
+    carta("p2060", "pokemon", 2060),
+    carta("p2099", "pokemon", 2099),
+    carta("p2100", "pokemon", 2100),
+    carta("p1010", "pokemon", 1010),
+    carta("p1050b", "pokemon", 1050),
+    carta("p1050a", "pokemon", 1050),
+    carta("o2010", "onepiece", 2010),
+    ...[1, 2, 3, 4, 5].map((n) => carta(`acima${n}`, "pokemon", 30000 + n * 150)),
+  ];
+  assert.deepEqual(
+    nudge.suggestPool(cartas, MIN).map((c) => c.slug),
+    ["p1050a", "o2010", "p2099", "p2100", "acima1", "acima2", "acima3", "acima4"],
+  );
+});
+
+test("G805: com a lista enxuta, a 1ª carta segue liberando o frete e custa menos de R$ 1 a mais", () => {
+  // Catálogo inventado, denso nos preços baixos e ralo nos altos, como o do ar.
+  let x = 7;
+  const rnd = () => (x = (x * 48271) % 2147483647) / 2147483647;
+  const cartas = [];
+  for (const game of ["pokemon", "onepiece"]) {
+    for (let i = 0; i < 400; i++) {
+      cartas.push(carta(`${game}${i}`, game, 50 + Math.floor(rnd() ** 2.5 * 32000)));
+    }
+  }
+  const enxuta = nudge.suggestPool(cartas, MIN);
+  assert.ok(enxuta.length < cartas.length / 2, `${enxuta.length}`);
+  for (const game of ["pokemon", "onepiece"]) {
+    const jogos = { "sku-x": game };
+    for (let falta = 1; falta < MIN * 100; falta += 7) {
+      const cheia = nudge.completeWith(cartas, [linha("x", 100)], jogos, falta)[0];
+      const curta = nudge.completeWith(enxuta, [linha("x", 100)], jogos, falta)[0];
+      if (cheia.price >= falta) {
+        assert.ok(curta.price >= falta, `${game} falta ${falta}`);
+        assert.ok(curta.price - cheia.price < 100, `${game} falta ${falta}: ${cheia.price} -> ${curta.price}`);
+      }
+    }
+  }
+  // Os casos do G798 pela lista enxuta: R$ 20,50 e R$ 10,10 faltando.
+  const perto = nudge.suggestPool([carta("c2049", "pokemon", 2049), carta("c2060", "pokemon", 2060), carta("c2100", "pokemon", 2100)], MIN);
+  assert.equal(nudge.completeWith(perto, [linha("booster", 27950)], { "sku-booster": "pokemon" }, 2050)[0].slug, "c2060");
+  const kit = nudge.suggestPool([475, 500, 690, 790, 850, 990, 1010, 1200, 1500].map((p) => carta(`k${p}`, "pokemon", p)), MIN);
+  assert.ok(nudge.completeWith(kit, [linha("kit", 28990)], { "sku-kit": "pokemon" }, 1010)[0].price >= 1010);
+});
+
 test("2: a faixa fica logo abaixo da barra do carrinho e põe 1 unidade", () => {
   const view = ler("components/cart/CartView.tsx");
   const barra = view.indexOf("<FreeShippingProgress minBRL={freeShippingMinBRL}");

@@ -188,36 +188,39 @@ export function gameIndex(
 
 /**
  * As candidatas que a página do carrinho manda ao navegador, para a página ir leve: avulsas
- * com estoque e sem nota, até o mínimo (o que falta nunca passa dele), uma por preço em cada
- * jogo, mais as 4 mais baratas de cada jogo acima do mínimo (para completar a faixa quando
- * nenhuma abaixo do mínimo libera o frete). Sem mínimo no servidor, nenhuma.
+ * com estoque e sem nota. Até o mínimo (o que falta nunca passa dele), uma por real inteiro
+ * em cada jogo: a mais cara daquele real (G805). Assim a 1ª carta da faixa ainda libera o
+ * frete e custa menos de R$ 1 acima da que a lista inteira daria (G798); com a mais barata
+ * do real, a diferença chegava a R$ 15. Mais as 4 mais baratas de cada jogo acima do mínimo
+ * (para completar a faixa quando nenhuma abaixo do mínimo libera o frete). Sem mínimo no
+ * servidor, nenhuma.
  */
 export function suggestPool(singles: SuggestCard[], minBRL: number): SuggestCard[] {
   if (minBRL <= 0) {
     return [];
   }
   const min = Math.round(minBRL * 100);
-  const sorted = singles
-    .filter((c) => c.qty > 0 && !c.soldOut && !c.grade && c.price > 0)
-    .sort((a, b) => a.price - b.price || a.slug.localeCompare(b.slug));
-  const seen = new Set<string>();
+  const byPrice = (a: SuggestCard, b: SuggestCard) => a.price - b.price || a.slug.localeCompare(b.slug);
+  const sorted = singles.filter((c) => c.qty > 0 && !c.soldOut && !c.grade && c.price > 0).sort(byPrice);
+  const perReal = new Map<string, SuggestCard>();
   const above = new Map<string, number>();
-  const out: SuggestCard[] = [];
+  const top: SuggestCard[] = [];
   for (const c of sorted) {
     if (c.price < min) {
-      const key = `${c.game}:${c.price}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        out.push(c);
+      const key = `${c.game}:${Math.floor(c.price / 100)}`;
+      const kept = perReal.get(key);
+      if (!kept || c.price > kept.price) {
+        perReal.set(key, c);
       }
       continue;
     }
     const n = above.get(c.game) ?? 0;
     if (n < COMPLETE_MIN) {
       above.set(c.game, n + 1);
-      out.push(c);
+      top.push(c);
     }
   }
+  const out = [...[...perReal.values()].sort(byPrice), ...top];
   return out.map(({ slug, sku, game, gameLabel, name, set, number, variant, condition, language, price, cardPrice, qty, imageURL }) => ({
     slug,
     sku,
