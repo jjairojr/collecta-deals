@@ -7,7 +7,7 @@ import { GUIDES, guidePath } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
-import { pageLastModified } from "@/lib/sitemap-dates";
+import { itemOrPageAt, pageLastModified } from "@/lib/sitemap-dates";
 import { keepsOld, type SitemapEntry } from "@/lib/sitemap-unique";
 
 export const revalidate = 3600;
@@ -182,9 +182,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const a of soldOut.accessories) {
     product(`/acessorio/${a.slug}`, a, 0.4);
   }
-  // A escolha do G563 acima usa o addedAt de cada cadastro; só depois entra a data do modelo.
-  for (const at of seen.values()) {
-    urls[at] = { ...urls[at], lastModified: pageLastModified("produto", urls[at].lastModified, now) };
+  // A escolha do G563 acima usa o addedAt de cada cadastro; só depois entram a data da
+  // página (G827, só as de PAGE_UPDATED) e a do modelo.
+  for (const [url, at] of seen) {
+    const itemAt = itemOrPageAt(new URL(url).pathname, urls[at].lastModified);
+    urls[at] = { ...urls[at], lastModified: pageLastModified("produto", itemAt, now) };
   }
   return urls.map((u) => ({ ...u, url: xmlSafe(u.url) }));
 }
