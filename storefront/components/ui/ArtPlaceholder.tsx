@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { listPhotoSrcSet } from "@/lib/photo";
 
 type Hue = "brand" | "royal" | "soft";
 type Angle = "90" | "45" | "135";
@@ -30,6 +31,13 @@ const fits = {
   "contain-mobile": "object-contain lg:object-cover",
 };
 
+// What next/image picks from when the caller says nothing (unchanged: a new width is
+// a new transformation on the Hobby quota, next.config.mjs).
+const OPTIMIZER_SIZES = "(min-width: 1024px) 240px, (min-width: 640px) 30vw, 45vw";
+// G804: how wide a list card shows, for the /foto srcset. The grid card is ~295 px at
+// 1440 (4 columns of 1360 px), half the screen on the phone.
+const LIST_SIZES = "(min-width: 1024px) 320px, (min-width: 640px) 33vw, 50vw";
+
 // The striped brand-color stand-in for product photography. When `imageURL` is
 // set (real photo), the stripes/label are replaced — and if that photo fails to
 // load, the stripes come back instead of a broken-image icon. Aspect ratio is
@@ -41,9 +49,10 @@ export default function ArtPlaceholder({
   imageURL,
   alt = "",
   priority = false,
-  sizes = "(min-width: 1024px) 240px, (min-width: 640px) 30vw, 45vw",
+  sizes,
   fit = "cover",
   blend = false,
+  list = false,
 }: {
   hue?: Hue;
   angle?: Angle;
@@ -60,6 +69,11 @@ export default function ArtPlaceholder({
   fit?: keyof typeof fits;
   /** Multiplies the photo over its tray, so a product shot on white loses the white box. */
   blend?: boolean;
+  /**
+   * G804: foto de lista (card). A foto do /foto vem com 480, 640 e 900 px e o
+   * navegador escolhe pelo `sizes`; sem isto, vem só a de 900 (página do produto).
+   */
+  list?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -73,7 +87,7 @@ export default function ArtPlaceholder({
         alt={alt}
         width={500}
         height={700}
-        sizes={sizes}
+        sizes={sizes ?? OPTIMIZER_SIZES}
         priority={priority}
         onError={() => setFailed(true)}
         className={`h-full w-full ${fits[fit]}${blend ? " mix-blend-multiply" : ""}`}
@@ -81,10 +95,13 @@ export default function ArtPlaceholder({
     );
   }
   if (imageURL && !failed) {
+    const srcSet = list ? listPhotoSrcSet(imageURL) : undefined;
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={imageURL}
+        srcSet={srcSet}
+        sizes={srcSet ? (sizes ?? LIST_SIZES) : undefined}
         alt={alt}
         width={500}
         height={700}

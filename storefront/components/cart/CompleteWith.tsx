@@ -61,6 +61,7 @@ export default function CompleteWith({
                   label="FOTO"
                   imageURL={c.imageURL}
                   alt={`${c.name} ${c.number} · ${c.set} · carta ${c.gameLabel}`}
+                  list
                 />
               </div>
               <div className="px-2 pt-1.5">

@@ -43,6 +43,7 @@ export default function SoldOutLines() {
                 label=""
                 imageURL={l.imageURL}
                 alt=""
+                list
               />
             </div>
             <div className="min-w-0 flex-1">

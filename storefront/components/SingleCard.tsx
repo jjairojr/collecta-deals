@@ -78,6 +78,7 @@ export default function SingleCard({
           label="FOTO DA CARTA"
           imageURL={item.imageURL}
           alt={`${item.name} ${item.number} · ${item.set} · carta ${item.gameLabel}`}
+          list
         />
         {item.grade && (
           <span className="absolute left-2 top-2 bg-outline px-1.5 py-1 font-pixel text-[8px] text-brand-soft">

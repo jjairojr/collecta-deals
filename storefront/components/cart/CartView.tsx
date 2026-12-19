@@ -354,6 +354,7 @@ export default function CartView({
                   label=""
                   imageURL={l.imageURL}
                   alt={l.name}
+                  list
                 />
               </div>
 
