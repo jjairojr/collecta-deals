@@ -121,7 +121,7 @@ export default async function RootLayout({
           </ShopTop>
           <main className="min-h-[60vh]">{children}</main>
           <Footer />
-          <CartToast accessory={pickCardAccessory(accessories)} />
+          <CartToast accessory={pickCardAccessory(accessories)} freeShippingMinBRL={catalog.freeShippingMinBRL} />
           <ExitPopup product={popupProduct(catalog, vitrine.popup)} />
         </CartProvider>
         </AccountProvider>

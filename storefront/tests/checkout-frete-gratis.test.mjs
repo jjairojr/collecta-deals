@@ -28,7 +28,7 @@ test("G532: a linha da Entrega faz a mesma conta do carrinho", () => {
 test("G532: a linha fica embaixo de ESCOLHA COMO RECEBER, com link de 44px para o carrinho", () => {
   const i = tela.indexOf("ESCOLHA COMO RECEBER");
   const linha = tela.slice(i, tela.indexOf("</>", i));
-  assert.match(linha, /data-linha-frete-entrega className="-mt-1 mb-2 text-\[13px\] leading-snug text-\[#c9c9d1\]"/);
+  assert.match(linha, /data-linha-frete-entrega className="-mt-1 mb-2 text-\[13px\] leading-snug text-\[#c9c9d1\] max-lg:hidden"/);
   assert.match(linha, /Faltam <span className="whitespace-nowrap font-bold text-brand">\{missingFree\.amount\}<\/span> no\s+Pix para o frete grátis\./);
   assert.doesNotMatch(linha, /booster/i);
   // 44px de toque sem abrir espaço entre as linhas do texto (padding e margem negativa iguais).

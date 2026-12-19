@@ -14,6 +14,8 @@ import { eventLines, homeTournamentAnswer, nextDated, type EventLine } from "@/l
 import { heroSlides } from "@/lib/hero";
 import { loadCatalog } from "@/lib/catalog";
 import { loadVitrine } from "@/lib/vitrine";
+import { loadStoreReviews } from "@/lib/avaliacoes-server";
+import { HomeReviews } from "@/components/avaliacoes/StoreReviewsBlock";
 import { homeGuides } from "@/lib/home-guides";
 import { freeShippingBanner } from "@/lib/free-shipping";
 import { pixelText } from "@/lib/format";
@@ -56,7 +58,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage() {
   // Real catalog; high-scores stay mock until the backend serves them.
-  const [catalog, vitrine] = await Promise.all([loadCatalog(), loadVitrine()]);
+  const [catalog, vitrine, reviews] = await Promise.all([loadCatalog(), loadVitrine(), loadStoreReviews()]);
   const { singles, sealed, accessories, games } = catalog;
   const slides = heroSlides(catalog, vitrine.heroSlides);
   const featured = [...singles].sort((a, b) => b.price - a.price).slice(0, 8);
@@ -190,6 +192,12 @@ export default async function HomePage() {
               <SealedCard key={a.slug} item={a} />
             ))}
           </div>
+        </Container>
+      )}
+
+      {reviews && (
+        <Container>
+          <HomeReviews reviews={reviews} />
         </Container>
       )}
 

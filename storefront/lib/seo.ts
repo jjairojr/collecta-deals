@@ -6,6 +6,7 @@ import { listingPhotoURL } from "@/lib/photo";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
 import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
+import { productRatingJsonLd, type ProductReviews } from "@/lib/avaliacoes";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
 const STORE_ID = `${siteURL}/#loja`;
@@ -196,7 +197,8 @@ export function productOpenGraph(path: string, imageURL?: string) {
   };
 }
 
-export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0) {
+/** `reviews`: só com avaliação real da carta (lote 257); sem ela, nenhum campo de nota. */
+export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -216,6 +218,7 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0) {
       freeShippingMinBRL,
       item.soldOut,
     ),
+    ...productRatingJsonLd(reviews),
   };
 }
 
@@ -223,7 +226,7 @@ function property(name: string, value: string | undefined) {
   return value ? [{ "@type": "PropertyValue", name, value }] : [];
 }
 
-export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0) {
+export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
   const collection = collectionOf(item);
   const contents = contentsOf(item);
   return {
@@ -260,6 +263,7 @@ export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0) {
       item,
       freeShippingMinBRL,
     ),
+    ...productRatingJsonLd(reviews),
   };
 }
 
@@ -312,7 +316,7 @@ export function accessoryBrand(item: { kind: string; name: string }): string | u
   return brand && (FULL_BRAND[brand] ?? brand);
 }
 
-export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0) {
+export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
   const brand = accessoryBrand(item);
   return {
     "@context": "https://schema.org",
@@ -332,6 +336,7 @@ export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0) 
       item.soldOut,
       item.shipsFrom,
     ),
+    ...productRatingJsonLd(reviews),
   };
 }
 

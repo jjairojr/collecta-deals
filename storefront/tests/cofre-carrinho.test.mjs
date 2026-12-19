@@ -88,9 +88,14 @@ test("texto do Designer, igual para cartas e selado", () => {
   assert.match(box, /cofreBoxShows\(rules, lines\)/);
 });
 
-test("a caixa fica no Resumo, logo abaixo da barra do frete grátis", () => {
+test("a caixa fica no Resumo, logo abaixo da barra do frete grátis e da faixa Complete com", () => {
   const cart = read("components/cart/CartView.tsx");
-  assert.match(cart, /<FreeShippingProgress [^>]*\/>\s*\{\/\*[^*]*\*\/\}\s*<CofreBox lines=\{lines\} \/>/);
+  // A faixa "Complete com" do lote 256 completa o "Faltam X" da barra, então fica colada nela.
+  // Com o frete liberado ela não aparece, e a caixa do cofre fica logo abaixo da barra.
+  assert.match(
+    cart,
+    /<FreeShippingProgress [^>]*\/>\s*\{\/\*[^*]*\*\/\}\s*<BarViewEvent [^\n]*\/>\s*<CompleteWith[^>]*\/>\s*\{\/\*[^*]*\*\/\}\s*<CofreBox lines=\{lines\} \/>\s*<dl /,
+  );
 });
 
 test("a rota do cofre usa só a conta da sessão; nada do navegador chega ao servidor", () => {

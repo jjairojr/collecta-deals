@@ -40,6 +40,9 @@ import { cartNote, preorderLine } from "@/lib/preorder";
 import type { CartLine } from "@/lib/types";
 import type { BoosterKitOffer } from "@/lib/offers";
 import CartKitOffer from "@/components/cart/CartKitOffer";
+import CompleteWith from "@/components/cart/CompleteWith";
+import { BarViewEvent } from "@/components/cart/FreeShippingNudge";
+import { nudgeBar, type SuggestCard } from "@/lib/free-shipping-nudge";
 import TrustBlock from "@/components/cart/TrustBlock";
 import CofreBox from "@/components/cart/CofreBox";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
@@ -73,7 +76,15 @@ export default function CartView({
   kitOffer,
   freeShippingMinBRL = 0,
   boosterDeal = null,
-}: { kitOffer?: BoosterKitOffer; freeShippingMinBRL?: number; boosterDeal?: BoosterDeal | null } = {}) {
+  suggestions = [],
+  gameBySku = {},
+}: {
+  kitOffer?: BoosterKitOffer;
+  freeShippingMinBRL?: number;
+  boosterDeal?: BoosterDeal | null;
+  suggestions?: SuggestCard[];
+  gameBySku?: Record<string, string>;
+} = {}) {
   const { lines, soldOut, total, setQty, remove, clear, add } = useCart();
   const { refresh } = useAccount();
   const router = useRouter();
@@ -373,6 +384,13 @@ export default function CartView({
 
           {/* Sem CEP no carrinho: o frete é cotado só na etapa 1 do checkout, que começa pelo CEP. */}
           <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} lines={lines} boosterDeal={boosterDeal} />
+          {/* Lote 256: o evento da barra e a faixa "Complete com", logo abaixo dela. */}
+          <BarViewEvent place="cart" bar={nudgeBar(freeShippingMinBRL, total, showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total))} />
+          <CompleteWith
+            missingCents={cartFreeShipping(freeShippingMinBRL, total) === "missing" ? Math.round(freeShippingMinBRL * 100) - total : null}
+            cards={suggestions}
+            gameBySku={gameBySku}
+          />
           {/* Lote 258 B2: com o cofre ligado e o carrinho cabendo nele, a caixa do cofre. */}
           <CofreBox lines={lines} />
 

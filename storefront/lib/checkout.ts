@@ -124,6 +124,10 @@ export interface PublicOrder {
   vaultShipOrder?: number;
   /** Lote 258: este pedido é só o frete do "Enviar meu cofre", com os pedidos que ele leva. */
   vaultShip?: number[];
+  /** Lote 257: o link para avaliar ("/avaliar/<token>"), só quando o pedido já pode ser avaliado. */
+  reviewPath?: string;
+  /** Lote 257: o cliente já avaliou este pedido. */
+  reviewed?: boolean;
 }
 
 export interface LineProblem {
