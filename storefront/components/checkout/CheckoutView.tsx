@@ -13,6 +13,7 @@ import RecentOrderNotice from "@/components/checkout/RecentOrderNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
+import ChristmasClosedNote, { useChristmasClosed } from "@/components/chrome/ChristmasClosedNote";
 import {
   CEP_IDLE,
   cepHandler,
@@ -27,7 +28,7 @@ import {
 } from "@/lib/checkout-address";
 import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
-import { CHRISTMAS_NOTE, businessDaysLabel, deliveryBy, deliveryLabel, mayMissChristmas } from "@/lib/christmas";
+import { CHRISTMAS_CLOSED_NOTE, CHRISTMAS_NOTE, businessDaysLabel, deliveryBy, deliveryLabel, mayMissChristmas } from "@/lib/christmas";
 import { useAccount } from "@/lib/account";
 import {
   trackAddContactInfo,
@@ -733,6 +734,8 @@ export default function CheckoutView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exitFrom]);
 
+  // Lote 264 (G828): a retirada continua igual; só ganha o aviso do Natal até 25/12.
+  const christmasClosed = useChristmasClosed();
   const pickupOption = local.find((s) => isPickup(s.serviceID)) ?? null;
   const joinOption = local.find((s) => isJoin(s.serviceID)) ?? null;
   const vaultOption = local.find((s) => isVault(s.serviceID)) ?? null;
@@ -1743,6 +1746,7 @@ export default function CheckoutView({
                           title="Retirar em Goiânia-GO"
                           lines={["Você busca. Dia combinado pelo WhatsApp."]}
                           price="GRATIS"
+                          note={christmasClosed ? CHRISTMAS_CLOSED_NOTE : undefined}
                           selected={mode === "pickup"}
                           onSelect={() => {
                             leaveCEP();
@@ -2334,6 +2338,7 @@ function PickupPlace() {
   return (
     <>
       <p className="text-muted">{STORE_ADDRESS_SHORT}</p>
+      <ChristmasClosedNote className="font-bold text-white" />
       <p className="text-muted">
         {STORE_HOURS_PARTS.map((part, i, all) => (
           <Fragment key={part}>

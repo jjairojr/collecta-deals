@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import TrackPageEvent from "@/components/analytics/TrackPageEvent";
+import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import JsonLd from "@/components/seo/JsonLd";
 import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
+import { showChristmasClosed } from "@/lib/christmas";
 import { breadcrumbJsonLd } from "@/lib/seo";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_BY_DAY, STORE_MAPS_EMBED_URL, STORE_MAPS_URL, STORE_PHOTOS, STORE_WHATSAPP_URL } from "@/lib/store";
 
@@ -97,6 +99,7 @@ export default function LojaPage() {
               </tbody>
             </table>
             <p>Aberta todos os dias. Telefone e WhatsApp: {STORE.phone}.</p>
+            <ChristmasClosedNote initial={showChristmasClosed()} className="font-bold text-white" />
           </Panel>
 
           <Panel title="Torneios toda semana">

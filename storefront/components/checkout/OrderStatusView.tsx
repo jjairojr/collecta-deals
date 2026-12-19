@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import CopyButton from "@/components/account/CopyButton";
 import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import PixPanel from "@/components/checkout/PixPanel";
+import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
@@ -885,6 +886,7 @@ function PickupBox({ order }: { order: PublicOrder }) {
           ))}
         </dl>
       </div>
+      <ChristmasClosedNote className="mt-3 text-sm leading-5 font-bold" />
       <div className={`mt-3.5 grid items-start gap-3 ${ready ? "sm:grid-cols-2" : ""}`}>
         {ready && (
           <div>
