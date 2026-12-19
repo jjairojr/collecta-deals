@@ -10,6 +10,7 @@ import {
   COMMENT_MAX,
   deadReason,
   itemQuestion,
+  nameSentenceEnd,
   orderLink,
   reviewBody,
   sendErrorText,
@@ -322,7 +323,7 @@ function Thanks({ form, nota }: { form: ReviewForm; nota: number }) {
         <span className="text-sm text-muted">{starText(nota)}</span>
       </p>
       <p className="mt-4 text-[15px] text-[#c9c9d1]">
-        Ela já aparece no site com o nome {form.nomeExibido}. Se a loja responder, a resposta fica embaixo dela.
+        Ela já aparece no site com o nome {nameSentenceEnd(form.nomeExibido)} Se a loja responder, a resposta fica embaixo dela.
       </p>
       <div className="mt-6 flex flex-wrap items-center gap-4">
         <Link href="/" className={DEAD_END_BUTTON.main}>

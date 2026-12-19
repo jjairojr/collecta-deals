@@ -61,6 +61,12 @@ export function starLabel(n: number): string {
   return `${n} de 5, ${STAR_LABELS[n - 1]}`;
 }
 
+/** Fecha a frase depois do nome sem ponto duplo: "Maria S." fica como está, "Maria" ganha ponto. */
+export function nameSentenceEnd(nome: string): string {
+  const n = nome.trimEnd();
+  return /[.!?…]$/.test(n) ? n : `${n}.`;
+}
+
 /** "5 de 5 · Excelente", embaixo das estrelas da loja. */
 export function starText(n: number): string {
   return `${n} de 5 · ${STAR_LABELS[n - 1]}`;
