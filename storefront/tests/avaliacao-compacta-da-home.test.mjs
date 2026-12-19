@@ -134,12 +134,48 @@ test("G795: texto em MAIÚSCULAS no começo de cada faixa (320, 640, 1024) ganha
   }
 });
 
-test("G795: o mesmo tamanho em minúsculas não ganha link à toa, e a 1ª letra maiúscula quase não pesa", () => {
+test("G795: o mesmo tamanho em minúsculas não ganha link à toa, e a 1ª letra maiúscula não pesa", () => {
   // 117 letras comuns cabem nas 6 linhas do celular (6 × 21 = 126); em maiúsculas, não.
   assert.equal(linkDoCartao({ comentario: CAPS(117).toLowerCase() }, "celular"), null);
   assert.equal(linkDoCartao({ comentario: CAPS(117) }, "celular"), "avaliacao");
   // Frase normal com maiúscula só no começo: 126 letras ainda cabem.
-  assert.equal(linkDoCartao({ comentario: "C" + "a".repeat(124) }, "celular"), null);
+  assert.equal(linkDoCartao({ comentario: "C" + "a".repeat(125) }, "celular"), null);
+});
+
+test("G795: só a palavra gritada pesa (sem minúscula e com 2+ maiúsculas)", () => {
+  assert.equal(lib.tamanhoNaLinha("ETB"), 4.2);
+  assert.equal(lib.tamanhoNaLinha("PSA 10"), 7.2);
+  assert.equal(lib.tamanhoNaLinha("ÓTIMA!"), 8);
+  assert.equal(lib.tamanhoNaLinha("A loja"), 6);
+  assert.equal(lib.tamanhoNaLinha("WhatsApp e Pokémon"), 18);
+  assert.equal(lib.tamanhoNaLinha("TCG's"), 5);
+});
+
+// QA do #346 (lote-257.md, "QA (257 B, G795, #346)"): frase comum, com maiúscula no começo e em
+// nomes, ganhava link mesmo cabendo inteira. No limite exato de cada faixa, nada de link; com 1
+// letra a mais, o link aparece (o limite continua o mesmo da main).
+const FRASE_COMUM =
+  "A loja respondeu rápido pelo WhatsApp e o Pokémon chegou certinho. Recomendo a Collecta para quem joga em Goiânia. ";
+const COMUM = (n) => {
+  const t = FRASE_COMUM.repeat(20).slice(0, n);
+  return t.endsWith(" ") ? t.slice(0, -1) + "x" : t;
+};
+
+test("G795: frase comum (WhatsApp, Pokémon) logo abaixo do limite não ganha link, em cada faixa", () => {
+  for (const f of lib.FAIXAS) {
+    const com = lib.COMENTARIO_LINHAS * lib.LETRAS_POR_LINHA.comentario[f];
+    const resp = lib.RESPOSTA_LINHAS * lib.LETRAS_POR_LINHA.resposta[f];
+    assert.equal(COMUM(com).length, com);
+    assert.match(COMUM(com), /WhatsApp/);
+    assert.equal(linkDoCartao({ comentario: COMUM(com) }, f), null, `comentário comum de ${com} no ${f}`);
+    assert.equal(linkDoCartao({ comentario: COMUM(com + 1) }, f), "avaliacao", `comentário comum de ${com + 1} no ${f}`);
+    assert.equal(linkDoCartao({ comentario: "x", resposta: { texto: COMUM(resp) } }, f), null, `resposta comum de ${resp} no ${f}`);
+    assert.equal(
+      linkDoCartao({ comentario: "x", resposta: { texto: COMUM(resp + 1) } }, f),
+      "resposta",
+      `resposta comum de ${resp + 1} no ${f}`,
+    );
+  }
 });
 
 test("linkDoCartao: bordas de cada faixa e o comentário ganha da resposta", () => {

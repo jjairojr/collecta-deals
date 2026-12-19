@@ -123,18 +123,27 @@ export const LETRAS_POR_LINHA: Record<"comentario" | "resposta", Record<Faixa, n
   resposta: { celular: 20, tablet: 55, computador: 31 },
 };
 
-// G795: texto TODO EM MAIÚSCULAS quebra antes. No lab (19/12, valid795b, 320 a 1440), com cada
-// maiúscula valendo 1,4 letra, nenhum texto comum nem em maiúsculas ficou cortado sem link.
+// G795: texto TODO EM MAIÚSCULAS quebra antes. Cada maiúscula de palavra "gritada" vale 1,4
+// letra: palavra sem minúscula e com 2 ou mais maiúsculas (ETB, PSA, ÓTIMA). A maiúscula do
+// começo da frase e de nomes como WhatsApp e Pokémon vale 1, como na main, para não pôr link
+// em texto comum que cabe (QA do #346). No lab (19/12, 320 a 1440): 0 cortado sem link.
 export const PESO_MAIUSCULA = 1.4;
 
-/** Tamanho do texto em "letras comuns": cada maiúscula conta PESO_MAIUSCULA. */
-function tamanhoNaLinha(texto: string): number {
+/** Tamanho do texto em "letras comuns": maiúscula de palavra gritada conta PESO_MAIUSCULA. */
+export function tamanhoNaLinha(texto: string): number {
   let n = 0;
-  for (let i = 0; i < texto.length; i++) {
-    const c = texto[i];
-    n += c !== c.toLowerCase() ? PESO_MAIUSCULA : 1;
+  for (const palavra of texto.split(/(\s+)/)) {
+    let maiusculas = 0;
+    let temMinuscula = false;
+    for (const c of palavra) {
+      if (c !== c.toLowerCase()) maiusculas++;
+      else if (c !== c.toUpperCase()) temMinuscula = true;
+    }
+    n += palavra.length;
+    if (maiusculas >= 2 && !temMinuscula) n += maiusculas * (PESO_MAIUSCULA - 1);
   }
-  return n;
+  // Arredonda no décimo: 1,4 − 1 não é exato em ponto flutuante e não pode virar 1 linha a mais.
+  return Math.round(n * 10) / 10;
 }
 
 /**
