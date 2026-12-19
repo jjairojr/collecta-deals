@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { listSyncQueue } from "./api";
+import type { SyncOpen } from "./syncCount";
 
 const POLL_MS = 60_000;
 
-export function useSyncPending(): number {
-  const [count, setCount] = useState(0);
+/** Pendentes e com erro na fila Sincronizar. As duas ainda estão à venda na Liga. */
+export function useSyncPending(): SyncOpen {
+  const [open, setOpen] = useState<SyncOpen>({ pending: 0, error: 0 });
   const refresh = useCallback(async () => {
     try {
-      const r = await listSyncQueue("pending");
-      setCount(r.tasks.length);
+      const [pending, error] = await Promise.all([listSyncQueue("pending"), listSyncQueue("error")]);
+      setOpen({ pending: pending.tasks.length, error: error.tasks.length });
     } catch {
       // sem leitura, o número anterior fica: zerar diria que não há nada pendente
       void 0;
@@ -23,5 +25,5 @@ export function useSyncPending(): number {
       window.removeEventListener("focus", refresh);
     };
   }, [refresh]);
-  return count;
+  return open;
 }
