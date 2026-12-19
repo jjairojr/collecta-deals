@@ -26,7 +26,8 @@ export const DRAFT_MAX_BYTES = 16 * 1024;
 const CODE_RE = /^[A-Za-z0-9_-]{43}$/;
 const MAX_QTY = 99;
 
-export type DraftMode = "ship" | "pickup" | "join";
+// Lote 258 B1: "vault" é o "Guardar no meu cofre"; lá fora ele só volta se a cotação oferecer.
+export type DraftMode = "ship" | "pickup" | "join" | "vault";
 export type DraftAddress = Address & { recipient: string };
 
 export interface CheckoutDraft {
@@ -85,7 +86,7 @@ export function cleanDraft(raw: unknown): CheckoutDraft | null {
   }
   const b = obj(d.buyer);
   const a = obj(d.address);
-  const mode: DraftMode = d.mode === "pickup" || d.mode === "join" ? d.mode : "ship";
+  const mode: DraftMode = d.mode === "pickup" || d.mode === "join" || d.mode === "vault" ? d.mode : "ship";
   const serviceID = typeof d.serviceID === "number" && Number.isInteger(d.serviceID) ? d.serviceID : 0;
   const joinOrder = typeof d.joinOrder === "string" && /^\d{1,12}$/.test(d.joinOrder) ? d.joinOrder : "";
   return {

@@ -11,10 +11,14 @@ export type OrderStatus =
   | "oversold"
   | "shipped"
   | "delivered"
-  | "refunded";
+  | "refunded"
+  // Lote 258: pago e guardado no cofre da conta, até vaultUntil.
+  | "vault";
 
 export const PICKUP_SERVICE_ID = -1;
 export const JOIN_SERVICE_ID = -2;
+/** Lote 258: "Guardar no meu cofre". Só vem na cotação com o cofre ligado e conta logada. */
+export const VAULT_SERVICE_ID = -3;
 
 // O nome da retirada no GA. Não é texto de tela: trocar parte o histórico em dois.
 export const PICKUP_TIER = "Retirada em mãos";
@@ -25,6 +29,10 @@ export function isPickup(serviceID: number): boolean {
 
 export function isJoin(serviceID: number): boolean {
   return serviceID === JOIN_SERVICE_ID;
+}
+
+export function isVault(serviceID: number): boolean {
+  return serviceID === VAULT_SERVICE_ID;
 }
 
 export interface ShippingOption {
@@ -110,6 +118,12 @@ export interface PublicOrder {
   createdAt: string;
   paymentMethod?: "pix" | "card";
   pix?: SitePix;
+  /** Lote 258: guardado no cofre, com a data limite. Ausente fora do cofre. */
+  vaultUntil?: string;
+  /** Lote 258: já saiu do cofre, no envio do pedido com este número. */
+  vaultShipOrder?: number;
+  /** Lote 258: este pedido é só o frete do "Enviar meu cofre", com os pedidos que ele leva. */
+  vaultShip?: number[];
   /** Lote 257: o link para avaliar ("/avaliar/<token>"), só quando o pedido já pode ser avaliado. */
   reviewPath?: string;
   /** Lote 257: o cliente já avaliou este pedido. */

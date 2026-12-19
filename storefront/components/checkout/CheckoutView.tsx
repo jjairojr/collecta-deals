@@ -67,6 +67,7 @@ import {
   isJoin,
   isOutOfStock,
   isPickup,
+  isVault,
   lookupCEP,
   maskCEP,
   maskCPF,
@@ -117,7 +118,16 @@ import {
   checkoutBarUnlockedNote,
   checkoutMissingFreeShipping,
   type BoosterDeal,
+  freeShippingMinLabel,
 } from "@/lib/free-shipping";
+import {
+  COFRE_SEM_ENDERECO,
+  cofreAte,
+  cofreAteTexto,
+  cofreCardLine,
+  cofreNota,
+  cofreView,
+} from "@/lib/cofre";
 import { keyboardLift } from "@/lib/keyboard-lift";
 import type { CardForm } from "@/lib/card-in-site";
 import {
@@ -160,7 +170,9 @@ const EMPTY_ADDRESS: Address = {
 // Folga entre o topo da tela e o campo que falta.
 const FIELD_GAP = 24;
 
-type Mode = "ship" | "pickup" | "join";
+// Lote 258 B1: "vault" é o "Guardar no meu cofre" (serviço -3), que só vem na cotação local
+// de quem está logado e com o cofre ligado no servidor.
+type Mode = "ship" | "pickup" | "join" | "vault";
 type BuyerErrors = Partial<Record<keyof Buyer, string>>;
 type AddressErrors = Partial<Record<keyof Address, string>>;
 
@@ -569,6 +581,10 @@ export default function CheckoutView({
           if (!found.some((s) => isJoin(s.serviceID))) {
             setMode((m) => (m === "join" ? "ship" : m));
           }
+          // O cofre saiu da cotação (carrinho mudou, cofre desligado): volta ao frete, sem marcar nada.
+          if (!found.some((s) => isVault(s.serviceID))) {
+            setMode((m) => (m === "vault" ? "ship" : m));
+          }
         }
       })
       .catch((err: unknown) => {
@@ -705,6 +721,10 @@ export default function CheckoutView({
       setPayment("card");
       setStep(STEP_PAYMENT);
       setReached(STEP_PAYMENT);
+      if (draft.mode === "vault") {
+        // O cofre depende da conta deste navegador: a pessoa confere a entrega antes de pagar.
+        setStep(STEP_DELIVERY);
+      }
       setDraftNote(DRAFT_LOADED_NOTE);
       restored.current = draft.mode === "ship";
       trackInAppExitArrive(exitFrom, "rascunho", "codigo");
@@ -714,12 +734,39 @@ export default function CheckoutView({
 
   const pickupOption = local.find((s) => isPickup(s.serviceID)) ?? null;
   const joinOption = local.find((s) => isJoin(s.serviceID)) ?? null;
+  const vaultOption = local.find((s) => isVault(s.serviceID)) ?? null;
   const chosen: ShippingOption | null =
     mode === "pickup"
       ? pickupOption
       : mode === "join"
         ? joinOption
-        : (carriers?.find((s) => s.serviceID === carrierID) ?? null);
+        : mode === "vault"
+          ? vaultOption
+          : (carriers?.find((s) => s.serviceID === carrierID) ?? null);
+  // B1: o prazo e o mínimo do frete grátis vêm do GET /api/cofre, uma vez, só quando o servidor
+  // oferece o cofre. Sem a resposta, o cartão diz só "Sem frete agora." e o mínimo é o do site.
+  const [vaultRules, setVaultRules] = useState<{ keepDays: number; freeShippingMinBRL: number } | null>(null);
+  const hasVault = vaultOption !== null;
+  useEffect(() => {
+    if (!hasVault || vaultRules) {
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/cofre", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        const v = cofreView(data);
+        if (!cancelled && v) {
+          setVaultRules({ keepDays: v.keepDays, freeShippingMinBRL: v.freeShippingMinBRL });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hasVault, vaultRules]);
+  const vaultKeepDays = vaultRules?.keepDays ?? 0;
+  const vaultMinBRL = vaultRules ? vaultRules.freeShippingMinBRL : freeShippingMinBRL;
   const shippingCents = chosen ? cents(chosen.priceBRL) : 0;
   const noCarrier = cepRefused({ hasCEP, quoting, failed: quoteError, carriers });
 
@@ -1364,6 +1411,8 @@ export default function CheckoutView({
             : "PAGAR COM MERCADO PAGO"
         : "CONTINUAR";
   const pickupAsCard = pickupIsCard(mode === "pickup", hasCEP && !quoting && carriers !== null);
+  // O cofre aparece junto com a retirada, depois da cotação; escolhido, fica mesmo sem CEP.
+  const vaultAsCard = pickupIsCard(mode === "vault", hasCEP && !quoting && carriers !== null);
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
   const actionDisabled = submitting || (quoting && mode === "ship");
   const methodNote =
@@ -1658,6 +1707,22 @@ export default function CheckoutView({
                           }}
                         />
                       )}
+                      {/* Lote 258 B1: o cofre por último, nunca marcado sozinho, e sem "GRATIS": o frete vem no envio. */}
+                      {vaultOption && vaultAsCard && (
+                        <ChoiceCard
+                          title="Guardar no meu cofre"
+                          lines={[cofreCardLine(vaultKeepDays)]}
+                          price="R$ 0,00"
+                          priceNote="frete depois"
+                          note={mode === "vault" ? <VaultNote minBRL={vaultMinBRL} /> : undefined}
+                          notePlain
+                          selected={mode === "vault"}
+                          onSelect={() => {
+                            leaveCEP();
+                            pickMode("vault");
+                          }}
+                        />
+                      )}
                     </div>
                     {localError && !pickupOption && !(hasCEP && quoteError) && (
                       <div className="mt-3 text-sm">
@@ -1667,6 +1732,13 @@ export default function CheckoutView({
                   </div>
                   {pickupOption && !pickupAsCard && (
                     <ModeLink onClick={enterPickup}>É de Goiânia-GO? Retire na loja, grátis</ModeLink>
+                  )}
+
+                  {mode === "vault" && (
+                    <div className="mt-5 border-t-[3px] border-outline pt-4">
+                      <h3 className="mb-2 font-pixel text-[9px] text-brand-soft">ENDERECO</h3>
+                      <p className="text-sm text-white">{COFRE_SEM_ENDERECO}</p>
+                    </div>
                   )}
 
                   {/* G651: com o CEP recusado não há o que entregar; o bloco volta com o CEP corrigido. */}
@@ -1771,7 +1843,7 @@ export default function CheckoutView({
                     itens e frete em duas linhas (G536). */}
                 <ChoiceCard
                   title="Pix"
-                  lines={["aprovação na hora", ...moneyLines(pixCents, chosen ? shippingFor("pix") : undefined)]}
+                  lines={["aprovação na hora", ...moneyLines(pixCents, chosen ? shippingFor("pix") : undefined, mode === "vault")]}
                   price={brl(totalFor("pix") ?? itemsFor("pix"))}
                   priceNote={totalFor("pix") === null ? "+ frete" : undefined}
                   selected={payment === "pix"}
@@ -1794,7 +1866,7 @@ export default function CheckoutView({
                     ) : (
                       `em até ${installments}x · juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}`
                     ),
-                    ...moneyLines(cardCents, chosen ? shippingFor("card") : undefined),
+                    ...moneyLines(cardCents, chosen ? shippingFor("card") : undefined, mode === "vault"),
                     ...(cardCountsPix ? [CARD_COUNTS_PIX] : []),
                   ]}
                   price={brl(totalFor("card") ?? itemsFor("card"))}
@@ -1941,8 +2013,14 @@ export default function CheckoutView({
                 </ReviewBlock>
                 <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
                   <p>
-                    {shippingLabel(mode, chosen, joinOrder)} ·{" "}
-                    {chosen ? (shippingCents === 0 ? "grátis" : brl(shippingCents)) : "—"}
+                    {mode === "vault" ? (
+                      `${cofreAteTexto(cofreAte(vaultKeepDays))} · frete depois`
+                    ) : (
+                      <>
+                        {shippingLabel(mode, chosen, joinOrder)} ·{" "}
+                        {chosen ? (shippingCents === 0 ? "grátis" : brl(shippingCents)) : "—"}
+                      </>
+                    )}
                   </p>
                   {mode === "pickup" && <PickupPlace />}
                   {mode === "ship" && recipient && (
@@ -2026,7 +2104,15 @@ export default function CheckoutView({
             <Row label="Itens" value={brl(itemsCents)} />
             <Row
               label={shippingLabel(mode, chosen, joinOrder)}
-              value={chosen ? (shippingCents === 0 ? "Grátis" : brl(shippingCents)) : `escolha na etapa ${STEP_DELIVERY}`}
+              value={
+                chosen
+                  ? mode === "vault"
+                    ? "frete depois"
+                    : shippingCents === 0
+                      ? "Grátis"
+                      : brl(shippingCents)
+                  : `escolha na etapa ${STEP_DELIVERY}`
+              }
             />
             {discountCents > 0 && (
               <Row
@@ -2108,7 +2194,14 @@ export default function CheckoutView({
             <div id="checkout-bar-itens" className="mb-3 border-b-[3px] border-[#3a3a42] pb-2">
               <ul className="max-h-[40vh] space-y-2 overflow-y-auto text-sm">
                 {itemRows}
-                {chosen && (
+                {chosen && mode === "vault" && (
+                  <li data-barra-frete className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
+                    {/* Lote 258 B1: o frete do cofre é cobrado no envio, nunca "GRATIS" aqui. */}
+                    <span className="shrink-0 font-pixel text-[10px] text-white">FRETE DEPOIS</span>
+                  </li>
+                )}
+                {chosen && mode !== "vault" && (
                   <li data-barra-frete className="flex items-start justify-between gap-3">
                     <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
                     <span className="shrink-0 font-pixel text-[10px] text-white">
@@ -2216,9 +2309,16 @@ function PickupPlace() {
 /** Lote 167 (G536): "itens R$ 299,99" and "+ frete R$ 30,97" (or "+ frete grátis") as two
  * lines, each value kept whole. `shipping` undefined: nothing chosen yet, so no shipping line;
  * null: that method's quote has not arrived, so the price shows "+ frete" instead. */
-function moneyLines(itemsCents: number, shipping: number | null | undefined): React.ReactNode[] {
+function moneyLines(itemsCents: number, shipping: number | null | undefined, later = false): React.ReactNode[] {
   const out: React.ReactNode[] = [<span key="itens" className="whitespace-nowrap">itens {brlTogether(itemsCents)}</span>];
-  if (shipping !== undefined && shipping !== null) {
+  if (later && shipping !== undefined && shipping !== null) {
+    // Lote 258 B1: no cofre o frete é cobrado no envio, nunca "grátis" aqui.
+    out.push(
+      <span key="frete" className="whitespace-nowrap">
+        + frete depois
+      </span>,
+    );
+  } else if (shipping !== undefined && shipping !== null) {
     out.push(
       <span key="frete" className="whitespace-nowrap">
         + frete {shipping === 0 ? "grátis" : brlTogether(shipping)}
@@ -2232,10 +2332,25 @@ function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: str
   if (mode === "pickup") {
     return "Retirada na loja";
   }
+  if (mode === "vault") {
+    return "Guardar no meu cofre";
+  }
   if (mode === "join") {
     return joinOrder ? `Junto com o pedido #${joinOrder}` : "Junto com outro pedido";
   }
   return chosen ? `Frete · ${serviceLabel(chosen.company, chosen.name)}` : "Frete";
+}
+
+/** A nota do cofre escolhido, com "Meu cofre" em negrito (Designer, lote 258). */
+function VaultNote({ minBRL }: { minBRL: number }) {
+  const nota = cofreNota(minBRL > 0 ? freeShippingMinLabel(minBRL) : "");
+  return (
+    <>
+      {nota.antes}
+      <strong className="font-bold">{nota.forte}</strong>
+      {nota.depois}
+    </>
+  );
 }
 
 function RetryNote({ onRetry, children }: { onRetry: () => void; children: React.ReactNode }) {

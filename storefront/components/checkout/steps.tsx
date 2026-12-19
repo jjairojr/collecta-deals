@@ -86,6 +86,7 @@ export function ChoiceCard({
   was,
   priceNote,
   note,
+  notePlain = false,
   selected,
   onSelect,
 }: {
@@ -95,7 +96,9 @@ export function ChoiceCard({
   was?: string;
   /** Under the price, not struck: "+ frete" while the price has no shipping yet (lote 167). */
   priceNote?: string;
-  note?: string;
+  note?: React.ReactNode;
+  /** Lote 258: a nota em peso normal, para o trecho em negrito aparecer (nota do cofre). */
+  notePlain?: boolean;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -136,7 +139,7 @@ export function ChoiceCard({
       </span>
       {note && (
         <span
-          className={`mt-2.5 block border-t-2 pt-2 text-[13px] font-bold leading-snug text-white ${
+          className={`mt-2.5 block border-t-2 pt-2 text-[13px] ${notePlain ? "" : "font-bold "}leading-snug text-white ${
             selected ? "border-white/35" : "border-white/10"
           }`}
         >

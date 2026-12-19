@@ -44,6 +44,7 @@ import CompleteWith from "@/components/cart/CompleteWith";
 import { BarViewEvent } from "@/components/cart/FreeShippingNudge";
 import { nudgeBar, type SuggestCard } from "@/lib/free-shipping-nudge";
 import TrustBlock from "@/components/cart/TrustBlock";
+import CofreBox from "@/components/cart/CofreBox";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 
 // Quanto tempo o "Item tirado · DESFAZER" fica no lugar da linha.
@@ -390,6 +391,8 @@ export default function CartView({
             cards={suggestions}
             gameBySku={gameBySku}
           />
+          {/* Lote 258 B2: com o cofre ligado e o carrinho cabendo nele, a caixa do cofre. */}
+          <CofreBox lines={lines} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />

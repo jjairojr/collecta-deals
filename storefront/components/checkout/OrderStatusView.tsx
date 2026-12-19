@@ -24,11 +24,13 @@ import {
   cents,
   isJoin,
   isPickup,
+  isVault,
   serviceLabel,
   supersededLine,
   supersededNumber,
   type PublicOrder,
 } from "@/lib/checkout";
+import { cofreAteTexto, cofreData } from "@/lib/cofre";
 import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
 import {
@@ -277,11 +279,16 @@ export default function OrderStatusView({
     if (!order || settled.current) {
       return;
     }
-    if (order.status !== "paid" && order.status !== "shipped" && order.status !== "delivered") {
+    if (order.status !== "paid" && order.status !== "shipped" && order.status !== "delivered" && order.status !== "vault") {
       return;
     }
     settled.current = true;
     settle(order.id);
+    // Lote 258 B: o pedido só do frete do "Enviar meu cofre" não é uma compra nova; os itens
+    // já contaram quando foram para o cofre.
+    if (order.vaultShip && order.vaultShip.length > 0) {
+      return;
+    }
     // Lote 159: o pedido criado depois da saída do app leva o app na compra.
     const inappOrigin = orderExitApp(order.id);
     purchaseOnce(ORDER_STORAGE_PREFIX + order.id, (sent) =>
@@ -505,12 +512,44 @@ export default function OrderStatusView({
           tone="win"
         >
           <SituationText parts={situation.text} />
+          {order.vaultShip && order.vaultShip.length > 0 && <VaultShipNote numbers={order.vaultShip} />}
           {!situation.sent && <PreorderNote order={order} />}
           {!situation.sent && isPickup(order.shipping.serviceID) && <PickupBox order={order} />}
           {situation.trackingCode && <TrackingBox code={situation.trackingCode} />}
           <ReviewBox order={order} />
           <OrderLines order={order} sent={situation.sent} />
           <Actions primary={{ href: "/singles", label: "CONTINUAR COMPRANDO" }} />
+        </Shell>
+      );
+    }
+    case "vault": {
+      // Lote 258 B: pago e guardado na loja. Depois do envio do cofre, o pedido continua
+      // "vault" até a entrega, e o vaultShipOrder diz em que envio ele saiu.
+      const kept = !order.vaultShipOrder;
+      const ate = cofreData(order.vaultUntil);
+      return (
+        <Shell
+          title={kept ? "Guardado no seu cofre!" : "Saiu do seu cofre"}
+          eyebrow={pixelText(`PEDIDO ${number} · ${kept ? "NO COFRE" : "ENVIO DO COFRE"}`)}
+          tone="win"
+        >
+          <p className="text-sm text-[#c9c9d1]">
+            {kept ? (
+              <>
+                Pagamento aprovado. {cofreAteTexto(ate)}. Quando quiser, envie tudo junto pela sua conta, em{" "}
+                <strong className="text-white">Meu cofre</strong>, com um frete só.
+              </>
+            ) : order.vaultShipOrder === order.number ? (
+              "Este pedido saiu do cofre e vai no envio que você pediu."
+            ) : (
+              `Este pedido saiu do cofre e vai junto com o pedido #${order.vaultShipOrder}.`
+            )}
+          </p>
+          <OrderLines order={order} />
+          <Actions
+            primary={kept ? { href: "/conta/cofre", label: "VER MEU COFRE" } : { href: "/conta/pedidos", label: "MEUS PEDIDOS" }}
+            secondary={{ href: "/singles", label: "continuar comprando" }}
+          />
         </Shell>
       );
     }
@@ -941,9 +980,17 @@ function OrderLines({
               ? "Retirada na loja"
               : isJoin(order.shipping.serviceID)
                 ? `Junto com o ${order.shipping.company}`
-                : `Frete · ${serviceLabel(order.shipping.company, order.shipping.serviceName)}`}
+                : isVault(order.shipping.serviceID)
+                  ? cofreAteTexto(cofreData(order.vaultUntil))
+                  : `Frete · ${serviceLabel(order.shipping.company, order.shipping.serviceName)}`}
           </dt>
-          <dd>{order.totals.shippingBRL === 0 ? "Grátis" : brl(cents(order.totals.shippingBRL))}</dd>
+          <dd className="shrink-0">
+            {isVault(order.shipping.serviceID)
+              ? "frete depois"
+              : order.totals.shippingBRL === 0
+                ? "Grátis"
+                : brl(cents(order.totals.shippingBRL))}
+          </dd>
         </div>
         {order.totals.discountBRL > 0 && (
           <div className="flex justify-between text-[#c9c9d1]">
@@ -960,6 +1007,16 @@ function OrderLines({
         </div>
       </dl>
     </div>
+  );
+}
+
+/** O pedido só do frete do "Enviar meu cofre": quais pedidos guardados ele leva. */
+function VaultShipNote({ numbers }: { numbers: number[] }) {
+  return (
+    <p className="mt-3 text-sm text-[#c9c9d1]">
+      Este é o frete do envio do seu cofre, com {numbers.length === 1 ? "o pedido" : "os pedidos"}{" "}
+      {numbers.map((n) => `#${n}`).join(", ")}.
+    </p>
   );
 }
 

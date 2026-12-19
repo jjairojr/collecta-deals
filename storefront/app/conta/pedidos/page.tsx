@@ -24,6 +24,7 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
   shipped: "ENVIADO",
   delivered: "ENTREGUE",
   refunded: "ENCERRADO",
+  vault: "NO COFRE",
 };
 
 async function loadOrders(userID: string): Promise<PublicOrder[] | null> {
