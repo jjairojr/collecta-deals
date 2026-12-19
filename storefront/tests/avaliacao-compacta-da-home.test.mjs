@@ -105,6 +105,79 @@ test("letras por linha: o menor texto cortado no lab sempre ganha link, em cada 
   }
 });
 
+// G795: texto TODO EM MAIÚSCULAS no começo de cada faixa (320, 640, 1024). Antes, esses textos
+// ficavam cortados sem link: o QA do #345 achou os de cima (lote-257.md, "QA (257 B, #345)",
+// divisores.json) e o lab do G795 (valid795) os de baixo, que são ainda mais curtos.
+const CAPS = (n) => "CHEGOU TUDO CERTO, BEM EMBALADO E RAPIDO. RECOMENDO MUITO A LOJA! ".repeat(20).slice(0, n);
+const CAPS_MEDIDOS = [
+  { quem: "QA", faixa: "celular", largura: 320, comentario: 121 },
+  { quem: "QA", faixa: "tablet", largura: 640, comentario: 299, resposta: 210 },
+  { quem: "QA", faixa: "computador", largura: 1024, comentario: 162, resposta: 107 },
+  { quem: "lab", faixa: "celular", largura: 320, comentario: 117, resposta: 68 },
+  { quem: "lab", faixa: "tablet", largura: 640, comentario: 291, resposta: 193 },
+  { quem: "lab", faixa: "computador", largura: 1024, comentario: 170, resposta: 99 },
+];
+
+test("G795: texto em MAIÚSCULAS no começo de cada faixa (320, 640, 1024) ganha o link", () => {
+  assert.equal(lib.PESO_MAIUSCULA, 1.4);
+  for (const c of CAPS_MEDIDOS) {
+    assert.equal(
+      linkDoCartao({ comentario: CAPS(c.comentario) }, c.faixa),
+      "avaliacao",
+      `comentário de ${c.comentario} em maiúsculas a ${c.largura} (${c.quem})`,
+    );
+    assert.equal(
+      linkDoCartao({ comentario: "x", resposta: { texto: CAPS(c.resposta ?? 81) } }, c.faixa),
+      "resposta",
+      `resposta de ${c.resposta ?? 81} em maiúsculas a ${c.largura} (${c.quem})`,
+    );
+  }
+});
+
+test("G795: o mesmo tamanho em minúsculas não ganha link à toa, e a 1ª letra maiúscula não pesa", () => {
+  // 117 letras comuns cabem nas 6 linhas do celular (6 × 21 = 126); em maiúsculas, não.
+  assert.equal(linkDoCartao({ comentario: CAPS(117).toLowerCase() }, "celular"), null);
+  assert.equal(linkDoCartao({ comentario: CAPS(117) }, "celular"), "avaliacao");
+  // Frase normal com maiúscula só no começo: 126 letras ainda cabem.
+  assert.equal(linkDoCartao({ comentario: "C" + "a".repeat(125) }, "celular"), null);
+});
+
+test("G795: só a palavra gritada pesa (sem minúscula e com 2+ maiúsculas)", () => {
+  assert.equal(lib.tamanhoNaLinha("ETB"), 4.2);
+  assert.equal(lib.tamanhoNaLinha("PSA 10"), 7.2);
+  assert.equal(lib.tamanhoNaLinha("ÓTIMA!"), 8);
+  assert.equal(lib.tamanhoNaLinha("A loja"), 6);
+  assert.equal(lib.tamanhoNaLinha("WhatsApp e Pokémon"), 18);
+  assert.equal(lib.tamanhoNaLinha("TCG's"), 5);
+});
+
+// QA do #346 (lote-257.md, "QA (257 B, G795, #346)"): frase comum, com maiúscula no começo e em
+// nomes, ganhava link mesmo cabendo inteira. No limite exato de cada faixa, nada de link; com 1
+// letra a mais, o link aparece (o limite continua o mesmo da main).
+const FRASE_COMUM =
+  "A loja respondeu rápido pelo WhatsApp e o Pokémon chegou certinho. Recomendo a Collecta para quem joga em Goiânia. ";
+const COMUM = (n) => {
+  const t = FRASE_COMUM.repeat(20).slice(0, n);
+  return t.endsWith(" ") ? t.slice(0, -1) + "x" : t;
+};
+
+test("G795: frase comum (WhatsApp, Pokémon) logo abaixo do limite não ganha link, em cada faixa", () => {
+  for (const f of lib.FAIXAS) {
+    const com = lib.COMENTARIO_LINHAS * lib.LETRAS_POR_LINHA.comentario[f];
+    const resp = lib.RESPOSTA_LINHAS * lib.LETRAS_POR_LINHA.resposta[f];
+    assert.equal(COMUM(com).length, com);
+    assert.match(COMUM(com), /WhatsApp/);
+    assert.equal(linkDoCartao({ comentario: COMUM(com) }, f), null, `comentário comum de ${com} no ${f}`);
+    assert.equal(linkDoCartao({ comentario: COMUM(com + 1) }, f), "avaliacao", `comentário comum de ${com + 1} no ${f}`);
+    assert.equal(linkDoCartao({ comentario: "x", resposta: { texto: COMUM(resp) } }, f), null, `resposta comum de ${resp} no ${f}`);
+    assert.equal(
+      linkDoCartao({ comentario: "x", resposta: { texto: COMUM(resp + 1) } }, f),
+      "resposta",
+      `resposta comum de ${resp + 1} no ${f}`,
+    );
+  }
+});
+
 test("linkDoCartao: bordas de cada faixa e o comentário ganha da resposta", () => {
   // comentário: 6 × 21 = 126 no celular, 6 × 53 = 318 no tablet, 6 × 30 = 180 no computador
   const com = (n) => lib.FAIXAS.map((f) => linkDoCartao({ comentario: "a".repeat(n) }, f));

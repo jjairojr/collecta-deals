@@ -116,11 +116,35 @@ export type Faixa = (typeof FAIXAS)[number];
 // Letras por linha no cartão mais estreito de cada faixa, medidas no lab em 19/12 com a quebra
 // real do navegador (calib791): celular a 320, tablet a 640 e computador a 1024. O divisor seguro
 // medido foi 22/21 (comentário/resposta) a 320, 56/58 a 640 e 32/33 a 1024; aqui vai com uns 5%
-// de folga para baixo, para o link errar para o lado de aparecer.
+// de folga para baixo, para o link errar para o lado de aparecer. Essas contas são de texto
+// comum; maiúscula é mais larga e pesa PESO_MAIUSCULA (G795).
 export const LETRAS_POR_LINHA: Record<"comentario" | "resposta", Record<Faixa, number>> = {
   comentario: { celular: 21, tablet: 53, computador: 30 },
   resposta: { celular: 20, tablet: 55, computador: 31 },
 };
+
+// G795: texto TODO EM MAIÚSCULAS quebra antes. Cada maiúscula de palavra "gritada" vale 1,4
+// letra: palavra sem minúscula e com 2 ou mais maiúsculas (ETB, PSA, ÓTIMA). A maiúscula do
+// começo da frase e de nomes como WhatsApp e Pokémon vale 1, como na main, para não pôr link
+// em texto comum que cabe (QA do #346). No lab (19/12, 320 a 1440): 0 cortado sem link.
+export const PESO_MAIUSCULA = 1.4;
+
+/** Tamanho do texto em "letras comuns": maiúscula de palavra gritada conta PESO_MAIUSCULA. */
+export function tamanhoNaLinha(texto: string): number {
+  let n = 0;
+  for (const palavra of texto.split(/(\s+)/)) {
+    let maiusculas = 0;
+    let temMinuscula = false;
+    for (const c of palavra) {
+      if (c !== c.toLowerCase()) maiusculas++;
+      else if (c !== c.toUpperCase()) temMinuscula = true;
+    }
+    n += palavra.length;
+    if (maiusculas >= 2 && !temMinuscula) n += maiusculas * (PESO_MAIUSCULA - 1);
+  }
+  // Arredonda no décimo: 1,4 − 1 não é exato em ponto flutuante e não pode virar 1 linha a mais.
+  return Math.round(n * 10) / 10;
+}
 
 /**
  * O texto passa de maxLinhas no cartão? Cada parágrafo (quebra de linha) conta pelo menos
@@ -130,7 +154,7 @@ export const LETRAS_POR_LINHA: Record<"comentario" | "resposta", Record<Faixa, n
 export function passaDeLinhas(texto: string, maxLinhas: number, letrasPorLinha: number): boolean {
   const linhas = texto
     .split("\n")
-    .reduce((n, p) => n + Math.max(1, Math.ceil(p.trim().length / letrasPorLinha)), 0);
+    .reduce((n, p) => n + Math.max(1, Math.ceil(tamanhoNaLinha(p.trim()) / letrasPorLinha)), 0);
   return linhas > maxLinhas;
 }
 
