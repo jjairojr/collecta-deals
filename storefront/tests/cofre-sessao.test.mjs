@@ -100,3 +100,32 @@ test("frete e envio do cofre sem login: 401 login_obrigatorio, sem chamar o serv
   }
   assert.equal(chamadas.length, 0);
 });
+
+// Achado do QA (lote-258.md): sem limite, a API de contas travada trava a cotação de quem está logado.
+const { noLimite, LIMITE_CONTA_MS } = await import("../lib/cofre-sessao.ts");
+const espera = (ms, valor) => new Promise((fim) => setTimeout(() => fim(valor), ms));
+
+test("cotação logada com a conta travada: segue sem conta em 1,5 s, com o mesmo corpo de visitante", async () => {
+  assert.equal(LIMITE_CONTA_MS, 1500);
+  globalThis.__sessao = new Promise(() => {});
+  const antes = Date.now();
+  const res = await frete.POST(post({ cep: "01310100", lines: [], paymentMethod: "pix", collectaUserId: "outra-conta" }));
+  const levou = Date.now() - antes;
+  assert.equal(res.status, 200);
+  assert.ok(levou >= 1400 && levou < 2500, `levou ${levou} ms`);
+  assert.equal(chamadas.length, 1);
+  assert.deepEqual(chamadas[0].body, { cep: "01310100", lines: [], paymentMethod: "pix" });
+});
+
+test("cotação logada com a conta lenta, mas dentro do limite: usa a conta da sessão", async () => {
+  globalThis.__sessao = espera(50, { token: "t", user: { id: "conta-da-sessao" } });
+  await frete.POST(post({ cep: "01310100", lines: [] }));
+  assert.equal(chamadas[0].body.collectaUserId, "conta-da-sessao");
+});
+
+test("noLimite: valor a tempo passa; atraso e erro dão null", async () => {
+  assert.equal(await noLimite(espera(5, "ok"), 200), "ok");
+  assert.equal(await noLimite(espera(200, "tarde"), 20), null);
+  assert.equal(await noLimite(Promise.reject(new Error("caiu")), 200), null);
+  assert.equal(await noLimite(Promise.resolve(null), 200), null);
+});

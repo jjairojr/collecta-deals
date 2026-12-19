@@ -20,3 +20,20 @@ export function comContaDaSessao(corpo: Corpo, userId: string | null | undefined
   delete resto.collectaUserId;
   return userId ? { ...resto, collectaUserId: userId } : resto;
 }
+
+/** Lote 258 B (achado do QA): quanto a cotação espera a conta da sessão antes de seguir sem ela. */
+export const LIMITE_CONTA_MS = 1500;
+
+/** O valor da promessa, ou null se ela falhar ou passar de `ms`. Assim a API de contas
+ *  travada não trava a cotação de quem está logado: ela sai sem conta, como a de visitante. */
+export async function noLimite<T>(promessa: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const estouro = new Promise<null>((fim) => {
+    timer = setTimeout(() => fim(null), ms);
+  });
+  try {
+    return await Promise.race([promessa.catch(() => null), estouro]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
