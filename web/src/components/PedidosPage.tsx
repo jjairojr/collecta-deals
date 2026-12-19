@@ -45,7 +45,10 @@ import {
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import {
   addressLabel,
+  cpfLabel,
   isPickup,
+  labelFields,
+  type LabelField,
   paidWaitLine,
   phoneLabel,
   pickupWait,
@@ -215,12 +218,6 @@ function isStatus(value: string): value is OrderStatus {
 
 function isFilter(value: string): value is Filter {
   return FILTER_ORDER.some((f) => f === value);
-}
-
-function cpfLabel(cpf: string): string {
-  return cpf.length === 11
-    ? `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}`
-    : cpf;
 }
 
 function preorderDate(o: Order): string {
@@ -782,6 +779,7 @@ function OrderRow({
   const posted = postedAge(order, new Date());
   const quoted = quotedLine(order);
   const hold = followUpLine(followUp);
+  const label = labelFields(order);
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
   const returnsStock = releasing && !shipped;
@@ -1137,7 +1135,11 @@ function OrderRow({
                 <section className="space-y-3">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <SectionTitle>Endereço</SectionTitle>
+                      {/* A partir de 1024, o endereço vira a etiqueta do Melhor Envio, campo a campo (lote 262). */}
+                      <SectionTitle>
+                        <span className={cn(label && "lg:hidden")}>Endereço</span>
+                        {label && <span className="hidden lg:inline">Etiqueta</span>}
+                      </SectionTitle>
                       <Button variant="outline" size="sm" onClick={() => copy(addressLabel(order))}>
                         <Copy className="h-3 w-3" /> {copied ? "Copiado" : "Copiar endereço"}
                       </Button>
@@ -1150,8 +1152,9 @@ function OrderRow({
                     {refused ? (
                       <CopyByHand text={refused} className="ml-auto max-w-[320px]" />
                     ) : (
-                      <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
+                      <p className={cn("whitespace-pre-line text-sm text-slate-200", label && "lg:hidden")}>{addressLabel(order)}</p>
                     )}
+                    {label && <LabelList fields={label} />}
                     {quoted && <p className="text-[11px] text-slate-400">{quoted}</p>}
                     {packages.length > 0 && (
                       <div className="text-[11px]">
@@ -1196,7 +1199,8 @@ function OrderRow({
                         {phoneLabel(order.buyer.phone)} <ExternalLink className="h-3 w-3" />
                       </a>
                     </div>
-                    <div className="text-[11px] text-slate-500">CPF {cpfLabel(order.buyer.cpf)}</div>
+                    {/* Com a etiqueta na tela (1024 ou mais), o CPF fica só nela. */}
+                    <div className={cn("text-[11px] text-slate-500", label && "lg:hidden")}>CPF {cpfLabel(order.buyer.cpf)}</div>
                   </div>
                   <div className="space-y-1">
                     <SectionTitle>Mercado Pago</SectionTitle>
@@ -1517,6 +1521,54 @@ function OrderRow({
         </TableRow>
       )}
     </>
+  );
+}
+
+// O bloco Etiqueta, só a partir de 1024: um botão por campo, na ordem do Melhor Envio.
+// O visto fica 1,5 s só na linha copiada. O aviso para leitor de tela diz o campo, nunca
+// o valor (o CPF não sai da linha dele).
+function LabelList({ fields }: { fields: LabelField[] }) {
+  const { copiedKey, refused, copy } = useCopy();
+  const copiedField = fields.find((f) => f.key === copiedKey);
+  return (
+    <div className="hidden space-y-2 lg:block">
+      <p className="text-[11px] text-slate-500">Na ordem do Melhor Envio. Cada botão copia só o valor.</p>
+      <dl className="grid grid-cols-[64px_minmax(0,1fr)_32px] items-center gap-x-2 gap-y-1 xl:grid-cols-[72px_minmax(0,1fr)_32px]">
+        {fields.map((f) => (
+          <Fragment key={f.key}>
+            {f.key === "name" && (
+              <div className="col-span-3 mt-2 border-t-2 border-black pt-2 text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                Destinatário
+              </div>
+            )}
+            <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{f.label}</dt>
+            <dd className={cn("break-words text-sm", f.shown ? "text-slate-200" : "text-slate-600")}>
+              {f.shown || "vazio"}
+              {f.after && <span className="text-slate-500">{f.after}</span>}
+              {f.note && <span className="block text-[11px] text-slate-500">{f.note}</span>}
+            </dd>
+            {f.copy ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={`Copiar ${f.name}`}
+                title={`Copiar ${f.name}`}
+                onClick={() => void copy(f.copy, f.key)}
+              >
+                {copiedKey === f.key ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+              </Button>
+            ) : (
+              <span />
+            )}
+          </Fragment>
+        ))}
+      </dl>
+      <p aria-live="polite" className="sr-only">
+        {copiedField ? `${copiedField.name} copiado` : ""}
+      </p>
+      {refused && <CopyByHand text={refused} />}
+    </div>
   );
 }
 
