@@ -4,7 +4,19 @@ import { listVaults, setVaultPlace, type Vault, type VaultList } from "../api";
 import { brl, dayOf } from "../format";
 import { StaleContext, useListReader } from "../staleList";
 import { useWrite } from "../useWrite";
-import { byPlace, byText, cleanPlace, deadlineText, maxPlace, noPlace, places, toneOf, warningText } from "../vaults";
+import {
+  badgeText,
+  byPlace,
+  byText,
+  cleanPlace,
+  deadlineText,
+  maxPlace,
+  noPlace,
+  onlyOverdue,
+  places,
+  toneOf,
+  warningText,
+} from "../vaults";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import WriteError from "./WriteError";
@@ -59,6 +71,11 @@ export default function CofresPage() {
           <Chip active={place === ""} onClick={() => setPlace("")}>
             Todos · {data.vaults.length}
           </Chip>
+          {overdue > 0 && (
+            <Chip active={place === onlyOverdue} onClick={() => setPlace(onlyOverdue)}>
+              Vencidos · {overdue}
+            </Chip>
+          )}
           {used.map((p) => (
             <Chip key={p} active={place === p} onClick={() => setPlace(p)}>
               {p} · {byPlace(data.vaults, p).length}
@@ -69,13 +86,13 @@ export default function CofresPage() {
               Sem local · {unplaced}
             </Chip>
           )}
-          <div className="ml-auto w-full max-w-[240px]">
+          <div className="w-full sm:ml-auto sm:max-w-[260px]">
             <Input
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Buscar cliente ou local"
-              aria-label="Buscar cliente ou local"
-              className="h-8 text-xs"
+              placeholder="Buscar cliente, carta, pedido ou local"
+              aria-label="Buscar cliente, carta, pedido ou local"
+              className="h-8 text-xs max-sm:h-11"
             />
           </div>
         </div>
@@ -93,6 +110,7 @@ export default function CofresPage() {
                 key={v.collectaUserId}
                 vault={v}
                 keepDays={data.keepDays}
+                warnDays={data.warnDays}
                 onChanged={() => saved(v.collectaUserId)}
               />
             ))}
@@ -103,13 +121,29 @@ export default function CofresPage() {
   );
 }
 
-const toneBorder = { overdue: "border-rose-500/70", warn: "border-amber-400/60", ok: "border-outline" } as const;
+const toneCard = {
+  overdue: "border-rose-500/70 bg-rose-500/10",
+  late: "border-rose-400/60 bg-panel",
+  warn: "border-amber-400/60 bg-panel",
+  ok: "border-outline bg-panel",
+} as const;
+const toneText = { overdue: "text-rose-300", late: "text-rose-300", warn: "text-amber-300", ok: "text-slate-400" } as const;
 
-function VaultCard({ vault: v, keepDays, onChanged }: { vault: Vault; keepDays: number; onChanged: () => Promise<void> }) {
+function VaultCard({
+  vault: v,
+  keepDays,
+  warnDays,
+  onChanged,
+}: {
+  vault: Vault;
+  keepDays: number;
+  warnDays: number[];
+  onChanged: () => Promise<void>;
+}) {
   const { busy, failed, write } = useWrite();
   const [editing, setEditing] = useState(false);
   const [place, setPlace] = useState(v.place);
-  const tone = toneOf(v);
+  const tone = toneOf(v, warnDays);
   const warn = warningText(v, keepDays);
   const items = v.orders.reduce((n, o) => n + o.itemCount, 0);
 
@@ -124,17 +158,23 @@ function VaultCard({ vault: v, keepDays, onChanged }: { vault: Vault; keepDays: 
   };
 
   return (
-    <div className={`sticker sticker-sm rounded-[12px] border-2 bg-panel p-4 ${toneBorder[tone]}`}>
+    <div className={`sticker sticker-sm rounded-[12px] border-2 p-4 ${toneCard[tone]}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-semibold text-fg">{v.name || "Cliente"}</span>
         <span className="text-[11px] text-slate-500">
           · {v.orders.length} {v.orders.length === 1 ? "pedido" : "pedidos"} · {items} {items === 1 ? "item" : "itens"} ·{" "}
           {brl(v.pixBRL)} no Pix
         </span>
-        {tone === "overdue" && <Badge variant="rose">Vencido</Badge>}
-        {tone === "warn" && <Badge variant="amber">{v.warning} dias</Badge>}
+        {tone === "overdue" && (
+          <Badge variant="rose" className="bg-rose-600 text-white">
+            {badgeText(v, keepDays)}
+          </Badge>
+        )}
+        {tone !== "overdue" && tone !== "ok" && (
+          <Badge variant={tone === "late" ? "rose" : "amber"}>{badgeText(v, keepDays)}</Badge>
+        )}
       </div>
-      <div className={`mt-1 text-[12px] ${tone === "overdue" ? "text-rose-300" : tone === "warn" ? "text-amber-300" : "text-slate-400"}`}>
+      <div className={`mt-1 text-[12px] ${toneText[tone]}`}>
         {deadlineText(v, keepDays)}
         {v.until && ` · prazo ${dayOf(v.until)}`}
         {warn && ` · ${warn}`}
@@ -144,19 +184,19 @@ function VaultCard({ vault: v, keepDays, onChanged }: { vault: Vault; keepDays: 
         <MapPin className="size-3.5 text-slate-500" />
         {editing ? (
           <>
-            <div className="w-full max-w-[280px]">
+            <div className="w-full sm:max-w-[280px]">
               <Input
                 value={place}
                 onChange={(e) => setPlace(e.target.value)}
                 maxLength={maxPlace}
                 disabled={busy}
-                placeholder="Onde está guardado (texto livre)"
+                placeholder="Onde está guardado? Ex.: pasta 3, gaveta B"
                 aria-label="Local do cofre"
-                className="h-8 text-xs"
+                className="h-8 text-xs max-sm:h-11"
                 autoFocus
               />
             </div>
-            <Button size="sm" variant="primary" disabled={busy} onClick={save}>
+            <Button size="sm" variant="primary" disabled={busy} onClick={save} className="max-sm:h-11">
               Salvar local
             </Button>
             <Button
@@ -164,6 +204,7 @@ function VaultCard({ vault: v, keepDays, onChanged }: { vault: Vault; keepDays: 
               variant="ghost"
               disabled={busy}
               whileStale
+              className="max-sm:h-11"
               onClick={() => {
                 setEditing(false);
                 setPlace(v.place);
@@ -181,6 +222,7 @@ function VaultCard({ vault: v, keepDays, onChanged }: { vault: Vault; keepDays: 
               size="sm"
               variant="outline"
               disabled={busy}
+              className="max-sm:h-11"
               onClick={() => {
                 setPlace(v.place);
                 setEditing(true);

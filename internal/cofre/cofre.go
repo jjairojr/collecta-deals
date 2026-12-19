@@ -8,6 +8,7 @@
 package cofre
 
 import (
+	"slices"
 	"time"
 
 	"opdeals/internal/orders"
@@ -24,7 +25,7 @@ type Config struct {
 	// prazo. Só na tela: nenhum aviso vai ao cliente por WhatsApp ou e-mail.
 	WarnDays []int
 	// MinOrderBRL é o valor mínimo dos itens no Pix para o pedido poder ir ao cofre. 0:
-	// sem mínimo.
+	// sem mínimo. GET /api/storefront/cofre manda este valor ao site, junto com Kinds.
 	MinOrderBRL float64
 	// Sealed deixa selado entrar no cofre, ao lado das cartas avulsas. O frete do envio é
 	// cotado com o pacote real (envelope ou caixa), como no checkout.
@@ -43,16 +44,26 @@ var Default = Config{
 	Sealed:      true,
 }
 
-// Fits diz se a linha pode ir ao cofre: carta avulsa (graduada também) e, com Sealed,
-// selado e kit. Acessório não entra.
-func (c Config) Fits(l orders.Line) bool {
-	switch l.Kind {
-	case "", "single":
-		return true
-	case "sealed":
-		return c.Sealed
+// Kinds são os tipos de item que cabem no cofre, como a linha do pedido e o carrinho do
+// site os trazem: "single" (carta avulsa, graduada também) e, com Sealed, "sealed" (o kit
+// tem o tipo do produto base, então kit de selado é "sealed"). Acessório não entra.
+// GET /api/storefront/cofre manda esta lista ao site, para a regra ficar só aqui.
+func (c Config) Kinds() []string {
+	kinds := []string{"single"}
+	if c.Sealed {
+		kinds = append(kinds, "sealed")
 	}
-	return false
+	return kinds
+}
+
+// Fits diz se a linha pode ir ao cofre: o tipo dela está em Kinds. Linha sem tipo
+// (pedido antigo) é carta avulsa.
+func (c Config) Fits(l orders.Line) bool {
+	kind := l.Kind
+	if kind == "" {
+		kind = "single"
+	}
+	return slices.Contains(c.Kinds(), kind)
 }
 
 // Offer diz se o checkout mostra a opção do cofre para estas linhas: cofre ligado,

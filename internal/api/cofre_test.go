@@ -2,13 +2,17 @@ package api
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
 
 	"opdeals/internal/cofre"
+	"opdeals/internal/kits"
+	"opdeals/internal/logx"
 	"opdeals/internal/mercadopago"
 	"opdeals/internal/orders"
 	"opdeals/internal/shipping"
@@ -21,6 +25,7 @@ type vaultFixture struct {
 	*checkoutFixture
 	zoroSKU   string
 	sealedSKU string
+	packID    string
 	payID     int64
 }
 
@@ -47,7 +52,7 @@ func vaultServer(t *testing.T) *vaultFixture {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	return &vaultFixture{checkoutFixture: f, zoroSKU: trades.SKU("onepiece", zoro), sealedSKU: trades.SKU("onepiece", pack), payID: 900}
+	return &vaultFixture{checkoutFixture: f, zoroSKU: trades.SKU("onepiece", zoro), sealedSKU: trades.SKU("onepiece", pack), packID: pack.ID, payID: 900}
 }
 
 func vaultLine(sku string, qty int, unitCents int64) map[string]interface{} {
@@ -121,6 +126,8 @@ type vaultReply struct {
 	Enabled           bool        `json:"enabled"`
 	KeepDays          int         `json:"keepDays"`
 	WarnDays          []int       `json:"warnDays"`
+	Kinds             []string    `json:"kinds"`
+	MinOrderBRL       float64     `json:"minOrderBRL"`
 	PixBRL            float64     `json:"pixBRL"`
 	MissingForFreeBRL float64     `json:"missingForFreeBRL"`
 	Orders            []vaultView `json:"orders"`
@@ -190,7 +197,7 @@ func TestVaultOffKeepsCheckout(t *testing.T) {
 	if rec := f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders()); rec.Code != http.StatusConflict {
 		t.Fatalf("desligado, o pedido com cofre é recusado: %d %s", rec.Code, rec.Body)
 	}
-	if v := f.vault(t); v.Enabled || len(v.Orders) != 0 {
+	if v := f.vault(t); v.Enabled || len(v.Orders) != 0 || !reflect.DeepEqual(v.Kinds, []string{"single", "sealed"}) {
 		t.Fatalf("cofre desligado = %+v", v)
 	}
 }
@@ -239,11 +246,105 @@ func TestVaultPaidOrderIsKept(t *testing.T) {
 		t.Fatalf("página do pedido = %+v", pub)
 	}
 	v := f.vault(t)
-	if !v.Enabled || v.KeepDays != 60 || len(v.Orders) != 1 || v.PixBRL != 250 || v.MissingForFreeBRL != 50 {
+	if !v.Enabled || v.KeepDays != 60 || len(v.Orders) != 1 || v.PixBRL != 250 || v.MissingForFreeBRL != 50 || !reflect.DeepEqual(v.Kinds, []string{"single", "sealed"}) {
 		t.Fatalf("/conta/cofre = %+v", v)
 	}
 	if v.Orders[0].Warning != 0 || v.Orders[0].Overdue || v.Orders[0].ItemCount != 1 {
 		t.Fatalf("pedido no cofre = %+v", v.Orders[0])
+	}
+}
+
+// GET /cofre manda os tipos que cabem, lidos de internal/cofre: a caixa do carrinho do
+// site usa esta lista e não guarda cópia da regra.
+func TestVaultKindsComeFromConfig(t *testing.T) {
+	f := vaultServer(t)
+	if v := f.vault(t); !reflect.DeepEqual(v.Kinds, []string{"single", "sealed"}) {
+		t.Fatalf("kinds = %v", v.Kinds)
+	}
+	cfg := *f.s.Cofre
+	cfg.Sealed = false
+	f.s.Cofre = &cfg
+	if v := f.vault(t); !reflect.DeepEqual(v.Kinds, []string{"single"}) {
+		t.Fatalf("Sealed false: kinds = %v", v.Kinds)
+	}
+	if got := f.quote(t, vaultUser, "04538132", vaultLine(f.sealedSKU, 1, 3000)); hasService(got, shipping.VaultServiceID) {
+		t.Fatal("Sealed false: selado não vai ao cofre")
+	}
+}
+
+// O mínimo do cofre vai ao site do mesmo cofre.Config que decide a cotação: abaixo dele
+// o servidor não oferece o cofre, a partir dele oferece. A conta é pelos itens no Pix.
+func TestVaultMinOrderComesFromConfig(t *testing.T) {
+	f := vaultServer(t)
+	if v := f.vault(t); v.MinOrderBRL != 0 {
+		t.Fatalf("minOrderBRL = %v, quero 0", v.MinOrderBRL)
+	}
+	cfg := *f.s.Cofre
+	cfg.MinOrderBRL = 1000
+	f.s.Cofre = &cfg
+	if v := f.vault(t); v.MinOrderBRL != 1000 {
+		t.Fatalf("minOrderBRL = %v, quero 1000", v.MinOrderBRL)
+	}
+	if got := f.quote(t, vaultUser, "04538132", vaultLine(f.zoroSKU, 1, 8000)); hasService(got, shipping.VaultServiceID) {
+		t.Fatal("abaixo do mínimo: o cofre não pode aparecer")
+	}
+	cfg.MinOrderBRL = 50
+	if v := f.vault(t); v.MinOrderBRL != 50 {
+		t.Fatalf("minOrderBRL = %v, quero 50", v.MinOrderBRL)
+	}
+	if got := f.quote(t, vaultUser, "04538132", vaultLine(f.zoroSKU, 1, 8000)); !hasService(got, shipping.VaultServiceID) {
+		t.Fatal("a partir do mínimo: o cofre tem que aparecer")
+	}
+}
+
+// O kit tem o tipo do produto base: kit de selado chega ao pedido como "sealed" e cabe no
+// cofre; kit de acessório chega como "accessory" e, com acessório no carrinho, o cofre
+// some da cotação.
+func TestVaultKitIsSealedAccessoryIsNot(t *testing.T) {
+	f := vaultServer(t)
+	f.s.Kits = kits.NewStore(filepath.Join(t.TempDir(), "kits.json"))
+	acc := trades.NewStore(filepath.Join(t.TempDir(), "accessories.json"), logx.New(io.Discard))
+	f.s.accessories = acc
+	sleeves, err := acc.Add(trades.Trade{Kind: trades.KindAccessory, Name: "Sleeves", Set: "ACESSORIO", Qty: 6, BuyBRL: 25, BuyDate: "2026-10-01", Status: "holding"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := acc.SetListings(map[string]trades.Listing{sleeves.ID: {AskBRL: 50, Listed: true}}); err != nil {
+		t.Fatal(err)
+	}
+	kit := func(tradeID string, units int, ask float64) kitView {
+		t.Helper()
+		rec := f.do(t, http.MethodPost, "/api/kits", map[string]interface{}{"tradeID": tradeID, "units": units, "askBRL": ask, "listed": true}, adminHeaders)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("criar kit: %d %s", rec.Code, rec.Body)
+		}
+		var out kitView
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	packKit := kit(f.packID, 3, 80)
+	sleevesKit := kit(sleeves.ID, 2, 90)
+	accSKU := trades.SKU(accessoryGameID, sleeves)
+
+	if got := f.quote(t, vaultUser, "04538132", vaultLine(packKit.SKU, 1, 8000)); !hasService(got, shipping.VaultServiceID) {
+		t.Fatalf("kit de selado cabe no cofre: %+v", got)
+	}
+	o := f.buy(t, vaultLine(packKit.SKU, 1, 8000))
+	if o.Status != orders.StatusVault || len(o.Lines) != 1 || o.Lines[0].Kind != "sealed" || o.Lines[0].Units != 3 {
+		t.Fatalf("pedido do kit = status %s, linhas %+v", o.Status, o.Lines)
+	}
+
+	for name, lines := range map[string][]map[string]interface{}{
+		"carta e acessório":         {vaultLine(f.zoroSKU, 1, 8000), vaultLine(accSKU, 1, 5000)},
+		"kit de acessório":          {vaultLine(sleevesKit.SKU, 1, 9000)},
+		"kit de selado e acessório": {vaultLine(packKit.SKU, 1, 8000), vaultLine(accSKU, 1, 5000)},
+	} {
+		got := f.quote(t, vaultUser, "04538132", lines...)
+		if len(got) == 0 || hasService(got, shipping.VaultServiceID) {
+			t.Errorf("%s: sem cofre, com as outras entregas: %+v", name, got)
+		}
 	}
 }
 
