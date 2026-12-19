@@ -1460,8 +1460,6 @@ function OrderRow({
   );
 }
 
-// BoxNote é o aviso de envio em conjunto na linha do pedido. Quebra a linha quando falta
-// espaço, para a tabela não passar da largura da tela.
 // O código do rastreio com um botão que copia só ele. O toque não abre o pedido. Se o
 // navegador recusar, o código fica selecionável com um toque (select-all).
 function TrackingCopy({ code }: { code: string }) {
@@ -1489,6 +1487,8 @@ function TrackingCopy({ code }: { code: string }) {
   );
 }
 
+// BoxNote é o aviso de envio em conjunto na linha do pedido. Quebra a linha quando falta
+// espaço, para a tabela não passar da largura da tela.
 function BoxNote({ className, children }: { className: string; children: ReactNode }) {
   return <div className={cn("mt-1 text-[11px] font-semibold leading-tight", className)}>{children}</div>;
 }
