@@ -3,7 +3,11 @@ import { StarRow } from "@/components/avaliacoes/Stars";
 import {
   averageText,
   countText,
-  respostaPassaDe4Linhas,
+  COMENTARIO_LETRAS_POR_LINHA,
+  COMENTARIO_LINHAS,
+  passaDeLinhas,
+  RESPOSTA_LETRAS_POR_LINHA,
+  RESPOSTA_LINHAS,
   reviewDate,
   roundStars,
   type StoreReview,
@@ -29,17 +33,39 @@ function Summary({ reviews }: { reviews: StoreReviews }) {
   );
 }
 
-// G791: na home (respostaCurta), a resposta da loja mostra no máximo 4 linhas e, quando passa
-// disso, um link leva à resposta inteira em /sobre. Em /sobre ela aparece toda, sem link.
+// Link para o texto inteiro em /sobre (44 px de toque). self-start: no cartão (coluna flex),
+// a área de toque fica do tamanho do texto, não da largura toda.
+function VerInteira({ texto, nome }: { texto: string; nome: string }) {
+  return (
+    <Link
+      href="/sobre#avaliacoes"
+      className="mt-1 inline-flex min-h-11 items-center self-start text-sm text-brand-soft underline underline-offset-4"
+    >
+      {texto}
+      <span className="sr-only"> de {nome}</span>
+    </Link>
+  );
+}
+
+// G791 e G792: na home (compacto), o comentário mostra até 6 linhas e a resposta da loja até 4.
+// Quando um deles passa disso, um link leva ao texto inteiro em /sobre: no máximo 1 link por
+// cartão, e o do comentário ganha. Em /sobre, os dois aparecem inteiros, sem corte e sem link.
 function ReviewCard({
   review,
   className,
-  respostaCurta = false,
+  compacto = false,
 }: {
   review: StoreReview;
   className: string;
-  respostaCurta?: boolean;
+  compacto?: boolean;
 }) {
+  const comentarioPassa =
+    compacto && !!review.comentario && passaDeLinhas(review.comentario, COMENTARIO_LINHAS, COMENTARIO_LETRAS_POR_LINHA);
+  const respostaPassa =
+    compacto &&
+    !comentarioPassa &&
+    !!review.resposta &&
+    passaDeLinhas(review.resposta.texto, RESPOSTA_LINHAS, RESPOSTA_LETRAS_POR_LINHA);
   return (
     <article className={`sticker flex flex-col rounded-[14px] p-5 [--sh:5px] ${className}`}>
       <p className="flex items-center gap-2">
@@ -47,28 +73,24 @@ function ReviewCard({
         <span className="sr-only">Nota {review.nota} de 5</span>
       </p>
       {review.comentario ? (
-        <p className="mt-3 line-clamp-6 text-[15px] leading-relaxed whitespace-pre-line text-white [overflow-wrap:anywhere]">
+        <p
+          className={`mt-3${compacto ? " line-clamp-6" : ""} text-[15px] leading-relaxed whitespace-pre-line text-white [overflow-wrap:anywhere]`}
+        >
           {review.comentario}
         </p>
       ) : (
         <p className="mt-3 text-sm text-faint italic">Deu a nota sem comentário.</p>
       )}
+      {comentarioPassa && <VerInteira texto="Ver avaliação inteira" nome={review.nomeExibido} />}
       {review.resposta && (
         <div className="mt-4 border-l-4 border-brand pl-3">
           <div className="font-pixel text-[8px] text-brand">RESPOSTA DA COLLECTA</div>
           <p
-            className={`mt-1 text-sm leading-relaxed whitespace-pre-line text-[#c9c9d1] [overflow-wrap:anywhere]${respostaCurta ? " line-clamp-4" : ""}`}
+            className={`mt-1 text-sm leading-relaxed whitespace-pre-line text-[#c9c9d1] [overflow-wrap:anywhere]${compacto ? " line-clamp-4" : ""}`}
           >
             {review.resposta.texto}
           </p>
-          {respostaCurta && respostaPassaDe4Linhas(review.resposta.texto) && (
-            <Link
-              href="/sobre#avaliacoes"
-              className="mt-1 inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
-            >
-              Ver resposta inteira<span className="sr-only"> de {review.nomeExibido}</span>
-            </Link>
-          )}
+          {respostaPassa && <VerInteira texto="Ver resposta inteira" nome={review.nomeExibido} />}
         </div>
       )}
       <p className="mt-auto pt-4 text-xs text-muted">
@@ -100,7 +122,7 @@ export function HomeReviews({ reviews }: { reviews: StoreReviews | null }) {
         <ul role="list" className="-mr-5 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pr-5 pb-3 sm:-mr-7 sm:pr-7 [scrollbar-width:none] lg:contents [&::-webkit-scrollbar]:hidden">
           {reviews.recentes.map((r, i) => (
             <li key={`${r.em}-${i}`} className={`flex w-[82%] shrink-0 snap-start lg:w-auto${i >= 2 ? " lg:hidden" : ""}`}>
-              <ReviewCard review={r} className="w-full bg-surface" respostaCurta />
+              <ReviewCard review={r} className="w-full bg-surface" compacto />
             </li>
           ))}
         </ul>

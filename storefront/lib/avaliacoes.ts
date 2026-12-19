@@ -104,19 +104,23 @@ function spParts(iso: string): { y: string; m: number; d: string } | null {
   return { y: get("year"), m: Number(get("month")), d: get("day") };
 }
 
-/** Letras por linha da resposta da loja no cartão mais estreito da home (medida no lab, G791). */
+// Lote 257 B, G791 e G792: no cartão da home, o comentário mostra até 6 linhas e a resposta da
+// loja até 4. As letras por linha valem para o cartão mais estreito da home (medida no lab).
+export const COMENTARIO_LINHAS = 6;
+export const COMENTARIO_LETRAS_POR_LINHA = 28;
+export const RESPOSTA_LINHAS = 4;
 export const RESPOSTA_LETRAS_POR_LINHA = 30;
 
 /**
- * Lote 257 B, G791: a resposta da loja passa de 4 linhas no cartão da home? Conta cada
- * parágrafo (quebra de linha) como pelo menos 1 linha. Na dúvida, diz que passa, e o link
- * "Ver resposta inteira" aparece: melhor um link a mais do que texto escondido sem saída.
+ * O texto passa de maxLinhas no cartão? Cada parágrafo (quebra de linha) conta pelo menos
+ * 1 linha. Na dúvida, diz que passa, e o link para o texto inteiro aparece: melhor um link a
+ * mais do que texto escondido sem saída.
  */
-export function respostaPassaDe4Linhas(texto: string): boolean {
+export function passaDeLinhas(texto: string, maxLinhas: number, letrasPorLinha: number): boolean {
   const linhas = texto
     .split("\n")
-    .reduce((n, p) => n + Math.max(1, Math.ceil(p.trim().length / RESPOSTA_LETRAS_POR_LINHA)), 0);
-  return linhas > 4;
+    .reduce((n, p) => n + Math.max(1, Math.ceil(p.trim().length / letrasPorLinha)), 0);
+  return linhas > maxLinhas;
 }
 
 /** "16 dez 2026", pela hora de Goiânia. */
