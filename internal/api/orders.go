@@ -905,6 +905,9 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		Installments:    installments(order),
 	})
 	if err != nil {
+		// G811: o erro já sai limpo de mercadopago.preferenceError (HTTP e código, ou o
+		// tipo da falha de rede), sem resposta nem dado do comprador.
+		s.logCheckout("pedido #%d cancelado, %v", order.Number, err)
 		s.abandonOrder(r.Context(), order, err.Error())
 		writeError(w, http.StatusBadGateway, map[string]any{"error": "pagamento indisponível no momento"})
 		return
