@@ -38,9 +38,10 @@ test("G567: Kit 6 sem frete escolhido diz frete grátis liberado; 1 booster não
   assert.match(regraFonte, /export const FREE_SHIPPING_UNLOCKED = "frete grátis liberado";/);
   assert.doesNotMatch(tela, /frete grátis liberado/);
   assert.doesNotMatch(regra.checkoutBarUnlockedNote("pix", false, MINIMO, KIT6), /booster/i);
+  // G789 (lote 256): com a caixa do topo à vista, a barra não repete o "liberado".
   assert.match(
     tela,
-    /const barNote =\s*checkoutBarUnlockedNote\(payment, !!chosen, freeShippingMinBRL, pixCents\) \?\?\s*checkoutBarNote\(/,
+    /const barNote =\s*\(topInView \? null : checkoutBarUnlockedNote\(payment, !!chosen, freeShippingMinBRL, pixCents\)\) \?\?\s*checkoutBarNote\(/,
   );
   // O rótulo continua "SEM O FRETE" até escolher.
   assert.match(tela, /\{chosen \? "TOTAL" : "SEM O FRETE"\}/);

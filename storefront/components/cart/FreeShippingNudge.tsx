@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type Ref } from "react";
 import { trackFreeShippingBarView, trackFreeShippingUnlocked } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { FREE_OPTION } from "@/lib/free-shipping";
@@ -85,17 +85,20 @@ export function FreeShippingNudgeBar({
   pix = false,
   className = "",
   track = "bg-surface",
+  phraseRef,
 }: {
   bar: NudgeBar;
   pix?: boolean;
   className?: string;
+  /** G789: o checkout olha esta frase para a barra fixa não repetir o "liberado". */
+  phraseRef?: Ref<HTMLParagraphElement>;
   /** A cor do trilho: a do fundo do aviso (bg-outline) não serve numa caixa bg-outline. */
   track?: string;
 }) {
   const pct = bar.kind === "free" ? 100 : bar.pct;
   return (
     <div data-barra-frete className={className}>
-      <p className="text-[13px] leading-snug text-white">
+      <p ref={phraseRef} className="text-[13px] leading-snug text-white">
         {bar.kind === "free" ? (
           <>
             Frete grátis liberado {FREE_OPTION} <span className="text-brand-soft">✓</span>

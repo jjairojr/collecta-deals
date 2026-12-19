@@ -145,6 +145,7 @@ import SoldOutLines from "@/components/cart/SoldOutLines";
 import TrustBlock from "@/components/cart/TrustBlock";
 import { BarViewEvent, FreeShippingNudgeBar } from "@/components/cart/FreeShippingNudge";
 import { nudgeBar } from "@/lib/free-shipping-nudge";
+import { watchTopPhrase } from "@/lib/barra-frete-topo";
 
 const EMPTY_BUYER: Buyer = { name: "", email: "", phone: "", cpf: "" };
 const EMPTY_ADDRESS: Address = {
@@ -815,6 +816,28 @@ export default function CheckoutView({
       document.removeEventListener("focusin", place);
     };
   }, []);
+  // Lote 256 (G789): enquanto a frase da caixa do topo está à vista acima da barra, a nota da
+  // barra não repete o "liberado". Começa "fora de vista", como hoje. A caixa nasce e some com
+  // a etapa e o frete, então a cada render confere se a frase olhada ainda é a mesma.
+  const topPhrase = useRef<HTMLParagraphElement>(null);
+  const [topInView, setTopInView] = useState(false);
+  const watchedTop = useRef<{ phrase: Element | null; stop: () => void } | null>(null);
+  useEffect(() => {
+    const phrase = topPhrase.current;
+    const w = watchedTop.current;
+    if (w && w.phrase === phrase) {
+      return;
+    }
+    w?.stop();
+    watchedTop.current = { phrase, stop: watchTopPhrase(phrase, payBar.current, setTopInView) };
+  });
+  useEffect(
+    () => () => {
+      watchedTop.current?.stop();
+      watchedTop.current = null;
+    },
+    [],
+  );
   const itemRows = lines.map((l) => (
     <li key={l.sku} className="flex items-start justify-between gap-3">
       <span className="min-w-0">
@@ -1370,8 +1393,9 @@ export default function CheckoutView({
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   // Lote 167 (G535): the phone bar's note, short enough for 360px next to the back arrow.
   // Lote 176 (G567): before a shipping is chosen, a cart past the minimum says the free shipping is unlocked.
+  // Lote 256 (G789): com a caixa do topo à vista, o "liberado" fica só nela.
   const barNote =
-    checkoutBarUnlockedNote(payment, !!chosen, freeShippingMinBRL, pixCents) ??
+    (topInView ? null : checkoutBarUnlockedNote(payment, !!chosen, freeShippingMinBRL, pixCents)) ??
     checkoutBarNote(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0);
   // The phone bar in 2 floors (Designer, lote 167, item 11): the total on top, the whole width,
   // and back + action under it. Below 360px always (at 320 "R$ 342,36" lost its last digit), and
@@ -1409,6 +1433,7 @@ export default function CheckoutView({
           bar={freeBar}
           pix
           track="bg-outline"
+          phraseRef={topPhrase}
           className="mt-3 rounded-[10px] border-2 border-brand bg-surface p-3 lg:hidden"
         />
       )}
