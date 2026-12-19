@@ -5,8 +5,8 @@
 
 /** Último dia em que cada tipo de página mudou (AAAA-MM-DD). */
 export const MODEL_UPDATED = {
-  /** A home. */
-  home: "2026-12-14",
+  /** A home. Lote 260 (G797, G804): link do booster japonês e fotos pelo tamanho na tela. */
+  home: "2026-12-19",
   /** Listas: /singles, jogo, coleção, páginas 2+, /selado, prateleiras, acessórios, hubs. */
   lista: "2026-12-14",
   /** Página de produto: /carta, /selado/<slug>, /acessorio. */
@@ -16,6 +16,35 @@ export const MODEL_UPDATED = {
 } as const;
 
 export type PageModel = keyof typeof MODEL_UPDATED;
+
+/**
+ * G827: a data de uma página só, quando um lote muda o que ela mostra sem mudar o modelo
+ * de todas do mesmo tipo. Chave: o caminho da página. Nunca vale para as outras.
+ */
+export const PAGE_UPDATED: Record<string, string> = {
+  /** Lote 260 (G797): título novo da lista dos selados japoneses. */
+  "/selado/pokemon/japones": "2026-12-19",
+};
+
+/**
+ * A data de `path` com a de PAGE_UPDATED, quando ela é mais recente; nunca depois de `now`.
+ * Sem data própria, devolve `at` como veio.
+ */
+export function withPageDate(
+  path: string,
+  at: string | Date | undefined,
+  now: Date = new Date(),
+): string | Date | undefined {
+  const pageAt = PAGE_UPDATED[path];
+  if (pageAt === undefined) {
+    return at;
+  }
+  const current = time(at);
+  if (!Number.isNaN(current) && current >= time(pageAt)) {
+    return at;
+  }
+  return time(pageAt) > now.getTime() ? now.toISOString() : pageAt;
+}
 
 function time(at: string | Date | undefined): number {
   if (at === undefined || at === "") {
