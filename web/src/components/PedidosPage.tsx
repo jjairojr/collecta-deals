@@ -49,6 +49,7 @@ import {
   phoneLabel,
   pickupWait,
   postedAge,
+  quotedLine,
   recipientOf,
   serviceLabel,
 } from "../orderAddress";
@@ -775,6 +776,7 @@ function OrderRow({
   const waiting = pickupWait(order, new Date());
   const deadline = postDeadline(order, new Date());
   const posted = postedAge(order, new Date());
+  const quoted = quotedLine(order);
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
   const returnsStock = releasing && !shipped;
@@ -1139,6 +1141,7 @@ function OrderRow({
                     ) : (
                       <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
                     )}
+                    {quoted && <p className="text-[11px] text-slate-400">{quoted}</p>}
                     {packages.length > 0 && (
                       <div className="text-[11px]">
                         <span className="font-semibold text-slate-500">Etiqueta</span>
