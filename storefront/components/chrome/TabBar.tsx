@@ -135,8 +135,20 @@ function TabLink({
   );
 }
 
-// The tap list: closes on a touch outside, on scroll, on resize and on Escape
-// (which gives the focus back to the button that opened it).
+// G796: a lista fica presa ao botão, então só fecha com a rolagem que move o botão: a da
+// página (o alvo é o document) ou a de um elemento que tem o botão dentro (no celular, a
+// própria barra rola de lado). A rolagem de outro elemento, como o carrossel da home, que
+// anda sozinho a cada 5,5 s, não fecha mais a lista. Sem botão ou sem alvo, fecha.
+export function rolagemMoveBotao(alvo: EventTarget | null, botao: Node | null): boolean {
+  if (!botao || !alvo) {
+    return true;
+  }
+  const el = alvo as Partial<Pick<Node, "contains">>;
+  return typeof el.contains === "function" ? el.contains(botao) : true;
+}
+
+// The tap list: closes on a touch outside, on a scroll that moves its button, on resize
+// and on Escape (which gives the focus back to the button that opened it).
 function useTapMenu() {
   const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -152,6 +164,11 @@ function useTapMenu() {
       }
       setMenu(null);
     };
+    const onScroll = (e: Event) => {
+      if (rolagemMoveBotao(e.target, triggerRef.current)) {
+        setMenu(null);
+      }
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setMenu(null);
@@ -159,12 +176,12 @@ function useTapMenu() {
       }
     };
     document.addEventListener("pointerdown", close);
-    document.addEventListener("scroll", close, true);
+    document.addEventListener("scroll", onScroll, true);
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("pointerdown", close);
-      document.removeEventListener("scroll", close, true);
+      document.removeEventListener("scroll", onScroll, true);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", close);
     };
