@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { StarRow } from "@/components/avaliacoes/Stars";
 import { averageText, countText, reviewDate, roundStars, type StoreReview, type StoreReviews } from "@/lib/avaliacoes";
 
@@ -50,11 +51,14 @@ function ReviewCard({ review, className }: { review: StoreReview; className: str
   );
 }
 
-/** Home: resumo na largura toda e os cartões numa faixa no celular; grade de 3 no computador. */
+/** Home: resumo na largura toda e os cartões numa faixa no celular. No computador, uma linha só:
+ *  com 0 ou 1 cartão, nota e cartão em 2 colunas; com 2 ou mais, nota e os 2 mais recentes em 3,
+ *  e um link para ver o resto em /sobre quando sobra cartão (design.md, "Lote 257 B, grade da home"). */
 export function HomeReviews({ reviews }: { reviews: StoreReviews | null }) {
   if (!reviews) {
     return null;
   }
+  const desktopGrid = reviews.recentes.length <= 1 ? "lg:grid-cols-2" : "lg:grid-cols-3";
   return (
     <section aria-labelledby="avaliacoes-titulo" className="pt-10">
       <div className="mb-6">
@@ -63,16 +67,24 @@ export function HomeReviews({ reviews }: { reviews: StoreReviews | null }) {
           O que dizem os clientes
         </h2>
       </div>
-      <div className="lg:grid lg:grid-cols-3 lg:gap-5">
+      <div className={`lg:grid ${desktopGrid} lg:gap-5`}>
         <Summary reviews={reviews} />
         <ul role="list" className="-mr-5 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pr-5 pb-3 sm:-mr-7 sm:pr-7 [scrollbar-width:none] lg:contents [&::-webkit-scrollbar]:hidden">
           {reviews.recentes.map((r, i) => (
-            <li key={`${r.em}-${i}`} className="flex w-[82%] shrink-0 snap-start lg:w-auto">
+            <li key={`${r.em}-${i}`} className={`flex w-[82%] shrink-0 snap-start lg:w-auto${i >= 2 ? " lg:hidden" : ""}`}>
               <ReviewCard review={r} className="w-full bg-surface" />
             </li>
           ))}
         </ul>
       </div>
+      {reviews.recentes.length >= 3 && (
+        <Link
+          href="/sobre#avaliacoes"
+          className="mt-4 hidden min-h-11 items-center text-sm text-brand-soft underline underline-offset-4 lg:inline-flex"
+        >
+          Ver mais avaliações
+        </Link>
+      )}
     </section>
   );
 }
