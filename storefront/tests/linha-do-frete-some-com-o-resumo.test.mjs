@@ -6,6 +6,7 @@ import "./hooks.mjs";
 // G788 (lote 256): no carrinho do celular, a linha do frete da barra fixa (G529) some enquanto a
 // frase do Resumo está na tela acima da barra. Vale para "Faltam R$ X" e para o liberado.
 // QA G788 (d61612a, 72/72): abrir com o Resumo à vista mostrava as duas frases no 1º quadro.
+// QA G788 (5ec40a6, 36/36): voltar pelo app com a página rolada ainda piscava 1 quadro.
 const mod = await import("../lib/barra-frete-resumo.ts");
 const { BAR_LINE_PX, watchSummaryPhrase } = mod;
 const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -91,6 +92,80 @@ test("a rolagem mede de novo na hora; o observer também, sem confiar no isInter
   ]);
 });
 
+// requestAnimationFrame de mentira: guarda os pedidos e deixa o teste rodar um quadro.
+function fakeFrames() {
+  const pending = new Map();
+  let next = 0;
+  return {
+    pending,
+    request(cb) {
+      next += 1;
+      pending.set(next, cb);
+      return next;
+    },
+    cancel(id) {
+      pending.delete(id);
+    },
+    step() {
+      const cbs = [...pending.values()];
+      pending.clear();
+      for (const cb of cbs) cb();
+      return cbs.length;
+    },
+  };
+}
+
+test("voltar pelo app com a página rolada: a rolagem devolvida é medida no 1º quadro, sem esperar o evento", () => {
+  // QA G788 (5ec40a6, 36/36): a página monta em y=0 (frase atrás da barra, linha à vista) e o
+  // navegador devolve a rolagem logo depois. O evento de rolagem da janela só chega no quadro
+  // seguinte; o rAF do mesmo quadro já vê a frase acima da barra e acerta antes da pintura.
+  const { IO } = fakeIO();
+  const win = fakeWin();
+  const frames = fakeFrames();
+  const p = phraseAt(760);
+  const calls = [];
+  watchSummaryPhrase(p, barOf(), line(), (...a) => calls.push(a), IO, win, frames);
+  assert.deepEqual(calls, [[false, "inicio"]]);
+  p.box.top = 300; // rolagem devolvida, sem evento de rolagem
+  assert.equal(frames.step(), 1);
+  assert.deepEqual(calls, [
+    [false, "inicio"],
+    [true, "quadro"],
+  ]);
+  // O evento da janela que chega depois só confirma.
+  win.emit("scroll");
+  assert.deepEqual(calls.at(-1), [true, "rolagem"]);
+});
+
+test("os quadros medem por ~0,5 s e param sozinhos, ou ao parar de olhar", () => {
+  const { SETTLE_FRAMES, settleFrames } = mod;
+  assert.equal(SETTLE_FRAMES, 30);
+  const { IO } = fakeIO();
+  const frames = fakeFrames();
+  const calls = [];
+  watchSummaryPhrase(phraseAt(500), barOf(), line(), (...a) => calls.push(a), IO, fakeWin(), frames);
+  let n = 0;
+  while (frames.step()) n += 1;
+  assert.equal(n, SETTLE_FRAMES);
+  assert.equal(calls.filter(([, s]) => s === "quadro").length, SETTLE_FRAMES);
+  // Parar no meio cancela o próximo quadro.
+  const f2 = fakeFrames();
+  const calls2 = [];
+  const stop = watchSummaryPhrase(phraseAt(500), barOf(), line(), (...a) => calls2.push(a), IO, fakeWin(), f2);
+  f2.step();
+  stop();
+  assert.equal(f2.pending.size, 0);
+  assert.equal(f2.step(), 0);
+  assert.equal(calls2.length, 2);
+  // Sem requestAnimationFrame (servidor, Node): nada de quadro, e parar não quebra.
+  assert.equal(typeof globalThis.requestAnimationFrame, "undefined");
+  assert.doesNotThrow(settleFrames(() => {}, undefined));
+  // Sem IntersectionObserver ou sem a frase, nenhum quadro é pedido.
+  const f3 = fakeFrames();
+  watchSummaryPhrase(null, barOf(), line(), () => {}, IO, fakeWin(), f3);
+  assert.equal(f3.pending.size, 0);
+});
+
 test("a conta: um pedaço da frase acima da barra basta; atrás da barra ou acima da tela, fora", () => {
   const { phraseAboveBar } = mod;
   assert.equal(typeof phraseAboveBar, "function");
@@ -170,7 +245,8 @@ test("o carrinho mede antes da pintura (useLayoutEffect) e acerta a rolagem ante
   assert.doesNotMatch(bloco, /useEffect\(\(\) => \{\s*const phrase/);
   assert.match(bloco, /const bar = line\?\.closest<HTMLElement>\("\.barra-fixa"\) \?\? null;/);
   assert.match(bloco, /w\.phrase === phrase && w\.line === line && w\.bar === bar/);
-  assert.match(bloco, /if \(source === "rolagem"\) \{\s*flushSync\(\(\) => setSummaryInView\(inView\)\);/);
+  // QA G788 (5ec40a6): os primeiros quadros ("quadro") também acertam antes da pintura.
+  assert.match(bloco, /if \(source === "rolagem" \|\| source === "quadro"\) \{\s*flushSync\(\(\) => setSummaryInView\(inView\)\);/);
   assert.match(bloco, /watchSummaryPhrase\(phrase, bar, line, show\)/);
   assert.match(tela, /import \{ flushSync \} from "react-dom";/);
 });

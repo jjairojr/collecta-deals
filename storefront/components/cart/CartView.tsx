@@ -154,6 +154,8 @@ export default function CartView({
   // barra. Depois de cada render, só volta a olhar se a frase, a linha ou a barra trocaram de
   // elemento. QA G788: useLayoutEffect mede antes da pintura, então quem abre com o Resumo à
   // vista já vê a linha escondida no 1º quadro; a rolagem acerta antes do quadro (flushSync).
+  // QA G788 (5ec40a6): ao voltar pelo app, a rolagem devolvida é medida no rAF dos primeiros
+  // quadros e também acerta antes da pintura (flushSync).
   const [summaryInView, setSummaryInView] = useState(false);
   const summaryShown = useRef(false);
   const watched = useRef<{ phrase: Element | null; line: Element | null; bar: Element | null; stop: () => void } | null>(
@@ -173,7 +175,7 @@ export default function CartView({
         return;
       }
       summaryShown.current = inView;
-      if (source === "rolagem") {
+      if (source === "rolagem" || source === "quadro") {
         flushSync(() => setSummaryInView(inView));
       } else {
         setSummaryInView(inView);
