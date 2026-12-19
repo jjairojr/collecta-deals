@@ -39,7 +39,16 @@ import { LOW_STOCK, stockLabel } from "@/lib/stock";
 import { setLabel, setPath } from "@/lib/sets";
 import type { SingleDetail } from "@/lib/types";
 
-export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { item: SingleDetail; freeShippingMinBRL?: number }) {
+export default function SingleDetailView({
+  item,
+  freeShippingMinBRL = 0,
+  rating,
+}: {
+  item: SingleDetail;
+  freeShippingMinBRL?: number;
+  /** Lote 257: a linha de estrelas embaixo do título, só com avaliação real da carta. */
+  rating?: React.ReactNode;
+}) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
   const going = useRef(false);
@@ -179,6 +188,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             {item.name} {item.number}
             {item.variant ? ` ${item.variant}` : ""}
           </h1>
+          {rating}
           <p className="mt-3 text-base text-muted">
             {meta}
             {japanese && <strong className="text-white"> · {JAPANESE}</strong>}

@@ -110,6 +110,10 @@ export interface PublicOrder {
   createdAt: string;
   paymentMethod?: "pix" | "card";
   pix?: SitePix;
+  /** Lote 257: o link para avaliar ("/avaliar/<token>"), só quando o pedido já pode ser avaliado. */
+  reviewPath?: string;
+  /** Lote 257: o cliente já avaliou este pedido. */
+  reviewed?: boolean;
 }
 
 export interface LineProblem {

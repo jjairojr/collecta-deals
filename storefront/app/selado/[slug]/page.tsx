@@ -19,6 +19,8 @@ import SortableSealedGrid from "@/components/sealed/SortableSealedGrid";
 import SealedNotice from "@/components/sealed/SealedNotice";
 import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
+import { ProductRatingLink, ProductReviewsSection } from "@/components/avaliacoes/ProductReviews";
+import { loadProductReviews } from "@/lib/avaliacoes-server";
 import { loadCatalog, loadSealedDetail } from "@/lib/catalog";
 import { boosterDealFor } from "@/lib/free-shipping";
 import { GAME_NAMES } from "@/lib/games";
@@ -144,7 +146,10 @@ export default async function SeladoSlugPage({
     permanentRedirect(res.redirect);
   }
   const { item, live } = res;
-  const { sealed, freeShippingMinBRL, freeShippingBooster } = await loadCatalog();
+  const [{ sealed, freeShippingMinBRL, freeShippingBooster }, reviews] = await Promise.all([
+    loadCatalog(),
+    loadProductReviews(item.sku),
+  ]);
   const collection = collectionOf(item);
   const siblings = collection ? collectionItems(collection, sealed) : [];
   const others = siblings.filter((s) => s.slug !== item.slug);
@@ -155,7 +160,7 @@ export default async function SeladoSlugPage({
   const withPage = collection !== undefined && hasCollectionPage(collection, siblings.length);
   return (
     <>
-      {live && <JsonLd data={sealedProductJsonLd(item, freeShippingMinBRL)} />}
+      {live && <JsonLd data={sealedProductJsonLd(item, freeShippingMinBRL, reviews)} />}
       {live && (
         <JsonLd
           data={breadcrumbJsonLd([
@@ -172,6 +177,7 @@ export default async function SeladoSlugPage({
         boosterQty={boosterQty}
         notice={notice ? <SealedNotice text={notice} /> : undefined}
         barTitle={barTitleOf(item)}
+        rating={<ProductRatingLink reviews={reviews} />}
       />
       <Container className="pb-6">
         {collection ? (
@@ -179,6 +185,7 @@ export default async function SeladoSlugPage({
         ) : (
           <SealedContents item={item} />
         )}
+        <ProductReviewsSection reviews={reviews} card={false} className="mt-10" />
         {others.length > 0 && collection && (
           <section className="mt-10">
             <SectionHead
