@@ -730,7 +730,9 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		promoSKUs = eligible
 	}
+	quoteStart := time.Now()
 	services, carriersFailed := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
+	steps := orderSteps{shipping: time.Since(quoteStart)}
 	services = s.withVault(services, in.CollectaUserID, preview.lines, preview.pixBRL)
 	var chosen *shipping.Service
 	for i := range services {
@@ -891,6 +893,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	payer := s.preferencePayer(order)
 	deviceID := cleanDeviceID(in.DeviceID)
 	notificationURL := apiURL + "/api/orders/mp-webhook"
+	prefStart := time.Now()
 	pref, err := s.Checkout.Gateway.CreatePreference(r.Context(), mercadopago.PreferenceInput{
 		OrderID:         order.ID,
 		Number:          order.Number,
@@ -904,6 +907,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		Method:          mercadopago.Method(order.PaymentMethod),
 		Installments:    installments(order),
 	})
+	steps.page = time.Since(prefStart)
 	if err != nil {
 		// G811: o erro já sai limpo de mercadopago.preferenceError (HTTP e código, ou o
 		// tipo da falha de rede), sem resposta nem dado do comprador.
@@ -920,9 +924,29 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		s.internalOrderError(w, fmt.Sprintf("gravar preferência pedido #%d", order.Number), err)
 		return
 	}
+	_, pixOn := s.pixGateway()
+	steps.pixTried = pixOn && saved.PaymentMethod == orders.PaymentPix
+	pixStart := time.Now()
 	order = s.createSitePix(r.Context(), saved, items, payer, deviceID, notificationURL)
+	steps.pix = time.Since(pixStart)
+	s.logCheckout("pedido #%d criado: %s", order.Number, steps)
 	s.recordOptInLater(order)
 	writeJSON(w, withOpenOrder(s.orderCreated(order, site), openOrder))
+}
+
+// orderSteps é quanto cada passo da criação do pedido levou (G809, só log): a
+// cotação do frete, a página do Mercado Pago e o Pix do site. Sem dado do comprador.
+type orderSteps struct {
+	shipping, page, pix time.Duration
+	pixTried            bool
+}
+
+func (st orderSteps) String() string {
+	pix := "-"
+	if st.pixTried {
+		pix = fmt.Sprintf("%d ms", st.pix.Milliseconds())
+	}
+	return fmt.Sprintf("frete %d ms, página do MP %d ms, Pix %s", st.shipping.Milliseconds(), st.page.Milliseconds(), pix)
 }
 
 // Códigos de erro do POST /api/orders que o site traduz (lote 122). O texto do erro

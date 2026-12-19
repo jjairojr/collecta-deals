@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"opdeals/internal/mercadopago"
 	"opdeals/internal/orders"
@@ -51,4 +53,37 @@ func TestOrderCreateRefusedPageLogsOneLine(t *testing.T) {
 		t.Fatalf("log = %q", log)
 	}
 	checkNoPrivate(t, log)
+}
+
+func TestOrderCreateLogsStepTimes(t *testing.T) {
+	stepLine := regexp.MustCompile(`\[CHECKOUT\] pedido #(\d+) criado: frete \d+ ms, página do MP \d+ ms, Pix (\d+ ms|-)\n`)
+	for _, c := range []struct {
+		name string
+		body func() map[string]interface{}
+		pix  bool
+	}{
+		{"pix no site", pixOrderBody, true},
+		{"cartão", cardOrderBody, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f, _ := pixServer(t, true)
+			log := captureStdout(t, func() { createCardOrder(t, f, c.body()) })
+			lines := stepLine.FindAllStringSubmatch(log, -1)
+			if len(lines) != 1 || lines[0][1] != "1" || (lines[0][2] == "-") == c.pix {
+				t.Fatalf("log = %q", log)
+			}
+			checkNoPrivate(t, log)
+		})
+	}
+}
+
+func TestOrderStepsFormat(t *testing.T) {
+	st := orderSteps{shipping: 1234 * time.Millisecond, page: 56 * time.Millisecond, pix: 7890 * time.Millisecond, pixTried: true}
+	if got := st.String(); got != "frete 1234 ms, página do MP 56 ms, Pix 7890 ms" {
+		t.Fatalf("passos = %q", got)
+	}
+	st.pixTried = false
+	if got := st.String(); got != "frete 1234 ms, página do MP 56 ms, Pix -" {
+		t.Fatalf("sem Pix = %q", got)
+	}
 }
