@@ -6,7 +6,7 @@ import { singleItem, trackAddToCart, trackFreeShippingAddSuggested } from "@/lib
 import { useCart } from "@/lib/cart";
 import { singleToCartLine } from "@/lib/cart-lines";
 import { brl } from "@/lib/format";
-import { completeWith, type SuggestCard } from "@/lib/free-shipping-nudge";
+import { cartCompleteWith, type SuggestCard } from "@/lib/free-shipping-nudge";
 import { gameArtHue } from "@/lib/games";
 import type { Single } from "@/lib/types";
 
@@ -16,22 +16,23 @@ const LIST = "carrinho_complete_com";
 // avulsas com estoque, do jogo do carrinho, que cabem no que falta (completeWith).
 // `missingCents` é o que falta no Pix, null quando o frete já é grátis ou o servidor não tem
 // mínimo: aí a faixa some, como some sem carta para sugerir. Aparece também com o aviso do
-// envelope no lugar da barra (carrinho só de cartas, longe do mínimo).
+// envelope no lugar da barra (carrinho só de cartas, longe do mínimo). G800: some também
+// quando falta mais que o carrinho no Pix (`cartPixCents`). A conta é cartCompleteWith, a
+// mesma do "Ver cartas" da barra fixa (G799).
 export default function CompleteWith({
   missingCents,
+  cartPixCents,
   cards,
   gameBySku,
 }: {
   missingCents: number | null;
+  cartPixCents: number;
   cards: SuggestCard[];
   gameBySku: Record<string, string>;
 }) {
   const { lines, add } = useCart();
-  if (missingCents === null || missingCents <= 0) {
-    return null;
-  }
-  const picks = completeWith(cards, lines, gameBySku, missingCents);
-  if (picks.length === 0) {
+  const picks = cartCompleteWith(cards, lines, gameBySku, missingCents, cartPixCents);
+  if (missingCents === null || picks.length === 0) {
     return null;
   }
 

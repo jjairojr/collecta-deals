@@ -86,7 +86,7 @@ test("2: o jogo do carrinho é o que soma mais valor no Pix", () => {
   assert.equal(nudge.cartGame([linha("a", 3000), linha("b", 3000)], jogos), "onepiece");
 });
 
-test("2: Complete com: do jogo, com estoque, fora do carrinho, o mais perto da falta", () => {
+test("2: Complete com: do jogo, com estoque, fora do carrinho, primeiro a mais barata que libera o frete", () => {
   const jogos = { "sku-noCarrinho": "pokemon" };
   const cartas = [
     carta("noCarrinho", "pokemon", 1000),
@@ -99,34 +99,98 @@ test("2: Complete com: do jogo, com estoque, fora do carrinho, o mais perto da f
     carta("p005", "pokemon", 500),
     carta("esgotada", "pokemon", 17500, { qty: 0 }),
     carta("marcada", "pokemon", 17600, { soldOut: true }),
-    carta("graduada", "pokemon", 17700, { grade: "PSA 10" }),
-    carta("op175", "onepiece", 17500),
+    carta("graduada", "pokemon", 18100, { grade: "PSA 10" }),
+    carta("op175", "onepiece", 18050),
   ];
   const linhas = [linha("noCarrinho", 12000)];
   const picks = nudge.completeWith(cartas, linhas, jogos, 18000).map((c) => c.slug);
-  assert.deepEqual(picks, ["p180", "p170", "p050", "p020", "p010", "p005"]);
+  // G798: as que liberam o frete (>= falta), da mais barata; só 2, então completa até 4 com as
+  // que custam menos que a falta, da mais perto para baixo.
+  assert.deepEqual(picks, ["p180", "p190", "p170", "p050"]);
   // Nunca o que esgotou, o que já está no carrinho, graduada ou de outro jogo.
-  for (const fora of ["noCarrinho", "esgotada", "marcada", "graduada", "op175", "p190"]) {
+  for (const fora of ["noCarrinho", "esgotada", "marcada", "graduada", "op175"]) {
     assert.ok(!picks.includes(fora), fora);
   }
 });
 
-test("2: sem carta que caiba, completa com as mais baratas acima; sem jogo, todos os jogos", () => {
+test("2: com muitas que liberam, até 6, da mais barata; sem jogo, todos os jogos", () => {
   const jogos = { "sku-x": "pokemon" };
   const cartas = [carta("a", "pokemon", 900), carta("b", "pokemon", 800), carta("c", "pokemon", 50), carta("d", "pokemon", 700), carta("e", "pokemon", 600)];
   assert.deepEqual(
     nudge.completeWith(cartas, [linha("x", 29999)], jogos, 1).map((c) => c.slug),
-    ["c", "e", "d", "b"],
+    ["c", "e", "d", "b", "a"],
   );
   assert.deepEqual(
     nudge.completeWith(cartas, [linha("x", 29350)], jogos, 650).map((c) => c.slug),
-    ["e", "c", "d", "b"],
+    ["d", "b", "a", "e"],
   );
-  // Carrinho só de acessório: o critério da home (Singles em destaque, maior preço primeiro).
+  const muitas = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => carta(`m${n}`, "pokemon", 1000 + n));
+  assert.deepEqual(
+    nudge.completeWith(muitas, [linha("x", 29000)], jogos, 1000).map((c) => c.slug),
+    ["m1", "m2", "m3", "m4", "m5", "m6"],
+  );
+  // Carrinho só de acessório, nada libera: as que custam menos, da mais perto para baixo.
   const misto = [carta("p", "pokemon", 4000), carta("o", "onepiece", 5000), carta("r", "riftbound", 3000)];
   assert.deepEqual(nudge.completeWith(misto, [linha("capa", 2000)], {}, 10000).map((c) => c.slug), ["o", "p", "r"]);
   // Nada falta: nada a sugerir.
   assert.deepEqual(nudge.completeWith(misto, [], {}, 0), []);
+});
+
+test("G798: um toque na 1ª carta libera o frete (R$ 20,50 e R$ 10,10 faltando)", () => {
+  const jogos = { "sku-booster": "pokemon", "sku-kit": "pokemon" };
+  // O caso do Designer: faltam R$ 20,50; a de R$ 20,49 não fecha, a de R$ 20,60 fecha.
+  const perto = [carta("c2049", "pokemon", 2049), carta("c2100", "pokemon", 2100), carta("c2060", "pokemon", 2060)];
+  const a = nudge.completeWith(perto, [linha("booster", 27950)], jogos, 2050).map((c) => c.slug);
+  assert.deepEqual(a, ["c2060", "c2100", "c2049"]);
+  // Como no ar (19/12): com R$ 10,10 faltando as 6 iam de R$ 4,75 a R$ 9,90, e nenhuma fechava.
+  const kit = [475, 500, 690, 790, 850, 990, 1010, 1200, 1500].map((p) => carta(`k${p}`, "pokemon", p));
+  const b = nudge.completeWith(kit, [linha("kit", 28990)], jogos, 1010);
+  assert.equal(b[0].slug, "k1010");
+  assert.ok(b[0].price >= 1010);
+  assert.deepEqual(b.map((c) => c.slug), ["k1010", "k1200", "k1500", "k990"]);
+  for (const [falta, total, picks] of [[2050, 27950, a.map((s) => perto.find((c) => c.slug === s))], [1010, 28990, b]]) {
+    assert.equal(nudge.nudgeBar(MIN, total + picks[0].price, false).kind, "free");
+  }
+});
+
+test("G800: a faixa some quando falta mais que o próprio carrinho no Pix", () => {
+  const jogos = { "sku-booster": "pokemon" };
+  const cartas = [carta("a", "pokemon", 22941), carta("b", "pokemon", 2100), carta("c", "pokemon", 990)];
+  // 1 booster de R$ 55,90: faltam R$ 244,10, mais que o carrinho. Sem faixa.
+  assert.deepEqual(nudge.cartCompleteWith(cartas, [linha("booster", 5590)], jogos, 24410, 5590), []);
+  // Falta igual ao carrinho ainda mostra; 1 centavo a mais, não.
+  assert.equal(nudge.cartCompleteWith(cartas, [linha("booster", 15000)], jogos, 15000, 15000).length, 3);
+  assert.deepEqual(nudge.cartCompleteWith(cartas, [linha("booster", 14999)], jogos, 15001, 14999), []);
+  // 5 boosters (faltam R$ 20,50) e Kit Sylveon (faltam R$ 10,10): a faixa fica, a mesma de completeWith.
+  assert.deepEqual(
+    nudge.cartCompleteWith(cartas, [linha("booster", 27950)], jogos, 2050, 27950).map((c) => c.slug),
+    nudge.completeWith(cartas, [linha("booster", 27950)], jogos, 2050).map((c) => c.slug),
+  );
+  assert.equal(nudge.cartCompleteWith(cartas, [linha("booster", 28990)], jogos, 1010, 28990)[0].slug, "b");
+  // Frete grátis ou sem mínimo (null) e nada faltando: sem faixa.
+  assert.deepEqual(nudge.cartCompleteWith(cartas, [linha("booster", 30000)], jogos, null, 30000), []);
+  assert.deepEqual(nudge.cartCompleteWith(cartas, [linha("booster", 30000)], jogos, 0, 30000), []);
+  // A faixa usa essa conta, com o total do carrinho no Pix.
+  const faixa = ler("components/cart/CompleteWith.tsx");
+  assert.match(faixa, /const picks = cartCompleteWith\(cards, lines, gameBySku, missingCents, cartPixCents\);/);
+  assert.match(faixa, /if \(missingCents === null \|\| picks\.length === 0\) \{\s*return null;/);
+  assert.match(ler("components/cart/CartView.tsx"), /<CompleteWith missingCents=\{stripMissing\} cartPixCents=\{total\} /);
+});
+
+test("G799: a linha da barra fixa leva à faixa só quando a faixa tem carta", () => {
+  const tela = ler("components/cart/CartView.tsx");
+  // A mesma conta da faixa, com o mesmo que falta e o mesmo total.
+  assert.match(tela, /const stripHasCards = cartCompleteWith\(suggestions, lines, gameBySku, stripMissing, total\)\.length > 0;/);
+  const linha = tela.slice(tela.indexOf("<p data-linha-frete-barra"), tela.indexOf("</p>", tela.indexOf("<p data-linha-frete-barra")));
+  assert.match(
+    linha,
+    /para o frete grátis\s*\{stripHasCards && \(\s*<>\s*\{" · "\}[\s\S]*<a href="#complete-com" className="-my-3 inline-block py-3 text-brand underline">\s*Ver cartas ›\s*<\/a>/,
+  );
+  // O link vai ao título da faixa.
+  assert.match(ler("components/cart/CompleteWith.tsx"), /<h3 id="complete-com" /);
+  // Só no "Faltam": o "Frete grátis liberado" segue sem link.
+  assert.equal(linha.match(/Ver cartas/g)?.length, 1);
+  assert.ok(linha.indexOf("Ver cartas") > linha.indexOf("Faltam"));
 });
 
 test("2: a página manda poucas candidatas, e nenhuma sem mínimo no servidor", () => {
@@ -154,7 +218,7 @@ test("2: a faixa fica logo abaixo da barra do carrinho e põe 1 unidade", () => 
   const faixaSrc = ler("components/cart/CompleteWith.tsx");
   assert.match(faixaSrc, /if \(add\(singleToCartLine\(item\), 1\) > 0\) \{\s*trackAddToCart\(/);
   assert.match(faixaSrc, /\+ ADICIONAR/);
-  assert.match(faixaSrc, /missingCents === null \|\| missingCents <= 0/);
+  assert.match(faixaSrc, /missingCents === null \|\| picks\.length === 0/);
   const pagina = ler("app/carrinho/page.tsx");
   assert.match(pagina, /suggestions=\{suggestPool\(singles, freeShippingMinBRL\)\}/);
 });
@@ -197,7 +261,7 @@ test("5: bordas: mínimo 0 sem barra e sem faixa; cartão e kit contam o Pix", a
   assert.equal(nudge.nudgeBar(0, 29999, false), null);
   assert.equal(regra.cartFreeShipping(0, 29999), "off");
   assert.deepEqual(nudge.suggestPool([carta("a", "pokemon", 100)], 0), []);
-  assert.match(ler("components/cart/CartView.tsx"), /missingCents=\{cartFreeShipping\(freeShippingMinBRL, total\) === "missing" \?/);
+  assert.match(ler("components/cart/CartView.tsx"), /const stripMissing = cartFreeShipping\(freeShippingMinBRL, total\) === "missing" \?/);
   // Cartão: o total do cartão passa do mínimo, o do Pix não; a barra segue o Pix.
   assert.equal(regra.cardMissesFreeShipping(MIN, 29999, 32998, { state: "none" }), true);
   assert.equal(nudge.nudgeBar(MIN, 29999, false).kind, "missing");
