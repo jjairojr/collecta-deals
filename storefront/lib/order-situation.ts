@@ -91,6 +91,30 @@ export function orderSituation(order: SettledOrder): OrderSituation {
   }
 }
 
+/** O link do convite para avaliar, igual ao teste do ReviewBox. */
+const REVIEW_PATH = /^\/avaliar\/[a-f0-9]{32}$/;
+
+/** A frase da situação já tem o WhatsApp (entregue, retirado e retirada a combinar). */
+export function textTalks(parts: TextPart[]): boolean {
+  return parts.some((p) => typeof p !== "string" && "whatsapp" in p);
+}
+
+/**
+ * Lote 266 (G710): o botão "Falar deste pedido no WhatsApp" embaixo do pago, do enviado e
+ * do entregue. Nunca dois WhatsApp na mesma tela: não entra quando a frase já tem o dela,
+ * nem no enviado com o convite para avaliar, que traz o "Ainda não chegou?" (lote 257 C).
+ */
+export function talkButtonFits(
+  order: Pick<PublicOrder, "status" | "reviewed" | "reviewPath">,
+  situation: Pick<OrderSituation, "text">,
+): boolean {
+  if (textTalks(situation.text)) {
+    return false;
+  }
+  const invite = !order.reviewed && Boolean(order.reviewPath && REVIEW_PATH.test(order.reviewPath));
+  return !(order.status === "shipped" && invite);
+}
+
 /** O código sem espaços, como o site da transportadora pede. */
 export function plainCode(code: string): string {
   return code.replace(/\s+/g, "");

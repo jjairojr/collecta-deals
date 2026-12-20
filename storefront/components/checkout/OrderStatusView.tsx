@@ -35,7 +35,7 @@ import {
 } from "@/lib/checkout";
 import { cofreAteTexto, cofreData } from "@/lib/cofre";
 import { brl, pixelText } from "@/lib/format";
-import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
+import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, talkButtonFits, type TextPart } from "@/lib/order-situation";
 import {
   CHECK_HELP,
   CHECKING_MIN_MS,
@@ -555,13 +555,14 @@ export default function OrderStatusView({
           eyebrow={pixelText(`PEDIDO ${number} · ${situation.eyebrow}`)}
           tone="win"
         >
-          <SituationText parts={situation.text} />
+          <SituationText parts={situation.text} number={order.number} />
           {order.vaultShip && order.vaultShip.length > 0 && <VaultShipNote numbers={order.vaultShip} />}
           {!situation.sent && <PreorderNote order={order} />}
           {!situation.sent && isPickup(order.shipping.serviceID) && <PickupBox order={order} />}
           {situation.trackingCode && <TrackingBox code={situation.trackingCode} />}
           <ReviewBox order={order} />
           <OrderLines order={order} sent={situation.sent} />
+          {talkButtonFits(order, situation) && <TalkButton number={order.number} kind="pedido" origin="pedido" />}
           <Actions primary={{ href: "/singles", label: "CONTINUAR COMPRANDO" }} />
         </Shell>
       );
@@ -865,7 +866,8 @@ function TalkButton({
   );
 }
 
-function SituationText({ parts }: { parts: TextPart[] }) {
+/** O WhatsApp da frase (entregue, retirado, retirada a combinar) fala deste pedido (G710). */
+function SituationText({ parts, number }: { parts: TextPart[]; number: number }) {
   return (
     <p className="text-sm text-[#c9c9d1]">
       {parts.map((part, i) => {
@@ -877,14 +879,15 @@ function SituationText({ parts }: { parts: TextPart[] }) {
             {part.strong}
           </strong>
         ) : (
-          <WhatsAppLink
+          <TalkButton
             key={i}
-            href={STORE_WHATSAPP_URL}
+            number={number}
+            kind="pedido"
             origin="pedido"
-            className="font-bold text-white underline underline-offset-4"
+            className="cursor-pointer font-bold text-white underline underline-offset-4"
           >
             {part.whatsapp}
-          </WhatsAppLink>
+          </TalkButton>
         );
       })}
     </p>

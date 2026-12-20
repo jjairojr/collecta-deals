@@ -101,3 +101,52 @@ test("nenhum href da tela leva o número do pedido", () => {
     assert.match(m[1], /^"[^"$#]*"$/, m[0]);
   }
 });
+
+const { orderSituation, talkButtonFits, textTalks } = await import("../lib/order-situation.ts");
+const correios = { serviceID: 1, serviceName: "PAC", company: "Correios" };
+const retirada = { serviceID: -1, serviceName: "Retirada", company: "Collecta" };
+const convite = "/avaliar/" + "a".repeat(32);
+const tem = (status, shipping, extra = {}) => {
+  const order = { status, shipping, firstName: "Ana", ...extra };
+  return talkButtonFits(order, orderSituation(order));
+};
+
+test("G710: o botão de baixo entra no pago e no enviado, nunca com outro WhatsApp na tela", () => {
+  assert.equal(tem("paid", correios), true, "pago");
+  assert.equal(tem("shipped", correios), true, "enviado sem convite");
+  assert.equal(tem("shipped", correios, { reviewed: true, reviewPath: convite }), true, "enviado já avaliado");
+  assert.equal(tem("shipped", correios, { reviewPath: "/avaliar/xyz" }), true, "convite inválido não aparece");
+  // Com o convite, o enviado tem o "Ainda não chegou?" (lote 257 C, #351).
+  assert.equal(tem("shipped", correios, { reviewPath: convite }), false, "enviado com convite");
+  // A frase do entregue e as da retirada já têm o WhatsApp.
+  assert.equal(tem("delivered", correios), false, "entregue");
+  assert.equal(tem("delivered", correios, { reviewPath: convite }), false, "entregue com convite");
+  assert.equal(tem("paid", retirada), false, "retirada a combinar");
+  assert.equal(tem("delivered", retirada), false, "retirado");
+  assert.equal(textTalks(["a", { strong: "b" }]), false);
+  assert.equal(textTalks(["a", { whatsapp: "WhatsApp" }]), true);
+});
+
+test("G710: o convite tem a mesma regra do ReviewBox", () => {
+  const lib = readFileSync(new URL("../lib/order-situation.ts", import.meta.url), "utf8");
+  const regra = lib.match(/const REVIEW_PATH = (\/.*\/);/)[1];
+  let box;
+  try {
+    box = readFileSync(new URL("../components/checkout/ReviewBox.tsx", import.meta.url), "utf8");
+  } catch {
+    box = fonte.slice(fonte.indexOf("function ReviewBox("));
+  }
+  assert.ok(box.includes(`${regra}.test(path)`), regra);
+});
+
+test("G710: pago, enviado e entregue falam deste pedido, por botão", () => {
+  const pago = trecho('case "paid":', 'case "vault":');
+  assert.match(pago, /<SituationText parts=\{situation\.text\} number=\{order\.number\} \/>/);
+  assert.match(
+    pago,
+    /<OrderLines order=\{order\} sent=\{situation\.sent\} \/> \{talkButtonFits\(order, situation\) && <TalkButton number=\{order\.number\} kind="pedido" origin="pedido" \/>\} <Actions primary=\{\{ href: "\/singles", label: "CONTINUAR COMPRANDO" \}\} \/>/,
+  );
+  const frase = trecho("function SituationText(", "function ReviewBox(");
+  assert.match(frase, /<TalkButton key=\{i\} number=\{number\} kind="pedido" origin="pedido" className="cursor-pointer font-bold text-white underline underline-offset-4" > \{part\.whatsapp\} <\/TalkButton>/);
+  assert.doesNotMatch(frase, /WhatsAppLink|STORE_WHATSAPP_URL/);
+});
