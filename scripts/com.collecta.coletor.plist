@@ -7,7 +7,10 @@
          comando do container "opdeals" do docker-compose.yml, sem Docker.
          O sync-up das 8h30 manda os arquivos novos ao volume da Railway.
          Sem variáveis de ambiente: checkout, cupom e pós-venda ficam desligados.
-         Instale com scripts/coletor-install.sh. -->
+         Instale com scripts/coletor-install.sh.
+         Roda e grava fora de ~/Documents, em /Users/Shared/collecta-bot/coletor
+         (data/ ali dentro): o macOS pede permissão para um binário novo ler
+         Documentos e, aberto pelo launchd, ele fica parado no pedido. -->
     <key>Label</key>
     <string>com.collecta.coletor</string>
 
@@ -31,7 +34,7 @@
     </array>
 
     <key>WorkingDirectory</key>
-    <string>/Users/jjairo/Documents/www/opdeals</string>
+    <string>/Users/Shared/collecta-bot/coletor</string>
 
     <key>EnvironmentVariables</key>
     <dict>

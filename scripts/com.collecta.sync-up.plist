@@ -8,13 +8,16 @@
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>/Users/jjairo/Documents/www/opdeals/scripts/sync-up.sh</string>
+        <!-- Cópia instalada por scripts/coletor-install.sh a partir do main:
+             o launchd não roda o script da pasta de trabalho do Jairo, que
+             pode estar atrás do main. -->
+        <string>/Users/Shared/collecta-bot/coletor/scripts/sync-up.sh</string>
         <string>--recent</string>
         <string>2</string>
     </array>
 
     <key>WorkingDirectory</key>
-    <string>/Users/jjairo/Documents/www/opdeals</string>
+    <string>/Users/Shared/collecta-bot/coletor</string>
 
     <key>EnvironmentVariables</key>
     <dict>
@@ -22,6 +25,15 @@
         <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
         <!-- Nome fixo do volume: sem ele o sync-up pergunta à Railway, e uma
              falha de rede nessa pergunta encerrava o script sem mensagem. -->
+        <!-- Arquivos do coletor (com.collecta.coletor), fora de ~/Documents. -->
+        <key>DATA_DIR</key>
+        <string>/Users/Shared/collecta-bot/coletor/data</string>
+        <!-- Ainda em ~/Documents, como antes deste PR: o deploy.env (tem a
+             chave do painel) e a pasta ligada à Railway, onde o railway roda. -->
+        <key>ENV_FILE</key>
+        <string>/Users/jjairo/Documents/www/opdeals/scripts/deploy.env</string>
+        <key>RAILWAY_DIR</key>
+        <string>/Users/jjairo/Documents/www/opdeals</string>
         <key>RAILWAY_VOLUME</key>
         <string>collecta-deals-volume</string>
     </dict>
