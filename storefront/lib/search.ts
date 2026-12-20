@@ -142,6 +142,9 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /deck inicial/, words: "starter deck" },
   { match: /\b30th\b/, words: "30 anos" },
   { match: /\b30 anos\b/, words: "30th" },
+  // G821: o nome da coleção nas duas línguas.
+  { match: /\bcelebracao\b/, words: "celebration" },
+  { match: /\bcelebration\b/, words: "celebracao" },
   { match: /\bluffy\b/, words: "monkey d luffy" },
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
   // G441: "pre release" e "tin" são como o cliente chama o kit e a lata.

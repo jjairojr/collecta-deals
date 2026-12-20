@@ -86,3 +86,11 @@ test("G820: \"199 165\" e \"199-165\" são \"199/165\", e a carta da 151 vem pri
   assert.equal(find("op16 118").byNumber, undefined);
   assert.equal(find("swsh182 2").byNumber, undefined);
 });
+
+test("G821: \"celebration\" acha a Celebração de 30 Anos, e o contrário", () => {
+  const etb = ["Coleção Treinador Avançado - Celebração de 30 Anos"];
+  assert.deepEqual(names(find("30th celebration elite trainer box").sealed), etb);
+  assert.deepEqual(names(find("celebration etb").sealed), etb);
+  const display = { ...CATALOG, sealed: [sealed("(CHN) Kit Colecionável - Card Display 30th Celebration - Sylveon")] };
+  assert.equal(searchCatalog(display, "celebração").sealed.length, 1);
+});
