@@ -42,5 +42,10 @@ export const TRUST_FACTS = {
   payment: "Pagamento pelo Mercado Pago, no Pix ou no cartão.",
   shipping: "Envio para todo o Brasil com código de rastreio, ou retirada na loja sem frete.",
   returns: "7 dias para desistir depois de receber, com o valor devolvido.",
+  // G812 (design.md 19/12 T3, versão leve): as linhas curtas embaixo do COMPRAR AGORA.
+  // As mesmas palavras de cima e de /politica-de-devolucao (7 dias corridos; selado com lacre).
+  returnsSealed: "7 dias para desistir depois de receber, com o lacre intacto.",
+  returnsItem: "7 dias para desistir depois de receber.",
+  short: `Loja física em ${STORE.city} · CNPJ ${STORE.cnpj}`,
 } as const;
 
