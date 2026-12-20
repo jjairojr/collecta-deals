@@ -27,7 +27,7 @@ export default function Header() {
 
   return (
     <header className="topo-fixo relative z-40 border-b-[6px] border-outline bg-brand max-sm:sticky max-sm:-top-[49px] max-sm:has-[.linha-1:focus-visible]:top-0">
-      <Container className="items-center max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-[9px] max-sm:pb-[9px] max-sm:pt-1.5 sm:flex sm:gap-6 sm:py-4">
+      <Container nosnippet className="items-center max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-[9px] max-sm:pb-[9px] max-sm:pt-1.5 sm:flex sm:gap-6 sm:py-4">
         <Link
           href="/"
           className="linha-1 flex shrink-0 items-center gap-2.5 max-sm:justify-self-start sm:gap-3"

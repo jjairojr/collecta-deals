@@ -32,3 +32,20 @@ test("G818: as frases são as do carrinho (TRUST_FACTS) e os dados vêm do STORE
   // Nada que só o Jairo pode dizer.
   assert.doesNotMatch(sobre, /nota fiscal|desde \d|desde 20/i);
 });
+
+test("G819: faixa, topo e menu ficam fora do trecho do Google (data-nosnippet)", () => {
+  const caixa = plano("../components/ui/Container.tsx");
+  assert.match(caixa, /data-nosnippet=\{nosnippet \? "" : undefined\}/);
+  assert.match(plano("../components/chrome/Header.tsx"), /<header [^>]*> <Container nosnippet className=/);
+  assert.match(plano("../components/chrome/TabBar.tsx"), /<nav [^>]*> <Container nosnippet className=/);
+  assert.match(plano("../components/promo/DeadlineBar.tsx"), /<div data-faixa data-nosnippet="">\{children\}<\/div>/);
+  // O texto da página não leva o atributo: o conteúdo segue no trecho.
+  assert.doesNotMatch(sobre, /nosnippet/);
+});
+
+test("G819: a descrição da /sobre é a da loja", () => {
+  assert.match(
+    sobre,
+    /description: `A Collecta é uma loja de cartas TCG em \$\{STORE\.city\}: Pokémon, One Piece, Riftbound e mais, com loja física e envio para todo o Brasil\.`/,
+  );
+});
