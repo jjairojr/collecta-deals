@@ -16,6 +16,7 @@ const CATALOG = {
   soldOut: { singles: [GONE], sealed: [], accessories: [] },
 };
 const find = (term) => searchCatalog(CATALOG, term);
+const names = (list) => list.map((p) => p.name);
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("G505: código de carta que não temos oferece a coleção dela", () => {
@@ -54,4 +55,21 @@ test("G505: a tela usa o texto do Designer, com o link da coleção", () => {
   assert.ok(tela.includes("Não temos a {missingCode.code} agora. Veja as cartas da{\" \"}"));
   assert.ok(tela.includes("href={searchPath(missingCode.set.toLowerCase())}"));
   assert.ok(read("app/buscar/page.tsx").includes("missingCode={result.missingCode}"));
+});
+
+test("G506: sigla de raridade acha a carta", () => {
+  const sir = find("special illustration rare").singles.map((s) => s.slug).sort();
+  assert.ok(sir.length > 0);
+  assert.deepEqual(find("sir").singles.map((s) => s.slug).sort(), sir);
+  assert.equal(find("charizard sir").singles[0].slug, "pokemon-charizard-ex-199-special-illustration-rare-psa-10");
+  // "ir" não traz carta SIR; traz as Illustration Rare.
+  const ir = find("ir").singles;
+  assert.ok(ir.length > 0);
+  assert.ok(ir.every((s) => s.variant === "Illustration Rare"), ir.map((s) => s.variant).join());
+  assert.deepEqual(names(find("piplup ir").singles), ["Piplup"]);
+  // O nome do arquivo oficial em português.
+  assert.deepEqual(find("ilustração rara especial").singles.map((s) => s.slug).sort(), sir);
+  assert.equal(find("charizard ilustracao rara especial").singles[0].name, "Charizard ex");
+  // Sigla não pega pedaço de nome.
+  assert.equal(find("sir").sealed.length + find("sir").accessories.length, 0);
 });

@@ -162,6 +162,10 @@ const ACCESSORY_NICKNAMES: { match: RegExp; words: string }[] = [
 // está na variante).
 const CARD_NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\balternate art\b/, words: "alt art" },
+  // G506: a raridade em sigla e com o nome do arquivo oficial da Pokémon Brasil
+  // ("Ilustração Rara Especial", "Ilustração Rara"). "ir" não traz carta SIR.
+  { match: /\bspecial illustration rare\b/, words: "sir ilustracao rara especial" },
+  { match: /(?<!special )\billustration rare\b/, words: "ir ilustracao rara" },
 ];
 
 const LANGUAGES: { match: RegExp; words: string }[] = [
