@@ -20,6 +20,7 @@ import {
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
+import { eachText } from "@/lib/cart-notice";
 import { LINK_EXPIRED } from "@/lib/inapp";
 import { useStockCheck } from "@/lib/cart-stock";
 import { ENVELOPE_NOTE, showsEnvelopeNote } from "@/lib/cards-envelope";
@@ -390,7 +391,12 @@ export default function CartView({
                   <Trash2 size={16} strokeWidth={2.6} aria-hidden />
                   Tirar
                 </button>
-                <div className="ml-auto font-pixel text-[13px] text-brand sm:ml-0">{brl(l.price * l.qty)}</div>
+                <div className="ml-auto text-right sm:ml-0">
+                  <div className="font-pixel text-[13px] text-brand">{brl(l.price * l.qty)}</div>
+                  {eachText(l.qty, l.price) && (
+                    <div className="mt-1 whitespace-nowrap text-xs text-muted">{eachText(l.qty, l.price)}</div>
+                  )}
+                </div>
               </div>
               <BoosterLineNote
                 note={cartLineBoosterNote(boosterDeal, lines, l, lineCap(l.stock), freeShippingMinBRL, total)}

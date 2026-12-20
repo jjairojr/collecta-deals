@@ -94,3 +94,15 @@ test("G509: nome do treinador em português acha a carta em inglês", () => {
   assert.deepEqual(slugs("boss's orders"), ["boss-172", "boss-265"]);
   assert.ok(slugs("iono").includes("iono-185"));
 });
+
+test("G508: linha com mais de 1 mostra o preço de cada", async () => {
+  const { eachText } = await import("../lib/cart-notice.ts");
+  assert.equal(eachText(4, 17490), "4 × R$ 174,90");
+  assert.equal(eachText(2, 112320), "2 × R$ 1.123,20");
+  // Com 1 unidade, nada muda.
+  assert.equal(eachText(1, 17490), null);
+  const view = read("components/cart/CartView.tsx");
+  assert.match(view, /<div className="ml-auto text-right sm:ml-0">\s*<div className="font-pixel text-\[13px\] text-brand">\{brl\(l\.price \* l\.qty\)\}<\/div>/);
+  // 12 px, apagado, numa linha só: não empurra o nome da carta.
+  assert.match(view, /<div className="mt-1 whitespace-nowrap text-xs text-muted">\{eachText\(l\.qty, l\.price\)\}<\/div>/);
+});
