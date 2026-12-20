@@ -44,6 +44,8 @@ const nextConfig = {
       // A busca mora em /buscar. Estes endereços já foram usados ou são os que se
       // tenta primeiro; o termo e o resto do endereço (utm, gclid) vão junto.
       { source: "/search", destination: "/buscar", permanent: true },
+      // G822: "/busca" é o erro mais comum ao digitar o endereço.
+      { source: "/busca", destination: "/buscar", permanent: true },
       { source: "/singles", has: [{ type: "query", key: "q", value: ".+" }], destination: "/buscar", permanent: false },
     ];
   },

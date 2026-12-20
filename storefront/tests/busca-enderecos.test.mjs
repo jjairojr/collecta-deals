@@ -43,3 +43,15 @@ test("?jogo= leva à página do jogo, sem repetir o jogo no endereço, e /single
   // A busca (?q=) continua vindo antes, pelo next.config: /singles?q=x&jogo=pokemon vai para /buscar.
   assert.ok(list.some((r) => r.source === "/singles" && r.destination === "/buscar" && r.has?.[0]?.key === "q"));
 });
+
+test("/busca leva a /buscar com o termo (G822)", async () => {
+  const { default: config } = await import("../next.config.mjs");
+  const list = await config.redirects();
+  const busca = list.filter((r) => r.source === "/busca");
+  assert.equal(busca.length, 1);
+  assert.equal(busca[0].destination, "/buscar");
+  assert.equal(busca[0].permanent, true);
+  // Sem "has" nem query no destino: o Next leva o ?q= e o resto junto.
+  assert.equal(busca[0].has, undefined);
+  assert.doesNotMatch(busca[0].destination, /\?/);
+});
