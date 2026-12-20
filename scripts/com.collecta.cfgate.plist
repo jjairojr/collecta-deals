@@ -22,9 +22,9 @@
     <true/>
 
     <key>StandardOutPath</key>
-    <string>/Users/jjairo/Documents/www/opdeals/data/cfgate.log</string>
+    <string>/Users/jjairo/Library/Logs/collecta/cfgate.log</string>
 
     <key>StandardErrorPath</key>
-    <string>/Users/jjairo/Documents/www/opdeals/data/cfgate.log</string>
+    <string>/Users/jjairo/Library/Logs/collecta/cfgate.log</string>
 </dict>
 </plist>
