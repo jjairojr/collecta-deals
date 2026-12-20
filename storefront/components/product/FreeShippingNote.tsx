@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChristmasPickupNote } from "@/components/chrome/ChristmasClosedNote";
 import { boosterDealHeadline, FREE_OPTION, freeShippingRule } from "@/lib/free-shipping";
 import { HANDLING_LABEL } from "@/lib/store";
 
@@ -12,10 +13,13 @@ export default function FreeShippingNote({
   minBRL,
   preorder = false,
   boosterQty = 0,
+  christmasClosed = false,
 }: {
   minBRL: number;
   preorder?: boolean;
   boosterQty?: number;
+  /** G835: a conta do servidor para o aviso da retirada no Natal (showChristmasClosed). */
+  christmasClosed?: boolean;
 }) {
   return (
     <div className="mt-3 rounded-[8px] border-[3px] border-royal bg-outline px-3 py-2 text-sm text-white">
@@ -26,6 +30,7 @@ export default function FreeShippingNote({
           Frete e prazos
         </Link>
         . Em Goiânia, retire na loja sem frete.
+        <ChristmasPickupNote initial={christmasClosed} />
       </p>
       {boosterQty > 0 && (
         <p className="mt-1">

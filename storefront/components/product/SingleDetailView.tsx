@@ -44,11 +44,14 @@ export default function SingleDetailView({
   item,
   freeShippingMinBRL = 0,
   rating,
+  christmasClosed = false,
 }: {
   item: SingleDetail;
   freeShippingMinBRL?: number;
   /** Lote 257: a linha de estrelas embaixo do título, só com avaliação real da carta. */
   rating?: React.ReactNode;
+  /** G835: se o aviso da retirada no Natal aparece, pela conta do servidor. */
+  christmasClosed?: boolean;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -232,7 +235,7 @@ export default function SingleDetailView({
                   Escura aqui: o botão de compra da carta é rosa, e a linha rosa parecia mais um botão. */}
               {freeShipping && <FreeShippingLine text={freeShipping} tone="escuro" />}
               <div className="max-lg:order-1 max-lg:mt-2">
-                <FreeShippingNote minBRL={freeShippingMinBRL} />
+                <FreeShippingNote minBRL={freeShippingMinBRL} christmasClosed={christmasClosed} />
               </div>
               {item.marketAvg && (
                 <p className="mt-2 text-[13px] text-muted">
