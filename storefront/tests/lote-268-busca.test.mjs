@@ -1,0 +1,70 @@
+import "./hooks.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const { searchCatalog } = await import("../lib/search.ts");
+
+// Lote 268: buscas de gente real que davam zero com produto à venda. Reconferidas no ar
+// na main c9f9f1d pelo Explorer em 20/12 (E303). Nomes, coleções e números copiados do
+// catálogo do site em 20/12.
+const single = (name, set, number, variant = "", extra = {}) => ({
+  kind: "single", game: "pokemon", gameLabel: "Pokémon", name, set, number, variant, condition: "NM", language: "", slug: `${name}-${set}-${number}-${variant}`.toLowerCase(), ...extra,
+});
+const sealed = (name) => ({ kind: "sealed", game: "pokemon", gameLabel: "Pokémon", name, set: "SEALED", slug: name.toLowerCase() });
+const accessory = (name) => ({ kind: "accessory", game: "acessorios", gameLabel: "Acessórios", name, set: "ACESSORIO", slug: name.toLowerCase() });
+
+const CATALOG = {
+  singles: [
+    single("Charizard ex", "MEW", "199", "Special Illustration Rare"),
+    single("Psyduck", "M2A", "199", "Art Rare JP"),
+    single("Psyduck", "M2A", "199", "Art Rare JP cert 7904"),
+    single("Charizard VSTAR", "CZGG", "GG70"),
+    single("Vaporeon-VMAX", "SWSHP", "SWSH182"),
+  ],
+  sealed: [
+    sealed("Coleção Treinador Avançado - Celebração de 30 Anos"),
+    sealed("Booster coleção de 30 Anos Japonês"),
+    sealed("Box Coleção - Pokémon Center Hiroshima"),
+  ],
+  accessories: [
+    accessory("GEM Shield Dual Matte - White"),
+    accessory("GEM Shield Dual Matte - Black"),
+    accessory("The One Sleeves - Matte: Preto"),
+    accessory("Central Album - Color 3x3: Vermelho"),
+    accessory("GEM Fichário Couro 3x3 - Preto"),
+    accessory("GEM Commander Box - Branco / Cinza"),
+    accessory("GEM Dice Box - Preto"),
+  ],
+  soldOut: {
+    singles: [single("Alakazam", "MEW", "065", "Holo"), single("Charizard ex", "OBF", "125")],
+    sealed: [],
+    accessories: [],
+  },
+};
+
+const find = (term) => searchCatalog(CATALOG, term);
+const names = (list) => list.map((p) => p.name);
+
+test("G253: o nome do jogo junto do acessório não zera a busca", () => {
+  const sleeves = ["GEM Shield Dual Matte - White", "GEM Shield Dual Matte - Black", "The One Sleeves - Matte: Preto"];
+  assert.deepEqual(names(find("sleeve pokemon").accessories).sort(), [...sleeves].sort());
+  assert.deepEqual(names(find("shield pokemon").accessories).sort(), ["GEM Shield Dual Matte - Black", "GEM Shield Dual Matte - White"]);
+  assert.equal(find("shield pokemon").order[0], "accessory");
+  assert.deepEqual(names(find("album pokemon").accessories).sort(), ["Central Album - Color 3x3: Vermelho", "GEM Fichário Couro 3x3 - Preto"]);
+  assert.deepEqual(names(find("porta deck pokemon").accessories), ["GEM Commander Box - Branco / Cinza"]);
+  assert.equal(find("sleeve one piece").accessories.length, 3);
+  // Só o nome do jogo continua sem acessório: "one piece" não traz The One Sleeves.
+  assert.equal(find("pokemon").accessories.length, 0);
+  assert.equal(find("one piece").accessories.length, 0);
+  // Acessório que cita outro jogo não entra pelo nome do jogo.
+  const other = { ...CATALOG, accessories: [accessory("Sleeves One Piece - Luffy")] };
+  assert.equal(searchCatalog(other, "sleeve pokemon").accessories.length, 0);
+});
+
+test("G253: a cor vale nas duas línguas", () => {
+  assert.deepEqual(names(find("sleeve branca").accessories), ["GEM Shield Dual Matte - White"]);
+  assert.deepEqual(names(find("sleeve branco").accessories), ["GEM Shield Dual Matte - White"]);
+  assert.deepEqual(names(find("sleeve preta").accessories).sort(), ["GEM Shield Dual Matte - Black", "The One Sleeves - Matte: Preto"]);
+  assert.deepEqual(names(find("commander box white").accessories), ["GEM Commander Box - Branco / Cinza"]);
+  assert.deepEqual(names(find("dice box black").accessories), ["GEM Dice Box - Preto"]);
+});

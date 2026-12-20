@@ -156,7 +156,33 @@ const ACCESSORY_NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /toploader/, words: "protetor protetores" },
   // Dice Box guarda dado, não deck.
   { match: /central box|deck ?box|commander box/, words: "porta deck portadeck" },
+  // G253: a cor nas duas línguas ("sleeve branca" acha o White; "black" acha o Preto).
+  ...[
+    ["white", "branco branca"],
+    ["black", "preto preta"],
+    ["red", "vermelho vermelha"],
+    ["blue", "azul"],
+    ["green", "verde"],
+    ["purple", "roxo roxa"],
+    ["pink", "rosa"],
+    ["gr[ae]y", "cinza"],
+    ["yellow", "amarelo amarela"],
+    ["orange", "laranja"],
+    ["brown", "marrom"],
+    ["clear", "transparente"],
+  ].map(([en, pt]) => ({
+    match: new RegExp(`\\b(${en}|${pt.replace(" ", "|")})\\b`),
+    words: `${en.replace("gr[ae]y", "gray grey")} ${pt}`,
+  })),
 ];
+
+// G253: o nome do jogo junto do acessório ("sleeve pokemon", "album pokemon") só diz
+// para que jogo é. Acessório que não cita jogo nenhum serve para todos: a palavra não
+// conta nem a favor nem contra, desde que outra palavra do termo ache o acessório.
+// "The One Sleeves" não é de One Piece: o jogo citado é procurado pelo nome inteiro.
+// Só os jogos que a loja vende (STORE_GAMES).
+const GAME_WORDS = new Set(["pokemon", "one", "piece", "onepiece", "riftbound", "tcg"]);
+const NAMES_A_GAME = /\b(pokemon|one ?piece|riftbound)\b/;
 
 // Apelidos que moram no nome ou na variante da carta ("Alternate Art" às vezes só
 // está na variante).
@@ -204,6 +230,8 @@ interface Doc<T extends Product = Product> {
   fields: { glued: Glued; weight: number }[];
   number: string[];
   words: string[];
+  /** Acessório que não cita jogo nenhum: o nome do jogo no termo não o tira da lista. */
+  anyGame: boolean;
 }
 
 const NAME = 100;
@@ -254,6 +282,7 @@ function docOf<T extends Product>(item: T): Doc<T> {
     ],
     number: item.kind === "single" ? tokens(item.number) : [],
     words: [...name, ...nicknames.flatMap(tokens)],
+    anyGame: item.kind === "accessory" && !NAMES_A_GAME.test(lower),
   };
 }
 
@@ -331,6 +360,8 @@ function docScore(words: Word[], doc: Doc): number {
   let sum = 0;
   let named = false;
   const fractions: Word[] = [];
+  // Só o nome do jogo ("one piece") ainda precisa bater: o acessório não entra.
+  const forGame = doc.anyGame && words.some((w) => !GAME_WORDS.has(w.glued));
   for (const word of words) {
     const score = wordScore(word, doc);
     if (score > 0) {
@@ -338,7 +369,7 @@ function docScore(words: Word[], doc: Doc): number {
       named ||= !word.fraction;
     } else if (word.fraction) {
       fractions.push(word);
-    } else {
+    } else if (!(forGame && GAME_WORDS.has(word.glued))) {
       return 0;
     }
   }
