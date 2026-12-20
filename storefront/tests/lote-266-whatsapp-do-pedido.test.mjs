@@ -107,7 +107,7 @@ const correios = { serviceID: 1, serviceName: "PAC", company: "Correios" };
 const retirada = { serviceID: -1, serviceName: "Retirada", company: "Collecta" };
 const convite = "/avaliar/" + "a".repeat(32);
 const tem = (status, shipping, extra = {}) => {
-  const order = { status, shipping, firstName: "Ana", ...extra };
+  const order = { status, shipping, number: 4321, lines: [], firstName: "Ana", ...extra };
   return talkButtonFits(order, orderSituation(order));
 };
 
@@ -121,7 +121,9 @@ test("G710: o botão de baixo entra no pago e no enviado, nunca com outro WhatsA
   // A frase do entregue e as da retirada já têm o WhatsApp.
   assert.equal(tem("delivered", correios), false, "entregue");
   assert.equal(tem("delivered", correios, { reviewPath: convite }), false, "entregue com convite");
-  assert.equal(tem("paid", retirada), false, "retirada a combinar");
+  // Na retirada, o WhatsApp fica na frase ou no "Onde retirar" (AVISAR QUE VOU BUSCAR).
+  assert.equal(tem("paid", retirada), false, "retirada paga");
+  assert.equal(tem("shipped", retirada), false, "retirada marcada como enviada");
   assert.equal(tem("delivered", retirada), false, "retirado");
   assert.equal(textTalks(["a", { strong: "b" }]), false);
   assert.equal(textTalks(["a", { whatsapp: "WhatsApp" }]), true);

@@ -102,13 +102,14 @@ export function textTalks(parts: TextPart[]): boolean {
 /**
  * Lote 266 (G710): o botão "Falar deste pedido no WhatsApp" embaixo do pago, do enviado e
  * do entregue. Nunca dois WhatsApp na mesma tela: não entra quando a frase já tem o dela,
- * nem no enviado com o convite para avaliar, que traz o "Ainda não chegou?" (lote 257 C).
+ * na retirada (o WhatsApp dela fica na frase ou no "Onde retirar"), nem no enviado com o
+ * convite para avaliar, que traz o "Ainda não chegou?" (lote 257 C).
  */
 export function talkButtonFits(
-  order: Pick<PublicOrder, "status" | "reviewed" | "reviewPath">,
+  order: Pick<PublicOrder, "status" | "reviewed" | "reviewPath"> & { shipping: Pick<PublicOrder["shipping"], "serviceID"> },
   situation: Pick<OrderSituation, "text">,
 ): boolean {
-  if (textTalks(situation.text)) {
+  if (textTalks(situation.text) || isPickup(order.shipping.serviceID)) {
     return false;
   }
   const invite = !order.reviewed && Boolean(order.reviewPath && REVIEW_PATH.test(order.reviewPath));
