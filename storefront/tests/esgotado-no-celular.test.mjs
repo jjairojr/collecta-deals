@@ -32,5 +32,6 @@ test("nome com 45 letras ou mais fica em 24px no celular", () => {
   const pagina = ler("components/product/SealedDetailView.tsx");
   assert.equal("Blister Duplo - Celebração de 30 Anos - Eevee".length, 45);
   assert.match(pagina, /const LONG_NAME = 45;/);
-  assert.match(pagina, /item\.name\.length >= LONG_NAME \? "text-\[24px\]/);
+  // Lote 263: conta o nome que o h1 mostra (a troca de exibição do booster 30 Anos JP).
+  assert.match(pagina, /shownName\(item\)\.length >= LONG_NAME \? "text-\[24px\]/);
 });

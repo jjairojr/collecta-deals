@@ -17,6 +17,25 @@ export const MODEL_UPDATED = {
 
 export type PageModel = keyof typeof MODEL_UPDATED;
 
+/**
+ * G827 (lote 263): a data de uma página só, quando um lote muda o que ela mostra sem
+ * mudar o modelo de todas. Chave: o caminho da página. Nunca vale para os outros produtos.
+ */
+export const PAGE_UPDATED: Record<string, string> = {
+  /** Lote 263: nome de exibição do booster 30 Anos JP no título, h1 e JSON-LD. */
+  "/selado/pokemon-30th-booster-jp": "2026-12-19",
+};
+
+/** A mais recente entre a data do item e a da página (PAGE_UPDATED), se houver. */
+export function itemOrPageAt(path: string, itemAt: string | Date | undefined): string | Date | undefined {
+  const pageAt = PAGE_UPDATED[path];
+  if (pageAt === undefined) {
+    return itemAt;
+  }
+  const item = time(itemAt);
+  return !Number.isNaN(item) && item >= time(pageAt) ? itemAt : pageAt;
+}
+
 function time(at: string | Date | undefined): number {
   if (at === undefined || at === "") {
     return NaN;

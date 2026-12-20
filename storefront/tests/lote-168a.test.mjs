@@ -258,7 +258,8 @@ test("G544: a coleção de cartas é CollectionPage, sem Product nem Offer no n�
 test("G553: as vizinhas do booster 30 Anos JP apontam para ele com o nome do produto", async () => {
   const { sealed } = await loadCatalog();
   const booster = sealed.find((s) => s.slug === BOOSTER);
-  const nome = booster.headline ?? booster.name;
+  // Lote 263: o link leva o nome de exibição do booster, o mesmo do título da página dele.
+  const nome = "Booster Avulso Pokémon 30 Anos Japonês (30th Celebration M6a)";
   const link = `<a class="text-brand-soft underline underline-offset-4 hover:no-underline" href="/selado/${BOOSTER}">${nome}</a>`;
 
   assert.deepEqual(sealedForSet("pokemon", "30C", sealed).map((s) => s.slug), [BOOSTER]);

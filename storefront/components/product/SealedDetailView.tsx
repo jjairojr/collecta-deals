@@ -28,6 +28,7 @@ import { kitFromSearch, stockLine } from "@/lib/stock";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
+import { shownName } from "@/lib/display-names";
 
 // Até 1023px a ordem da compra é outra: nome, preço, quantidade e botão cabem na
 // primeira tela, e o resto vem depois (classes max-lg). No computador nada muda.
@@ -245,10 +246,10 @@ export default function SealedDetailView({
 
           <h1
             className={`font-display font-bold text-white lg:mt-4 lg:text-[50px] lg:leading-none ${
-              item.name.length >= LONG_NAME ? "text-[24px] leading-[1.08]" : "text-[28px] leading-[1.05]"
+              shownName(item).length >= LONG_NAME ? "text-[24px] leading-[1.08]" : "text-[28px] leading-[1.05]"
             }`}
           >
-            {item.name}
+            {shownName(item)}
           </h1>
           {rating}
           <p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}</p>

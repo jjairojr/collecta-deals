@@ -1,4 +1,5 @@
 import type { Sealed } from "@/lib/types";
+import { shownTitle } from "@/lib/display-names";
 
 // G553: o booster 30 Anos JP tinha poucos links vindos de dentro do site, e com o
 // texto "VER". As páginas vizinhas dele (as coleções de cartas avulsas 30th
@@ -44,7 +45,7 @@ export function sealedForShelf<T extends Pick<Sealed, "slug">>(
   return (pick(sealed, (l) => l.game === game && l.shelves.includes(shelf)) as T[]).filter((s) => !there.has(s.slug));
 }
 
-/** O nome que o link mostra: o mesmo título da página do produto. */
-export function sealedLinkName(s: Pick<Sealed, "name" | "headline">): string {
-  return s.headline ?? s.name;
+/** O nome que o link mostra: o mesmo título da página do produto (com a troca do lote 263). */
+export function sealedLinkName(s: Pick<Sealed, "slug" | "name" | "headline">): string {
+  return shownTitle(s);
 }

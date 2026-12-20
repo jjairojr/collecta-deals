@@ -6,6 +6,7 @@ import { listingPhotoURL } from "@/lib/photo";
 import { collectionOf, contentsOf } from "@/lib/sealed-guide";
 import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
+import { shownName } from "@/lib/display-names";
 import { productRatingJsonLd, type ProductReviews } from "@/lib/avaliacoes";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
@@ -232,7 +233,7 @@ export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0, review
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: item.name,
+    name: shownName(item),
     sku: feedID(item.slug),
     gtin: item.gtin,
     description: [
