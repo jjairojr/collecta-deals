@@ -43,6 +43,7 @@ import {
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
+import { packageLines } from "../orderPackage";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
   HalfwayError,
@@ -732,6 +733,8 @@ function OrderRow({
   const shipped = order.status === "shipped" || order.status === "delivered";
   const canShip = order.status === "paid";
   const pickup = isPickup(order);
+  // G841: o pacote da etiqueta, sem valor declarado (decisão do Jairo).
+  const packages = packageLines(order.packages);
   const waiting = pickupWait(order, new Date());
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
@@ -1080,6 +1083,16 @@ function OrderRow({
                     <CopyByHand text={refused} className="ml-auto max-w-[320px]" />
                   ) : (
                     <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
+                  )}
+                  {packages.length > 0 && (
+                    <div className="text-[11px]">
+                      <span className="font-semibold text-slate-500">Etiqueta</span>
+                      {packages.map((line, i) => (
+                        <p key={i} className="tabular-nums text-slate-200">
+                          {line}
+                        </p>
+                      ))}
+                    </div>
                   )}
                 </div>
                 <div className="space-y-1">

@@ -20,6 +20,9 @@ import (
 type adminOrder struct {
 	orders.Order
 	Lines []adminLine `json:"lines"`
+	// Packages são os pacotes da etiqueta (G841), sem valor declarado. Ausente: o
+	// pedido não vai pela transportadora.
+	Packages []labelPackage `json:"packages,omitempty"`
 }
 
 type adminLine struct {
@@ -45,7 +48,7 @@ func (s *Server) adminOrders(all []orders.Order) []adminOrder {
 	held := make(map[string]*heldStock)
 	out := make([]adminOrder, 0, len(all))
 	for _, o := range all {
-		view := adminOrder{Order: o, Lines: make([]adminLine, 0, len(o.Lines))}
+		view := adminOrder{Order: o, Lines: make([]adminLine, 0, len(o.Lines)), Packages: labelPackages(o)}
 		shares := discountShares(o.Lines, cents(o.Totals.DiscountBRL))
 		for i, l := range o.Lines {
 			line := adminLine{Line: l, PaidBRL: brl(lineCents(l) - shares[i])}
