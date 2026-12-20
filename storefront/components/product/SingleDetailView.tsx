@@ -43,6 +43,7 @@ import { graderOf } from "@/lib/grade";
 import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/payment";
 import { LOW_STOCK, stockLabel } from "@/lib/stock";
 import { setLabel, setPath } from "@/lib/sets";
+import { cleanCard } from "@/lib/titles";
 import type { SingleDetail } from "@/lib/types";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
@@ -68,6 +69,9 @@ export default function SingleDetailView({
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  // Lote 145: nome limpo e número uma vez só, para a barra de baixo, o WhatsApp e a foto inteira.
+  const card = cleanCard(item);
+  const heading = `${card.name} ${card.number}`.trim();
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
   const [gone, setGone] = useState(false);
   const soldOut = item.soldOut || gone;
@@ -367,7 +371,7 @@ export default function SingleDetailView({
         (soldOut ? (
           <BuyBar title={`${card.name} ${card.number}`} price="Esgotado">
             <a
-              href={restockURL(cardHeading(item), `/carta/${item.slug}`)}
+              href={restockURL(heading, `/carta/${item.slug}`)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackWhatsAppContact("avise_me")}
@@ -389,7 +393,7 @@ export default function SingleDetailView({
           </BuyBar>
         ))}
       {photoOpen && item.imageURL && (
-        <ArtViewer src={fullPhoto(item.imageURL)} alt={cardHeading(item)} onClose={() => setPhotoOpen(false)} />
+        <ArtViewer src={fullPhoto(item.imageURL)} alt={heading} onClose={() => setPhotoOpen(false)} />
       )}
     </Container>
   );

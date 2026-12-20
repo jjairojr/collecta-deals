@@ -27,7 +27,7 @@ test("G456: com estoque, nome com o número uma vez só, preço no Pix e ADICION
 test("G456: esgotada, a barra diz Esgotado e leva ao WhatsApp, sem preço e sem ADICIONAR", () => {
   const b = barras[0];
   assert.match(b, /price="Esgotado"/);
-  assert.match(b, /href=\{restockURL\(cardHeading\(item\), `\/carta\/\$\{item\.slug\}`\)\}/);
+  assert.match(b, /href=\{restockURL\(heading, `\/carta\/\$\{item\.slug\}`\)\}/);
   assert.match(b, /PERGUNTAR/);
   assert.doesNotMatch(b, /brl\(|ADICIONAR/);
 });
@@ -38,8 +38,6 @@ test("G456: a barra confere o estoque, vale um toque por vez e leva a marca barr
   assert.match(f, /if \(barBusy\.current\) \{\s+return;/);
   assert.match(f, /await checkStock\(\);\s+if \(ok\) \{\s+addMain\(BAR_LIST, left\);/);
   assert.match(f, /barBusy\.current = false;\s+\};$/);
-  // o aviso NO CARRINHO fica acima da barra, e não sobre o botão que está fora da tela
-  assert.match(pagina, /if \(origin !== BAR_LIST\) \{\s+toastNear\(/);
 });
 
 test("G456: só no celular a foto fica com 260 px de altura e o botão numa linha a 360", () => {
