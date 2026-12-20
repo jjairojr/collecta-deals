@@ -449,6 +449,11 @@ export function trackViewOrderArt(name: string): void {
   send("view_order_art", { item_name: name });
 }
 
+/** Guardou o link do pedido (G468). Sem o número nem o endereço, que abrem o pedido. */
+export function trackSaveOrderLink(method: "copy_link" | "whatsapp"): void {
+  send("pedido_salvar_link", { method });
+}
+
 /**
  * Aviso do cartão dentro do navegador do Instagram ou do Facebook: `action` é
  * `view` (apareceu), `open_browser` (tocou em abrir no navegador) ou

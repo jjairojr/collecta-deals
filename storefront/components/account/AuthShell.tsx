@@ -3,10 +3,13 @@ import Container from "@/components/ui/Container";
 export default function AuthShell({
   eyebrow,
   title,
+  note,
   children,
 }: {
   eyebrow: string;
   title: string;
+  /** Logo abaixo do título, antes do formulário. */
+  note?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -16,6 +19,7 @@ export default function AuthShell({
         <h1 className="mt-3 font-display text-3xl font-bold leading-tight text-white sm:text-[40px]">
           {title}
         </h1>
+        {note}
         <div className="mt-5">{children}</div>
       </div>
     </Container>
