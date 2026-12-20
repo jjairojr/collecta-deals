@@ -24,7 +24,7 @@ import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
-import { kitFromSearch, stockLine } from "@/lib/stock";
+import { kitFromSearch, kitLinkPick, stockLine } from "@/lib/stock";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
@@ -108,13 +108,15 @@ export default function SealedDetailView({
 
   // A link can open the page with a kit already picked (an ad for the kit of 10:
   // ?kit=10). Read once per product, so it never undoes what the buyer picks; a
-  // kit that does not exist or does not fit the stock leaves the single unit.
+  // kit that does not fit the stock leaves the single unit. G834: a kit the store
+  // does not offer now (hidden by the Christmas price) opens N units instead.
   useEffect(() => {
-    const units = kitFromSearch(window.location.search);
-    const asked = units > 0 && !item.soldOut ? item.kits?.find((k) => k.units === units) : undefined;
-    if (asked && kitStock(item.stockLeft, asked.units) > 0) {
-      setKitSKU(asked.sku);
+    const picked = kitLinkPick(kitFromSearch(window.location.search), item);
+    if (picked && "kitSKU" in picked) {
+      setKitSKU(picked.kitSKU);
       setQty(1);
+    } else if (picked) {
+      setQty(picked.qty);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item.slug]);
