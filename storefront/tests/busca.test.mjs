@@ -30,7 +30,8 @@ const COUNTS = {
   "box treinador": [6, 0, 0],
   "coleção treinador avançado": [6, 0, 0],
   "elite trainer box": [6, 0, 0],
-  "celebração de 30 anos": [9, 0, 0],
+  // G821: também o que tem o nome em inglês ("30th Celebration"), a mesma coleção.
+  "celebração de 30 anos": [11, 18, 0],
   "baralho batalha espeon ex": [1, 0, 0],
   "blisters triplos de reinado delta": [1, 0, 0],
   op18: [4, 0, 0],
