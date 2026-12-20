@@ -166,6 +166,10 @@ const CARD_NICKNAMES: { match: RegExp; words: string }[] = [
   // ("Ilustração Rara Especial", "Ilustração Rara"). "ir" não traz carta SIR.
   { match: /\bspecial illustration rare\b/, words: "sir ilustracao rara especial" },
   { match: /(?<!special )\billustration rare\b/, words: "ir ilustracao rara" },
+  // G509: o nome impresso na carta em português, conferido no arquivo oficial da
+  // Pokémon Brasil (sv02/172 "Ordem da Chefia", sv02/185 "Kissera").
+  { match: /\bboss.?s orders\b/, words: "ordem da chefia" },
+  { match: /\biono\b/, words: "kissera" },
 ];
 
 const LANGUAGES: { match: RegExp; words: string }[] = [

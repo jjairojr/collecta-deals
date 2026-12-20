@@ -73,3 +73,24 @@ test("G506: sigla de raridade acha a carta", () => {
   // Sigla não pega pedaço de nome.
   assert.equal(find("sir").sealed.length + find("sir").accessories.length, 0);
 });
+
+test("G509: nome do treinador em português acha a carta em inglês", () => {
+  const card = (slug, name, number) => ({ kind: "single", slug, game: "pokemon", name, set: "PAL", number, condition: "NM", language: "" });
+  const catalog = {
+    ...CATALOG,
+    singles: [
+      ...CATALOG.singles,
+      card("boss-172", "Boss's Orders (Ghetsis)", "172"),
+      card("boss-265", "Boss’s Orders", "265"),
+      card("iono-185", "Iono", "185"),
+      card("bellibolt", "Iono's Bellibolt ex", "053"),
+    ],
+  };
+  const slugs = (term) => searchCatalog(catalog, term).singles.map((s) => s.slug).sort();
+  assert.deepEqual(slugs("ordem da chefia"), ["boss-172", "boss-265"]);
+  assert.deepEqual(slugs("Ordem da Chefia"), ["boss-172", "boss-265"]);
+  assert.deepEqual(slugs("kissera"), ["iono-185"]);
+  // O nome em inglês continua achando.
+  assert.deepEqual(slugs("boss's orders"), ["boss-172", "boss-265"]);
+  assert.ok(slugs("iono").includes("iono-185"));
+});
