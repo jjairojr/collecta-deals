@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import Container from "@/components/ui/Container";
@@ -27,6 +28,7 @@ import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from 
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
 import { kitFromSearch, stockLine } from "@/lib/stock";
 import { useOutOfView } from "@/lib/use-out-of-view";
+import { TRUST_FACTS } from "@/lib/trust";
 import { restockURL } from "@/lib/whatsapp";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
 
@@ -461,6 +463,15 @@ export default function SealedDetailView({
                   preorder={preorder}
                 />
               )}
+              {/* G812 (design.md 19/12 T3, versão leve): devolução, loja e CNPJ, sem número novo.
+                  Depois da linha do frete, para ela não descer; some com o bloco no esgotado. */}
+              <p className="mt-3 text-center text-[12px] leading-[18px] text-muted">
+                {sealed ? TRUST_FACTS.returnsSealed : TRUST_FACTS.returnsItem}{" "}
+                <Link href="/politica-de-devolucao" className="-my-3 inline-block py-3 text-brand-soft underline">
+                  Ver política
+                </Link>
+              </p>
+              <p className="mt-1 text-center text-[11px] leading-4 text-muted">{TRUST_FACTS.short}</p>
             </div>
           )}
 
