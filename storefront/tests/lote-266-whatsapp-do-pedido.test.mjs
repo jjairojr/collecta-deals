@@ -150,3 +150,17 @@ test("G710: pago, enviado e entregue falam deste pedido, por botão", () => {
   assert.match(frase, /<TalkButton key=\{i\} number=\{number\} kind="pedido" origin="pedido" className="cursor-pointer font-bold text-white underline underline-offset-4" > \{part\.whatsapp\} <\/TalkButton>/);
   assert.doesNotMatch(frase, /WhatsAppLink|STORE_WHATSAPP_URL/);
 });
+
+test("G814: pedido não encontrado tem o WhatsApp logo depois de VOLTAR PARA A LOJA", () => {
+  const tela814 = trecho('if (phase === "missing") {', 'if (phase === "unreachable") {');
+  assert.ok(tela814.includes("Esse link não corresponde a nenhum pedido. Se você acabou de pagar, fale com a gente no WhatsApp e mande o comprovante."));
+  assert.match(
+    tela814,
+    /<Actions primary=\{\{ href: "\/", label: "VOLTAR PARA A LOJA" \}\}> <WhatsAppLink href=\{NOT_FOUND_WHATSAPP_URL\} origin="pedido_nao_encontrado" className=\{`\$\{TEXT_LINK\} text-brand-soft`\} > Falar no WhatsApp <\/WhatsAppLink> <\/Actions>/,
+  );
+  assert.ok(tela.includes('const NOT_FOUND_WHATSAPP_URL = whatsappURL("Olá! Paguei um pedido no site e o link dele não abre. Vou mandar o comprovante.");'));
+  // O Actions põe a ação extra depois das outras, na mesma linha.
+  const acoes = trecho("function Actions(", "</div> ); }");
+  assert.ok(acoes.indexOf("{secondary && (") < acoes.indexOf("{children}"));
+  assert.match(acoes, /<div className="mt-6 flex flex-wrap items-center gap-4">/);
+});

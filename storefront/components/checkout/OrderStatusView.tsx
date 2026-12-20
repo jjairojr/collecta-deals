@@ -54,7 +54,7 @@ import { refusedText } from "@/lib/refused-text";
 import { forgetRecentOrder } from "@/lib/recent-order";
 import { fetchStock, TAP_CHECK_MS } from "@/lib/stock-now";
 import { openRange, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
-import { openOrderMessage, openOrderWhatsApp, openPickupWhatsApp, type OrderMessageKind } from "@/lib/whatsapp";
+import { openOrderMessage, openOrderWhatsApp, openPickupWhatsApp, whatsappURL, type OrderMessageKind } from "@/lib/whatsapp";
 
 // Abrir a página: a primeira consulta e mais três. Se a loja demorar em vez de errar, o
 // aviso aparece do mesmo jeito, e a resposta que chegar depois ainda abre o pedido.
@@ -340,9 +340,18 @@ export default function OrderStatusView({
       <Shell title="Pedido não encontrado" eyebrow="GAME OVER">
         <p className="text-sm text-muted">
           Esse link não corresponde a nenhum pedido. Se você acabou de pagar, fale
-          com a gente no WhatsApp com o comprovante.
+          com a gente no WhatsApp e mande o comprovante.
         </p>
-        <Actions primary={{ href: "/", label: "VOLTAR PARA A LOJA" }} />
+        {/* Lote 266 (G814): pode ser link, porque esta tela não tem o número do pedido. */}
+        <Actions primary={{ href: "/", label: "VOLTAR PARA A LOJA" }}>
+          <WhatsAppLink
+            href={NOT_FOUND_WHATSAPP_URL}
+            origin="pedido_nao_encontrado"
+            className={`${TEXT_LINK} text-brand-soft`}
+          >
+            Falar no WhatsApp
+          </WhatsAppLink>
+        </Actions>
       </Shell>
     );
   }
@@ -736,6 +745,8 @@ const AGAIN_BUTTON = `${BUTTON} min-h-12 w-full text-center sm:w-auto`;
 const SECOND_BUTTON =
   "arcade-press sticker inline-block rounded-[10px] bg-outline px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
 const TEXT_LINK = "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
+/** G814: a frase de quem pagou e o link do pedido não abre. Não tem número de pedido. */
+const NOT_FOUND_WHATSAPP_URL = whatsappURL("Olá! Paguei um pedido no site e o link dele não abre. Vou mandar o comprovante.");
 
 function Shell({
   title,
@@ -1199,11 +1210,14 @@ function LineArt({
 function Actions({
   primary,
   secondary,
+  children,
 }: {
   /** onClick: um botão que fica nesta página, em vez de um link. */
   primary?: { href: string; label: string; external?: boolean } | { label: string; onClick: () => void };
   /** button: um segundo botão, mais discreto que o primeiro, em vez do link. */
   secondary?: { href: string; label: string; button?: boolean };
+  /** Mais uma ação na mesma linha, depois das outras (G814). */
+  children?: React.ReactNode;
 }) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -1229,6 +1243,7 @@ function Actions({
           {secondary.label}
         </Link>
       )}
+      {children}
     </div>
   );
 }
