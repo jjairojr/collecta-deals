@@ -20,6 +20,10 @@
     <dict>
         <key>PATH</key>
         <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+        <!-- Nome fixo do volume: sem ele o sync-up pergunta à Railway, e uma
+             falha de rede nessa pergunta encerrava o script sem mensagem. -->
+        <key>RAILWAY_VOLUME</key>
+        <string>collecta-deals-volume</string>
     </dict>
 
     <key>StartCalendarInterval</key>
@@ -31,9 +35,9 @@
     </dict>
 
     <key>StandardOutPath</key>
-    <string>/Users/jjairo/Documents/www/opdeals/data/sync-up.log</string>
+    <string>/Users/jjairo/Library/Logs/collecta/sync-up.log</string>
 
     <key>StandardErrorPath</key>
-    <string>/Users/jjairo/Documents/www/opdeals/data/sync-up.log</string>
+    <string>/Users/jjairo/Library/Logs/collecta/sync-up.log</string>
 </dict>
 </plist>

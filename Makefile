@@ -19,7 +19,7 @@ AIR_ARGS := $(if $(MYP),-build.args_bin "-web= $(MYP)")
 ARGS     ?=
 
 .DEFAULT_GOAL := dev
-.PHONY: dev server web cli build web-build cfgate cfgate-once atendente baixa publicar anuncios test tidy clean ensure-air help
+.PHONY: dev server web cli build web-build cfgate cfgate-once coletor atendente baixa publicar anuncios test tidy clean ensure-air help
 
 ## dev: Go server (air) + Vite web dev, together; Ctrl-C stops both.
 dev: web/node_modules ensure-air
@@ -57,6 +57,10 @@ cfgate:
 ## cfgate-once: refresh the clearance cookies now and exit.
 cfgate-once:
 	go run ./cmd/cfgate -once
+
+## coletor: build the local Liga price collector and install it as the com.collecta.coletor launchd service (run from a clean main).
+coletor:
+	sh scripts/coletor-install.sh
 
 ## atendente: build the WhatsApp attendant MCP and install it under /Users/Shared/collecta-bot (see bot/atendente/SETUP.md).
 atendente:
