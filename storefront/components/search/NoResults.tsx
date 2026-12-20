@@ -18,14 +18,33 @@ export default function NoResults({
   parts,
   catalog,
   byNumber,
+  missingCode,
 }: {
   term: string;
   parts: string[];
   catalog: Catalog;
   byNumber?: SearchResult["byNumber"];
+  missingCode?: SearchResult["missingCode"];
 }) {
   if (byNumber) {
     return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
+  }
+  // G505: a escrita do código está certa; falta a carta. A coleção dela tem estoque.
+  if (missingCode) {
+    return (
+      <>
+        <SearchTitle>{`Não achamos “${term}”`}</SearchTitle>
+        <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+          Não temos a {missingCode.code} agora. Veja as cartas da{" "}
+          <Link href={searchPath(missingCode.set.toLowerCase())} className="text-brand-soft underline underline-offset-2">
+            {missingCode.set}
+          </Link>
+          .
+        </p>
+        <AskWhatsApp term={term} />
+        <ByKind catalog={catalog} />
+      </>
+    );
   }
   // Só sugere palavra que acha produto em estoque agora.
   const examples = EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
