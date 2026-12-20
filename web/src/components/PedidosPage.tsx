@@ -454,17 +454,19 @@ export default function PedidosPage({
         <EmptyState hint="troque o filtro">Nenhum pedido em “{filterLabels[filter]}”.</EmptyState>
       ) : (
         <KeepInPlace anchor={openRow} openID={open} orders={orders}>
-          <Table className="min-w-[900px]">
+          {/* De 1024 a 1279 o cartão tem uns 700 px: a tabela encolhe em vez de rolar de lado.
+              A data vai para baixo do número; no celular a rolagem lateral continua como era. */}
+          <Table className="min-w-[900px] lg:min-w-0 xl:min-w-[900px]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead>Nº</TableHead>
-                <TableHead>Data</TableHead>
-                <TableHead>Comprador</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead>Frete</TableHead>
-                <TableHead>Rastreio</TableHead>
-                <TableHead className="w-10" />
+                <TableHead className={SNUG}>Nº</TableHead>
+                <TableHead className={cn(SNUG, "lg:hidden xl:table-cell")}>Data</TableHead>
+                <TableHead className={SNUG}>Comprador</TableHead>
+                <TableHead className={SNUG}>Status</TableHead>
+                <TableHead className={cn(SNUG, "text-right")}>Total</TableHead>
+                <TableHead className={SNUG}>Frete</TableHead>
+                <TableHead className={SNUG}>Rastreio</TableHead>
+                <TableHead className={cn(SNUG, "w-10")} />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -532,6 +534,13 @@ type Question =
 
 // Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
 const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
+
+// Células da lista mais justas só de 1024 a 1279, onde a tabela precisa caber no cartão.
+const SNUG = "lg:px-2 xl:px-4";
+
+// manyOf: a linha tem mais de uma peça inteira, e o preço de uma ajuda a conferir o total.
+// Kit quebrado ("2 un.") fica de fora: ali o preço é do kit, não da unidade.
+const manyOf = (text: string) => /^\d+×$/.test(text) && text !== "1×";
 
 function OrderRow({
   rowRef,
@@ -830,22 +839,24 @@ function OrderRow({
   return (
     <>
       <TableRow ref={rowRef} className={cn("cursor-pointer", rowNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
-        <TableCell className="whitespace-nowrap font-semibold tabular-nums text-slate-100">
+        <TableCell className={cn(SNUG, "whitespace-nowrap font-semibold tabular-nums text-slate-100")}>
           {/* A coluna guarda o lugar do selo: pedido novo não empurra as outras. */}
-          <div className="sm:min-w-[88px]">
+          <div className="sm:min-w-[88px] lg:min-w-0 xl:min-w-[88px]">
             #{order.number}
             {fresh && (
-              <Badge variant="rose" className="mt-1 flex w-fit sm:ml-2 sm:mt-0 sm:inline-flex">
+              <Badge variant="rose" className="mt-1 flex w-fit sm:ml-2 sm:mt-0 sm:inline-flex lg:ml-0 lg:mt-1 lg:flex xl:ml-2 xl:mt-0 xl:inline-flex">
                 Novo
               </Badge>
             )}
+            <div className="mt-1 hidden text-[10px] font-normal text-slate-400 lg:block xl:hidden">{fullStamp(order.createdAt)}</div>
           </div>
         </TableCell>
-        <TableCell className="whitespace-nowrap tabular-nums text-slate-400">
+        <TableCell className={cn(SNUG, "whitespace-nowrap tabular-nums text-slate-400 lg:hidden xl:table-cell")}>
           {fullStamp(order.createdAt)}
         </TableCell>
-        <TableCell>
-          <div className="min-w-0">
+        <TableCell className={SNUG}>
+          {/* Nome comprido corta com reticências em vez de esticar a tabela; inteiro no pedido aberto. */}
+          <div className="min-w-0 lg:max-w-[160px] xl:max-w-[240px]">
             <div className="truncate font-medium text-slate-100">{order.buyer.name}</div>
             {recipientOf(order) && (
               <div className="truncate text-[10px] font-medium text-amber-300">Recebe: {recipientOf(order)}</div>
@@ -871,10 +882,10 @@ function OrderRow({
             </div>
           </div>
         </TableCell>
-        <TableCell>
+        <TableCell className={SNUG}>
           <Badge variant={statusVariants[order.status]}>{statusLabels[order.status]}</Badge>
           {preorder && (
-            <Badge variant="amber" className="ml-1">
+            <Badge variant="amber" className="ml-1 lg:ml-0 lg:mt-1 lg:flex lg:w-fit xl:ml-1 xl:mt-0 xl:inline-flex">
               Pré-venda · {shipsFromLabel(preorder)}
             </Badge>
           )}
@@ -885,16 +896,16 @@ function OrderRow({
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
           {rowNotes && <div className="hidden sm:block">{rowNotes}</div>}
         </TableCell>
-        <TableCell className="text-right font-semibold tabular-nums text-slate-200">
+        <TableCell className={cn(SNUG, "whitespace-nowrap text-right font-semibold tabular-nums text-slate-200")}>
           {brl2(order.totals.totalBRL)}
         </TableCell>
-        <TableCell className="whitespace-nowrap text-[11px] text-slate-400">
+        <TableCell className={cn(SNUG, "whitespace-nowrap text-[11px] text-slate-400 lg:whitespace-normal xl:whitespace-nowrap")}>
           {[order.shipping.company, serviceLabel(order)].filter(Boolean).join(" · ") || "—"}
         </TableCell>
-        <TableCell className="font-mono text-[11px] text-slate-300">
+        <TableCell className={cn(SNUG, "font-mono text-[11px] text-slate-300")}>
           {order.trackingCode ? <TrackingCopy code={order.trackingCode} /> : "—"}
         </TableCell>
-        <TableCell className="text-right">
+        <TableCell className={cn(SNUG, "text-right")}>
           {open ? (
             <ChevronDown className="h-4 w-4 text-slate-500" />
           ) : (
@@ -997,8 +1008,10 @@ function OrderRow({
                 </ul>
               </div>
             ))}
-            <div className="grid gap-4 lg:grid-cols-3">
-              <section className="space-y-2 lg:col-span-2">
+            {/* No celular a caixa de itens e os dados ao lado ficam dentro da tela, sem arrastar a tabela.
+                De 1024 a 1279 o cartão é estreito para três colunas: itens em cima, dados embaixo. */}
+            <div className={cn("grid gap-4 xl:grid-cols-3", PHONE_WIDTH)}>
+              <section className="space-y-2 xl:col-span-2">
                 <SectionTitle>{itemsTitle(order)}</SectionTitle>
                 <div className="sticker sticker-sm overflow-x-auto rounded-[10px] bg-panel">
                   <table className="w-full text-sm">
@@ -1009,21 +1022,27 @@ function OrderRow({
                           <Fragment key={l.sku}>
                             {kept && (
                               <tr className="border-b-2 border-outline/15 last:border-0">
-                                <td className="w-16 px-3 py-1">
+                                <td className="w-14 px-2 py-1 sm:w-16 sm:px-3">
                                   <LineArt src={l.imageURL} alt={l.name} onOpen={() => setViewing(l.imageURL ?? null)} />
                                 </td>
                                 <td
                                   className={cn(
-                                    "w-12 whitespace-nowrap px-3 py-2 tabular-nums",
+                                    "w-10 whitespace-nowrap px-1 py-2 tabular-nums sm:w-12 sm:px-3",
                                     kept.text === "1×" ? "text-slate-400" : "text-base font-bold text-slate-100",
                                   )}
                                 >
                                   {kept.text}
                                 </td>
-                                <td className="px-3 py-2">
-                                  <div className="max-w-[190px] font-display text-base font-bold text-slate-100 sm:max-w-none">
+                                <td className="px-2 py-2 sm:px-3">
+                                  <div className="font-display text-sm font-bold text-slate-100 [overflow-wrap:anywhere] sm:text-base">
                                     {l.name}
                                   </div>
+                                  {/* No celular o preço de cada unidade vem aqui, e a coluna dele sai. */}
+                                  {unitBRL !== null && manyOf(kept.text) && (
+                                    <div className="whitespace-nowrap text-xs tabular-nums text-slate-400 sm:hidden">
+                                      {brl2(unitBRL)} cada
+                                    </div>
+                                  )}
                                   {l.meta && <div className="text-xs text-slate-500">{l.meta}</div>}
                                   {kept.note && <div className="text-xs font-bold text-amber-300">{kept.note}</div>}
                                   {l.shipsFrom && (
@@ -1032,10 +1051,10 @@ function OrderRow({
                                     </div>
                                   )}
                                 </td>
-                                <td className="px-3 py-2 text-right tabular-nums text-slate-400">
+                                <td className="hidden whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-400 sm:table-cell">
                                   {unitBRL !== null && brl2(unitBRL)}
                                 </td>
-                                <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-200">
+                                <td className="whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums text-slate-200 sm:px-3">
                                   {brl2(kept.totalBRL)}
                                 </td>
                               </tr>
@@ -1044,12 +1063,15 @@ function OrderRow({
                               const state = goneText(order, back);
                               return (
                                 <tr key={back.id} className="border-b-2 border-outline/15 bg-raised/40 text-slate-400 last:border-0">
-                                  <td className="w-16 px-3 py-2">
+                                  <td className="w-14 px-2 py-2 sm:w-16 sm:px-3">
                                     <Undo2 className="mx-auto h-4 w-4" aria-hidden />
                                   </td>
-                                  <td className="w-12 whitespace-nowrap px-3 py-2 tabular-nums">{text}</td>
-                                  <td className="px-3 py-2">
-                                    <div className="max-w-[190px] sm:max-w-none">{l.name}</div>
+                                  <td className="w-10 whitespace-nowrap px-1 py-2 tabular-nums sm:w-12 sm:px-3">{text}</td>
+                                  <td className="px-2 py-2 sm:px-3">
+                                    <div className="[overflow-wrap:anywhere]">{l.name}</div>
+                                    {unitBRL !== null && manyOf(text) && (
+                                      <div className="whitespace-nowrap text-xs tabular-nums sm:hidden">{brl2(unitBRL)} cada</div>
+                                    )}
                                     <div className={cn("text-xs font-bold", state.alert ? "text-amber-300" : "text-slate-300")}>
                                       {state.text}
                                     </div>
@@ -1067,8 +1089,10 @@ function OrderRow({
                                       </button>
                                     )}
                                   </td>
-                                  <td className="px-3 py-2 text-right tabular-nums">{unitBRL !== null && brl2(unitBRL)}</td>
-                                  <td className="px-3 py-2 text-right tabular-nums">{brl2(totalBRL)}</td>
+                                  <td className="hidden whitespace-nowrap px-3 py-2 text-right tabular-nums sm:table-cell">
+                                    {unitBRL !== null && brl2(unitBRL)}
+                                  </td>
+                                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums sm:px-3">{brl2(totalBRL)}</td>
                                 </tr>
                               );
                             })}
@@ -1076,11 +1100,21 @@ function OrderRow({
                         );
                       })}
                       <tr className="bg-raised/60">
-                        <td colSpan={4} className="px-3 py-2 text-right text-[11px] text-slate-500">
-                          itens {brl2(order.totals.itemsBRL)} + frete {brl2(order.totals.shippingBRL)}
-                          {order.totals.discountBRL ? ` − cupom ${brl2(order.totals.discountBRL)}` : ""}
-                        </td>
-                        <td className="px-3 py-2 text-right font-bold tabular-nums text-slate-100">
+                        {/* Duas versões da mesma célula: no celular a tabela tem uma coluna a menos. */}
+                        {[3, 4].map((span) => (
+                          <td
+                            key={span}
+                            colSpan={span}
+                            className={cn(
+                              "px-2 py-2 text-right text-[11px] text-slate-500 sm:px-3",
+                              span === 3 ? "sm:hidden" : "hidden sm:table-cell",
+                            )}
+                          >
+                            itens {brl2(order.totals.itemsBRL)} + frete {brl2(order.totals.shippingBRL)}
+                            {order.totals.discountBRL ? ` − cupom ${brl2(order.totals.discountBRL)}` : ""}
+                          </td>
+                        ))}
+                        <td className="whitespace-nowrap px-2 py-2 text-right font-bold tabular-nums text-slate-100 sm:px-3">
                           {brl2(order.totals.totalBRL)}
                         </td>
                       </tr>
