@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import CorrectedNote from "@/components/search/CorrectedNote";
 import InStockNow from "@/components/search/InStockNow";
 import NoResults from "@/components/search/NoResults";
 import Results from "@/components/search/Results";
@@ -42,7 +43,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
       <SearchedTerm term={term} />
       {result.soldOut.length > 0 ? (
         <>
-          <SearchTitle>“{term}”</SearchTitle>
+          <SearchTitle>“{result.corrected ?? term}”</SearchTitle>
+          {result.corrected && <CorrectedNote term={term} corrected={result.corrected} />}
           <SoldOutResults items={result.soldOut} />
         </>
       ) : (

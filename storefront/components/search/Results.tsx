@@ -2,6 +2,7 @@ import Link from "next/link";
 import SealedCard from "@/components/SealedCard";
 import SingleCard from "@/components/SingleCard";
 import TrackViewItemList from "@/components/analytics/TrackViewItemList";
+import CorrectedNote from "@/components/search/CorrectedNote";
 import SearchSort from "@/components/search/SearchSort";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
@@ -45,17 +46,7 @@ export default function Results({
   const head = (
     <>
       <SearchTitle>“{corrected ?? term}”</SearchTitle>
-      {corrected && (
-        <p className="mt-2 text-sm text-muted">
-          Mostrando resultado para “{corrected}”.{" "}
-          <Link
-            href={searchPath(term, { exato: "1" })}
-            className="inline-block py-2 text-brand-soft underline underline-offset-2"
-          >
-            Buscar “{term}” mesmo assim
-          </Link>
-        </p>
-      )}
+      {corrected && <CorrectedNote term={term} corrected={corrected} />}
       <p role="status" className="mt-2 text-sm text-muted">
         {total.toLocaleString("pt-BR")} {total === 1 ? "produto" : "produtos"} {preorder ? "à venda" : "em estoque"}
       </p>

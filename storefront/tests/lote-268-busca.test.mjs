@@ -103,3 +103,25 @@ test("G823: \"card\" é como \"carta\": \"charizard card\" mostra os Charizard �
     assert.equal(r.soldOut.length, 0, term);
   }
 });
+
+test("G824: \"alakasam\" acha o Alakazam esgotado, e a tela diz a troca", async () => {
+  const r = find("alakasam");
+  assert.equal(r.total, 0);
+  assert.equal(r.corrected, "alakazam");
+  assert.deepEqual(names(r.soldOut), ["Alakazam"]);
+  // A palavra à venda continua vindo primeiro, e quem pediu o termo exato não é trocado.
+  assert.equal(find("charizrd").corrected, "charizard");
+  assert.equal(find("charizrd").total, 2);
+  assert.equal(searchCatalog(CATALOG, "alakasam", { exact: true }).soldOut.length, 0);
+  // Termo sem parecido nenhum continua sem resultado.
+  assert.equal(find("gato").soldOut.length, 0);
+
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../app/buscar/page.tsx", import.meta.url), "utf8");
+  const soldOut = page.slice(page.indexOf("result.soldOut.length > 0 ?"));
+  assert.match(soldOut, /<SearchTitle>“\{result\.corrected \?\? term\}”<\/SearchTitle>/);
+  assert.match(soldOut, /\{result\.corrected && <CorrectedNote term=\{term\} corrected=\{result\.corrected\} \/>\}/);
+  const note = readFileSync(new URL("../components/search/CorrectedNote.tsx", import.meta.url), "utf8");
+  assert.match(note, /Mostrando resultado para “\{corrected\}”/);
+  assert.match(note, /searchPath\(term, \{ exato: "1" \}\)/);
+});

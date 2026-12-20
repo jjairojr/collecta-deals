@@ -558,13 +558,19 @@ export function searchCatalog(
     return byNumber(words[0].raw, asTyped);
   }
   if (!exact) {
-    const vocabulary = vocabularyOf(live);
-    const fixes = words.map((w) => fix(w, all, vocabulary));
-    if (fixes.some(Boolean)) {
-      const fixed = words.map((w, i) => fixes[i] ?? w.raw).join(" ");
-      const result = run(parse(fixed, prefixes), fixed);
-      if (result.total > 0) {
-        return result;
+    // Primeiro com as palavras do que está à venda; sem resultado, com as do esgotado
+    // também (G824): "alakasam" acha o Alakazam esgotado, que a tela mostra como tal.
+    for (const [vocabulary, soldOutCounts] of [
+      [vocabularyOf(live), false],
+      [vocabularyOf(all), true],
+    ] as const) {
+      const fixes = words.map((w) => fix(w, all, vocabulary));
+      if (fixes.some(Boolean)) {
+        const fixed = words.map((w, i) => fixes[i] ?? w.raw).join(" ");
+        const result = run(parse(fixed, prefixes), fixed);
+        if (result.total > 0 || (soldOutCounts && result.soldOut.length > 0)) {
+          return result;
+        }
       }
     }
   }
