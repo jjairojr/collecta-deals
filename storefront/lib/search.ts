@@ -243,7 +243,8 @@ const NICKNAME = 40;
 const GROUP = 20;
 
 const KIND_WORDS: Record<SearchKind, string> = {
-  single: "carta avulsa single",
+  // G823: "charizard card" é "charizard carta".
+  single: "carta avulsa single card",
   sealed: "selado lacrado",
   accessory: "acessorio",
 };

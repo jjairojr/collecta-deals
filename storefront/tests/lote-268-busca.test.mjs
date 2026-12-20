@@ -94,3 +94,12 @@ test("G821: \"celebration\" acha a Celebração de 30 Anos, e o contrário", () 
   const display = { ...CATALOG, sealed: [sealed("(CHN) Kit Colecionável - Card Display 30th Celebration - Sylveon")] };
   assert.equal(searchCatalog(display, "celebração").sealed.length, 1);
 });
+
+test("G823: \"card\" é como \"carta\": \"charizard card\" mostra os Charizard à venda", () => {
+  const charizards = ["Charizard VSTAR", "Charizard ex"];
+  for (const term of ["charizard card", "charizard cards", "charizard carta"]) {
+    const r = find(term);
+    assert.deepEqual(names(r.singles).sort(), charizards, term);
+    assert.equal(r.soldOut.length, 0, term);
+  }
+});
