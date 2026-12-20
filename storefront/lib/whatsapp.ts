@@ -40,6 +40,14 @@ export function openOrderWhatsApp(orderNumber: number): void {
   window.open(whatsappURL(`Olá! Quero falar do pedido #${orderNumber}.`), "_blank", "noopener,noreferrer");
 }
 
+/**
+ * Lote 257 C (G813): o cliente diz que o pedido enviado ainda não chegou. Botão, nunca
+ * link, pelo mesmo motivo de openOrderWhatsApp: o número não pode ir para o GA4.
+ */
+export function openLateOrderWhatsApp(orderNumber: number): void {
+  window.open(whatsappURL(`Olá! O pedido #${orderNumber} ainda não chegou.`), "_blank", "noopener,noreferrer");
+}
+
 export function whatsappURL(text: string): string {
   return `https://wa.me/${storeWhatsAppDigits()}?text=${encodeURIComponent(text)}`;
 }
