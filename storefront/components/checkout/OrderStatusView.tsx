@@ -522,7 +522,7 @@ export default function OrderStatusView({
             </a>
           )}
         </div>
-        {pixOver && <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />}
+        {pixOver && <AlreadyPaid number={order.number} checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />}
         <AgainLines lines={view.lines} />
       </Shell>
     );

@@ -54,7 +54,10 @@ test("G815: Já paguei, banco e em análise falam deste pedido", () => {
   const jaPaguei = trecho("function AlreadyPaid(", "const TALK_BUTTON");
   assert.match(jaPaguei, /\{CHECK_HELP\[answer \?\? "none"\]\} <TalkButton number=\{number\} kind="paguei" origin="pedido_paguei" className="cursor-pointer font-bold text-white underline underline-offset-4" > fale com a gente no WhatsApp <\/TalkButton> \./);
   assert.doesNotMatch(jaPaguei, /WhatsAppLink|STORE_WHATSAPP_URL/);
-  assert.equal(tela.match(/<AlreadyPaid number=\{order\.number\} checking=/g).length, 4);
+  // Todo "Já paguei" leva o número (4 na main, 5 com o #320, que soma o do Pix vencido).
+  const usos = tela.match(/<AlreadyPaid\b/g).length;
+  assert.ok(usos >= 4);
+  assert.equal(tela.match(/<AlreadyPaid number=\{order\.number\} checking=/g).length, usos);
   assert.doesNotMatch(tela, /<AlreadyPaid checking=/);
 
   const banco = trecho("if (bank) {", "if (confirming) {");
