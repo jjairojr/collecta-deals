@@ -245,6 +245,24 @@ export function trackShippingQuote(
   });
 }
 
+/**
+ * Lote 249: a cotação da página do produto ("Ver frete e prazo"), uma vez por cotação que
+ * terminou. Evento próprio, fora do funil: não é begin_checkout, add_shipping_info nem o
+ * shipping_quote do checkout, e não vai ao Pixel da Meta. Nunca leva o CEP.
+ */
+export function trackProductShippingQuote(
+  status: "ok" | "empty" | "error",
+  quote: { options: number; cheapestBRL: number; free: boolean },
+): void {
+  send("product_shipping_quote", {
+    quote_status: status,
+    currency: CURRENCY,
+    value: quote.cheapestBRL,
+    shipping_options: quote.options,
+    free_shipping: quote.free,
+  });
+}
+
 export function trackAddPaymentInfo(lines: CartLine[], totalCents: number, paymentType: string): void {
   send("add_payment_info", {
     currency: CURRENCY,
