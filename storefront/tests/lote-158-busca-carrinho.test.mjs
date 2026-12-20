@@ -106,3 +106,53 @@ test("G508: linha com mais de 1 mostra o preço de cada", async () => {
   // 12 px, apagado, numa linha só: não empurra o nome da carta.
   assert.match(view, /<div className="mt-1 whitespace-nowrap text-xs text-muted">\{eachText\(l\.qty, l\.price\)\}<\/div>/);
 });
+
+test("G507: a página da carta conta o que já está no carrinho", async () => {
+  const { roomLeft, alreadyInCartText, ALL_IN_CART, enteredOfText, enteredPart, capText } = await import("../lib/cart-notice.ts");
+  const { addLine, addedUnits } = await import("../lib/cart-add.ts");
+  const shanks = { slug: "shanks", sku: "S-004", kind: "single", name: "Shanks", meta: "", seller: "Collecta", price: 17490, stock: 4 };
+
+  // Estoque 4: escolher 3 e adicionar.
+  let cart = [];
+  assert.equal(addedUnits(cart, shanks, 3), 3);
+  cart = addLine(cart, shanks, 3);
+  assert.equal(alreadyInCartText(3), "Já no carrinho: 3.");
+  assert.equal(roomLeft(4, 3), 1, "o seletor vai só até 1");
+  // Mais 1: tudo no carrinho, o seletor some e o ADICIONAR desliga.
+  cart = addLine(cart, shanks, 1);
+  assert.equal(cart[0].qty, 4);
+  assert.equal(roomLeft(4, 4), 0);
+  assert.equal(ALL_IN_CART, "TODAS NO CARRINHO");
+
+  // Pediu 4 com 3 no carrinho (o seletor de antes): entrou 1.
+  const before = addLine([], shanks, 3);
+  const added = addedUnits(before, shanks, 4);
+  assert.equal(added, 1);
+  assert.ok(enteredPart(added, 4));
+  assert.equal(enteredOfText(added, 4), "ENTROU 1 DE 4");
+  assert.equal(capText(4), "Só temos 4, e já estão no carrinho.");
+  // Entrou tudo, nada, ou COMPRAR AGORA (sem pedido guardado): o aviso de sempre.
+  assert.ok(!enteredPart(4, 4));
+  assert.ok(!enteredPart(0, 4));
+  assert.ok(!enteredPart(1, undefined));
+
+  const page = read("components/product/SingleDetailView.tsx");
+  assert.match(page, /const inCart = lines\.find\(\(l\) => lineKey\(l\) === item\.sku\)\?\.qty \?\? 0;/);
+  assert.match(page, /const qty = Math\.max\(1, Math\.min\(chosen, room\)\);/);
+  assert.match(page, /\{room > 0 && <Stepper value=\{qty\} onChange=\{setQty\} max=\{room\} \/>\}/);
+  assert.match(page, /disabled=\{room === 0\}/);
+  assert.match(page, /\{room === 0 \? ALL_IN_CART : "ADICIONAR AO CARRINHO"\}/);
+  // A linha vem depois dos botões, só com algo no carrinho, e o link tem 44 px de toque.
+  const at = (t) => page.indexOf(t);
+  assert.ok(at("COMPRAR AGORA\n") < at("{inCart > 0 && ("));
+  assert.match(page, /<p className="mt-2 flex flex-wrap items-center gap-x-3 text-\[13px\] text-brand-soft">\s*\{alreadyInCartText\(inCart\)\}\s*<Link href="\/carrinho" className="inline-flex min-h-11 items-center font-pixel text-\[10px\] underline">\s*VER CARRINHO/);
+  // COMPRAR AGORA segue sem somar (lote 111) e abre o checkout mesmo com tudo no carrinho.
+  assert.match(page, /\(origin === BUY_NOW_LIST \? ensure : add\)\(line, qty\)/);
+  assert.match(page, /return added > 0 \|\| lines\.some\(\(l\) => lineKey\(l\) === lineKey\(line\)\);/);
+
+  const cartSource = read("lib/cart.tsx");
+  assert.match(cartSource, /asked: buyNow \? undefined : qty,\s*added,/);
+  const toast = read("components/cart/CartToast.tsx");
+  assert.match(toast, /const partOf = shown && enteredPart\(shown\.added, shown\.asked\) \? shown\.asked : null;/);
+  assert.match(toast, /\{enteredOfText\(shown\.added, partOf\)\}<\/div>\s*<div className="text-sm font-bold leading-snug text-white">\{capText\(shown\.stock\)\}<\/div>/);
+});

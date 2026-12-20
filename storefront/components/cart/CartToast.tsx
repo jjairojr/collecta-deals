@@ -8,7 +8,7 @@ import { sealedItem, trackAddToCart, trackViewItemList } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineKey } from "@/lib/cart-add";
 import { sealedToCartLine } from "@/lib/cart-lines";
-import { capText, inCartText } from "@/lib/cart-notice";
+import { capText, enteredOfText, enteredPart, inCartText } from "@/lib/cart-notice";
 import { showsEnvelopeNote } from "@/lib/cards-envelope";
 import { brl } from "@/lib/format";
 import { nudgeBar, toastShowsNudge } from "@/lib/free-shipping-nudge";
@@ -69,6 +69,8 @@ export default function CartToast({
 
   const qty = lines.find((l) => lineKey(l) === lastAdded?.key)?.qty ?? 0;
   const shown = visible && qty > 0 && !onCheckout ? lastAdded : null;
+  // Lote 158 (G507): quantas foram pedidas, só quando entrou parte delas.
+  const partOf = shown && enteredPart(shown.added, shown.asked) ? shown.asked : null;
   // Lote 256: a mesma conta da barra do carrinho, no Pix (useCart().total). No /carrinho o
   // aviso vai sem a barra: a barra fixa do carrinho já mostra o que falta.
   const bar = toastShowsNudge(pathname)
@@ -98,7 +100,13 @@ export default function CartToast({
             </span>
           )}
           <div className="min-w-0 flex-1">
-            {shown.entered ? (
+            {partOf !== null ? (
+              <>
+                {/* Lote 158 (G507): entrou só parte do pedido. Diz quantas, e por quê. */}
+                <div className="font-pixel text-[8px] text-brand-soft">{enteredOfText(shown.added, partOf)}</div>
+                <div className="text-sm font-bold leading-snug text-white">{capText(shown.stock)}</div>
+              </>
+            ) : shown.entered ? (
               <>
                 <div className="font-pixel text-[8px] text-brand-soft">{inCartText(qty)}</div>
                 <div className="truncate text-sm font-bold text-white">{shown.name}</div>
@@ -152,7 +160,12 @@ export default function CartToast({
       <p role="status" className="sr-only">
         {shown && (
           <span key={shown.nonce}>
-            {shown.entered ? inCartText(qty) : capText(shown.stock)} {shown.name}
+            {partOf !== null
+              ? `${enteredOfText(shown.added, partOf)}. ${capText(shown.stock)}`
+              : shown.entered
+                ? inCartText(qty)
+                : capText(shown.stock)}{" "}
+            {shown.name}
           </span>
         )}
       </p>
