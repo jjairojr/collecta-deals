@@ -12,7 +12,8 @@ uid="$(id -u)"
 mkdir -p "$dest" "$HOME/Library/Logs/collecta"
 (cd "$repo" && CGO_ENABLED=0 go build -o "$dest/opdeals-server.new" ./cmd/server)
 mv "$dest/opdeals-server.new" "$dest/opdeals-server"
-chmod 755 "$dest" "$dest/opdeals-server"
+cp "$here/coletor-run.sh" "$dest/coletor-run.sh"
+chmod 755 "$dest" "$dest/opdeals-server" "$dest/coletor-run.sh"
 
 cp "$here/com.collecta.coletor.plist" "$plist"
 launchctl bootout "gui/$uid/com.collecta.coletor" 2>/dev/null || true

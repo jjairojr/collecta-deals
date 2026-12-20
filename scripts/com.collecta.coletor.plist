@@ -7,13 +7,18 @@
          comando do container "opdeals" do docker-compose.yml, sem Docker.
          O sync-up das 8h30 manda os arquivos novos ao volume da Railway.
          Sem variáveis de ambiente: checkout, cupom e pós-venda ficam desligados.
-         Instale com scripts/coletor-install.sh. -->
+         Instale com scripts/coletor-install.sh.
+         O launchd abre /bin/bash com scripts/coletor-run.sh, e não o binário
+         direto: assim o acesso a ~/Documents fica em nome do bash (já
+         autorizado, como no sync-up) e o binário novo não trava no pedido de
+         permissão do macOS. -->
     <key>Label</key>
     <string>com.collecta.coletor</string>
 
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/Shared/collecta-bot/coletor/opdeals-server</string>
+        <string>/bin/bash</string>
+        <string>/Users/Shared/collecta-bot/coletor/coletor-run.sh</string>
         <string>-addr</string>
         <string>127.0.0.1:8089</string>
         <string>-web=</string>
