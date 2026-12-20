@@ -15,10 +15,12 @@ const accessory = (name) => ({ kind: "accessory", game: "acessorios", gameLabel:
 
 const CATALOG = {
   singles: [
-    single("Charizard ex", "MEW", "199", "Special Illustration Rare"),
+    // Fora da ordem de propósito: o Psyduck da M2A vem antes no catálogo.
     single("Psyduck", "M2A", "199", "Art Rare JP"),
     single("Psyduck", "M2A", "199", "Art Rare JP cert 7904"),
+    single("Charizard ex", "MEW", "199", "Special Illustration Rare"),
     single("Charizard VSTAR", "CZGG", "GG70"),
+    single("Pikachu VMAX", "CZGG", "GG30"),
     single("Vaporeon-VMAX", "SWSHP", "SWSH182"),
   ],
   sealed: [
@@ -67,4 +69,20 @@ test("G253: a cor vale nas duas línguas", () => {
   assert.deepEqual(names(find("sleeve preta").accessories).sort(), ["GEM Shield Dual Matte - Black", "The One Sleeves - Matte: Preto"]);
   assert.deepEqual(names(find("commander box white").accessories), ["GEM Commander Box - Branco / Cinza"]);
   assert.deepEqual(names(find("dice box black").accessories), ["GEM Dice Box - Preto"]);
+});
+
+test("G820: \"199 165\" e \"199-165\" são \"199/165\", e a carta da 151 vem primeiro", () => {
+  for (const term of ["199/165", "199 165", "199-165", "199 - 165"]) {
+    const r = find(term);
+    assert.equal(r.byNumber?.number, "199/165", term);
+    assert.deepEqual(r.byNumber.singles.map((c) => `${c.name} ${c.set}`), ["Charizard ex MEW", "Psyduck M2A", "Psyduck M2A"], term);
+  }
+  assert.deepEqual(find("gg30 gg70").byNumber?.singles.map((c) => c.name), ["Pikachu VMAX"]);
+  // Sem carta com aquele número, o termo fica como veio: "op01 op02" são duas coleções.
+  assert.equal(find("op01 op02").byNumber, undefined);
+  assert.equal(find("200 165").byNumber, undefined);
+  assert.equal(find("200/165").byNumber?.singles.length, 0);
+  // Prefixo só de um lado é código de carta: fica como está.
+  assert.equal(find("op16 118").byNumber, undefined);
+  assert.equal(find("swsh182 2").byNumber, undefined);
 });

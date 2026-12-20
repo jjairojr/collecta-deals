@@ -1,7 +1,7 @@
 import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
-import { setName } from "@/lib/sets";
+import { setName, setTotal } from "@/lib/sets";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
 // Busca do site: cartas, selados e acessórios do catálogo que o servidor já
@@ -471,6 +471,7 @@ function vocabularyOf(docs: Doc[]): Map<string, number> {
 
 // Só o número da carta com o total: "199/165", "GG30/GG70", "TG10/TG30".
 const NUMBER_ONLY = /^[a-z]{0,3}\d+\/[a-z]{0,3}\d+$/i;
+const NUMBER_PAIR = /^([a-z]{0,3})(\d+)(?:\s+|\s*-\s*)([a-z]{0,3})(\d+)$/;
 
 const MAX_PARTS = 3;
 
@@ -521,15 +522,36 @@ export function searchCatalog(
   if (asTyped.total > 0 || asTyped.soldOut.length > 0) {
     return asTyped;
   }
-  if (words.length === 1 && NUMBER_ONLY.test(words[0].raw)) {
-    const [left, right] = words[0].raw.split("/").map(tokens);
+  const byNumber = (number: string, base: SearchResult): SearchResult => {
+    const [left, right] = number.split("/").map(tokens);
     const same = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
     // A carta gravada só com o número ("199", "GG30") ou com o mesmo total. Com outro
     // total ("199/298") é de outra coleção: fica de fora.
-    const found = singles
-      .filter((d) => same(d.number, left) || same(d.number, [...left, ...right]))
-      .map((d) => d.item);
-    return { ...asTyped, byNumber: { number: words[0].raw.toUpperCase(), singles: found } };
+    const matches = singles.filter((d) => same(d.number, left) || same(d.number, [...left, ...right]));
+    // A carta da coleção daquele total vem antes (G820): "199/165" é o Charizard da 151.
+    const total = right.length === 1 && isNumber(right[0]) ? Number(right[0]) : undefined;
+    const ofThisSet = (d: Doc<Single>) =>
+      same(d.number, [...left, ...right]) || (total !== undefined && setTotal(d.item.game, d.item.set) === total);
+    const found = [...matches.filter(ofThisSet), ...matches.filter((d) => !ofThisSet(d))].map((d) => d.item);
+    return { ...base, byNumber: { number: number.toUpperCase(), singles: found } };
+  };
+  // G820: "199 165" e "199-165" são "199/165". Só com o mesmo prefixo dos dois lados
+  // ("GG30 GG70"): "op16 118" é a carta 118 da OP16. Se não acha carta nenhuma, fica
+  // o termo como veio: "op01 op02" são duas coleções.
+  const pair = plain(term).trim().match(NUMBER_PAIR);
+  if (pair && pair[1] === pair[3]) {
+    const number = `${pair[1]}${pair[2]}/${pair[3]}${pair[4]}`;
+    const asNumber = run(parse(number, prefixes));
+    if (asNumber.total > 0 || asNumber.soldOut.length > 0) {
+      return asNumber;
+    }
+    const listed = byNumber(number, asNumber);
+    if (listed.byNumber!.singles.length > 0) {
+      return listed;
+    }
+  }
+  if (words.length === 1 && NUMBER_ONLY.test(words[0].raw)) {
+    return byNumber(words[0].raw, asTyped);
   }
   if (!exact) {
     const vocabulary = vocabularyOf(live);

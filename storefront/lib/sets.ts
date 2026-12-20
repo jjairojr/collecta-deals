@@ -85,6 +85,41 @@ const SET_NAMES: Record<string, Record<string, string>> = {
   },
 };
 
+// G820: o total impresso na carta ("199/165" é da 151). O catálogo grava muita carta só
+// com o número; com o total, a busca "199/165" põe a carta desta coleção antes da de
+// mesmo número de outra. Só coleções de total conhecido; a que falta só não sobe.
+const SET_TOTALS: Record<string, Record<string, number>> = {
+  pokemon: {
+    SV1: 198,
+    PAL: 193,
+    OBF: 197,
+    MEW: 165,
+    PAR: 182,
+    PAF: 91,
+    TEF: 162,
+    TWM: 167,
+    SFA: 64,
+    SCR: 142,
+    SSP: 191,
+    JTG: 159,
+    DRI: 182,
+    BLK: 86,
+    WHT: 86,
+    MEG: 132,
+    PFL: 94,
+    BRS: 172,
+    ASR: 189,
+    LOR: 196,
+    SIT: 195,
+    CRZ: 159,
+    FST: 264,
+  },
+};
+
+export function setTotal(game: string, code: string): number | undefined {
+  return SET_TOTALS[game]?.[code.toUpperCase()];
+}
+
 export function setSlug(code: string): string {
   return code
     .normalize("NFD")
