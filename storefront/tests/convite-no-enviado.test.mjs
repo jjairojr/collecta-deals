@@ -100,7 +100,7 @@ test("enviado há 7 dias: pergunta se já recebeu e mostra o botão do WhatsApp"
   const h = html(order("shipped"));
   assert.ok(h.includes("<strong>Já recebeu? Conte como foi.</strong> Leva menos de 1 minuto."), h);
   assert.ok(h.includes(">AVALIAR MEU PEDIDO</a>"));
-  assert.match(h, /<button type="button" class="[^"]*min-h-11[^"]*">Ainda não chegou\? Falar deste pedido no WhatsApp<\/button>/);
+  assert.match(h, /<button type="button" class="[^"]*min-h-11[^"]*">Ainda não chegou\? Falar deste pedido no\u00a0WhatsApp<\/button>/);
   assert.ok(h.indexOf("AVALIAR MEU PEDIDO") < h.indexOf("Ainda não chegou?"), "o botão fica abaixo de AVALIAR");
   // Condição do CEO: nada diz que o pacote foi entregue.
   assert.doesNotMatch(h.replace("Ainda não chegou?", ""), SAYS_DELIVERED);
@@ -184,4 +184,22 @@ test("/avaliar: nenhum texto afirma entrega (ENTREGUE, chegou, chegaram, recebid
     const before = view.slice(m.index - 15, m.index);
     assert.ok(/ele for $/.test(before) || /avaliar_nao_$/.test(before), view.slice(m.index - 40, m.index + 10));
   }
+});
+
+// Lote 257 C (QA do #351): o texto do botão cabe em 2 linhas, sem palavra sozinha na 2ª,
+// de 320 a 1440 px, no Chromium e no WebKit. Medido com o CSS da build; aqui fica a receita.
+test("enviado: o botão do WhatsApp quebra em no máximo 2 linhas", () => {
+  const h = html(order("shipped"));
+  const button = h.match(/<button type="button" class="([^"]*)">([^<]*)<\/button>/);
+  assert.ok(button, h);
+  const [, cls, text] = button;
+  // "no WhatsApp" nunca se separa: a 2ª linha tem sempre 2 palavras ou mais.
+  assert.ok(text.endsWith("no\u00a0WhatsApp"), text);
+  assert.equal(text.replace("\u00a0", " "), "Ainda não chegou? Falar deste pedido no WhatsApp");
+  for (const c of ["min-h-11", "text-balance", "text-[13px]", "sm:text-sm"]) {
+    assert.ok(cls.split(" ").includes(c), c);
+  }
+  // A caixa ganha 8 px de largura no celular; no computador fica igual.
+  const box = h.match(/<div class="(sticker mt-4[^"]*)">/)[1].split(" ");
+  assert.ok(box.includes("p-3") && box.includes("sm:p-4") && !box.includes("p-4"), box.join(" "));
 });

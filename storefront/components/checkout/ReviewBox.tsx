@@ -13,7 +13,12 @@ import { openLateOrderWhatsApp } from "@/lib/whatsapp";
  * Lote 257 C (G813): no enviado, a loja não sabe se o pacote chegou. O texto pergunta
  * "Já recebeu?" e quem ainda espera fala deste pedido no WhatsApp, por botão (o número
  * não vai em nenhum href). O entregue continua igual.
+ *
+ * O texto do botão cabe em 2 linhas de 320 a 1440 px, no Chromium e no WebKit: espaço
+ * que não quebra em "no WhatsApp" (nunca fica uma palavra sozinha na 2ª linha), linhas
+ * equilibradas, 13 px e caixa com p-3 só no celular.
  */
+const LATE_TEXT = "Ainda não chegou? Falar deste pedido no\u00a0WhatsApp";
 export default function ReviewBox({ order }: { order: PublicOrder }) {
   if (order.reviewed) {
     return <p className="mt-4 text-sm font-bold text-white">Obrigado pela avaliação.</p>;
@@ -24,7 +29,7 @@ export default function ReviewBox({ order }: { order: PublicOrder }) {
   }
   const shipped = order.status === "shipped";
   return (
-    <div className="sticker mt-4 rounded-[10px] bg-surface p-4 [--sh:3px] sm:max-w-[360px]">
+    <div className="sticker mt-4 rounded-[10px] bg-surface p-3 [--sh:3px] sm:max-w-[360px] sm:p-4">
       <p className="text-[15px] leading-snug text-white">
         <strong>{shipped ? "Já recebeu? Conte como foi." : "Seu pedido chegou? Conte como foi."}</strong> Leva menos de 1 minuto.
       </p>
@@ -41,9 +46,9 @@ export default function ReviewBox({ order }: { order: PublicOrder }) {
             trackWhatsAppContact("pedido_nao_chegou");
             openLateOrderWhatsApp(order.number);
           }}
-          className="mt-2 flex min-h-11 w-full items-center justify-center text-center text-sm font-bold text-white underline underline-offset-4"
+          className="mt-2 flex min-h-11 w-full items-center justify-center text-balance text-center text-[13px] font-bold text-white underline underline-offset-4 sm:text-sm"
         >
-          Ainda não chegou? Falar deste pedido no WhatsApp
+          {LATE_TEXT}
         </button>
       )}
     </div>
