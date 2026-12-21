@@ -62,7 +62,7 @@ export default function InAppCardNotice({
         <button
           type="button"
           onClick={onOpenBrowser}
-          className="arcade-press sticker min-h-[44px] whitespace-nowrap rounded-[10px] bg-brand px-4 py-2 font-pixel text-[10px] text-white [--sh:3px]"
+          className="arcade-press sticker min-h-[44px] min-[360px]:whitespace-nowrap rounded-[10px] bg-brand px-4 py-2 font-pixel text-[10px] text-white [--sh:3px]"
         >
           ABRIR NO NAVEGADOR
         </button>

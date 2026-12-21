@@ -11,7 +11,10 @@ const view = read("components/checkout/CheckoutView.tsx");
 test("G886: título e botão curtos; o do Pix não muda", () => {
   assert.match(notice, />VOCÊ ESTÁ NO \{name\.toUpperCase\(\)\}</);
   assert.doesNotMatch(notice, /NAVEGADOR DO/);
-  assert.match(notice, /whitespace-nowrap[^"]*"\s*>\s*ABRIR NO NAVEGADOR\s*</);
+  // QA do #403: a 320 o nowrap empurrava os dois botões para fora do quadro azul (8 a 20 px).
+  // Agora o texto só fica em 1 linha a partir de 360; abaixo disso ele quebra e cabe.
+  assert.match(notice, /min-\[360px\]:whitespace-nowrap[^"]*"\s*>\s*ABRIR NO NAVEGADOR\s*</);
+  assert.doesNotMatch(notice, /[" ]whitespace-nowrap[^"]*"\s*>\s*ABRIR NO NAVEGADOR/);
   assert.doesNotMatch(notice, /PAGAR COM CARTÃO/);
   assert.match(notice, />\s*PAGAR NO PIX AQUI\s*</);
 });
