@@ -1131,6 +1131,12 @@ func validateBuyer(b *orders.Buyer) string {
 	if len(b.Name) < 3 {
 		return "nome inválido"
 	}
+	if msg := tooLong(b.Name, "nome muito longo"); msg != "" {
+		return msg
+	}
+	if msg := tooLong(b.Email, "e-mail muito longo"); msg != "" {
+		return msg
+	}
 	if !emailRe.MatchString(b.Email) {
 		return "e-mail inválido"
 	}
@@ -1156,6 +1162,17 @@ func validateAddress(a *orders.Address) string {
 		return fmt.Sprintf("nome de quem recebe muito longo (até %d letras)", orders.MaxRecipientLen)
 	}
 	a.Recipient = recipient
+	for _, f := range []struct{ value, msg string }{
+		{a.Street, "rua muito longa"},
+		{a.Number, "número muito longo"},
+		{a.Complement, "complemento muito longo"},
+		{a.District, "bairro muito longo"},
+		{a.City, "cidade muito longa"},
+	} {
+		if msg := tooLong(f.value, f.msg); msg != "" {
+			return msg
+		}
+	}
 	if len(a.CEP) != 8 {
 		return "cep inválido"
 	}
