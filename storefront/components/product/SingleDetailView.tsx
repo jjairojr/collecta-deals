@@ -261,9 +261,12 @@ export default function SingleDetailView({
                       addMain(undefined, left);
                     }
                   }}
+                  aria-label="Adicionar ao carrinho"
                   className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
                 >
-                  ADICIONAR AO CARRINHO
+                  {/* G882: no celular só ADICIONAR, numa linha, como no selado e no acessório. */}
+                  ADICIONAR
+                  <span className="max-lg:hidden"> AO CARRINHO</span>
                 </button>
                 <button
                   type="button"
