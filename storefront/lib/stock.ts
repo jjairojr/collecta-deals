@@ -1,3 +1,6 @@
+import { lineCap } from "@/lib/cart-add";
+import type { KitOffer } from "@/lib/types";
+
 // Stock shown on product cards: the real count, as "RESTAM X" when it is low.
 // Never "últimas unidades" or any urgency wording.
 export const LOW_STOCK = 3;
@@ -34,4 +37,24 @@ export function stockLine(name: string, sealed: boolean, left: number, total: nu
 export function kitFromSearch(search: string): number {
   const raw = new URLSearchParams(search).get("kit") ?? "";
   return /^[1-9]\d{0,2}$/.test(raw) ? Number(raw) : 0;
+}
+
+// G834: what a ?kit=N link opens. The kit of N when it exists and the stock fits
+// it (as before). When the store does not offer that kit right now (the Christmas
+// price hides it until 25/12, internal/api/price_actions.go kitOnSale), N single
+// units instead, cut by the stock and by the line limit. Price is the page's own.
+// null leaves the page as it is: one unit, no kit.
+export type KitLinkPick = { kitSKU: string } | { qty: number } | null;
+
+export function kitLinkPick(
+  units: number,
+  item: { soldOut?: boolean; stockLeft: number; kits?: KitOffer[] },
+): KitLinkPick {
+  if (units <= 0 || item.soldOut) return null;
+  const kit = item.kits?.find((k) => k.units === units);
+  if (kit) {
+    return Math.floor(item.stockLeft / kit.units) > 0 ? { kitSKU: kit.sku } : null;
+  }
+  const qty = Math.min(units, lineCap(item.stockLeft));
+  return qty > 1 ? { qty } : null;
 }
