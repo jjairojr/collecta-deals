@@ -4,10 +4,14 @@ import SealedDetailView from "@/components/product/SealedDetailView";
 import JsonLd from "@/components/seo/JsonLd";
 import { ProductRatingLink, ProductReviewsSection } from "@/components/avaliacoes/ProductReviews";
 import Container from "@/components/ui/Container";
+import SectionHead from "@/components/ui/SectionHead";
+import SealedGrid from "@/components/SealedGrid";
+import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { loadProductReviews } from "@/lib/avaliacoes-server";
 import { loadAccessoryDetail, loadCatalog } from "@/lib/catalog";
 import { accessoryProductJsonLd, breadcrumbJsonLd, productOpenGraph } from "@/lib/seo";
 import { beforeChristmas, showChristmasClosed } from "@/lib/christmas";
+import type { Accessory } from "@/lib/types";
 
 export const revalidate = 60;
 
@@ -38,6 +42,17 @@ export async function generateMetadata({
   };
 }
 
+/**
+ * G866: a página do acessório terminava sem saída. Até 4 outros com estoque, primeiro os da mesma
+ * categoria (a primeira de ACCESSORY_CATEGORIES que bate no nome), depois os outros na ordem do catálogo.
+ */
+function moreAccessories(item: { slug: string; name: string }, accessories: Accessory[]): Accessory[] {
+  const others = accessories.filter((a) => a.slug !== item.slug && !a.soldOut);
+  const category = ACCESSORY_CATEGORIES.find((c) => c.match.test(item.name));
+  const same = category ? others.filter((a) => category.match.test(a.name)) : [];
+  return [...same, ...others.filter((a) => !same.includes(a))].slice(0, 4);
+}
+
 export default async function AcessorioSlugPage({
   params,
 }: {
@@ -52,7 +67,8 @@ export default async function AcessorioSlugPage({
     permanentRedirect(res.redirect);
   }
   const { item, live } = res;
-  const [{ freeShippingMinBRL }, reviews] = await Promise.all([loadCatalog(), loadProductReviews(item.sku)]);
+  const [{ freeShippingMinBRL, accessories }, reviews] = await Promise.all([loadCatalog(), loadProductReviews(item.sku)]);
+  const others = moreAccessories(item, accessories);
   return (
     <>
       {live && <JsonLd data={accessoryProductJsonLd(item, freeShippingMinBRL, reviews)} />}
@@ -72,11 +88,20 @@ export default async function AcessorioSlugPage({
         christmasClosed={showChristmasClosed()}
         christmasMail={beforeChristmas()}
       />
-      {reviews && (
-        <Container className="pb-6">
-          <ProductReviewsSection reviews={reviews} card={false} />
-        </Container>
-      )}
+      <Container className="pb-6">
+        {reviews && <ProductReviewsSection reviews={reviews} card={false} />}
+        {others.length > 0 && (
+          <section className="mt-10">
+            <SectionHead
+              title="Mais acessórios"
+              eyebrow="PROTEJA SUA COLECAO"
+              size="md"
+              action={{ label: "VER ACESSORIOS ›", href: "/acessorios" }}
+            />
+            <SealedGrid list={others} listId="acessorio_mais" listName="Mais acessórios" />
+          </section>
+        )}
+      </Container>
     </>
   );
 }
