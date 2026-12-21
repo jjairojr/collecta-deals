@@ -1517,6 +1517,15 @@ export default function CheckoutView({
   // acima. Ao voltar do passo 2 a escolha continua, e a barra também. Preço, frete e prazo
   // não mudam.
   const showBar = step !== STEP_DELIVERY || chosen !== null;
+  // G874 Designer (item 3): na Entrega, a faixa do frete grátis só aparece depois da cotação (ou
+  // de uma escolha, como a retirada pelo link). Antes, ela ficava entre os passos e o CEP.
+  const topBar = step === STEP_DELIVERY && carriers === null && chosen === null ? null : freeBar;
+  // G874 Designer (itens 2 e 5): CALCULAR FRETE não cota nada. A cotação continua saindo
+  // sozinha no 8º dígito; com menos, o botão mostra o que falta e volta o foco ao CEP.
+  const askCEP = () => {
+    setAddressErrors((e) => ({ ...e, cep: validateAddress(address).cep }));
+    fieldAt("cep")?.focus();
+  };
   const floors = (two: string, narrow: string) => (barTwoFloors ? two : narrow);
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
   const reviewBy = deliveryBy(deliveryDays, lines);
@@ -1543,10 +1552,10 @@ export default function CheckoutView({
       {/* Lote 256: no celular o resumo só aparece na Revisão, então a barra fica aqui antes dela.
           É a única no celular: a linha da Entrega (G532) fica só no computador. Sem link próprio:
           o "Voltar ao carrinho" do topo, logo acima, já é o caminho de volta. */}
-      <BarViewEvent place="checkout" bar={freeBar} />
-      {freeBar && step !== STEP_REVIEW && (
+      <BarViewEvent place="checkout" bar={topBar} />
+      {topBar && step !== STEP_REVIEW && (
         <FreeShippingNudgeBar
-          bar={freeBar}
+          bar={topBar}
           pix
           track="bg-outline"
           phraseRef={topPhrase}
@@ -1647,7 +1656,7 @@ export default function CheckoutView({
             </p>
           )}
           {step === STEP_DELIVERY && (
-            <StepCard step={STEP_DELIVERY} title="Entrega" headingRef={stepHeading}>
+            <StepCard step={STEP_DELIVERY} title="Para onde vai?" headingRef={stepHeading}>
               {/* G874 (d): sem a barra, o aviso que iria nela aparece aqui, no celular. */}
               {!showBar && notice && (
                 <p role="alert" className="mb-4 rounded-[8px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline lg:hidden">
@@ -1685,6 +1694,9 @@ export default function CheckoutView({
                 </div>
               ) : (
                 <>
+                  <p className="-mt-3 mb-4 text-[14px] leading-snug text-[#c9c9d1]">
+                    Digite o CEP. O preço e o prazo aparecem aqui.
+                  </p>
                   <Field
                     label={cepStatus.state === "loading" ? "Seu CEP · buscando" : "Seu CEP"}
                     name="cep"
@@ -1694,7 +1706,7 @@ export default function CheckoutView({
                     inputMode="numeric"
                     autoComplete="postal-code"
                     placeholder="00000-000"
-                    className="sm:max-w-xs"
+                    large
                   />
 
                   {hasCEP ? (
@@ -1717,7 +1729,13 @@ export default function CheckoutView({
                       )}
                     </>
                   ) : (
-                    <p className="mb-3.5 mt-2 text-[13px] text-[#c9c9d1]">Digite para ver o preço e o prazo do frete.</p>
+                    <button
+                      type="button"
+                      onClick={askCEP}
+                      className="mb-3.5 mt-2.5 flex h-[52px] w-full items-center justify-center rounded-[10px] bg-brand font-pixel text-[10px] text-white"
+                    >
+                      CALCULAR FRETE
+                    </button>
                   )}
                   <div data-field="shipping">
                     {hasCEP && !carriers?.length && (

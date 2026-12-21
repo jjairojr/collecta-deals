@@ -26,7 +26,7 @@ test("PAC grátis vem primeiro, e preço igual mantém a ordem do servidor", () 
 });
 
 test("Entrega: CEP, fretes, cartão e linha da retirada, endereço e juntar, nessa ordem", () => {
-  const from = view.indexOf('title="Entrega"');
+  const from = view.indexOf('title="Para onde vai?"');
   const order = ['name="cep"', "ESCOLHA COMO RECEBER", "carriers?.map", 'title="Retirar em Goiânia-GO"', "É de Goiânia-GO? Retire na loja, grátis", "ENDERECO DE ENTREGA", "Já tem um pedido pago?"];
   const at = order.map((text) => view.indexOf(text, from));
   assert.ok(at.every((n) => n > 0), String(at));
