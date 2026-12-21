@@ -154,7 +154,7 @@ func (m *MelhorEnvio) Quote(ctx context.Context, fromCEP, toCEP string, products
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		return nil, fmt.Errorf("melhor envio: %w: %s", err, truncate(raw, 300))
 	}
-	logQuoteFailures(rows)
+	logQuoteFailures(toCEP, rows)
 	return parseServices(rows), nil
 }
 
