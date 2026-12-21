@@ -12,6 +12,9 @@ import HomeHero from "@/components/home/HomeHero";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import { CHRISTMAS_CLOSED_NOTE, showChristmasClosed } from "@/lib/christmas";
 import NextEventBar from "@/components/home/NextEventBar";
+import GiftPickupLine from "@/components/promo/GiftPickupLine";
+import { GIFT_GUIDE_SLUG, showGiftPickup } from "@/lib/gift-pickup";
+import { guideBySlug, guidePath } from "@/lib/guides";
 import { eventLines, homeTournamentAnswer, nextDated, type EventLine } from "@/lib/events";
 import { heroSlides } from "@/lib/hero";
 import { loadCatalog } from "@/lib/catalog";
@@ -75,8 +78,11 @@ export default async function HomePage() {
   // The free shipping seal of the hero, from the server's minimum; null without one (lote 164).
   const freeShipping = freeShippingBanner(catalog.freeShippingMinBRL);
   const guides = homeGuides();
+  // Lote 274: até 24/12, a linha da retirada de Natal no alto, com link para o guia de presente.
+  const gift = guideBySlug(GIFT_GUIDE_SLUG);
   return (
     <>
+      {gift && <GiftPickupLine bar initial={showGiftPickup()} href={guidePath(gift)} />}
       {nextEvent && <NextEventBar event={nextEvent} />}
       {slides.length > 0 ? (
         // With a live carousel the home shows only the top bar and the carousel;
