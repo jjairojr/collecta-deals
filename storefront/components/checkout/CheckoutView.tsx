@@ -500,6 +500,18 @@ export default function CheckoutView({
     }
   };
 
+  // Lote 289 (G886, D7): ao marcar o cartão dentro do app, o aviso nasce embaixo das formas de
+  // pagamento, fora da tela a 320. A página rola até ele, com 12 px de folga no alto (scroll-mt-3;
+  // o topo do checkout não fica preso), para a pessoa ver por que o botão mudou. Só no toque:
+  // o rascunho que chega com o cartão marcado não rola.
+  const chooseCard = () => {
+    const was = payment;
+    flushSync(() => setPayment("card"));
+    if (was !== "card" && cardGoesOutside(inApp, "card")) {
+      document.getElementById("inapp-card-notice")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   const inAppNotice =
     inApp && cardOutside ? (
       <InAppCardNotice
@@ -2009,7 +2021,7 @@ export default function CheckoutView({
                   price={brl(totalFor("card") ?? itemsFor("card"))}
                   priceNote={totalFor("card") === null ? "+ frete" : undefined}
                   selected={payment === "card"}
-                  onSelect={() => setPayment("card")}
+                  onSelect={chooseCard}
                 />
               </div>
               {inAppNotice}
