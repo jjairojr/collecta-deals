@@ -507,7 +507,7 @@ class KeepInPlace extends Component<KeepInPlaceProps> {
 
   render() {
     return (
-      <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel [overflow-anchor:none]">
+      <div className="sticker sticker-sm @container overflow-x-auto rounded-[12px] bg-panel [overflow-anchor:none]">
         {this.props.children}
       </div>
     );
@@ -911,467 +911,470 @@ function OrderRow({
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
-            {doublePaid && (
-              <div
-                className={cn(
-                  "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
-                  PHONE_WIDTH,
-                )}
-              >
-                {doublePaid}
-              </div>
-            )}
-            {confirming && (
-              <div
-                className={cn(
-                  "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
-                  PHONE_WIDTH,
-                )}
-              >
-                {CARD_BOX}
-              </div>
-            )}
-            {replaced &&
-              (replaced.qr ? (
+            {/* G845: a tabela rola de lado; o pedido aberto fica na parte que se vê, de 360 a 1440. */}
+            <div className="sticky left-4 w-[calc(100cqw-2rem)]">
+              {doublePaid && (
+                <div
+                  className={cn(
+                    "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                    PHONE_WIDTH,
+                  )}
+                >
+                  {doublePaid}
+                </div>
+              )}
+              {confirming && (
                 <div
                   className={cn(
                     "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
                     PHONE_WIDTH,
                   )}
                 >
-                  {replaced.box}
+                  {CARD_BOX}
                 </div>
-              ) : (
-                <p className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>{replaced.box}</p>
-              ))}
-            {repeat && (
-              <div
-                className={cn(
-                  "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
-                  PHONE_WIDTH,
-                )}
-              >
-                {repeatLabel(repeat)}. Confirme antes de {pickup ? "entregar" : "enviar"}.
-              </div>
-            )}
-            {stranded && (
-              <div
-                className={cn(
-                  "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
-                  PHONE_WIDTH,
-                )}
-              >
-                {stranded}
-              </div>
-            )}
-            {box && (
-              <div
-                className={cn(
-                  "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
-                  PHONE_WIDTH,
-                )}
-              >
-                {box}
-              </div>
-            )}
-            {riders.map((r) => (
-              <div
-                key={r.id}
-                className={cn(
-                  "mb-4 rounded-[10px] border-2 px-3 py-2",
-                  r.status === "pending" ? "border-dashed border-slate-500" : "border-amber-400 bg-amber-500/10",
-                  PHONE_WIDTH,
-                )}
-              >
-                <div className={cn("text-sm font-semibold", r.status === "pending" ? "text-slate-400" : "text-amber-300")}>
-                  Vai junto: {riderLabel(r)}
-                </div>
-                <ul className="mt-1 space-y-0.5 text-sm text-slate-200">
-                  {r.lines.filter((l) => boxOf(l).count > 0).map((l) => (
-                    <li key={l.sku}>
-                      {boxOf(l).text} {l.name}
-                      {l.meta && <span className="text-xs text-slate-400"> · {l.meta}</span>}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-            <div className="grid gap-4 lg:grid-cols-3">
-              <section className="space-y-2 lg:col-span-2">
-                <SectionTitle>{itemsTitle(order)}</SectionTitle>
-                <div className="sticker sticker-sm overflow-x-auto rounded-[10px] bg-panel">
-                  <table className="w-full text-sm">
-                    <tbody>
-                      {order.lines.map((l) => {
-                        const { box: kept, unitBRL, gone: left } = rowsOf(l);
-                        return (
-                          <Fragment key={l.sku}>
-                            {kept && (
-                              <tr className="border-b-2 border-outline/15 last:border-0">
-                                <td className="w-16 px-3 py-1">
-                                  <LineArt src={l.imageURL} alt={l.name} onOpen={() => setViewing(l.imageURL ?? null)} />
-                                </td>
-                                <td
-                                  className={cn(
-                                    "w-12 whitespace-nowrap px-3 py-2 tabular-nums",
-                                    kept.text === "1×" ? "text-slate-400" : "text-base font-bold text-slate-100",
-                                  )}
-                                >
-                                  {kept.text}
-                                </td>
-                                <td className="px-3 py-2">
-                                  <div className="max-w-[190px] font-display text-base font-bold text-slate-100 sm:max-w-none">
-                                    {l.name}
-                                  </div>
-                                  {l.meta && <div className="text-xs text-slate-500">{l.meta}</div>}
-                                  {kept.note && <div className="text-xs font-bold text-amber-300">{kept.note}</div>}
-                                  {l.shipsFrom && (
-                                    <div className="text-xs font-bold text-amber-300">
-                                      Pré-venda · não enviar antes de {shipsFromLabel(l.shipsFrom)}
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="px-3 py-2 text-right tabular-nums text-slate-400">
-                                  {unitBRL !== null && brl2(unitBRL)}
-                                </td>
-                                <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-200">
-                                  {brl2(kept.totalBRL)}
-                                </td>
-                              </tr>
-                            )}
-                            {left.map(({ back, text, totalBRL }) => {
-                              const state = goneText(order, back);
-                              return (
-                                <tr key={back.id} className="border-b-2 border-outline/15 bg-raised/40 text-slate-400 last:border-0">
-                                  <td className="w-16 px-3 py-2">
-                                    <Undo2 className="mx-auto h-4 w-4" aria-hidden />
-                                  </td>
-                                  <td className="w-12 whitespace-nowrap px-3 py-2 tabular-nums">{text}</td>
-                                  <td className="px-3 py-2">
-                                    <div className="max-w-[190px] sm:max-w-none">{l.name}</div>
-                                    <div className={cn("text-xs font-bold", state.alert ? "text-amber-300" : "text-slate-300")}>
-                                      {state.text}
-                                    </div>
-                                    {canUndo(order, back) && (
-                                      <button
-                                        type="button"
-                                        disabled={busy}
-                                        onClick={(e) => {
-                                          opener.current = e.currentTarget;
-                                          setReturning({ about: "undo", order, line: l, id: back.id, units: back.units, refused: null });
-                                        }}
-                                        className="flex min-h-11 min-w-[74px] items-center text-xs font-bold text-brand-label underline underline-offset-4 disabled:opacity-50 sm:min-h-8"
-                                      >
-                                        Desfazer
-                                      </button>
-                                    )}
-                                  </td>
-                                  <td className="px-3 py-2 text-right tabular-nums">{unitBRL !== null && brl2(unitBRL)}</td>
-                                  <td className="px-3 py-2 text-right tabular-nums">{brl2(totalBRL)}</td>
-                                </tr>
-                              );
-                            })}
-                          </Fragment>
-                        );
-                      })}
-                      <tr className="bg-raised/60">
-                        <td colSpan={4} className="px-3 py-2 text-right text-[11px] text-slate-500">
-                          itens {brl2(order.totals.itemsBRL)} + frete {brl2(order.totals.shippingBRL)}
-                          {order.totals.discountBRL ? ` − cupom ${brl2(order.totals.discountBRL)}` : ""}
-                        </td>
-                        <td className="px-3 py-2 text-right font-bold tabular-nums text-slate-100">
-                          {brl2(order.totals.totalBRL)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-500 sm:grid-cols-4">
-                  <Stamp label="Criado" value={order.createdAt} />
-                  <Stamp label="Pago" value={order.paidAt} />
-                  <Stamp label="Enviado" value={order.shippedAt} />
-                  <Stamp label="Entregue" value={order.deliveredAt} />
-                  <Stamp label="Estoque devolvido" value={order.stockReturnedAt ?? ""} />
-                  {order.status === "pending" && <Stamp label="Expira" value={order.expiresAt} />}
-                </dl>
-              </section>
-
-              <section className="space-y-3">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <SectionTitle>Endereço</SectionTitle>
-                    <Button variant="outline" size="sm" onClick={() => copy(addressLabel(order))}>
-                      <Copy className="h-3 w-3" /> {copied ? "Copiado" : "Copiar endereço"}
-                    </Button>
-                  </div>
-                  {recipientOf(order) && (
-                    <p className="text-[11px] font-medium text-amber-300">
-                      Outra pessoa recebe. Quem comprou está em Contato.
-                    </p>
-                  )}
-                  {refused ? (
-                    <CopyByHand text={refused} className="ml-auto max-w-[320px]" />
-                  ) : (
-                    <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
-                  )}
-                  {packages.length > 0 && (
-                    <div className="text-[11px]">
-                      <span className="font-semibold text-slate-500">Etiqueta</span>
-                      {packages.map((line, i) => (
-                        <p key={i} className="tabular-nums text-slate-200">
-                          {line}
-                        </p>
-                      ))}
-                      {declared && (
-                        <div className="mt-1 flex max-w-[320px] items-center justify-between gap-2 xl:max-w-none">
-                          <p className="tabular-nums text-slate-200">{declared}</p>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            aria-label="Copiar valor declarado"
-                            onClick={() => declaredCopy.copy(declaredValue(order))}
-                          >
-                            <Copy className="h-3 w-3" /> {declaredCopy.copied ? "Copiado" : "Copiar valor"}
-                          </Button>
-                        </div>
-                      )}
-                      {declaredCopy.refused && <CopyByHand text={declaredCopy.refused} className="mt-2 max-w-[320px]" />}
-                    </div>
-                  )}
-                </div>
-                <div className="space-y-1">
-                  <SectionTitle>Contato</SectionTitle>
-                  {recipientOf(order) && <div className="text-sm font-medium text-slate-100">{order.buyer.name}</div>}
-                  <div className="text-sm text-slate-200">
-                    <a href={`mailto:${order.buyer.email}`} className="hover:underline">
-                      {order.buyer.email}
-                    </a>
-                  </div>
-                  <div className="text-sm">
-                    <a
-                      href={whatsapp}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-emerald-300 hover:underline"
-                    >
-                      {phoneLabel(order.buyer.phone)} <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-                  <div className="text-[11px] text-slate-500">CPF {cpfLabel(order.buyer.cpf)}</div>
-                </div>
-                <div className="space-y-1">
-                  <SectionTitle>Mercado Pago</SectionTitle>
-                  <div className="text-sm text-slate-200">
-                    {order.mp.paymentID ? (
-                      <a
-                        href="https://www.mercadopago.com.br/activities"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-mono hover:underline"
-                      >
-                        {order.mp.paymentID} <ExternalLink className="h-3 w-3" />
-                      </a>
-                    ) : (
-                      <span className="text-slate-500">sem pagamento</span>
+              )}
+              {replaced &&
+                (replaced.qr ? (
+                  <div
+                    className={cn(
+                      "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                      PHONE_WIDTH,
                     )}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {[order.paymentMethod ? paymentLabels[order.paymentMethod] : "", order.mp.method, mpStatusLabel(order.mp.status)]
-                      .filter(Boolean)
-                      .join(" · ") || "—"}
-                  </div>
-                  {money && (
-                    <p className={cn("text-[11px] font-medium", PHONE_WIDTH, money.returned ? "text-emerald-300" : "text-amber-300")}>
-                      {money.text}
-                    </p>
-                  )}
-                  {partial && <p className={cn("text-[11px] font-medium text-amber-300", PHONE_WIDTH)}>{partial}</p>}
-                  {extra.map((p) => (
-                    <div
-                      key={p.paymentID}
-                      className={cn("space-y-2 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 p-3", PHONE_WIDTH)}
-                    >
-                      <div className="text-sm font-semibold text-fg">
-                        Pagamento a mais: {p.amount === null ? "valor não registrado" : brl2(p.amount)}, nº {p.paymentID}
-                      </div>
-                      <p className="text-[11px] text-rose-200">
-                        Devolva o {p.paymentID} no Mercado Pago.
-                        {order.mp.paymentID && fulfilled.includes(order.status)
-                          ? ` Não devolva o ${order.mp.paymentID}: ele é o do pedido, e devolver muda o pedido para “Reembolsado”.`
-                          : ""}
-                      </p>
-                      <Button variant="outline" size="sm" disabled={busy} onClick={() => setSettling(p)}>
-                        Já resolvi
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-                <div className="space-y-1">
-                  <SectionTitle>Origem da visita</SectionTitle>
-                  <div className="break-words text-sm text-slate-200">{originSummary(order)}</div>
-                  {(originRows(order).length > 0 || order.origin?.landedAt) && (
-                    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
-                      {originRows(order).map((r) => (
-                        <Fragment key={r.label}>
-                          <dt className="text-slate-500">{r.label}</dt>
-                          <dd className="break-all text-slate-300">{r.value}</dd>
-                        </Fragment>
-                      ))}
-                      {order.origin?.landedAt && hasTime(order.origin.landedAt) && (
-                        <>
-                          <dt className="text-slate-500">Chegou ao site</dt>
-                          <dd className="tabular-nums text-slate-300">{fullStamp(order.origin.landedAt)}</dd>
-                        </>
-                      )}
-                    </dl>
-                  )}
-                </div>
-              </section>
-            </div>
-
-            <div className={cn("mt-4 flex flex-wrap items-end gap-2 border-t-2 border-outline/20 pt-4", PHONE_WIDTH)}>
-              {pickup ? (
-                (canShip || order.status === "shipped") && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="max-md:h-11"
-                    disabled={busy}
-                    onClick={() => ask({ status: "delivered" })}
                   >
-                    <PackageCheck className="h-4 w-4" /> Marcar retirado
-                  </Button>
-                )
-              ) : (
-                <>
-                  <Field label="Rastreio">
-                    <Input
-                      ref={trackingField}
-                      value={tracking}
-                      onChange={(e) => setDraft({ ...draft, trackingCode: e.target.value })}
-                      placeholder="AA123456789BR"
-                      className="w-48 font-mono"
-                      disabled={busy || !(canShip || shipped)}
-                    />
-                  </Field>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={busy || !(canShip || shipped)}
-                    onClick={() =>
-                      ask(shipped ? { trackingCode: cleanTracking(tracking) } : { status: "shipped", trackingCode: cleanTracking(tracking) })
-                    }
-                  >
-                    <Truck className="h-4 w-4" /> {shipped ? "Atualizar rastreio" : "Marcar enviado"}
-                  </Button>
-                </>
-              )}
-              {targets.length > 0 && (
-                <>
-                  <Field label="Status">
-                    <div className="w-52">
-                      <Select
-                        value={target}
-                        disabled={busy}
-                        onChange={(e) => {
-                          if (isStatus(e.target.value)) {
-                            setTarget(e.target.value);
-                          }
-                        }}
-                      >
-                        {[order.status, ...targets].map((s) => (
-                          <option key={s} value={s}>
-                            {statusLabels[s]}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-                  </Field>
-                  <Button variant="outline" size="sm" disabled={busy || target === order.status} onClick={changeStatus}>
-                    Mudar status
-                  </Button>
-                </>
-              )}
-              <Field label="Notas">
-                <textarea
-                  value={notes}
-                  onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-                  rows={notesRows(notes)}
-                  disabled={busy}
+                    {replaced.box}
+                  </div>
+                ) : (
+                  <p className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>{replaced.box}</p>
+                ))}
+              {repeat && (
+                <div
                   className={cn(
-                    "flex min-h-9 w-72 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50 sm:w-64",
+                    "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
                     PHONE_WIDTH,
                   )}
-                />
-              </Field>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy || notes.trim() === (order.notes ?? "")}
-                onClick={() => patch({ notes: notes.trim() })}
-              >
-                Salvar notas
-              </Button>
-            </div>
-            {takesStock && (
-              <p className={cn("mt-2 text-[11px] text-amber-300", PHONE_WIDTH)}>
-                Mudar o status dá baixa no estoque do que ainda falta deste pedido; sem estoque suficiente, o status não
-                muda.{removed > 0 && " O que foi tirado antes não volta para o pedido."}
-              </p>
-            )}
-            {warning && <p className={cn("mt-2 text-[11px] font-semibold text-amber-300", PHONE_WIDTH)}>{warning}</p>}
-            {returnsStock && target !== order.status && (
-              <p className={cn("mt-2 text-[11px] text-amber-300", PHONE_WIDTH)}>
-                {removed > 0
-                  ? "Mudar o status devolve ao estoque o que ainda está no pedido."
-                  : unitsOut(order) > 1
-                    ? "Mudar o status devolve ao estoque todos os itens já baixados deste pedido, e não só um."
-                    : "Mudar o status devolve ao estoque os itens já baixados deste pedido."}
-              </p>
-            )}
-            {keepsStock && (
-              <p className={cn("mt-2 text-[11px] text-amber-300", PHONE_WIDTH)}>
-                O pedido já foi enviado: mudar o status não devolve os itens ao estoque.
-              </p>
-            )}
-            {button && (
-              <div className={cn("mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5", PHONE_WIDTH)}>
+                >
+                  {repeatLabel(repeat)}. Confirme antes de {pickup ? "entregar" : "enviar"}.
+                </div>
+              )}
+              {stranded && (
+                <div
+                  className={cn(
+                    "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                    PHONE_WIDTH,
+                  )}
+                >
+                  {stranded}
+                </div>
+              )}
+              {box && (
+                <div
+                  className={cn(
+                    "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                    PHONE_WIDTH,
+                  )}
+                >
+                  {box}
+                </div>
+              )}
+              {riders.map((r) => (
+                <div
+                  key={r.id}
+                  className={cn(
+                    "mb-4 rounded-[10px] border-2 px-3 py-2",
+                    r.status === "pending" ? "border-dashed border-slate-500" : "border-amber-400 bg-amber-500/10",
+                    PHONE_WIDTH,
+                  )}
+                >
+                  <div className={cn("text-sm font-semibold", r.status === "pending" ? "text-slate-400" : "text-amber-300")}>
+                    Vai junto: {riderLabel(r)}
+                  </div>
+                  <ul className="mt-1 space-y-0.5 text-sm text-slate-200">
+                    {r.lines.filter((l) => boxOf(l).count > 0).map((l) => (
+                      <li key={l.sku}>
+                        {boxOf(l).text} {l.name}
+                        {l.meta && <span className="text-xs text-slate-400"> · {l.meta}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
+                <section className="space-y-2 @3xl:col-span-2">
+                  <SectionTitle>{itemsTitle(order)}</SectionTitle>
+                  <div className="sticker sticker-sm overflow-x-auto rounded-[10px] bg-panel">
+                    <table className="w-full text-sm">
+                      <tbody>
+                        {order.lines.map((l) => {
+                          const { box: kept, unitBRL, gone: left } = rowsOf(l);
+                          return (
+                            <Fragment key={l.sku}>
+                              {kept && (
+                                <tr className="border-b-2 border-outline/15 last:border-0">
+                                  <td className="w-16 px-3 py-1">
+                                    <LineArt src={l.imageURL} alt={l.name} onOpen={() => setViewing(l.imageURL ?? null)} />
+                                  </td>
+                                  <td
+                                    className={cn(
+                                      "w-12 whitespace-nowrap px-3 py-2 tabular-nums",
+                                      kept.text === "1×" ? "text-slate-400" : "text-base font-bold text-slate-100",
+                                    )}
+                                  >
+                                    {kept.text}
+                                  </td>
+                                  <td className="px-3 py-2">
+                                    <div className="max-w-[190px] font-display text-base font-bold text-slate-100 sm:max-w-none">
+                                      {l.name}
+                                    </div>
+                                    {l.meta && <div className="text-xs text-slate-500">{l.meta}</div>}
+                                    {kept.note && <div className="text-xs font-bold text-amber-300">{kept.note}</div>}
+                                    {l.shipsFrom && (
+                                      <div className="text-xs font-bold text-amber-300">
+                                        Pré-venda · não enviar antes de {shipsFromLabel(l.shipsFrom)}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-2 text-right tabular-nums text-slate-400">
+                                    {unitBRL !== null && brl2(unitBRL)}
+                                  </td>
+                                  <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-200">
+                                    {brl2(kept.totalBRL)}
+                                  </td>
+                                </tr>
+                              )}
+                              {left.map(({ back, text, totalBRL }) => {
+                                const state = goneText(order, back);
+                                return (
+                                  <tr key={back.id} className="border-b-2 border-outline/15 bg-raised/40 text-slate-400 last:border-0">
+                                    <td className="w-16 px-3 py-2">
+                                      <Undo2 className="mx-auto h-4 w-4" aria-hidden />
+                                    </td>
+                                    <td className="w-12 whitespace-nowrap px-3 py-2 tabular-nums">{text}</td>
+                                    <td className="px-3 py-2">
+                                      <div className="max-w-[190px] sm:max-w-none">{l.name}</div>
+                                      <div className={cn("text-xs font-bold", state.alert ? "text-amber-300" : "text-slate-300")}>
+                                        {state.text}
+                                      </div>
+                                      {canUndo(order, back) && (
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={(e) => {
+                                            opener.current = e.currentTarget;
+                                            setReturning({ about: "undo", order, line: l, id: back.id, units: back.units, refused: null });
+                                          }}
+                                          className="flex min-h-11 min-w-[74px] items-center text-xs font-bold text-brand-label underline underline-offset-4 disabled:opacity-50 sm:min-h-8"
+                                        >
+                                          Desfazer
+                                        </button>
+                                      )}
+                                    </td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{unitBRL !== null && brl2(unitBRL)}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums">{brl2(totalBRL)}</td>
+                                  </tr>
+                                );
+                              })}
+                            </Fragment>
+                          );
+                        })}
+                        <tr className="bg-raised/60">
+                          <td colSpan={4} className="px-3 py-2 text-right text-[11px] text-slate-500">
+                            itens {brl2(order.totals.itemsBRL)} + frete {brl2(order.totals.shippingBRL)}
+                            {order.totals.discountBRL ? ` − cupom ${brl2(order.totals.discountBRL)}` : ""}
+                          </td>
+                          <td className="px-3 py-2 text-right font-bold tabular-nums text-slate-100">
+                            {brl2(order.totals.totalBRL)}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-500 sm:grid-cols-4">
+                    <Stamp label="Criado" value={order.createdAt} />
+                    <Stamp label="Pago" value={order.paidAt} />
+                    <Stamp label="Enviado" value={order.shippedAt} />
+                    <Stamp label="Entregue" value={order.deliveredAt} />
+                    <Stamp label="Estoque devolvido" value={order.stockReturnedAt ?? ""} />
+                    {order.status === "pending" && <Stamp label="Expira" value={order.expiresAt} />}
+                  </dl>
+                </section>
+
+                <section className="space-y-3">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <SectionTitle>Endereço</SectionTitle>
+                      <Button variant="outline" size="sm" onClick={() => copy(addressLabel(order))}>
+                        <Copy className="h-3 w-3" /> {copied ? "Copiado" : "Copiar endereço"}
+                      </Button>
+                    </div>
+                    {recipientOf(order) && (
+                      <p className="text-[11px] font-medium text-amber-300">
+                        Outra pessoa recebe. Quem comprou está em Contato.
+                      </p>
+                    )}
+                    {refused ? (
+                      <CopyByHand text={refused} className="ml-auto max-w-[320px]" />
+                    ) : (
+                      <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
+                    )}
+                    {packages.length > 0 && (
+                      <div className="text-[11px]">
+                        <span className="font-semibold text-slate-500">Etiqueta</span>
+                        {packages.map((line, i) => (
+                          <p key={i} className="tabular-nums text-slate-200">
+                            {line}
+                          </p>
+                        ))}
+                        {declared && (
+                          <div className="mt-1 flex max-w-[320px] items-center justify-between gap-2 xl:max-w-none">
+                            <p className="tabular-nums text-slate-200">{declared}</p>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              aria-label="Copiar valor declarado"
+                              onClick={() => declaredCopy.copy(declaredValue(order))}
+                            >
+                              <Copy className="h-3 w-3" /> {declaredCopy.copied ? "Copiado" : "Copiar valor"}
+                            </Button>
+                          </div>
+                        )}
+                        {declaredCopy.refused && <CopyByHand text={declaredCopy.refused} className="mt-2 max-w-[320px]" />}
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <SectionTitle>Contato</SectionTitle>
+                    {recipientOf(order) && <div className="text-sm font-medium text-slate-100">{order.buyer.name}</div>}
+                    <div className="text-sm text-slate-200">
+                      <a href={`mailto:${order.buyer.email}`} className="hover:underline">
+                        {order.buyer.email}
+                      </a>
+                    </div>
+                    <div className="text-sm">
+                      <a
+                        href={whatsapp}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-emerald-300 hover:underline"
+                      >
+                        {phoneLabel(order.buyer.phone)} <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                    <div className="text-[11px] text-slate-500">CPF {cpfLabel(order.buyer.cpf)}</div>
+                  </div>
+                  <div className="space-y-1">
+                    <SectionTitle>Mercado Pago</SectionTitle>
+                    <div className="text-sm text-slate-200">
+                      {order.mp.paymentID ? (
+                        <a
+                          href="https://www.mercadopago.com.br/activities"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-mono hover:underline"
+                        >
+                          {order.mp.paymentID} <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : (
+                        <span className="text-slate-500">sem pagamento</span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {[order.paymentMethod ? paymentLabels[order.paymentMethod] : "", order.mp.method, mpStatusLabel(order.mp.status)]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
+                    </div>
+                    {money && (
+                      <p className={cn("text-[11px] font-medium", PHONE_WIDTH, money.returned ? "text-emerald-300" : "text-amber-300")}>
+                        {money.text}
+                      </p>
+                    )}
+                    {partial && <p className={cn("text-[11px] font-medium text-amber-300", PHONE_WIDTH)}>{partial}</p>}
+                    {extra.map((p) => (
+                      <div
+                        key={p.paymentID}
+                        className={cn("space-y-2 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 p-3", PHONE_WIDTH)}
+                      >
+                        <div className="text-sm font-semibold text-fg">
+                          Pagamento a mais: {p.amount === null ? "valor não registrado" : brl2(p.amount)}, nº {p.paymentID}
+                        </div>
+                        <p className="text-[11px] text-rose-200">
+                          Devolva o {p.paymentID} no Mercado Pago.
+                          {order.mp.paymentID && fulfilled.includes(order.status)
+                            ? ` Não devolva o ${order.mp.paymentID}: ele é o do pedido, e devolver muda o pedido para “Reembolsado”.`
+                            : ""}
+                        </p>
+                        <Button variant="outline" size="sm" disabled={busy} onClick={() => setSettling(p)}>
+                          Já resolvi
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="space-y-1">
+                    <SectionTitle>Origem da visita</SectionTitle>
+                    <div className="break-words text-sm text-slate-200">{originSummary(order)}</div>
+                    {(originRows(order).length > 0 || order.origin?.landedAt) && (
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+                        {originRows(order).map((r) => (
+                          <Fragment key={r.label}>
+                            <dt className="text-slate-500">{r.label}</dt>
+                            <dd className="break-all text-slate-300">{r.value}</dd>
+                          </Fragment>
+                        ))}
+                        {order.origin?.landedAt && hasTime(order.origin.landedAt) && (
+                          <>
+                            <dt className="text-slate-500">Chegou ao site</dt>
+                            <dd className="tabular-nums text-slate-300">{fullStamp(order.origin.landedAt)}</dd>
+                          </>
+                        )}
+                      </dl>
+                    )}
+                  </div>
+                </section>
+              </div>
+
+              <div className={cn("mt-4 flex flex-wrap items-end gap-2 border-t-2 border-outline/20 pt-4", PHONE_WIDTH)}>
+                {pickup ? (
+                  (canShip || order.status === "shipped") && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="max-md:h-11"
+                      disabled={busy}
+                      onClick={() => ask({ status: "delivered" })}
+                    >
+                      <PackageCheck className="h-4 w-4" /> Marcar retirado
+                    </Button>
+                  )
+                ) : (
+                  <>
+                    <Field label="Rastreio">
+                      <Input
+                        ref={trackingField}
+                        value={tracking}
+                        onChange={(e) => setDraft({ ...draft, trackingCode: e.target.value })}
+                        placeholder="AA123456789BR"
+                        className="w-48 font-mono"
+                        disabled={busy || !(canShip || shipped)}
+                      />
+                    </Field>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={busy || !(canShip || shipped)}
+                      onClick={() =>
+                        ask(shipped ? { trackingCode: cleanTracking(tracking) } : { status: "shipped", trackingCode: cleanTracking(tracking) })
+                      }
+                    >
+                      <Truck className="h-4 w-4" /> {shipped ? "Atualizar rastreio" : "Marcar enviado"}
+                    </Button>
+                  </>
+                )}
+                {targets.length > 0 && (
+                  <>
+                    <Field label="Status">
+                      <div className="w-52">
+                        <Select
+                          value={target}
+                          disabled={busy}
+                          onChange={(e) => {
+                            if (isStatus(e.target.value)) {
+                              setTarget(e.target.value);
+                            }
+                          }}
+                        >
+                          {[order.status, ...targets].map((s) => (
+                            <option key={s} value={s}>
+                              {statusLabels[s]}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                    </Field>
+                    <Button variant="outline" size="sm" disabled={busy || target === order.status} onClick={changeStatus}>
+                      Mudar status
+                    </Button>
+                  </>
+                )}
+                <Field label="Notas">
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                    rows={notesRows(notes)}
+                    disabled={busy}
+                    className={cn(
+                      "flex min-h-9 w-72 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 text-sm text-fg transition-colors placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50 sm:w-64",
+                      PHONE_WIDTH,
+                    )}
+                  />
+                </Field>
                 <Button
                   variant="outline"
-                  className="h-11 sm:h-9"
-                  disabled={busy}
-                  onClick={(e) => {
-                    opener.current = e.currentTarget;
-                    setReturning({ about: button.whole ? "whole" : "items", order, refused: null });
-                  }}
+                  size="sm"
+                  disabled={busy || notes.trim() === (order.notes ?? "")}
+                  onClick={() => patch({ notes: notes.trim() })}
                 >
-                  <PackageCheck /> {button.label}
+                  Salvar notas
                 </Button>
-                <span className="text-[11px] text-slate-400">{button.help}</span>
               </div>
-            )}
-            {returned && (
-              <div
-                ref={returnedNote}
-                role="status"
-                className={cn("mt-3 scroll-mb-4 rounded-[10px] border-2 border-emerald-500 bg-emerald-500/10 px-3 py-2 text-sm font-semibold", PHONE_WIDTH)}
-              >
-                <p className="text-emerald-300">{returned.text}</p>
-                {returned.remind && <p className="mt-1 text-amber-300">{returned.remind}</p>}
-              </div>
-            )}
-            <WriteError className={cn("mt-2", PHONE_WIDTH)}>{failed}</WriteError>
-            {halted && (
-              <div
-                role="alert"
-                className={cn(
-                  "mt-3 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
-                  PHONE_WIDTH,
-                )}
-              >
-                {halted}
-              </div>
-            )}
+              {takesStock && (
+                <p className={cn("mt-2 text-[11px] text-amber-300", PHONE_WIDTH)}>
+                  Mudar o status dá baixa no estoque do que ainda falta deste pedido; sem estoque suficiente, o status não
+                  muda.{removed > 0 && " O que foi tirado antes não volta para o pedido."}
+                </p>
+              )}
+              {warning && <p className={cn("mt-2 text-[11px] font-semibold text-amber-300", PHONE_WIDTH)}>{warning}</p>}
+              {returnsStock && target !== order.status && (
+                <p className={cn("mt-2 text-[11px] text-amber-300", PHONE_WIDTH)}>
+                  {removed > 0
+                    ? "Mudar o status devolve ao estoque o que ainda está no pedido."
+                    : unitsOut(order) > 1
+                      ? "Mudar o status devolve ao estoque todos os itens já baixados deste pedido, e não só um."
+                      : "Mudar o status devolve ao estoque os itens já baixados deste pedido."}
+                </p>
+              )}
+              {keepsStock && (
+                <p className={cn("mt-2 text-[11px] text-amber-300", PHONE_WIDTH)}>
+                  O pedido já foi enviado: mudar o status não devolve os itens ao estoque.
+                </p>
+              )}
+              {button && (
+                <div className={cn("mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5", PHONE_WIDTH)}>
+                  <Button
+                    variant="outline"
+                    className="h-11 sm:h-9"
+                    disabled={busy}
+                    onClick={(e) => {
+                      opener.current = e.currentTarget;
+                      setReturning({ about: button.whole ? "whole" : "items", order, refused: null });
+                    }}
+                  >
+                    <PackageCheck /> {button.label}
+                  </Button>
+                  <span className="text-[11px] text-slate-400">{button.help}</span>
+                </div>
+              )}
+              {returned && (
+                <div
+                  ref={returnedNote}
+                  role="status"
+                  className={cn("mt-3 scroll-mb-4 rounded-[10px] border-2 border-emerald-500 bg-emerald-500/10 px-3 py-2 text-sm font-semibold", PHONE_WIDTH)}
+                >
+                  <p className="text-emerald-300">{returned.text}</p>
+                  {returned.remind && <p className="mt-1 text-amber-300">{returned.remind}</p>}
+                </div>
+              )}
+              <WriteError className={cn("mt-2", PHONE_WIDTH)}>{failed}</WriteError>
+              {halted && (
+                <div
+                  role="alert"
+                  className={cn(
+                    "mt-3 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                    PHONE_WIDTH,
+                  )}
+                >
+                  {halted}
+                </div>
+              )}
+            </div>
             {returning?.about === "items" && (
               <ReturnDialog
                 key={`${returning.order.updatedAt} ${unitsOut(returning.order)}`}

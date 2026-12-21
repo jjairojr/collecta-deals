@@ -73,3 +73,13 @@ test("copiar valor: botão com o próprio useCopy, textos do Designer e CopyByHa
   // O "Copiado" do endereço segue no seu próprio estado.
   assert.match(src, /\{copied \? "Copiado" : "Copiar endereço"\}/);
 });
+
+// G845: a tabela de pedidos rola de lado; o pedido aberto mede a caixa que se vê e fica nela, de 360 a 1440.
+test("pedido aberto na tela: largura da caixa, preso à esquerda, uma coluna até 768", () => {
+  const src = readFileSync(new URL("../src/components/PedidosPage.tsx", import.meta.url), "utf8");
+  assert.match(src, /className="sticker sticker-sm @container overflow-x-auto rounded-\[12px\] bg-panel \[overflow-anchor:none\]"/);
+  assert.match(src, /<TableCell colSpan=\{8\} className="p-4">\s*\{\/\*[^]*?\*\/\}\s*<div className="sticky left-4 w-\[calc\(100cqw-2rem\)\]">/);
+  assert.match(src, /<div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">/);
+  assert.match(src, /<section className="space-y-2 @3xl:col-span-2">/);
+  assert.doesNotMatch(src, /lg:grid-cols-3|lg:col-span-2/);
+});
