@@ -16,7 +16,10 @@ const HOLIDAYS = new Set(["12-25", "01-01"]);
 /** Lote 264 (G828): 25/12 a loja não abre. Em 24/12 e 26/12 o horário é o normal. */
 const STORE_CLOSED_DAY = "2026-12-25";
 
-export const CHRISTMAS_CLOSED_NOTE = "Natal: loja fechada em 25/12. Retirada até 24/12 às 20h ou a partir de 26/12.";
+/** G835: a parte da retirada, repetida na caixa Entrega da página do produto. */
+export const CHRISTMAS_PICKUP_NOTE = "Retirada até 24/12 às 20h ou a partir de 26/12.";
+
+export const CHRISTMAS_CLOSED_NOTE = `Natal: loja fechada em 25/12. ${CHRISTMAS_PICKUP_NOTE}`;
 
 /**
  * Se o aviso da loja fechada no Natal aparece: até 25/12, pela data de Brasília. De 26/12

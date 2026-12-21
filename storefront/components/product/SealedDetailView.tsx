@@ -45,6 +45,7 @@ export default function SealedDetailView({
   notice,
   barTitle,
   rating,
+  christmasClosed = false,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -57,6 +58,8 @@ export default function SealedDetailView({
   /** Lote 257: a linha de estrelas embaixo do título, só com avaliação real do produto.
    *  Fica junto do título também no celular (sem order), longe da caixa de compra. */
   rating?: React.ReactNode;
+  /** G835: se o aviso da retirada no Natal aparece, pela conta do servidor. */
+  christmasClosed?: boolean;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -388,6 +391,7 @@ export default function SealedDetailView({
                   minBRL={freeShippingMinBRL}
                   preorder={preorder}
                   boosterQty={boosterQty}
+                  christmasClosed={christmasClosed}
                 />
               </div>
               {item.shipsFrom && (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CHRISTMAS_CLOSED_NOTE, showChristmasClosed } from "@/lib/christmas";
+import { CHRISTMAS_CLOSED_NOTE, CHRISTMAS_PICKUP_NOTE, showChristmasClosed } from "@/lib/christmas";
 
 /**
  * Lote 264 (G828): se o aviso do Natal aparece. O servidor passa `initial` (a conta dele na
@@ -20,4 +20,18 @@ export function useChristmasClosed(initial = false): boolean {
 export default function ChristmasClosedNote({ initial = false, className = "" }: { initial?: boolean; className?: string }) {
   const show = useChristmasClosed(initial);
   return show ? <span className={`block ${className}`}>{CHRISTMAS_CLOSED_NOTE}</span> : null;
+}
+
+/**
+ * G835: a retirada no Natal, na mesma frase de "Em Goiânia, retire na loja sem frete." da
+ * caixa Entrega. Mesma conta do aviso da descrição: some junto com ele, em 26/12.
+ */
+export function ChristmasPickupNote({ initial = false }: { initial?: boolean }) {
+  const show = useChristmasClosed(initial);
+  return show ? (
+    <>
+      {" "}
+      <strong>{CHRISTMAS_PICKUP_NOTE}</strong>
+    </>
+  ) : null;
 }
