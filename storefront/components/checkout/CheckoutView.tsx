@@ -424,9 +424,9 @@ export default function CheckoutView({
   const cartRefs = useMemo(() => lines.map((l) => ({ sku: l.sku, qty: l.qty })), [lines]);
 
   // Com o cartão escolhido no app, a barra de endereço leva o carrinho: é o que o
-  // "⋯ › Abrir no navegador externo" do Instagram e do Facebook abre. No passo 1 também,
-  // onde o aviso cedo do cartão manda abrir fora (G498).
-  const carryCart = cardOutside || step === STEP_DELIVERY;
+  // "⋯ › Abrir no navegador externo" do Instagram e do Facebook abre. No passo 1 também
+  // (G498), e no passo 3, onde o aviso cedo do cartão manda abrir fora (G874 b).
+  const carryCart = cardOutside || step === STEP_DELIVERY || step === STEP_PAYMENT;
   const firstURL = useRef<string | null>(null);
   useEffect(() => {
     if (!inApp) {
@@ -1610,7 +1610,6 @@ export default function CheckoutView({
           )}
           {step === STEP_DELIVERY && (
             <StepCard step={STEP_DELIVERY} title="Entrega" headingRef={stepHeading}>
-              {inApp && <InAppEarlyNotice tried={outsideTried} onOpenBrowser={openOutside} />}
               {mode === "join" ? (
                 <div className="sm:max-w-sm">
                   <div className="mb-4 flex items-center justify-between gap-3 font-pixel">
@@ -1893,6 +1892,9 @@ export default function CheckoutView({
           )}
           {step === STEP_PAYMENT && (
             <StepCard step={STEP_PAYMENT} title="Pagamento" headingRef={stepHeading}>
+              {/* G874 (b): "Pix aqui. Cartão? Abra no navegador." só aqui, no Pagamento. Com o
+                  cartão marcado, fica o aviso do cartão (InAppCardNotice) logo abaixo. */}
+              {inApp && !cardOutside && <InAppEarlyNotice tried={outsideTried} onOpenBrowser={openOutside} />}
               <div className="grid gap-3" role="radiogroup" aria-label="Forma de pagamento">
                 {/* Lote 167: cada card com a cotação da sua forma (G534); valor sem quebrar e
                     itens e frete em duas linhas (G536). */}
