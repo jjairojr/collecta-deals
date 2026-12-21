@@ -1,4 +1,5 @@
 import "server-only";
+import { fetchRetrying } from "@/lib/api-retry";
 import type { Single } from "@/lib/types";
 
 export interface MarketRow {
@@ -43,7 +44,8 @@ export async function loadMarket(item: Single): Promise<MarketRow[]> {
     languagesFor(item).map(async (lang) => {
       const p = new URLSearchParams({ game: item.game, set: item.recordSet ?? item.set, number: item.number, lang: lang.code });
       try {
-        const res = await fetch(`${base}/api/storefront/market?${p.toString()}`, { next: { revalidate: 3600 } });
+        // G894: num deploy do servidor, repete em vez de tirar a prateleira de mercado da carta.
+        const res = await fetchRetrying(`${base}/api/storefront/market?${p.toString()}`, { next: { revalidate: 3600 } });
         if (!res.ok) {
           return null;
         }
