@@ -1,4 +1,4 @@
-import type { OrderPackage } from "./api";
+import type { Order, OrderPackage } from "./api";
 
 const kg = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
@@ -11,4 +11,25 @@ export function packageLabel(p: OrderPackage): string {
 /** As linhas da etiqueta do pedido aberto, uma por pacote. Vazio: sem transportadora. */
 export function packageLines(packages: OrderPackage[] | undefined): string[] {
   return (packages ?? []).map(packageLabel);
+}
+
+/** Teto do valor declarado na etiqueta, em centavos: R$ 111,80 (decisão do Jairo, lote 273). */
+export const DECLARED_CAP_CENTS = 11180;
+
+/**
+ * Quanto declarar na etiqueta, em reais: o que o cliente pagou pelos itens, já sem o
+ * desconto e sem o frete, até R$ 111,80. Sem pacote (retirada, juntar, cofre), nada.
+ */
+export function declaredBRL(o: Pick<Order, "totals" | "packages">): number | undefined {
+  if (!o.packages?.length) {
+    return undefined;
+  }
+  const paid = Math.round(o.totals.itemsBRL * 100) - Math.round((o.totals.discountBRL ?? 0) * 100);
+  return Math.min(Math.max(paid, 0), DECLARED_CAP_CENTS) / 100;
+}
+
+/** "declarar R$ 111,80". Vazio quando não há etiqueta. */
+export function declaredLabel(o: Pick<Order, "totals" | "packages">): string {
+  const v = declaredBRL(o);
+  return v === undefined ? "" : `declarar R$ ${v.toFixed(2).replace(".", ",")}`;
 }

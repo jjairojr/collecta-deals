@@ -43,7 +43,7 @@ import {
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
-import { packageLines } from "../orderPackage";
+import { declaredLabel, packageLines } from "../orderPackage";
 import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
@@ -757,8 +757,9 @@ function OrderRow({
   const shipped = order.status === "shipped" || order.status === "delivered";
   const canShip = order.status === "paid";
   const pickup = isPickup(order);
-  // G841: o pacote da etiqueta, sem valor declarado (decisão do Jairo).
+  // G841: o pacote da etiqueta. Lote 273: e o valor a declarar, até R$ 111,80.
   const packages = packageLines(order.packages);
+  const declared = declaredLabel(order);
   const waiting = pickupWait(order, new Date());
   const deadline = postDeadline(order, new Date());
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
@@ -1119,6 +1120,7 @@ function OrderRow({
                           {line}
                         </p>
                       ))}
+                      {declared && <p className="font-semibold tabular-nums text-slate-100">{declared}</p>}
                     </div>
                   )}
                 </div>

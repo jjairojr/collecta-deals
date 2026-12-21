@@ -1764,7 +1764,7 @@ export interface Order {
   packages?: OrderPackage[];
 }
 
-/** Um pacote da etiqueta: medidas em cm e peso em kg. Sem valor declarado, que é decisão do Jairo. */
+/** Um pacote da etiqueta: medidas em cm e peso em kg. O valor declarado sai de declaredBRL (orderPackage.ts). */
 export interface OrderPackage {
   envelope: boolean;
   width: number;

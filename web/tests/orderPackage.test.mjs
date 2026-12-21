@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { packageLabel, packageLines } from "../src/orderPackage.ts";
+import { declaredBRL, declaredLabel, packageLabel, packageLines } from "../src/orderPackage.ts";
 
 // Dados inventados.
 test("6 boosters: envelope 16×4×24 cm e o peso, sem valor declarado", () => {
@@ -20,4 +20,36 @@ test("caixa repetida diz quantas e o peso de cada", () => {
 test("sem pacotes, sem linha", () => {
   assert.deepEqual(packageLines(undefined), []);
   assert.deepEqual(packageLines([]), []);
+});
+
+// Lote 273: valor declarado = itens pagos, já sem o desconto e sem o frete, até R$ 111,80.
+const ENVELOPE = [{ envelope: true, width: 16, height: 4, length: 24, weightKG: 0.2, quantity: 1 }];
+const pedido = (totals, packages = ENVELOPE) => ({ totals: { shippingBRL: 0, totalBRL: 0, ...totals }, packages });
+
+test("6 boosters pagos R$ 335,40: declara R$ 111,80", () => {
+  const o = pedido({ itemsBRL: 335.4 });
+  assert.equal(declaredBRL(o), 111.8);
+  assert.equal(declaredLabel(o), "declarar R$ 111,80");
+});
+
+test("R$ 80,00 em itens: declara R$ 80,00, sem somar o frete", () => {
+  const o = pedido({ itemsBRL: 80, shippingBRL: 23 });
+  assert.equal(declaredBRL(o), 80);
+  assert.equal(declaredLabel(o), "declarar R$ 80,00");
+});
+
+test("o desconto reduz o valor declarado", () => {
+  assert.equal(declaredLabel(pedido({ itemsBRL: 80, discountBRL: 8 })), "declarar R$ 72,00");
+  // Abaixo do teto só depois do desconto.
+  assert.equal(declaredLabel(pedido({ itemsBRL: 120, discountBRL: 12 })), "declarar R$ 108,00");
+  // Acima do teto mesmo com desconto.
+  assert.equal(declaredLabel(pedido({ itemsBRL: 335.4, discountBRL: 33.54 })), "declarar R$ 111,80");
+  // Centavos sem erro de conta e desconto maior que os itens.
+  assert.equal(declaredLabel(pedido({ itemsBRL: 55.9, discountBRL: 5.59 })), "declarar R$ 50,31");
+  assert.equal(declaredBRL(pedido({ itemsBRL: 10, discountBRL: 15 })), 0);
+});
+
+test("retirada, juntar e cofre: sem pacote, sem valor declarado", () => {
+  assert.equal(declaredBRL({ totals: { itemsBRL: 80, shippingBRL: 0, totalBRL: 80 } }), undefined);
+  assert.equal(declaredLabel(pedido({ itemsBRL: 80 }, [])), "");
 });
