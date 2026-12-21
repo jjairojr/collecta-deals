@@ -69,7 +69,8 @@ test("retirada é sempre na loja: nenhum \"em mãos\" nem \"dia e local\" no sit
   const tier = /export const PICKUP_TIER = "Retirada em mãos";/;
   assert.match(read("lib/checkout.ts"), tier);
   assert.deepEqual(files.filter((f) => /em m[aã]os|dia e local/i.test(read(f).replace(tier, ""))), []);
-  assert.equal(view.split("PICKUP_TIER").length - 1, 2, "só o import e a medição usam o nome antigo");
+  assert.ok(!view.includes("PICKUP_TIER"), "a tela não usa o nome do GA");
+  assert.match(read("lib/checkout.ts"), /mode === "pickup"\) \{\n    return PICKUP_TIER;/, "só a medição usa o nome antigo");
   // O nome que vem do servidor é outro: a tela não pode mostrá-lo.
   assert.ok(!/pickupOption\.(name|company)/.test(view));
 });

@@ -73,11 +73,11 @@ import {
   maskCEP,
   maskCPF,
   maskPhone,
+  measuredTier,
   orderErrorText,
   orderLines,
   replyBody,
   otherRecipient,
-  PICKUP_TIER,
   pickupIsCard,
   checkoutBarNote,
   quoteKey,
@@ -1500,7 +1500,7 @@ export default function CheckoutView({
         setNotice("Escolha como quer receber.");
         return;
       }
-      trackAddShippingInfo(lines, totalCents, mode === "pickup" ? PICKUP_TIER : shippingLabel(mode, chosen, joinOrder));
+      trackAddShippingInfo(lines, totalCents, measuredTier(mode, shippingLabel(mode, chosen, joinOrder)));
     } else if (cardOutside) {
       // Cartão dentro do app: não segue para a revisão nem cria o pedido.
       openOutside();
