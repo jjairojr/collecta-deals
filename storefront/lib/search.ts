@@ -140,7 +140,8 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
   // G441: "pre release" e "tin" são como o cliente chama o kit e a lata.
   { match: /pre.?lancamento|pre.?release/, words: "pre release prerelease pre lancamento" },
-  { match: /\blatas?\b|\btins?\b/, words: "lata latas tin tins" },
+  // Lote 285 (G862): "latinha" é como o cliente chama a Mini Lata.
+  { match: /\blatas?\b|\btins?\b/, words: "lata latas latinha latinhas tin tins" },
 ];
 
 // Lote 278 (E330): como o cliente chama o booster vendido sozinho. Só em selado, e só no
