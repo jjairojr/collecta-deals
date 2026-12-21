@@ -1506,7 +1506,7 @@ func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "pagamento não gravado", http.StatusInternalServerError)
 		return
 	}
-	s.logCheckout("webhook payment %d %s (%s) → order %s", pay.ID, pay.Status, pay.StatusDetail, pay.ExternalReference)
+	s.logCheckout("webhook payment %d %s (%s) → order %s", pay.ID, pay.Status, pay.StatusDetail, s.orderTag(pay.ExternalReference))
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
