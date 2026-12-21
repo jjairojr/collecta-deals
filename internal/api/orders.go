@@ -501,11 +501,7 @@ func freeService(services []shipping.Service) int {
 func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) (services []shipping.Service, carriersFailed bool) {
 	services = make([]shipping.Service, 0, 5)
 	if cep != "" && s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
-		items := make([]shipping.Item, 0, len(lines))
-		for _, l := range lines {
-			items = append(items, shipping.Item{Kind: l.Kind, Name: l.Name, Qty: l.StockUnits(), UnitBRL: l.UnitBRL / float64(l.UnitsPerItem())})
-		}
-		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(items))
+		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(packItems(lines)))
 		if err != nil {
 			s.logCheckout("frete %s: %v", cep, err)
 			carriersFailed = !errors.Is(err, shipping.ErrCEP)
