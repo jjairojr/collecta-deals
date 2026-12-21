@@ -114,6 +114,8 @@ type Server struct {
 	Avaliacoes *avaliacoes.Store
 	// avalLimits conta as tentativas no link de avaliação (lote 257).
 	avalLimits avalLimits
+	// quotes é o cache e o limite por IP da cotação de frete (lote 294). nil desliga.
+	quotes *quoteGuard
 
 	// background conta o trabalho em segundo plano que o desligamento espera (drain.go).
 	background sync.WaitGroup
@@ -126,7 +128,7 @@ type Server struct {
 // non-empty) enables POST /api/admin/reload to reload deals snapshots from disk
 // after a local scrape pushes fresh files onto the volume.
 func New(webDir string, games map[string]*GameStack, defaultGame string, accessories *trades.Store, expenseStore *expenses.Store, purchaseStore *purchases.Store, readOnly bool, adminToken string) *Server {
-	return &Server{
+	s := &Server{
 		webDir:      webDir,
 		games:       games,
 		defaultGame: defaultGame,
@@ -137,6 +139,8 @@ func New(webDir string, games map[string]*GameStack, defaultGame string, accesso
 		adminToken:  adminToken,
 		imports:     newImportsCache(),
 	}
+	s.quotes = newQuoteGuard(s.logCheckout)
+	return s
 }
 
 // stackFor resolves the game stack for a request's query, defaulting to the
