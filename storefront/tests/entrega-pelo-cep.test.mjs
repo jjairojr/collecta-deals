@@ -27,7 +27,8 @@ test("PAC grátis vem primeiro, e preço igual mantém a ordem do servidor", () 
 
 test("Entrega: CEP, fretes, cartão e linha da retirada, endereço e juntar, nessa ordem", () => {
   const from = view.indexOf("<StepCard step={STEP_DELIVERY}");
-  const order = ['name="cep"', "ESCOLHA COMO RECEBER", "carriers?.map", 'title="Retirar em Goiânia-GO"', "É de Goiânia-GO? Retire na loja, grátis", "ENDERECO DE ENTREGA", "Já tem um pedido pago?"];
+  // G913: a retirada é o mesmo cartão (pickupCard), antes dos fretes só com CEP de Goiânia até a véspera do Natal.
+  const order = ['name="cep"', "ESCOLHA COMO RECEBER", "{pickupFirst && pickupCard}", "carriers?.map", "{!pickupFirst && pickupCard}", "É de Goiânia-GO? Retire na loja, grátis", "ENDERECO DE ENTREGA", "Já tem um pedido pago?"];
   const at = order.map((text) => view.indexOf(text, from));
   assert.ok(at.every((n) => n > 0), String(at));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
@@ -41,7 +42,7 @@ test("G649: a retirada é linha até a cotação terminar, e depois o último ca
   assert.match(view, /pickupIsCard\(mode === "pickup", hasCEP && !quoting && carriers !== null\)/);
   assert.match(view, /setCarriers\(\[\]\);\s*setQuoteError\(true\);/);
   // Nunca os dois juntos, e o toque na linha leva o foco ao cartão marcado.
-  assert.match(view, /\{pickupOption && pickupAsCard && mode !== "vault" && \(\s*<ChoiceCard/);
+  assert.match(view, /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(\s*<ChoiceCard/);
   assert.match(view, /\{pickupOption && !pickupAsCard && \(\s*<ModeLink onClick=\{enterPickup\}>/);
   assert.match(view, /flushSync\(\(\) => pickMode\("pickup"\)\);[\s\S]{0,120}aria-checked="true"[\s\S]{0,40}\.focus\(/);
   // O texto do CEP recusado continua oferecendo a loja.
