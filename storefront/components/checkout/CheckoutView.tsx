@@ -33,6 +33,7 @@ import {
   CHRISTMAS_NOTE,
   CHRISTMAS_PICKUP_FIRST_LINE,
   CHRISTMAS_SHIPPING_LINE,
+  allMissChristmas,
   businessDaysLabel,
   deliveryBy,
   deliveryLabel,
@@ -1585,16 +1586,17 @@ export default function CheckoutView({
   const reviewBy = deliveryBy(deliveryDays, lines);
   // G912 (CEO): até a véspera do Natal, a Revisão de uma transportadora mostra só o "não chega", sem a Previsão.
   const reviewMissesChristmas = mode === "ship" && !!chosen && chosen.serviceID >= 0 && mayMissChristmas(deliveryDays, lines);
-  // G913 (CEO): a linha acima das opções, com a mesma conta do aviso que saiu de cada cartão
-  // (mayMissChristmas, até a véspera). Some sozinha no dia 25.
-  const christmasLine = hasCEP && !localScreen && !!carriers?.some((s) => mayMissChristmas(s.deliveryDays, lines));
+  // G913 (Lead): a linha acima das opções só quando TODAS as transportadoras cotadas levam o aviso
+  // (mayMissChristmas, até a véspera). Se alguma chega a tempo, o aviso fica em cada cartão. Some no dia 25.
+  const christmasLine =
+    hasCEP && !localScreen && allMissChristmas((carriers ?? []).map((s) => mayMissChristmas(s.deliveryDays, lines)));
   // G913 (CEO): com CEP de Goiânia ou região, até a véspera do Natal, a retirada vai para o 1º lugar. Só muda
   // a ordem: nada vem marcado, e preço, frete e a escolha de cada um seguem iguais.
   const pickupFirst = pickupFirstForChristmas(cepDigits);
   const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && (
     <ChoiceCard
       title="Retirar em Goiânia-GO"
-      lines={[...(pickupFirst ? [CHRISTMAS_PICKUP_FIRST_LINE] : []), "Você busca. Dia combinado pelo WhatsApp."]}
+      lines={[...(pickupFirst && christmasLine ? [CHRISTMAS_PICKUP_FIRST_LINE] : []), "Você busca. Dia combinado pelo WhatsApp."]}
       price="GRATIS"
       note={christmasClosed ? CHRISTMAS_CLOSED_NOTE : undefined}
       selected={mode === "pickup"}
@@ -1875,6 +1877,7 @@ export default function CheckoutView({
                               ]}
                               price={free ? "GRATIS" : brl(cents(s.priceBRL))}
                               was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
+                              note={!christmasLine && mayMissChristmas(s.deliveryDays, lines) ? CHRISTMAS_NOTE : undefined}
                               selected={mode === "ship" && s.serviceID === carrierID}
                               onSelect={() => {
                                 leaveCEP();

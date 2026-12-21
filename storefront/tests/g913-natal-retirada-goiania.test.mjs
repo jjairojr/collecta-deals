@@ -6,15 +6,17 @@ import { readFileSync } from "node:fs";
 // G913 + G912 + G911 (exceção de Natal, CEO 21/12):
 // - CEP de Goiânia ou região (74000-000 a 74999-999): a retirada vai para o 1º lugar, sem vir marcada.
 // - CEP de fora (SP): a retirada fica no lugar de sempre.
-// - 1 linha acima das opções no lugar do aviso repetido em cada transportadora.
+// - 1 linha acima das opções no lugar do aviso repetido em cada transportadora, só quando
+//   TODAS as opções cotadas levam o aviso (Lead 21/12). Se alguma chega a tempo, aviso em cada cartão.
+// - "A única opção a tempo do Natal." só junto com essa linha e com CEP de Goiânia/região.
 // - Revisão: sem a Previsão perto do "não chega".
-// - Carrinho: 1 linha curta, sem prazo.
+// - Carrinho: a frase do CEO (a mesma da linha do topo), sem prazo.
 // Tudo pela mesma conta do aviso de hoje (beforeChristmas / mayMissChristmas): some em 25/12.
 const {
-  CHRISTMAS_CART_LINE,
   CHRISTMAS_NOTE,
   CHRISTMAS_PICKUP_FIRST_LINE,
   CHRISTMAS_SHIPPING_LINE,
+  allMissChristmas,
   beforeChristmas,
   deliveryBy,
   isGoianiaCEP,
@@ -31,17 +33,13 @@ const FORA = ["01310-100", "01310100", "75250-062", "75380-289", "73999-999", "7
 const ATE_NATAL = ["2026-12-20", "2026-12-21", "2026-12-23", "2026-12-24"];
 const DEPOIS = ["2026-12-25", "2026-12-26", "2027-01-05"];
 
-test("textos exatos: CEO para a linha do topo, Designer para a retirada e o carrinho", () => {
+test("textos exatos: CEO para a linha do topo e o carrinho, Designer para a retirada", () => {
   assert.equal(
     CHRISTMAS_SHIPPING_LINE,
     "Nenhuma entrega chega antes do Natal. Retirada na loja em Goiânia até 24/12 às 20h ou a partir de 26/12.",
   );
   assert.equal(CHRISTMAS_PICKUP_FIRST_LINE, "A única opção a tempo do Natal.");
-  assert.equal(
-    CHRISTMAS_CART_LINE,
-    "Pelo correio, não chega antes do Natal. Retirada em Goiânia até 24/12 às 20h ou a partir de 26/12.",
-  );
-  for (const t of [CHRISTMAS_SHIPPING_LINE, CHRISTMAS_PICKUP_FIRST_LINE, CHRISTMAS_CART_LINE]) {
+  for (const t of [CHRISTMAS_SHIPPING_LINE, CHRISTMAS_PICKUP_FIRST_LINE]) {
     assert.doesNotMatch(t, /R\$|grát|gratis|frete|dias? úte|previs/i, t);
     // Só as datas do rodapé.
     for (const d of t.match(/\d{2}\/\d{2}/g) ?? []) {
@@ -102,7 +100,7 @@ test("checkout: a retirada é o mesmo cartão, antes dos fretes só com pickupFi
   // O cartão não muda de condição, preço nem escolha; só ganha a 1ª linha quando sobe.
   assert.match(
     view,
-    /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(\s*<ChoiceCard\s*title="Retirar em Goiânia-GO"\s*lines=\{\[\.\.\.\(pickupFirst \? \[CHRISTMAS_PICKUP_FIRST_LINE\] : \[\]\), "Você busca\. Dia combinado pelo WhatsApp\."\]\}\s*price="GRATIS"\s*note=\{christmasClosed \? CHRISTMAS_CLOSED_NOTE : undefined\}\s*selected=\{mode === "pickup"\}/,
+    /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(\s*<ChoiceCard\s*title="Retirar em Goiânia-GO"\s*lines=\{\[\.\.\.\(pickupFirst && christmasLine \? \[CHRISTMAS_PICKUP_FIRST_LINE\] : \[\]\), "Você busca\. Dia combinado pelo WhatsApp\."\]\}\s*price="GRATIS"\s*note=\{christmasClosed \? CHRISTMAS_CLOSED_NOTE : undefined\}\s*selected=\{mode === "pickup"\}/,
   );
 });
 
@@ -120,16 +118,76 @@ test("checkout: nada vem marcado; pickupFirst só mexe na ordem e na linha", () 
   assert.match(view, /\.\.\.\(free \? \["frete grátis nesta compra"\] : \[\]\)/);
 });
 
-test("checkout: 1 linha acima das opções no lugar do aviso de cada transportadora", () => {
+test("linha única só quando TODAS as opções levam o aviso; lista vazia não conta", () => {
+  assert.equal(allMissChristmas([]), false, "sem cotação ainda");
+  assert.equal(allMissChristmas([true]), true);
+  assert.equal(allMissChristmas([true, true, true]), true);
+  // Uma opção que chega a tempo: nada de linha única.
+  assert.equal(allMissChristmas([true, false]), false);
+  assert.equal(allMissChristmas([false, true, true]), false);
+  assert.equal(allMissChristmas([false]), false);
+});
+
+// O que a tela mostra, pelas mesmas contas do CheckoutView (as fórmulas ficam presas no teste abaixo).
+function tela(cep, misses, today) {
+  const christmasLine = allMissChristmas(misses);
+  const pickupFirst = pickupFirstForChristmas(cep.replace(/\D/g, ""), today);
+  return {
+    linha: christmasLine,
+    retiradaEm1o: pickupFirst,
+    linhaDaRetirada: pickupFirst && christmasLine,
+    avisoNoCartao: misses.map((m) => !christmasLine && m),
+  };
+}
+
+test("cenários: Goiânia e SP hoje, uma opção a tempo, aviso desligado", () => {
+  const hoje = "2026-12-21";
+  // Goiânia hoje (SEDEX 28/12, Jadlog): todas levam o aviso pela conta de hoje.
+  const sedex = mayMissChristmas(1, [], hoje);
+  const jadlog = mayMissChristmas(5, [], hoje);
+  assert.deepEqual(tela("74120-020", [sedex, jadlog], hoje), {
+    linha: true,
+    retiradaEm1o: true,
+    linhaDaRetirada: true,
+    avisoNoCartao: [false, false],
+  });
+  // SP hoje: linha única, retirada no lugar de sempre, sem a 1ª linha dela.
+  assert.deepEqual(tela("01310-100", [sedex, jadlog], hoje), {
+    linha: true,
+    retiradaEm1o: false,
+    linhaDaRetirada: false,
+    avisoNoCartao: [false, false],
+  });
+  // Goiânia com uma opção que chega a tempo: fica como hoje, aviso em cada cartão que não chega.
+  assert.deepEqual(tela("74120-020", [true, false], hoje), {
+    linha: false,
+    retiradaEm1o: true,
+    linhaDaRetirada: false,
+    avisoNoCartao: [true, false],
+  });
+  // 26/12: nada de Natal.
+  const depois = "2026-12-26";
+  assert.deepEqual(tela("74120-020", [mayMissChristmas(1, [], depois), mayMissChristmas(5, [], depois)], depois), {
+    linha: false,
+    retiradaEm1o: false,
+    linhaDaRetirada: false,
+    avisoNoCartao: [false, false],
+  });
+});
+
+test("checkout: a linha acima das opções e o aviso de cada cartão pela mesma conta", () => {
   assert.equal(view.split("{CHRISTMAS_SHIPPING_LINE}").length - 1, 1);
   assert.match(
     view,
-    /const christmasLine = hasCEP && !localScreen && !!carriers\?\.some\(\(s\) => mayMissChristmas\(s\.deliveryDays, lines\)\);/,
+    /const christmasLine =\s*hasCEP && !localScreen && allMissChristmas\(\(carriers \?\? \[\]\)\.map\(\(s\) => mayMissChristmas\(s\.deliveryDays, lines\)\)\);/,
   );
   const line = view.indexOf("{christmasLine && <p");
   assert.ok(line > 0 && line < view.indexOf('role="radiogroup" aria-label="Como receber"'));
+  // christmasLine vem antes do cartão da retirada, que usa a conta.
+  assert.ok(view.indexOf("const christmasLine =") < view.indexOf("const pickupCard ="));
   const map = view.slice(view.indexOf("carriers?.map((s) =>"), view.indexOf("{!pickupFirst && pickupCard}"));
-  assert.doesNotMatch(map, /CHRISTMAS_NOTE|note=/, "nenhum cartão de transportadora leva o aviso");
+  assert.equal(map.split("note=").length - 1, 1, "1 aviso por cartão de transportadora");
+  assert.match(map, /note=\{!christmasLine && mayMissChristmas\(s\.deliveryDays, lines\) \? CHRISTMAS_NOTE : undefined\}/);
 });
 
 test("Revisão: sem Previsão perto do \"não chega\" até 24/12", () => {
@@ -145,10 +203,12 @@ test("Revisão: sem Previsão perto do \"não chega\" até 24/12", () => {
 test("carrinho: a linha de Natal só até 24/12, pela data do navegador", () => {
   assert.match(cart, /import \{ useBeforeChristmas \} from "@\/components\/chrome\/ChristmasClosedNote";/);
   assert.match(cart, /const beforeXmas = useBeforeChristmas\(\);/);
-  assert.match(cart, /\{beforeXmas && <p className="mt-2 text-sm font-bold text-white">\{CHRISTMAS_CART_LINE\}<\/p>\}/);
+  assert.match(cart, /import \{ CHRISTMAS_SHIPPING_LINE \} from "@\/lib\/christmas";/);
+  assert.match(cart, /\{beforeXmas && <p className="mt-2 text-sm font-bold text-white">\{CHRISTMAS_SHIPPING_LINE\}<\/p>\}/);
+  assert.doesNotMatch(cart, /Pelo correio, não chega/, "a Jadlog não é correio");
   // Logo depois do parágrafo do frete, que não muda.
   const frete = cart.indexOf(". Em Goiânia, retire na loja sem frete.");
-  const linha = cart.indexOf("{CHRISTMAS_CART_LINE}");
+  const linha = cart.indexOf("{CHRISTMAS_SHIPPING_LINE}");
   assert.ok(frete > 0 && linha > frete && linha - frete < 400);
   assert.equal(beforeChristmas("2026-12-24"), true);
   assert.equal(beforeChristmas("2026-12-25"), false);

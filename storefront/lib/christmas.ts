@@ -27,17 +27,25 @@ const HOLIDAYS = new Set(["12-25", "01-01"]);
 
 /**
  * G913 (texto exato do CEO, 21/12): 1 linha acima das transportadoras, no lugar do CHRISTMAS_NOTE
- * de cada cartão. Mesma conta do aviso de cada cartão (mayMissChristmas): some em 25/12.
+ * de cada cartão. G911: a mesma frase vai no carrinho até 24/12 (a Jadlog não é correio).
  */
 export const CHRISTMAS_SHIPPING_LINE =
   "Nenhuma entrega chega antes do Natal. Retirada na loja em Goiânia até 24/12 às 20h ou a partir de 26/12.";
 
-/** G913 (Designer, design.md "Rodada 21/12 noite · Natal"): 1ª linha da retirada no topo. */
-export const CHRISTMAS_PICKUP_FIRST_LINE = "A única opção a tempo do Natal.";
+/**
+ * G913 (Lead, 21/12): a linha única só vale quando TODAS as opções cotadas levam o aviso de
+ * Natal (mayMissChristmas de cada uma). Lista vazia (sem cotação ainda) não conta. Se alguma
+ * chega a tempo, cada cartão fica com o próprio aviso, como antes.
+ */
+export function allMissChristmas(misses: boolean[]): boolean {
+  return misses.length > 0 && misses.every(Boolean);
+}
 
-/** G911 (Designer): a linha do carrinho até 24/12, sem prazo nem valor. */
-export const CHRISTMAS_CART_LINE =
-  "Pelo correio, não chega antes do Natal. Retirada em Goiânia até 24/12 às 20h ou a partir de 26/12.";
+/**
+ * G913 (Designer, design.md "Rodada 21/12 noite · Natal"): 1ª linha da retirada no topo. Só
+ * aparece junto com a linha única (todas as entregas sem chegar) e com CEP de Goiânia/região.
+ */
+export const CHRISTMAS_PICKUP_FIRST_LINE = "A única opção a tempo do Natal.";
 
 /**
  * G913: "Goiânia ou região" = CEP de 74000-000 a 74999-999. Pela faixa dos Correios, 74000 a

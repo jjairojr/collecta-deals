@@ -67,8 +67,8 @@ test("checkout: o aviso da Revisão vale também para a cotação sem prazo, e s
     /const reviewMissesChristmas = mode === "ship" && !!chosen && chosen\.serviceID >= 0 && mayMissChristmas\(deliveryDays, lines\);/,
   );
   assert.match(checkout, /\{reviewMissesChristmas && \(\s*<p>\s*<strong className="block text-white">\{CHRISTMAS_NOTE\}<\/strong>/);
-  // G913: o aviso saiu de cada transportadora e virou 1 linha acima das opções; o da retirada continua.
-  assert.doesNotMatch(checkout, /note=\{mayMissChristmas\(s\.deliveryDays, lines\) \? CHRISTMAS_NOTE : undefined\}/);
+  // G913: cada transportadora leva o aviso, menos quando todas levam: aí vira 1 linha acima das opções.
+  assert.match(checkout, /note=\{!christmasLine && mayMissChristmas\(s\.deliveryDays, lines\) \? CHRISTMAS_NOTE : undefined\}/);
   assert.match(checkout, /title="Retirar em Goiânia-GO"[\s\S]{0,200}note=\{christmasClosed \? CHRISTMAS_CLOSED_NOTE : undefined\}/);
 });
 
