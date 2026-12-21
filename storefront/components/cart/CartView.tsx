@@ -348,7 +348,7 @@ export default function CartView({
         Carrinho
       </h1>
       <div className="mt-3 font-pixel text-[9px] text-brand">
-        {count} {count === 1 ? "ITEM" : "ITENS"} · 1 FICHA PARA CONTINUAR
+        {count} {count === 1 ? "ITEM" : "ITENS"}
       </div>
       {banner ? <div className="mt-6">{banner}</div> : null}
 

@@ -35,3 +35,9 @@ test("G882: na carta, o botão diz ADICIONAR no celular, como no selado; no comp
   const selado = ler("components/product/SealedDetailView.tsx");
   assert.match(selado, /<span className="max-lg:hidden">\{preorder \? " PRE-VENDA" : " AO CARRINHO"\}<\/span>/);
 });
+
+test("G883: o topo do carrinho diz só N ITENS (ou 1 ITEM), sem a ficha", () => {
+  const carrinho = ler("components/cart/CartView.tsx");
+  assert.match(carrinho, /\{count\} \{count === 1 \? "ITEM" : "ITENS"\}\n\s*<\/div>/);
+  assert.doesNotMatch(carrinho, /FICHA/);
+});
