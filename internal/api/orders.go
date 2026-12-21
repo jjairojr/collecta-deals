@@ -1849,6 +1849,8 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 	var bad, partial string
 	var opened, cancelled, revived bool
 	o, err := s.Checkout.Orders.TransactAll(r.PathValue("id"), func(o *orders.Order, others []*orders.Order) error {
+		// G921: as travas do revive olham as notas de antes da edição deste PATCH.
+		notesBefore := o.Notes
 		if in.TrackingCode != nil {
 			o.TrackingCode = strings.TrimSpace(*in.TrackingCode)
 		}
@@ -1864,7 +1866,7 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		if current == orders.StatusCancelled && to == orders.StatusPaid {
 			// G920: só o cancelado pago depois, com as travas do CEO (revive.go).
 			var err error
-			bad, opened, partial, err = s.revive(o, others, now)
+			bad, opened, partial, err = s.revive(o, others, notesBefore, now)
 			if err != nil {
 				return err
 			}

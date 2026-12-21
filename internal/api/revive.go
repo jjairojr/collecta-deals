@@ -105,11 +105,20 @@ func replacementBlocks(o orders.Order, others []*orders.Order, now time.Time) st
 // revive passa o cancelado pago depois para Pago, com as travas da G920. bad é a recusa
 // (o pedido não muda); opened diz se abriu embalagem; partial é a baixa que parou no meio
 // (o pedido segue cancelado, com a nota, como no oversold → pago).
-func (s *Server) revive(o *orders.Order, others []*orders.Order, now time.Time) (bad string, opened bool, partial string, err error) {
+//
+// G921: notesBefore são as notas de antes da edição do mesmo PATCH. A trava 1 olha para
+// elas: apagar o "resolvido" ou escrever a nota "pago depois de cancelado" junto com o
+// Pago não abre a trava. O "resolvido" escrito na mesma edição também recusa.
+func (s *Server) revive(o *orders.Order, others []*orders.Order, notesBefore string, now time.Time) (bad string, opened bool, partial string, err error) {
 	if o.Vault != nil || o.VaultShip != nil {
 		return "pedido do cofre: o painel não passa para Pago", false, "", nil
 	}
-	pay, why := parkedPayment(*o)
+	saved := *o
+	saved.Notes = notesBefore
+	pay, why := parkedPayment(saved)
+	if why == "" && settledMark(o.Notes, pay.PaymentID) {
+		why = fmt.Sprintf("o pagamento nº %d já está marcado como resolvido", pay.PaymentID)
+	}
 	if why != "" {
 		return why, false, "", nil
 	}
