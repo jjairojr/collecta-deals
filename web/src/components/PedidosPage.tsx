@@ -27,7 +27,16 @@ import {
 } from "../api";
 import { ApiError, isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
-import { afterCancelBox, afterCancelBoxTitle, afterCancelLine } from "../afterCancelText";
+import {
+  afterCancelBox,
+  afterCancelBoxTitle,
+  afterCancelLine,
+  canRevive,
+  REVIVED_LINE,
+  revivedBox,
+  reviveQuestion,
+  reviveRefusal,
+} from "../afterCancelText";
 import { extraPayments, extraPaymentsOf, paidAfterCancelPayments, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
 import {
@@ -742,7 +751,38 @@ function OrderRow({
       return now;
     });
 
+  // G920: o cancelado pago depois passa para Pago. Sem rastreio e sem quem vai junto: o
+  // servidor confere o valor, o estoque e o #M e recusa com o motivo (409), sem mudar nada.
+  const revive = () => {
+    const p = extraPaymentsOf(order).find((e) => e.afterCancel);
+    const pickup = isPickup(order);
+    if (!p || !window.confirm(reviveQuestion(order, p, pickup))) {
+      return;
+    }
+    const sent: OrderPatch = { status: "paid" };
+    run(async () => {
+      try {
+        return await updateOrder(order.id, sent);
+      } catch (err: unknown) {
+        const reason = reasonOf(err);
+        if (!(err instanceof ApiError) || err.status !== 409) {
+          throw err;
+        }
+        // A baixa parou no meio: parte entrou, a lista é lida de novo.
+        if (reason.includes("Não repita")) {
+          onReread();
+          throw err;
+        }
+        throw new Error(reviveRefusal(reason, p, pickup, orders));
+      }
+    }, sent);
+  };
+
   const changeStatus = () => {
+    if (order.status === "cancelled" && target === "paid") {
+      revive();
+      return;
+    }
     if (
       (target === "cancelled" || target === "refunded") &&
       !window.confirm(
@@ -765,7 +805,7 @@ function OrderRow({
     ask(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
   };
 
-  const targets = targetsOf(order);
+  const targets: OrderStatus[] = canRevive(order, extraPaymentsOf(order)) ? ["paid"] : targetsOf(order);
   const shipped = order.status === "shipped" || order.status === "delivered";
   const canShip = order.status === "paid";
   const pickup = isPickup(order);
@@ -794,6 +834,7 @@ function OrderRow({
   const replaced = extra.some((p) => p.afterCancel) ? null : replacedOf(order, Date.now());
   const doublePaid = paidAfterCancel(order, pickup);
   const supersededLine = supersededPaidLine(order);
+  const revived = revivedBox(order, pickup);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
 
@@ -815,6 +856,7 @@ function OrderRow({
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-slate-400">{replaced.line}</div>
       )}
       {supersededLine && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-slate-400">{supersededLine}</div>}
+      {revived && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-slate-400">{REVIVED_LINE}</div>}
       {doublePaid && (
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">{PAID_AFTER_CANCEL_LINE}</div>
       )}
@@ -923,6 +965,7 @@ function OrderRow({
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
+            {revived && <p className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>{revived}</p>}
             {doublePaid && (
               <div
                 className={cn(

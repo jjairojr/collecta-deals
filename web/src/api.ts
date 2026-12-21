@@ -1760,6 +1760,8 @@ export interface Order {
   vault?: OrderVault;
   /** Pedido só do frete do "Enviar meu cofre", com os números que ele leva. */
   vaultShip?: { orders: number[]; shipping: OrderShipping };
+  /** Passado de cancelado para Pago no painel (G920): quando, por quem e com qual pagamento. */
+  revived?: { at: string; by: string; paymentID: number };
   /** Pacotes da etiqueta (G841), como a cotação do frete os manda. Ausente: não vai pela transportadora. */
   packages?: OrderPackage[];
 }
