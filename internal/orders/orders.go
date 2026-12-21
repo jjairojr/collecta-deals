@@ -721,9 +721,13 @@ func (s *Store) CreateReplacing(match func(Order) bool, note string, build func(
 // CreateBeside grava o pedido novo sem cancelar ainda as tentativas que match escolhe
 // (G898). O build as vê canceladas, como no CreateReplacing: o estoque delas fica livre
 // para o pedido novo. No disco elas seguem como estão, com o Pix e a reserva, até o Replace
-// confirmar a troca. Se o pedido novo não chegar ao comprador, nada nelas mudou. Até lá a
-// reserva das duas soma, o que só deixa o estoque mais curto, nunca vende a mais.
-// Devolve o pedido novo e as tentativas que ele vai trocar, como estavam.
+// confirmar a troca. Se o pedido novo não chegar ao comprador, nada nelas mudou.
+// Até o Replace, o pedido novo conta com um estoque que a anterior ainda segura. Se ela for
+// paga nesse meio (Pix), esse estoque não volta: quem chama tem de cancelar o pedido novo
+// quando o Replace devolver alguma anterior que ficou (kept).
+// A view do build é uma cópia rasa: cancelPending só troca campos de valor dela (status,
+// número, nota, hora), nunca o que fica atrás de ponteiro ou fatia, e o que vai ao disco é
+// all, sem a troca. Devolve o pedido novo e as tentativas que ele vai trocar, como estavam.
 func (s *Store) CreateBeside(match func(Order) bool, build func(reserved map[string]int, existing []Order) (Order, error)) (Order, []Order, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -770,26 +774,46 @@ func (s *Store) CreateBeside(match func(Order) bool, build func(reserved map[str
 
 // Replace cancela, numa trava só, as tentativas ids que ainda estão abertas e que match
 // ainda escolhe, como trocadas pelo pedido by (G898). A que foi paga no meio do caminho
-// fica como está. Devolve as que cancelou.
-func (s *Store) Replace(ids []string, match func(Order) bool, note string, by int) ([]Order, error) {
+// fica como está. Devolve as que cancelou e as que ficaram ainda segurando ou tendo usado
+// o estoque (paga, pagamento aprovado, envio de cartão em aberto): com uma destas, o
+// estoque que o pedido novo contou como livre não está livre.
+func (s *Store) Replace(ids []string, match func(Order) bool, note string, by int) (cancelled, kept []Order, err error) {
 	if len(ids) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	all, err := s.load()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	now := time.Now()
 	pick := func(o Order) bool { return slices.Contains(ids, o.ID) && match(o) }
-	cancelled := cancelPending(all, pick, note, by, time.Now())
+	cancelled = cancelPending(all, pick, note, by, now)
+	for _, o := range all {
+		if slices.Contains(ids, o.ID) && stillCounts(o, now) {
+			kept = append(kept, o)
+		}
+	}
 	if len(cancelled) == 0 {
-		return nil, nil
+		return nil, kept, nil
 	}
 	if err := s.persist(all); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return cancelled, nil
+	return cancelled, kept, nil
+}
+
+// stillCounts diz se o pedido ainda segura estoque ou já o usou: tudo menos cancelado,
+// vencido e recusado que não segura mais.
+func stillCounts(o Order, now time.Time) bool {
+	switch EffectiveStatus(o, now) {
+	case StatusCancelled, StatusExpired:
+		return false
+	case StatusFailed:
+		return o.Reserves(now)
+	}
+	return true
 }
 
 // cancelPending cancela, só na lista em memória, as tentativas pendentes ou recusadas
