@@ -538,7 +538,7 @@ function PostDeadlineLines({ deadline, className, stacked }: { deadline: PostDea
     <div className={cn("whitespace-nowrap text-[10px]", className)}>
       <div className={cn("font-semibold", deadline.late ? "text-amber-300" : "text-slate-200")}>
         {deadline.line}
-        {deadline.late && mark("Atrasado", "bg-amber-500/15 text-amber-300")}
+        {deadline.late && mark("Atrasado", "bg-amber-400 text-slate-950")}
       </div>
       {deadline.promised && (
         <div className="font-medium text-slate-400">
