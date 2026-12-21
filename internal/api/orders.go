@@ -598,10 +598,6 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, map[string]any{"error": "cep inválido"})
 		return
 	}
-	// Lote 294: só conta a cotação com CEP; a do cache também conta.
-	if cep != "" && !s.allowQuote(w, r) {
-		return
-	}
 	idx, err := s.buildSKUIndex()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

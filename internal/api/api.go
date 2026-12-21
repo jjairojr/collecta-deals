@@ -114,7 +114,7 @@ type Server struct {
 	Avaliacoes *avaliacoes.Store
 	// avalLimits conta as tentativas no link de avaliação (lote 257).
 	avalLimits avalLimits
-	// quotes é o cache e o limite por IP da cotação de frete (lote 294). nil desliga.
+	// quotes é o cache de 10 min da cotação de frete (lote 294). nil desliga.
 	quotes *quoteGuard
 
 	// background conta o trabalho em segundo plano que o desligamento espera (drain.go).
