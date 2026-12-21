@@ -783,6 +783,13 @@ export default function CheckoutView({
   const restoredSome = useRef(false);
   // Só grava depois de decidir a volta: antes, a tela vazia apagaria o que ficou guardado.
   const resumeSettled = useRef(false);
+  // O mesmo, para a tela: o CONTINUAR fica travado até decidir a volta, desde o 1º desenho
+  // (#409, QA: a 1280 ele ficava livre por até 50 ms antes da cotação nova começar).
+  const [resumeReady, setResumeReady] = useState(false);
+  const settleResume = () => {
+    resumeSettled.current = true;
+    setResumeReady(true);
+  };
   // Pedido criado: nada mais é gravado nesta página.
   const orderMade = useRef(false);
   const [restoring, setRestoring] = useState<Restoring | null>(null);
@@ -843,7 +850,7 @@ export default function CheckoutView({
       }
       restoreTaken.current = true;
       if (!saved || !resumeWorthIt(saved)) {
-        resumeSettled.current = true;
+        settleResume();
         return;
       }
       const opens = resumeStep(saved.reached);
@@ -943,7 +950,7 @@ export default function CheckoutView({
         if (cepDigits !== r.cep) {
           // A pessoa trocou o CEP antes da cotação voltar: não decide nada por ela.
           setRestoring(null);
-          resumeSettled.current = true;
+          settleResume();
           return;
         }
         if (quoting || carriers === null || carrierRun.current <= r.carrierAfter || carrierDone !== carrierRun.current) {
@@ -1001,7 +1008,7 @@ export default function CheckoutView({
     }
     scrollToStep();
     setRestoring(null);
-    resumeSettled.current = true;
+    settleResume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restoring, quoting, carriers, carrierDone, localDone, cepDigits, quoteError, localError, local]);
   // O aviso da volta some quando a pessoa muda de passo.
@@ -1754,7 +1761,8 @@ export default function CheckoutView({
   const [deliveryTitle, deliveryHelp] = DELIVERY_TEXT[mode];
   const deliveryLine = mode === "ship" && hasCEP ? null : deliveryHelp;
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
-  const actionDisabled = submitting || (quoting && mode === "ship");
+  // Lote 293: e enquanto a volta do checkout guardado não foi decidida.
+  const actionDisabled = submitting || !resumeReady || (quoting && mode === "ship");
   const methodNote =
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   // Lote 167 (G535): the phone bar's note, short enough for 360px next to the back arrow.

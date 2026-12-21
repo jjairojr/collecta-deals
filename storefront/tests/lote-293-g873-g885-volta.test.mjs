@@ -288,3 +288,58 @@ test("grava ao mudar de passo ou escolha e ao sair do campo, não a cada tecla",
   assert.doesNotMatch(view, /onChange=\{[^}]*persistResume/);
   assert.equal((view.match(/saveResume\(/g) ?? []).length, 1);
 });
+
+// #409, QA (11213): o rascunho guarda o SKU cortado em 80 caracteres (checkout-draft.ts). Com o
+// SKU inteiro do outro lado, todo recarregar dizia "Seu carrinho mudou" e voltava ao passo 1.
+const LONG = "sealed|pokemon|(jp) caixa de booster - megaevolucao 4 e 5 escuridao absoluta|||x";
+const SHORT = "carta-a";
+
+for (const [name, sku] of [
+  ["SKU de 86 caracteres", LONG.padEnd(86, "z")],
+  ["SKU curto", SHORT],
+]) {
+  test(`#409: ${name}, recarregar em cada passo volta ao passo, sem "Seu carrinho mudou"`, () => {
+    assert.ok(name !== "SKU curto" || sku.length < 80);
+    assert.ok(name === "SKU curto" || sku.length === 86);
+    const cart = [
+      { sku, qty: 2 },
+      { sku: "carta-b", qty: 1 },
+    ];
+    for (const step of [1, 2, 3]) {
+      const s = fakeStorage();
+      resume.saveResume({ ...draft, lines: cart }, step, "pix", NOW, s);
+      const back = resume.loadResume(NOW + MIN, s);
+      assert.ok(back, `passo ${step}: nada voltou`);
+      assert.equal(back.draft.lines[0].sku, sku.slice(0, 80), "o rascunho guarda o SKU cortado");
+      assert.equal(resume.resumeStep(back.reached), step);
+      // O que o checkout confere (CheckoutView: cartChanged), com o carrinho inteiro de agora.
+      assert.equal(resume.sameCart(back.draft.lines, cart), true, `passo ${step}: o carrinho "mudou"`);
+      assert.equal(resume.sameCart(back.draft.lines, [...cart].reverse()), true);
+    }
+  });
+}
+
+test("#409: com o SKU longo, uma troca de verdade continua sendo troca", () => {
+  const sku = LONG.padEnd(86, "z");
+  const saved = [{ sku: sku.slice(0, 80), qty: 2 }];
+  assert.equal(resume.sameCart(saved, [{ sku, qty: 2 }]), true);
+  assert.equal(resume.sameCart(saved, [{ sku, qty: 3 }]), false);
+  assert.equal(resume.sameCart(saved, [{ sku, qty: 2 }, { sku: SHORT, qty: 1 }]), false);
+  assert.equal(resume.sameCart(saved, [{ sku: `x${sku}`, qty: 2 }]), false);
+  assert.equal(resume.sameCart(saved, []), false);
+  // O checkout compara o rascunho com o carrinho inteiro: o corte fica no sameCart.
+  assert.match(code(view), /!sameCart\(r\.draft\.lines, cartRefs\)/);
+});
+
+test("#409 P5: o CONTINUAR fica travado até decidir a volta, desde o 1º desenho", () => {
+  const v = code(view);
+  assert.match(v, /const \[resumeReady, setResumeReady\] = useState\(false\);/);
+  assert.match(v, /const actionDisabled = submitting \|\| !resumeReady \|\|/);
+  // Só a decisão libera: sem volta, troca de CEP no meio, e o fim da cotação nova.
+  assert.equal((v.match(/setResumeReady\(/g) ?? []).length, 1);
+  assert.match(v, /const settleResume = \(\) => \{\s*resumeSettled\.current = true;\s*setResumeReady\(true\);\s*\};/);
+  assert.equal((v.match(/settleResume\(\);/g) ?? []).length, 3);
+  assert.doesNotMatch(v, /resumeSettled\.current = true;(?![\s]*setResumeReady)/);
+  // Os dois botões do passo (página e barra do celular) usam a mesma trava.
+  assert.equal((v.match(/disabled=\{actionDisabled\}/g) ?? []).length, 2);
+});

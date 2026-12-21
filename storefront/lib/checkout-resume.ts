@@ -10,7 +10,7 @@
 // - (e) Só os campos do rascunho do app (cleanDraft) mais passo, "pix"/"card" e a hora.
 //   Nenhum preço, total, cupom, frete em reais nem id de pedido entra ou sai. O frete é
 //   sempre cotado de novo.
-import { cleanDraft, type CheckoutDraft } from "@/lib/checkout-draft";
+import { cleanDraft, draftLines, type CheckoutDraft } from "@/lib/checkout-draft";
 import type { CartRef } from "@/lib/inapp";
 
 export const RESUME_KEY = "collecta.checkout.v1";
@@ -149,10 +149,14 @@ export function resumeStep(reached: ResumeStep): ResumeStep {
   return reached > RESUME_MAX_STEP ? RESUME_MAX_STEP : reached;
 }
 
-/** O carrinho de agora é o mesmo de quando gravou? Mesmos itens e quantidades, em qualquer ordem. */
+/**
+ * O carrinho de agora é o mesmo de quando gravou? Mesmos itens e quantidades, em qualquer
+ * ordem. Os dois lados passam pelo mesmo corte do rascunho: o SKU guardado tem no máximo 80
+ * caracteres, e sem isso um SKU longo nunca batia (#409, QA).
+ */
 export function sameCart(saved: readonly CartRef[], now: readonly CartRef[]): boolean {
   const key = (lines: readonly CartRef[]) =>
-    lines
+    draftLines(lines)
       .map((l) => `${l.sku}\n${l.qty}`)
       .sort()
       .join("\n\n");
