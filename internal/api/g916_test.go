@@ -132,3 +132,24 @@ func TestOldOrderWithLongFieldsStillOpens(t *testing.T) {
 		t.Fatalf("rua mudou para %d letras", len(got.Address.Street))
 	}
 }
+
+// Um erro por vez, na ordem dos campos da tela: com os 7 longos, o servidor aponta o
+// primeiro; corrigido esse, aponta o seguinte. O site casa o texto exato desta lista.
+func TestOrderTextLimitOneErrorInScreenOrder(t *testing.T) {
+	f := checkoutServer(t)
+	body := validOrderBody(1, 25000)
+	for _, fd := range textFields {
+		body = withField(body, fd, fd.fill(201, "a"))
+	}
+	for i, fd := range textFields {
+		rec := f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders())
+		if rec.Code != http.StatusBadRequest || errorOf(t, rec.Body.Bytes()) != fd.msg {
+			t.Fatalf("passo %d (%s): %d %s", i, fd.key, rec.Code, rec.Body)
+		}
+		body = withField(body, fd, fd.fill(200, "a"))
+	}
+	if all, _ := f.s.Checkout.Orders.List(); len(all) != 0 {
+		t.Fatalf("criou %d pedidos antes de corrigir tudo", len(all))
+	}
+	mustCreate(t, f, body)
+}
