@@ -26,7 +26,7 @@ test("G886: no iPhone a linha do ⋯ vem logo depois do título; o link do carri
   assert.ok(title < iosLine && iosLine < text && text < buttons, "iPhone: título, ⋯, texto, botões");
   assert.ok(buttons < androidLine && androidLine < copy, "Android: a linha do ⋯ só depois de tentar, embaixo dos botões");
   assert.match(notice, /const showManual = ios \|\| tried;/);
-  assert.match(notice, /\{showManual && \(\s*<button type="button" onClick=\{onCopy\}/);
+  assert.match(notice, /\{showManual && \(\s*<button\s+type="button"\s+onClick=\{onCopy\}/);
   // O texto do ⋯ não muda.
   assert.match(notice, /\{tried \? "Não abriu\? " : ""\}Toque em/);
   assert.match(notice, /“Abrir no navegador externo”<\/strong>\. O carrinho vai junto\./);

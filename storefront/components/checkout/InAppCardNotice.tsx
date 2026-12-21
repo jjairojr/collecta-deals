@@ -39,9 +39,10 @@ export default function InAppCardNotice({
   const showManual = ios || tried;
   // Lote 289 (G886, D7): no iPhone o ⋯ é o caminho certo, então a linha dele vem logo depois do
   // título. No Android ela só aparece depois de tocar em abrir, embaixo dos botões. O link do
-  // carrinho fica sempre no fim.
+  // carrinho fica sempre no fim. G887 (D8): a linha guarda a altura da barra embaixo, para a
+  // rolagem do "Não abriu?" parar acima dela, e o link do carrinho tem 44 px de toque.
   const manual = (
-    <p id="inapp-card-manual" className={`text-sm text-[#c9c9d1] ${ios ? "mt-2" : "mt-3"}`}>
+    <p id="inapp-card-manual" className={`scroll-mb-[calc(var(--barra-fixa,0px)+12px)] text-sm text-[#c9c9d1] ${ios ? "mt-2" : "mt-3"}`}>
       {tried ? "Não abriu? " : ""}Toque em <strong className="text-white">⋯</strong> no canto de cima da tela e
       escolha <strong className="text-white">“Abrir no navegador externo”</strong>. O carrinho vai junto.
     </p>
@@ -78,7 +79,11 @@ export default function InAppCardNotice({
       </div>
       {!ios && tried && manual}
       {showManual && (
-        <button type="button" onClick={onCopy} className="mt-2 text-sm text-brand-soft underline underline-offset-4">
+        <button
+          type="button"
+          onClick={onCopy}
+          className="mt-1 inline-flex min-h-[44px] items-center text-left text-sm text-brand-soft underline underline-offset-4"
+        >
           {copied ? "Link copiado: cole no Safari ou no Chrome." : "Ou copie o link do carrinho"}
         </button>
       )}

@@ -29,7 +29,8 @@ export default function InAppEarlyNotice({
         .
       </p>
       {tried && (
-        <p className="mt-1 text-sm text-[#c9c9d1]">
+        // Lote 289 (G887, D8): a rolagem do "Não abriu?" para acima da barra.
+        <p id="inapp-early-manual" className="scroll-mb-[calc(var(--barra-fixa,0px)+12px)] mt-1 text-sm text-[#c9c9d1]">
           Não abriu? Toque em <strong className="text-white">⋯</strong> no canto de cima da tela e escolha{" "}
           <strong className="text-white">“Abrir no navegador externo”</strong>. O carrinho vai junto.
         </p>

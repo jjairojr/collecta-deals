@@ -465,11 +465,16 @@ export default function CheckoutView({
       // Se o app não deixar sair, a página continua aqui: mostra o caminho pelo ⋯.
       window.setTimeout(() => {
         if (document.visibilityState === "visible") {
-          setOutsideTried(true);
-          (document.getElementById("inapp-card-notice") ?? document.getElementById("inapp-early-notice"))?.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
+          // Lote 289 (G887, D8): rola até a própria linha "Não abriu?", acima da barra (o
+          // scroll-margin-bottom dela é a altura da barra), e não até o meio do aviso, que a 320
+          // é maior que a tela. O flushSync põe a linha na página antes de rolar.
+          flushSync(() => setOutsideTried(true));
+          (
+            document.getElementById("inapp-card-manual") ??
+            document.getElementById("inapp-early-manual") ??
+            document.getElementById("inapp-card-notice") ??
+            document.getElementById("inapp-early-notice")
+          )?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
       }, 1500);
     };
