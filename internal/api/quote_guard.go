@@ -65,8 +65,9 @@ func (g *quoteGuard) init(now time.Time) {
 
 // quote devolve a cotação guardada da mesma origem, destino e pacote, ou pede uma
 // nova à transportadora. Só guarda a que veio sem erro: falha da transportadora e
-// CEP recusado sempre perguntam de novo. Devolve cópia, porque o frete grátis
-// mexe na lista.
+// CEP recusado sempre perguntam de novo. A lista com serviço em erro passageiro
+// também não fica (cacheableQuoter): o serviço volta já na próxima cotação. Devolve
+// cópia, porque o frete grátis mexe na lista.
 func (g *quoteGuard) quote(ctx context.Context, q shipping.Quoter, fromCEP, toCEP string, products []shipping.Product) ([]shipping.Service, error) {
 	key := quoteKey(fromCEP, toCEP, products)
 	g.mu.Lock()
@@ -79,14 +80,21 @@ func (g *quoteGuard) quote(ctx context.Context, q shipping.Quoter, fromCEP, toCE
 	}
 	g.mu.Unlock()
 
-	services, err := q.Quote(ctx, fromCEP, toCEP, products)
+	var services []shipping.Service
+	var err error
+	cacheable := true
+	if cq, ok := q.(cacheableQuoter); ok {
+		services, cacheable, err = cq.QuoteCacheable(ctx, fromCEP, toCEP, products)
+	} else {
+		services, err = q.Quote(ctx, fromCEP, toCEP, products)
+	}
 
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	now = g.clock()
 	g.init(now)
 	g.fresh++
-	if err != nil {
+	if err != nil || !cacheable {
 		return services, err
 	}
 	if len(g.cache) >= quoteCacheMax {
@@ -100,6 +108,13 @@ func (g *quoteGuard) quote(ctx context.Context, q shipping.Quoter, fromCEP, toCE
 		g.cache[key] = cachedQuote{services: append([]shipping.Service(nil), services...), expires: now.Add(quoteCacheTTL)}
 	}
 	return services, nil
+}
+
+// cacheableQuoter é a transportadora que diz se a lista pode ir ao cache
+// (shipping.MelhorEnvio). Quem não diz, como o mock do lab, não tem erro por
+// serviço: a lista sempre pode.
+type cacheableQuoter interface {
+	QuoteCacheable(ctx context.Context, fromCEP, toCEP string, products []shipping.Product) ([]shipping.Service, bool, error)
 }
 
 // quoteKey junta origem, destino e o pacote inteiro (itens, quantidades, medidas e

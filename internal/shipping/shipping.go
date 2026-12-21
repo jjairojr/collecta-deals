@@ -118,6 +118,22 @@ type calculateResponse struct {
 }
 
 func (m *MelhorEnvio) Quote(ctx context.Context, fromCEP, toCEP string, products []Product) ([]Service, error) {
+	services, _, err := m.QuoteCacheable(ctx, fromCEP, toCEP, products)
+	return services, err
+}
+
+// QuoteCacheable é o Quote que também diz se a lista pode ir ao cache (lote 294):
+// não pode quando algum serviço veio com erro que não seja de motivo fixo.
+func (m *MelhorEnvio) QuoteCacheable(ctx context.Context, fromCEP, toCEP string, products []Product) ([]Service, bool, error) {
+	rows, err := m.calculate(ctx, fromCEP, toCEP, products)
+	if err != nil {
+		return nil, false, err
+	}
+	logQuoteFailures(rows)
+	return parseServices(rows), onlyFixedFailures(rows), nil
+}
+
+func (m *MelhorEnvio) calculate(ctx context.Context, fromCEP, toCEP string, products []Product) ([]calculateResponse, error) {
 	body, err := json.Marshal(calculateRequest{
 		From:     postal{PostalCode: fromCEP},
 		To:       postal{PostalCode: toCEP},
@@ -154,8 +170,7 @@ func (m *MelhorEnvio) Quote(ctx context.Context, fromCEP, toCEP string, products
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		return nil, fmt.Errorf("melhor envio: %w: %s", err, truncate(raw, 300))
 	}
-	logQuoteFailures(rows)
-	return parseServices(rows), nil
+	return rows, nil
 }
 
 // refusesCEP diz se a validação da transportadora reclamou do CEP de destino. No ar a
