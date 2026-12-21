@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"opdeals/internal/mercadopago"
@@ -85,13 +86,15 @@ func TestPaidOldOrderCancelsNewerUnpaidPix(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil || view.Status != orders.StatusCancelled || view.ReplacedBy != old.Number {
 		t.Fatalf("página do Pix: %v %s", err, rec.Body.String())
 	}
-	// Hoje: Pix pago depois do cancelamento segue o caminho de pagamento de pedido
-	// cancelado. O pedido vira pago (há estoque), e a loja vê dois pedidos pagos.
+	// G909 (CEO, 21/12): Pix pago depois do cancelamento fica cancelado, em Problemas, e
+	// a loja decide entre enviar e estornar.
 	if err := d.f.s.applyPayment(context.Background(), pixPayment(p, 777)); err != nil {
 		t.Fatal(err)
 	}
-	late := wantKept(t, d, pix, "Pix pago depois do cancelamento", orders.StatusPaid)
-	t.Logf("hoje: Pix pago depois do cancelamento fica %s; notas %q", late.Status, late.Notes)
+	late := wantKept(t, d, pix, "Pix pago depois do cancelamento", orders.StatusCancelled)
+	if !strings.Contains(late.Notes, "pago depois de cancelado: pagamento duplicado 777") {
+		t.Fatalf("notas %q", late.Notes)
+	}
 }
 
 func TestPaidOldOrderLeavesPaidNewerAlone(t *testing.T) {

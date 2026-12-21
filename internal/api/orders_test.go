@@ -1063,8 +1063,13 @@ func TestRetrySupersedesPendingOrder(t *testing.T) {
 	f.gw.payments[11] = mercadopago.Payment{ID: 11, Status: "approved", ExternalReference: first.ID, AmountBRL: 512, Method: "pix"}
 	f.webhook(t, "11", testWebhookSecret)
 	got, _ = f.s.Checkout.Orders.Get(first.ID)
-	if got.Status != orders.StatusPaid || len(f.soldTrades(t)) != 2 {
-		t.Fatalf("a cancelled order that gets paid must still settle: %+v", got)
+	// G909 (CEO, 21/12): the paid cancelled order stays cancelled, in Problemas, and the
+	// retry keeps its reservation.
+	if got.Status != orders.StatusCancelled || len(f.soldTrades(t)) != 0 || !strings.Contains(got.Notes, "pago depois de cancelado: pagamento duplicado 11") {
+		t.Fatalf("a cancelled order that gets paid goes to Problemas: %+v", got)
+	}
+	if reserved, _ := f.s.Checkout.Orders.Reserved(time.Now()); reserved[teachSKU] != 2 {
+		t.Fatalf("reserved = %v want only the retry", reserved)
 	}
 }
 

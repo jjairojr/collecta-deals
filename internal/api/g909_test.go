@@ -2,19 +2,23 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"opdeals/internal/mercadopago"
 	"opdeals/internal/orders"
 )
 
 // G909: o pedido cancelado (no painel, trocado por outro ou abandonado) segue com a
 // página do Mercado Pago pagável até vencer. O pagamento aprovado nela não depende só
-// do aviso: a consulta acha. Regra do CEO (21/12): o cancelado pago só registra o
-// pagamento e vai para Problemas com a nota "pago depois de cancelado". Não vira pago,
-// não reserva nem vende estoque, não usa cupom e não manda mensagem.
+// do aviso: a consulta acha. Regra do CEO (21/12): o cancelado pago, pelo aviso ou pela
+// consulta, só registra o pagamento e vai para Problemas com a nota "pago depois de
+// cancelado". Não vira pago, não reserva nem vende estoque, não usa cupom e não manda
+// mensagem. Quem chega primeiro dá o resultado; o segundo não repete nada.
 
 // cancelledOrder é um pedido cancelado no painel, com a página do Mercado Pago, cujo
 // prazo acabou há ago.
@@ -94,22 +98,15 @@ func attemptOf(o orders.Order, id int64) (orders.PaymentAttempt, bool) {
 	return orders.PaymentAttempt{}, false
 }
 
-// Cancelado no painel e pago: registra número, valor e data, nota "pago depois de
-// cancelado", segue cancelado, sem estoque, e aparece em Problemas no painel.
-func TestCheckParksCancelledOrder(t *testing.T) {
-	f := checkoutServer(t)
-	o := f.cancelledOrder(t, 5*time.Minute)
-	before := f.order(t, o.ID)
-	calls := f.approvedFound(8, cardPayment(8, o.ID, "approved", "accredited", 3))
-	log := logOf(t, func() {
-		if err := f.s.paymentCheckTick(t.Context()); err != nil {
-			t.Error(err)
-		}
-	})
-	got := f.order(t, o.ID)
-	if *calls != 1 {
-		t.Fatalf("buscas = %d", *calls)
-	}
+// parkLine é a linha do log do cancelado pago, a mesma pelo aviso e pela consulta.
+const parkLine = "pagamento 8 aprovado com o pedido cancelado: registrado, sem estoque nem cupom, ver Problemas no painel"
+
+// assertParked confere o cancelado pago com o cardPayment(8, ...): segue cancelado,
+// com o pagamento registrado uma vez e a nota uma vez, sem estoque, e o resto igual a
+// before. Vale para o aviso e para a consulta, em qualquer ordem.
+func (f *checkoutFixture) assertParked(t *testing.T, before orders.Order) orders.Order {
+	t.Helper()
+	got := f.order(t, before.ID)
 	// Não vira pago.
 	if got.Status != orders.StatusCancelled || !got.PaidAt.IsZero() || got.MP.PaymentID != 0 || got.MP.Status != before.MP.Status {
 		t.Fatalf("pedido %s, pago em %v, pagamento %d %q", got.Status, got.PaidAt, got.MP.PaymentID, got.MP.Status)
@@ -127,10 +124,32 @@ func TestCheckParksCancelledOrder(t *testing.T) {
 	if n := soldUnits(f.soldTrades(t)); n != 0 || got.Reserves(time.Now()) {
 		t.Fatalf("vendeu %d, reserva %v", n, got.Reserves(time.Now()))
 	}
+	if len(got.MP.Attempts) != len(before.MP.Attempts)+1 {
+		t.Fatalf("tentativas = %+v", got.MP.Attempts)
+	}
 	// Nada mais muda: cupom, mensagem, envio, pagamento.
 	if withoutPark(t, got) != withoutPark(t, before) {
 		t.Fatalf("mudou além do registro:\n%s\n%s", withoutPark(t, before), withoutPark(t, got))
 	}
+	return got
+}
+
+// Cancelado no painel e pago, achado pela consulta: registra número, valor e data, nota
+// "pago depois de cancelado", segue cancelado, sem estoque, e aparece em Problemas.
+func TestCheckParksCancelledOrder(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.cancelledOrder(t, 5*time.Minute)
+	before := f.order(t, o.ID)
+	calls := f.approvedFound(8, cardPayment(8, o.ID, "approved", "accredited", 3))
+	log := logOf(t, func() {
+		if err := f.s.paymentCheckTick(t.Context()); err != nil {
+			t.Error(err)
+		}
+	})
+	if *calls != 1 {
+		t.Fatalf("buscas = %d", *calls)
+	}
+	f.assertParked(t, before)
 	// No painel: cancelado, com a marca e a tentativa que põem o pedido em Problemas.
 	p := f.panelOrder(t, o.ID)
 	notes, _ := p["notes"].(string)
@@ -142,8 +161,7 @@ func TestCheckParksCancelledOrder(t *testing.T) {
 	if first, _ := attempts[0].(map[string]any); first["status"] != "approved" || first["amountBRL"] != 512.0 {
 		t.Fatalf("tentativa no painel = %v", first)
 	}
-	if !strings.Contains(log, "pagamento 8 aprovado com o pedido cancelado: registrado, sem estoque nem cupom, ver Problemas no painel") ||
-		strings.Contains(log, "gravado pela consulta") || strings.Contains(log, "conferir no Mercado Pago") {
+	if strings.Count(log, parkLine) != 1 || strings.Contains(log, "gravado pela consulta") || strings.Contains(log, "conferir no Mercado Pago") {
 		t.Fatalf("log = %s", log)
 	}
 	// A consulta não volta a esse pedido.
@@ -224,49 +242,168 @@ func TestCheckParkLeavesCouponsAlone(t *testing.T) {
 	}
 }
 
-// O aviso do mesmo pagamento chega depois da consulta (reenvio do Mercado Pago): o
-// pedido segue cancelado, sem estoque e com a nota uma vez.
-func TestNoticeAfterParkKeepsCancelled(t *testing.T) {
+// Ordem de chegada 1, consulta → aviso: a consulta acha e registra; o aviso que chega
+// depois (atrasado ou reenviado) dá o mesmo pedido e não repete nada.
+func TestCancelledPaidCheckThenNotice(t *testing.T) {
 	f := checkoutServer(t)
 	o := f.cancelledOrder(t, 5*time.Minute)
+	before := f.order(t, o.ID)
 	f.approvedFound(8, cardPayment(8, o.ID, "approved", "accredited", 3))
-	_ = logOf(t, func() {
-		_ = f.s.paymentCheckTick(t.Context())
+	var afterCheck orders.Order
+	log := logOf(t, func() {
+		if err := f.s.paymentCheckTick(t.Context()); err != nil {
+			t.Error(err)
+		}
+		afterCheck = f.order(t, o.ID)
 		if rec := f.webhook(t, "8", testWebhookSecret); rec.Code != http.StatusOK {
 			t.Errorf("aviso: %d", rec.Code)
 		}
 	})
-	got := f.order(t, o.ID)
-	if got.Status != orders.StatusCancelled || !got.PaidAt.IsZero() || got.MP.PaymentID != 0 || soldUnits(f.soldTrades(t)) != 0 {
-		t.Fatalf("depois do aviso: %s, pagamento %d, vendidas %d", got.Status, got.MP.PaymentID, soldUnits(f.soldTrades(t)))
+	got := f.assertParked(t, before)
+	if withoutPark(t, got) != withoutPark(t, afterCheck) || got.Notes != afterCheck.Notes || len(got.MP.Attempts) != len(afterCheck.MP.Attempts) {
+		t.Fatalf("o aviso mudou o pedido: %q %+v", got.Notes, got.MP.Attempts)
 	}
-	if strings.Count(got.Notes, "pagamento duplicado 8") != 1 || len(got.MP.Attempts) != 1 {
-		t.Fatalf("notas %q, tentativas %d", got.Notes, len(got.MP.Attempts))
+	if strings.Count(log, parkLine) != 1 {
+		t.Fatalf("log = %s", log)
 	}
 }
 
-// Registrar duas vezes o mesmo pagamento não repete a nota nem a tentativa.
-func TestParkPaidAfterCancelOnce(t *testing.T) {
+// Ordem de chegada 2, aviso → consulta: o aviso registra e põe em Problemas, igual à
+// consulta; a consulta depois não pergunta e não repete nada.
+func TestCancelledPaidNoticeThenCheck(t *testing.T) {
 	f := checkoutServer(t)
 	o := f.cancelledOrder(t, 5*time.Minute)
-	pay := cardPayment(8, o.ID, "approved", "accredited", 3)
-	for range 2 {
-		if parked, err := f.s.parkPaidAfterCancel(o.ID, pay); err != nil || !parked {
-			t.Fatalf("parked %v, %v", parked, err)
+	before := f.order(t, o.ID)
+	calls := f.approvedFound(8, cardPayment(8, o.ID, "approved", "accredited", 3))
+	log := logOf(t, func() {
+		if rec := f.webhook(t, "8", testWebhookSecret); rec.Code != http.StatusOK {
+			t.Errorf("aviso: %d", rec.Code)
+		}
+		if err := f.s.paymentCheckTick(t.Context()); err != nil {
+			t.Error(err)
+		}
+	})
+	f.assertParked(t, before)
+	if *calls != 0 || strings.Count(log, parkLine) != 1 {
+		t.Fatalf("buscas %d, log = %s", *calls, log)
+	}
+	// O mesmo resultado da ordem contrária: só a hora da gravação muda.
+	g := checkoutServer(t)
+	o2 := g.cancelledOrder(t, 5*time.Minute)
+	g.approvedFound(8, cardPayment(8, o2.ID, "approved", "accredited", 3))
+	_ = logOf(t, func() { _ = g.s.paymentCheckTick(t.Context()) })
+	a, b := f.order(t, o.ID), g.order(t, o2.ID)
+	if a.Status != b.Status || strings.TrimPrefix(a.Notes, before.Notes) != strings.TrimPrefix(b.Notes, o2.Notes) || a.MP.PaymentID != b.MP.PaymentID || a.PaidAt != b.PaidAt {
+		t.Fatalf("aviso primeiro: %s %q; consulta primeiro: %s %q", a.Status, a.Notes, b.Status, b.Notes)
+	}
+}
+
+// O trocado pela #412, pago pelo aviso: fica cancelado em Problemas, e o pedido novo do
+// mesmo comprador segue com a reserva, como pela consulta.
+func TestNoticeParksSupersededOrder(t *testing.T) {
+	f := checkoutServer(t)
+	a := mustCreate(t, f, validOrderBody(2, 25000))
+	b := mustCreate(t, f, validOrderBody(1, 25000))
+	old := f.order(t, a.ID)
+	if old.Status != orders.StatusCancelled || old.SupersededBy == 0 {
+		t.Fatalf("pedido trocado: %s, por %d", old.Status, old.SupersededBy)
+	}
+	f.approvedFound(9, cardPayment(9, a.ID, "approved", "accredited", 1))
+	log := logOf(t, func() {
+		if rec := f.webhook(t, "9", testWebhookSecret); rec.Code != http.StatusOK {
+			t.Errorf("aviso: %d", rec.Code)
+		}
+	})
+	got, cur := f.order(t, a.ID), f.order(t, b.ID)
+	if got.Status != orders.StatusCancelled || !got.PaidAt.IsZero() || got.MP.PaymentID != 0 ||
+		strings.Count(got.Notes, "pago depois de cancelado: pagamento duplicado 9") != 1 {
+		t.Fatalf("trocado: %s, pagamento %d, %q", got.Status, got.MP.PaymentID, got.Notes)
+	}
+	if withoutPark(t, got) != withoutPark(t, old) {
+		t.Fatalf("trocado mudou além do registro")
+	}
+	if cur.Status != orders.StatusPending || !cur.Reserves(time.Now()) || soldUnits(f.soldTrades(t)) != 0 {
+		t.Fatalf("novo: %s, reserva %v, vendidas %d", cur.Status, cur.Reserves(time.Now()), soldUnits(f.soldTrades(t)))
+	}
+	if !strings.Contains(log, "pagamento 9 aprovado com o pedido cancelado: registrado") {
+		t.Fatalf("log = %s", log)
+	}
+}
+
+// O aviso repetido do mesmo pagamento não repete a nota, a tentativa nem a linha.
+func TestNoticeRepeatedParksOnce(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.cancelledOrder(t, 5*time.Minute)
+	before := f.order(t, o.ID)
+	f.approvedFound(8, cardPayment(8, o.ID, "approved", "accredited", 3))
+	log := logOf(t, func() {
+		for range 3 {
+			if rec := f.webhook(t, "8", testWebhookSecret); rec.Code != http.StatusOK {
+				t.Errorf("aviso: %d", rec.Code)
+			}
+		}
+	})
+	f.assertParked(t, before)
+	if strings.Count(log, parkLine) != 1 {
+		t.Fatalf("log = %s", log)
+	}
+}
+
+// Devolvido no Mercado Pago depois: a tentativa vira refunded (e sai do aviso do painel),
+// o pedido segue cancelado e a nota fica.
+func TestNoticeRefundAfterPark(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.cancelledOrder(t, 5*time.Minute)
+	f.approvedFound(8, cardPayment(8, o.ID, "approved", "accredited", 3))
+	_ = logOf(t, func() { _ = f.webhook(t, "8", testWebhookSecret) })
+	f.approvedFound(8, cardPayment(8, o.ID, "refunded", "refunded", 3))
+	_ = logOf(t, func() { _ = f.webhook(t, "8", testWebhookSecret) })
+	got := f.order(t, o.ID)
+	a, ok := attemptOf(got, 8)
+	if !ok || a.Status != "refunded" || got.Status != orders.StatusCancelled || strings.Count(got.Notes, "pagamento duplicado 8") != 1 {
+		t.Fatalf("pedido %s, tentativa %+v, notas %q", got.Status, a, got.Notes)
+	}
+}
+
+// Só o aprovado vai para Problemas: o aviso de um pagamento ainda em análise ou pendente
+// no cancelado só registra a tentativa, sem nota. Quando ele aprova, aí sim.
+func TestNoticeNotApprovedOnCancelledDoesNotPark(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.cancelledOrder(t, 5*time.Minute)
+	before := f.order(t, o.ID)
+	for _, st := range []string{"in_process", "pending", "authorized"} {
+		f.approvedFound(8, cardPayment(8, o.ID, st, "pending_review_manual", 3))
+		log := logOf(t, func() { _ = f.webhook(t, "8", testWebhookSecret) })
+		got := f.order(t, o.ID)
+		if a, ok := attemptOf(got, 8); !ok || a.Status != st || got.Notes != before.Notes || got.Status != orders.StatusCancelled || strings.Contains(log, parkLine) {
+			t.Fatalf("%s: pedido %s, tentativa %+v, notas %q", st, got.Status, a, got.Notes)
 		}
 	}
+	f.approvedFound(8, cardPayment(8, o.ID, "approved", "accredited", 3))
+	_ = logOf(t, func() { _ = f.webhook(t, "8", testWebhookSecret) })
+	if got := f.order(t, o.ID); got.Notes != appendNote(before.Notes, parkedNote8) {
+		t.Fatalf("aprovado depois: notas %q", got.Notes)
+	}
+}
+
+// O oversold cancelado no painel, com o pagamento dele: o aviso repetido desse mesmo
+// pagamento não vende o estoque nem ganha a nota de pago depois de cancelado.
+func TestNoticeOnCancelledWithOwnPaymentChangesNothing(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.createOrder(t)
+	before, err := f.s.Checkout.Orders.Update(o.ID, func(x *orders.Order) {
+		x.Status = orders.StatusCancelled
+		x.ExpiresAt = time.Now().Add(-5 * time.Minute)
+		x.MP.PaymentID, x.MP.Status = 8, "approved"
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.approvedFound(8, cardPayment(8, o.ID, "approved", "accredited", 1))
+	_ = logOf(t, func() { _ = f.webhook(t, "8", testWebhookSecret) })
 	got := f.order(t, o.ID)
-	if strings.Count(got.Notes, "pagamento duplicado 8") != 1 || len(got.MP.Attempts) != 1 {
-		t.Fatalf("notas %q, tentativas %d", got.Notes, len(got.MP.Attempts))
-	}
-	// Pedido que não está cancelado não é registrado aqui: segue a regra do vencido.
-	f = checkoutServer(t)
-	exp := f.expiredOrder(t, 5*time.Minute)
-	if parked, err := f.s.parkPaidAfterCancel(exp.ID, cardPayment(5, exp.ID, "approved", "accredited", 1)); err != nil || parked {
-		t.Fatalf("vencido registrado como cancelado: %v %v", parked, err)
-	}
-	if got := f.order(t, exp.ID); len(got.MP.Attempts) != 0 || got.Notes != exp.Notes {
-		t.Fatalf("vencido mudou: %+v %q", got.MP.Attempts, got.Notes)
+	if got.Status != orders.StatusCancelled || got.Notes != before.Notes || soldUnits(f.soldTrades(t)) != 0 || withoutPark(t, got) != withoutPark(t, before) {
+		t.Fatalf("pedido %s, notas %q, vendidas %d", got.Status, got.Notes, soldUnits(f.soldTrades(t)))
 	}
 }
 
@@ -286,5 +423,82 @@ func TestCheckSkipsCancelledWithKnownPayment(t *testing.T) {
 	_ = logOf(t, func() { _ = f.s.paymentCheckTick(t.Context()) })
 	if got := f.order(t, o.ID); *calls != 0 || got.Status != orders.StatusCancelled || soldUnits(f.soldTrades(t)) != 0 {
 		t.Fatalf("buscas %d, pedido %s, %d unidades", *calls, got.Status, soldUnits(f.soldTrades(t)))
+	}
+}
+
+// O Pix do próprio pedido trocado, pago depois (nasce com MP.PaymentID e status pendente):
+// vai para Problemas como os outros, nas duas ordens de chegada, com o mesmo resultado.
+func TestCancelledOwnPixParkedInBothOrders(t *testing.T) {
+	run := func(t *testing.T, noticeFirst bool) (orders.Order, string) {
+		f, gw := cancelServer(t)
+		a := mustCreate(t, f, pixLines(2))
+		mustCreate(t, f, pixLines(1)) // a fica cancelado, trocado pelo novo
+		f.s.pixCancels.Wait()
+		before, err := f.s.Checkout.Orders.Update(a.ID, func(x *orders.Order) { x.ExpiresAt = time.Now().Add(-5 * time.Minute) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		pix := before.MP.Pix.PaymentID
+		if before.Status != orders.StatusCancelled || before.MP.PaymentID != pix || before.MP.Status == "approved" {
+			t.Fatalf("antes: %s, pagamento %d %q, Pix %d", before.Status, before.MP.PaymentID, before.MP.Status, pix)
+		}
+		gw.move(pix, "approved", "accredited")
+		calls := f.answer(mercadopago.PaymentResult{ID: pix, Status: "approved", StatusDetail: "accredited", CreatedAt: mpTime})
+		notice := func() {
+			if rec := f.webhook(t, strconv.FormatInt(pix, 10), testWebhookSecret); rec.Code != http.StatusOK {
+				t.Errorf("aviso: %d", rec.Code)
+			}
+		}
+		check := func() {
+			if err := f.s.paymentCheckTick(t.Context()); err != nil {
+				t.Error(err)
+			}
+		}
+		log := logOf(t, func() {
+			if noticeFirst {
+				notice()
+				check()
+			} else {
+				check()
+				notice()
+			}
+		})
+		got := f.order(t, a.ID)
+		mark := fmt.Sprintf("pago depois de cancelado: pagamento duplicado %d", pix)
+		if got.Status != orders.StatusCancelled || !got.PaidAt.IsZero() || got.MP.PaymentID != pix || got.MP.Status != before.MP.Status ||
+			strings.Count(got.Notes, mark) != 1 || !strings.HasPrefix(got.Notes, before.Notes) {
+			t.Fatalf("pedido %s, pago em %v, pagamento %d %q, notas %q", got.Status, got.PaidAt, got.MP.PaymentID, got.MP.Status, got.Notes)
+		}
+		// O Pix já estava registrado, pendente, desde a criação: a mesma tentativa vira aprovada.
+		if at, ok := attemptOf(got, pix); !ok || at.Status != "approved" || len(got.MP.Attempts) != len(before.MP.Attempts) {
+			t.Fatalf("tentativas = %+v", got.MP.Attempts)
+		}
+		if n := soldUnits(f.soldTrades(t)); n != 0 || got.Reserves(time.Now()) {
+			t.Fatalf("vendeu %d, reserva %v", n, got.Reserves(time.Now()))
+		}
+		line := fmt.Sprintf("pagamento %d aprovado com o pedido cancelado", pix)
+		if strings.Count(log, line) != 1 || strings.Contains(log, "gravado pela consulta") {
+			t.Fatalf("log = %s", log)
+		}
+		// Aviso primeiro: a consulta nem pergunta. Consulta primeiro: perguntou uma vez.
+		if want := map[bool]int{true: 0, false: 1}[noticeFirst]; *calls != want {
+			t.Fatalf("buscas = %d, quer %d", *calls, want)
+		}
+		return got, strings.TrimPrefix(got.Notes, before.Notes)
+	}
+	n, nNote := run(t, true)
+	c, cNote := run(t, false)
+	if n.Status != c.Status || nNote != cNote || n.MP.Status != c.MP.Status || n.PaidAt != c.PaidAt {
+		t.Fatalf("aviso primeiro: %s %q; consulta primeiro: %s %q", n.Status, nNote, c.Status, cNote)
+	}
+}
+
+// A marca de outro pagamento com o número parecido não segura a nota deste.
+func TestHasDuplicateMark(t *testing.T) {
+	notes := "pagamento duplicado 51; pago depois de cancelado: pagamento duplicado 8000, R$ 1,00 em 27/11 11:20"
+	for id, want := range map[int64]bool{51: true, 8000: true, 5: false, 800: false, 1: false} {
+		if got := hasDuplicateMark(notes, id); got != want {
+			t.Errorf("%d: %v", id, got)
+		}
 	}
 }

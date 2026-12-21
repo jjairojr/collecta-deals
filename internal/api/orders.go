@@ -1515,12 +1515,12 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		return nil
 	}
 	var replaced []orders.Order
+	parked := false
 	o, err := s.Checkout.Orders.TransactAll(pay.ExternalReference, func(o *orders.Order, others []*orders.Order) error {
 		now := time.Now()
 		status := orders.EffectiveStatus(*o, now)
 		reserved := o.Reserves(now)
 		hadOpenSend := o.MP.SiteCardOpen != nil
-		known := knownApproved(o.MP, pay.ID)
 		// Toda tentativa fica registrada, também a que não muda o pedido: recusa de
 		// pedido cancelado (substituído por outro) ou já pago.
 		o.MP.RecordAttempt(orders.PaymentAttempt{
@@ -1550,11 +1550,14 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			}
 			return nil
 		case orders.StatusCancelled:
-			// O aprovado já registrado no cancelado (pela consulta, G909, ou pelo oversold
-			// cancelado no painel) não muda o pedido: o aviso repetido não vende o estoque.
-			if pay.Status != "approved" || known {
-				return nil
+			// G909, decisão do CEO (21/12): o aprovado num cancelado, venha do aviso ou da
+			// consulta, só fica registrado (acima) e vai para Problemas. Ver parkPaidAfterCancel.
+			// O Pix do próprio pedido também: ele nasce com MP.PaymentID e status pendente.
+			// Só fica de fora o pagamento do pedido aprovado antes de cancelar.
+			if pay.Status == "approved" && !ownApproved(o, pay) {
+				parked = parkPaidAfterCancel(o, pay)
 			}
+			return nil
 		}
 		// Recusa de outro pagamento (envio anterior, aviso repetido, página do Mercado Pago)
 		// não solta a reserva enquanto o envio do site em aberto ainda pode cobrar.
@@ -1605,6 +1608,9 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 	if err != nil {
 		return err
 	}
+	if parked {
+		s.logCheckout("pedido #%d: pagamento %d aprovado com o pedido cancelado: registrado, sem estoque nem cupom, ver Problemas no painel", o.Number, pay.ID)
+	}
 	s.releaseLater(ctx, o)
 	for _, r := range replaced {
 		s.logCheckout("pedido #%d cancelado: o pedido #%d, anterior, do mesmo comprador foi pago", r.Number, o.Number)
@@ -1616,14 +1622,55 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 	return nil
 }
 
-// knownApproved diz se o pagamento id já está registrado como aprovado no pedido.
-func knownApproved(m orders.MP, id int64) bool {
-	for _, a := range m.Attempts {
-		if a.PaymentID == id && a.Status == "approved" {
+// parkPaidAfterCancel põe em Problemas o pagamento aprovado de um pedido cancelado
+// (qualquer cancelado: no painel, trocado por outro ou abandonado), venha do aviso do
+// Mercado Pago ou da consulta (G909). Decisão do CEO (21/12): o pedido não vira pago, não
+// reserva nem vende estoque, não usa cupom e não manda mensagem. Fica cancelado, com o
+// pagamento (número, valor e data) nas tentativas, gravado pelo applyPayment, e a nota
+// "pago depois de cancelado"; a loja decide no painel entre enviar e estornar. Motivo: o
+// pedido trocado já tem o pedido novo do mesmo comprador, e o estoque seria reservado 2
+// vezes. A nota leva "pagamento duplicado N", a marca que põe o pedido no aviso de
+// pagamento a mais do painel, com o "Já resolvi" (web/src/extraPayment.ts). Quem chega
+// depois (aviso ou consulta) não repete a nota: devolve false.
+func parkPaidAfterCancel(o *orders.Order, pay mercadopago.Payment) bool {
+	if hasDuplicateMark(o.Notes, pay.ID) {
+		return false
+	}
+	o.Notes = appendNote(o.Notes, paidAfterCancelNote(pay))
+	return true
+}
+
+func duplicateMark(id int64) string { return fmt.Sprintf("pagamento duplicado %d", id) }
+
+var duplicateMarkRe = regexp.MustCompile(`pagamento duplicado (\d+)`)
+
+// hasDuplicateMark diz se as notas já têm a marca deste pagamento, com o número inteiro:
+// a marca do 5 não é a do 51. É a mesma leitura do painel (web/src/extraPayment.ts).
+func hasDuplicateMark(notes string, id int64) bool {
+	for _, m := range duplicateMarkRe.FindAllStringSubmatch(notes, -1) {
+		if m[1] == strconv.FormatInt(id, 10) {
 			return true
 		}
 	}
 	return false
+}
+
+// ownApproved: é o pagamento do próprio pedido, aprovado antes de ele ser cancelado. O
+// aviso repetido desse pagamento não é dinheiro novo. O painel usa a mesma regra
+// (web/src/extraPayment.ts).
+func ownApproved(o *orders.Order, pay mercadopago.Payment) bool {
+	return pay.ID == o.MP.PaymentID && o.MP.Status == "approved"
+}
+
+// paidAfterCancelNote é a nota do pedido cancelado pago: o número, o valor e a hora do
+// pagamento no Mercado Pago, e o que a loja decide.
+func paidAfterCancelNote(pay mercadopago.Payment) string {
+	when := "hora não informada"
+	if !pay.CreatedAt.IsZero() {
+		when = pay.CreatedAt.In(saoPaulo).Format("02/01 15:04")
+	}
+	amount := strings.Replace(strconv.FormatFloat(pay.AmountBRL, 'f', 2, 64), ".", ",", 1)
+	return fmt.Sprintf("pago depois de cancelado: %s, R$ %s em %s; a loja decide entre enviar e estornar", duplicateMark(pay.ID), amount, when)
 }
 
 // replaceNewer cancela os pedidos pendentes do mesmo comprador criados depois de paid,
@@ -1663,16 +1710,14 @@ var lateReason = map[orders.Status]string{
 }
 
 // paidWithoutHold cuida do pagamento aprovado de um pedido que não segurava mais o estoque:
-// cancelado (G477), vencido ou recusado (G667). A unidade pode ser de outro pedido agora.
+// vencido ou recusado (G667). O cancelado não chega aqui desde a G909: fica em Problemas
+// (parkPaidAfterCancel). A unidade pode ser de outro pedido agora.
 // Se o que falta só cabe no que outros compradores reservam, quem pagou atrasado fica
 // oversold, com a nota, e o outro segue com a reserva. A reserva do próprio comprador (a
 // nova tentativa dele) não conta. Devolve true quando já resolveu o pedido; senão o settle
 // segue como sempre.
 func (s *Server) paidWithoutHold(o *orders.Order, pay mercadopago.Payment, was orders.Status, others []*orders.Order, now time.Time) (bool, error) {
 	note := fmt.Sprintf("pagamento %d aprovado com o pedido já %s", pay.ID, lateReason[was])
-	if was == orders.StatusCancelled {
-		o.Notes = appendNote(o.Notes, note)
-	}
 	if math.Abs(pay.AmountBRL-o.Totals.TotalBRL) >= 0.01 {
 		return false, nil // o settle marca o valor diferente
 	}
@@ -1689,9 +1734,7 @@ func (s *Server) paidWithoutHold(o *orders.Order, pay mercadopago.Payment, was o
 	if err != nil || !taken {
 		return false, err
 	}
-	if was != orders.StatusCancelled {
-		o.Notes = appendNote(o.Notes, note)
-	}
+	o.Notes = appendNote(o.Notes, note)
 	o.Status = orders.StatusOversold
 	o.Notes = appendNote(o.Notes, "sem estoque livre: a unidade está reservada para outro pedido")
 	return true, nil

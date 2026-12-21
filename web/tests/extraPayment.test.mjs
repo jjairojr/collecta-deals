@@ -72,6 +72,10 @@ test("nota antiga, sem tentativa registrada, avisa uma vez e sem inventar valor"
   const o = order({ notes: "pagamento duplicado 2; pagamento duplicado 2", mp: { paymentID: 1 } });
   assert.deepEqual(extraPaymentsOf(o), [{ number: 104, paymentID: 2, amount: null }]);
   assert.deepEqual(extraPayments([order({ notes: "", mp: mp(first) }), o]).length, 1);
+  // A nota com o pagamento do próprio pedido não é a mais, salvo no cancelado sem ele aprovado.
+  assert.deepEqual(extraPaymentsOf(order({ notes: "pagamento duplicado 1", mp: { paymentID: 1, status: "approved" } })), []);
+  const pix = order({ status: "cancelled", notes: "pagamento duplicado 5001", mp: { paymentID: 5001, status: "pending" } });
+  assert.deepEqual(extraPaymentsOf(pix), [{ number: 104, paymentID: 5001, amount: null }]);
 });
 
 test("cancelado pago achado na consulta (G909) aparece em Problemas até devolver ou resolver", () => {
@@ -81,4 +85,16 @@ test("cancelado pago achado na consulta (G909) aparece em Problemas até devolve
   assert.deepEqual(extraPaymentsOf(parked()), [{ number: 104, paymentID: 8, amount: 512 }]);
   assert.deepEqual(extraPaymentsOf(parked({ mp: { paymentID: 0, status: "", attempts: [{ ...paid, status: "refunded" }] } })), []);
   assert.deepEqual(extraPaymentsOf(parked({ notes: withSettled(note, 8) })), []);
+});
+
+test("Pix do próprio pedido pago depois de cancelado (G909) também aparece em Problemas", () => {
+  const note = "pago depois de cancelado: pagamento duplicado 5001, R$ 512,00 em 27/11 11:20; a loja decide entre enviar e estornar";
+  const paid = { paymentID: 5001, status: "approved", amountBRL: 512, orderStatus: "cancelled" };
+  const pix = (over = {}) => order({ status: "cancelled", notes: note, mp: { paymentID: 5001, status: "pending", attempts: [paid] }, ...over });
+  assert.deepEqual(extraPaymentsOf(pix()), [{ number: 104, paymentID: 5001, amount: 512 }]);
+  assert.deepEqual(extraPaymentsOf(pix({ mp: { paymentID: 5001, status: "pending", attempts: [{ ...paid, status: "refunded" }] } })), []);
+  assert.deepEqual(extraPaymentsOf(pix({ notes: withSettled(note, 5001) })), []);
+  // O pagamento aprovado antes de cancelar é do pedido: não é a mais.
+  const own = { paymentID: 5001, status: "approved", attempts: [{ ...paid, orderStatus: "paid" }] };
+  assert.deepEqual(extraPaymentsOf(pix({ notes: "pagamento duplicado 5001", mp: own })), []);
 });

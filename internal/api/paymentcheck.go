@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 
 	"opdeals/internal/mercadopago"
@@ -19,9 +18,10 @@ import (
 //
 // Recusa e pagamento em análise: só registra, sem mudar situação, estoque, cupom nem
 // mensagem do pedido. Pagamento aprovado (G908): grava como o aviso do Mercado Pago
-// grava, pelo mesmo applyPayment. No pedido cancelado, só registra e põe em Problemas
-// (parkPaidAfterCancel). Vale só o que o Mercado Pago devolve como approved
-// na leitura pelo número do pagamento, com a referência deste pedido; nunca pelo valor.
+// grava, pelo mesmo applyPayment. No pedido cancelado, o applyPayment só registra e põe
+// em Problemas (parkPaidAfterCancel, G909), como no aviso. Vale só o que o Mercado Pago
+// devolve como approved na leitura pelo número do pagamento, com a referência deste
+// pedido; nunca pelo valor.
 // Assim o pagamento feito na página do Mercado Pago não se perde quando o aviso não
 // grava (disco fora) e os reenvios acabam. O envio de cartão em aberto a mesma rodada
 // resolve (checkOpenCard). Roda fora do checkout: o vencimento é uma conta de hora
@@ -153,18 +153,11 @@ func (s *Server) checkExpiredOrder(ctx context.Context, o orders.Order) error {
 		if !ok {
 			continue
 		}
-		parked, err := s.parkPaidAfterCancel(o.ID, pay)
-		if err != nil {
-			return fmt.Errorf("registrar o pagamento %d: %w", pay.ID, err)
-		}
-		if parked {
-			s.logCheckout("consulta do pedido #%d: pagamento %d aprovado com o pedido cancelado: registrado, sem estoque nem cupom, ver Problemas no painel", o.Number, pay.ID)
-			continue
-		}
 		if err := s.applyPayment(ctx, pay); err != nil {
 			return fmt.Errorf("gravar o pagamento %d: %w", pay.ID, err)
 		}
-		if got, err := s.Checkout.Orders.Get(o.ID); err == nil {
+		// O cancelado pago fica cancelado, em Problemas: a linha é do applyPayment.
+		if got, err := s.Checkout.Orders.Get(o.ID); err == nil && got.Status != orders.StatusCancelled {
 			s.logCheckout("consulta do pedido #%d: pagamento %d aprovado, gravado pela consulta: pedido %s", o.Number, pay.ID, settledLabel(got.Status))
 		}
 	}
@@ -192,51 +185,6 @@ func (s *Server) checkExpiredOrder(ctx context.Context, o orders.Order) error {
 		s.logCheckout("%s", line)
 	}
 	return nil
-}
-
-// parkPaidAfterCancel registra o pagamento aprovado que a consulta achou num pedido
-// cancelado (qualquer cancelado: no painel, trocado por outro ou abandonado). Decisão do
-// CEO (21/12): o pedido não vira pago, não reserva nem vende estoque, não usa cupom e
-// não manda mensagem. Fica cancelado, com o pagamento (número, valor e data) nas
-// tentativas e a nota "pago depois de cancelado", e a loja decide no painel entre enviar
-// e estornar. Motivo: o pedido trocado já tem o pedido novo do mesmo comprador, e o
-// estoque seria reservado 2 vezes. A nota leva "pagamento duplicado N", a marca que põe
-// o pedido em Problemas, no aviso de pagamento a mais, com o "Já resolvi"
-// (web/src/extraPayment.ts). Devolve false se o pedido não está cancelado: aí vale a
-// regra do vencido (applyPayment).
-func (s *Server) parkPaidAfterCancel(id string, pay mercadopago.Payment) (bool, error) {
-	parked := false
-	_, err := s.Checkout.Orders.Transact(id, func(o *orders.Order) error {
-		now := time.Now()
-		status := orders.EffectiveStatus(*o, now)
-		if status != orders.StatusCancelled {
-			return nil
-		}
-		parked = true
-		o.MP.RecordAttempt(orders.PaymentAttempt{
-			PaymentID: pay.ID, Status: pay.Status, StatusDetail: pay.StatusDetail, Method: pay.Method, Type: pay.Type,
-			Installments: pay.Installments, AmountBRL: pay.AmountBRL, OrderStatus: status, CreatedAt: pay.CreatedAt,
-		}, now)
-		if !strings.Contains(o.Notes, duplicateMark(pay.ID)) {
-			o.Notes = appendNote(o.Notes, paidAfterCancelNote(pay))
-		}
-		o.UpdatedAt = now
-		return nil
-	})
-	return parked, err
-}
-
-func duplicateMark(id int64) string { return fmt.Sprintf("pagamento duplicado %d", id) }
-
-// paidAfterCancelNote é a nota do pedido cancelado pago: o número, o valor e a hora do
-// pagamento no Mercado Pago, e o que a loja decide.
-func paidAfterCancelNote(pay mercadopago.Payment) string {
-	when := "hora não informada"
-	if !pay.CreatedAt.IsZero() {
-		when = pay.CreatedAt.In(saoPaulo).Format("02/01 15:04")
-	}
-	amount := strings.Replace(strconv.FormatFloat(pay.AmountBRL, 'f', 2, 64), ".", ",", 1)
-	return fmt.Sprintf("pago depois de cancelado: %s, R$ %s em %s; a loja decide entre enviar e estornar", duplicateMark(pay.ID), amount, when)
 }
 
 // approvedFor lê o pagamento id no Mercado Pago e diz se ele está aprovado e é deste
