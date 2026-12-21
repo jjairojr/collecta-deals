@@ -77,6 +77,24 @@ test("a previsão é a que o cliente viu no checkout, com o destaque até 24/12"
   assert.equal(postDeadline(order({ shipping: { ...PAC, deliveryDays: 0 } }), at("2026-12-21T16:00:00Z")).promised, "");
 });
 
+test("pedido atrasado não leva o selo de Natal, mesmo com previsão até 24/12", () => {
+  // O #9102 dos prints: SEDEX de 2 dias pago ter 15/12 23h47, postar até 16/12, previsão 18/12.
+  const o = order({
+    shipping: { ...PAC, serviceName: "SEDEX", deliveryDays: 2 },
+    createdAt: "2026-12-16T02:45:00Z",
+    paidAt: "2026-12-16T02:47:00Z",
+  });
+  const late = postDeadline(o, at("2026-12-21T14:00:00Z"));
+  assert.equal(late.late, true);
+  assert.equal(late.line, "Postar até qua, 16/12");
+  assert.equal(late.promised, "Previsão sex, 18/12");
+  assert.equal(late.christmas, false);
+  // No dia do prazo, ainda no prazo, o selo aparece.
+  const onTime = postDeadline(o, at("2026-12-16T20:00:00Z"));
+  assert.equal(onTime.late, false);
+  assert.equal(onTime.christmas, true);
+});
+
 test("retirada, pedido que vai junto, não pago ou sem hora do pagamento: sem prazo", () => {
   const now = at("2026-12-21T16:00:00Z");
   assert.equal(postDeadline(order({ shipping: { ...PAC, serviceID: -1 } }), now), null);

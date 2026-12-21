@@ -99,7 +99,7 @@ export interface PostDeadline {
   late: boolean;
   /** "Previsão qui, 24/12": a data que o cliente viu. Vazio quando ele não viu data. */
   promised: string;
-  /** Até 24/12, o cliente viu uma previsão até 24/12. */
+  /** Até 24/12, o cliente viu uma previsão até 24/12 e o pedido não está atrasado. */
   christmas: boolean;
 }
 
@@ -114,12 +114,14 @@ export function postDeadline(
   }
   const today = storeDay.format(now);
   const promised = promisedBy(o);
+  const late = today > by;
   return {
     by,
     line: by === today ? "Postar hoje" : `Postar até ${dayLabel(by)}`,
-    late: today > by,
+    late,
     promised: promised ? `Previsão ${dayLabel(promised)}` : "",
-    christmas: today <= CHRISTMAS_EVE && promised !== undefined && promised <= CHRISTMAS_EVE,
+    // Atrasado não leva o selo: "Chega até 24/12" num pedido que já passou do prazo engana quem posta.
+    christmas: !late && today <= CHRISTMAS_EVE && promised !== undefined && promised <= CHRISTMAS_EVE,
   };
 }
 
