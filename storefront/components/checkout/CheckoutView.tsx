@@ -129,7 +129,7 @@ import {
   cofreNota,
   cofreView,
 } from "@/lib/cofre";
-import { keyboardLift } from "@/lib/keyboard-lift";
+import { fieldScroll, isTextField, keyboardLift } from "@/lib/keyboard-lift";
 import type { CardForm } from "@/lib/card-in-site";
 import {
   cardGoesOutside,
@@ -863,15 +863,48 @@ export default function CheckoutView({
         payBar.current.style.transform = up ? `translateY(-${up}px)` : "";
       }
     };
-    place();
-    vv.addEventListener("resize", place);
-    vv.addEventListener("scroll", place);
+    // G874 (c): com um campo em foco, a barra não cobre o campo. Depois que o teclado assenta,
+    // rola a página o quanto a barra cobre, como um scroll-margin do tamanho da barra. Só na
+    // abertura do teclado e na troca de campo: a rolagem da própria pessoa fica como está.
+    let settle = 0;
+    const keepField = () => {
+      const field = document.activeElement;
+      const bar = payBar.current?.getBoundingClientRect();
+      if (!bar || bar.height === 0 || !(field instanceof HTMLElement) || !isTextField(field)) {
+        return;
+      }
+      const dy = fieldScroll(field.getBoundingClientRect(), bar.top, vv.offsetTop);
+      if (dy > 0) {
+        window.scrollBy(0, dy);
+      }
+    };
+    const soon = () => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(keepField, 250);
+    };
+    const onResize = () => {
+      place();
+      soon();
+    };
     // Do CEP para outro campo o teclado não muda de tamanho: sem isto a barra não subiria.
-    document.addEventListener("focusin", place);
+    // G874 (c): só campo de texto. No Android, tocar numa opção com o teclado aberto passa o
+    // foco para ela antes do clique; subir a barra ali tapava a opção e o toque se perdia.
+    const onFocus = (e: FocusEvent) => {
+      if (!isTextField(e.target as HTMLElement | null)) {
+        return;
+      }
+      place();
+      soon();
+    };
+    place();
+    vv.addEventListener("resize", onResize);
+    vv.addEventListener("scroll", place);
+    document.addEventListener("focusin", onFocus);
     return () => {
-      vv.removeEventListener("resize", place);
+      window.clearTimeout(settle);
+      vv.removeEventListener("resize", onResize);
       vv.removeEventListener("scroll", place);
-      document.removeEventListener("focusin", place);
+      document.removeEventListener("focusin", onFocus);
     };
   }, []);
   // Lote 256 (G789): enquanto a frase da caixa do topo está à vista acima da barra, a nota da

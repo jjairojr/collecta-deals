@@ -19,3 +19,45 @@ export function keyboardLift(innerHeight: number, vv: Viewport): number {
   }
   return Math.max(0, keyboard - vv.offsetTop);
 }
+
+// G874 (c): o que abre o teclado. Botão, opção de entrega, caixa de marcar e lista não
+// abrem: no Android, tocar numa opção com o teclado aberto no CEP passa o foco para ela
+// antes do clique, e subir a barra nessa hora punha a barra por cima do dedo (toque perdido).
+const NOT_TEXT = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "color", "file", "image", "hidden"]);
+
+interface Focusable {
+  tagName?: string;
+  type?: string;
+  isContentEditable?: boolean;
+}
+
+/** O elemento é um campo onde se digita (e o teclado do celular abre nele). */
+export function isTextField(el: Focusable | null | undefined): boolean {
+  if (!el?.tagName) {
+    return false;
+  }
+  const tag = el.tagName.toUpperCase();
+  if (tag === "TEXTAREA") {
+    return true;
+  }
+  if (tag === "INPUT") {
+    return !NOT_TEXT.has((el.type ?? "text").toLowerCase());
+  }
+  return el.isContentEditable === true;
+}
+
+/** Folga entre o campo e a barra, e entre o campo e o topo da tela. */
+export const FIELD_GAP = 8;
+
+/**
+ * Quanto rolar a página para o campo em foco ficar acima da barra de baixo, como um
+ * scroll-margin do tamanho da barra (G874 c). Zero se a barra não cobre o campo. Nunca
+ * rola a ponto de esconder o topo do campo (`viewTop`: o topo do que se vê da página).
+ */
+export function fieldScroll(field: { top: number; bottom: number }, barTop: number, viewTop = 0): number {
+  const covered = field.bottom + FIELD_GAP - barTop;
+  if (covered <= 0) {
+    return 0;
+  }
+  return Math.max(0, Math.min(covered, field.top - viewTop - FIELD_GAP));
+}
