@@ -590,8 +590,9 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		// cofre" (lote 258).
 		CollectaUserID string `json:"collectaUserId"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+	// G910: limite e erro sem o texto do Go, como no criar pedido (G901).
+	if err := s.decodeLimited(w, r, quoteMaxBody, "cotação", &in); err != nil {
+		writeError(w, http.StatusBadRequest, map[string]any{"error": errBadQuote})
 		return
 	}
 	cep := digits(in.CEP)
@@ -968,6 +969,32 @@ const (
 	// ocupa uns 8,3 KB (g901_test.go).
 	orderCreateMaxBody = 16 << 10
 )
+
+// G910: a cotação e o PATCH do painel também têm limite e erro sem o texto do Go.
+const (
+	// errBadQuote é a resposta da cotação a um corpo que não é JSON ou passa do limite.
+	errBadQuote = "cotação inválida"
+	// quoteMaxBody: a cotação leva as mesmas linhas do pedido, com menos campos.
+	quoteMaxBody = orderCreateMaxBody
+	// errBadPatch é a resposta do PATCH do painel a um corpo que não é JSON ou passa do
+	// limite. O painel mostra o texto como veio.
+	errBadPatch = "alteração inválida"
+	// orderPatchMaxBody é folgado porque o PATCH leva a nota inteira do pedido, que só
+	// cresce. 256 KB são mais de mil notas automáticas, e só o admin chega aqui.
+	orderPatchMaxBody = 256 << 10
+)
+
+// decodeLimited lê o JSON do corpo até limit bytes. O corpo grande demais vai ao log
+// só com os tamanhos, nunca com o conteúdo.
+func (s *Server) decodeLimited(w http.ResponseWriter, r *http.Request, limit int64, what string, v any) error {
+	body := &countedBody{ReadCloser: r.Body}
+	err := json.NewDecoder(http.MaxBytesReader(w, body, limit)).Decode(v)
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		s.logCheckout("%s: corpo acima de %d KB (lidos %d bytes, Content-Length %d)", what, limit>>10, body.n, r.ContentLength)
+	}
+	return err
+}
 
 // countedBody conta os bytes lidos do corpo, para o log do corpo grande demais.
 type countedBody struct {
@@ -1813,8 +1840,9 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		TrackingCode *string `json:"trackingCode"`
 		Notes        *string `json:"notes"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	// G910: limite e erro sem o texto do Go, como no criar pedido (G901).
+	if err := s.decodeLimited(w, r, orderPatchMaxBody, "mudar pedido", &in); err != nil {
+		http.Error(w, errBadPatch, http.StatusBadRequest)
 		return
 	}
 	var bad, partial string
