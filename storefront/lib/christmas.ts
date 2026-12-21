@@ -4,7 +4,16 @@ import { SHIPPING } from "@/lib/store";
 /** Último dia em que um presente ainda chega a tempo. De 25/12 em diante não há aviso. */
 const CHRISTMAS_EVE = "2026-12-24";
 
-export const CHRISTMAS_NOTE = "Pode não chegar antes do Natal.";
+/**
+ * Lote 272 (CEO, "N chega até dia 24"): nenhum envio por transportadora chega até 24/12, nem
+ * em Goiânia. Até 24/12 toda transportadora leva este aviso; para o Natal só vale a retirada.
+ */
+export const CHRISTMAS_NOTE = "Não chega antes do Natal. Para o Natal, retire na loja em Goiânia até 24/12 às 20h.";
+
+/** Lote 272: até 24/12 (pela data de Brasília), o tempo em que nenhuma transportadora tem data até o Natal. */
+export function beforeChristmas(today: string = storeToday()): boolean {
+  return today <= CHRISTMAS_EVE;
+}
 
 /**
  * Feriados nacionais (MM-DD) que caem no fim do ano, quando a conta mais pesa. Lote 192:
@@ -43,7 +52,7 @@ export function addBusinessDays(date: string, days: number): string {
 }
 
 /**
- * O dia em que a loja posta: hoje mais o dia útil de despacho ou, com pré-venda, a saída
+ * O dia em que a loja posta: hoje mais os dias úteis de despacho ou, com pré-venda, a saída
  * mais tarde. Pré-venda com a data vencida não tem dia: undefined.
  */
 function postedOn(lines: { shipsFrom?: string }[], today: string): string | undefined {
@@ -55,26 +64,23 @@ function postedOn(lines: { shipsFrom?: string }[], today: string): string | unde
 }
 
 /**
- * Se a entrega, no prazo máximo da cotação, passa de 24/12. O prazo dos Correios conta
- * depois da postagem, então soma o dia útil que a loja tem para postar. Item de pré-venda
- * segura o pedido até a data dele; com a data vencida não há como contar, e o aviso entra.
+ * Se a opção de transportadora leva o aviso de Natal. Lote 272: até 24/12, toda transportadora,
+ * qualquer que seja o prazo da cotação (o SEDEX de Goiânia também). De 25/12 em diante, nenhuma.
+ * A retirada e o cofre não chamam esta conta. Os parâmetros ficam para quem já chama assim.
  */
 export function mayMissChristmas(
-  deliveryDays: number,
-  lines: { shipsFrom?: string }[] = [],
+  _deliveryDays: number,
+  _lines: { shipsFrom?: string }[] = [],
   today: string = storeToday(),
 ): boolean {
-  if (today > CHRISTMAS_EVE || deliveryDays <= 0) {
-    return false;
-  }
-  const posted = postedOn(lines, today);
-  return posted === undefined || addBusinessDays(posted, deliveryDays) > CHRISTMAS_EVE;
+  return beforeChristmas(today);
 }
 
 /**
- * G614 (lote 192): a previsão de entrega (AAAA-MM-DD), a mesma conta do aviso de Natal:
- * dia da postagem mais o prazo da cotação, em dias úteis. Sem prazo (0) ou com pré-venda
- * vencida, nenhuma data: o checkout não inventa dia.
+ * G614 (lote 192): a previsão de entrega (AAAA-MM-DD): dia da postagem mais o prazo da
+ * cotação, em dias úteis. Sem prazo (0) ou com pré-venda vencida, nenhuma data: o checkout
+ * não inventa dia. Lote 272: até 24/12, uma previsão até 24/12 também não aparece, porque
+ * nenhum envio chega antes do Natal; o checkout mostra só o prazo em dias e o aviso.
  */
 export function deliveryBy(
   deliveryDays: number,
@@ -85,7 +91,8 @@ export function deliveryBy(
     return undefined;
   }
   const posted = postedOn(lines, today);
-  return posted && addBusinessDays(posted, deliveryDays);
+  const by = posted && addBusinessDays(posted, deliveryDays);
+  return by && beforeChristmas(today) && by <= CHRISTMAS_EVE ? undefined : by;
 }
 
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];

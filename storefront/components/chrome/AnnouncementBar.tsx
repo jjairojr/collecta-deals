@@ -1,11 +1,13 @@
 import Container from "@/components/ui/Container";
 import { pixelText } from "@/lib/format";
 import { freeShippingBarNote } from "@/lib/free-shipping";
+import { HANDLING_LABEL } from "@/lib/store";
 
 const NOTES = [
   "A LOJA DE CARTAS MAIS RÁPIDA DO BRASIL",
   "CARTA ORIGINAL E CONFERIDA",
-  "ENVIO EM 24H",
+  // Lote 272: o prazo de postagem de verdade, o mesmo de /frete (antes prometia envio em 1 dia).
+  `POSTAGEM EM ATÉ ${HANDLING_LABEL.toUpperCase()}`,
   // "+18.400 CARTAS NO ESTOQUE",
 ];
 

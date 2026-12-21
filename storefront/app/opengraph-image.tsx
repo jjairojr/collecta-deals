@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pixelText } from "@/lib/format";
+import { HANDLING_LABEL } from "@/lib/store";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -47,7 +49,7 @@ export default async function OpenGraphImage() {
             width: "100%",
           }}
         >
-          A LOJA DE CARTAS MAIS RAPIDA DO BRASIL · ENVIO EM 24H
+          {pixelText(`A LOJA DE CARTAS MAIS RAPIDA DO BRASIL · POSTAGEM EM ATÉ ${HANDLING_LABEL}`)}
         </div>
         <div style={{ position: "relative", display: "flex", flex: 1 }}>
           {Array.from({ length: 12 }, (_, i) => (

@@ -44,7 +44,8 @@ test("o texto não traz preço de produto nem promessa de prazo, de carta ou de 
   const tudo = JSON.stringify(texto);
   // Só os limites das faixas, sem centavos.
   assert.deepEqual([...new Set(tudo.match(/R\$ [\d.,]*\d/g))].sort(), ["R$ 100", "R$ 125", "R$ 300", "R$ 60"]);
-  assert.doesNotMatch(tudo, /em até \d+ dias úteis|\d+ ?h(oras)?\b|últim[ao]s|poucas unidades|garanti|corre|mais rápid/i);
+  // Lote 272: "posta em até 2 dias úteis" é o prazo de postagem de /frete, não de entrega.
+  assert.doesNotMatch(tudo, /(?<!posta )em até \d+ dias úteis|\d+ ?h(oras)?\b|últim[ao]s|poucas unidades|garanti|corre|mais rápid/i);
 });
 
 test("o guia aparece em /selado/pokemon", () => {
