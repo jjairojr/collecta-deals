@@ -2,11 +2,14 @@ import Link from "next/link";
 import SingleCard from "@/components/SingleCard";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
+import UnderPrice from "@/components/search/UnderPrice";
 import type { Catalog } from "@/lib/catalog";
+import { priceCap } from "@/lib/gift-search";
 import { guideBySlug, guidePath } from "@/lib/guides";
 import { isGiftSearch, searchCatalog, type SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { whatsappURL } from "@/lib/whatsapp";
+import type { Sealed } from "@/lib/types";
 
 const EXAMPLES = ["booster", "sleeve", "charizard"];
 
@@ -19,17 +22,22 @@ export default function NoResults({
   parts,
   catalog,
   byNumber,
+  underPrice,
 }: {
   term: string;
   parts: string[];
   catalog: Catalog;
   byNumber?: SearchResult["byNumber"];
+  /** "até 50 reais": os selados em estoque até o preço (lote 279). */
+  underPrice?: { cap: number; list: Sealed[] };
 }) {
   if (byNumber) {
     return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
   }
-  // Busca de presente leva ao guia, sem sugerir carta ou booster (G306).
-  const giftGuide = isGiftSearch(term) ? guideBySlug("presente-pokemon") : undefined;
+  // Busca de presente leva ao guia, sem sugerir carta ou booster (G306). "Até 50 reais" também
+  // é de presente (lote 279).
+  const gift = isGiftSearch(term) || priceCap(term) !== undefined;
+  const giftGuide = gift ? guideBySlug("presente-pokemon") : undefined;
   // Só sugere palavra que acha produto em estoque agora.
   const examples = giftGuide
     ? []
@@ -66,6 +74,8 @@ export default function NoResults({
           </Link>
         </>
       )}
+
+      {underPrice && <UnderPrice cap={underPrice.cap} list={underPrice.list} />}
 
       <AskWhatsApp term={term} />
 
