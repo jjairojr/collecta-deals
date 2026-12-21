@@ -87,9 +87,9 @@ function pickupDue(o: Pick<Order, "shipping" | "status">, now: Date): string {
   }
   const today = storeDay.format(now);
   if (now.getTime() < CHRISTMAS_PICKUP_END) {
-    return today === CHRISTMAS_EVE ? "retirar hoje até 20h" : "retirar até qua, 24/12, 20h";
+    return today === CHRISTMAS_EVE ? "retirar hoje até 20h" : "retirar até 24/12, 20h";
   }
-  return today <= STORE_CLOSED_DAY ? "retirada a partir de sex, 26/12" : "";
+  return today <= STORE_CLOSED_DAY ? "retirada a partir de 26/12" : "";
 }
 
 /** O que falta fazer com os pedidos pagos: "4 para postar · 2 para retirar". Só entra o que existe. */

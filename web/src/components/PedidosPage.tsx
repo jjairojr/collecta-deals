@@ -546,7 +546,7 @@ function PostDeadlineLines({ deadline, className, stacked }: { deadline: PostDea
   );
 }
 
-// G855 (lote 282): "Pago há N dias · retirar até qua, 24/12, 20h". Cada parte não quebra
+// G855 (lote 282): "Pago há N dias · retirar até 24/12, 20h". Cada parte não quebra
 // por dentro; numa coluna estreita, o prazo desce inteiro para a linha de baixo.
 // Amarela a partir de 3 dias pago.
 function PickupWaitLine({ text, late, className }: { text: string; late: boolean; className?: string }) {

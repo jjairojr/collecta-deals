@@ -57,7 +57,7 @@ test("retirada aparece como Retirar na loja; os outros fretes ficam com o nome g
 
 test("dias de espera contam do pagamento, pelo dia de Brasília", () => {
   const wait = (paidAt, now) => pickupWait(pickup({ paidAt }), new Date(now));
-  const due = " · retirar até qua, 24/12, 20h";
+  const due = " · retirar até 24/12, 20h";
   assert.equal(wait("2026-12-11T10:00:00-03:00", "2026-12-11T23:59:00-03:00"), `Pago hoje${due}`);
   // 23h30 em Brasília já é o dia seguinte em UTC.
   assert.equal(wait("2026-12-10T23:30:00-03:00", "2026-12-11T00:10:00-03:00"), `Pago há 1 dia${due}`);
@@ -72,15 +72,19 @@ test("dias de espera contam do pagamento, pelo dia de Brasília", () => {
 test("a retirada paga mostra o prazo do Natal até 24/12 às 20h e a reabertura até 25/12", () => {
   const paidAt = "2026-12-17T15:00:00-03:00";
   const wait = (now) => pickupWait(pickup({ paidAt }), new Date(now));
-  assert.equal(wait("2026-12-21T09:00:00-03:00"), "Pago há 4 dias · retirar até qua, 24/12, 20h");
-  assert.equal(wait("2026-12-23T23:59:00-03:00"), "Pago há 6 dias · retirar até qua, 24/12, 20h");
+  assert.equal(wait("2026-12-21T09:00:00-03:00"), "Pago há 4 dias · retirar até 24/12, 20h");
+  assert.equal(wait("2026-12-23T23:59:00-03:00"), "Pago há 6 dias · retirar até 24/12, 20h");
   assert.equal(wait("2026-12-24T08:00:00-03:00"), "Pago há 7 dias · retirar hoje até 20h");
   assert.equal(wait("2026-12-24T19:59:00-03:00"), "Pago há 7 dias · retirar hoje até 20h");
-  assert.equal(wait("2026-12-24T20:00:00-03:00"), "Pago há 7 dias · retirada a partir de sex, 26/12");
-  assert.equal(wait("2026-12-25T23:59:00-03:00"), "Pago há 8 dias · retirada a partir de sex, 26/12");
+  assert.equal(wait("2026-12-24T20:00:00-03:00"), "Pago há 7 dias · retirada a partir de 26/12");
+  assert.equal(wait("2026-12-25T23:59:00-03:00"), "Pago há 8 dias · retirada a partir de 26/12");
   // Já é 26/12 em Brasília: o prazo some.
   assert.equal(wait("2026-12-26T00:10:00-03:00"), "Pago há 9 dias");
   assert.equal(wait("2027-01-05T10:00:00-03:00"), "Pago há 19 dias");
+  // Sem dia da semana, como o site: em 2026, 24/12 é quinta e 26/12 é sábado.
+  for (const now of ["2026-12-21T09:00:00-03:00", "2026-12-24T08:00:00-03:00", "2026-12-24T20:00:00-03:00"]) {
+    assert.doesNotMatch(wait(now), /\b(seg|ter|qua|qui|sex|s[áa]b|dom)\b/i, now);
+  }
 });
 
 test("a retirada fica amarela a partir de 3 dias pago, pelo dia de Brasília", () => {
