@@ -10,6 +10,10 @@ export function phoneLabel(digits: string): string {
   return digits;
 }
 
+export function cpfLabel(cpf: string): string {
+  return cpf.length === 11 ? `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}` : cpf;
+}
+
 export function cepLabel(cep: string): string {
   return cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep;
 }
@@ -136,4 +140,60 @@ export function addressLabel(o: Order): string {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** Uma linha do bloco Etiqueta: o que a tela mostra e o que o botão copia. */
+export interface LabelField {
+  key: "cep" | "name" | "phone" | "email" | "cpf" | "street" | "number" | "complement" | "district" | "city";
+  label: string;
+  /** O nome inteiro, para o botão e o leitor de tela ("Copiar Complemento"). */
+  name: string;
+  shown: string;
+  /** Só o valor, sem rótulo. Vazio: a linha não tem botão. */
+  copy: string;
+  /** Texto cinza depois do valor (a UF da cidade), fora do que copia. */
+  after?: string;
+  /** Linha cinza embaixo do valor ("de quem comprou" no CPF de um presente). */
+  note?: string;
+}
+
+const digits = (s: string) => s.replace(/\D/g, "");
+
+/**
+ * Os campos da etiqueta do Melhor Envio, na ordem do formulário (desenho do lote 262):
+ * CEP da calculadora, depois o Destinatário. CEP, telefone e CPF copiam só dígitos;
+ * Cidade sem UF; campo vazio e o e-mail ficam sem botão (o e-mail no Melhor Envio
+ * manda e-mail de rastreio ao cliente: decisão do Jairo). Retirada e pedido que vai
+ * junto não têm etiqueta própria: null, e a tela fica como hoje.
+ */
+export function labelFields(o: Order): LabelField[] | null {
+  const a = o.address;
+  if (!a.cep || isPickup(o) || o.shipping.serviceID === JOIN_SERVICE) {
+    return null;
+  }
+  const text = (v: string | undefined) => (v ?? "").trim();
+  const field = (key: LabelField["key"], label: string, value: string, extra: Partial<LabelField> = {}): LabelField => ({
+    key,
+    label,
+    name: label,
+    shown: value,
+    copy: value,
+    ...extra,
+  });
+  const recipient = recipientOf(o);
+  return [
+    field("cep", "CEP", cepLabel(a.cep), { copy: digits(a.cep) }),
+    field("name", "Nome", recipient || text(o.buyer.name)),
+    field("phone", "Telefone", phoneLabel(o.buyer.phone), { copy: digits(o.buyer.phone) }),
+    field("email", "E-mail", text(o.buyer.email), { copy: "" }),
+    field("cpf", "CPF", cpfLabel(o.buyer.cpf), {
+      copy: digits(o.buyer.cpf),
+      ...(recipient ? { note: "de quem comprou" } : {}),
+    }),
+    field("street", "Rua", text(a.street)),
+    field("number", "Número", text(a.number)),
+    field("complement", "Complem.", text(a.complement), { name: "Complemento" }),
+    field("district", "Bairro", text(a.district)),
+    field("city", "Cidade", text(a.city), a.state ? { after: ` - ${a.state}` } : {}),
+  ].map((f) => (f.shown ? f : { ...f, copy: "" }));
 }
