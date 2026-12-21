@@ -11,6 +11,7 @@ import ArtViewer from "@/components/ui/ArtViewer";
 import Stepper from "@/components/ui/Stepper";
 import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
+import ShippingQuote from "@/components/product/ShippingQuote";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
@@ -456,6 +457,16 @@ export default function SealedDetailView({
               >
                 COMPRAR AGORA
               </button>
+              {/* Lote 249: só no selado, nunca no esgotado (este bloco já some nele). */}
+              {sealed && (
+                <ShippingQuote
+                  line={kit ? kitToCartLine(item, kit, item.stockLeft) : sealedToCartLine(item, item.stockLeft)}
+                  qty={qty}
+                  kit={!!kit}
+                  cart={lines}
+                  preorder={preorder}
+                />
+              )}
             </div>
           )}
 

@@ -19,7 +19,9 @@ export default function Field({
   inputMode,
   autoComplete,
   maxLength,
+  invalid = false,
   className = "",
+  inputRef,
 }: {
   label: string;
   /** Resto do rótulo na fonte do texto, para caber em uma linha no celular. */
@@ -36,7 +38,11 @@ export default function Field({
   inputMode?: "text" | "numeric" | "tel" | "email";
   autoComplete?: string;
   maxLength?: number;
+  /** Lote 249: borda rosa sem a linha de erro embaixo (o recado fica em outro lugar). */
+  invalid?: boolean;
   className?: string;
+  /** Lote 249: para pôr o cursor no campo no mesmo toque que o abre (o iPhone só abre o teclado assim). */
+  inputRef?: React.Ref<HTMLInputElement>;
 }) {
   return (
     <label className={`block min-w-0 ${className}`}>
@@ -52,10 +58,11 @@ export default function Field({
       <span
         className={`sticker flex overflow-hidden rounded-[10px] bg-white ${
           error ? "border-brand" : ""
-        }`}
+        }${invalid && !error ? " border-brand" : ""}`}
         style={{ ["--sh" as string]: "0px", borderWidth: 3 }}
       >
         <input
+          ref={inputRef}
           name={name}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -75,7 +82,7 @@ export default function Field({
           autoComplete={autoComplete}
           maxLength={maxLength}
           aria-label={labelNote ? `${label} ${labelNote}` : label}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={error || invalid ? true : undefined}
           aria-describedby={hint ? `${name}-hint` : undefined}
           className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base text-outline outline-none placeholder:text-faint sm:text-sm"
         />
