@@ -5,6 +5,7 @@ import DocSection from "@/components/ui/DocSection";
 import FaqSection from "@/components/ui/FaqSection";
 import SectionHead from "@/components/ui/SectionHead";
 import SealedGrid from "@/components/SealedGrid";
+import StockRow from "@/components/hub/StockRow";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import { SealedCollectionLinks } from "@/components/sealed/SealedExtras";
 import JsonLd from "@/components/seo/JsonLd";
@@ -12,6 +13,7 @@ import { loadCatalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
 import { liveCollections } from "@/lib/sealed-guide";
 import { sealedShipping } from "@/lib/sealed-faq";
+import { inStockNow, stockRowItems } from "@/lib/stock-row";
 import { breadcrumbJsonLd, itemListJsonLd, type FaqItem } from "@/lib/seo";
 import { STORE_ADDRESS_LINE } from "@/lib/store";
 import type { Sealed } from "@/lib/types";
@@ -90,6 +92,14 @@ export default async function CartinhasPokemonPage() {
       )}
       <Container className="py-9">
         <SectionHead title="Cartinhas Pokémon" eyebrow="ONDE COMPRAR ORIGINAIS" size="md" heading="h1" />
+        {/* Lote 292 (G891): produtos na 1ª tela do celular, antes do texto de abertura. */}
+        <StockRow
+          items={stockRowItems(list)}
+          total={inStockNow(list).length}
+          href="/selado/pokemon"
+          listId="cartinhas_fileira"
+          listName="Cartinhas Pokémon · em estoque agora"
+        />
         <CategoryIntro>
           Na Collecta você compra cartinhas Pokémon originais: {list.length} produtos selados
           {blister ? `, com blister a partir de ${brl(blister.price)}` : ""}, booster box e ETB lacrados, e {singles}{" "}

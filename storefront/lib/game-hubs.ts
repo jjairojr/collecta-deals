@@ -14,6 +14,8 @@ export interface GameHub {
   giftGuide?: string;
   /** Lote 275: o bloco de presente com produtos do estoque, no alto do hub (até 24/12). */
   giftShelf?: { title: string; picks: GiftPick[] };
+  /** Lote 292 (G891): a fileira "EM ESTOQUE AGORA" no celular, logo abaixo do H1. */
+  stockRow?: boolean;
 }
 
 export const GAME_HUBS: GameHub[] = [
@@ -24,6 +26,7 @@ export const GAME_HUBS: GameHub[] = [
     title: "Pokémon TCG: loja de cartas Pokémon, selados e avulsas",
     eyebrow: "LOJA DE POKEMON",
     giftGuide: "presente-pokemon",
+    stockRow: true,
     lead: "A Collecta é uma loja de Pokémon TCG com loja física em Goiânia e envio para todo o Brasil.",
     about: [
       {
