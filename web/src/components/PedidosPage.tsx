@@ -1,5 +1,6 @@
 import { Component, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -27,6 +28,7 @@ import {
 } from "../api";
 import { ApiError, isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
+import { followUpLine } from "../followUpLine";
 import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
 import {
@@ -41,7 +43,17 @@ import {
   supersededPaidLine,
 } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
-import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
+import {
+  addressLabel,
+  isPickup,
+  paidWaitLine,
+  phoneLabel,
+  pickupWait,
+  postedAge,
+  quotedLine,
+  recipientOf,
+  serviceLabel,
+} from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
 import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
 import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
@@ -372,7 +384,10 @@ export default function PedidosPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* No celular os cartões repetem as abas e escondem o 1º pedido: fica só a linha do que falta (G807). */}
+      {!missing && <p className="-mt-4 text-xs text-slate-400 md:hidden">{paidWaitLine(orders)}</p>}
+
+      <div className="hidden grid-cols-2 gap-3 md:grid lg:grid-cols-4">
         <Kpi
           icon={<PackageCheck className="h-5 w-5" />}
           label="Pagos para enviar"
@@ -764,6 +779,9 @@ function OrderRow({
   const declared = declaredLabel(order);
   const waiting = pickupWait(order, new Date());
   const deadline = postDeadline(order, new Date());
+  const posted = postedAge(order, new Date());
+  const quoted = quotedLine(order);
+  const hold = followUpLine(followUp);
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
   const returnsStock = releasing && !shipped;
@@ -797,6 +815,16 @@ function OrderRow({
   // repetem na célula do comprador.
   const statusLines = (
     <>
+      {posted && (
+        <div
+          className={cn(
+            "mt-1 whitespace-nowrap text-[10px] font-semibold",
+            posted.late ? "text-amber-300" : "text-slate-400",
+          )}
+        >
+          {posted.text}
+        </div>
+      )}
       {confirming && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{CARD_LINE}</div>}
       {replaced?.qr && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{replaced.line}</div>}
       {replaced && !replaced.qr && replaced.line && (
@@ -868,6 +896,12 @@ function OrderRow({
                 </div>
               )}
               {statusLines}
+              {preorder && (
+                <div className="mt-1">
+                  <Badge variant="amber">Pré-venda · {shipsFromLabel(preorder)}</Badge>
+                </div>
+              )}
+              {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{followUp}</div>}
             </div>
           </div>
         </TableCell>
@@ -892,7 +926,9 @@ function OrderRow({
           {[order.shipping.company, serviceLabel(order)].filter(Boolean).join(" · ") || "—"}
           {deadline && <PostDeadlineLines deadline={deadline} className="hidden xl:block" stacked />}
         </TableCell>
-        <TableCell className="font-mono text-[11px] text-slate-300">{order.trackingCode || "—"}</TableCell>
+        <TableCell className="font-mono text-[11px] text-slate-300">
+          {order.trackingCode ? <TrackingCopy code={order.trackingCode} /> : "—"}
+        </TableCell>
         <TableCell className="text-right">
           {open ? (
             <ChevronDown className="h-4 w-4 text-slate-500" />
@@ -1116,6 +1152,7 @@ function OrderRow({
                     ) : (
                       <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
                     )}
+                    {quoted && <p className="text-[11px] text-slate-400">{quoted}</p>}
                     {packages.length > 0 && (
                       <div className="text-[11px]">
                         <span className="font-semibold text-slate-500">Etiqueta</span>
@@ -1232,6 +1269,8 @@ function OrderRow({
               </div>
 
               <div className={cn("mt-4 flex flex-wrap items-end gap-2 border-t-2 border-outline/20 pt-4", PHONE_WIDTH)}>
+                {/* Acima do campo do rastreio, na mesma tela do botão de postar (G806). Sem trava. */}
+                {hold && <p className="basis-full text-sm font-semibold text-amber-300">{hold}</p>}
                 {pickup ? (
                   (canShip || order.status === "shipped") && (
                     <Button
@@ -1478,6 +1517,33 @@ function OrderRow({
         </TableRow>
       )}
     </>
+  );
+}
+
+// O código do rastreio com um botão que copia só ele. O toque não abre o pedido. Se o
+// navegador recusar, o código fica selecionável com um toque (select-all).
+function TrackingCopy({ code }: { code: string }) {
+  const { copied, refused, copy } = useCopy();
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <span className="select-all" onClick={refused ? (e) => e.stopPropagation() : undefined}>
+        {code}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-7 w-7"
+        aria-label="Copiar rastreio"
+        title={refused ? "Não copiou: toque no código e copie" : "Copiar rastreio"}
+        onClick={(e) => {
+          e.stopPropagation();
+          void copy(code.trim());
+        }}
+      >
+        {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+      </Button>
+      {refused && <span className="font-sans text-[10px] font-semibold text-rose-300">não copiou</span>}
+    </span>
   );
 }
 

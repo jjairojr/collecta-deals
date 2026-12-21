@@ -14,6 +14,16 @@ import {
   useSidebar,
 } from "./ui/sidebar";
 
+/** O número de um item do menu. Só o número: selo vermelho de "N novos". */
+export type NavCount = number | { count: number; alert: boolean; label: string };
+
+function navCount(c: NavCount | undefined) {
+  if (c === undefined || typeof c === "number") {
+    return { count: c };
+  }
+  return { count: c.count, countLabel: c.label, countTone: c.alert ? ("alert" as const) : ("calm" as const) };
+}
+
 function BrandHeader({ game }: { game: string }) {
   const { collapsed } = useSidebar();
   const brand = brandFor(game);
@@ -120,7 +130,7 @@ export default function AppSidebar({
   onChangeGame: (g: string) => void;
   dealsEnabled: boolean;
   status: Status | null;
-  counts: Partial<Record<View, number>>;
+  counts: Partial<Record<View, NavCount>>;
 }) {
   const { collapsed, setMobileOpen } = useSidebar();
   const onGlobalView = scopeOf(view) === "global";
@@ -161,7 +171,7 @@ export default function AppSidebar({
                   icon={item.icon}
                   label={item.label}
                   active={view === item.key}
-                  count={counts[item.key]}
+                  {...navCount(counts[item.key])}
                   onClick={() => navigate(item.key)}
                 />
               ))}

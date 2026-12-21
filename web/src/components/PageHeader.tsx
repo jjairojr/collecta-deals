@@ -30,7 +30,8 @@ export default function PageHeader({
             <h1 className="font-display text-3xl font-extrabold text-fg">{title}</h1>
             {badge}
           </div>
-          {description && <p className="mt-0.5 text-sm text-slate-400">{description}</p>}
+          {/* No celular a descrição empurra o conteúdo da tela para baixo (G807). */}
+          {description && <p className="mt-0.5 text-sm text-slate-400 max-md:hidden">{description}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

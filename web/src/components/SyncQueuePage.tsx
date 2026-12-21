@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { listSyncQueue, markSyncDone, retrySync, type SyncStatus, type SyncTask } from "../api";
 import { dayLabel } from "../format";
 import { StaleContext, useListReader } from "../staleList";
+import { countByStatus, syncFirstTab } from "../syncCount";
 import { useWrite } from "../useWrite";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
@@ -32,10 +33,17 @@ export default function SyncQueuePage() {
   const [tasks, setTasks] = useState<SyncTask[]>([]);
   const [status, setStatus] = useState<SyncStatus>("pending");
   const [loaded, setLoaded] = useState(false);
+  const firstRead = useRef(false);
   const { error, stale, load, saved } = useListReader(
     listSyncQueue,
     (r) => {
       setTasks(r.tasks);
+      // Na 1ª leitura, abre em "Com erro" quando houver: é o que ainda está à venda na Liga
+      // sem ninguém tirar. Depois, a aba é a que a pessoa escolheu.
+      if (!firstRead.current) {
+        firstRead.current = true;
+        setStatus(syncFirstTab(countByStatus(r.tasks)));
+      }
       setLoaded(true);
     },
     "Tente de novo em instantes.",
@@ -50,10 +58,7 @@ export default function SyncQueuePage() {
     return loadError || <EmptyState>Carregando a fila…</EmptyState>;
   }
 
-  const counts: Record<SyncStatus, number> = { pending: 0, error: 0, done: 0 };
-  for (const t of tasks) {
-    counts[t.status] += 1;
-  }
+  const counts = countByStatus(tasks);
   const visible = tasks.filter((t) => t.status === status);
 
   return (
@@ -121,7 +126,11 @@ function TaskRow({ task: t, onChanged }: { task: SyncTask; onChanged: () => Prom
         <div className="truncate text-[10px] text-slate-500">
           {[t.number, t.variant, t.condition].filter(Boolean).join(" · ")}
         </div>
-        {t.error && <div className="text-[10px] text-rose-300">{t.error}</div>}
+        {t.error && (
+          <div className="mt-1 max-w-md whitespace-pre-wrap break-words text-xs font-medium text-rose-200">
+            Erro: {t.error}
+          </div>
+        )}
       </TableCell>
       <TableCell className="whitespace-nowrap text-[11px] text-slate-400">{t.game}</TableCell>
       <TableCell className="whitespace-nowrap text-xs text-slate-200">

@@ -24,6 +24,7 @@ import { SelectionProvider } from "./selection";
 import { lazyScreen } from "./lazyScreen";
 import { useOrderAlerts } from "./orderAlerts";
 import { unsavedAddress, unsavedCount, unsavedLabel } from "./unsaved";
+import { syncBadge } from "./syncCount";
 import { useSyncPending } from "./useSyncPending";
 import { useLowReviews } from "./useLowReviews";
 import { SidebarInset, SidebarProvider } from "./components/ui/sidebar";
@@ -77,7 +78,7 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   },
   pedidos: {
     title: "Pedidos",
-    description: "Pedidos pagos pelo site — endereço, frete escolhido, rastreio e baixa automática no estoque.",
+    description: "Pedidos do site: endereço, frete, rastreio e baixa no estoque.",
   },
   conversas: {
     title: "Conversas",
@@ -307,7 +308,7 @@ export default function App() {
           status={status}
           counts={{
             pedidos: orderAlerts.pending,
-            sincronizar: syncPending,
+            sincronizar: syncBadge(syncPending),
             avaliacoes: lowReviews.count,
           }}
         />

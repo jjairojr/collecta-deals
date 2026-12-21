@@ -176,9 +176,23 @@ interface SidebarNavItemProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   active?: boolean;
   badge?: ReactNode;
   count?: number;
+  /** O que o número quer dizer, para leitor de tela. Sem ele: "N novos". */
+  countLabel?: string;
+  /** Vermelho (padrão) chama a atenção; âmbar é fila que anda sozinha. */
+  countTone?: "alert" | "calm";
 }
 
-export function SidebarNavItem({ icon: IconCmp, label, active, badge, count, className, ...props }: SidebarNavItemProps) {
+export function SidebarNavItem({
+  icon: IconCmp,
+  label,
+  active,
+  badge,
+  count,
+  countLabel,
+  countTone = "alert",
+  className,
+  ...props
+}: SidebarNavItemProps) {
   const { collapsed } = useSidebar();
   return (
     <button
@@ -203,8 +217,11 @@ export function SidebarNavItem({ icon: IconCmp, label, active, badge, count, cla
         />
         {count !== undefined && count > 0 && (
           <span
-            aria-label={plural(count, "novo", "novos")}
-            className="font-pixel absolute -right-2.5 -top-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-outline bg-rose-500 px-1 text-[8px] leading-none text-white"
+            aria-label={countLabel || plural(count, "novo", "novos")}
+            className={cn(
+              "font-pixel absolute -right-2.5 -top-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-outline px-1 text-[8px] leading-none",
+              countTone === "calm" ? "bg-amber-400 text-black" : "bg-rose-500 text-white",
+            )}
           >
             {count > 99 ? "99+" : count}
           </span>

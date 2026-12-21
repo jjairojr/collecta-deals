@@ -47,6 +47,51 @@ export function pickupWait(o: Pick<Order, "shipping" | "status" | "paidAt">, now
   return `Retirada · ${days === 0 ? "hoje" : `há ${days} ${days === 1 ? "dia" : "dias"}`}`;
 }
 
+/**
+ * Prazo do pedido de avaliação sem a entrega marcada: 10 dias depois da postagem
+ * (ReviewAfterPosting, internal/postsale/review.go). Passou dele, a idade fica em amarelo.
+ */
+export const POSTED_LATE_DAYS = 10;
+
+/**
+ * Há quantos dias o pedido foi postado, pelo calendário de Brasília. Só em Enviados e só
+ * para entrega: retirada tem pickupWait. Só mostra: nada marca Entregue sozinho.
+ */
+export function postedAge(
+  o: Pick<Order, "shipping" | "status" | "shippedAt">,
+  now: Date,
+): { text: string; late: boolean } | null {
+  if (o.status !== "shipped" || isPickup(o)) {
+    return null;
+  }
+  const shipped = new Date(o.shippedAt);
+  if (!o.shippedAt || o.shippedAt.startsWith("0001-") || Number.isNaN(shipped.getTime())) {
+    return null;
+  }
+  const days = Math.max(0, dayNumber(now) - dayNumber(shipped));
+  return {
+    text: days === 0 ? "Postado hoje" : `Postado há ${days} ${days === 1 ? "dia" : "dias"}`,
+    late: days > POSTED_LATE_DAYS,
+  };
+}
+
+/**
+ * O frete que a transportadora cotou na compra, como ficou gravado no pedido
+ * (shipping.costBRL, também com frete grátis ao cliente): "Cotado: R$ 23,45,
+ * Correios PAC, prazo 7 dias". Vazio em retirada, em pedido que vai junto e em
+ * pedido sem o custo gravado: não inventa um número.
+ */
+export function quotedLine(o: Pick<Order, "shipping">): string {
+  const s = o.shipping;
+  if (isPickup(o) || s.serviceID === JOIN_SERVICE || !s.costBRL || s.costBRL <= 0) {
+    return "";
+  }
+  const money = s.costBRL.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const service = [s.company, s.serviceName].filter(Boolean).join(" ");
+  const days = s.deliveryDays > 0 ? `prazo ${s.deliveryDays} ${s.deliveryDays === 1 ? "dia" : "dias"}` : "";
+  return ["Cotado: " + money, service, days].filter(Boolean).join(", ");
+}
+
 /** O que falta fazer com os pedidos pagos: "4 para postar · 2 para retirar". Só entra o que existe. */
 export function paidWaitLine(orders: Pick<Order, "shipping" | "status">[]): string {
   const paid = orders.filter((o) => o.status === "paid");
