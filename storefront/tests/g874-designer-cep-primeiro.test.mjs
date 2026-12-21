@@ -12,8 +12,9 @@ const field = read("components/checkout/Field.tsx");
 const delivery = view.slice(view.indexOf("<StepCard step={STEP_DELIVERY}"), view.indexOf("<StepCard step={STEP_PAYMENT}"));
 
 test("item 1: o cartão da Entrega se chama \"Para onde vai?\", com o apoio antes do CEP", () => {
-  assert.match(view, /<StepCard step=\{STEP_DELIVERY\} title="Para onde vai\?" headingRef=\{stepHeading\}>/);
-  const apoio = delivery.indexOf("Digite o CEP. O preço e o prazo aparecem aqui.");
+  assert.match(view, /<StepCard step=\{STEP_DELIVERY\} title=\{deliveryTitle\} headingRef=\{stepHeading\}>/);
+  assert.match(view, /ship: \["Para onde vai\?", "Digite o CEP\. O preço e o prazo aparecem aqui\."\]/);
+  const apoio = delivery.indexOf("{deliveryLine && <p");
   assert.ok(apoio > 0 && apoio < delivery.indexOf('name="cep"'));
   assert.doesNotMatch(view, /Digite para ver o preço e o prazo do frete\./);
   // O passo e a Revisão continuam dizendo "Entrega".
@@ -30,7 +31,7 @@ test("item 2: campo do CEP com 56 px e fonte de 22 px; os outros campos não mud
 });
 
 test("itens 2 e 5: CALCULAR FRETE (52 px, largura toda) só sem CEP completo, e não cota", () => {
-  const sem = delivery.slice(delivery.indexOf("{hasCEP ? ("), delivery.indexOf('<div data-field="shipping">'));
+  const sem = delivery.slice(delivery.indexOf("hasCEP ? ("), delivery.indexOf('<div data-field="shipping">'));
   assert.match(sem, /\) : \(\s*<button\s+type="button"\s+onClick=\{askCEP\}/);
   assert.match(sem, /h-\[52px\] w-full/);
   assert.match(sem, />\s*CALCULAR FRETE\s*</);
@@ -45,7 +46,7 @@ test("itens 2 e 5: CALCULAR FRETE (52 px, largura toda) só sem CEP completo, e 
 
 test("ordem: apoio, CEP, botão, fretes e o link da retirada", () => {
   const order = [
-    "Digite o CEP. O preço e o prazo aparecem aqui.",
+    "{deliveryLine && <p",
     'name="cep"',
     "CALCULAR FRETE",
     'role="radiogroup" aria-label="Como receber"',

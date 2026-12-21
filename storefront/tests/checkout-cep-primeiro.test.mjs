@@ -24,9 +24,9 @@ test("checkout: entrega (CEP e frete) é a 1ª etapa, antes dos dados pessoais",
 
 test("checkout: cada cartão aparece na etapa certa", () => {
   // O cartão de entrega (com o campo de CEP) e o de dados usam as constantes, não números soltos.
-  assert.match(view, /step === STEP_DELIVERY && \(\s*<StepCard step=\{STEP_DELIVERY\} title="Para onde vai\?"/);
+  assert.match(view, /step === STEP_DELIVERY && \(\s*<StepCard step=\{STEP_DELIVERY\} title=\{deliveryTitle\}/);
   assert.match(view, /step === STEP_BUYER && \(\s*<StepCard step=\{STEP_BUYER\} title="Seus dados"/);
-  const delivery = view.indexOf('title="Para onde vai?"');
+  const delivery = view.indexOf("<StepCard step={STEP_DELIVERY}");
   const cep = view.indexOf('name="cep"');
   const buyer = view.indexOf('title="Seus dados"');
   assert.ok(delivery > 0 && cep > delivery, "o campo de CEP fica no cartão de entrega");

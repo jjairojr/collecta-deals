@@ -122,7 +122,6 @@ import {
   freeShippingMinLabel,
 } from "@/lib/free-shipping";
 import {
-  COFRE_SEM_ENDERECO,
   cofreAte,
   cofreAteTexto,
   cofreCardLine,
@@ -177,6 +176,14 @@ const FIELD_GAP = 24;
 // Lote 258 B1: "vault" é o "Guardar no meu cofre" (serviço -3), que só vem na cotação local
 // de quem está logado e com o cofre ligado no servidor.
 type Mode = "ship" | "pickup" | "join" | "vault";
+// #397 (Designer, 21/12): o título e a linha de apoio da Entrega seguem a forma de receber.
+// No envio, a linha só fica até o CEP ter 8 números.
+const DELIVERY_TEXT: Record<Mode, readonly [title: string, line: string]> = {
+  ship: ["Para onde vai?", "Digite o CEP. O preço e o prazo aparecem aqui."],
+  pickup: ["Retirar na loja", "Você busca na loja em Goiânia-GO. Não precisa de CEP."],
+  join: ["Juntar com um pedido pago", "Vai na mesma encomenda do pedido que você já pagou."],
+  vault: ["Guardar no meu cofre", "Agora não precisa de CEP. Você informa o endereço quando enviar o cofre."],
+};
 type BuyerErrors = Partial<Record<keyof Buyer, string>>;
 type AddressErrors = Partial<Record<keyof Address, string>>;
 
@@ -1234,6 +1241,17 @@ export default function CheckoutView({
     flushSync(() => pickMode("ship"));
     stepHeading.current?.focus();
   };
+  // #397: retirada e cofre têm tela própria, sem CEP; a lista tocada some, então a tela volta ao título.
+  const showLocal = (m: "pickup" | "vault") => {
+    flushSync(() => pickMode(m));
+    stepHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  };
+  // "Prefere receber em casa?": volta ao envio com o foco no CEP, e o título à vista.
+  const leaveLocal = () => {
+    flushSync(() => pickMode("ship"));
+    fieldAt("cep")?.focus({ preventScroll: true });
+    stepHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  };
 
   const onCEP = (raw: string) => {
     setNotice(null);
@@ -1498,6 +1516,10 @@ export default function CheckoutView({
   const pickupAsCard = pickupIsCard(mode === "pickup", hasCEP && !quoting && carriers !== null);
   // O cofre aparece junto com a retirada, depois da cotação; escolhido, fica mesmo sem CEP.
   const vaultAsCard = pickupIsCard(mode === "vault", hasCEP && !quoting && carriers !== null);
+  // #397: retirada ou cofre marcados mostram só o próprio cartão, sem CEP, CALCULAR nem fretes.
+  const localScreen = mode === "pickup" || mode === "vault";
+  const [deliveryTitle, deliveryHelp] = DELIVERY_TEXT[mode];
+  const deliveryLine = mode === "ship" && hasCEP ? null : deliveryHelp;
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
   const actionDisabled = submitting || (quoting && mode === "ship");
   const methodNote =
@@ -1656,19 +1678,16 @@ export default function CheckoutView({
             </p>
           )}
           {step === STEP_DELIVERY && (
-            <StepCard step={STEP_DELIVERY} title="Para onde vai?" headingRef={stepHeading}>
+            <StepCard step={STEP_DELIVERY} title={deliveryTitle} headingRef={stepHeading}>
               {/* G874 (d): sem a barra, o aviso que iria nela aparece aqui, no celular. */}
               {!showBar && notice && (
                 <p role="alert" className="mb-4 rounded-[8px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline lg:hidden">
                   {notice}
                 </p>
               )}
+              {deliveryLine && <p className="-mt-3 mb-4 text-[14px] leading-snug text-[#c9c9d1]">{deliveryLine}</p>}
               {mode === "join" ? (
                 <div className="sm:max-w-sm">
-                  <div className="mb-4 flex items-center justify-between gap-3 font-pixel">
-                    <span className="text-[9px] text-brand-soft">JUNTAR COM OUTRO PEDIDO</span>
-                    <span className="text-[12px] text-white">GRATIS</span>
-                  </div>
                   <Field
                     label="Número do pedido pago"
                     name="joinOrder"
@@ -1694,22 +1713,21 @@ export default function CheckoutView({
                 </div>
               ) : (
                 <>
-                  <p className="-mt-3 mb-4 text-[14px] leading-snug text-[#c9c9d1]">
-                    Digite o CEP. O preço e o prazo aparecem aqui.
-                  </p>
-                  <Field
-                    label={cepStatus.state === "loading" ? "Seu CEP · buscando" : "Seu CEP"}
-                    name="cep"
-                    value={address.cep}
-                    onChange={onCEP}
-                    error={addressErrors.cep}
-                    inputMode="numeric"
-                    autoComplete="postal-code"
-                    placeholder="00000-000"
-                    large
-                  />
+                  {!localScreen && (
+                    <Field
+                      label={cepStatus.state === "loading" ? "Seu CEP · buscando" : "Seu CEP"}
+                      name="cep"
+                      value={address.cep}
+                      onChange={onCEP}
+                      error={addressErrors.cep}
+                      inputMode="numeric"
+                      autoComplete="postal-code"
+                      placeholder="00000-000"
+                      large
+                    />
+                  )}
 
-                  {hasCEP ? (
+                  {localScreen ? null : hasCEP ? (
                     <>
                       <h3 id="receber" className="mb-2.5 mt-5 font-pixel text-[9px] text-brand-soft">
                         ESCOLHA COMO RECEBER
@@ -1738,7 +1756,7 @@ export default function CheckoutView({
                     </button>
                   )}
                   <div data-field="shipping">
-                    {hasCEP && !carriers?.length && (
+                    {hasCEP && !localScreen && !carriers?.length && (
                       <div className="mb-3 text-sm">
                         {quoting || !carriers ? (
                           <p className="font-pixel text-[9px] text-brand-soft animate-blink">CALCULANDO FRETE...</p>
@@ -1780,6 +1798,7 @@ export default function CheckoutView({
                     )}
                     <div className="grid gap-[9px]" role="radiogroup" aria-label="Como receber">
                       {hasCEP &&
+                        !localScreen &&
                         carriers?.map((s) => {
                           const free = s.priceBRL === 0;
                           // G614 (lote 192): no cartão, só a data. A 360 "· até N dias úteis" quebra
@@ -1810,7 +1829,7 @@ export default function CheckoutView({
                             />
                           );
                         })}
-                      {pickupOption && pickupAsCard && (
+                      {pickupOption && pickupAsCard && mode !== "vault" && (
                         <ChoiceCard
                           title="Retirar em Goiânia-GO"
                           lines={["Você busca. Dia combinado pelo WhatsApp."]}
@@ -1819,12 +1838,12 @@ export default function CheckoutView({
                           selected={mode === "pickup"}
                           onSelect={() => {
                             leaveCEP();
-                            pickMode("pickup");
+                            showLocal("pickup");
                           }}
                         />
                       )}
                       {/* Lote 258 B1: o cofre por último, nunca marcado sozinho, e sem "GRATIS": o frete vem no envio. */}
-                      {vaultOption && vaultAsCard && (
+                      {vaultOption && vaultAsCard && mode !== "pickup" && (
                         <ChoiceCard
                           title="Guardar no meu cofre"
                           lines={[cofreCardLine(vaultKeepDays)]}
@@ -1835,7 +1854,7 @@ export default function CheckoutView({
                           selected={mode === "vault"}
                           onSelect={() => {
                             leaveCEP();
-                            pickMode("vault");
+                            showLocal("vault");
                           }}
                         />
                       )}
@@ -1849,13 +1868,7 @@ export default function CheckoutView({
                   {pickupOption && !pickupAsCard && (
                     <ModeLink onClick={enterPickup}>É de Goiânia-GO? Retire na loja, grátis</ModeLink>
                   )}
-
-                  {mode === "vault" && (
-                    <div className="mt-5 border-t-[3px] border-outline pt-4">
-                      <h3 className="mb-2 font-pixel text-[9px] text-brand-soft">ENDERECO</h3>
-                      <p className="text-sm text-white">{COFRE_SEM_ENDERECO}</p>
-                    </div>
-                  )}
+                  {localScreen && <ModeLink onClick={leaveLocal}>Prefere receber em casa?</ModeLink>}
 
                   {/* G651: com o CEP recusado não há o que entregar; o bloco volta com o CEP corrigido. */}
                   {hasCEP && mode === "ship" && !noCarrier && (
