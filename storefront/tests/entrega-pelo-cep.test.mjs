@@ -51,7 +51,8 @@ test("G649: a retirada é linha até a cotação terminar, e depois o último ca
 test("nada vem marcado, e a retirada não apaga os fretes", () => {
   assert.ok(!/found\.length === 1/.test(view), "frete único também espera a escolha");
   assert.match(view, /if \(joining \|\| !hasCEP \|\| payloadLines\.length === 0\)/);
-  assert.match(view, /useState<Mode>\(initialJoin \? "join" : "ship"\)/);
+  // G906: o "juntar" do link de complemento entra depois, pelo sessionStorage.
+  assert.match(view, /useState<Mode>\("ship"\)/);
 });
 
 test("um aviso de cada vez: sem escolha, o endereço ainda não é cobrado", () => {
