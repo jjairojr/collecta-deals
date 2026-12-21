@@ -2,7 +2,7 @@ import { loadCatalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
 import { freeShippingRule } from "@/lib/free-shipping";
 import { GAME_NAMES, isGameId } from "@/lib/games";
-import { GUIDES } from "@/lib/guides";
+import { GUIDES, guideFaq } from "@/lib/guides";
 import { llmsLines } from "@/lib/llms";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { sealedGeneral } from "@/lib/sealed-faq";
@@ -56,7 +56,7 @@ export async function GET(): Promise<Response> {
     "",
     "## Perguntas frequentes",
     ...sealedGeneral(freeShippingMinBRL).flatMap((f) => [`### ${f.q}`, f.a, ""]),
-    ...GUIDES.flatMap((g) => g.faq.map((f) => `### ${f.q}\n${f.a}\n`)),
+    ...GUIDES.flatMap((g) => guideFaq(g).map((f) => `### ${f.q}\n${f.a}\n`)),
     "",
     "## Cartas avulsas por coleção",
   );

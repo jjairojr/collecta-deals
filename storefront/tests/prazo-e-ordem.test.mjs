@@ -18,17 +18,13 @@ test("dias úteis: pula sábado, domingo, 25/12 e 01/01", () => {
   assert.equal(addBusinessDays("2026-12-30", 3), "2027-01-05");
 });
 
-test("aviso de Natal: só quando o prazo máximo passa de 24/12, contando 1 dia útil para postar", () => {
-  // Pagando na sexta 11/12 e postando na segunda 14/12, 8 dias úteis caem em 24/12.
-  assert.equal(mayMissChristmas(8, [], HOJE), false);
-  assert.equal(mayMissChristmas(9, [], HOJE), true);
-  assert.equal(mayMissChristmas(5, [], HOJE), false); // São Paulo, PAC
-  assert.equal(mayMissChristmas(20, [], HOJE), true); // Boa Vista, PAC
-  assert.equal(mayMissChristmas(5, [], "2026-12-16"), false);
-  assert.equal(mayMissChristmas(6, [], "2026-12-16"), true);
-  assert.equal(mayMissChristmas(1, [], "2026-12-22"), false);
-  assert.equal(mayMissChristmas(1, [], "2026-12-23"), true);
-  assert.equal(mayMissChristmas(1, [], "2026-12-24"), true);
+// Lote 272 (CEO): nenhum envio chega até 24/12, nem em Goiânia. Até 24/12, toda transportadora avisa.
+test("aviso de Natal: até 24/12 toda transportadora avisa, qualquer que seja o prazo", () => {
+  for (const dia of [HOJE, "2026-12-16", "2026-12-20", "2026-12-22", "2026-12-23", "2026-12-24"]) {
+    for (const dias of [1, 2, 3, 5, 8, 9, 20]) {
+      assert.equal(mayMissChristmas(dias, [], dia), true, `${dia}, ${dias} dias`);
+    }
+  }
 });
 
 test("aviso de Natal: some sozinho a partir de 25/12", () => {
@@ -37,16 +33,15 @@ test("aviso de Natal: some sozinho a partir de 25/12", () => {
   }
 });
 
-test("aviso de Natal: retirada e cotação sem prazo não avisam", () => {
-  assert.equal(mayMissChristmas(0, [], HOJE), false);
+test("aviso de Natal: a cotação sem prazo também avisa até 24/12 (a retirada não chama a conta)", () => {
+  assert.equal(mayMissChristmas(0, [], HOJE), true);
+  assert.equal(mayMissChristmas(0, [], "2026-12-25"), false);
 });
 
-test("aviso de Natal: a pré-venda conta da data dela; vencida, avisa", () => {
-  assert.equal(mayMissChristmas(5, [{}, { shipsFrom: "2026-12-17" }], HOJE), false);
-  assert.equal(mayMissChristmas(6, [{}, { shipsFrom: "2026-12-17" }], HOJE), true);
+test("aviso de Natal: com pré-venda também avisa até 24/12", () => {
+  assert.equal(mayMissChristmas(5, [{}, { shipsFrom: "2026-12-17" }], HOJE), true);
   assert.equal(mayMissChristmas(1, [{ shipsFrom: "2026-12-01" }], HOJE), true);
-  // Data de pré-venda antes da postagem normal não adianta o pedido.
-  assert.equal(mayMissChristmas(9, [{ shipsFrom: "2026-12-11" }], HOJE), true);
+  assert.equal(mayMissChristmas(1, [{ shipsFrom: "2026-12-01" }], "2026-12-26"), false);
 });
 
 test("menor preço: do mais barato ao mais caro, sem mexer na lista da página", () => {
@@ -57,7 +52,7 @@ test("menor preço: do mais barato ao mais caro, sem mexer na lista da página",
 
 test("dados do Google: prazo de postagem, sem número fixo de transporte", () => {
   const entrega = shippingDetails(70000, 600);
-  assert.equal(entrega.deliveryTime.handlingTime.maxValue, 1);
+  assert.equal(entrega.deliveryTime.handlingTime.maxValue, 2);
   assert.equal("transitTime" in entrega.deliveryTime, false);
 });
 

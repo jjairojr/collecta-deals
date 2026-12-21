@@ -18,7 +18,7 @@ test("com mínimo no servidor: hasShippingService com a regra", () => {
   assert.equal(s.fulfillmentType, "https://schema.org/FulfillmentTypeDelivery");
   assert.deepEqual(s.handlingTime, {
     "@type": "ServicePeriod",
-    duration: { "@type": "QuantitativeValue", minValue: 0, maxValue: 1, unitCode: "DAY" },
+    duration: { "@type": "QuantitativeValue", minValue: 0, maxValue: 2, unitCode: "DAY" },
   });
   assert.deepEqual(s.shippingConditions, {
     "@type": "ShippingConditions",
