@@ -631,8 +631,9 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in orderCreateInput
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+	// G901: o corpo tem limite, como no cartão, e o erro não leva o texto do Go.
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, orderCreateMaxBody)).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, map[string]any{"error": errBadOrder})
 		return
 	}
 	method, ok := orders.ParsePaymentMethod(in.PaymentMethod)
@@ -952,6 +953,13 @@ func (st orderSteps) String() string {
 const (
 	errCheckoutUnavailable = "checkout_indisponivel"
 	errInternal            = "erro_interno"
+	// errBadOrder é a resposta a um corpo que não é JSON ou passa do limite. É o
+	// mesmo texto do cartão (cardpay.go) e da rota do site (app/api/pedido).
+	errBadOrder = "pedido inválido"
+	// orderCreateMaxBody é o limite do corpo do criar pedido, o mesmo do cartão. O maior
+	// pedido gravado até 21/12 tem 33 linhas; um carrinho de 60 linhas com SKU longo
+	// ocupa uns 8,3 KB (g901_test.go).
+	orderCreateMaxBody = 16 << 10
 )
 
 func (s *Server) internalOrderError(w http.ResponseWriter, step string, err error) {
