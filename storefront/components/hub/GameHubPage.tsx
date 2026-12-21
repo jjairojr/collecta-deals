@@ -8,6 +8,7 @@ import SectionHead from "@/components/ui/SectionHead";
 import SealedGrid from "@/components/SealedGrid";
 import GuideLinks from "@/components/guide/GuideLinks";
 import GiftPickupLine from "@/components/promo/GiftPickupLine";
+import GiftShelf from "@/components/promo/GiftShelf";
 import { SealedCollectionLinks, SealedShelfLinks } from "@/components/sealed/SealedExtras";
 import { CategoryIntro, SetLinks } from "@/components/singles/CategoryExtras";
 import JsonLd from "@/components/seo/JsonLd";
@@ -16,6 +17,7 @@ import { brl, pixelText } from "@/lib/format";
 import type { GameHub } from "@/lib/game-hubs";
 import { GAME_NAMES } from "@/lib/games";
 import { showGiftPickup } from "@/lib/gift-pickup";
+import { GIFT_SHELF_LINE, giftShelfItems } from "@/lib/gift-shelf";
 import { guideBySlug, guidePath, guidesFor } from "@/lib/guides";
 import { liveCollections, liveShelves } from "@/lib/sealed-guide";
 import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
@@ -60,6 +62,8 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
   const shown = [...boxes].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))).slice(0, 8);
   // Lote 274 (E316): o guia de presente perto do topo, não só na lista de guias do fim da página.
   const gift = hub.giftGuide ? guideBySlug(hub.giftGuide) : undefined;
+  // Lote 275 (E321): os produtos de presente, do estoque de hoje. Esgotado não entra.
+  const giftItems = hub.giftShelf ? giftShelfItems(hub.giftShelf.picks, boxes) : [];
   const chip = "arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[10px] text-white [--sh:4px]";
   return (
     <>
@@ -75,6 +79,15 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
         {/* Até 24/12, a linha da retirada de Natal, igual à da home: logo depois da abertura, para caber
             na 1ª tela a 360. */}
         {gift && <GiftPickupLine initial={showGiftPickup()} href={guidePath(gift)} className="mb-4 sm:max-w-xl" />}
+        {hub.giftShelf && giftItems.length > 0 && (
+          <GiftShelf
+            initial={showGiftPickup()}
+            title={hub.giftShelf.title}
+            line={GIFT_SHELF_LINE}
+            items={giftItems}
+            className="mb-4 sm:max-w-xl"
+          />
+        )}
         <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
         <div className="mt-5 flex flex-wrap gap-3">
           {boxes.length > 0 && (

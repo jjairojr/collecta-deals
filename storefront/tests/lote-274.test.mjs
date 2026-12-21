@@ -22,7 +22,7 @@ test("a linha aparece até 24/12 e some em 25/12", () => {
 });
 
 test("o texto fala da retirada e não promete entrega", () => {
-  assert.equal(GIFT_PICKUP_LINE, "Presente de Natal: retire na loja até 24/12 às 20h");
+  assert.equal(GIFT_PICKUP_LINE, "Presente de Natal: retire na loja em Goiânia até 24/12 às 20h");
   assert.doesNotMatch(GIFT_PICKUP_LINE, /chega|entrega|envio|pode/i);
 });
 

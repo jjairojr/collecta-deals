@@ -7,7 +7,8 @@ import { storeToday } from "@/lib/preorder";
  */
 const LAST_PICKUP_DAY = "2026-12-24";
 
-export const GIFT_PICKUP_LINE = "Presente de Natal: retire na loja até 24/12 às 20h";
+/** Lote 275 (Lead, seq. 9146): com "em Goiânia", como a frase da retirada do #367 e do #373. */
+export const GIFT_PICKUP_LINE = "Presente de Natal: retire na loja em Goiânia até 24/12 às 20h";
 
 /** O guia para onde a linha leva. */
 export const GIFT_GUIDE_SLUG = "presente-pokemon";
