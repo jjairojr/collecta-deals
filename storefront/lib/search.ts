@@ -208,7 +208,8 @@ const GROUP = 20;
 const KIND_WORDS: Record<SearchKind, string> = {
   // Lote 278 (E327): "cartinha" é carta. Sem isto a correção de escrita trocava por "capinha".
   single: "carta cartinha avulsa avulso single",
-  sealed: "selado lacrado",
+  // Lote 285 (G863): "caixa lacrada" é selado.
+  sealed: "selado lacrado lacrada lacradas",
   accessory: "acessorio",
 };
 
