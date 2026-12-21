@@ -432,6 +432,31 @@ type Order struct {
 	// Vault e VaultShip são do cofre "Guarda na Collecta" (lote 258, vault.go).
 	Vault     *Vault     `json:"vault,omitempty"`
 	VaultShip *VaultShip `json:"vaultShip,omitempty"`
+
+	// Revived marca o cancelado pago depois que a loja passou para Pago no painel (G920):
+	// quem, quando e com qual pagamento. Com ele, o cliente não recebe mensagem automática.
+	Revived *Revived `json:"revived,omitempty"`
+}
+
+// Revived é o registro da passagem de cancelado para Pago (G920).
+type Revived struct {
+	At        time.Time `json:"at"`
+	By        string    `json:"by"`
+	PaymentID int64     `json:"paymentID"`
+}
+
+// Revive passa o cancelado para Pago (G920). Não confere as travas: elas ficam no
+// servidor, antes. Só recusa o que não é cancelado e o pedido do cofre.
+func Revive(o *Order, rev Revived) error {
+	if EffectiveStatus(*o, rev.At) != StatusCancelled || o.Vault != nil || o.VaultShip != nil {
+		return ErrTransition
+	}
+	o.Status = StatusPaid
+	stamp(&o.PaidAt, rev.At)
+	o.ShippedAt = time.Time{}
+	o.DeliveredAt = time.Time{}
+	o.Revived = &rev
+	return nil
 }
 
 // CounterSoldNote é a nota gravada no pedido cujo item reservado foi vendido no balcão.

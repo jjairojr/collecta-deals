@@ -52,6 +52,7 @@ const (
 	reasonRecent     = "conversa do pós-venda aberta ou nas últimas 24 horas"
 	reasonNewerOrder = "pedido mais novo ainda não chegou"
 	reasonClaimed    = "com o Atendente agora"
+	reasonRevived    = "tem pedido pago depois de cancelado, passado para Pago no painel: sem mensagem automática"
 )
 
 func reviewPlanOf(all []orders.Order, convs []conversations.Conversation, asks map[string]postsale.ReviewAsk, left map[string]bool, now time.Time) reviewPlan {
@@ -152,6 +153,9 @@ func reviewBlockedBy(pick orders.Order, phoneOrders []orders.Order, phoneConvs [
 		}
 		if o.Status == orders.StatusRefunded || (o.Status == orders.StatusCancelled && !o.PaidAt.IsZero()) {
 			return reasonRefund, false
+		}
+		if o.Revived != nil {
+			return reasonRevived, false
 		}
 	}
 	for _, c := range phoneConvs {

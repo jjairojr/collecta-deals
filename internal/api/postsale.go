@@ -576,7 +576,8 @@ func sameTracking(a, b string) bool {
 func trackingDue(all []orders.Order, now time.Time) []orders.Order {
 	var due []orders.Order
 	for _, o := range all {
-		if o.TrackingCode == "" || sameTracking(o.TrackingNotified, o.TrackingCode) || o.Shipping.ServiceID == shipping.JoinServiceID {
+		// O cancelado passado para Pago no painel (G920): a loja manda o código à mão.
+		if o.TrackingCode == "" || sameTracking(o.TrackingNotified, o.TrackingCode) || o.Shipping.ServiceID == shipping.JoinServiceID || o.Revived != nil {
 			continue
 		}
 		status := orders.EffectiveStatus(o, now)

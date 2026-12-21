@@ -1847,8 +1847,8 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var bad, partial string
-	var opened, cancelled bool
-	o, err := s.Checkout.Orders.Transact(r.PathValue("id"), func(o *orders.Order) error {
+	var opened, cancelled, revived bool
+	o, err := s.Checkout.Orders.TransactAll(r.PathValue("id"), func(o *orders.Order, others []*orders.Order) error {
 		if in.TrackingCode != nil {
 			o.TrackingCode = strings.TrimSpace(*in.TrackingCode)
 		}
@@ -1861,6 +1861,19 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		now := time.Now()
 		current := orders.EffectiveStatus(*o, now)
 		to := orders.Status(*in.Status)
+		if current == orders.StatusCancelled && to == orders.StatusPaid {
+			// G920: só o cancelado pago depois, com as travas do CEO (revive.go).
+			var err error
+			bad, opened, partial, err = s.revive(o, others, now)
+			if err != nil {
+				return err
+			}
+			if bad != "" {
+				return errors.New(bad)
+			}
+			revived = partial == ""
+			return nil
+		}
 		if err := orders.CanSetStatus(*o, to, now); err != nil {
 			bad = fmt.Sprintf("não dá para mudar de %s para %s", current, *in.Status)
 			return err
@@ -1909,6 +1922,9 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		}
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+	if revived {
+		s.logCheckout("pedido #%d: cancelado passado para Pago no painel com o pagamento %d (G920)", o.Number, o.MP.PaymentID)
 	}
 	if in.Status != nil {
 		s.releaseLater(r.Context(), o)
