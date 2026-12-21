@@ -138,7 +138,9 @@ test("\"até 50 reais\" sem resultado mostra o guia e os selados até R$ 50, sem
   for (const term of ["ate 50 reais", "até 50", "presente ate 50"]) {
     const html = tela(term);
     assert.match(html, new RegExp(`<a [^>]*href="${GUIA}"[^>]*>VER O GUIA DE PRESENTES</a>`), term);
-    assert.match(html, /Em estoque até R\$\u00a050,00/, term);
+    // Lote 284 (G854): o título diz que o teto vale no Pix.
+    assert.match(html, /<h2[^>]*>Até R\$\u00a050,00 no\u00a0Pix<\/h2>/, term);
+    assert.doesNotMatch(html, /Em estoque até/, term);
     assert.doesNotMatch(html, /carta-050|href="\/buscar\?q=50"/, term);
     for (const slug of ["quadruplo", "triplo", "booster-op18", "unitario"]) {
       assert.match(html, new RegExp(`/selado/${slug}"`), `${term} ${slug}`);
@@ -147,14 +149,14 @@ test("\"até 50 reais\" sem resultado mostra o guia e os selados até R$ 50, sem
       assert.doesNotMatch(html, new RegExp(`/selado/${slug}"`), `${term} ${slug}`);
     }
     // O guia vem antes da lista, e a lista antes do WhatsApp.
-    assert.ok(html.indexOf("VER O GUIA DE PRESENTES") < html.indexOf("Em estoque até"), term);
-    assert.ok(html.indexOf("Em estoque até") < html.indexOf("PERGUNTAR NO WHATSAPP"), term);
+    assert.ok(html.indexOf("VER O GUIA DE PRESENTES") < html.indexOf("no\u00a0Pix"), term);
+    assert.ok(html.indexOf("no\u00a0Pix") < html.indexOf("PERGUNTAR NO WHATSAPP"), term);
   }
 });
 
 test("busca sem preço não mostra a lista nem o guia", () => {
   const html = tela("xyzw");
-  assert.doesNotMatch(html, /Em estoque até|GUIA DE PRESENTES/);
+  assert.doesNotMatch(html, /Em estoque até|no\u00a0Pix|GUIA DE PRESENTES/);
 });
 
 test("a página troca o \"Em estoque agora\" pela lista só quando ela tem produto", () => {
