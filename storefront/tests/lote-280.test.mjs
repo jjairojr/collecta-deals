@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 // Lote 280 (G849): "cartinha" sem jogo mostra Pokémon antes de One Piece. Catálogo do site
 // de 11/12/2026 (o mesmo da busca.test.mjs). lote-280-antes.json guarda o resultado dos 42
-// termos do QA no OK NO AR do #383, tirado do código da main 2f880234, antes deste lote.
+// termos do QA no OK NO AR do #383, refeito no código da main 83a05312 (com o #372), antes deste lote.
 const { searchCatalog } = await import("../lib/search.ts");
 
 const raw = JSON.parse(readFileSync(new URL("./busca-catalogo.json", import.meta.url), "utf8"));
