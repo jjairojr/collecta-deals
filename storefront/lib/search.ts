@@ -438,6 +438,17 @@ const NUMBER_ONLY = /^[a-z]{0,3}\d+\/[a-z]{0,3}\d+$/i;
 
 const MAX_PARTS = 3;
 
+// Lote 280 (G849): quem escreve só "cartinha" quer Pokémon na maioria das vezes (Search
+// Console, 26/11 a 19/12: 57% das buscas com "cartinha"). Sem jogo no termo, as cartas
+// Pokémon vêm primeiro; dentro de cada jogo, a ordem fica como estava. Com o jogo escrito
+// ("cartinha one piece"), o termo já escolhe e nada muda.
+const CARTINHA = /^cartinhas?$/;
+const FIRST_GAME = "pokemon";
+
+function pokemonFirst<T extends Single>(list: T[]): T[] {
+  return [...list.filter((s) => s.game === FIRST_GAME), ...list.filter((s) => s.game !== FIRST_GAME)];
+}
+
 export function searchCatalog(
   catalog: SearchCatalog,
   term: string,
@@ -461,9 +472,10 @@ export function searchCatalog(
     const order = kinds
       .filter((k) => hits[k].length > 0)
       .sort((a, b) => hits[b][0].score - hits[a][0].score);
+    const singlesFound = hits.single.map((h) => h.item);
     return {
       sealed: hits.sealed.map((h) => h.item),
-      singles: hits.single.map((h) => h.item),
+      singles: words.every((w) => CARTINHA.test(plain(w.raw))) ? pokemonFirst(singlesFound) : singlesFound,
       accessories: hits.accessory.map((h) => h.item),
       total: hits.sealed.length + hits.single.length + hits.accessory.length,
       order,
