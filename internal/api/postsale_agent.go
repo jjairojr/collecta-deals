@@ -296,7 +296,7 @@ func (s *Server) handleAgentFailed(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		// O motivo é texto livre do atendente e pode citar o cliente: não vai ao log.
-		s.logPostSale("rastreio %s não entregue (definitivo: %t)", ref, in.Permanent)
+		s.logPostSale("rastreio do pedido %s não entregue (definitivo: %t)", s.orderTag(ref), in.Permanent)
 		writeJSON(w, map[string]bool{"ok": true})
 		return
 	}
@@ -333,7 +333,7 @@ func (s *Server) handleAgentFailed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !in.Permanent {
-		s.logPostSale("pós-venda %s (pedido #%d) de volta à fila", c.ID, c.OrderNumber)
+		s.logPostSale("pós-venda do pedido #%d de volta à fila", c.OrderNumber)
 		writeJSON(w, map[string]bool{"ok": true})
 		return
 	}
