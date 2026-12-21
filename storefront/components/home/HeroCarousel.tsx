@@ -16,6 +16,7 @@ import { lineCap } from "@/lib/cart-add";
 import { brl, pixelText } from "@/lib/format";
 import { gameArtHue } from "@/lib/games";
 import { preorderBadge } from "@/lib/preorder";
+import { useStoreDay } from "@/lib/store-day";
 import type { HeroImageSlide, HeroProductSlide, HeroSlideView } from "@/lib/hero";
 import { trackAddToCartFrom, trackSelectPromotion, trackViewPromotion, type Promotion } from "@/lib/promo-analytics";
 import type { HeroStyle } from "@/lib/vitrine";
@@ -264,12 +265,13 @@ function Badge({ text, className }: { text: string; className: string }) {
 }
 
 function ProductSlide({ slide, index, theme, inCart, allInCart, onBuy, onView }: ProductProps) {
+  const today = useStoreDay();
   return (
     <div className="mx-auto grid min-h-[540px] max-w-[1360px] items-center gap-5 px-5 pb-20 pt-6 sm:px-7 md:min-h-[470px] md:grid-cols-[1.05fr_.95fr] md:gap-10 md:pb-16">
       <div className="order-2 min-w-0 md:order-1">
         <div className="flex flex-wrap items-center gap-3">
           {slide.badge && <Badge text={slide.badge} className={theme.badge} />}
-          {slide.preorderFrom && <Badge text={preorderBadge({ sku: slide.line.sku, shipsFrom: slide.preorderFrom })} className="bg-white text-outline" />}
+          {slide.preorderFrom && <Badge text={preorderBadge({ sku: slide.line.sku, shipsFrom: slide.preorderFrom }, today)} className="bg-white text-outline" />}
           <span className={`font-pixel text-[9px] ${theme.accent}`}>{pixelText(slide.gameLabel.toUpperCase())}</span>
         </div>
         <h2 style={{ textShadow: theme.shadow }} className="font-display mt-4 line-clamp-3 text-[28px] font-bold leading-[1.02] text-white sm:text-[42px] lg:text-[50px]">

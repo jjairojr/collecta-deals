@@ -12,6 +12,8 @@ import { siteURL } from "@/lib/site";
 import { measureBootScript, measuredHosts } from "@/lib/measure";
 import { originBootScript } from "@/lib/visit-origin";
 import { draftBootScript } from "@/lib/checkout-draft";
+import { storeToday } from "@/lib/preorder";
+import { StoreDayProvider } from "@/lib/store-day";
 import AnnouncementBar from "@/components/chrome/AnnouncementBar";
 import DeadlineBar from "@/components/promo/DeadlineBar";
 import PromoImage from "@/components/promo/PromoImage";
@@ -96,6 +98,8 @@ export default async function RootLayout({
         <JsonLd data={organizationJsonLd(catalog.freeShippingMinBRL)} />
         <JsonLd data={webSiteJsonLd()} />
         <JsonLd data={storeJsonLd()} />
+        {/* G853: o dia da loja sai daqui, do servidor, para os textos de pré-venda. */}
+        <StoreDayProvider today={storeToday()}>
         <AccountProvider>
         <CartProvider>
           <Scanlines />
@@ -125,6 +129,7 @@ export default async function RootLayout({
           <ExitPopup product={popupProduct(catalog, vitrine.popup)} />
         </CartProvider>
         </AccountProvider>
+        </StoreDayProvider>
         <MetaPixel />
         {process.env.NEXT_PUBLIC_GA_ID && (
           <>

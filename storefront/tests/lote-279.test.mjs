@@ -124,13 +124,16 @@ const CATALOG = {
 const { default: NoResults } = await import("../components/search/NoResults.tsx");
 const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
+const { StoreDayProvider } = await import("../lib/store-day.tsx");
+const { storeToday } = await import("../lib/preorder.ts");
 const tela = (term) => {
   const { parts, byNumber, total } = searchCatalog(CATALOG, term);
   assert.equal(total, 0, term);
   const cap = priceCap(term);
   const list = cap === undefined ? [] : underPrice(CATALOG.sealed, cap);
   const props = { term, parts, byNumber, catalog: CATALOG, underPrice: list.length ? { cap, list } : undefined };
-  return renderToStaticMarkup(createElement(NoResults, props)).replace(/<!-- -->/g, "");
+  // G853: o layout passa o dia da loja; aqui o resultado é desenhado sem ele.
+  return renderToStaticMarkup(createElement(StoreDayProvider, { today: storeToday() }, createElement(NoResults, props))).replace(/<!-- -->/g, "");
 };
 const GUIA = guidePath(guideBySlug("presente-pokemon"));
 
