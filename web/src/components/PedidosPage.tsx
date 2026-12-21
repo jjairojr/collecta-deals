@@ -41,7 +41,7 @@ import {
   supersededPaidLine,
 } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
-import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
+import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupLate, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
 import { packageLines } from "../orderPackage";
 import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
@@ -546,6 +546,23 @@ function PostDeadlineLines({ deadline, className, stacked }: { deadline: PostDea
   );
 }
 
+// G855 (lote 282): "Pago há N dias · retirar até qua, 24/12, 20h". Cada parte não quebra
+// por dentro; numa coluna estreita, o prazo desce inteiro para a linha de baixo.
+// Amarela a partir de 3 dias pago.
+function PickupWaitLine({ text, late, className }: { text: string; late: boolean; className?: string }) {
+  const parts = text.split(" · ");
+  return (
+    <div className={cn("text-[10px] font-semibold", late ? "text-amber-300" : "text-slate-300", className)}>
+      {parts.map((part, i) => (
+        <span key={part} className="whitespace-nowrap">
+          {part}
+          {i < parts.length - 1 ? " · " : ""}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function OrderRow({
   rowRef,
   order,
@@ -760,6 +777,7 @@ function OrderRow({
   // G841: o pacote da etiqueta, sem valor declarado (decisão do Jairo).
   const packages = packageLines(order.packages);
   const waiting = pickupWait(order, new Date());
+  const waitLate = pickupLate(order, new Date());
   const deadline = postDeadline(order, new Date());
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
@@ -856,7 +874,7 @@ function OrderRow({
               {order.address.city ? `${order.address.city} - ${order.address.state}` : serviceLabel(order)}
             </div>
             {/* No celular a coluna Status fica fora da tela. */}
-            {waiting && <div className="whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:hidden">{waiting}</div>}
+            {waiting && <PickupWaitLine text={waiting} late={waitLate} className="sm:hidden" />}
             {deadline && <PostDeadlineLines deadline={deadline} className="xl:hidden" stacked />}
             <div className="sm:hidden">
               {order.status !== "paid" && (
@@ -875,9 +893,7 @@ function OrderRow({
               Pré-venda · {shipsFromLabel(preorder)}
             </Badge>
           )}
-          {waiting && (
-            <div className="mt-1 hidden whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:block">{waiting}</div>
-          )}
+          {waiting && <PickupWaitLine text={waiting} late={waitLate} className="mt-1 hidden sm:block" />}
           {statusLines}
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
           {rowNotes && <div className="hidden sm:block">{rowNotes}</div>}
