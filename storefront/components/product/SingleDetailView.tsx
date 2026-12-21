@@ -8,7 +8,10 @@ import { Heart } from "lucide-react";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
+import ArtViewer from "@/components/ui/ArtViewer";
+import { fullPhoto } from "@/components/ui/fullPhoto";
 import Stepper from "@/components/ui/Stepper";
+import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
@@ -19,6 +22,7 @@ import {
   trackAddToWishlist,
   trackCardButtonView,
   trackViewItem,
+  trackWhatsAppContact,
 } from "@/lib/analytics";
 import { watchButton } from "@/lib/card-button";
 import { useCart } from "@/lib/cart";
@@ -31,6 +35,8 @@ import {
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
+import { tapLock } from "@/lib/tap-lock";
+import { conditionLabel } from "@/lib/condition";
 import { brl, pixelText } from "@/lib/format";
 import { productFreeShippingLine } from "@/lib/free-shipping";
 import { gameArtHue, gamePixel } from "@/lib/games";
@@ -38,7 +44,13 @@ import { graderOf } from "@/lib/grade";
 import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/payment";
 import { LOW_STOCK, stockLabel } from "@/lib/stock";
 import { setLabel, setPath } from "@/lib/sets";
+import { cleanCard } from "@/lib/titles";
 import type { SingleDetail } from "@/lib/types";
+import { useOutOfView } from "@/lib/use-out-of-view";
+import { restockURL } from "@/lib/whatsapp";
+
+/** A marca do add_to_cart da barra de baixo do celular, como a do selado. */
+const BAR_LIST = "barra_carta";
 
 export default function SingleDetailView({
   item,
@@ -60,6 +72,10 @@ export default function SingleDetailView({
   const freeShipping = productFreeShippingLine(freeShippingMinBRL);
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  // Lote 145: nome limpo e número uma vez só, para a barra de baixo, o WhatsApp e a foto inteira.
+  const card = cleanCard(item);
+  const heading = `${card.name} ${card.number}`.trim();
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
   const [gone, setGone] = useState(false);
   const soldOut = item.soldOut || gone;
@@ -76,6 +92,11 @@ export default function SingleDetailView({
 
   const addButton = useRef<HTMLButtonElement>(null);
   useEffect(() => watchButton(addButton.current, trackCardButtonView), [item.slug]);
+  // Lote 145 (G456): fora da tela, a barra de baixo do celular assume o botão da página.
+  const askButton = useRef<HTMLAnchorElement>(null);
+  const barOpen = useOutOfView(soldOut ? askButton : addButton, `${item.slug}:${soldOut}`);
+  // Um toque por vez, e a barra segue travada 1,5 s depois de pôr: o toque duplo não põe 2.
+  const barTap = useRef(tapLock()).current;
 
   // Confere só esta carta antes de pôr no carrinho. Com 0, a página vira esgotada e
   // se atualiza; sem resposta, segue como antes. Devolve o estoque de agora, se veio.
@@ -93,6 +114,16 @@ export default function SingleDetailView({
     }
     return { ok: true, left };
   };
+
+  // ADICIONAR da barra: o mesmo caminho do botão da página, um toque por vez.
+  const addFromBar = () =>
+    barTap(async () => {
+      const { ok, left } = await checkStock();
+      if (ok) {
+        addMain(BAR_LIST, left);
+      }
+      return ok;
+    });
 
   // Devolve se a carta está no carrinho depois do toque (entrou agora ou já estava no limite).
   const addMain = (origin?: string, left: number | null = null): boolean => {
@@ -148,23 +179,33 @@ export default function SingleDetailView({
         {/* Left — gallery */}
         <div className="min-w-0">
           <div
-            className="sticker sticker-5 rounded-[18px] bg-brand p-6"
+            className="sticker sticker-5 rounded-[18px] bg-brand p-6 max-lg:p-3"
             style={{ ["--sh" as string]: "8px" }}
           >
-            <div className="relative aspect-[5/7] overflow-hidden rounded-[8px] border-4 border-outline">
+            {/* Lote 145: no celular a foto tem no máximo 260 px de altura, para o nome subir. */}
+            <div className="relative aspect-[5/7] max-lg:mx-auto max-lg:max-w-[185px] overflow-hidden rounded-[8px] border-4 border-outline">
               <ArtPlaceholder
                 hue={gameArtHue(item.game)}
                 angle="90"
                 label={
                   item.grade
-                    ? `FOTO REAL DA CARTA\nSLAB ${graderOf(item.grade)}`
-                    : "FOTO REAL DA CARTA"
+                    ? `FOTO EM BREVE\nSLAB ${graderOf(item.grade)}`
+                    : "FOTO EM BREVE"
                 }
                 imageURL={item.imageURL}
                 alt={`${item.name} ${item.number} · ${item.set} · carta ${item.gameLabel}${item.variant ? ` ${item.variant}` : ""}`}
                 priority
                 sizes="(min-width: 1024px) 520px, 90vw"
               />
+              {/* Lote 145: a foto ficou menor no celular; o toque abre ela inteira, como no selado. */}
+              {item.imageURL && (
+                <button
+                  type="button"
+                  onClick={() => setPhotoOpen(true)}
+                  aria-label={`Ver a foto inteira de ${card.name}`}
+                  className="absolute inset-0 lg:hidden"
+                />
+              )}
             </div>
           </div>
         </div>
@@ -180,6 +221,11 @@ export default function SingleDetailView({
             )}
             {item.language && (
               <Badge className="bg-royal text-white">{item.language}</Badge>
+            )}
+            {!item.grade && item.condition && (
+              <Badge className="border-2 border-white bg-outline uppercase text-white">
+                {conditionLabel(item.condition)}
+              </Badge>
             )}
             {!soldOut && item.qty > 0 && item.qty <= LOW_STOCK && (
               <Badge className="border-2 border-brand bg-outline text-brand">
@@ -206,6 +252,7 @@ export default function SingleDetailView({
               name={`${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`}
               price={item.price}
               path={`/carta/${item.slug}`}
+              buttonRef={askButton}
             />
           ) : (
             <div
@@ -216,6 +263,9 @@ export default function SingleDetailView({
                 <span className="font-pixel text-[22px] text-brand sm:text-[34px]">
                   {brl(item.price)}
                 </span>
+                {item.cardPrice !== undefined && (
+                  <span className="font-pixel text-[9px] text-brand-soft">NO PIX</span>
+                )}
                 {item.wasPrice && (
                   <span className="text-sm text-faint line-through">
                     {brl(item.wasPrice)}
@@ -224,10 +274,11 @@ export default function SingleDetailView({
               </div>
               {item.cardPrice !== undefined && (
                 <p className="mt-2 text-[13px] text-muted">
-                  no Pix · ou <strong className="text-white">{brl(item.cardPrice)}</strong> no cartão
+                  {/* Lote 145 (G459): a mesma frase do selado. */}
+                  ou <strong className="text-white">{brl(item.cardPrice)}</strong>
                   {plan && INTEREST_FREE
-                    ? `, em ${plan.count}x de ${brl(plan.each)} sem juros`
-                    : ` em até 6x${SEM_JUROS}`}
+                    ? ` em ${plan.count}x de ${brl(plan.each)} sem juros`
+                    : ` em até 6x${SEM_JUROS} no cartão`}
                 </p>
               )}
               {/* Lote 164: a linha do frete grátis colada no preço, antes do botão também no
@@ -254,9 +305,12 @@ export default function SingleDetailView({
                       addMain(undefined, left);
                     }
                   }}
-                  className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
+                  className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] max-[389px]:px-3 sm:order-2"
                 >
-                  ADICIONAR AO CARRINHO
+                  {/* Lote 145 (QA 21/12): a 360 o botão tem 264 px; com px-6 e a borda sobram 208 px,
+                      e as 21 letras a 10 px pedem 210. Com px-3 sobram 232 px, numa linha só.
+                      Até 389 px fica o px-3: a 375, com as letras a 11 px, o px-6 deixaria 223 px para 231. */}
+                  <span className="max-[374px]:text-[10px]">ADICIONAR AO CARRINHO</span>
                 </button>
                 <button
                   type="button"
@@ -318,6 +372,34 @@ export default function SingleDetailView({
           </p>
         </div>
       </div>
+      {barOpen &&
+        (soldOut ? (
+          <BuyBar title={`${card.name} ${card.number}`} price="Esgotado">
+            <a
+              href={restockURL(heading, `/carta/${item.slug}`)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackWhatsAppContact("avise_me")}
+              aria-label="Perguntar no WhatsApp"
+              className={BUY_BAR_BUTTON}
+            >
+              PERGUNTAR
+            </a>
+          </BuyBar>
+        ) : (
+          <BuyBar
+            title={`${card.name} ${card.number}`}
+            price={brl(item.price)}
+            priceNote={item.cardPrice !== undefined ? "no Pix" : undefined}
+          >
+            <button type="button" onClick={addFromBar} aria-label="Adicionar ao carrinho" className={BUY_BAR_BUTTON}>
+              ADICIONAR
+            </button>
+          </BuyBar>
+        ))}
+      {photoOpen && item.imageURL && (
+        <ArtViewer src={fullPhoto(item.imageURL)} alt={heading} onClose={() => setPhotoOpen(false)} />
+      )}
     </Container>
   );
 }
