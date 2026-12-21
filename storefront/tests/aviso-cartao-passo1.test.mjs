@@ -84,18 +84,18 @@ test("o aviso cedo só existe dentro do app e só no passo 1", () => {
 
 test("no passo 1 dentro do app, a barra de endereço leva o carrinho (⋯ › Abrir no navegador)", () => {
   assert.match(view, /const carryCart = cardOutside \|\| step === STEP_DELIVERY;/);
-  assert.match(view, /carryCart \? checkoutCartPath\(cartRefs, inApp\)/);
+  assert.match(view, /carryCart \? checkoutCartPath\(cartRefs, inApp, exitAttributionFromCookie\(document\.cookie\)\)/);
 });
 
 test("/carrinho/levar abre o checkout, e o checkout lê o carrinho do link", () => {
   const route = read("app/carrinho/levar/route.ts");
-  assert.match(route, /"\/checkout\?origem=link"\);/);
+  assert.match(route, /`\/checkout\?origem=link\$\{ad\}`\);/);
   assert.doesNotMatch(route, /\/carrinho\?origem=link/);
   const page = read("app/checkout/page.tsx");
   assert.match(page, /const fromLink = sp\.origem === "link";/);
   assert.match(page, /fromLink=\{fromLink\}/);
   assert.match(view, /fetch\("\/api\/carrinho\/app\/linhas"/);
-  assert.match(view, /replaceState\(window\.history\.state, "", "\/checkout"\)/);
+  assert.match(view, /replaceState\(window\.history\.state, "", ad \? `\/checkout\?\$\{ad\.slice\(1\)\}` : "\/checkout"\)/);
 });
 
 test("nota do passo 1 quando o carrinho chega pelo link", () => {

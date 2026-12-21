@@ -136,6 +136,8 @@ import {
   cartLink,
   checkoutCartPath,
   DRAFT_LOADED_NOTE,
+  exitAttribution,
+  exitAttributionFromCookie,
   externalURL,
   inAppBrowser,
   isIOS,
@@ -400,7 +402,9 @@ export default function CheckoutView({
       .catch(() => setLinkNote(LINK_EXPIRED))
       .finally(() => {
         setImporting(false);
-        window.history.replaceState(window.history.state, "", "/checkout");
+        // G874 (a): o anúncio (utm_*, fbclid) fica na barra para o GA contar a chegada.
+        const ad = exitAttribution(new URLSearchParams(window.location.search));
+        window.history.replaceState(window.history.state, "", ad ? `/checkout?${ad.slice(1)}` : "/checkout");
       });
   }, [fromLink, clear, add]);
 
@@ -430,7 +434,7 @@ export default function CheckoutView({
     }
     const here = window.location.pathname + window.location.search;
     firstURL.current ??= here;
-    const path = carryCart ? checkoutCartPath(cartRefs, inApp) : firstURL.current;
+    const path = carryCart ? checkoutCartPath(cartRefs, inApp, exitAttributionFromCookie(document.cookie)) : firstURL.current;
     if (here !== path) {
       window.history.replaceState(window.history.state, "", path);
     }
@@ -447,6 +451,8 @@ export default function CheckoutView({
     trackInAppCardNotice("open_browser", inApp);
     const origin = window.location.origin;
     const ua = navigator.userAgent;
+    // G874 (a): o link leva o anúncio de onde a pessoa veio (só utm_* e fbclid).
+    const ad = exitAttributionFromCookie(document.cookie);
     const go = (url: string) => {
       window.location.href = externalURL(url, ua);
       // Se o app não deixar sair, a página continua aqui: mostra o caminho pelo ⋯.
@@ -462,14 +468,14 @@ export default function CheckoutView({
     };
     if (reached < STEP_PAYMENT) {
       trackInAppExitClick(inApp, "passo1", "carrinho");
-      go(cartLink(origin, cartRefs, inApp));
+      go(cartLink(origin, cartRefs, inApp, ad));
       return;
     }
     saving.current = true;
     void saveDraft(currentDraft()).then((code) => {
       saving.current = false;
       trackInAppExitClick(inApp, "passo3", code ? "codigo" : "carrinho");
-      go(code ? draftLink(origin, cartRefs, inApp, code) : cartLink(origin, cartRefs, inApp));
+      go(code ? draftLink(origin, cartRefs, inApp, code, ad) : cartLink(origin, cartRefs, inApp, ad));
     });
   };
 
@@ -478,7 +484,9 @@ export default function CheckoutView({
       trackInAppCardNotice("copy_link", inApp);
     }
     try {
-      await navigator.clipboard.writeText(cartLink(window.location.origin, cartRefs, inApp));
+      await navigator.clipboard.writeText(
+        cartLink(window.location.origin, cartRefs, inApp, exitAttributionFromCookie(document.cookie)),
+      );
       setLinkCopied(true);
     } catch {
       setLinkCopied(false);
