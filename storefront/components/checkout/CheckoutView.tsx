@@ -1542,6 +1542,11 @@ export default function CheckoutView({
   // G874 Designer (item 3): na Entrega, a faixa do frete grátis só aparece depois da cotação (ou
   // de uma escolha, como a retirada pelo link). Antes, ela ficava entre os passos e o CEP.
   const topBar = step === STEP_DELIVERY && carriers === null && chosen === null ? null : freeBar;
+  // Lote 289 (G880, D1 e D6 do Designer): com o frete grátis já liberado, a caixa do topo sai
+  // dos passos 1 a 3. A 320 ela tomava ~100 px da 1ª tela, e no app empurrava o "Pix aqui" e o
+  // CEP para baixo da barra. A nota da barra volta a dizer o "liberado" (G789), e o
+  // evento de vista da barra (BarViewEvent) continua igual. Com "Faltam R$ X", a caixa fica.
+  const topBox = topBar?.kind === "free" ? null : topBar;
   // G874 Designer (itens 2 e 5): CALCULAR FRETE não cota nada. A cotação continua saindo
   // sozinha no 8º dígito; com menos, o botão mostra o que falta e volta o foco ao CEP.
   const askCEP = () => {
@@ -1575,9 +1580,9 @@ export default function CheckoutView({
           É a única no celular: a linha da Entrega (G532) fica só no computador. Sem link próprio:
           o "Voltar ao carrinho" do topo, logo acima, já é o caminho de volta. */}
       <BarViewEvent place="checkout" bar={topBar} />
-      {topBar && step !== STEP_REVIEW && (
+      {topBox && step !== STEP_REVIEW && (
         <FreeShippingNudgeBar
-          bar={topBar}
+          bar={topBox}
           pix
           track="bg-outline"
           phraseRef={topPhrase}
@@ -2383,20 +2388,32 @@ export default function CheckoutView({
                 onClick={() => setBarItems((v) => !v)}
                 aria-expanded={barItems}
                 aria-controls="checkout-bar-itens"
-                className={`min-h-12 min-w-0 flex-1 text-left ${floors("order-first basis-full", "max-[359px]:order-first max-[359px]:basis-full")}`}
+                className={`min-w-0 flex-1 text-left ${floors("order-first basis-full min-h-11", "min-h-12 max-[359px]:order-first max-[359px]:basis-full max-[359px]:min-h-11")}`}
               >
-                <span className={`flex items-center gap-2 ${floors("justify-between", "max-[359px]:justify-between")}`}>
-                  <span className="font-pixel text-[8px] text-muted">{chosen ? "TOTAL" : "SEM O FRETE"}</span>
-                  <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-brand-soft underline underline-offset-2">
+                {/* Lote 289 (G880, D1 do Designer): na barra de 2 andares (abaixo de 360, ou com o
+                    ABRIR NAVEGADOR) o "3 itens ^" sobe para a linha do preço: "TOTAL R$ X  3 itens ^".
+                    Sai uma linha inteira da barra. Em 1 andar fica como era: rótulo e itens em cima,
+                    preço embaixo. Os textos e a conta não mudam. */}
+                <span className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2">
+                  <span className="col-start-1 row-start-1 font-pixel text-[8px] leading-tight text-muted">
+                    {chosen ? "TOTAL" : "SEM O FRETE"}
+                  </span>
+                  <span
+                    className={`row-start-1 inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-brand-soft underline underline-offset-2 ${floors("col-start-3 justify-self-end", "col-start-2 justify-self-start max-[359px]:col-start-3 max-[359px]:justify-self-end")}`}
+                  >
                     {unitsLabel(units)}
                     {barItems ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
                   </span>
-                </span>
-                <span className="block whitespace-nowrap font-pixel text-[13px] text-brand">{brl(totalCents)}</span>
-                <span
-                  className={`text-[11px] text-muted ${floors("line-clamp-2", "block truncate max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
-                >
-                  {barNote}
+                  <span
+                    className={`whitespace-nowrap font-pixel text-[13px] text-brand ${floors("col-start-2 row-start-1", "col-span-3 col-start-1 row-start-2 max-[359px]:col-span-1 max-[359px]:col-start-2 max-[359px]:row-start-1")}`}
+                  >
+                    {brl(totalCents)}
+                  </span>
+                  <span
+                    className={`col-span-3 col-start-1 min-w-0 text-[11px] text-muted ${floors("row-start-2 line-clamp-2", "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
+                  >
+                    {barNote}
+                  </span>
                 </span>
               </button>
               <button

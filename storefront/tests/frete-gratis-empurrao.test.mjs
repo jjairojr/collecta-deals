@@ -282,7 +282,7 @@ test("3: a barra no checkout conta o Pix, também no cartão, e só uma no celul
   assert.ok(resumo > 0 && barraResumo > resumo && barraResumo < regra.indexOf("{itemRows}", resumo));
   // No celular, fora da Revisão: a barra do topo; a linha da Entrega fica só no computador,
   // para não dizer o mesmo duas vezes no 360.
-  assert.match(regra, /topBar && step !== STEP_REVIEW && \(\s*<FreeShippingNudgeBar\s+bar=\{topBar\}\s+pix\s+track=/);
+  assert.match(regra, /topBox && step !== STEP_REVIEW && \(\s*<FreeShippingNudgeBar\s+bar=\{topBox\}\s+pix\s+track=/);
   // Um só "Voltar ao carrinho" no checkout: o do topo. A barra não traz outro (QA, lote 256).
   assert.equal(regra.match(/>\s*Voltar ao carrinho\s*</g)?.length, 2, "o do topo e o da linha da Entrega, que é só do computador");
   assert.doesNotMatch(regra, /<FreeShippingNudgeBar[^>]*\bback\b/);

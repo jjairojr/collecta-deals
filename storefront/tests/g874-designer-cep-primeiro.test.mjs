@@ -63,7 +63,7 @@ test("item 3: a faixa do frete grátis só depois da cotação ou de uma escolha
     /const topBar = step === STEP_DELIVERY && carriers === null && chosen === null \? null : freeBar;/,
   );
   assert.match(view, /<BarViewEvent place="checkout" bar=\{topBar\} \/>/);
-  assert.match(view, /\{topBar && step !== STEP_REVIEW && \(\s*<FreeShippingNudgeBar\s+bar=\{topBar\}/);
+  assert.match(view, /\{topBox && step !== STEP_REVIEW && \(\s*<FreeShippingNudgeBar\s+bar=\{topBox\}/);
   // A do resumo (computador e Revisão) e a regra do frete grátis não mudam.
   assert.match(view, /<FreeShippingNudgeBar bar=\{freeBar\} pix track="bg-outline" className="mt-4/);
   assert.match(view, /const freeBar =\s+mode === "ship"/);
