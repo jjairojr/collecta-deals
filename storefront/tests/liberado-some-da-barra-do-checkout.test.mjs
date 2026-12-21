@@ -250,7 +250,7 @@ test("o checkout liga a frase da caixa do topo à nota da barra", () => {
     /\(topInView \? null : checkoutBarUnlockedNote\(payment, !!chosen, freeShippingMinBRL, pixCents\)\) \?\?\s*checkoutBarNote\(/,
   );
   // Só a caixa do topo (a do celular, fora da Revisão) é olhada; a do resumo não.
-  const top = src.match(/freeBar && step !== STEP_REVIEW && \(\s*<FreeShippingNudgeBar\s+bar=\{freeBar\}\s+pix\s+track="bg-outline"\s+phraseRef=\{topPhrase\}/);
+  const top = src.match(/topBar && step !== STEP_REVIEW && \(\s*<FreeShippingNudgeBar\s+bar=\{topBar\}\s+pix\s+track="bg-outline"\s+phraseRef=\{topPhrase\}/);
   assert.ok(top, "a caixa do topo passa phraseRef");
   assert.equal(src.match(/phraseRef=\{topPhrase\}/g).length, 1);
   const nudge = read("components/cart/FreeShippingNudge.tsx");

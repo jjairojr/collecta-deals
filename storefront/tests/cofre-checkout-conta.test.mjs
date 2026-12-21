@@ -53,11 +53,13 @@ test("B1: o cofre é o último cartão da entrega, nunca marcado sozinho e sem G
   assert.doesNotMatch(card, /GRATIS/);
   assert.match(card, /selected=\{mode === "vault"\}/);
   // Só o toque no cartão (e o rascunho da própria pessoa) escolhe o cofre.
-  assert.equal(src.match(/pickMode\("vault"\)/g)?.length, 1);
+  assert.equal(src.match(/showLocal\("vault"\)/g)?.length, 1);
+  assert.doesNotMatch(src, /pickMode\("vault"\)/);
   assert.doesNotMatch(src, /setMode\("vault"\)/);
-  // Some quando a cotação não manda o -3, e o endereço dá lugar à linha do Designer.
+  // Some quando a cotação não manda o -3. #397: o bloco ENDERECO saiu; a linha do Designer fica no título.
   assert.match(src, /isVault\(s\.serviceID\)\)\) \{\s*setMode\(\(m\) => \(m === "vault" \? "ship" : m\)\)/);
-  assert.match(src, /mode === "vault" && \(\s*<div[^>]*>\s*<h3[^>]*>ENDERECO<\/h3>\s*<p[^>]*>\{COFRE_SEM_ENDERECO\}<\/p>/);
+  assert.doesNotMatch(src, />ENDERECO<\/h3>|\{COFRE_SEM_ENDERECO\}/);
+  assert.match(src, /vault: \["Guardar no meu cofre", "Agora não precisa de CEP\. Você informa o endereço quando enviar o cofre\."\]/);
   // Revisão, resumo, barra e cartões de pagamento: "frete depois", nunca "grátis".
   assert.match(src, /cofreAteTexto\(cofreAte\(vaultKeepDays\)\)\} · frete depois/);
   assert.match(src, /mode === "vault"\s*\?\s*"frete depois"/);

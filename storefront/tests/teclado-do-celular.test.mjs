@@ -34,7 +34,7 @@ test("G659: com o CEP em uso a barra fica embaixo, e escolher a entrega fecha o 
   assert.match(view, /document\.removeEventListener\("focusin", onFocus\);/);
   // As duas escolhas: uma entrega e a retirada. Só mexe no foco quando ele está no CEP.
   assert.match(view, /leaveCEP\(\);\s*setCarrierID\(s\.serviceID\);/);
-  assert.match(view, /leaveCEP\(\);\s*pickMode\("pickup"\);/);
+  assert.match(view, /leaveCEP\(\);\s*showLocal\("pickup"\);/);
   assert.match(view, /function leaveCEP\(\) \{\s*if \(cepFocused\(\)\) \{/);
   assert.match(view, /getAttribute\("name"\) === "cep"/);
   assert.match(view, /name="cep"/);

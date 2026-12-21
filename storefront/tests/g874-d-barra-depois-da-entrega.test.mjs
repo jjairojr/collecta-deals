@@ -38,7 +38,7 @@ test("a nota da barra (#343, G789) continua igual e dentro da barra", () => {
 });
 
 test("sem a barra, o aviso da Entrega aparece no próprio passo, no celular", () => {
-  const delivery = view.slice(view.indexOf('<StepCard step={STEP_DELIVERY} title="Entrega"'));
+  const delivery = view.slice(view.indexOf('<StepCard step={STEP_DELIVERY} title={deliveryTitle}'));
   assert.match(delivery.slice(0, 600), /\{!showBar && notice && \(\s*<p role="alert"[^>]*lg:hidden[^>]*>\s*\{notice\}/);
 });
 
