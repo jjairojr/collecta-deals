@@ -1245,6 +1245,10 @@ export default function CheckoutView({
   const pickMode = (m: Mode) => {
     setMode(m);
     setNotice(null);
+    if (m !== "join") {
+      // G906: outra entrega escolhida; recarregar não volta ao "juntar".
+      clearJoinOrder();
+    }
   };
 
   const retryQuote = () => {
