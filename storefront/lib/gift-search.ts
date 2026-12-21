@@ -1,3 +1,4 @@
+import { showGiftPickup } from "@/lib/gift-pickup";
 import type { Sealed } from "@/lib/types";
 
 /**
@@ -5,6 +6,8 @@ import type { Sealed } from "@/lib/types";
  * - "até 50 reais", "ate 100", "presente até R$ 100": o teto de preço que o cliente escreveu.
  *   A tela mostra o guia de presentes e os selados em estoque até esse preço, do mais caro
  *   para o mais barato. O número é preço: nunca vira número de carta.
+ * - Até 24/12, o "Em estoque agora" abre com os 2 boosters de presente do guia e do lote 275.
+ *   Some pela mesma conta da linha de retirada (showGiftPickup, lote 274).
  * O preço e o estoque vêm sempre do produto; aqui só fica o nome para achá-lo.
  */
 
@@ -50,4 +53,17 @@ export function underPrice(sealed: Sealed[], cap: number): Sealed[] {
   return bySlug(sealed.filter((s) => ready(s) && s.price <= cents))
     .sort((a, b) => b.price - a.price)
     .slice(0, UNDER_PRICE_SHOWN);
+}
+
+// Os 2 de presente do guia e do lote 275, achados pelo nome no estoque.
+const GIFT_LEAD: RegExp[] = [/^booster cole[cç][aã]o de 30 anos japon/i, /^booster one piece op-?18\b/i];
+
+/** O "Em estoque agora": até 24/12 abre com os boosters de presente; depois, destaques primeiro. */
+export function inStockNow(sealed: Sealed[], shown: number, today?: string): Sealed[] {
+  const list = sealed.filter(ready);
+  const lead = showGiftPickup(today)
+    ? GIFT_LEAD.flatMap((match) => list.find((s) => match.test(s.name)) ?? [])
+    : [];
+  const rest = list.filter((s) => !lead.includes(s));
+  return bySlug([...lead, ...rest.filter((s) => s.featured), ...rest.filter((s) => !s.featured)]).slice(0, shown);
 }
