@@ -497,7 +497,7 @@ export const GUIDES: Guide[] = [
     title: "Pokémon 30 anos: os produtos da celebração",
     metaTitle: "Pokémon 30 anos: produtos da Celebração de 30 Anos",
     description:
-      "Os produtos selados da celebração de 30 anos de Pokémon disponíveis na Collecta, em português, inglês e chinês, com preço de cada um.",
+      "Os produtos selados da celebração de 30 anos de Pokémon disponíveis na Collecta, em português, inglês, japonês e chinês, com preço de cada um.",
     eyebrow: "GUIA DE SELADOS",
     games: ["pokemon"],
     answer:
@@ -506,7 +506,8 @@ export const GUIDES: Guide[] = [
       {
         title: "O que existe na linha",
         body: [
-          "Na Collecta a linha aparece em três frentes: os produtos em português da Celebração de 30 Anos, a Coleção Treinador Avançado em inglês e os kits Card Display 30th Celebration em chinês.",
+          "Na Collecta a linha aparece em quatro frentes: os produtos em português da Celebração de 30 Anos, a Coleção Treinador Avançado em inglês, o Booster 30th Celebration (M6a) em japonês e os kits Card Display 30th Celebration em chinês.",
+          "O Booster 30th Celebration (M6a) é o pacote japonês da coleção: 6 cartas, todas foil, com 1 Energia Básica garantida. A coleção tem 30 tipos de Pikachu foil.",
           "A lista abaixo mostra o que está em estoque agora, com o preço de cada item.",
         ],
       },
@@ -529,7 +530,7 @@ export const GUIDES: Guide[] = [
       { label: "Kits de 30 anos em chinês", href: "/selado/pokemon/30-anos-china" },
       { label: "Selados Pokémon", href: "/selado/pokemon" },
     ],
-    updated: "2026-11-14",
+    updated: "2026-12-21",
   },
   {
     slug: "como-saber-se-carta-pokemon-e-original",
