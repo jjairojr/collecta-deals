@@ -22,3 +22,16 @@ test("G881: o aviso do carrinho tem um × de 44 px que fecha na hora, e o tempo 
   // Fechar não manda evento.
   assert.doesNotMatch(botao, /track[A-Z]/);
 });
+
+test("G882: na carta, o botão diz ADICIONAR no celular, como no selado; no computador segue AO CARRINHO", () => {
+  const carta = ler("components/product/SingleDetailView.tsx");
+  const i = carta.indexOf('aria-label="Adicionar ao carrinho"');
+  assert.ok(i > 0);
+  const botao = carta.slice(carta.lastIndexOf("<button", i), carta.indexOf("</button>", i));
+  assert.match(botao, /ref=\{addButton\}/);
+  assert.match(botao, /\n\s*ADICIONAR\n\s*<span className="max-lg:hidden"> AO CARRINHO<\/span>\s*$/);
+  assert.doesNotMatch(carta, /ADICIONAR AO CARRINHO/);
+  // O mesmo padrão do selado e do acessório.
+  const selado = ler("components/product/SealedDetailView.tsx");
+  assert.match(selado, /<span className="max-lg:hidden">\{preorder \? " PRE-VENDA" : " AO CARRINHO"\}<\/span>/);
+});

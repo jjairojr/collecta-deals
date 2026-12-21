@@ -20,8 +20,8 @@ test("COMPRAR AGORA fica logo abaixo do ADICIONAR, no bloco que o esgotado troca
   // G389: o esgotado vale também quando a conferência do toque viu 0.
   assert.match(carta, /const soldOut = item\.soldOut \|\| gone;/);
   assert.ok(c("{soldOut ? (") >= 0);
-  assert.ok(c("{soldOut ? (") < c("ADICIONAR AO CARRINHO"));
-  assert.ok(c("ADICIONAR AO CARRINHO") < c("COMPRAR AGORA\n"));
+  assert.ok(c("{soldOut ? (") < c('aria-label="Adicionar ao carrinho"'));
+  assert.ok(c('aria-label="Adicionar ao carrinho"') < c("COMPRAR AGORA\n"));
   assert.ok(c("COMPRAR AGORA\n") < c("{/* Seller bar */}"));
   // A barra fixa do celular continua só com o ADICIONAR.
   assert.doesNotMatch(selado.match(/<BuyBar[\s\S]*<\/BuyBar>/g).join(""), /AGORA/);

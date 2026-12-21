@@ -125,7 +125,7 @@ test("a linha entra nas páginas de produto, depois das parcelas e antes do bot�
   const naCarta = carta.indexOf("<FreeShippingLine");
   assert.ok(naCarta > carta.indexOf("no cartão"), "depois das parcelas");
   assert.ok(naCarta < carta.indexOf("<FreeShippingNote"), "antes da caixa Entrega");
-  assert.ok(naCarta < carta.indexOf("ADICIONAR AO CARRINHO"), "antes do botão");
+  assert.ok(naCarta < carta.indexOf('aria-label="Adicionar ao carrinho"'), "antes do botão");
   // Fora do bloco que desce no celular (max-lg:order-1): fica colada no preço.
   assert.doesNotMatch(carta.slice(carta.lastIndexOf("<div", naCarta), naCarta), /order-1/);
 
