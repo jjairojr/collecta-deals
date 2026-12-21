@@ -118,8 +118,8 @@ export function cleanDraft(raw: unknown): CheckoutDraft | null {
  * Link do passo 3 com o rascunho: `/checkout?l=<carrinho>&de=<app>#r=<código>`.
  * Sem código (a gravação falhou), o mesmo link só com o carrinho.
  */
-export function draftLink(origin: string, lines: CartRef[], app: ExitApp, code?: string): string {
-  const base = `${origin}/checkout?l=${encodeCart(lines)}&${EXIT_PARAM}=${app}`;
+export function draftLink(origin: string, lines: CartRef[], app: ExitApp, code?: string, attribution = ""): string {
+  const base = `${origin}/checkout?l=${encodeCart(lines)}&${EXIT_PARAM}=${app}${attribution}`;
   return code && isDraftCode(code) ? `${base}#${DRAFT_HASH_KEY}=${code}` : base;
 }
 

@@ -129,13 +129,15 @@ import {
   cofreNota,
   cofreView,
 } from "@/lib/cofre";
-import { keyboardLift } from "@/lib/keyboard-lift";
+import { fieldScroll, isTextField, keyboardLift } from "@/lib/keyboard-lift";
 import type { CardForm } from "@/lib/card-in-site";
 import {
   cardGoesOutside,
   cartLink,
   checkoutCartPath,
   DRAFT_LOADED_NOTE,
+  exitAttribution,
+  exitAttributionFromCookie,
   externalURL,
   inAppBrowser,
   isIOS,
@@ -400,7 +402,9 @@ export default function CheckoutView({
       .catch(() => setLinkNote(LINK_EXPIRED))
       .finally(() => {
         setImporting(false);
-        window.history.replaceState(window.history.state, "", "/checkout");
+        // G874 (a): o anúncio (utm_*, fbclid) fica na barra para o GA contar a chegada.
+        const ad = exitAttribution(new URLSearchParams(window.location.search));
+        window.history.replaceState(window.history.state, "", ad ? `/checkout?${ad.slice(1)}` : "/checkout");
       });
   }, [fromLink, clear, add]);
 
@@ -420,9 +424,9 @@ export default function CheckoutView({
   const cartRefs = useMemo(() => lines.map((l) => ({ sku: l.sku, qty: l.qty })), [lines]);
 
   // Com o cartão escolhido no app, a barra de endereço leva o carrinho: é o que o
-  // "⋯ › Abrir no navegador externo" do Instagram e do Facebook abre. No passo 1 também,
-  // onde o aviso cedo do cartão manda abrir fora (G498).
-  const carryCart = cardOutside || step === STEP_DELIVERY;
+  // "⋯ › Abrir no navegador externo" do Instagram e do Facebook abre. No passo 1 também
+  // (G498), e no passo 3, onde o aviso cedo do cartão manda abrir fora (G874 b).
+  const carryCart = cardOutside || step === STEP_DELIVERY || step === STEP_PAYMENT;
   const firstURL = useRef<string | null>(null);
   useEffect(() => {
     if (!inApp) {
@@ -430,7 +434,7 @@ export default function CheckoutView({
     }
     const here = window.location.pathname + window.location.search;
     firstURL.current ??= here;
-    const path = carryCart ? checkoutCartPath(cartRefs, inApp) : firstURL.current;
+    const path = carryCart ? checkoutCartPath(cartRefs, inApp, exitAttributionFromCookie(document.cookie)) : firstURL.current;
     if (here !== path) {
       window.history.replaceState(window.history.state, "", path);
     }
@@ -447,6 +451,8 @@ export default function CheckoutView({
     trackInAppCardNotice("open_browser", inApp);
     const origin = window.location.origin;
     const ua = navigator.userAgent;
+    // G874 (a): o link leva o anúncio de onde a pessoa veio (só utm_* e fbclid).
+    const ad = exitAttributionFromCookie(document.cookie);
     const go = (url: string) => {
       window.location.href = externalURL(url, ua);
       // Se o app não deixar sair, a página continua aqui: mostra o caminho pelo ⋯.
@@ -462,14 +468,14 @@ export default function CheckoutView({
     };
     if (reached < STEP_PAYMENT) {
       trackInAppExitClick(inApp, "passo1", "carrinho");
-      go(cartLink(origin, cartRefs, inApp));
+      go(cartLink(origin, cartRefs, inApp, ad));
       return;
     }
     saving.current = true;
     void saveDraft(currentDraft()).then((code) => {
       saving.current = false;
       trackInAppExitClick(inApp, "passo3", code ? "codigo" : "carrinho");
-      go(code ? draftLink(origin, cartRefs, inApp, code) : cartLink(origin, cartRefs, inApp));
+      go(code ? draftLink(origin, cartRefs, inApp, code, ad) : cartLink(origin, cartRefs, inApp, ad));
     });
   };
 
@@ -478,7 +484,9 @@ export default function CheckoutView({
       trackInAppCardNotice("copy_link", inApp);
     }
     try {
-      await navigator.clipboard.writeText(cartLink(window.location.origin, cartRefs, inApp));
+      await navigator.clipboard.writeText(
+        cartLink(window.location.origin, cartRefs, inApp, exitAttributionFromCookie(document.cookie)),
+      );
       setLinkCopied(true);
     } catch {
       setLinkCopied(false);
@@ -855,15 +863,48 @@ export default function CheckoutView({
         payBar.current.style.transform = up ? `translateY(-${up}px)` : "";
       }
     };
-    place();
-    vv.addEventListener("resize", place);
-    vv.addEventListener("scroll", place);
+    // G874 (c): com um campo em foco, a barra não cobre o campo. Depois que o teclado assenta,
+    // rola a página o quanto a barra cobre, como um scroll-margin do tamanho da barra. Só na
+    // abertura do teclado e na troca de campo: a rolagem da própria pessoa fica como está.
+    let settle = 0;
+    const keepField = () => {
+      const field = document.activeElement;
+      const bar = payBar.current?.getBoundingClientRect();
+      if (!bar || bar.height === 0 || !(field instanceof HTMLElement) || !isTextField(field)) {
+        return;
+      }
+      const dy = fieldScroll(field.getBoundingClientRect(), bar.top, vv.offsetTop);
+      if (dy > 0) {
+        window.scrollBy(0, dy);
+      }
+    };
+    const soon = () => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(keepField, 250);
+    };
+    const onResize = () => {
+      place();
+      soon();
+    };
     // Do CEP para outro campo o teclado não muda de tamanho: sem isto a barra não subiria.
-    document.addEventListener("focusin", place);
+    // G874 (c): só campo de texto. No Android, tocar numa opção com o teclado aberto passa o
+    // foco para ela antes do clique; subir a barra ali tapava a opção e o toque se perdia.
+    const onFocus = (e: FocusEvent) => {
+      if (!isTextField(e.target as HTMLElement | null)) {
+        return;
+      }
+      place();
+      soon();
+    };
+    place();
+    vv.addEventListener("resize", onResize);
+    vv.addEventListener("scroll", place);
+    document.addEventListener("focusin", onFocus);
     return () => {
-      vv.removeEventListener("resize", place);
+      window.clearTimeout(settle);
+      vv.removeEventListener("resize", onResize);
       vv.removeEventListener("scroll", place);
-      document.removeEventListener("focusin", place);
+      document.removeEventListener("focusin", onFocus);
     };
   }, []);
   // Lote 256 (G789): enquanto a frase da caixa do topo está à vista acima da barra, a nota da
@@ -1471,6 +1512,11 @@ export default function CheckoutView({
   // and back + action under it. Below 360px always (at 320 "R$ 342,36" lost its last digit), and
   // on any phone when the button is "ABRIR NAVEGADOR", which takes ~182px. Otherwise 1 floor.
   const barTwoFloors = cardOutside && step >= STEP_PAYMENT;
+  // G874 (d): na Entrega, a barra de baixo só aparece depois de escolhida uma entrega (a
+  // retirada conta). Antes, ela cobria o CEP na 1ª tela e tirava o toque das opções logo
+  // acima. Ao voltar do passo 2 a escolha continua, e a barra também. Preço, frete e prazo
+  // não mudam.
+  const showBar = step !== STEP_DELIVERY || chosen !== null;
   const floors = (two: string, narrow: string) => (barTwoFloors ? two : narrow);
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
   const reviewBy = deliveryBy(deliveryDays, lines);
@@ -1602,7 +1648,12 @@ export default function CheckoutView({
           )}
           {step === STEP_DELIVERY && (
             <StepCard step={STEP_DELIVERY} title="Entrega" headingRef={stepHeading}>
-              {inApp && <InAppEarlyNotice tried={outsideTried} onOpenBrowser={openOutside} />}
+              {/* G874 (d): sem a barra, o aviso que iria nela aparece aqui, no celular. */}
+              {!showBar && notice && (
+                <p role="alert" className="mb-4 rounded-[8px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline lg:hidden">
+                  {notice}
+                </p>
+              )}
               {mode === "join" ? (
                 <div className="sm:max-w-sm">
                   <div className="mb-4 flex items-center justify-between gap-3 font-pixel">
@@ -1885,6 +1936,9 @@ export default function CheckoutView({
           )}
           {step === STEP_PAYMENT && (
             <StepCard step={STEP_PAYMENT} title="Pagamento" headingRef={stepHeading}>
+              {/* G874 (b): "Pix aqui. Cartão? Abra no navegador." só aqui, no Pagamento. Com o
+                  cartão marcado, fica o aviso do cartão (InAppCardNotice) logo abaixo. */}
+              {inApp && !cardOutside && <InAppEarlyNotice tried={outsideTried} onOpenBrowser={openOutside} />}
               <div className="grid gap-3" role="radiogroup" aria-label="Forma de pagamento">
                 {/* Lote 167: cada card com a cotação da sua forma (G534); valor sem quebrar e
                     itens e frete em duas linhas (G536). */}
@@ -2235,102 +2289,105 @@ export default function CheckoutView({
 
         {/* Phone: the total and the next action always visible at the bottom. barra-fixa
             (globals.css) opens its room at the end of the page, so the footer is not covered;
-            barra-checkout and barra-fixa-dois open more for the 2 floors (lote 167, item 11). */}
-        <div
-          ref={payBar}
-          className={`barra-fixa barra-checkout ${barTwoFloors ? "barra-fixa-dois " : ""}fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden`}
-        >
-          {barItems && (
-            <div id="checkout-bar-itens" className="mb-3 border-b-[3px] border-[#3a3a42] pb-2">
-              <ul className="max-h-[40vh] space-y-2 overflow-y-auto text-sm">
-                {itemRows}
-                {chosen && mode === "vault" && (
-                  <li data-barra-frete className="flex items-start justify-between gap-3">
-                    <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
-                    {/* Lote 258 B1: o frete do cofre é cobrado no envio, nunca "GRATIS" aqui. */}
-                    <span className="shrink-0 font-pixel text-[10px] text-white">FRETE DEPOIS</span>
-                  </li>
-                )}
-                {chosen && mode !== "vault" && (
-                  <li data-barra-frete className="flex items-start justify-between gap-3">
-                    <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
-                    <span className="shrink-0 font-pixel text-[10px] text-white">
-                      {/* Pixel font has no accents (brand rule), same as the delivery options. */}
-                      {shippingCents === 0 ? "GRATIS" : brl(shippingCents)}
-                    </span>
-                  </li>
-                )}
-              </ul>
-              <Link
-                href="/carrinho"
-                className="inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
-              >
-                Editar carrinho
-              </Link>
-            </div>
-          )}
-          {notice && (
-            <p role="alert" className="mb-2 rounded-[8px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline">
-              {notice}
-            </p>
-          )}
-          {step === 4 && beforePaying && (
-            <p className="mb-2 rounded-[8px] border-2 border-brand px-2.5 py-1.5 text-[11px] leading-snug text-white">
-              {beforePaying}
-            </p>
-          )}
-          <div data-barra-andares={barTwoFloors ? "2" : undefined} className={`flex items-center gap-3 ${floors("flex-wrap", "max-[359px]:flex-wrap")}`}>
-            {step > 1 && (
+            barra-checkout and barra-fixa-dois open more for the 2 floors (lote 167, item 11).
+            G874 (d): on Entrega only after a delivery is chosen (showBar). */}
+        {showBar && (
+          <div
+            ref={payBar}
+            className={`barra-fixa barra-checkout ${barTwoFloors ? "barra-fixa-dois " : ""}fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden`}
+          >
+            {barItems && (
+              <div id="checkout-bar-itens" className="mb-3 border-b-[3px] border-[#3a3a42] pb-2">
+                <ul className="max-h-[40vh] space-y-2 overflow-y-auto text-sm">
+                  {itemRows}
+                  {chosen && mode === "vault" && (
+                    <li data-barra-frete className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
+                      {/* Lote 258 B1: o frete do cofre é cobrado no envio, nunca "GRATIS" aqui. */}
+                      <span className="shrink-0 font-pixel text-[10px] text-white">FRETE DEPOIS</span>
+                    </li>
+                  )}
+                  {chosen && mode !== "vault" && (
+                    <li data-barra-frete className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
+                      <span className="shrink-0 font-pixel text-[10px] text-white">
+                        {/* Pixel font has no accents (brand rule), same as the delivery options. */}
+                        {shippingCents === 0 ? "GRATIS" : brl(shippingCents)}
+                      </span>
+                    </li>
+                  )}
+                </ul>
+                <Link
+                  href="/carrinho"
+                  className="inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+                >
+                  Editar carrinho
+                </Link>
+              </div>
+            )}
+            {notice && (
+              <p role="alert" className="mb-2 rounded-[8px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline">
+                {notice}
+              </p>
+            )}
+            {step === 4 && beforePaying && (
+              <p className="mb-2 rounded-[8px] border-2 border-brand px-2.5 py-1.5 text-[11px] leading-snug text-white">
+                {beforePaying}
+              </p>
+            )}
+            <div data-barra-andares={barTwoFloors ? "2" : undefined} className={`flex items-center gap-3 ${floors("flex-wrap", "max-[359px]:flex-wrap")}`}>
+              {step > 1 && (
+                <button
+                  type="button"
+                  onClick={() => goTo((step - 1) as StepNumber)}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border-[3px] border-[#3a3a42] text-[#c9c9d1]"
+                  aria-label="Voltar para a etapa anterior"
+                >
+                  <ChevronLeft size={22} strokeWidth={3} aria-hidden />
+                </button>
+              )}
+              {/* O total toca e abre os itens: no celular a lista fica só na Revisão. */}
               <button
                 type="button"
-                onClick={() => goTo((step - 1) as StepNumber)}
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border-[3px] border-[#3a3a42] text-[#c9c9d1]"
-                aria-label="Voltar para a etapa anterior"
+                onClick={() => setBarItems((v) => !v)}
+                aria-expanded={barItems}
+                aria-controls="checkout-bar-itens"
+                className={`min-h-12 min-w-0 flex-1 text-left ${floors("order-first basis-full", "max-[359px]:order-first max-[359px]:basis-full")}`}
               >
-                <ChevronLeft size={22} strokeWidth={3} aria-hidden />
-              </button>
-            )}
-            {/* O total toca e abre os itens: no celular a lista fica só na Revisão. */}
-            <button
-              type="button"
-              onClick={() => setBarItems((v) => !v)}
-              aria-expanded={barItems}
-              aria-controls="checkout-bar-itens"
-              className={`min-h-12 min-w-0 flex-1 text-left ${floors("order-first basis-full", "max-[359px]:order-first max-[359px]:basis-full")}`}
-            >
-              <span className={`flex items-center gap-2 ${floors("justify-between", "max-[359px]:justify-between")}`}>
-                <span className="font-pixel text-[8px] text-muted">{chosen ? "TOTAL" : "SEM O FRETE"}</span>
-                <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-brand-soft underline underline-offset-2">
-                  {unitsLabel(units)}
-                  {barItems ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
+                <span className={`flex items-center gap-2 ${floors("justify-between", "max-[359px]:justify-between")}`}>
+                  <span className="font-pixel text-[8px] text-muted">{chosen ? "TOTAL" : "SEM O FRETE"}</span>
+                  <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-brand-soft underline underline-offset-2">
+                    {unitsLabel(units)}
+                    {barItems ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
+                  </span>
                 </span>
-              </span>
-              <span className="block whitespace-nowrap font-pixel text-[13px] text-brand">{brl(totalCents)}</span>
-              <span
-                className={`text-[11px] text-muted ${floors("line-clamp-2", "block truncate max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
+                <span className="block whitespace-nowrap font-pixel text-[13px] text-brand">{brl(totalCents)}</span>
+                <span
+                  className={`text-[11px] text-muted ${floors("line-clamp-2", "block truncate max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
+                >
+                  {barNote}
+                </span>
+              </button>
+              <button
+                type="submit"
+                disabled={actionDisabled}
+                className={`min-h-[48px] shrink-0 rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 ${floors("flex-1", "max-[359px]:flex-1")}`}
               >
-                {barNote}
-              </span>
-            </button>
-            <button
-              type="submit"
-              disabled={actionDisabled}
-              className={`min-h-[48px] shrink-0 rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 ${floors("flex-1", "max-[359px]:flex-1")}`}
-            >
-              {cardOutside && step >= STEP_PAYMENT
-                ? "ABRIR NAVEGADOR"
-                : step === 4
-                  ? submitting
-                    ? pixHere
-                      ? "GERANDO..."
-                      : "ABRINDO..."
-                    : pixHere
-                      ? "GERAR PIX" // G433: diz que vem o QR, não que cobra agora
-                      : "PAGAR"
-                  : "CONTINUAR"}
-            </button>
+                {cardOutside && step >= STEP_PAYMENT
+                  ? "ABRIR NAVEGADOR"
+                  : step === 4
+                    ? submitting
+                      ? pixHere
+                        ? "GERANDO..."
+                        : "ABRINDO..."
+                      : pixHere
+                        ? "GERAR PIX" // G433: diz que vem o QR, não que cobra agora
+                        : "PAGAR"
+                    : "CONTINUAR"}
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </form>
     </Container>
   );

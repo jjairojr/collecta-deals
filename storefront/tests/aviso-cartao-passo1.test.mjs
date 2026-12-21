@@ -26,7 +26,7 @@ const early = read("components/checkout/InAppEarlyNotice.tsx");
 // G546 (lote 170): no Instagram, 18 de 26 pedidos no Pix foram pagos e 3 de 24 no
 // cartão: o Pix vem primeiro. G655 (lote 202): o aviso tinha 4 linhas, e a 360x652 a barra
 // do total cobria o preço da primeira entrega. Agora é 1 linha, com o mesmo link.
-test("passo 1 no app: Pix e cartão em 1 linha, o Pix primeiro", () => {
+test("aviso cedo no app: Pix e cartão em 1 linha, o Pix primeiro", () => {
   // Texto do Designer (lote-202.md, 15/12).
   assert.equal(`${EARLY_PIX} ${EARLY_CARD_ASK} ${EARLY_CARD_LINK}.`, "Pix aqui. Cartão? Abra no navegador.");
   const line = early.indexOf('data-testid="inapp-early-line"');
@@ -70,32 +70,33 @@ test("aviso do passo 3 diz que os dados vão junto (lote 159)", () => {
   assert.match(read("components/checkout/InAppCardNotice.tsx"), /stepCardText\(app\)/);
 });
 
-test("o aviso cedo só existe dentro do app e só no passo 1", () => {
+test("o aviso cedo só existe dentro do app e só no passo 3 (G874 b)", () => {
   const at = view.indexOf("<InAppEarlyNotice");
   assert.ok(at > 0);
-  const before = view.slice(Math.max(0, at - 400), at);
-  assert.match(before, /step === STEP_DELIVERY && \(\s*<StepCard step=\{STEP_DELIVERY\}/);
-  assert.match(view.slice(at - 20, at), /\{inApp && $/);
-  // Acima do CEP: vem antes do campo "Seu CEP" do mesmo passo.
-  assert.ok(at < view.indexOf('"Seu CEP"'));
-  // O aviso do passo 3 continua.
-  assert.match(view, /\{inAppNotice\}/);
+  assert.equal(view.split("<InAppEarlyNotice").length - 1, 1);
+  const before = view.slice(Math.max(0, at - 600), at);
+  assert.match(before, /step === STEP_PAYMENT && \(\s*<StepCard step=\{STEP_PAYMENT\} title="Pagamento"/);
+  assert.match(view.slice(at - 40, at), /\{inApp && !cardOutside && $/);
+  // Acima das formas de pagamento, e o aviso do cartão continua logo abaixo delas.
+  const pay = view.indexOf('aria-label="Forma de pagamento"');
+  assert.ok(at < pay);
+  assert.ok(view.indexOf("{inAppNotice}", pay) > pay);
 });
 
-test("no passo 1 dentro do app, a barra de endereço leva o carrinho (⋯ › Abrir no navegador)", () => {
-  assert.match(view, /const carryCart = cardOutside \|\| step === STEP_DELIVERY;/);
-  assert.match(view, /carryCart \? checkoutCartPath\(cartRefs, inApp\)/);
+test("no app, a barra de endereço leva o carrinho no passo 1 e no 3 (⋯ › Abrir no navegador)", () => {
+  assert.match(view, /const carryCart = cardOutside \|\| step === STEP_DELIVERY \|\| step === STEP_PAYMENT;/);
+  assert.match(view, /carryCart \? checkoutCartPath\(cartRefs, inApp, exitAttributionFromCookie\(document\.cookie\)\)/);
 });
 
 test("/carrinho/levar abre o checkout, e o checkout lê o carrinho do link", () => {
   const route = read("app/carrinho/levar/route.ts");
-  assert.match(route, /"\/checkout\?origem=link"\);/);
+  assert.match(route, /`\/checkout\?origem=link\$\{ad\}`\);/);
   assert.doesNotMatch(route, /\/carrinho\?origem=link/);
   const page = read("app/checkout/page.tsx");
   assert.match(page, /const fromLink = sp\.origem === "link";/);
   assert.match(page, /fromLink=\{fromLink\}/);
   assert.match(view, /fetch\("\/api\/carrinho\/app\/linhas"/);
-  assert.match(view, /replaceState\(window\.history\.state, "", "\/checkout"\)/);
+  assert.match(view, /replaceState\(window\.history\.state, "", ad \? `\/checkout\?\$\{ad\.slice\(1\)\}` : "\/checkout"\)/);
 });
 
 test("nota do passo 1 quando o carrinho chega pelo link", () => {
