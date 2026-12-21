@@ -25,6 +25,40 @@ export function beforeChristmas(today: string = storeToday()): boolean {
  */
 const HOLIDAYS = new Set(["12-25", "01-01"]);
 
+/**
+ * G913 (texto exato do CEO, 21/12): 1 linha acima das transportadoras, no lugar do CHRISTMAS_NOTE
+ * de cada cartão. Mesma conta do aviso de cada cartão (mayMissChristmas): some em 25/12.
+ */
+export const CHRISTMAS_SHIPPING_LINE =
+  "Nenhuma entrega chega antes do Natal. Retirada na loja em Goiânia até 24/12 às 20h ou a partir de 26/12.";
+
+/** G913 (Designer, design.md "Rodada 21/12 noite · Natal"): 1ª linha da retirada no topo. */
+export const CHRISTMAS_PICKUP_FIRST_LINE = "A única opção a tempo do Natal.";
+
+/** G911 (Designer): a linha do carrinho até 24/12, sem prazo nem valor. */
+export const CHRISTMAS_CART_LINE =
+  "Pelo correio, não chega antes do Natal. Retirada em Goiânia até 24/12 às 20h ou a partir de 26/12.";
+
+/**
+ * G913: "Goiânia ou região" = CEP de 74000-000 a 74999-999. Pela faixa dos Correios, 74000 a
+ * 74899 é Goiânia e 74900 a 74999 é Aparecida de Goiânia, a cidade grudada nela (conferido no
+ * ViaCEP em 21/12). É o mesmo "74" que o checkout falso já usa para Goiânia (checkoutfake.go).
+ * Senador Canedo (752xx), Trindade (753xx) e Goianira (753xx) ficam de fora: veem a retirada
+ * no lugar de sempre, com a linha do topo falando dela.
+ */
+export function isGoianiaCEP(cep: string): boolean {
+  const d = cep.replace(/\D/g, "");
+  return d.length === 8 && d.startsWith("74");
+}
+
+/**
+ * G913 (CEO): até 24/12, com CEP de Goiânia ou região, a retirada vai para o 1º lugar, sem vir
+ * marcada. Com CEP de fora, ou de 25/12 em diante, a ordem de sempre.
+ */
+export function pickupFirstForChristmas(cep: string, today: string = storeToday()): boolean {
+  return beforeChristmas(today) && isGoianiaCEP(cep);
+}
+
 /** Lote 264 (G828): 25/12 a loja não abre. Em 24/12 e 26/12 o horário é o normal. */
 const STORE_CLOSED_DAY = "2026-12-25";
 

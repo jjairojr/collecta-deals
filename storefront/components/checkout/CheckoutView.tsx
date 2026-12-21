@@ -28,7 +28,17 @@ import {
 } from "@/lib/checkout-address";
 import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
-import { CHRISTMAS_CLOSED_NOTE, CHRISTMAS_NOTE, businessDaysLabel, deliveryBy, deliveryLabel, mayMissChristmas } from "@/lib/christmas";
+import {
+  CHRISTMAS_CLOSED_NOTE,
+  CHRISTMAS_NOTE,
+  CHRISTMAS_PICKUP_FIRST_LINE,
+  CHRISTMAS_SHIPPING_LINE,
+  businessDaysLabel,
+  deliveryBy,
+  deliveryLabel,
+  mayMissChristmas,
+  pickupFirstForChristmas,
+} from "@/lib/christmas";
 import { useAccount } from "@/lib/account";
 import {
   trackAddContactInfo,
@@ -1573,6 +1583,27 @@ export default function CheckoutView({
   const floors = (two: string, narrow: string) => (barTwoFloors ? two : narrow);
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
   const reviewBy = deliveryBy(deliveryDays, lines);
+  // G912 (CEO): até a véspera do Natal, a Revisão de uma transportadora mostra só o "não chega", sem a Previsão.
+  const reviewMissesChristmas = mode === "ship" && !!chosen && chosen.serviceID >= 0 && mayMissChristmas(deliveryDays, lines);
+  // G913 (CEO): a linha acima das opções, com a mesma conta do aviso que saiu de cada cartão
+  // (mayMissChristmas, até a véspera). Some sozinha no dia 25.
+  const christmasLine = hasCEP && !localScreen && !!carriers?.some((s) => mayMissChristmas(s.deliveryDays, lines));
+  // G913 (CEO): com CEP de Goiânia ou região, até a véspera do Natal, a retirada vai para o 1º lugar. Só muda
+  // a ordem: nada vem marcado, e preço, frete e a escolha de cada um seguem iguais.
+  const pickupFirst = pickupFirstForChristmas(cepDigits);
+  const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && (
+    <ChoiceCard
+      title="Retirar em Goiânia-GO"
+      lines={[...(pickupFirst ? [CHRISTMAS_PICKUP_FIRST_LINE] : []), "Você busca. Dia combinado pelo WhatsApp."]}
+      price="GRATIS"
+      note={christmasClosed ? CHRISTMAS_CLOSED_NOTE : undefined}
+      selected={mode === "pickup"}
+      onSelect={() => {
+        leaveCEP();
+        showLocal("pickup");
+      }}
+    />
+  );
 
   return (
     <Container narrow className="pb-32 pt-2 lg:pb-9">
@@ -1818,7 +1849,10 @@ export default function CheckoutView({
                         )}
                       </div>
                     )}
+                    {/* G913 (CEO): 1 linha acima das opções no lugar do aviso repetido em cada transportadora. */}
+                    {christmasLine && <p className="mb-3 text-sm font-bold text-white">{CHRISTMAS_SHIPPING_LINE}</p>}
                     <div className="grid gap-[9px]" role="radiogroup" aria-label="Como receber">
+                      {pickupFirst && pickupCard}
                       {hasCEP &&
                         !localScreen &&
                         carriers?.map((s) => {
@@ -1841,7 +1875,6 @@ export default function CheckoutView({
                               ]}
                               price={free ? "GRATIS" : brl(cents(s.priceBRL))}
                               was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
-                              note={mayMissChristmas(s.deliveryDays, lines) ? CHRISTMAS_NOTE : undefined}
                               selected={mode === "ship" && s.serviceID === carrierID}
                               onSelect={() => {
                                 leaveCEP();
@@ -1851,19 +1884,7 @@ export default function CheckoutView({
                             />
                           );
                         })}
-                      {pickupOption && pickupAsCard && mode !== "vault" && (
-                        <ChoiceCard
-                          title="Retirar em Goiânia-GO"
-                          lines={["Você busca. Dia combinado pelo WhatsApp."]}
-                          price="GRATIS"
-                          note={christmasClosed ? CHRISTMAS_CLOSED_NOTE : undefined}
-                          selected={mode === "pickup"}
-                          onSelect={() => {
-                            leaveCEP();
-                            showLocal("pickup");
-                          }}
-                        />
-                      )}
+                      {!pickupFirst && pickupCard}
                       {/* Lote 258 B1: o cofre por último, nunca marcado sozinho, e sem "GRATIS": o frete vem no envio. */}
                       {vaultOption && vaultAsCard && mode !== "pickup" && (
                         <ChoiceCard
@@ -2189,7 +2210,7 @@ export default function CheckoutView({
                       {address.state} · CEP {address.cep}
                     </p>
                   )}
-                  {deliveryDays > 0 && (
+                  {deliveryDays > 0 && !reviewMissesChristmas && (
                     <p className="text-muted">
                       {/* G614: "Previsão: ter, 22/12 · até 5 dias úteis". Sem data, o texto de antes. A 360,
                           "até 10 dias úteis" desce inteiro para a 2ª linha, sem "úteis" sozinho. */}
@@ -2204,7 +2225,7 @@ export default function CheckoutView({
                     </p>
                   )}
                   {/* Lote 272: até a véspera do Natal toda transportadora tem o aviso, também a cotação sem prazo. */}
-                  {mode === "ship" && chosen && chosen.serviceID >= 0 && mayMissChristmas(deliveryDays, lines) && (
+                  {reviewMissesChristmas && (
                     <p>
                       <strong className="block text-white">{CHRISTMAS_NOTE}</strong>
                     </p>
