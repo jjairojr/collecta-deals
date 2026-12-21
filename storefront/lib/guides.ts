@@ -29,6 +29,16 @@ const CHRISTMAS_ID = "chega-antes-do-natal";
 export const CHRISTMAS_ANSWER =
   "Envio pelos Correios ou transportadora não chega antes do Natal, nem em Goiânia. Para o Natal, retire na loja em Goiânia até 24/12 às 20h, de graça: escolha a retirada no checkout.";
 
+/**
+ * Lote 276 (E324): o title e a description do guia como o Google lê hoje. Até 24/12, os de
+ * `christmasMeta` (retirada em Goiânia); de 25/12 em diante, os de sempre.
+ */
+export function guideMeta(guide: Guide, today?: string): { metaTitle: string; description: string } {
+  return guide.christmasMeta && beforeChristmas(today)
+    ? guide.christmasMeta
+    : { metaTitle: guide.metaTitle, description: guide.description };
+}
+
 /** As perguntas do guia como a página mostra hoje: até 24/12, a do Natal com CHRISTMAS_ANSWER. */
 export function guideFaq(guide: Guide, today?: string): FaqItem[] {
   return beforeChristmas(today) ? guide.faq.map((f) => (f.id === CHRISTMAS_ID ? { ...f, a: CHRISTMAS_ANSWER } : f)) : guide.faq;
@@ -50,6 +60,8 @@ export interface Guide {
   title: string;
   metaTitle: string;
   description: string;
+  /** Lote 276: title e description até 24/12 (guideMeta). O site põe " — Collecta" no title. */
+  christmasMeta?: { metaTitle: string; description: string };
   eyebrow: string;
   games: string[];
   answer: string;
@@ -76,6 +88,11 @@ export const GUIDES: Guide[] = [
     metaTitle: "Presente de Natal Pokémon: ideias por preço e idade",
     description:
       "O que dar para quem gosta de Pokémon: sugestões por faixa de preço, para criança, para quem joga e para quem coleciona. Produtos originais em estoque.",
+    christmasMeta: {
+      metaTitle: "Presente Pokémon em Goiânia: retire na loja até 24/12",
+      description:
+        "Retire na loja em Goiânia até 24/12 às 20h, sem frete. Ideias de presente de Natal Pokémon por preço, para criança, quem joga e quem coleciona.",
+    },
     eyebrow: "GUIA DE SELADOS",
     games: ["pokemon"],
     answer:

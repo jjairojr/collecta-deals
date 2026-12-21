@@ -11,7 +11,7 @@ import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
-import { GUIDES, guideBySlug, guideFaq, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
+import { GUIDES, guideBySlug, guideFaq, guideMeta, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
 import { shipsByPromise } from "@/lib/preorder";
 import { articleJsonLd, breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
 
@@ -28,9 +28,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!guide) {
     return {};
   }
+  // Lote 276: até 24/12, o title e a description da retirada em Goiânia (guideMeta).
+  const meta = guideMeta(guide);
   return {
-    title: guide.metaTitle,
-    description: guide.description,
+    title: meta.metaTitle,
+    description: meta.description,
     alternates: { canonical: guidePath(guide) },
   };
 }
