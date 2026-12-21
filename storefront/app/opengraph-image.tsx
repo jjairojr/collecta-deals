@@ -49,7 +49,7 @@ export default async function OpenGraphImage() {
             width: "100%",
           }}
         >
-          {pixelText(`A LOJA DE CARTAS MAIS RAPIDA DO BRASIL · POSTAGEM EM ATÉ ${HANDLING_LABEL}`)}
+          {`A LOJA DE CARTAS MAIS RAPIDA DO BRASIL · ${pixelText(`POSTAGEM EM ATÉ ${HANDLING_LABEL}`)}`}
         </div>
         <div style={{ position: "relative", display: "flex", flex: 1 }}>
           {Array.from({ length: 12 }, (_, i) => (

@@ -54,7 +54,7 @@ test("de 25/12 em diante: sem aviso e com data, como antes", () => {
 });
 
 test("o texto do aviso fala do Natal e leva à retirada", () => {
-  assert.equal(CHRISTMAS_NOTE, "Não chega antes do Natal. Para o Natal, retire na loja em Goiânia até 24/12 às 20h.");
+  assert.equal(CHRISTMAS_NOTE, "Não chega antes do Natal. Retire na loja em Goiânia até 24/12 às 20h.");
   // A retirada (#367) fica igual.
   assert.equal(CHRISTMAS_PICKUP_NOTE, "Retirada até 24/12 às 20h ou a partir de 26/12.");
 });
@@ -77,4 +77,6 @@ test("faixa do topo e imagem de compartilhamento: postagem de verdade, sem 24H",
   const og = le("app/opengraph-image.tsx");
   assert.doesNotMatch(og, /24H/i);
   assert.match(og, /POSTAGEM EM ATÉ \$\{HANDLING_LABEL\}/);
+  // O "·" fica fora do pixelText, que o tira junto com os acentos.
+  assert.match(og, /\{`A LOJA DE CARTAS MAIS RAPIDA DO BRASIL · \$\{pixelText\(`POSTAGEM EM ATÉ \$\{HANDLING_LABEL\}`\)\}`\}/);
 });

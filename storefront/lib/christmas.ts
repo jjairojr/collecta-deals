@@ -8,7 +8,7 @@ const CHRISTMAS_EVE = "2026-12-24";
  * Lote 272 (CEO, "N chega até dia 24"): nenhum envio por transportadora chega até 24/12, nem
  * em Goiânia. Até 24/12 toda transportadora leva este aviso; para o Natal só vale a retirada.
  */
-export const CHRISTMAS_NOTE = "Não chega antes do Natal. Para o Natal, retire na loja em Goiânia até 24/12 às 20h.";
+export const CHRISTMAS_NOTE = "Não chega antes do Natal. Retire na loja em Goiânia até 24/12 às 20h.";
 
 /** Lote 272: até 24/12 (pela data de Brasília), o tempo em que nenhuma transportadora tem data até o Natal. */
 export function beforeChristmas(today: string = storeToday()): boolean {
