@@ -54,9 +54,18 @@ const homeFaq = (next: EventLine | null, freeShippingMinBRL: number): FaqItem[] 
 
 export const revalidate = 60;
 
+// G848 (texto do Designer, 143 caracteres): a descrição da home diz que é loja física em Goiânia,
+// com retirada grátis. Só a home: carrinho, checkout e conta ficam com a do layout. O og e o
+// twitter repetem os campos do layout, porque o objeto da página troca o do layout inteiro.
+const HOME_DESCRIPTION =
+  "Loja física de card games em Goiânia, no Setor Oeste (Galeria Badra). Compre no site e retire grátis. Pokémon, One Piece e Riftbound originais.";
+
 export async function generateMetadata(): Promise<Metadata> {
   const { live } = await loadCatalog();
   return {
+    description: HOME_DESCRIPTION,
+    openGraph: { type: "website", locale: "pt_BR", siteName: "Collecta", description: HOME_DESCRIPTION },
+    twitter: { card: "summary_large_image", description: HOME_DESCRIPTION },
     alternates: { canonical: "/" },
     robots: live ? undefined : { index: false },
   };

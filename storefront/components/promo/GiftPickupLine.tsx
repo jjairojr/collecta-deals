@@ -11,6 +11,10 @@ import { GIFT_PICKUP_LINE, showGiftPickup } from "@/lib/gift-pickup";
  * ChristmasClosedNote: uma página ISR montada até 24/12 perde a linha sozinha em 25/12.
  * `bar` é a faixa fina no alto da home; sem ela, o cartão curto do /pokemon-tcg.
  */
+// G846: a 360 e a 390 a linha quebrava em "…até 24/12 às" / "20h". O espaço fixo deixa "às 20h"
+// junto. Feito aqui, e não na frase, para não mexer no texto que o #378 muda.
+const PICKUP_TEXT = GIFT_PICKUP_LINE.replace(/ às (\d{1,2}h)/, " às\u00a0$1");
+
 export default function GiftPickupLine({
   initial = false,
   href,
@@ -31,7 +35,7 @@ export default function GiftPickupLine({
   }
   const line = (
     <>
-      <span className="min-w-0 text-[14px] font-bold leading-snug text-white">{GIFT_PICKUP_LINE}</span>
+      <span className="min-w-0 text-[14px] font-bold leading-snug text-white">{PICKUP_TEXT}</span>
       <span aria-hidden="true" className="shrink-0 font-pixel text-[10px] text-brand">
         ›
       </span>
