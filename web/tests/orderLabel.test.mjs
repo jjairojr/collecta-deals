@@ -95,7 +95,10 @@ test("retirada e pedido juntado não têm etiqueta: a tela fica como hoje", () =
   // Tudo o que some ou troca depende de haver etiqueta, e só a partir de lg.
   assert.match(page, /const label = labelFields\(order\);/);
   assert.match(page, /<span className=\{cn\(label && "lg:hidden"\)\}>Endereço<\/span>/);
-  assert.match(page, /\{label && <span className="hidden lg:inline">Etiqueta<\/span>\}/);
+  assert.match(page, /\{label && <span className="hidden lg:inline">Melhor Envio<\/span>\}/);
+  // Só o bloco de pacotes se chama Etiqueta: o bloco campo a campo não repete o título.
+  assert.doesNotMatch(page, /lg:inline">Etiqueta</);
+  assert.equal(page.match(/>Etiqueta</g).length, 1);
   assert.match(page, /"whitespace-pre-line text-sm text-slate-200", label && "lg:hidden"/);
   assert.match(page, /\{label && <LabelList fields=\{label\} \/>\}/);
   assert.match(list, /<div className="hidden space-y-2 lg:block">/);

@@ -1135,10 +1135,10 @@ function OrderRow({
                 <section className="space-y-3">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      {/* A partir de 1024, o endereço vira a etiqueta do Melhor Envio, campo a campo (lote 262). */}
+                      {/* A partir de 1024, o endereço vira o bloco Melhor Envio, campo a campo (lote 262). O título não repete "Etiqueta", que é o bloco de pacotes logo abaixo. */}
                       <SectionTitle>
                         <span className={cn(label && "lg:hidden")}>Endereço</span>
-                        {label && <span className="hidden lg:inline">Etiqueta</span>}
+                        {label && <span className="hidden lg:inline">Melhor Envio</span>}
                       </SectionTitle>
                       <Button variant="outline" size="sm" onClick={() => copy(addressLabel(order))}>
                         <Copy className="h-3 w-3" /> {copied ? "Copiado" : "Copiar endereço"}
@@ -1524,7 +1524,7 @@ function OrderRow({
   );
 }
 
-// O bloco Etiqueta, só a partir de 1024: um botão por campo, na ordem do Melhor Envio.
+// O bloco Melhor Envio, só a partir de 1024: um botão por campo, na ordem do site.
 // O visto fica 1,5 s só na linha copiada. O aviso para leitor de tela diz o campo, nunca
 // o valor (o CPF não sai da linha dele).
 function LabelList({ fields }: { fields: LabelField[] }) {
