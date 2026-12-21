@@ -45,6 +45,7 @@ export default function SingleDetailView({
   freeShippingMinBRL = 0,
   rating,
   christmasClosed = false,
+  christmasMail = false,
 }: {
   item: SingleDetail;
   freeShippingMinBRL?: number;
@@ -52,6 +53,8 @@ export default function SingleDetailView({
   rating?: React.ReactNode;
   /** G835: se o aviso da retirada no Natal aparece, pela conta do servidor. */
   christmasClosed?: boolean;
+  /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
+  christmasMail?: boolean;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -235,7 +238,11 @@ export default function SingleDetailView({
                   Escura aqui: o botão de compra da carta é rosa, e a linha rosa parecia mais um botão. */}
               {freeShipping && <FreeShippingLine text={freeShipping} tone="escuro" />}
               <div className="max-lg:order-1 max-lg:mt-2">
-                <FreeShippingNote minBRL={freeShippingMinBRL} christmasClosed={christmasClosed} />
+                <FreeShippingNote
+                  minBRL={freeShippingMinBRL}
+                  christmasClosed={christmasClosed}
+                  christmasMail={christmasMail}
+                />
               </div>
               {item.marketAvg && (
                 <p className="mt-2 text-[13px] text-muted">

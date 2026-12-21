@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
-import { ChristmasPickupNote } from "@/components/chrome/ChristmasClosedNote";
+import { ChristmasPickupNote, useBeforeChristmas } from "@/components/chrome/ChristmasClosedNote";
+import { CHRISTMAS_MAIL_NOTE } from "@/lib/christmas";
 import { boosterDealHeadline, FREE_OPTION, freeShippingRule } from "@/lib/free-shipping";
 import { HANDLING_LABEL } from "@/lib/store";
 
@@ -14,17 +17,23 @@ export default function FreeShippingNote({
   preorder = false,
   boosterQty = 0,
   christmasClosed = false,
+  christmasMail = false,
 }: {
   minBRL: number;
   preorder?: boolean;
   boosterQty?: number;
   /** G835: a conta do servidor para o aviso da retirada no Natal (showChristmasClosed). */
   christmasClosed?: boolean;
+  /** G869: a conta do servidor para o aviso do correio até a véspera do Natal (beforeChristmas). */
+  christmasMail?: boolean;
 }) {
+  const mail = useBeforeChristmas(christmasMail);
+  const handling = preorder ? "o" : `postamos em até ${HANDLING_LABEL}. O`;
   return (
     <div className="mt-3 rounded-[8px] border-[3px] border-royal bg-outline px-3 py-2 text-sm text-white">
       <p>
-        <strong>Entrega:</strong> {preorder ? "o" : `postamos em até ${HANDLING_LABEL}. O`} prazo depende do seu CEP e
+        <strong>Entrega:</strong>{" "}
+        {mail ? `${CHRISTMAS_MAIL_NOTE} ${handling.charAt(0).toUpperCase()}${handling.slice(1)}` : handling} prazo depende do seu CEP e
         aparece no checkout.{" "}
         <Link href="/frete" className="text-brand-soft underline underline-offset-4">
           Frete e prazos
