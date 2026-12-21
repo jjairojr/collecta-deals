@@ -718,6 +718,80 @@ func (s *Store) CreateReplacing(match func(Order) bool, note string, build func(
 	return o, cancelled, nil
 }
 
+// CreateBeside grava o pedido novo sem cancelar ainda as tentativas que match escolhe
+// (G898). O build as vê canceladas, como no CreateReplacing: o estoque delas fica livre
+// para o pedido novo. No disco elas seguem como estão, com o Pix e a reserva, até o Replace
+// confirmar a troca. Se o pedido novo não chegar ao comprador, nada nelas mudou. Até lá a
+// reserva das duas soma, o que só deixa o estoque mais curto, nunca vende a mais.
+// Devolve o pedido novo e as tentativas que ele vai trocar, como estavam.
+func (s *Store) CreateBeside(match func(Order) bool, build func(reserved map[string]int, existing []Order) (Order, error)) (Order, []Order, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.load()
+	if err != nil {
+		return Order{}, nil, err
+	}
+	now := time.Now()
+	number := 0
+	for _, e := range all {
+		if e.Number > number {
+			number = e.Number
+		}
+	}
+	number++
+	view := slices.Clone(all)
+	cancelled := cancelPending(view, match, "", number, now)
+	o, err := build(reserved(view, now), view)
+	if err != nil {
+		return Order{}, nil, err
+	}
+	o.ID = newID()
+	o.Number = number
+	o.Status = StatusPending
+	o.CreatedAt = now
+	o.UpdatedAt = now
+	if o.ExpiresAt.IsZero() {
+		o.ExpiresAt = now.Add(ReservationTTL)
+	}
+	all = append(all, o)
+	if err := s.persist(all); err != nil {
+		return Order{}, nil, err
+	}
+	candidates := make([]Order, 0, len(cancelled))
+	for _, c := range cancelled {
+		for _, e := range all {
+			if e.ID == c.ID {
+				candidates = append(candidates, e)
+			}
+		}
+	}
+	return o, candidates, nil
+}
+
+// Replace cancela, numa trava só, as tentativas ids que ainda estão abertas e que match
+// ainda escolhe, como trocadas pelo pedido by (G898). A que foi paga no meio do caminho
+// fica como está. Devolve as que cancelou.
+func (s *Store) Replace(ids []string, match func(Order) bool, note string, by int) ([]Order, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	pick := func(o Order) bool { return slices.Contains(ids, o.ID) && match(o) }
+	cancelled := cancelPending(all, pick, note, by, time.Now())
+	if len(cancelled) == 0 {
+		return nil, nil
+	}
+	if err := s.persist(all); err != nil {
+		return nil, err
+	}
+	return cancelled, nil
+}
+
 // cancelPending cancela, só na lista em memória, as tentativas pendentes ou recusadas
 // que match escolhe. Cada uma guarda em SupersededBy o número do pedido novo, que também
 // vai na nota.
