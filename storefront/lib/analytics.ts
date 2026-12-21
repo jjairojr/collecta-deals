@@ -488,3 +488,11 @@ export function trackInAppExitArrive(
 ): void {
   send("inapp_exit_arrive", { inapp_browser: app, result, link });
 }
+
+/**
+ * Lote 293 (G873): o checkout recarregado voltou de onde a pessoa parou. Condição (b) do CEO:
+ * leva só o número do passo que abriu (1 a 3). Nada de dado, frete, total ou o que foi guardado.
+ */
+export function trackCheckoutResume(step: 1 | 2 | 3): void {
+  send("checkout_resume", { step });
+}

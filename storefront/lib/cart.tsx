@@ -14,6 +14,7 @@ import { forgetCartOrder, takeCartOrder, withoutBought } from "@/lib/cart-order"
 import { cartStorage } from "@/lib/cart-storage";
 import { putBack } from "@/lib/cart-undo";
 import { resetBeginCheckout } from "@/lib/checkout-once";
+import { forgetResume } from "@/lib/checkout-resume";
 import { markRecentPaid } from "@/lib/recent-order";
 import type { CartLine } from "@/lib/types";
 
@@ -93,6 +94,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
     if (all.length === 0) {
       resetBeginCheckout();
+      // Lote 293 (a): carrinho vazio apaga o checkout guardado. Só depois de carregar o
+      // carrinho guardado, como o begin_checkout: o 1º desenho, ainda vazio, não conta.
+      forgetResume();
     }
   }, [all]);
 

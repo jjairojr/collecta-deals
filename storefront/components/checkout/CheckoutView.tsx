@@ -39,6 +39,7 @@ import {
   trackCouponError,
   trackGenerateLead,
   trackInAppCardNotice,
+  trackCheckoutResume,
   trackInAppExitArrive,
   trackInAppExitClick,
   trackLoginPrompt,
@@ -46,6 +47,21 @@ import {
   trackShippingQuote,
 } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import {
+  RESUME_BACK,
+  RESUME_CART_CHANGED,
+  RESUME_QUOTE_FAILED,
+  RESUME_SHIPPING_CHANGED,
+  forgetResume,
+  loadResume,
+  resumeShippingNote,
+  resumeStep,
+  resumeWorthIt,
+  sameCart,
+  saveResume,
+  shippingOutcome,
+  type CheckoutResume,
+} from "@/lib/checkout-resume";
 import type { CartLine } from "@/lib/types";
 import { stockNotice } from "@/lib/cart-add";
 import { rememberCartOrder } from "@/lib/cart-order";
@@ -176,6 +192,26 @@ const FIELD_GAP = 24;
 // Lote 258 B1: "vault" é o "Guardar no meu cofre" (serviço -3), que só vem na cotação local
 // de quem está logado e com o cofre ligado no servidor.
 type Mode = "ship" | "pickup" | "join" | "vault";
+// Lote 293: o rascunho que espera o carrinho ficar pronto, do app (lote 159) ou da aba.
+type PendingRestore = {
+  source: "app" | "local";
+  draft: CheckoutDraft;
+  step: StepNumber;
+  reached: StepNumber;
+  payment: PaymentMethod;
+};
+// Aplicado, esperando a cotação nova para decidir o passo.
+type Restoring = {
+  source: "app" | "local";
+  mode: Mode;
+  cartChanged: boolean;
+  wanted: number;
+  cep: string;
+  step: StepNumber;
+  reached: StepNumber;
+  carrierAfter: number;
+  localAfter: number;
+};
 // #397 (Designer, 21/12): o título e a linha de apoio da Entrega seguem a forma de receber.
 // No envio, a linha só fica até o CEP ter 8 números.
 const DELIVERY_TEXT: Record<Mode, readonly [title: string, line: string]> = {
@@ -600,18 +636,27 @@ export default function CheckoutView({
   const joining = mode === "join";
   const quotedCEP = useRef("");
   const payloadLines = useMemo(() => orderLines(lines), [lines]);
+  // Lote 293 (G873, G885): cada cotação ganha um número ao começar e o devolve ao terminar. A volta
+  // do checkout guardado só decide o passo com a cotação que começou depois dela, nunca com o
+  // "cotando" velho de antes (design.md, G885 item 4).
+  const localRun = useRef(0);
+  const carrierRun = useRef(0);
+  const [localDone, setLocalDone] = useState(0);
+  const [carrierDone, setCarrierDone] = useState(0);
 
   useEffect(() => {
     if (payloadLines.length === 0) {
       return;
     }
     let cancelled = false;
+    const run = ++localRun.current;
     setLocalError(false);
     quote("", payloadLines, payment)
       .then((services) => {
         if (!cancelled) {
           const found = services.filter((s) => s.serviceID < 0);
           setLocal(found);
+          setLocalDone(run);
           if (!found.some((s) => isJoin(s.serviceID))) {
             setMode((m) => (m === "join" ? "ship" : m));
           }
@@ -631,6 +676,7 @@ export default function CheckoutView({
         }
         // A retirada que já apareceu continua valendo; a que não carregou ganha "Tentar de novo".
         setLocalError(true);
+        setLocalDone(run);
       });
     return () => {
       cancelled = true;
@@ -647,6 +693,7 @@ export default function CheckoutView({
       return;
     }
     let cancelled = false;
+    const run = ++carrierRun.current;
     setQuoting(true);
     setQuoteError(false);
     quote(cepDigits, payloadLines, payment)
@@ -656,6 +703,7 @@ export default function CheckoutView({
         }
         const found = cheapestFirst(carriersOf(services));
         setCarriers(found);
+        setCarrierDone(run);
         setMethodQuotes((q) => ({ ...q, [payment]: { key: quoteKey(cepDigits, payloadLines), carriers: found } }));
         if (quotedCEP.current !== cepDigits) {
           quotedCEP.current = cepDigits;
@@ -674,6 +722,7 @@ export default function CheckoutView({
         }
         setCarriers([]);
         setQuoteError(true);
+        setCarrierDone(run);
         if (quotedCEP.current !== cepDigits) {
           quotedCEP.current = cepDigits;
           trackShippingQuote("checkout", "error", quoteSummary([]), itemsCents);
@@ -717,9 +766,30 @@ export default function CheckoutView({
   // Lote 159, fora do app: troca o código do "#" pelo rascunho e abre no passo
   // Pagamento, com Cartão marcado. O frete é cotado de novo aqui e o preço sai do
   // catálogo. Sem código, ou se a troca falhar, fica no passo 1 com o carrinho.
+  // Lote 293 (G873): recarregar a aba volta de onde a pessoa parou, com o que ficou no
+  // sessionStorage (lib/checkout-resume.ts). Os dois caminhos passam pela mesma fila: o
+  // rascunho só entra com o carrinho pronto (G885: antes ele entrava com 0 itens, a cotação
+  // vazia apagava o frete e a tela dizia "O valor do frete mudou").
   const [draftNote, setDraftNote] = useState<string | null>(null);
-  const restored = useRef(false);
   const arrived = useRef(false);
+  const [pendingRestore, setPendingRestore] = useState<PendingRestore | null>(null);
+  // Esperando a troca do código do app: o checkout guardado da aba não entra antes.
+  const appDraft = useRef(false);
+  const [appTick, setAppTick] = useState(0);
+  // undefined: ainda não lido. null: nada guardado (ou vencido, ou inválido, e já apagado).
+  const localResume = useRef<CheckoutResume | null | undefined>(undefined);
+  const restoreTaken = useRef(false);
+  // Algo foi devolvido à tela: o CEP lembrado do carrinho não entra por cima.
+  const restoredSome = useRef(false);
+  // Só grava depois de decidir a volta: antes, a tela vazia apagaria o que ficou guardado.
+  const resumeSettled = useRef(false);
+  // Pedido criado: nada mais é gravado nesta página.
+  const orderMade = useRef(false);
+  const [restoring, setRestoring] = useState<Restoring | null>(null);
+  const [resumeNote, setResumeNote] = useState<{ step: StepNumber; text: string } | null>(null);
+  useEffect(() => {
+    localResume.current = loadResume();
+  }, []);
   useEffect(() => {
     if (!exitFrom || arrived.current) {
       return;
@@ -735,36 +805,84 @@ export default function CheckoutView({
       trackInAppExitArrive(exitFrom, "passo1", "carrinho");
       return;
     }
+    appDraft.current = true;
     void redeemDraft(code).then((draft) => {
+      appDraft.current = false;
       if (!draft) {
         trackInAppExitArrive(exitFrom, "passo1", "codigo");
+        setAppTick((n) => n + 1);
         return;
       }
-      const { recipient: draftRecipient, ...draftAddress } = draft.address;
-      setBuyer(draft.buyer);
-      setRecipientInput(draftRecipient);
-      setMode(draft.mode);
-      setJoinOrder(draft.mode === "join" ? draft.joinOrder : "");
-      const cep = maskCEP(draftAddress.cep);
-      setAddress(draft.mode === "ship" ? { ...draftAddress, cep } : { ...EMPTY_ADDRESS, cep });
-      if (digits(cep).length === 8) {
-        // O mesmo CEP: a busca só completa o que estiver vazio.
-        void handleCEP(cep, true);
-      }
-      setCarrierID(draft.mode === "ship" && draft.serviceID > 0 ? draft.serviceID : null);
-      setPayment("card");
-      setStep(STEP_PAYMENT);
-      setReached(STEP_PAYMENT);
-      if (draft.mode === "vault") {
+      setPendingRestore({
+        source: "app",
+        draft,
         // O cofre depende da conta deste navegador: a pessoa confere a entrega antes de pagar.
-        setStep(STEP_DELIVERY);
-      }
-      setDraftNote(DRAFT_LOADED_NOTE);
-      restored.current = draft.mode === "ship";
+        step: draft.mode === "vault" ? STEP_DELIVERY : STEP_PAYMENT,
+        reached: STEP_PAYMENT,
+        payment: "card",
+      });
       trackInAppExitArrive(exitFrom, "rascunho", "codigo");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exitFrom]);
+
+  // Aplica o rascunho (do app ou da aba) só com o carrinho pronto: linhas carregadas e a
+  // importação do link terminada. O passo não muda aqui: ele espera a cotação nova.
+  useEffect(() => {
+    if (importing || lines.length === 0 || restoreTaken.current) {
+      return;
+    }
+    let r = pendingRestore;
+    if (!r) {
+      if (appDraft.current) {
+        return;
+      }
+      const saved = localResume.current;
+      if (saved === undefined) {
+        return;
+      }
+      restoreTaken.current = true;
+      if (!saved || !resumeWorthIt(saved)) {
+        resumeSettled.current = true;
+        return;
+      }
+      const opens = resumeStep(saved.reached);
+      r = { source: "local", draft: saved.draft, step: opens, reached: opens, payment: saved.payment };
+    }
+    restoreTaken.current = true;
+    restoredSome.current = true;
+    const { recipient: draftRecipient, ...draftAddress } = r.draft.address;
+    // A aba guardou outro carrinho: dados e endereço voltam, a forma de envio não.
+    const cartChanged = r.source === "local" && !sameCart(r.draft.lines, cartRefs);
+    const mode: Mode = cartChanged ? "ship" : r.draft.mode;
+    const cep = maskCEP(draftAddress.cep);
+    setBuyer(r.draft.buyer);
+    setRecipientInput(draftRecipient);
+    setMode(mode);
+    setJoinOrder(mode === "join" ? r.draft.joinOrder : "");
+    setAddress(r.draft.mode === "ship" ? { ...draftAddress, cep } : { ...EMPTY_ADDRESS, cep });
+    if (digits(cep).length === 8) {
+      // O mesmo CEP: a busca só completa o que estiver vazio.
+      void handleCEP(cep, true);
+    }
+    setCarrierID(null);
+    setPayment(r.payment);
+    // Uma cotação nova, sempre, mesmo se nada acima mudou o CEP ou o pagamento (CEO, condição e).
+    setQuoteTries((n) => n + 1);
+    setRestoring({
+      source: r.source,
+      mode,
+      cartChanged,
+      // G885 item 2: o serviço desejado fica aqui, longe da limpeza do carrierID.
+      wanted: mode === "ship" && r.draft.serviceID > 0 ? r.draft.serviceID : 0,
+      cep: digits(cep).length === 8 ? digits(cep) : "",
+      step: r.step,
+      reached: r.reached,
+      carrierAfter: carrierRun.current,
+      localAfter: localRun.current,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importing, lines.length, pendingRestore, appTick]);
 
   // Lote 264 (G828): a retirada continua igual; só ganha o aviso do Natal até 25/12.
   const christmasClosed = useChristmasClosed();
@@ -806,23 +924,111 @@ export default function CheckoutView({
   const shippingCents = chosen ? cents(chosen.priceBRL) : 0;
   const noCarrier = cepRefused({ hasCEP, quoting, failed: quoteError, carriers });
 
-  // O frete do rascunho saiu da cotação nova (ou ela falhou): volta à Entrega.
+  // Lote 293 (G885 itens 3 e 4): o passo da volta só sai com a cotação que começou depois do
+  // rascunho. Frete igual: abre no passo guardado. Sumiu ou falhou: volta à Entrega.
   useEffect(() => {
-    if (!restored.current || quoting || carriers === null) {
+    const r = restoring;
+    if (!r) {
       return;
     }
-    restored.current = false;
-    if (!chosen) {
-      setDraftNote(null);
-      setLinkNote(null);
-      setStep(STEP_DELIVERY);
-      setNotice(
-        quoteError
-          ? "Não conseguimos cotar o frete agora. Tente de novo em instantes."
-          : "O valor do frete mudou. Escolha de novo a forma de envio.",
-      );
+    let outcome: "same" | "gone" | "failed" | "local" | "cart";
+    let price: string | null = null;
+    if (r.cartChanged) {
+      outcome = "cart";
+    } else if (r.mode === "ship") {
+      if (!r.cep || r.wanted <= 0) {
+        // Sem CEP ou sem frete escolhido: os dados voltam e a pessoa segue da Entrega.
+        outcome = "gone";
+      } else {
+        if (cepDigits !== r.cep) {
+          // A pessoa trocou o CEP antes da cotação voltar: não decide nada por ela.
+          setRestoring(null);
+          resumeSettled.current = true;
+          return;
+        }
+        if (quoting || carriers === null || carrierRun.current <= r.carrierAfter || carrierDone !== carrierRun.current) {
+          return;
+        }
+        outcome = shippingOutcome(r.wanted, quoteError, carriers);
+        const found = carriers.find((s) => s.serviceID === r.wanted);
+        if (found) {
+          const c = cents(found.priceBRL);
+          price = c > 0 ? brl(c) : null;
+        }
+      }
+    } else {
+      if (localRun.current <= r.localAfter || localDone !== localRun.current) {
+        return;
+      }
+      const option = r.mode === "pickup" ? pickupOption : r.mode === "join" ? joinOption : vaultOption;
+      outcome = option ? "local" : localError ? "failed" : "gone";
     }
-  }, [quoting, carriers, chosen, quoteError]);
+    const back = outcome === "same" || outcome === "local";
+    const opens: StepNumber = back ? r.step : STEP_DELIVERY;
+    if (outcome === "same") {
+      setCarrierID(r.wanted);
+    }
+    if (!back && r.mode !== "ship") {
+      setMode("ship");
+    }
+    setStep(opens);
+    // O rascunho do app guarda o passo alcançado de antes (lote 159); o da aba volta a 1.
+    setReached(back || r.source === "app" ? r.reached : STEP_DELIVERY);
+    const text =
+      outcome === "same"
+        ? resumeShippingNote(price)
+        : outcome === "local"
+          ? RESUME_BACK
+          : outcome === "cart"
+            ? RESUME_CART_CHANGED
+            : outcome === "failed"
+              ? RESUME_QUOTE_FAILED
+              : r.mode === "ship" && (!r.cep || r.wanted <= 0)
+                ? RESUME_BACK
+                : RESUME_SHIPPING_CHANGED;
+    if (r.source === "app") {
+      // O rascunho do app mantém os avisos de antes (lote 159).
+      if (back) {
+        setDraftNote(DRAFT_LOADED_NOTE);
+      } else {
+        setDraftNote(null);
+        setLinkNote(null);
+        setNotice(outcome === "failed" ? RESUME_QUOTE_FAILED : RESUME_SHIPPING_CHANGED);
+      }
+    } else {
+      setResumeNote({ step: opens, text });
+      trackCheckoutResume(Math.min(opens, 3) as 1 | 2 | 3);
+    }
+    scrollToStep();
+    setRestoring(null);
+    resumeSettled.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restoring, quoting, carriers, carrierDone, localDone, cepDigits, quoteError, localError, local]);
+  // O aviso da volta some quando a pessoa muda de passo.
+  useEffect(() => {
+    setResumeNote((n) => (n && n.step !== step ? null : n));
+  }, [step]);
+  // Lote 293: grava na aba ao mudar de passo ou de escolha e ao sair de um campo, nunca a cada
+  // tecla. Nada de preço, total, cupom, pedido, cartão, Mercado Pago ou Pix (lib/checkout-resume.ts).
+  const resumeSnapshot = useRef<(() => { draft: CheckoutDraft; reached: StepNumber; payment: PaymentMethod }) | null>(null);
+  const persistResume = useCallback(() => {
+    const snap = resumeSnapshot.current;
+    if (!snap || !resumeSettled.current || orderMade.current) {
+      return;
+    }
+    const { draft, reached: at, payment: method } = snap();
+    if (draft.lines.length === 0) {
+      return;
+    }
+    saveResume(draft, at, method);
+  }, []);
+  useEffect(() => {
+    persistResume();
+  }, [persistResume, step, reached, payment, mode, carrierID]);
+  useEffect(() => {
+    window.addEventListener("pagehide", persistResume);
+    return () => window.removeEventListener("pagehide", persistResume);
+  }, [persistResume]);
   const minOrderCents = coupons?.[0]?.minOrderCents;
   const applicable = couponsApplicable(coupons?.length ?? 0, itemsCents, minOrderCents);
   const activeCoupons = (coupons ?? []).filter((c) => selectedCoupons.includes(c.id)).slice(0, applicable);
@@ -1130,6 +1336,10 @@ export default function CheckoutView({
       return;
     }
     prefilled.current = true;
+    // Lote 293: o rascunho (da aba ou do app) já traz o CEP.
+    if (restoredSome.current || appDraft.current) {
+      return;
+    }
     const saved = rememberedCEP();
     if (saved && !address.cep) {
       void handleCEP(saved);
@@ -1308,6 +1518,9 @@ export default function CheckoutView({
     return addressProblem(address, errors, shipping);
   };
 
+  // Lote 293: o que a aba grava. A função só roda depois, então pode citar o rascunho abaixo.
+  resumeSnapshot.current = () => ({ draft: currentDraft(), reached, payment });
+
   // O rascunho que vai para o navegador de fora: sem preço, cupom nem nada do Mercado Pago.
   const currentDraft = (): CheckoutDraft => ({
     v: 1,
@@ -1381,6 +1594,9 @@ export default function CheckoutView({
       });
       const data = (await replyBody(res)) as CreateResponse & CheckoutError;
       if (res.ok && data.initPoint) {
+        // Lote 293 (condição a): o pedido existe, o checkout guardado na aba some antes do Pix ou do cartão.
+        orderMade.current = true;
+        forgetResume();
         rememberCartOrder(data.id, payloadLines);
         rememberRecentOrder(data.id, data.number);
         rememberOrderExit(data.id);
@@ -1622,6 +1838,8 @@ export default function CheckoutView({
             setBarItems(false);
           }
         }}
+        // Lote 293: grava o checkout na aba ao sair de um campo, não a cada tecla.
+        onBlurCapture={persistResume}
         onSubmit={(e) => {
           e.preventDefault();
           next();
@@ -1630,6 +1848,15 @@ export default function CheckoutView({
         <div className="min-w-0 space-y-5">
           {(step === recent?.step || step === STEP_REVIEW) && recentNotice}
           <SoldOutLines />
+          {resumeNote && resumeNote.step === step && (
+            <p
+              role="status"
+              data-resume-note
+              className="sticker rounded-[12px] bg-royal px-4 py-3 text-[14px] leading-snug text-white [--sh:3px]"
+            >
+              {resumeNote.text}
+            </p>
+          )}
           {step === STEP_BUYER && (
             <StepCard step={STEP_BUYER} title="Seus dados" headingRef={stepHeading}>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1691,7 +1918,7 @@ export default function CheckoutView({
             </StepCard>
           )}
 
-          {step === STEP_DELIVERY && linkNote && !draftNote && (
+          {step === STEP_DELIVERY && linkNote && !draftNote && !resumeNote && (
             <p
               role="status"
               className="sticker rounded-[12px] bg-royal px-4 py-3 text-[14px] leading-snug text-white [--sh:3px]"

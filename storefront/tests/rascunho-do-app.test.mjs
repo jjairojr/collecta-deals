@@ -190,11 +190,16 @@ test("o checkout manda ao servidor só o rascunho, sem preço, e marca o Cartão
   assert.match(arrive, /trackInAppExitArrive\(exitFrom, "passo1", "carrinho"\)/);
   assert.match(arrive, /trackInAppExitArrive\(exitFrom, "passo1", "codigo"\)/);
   assert.match(arrive, /trackInAppExitArrive\(exitFrom, "rascunho", "codigo"\)/);
-  assert.match(arrive, /setPayment\("card"\);\s*setStep\(STEP_PAYMENT\);\s*setReached\(STEP_PAYMENT\);/);
+  // Lote 293 (G885): o rascunho entra na fila e só é aplicado com o carrinho pronto.
+  assert.match(
+    arrive,
+    /setPendingRestore\(\{\s*source: "app",[\s\S]*?step: draft\.mode === "vault" \? STEP_DELIVERY : STEP_PAYMENT,\s*reached: STEP_PAYMENT,\s*payment: "card",/,
+  );
   // O frete é cotado de novo: o preço do rascunho não existe.
   assert.doesNotMatch(arrive, /priceBRL/);
   // Frete do rascunho sumiu: volta à Entrega sem dizer que faltam os dados (eles vieram).
-  assert.match(view, /setDraftNote\(null\);\s*setLinkNote\(null\);\s*setStep\(STEP_DELIVERY\);/);
+  assert.match(view, /const opens: StepNumber = back \? r\.step : STEP_DELIVERY;/);
+  assert.match(view, /setDraftNote\(null\);\s*setLinkNote\(null\);\s*setNotice\(/);
   assert.match(view, /rememberOrderExit\(data\.id\);/);
 });
 
