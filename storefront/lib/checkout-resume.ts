@@ -173,6 +173,25 @@ export function shippingOutcome(wanted: number, failed: boolean, carriers: reado
   return wanted > 0 && carriers.some((s) => s.serviceID === wanted) ? "same" : "gone";
 }
 
+/**
+ * A cotação da loja (retirada, juntar, cofre) que decide a volta é a que começou depois do
+ * rascunho e já terminou. A de antes, ou a que ainda está no ar, não decide nada (#409, CEO b).
+ */
+export function freshQuote(run: number, after: number, done: number): boolean {
+  return run > after && done === run;
+}
+
+/**
+ * Retirada, juntar ou cofre na volta: só volta se a cotação nova do servidor trouxe a opção.
+ * Sem ela, a pessoa vai para a Entrega (#409, CEO b: sem o `joinOption` novo, nada de "juntar").
+ */
+export function localOutcome(option: { serviceID: number } | null, failed: boolean): "local" | "failed" | "gone" {
+  if (option) {
+    return "local";
+  }
+  return failed ? "failed" : "gone";
+}
+
 /** O aviso da volta com a cotação nova. Frete grátis diz grátis, nunca "R$ 0,00". */
 export function resumeShippingNote(priceText: string | null): string {
   return priceText ? `${RESUME_BACK} Frete cotado de novo: ${priceText}.` : `${RESUME_BACK} Frete cotado de novo: grátis.`;

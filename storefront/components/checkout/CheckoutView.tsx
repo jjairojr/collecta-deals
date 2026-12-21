@@ -53,7 +53,9 @@ import {
   RESUME_QUOTE_FAILED,
   RESUME_SHIPPING_CHANGED,
   forgetResume,
+  freshQuote,
   loadResume,
+  localOutcome,
   resumeShippingNote,
   resumeStep,
   resumeWorthIt,
@@ -964,11 +966,12 @@ export default function CheckoutView({
         }
       }
     } else {
-      if (localRun.current <= r.localAfter || localDone !== localRun.current) {
+      if (!freshQuote(localRun.current, r.localAfter, localDone)) {
         return;
       }
+      // O `joinOption` vem da cotação nova do servidor (POST /api/frete, com a conta da sessão).
       const option = r.mode === "pickup" ? pickupOption : r.mode === "join" ? joinOption : vaultOption;
-      outcome = option ? "local" : localError ? "failed" : "gone";
+      outcome = localOutcome(option, localError);
     }
     const back = outcome === "same" || outcome === "local";
     const opens: StepNumber = back ? r.step : STEP_DELIVERY;

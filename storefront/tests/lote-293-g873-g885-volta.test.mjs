@@ -222,7 +222,7 @@ test("G885: o rascunho só entra com o carrinho pronto e o passo só sai com a c
     decide,
     /if \(quoting \|\| carriers === null \|\| carrierRun\.current <= r\.carrierAfter \|\| carrierDone !== carrierRun\.current\) \{\s*return;/,
   );
-  assert.match(decide, /if \(localRun\.current <= r\.localAfter \|\| localDone !== localRun\.current\) \{\s*return;/);
+  assert.match(decide, /if \(!freshQuote\(localRun\.current, r\.localAfter, localDone\)\) \{\s*return;/);
   // O CEP lembrado não entra por cima do rascunho.
   assert.match(view, /if \(restoredSome\.current \|\| appDraft\.current\) \{\s*return;\s*\}\s*const saved = rememberedCEP\(\);/);
 });
@@ -342,4 +342,68 @@ test("#409 P5: o CONTINUAR fica travado até decidir a volta, desde o 1º desenh
   assert.doesNotMatch(v, /resumeSettled\.current = true;(?![\s]*setResumeReady)/);
   // Os dois botões do passo (página e barra do celular) usam a mesma trava.
   assert.equal((v.match(/disabled=\{actionDisabled\}/g) ?? []).length, 2);
+});
+
+// #409, decisão do CEO (11224): o número do pedido de "juntar" fica no rascunho com 3 condições.
+const draftLib = await import("../lib/checkout-draft.ts");
+const joinDraft = (joinOrder) => ({ ...draft, mode: "join", joinOrder });
+
+test("#409 joinOrder (a): só dígitos, de 1 a 12; o resto é descartado", () => {
+  for (const ok of ["1", "123", "123456789012"]) {
+    assert.equal(draftLib.cleanDraft(joinDraft(ok)).joinOrder, ok, `"${ok}" devia ficar`);
+  }
+  for (const bad of ["", "12a", "abc", "1234567890123", " 12", "12 ", "-1", "1.5", "#12", "١٢", 12, null, ["12"]]) {
+    assert.equal(draftLib.cleanDraft(joinDraft(bad)).joinOrder, "", `${JSON.stringify(bad)} devia sair`);
+  }
+  // O mesmo corte vale ao gravar e ao ler a aba.
+  const raw = JSON.stringify({ ...joinDraft("1234567890123"), reached: 2, payment: "pix", savedAt: NOW });
+  assert.equal(resume.parseResume(raw, NOW).draft.joinOrder, "");
+  const back = resume.parseResume(resume.encodeResume(joinDraft("4321"), 2, "pix", NOW), NOW);
+  assert.equal(back.draft.joinOrder, "4321");
+});
+
+test("#409 joinOrder (b): o juntar só volta com o joinOption da cotação nova do servidor", () => {
+  // Só a cotação que começou depois do rascunho e já terminou decide.
+  assert.equal(resume.freshQuote(1, 0, 1), true);
+  assert.equal(resume.freshQuote(1, 1, 1), false, "cotação de antes do rascunho");
+  assert.equal(resume.freshQuote(2, 1, 1), false, "cotação nova ainda no ar");
+  assert.equal(resume.freshQuote(0, 0, 0), false);
+  // Sem a opção na cotação nova, a pessoa vai para a Entrega.
+  assert.equal(resume.localOutcome(null, false), "gone");
+  assert.equal(resume.localOutcome(null, true), "failed");
+  assert.equal(resume.localOutcome({ serviceID: -2 }, false), "local");
+  const v = code(view);
+  assert.match(v, /if \(!freshQuote\(localRun\.current, r\.localAfter, localDone\)\) \{\s*return;\s*\}/);
+  assert.match(v, /r\.mode === "join" \? joinOption :/);
+  assert.match(v, /outcome = localOutcome\(option, localError\);/);
+  assert.match(v, /const back = outcome === "same" \|\| outcome === "local";/);
+  assert.match(v, /const opens: StepNumber = back \? r\.step : STEP_DELIVERY;/);
+  assert.match(v, /if \(!back && r\.mode !== "ship"\) \{\s*setMode\("ship"\);\s*\}/);
+  // O joinOption é só o da cotação da loja, que vai ao servidor pelo /api/frete com a conta da sessão.
+  assert.match(v, /const joinOption = local\.find\(\(s\) => isJoin\(s\.serviceID\)\) \?\? null;/);
+  assert.match(v, /quote\("", payloadLines, payment\)\s*\.then\(\(services\) => \{/);
+  assert.match(v, /if \(!found\.some\(\(s\) => isJoin\(s\.serviceID\)\)\) \{\s*setMode\(\(m\) => \(m === "join" \? "ship" : m\)\);/);
+  assert.match(read("lib/checkout.ts"), /export async function quoteShipping\([\s\S]{0,200}fetch\("\/api\/frete"/);
+  const route = read("app/api/frete/route.ts");
+  assert.match(route, /const session = await noLimite\(sessionUser\(\), LIMITE_CONTA_MS\);/);
+  assert.match(route, /comContaDaSessao\(payload, session\?\.user\.id\)/);
+});
+
+test("#409 joinOrder (c): o número da volta não vai a evento, console, URL nem log", () => {
+  // Só a aba guarda, na chave da volta.
+  const s = fakeStorage();
+  resume.saveResume(joinDraft("987654"), 2, "pix", NOW, s);
+  assert.deepEqual(s.log, [["set", resume.RESUME_KEY]]);
+  // Os dois trechos da volta: ler o rascunho e decidir o passo.
+  const v = code(view);
+  const take = v.slice(v.indexOf("let r = pendingRestore;"), v.indexOf("[importing, lines.length, pendingRestore, appTick]"));
+  const decide = v.slice(v.indexOf("const r = restoring;"), v.indexOf("[restoring, quoting, carriers"));
+  assert.ok(take.length > 500 && decide.length > 500);
+  for (const part of [take, decide]) {
+    assert.doesNotMatch(part, /console\.|router\.|history\.|location|gtag|dataLayer|fbq|fetch\(|Sentry/);
+    assert.doesNotMatch(part, /track\w*\([^;]*join/i);
+  }
+  // O evento da volta leva só o passo (teste "(b)" acima) e é o único evento desses trechos.
+  assert.equal((decide.match(/track\w*\(/g) ?? []).length, 1);
+  assert.equal((take.match(/track\w*\(/g) ?? []).length, 0);
 });
