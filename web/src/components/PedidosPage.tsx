@@ -1204,10 +1204,7 @@ function OrderRow({
                       className={cn("space-y-2 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 p-3", PHONE_WIDTH)}
                     >
                       {p.afterCancel ? (
-                        <>
-                          <div className="text-sm font-semibold text-fg">{afterCancelBoxTitle(p)}</div>
-                          <p className="text-[11px] text-rose-200">{afterCancelBox(p, pickup, order)}</p>
-                        </>
+                        <AfterCancelText payment={p} pickup={pickup} order={order} />
                       ) : (
                         <>
                           <div className="text-sm font-semibold text-fg">
@@ -1599,5 +1596,24 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{label}</span>
       {children}
     </label>
+  );
+}
+
+// Caixa do pago depois de cancelado (G909): título, a linha do #M quando existe, e os 3
+// parágrafos curtos em blocos separados, para ler no celular.
+function AfterCancelText({ payment, pickup, order }: { payment: ExtraPayment; pickup: boolean; order: Order }) {
+  const box = afterCancelBox(payment, pickup, order);
+  return (
+    <>
+      <div className="text-sm font-semibold text-fg">{afterCancelBoxTitle(payment)}</div>
+      {box.other && <div className="text-[11px] font-semibold text-fg">{box.other}</div>}
+      <div className="text-[11px] text-rose-200">
+        {box.paragraphs.map((t, i) => (
+          <p key={i} className={i > 0 ? "mt-1" : undefined}>
+            {t}
+          </p>
+        ))}
+      </div>
+    </>
   );
 }
