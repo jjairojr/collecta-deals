@@ -1,11 +1,13 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -1450,10 +1452,34 @@ type webhookBody struct {
 	} `json:"data"`
 }
 
+// mpWebhookMaxBody é o teto do corpo do aviso do Mercado Pago (G922). O aviso de
+// pagamento da documentação tem 181 bytes; 64 KB é mais de 300 vezes isso.
+const mpWebhookMaxBody = 64 << 10
+
+// readWebhookBody lê o corpo do aviso até o teto. Corpo grande demais ou que não é
+// JSON segue como antes (valem o tipo e o número da consulta) e deixa só 1 linha no
+// log, com os tamanhos e nada do conteúdo.
+func (s *Server) readWebhookBody(w http.ResponseWriter, r *http.Request, body *webhookBody) {
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, mpWebhookMaxBody))
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		s.logCheckout("aviso do pagamento: corpo acima de %d KB, ignorado (lidos %d bytes, Content-Length %d)", mpWebhookMaxBody>>10, len(raw), r.ContentLength)
+		return
+	}
+	if len(raw) == 0 && err == nil {
+		return
+	}
+	// O mesmo decodificador de antes: campo com tipo errado não apaga os outros, e o
+	// que vem depois do JSON fica de fora.
+	if derr := json.NewDecoder(bytes.NewReader(raw)).Decode(body); derr != nil || err != nil {
+		s.logCheckout("aviso do pagamento: corpo inválido (%d bytes, Content-Length %d)", len(raw), r.ContentLength)
+	}
+}
+
 func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var body webhookBody
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	s.readWebhookBody(w, r, &body)
 	topic := q.Get("type")
 	if topic == "" {
 		topic = q.Get("topic")
