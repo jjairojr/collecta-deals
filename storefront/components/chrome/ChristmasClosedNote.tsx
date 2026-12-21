@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CHRISTMAS_CLOSED_NOTE, CHRISTMAS_PICKUP_NOTE, showChristmasClosed } from "@/lib/christmas";
+import { beforeChristmas, CHRISTMAS_CLOSED_NOTE, CHRISTMAS_PICKUP_NOTE, showChristmasClosed } from "@/lib/christmas";
 
 /**
  * Lote 264 (G828): se o aviso do Natal aparece. O servidor passa `initial` (a conta dele na
@@ -13,6 +13,18 @@ export function useChristmasClosed(initial = false): boolean {
   const [show, setShow] = useState(initial);
   useEffect(() => {
     setShow(showChristmasClosed());
+  }, []);
+  return show;
+}
+
+/**
+ * G869: mesma ideia para o aviso do correio na caixa Entrega, que vale só até 24/12
+ * (beforeChristmas). Página ISR montada em 24/12 perde o aviso no navegador em 25/12.
+ */
+export function useBeforeChristmas(initial = false): boolean {
+  const [show, setShow] = useState(initial);
+  useEffect(() => {
+    setShow(beforeChristmas());
   }, []);
   return show;
 }

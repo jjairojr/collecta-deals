@@ -10,6 +10,9 @@ const CHRISTMAS_EVE = "2026-12-24";
  */
 export const CHRISTMAS_NOTE = "Não chega antes do Natal. Retire na loja em Goiânia até 24/12 às 20h.";
 
+/** G869: o começo da caixa Entrega da página do produto até 24/12 (beforeChristmas). */
+export const CHRISTMAS_MAIL_NOTE = "pelo correio, não chega antes do Natal.";
+
 /** Lote 272: até 24/12 (pela data de Brasília), o tempo em que nenhuma transportadora tem data até o Natal. */
 export function beforeChristmas(today: string = storeToday()): boolean {
   return today <= CHRISTMAS_EVE;

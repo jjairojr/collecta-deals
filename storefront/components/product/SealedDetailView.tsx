@@ -46,6 +46,7 @@ export default function SealedDetailView({
   barTitle,
   rating,
   christmasClosed = false,
+  christmasMail = false,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -60,6 +61,8 @@ export default function SealedDetailView({
   rating?: React.ReactNode;
   /** G835: se o aviso da retirada no Natal aparece, pela conta do servidor. */
   christmasClosed?: boolean;
+  /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
+  christmasMail?: boolean;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -394,6 +397,7 @@ export default function SealedDetailView({
                   preorder={preorder}
                   boosterQty={boosterQty}
                   christmasClosed={christmasClosed}
+                  christmasMail={christmasMail}
                 />
               </div>
               {item.shipsFrom && (
