@@ -114,7 +114,7 @@ export function reviveRefusal(
     }
     if (status && paidLike.includes(status)) {
       const own = p ? `devolva o pagamento nº ${p.paymentID}, deste pedido, no Mercado Pago` : "devolva o pagamento deste pedido no Mercado Pago";
-      return `O #${m} também está pago: o cliente pagou os dois. O Jairo escolhe qual pagamento devolver. Para ${send} este, devolva antes o pagamento do #${m} no Mercado Pago. Para ficar com o #${m}, ${own}.`;
+      return `O #${m} também está pago: o cliente pagou os dois. Escolha qual dos dois pagamentos devolver. Para ${send} este, devolva antes o pagamento do #${m} no Mercado Pago. Para ficar com o #${m}, ${own}.`;
     }
     return `Cancele o #${m} antes de passar este para Pago.`;
   }

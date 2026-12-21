@@ -152,11 +152,11 @@ test("recusa do #M: pendente, pago e outro status", () => {
   );
   assert.equal(
     reviveRefusal("cancele o #102 antes", paid, false, others),
-    "O #102 também está pago: o cliente pagou os dois. O Jairo escolhe qual pagamento devolver. Para enviar este, devolva antes o pagamento do #102 no Mercado Pago. Para ficar com o #102, devolva o pagamento nº 8, deste pedido, no Mercado Pago.",
+    "O #102 também está pago: o cliente pagou os dois. Escolha qual dos dois pagamentos devolver. Para enviar este, devolva antes o pagamento do #102 no Mercado Pago. Para ficar com o #102, devolva o pagamento nº 8, deste pedido, no Mercado Pago.",
   );
   assert.equal(
     reviveRefusal("cancele o #102 antes", null, false, others),
-    "O #102 também está pago: o cliente pagou os dois. O Jairo escolhe qual pagamento devolver. Para enviar este, devolva antes o pagamento do #102 no Mercado Pago. Para ficar com o #102, devolva o pagamento deste pedido no Mercado Pago.",
+    "O #102 também está pago: o cliente pagou os dois. Escolha qual dos dois pagamentos devolver. Para enviar este, devolva antes o pagamento do #102 no Mercado Pago. Para ficar com o #102, devolva o pagamento deste pedido no Mercado Pago.",
   );
   assert.match(reviveRefusal("cancele o #102 antes", paid, true, others), /Para entregar este/);
   for (const status of ["oversold", "shipped", "delivered", "vault"]) {
