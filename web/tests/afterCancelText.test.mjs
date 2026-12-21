@@ -135,13 +135,14 @@ test("opção Pago: só no cancelado com pagamento pago depois de cancelado, for
 test("pergunta antes de passar para Pago: pagamento, valor, cupom, sem mensagem e o #M", () => {
   assert.equal(
     reviveQuestion({ number: 104, supersededBy: 101 }, paid, false),
-    `Passar o pedido #104 de Cancelado para Pago, com o pagamento nº 8 (${R("512,00")})?\n\nO painel separa os itens agora. O cupom não é usado de novo. O cliente não recebe mensagem automática deste pedido, nem o rastreio.\n\nAbra o #101 antes: se ele também estiver pago, o cliente pagou os dois.`,
+    `Passar o pedido #104 de Cancelado para Pago, com o pagamento nº 8 (${R("512,00")})?\n\nO painel separa os itens agora. O cliente não recebe mensagem automática deste pedido, nem o rastreio.\n\nAbra o #101 antes: se ele também estiver pago, o cliente pagou os dois.`,
   );
   assert.equal(
     reviveQuestion({ number: 104, replacedBy: 102 }, unknown, true),
-    "Passar o pedido #104 de Cancelado para Pago, com o pagamento nº 8?\n\nO painel separa os itens agora. O cupom não é usado de novo. O cliente não recebe mensagem automática deste pedido.\n\nAbra o #102 antes: se ele também estiver pago, o cliente pagou os dois.",
+    "Passar o pedido #104 de Cancelado para Pago, com o pagamento nº 8?\n\nO painel separa os itens agora. O cliente não recebe mensagem automática deste pedido.\n\nAbra o #102 antes: se ele também estiver pago, o cliente pagou os dois.",
   );
   assert.doesNotMatch(reviveQuestion({ number: 104 }, paid, false), /Abra o #/);
+  assert.doesNotMatch(reviveQuestion({ number: 104, supersededBy: 101 }, paid, false), /cupom/i);
 });
 
 test("recusa do #M: pendente, pago e outro status", () => {
@@ -151,7 +152,11 @@ test("recusa do #M: pendente, pago e outro status", () => {
   );
   assert.equal(
     reviveRefusal("cancele o #102 antes", paid, false, others),
-    "O #102 também está pago: o cliente pagou os dois. Fique com um só. Para enviar este, devolva antes o pagamento do #102 no Mercado Pago. Para ficar com o #102, devolva o pagamento nº 8 deste no Mercado Pago.",
+    "O #102 também está pago: o cliente pagou os dois. O Jairo escolhe qual pagamento devolver. Para enviar este, devolva antes o pagamento do #102 no Mercado Pago. Para ficar com o #102, devolva o pagamento nº 8, deste pedido, no Mercado Pago.",
+  );
+  assert.equal(
+    reviveRefusal("cancele o #102 antes", null, false, others),
+    "O #102 também está pago: o cliente pagou os dois. O Jairo escolhe qual pagamento devolver. Para enviar este, devolva antes o pagamento do #102 no Mercado Pago. Para ficar com o #102, devolva o pagamento deste pedido no Mercado Pago.",
   );
   assert.match(reviveRefusal("cancele o #102 antes", paid, true, others), /Para entregar este/);
   for (const status of ["oversold", "shipped", "delivered", "vault"]) {
@@ -186,7 +191,7 @@ test("recusa sem texto próprio: maiúscula e ponto; #M que sumiu manda atualiza
 });
 
 test("pedido passado para Pago no painel: linha e caixa, com hora de Brasília", () => {
-  assert.equal(REVIVED_LINE, "Pago depois de cancelado, passado no painel");
+  assert.equal(REVIVED_LINE, "Pago no painel após cancelar");
   const revived = { revived: { at: "2026-12-27T13:05:00Z", by: "painel (senha de admin)", paymentID: 8 } };
   assert.equal(
     revivedBox(revived, false),

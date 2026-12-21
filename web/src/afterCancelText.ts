@@ -76,7 +76,7 @@ export function reviveQuestion(order: Pick<Order, "number"> & BoxOrder, p: Extra
   const paid = p.amount === null ? "" : ` (${brl2(p.amount)})`;
   return [
     `Passar o pedido #${order.number} de Cancelado para Pago, com o pagamento nº ${p.paymentID}${paid}?`,
-    `O painel separa os itens agora. O cupom não é usado de novo. O cliente não recebe mensagem automática deste pedido${pickup ? "" : ", nem o rastreio"}.`,
+    `O painel separa os itens agora. O cliente não recebe mensagem automática deste pedido${pickup ? "" : ", nem o rastreio"}.`,
     m ? `Abra o #${m} antes: se ele também estiver pago, o cliente pagou os dois.` : "",
   ]
     .filter(Boolean)
@@ -113,8 +113,8 @@ export function reviveRefusal(
       return `O #${m} ainda aguarda pagamento. Cancele o #${m} antes de passar este para Pago: senão o cliente pode pagar os dois.`;
     }
     if (status && paidLike.includes(status)) {
-      const own = p ? `devolva o pagamento nº ${p.paymentID} deste no Mercado Pago` : "devolva o pagamento deste no Mercado Pago";
-      return `O #${m} também está pago: o cliente pagou os dois. Fique com um só. Para ${send} este, devolva antes o pagamento do #${m} no Mercado Pago. Para ficar com o #${m}, ${own}.`;
+      const own = p ? `devolva o pagamento nº ${p.paymentID}, deste pedido, no Mercado Pago` : "devolva o pagamento deste pedido no Mercado Pago";
+      return `O #${m} também está pago: o cliente pagou os dois. O Jairo escolhe qual pagamento devolver. Para ${send} este, devolva antes o pagamento do #${m} no Mercado Pago. Para ficar com o #${m}, ${own}.`;
     }
     return `Cancele o #${m} antes de passar este para Pago.`;
   }
@@ -133,7 +133,7 @@ export function reviveRefusal(
 
 // Pedido passado de cancelado para Pago no painel (G920): linha na tabela e caixa no pedido
 // aberto, no lugar do aviso de pago depois de cancelado.
-export const REVIVED_LINE = "Pago depois de cancelado, passado no painel";
+export const REVIVED_LINE = "Pago no painel após cancelar";
 
 export function revivedBox(order: Pick<Order, "revived">, pickup: boolean): string | null {
   const r = order.revived;
