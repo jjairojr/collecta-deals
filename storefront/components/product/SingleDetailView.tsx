@@ -35,6 +35,7 @@ import {
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
+import { tapLock } from "@/lib/tap-lock";
 import { conditionLabel } from "@/lib/condition";
 import { brl, pixelText } from "@/lib/format";
 import { productFreeShippingLine } from "@/lib/free-shipping";
@@ -91,7 +92,8 @@ export default function SingleDetailView({
   // Lote 145 (G456): fora da tela, a barra de baixo do celular assume o botão da página.
   const askButton = useRef<HTMLAnchorElement>(null);
   const barOpen = useOutOfView(soldOut ? askButton : addButton, `${item.slug}:${soldOut}`);
-  const barBusy = useRef(false);
+  // Um toque por vez, e a barra segue travada 1,5 s depois de pôr: o toque duplo não põe 2.
+  const barTap = useRef(tapLock()).current;
 
   // Confere só esta carta antes de pôr no carrinho. Com 0, a página vira esgotada e
   // se atualiza; sem resposta, segue como antes. Devolve o estoque de agora, se veio.
@@ -111,17 +113,14 @@ export default function SingleDetailView({
   };
 
   // ADICIONAR da barra: o mesmo caminho do botão da página, um toque por vez.
-  const addFromBar = async () => {
-    if (barBusy.current) {
-      return;
-    }
-    barBusy.current = true;
-    const { ok, left } = await checkStock();
-    if (ok) {
-      addMain(BAR_LIST, left);
-    }
-    barBusy.current = false;
-  };
+  const addFromBar = () =>
+    barTap(async () => {
+      const { ok, left } = await checkStock();
+      if (ok) {
+        addMain(BAR_LIST, left);
+      }
+      return ok;
+    });
 
   // Devolve se a carta está no carrinho depois do toque (entrou agora ou já estava no limite).
   const addMain = (origin?: string, left: number | null = null): boolean => {

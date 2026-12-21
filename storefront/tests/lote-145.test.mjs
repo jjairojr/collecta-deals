@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const { conditionLabel, conditionOptions } = await import("../lib/condition.ts");
+const { tapLock, BAR_HOLD_MS } = await import("../lib/tap-lock.ts");
 
 const ler = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const pagina = ler("components/product/SingleDetailView.tsx");
@@ -34,10 +35,50 @@ test("G456: esgotada, a barra diz Esgotado e leva ao WhatsApp, sem preço e sem 
 
 test("G456: a barra confere o estoque, vale um toque por vez e leva a marca barra_carta", () => {
   assert.match(pagina, /const BAR_LIST = "barra_carta";/);
-  const f = pagina.match(/const addFromBar = async \(\) => \{[\s\S]*?\n  \};/)[0];
-  assert.match(f, /if \(barBusy\.current\) \{\s+return;/);
-  assert.match(f, /await checkStock\(\);\s+if \(ok\) \{\s+addMain\(BAR_LIST, left\);/);
-  assert.match(f, /barBusy\.current = false;\s+\};$/);
+  assert.match(pagina, /const barTap = useRef\(tapLock\(\)\)\.current;/);
+  const f = pagina.match(/const addFromBar = \(\) =>\s+barTap\(async \(\) => \{[\s\S]*?\n    \}\);/)[0];
+  assert.match(f, /await checkStock\(\);\s+if \(ok\) \{\s+addMain\(BAR_LIST, left\);\s+\}\s+return ok;/);
+  assert.doesNotMatch(pagina, /barBusy/);
+});
+
+test("QA 21/12: depois de pôr, a barra fica travada 1,5 s e o 2º toque do toque duplo não soma", async () => {
+  assert.ok(BAR_HOLD_MS >= 1000 && BAR_HOLD_MS <= 2000);
+  const timers = [];
+  const lock = tapLock(BAR_HOLD_MS, (fn, ms) => timers.push({ fn, ms }));
+  let added = 0;
+  const tap = () => lock(async () => { added += 1; return true; });
+  // 1º toque: a conferência responde e põe 1.
+  await tap();
+  assert.equal(added, 1);
+  assert.deepEqual(timers.map((t) => t.ms), [BAR_HOLD_MS]);
+  // 2º toque depois da resposta (80 a 300 ms no lab): não soma.
+  await tap();
+  assert.equal(added, 1);
+  // Passado o tempo, um toque novo põe de novo.
+  timers.shift().fn();
+  await tap();
+  assert.equal(added, 2);
+});
+
+test("QA 21/12: toque que não pôs (esgotou ou conferência ocupada) solta a barra na hora", async () => {
+  const timers = [];
+  const lock = tapLock(BAR_HOLD_MS, (fn, ms) => timers.push({ fn, ms }));
+  let calls = 0;
+  await lock(async () => { calls += 1; return false; });
+  await lock(async () => { calls += 1; return true; });
+  assert.equal(calls, 2);
+  assert.equal(timers.length, 1);
+});
+
+test("QA 21/12: dois toques ao mesmo tempo, antes da resposta, põem 1", async () => {
+  const lock = tapLock(BAR_HOLD_MS, () => {});
+  let added = 0;
+  let answer;
+  const first = lock(() => new Promise((r) => { answer = r; }).then(() => { added += 1; return true; }));
+  await lock(async () => { added += 1; return true; });
+  answer();
+  await first;
+  assert.equal(added, 1);
 });
 
 test("G456: só no celular a foto fica com 260 px de altura e o botão numa linha a 360", () => {
