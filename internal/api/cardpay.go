@@ -338,7 +338,10 @@ func (s *Server) payCard(w http.ResponseWriter, r *http.Request, gw mercadopago.
 		writeError(w, http.StatusServiceUnavailable, map[string]any{"error": "estoque_indisponivel", "mayHaveCharged": false})
 		return
 	case err != nil:
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		// Falha ao ler ou gravar o pedido antes da cobrança: nada foi cobrado. Sem o
+		// mayHaveCharged, o site diria "pode ter sido aprovado, não pague de novo" (G899).
+		s.logCheckout("cartão no site pedido %s: %v", s.orderTag(r.PathValue("id")), err)
+		writeError(w, http.StatusServiceUnavailable, map[string]any{"error": errInternal, "mayHaveCharged": false})
 		return
 	}
 	n := in.Installments
