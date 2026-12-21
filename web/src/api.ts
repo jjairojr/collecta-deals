@@ -1760,6 +1760,18 @@ export interface Order {
   vault?: OrderVault;
   /** Pedido só do frete do "Enviar meu cofre", com os números que ele leva. */
   vaultShip?: { orders: number[]; shipping: OrderShipping };
+  /** Pacotes da etiqueta (G841), como a cotação do frete os manda. Ausente: não vai pela transportadora. */
+  packages?: OrderPackage[];
+}
+
+/** Um pacote da etiqueta: medidas em cm e peso em kg. Sem valor declarado, que é decisão do Jairo. */
+export interface OrderPackage {
+  envelope: boolean;
+  width: number;
+  height: number;
+  length: number;
+  weightKG: number;
+  quantity: number;
 }
 
 export interface OrderVault {

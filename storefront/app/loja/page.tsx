@@ -5,10 +5,12 @@ import TrackPageEvent from "@/components/analytics/TrackPageEvent";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
+import StorePickupCard from "@/components/promo/StorePickupCard";
 import JsonLd from "@/components/seo/JsonLd";
 import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
 import { showChristmasClosed } from "@/lib/christmas";
+import { showGiftPickup } from "@/lib/gift-pickup";
 import { breadcrumbJsonLd } from "@/lib/seo";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_BY_DAY, STORE_MAPS_EMBED_URL, STORE_MAPS_URL, STORE_PHOTOS, STORE_WHATSAPP_URL } from "@/lib/store";
 
@@ -55,6 +57,7 @@ export default function LojaPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1.1fr_.9fr] lg:items-start">
         <div className="grid gap-4">
+          <StorePickupCard initial={showGiftPickup()} />
           <Panel title="Onde fica">
             <address className="not-italic">
               <p className="text-white">{STORE_ADDRESS_LINE}</p>

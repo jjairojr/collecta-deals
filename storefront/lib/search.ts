@@ -143,6 +143,13 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\blatas?\b|\btins?\b/, words: "lata latas tin tins" },
 ];
 
+// Lote 278 (E330): como o cliente chama o booster vendido sozinho. Só em selado, e só no
+// pacote de um booster: Booster Box, display e case ficam de fora. O Blister Unitário é
+// 1 booster no blister, então entra também.
+const SEALED_NICKNAMES: { match: RegExp; words: string }[] = [
+  { match: /^booster\b(?!\s*(box|display|case)\b)|^blister unitario\b/, words: "booster avulso pacotinho envelope" },
+];
+
 // Como o cliente chama o acessório (G440, G441). Só em acessório: "Shield" também é nome de
 // coleção, e "Protector" é nome de carta.
 const ACCESSORY_NICKNAMES: { match: RegExp; words: string }[] = [
@@ -198,7 +205,8 @@ const NICKNAME = 40;
 const GROUP = 20;
 
 const KIND_WORDS: Record<SearchKind, string> = {
-  single: "carta avulsa single",
+  // Lote 278 (E327): "cartinha" é carta. Sem isto a correção de escrita trocava por "capinha".
+  single: "carta cartinha avulsa avulso single",
   sealed: "selado lacrado",
   accessory: "acessorio",
 };
@@ -214,6 +222,7 @@ function docOf<T extends Product>(item: T): Doc<T> {
   nicknames.push(...LANGUAGES.filter((l) => l.match.test(language)).map((l) => l.words));
   if (item.kind === "sealed") {
     nicknames.push(...BILINGUAL.filter((b) => b.names.some((n) => lower.includes(n))).map((b) => b.words));
+    nicknames.push(...SEALED_NICKNAMES.filter((n) => n.match.test(lower)).map((n) => n.words));
   }
   if (item.kind === "accessory") {
     // "Álbum e Toploader" junta duas coisas: quem busca toploader não quer fichário.

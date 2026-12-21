@@ -1,3 +1,4 @@
+import type { GiftPick } from "@/lib/gift-shelf";
 import type { FaqItem } from "@/lib/seo";
 
 export interface GameHub {
@@ -11,6 +12,8 @@ export interface GameHub {
   faq: FaqItem[];
   /** Lote 274: o guia de presente, com link perto do topo do hub. */
   giftGuide?: string;
+  /** Lote 275: o bloco de presente com produtos do estoque, no alto do hub (até 24/12). */
+  giftShelf?: { title: string; picks: GiftPick[] };
 }
 
 export const GAME_HUBS: GameHub[] = [
@@ -55,6 +58,14 @@ export const GAME_HUBS: GameHub[] = [
     name: "One Piece Card Game",
     title: "One Piece Card Game: decks, promos e cartas avulsas",
     eyebrow: "LOJA DE ONE PIECE",
+    // Os mesmos nomes de "O que vem" (sealed-guide.ts). Sem a Gift Collection (Lead, seq. 9146).
+    giftShelf: {
+      title: "Presente de One Piece",
+      picks: [
+        { label: "Booster OP18", match: /^booster one piece op-?18\b/i },
+        { label: "Booster box OP18", match: /^booster box one piece op-?18\b/i },
+      ],
+    },
     lead: "A Collecta vende One Piece Card Game com loja física em Goiânia e envio para todo o Brasil.",
     about: [
       {
