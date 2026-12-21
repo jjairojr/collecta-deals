@@ -16,7 +16,7 @@ import { brandFor, iconOf, isView, ligaLabels, scopeOf, type View } from "./bran
 import SelectionTray from "./components/SelectionTray";
 import AppSidebar from "./components/AppSidebar";
 import TopBar from "./components/TopBar";
-import { ExtraPaymentAlert, MispaidAlert, NoStockAlert } from "./components/OrderAlert";
+import { ExtraPaymentAlert, MispaidAlert, NoStockAlert, PaidAfterCancelAlert } from "./components/OrderAlert";
 import PageHeader from "./components/PageHeader";
 import ScreenBoundary from "./components/ScreenBoundary";
 import TokenCard from "./components/TokenCard";
@@ -332,6 +332,11 @@ export default function App() {
               {orderAlerts.extra.length > 0 && activeView !== "pedidos" && (
                 <div className="mb-6">
                   <ExtraPaymentAlert payments={orderAlerts.extra} action="Ver pedidos" onOpen={() => openView("pedidos")} />
+                </div>
+              )}
+              {orderAlerts.afterCancel.length > 0 && activeView !== "pedidos" && (
+                <div className="mb-6">
+                  <PaidAfterCancelAlert payments={orderAlerts.afterCancel} action="Ver pedidos" onOpen={() => openView("pedidos")} />
                 </div>
               )}
               {orderAlerts.fresh > 0 && activeView !== "pedidos" && (
