@@ -2,17 +2,17 @@ import type { Order } from "./api";
 
 // G840 (lote 269): até quando postar o pedido pago e a previsão que o cliente viu. É a
 // mesma conta do site, em storefront/lib/christmas.ts (addBusinessDays, postedOn e
-// deliveryBy) com o 1 dia útil de storefront/lib/store.ts (SHIPPING.handlingDays).
+// deliveryBy) com os dias úteis de storefront/lib/store.ts (SHIPPING.handlingDays).
 // Só lê o pedido: o frete, o prazo e o status não mudam.
 
-/** O dia útil que a loja tem para postar, o mesmo de SHIPPING.handlingDays[1] do site. */
-const HANDLING_DAYS = 1;
+/**
+ * Os dias úteis que a loja tem para postar, o mesmo de SHIPPING.handlingDays[1] do site
+ * (lote 272). Pedidos pagos de 01 a 20/12: 20 de 24 marcados enviados em até 2 dias úteis.
+ */
+const HANDLING_DAYS = 2;
 
 /** Os feriados que o site pula na conta (MM-DD), os mesmos de christmas.ts. */
 const HOLIDAYS = new Set(["12-25", "01-01"]);
-
-/** Último dia em que o presente chega a tempo. De 25/12 em diante, nenhum destaque. */
-export const CHRISTMAS_EVE = "2026-12-24";
 
 /** PickupServiceID e JoinServiceID, em internal/shipping/shipping.go: retirar na loja e ir junto de outro pedido. */
 const PICKUP_SERVICE = -1;
@@ -55,7 +55,7 @@ function postsItself(o: Pick<Order, "shipping">): boolean {
 }
 
 /**
- * Até quando postar (AAAA-MM-DD): o dia do pagamento mais 1 dia útil ou, com pré-venda, a
+ * Até quando postar (AAAA-MM-DD): o dia do pagamento mais os dias úteis de postar ou, com pré-venda, a
  * saída mais tarde. Só no pedido pago que sai pelo correio; sem hora do pagamento, nada.
  */
 export function postBy(o: Pick<Order, "status" | "shipping" | "lines" | "paidAt">): string | undefined {
@@ -99,8 +99,6 @@ export interface PostDeadline {
   late: boolean;
   /** "Previsão qui, 24/12": a data que o cliente viu. Vazio quando ele não viu data. */
   promised: string;
-  /** Até 24/12, o cliente viu uma previsão até 24/12 e o pedido não está atrasado. */
-  christmas: boolean;
 }
 
 /** O que a linha de "A enviar" mostra do prazo. Nada fora do pedido pago pelo correio. */
@@ -120,8 +118,6 @@ export function postDeadline(
     line: by === today ? "Postar hoje" : `Postar até ${dayLabel(by)}`,
     late,
     promised: promised ? `Previsão ${dayLabel(promised)}` : "",
-    // Atrasado não leva o selo: "Chega até 24/12" num pedido que já passou do prazo engana quem posta.
-    christmas: !late && today <= CHRISTMAS_EVE && promised !== undefined && promised <= CHRISTMAS_EVE,
   };
 }
 

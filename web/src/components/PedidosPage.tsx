@@ -527,7 +527,7 @@ type Question =
 // Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
 const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
 
-// G840: até quando postar, a previsão que o cliente viu e os dois destaques, em texto
+// G840: até quando postar, a previsão que o cliente viu e o destaque de atrasado, em texto
 // pequeno para a linha não crescer. No celular a coluna Frete fica fora da tela: as linhas
 // se repetem na célula do comprador, com o destaque embaixo, para não sair da tela.
 function PostDeadlineLines({ deadline, className, stacked }: { deadline: PostDeadline; className?: string; stacked?: boolean }) {
@@ -540,12 +540,7 @@ function PostDeadlineLines({ deadline, className, stacked }: { deadline: PostDea
         {deadline.line}
         {deadline.late && mark("Atrasado", "bg-amber-400 text-slate-950")}
       </div>
-      {deadline.promised && (
-        <div className="font-medium text-slate-400">
-          {deadline.promised}
-          {deadline.christmas && mark("Chega até 24/12", "bg-brand-soft text-on-soft")}
-        </div>
-      )}
+      {deadline.promised && <div className="font-medium text-slate-400">{deadline.promised}</div>}
     </div>
   );
 }

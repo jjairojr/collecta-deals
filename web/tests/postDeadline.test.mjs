@@ -15,19 +15,25 @@ const order = (over = {}) => ({
 });
 const at = (iso) => new Date(iso);
 
-test("pago no domingo: posta até segunda, o 1 dia útil do site", () => {
+test("pago no domingo: posta até terça, os 2 dias úteis do site", () => {
   const o = order({ paidAt: "2026-12-20T18:00:00Z" });
-  assert.equal(postBy(o), "2026-12-21");
-  assert.equal(postDeadline(o, at("2026-12-20T19:00:00Z")).line, "Postar até seg, 21/12");
+  assert.equal(postBy(o), "2026-12-22");
+  assert.equal(postDeadline(o, at("2026-12-20T19:00:00Z")).line, "Postar até ter, 22/12");
+});
+
+test("o prazo de postar é o do site: 2 dias úteis, não 1", () => {
+  // Pago seg 21/12: o 1 dia útil antigo dava ter 22/12.
+  assert.equal(postBy(order()), "2026-12-23");
+  assert.equal(postDeadline(order(), at("2026-12-22T16:00:00Z")).late, false);
 });
 
 test("o dia é o de Brasília: pago domingo às 22h30 não conta como segunda", () => {
-  assert.equal(postBy(order({ paidAt: "2026-12-21T01:30:00Z" })), "2026-12-21");
+  assert.equal(postBy(order({ paidAt: "2026-12-21T01:30:00Z" })), "2026-12-22");
 });
 
 test("véspera de feriado: 25/12 e 01/01 não contam, nem o fim de semana", () => {
-  assert.equal(postBy(order({ paidAt: "2026-12-24T15:00:00Z" })), "2026-12-28");
-  assert.equal(postBy(order({ paidAt: "2026-12-31T15:00:00Z" })), "2027-01-04");
+  assert.equal(postBy(order({ paidAt: "2026-12-24T15:00:00Z" })), "2026-12-29");
+  assert.equal(postBy(order({ paidAt: "2026-12-31T15:00:00Z" })), "2027-01-05");
   assert.equal(addBusinessDays("2026-12-23", 1), "2026-12-24");
 });
 
@@ -39,8 +45,8 @@ test("pré-venda: posta na data de saída, quando ela vem depois", () => {
   const o = order({ paidAt: "2026-12-21T15:00:00Z", lines });
   assert.equal(postBy(o), "2027-01-08");
   assert.equal(postDeadline(o, at("2026-12-21T16:00:00Z")).line, "Postar até sex, 08/01");
-  // Saída que já passou no pagamento não empurra: vale o 1 dia útil.
-  assert.equal(postBy(order({ lines: [{ ...lines[1], shipsFrom: "2026-12-01" }] })), "2026-12-22");
+  // Saída que já passou no pagamento não empurra: valem os 2 dias úteis.
+  assert.equal(postBy(order({ lines: [{ ...lines[1], shipsFrom: "2026-12-01" }] })), "2026-12-23");
   // Com a pré-venda vencida no checkout, o site não mostrou data, e aqui também não há.
   assert.equal(promisedBy(order({ lines: [{ ...lines[1], shipsFrom: "2026-12-01" }] })), undefined);
 });
@@ -48,51 +54,44 @@ test("pré-venda: posta na data de saída, quando ela vem depois", () => {
 test("pedido atrasado: o prazo passou e a linha diz Atrasado", () => {
   // Pago ter 15/12 23h47, ainda não postado na sex 18/12.
   const o = order({ paidAt: "2026-12-16T02:47:00Z" });
-  assert.equal(postBy(o), "2026-12-16");
+  assert.equal(postBy(o), "2026-12-17");
   const late = postDeadline(o, at("2026-12-18T15:16:00Z"));
   assert.equal(late.late, true);
-  assert.equal(late.line, "Postar até qua, 16/12");
-  const today = postDeadline(o, at("2026-12-16T20:00:00Z"));
+  assert.equal(late.line, "Postar até qui, 17/12");
+  const today = postDeadline(o, at("2026-12-17T20:00:00Z"));
   assert.equal(today.late, false);
   assert.equal(today.line, "Postar hoje");
 });
 
-test("a previsão é a que o cliente viu no checkout, com o destaque até 24/12", () => {
-  // SEDEX de 2 dias pedido na seg 21/12: o site prometeu qui, 24/12.
+test("a previsão é a que o cliente viu no checkout, pela conta do site", () => {
+  // SEDEX de 2 dias pedido na seg 21/12: posta até qua 23/12, chega seg 28/12 (25/12 não conta).
   const sedex = order({ shipping: { ...PAC, serviceName: "SEDEX", deliveryDays: 2 } });
   const d = postDeadline(sedex, at("2026-12-21T16:00:00Z"));
-  assert.equal(d.promised, "Previsão qui, 24/12");
-  assert.equal(d.christmas, true);
-  // De 25/12 em diante, nenhum destaque.
-  assert.equal(postDeadline(sedex, at("2026-12-25T12:00:00Z")).christmas, false);
-  // PAC de 5 dias no mesmo dia: depois do Natal, sem destaque.
+  assert.equal(d.promised, "Previsão seg, 28/12");
+  // PAC de 5 dias no mesmo dia: 24, 28, 29, 30 e 31/12.
   const pac = postDeadline(order(), at("2026-12-21T16:00:00Z"));
-  assert.equal(pac.promised, "Previsão qua, 30/12");
-  assert.equal(pac.christmas, false);
+  assert.equal(pac.promised, "Previsão qui, 31/12");
   // A previsão conta do dia do pedido, mesmo com o Pix pago no dia seguinte.
   const nextDay = order({ shipping: sedex.shipping, createdAt: "2026-12-21T23:00:00Z", paidAt: "2026-12-22T12:00:00Z" });
-  assert.equal(promisedBy(nextDay), "2026-12-24");
-  assert.equal(postBy(nextDay), "2026-12-23");
+  assert.equal(promisedBy(nextDay), "2026-12-28");
+  assert.equal(postBy(nextDay), "2026-12-24");
   // Sem prazo na cotação, nenhuma previsão.
   assert.equal(postDeadline(order({ shipping: { ...PAC, deliveryDays: 0 } }), at("2026-12-21T16:00:00Z")).promised, "");
 });
 
-test("pedido atrasado não leva o selo de Natal, mesmo com previsão até 24/12", () => {
-  // O #9102 dos prints: SEDEX de 2 dias pago ter 15/12 23h47, postar até 16/12, previsão 18/12.
+test("sem selo de Natal: o prazo só tem a linha, o Atrasado e a previsão", () => {
+  // O #9102 dos prints: SEDEX de 2 dias pago ter 15/12 23h47, postar até 17/12, previsão 21/12.
   const o = order({
     shipping: { ...PAC, serviceName: "SEDEX", deliveryDays: 2 },
     createdAt: "2026-12-16T02:45:00Z",
     paidAt: "2026-12-16T02:47:00Z",
   });
   const late = postDeadline(o, at("2026-12-21T14:00:00Z"));
-  assert.equal(late.late, true);
-  assert.equal(late.line, "Postar até qua, 16/12");
-  assert.equal(late.promised, "Previsão sex, 18/12");
-  assert.equal(late.christmas, false);
-  // No dia do prazo, ainda no prazo, o selo aparece.
+  assert.deepEqual(late, { by: "2026-12-17", line: "Postar até qui, 17/12", late: true, promised: "Previsão seg, 21/12" });
+  // Antes de 24/12, no prazo e com previsão até 24/12: nada a mais.
   const onTime = postDeadline(o, at("2026-12-16T20:00:00Z"));
+  assert.deepEqual(Object.keys(onTime).sort(), ["by", "late", "line", "promised"]);
   assert.equal(onTime.late, false);
-  assert.equal(onTime.christmas, true);
 });
 
 test("retirada, pedido que vai junto, não pago ou sem hora do pagamento: sem prazo", () => {
