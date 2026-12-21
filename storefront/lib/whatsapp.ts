@@ -37,7 +37,7 @@ export function restockURL(name: string, path: string): string {
  * registra o endereço de todo link externo tocado, e o número iria junto.
  */
 export function openOrderWhatsApp(orderNumber: number): void {
-  window.open(whatsappURL(`Olá! Quero falar do pedido #${orderNumber}.`), "_blank", "noopener,noreferrer");
+  openOrderMessage(orderNumber, "pedido");
 }
 
 /**
@@ -58,4 +58,28 @@ export function whatsappURL(text: string): string {
  */
 export function openPickupWhatsApp(orderNumber: number): void {
   window.open(whatsappURL(`Oi! Paguei o pedido #${orderNumber} e quero retirar na loja.`), "_blank", "noopener,noreferrer");
+}
+
+/**
+ * Lote 266 (G815, G710): o que o cliente escreve à loja em cada tela do pedido, sempre com
+ * o número. Não é mensagem da loja ao cliente: só abre o WhatsApp com a frase pronta.
+ */
+export type OrderMessageKind = "pedido" | "paguei" | "banco" | "analise";
+
+export function orderMessage(orderNumber: number, kind: OrderMessageKind): string {
+  switch (kind) {
+    case "paguei":
+      return `Olá! Paguei o pedido #${orderNumber} e a página não atualizou.`;
+    case "banco":
+      return `Olá! O banco pediu para confirmar o pagamento do pedido #${orderNumber}.`;
+    case "analise":
+      return `Olá! O pagamento do pedido #${orderNumber} está em análise.`;
+    case "pedido":
+      return `Olá! Quero falar do pedido #${orderNumber}.`;
+  }
+}
+
+/** Abre a conversa com a frase do pedido. Só por botão, pelo mesmo motivo do openOrderWhatsApp. */
+export function openOrderMessage(orderNumber: number, kind: OrderMessageKind): void {
+  window.open(whatsappURL(orderMessage(orderNumber, kind)), "_blank", "noopener,noreferrer");
 }
