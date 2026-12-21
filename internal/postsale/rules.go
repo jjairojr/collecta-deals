@@ -175,7 +175,8 @@ func NextAllowed(t time.Time, loc *time.Location) time.Time {
 }
 
 func EligibleForOffer(o orders.Order, existing []conversations.Conversation, now time.Time) bool {
-	if o.Shipping.ServiceID == shipping.JoinServiceID {
+	// O cancelado passado para Pago no painel (G920) não recebe mensagem automática.
+	if o.Shipping.ServiceID == shipping.JoinServiceID || o.Revived != nil {
 		return false
 	}
 	if orders.EffectiveStatus(o, now) != orders.StatusPaid || o.PaidAt.IsZero() {
