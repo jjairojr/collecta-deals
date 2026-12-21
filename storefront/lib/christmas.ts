@@ -38,6 +38,16 @@ export function showChristmasClosed(today: string = storeToday()): boolean {
   return today <= STORE_CLOSED_DAY;
 }
 
+/**
+ * Lote 276 (E323): os dias em que a loja não abre, para o specialOpeningHoursSpecification do
+ * Google. Só 25/12, até o dia dele (showChristmasClosed). O 01/01 de HOLIDAYS só conta dias úteis
+ * de postagem: nenhuma página diz que a loja fecha nesse dia, então ele não entra. O 24/12 é
+ * horário normal e também não entra.
+ */
+export function storeClosedDays(today: string = storeToday()): string[] {
+  return showChristmasClosed(today) ? [STORE_CLOSED_DAY] : [];
+}
+
 /** A data (AAAA-MM-DD) `days` dias úteis depois de `date`: de segunda a sexta, sem 25/12 e 01/01. */
 export function addBusinessDays(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00Z`);
