@@ -24,6 +24,7 @@ import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
+import { useStoreDay } from "@/lib/store-day";
 import { kitFromSearch, kitLinkPick, stockLine } from "@/lib/stock";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
@@ -83,7 +84,8 @@ export default function SealedDetailView({
     item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price ? item.wasPrice : undefined;
   const promoLabel = item.kind === "sealed" ? item.promo : undefined;
   const preorder = item.badge === "PRE-VENDA";
-  const promise = shipsByPromise(item);
+  const today = useStoreDay();
+  const promise = shipsByPromise(item, today);
   const kits = item.soldOut ? [] : (item.kits ?? []);
   const kit = kits.find((k) => k.sku === kitSKU);
   const price = kit ? kit.price : item.price;
@@ -409,7 +411,7 @@ export default function SealedDetailView({
                     <>
                       {promise} Pode não chegar antes do Natal.
                     </>
-                  ) : promisedDate(item.shipsFrom) ? (
+                  ) : promisedDate(item.shipsFrom, today) ? (
                     <>
                       <strong className="max-lg:text-brand-soft">Pré-venda:</strong> envio e retirada a partir de {shipsFromLabel(item.shipsFrom)}.
                     </>
@@ -521,7 +523,7 @@ export default function SealedDetailView({
         ) : (
           <BuyBar
             title={barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name)}
-            shipping={preorder ? preorderBar(item) : undefined}
+            shipping={preorder ? preorderBar(item, today) : undefined}
             price={brl(price)}
             priceNote={cardPrice !== undefined ? "no Pix" : undefined}
           >

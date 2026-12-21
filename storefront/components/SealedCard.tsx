@@ -5,6 +5,7 @@ import { sealedItem, trackSelectItem } from "@/lib/analytics";
 import { brl } from "@/lib/format";
 import { CARD_PRICED_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderCard } from "@/lib/preorder";
+import { useStoreDay } from "@/lib/store-day";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import { stockLabel } from "@/lib/stock";
 import type { Accessory, Sealed } from "@/lib/types";
@@ -12,6 +13,7 @@ import type { Accessory, Sealed } from "@/lib/types";
 // Grid item for a boxy product (sealed or accessory). Light-pink sticker with a
 // blue box-art block. Links to the product page for its kind.
 export default function SealedCard({ item }: { item: Sealed | Accessory }) {
+  const today = useStoreDay();
   const sealed = item.kind === "sealed";
   const promo =
     item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price
@@ -55,7 +57,7 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
         <p className="text-xs text-on-soft">{item.meta}</p>
         {item.shipsFrom && (
           <p className="text-xs font-bold text-royal">
-            {preorderCard({ ...item, shipsFrom: item.shipsFrom })}
+            {preorderCard({ ...item, shipsFrom: item.shipsFrom }, today)}
           </p>
         )}
         {promo?.label && <p className="text-xs font-bold text-royal">{promo.label}</p>}

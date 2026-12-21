@@ -55,7 +55,7 @@ test("pré-venda: a barra diz quando sai, nos três casos", async () => {
 });
 
 test("pré-venda: a data entra no lugar do nome, embaixo do kit, e nunca é cortada", () => {
-  assert.match(barras[1], /shipping=\{preorder \? preorderBar\(item\) : undefined\}/);
+  assert.match(barras[1], /shipping=\{preorder \? preorderBar\(item, today\) : undefined\}/);
   assert.doesNotMatch(barras[0], /shipping/);
   assert.match(barra, /truncate[^"]*">\{title\}<\/div>\}\s+\{shipping && <div className="(?![^"]*(truncate|nowrap))[^"]*">\{shipping\}<\/div>\}/);
 });

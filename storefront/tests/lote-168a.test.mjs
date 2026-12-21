@@ -86,6 +86,8 @@ const { sealedProductJsonLd } = await import("../lib/seo.ts");
 const { sealedForSet, sealedForShelf } = await import("../lib/sealed-links.ts");
 const { loadCatalog } = await import("../lib/catalog.ts");
 const { CartProvider } = await import("../lib/cart.tsx");
+const { StoreDayProvider } = await import("../lib/store-day.tsx");
+const { storeToday } = await import("../lib/preorder.ts");
 const { createElement } = await import("react");
 const sharp = createRequire(import.meta.url)("sharp");
 
@@ -242,7 +244,9 @@ function jsonLd(html) {
 
 async function render(file, params) {
   const { default: Page } = await import(`../app/${file}`);
-  return renderToStaticMarkup(createElement(CartProvider, null, await Page({ params: Promise.resolve(params) })));
+  const page = createElement(CartProvider, null, await Page({ params: Promise.resolve(params) }));
+  // G853: o layout passa o dia da loja; aqui a página é desenhada sem ele.
+  return renderToStaticMarkup(createElement(StoreDayProvider, { today: storeToday() }, page));
 }
 
 test("G544: a coleção de cartas é CollectionPage, sem Product nem Offer no nível de cima", async () => {
