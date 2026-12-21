@@ -302,8 +302,11 @@ export default function SingleDetailView({
                       addMain(undefined, left);
                     }
                   }}
-                  className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
+                  className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] max-[389px]:px-3 sm:order-2"
                 >
+                  {/* Lote 145 (QA 21/12): a 360 o botão tem 264 px; com px-6 e a borda sobram 208 px,
+                      e as 21 letras a 10 px pedem 210. Com px-3 sobram 232 px, numa linha só.
+                      Até 389 px fica o px-3: a 375, com as letras a 11 px, o px-6 deixaria 223 px para 231. */}
                   <span className="max-[374px]:text-[10px]">ADICIONAR AO CARRINHO</span>
                 </button>
                 <button

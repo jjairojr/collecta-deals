@@ -88,6 +88,25 @@ test("G456: só no celular a foto fica com 260 px de altura e o botão numa linh
   assert.match(pagina, /<span className="max-\[374px\]:text-\[10px\]">ADICIONAR AO CARRINHO<\/span>/);
 });
 
+test("QA 21/12: ADICIONAR AO CARRINHO cabe numa linha a 360, com o mesmo texto", () => {
+  const botao = pagina.match(/<button\s+ref=\{addButton\}[\s\S]*?<\/button>/)[0];
+  assert.match(botao, /px-6 [^"]*max-\[389px\]:px-3/);
+  assert.match(botao, /ADICIONAR AO CARRINHO/);
+  // Largura do botão: tela, menos Container px-5 (20+20), borda da caixa (4+4) e p-6 (24+24).
+  const borda = 4 * 2; // .sticker, na caixa e no botão
+  const botaoEm = (tela) => tela - 40 - borda - 48;
+  const texto = (px) => "ADICIONAR AO CARRINHO".length * px; // Press Start 2P: 1em por letra
+  // A 360 o botão tem 264 px, como o QA mediu.
+  assert.equal(botaoEm(360), 264);
+  assert.ok(botaoEm(360) - borda - 24 * 2 < texto(10), "com px-6 quebrava (208 para 210)");
+  assert.ok(botaoEm(360) - borda - 12 * 2 >= texto(10), "com px-3 cabe (232 para 210)");
+  // De 375 a 389 as letras voltam a 11 px: com px-6 seriam 223 para 231; com px-3, 247.
+  assert.ok(botaoEm(375) - borda - 24 * 2 < texto(11));
+  assert.ok(botaoEm(375) - borda - 12 * 2 >= texto(11));
+  // A 390 volta o px-6: 238 para 231, numa linha, como o QA viu.
+  assert.ok(botaoEm(390) - borda - 24 * 2 >= texto(11));
+});
+
 test("G457: sem foto, o quadro diz FOTO EM BREVE, e não que a foto é real", () => {
   assert.doesNotMatch(pagina, /FOTO REAL/);
   assert.match(pagina, /\? `FOTO EM BREVE\\nSLAB \$\{graderOf\(item\.grade\)\}`\s+: "FOTO EM BREVE"/);
