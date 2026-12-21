@@ -68,20 +68,26 @@ test("description do Designer, com o horário de STORE_HOURS_TEXT e até 155 car
   assert.match(bloco, /STORE_HOURS_TEXT/);
 });
 
-test("og:title com ' — Collecta' e og:description igual à description; o twitter segue o og", () => {
+test("og e twitter com o mesmo texto: title com ' — Collecta' e a mesma description", () => {
   assert.equal(metadata.openGraph.title, `${TITLE} — Collecta`);
   assert.equal(metadata.openGraph.description, DESCRIPTION);
-  assert.equal(metadata.twitter, undefined);
+  assert.deepEqual(metadata.twitter, {
+    card: "summary_large_image",
+    title: `${TITLE} — Collecta`,
+    description: DESCRIPTION,
+    images: [STORE_PHOTOS[0].src],
+  });
 });
 
 test("nada de data, preço, frete ou envio para todo o Brasil", () => {
-  for (const texto of [metadata.title, metadata.description, metadata.openGraph.title, metadata.openGraph.description]) {
+  const textos = [metadata.title, metadata.description, metadata.openGraph.title, metadata.openGraph.description, metadata.twitter.title, metadata.twitter.description];
+  for (const texto of textos) {
     assert.doesNotMatch(texto, /\d{1,2}\/\d{1,2}|natal|R\$|preço|frete|envio|entrega|todo o Brasil|desconto|promo/i);
   }
 });
 
-test("o resto do metadata fica como estava", () => {
-  assert.deepEqual(Object.keys(metadata).sort(), ["alternates", "description", "openGraph", "title"]);
+test("o resto do metadata fica como estava; og repete type, locale e siteName do layout", () => {
+  assert.deepEqual(Object.keys(metadata).sort(), ["alternates", "description", "openGraph", "title", "twitter"]);
   assert.deepEqual(metadata.alternates, { canonical: "/loja" });
   const { title, description, ...og } = metadata.openGraph;
   assert.deepEqual(og, {

@@ -15,8 +15,10 @@ import { breadcrumbJsonLd } from "@/lib/seo";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_BY_DAY, STORE_HOURS_TEXT, STORE_MAPS_EMBED_URL, STORE_MAPS_URL, STORE_PHOTOS, STORE_WHATSAPP_URL } from "@/lib/store";
 
 // Lote 281 (G851, E340): texto do Designer para o Google. O horário vem de STORE_HOURS_TEXT,
-// com a primeira letra em maiúscula. Sem data, preço ou frete; até 155 caracteres.
+// com a primeira letra em maiúscula. Sem data, preço ou frete; até 155 caracteres. O og e o
+// twitter repetem os campos do layout (type, locale, siteName, card), como a home no #387.
 const LOJA_TITLE = "Loja TCG em Goiânia: Pokémon e One Piece";
+const LOJA_SHARE_TITLE = `${LOJA_TITLE} — Collecta`;
 const LOJA_DESCRIPTION = `Loja física de TCG em Goiânia, no Setor Oeste (Galeria Badra). Compre no site e retire grátis. ${STORE_HOURS_TEXT.charAt(0).toUpperCase()}${STORE_HOURS_TEXT.slice(1)}.`;
 
 export const metadata: Metadata = {
@@ -24,12 +26,18 @@ export const metadata: Metadata = {
   description: LOJA_DESCRIPTION,
   alternates: { canonical: "/loja" },
   openGraph: {
-    title: `${LOJA_TITLE} — Collecta`,
+    title: LOJA_SHARE_TITLE,
     description: LOJA_DESCRIPTION,
     url: "/loja",
     type: "website",
     siteName: "Collecta",
     locale: "pt_BR",
+    images: [STORE_PHOTOS[0].src],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: LOJA_SHARE_TITLE,
+    description: LOJA_DESCRIPTION,
     images: [STORE_PHOTOS[0].src],
   },
 };
