@@ -44,6 +44,7 @@ export default function SealedDetailView({
   boosterQty = 0,
   notice,
   barTitle,
+  setLabel,
   rating,
   christmasClosed = false,
   christmasMail = false,
@@ -56,6 +57,8 @@ export default function SealedDetailView({
   notice?: React.ReactNode;
   /** O que a barra do celular diz no lugar do nome (barTitleOf). */
   barTitle?: string;
+  /** G890: o set oficial da coleção (setLabelOf), no fim da linha de baixo do título. */
+  setLabel?: string;
   /** Lote 257: a linha de estrelas embaixo do título, só com avaliação real do produto.
    *  Fica junto do título também no celular (sem order), longe da caixa de compra. */
   rating?: React.ReactNode;
@@ -104,7 +107,7 @@ export default function SealedDetailView({
       ? Math.round(((item.stockTotal - item.stockLeft) / item.stockTotal) * 100)
       : 0;
 
-  const subtitle = [...new Set([item.set, item.meta].filter(Boolean))].join(
+  const subtitle = [...new Set([item.set, item.meta, setLabel].filter(Boolean))].join(
     " · ",
   );
 

@@ -33,6 +33,7 @@ import {
   collectionItems,
   collectionOf,
   collectionPath,
+  setLabelOf,
   liveCollections,
   liveShelves,
   hasCollectionPage,
@@ -178,6 +179,7 @@ export default async function SeladoSlugPage({
         boosterQty={boosterQty}
         notice={notice ? <SealedNotice text={notice} /> : undefined}
         barTitle={barTitleOf(item)}
+        setLabel={setLabelOf(item)}
         rating={<ProductRatingLink reviews={reviews} />}
         christmasClosed={showChristmasClosed()}
         christmasMail={beforeChristmas()}

@@ -3,7 +3,7 @@ import { freeShippingRule, shipsFree } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { listingPhotoURL } from "@/lib/photo";
-import { collectionOf, contentsOf } from "@/lib/sealed-guide";
+import { collectionOf, contentsOf, setLabelOf } from "@/lib/sealed-guide";
 import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 import { productRatingJsonLd, type ProductReviews } from "@/lib/avaliacoes";
@@ -247,6 +247,7 @@ export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0, review
     "@context": "https://schema.org",
     "@type": "Product",
     name: item.name,
+    alternateName: setLabelOf(item),
     sku: feedID(item.slug),
     gtin: item.gtin,
     description: [
