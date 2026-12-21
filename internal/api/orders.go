@@ -1520,6 +1520,7 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		status := orders.EffectiveStatus(*o, now)
 		reserved := o.Reserves(now)
 		hadOpenSend := o.MP.SiteCardOpen != nil
+		known := knownApproved(o.MP, pay.ID)
 		// Toda tentativa fica registrada, também a que não muda o pedido: recusa de
 		// pedido cancelado (substituído por outro) ou já pago.
 		o.MP.RecordAttempt(orders.PaymentAttempt{
@@ -1549,7 +1550,9 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			}
 			return nil
 		case orders.StatusCancelled:
-			if pay.Status != "approved" {
+			// O aprovado já registrado no cancelado (pela consulta, G909, ou pelo oversold
+			// cancelado no painel) não muda o pedido: o aviso repetido não vende o estoque.
+			if pay.Status != "approved" || known {
 				return nil
 			}
 		}
@@ -1611,6 +1614,16 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 	// espera mais o Mercado Pago responder (metade do G377).
 	s.cancelPixLater(ctx, replaced...)
 	return nil
+}
+
+// knownApproved diz se o pagamento id já está registrado como aprovado no pedido.
+func knownApproved(m orders.MP, id int64) bool {
+	for _, a := range m.Attempts {
+		if a.PaymentID == id && a.Status == "approved" {
+			return true
+		}
+	}
+	return false
 }
 
 // replaceNewer cancela os pedidos pendentes do mesmo comprador criados depois de paid,

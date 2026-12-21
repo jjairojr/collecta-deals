@@ -73,3 +73,12 @@ test("nota antiga, sem tentativa registrada, avisa uma vez e sem inventar valor"
   assert.deepEqual(extraPaymentsOf(o), [{ number: 104, paymentID: 2, amount: null }]);
   assert.deepEqual(extraPayments([order({ notes: "", mp: mp(first) }), o]).length, 1);
 });
+
+test("cancelado pago achado na consulta (G909) aparece em Problemas até devolver ou resolver", () => {
+  const note = "pago depois de cancelado: pagamento duplicado 8, R$ 512,00 em 27/11 11:20; a loja decide entre enviar e estornar";
+  const paid = { paymentID: 8, status: "approved", amountBRL: 512, orderStatus: "cancelled" };
+  const parked = (over = {}) => order({ status: "cancelled", notes: note, mp: { paymentID: 0, status: "", attempts: [paid] }, ...over });
+  assert.deepEqual(extraPaymentsOf(parked()), [{ number: 104, paymentID: 8, amount: 512 }]);
+  assert.deepEqual(extraPaymentsOf(parked({ mp: { paymentID: 0, status: "", attempts: [{ ...paid, status: "refunded" }] } })), []);
+  assert.deepEqual(extraPaymentsOf(parked({ notes: withSettled(note, 8) })), []);
+});
