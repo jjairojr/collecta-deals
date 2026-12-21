@@ -11,7 +11,7 @@ import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
-import { GUIDES, guideBySlug, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
+import { GUIDES, guideBySlug, guideFaq, guideMeta, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
 import { shipsByPromise } from "@/lib/preorder";
 import { articleJsonLd, breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
 
@@ -28,9 +28,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!guide) {
     return {};
   }
+  // Lote 276: até 24/12, o title e a description da retirada em Goiânia (guideMeta).
+  const meta = guideMeta(guide);
   return {
-    title: guide.metaTitle,
-    description: guide.description,
+    title: meta.metaTitle,
+    description: meta.description,
     alternates: { canonical: guidePath(guide) },
   };
 }
@@ -161,7 +163,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
             </ul>
           </section>
         )}
-        <FaqSection items={[...priceFaq, ...guide.faq]} />
+        <FaqSection items={[...priceFaq, ...guideFaq(guide)]} />
         <section className="sticker mt-10 rounded-[14px] bg-surface p-6 sm:p-8 [--sh:6px]">
           <h2 className="font-display text-3xl font-bold leading-none text-white">Continue por aqui</h2>
           <ul className="mt-5 grid gap-x-8 gap-y-3 text-[15px] sm:grid-cols-2">

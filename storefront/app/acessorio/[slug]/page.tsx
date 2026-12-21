@@ -7,6 +7,7 @@ import Container from "@/components/ui/Container";
 import { loadProductReviews } from "@/lib/avaliacoes-server";
 import { loadAccessoryDetail, loadCatalog } from "@/lib/catalog";
 import { accessoryProductJsonLd, breadcrumbJsonLd, productOpenGraph } from "@/lib/seo";
+import { showChristmasClosed } from "@/lib/christmas";
 
 export const revalidate = 60;
 
@@ -68,6 +69,7 @@ export default async function AcessorioSlugPage({
         item={item}
         freeShippingMinBRL={freeShippingMinBRL}
         rating={<ProductRatingLink reviews={reviews} />}
+        christmasClosed={showChristmasClosed()}
       />
       {reviews && (
         <Container className="pb-6">

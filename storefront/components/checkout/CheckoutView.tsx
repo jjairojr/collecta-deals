@@ -2094,9 +2094,12 @@ export default function CheckoutView({
                       ) : (
                         `Chega em ${businessDaysLabel(deliveryDays)} depois da postagem.`
                       )}
-                      {mayMissChristmas(deliveryDays, lines) && (
-                        <strong className="block text-white">{CHRISTMAS_NOTE}</strong>
-                      )}
+                    </p>
+                  )}
+                  {/* Lote 272: até a véspera do Natal toda transportadora tem o aviso, também a cotação sem prazo. */}
+                  {mode === "ship" && chosen && chosen.serviceID >= 0 && mayMissChristmas(deliveryDays, lines) && (
+                    <p>
+                      <strong className="block text-white">{CHRISTMAS_NOTE}</strong>
                     </p>
                   )}
                 </ReviewBlock>

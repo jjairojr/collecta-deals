@@ -9,6 +9,8 @@ export interface GameHub {
   lead: string;
   about: { title: string; body: string[] }[];
   faq: FaqItem[];
+  /** Lote 274: o guia de presente, com link perto do topo do hub. */
+  giftGuide?: string;
 }
 
 export const GAME_HUBS: GameHub[] = [
@@ -18,6 +20,7 @@ export const GAME_HUBS: GameHub[] = [
     name: "Pokémon TCG",
     title: "Pokémon TCG: loja de cartas Pokémon, selados e avulsas",
     eyebrow: "LOJA DE POKEMON",
+    giftGuide: "presente-pokemon",
     lead: "A Collecta é uma loja de Pokémon TCG com loja física em Goiânia e envio para todo o Brasil.",
     about: [
       {

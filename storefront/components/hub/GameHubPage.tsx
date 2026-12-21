@@ -7,6 +7,7 @@ import FaqSection from "@/components/ui/FaqSection";
 import SectionHead from "@/components/ui/SectionHead";
 import SealedGrid from "@/components/SealedGrid";
 import GuideLinks from "@/components/guide/GuideLinks";
+import GiftPickupLine from "@/components/promo/GiftPickupLine";
 import { SealedCollectionLinks, SealedShelfLinks } from "@/components/sealed/SealedExtras";
 import { CategoryIntro, SetLinks } from "@/components/singles/CategoryExtras";
 import JsonLd from "@/components/seo/JsonLd";
@@ -14,7 +15,8 @@ import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
 import type { GameHub } from "@/lib/game-hubs";
 import { GAME_NAMES } from "@/lib/games";
-import { guidesFor } from "@/lib/guides";
+import { showGiftPickup } from "@/lib/gift-pickup";
+import { guideBySlug, guidePath, guidesFor } from "@/lib/guides";
 import { liveCollections, liveShelves } from "@/lib/sealed-guide";
 import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
@@ -56,6 +58,8 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
   const [{ sealed, boxes, cards, sets }, { freeShippingMinBRL }] = await Promise.all([shelfOf(hub), loadCatalog()]);
   const gameName = GAME_NAMES[hub.game];
   const shown = [...boxes].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))).slice(0, 8);
+  // Lote 274 (E316): o guia de presente perto do topo, não só na lista de guias do fim da página.
+  const gift = hub.giftGuide ? guideBySlug(hub.giftGuide) : undefined;
   const chip = "arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[10px] text-white [--sh:4px]";
   return (
     <>
@@ -68,6 +72,9 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
         <CategoryIntro>
           {hub.lead} {stockLine(boxes, cards)} Pague por Pix ou cartão e receba em casa ou retire na loja.
         </CategoryIntro>
+        {/* Até 24/12, a linha da retirada de Natal, igual à da home: logo depois da abertura, para caber
+            na 1ª tela a 360. */}
+        {gift && <GiftPickupLine initial={showGiftPickup()} href={guidePath(gift)} className="mb-4 sm:max-w-xl" />}
         <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
         <div className="mt-5 flex flex-wrap gap-3">
           {boxes.length > 0 && (
@@ -78,6 +85,11 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
           {cards.length > 0 && (
             <Link href={`/singles/${hub.game}`} className={chip}>
               CARTAS AVULSAS · {cards.length}
+            </Link>
+          )}
+          {gift && (
+            <Link href={guidePath(gift)} className={chip}>
+              PRESENTE {pixelText(gameName)}
             </Link>
           )}
         </div>
