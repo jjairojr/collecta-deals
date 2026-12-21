@@ -28,8 +28,14 @@ export function declaredBRL(o: Pick<Order, "totals" | "packages">): number | und
   return Math.min(Math.max(paid, 0), DECLARED_CAP_CENTS) / 100;
 }
 
+/** "111,80": o que o botão copia, pronto para colar no Melhor Envio. Vazio quando não há etiqueta. */
+export function declaredValue(o: Pick<Order, "totals" | "packages">): string {
+  const v = declaredBRL(o);
+  return v === undefined ? "" : v.toFixed(2).replace(".", ",");
+}
+
 /** "declarar R$ 111,80". Vazio quando não há etiqueta. */
 export function declaredLabel(o: Pick<Order, "totals" | "packages">): string {
-  const v = declaredBRL(o);
-  return v === undefined ? "" : `declarar R$ ${v.toFixed(2).replace(".", ",")}`;
+  const v = declaredValue(o);
+  return v ? `declarar R$ ${v}` : "";
 }

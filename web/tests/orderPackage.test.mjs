@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { declaredBRL, declaredLabel, packageLabel, packageLines } from "../src/orderPackage.ts";
+import { readFileSync } from "node:fs";
+import { declaredBRL, declaredLabel, declaredValue, packageLabel, packageLines } from "../src/orderPackage.ts";
 
 // Dados inventados.
 test("6 boosters: envelope 16×4×24 cm e o peso, sem valor declarado", () => {
@@ -52,4 +53,23 @@ test("o desconto reduz o valor declarado", () => {
 test("retirada, juntar e cofre: sem pacote, sem valor declarado", () => {
   assert.equal(declaredBRL({ totals: { itemsBRL: 80, shippingBRL: 0, totalBRL: 80 } }), undefined);
   assert.equal(declaredLabel(pedido({ itemsBRL: 80 }, [])), "");
+});
+
+// Lote 273, botão copiar: só o número, sem "R$" e sem "declarar", para colar no Melhor Envio.
+test("copiar valor: só 111,80, 80,00 ou nada", () => {
+  assert.equal(declaredValue(pedido({ itemsBRL: 335.4 })), "111,80");
+  assert.equal(declaredValue(pedido({ itemsBRL: 80 })), "80,00");
+  assert.equal(declaredValue(pedido({ itemsBRL: 80, discountBRL: 8 })), "72,00");
+  assert.equal(declaredValue(pedido({ itemsBRL: 80 }, [])), "");
+});
+
+test("copiar valor: botão com o próprio useCopy, textos do Designer e CopyByHand de reserva", () => {
+  const src = readFileSync(new URL("../src/components/PedidosPage.tsx", import.meta.url), "utf8");
+  assert.match(src, /const declaredCopy = useCopy\(\);/);
+  assert.match(src, /aria-label="Copiar valor declarado"/);
+  assert.match(src, /onClick=\{\(\) => declaredCopy\.copy\(declaredValue\(order\)\)\}/);
+  assert.match(src, /\{declaredCopy\.copied \? "Copiado" : "Copiar valor"\}/);
+  assert.match(src, /<CopyByHand text=\{declaredCopy\.refused\}/);
+  // O "Copiado" do endereço segue no seu próprio estado.
+  assert.match(src, /\{copied \? "Copiado" : "Copiar endereço"\}/);
 });
