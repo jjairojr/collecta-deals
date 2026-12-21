@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -632,7 +633,13 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	var in orderCreateInput
 	// G901: o corpo tem limite, como no cartão, e o erro não leva o texto do Go.
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, orderCreateMaxBody)).Decode(&in); err != nil {
+	body := &countedBody{ReadCloser: r.Body}
+	if err := json.NewDecoder(http.MaxBytesReader(w, body, orderCreateMaxBody)).Decode(&in); err != nil {
+		// Corpo grande demais vai ao log só com os tamanhos, nunca com o conteúdo.
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			s.logCheckout("criar pedido: corpo acima de 16 KB (lidos %d bytes, Content-Length %d)", body.n, r.ContentLength)
+		}
 		writeError(w, http.StatusBadRequest, map[string]any{"error": errBadOrder})
 		return
 	}
@@ -961,6 +968,18 @@ const (
 	// ocupa uns 8,3 KB (g901_test.go).
 	orderCreateMaxBody = 16 << 10
 )
+
+// countedBody conta os bytes lidos do corpo, para o log do corpo grande demais.
+type countedBody struct {
+	io.ReadCloser
+	n int64
+}
+
+func (c *countedBody) Read(p []byte) (int, error) {
+	n, err := c.ReadCloser.Read(p)
+	c.n += int64(n)
+	return n, err
+}
 
 func (s *Server) internalOrderError(w http.ResponseWriter, step string, err error) {
 	s.logCheckout("criar pedido, %s: %v", step, err)

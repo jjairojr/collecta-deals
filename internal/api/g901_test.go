@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -122,5 +123,40 @@ func TestOrderCreateBigCartFitsLimit(t *testing.T) {
 	rec := f.postOrderRaw(t, raw)
 	if rec.Code == http.StatusOK || strings.Contains(rec.Body.String(), "pedido inválido") {
 		t.Fatalf("quer recusa pelas linhas (SKU que não existe), não pelo limite: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// O corpo grande demais deixa 1 linha no log, só com os tamanhos. O pedido traz
+// nome, CPF, e-mail e endereço ANTES do excesso, para o leitor passar por eles.
+func TestOrderCreateBodyOverLimitLogsOnlySizes(t *testing.T) {
+	line := regexp.MustCompile(`^\[CHECKOUT\] criar pedido: corpo acima de 16 KB \(lidos (\d+) bytes, Content-Length (\d+)\)\n$`)
+	f := checkoutServer(t)
+	b := validOrderBody(2, 25000)
+	b["address"].(map[string]string)["complement"] = "Bloco secreto " + strings.Repeat("a", 17<<10)
+	raw, err := json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rec *httptest.ResponseRecorder
+	log := captureStdout(t, func() { rec = f.postOrderRaw(t, raw) })
+	wantBadOrder(t, rec)
+	wantNoOrder(t, f)
+	m := line.FindStringSubmatch(log)
+	if m == nil {
+		t.Fatalf("quer 1 linha só com os tamanhos, veio %q", log)
+	}
+	if m[1] != fmt.Sprint(16<<10+1) || m[2] != fmt.Sprint(len(raw)) {
+		t.Fatalf("tamanhos: lidos %s (quer %d), Content-Length %s (quer %d)", m[1], 16<<10+1, m[2], len(raw))
+	}
+	checkNoPrivate(t, log)
+	for _, part := range []string{"Bloco secreto", "aaaa", "Ana", "São Paulo", "Itaim", "{", "\""} {
+		if strings.Contains(log, part) {
+			t.Fatalf("o log leva %q do corpo: %q", part, log)
+		}
+	}
+
+	// JSON quebrado e pequeno não é corpo grande: nada no log.
+	if log := captureStdout(t, func() { wantBadOrder(t, f.postOrderRaw(t, []byte(`{"lines": [`))) }); log != "" {
+		t.Fatalf("JSON quebrado não deve ir ao log como corpo grande: %q", log)
 	}
 }
