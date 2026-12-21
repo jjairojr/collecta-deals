@@ -659,6 +659,7 @@ function SendVault({
                 name="complement"
                 value={address.complement}
                 onChange={(v) => setAddressField("complement", v)}
+                error={addressErrors.complement}
                 className="sm:col-span-3"
               />
               <Field

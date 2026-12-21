@@ -1925,6 +1925,7 @@ export default function CheckoutView({
                       name="complement"
                       value={address.complement}
                       onChange={(v) => setAddressField("complement", v)}
+                      error={addressErrors.complement}
                       placeholder="apto, bloco…"
                       className="sm:col-span-2"
                     />

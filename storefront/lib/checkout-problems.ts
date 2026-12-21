@@ -62,6 +62,7 @@ export function addressProblem(
     { field: "shipping", from: "pelo frete", error: errors.cep ? undefined : shipping, empty: true },
     item("street", "pela rua"),
     item("number", "pelo número"),
+    item("complement", "pelo complemento"),
     item("district", "pelo bairro"),
     item("city", "pela cidade"),
     item("state", "pelo estado"),

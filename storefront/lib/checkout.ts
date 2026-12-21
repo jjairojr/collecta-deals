@@ -262,12 +262,35 @@ export function validEmail(s: string): boolean {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.trim());
 }
 
+// G916: o servidor recusa nome, e-mail e endereço com mais de 200 letras
+// (internal/api/textlimit.go). O site avisa no próprio campo, antes de enviar.
+export const MAX_TEXT_LEN = 200;
+
+/**
+ * Passa de 200 letras? Conta letras como o servidor (utf8.RuneCountInString), não bytes
+ * nem unidades do JavaScript: "ã" e um emoji contam 1. Sem maxLength no campo, de
+ * propósito: ele cortaria um texto colado sem avisar, e conta o emoji como 2.
+ */
+export function textTooLong(v: string): boolean {
+  return Array.from(v).length > MAX_TEXT_LEN;
+}
+
+/** O nome como o servidor mede: sem espaço nas pontas e um só entre as palavras. */
+function cleanName(s: string): string {
+  return s.trim().replace(/\s+/g, " ");
+}
+
 export function validateBuyer(b: Buyer): Partial<Record<keyof Buyer, string>> {
   const errors: Partial<Record<keyof Buyer, string>> = {};
   if (b.name.trim().split(/\s+/).filter(Boolean).length < 2) {
     errors.name = "Digite nome e sobrenome";
+  } else if (textTooLong(cleanName(b.name))) {
+    errors.name = "Encurte o nome: até 200 letras";
   }
-  if (!validEmail(b.email)) {
+  // Na ordem do servidor: o tamanho antes do formato.
+  if (textTooLong(b.email.trim())) {
+    errors.email = "Encurte o e-mail: até 200 letras";
+  } else if (!validEmail(b.email)) {
     errors.email = "E-mail incompleto";
   }
   const phone = digits(b.phone);
@@ -298,15 +321,26 @@ export function validateAddress(a: Address): Partial<Record<keyof Address, strin
   }
   if (!a.street.trim()) {
     errors.street = "Falta a rua";
+  } else if (textTooLong(a.street.trim())) {
+    errors.street = "Encurte a rua: até 200 letras";
   }
   if (!a.number.trim()) {
     errors.number = "Falta o número";
+  } else if (textTooLong(a.number.trim())) {
+    errors.number = "Encurte o número: até 200 letras";
+  }
+  if (textTooLong(a.complement.trim())) {
+    errors.complement = "Encurte o complemento: até 200 letras";
   }
   if (!a.district.trim()) {
     errors.district = "Falta o bairro";
+  } else if (textTooLong(a.district.trim())) {
+    errors.district = "Encurte o bairro: até 200 letras";
   }
   if (!a.city.trim()) {
     errors.city = "Falta a cidade";
+  } else if (textTooLong(a.city.trim())) {
+    errors.city = "Encurte a cidade: até 200 letras";
   }
   if (!UFS.includes(a.state)) {
     errors.state = "Escolha o estado";
@@ -402,6 +436,15 @@ const ORDER_ERRORS: Record<string, string> = {
   "endereço incompleto": "Complete o endereço de entrega.",
   "uf inválida": "Confira o estado da entrega.",
   "cupom exige login": "Entre na sua conta para usar cupons.",
+  // G916: um erro por campo passado de 200 letras (#421, internal/api/g916_test.go).
+  // O site já avisa no campo; isto vale para quem chega aqui com o site antigo em cache.
+  "nome muito longo": "Encurte o nome em Seus dados: até 200 letras.",
+  "e-mail muito longo": "Encurte o e-mail em Seus dados: até 200 letras.",
+  "rua muito longa": "Encurte a rua da entrega: até 200 letras.",
+  "número muito longo": "Encurte o número da entrega: até 200 letras.",
+  "complemento muito longo": "Encurte o complemento da entrega: até 200 letras.",
+  "bairro muito longo": "Encurte o bairro da entrega: até 200 letras.",
+  "cidade muito longa": "Encurte a cidade da entrega: até 200 letras.",
   "pagamento indisponível no momento": "O pagamento está fora do ar agora. Tente de novo em instantes ou feche pelo WhatsApp.",
   // Lote 122: o servidor responde com estes códigos em vez de texto puro. Criar o
   // pedido nunca cobra: "Nada foi cobrado" vale nos dois.
