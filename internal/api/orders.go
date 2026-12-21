@@ -499,17 +499,24 @@ func freeService(services []shipping.Service) int {
 // quoteShipping sempre devolve retirada e juntar. carriersFailed diz que a transportadora
 // não respondeu: sem ele, a falta de entrega pareceria culpa do CEP.
 func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) (services []shipping.Service, carriersFailed bool) {
+	services, err := s.quoteShippingErr(ctx, cep, lines, pixItems)
+	return services, err != nil && !errors.Is(err, shipping.ErrCEP)
+}
+
+// quoteShippingErr é o quoteShipping com o erro da transportadora, para a linha de log
+// da cotação (G875, lote 287) separar CEP recusado de transportadora fora.
+func (s *Server) quoteShippingErr(ctx context.Context, cep string, lines []orders.Line, pixItems float64) (services []shipping.Service, carrierErr error) {
 	services = make([]shipping.Service, 0, 5)
 	if cep != "" && s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
 		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(packItems(lines)))
 		if err != nil {
 			s.logCheckout("frete %s: %v", cep, err)
-			carriersFailed = !errors.Is(err, shipping.ErrCEP)
+			carrierErr = err
 		}
 		services = append(services, quoted...)
 		applyFreeShipping(services, s.Checkout.FreeShippingMin, s.Checkout.FreeShippingBoosterQty, pixItems, lines)
 	}
-	return append(services, shipping.Pickup(), shipping.Join()), carriersFailed
+	return append(services, shipping.Pickup(), shipping.Join()), carrierErr
 }
 
 // withServices põe os fretes na resposta; carriersFailed só entra quando é verdade.
@@ -579,6 +586,9 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 	if !s.requireStorefront(w, r) {
 		return
 	}
+	// G875 (lote 287): 1 linha por cotação, saia por onde sair. A resposta não muda.
+	q := quoteLog{uf: "-", pickup: "-", category: quoteOK}
+	defer func() { s.logCheckout("%s", q.line()) }()
 	var in struct {
 		CEP           string           `json:"cep"`
 		Lines         []orderLineInput `json:"lines"`
@@ -588,35 +598,45 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		CollectaUserID string `json:"collectaUserId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		q.category = quoteBadBody
 		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 	cep := digits(in.CEP)
+	q.uf, q.pickup = ufFromCEP(cep), yesNo(cep == "")
 	if cep != "" && len(cep) != 8 {
+		q.category = quoteBadCEP
 		writeError(w, http.StatusBadRequest, map[string]any{"error": "cep inválido"})
 		return
 	}
 	idx, err := s.buildSKUIndex()
 	if err != nil {
+		q.category = quoteInternal
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	method, ok := orders.ParsePaymentMethod(in.PaymentMethod)
 	if !ok {
+		q.category = quoteBadPayment
 		writeError(w, http.StatusBadRequest, map[string]any{"error": "forma de pagamento inválida"})
 		return
 	}
 	res, err := resolveLines(in.Lines, idx, map[string]int{}, method)
 	if err != nil {
+		q.category = quoteBadLines
 		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
 	if len(res.lines) == 0 {
+		q.category = quoteOutOfStock
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": res.shortages})
 		return
 	}
-	services, carriersFailed := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
+	services, carrierErr := s.quoteShippingErr(r.Context(), cep, res.lines, res.pixBRL)
+	carriersFailed := carrierErr != nil && !errors.Is(carrierErr, shipping.ErrCEP)
 	services = s.withVault(services, in.CollectaUserID, res.lines, res.pixBRL)
+	q.category = s.quoteCategory(cep, services, carrierErr)
+	q.options = services
 	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
 }
 
