@@ -117,6 +117,19 @@ export default function CartToast({
           >
             VER
           </Link>
+          {/* G881: a 320 o aviso cobre o COMPRAR AGORA por até 7 s. O "×" fecha na hora.
+              44 px de toque; a margem negativa deixa a altura da linha como estava. */}
+          <button
+            type="button"
+            onClick={() => {
+              setVisible(false);
+              setHover(false);
+            }}
+            aria-label="Fechar aviso"
+            className="-my-1 -mr-1.5 grid h-11 w-11 shrink-0 place-items-center rounded-[8px] text-[26px] leading-none text-white/80 hover:text-white"
+          >
+            ×
+          </button>
         </div>
         {bar && (
           <>
