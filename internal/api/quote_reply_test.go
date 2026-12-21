@@ -72,7 +72,8 @@ var quoteCases = []quoteCase{
 	},
 	{
 		name: "corpo que não é JSON", body: "não é json", status: 400,
-		reply: `{"error":"json: cannot unmarshal string into Go value of type struct { CEP string \"json:\\\"cep\\\"\"; Lines []api.orderLineInput \"json:\\\"lines\\\"\"; PaymentMethod string \"json:\\\"paymentMethod\\\"\"; CollectaUserID string \"json:\\\"collectaUserId\\\"\" }"}`,
+		// G910: sem o texto do Go.
+		reply: `{"error":"cotação inválida"}`,
 	},
 }
 
