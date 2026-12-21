@@ -460,17 +460,19 @@ export default function PedidosPage({
         <EmptyState hint="troque o filtro">Nenhum pedido em “{filterLabels[filter]}”.</EmptyState>
       ) : (
         <KeepInPlace anchor={openRow} openID={open} orders={orders}>
-          <Table className="min-w-[900px]">
+          {/* De 1024 a 1279 o cartão tem uns 700 px: a tabela encolhe em vez de rolar de lado.
+              A data vai para baixo do número; no celular a rolagem lateral continua como era. */}
+          <Table className="min-w-[900px] lg:min-w-0 xl:min-w-[900px]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead>Nº</TableHead>
-                <TableHead>Data</TableHead>
-                <TableHead>Comprador</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead>Frete</TableHead>
-                <TableHead>Rastreio</TableHead>
-                <TableHead className="w-10" />
+                <TableHead className={SNUG}>Nº</TableHead>
+                <TableHead className={cn(SNUG, "lg:hidden xl:table-cell")}>Data</TableHead>
+                <TableHead className={SNUG}>Comprador</TableHead>
+                <TableHead className={SNUG}>Status</TableHead>
+                <TableHead className={cn(SNUG, "text-right")}>Total</TableHead>
+                <TableHead className={SNUG}>Frete</TableHead>
+                <TableHead className={SNUG}>Rastreio</TableHead>
+                <TableHead className={cn(SNUG, "w-10")} />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -538,6 +540,9 @@ type Question =
 
 // Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
 const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
+
+// Células da lista mais justas só de 1024 a 1279, onde a tabela precisa caber no cartão.
+const SNUG = "lg:px-2 xl:px-4";
 
 // G840: até quando postar, a previsão que o cliente viu e o destaque de atrasado, em texto
 // pequeno para a linha não crescer. Abaixo de xl (1280) a coluna Frete pode ficar fora da
@@ -861,22 +866,24 @@ function OrderRow({
   return (
     <>
       <TableRow ref={rowRef} className={cn("cursor-pointer", rowNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
-        <TableCell className="whitespace-nowrap font-semibold tabular-nums text-slate-100">
+        <TableCell className={cn(SNUG, "whitespace-nowrap font-semibold tabular-nums text-slate-100")}>
           {/* A coluna guarda o lugar do selo: pedido novo não empurra as outras. */}
-          <div className="sm:min-w-[88px]">
+          <div className="sm:min-w-[88px] lg:min-w-0 xl:min-w-[88px]">
             #{order.number}
             {fresh && (
-              <Badge variant="rose" className="mt-1 flex w-fit sm:ml-2 sm:mt-0 sm:inline-flex">
+              <Badge variant="rose" className="mt-1 flex w-fit sm:ml-2 sm:mt-0 sm:inline-flex lg:ml-0 lg:mt-1 lg:flex xl:ml-2 xl:mt-0 xl:inline-flex">
                 Novo
               </Badge>
             )}
+            <div className="mt-1 hidden text-[10px] font-normal text-slate-400 lg:block xl:hidden">{fullStamp(order.createdAt)}</div>
           </div>
         </TableCell>
-        <TableCell className="whitespace-nowrap tabular-nums text-slate-400">
+        <TableCell className={cn(SNUG, "whitespace-nowrap tabular-nums text-slate-400 lg:hidden xl:table-cell")}>
           {fullStamp(order.createdAt)}
         </TableCell>
-        <TableCell>
-          <div className="min-w-0">
+        <TableCell className={SNUG}>
+          {/* Nome comprido corta com reticências em vez de esticar a tabela; inteiro no pedido aberto. */}
+          <div className="min-w-0 lg:max-w-[160px] xl:max-w-[240px]">
             <div className="truncate font-medium text-slate-100">{order.buyer.name}</div>
             {recipientOf(order) && (
               <div className="truncate text-[10px] font-medium text-amber-300">Recebe: {recipientOf(order)}</div>
@@ -903,10 +910,10 @@ function OrderRow({
             </div>
           </div>
         </TableCell>
-        <TableCell>
+        <TableCell className={SNUG}>
           <Badge variant={statusVariants[order.status]}>{statusLabels[order.status]}</Badge>
           {preorder && (
-            <Badge variant="amber" className="ml-1">
+            <Badge variant="amber" className="ml-1 lg:ml-0 lg:mt-1 lg:flex lg:w-fit xl:ml-1 xl:mt-0 xl:inline-flex">
               Pré-venda · {shipsFromLabel(preorder)}
             </Badge>
           )}
@@ -917,17 +924,17 @@ function OrderRow({
           {followUp && <div className="mt-1 whitespace-nowrap text-[10px] font-medium text-amber-300">{followUp}</div>}
           {rowNotes && <div className="hidden sm:block">{rowNotes}</div>}
         </TableCell>
-        <TableCell className="text-right font-semibold tabular-nums text-slate-200">
+        <TableCell className={cn(SNUG, "whitespace-nowrap text-right font-semibold tabular-nums text-slate-200")}>
           {brl2(order.totals.totalBRL)}
         </TableCell>
-        <TableCell className="whitespace-nowrap text-[11px] text-slate-400">
+        <TableCell className={cn(SNUG, "whitespace-nowrap text-[11px] text-slate-400 lg:whitespace-normal xl:whitespace-nowrap")}>
           {[order.shipping.company, serviceLabel(order)].filter(Boolean).join(" · ") || "—"}
           {deadline && <PostDeadlineLines deadline={deadline} className="hidden xl:block" stacked />}
         </TableCell>
-        <TableCell className="font-mono text-[11px] text-slate-300">
+        <TableCell className={cn(SNUG, "font-mono text-[11px] text-slate-300")}>
           {order.trackingCode ? <TrackingCopy code={order.trackingCode} /> : "—"}
         </TableCell>
-        <TableCell className="text-right">
+        <TableCell className={cn(SNUG, "text-right")}>
           {open ? (
             <ChevronDown className="h-4 w-4 text-slate-500" />
           ) : (
