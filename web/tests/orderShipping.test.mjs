@@ -143,6 +143,25 @@ test("rastreio repetido diz em qual pedido está, em qualquer transportadora", (
   assert.deepEqual(trackingDoubt(o, marking("abc123"), all).reasons, ["O pedido #7, de Gina Exemplo, já usa este código."]);
 });
 
+test("rastreio da caixa: o junto com o mesmo código não é repetido; pedido separado é", () => {
+  const code = "AA123456789BR";
+  const base = order(8);
+  const juntos = [join(10, 8, { trackingCode: code }), join(12, 10, { status: "shipped", trackingCode: "aa 123 456 789 br" })];
+  assert.equal(trackingDoubt(base, marking(code), [base, ...juntos]), null);
+  // Dois pedidos sem relação com o mesmo código continuam avisando.
+  const outro = order(9, { status: "shipped", trackingCode: code });
+  assert.deepEqual(trackingDoubt(base, marking(code), [base, outro]).reasons, ["O pedido #9, de Gina Exemplo, já usa este código."]);
+  // Com junto e separado no mesmo código, só o separado aparece.
+  assert.deepEqual(trackingDoubt(base, marking(code), [base, ...juntos, outro]).reasons, [
+    "O pedido #9, de Gina Exemplo, já usa este código.",
+  ]);
+  // Junto de outra caixa com o mesmo código também avisa.
+  const outraCaixa = [order(20), join(21, 20, { trackingCode: code })];
+  assert.deepEqual(trackingDoubt(base, marking(code), [base, ...outraCaixa]).reasons, [
+    "O pedido #21, de Gina Exemplo, já usa este código.",
+  ]);
+});
+
 test("código dos Correios com espaço ou minúscula é gravado limpo; os outros, como foram digitados", () => {
   const all = [order(1), order(7, { status: "shipped", trackingCode: "AA123456785BR" })];
   assert.equal(cleanTracking(" aa 123 456 785 br "), "AA123456785BR");
