@@ -78,7 +78,12 @@ test("sem resultado, a busca de presente leva ao guia e não sugere carta nem bo
   for (const term of ["presente", "natal", "presente até 100 reais"]) {
     const html = tela(term);
     assert.match(html, new RegExp(`<a [^>]*href="${GUIA}"[^>]*>VER O GUIA DE PRESENTES</a>`), term);
-    assert.match(texto(html), /Confira a escrita\.Procurando um presente\? O guia mostra o que comprar por pessoa e por faixa de preço\./, term);
+    // Lote 284 (G859): o título é só o termo, sem "Não achamos" nem "Confira a escrita", e o
+    // aviso para leitor de tela é a frase do guia.
+    assert.match(html, new RegExp(`<h1[^>]*>“${term}”</h1>`), term);
+    assert.doesNotMatch(html, /Não achamos|Confira a escrita/, term);
+    assert.match(html, /<p role="status"[^>]*>Procurando um presente\? O guia mostra o que comprar por pessoa e por faixa de preço\.<\/p>/, term);
+    assert.equal(html.match(/role="status"/g).length, 1, term);
     assert.doesNotMatch(html, /href="\/buscar/, term);
   }
 });
@@ -87,6 +92,8 @@ test("presente com o nome de um produto mantém a sugestão do nome", () => {
   const html = tela("presente pokemon charizard");
   assert.match(html, /href="\/buscar\?q=[^"]*charizard"/);
   assert.match(html, /VER O GUIA DE PRESENTES/);
+  assert.match(texto(html), /^RESULTADO DA BUSCA“presente pokemon charizard”Busque só uma parte, como pokemon charizard\.Procurando um presente\?/);
+  assert.equal(html.match(/role="status"/g).length, 1);
 });
 
 const sugere = (term) => searchCatalog(CATALOG, term).parts;
@@ -139,4 +146,7 @@ test("as outras buscas sem resultado não mudam", () => {
   const html = tela("xyzw");
   assert.doesNotMatch(html, /GUIA DE PRESENTES/);
   assert.match(texto(html), /Confira a escrita ou busque uma palavra só, como booster, sleeve ou charizard\./);
+  // Lote 284: a busca comum segue com "Não achamos" e o aviso de leitor de tela no "Confira a escrita".
+  assert.match(html, /<h1[^>]*>Não achamos “xyzw”<\/h1>/);
+  assert.match(html, /<p role="status"[^>]*>Confira a escrita ou busque/);
 });
