@@ -112,7 +112,8 @@ test("checkout: nada vem marcado; pickupFirst só mexe na ordem e na linha", () 
   }
   // A escolha continua sendo só do cliente (G649 / lote 258).
   assert.match(view, /setCarrierID\(\(prev\) => \(found\.some\(\(s\) => s\.serviceID === prev\) \? prev : null\)\);/);
-  assert.match(view, /useState<Mode>\(initialJoin \? "join" : "ship"\)/);
+  // Começa em "ship" (ou "join" antes da G906, que tirou o join da URL): nunca em "pickup".
+  assert.match(view, /useState<Mode>\((?:initialJoin \? "join" : )?"ship"\)/);
   // Preço e frete grátis das transportadoras, iguais.
   assert.match(view, /price=\{free \? "GRATIS" : brl\(cents\(s\.priceBRL\)\)\}/);
   assert.match(view, /\.\.\.\(free \? \["frete grátis nesta compra"\] : \[\]\)/);
