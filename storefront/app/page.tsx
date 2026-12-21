@@ -18,6 +18,7 @@ import { guideBySlug, guidePath } from "@/lib/guides";
 import { eventLines, homeTournamentAnswer, nextDated, type EventLine } from "@/lib/events";
 import { heroSlides } from "@/lib/hero";
 import { loadCatalog } from "@/lib/catalog";
+import { byRelevance } from "@/lib/sealed-sort";
 import { loadVitrine } from "@/lib/vitrine";
 import { loadStoreReviews } from "@/lib/avaliacoes-server";
 import { HomeReviews } from "@/components/avaliacoes/StoreReviewsBlock";
@@ -67,7 +68,8 @@ export default async function HomePage() {
   const { singles, sealed, accessories, games } = catalog;
   const slides = heroSlides(catalog, vitrine.heroSlides);
   const featured = [...singles].sort((a, b) => b.price - a.price).slice(0, 8);
-  const byFeatured = [...sealed].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+  // Lote 271: destaque, depois promoção, depois a ordem do cadastro (o mesmo "Mais relevantes" do /selado).
+  const byFeatured = byRelevance(sealed);
   const pokemonSealed = byFeatured.filter((s) => s.game === "pokemon").slice(0, 8);
   const otherSealed = byFeatured.filter((s) => s.game !== "pokemon").slice(0, 4);
   const pickedAccessories = accessories.filter((a) => a.featured);
