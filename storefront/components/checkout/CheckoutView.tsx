@@ -150,6 +150,7 @@ import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_J
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { unitCount, unitsLabel } from "@/lib/units";
 import { forgetRecentOrder, rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
+import { clearJoinOrder, readJoinOrder } from "@/lib/join-handoff";
 import { STORE_ADDRESS_SHORT, STORE_HOURS_PARTS } from "@/lib/store";
 import { useRecentOrder } from "@/lib/use-recent-order";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
@@ -238,7 +239,6 @@ const RECENT_TEXT: Record<RecentKind, { title: (number: number) => string; text:
 };
 
 export default function CheckoutView({
-  joinOrder: initialJoin,
   cardInSite = false,
   pixInSite = false,
   fromLink = false,
@@ -246,7 +246,6 @@ export default function CheckoutView({
   freeShippingMinBRL = 0,
   boosterDeal = null,
 }: {
-  joinOrder?: string;
   /** Lote 167 (G532, G533): the server's free shipping rule, the same the cart shows. */
   freeShippingMinBRL?: number;
   boosterDeal?: BoosterDeal | null;
@@ -289,7 +288,7 @@ export default function CheckoutView({
   const [buyerErrors, setBuyerErrors] = useState<BuyerErrors>({});
   const [addressErrors, setAddressErrors] = useState<AddressErrors>({});
   const [cepStatus, setCepStatus] = useState<CEPStatus>(CEP_IDLE);
-  const [mode, setMode] = useState<Mode>(initialJoin ? "join" : "ship");
+  const [mode, setMode] = useState<Mode>("ship");
   const [local, setLocal] = useState<ShippingOption[]>([]);
   const [carriers, setCarriers] = useState<ShippingOption[] | null>(null);
   const [quoting, setQuoting] = useState(false);
@@ -304,7 +303,7 @@ export default function CheckoutView({
     Partial<Record<PaymentMethod, { key: string; carriers: ShippingOption[] }>>
   >({});
   const prefetching = useRef(new Set<string>());
-  const [joinOrder, setJoinOrder] = useState(initialJoin ?? "");
+  const [joinOrder, setJoinOrder] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -713,6 +712,16 @@ export default function CheckoutView({
       .catch(() => {})
       .finally(() => prefetching.current.delete(flight));
   }, [step, mode, currentQuoteKey, cepDigits, payloadLines, otherMethod, otherQuoted]);
+
+  // G906: veio do link de complemento. O número do pedido que vai junto está no
+  // sessionStorage, não no endereço; o checkout abre em "juntar" com ele.
+  useEffect(() => {
+    const order = readJoinOrder();
+    if (order) {
+      setMode("join");
+      setJoinOrder(order);
+    }
+  }, []);
 
   // Lote 159, fora do app: troca o código do "#" pelo rascunho e abre no passo
   // Pagamento, com Cartão marcado. O frete é cotado de novo aqui e o preço sai do
@@ -1236,6 +1245,10 @@ export default function CheckoutView({
   const pickMode = (m: Mode) => {
     setMode(m);
     setNotice(null);
+    if (m !== "join") {
+      // G906: outra entrega escolhida; recarregar não volta ao "juntar".
+      clearJoinOrder();
+    }
   };
 
   const retryQuote = () => {
@@ -1384,6 +1397,7 @@ export default function CheckoutView({
         rememberCartOrder(data.id, payloadLines);
         rememberRecentOrder(data.id, data.number);
         rememberOrderExit(data.id);
+        clearJoinOrder();
         trackGenerateLead(totalCents, "mercadopago");
         if (data.cardForm) {
           setCardPay({ id: data.id, number: data.number ?? 0, initPoint: data.initPoint, form: data.cardForm });
