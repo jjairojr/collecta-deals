@@ -343,7 +343,7 @@ export default function CartView({
   };
 
   return (
-    <Container narrow className="py-9">
+    <Container narrow className="pt-5 pb-9 sm:py-9">
       <h1 className="font-display text-4xl font-bold leading-none text-white sm:text-[52px]">
         Carrinho
       </h1>
