@@ -503,7 +503,9 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 	if cep != "" && s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
 		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(packItems(lines)))
 		if err != nil {
-			s.logCheckout("frete %s: %v", cep, err)
+			// G878: só a UF e a categoria. O CEP e o texto da transportadora (que pode
+			// repetir o CEP) não vão ao log.
+			s.logCheckout("frete uf=%s: %s", ufFromCEP(cep), carrierErrCategory(err))
 			carriersFailed = !errors.Is(err, shipping.ErrCEP)
 		}
 		services = append(services, quoted...)
