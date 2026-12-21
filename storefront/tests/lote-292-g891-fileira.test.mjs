@@ -45,7 +45,7 @@ test("G891: o componente segue a spec do Designer", () => {
   assert.match(row, /\{item\.cardPrice !== undefined && <span[^>]*>NO PIX<\/span>\}/);
   assert.match(row, /VER OS \{total\} SELADOS ›/);
   assert.match(row, /trackSelectItem\(sealedItem\(item\), listName\)/);
-  assert.match(row, /<TrackViewItemList items=\{items\} listId=\{listId\}/);
+  assert.match(row, /\{visible && <TrackViewItemList items=\{items\} listId=\{listId\}/);
   // Sem número fixo no último cartão.
   assert.doesNotMatch(row, /VER OS \d+/);
 });
@@ -72,4 +72,16 @@ test("G891: logo abaixo do H1, antes do texto, nas 2 páginas; o grid não muda"
   for (const src of [hub, cart]) {
     assert.match(src, /\.sort\(\(a, b\) => Number\(Boolean\(b\.featured\)\) - Number\(Boolean\(a\.featured\)\)\)\.slice\(0, 8\)/);
   }
+});
+
+test("G891 (CEO no #406): o view_item_list da fileira só sai abaixo de sm, nunca a 1280", () => {
+  // Mesmo limite do sm:hidden do Tailwind (640 px).
+  assert.match(row, /STOCK_ROW_MEDIA = "\(max-width: 639px\)"/);
+  assert.match(row, /useState\(false\)/);
+  assert.match(row, /setVisible\(window\.matchMedia\(STOCK_ROW_MEDIA\)\.matches\)/);
+  // Só uma montagem do evento na fileira, e sempre atrás do visible.
+  assert.equal((row.match(/<TrackViewItemList/g) ?? []).length, 1);
+  assert.doesNotMatch(row, /^\s*<TrackViewItemList/m);
+  // Os hooks vêm antes do retorno cedo (regra dos hooks do React).
+  assert.ok(row.indexOf("useState(false)") < row.indexOf("if (items.length < 2) return null;"));
 });
