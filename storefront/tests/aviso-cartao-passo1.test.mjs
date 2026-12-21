@@ -62,10 +62,14 @@ test("fora do Instagram e do Facebook, o aviso cedo não aparece", () => {
   assert.equal(inAppBrowser(`${iphoneSafari} Instagram 330.0.0.0`), "instagram");
 });
 
-test("aviso do passo 3 diz que os dados vão junto (lote 159)", () => {
+test("aviso do passo 3 diz que os dados vão junto (lote 159; texto curto do lote 289, G886)", () => {
   assert.equal(
     stepCardText("instagram"),
-    "Aqui dentro do Instagram, o cartão não funciona. Abra a loja no navegador do celular: o carrinho, a entrega e os seus dados vão junto, e lá você só digita o cartão. Ou pague no Pix aqui mesmo, com aprovação na hora.",
+    "Aqui no Instagram o cartão não passa. Abra no navegador: carrinho, entrega e dados vão junto. Ou pague no Pix aqui.",
+  );
+  assert.equal(
+    stepCardText("facebook"),
+    "Aqui no Facebook o cartão não passa. Abra no navegador: carrinho, entrega e dados vão junto. Ou pague no Pix aqui.",
   );
   assert.match(read("components/checkout/InAppCardNotice.tsx"), /stepCardText\(app\)/);
 });

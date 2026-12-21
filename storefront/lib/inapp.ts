@@ -168,8 +168,9 @@ export const EARLY_CARD_ASK = "Cartão?";
 export const EARLY_CARD_LINK = "Abra no navegador";
 
 /** Aviso do passo 3: o carrinho, a entrega e os dados vão junto (lote 159). */
+// Lote 289 (G886, D7 do Designer): texto curto, para o aviso caber acima da barra a 320.
 export function stepCardText(app: InApp): string {
-  return `Aqui dentro do ${IN_APP_NAME[app]}, o cartão não funciona. Abra a loja no navegador do celular: o carrinho, a entrega e os seus dados vão junto, e lá você só digita o cartão. Ou pague no Pix aqui mesmo, com aprovação na hora.`;
+  return `Aqui no ${IN_APP_NAME[app]} o cartão não passa. Abra no navegador: carrinho, entrega e dados vão junto. Ou pague no Pix aqui.`;
 }
 
 /** Nota no passo Pagamento quando os dados chegam do app pelo rascunho (lote 159). */
