@@ -528,8 +528,9 @@ type Question =
 const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
 
 // G840: até quando postar, a previsão que o cliente viu e o destaque de atrasado, em texto
-// pequeno para a linha não crescer. No celular a coluna Frete fica fora da tela: as linhas
-// se repetem na célula do comprador, com o destaque embaixo, para não sair da tela.
+// pequeno para a linha não crescer. Abaixo de xl (1280) a coluna Frete pode ficar fora da
+// caixa da tabela (celular, e tablet ou 1024 com o menu aberto): as linhas ficam na célula
+// do comprador, com o destaque embaixo, para não sair da tela.
 function PostDeadlineLines({ deadline, className, stacked }: { deadline: PostDeadline; className?: string; stacked?: boolean }) {
   const mark = (text: string, tone: string) => (
     <span className={cn("rounded px-1 font-bold", stacked ? "mt-0.5 block w-fit" : "ml-1", tone)}>{text}</span>
@@ -856,7 +857,7 @@ function OrderRow({
             </div>
             {/* No celular a coluna Status fica fora da tela. */}
             {waiting && <div className="whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:hidden">{waiting}</div>}
-            {deadline && <PostDeadlineLines deadline={deadline} className="sm:hidden" stacked />}
+            {deadline && <PostDeadlineLines deadline={deadline} className="xl:hidden" stacked />}
             <div className="sm:hidden">
               {order.status !== "paid" && (
                 <div className="mt-1">
@@ -886,7 +887,7 @@ function OrderRow({
         </TableCell>
         <TableCell className="whitespace-nowrap text-[11px] text-slate-400">
           {[order.shipping.company, serviceLabel(order)].filter(Boolean).join(" · ") || "—"}
-          {deadline && <PostDeadlineLines deadline={deadline} className="hidden sm:block" stacked />}
+          {deadline && <PostDeadlineLines deadline={deadline} className="hidden xl:block" stacked />}
         </TableCell>
         <TableCell className="font-mono text-[11px] text-slate-300">{order.trackingCode || "—"}</TableCell>
         <TableCell className="text-right">

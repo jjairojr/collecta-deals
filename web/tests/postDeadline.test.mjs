@@ -123,3 +123,12 @@ test("A enviar: o mais urgente no topo, retirada e junto no fim, na ordem de ant
     ["late", "sedex-17a", "sedex-17b", "pac-18", "pickup", "join"],
   );
 });
+
+// QA 20/12: a 1024 com o menu aberto a coluna Frete sai da caixa da tabela. O prazo fica
+// na célula do comprador até xl (1280) e só passa para a coluna Frete a partir dela.
+test("prazo de postar fica no comprador até xl e na coluna Frete só a partir de xl", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/components/PedidosPage.tsx", import.meta.url), "utf8");
+  const uses = src.match(/<PostDeadlineLines deadline=\{deadline\} className="[^"]*"/g) ?? [];
+  assert.deepEqual(uses.map((u) => u.match(/className="([^"]*)"/)[1]).sort(), ["hidden xl:block", "xl:hidden"]);
+});
