@@ -44,6 +44,7 @@ import { isNewOrder, type OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
 import { packageLines } from "../orderPackage";
+import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
   HalfwayError,
@@ -274,8 +275,12 @@ export default function PedidosPage({
 
   const { followUps, followUpsError, reloadFollowUps } = useOrderFollowUps(counts.byStatus.paid > 0);
 
-  // O pedido aberto fica na tela mesmo quando outra pessoa muda o status dele.
-  const visible = useMemo(() => orders.filter((o) => inFilter(o, filter) || o.id === open), [orders, filter, open]);
+  // O pedido aberto fica na tela mesmo quando outra pessoa muda o status dele. Em "A
+  // enviar", o mais urgente vem no topo (G840): pelo "postar até", não pela data do pedido.
+  const visible = useMemo(() => {
+    const shown = orders.filter((o) => inFilter(o, filter) || o.id === open);
+    return filter === "paid" ? byPostDeadline(shown) : shown;
+  }, [orders, filter, open]);
 
   const pick = (next: Filter) => {
     setPicked(next);
@@ -522,6 +527,25 @@ type Question =
 // Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
 const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
 
+// G840: até quando postar, a previsão que o cliente viu e o destaque de atrasado, em texto
+// pequeno para a linha não crescer. Abaixo de xl (1280) a coluna Frete pode ficar fora da
+// caixa da tabela (celular, e tablet ou 1024 com o menu aberto): as linhas ficam na célula
+// do comprador, com o destaque embaixo, para não sair da tela.
+function PostDeadlineLines({ deadline, className, stacked }: { deadline: PostDeadline; className?: string; stacked?: boolean }) {
+  const mark = (text: string, tone: string) => (
+    <span className={cn("rounded px-1 font-bold", stacked ? "mt-0.5 block w-fit" : "ml-1", tone)}>{text}</span>
+  );
+  return (
+    <div className={cn("whitespace-nowrap text-[10px]", className)}>
+      <div className={cn("font-semibold", deadline.late ? "text-amber-300" : "text-slate-200")}>
+        {deadline.line}
+        {deadline.late && mark("Atrasado", "bg-amber-400 text-slate-950")}
+      </div>
+      {deadline.promised && <div className="font-medium text-slate-400">{deadline.promised}</div>}
+    </div>
+  );
+}
+
 function OrderRow({
   rowRef,
   order,
@@ -736,6 +760,7 @@ function OrderRow({
   // G841: o pacote da etiqueta, sem valor declarado (decisão do Jairo).
   const packages = packageLines(order.packages);
   const waiting = pickupWait(order, new Date());
+  const deadline = postDeadline(order, new Date());
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
   const returnsStock = releasing && !shipped;
@@ -832,6 +857,7 @@ function OrderRow({
             </div>
             {/* No celular a coluna Status fica fora da tela. */}
             {waiting && <div className="whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:hidden">{waiting}</div>}
+            {deadline && <PostDeadlineLines deadline={deadline} className="xl:hidden" stacked />}
             <div className="sm:hidden">
               {order.status !== "paid" && (
                 <div className="mt-1">
@@ -861,6 +887,7 @@ function OrderRow({
         </TableCell>
         <TableCell className="whitespace-nowrap text-[11px] text-slate-400">
           {[order.shipping.company, serviceLabel(order)].filter(Boolean).join(" · ") || "—"}
+          {deadline && <PostDeadlineLines deadline={deadline} className="hidden xl:block" stacked />}
         </TableCell>
         <TableCell className="font-mono text-[11px] text-slate-300">{order.trackingCode || "—"}</TableCell>
         <TableCell className="text-right">
