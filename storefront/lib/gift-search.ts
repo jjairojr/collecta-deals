@@ -3,7 +3,8 @@ import type { Sealed } from "@/lib/types";
 
 /**
  * Lote 279 (E328, E329): a busca sem resultado que é de presente.
- * - "até 50 reais", "ate 100", "presente até R$ 100": o teto de preço que o cliente escreveu.
+ * - "até 50 reais", "ate 100", "presente até R$ 100", "menos de 50", "abaixo de 50": o teto de
+ *   preço que o cliente escreveu.
  *   A tela mostra o guia de presentes e os selados em estoque até esse preço, do mais caro
  *   para o mais barato. O número é preço: nunca vira número de carta.
  * - Até 24/12, o "Em estoque agora" abre com os 2 boosters de presente do guia e do lote 275.
@@ -24,6 +25,11 @@ const AMOUNT = String.raw`(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?`;
 // "até 50", "até R$ 50", "R$ 50" e "50 reais".
 const PRICE_BEFORE = new RegExp(String.raw`(?:(?<![a-z])ate\s+(?:r\$\s*)?|(?<![a-z])r\$\s*)${AMOUNT}(?![\d.,])`);
 const PRICE_AFTER = new RegExp(String.raw`(?<![\d.,])${AMOUNT}\s*(?:reais|real)(?![a-z])`);
+// Lote 285 (G861): "menos de 50" e "abaixo de R$ 50" também são teto, pelo Pix como o "até".
+// "menos de 10 anos" é idade, não preço.
+const PRICE_BELOW = new RegExp(
+  String.raw`(?<![a-z])(?:menos|abaixo)\s+de\s+(?:r\$\s*)?${AMOUNT}(?![\d.,])(?!\s*anos?(?![a-z]))`,
+);
 
 function amount(whole: string, cents?: string): number {
   return Number(whole.replace(/\./g, "")) + (cents ? Number(cents.padEnd(2, "0")) / 100 : 0);
@@ -32,7 +38,7 @@ function amount(whole: string, cents?: string): number {
 /** O teto de preço do termo, em reais, ou undefined quando o termo não fala de preço. */
 export function priceCap(term: string): number | undefined {
   const text = plain(term);
-  const m = text.match(PRICE_BEFORE) ?? text.match(PRICE_AFTER);
+  const m = text.match(PRICE_BEFORE) ?? text.match(PRICE_BELOW) ?? text.match(PRICE_AFTER);
   if (!m) {
     return undefined;
   }

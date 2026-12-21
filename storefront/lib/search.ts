@@ -508,11 +508,15 @@ export function searchCatalog(
 }
 
 // Quem busca um presente não tem produto em mente: sem resultado, vai para o guia (G306).
-const GIFT_WORD = /^(presentes?|presentear|natal|natalin[oa]s?)$/;
+// Lote 285 (G861): lembrancinha, criança, menino e Papai Noel também são de presente.
+const GIFT_WORD = /^(presentes?|presentear|natal|natalin[oa]s?|lembrancinhas?|criancas?|meninos?)$/;
+// "amigo secreto", "amigo oculto" e "papai noel" só valem juntos: "amigo" e "papai" sozinhos não.
+const GIFT_PHRASE = /(?<![a-z])(amigos?\s+(secretos?|ocultos?)|papai\s+noel)(?![a-z])/;
 
-/** "presente", "presente até 100 reais", "kit de Natal". */
+/** "presente", "presente até 100 reais", "kit de Natal", "amigo secreto". */
 export function isGiftSearch(term: string): boolean {
-  return (plain(term).match(/[a-z]+/g) ?? []).some((w) => GIFT_WORD.test(w));
+  const text = plain(term);
+  return GIFT_PHRASE.test(text) || (text.match(/[a-z]+/g) ?? []).some((w) => GIFT_WORD.test(w));
 }
 
 // Termo inteiro sem resultado: os maiores pedaços dele que acham algo em estoque.
@@ -525,11 +529,13 @@ function workingParts(words: Word[], live: Doc[]): string[] {
   const named = new Set(
     live.flatMap(({ item }) => `${baseCardName(item.name)} ${setName(item.game, item.set) ?? ""}`.split(/\s+/)),
   );
-  // "até 30", "por 30", "R$ 30" e "30 reais" são preço, mesmo com os 30 Anos no estoque.
+  // "até 30", "por 30", "R$ 30" e "30 reais" são preço, mesmo com os 30 Anos no estoque. Lote 285:
+  // "menos de 30" e "abaixo de 30" também (o "de" já saiu com as palavras curtas).
   const price = words.map(
     (_, i) =>
       digits[i] &&
-      (/^(ate|por|r\$)$/.test(plain(words[i - 1]?.raw ?? "")) || /^rea(l|is)$/.test(plain(words[i + 1]?.raw ?? ""))),
+      (/^(ate|por|r\$|menos|abaixo)$/.test(plain(words[i - 1]?.raw ?? "")) ||
+        /^rea(l|is)$/.test(plain(words[i + 1]?.raw ?? ""))),
   );
   const out: string[] = [];
   const used = new Set<number>();
