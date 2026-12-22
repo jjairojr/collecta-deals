@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button";
+import { firstClickOnly } from "./firstClick";
 
 // Pergunta antes de uma ação que muda muita coisa ou perde o que foi digitado. O foco
 // nasce no botão que não muda nada; Esc e clique fora também não mudam nada.
@@ -52,7 +53,8 @@ export function ConfirmDialog({
       >
         <h2 className="font-display text-lg font-extrabold text-fg">{title}</h2>
         {children && <div className="mt-2 space-y-1 text-sm text-slate-300">{children}</div>}
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
+        {/* Só o 1º clique vale: o 2º cairia na pergunta seguinte, que abre no mesmo lugar. */}
+        <div className="mt-5 flex flex-wrap justify-end gap-2" onClickCapture={firstClickOnly}>
           <Button ref={safe} variant={stayFirst ? "primary" : "outline"} onClick={onCancel}>
             {confirm ? cancel : "Fechar"}
           </Button>

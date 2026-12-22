@@ -117,7 +117,7 @@ const page = readFileSync(new URL("../src/components/PedidosPage.tsx", import.me
 
 test("a tela pergunta a pré-venda antes de quem vai junto e só grava depois da última resposta", () => {
   const flow = page.slice(page.indexOf("const askLeaving = async"), page.indexOf("const patchTogether = "));
-  assert.match(flow, /const early = leaves\(order, status\) \? preorderQuestion\(order, status, now\) : null;/);
+  assert.match(flow, /const leaving = leaves\(order, status\);\n\s+const early = leaving \? preorderQuestion\(order, status, now\) : null;/);
   assert.ok(flow.indexOf('about: "stop"') < flow.indexOf('about: "together"'));
   assert.match(flow, /if \(read\) \{\n\s+next\(sent, status, steps, \[\]\);/);
   assert.match(flow, /if \(together\.length > 0\) \{\n\s+patchTogether\(sent, status, together\);\n\s+\} else \{\n\s+patch\(sent\);/);
