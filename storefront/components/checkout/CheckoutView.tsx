@@ -1175,6 +1175,8 @@ export default function CheckoutView({
   const shippingWaits = shippingPending(mode, chosen !== null, quoting);
   const shownChosen = shippingWaits ? null : chosen;
   const shownTotalCents = shownTotal(itemsCents, shippingCents, discountCents, shippingWaits);
+  // G972: de volta à Entrega na espera, as opções ficam sem o preço do outro pagamento.
+  const waitPrice: { price?: string; was?: string } = shippingWaits ? { price: undefined, was: undefined } : {};
   // What the customer pays with each method (lote 167, G534): the items of that method and the
   // chosen service in that method's own quote. Null while that quote has not arrived: the card
   // then shows the items with "+ frete", never the other method's shipping.
@@ -2225,8 +2227,8 @@ export default function CheckoutView({
                                     : []),
                                 ...(free && !shippingWaits ? ["frete grátis nesta compra"] : []),
                               ]}
-                              price={shippingWaits ? undefined : free ? "GRATIS" : brl(cents(s.priceBRL))}
-                              was={!shippingWaits && free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
+                              price={free ? "GRATIS" : brl(cents(s.priceBRL))}
+                              was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
                               note={mayMissChristmas(s.deliveryDays, lines) ? CHRISTMAS_NOTE : undefined}
                               selected={mode === "ship" && s.serviceID === carrierID}
                               onSelect={() => {
@@ -2234,6 +2236,7 @@ export default function CheckoutView({
                                 setCarrierID(s.serviceID);
                                 pickMode("ship");
                               }}
+                              {...waitPrice}
                             />
                           );
                         })}

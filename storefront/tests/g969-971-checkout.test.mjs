@@ -426,8 +426,11 @@ test("G972 no checkout: a linha de espera e as opções na Entrega", () => {
     /^<div data-field="shipping">\s*(?:\{\}\s*)?\{shippingWaits && \(\s*<p data-espera-frete role="status" className="mb-3 text-sm text-brand-soft">\s*\{SHIPPING_PENDING_TEXT\[payment\]\}\s*<\/p>\s*\)\}/,
   );
   assert.match(block, /\.\.\.\(free && !shippingWaits \? \["frete grátis nesta compra"\] : \[\]\),/);
-  assert.match(block, /price=\{shippingWaits \? undefined : free \? "GRATIS" : brl\(cents\(s\.priceBRL\)\)\}/);
-  assert.match(block, /was=\{!shippingWaits && free && s\.quotedBRL \? brl\(cents\(s\.quotedBRL\)\) : undefined\}/);
+  // O preço e o riscado de sempre, apagados por último na espera (sem tocar na linha da nota de Natal).
+  assert.match(view, /const waitPrice: \{ price\?: string; was\?: string \} = shippingWaits \? \{ price: undefined, was: undefined \} : \{\};/);
+  assert.match(block, /price=\{free \? "GRATIS" : brl\(cents\(s\.priceBRL\)\)\}/);
+  assert.match(block, /pickMode\("ship"\);\s*\}\}\s*\{\.\.\.waitPrice\}\s*\/>/);
+  assert.equal((view.match(/\{\.\.\.waitPrice\}/g) ?? []).length, 1);
   // A marca e o toque seguem como eram (o botão continua travado na espera).
   assert.match(block, /selected=\{mode === "ship" && s\.serviceID === carrierID\}/);
 });
