@@ -82,6 +82,8 @@ import {
   type StopQuestion,
   type TogetherQuestion,
 } from "../orderPosting";
+// Separado do import de cima do repeatPurchase, que a #453 toca ao lado.
+import { repeatQuestion } from "../repeatPurchase";
 import { moneyStatus, moneyWarning, stockOnly } from "../orderRefund";
 import {
   boxOf,
@@ -105,7 +107,7 @@ import {
   wholeQuestion,
   type ReturnDone,
 } from "../orderReturn";
-import { repeatLabel, repeatOf, repeatQuestion } from "../repeatPurchase";
+import { repeatLabel, repeatOf } from "../repeatPurchase";
 import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
