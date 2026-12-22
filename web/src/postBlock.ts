@@ -1,5 +1,7 @@
-import type { Order } from "./api";
+import type { Order, OrderPatch } from "./api";
 import { hasTime } from "./format";
+import { recipientOf } from "./orderAddress";
+import { cleanTracking } from "./orderShipping";
 import { dayLabel, type PostDeadline } from "./postDeadline";
 
 // G955 (rodada 22/12, P8 e P10): o bloco "Postar" do pedido aberto e o aviso depois de
@@ -16,7 +18,8 @@ const VAULT_SERVICE = -3;
  * - pago, sem prazo: "Postar por SEDEX";
  * - enviado ou entregue: "Enviado por SEDEX";
  * - retirada: "Retirada na loja", e "Retirado" depois;
- * - pedido que vai junto: "Vai junto com outro pedido".
+ * - pedido que vai junto: "Vai junto com o pedido #213" (G727), ou "com outro pedido"
+ *   quando o número não veio.
  * Nada para o cofre: ele não sai pelo correio.
  */
 export function postTitle(o: Pick<Order, "status" | "shipping">, deadline: PostDeadline | null): string | null {
@@ -24,8 +27,10 @@ export function postTitle(o: Pick<Order, "status" | "shipping">, deadline: PostD
   switch (o.shipping.serviceID) {
     case PICKUP_SERVICE:
       return o.status === "delivered" ? "Retirado" : "Retirada na loja";
-    case JOIN_SERVICE:
-      return done ? "Foi junto com outro pedido" : "Vai junto com outro pedido";
+    case JOIN_SERVICE: {
+      const host = o.shipping.joinOrder ? `o pedido #${o.shipping.joinOrder}` : "outro pedido";
+      return `${done ? "Foi" : "Vai"} junto com ${host}`;
+    }
     case VAULT_SERVICE:
       return null;
   }
@@ -38,6 +43,28 @@ export function postTitle(o: Pick<Order, "status" | "shipping">, deadline: PostD
     return `Postar${by}`;
   }
   return deadline.line === "Postar hoje" ? `Postar${by} hoje` : `Postar${by} até ${dayLabel(deadline.by)}`;
+}
+
+// G727: número e nome ficam colados no campo e no botão, para não postar o pedido errado
+// depois de rolar a tela. O nome é o de quem recebe, como no endereço.
+export function trackingLabel(o: Order): string {
+  return `Rastreio do #${o.number}, ${recipientOf(o) || o.buyer.name.trim()}`;
+}
+
+export function postButton(o: Pick<Order, "status" | "number">): string {
+  return o.status === "shipped" || o.status === "delivered" ? "Atualizar rastreio" : `Marcar #${o.number} enviado`;
+}
+
+/**
+ * O que o bloco Postar grava, pelo botão ou pelo Enter no campo: só o rastreio depois de
+ * enviado, e "enviado" junto no pedido pago. Em outro status, nada (null).
+ */
+export function postSent(o: Pick<Order, "status">, typed: string): OrderPatch | null {
+  const trackingCode = cleanTracking(typed);
+  if (o.status === "shipped" || o.status === "delivered") {
+    return { trackingCode };
+  }
+  return o.status === "paid" ? { status: "shipped", trackingCode } : null;
 }
 
 /**
