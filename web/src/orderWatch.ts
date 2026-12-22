@@ -5,7 +5,7 @@ import { hasTime } from "./format";
 // confirmação, com o cancelado cujo QR do Pix ainda pode ser pago e com o pedido pago
 // depois de cancelado. Os textos são os do design.md, "Pedidos no balcão".
 
-type Source = Pick<Order, "status" | "paymentMethod" | "mp" | "notes" | "expiresAt" | "replacedBy" | "supersededBy">;
+type Source = Pick<Order, "status" | "paymentMethod" | "mp" | "notes" | "expiresAt" | "replacedBy" | "supersededBy" | "revived">;
 
 // Nota que o servidor grava quando não conseguiu cancelar o Pix (pixcancel.go).
 const MAY_STILL_PAY = "pode ainda valer";
@@ -77,8 +77,9 @@ export const PAID_AFTER_CANCEL_LINE = "Pago depois de cancelado";
 
 // supersededPaidLine: a linha cinza "Trocado pelo #N" também no pedido trocado que foi
 // pago depois, junto da linha "Pago depois de cancelado".
+// O passado para Pago no painel (G920) tem linha própria e não repete o "Trocado pelo".
 export function supersededPaidLine(o: Source): string | null {
-  if (o.status !== "paid" || o.replacedBy || !o.supersededBy) {
+  if (o.status !== "paid" || o.replacedBy || !o.supersededBy || o.revived) {
     return null;
   }
   return `Trocado pelo #${o.supersededBy}`;
@@ -88,8 +89,9 @@ export function supersededPaidLine(o: Source): string | null {
 // pagou o Pix deste também. O painel só avisa: quem devolve o dinheiro é a loja.
 // O pedido trocado por um pedido novo (supersededBy, lote 172) e pago depois também
 // avisa. O novo pode estar pendente: o texto nunca diz que ele foi pago.
+// O passado para Pago no painel (G920) já passou pelas travas do #M: não volta a avisar.
 export function paidAfterCancel(o: Source, pickup: boolean): string | null {
-  if (o.status !== "paid" || (!o.replacedBy && !o.supersededBy)) {
+  if (o.status !== "paid" || (!o.replacedBy && !o.supersededBy) || o.revived) {
     return null;
   }
   if (!o.replacedBy) {

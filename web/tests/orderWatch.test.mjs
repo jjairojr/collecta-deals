@@ -170,3 +170,15 @@ test("G497: trocado e pago depois some fora de Pago; com replacedBy fica o texto
   assert.equal(watch.supersededPaidLine(paidTwice({ supersededBy: 12 })), null);
   assert.ok(watch.paidAfterCancel(paidTwice({ supersededBy: 12 }), false).startsWith("O cliente pagou duas vezes: este pedido foi cancelado porque o #9 foi pago"));
 });
+
+test("G920: o passado para Pago no painel não repete o aviso de pago duas vezes nem o \"Trocado pelo\"", () => {
+  const revived = { at: "2026-12-27T13:05:00Z", by: "painel (senha de admin)", paymentID: 8 };
+  const superseded = order({ status: "paid", supersededBy: 101, mp: { paymentID: 8, status: "approved" } });
+  const replaced = order({ status: "paid", replacedBy: 102, mp: { paymentID: 8, status: "approved" } });
+  assert.notEqual(watch.paidAfterCancel(superseded, false), null);
+  assert.notEqual(watch.paidAfterCancel(replaced, false), null);
+  assert.equal(watch.supersededPaidLine(superseded), "Trocado pelo #101");
+  assert.equal(watch.paidAfterCancel({ ...superseded, revived }, false), null);
+  assert.equal(watch.paidAfterCancel({ ...replaced, revived }, false), null);
+  assert.equal(watch.supersededPaidLine({ ...superseded, revived }), null);
+});
