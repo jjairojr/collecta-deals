@@ -34,7 +34,7 @@ test("não apaga o carrinho e só então abre o checkout, uma vez", () => {
     ["carta", carta, "ok && addMain\\(BUY_NOW_LIST, left\\)"],
   ]) {
     const compra = f.match(/const buyNow = (?:async )?\(\) => \{[\s\S]*?\n  \};/)[0];
-    assert.match(compra, new RegExp(`if \\(${cond}\\) \\{\\s+going\\.current = true;\\s+router\\.push\\("/checkout"\\);`), nome);
+    assert.match(compra, new RegExp(`if \\(${cond}\\) \\{\\s+going\\.current = true;\\s+(?:\\/\\/[^\\n]*\\s+)?markBuyNowWithOthers\\(lines, [^;]+\\);\\s+router\\.push\\("/checkout"\\);`), nome);
     assert.match(compra, /if \(going\.current\) \{\s+return;/, nome);
     assert.doesNotMatch(compra, /clear|remove|setQty|trackBeginCheckout|trackAddToCart/, nome);
     assert.match(f, /return added > 0 \|\| (inCart\(line\)|lines\.some\(\(l\) => lineKey\(l\) === lineKey\(line\)\));/, nome);

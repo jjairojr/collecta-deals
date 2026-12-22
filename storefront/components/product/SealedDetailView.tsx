@@ -19,6 +19,7 @@ import { boosterBannerHeadline, pageBoosterOffer, productFreeShippingLine } from
 import { sealedItem, trackAddToCart, trackViewItem, trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
+import { markBuyNowWithOthers } from "@/lib/buy-now-others";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
@@ -174,6 +175,8 @@ export default function SealedDetailView({
     }
     if (addToCart(BUY_NOW_LIST)) {
       going.current = true;
+      // G925: o mesmo caso da carta. Com outros itens no carrinho, o checkout abre o resumo com o aviso.
+      markBuyNowWithOthers(lines, (kit ? kitToCartLine(item, kit, item.stockLeft) : sealedToCartLine(item, item.stockLeft)).sku);
       router.push("/checkout");
     }
   };

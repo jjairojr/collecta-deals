@@ -30,6 +30,7 @@ import {
   variantWithoutLanguage,
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
+import { markBuyNowWithOthers } from "@/lib/buy-now-others";
 import { stockNow } from "@/lib/stock-now";
 import { brl, pixelText } from "@/lib/format";
 import { productFreeShippingLine } from "@/lib/free-shipping";
@@ -130,6 +131,8 @@ export default function SingleDetailView({
     const { ok, left } = await checkStock();
     if (ok && addMain(BUY_NOW_LIST, left)) {
       going.current = true;
+      // G925: com outros itens no carrinho, o checkout abre o resumo com o aviso.
+      markBuyNowWithOthers(lines, item.sku);
       router.push("/checkout");
     }
   };

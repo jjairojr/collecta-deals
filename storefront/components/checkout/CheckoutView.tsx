@@ -160,6 +160,7 @@ import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { unitCount, unitsLabel } from "@/lib/units";
+import { takeBuyNowWithOthers } from "@/lib/buy-now-others";
 import { forgetRecentOrder, rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
 import { clearJoinOrder, readJoinOrder } from "@/lib/join-handoff";
 import { STORE_ADDRESS_SHORT, STORE_HOURS_PARTS } from "@/lib/store";
@@ -896,6 +897,17 @@ export default function CheckoutView({
   // No celular, a lista de itens só aparece na Revisão: a barra abre a lista em qualquer etapa.
   const [barItems, setBarItems] = useState(false);
   useEffect(() => setBarItems(false), [step]);
+  // G925: no celular, o passo 1 mostra "N itens · R$ X no Pix", que abre a lista dos itens.
+  // Vindo do COMPRAR AGORA com outros itens no carrinho, abre já aberto e com o aviso (sinal
+  // de uma vez só, lib/buy-now-others.ts).
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [othersNote, setOthersNote] = useState(false);
+  useEffect(() => {
+    if (takeBuyNowWithOthers()) {
+      setOthersNote(true);
+      setSummaryOpen(true);
+    }
+  }, []);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) {
@@ -1640,6 +1652,46 @@ export default function CheckoutView({
       <div className="mt-2 sm:mt-6">
         <StepIndicator current={step} reached={reached} onGo={goTo} />
       </div>
+      {/* G925: o resumo do pedido no passo 1, só no celular. Fica na página e não na barra, que no
+          passo 1 espera a entrega (G874 d). O valor é o mesmo pixCents dos itens, sem o frete. */}
+      {step === STEP_DELIVERY && lines.length > 0 && (
+        <div data-resumo-passo1 className="lg:hidden">
+          <button
+            type="button"
+            onClick={() => setSummaryOpen((v) => !v)}
+            aria-expanded={summaryOpen}
+            aria-controls="checkout-resumo-itens"
+            className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-[10px] border-2 border-[#3a3a42] bg-surface px-3 text-left text-sm text-white"
+          >
+            <span className="min-w-0">
+              <span className="font-semibold">{unitsLabel(units)}</span> ·{" "}
+              <span className="whitespace-nowrap">
+                <span className="font-semibold">{brl(pixCents)}</span> no Pix
+              </span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-brand-soft">
+              {summaryOpen ? "Fechar" : "Ver"}
+              {summaryOpen ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
+            </span>
+          </button>
+          {summaryOpen && (
+            <div id="checkout-resumo-itens" className="mt-2 rounded-[10px] border-2 border-[#3a3a42] bg-surface px-3 pt-3">
+              {othersNote && (
+                <p role="status" className="mb-3 text-[13px] leading-snug text-brand-soft">
+                  O carrinho já tinha outros itens. Eles vão junto neste pedido. Para tirar, toque em Editar carrinho.
+                </p>
+              )}
+              <ul className="max-h-[40vh] space-y-2 overflow-y-auto text-sm">{itemRows}</ul>
+              <Link
+                href="/carrinho"
+                className="inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+              >
+                Editar carrinho
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
       {/* Lote 256: no celular o resumo só aparece na Revisão, então a barra fica aqui antes dela.
           É a única no celular: a linha da Entrega (G532) fica só no computador. Sem link próprio:
           o "Voltar ao carrinho" do topo, logo acima, já é o caminho de volta. */}
@@ -1667,6 +1719,7 @@ export default function CheckoutView({
             e.target instanceof HTMLSelectElement
           ) {
             setBarItems(false);
+            setSummaryOpen(false);
           }
         }}
         onSubmit={(e) => {
