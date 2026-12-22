@@ -105,7 +105,7 @@ import {
   wholeQuestion,
   type ReturnDone,
 } from "../orderReturn";
-import { repeatLabel, repeatOf } from "../repeatPurchase";
+import { repeatLabel, repeatOf, repeatQuestion } from "../repeatPurchase";
 import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
@@ -791,7 +791,7 @@ function OrderRow({
   }, []);
 
   // Grava depois de perguntar o que precisa, uma pergunta de cada vez: o rastreio, a
-  // pré-venda deste pedido (G729) e quem vai junto.
+  // pré-venda deste pedido (G729), a compra repetida (G730) e quem vai junto.
   const ask = (sent: OrderPatch) => {
     const doubt = trackingDoubt(order, sent, orders);
     if (doubt) {
@@ -801,8 +801,8 @@ function OrderRow({
     }
   };
 
-  // Relê os pedidos antes de perguntar: o Pix de quem vai junto pode ter caído agora. Se
-  // a leitura falhar, vale o que está na tela.
+  // Relê os pedidos antes de perguntar: o Pix de quem vai junto pode ter caído agora, e a
+  // outra compra igual, saído ou sido cancelada. Se a leitura falhar, vale o que está na tela.
   const askLeaving = async (sent: OrderPatch) => {
     setQuestion(null);
     const { status } = sent;
@@ -814,9 +814,14 @@ function OrderRow({
     const read = await write(async () => {
       const list = await listOrders().catch(() => orders);
       const now = new Date();
-      const early = leaves(order, status) ? preorderQuestion(order, status, now) : null;
+      const leaving = leaves(order, status);
+      const early = leaving ? preorderQuestion(order, status, now) : null;
       if (early) {
         steps.push({ about: "stop", ask: early });
+      }
+      const twin = leaving ? repeatQuestion(order, status, list) : null;
+      if (twin) {
+        steps.push({ about: "stop", ask: twin });
       }
       const ready = ridersToMark(order, status, list);
       if (ready.length > 0) {
@@ -1703,7 +1708,11 @@ function OrderRow({
                 stayFirst
                 onCancel={dropQuestion}
                 onConfirm={() => next(question.sent, question.status, question.left, question.riders)}
-              />
+              >
+                {question.step.ask.reasons?.map((reason) => (
+                  <p key={reason}>{reason}</p>
+                ))}
+              </ConfirmDialog>
             )}
             {question?.about === "leaving" && question.step.about === "together" && (
               <TogetherDialog

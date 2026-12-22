@@ -1,5 +1,7 @@
 import type { Order } from "./api";
 import { hasTime } from "./format";
+import { isPickup } from "./orderAddress";
+import { markedAs, type Leaving, type StopQuestion } from "./orderPosting";
 
 // Quanto tempo depois de uma compra paga outra igual ainda parece engano.
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -32,32 +34,80 @@ function basket(order: Source): string {
   return JSON.stringify([...units].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-// repeatOf acha a última compra igual que o mesmo comprador pagou antes desta. Só avisa no
-// pedido que ainda vai sair: depois de enviado ou estornado, não há o que confirmar. Quem
-// juntou a um pedido pago já sabia dele.
-export function repeatOf(order: Source, orders: Source[]): RepeatPurchase | null {
-  if (order.status !== "paid" || order.shipping.joinOrder || !hasTime(order.paidAt) || order.lines.length === 0) {
+// repeatGap diz quanto tempo depois de `first` o mesmo comprador pagou `second`, a mesma
+// compra. null: não é repetida. Quem juntou a um pedido pago já sabia dele.
+function repeatGap(second: Source, first: Source): number | null {
+  if (
+    second.id === first.id ||
+    second.shipping.joinOrder ||
+    second.lines.length === 0 ||
+    !hasTime(second.paidAt) ||
+    !hasTime(first.paidAt) ||
+    !sameBuyer(first.buyer, second.buyer)
+  ) {
     return null;
   }
-  const paid = Date.parse(order.paidAt);
-  const items = basket(order);
+  const gapMS = Date.parse(second.paidAt) - Date.parse(first.paidAt);
+  // Pagos no mesmo instante: o segundo é o de número maior.
+  const after = gapMS > 0 || (gapMS === 0 && first.number < second.number);
+  return after && gapMS <= WINDOW_MS && basket(first) === basket(second) ? gapMS : null;
+}
+
+// repeatOf acha a última compra igual que o mesmo comprador pagou antes desta. Só avisa no
+// pedido que ainda vai sair: depois de enviado ou estornado, não há o que confirmar.
+export function repeatOf(order: Source, orders: Source[]): RepeatPurchase | null {
+  if (order.status !== "paid") {
+    return null;
+  }
   let found: RepeatPurchase | null = null;
   for (const o of orders) {
-    if (o.id === order.id || !paidStatuses.includes(o.status) || !hasTime(o.paidAt) || !sameBuyer(o.buyer, order.buyer)) {
-      continue;
-    }
-    const gapMS = paid - Date.parse(o.paidAt);
-    // Pagos no mesmo instante: o aviso fica só no de número maior.
-    const first = gapMS > 0 || (gapMS === 0 && o.number < order.number);
-    if (first && gapMS <= WINDOW_MS && (!found || gapMS < found.gapMS) && basket(o) === items) {
+    const gapMS = paidStatuses.includes(o.status) ? repeatGap(order, o) : null;
+    if (gapMS !== null && (!found || gapMS < found.gapMS)) {
       found = { number: o.number, gapMS };
     }
   }
   return found;
 }
 
-export function repeatLabel({ number, gapMS }: RepeatPurchase): string {
+function gapLabel(gapMS: number): string {
   const minutes = Math.floor(gapMS / 60_000);
-  const gap = minutes < 1 ? "menos de 1 min" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
-  return `Mesma compra do #${number}, paga ${gap} antes`;
+  return minutes < 1 ? "menos de 1 min" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
+}
+
+export function repeatLabel({ number, gapMS }: RepeatPurchase): string {
+  return `Mesma compra do #${number}, paga ${gapLabel(gapMS)} antes`;
+}
+
+// repeatQuestion é o que perguntar antes de marcar um dos dois da compra repetida, seja o
+// primeiro ou o segundo (G730). Com mais de um igual, vale o que já saiu; sem nenhum, o que
+// foi pago mais perto deste.
+export function repeatQuestion(order: Source, status: Leaving, orders: Source[]): StopQuestion | null {
+  const twins = orders
+    .filter((o) => paidStatuses.includes(o.status))
+    .flatMap((o) => {
+      const before = repeatGap(order, o);
+      const gapMS = before ?? repeatGap(o, order);
+      return gapMS === null ? [] : [{ o, gapMS, when: before === null ? "depois" : "antes", gone: o.status !== "paid" }];
+    })
+    .sort((a, b) => Number(b.gone) - Number(a.gone) || a.gapMS - b.gapMS);
+  if (twins.length === 0) {
+    return null;
+  }
+  const { o: other, gapMS, when, gone } = twins[0];
+  const state = other.status === "shipped" ? "enviado" : isPickup(other) ? "retirado" : "entregue";
+  const marked = markedAs(order, status);
+  const stays = { enviado: "Não enviar agora", retirado: "Não entregar agora", entregue: "Não marcar agora" };
+  return {
+    title: `O #${order.number} é igual ao #${other.number}. O cliente quer os dois?`,
+    reasons: [
+      gone
+        ? `O #${other.number} já foi ${state}.`
+        : `O #${other.number} foi pago ${gapLabel(gapMS)} ${when} e ainda não saiu.`,
+      isPickup(order)
+        ? "Na dúvida, pergunte a quem veio retirar, ou no WhatsApp, antes de entregar."
+        : "Na dúvida, pergunte no WhatsApp antes de enviar.",
+    ],
+    stay: stays[marked],
+    go: `Quer os dois, marcar ${marked}`,
+  };
 }
