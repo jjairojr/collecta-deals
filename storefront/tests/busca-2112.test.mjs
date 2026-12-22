@@ -402,6 +402,27 @@ test("#435 O1: com o aceso já inteiro na tela, nada muda; à esquerda, volta se
   assert.equal(sortRowScroll({ left: 0, right: 320, scrollLeft: 10 }, { left: -2, right: 100 }), 0);
 });
 
+test("#435 O18: com a fila deslocada da borda (x > 0), a conta usa a borda da fila", () => {
+  // Fila dentro de um recuo: começa em x = 24 (e em x = 40) e não na borda da tela.
+  for (const [x, W] of [[24, 320], [40, 390]]) {
+    const row = { left: x, right: x + W - 2 * x, scrollLeft: 0 };
+    const lit = { left: 470, right: 584 };
+    const novo = sortRowScroll(row, lit);
+    assert.equal(novo, 470 - x - SORT_ROW_GAP, `x=${x}`);
+    const depois = visivel(row, lit, novo);
+    // O aceso fica a 16 px da borda da fila, não da borda da tela.
+    assert.equal(depois.left, x + SORT_ROW_GAP, `x=${x}`);
+    assert.ok(depois.left >= row.left && depois.right <= row.right, `x=${x}: ${JSON.stringify(depois)}`);
+    assert.equal(sortRowScroll({ ...row, scrollLeft: novo }, depois), undefined);
+  }
+  // Fila já rolada e deslocada: o aceso escondido à esquerda da fila (mas dentro da tela) volta.
+  assert.equal(sortRowScroll({ left: 24, right: 296, scrollLeft: 200 }, { left: 10, right: 120 }), 170);
+  // Inteiro dentro da fila deslocada: nada muda.
+  assert.equal(sortRowScroll({ left: 24, right: 296, scrollLeft: 0 }, { left: 40, right: 150 }), undefined);
+  // Cortado só pela borda direita da fila (ainda dentro da tela): rola.
+  assert.equal(sortRowScroll({ left: 24, right: 296, scrollLeft: 0 }, { left: 200, right: 310 }), 160);
+});
+
 test("#435 O1: a SinglesBrowse rola só a fila, na horizontal e sem animação", () => {
   const browse = readFileSync(new URL("../components/singles/SinglesBrowse.tsx", import.meta.url), "utf8");
   const efeito = browse.match(/const sortRowStart = useRef<HTMLButtonElement>\(null\);\s*useLayoutEffect\(\(\) => \{([\s\S]*?)\}, \[sort\]\);/);
