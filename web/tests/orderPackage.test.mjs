@@ -83,3 +83,21 @@ test("pedido aberto na tela: largura da caixa, preso à esquerda, uma coluna aba
   assert.match(src, /<section className="space-y-2 xl:col-span-2">/);
   assert.doesNotMatch(src, /lg:grid-cols-3|lg:col-span-2/);
 });
+
+// G845, rodada da Designer: a 360 e 390 a tabela do item cabe. Abaixo de 640 o preço unitário vai para baixo do total.
+test("item do pedido no celular: sem coluna de preço unitário, \"cada\" embaixo do total e rodapé de 3+1", () => {
+  const src = readFileSync(new URL("../src/components/PedidosPage.tsx", import.meta.url), "utf8");
+  const table = src.slice(src.indexOf("{order.lines.map((l) => {"), src.indexOf("</table>", src.indexOf("{order.lines.map((l) => {")));
+  const cada = /\{unitBRL !== null && <div className="text-xs font-normal text-slate-400 sm:hidden">\{brl2\(unitBRL\)\} cada<\/div>\}/g;
+  assert.equal(table.match(cada)?.length, 2, "o \"cada\" nas 2 linhas, a guardada e a devolvida");
+  assert.equal(table.match(/max-sm:hidden">\s*\{unitBRL !== null && brl2\(unitBRL\)\}/g)?.length, 2, "preço unitário some abaixo de 640 nas 2 linhas");
+  assert.match(table, /\{brl2\(kept\.totalBRL\)\}\s*\{unitBRL !== null && <div/);
+  assert.match(table, /\{brl2\(totalBRL\)\}\s*\{unitBRL !== null && <div/);
+  assert.equal(table.match(/className="w-16 px-3 py-[12] max-sm:w-14 max-sm:px-2"/g)?.length, 2, "foto");
+  assert.equal(table.match(/w-12 whitespace-nowrap px-3 py-2 tabular-nums max-sm:px-1/g)?.length, 2, "quantidade");
+  assert.equal(table.match(/<td className="px-3 py-2 max-sm:px-2">/g)?.length, 2, "nome");
+  assert.equal(table.match(/text-right[^"]*max-sm:pl-1 max-sm:pr-2"/g)?.length, 2, "total da linha");
+  assert.match(table, /<td className="max-sm:hidden" \/>\s*<td colSpan=\{3\} className="px-3 py-2 text-right text-\[11px\] text-slate-500">/);
+  assert.match(table, /font-bold tabular-nums text-slate-100 max-sm:pr-2">\s*\{brl2\(order\.totals\.totalBRL\)\}/);
+  assert.doesNotMatch(table, /colSpan=\{4\}/);
+});
