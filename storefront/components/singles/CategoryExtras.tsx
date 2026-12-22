@@ -6,8 +6,8 @@ import { setPath, type SetSummary } from "@/lib/sets";
 import { SEM_JUROS } from "@/lib/payment";
 import { collectionNamed } from "@/lib/titles";
 
-export function CategoryIntro({ children }: { children: React.ReactNode }) {
-  return <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-muted">{children}</p>;
+export function CategoryIntro({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <p className={`mt-4 max-w-3xl text-[15px] leading-relaxed text-muted ${className}`}>{children}</p>;
 }
 
 // withCount={false} é a abertura da lista filtrada: ali o número da loja inteira ficaria
