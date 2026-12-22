@@ -54,18 +54,25 @@ test("G923: corte do fim, nesta ordem: marca, Pokémon, variante", () => {
 
 test("G923: a coleção nunca sai, nem com nome longo", () => {
   const t = cardTitle(kanto);
-  assert.equal(t, "Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle pacote com 3 101-103 japonesa – Promo M-P");
+  assert.equal(t, "Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle, pacote com 3 cartas japonesas – Promo M-P");
   assert.ok(t.endsWith(" – Promo M-P"));
 });
 
 test("G923: M-P é pacote; S-P e S8A-P têm nome curto no título", () => {
-  assert.match(cardTitle(kanto), /Squirtle pacote com 3 101-103/);
-  // O "(3 cartas)" do cadastro não repete depois do "pacote com 3".
-  assert.doesNotMatch(cardTitle(kanto), /3 cartas/);
+  // Designer (21/12, pacotes M-P): "{nome}, pacote com {n} cartas japonesas"; o 101-103 fica só na descrição.
+  assert.match(cardTitle(kanto), /Squirtle, pacote com 3 cartas japonesas – /);
+  assert.doesNotMatch(cardTitle(kanto), /101-103|japonesa –|\(3 cartas\)/);
   // Sem "(3 cartas)" no nome, a faixa 104-106 diz que são 3.
-  assert.match(cardTitle(carta("Parceiros Iniciais 30 Anos Johto: Chikorita, Cyndaquil, Totodile", "104-106", "M-P", "JP")), /Totodile pacote com 3 104-106 japonesa/);
-  // Nome que já diz "pacote" não ganha outro.
-  assert.doesNotMatch(cardTitle(carta("Pacote Parceiros Iniciais Kanto", "101-103", "M-P", "JP")), /pacote com/);
+  assert.equal(
+    cardTitle(carta("Parceiros Iniciais 30 Anos Johto: Chikorita, Cyndaquil, Totodile", "104-106", "M-P", "JP")),
+    "Parceiros Iniciais 30 Anos Johto: Chikorita, Cyndaquil, Totodile, pacote com 3 cartas japonesas – Promo M-P",
+  );
+  // Nome que já diz "pacote": "{nome}, {n} cartas japonesas", com o corte de sempre.
+  assert.equal(cardTitle(carta("Pacote Kanto", "101-103", "M-P", "JP")), "Pacote Kanto, 3 cartas japonesas – Promo M-P – Pokémon");
+  // A variante do pacote fica fora do título e vai para a descrição.
+  const foil = { ...carta("Pacote Kanto", "101-103", "M-P", "Foil (3 cartas) JP"), condition: "NM" };
+  assert.equal(cardTitle(foil), "Pacote Kanto, 3 cartas japonesas – Promo M-P – Pokémon");
+  assert.match(cardDescription(foil), /^Pacote Kanto 101-103 Foil, pacote com 3 cartas promocionais japonesas de Pokémon, /);
   // Carta avulsa da M-P não vira pacote.
   assert.equal(cardTitle(carta("Pikachu", "001", "M-P", "JP")), "Pikachu 001 japonesa – Promo M-P – Pokémon | Collecta");
   assert.equal(cardTitle(dragonite), "Dragonite VSTAR 293 Promo cert 4404 japonesa – Promo S-P");
@@ -78,7 +85,7 @@ test("G923: descrição com a variante, 'carta japonesa' e o nome oficial com a 
   assert.match(cardDescription(megaFroslass), /^Mega Froslass ex 233 Special Art Rare, carta japonesa de Pokémon, coleção MEGA Dream ex \(M2A\), condição PSA 10\./);
   assert.equal(
     cardDescription(kanto),
-    `Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle 101-103, pacote com 3 cartas promocionais japonesas de Pokémon, coleção M-P Promotional Cards (M-P), condição NM. ${resto}`,
+    `Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle 101-103, pacote com 3 cartas promocionais japonesas de Pokémon, coleção M-P Promotional Cards (M-P), condição NM. ${resto.replace("conferida", "cartas conferidas")}`,
   );
   assert.match(cardDescription(dragonite), /, carta japonesa de Pokémon, coleção Sword & Shield Promos \(S-P\), condição PSA 10\./);
   assert.match(cardDescription(cleffa), /^Cleffa 009 25th Anniversary Holo, carta japonesa de Pokémon, coleção Promo Card Pack 25th Anniversary Edition \(S8A-P\), condição PSA 10\./);

@@ -241,9 +241,14 @@ function japaneseCard(item: CardFields): JapaneseCard | undefined {
   return { card: { ...card, variant }, set, packOf };
 }
 
-/** "pacote com 3" logo depois do nome, se o nome ainda não diz que é pacote. */
-function packWords(jp: JapaneseCard): string {
-  return jp.packOf && !/\bpacote\b/i.test(jp.card.name) ? `pacote com ${jp.packOf}` : "";
+/**
+ * Pacote M-P (Designer, 21/12): "{nome}, pacote com {n} cartas japonesas", ou
+ * "{nome}, {n} cartas japonesas" se o nome já diz "pacote". O número (101-103) e a
+ * variante ficam só na descrição.
+ */
+function packHead(jp: JapaneseCard & { packOf: number }): string {
+  const count = /\bpacote\b/i.test(jp.card.name) ? `${jp.packOf}` : `pacote com ${jp.packOf}`;
+  return `${jp.card.name}, ${count} cartas japonesas`;
 }
 
 /**
@@ -257,7 +262,9 @@ function japaneseTitle(item: CardFields, jp: JapaneseCard): string {
   const others = card.language.split(" ").filter((l) => l && l !== "JP");
   const hasGame = plain(collection).includes(plain(item.gameLabel));
   const build = (withVariant: boolean, withGame: boolean, withBrand: boolean) => {
-    const head = [card.name, packWords(jp), card.number, withVariant ? card.variant : "", ...others, "japonesa"].filter(Boolean).join(" ");
+    const head = jp.packOf
+      ? packHead({ ...jp, packOf: jp.packOf })
+      : [card.name, card.number, withVariant ? card.variant : "", ...others, "japonesa"].filter(Boolean).join(" ");
     const tail = [collection, withGame && !hasGame ? item.gameLabel : ""].filter(Boolean).join(" – ");
     return `${head} – ${tail}${withBrand ? BRAND : ""}`;
   };
@@ -284,7 +291,8 @@ export function cardDescription(item: CardFields & { condition: string; soldOut?
     if (item.soldOut) {
       return `${lead}, está ${jp.packOf ? "esgotado" : "esgotada"} na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`;
     }
-    return `${lead}, condição ${item.condition}. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`;
+    const checked = jp.packOf ? "cartas conferidas" : "conferida";
+    return `${lead}, condição ${item.condition}. Em estoque, ${checked} uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`;
   }
   const card = cleanCard(item);
   const what = `${card.name} ${card.number}`.trim();
