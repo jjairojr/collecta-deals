@@ -46,9 +46,11 @@ export function postTitle(o: Pick<Order, "status" | "shipping">, deadline: PostD
 }
 
 // G727: número e nome ficam colados no campo e no botão, para não postar o pedido errado
-// depois de rolar a tela. O nome é o de quem recebe, como no endereço.
+// depois de rolar a tela. O nome é o de quem recebe, como no endereço. Sem nome nenhum, só
+// o número, sem a vírgula sobrando.
 export function trackingLabel(o: Order): string {
-  return `Rastreio do #${o.number}, ${recipientOf(o) || o.buyer.name.trim()}`;
+  const name = recipientOf(o) || o.buyer.name.trim();
+  return name ? `Rastreio do #${o.number}, ${name}` : `Rastreio do #${o.number}`;
 }
 
 export function postButton(o: Pick<Order, "status" | "number">): string {

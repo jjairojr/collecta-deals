@@ -34,6 +34,14 @@ test("com outra pessoa recebendo, o campo tem o nome de quem recebe", () => {
   assert.equal(trackingLabel(blank), "Rastreio do #210, Cliente Exemplo");
 });
 
+test("sem nome do comprador e sem quem recebe, o campo fica só com o número", () => {
+  const nobody = order(210, {
+    buyer: { name: "  ", email: "", phone: "", cpf: "" },
+    address: { cep: "01001000", city: "São Paulo", state: "SP", recipient: "" },
+  });
+  assert.equal(trackingLabel(nobody), "Rastreio do #210");
+});
+
 test("o pedido que vai na caixa de outro diz em qual", () => {
   const joined = (status, joinOrder) =>
     order(217, { status, shipping: { serviceID: -2, serviceName: "Juntar com outro pedido", company: "Collecta", joinOrder } });
