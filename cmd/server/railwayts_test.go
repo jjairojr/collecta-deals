@@ -115,3 +115,35 @@ func TestRailwayTSMatchesToml(t *testing.T) {
 		t.Error("railway.ts tem de ter variables: { managed: false }")
 	}
 }
+
+// G945: o que o apply apagaria ou recriaria se mudasse. Só lê o railway.ts, para
+// continuar valendo depois que o railway.toml sair.
+func TestRailwayTSKeepsVolumeAndPartial(t *testing.T) {
+	ts := stripTSComments(readRepoFile(t, ".railway/railway.ts"))
+
+	// Um partial com outro nome é outro dono: o apply apagaria o que era do antigo.
+	if m := regexp.MustCompile(`(?m)^export const partial\s*=\s*"([^"]*)"`).FindStringSubmatch(ts); m == nil || m[1] != "collecta-deals" {
+		t.Errorf(`railway.ts tem de ter export const partial = "collecta-deals"`)
+	}
+
+	vols := regexp.MustCompile(`volume\(\s*"([^"]*)"\s*,\s*\{([^}]*)\}\s*\)`).FindAllStringSubmatch(ts, -1)
+	if len(vols) != 1 {
+		t.Fatalf("railway.ts tem de declarar 1 volume, achei %d", len(vols))
+	}
+	name, opts := vols[0][1], vols[0][2]
+	if name != "collecta-deals-volume" {
+		t.Errorf("volume %q: o nome tem de ser collecta-deals-volume (outro nome cria um volume novo)", name)
+	}
+	// Trocar a região do volume é destrutivo: ele seria recriado vazio.
+	if m := regexp.MustCompile(`\bregion:\s*"([^"]*)"`).FindStringSubmatch(opts); m == nil || m[1] != "us-east4-eqdc4a" {
+		t.Errorf("volume: region tem de ser us-east4-eqdc4a, está %v", m)
+	}
+	// Diminuir o volume é destrutivo. Aumentar é permitido.
+	m := regexp.MustCompile(`\bsizeMB:\s*(\d+)\b`).FindStringSubmatch(opts)
+	if m == nil {
+		t.Fatal("volume sem sizeMB")
+	}
+	if size, _ := strconv.Atoi(m[1]); size < 50000 {
+		t.Errorf("volume: sizeMB %d menor que 50000", size)
+	}
+}
