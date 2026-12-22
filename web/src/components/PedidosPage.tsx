@@ -1188,18 +1188,18 @@ function OrderRow({
                             <Fragment key={l.sku}>
                               {kept && (
                                 <tr className="border-b-2 border-outline/15 last:border-0">
-                                  <td className="w-16 px-3 py-1">
+                                  <td className="w-16 px-3 py-1 max-sm:w-14 max-sm:px-2">
                                     <LineArt src={l.imageURL} alt={l.name} onOpen={() => setViewing(l.imageURL ?? null)} />
                                   </td>
                                   <td
                                     className={cn(
-                                      "w-12 whitespace-nowrap px-3 py-2 tabular-nums",
+                                      "w-12 whitespace-nowrap px-3 py-2 tabular-nums max-sm:px-1",
                                       kept.text === "1×" ? "text-slate-400" : "text-base font-bold text-slate-100",
                                     )}
                                   >
                                     {kept.text}
                                   </td>
-                                  <td className="px-3 py-2">
+                                  <td className="px-3 py-2 max-sm:px-2">
                                     <div className="max-w-[190px] font-display text-base font-bold text-slate-100 sm:max-w-none">
                                       {l.name}
                                     </div>
@@ -1211,11 +1211,12 @@ function OrderRow({
                                       </div>
                                     )}
                                   </td>
-                                  <td className="px-3 py-2 text-right tabular-nums text-slate-400">
+                                  <td className="px-3 py-2 text-right tabular-nums text-slate-400 max-sm:hidden">
                                     {unitBRL !== null && brl2(unitBRL)}
                                   </td>
-                                  <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-200">
+                                  <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-200 max-sm:pl-1 max-sm:pr-2">
                                     {brl2(kept.totalBRL)}
+                                    {unitBRL !== null && <div className="text-xs font-normal text-slate-400 sm:hidden">{brl2(unitBRL)} cada</div>}
                                   </td>
                                 </tr>
                               )}
@@ -1223,11 +1224,11 @@ function OrderRow({
                                 const state = goneText(order, back);
                                 return (
                                   <tr key={back.id} className="border-b-2 border-outline/15 bg-raised/40 text-slate-400 last:border-0">
-                                    <td className="w-16 px-3 py-2">
+                                    <td className="w-16 px-3 py-2 max-sm:w-14 max-sm:px-2">
                                       <Undo2 className="mx-auto h-4 w-4" aria-hidden />
                                     </td>
-                                    <td className="w-12 whitespace-nowrap px-3 py-2 tabular-nums">{text}</td>
-                                    <td className="px-3 py-2">
+                                    <td className="w-12 whitespace-nowrap px-3 py-2 tabular-nums max-sm:px-1">{text}</td>
+                                    <td className="px-3 py-2 max-sm:px-2">
                                       <div className="max-w-[190px] sm:max-w-none">{l.name}</div>
                                       <div className={cn("text-xs font-bold", state.alert ? "text-amber-300" : "text-slate-300")}>
                                         {state.text}
@@ -1246,8 +1247,11 @@ function OrderRow({
                                         </button>
                                       )}
                                     </td>
-                                    <td className="px-3 py-2 text-right tabular-nums">{unitBRL !== null && brl2(unitBRL)}</td>
-                                    <td className="px-3 py-2 text-right tabular-nums">{brl2(totalBRL)}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums max-sm:hidden">{unitBRL !== null && brl2(unitBRL)}</td>
+                                    <td className="px-3 py-2 text-right tabular-nums max-sm:pl-1 max-sm:pr-2">
+                                      {brl2(totalBRL)}
+                                      {unitBRL !== null && <div className="text-xs font-normal text-slate-400 sm:hidden">{brl2(unitBRL)} cada</div>}
+                                    </td>
                                   </tr>
                                 );
                               })}
@@ -1255,11 +1259,12 @@ function OrderRow({
                           );
                         })}
                         <tr className="bg-raised/60">
-                          <td colSpan={4} className="px-3 py-2 text-right text-[11px] text-slate-500">
+                          <td className="max-sm:hidden" />
+                          <td colSpan={3} className="px-3 py-2 text-right text-[11px] text-slate-500">
                             itens {brl2(order.totals.itemsBRL)} + frete {brl2(order.totals.shippingBRL)}
                             {order.totals.discountBRL ? ` − cupom ${brl2(order.totals.discountBRL)}` : ""}
                           </td>
-                          <td className="px-3 py-2 text-right font-bold tabular-nums text-slate-100">
+                          <td className="px-3 py-2 text-right font-bold tabular-nums text-slate-100 max-sm:pr-2">
                             {brl2(order.totals.totalBRL)}
                           </td>
                         </tr>
