@@ -107,8 +107,10 @@ export function storeWhatsAppDigits(): string {
   return STORE.phoneDigits;
 }
 
+// G968: `thumb` é a foto da grade da /loja (WebP de 480 px, ~13-28 KB). `src` segue a
+// original, que o og:image e o twitter da /loja usam.
 export const STORE_PHOTOS = [
-  { src: "/loja/fachada.jpg", alt: "Fachada rosa da Collecta TCG na Galeria Badra, Setor Oeste, Goiânia", width: 957, height: 1200 },
-  { src: "/loja/interior.jpg", alt: "Interior da Collecta TCG com vitrines de cartas, geladeira e mesas de jogo", width: 960, height: 1200 },
-  { src: "/loja/balcao.jpg", alt: "Balcão da Collecta TCG com jogos de tabuleiro e área Play Game", width: 956, height: 1200 },
+  { src: "/loja/fachada.jpg", thumb: "/loja/fachada-480.webp", alt: "Fachada rosa da Collecta TCG na Galeria Badra, Setor Oeste, Goiânia", width: 957, height: 1200 },
+  { src: "/loja/interior.jpg", thumb: "/loja/interior-480.webp", alt: "Interior da Collecta TCG com vitrines de cartas, geladeira e mesas de jogo", width: 960, height: 1200 },
+  { src: "/loja/balcao.jpg", thumb: "/loja/balcao-480.webp", alt: "Balcão da Collecta TCG com jogos de tabuleiro e área Play Game", width: 956, height: 1200 },
 ] as const;

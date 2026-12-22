@@ -6,6 +6,7 @@ import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import StorePickupCard from "@/components/promo/StorePickupCard";
+import LazyStoreMap from "@/components/loja/LazyStoreMap";
 import JsonLd from "@/components/seo/JsonLd";
 import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
@@ -155,20 +156,15 @@ export default function LojaPage() {
 
         <div className="grid gap-4">
           <div className="sticker overflow-hidden rounded-[14px] bg-outline [--sh:6px]">
-            <iframe
-              title="Mapa da Collecta TCG na Galeria Badra, Goiânia"
-              src={STORE_MAPS_EMBED_URL}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="block aspect-[4/3] w-full border-0"
-            />
+            {/* G968: o mapa carrega só ao aparecer na tela ou no toque. */}
+            <LazyStoreMap src={STORE_MAPS_EMBED_URL} title="Mapa da Collecta TCG na Galeria Badra, Goiânia" />
           </div>
           <div className="grid grid-cols-3 gap-3">
             {STORE_PHOTOS.map((photo) => (
               <Image
                 unoptimized
                 key={photo.src}
-                src={photo.src}
+                src={photo.thumb}
                 alt={photo.alt}
                 width={photo.width}
                 height={photo.height}
