@@ -360,5 +360,12 @@ test("#435 teto do jogo: a ordem não troca entre os casos e o preço igual fica
     assert.deepEqual(gameCap(CAP, "riftbound ate 100").result.sealed.map((p) => p.slug), ["rb-bst", "rb-bst2"]);
   }
   // A página abre na mesma ordem: mais caro quando cabe, menor preço no aviso.
-  assert.match(PAGE(), /ordem=\{cleanTerm\(params\.ordem\) \|\| \(capped\.fits \? "maior-preco" : "menor-preco"\)\}/);
+  const page = PAGE();
+  assert.match(page, /const sort = capped\.fits \? "maior-preco" : "menor-preco";/);
+  assert.match(page, /ordem=\{cleanTerm\(params\.ordem\) \|\| sort\}\s*startSort=\{sort\}/);
+  // Nas cartas, o botão aceso é o da ordem da tela, não "Mais relevantes".
+  const results = readFileSync(new URL("../components/search/Results.tsx", import.meta.url), "utf8");
+  const browse = readFileSync(new URL("../components/singles/SinglesBrowse.tsx", import.meta.url), "utf8");
+  assert.match(results, /filtersOnTop\s*startSort=\{startSort\}/);
+  assert.match(browse, /const defaultSort = startSort \?\? \(initialSet \? NUMBER_SORT : "relevancia"\);/);
 });

@@ -48,7 +48,8 @@ test("118.3: ordem pelo número, padrão na página da coleção", () => {
   assert.ok(!SORTS.some((s) => s.id === NUMBER_SORT));
 
   const browse = le("components/singles/SinglesBrowse.tsx");
-  assert.match(browse, /const defaultSort = initialSet \? NUMBER_SORT : "relevancia";/);
+  // #435: a busca do teto do jogo pode mandar outra ordem de partida; sem ela, fica a de sempre.
+  assert.match(browse, /const defaultSort = startSort \?\? \(initialSet \? NUMBER_SORT : "relevancia"\);/);
   assert.match(browse, /ordem: s\.id === defaultSort \? null : s\.id,/);
   assert.match(browse, /sort === defaultSort &&/);
   assert.match(browse, /\{SINGLE_SORTS\.map\(\(s\) => \(/);

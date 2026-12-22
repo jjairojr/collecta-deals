@@ -85,6 +85,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   const capped = result.soldOut.length === 0 && !result.byNumber ? gameCap(catalog, term) : undefined;
   if (capped) {
     const name = GAME_NAMES[capped.game] ?? capped.game;
+    const sort = capped.fits ? "maior-preco" : "menor-preco";
     return (
       <>
         <SearchedTerm term={term} />
@@ -93,7 +94,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           title={capped.fits ? `Em estoque até ${capText(capped.cap)}` : undefined}
           result={capped.result}
           tipo={cleanTerm(params.tipo)}
-          ordem={cleanTerm(params.ordem) || (capped.fits ? "maior-preco" : "menor-preco")}
+          ordem={cleanTerm(params.ordem) || sort}
+          startSort={sort}
           note={
             capped.fits ? undefined : (
               <SearchNotice>

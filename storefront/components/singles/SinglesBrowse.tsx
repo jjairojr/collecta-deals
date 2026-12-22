@@ -45,6 +45,7 @@ export default function SinglesBrowse({
   filteredIntro,
   footer,
   kindLabel = "Singles",
+  startSort,
 }: {
   catalog: PackedSingle[];
   games: { id: string; label: string }[];
@@ -65,6 +66,9 @@ export default function SinglesBrowse({
   footer?: React.ReactNode;
   /** What this list is, in the heading and the TIPO filter ("Singles", "Graduadas"). */
   kindLabel?: string;
+  /** Ordem de partida quando a página já manda a lista por preço (#435, o teto do jogo): o botão
+   *  aceso diz a ordem da tela, não "Mais relevantes". */
+  startSort?: string;
 }) {
   const catalog = useMemo(() => unpackSingles(packed), [packed]);
   const router = useRouter();
@@ -174,7 +178,7 @@ export default function SinglesBrowse({
   }, [urlParams, defaultSet]);
 
   // Na página de uma coleção a ordem de partida é a do número, a de quem monta coleção.
-  const defaultSort = initialSet ? NUMBER_SORT : "relevancia";
+  const defaultSort = startSort ?? (initialSet ? NUMBER_SORT : "relevancia");
   const urlSort = urlParams.get("ordem");
   const sort =
     urlSort !== null && SINGLE_SORTS.some((s) => s.id === urlSort)

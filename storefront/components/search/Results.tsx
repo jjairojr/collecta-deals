@@ -30,6 +30,7 @@ export default function Results({
   ordem,
   title,
   note,
+  startSort,
 }: {
   term: string;
   /** G937: "Pikachu para presente", no lugar do termo entre aspas. */
@@ -39,6 +40,8 @@ export default function Results({
   ordem: string;
   /** Logo abaixo do título: a linha do guia de presentes (G937) ou o aviso do teto de preço. */
   note?: ReactNode;
+  /** #435: a ordem de partida das cartas quando a página manda a lista por preço. */
+  startSort?: string;
 }) {
   const { order, total, corrected, missingNumber } = result;
   const listOf: Record<SearchKind, Product[]> = {
@@ -106,6 +109,7 @@ export default function Results({
           navGames={games}
           searchTerm={term}
           filtersOnTop
+          startSort={startSort}
         />
       </>
     );
