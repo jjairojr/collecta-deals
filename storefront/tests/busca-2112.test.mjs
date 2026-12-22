@@ -210,7 +210,7 @@ test("G935: a tela Escolha o jogo e a linha do guia, no código da página", () 
   assert.match(picker, /\{GAME_HUBS\.map\(\(h\) => \(/);
   assert.doesNotMatch(picker, /GAME_HUBS\.(slice|filter)/);
   assert.deepEqual(GAME_HUBS.map((h) => h.game), ["pokemon", "onepiece", "riftbound"]);
-  assert.match(picker, /\{gamePixel\(h\.game, h\.name\)\}/);
+  assert.match(picker, /<span className="whitespace-nowrap">\{gamePixel\(h\.game, h\.name\)\}<\/span>/);
   assert.deepEqual(GAME_HUBS.map((h) => gamePixel(h.game, h.name)), ["POKEMON", "ONE PIECE", "RIFTBOUND"]);
   // A linha do guia de presentes só com produto Pokémon.
   assert.equal((page.match(/<GiftGuideNote \/>/g) ?? []).length, 1);
