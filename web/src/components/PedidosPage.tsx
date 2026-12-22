@@ -41,10 +41,10 @@ import {
   supersededPaidLine,
 } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
-import { addressLabel, isPickup, paidAge, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
+import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
 import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
-import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
+import { byPostDeadline, paidAge, postDeadline, type PostDeadline } from "../postDeadline";
 import { serviceBadge, trackingInputProps } from "../shipLabel";
 import {
   newCodeWarning,

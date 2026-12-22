@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { paidAge } from "../src/orderAddress.ts";
-import { byPostDeadline, postDeadline } from "../src/postDeadline.ts";
+import { byPostDeadline, paidAge, postDeadline } from "../src/postDeadline.ts";
 
 // G728: "A enviar" mostra primeiro quem pagou primeiro e há quanto tempo cada um pagou.
 // Pedidos de exemplo, com dados inventados. Brasília é UTC-3.
@@ -26,6 +25,8 @@ test("diz há quantos dias pagou, pelo dia de Brasília", () => {
   assert.equal(age("2026-12-21T23:30:00-03:00", "2026-12-22T00:10:00-03:00"), "Pago há 1 dia");
   assert.equal(age("2026-12-18T10:00:00-03:00", "2026-12-22T09:00:00-03:00"), "Pago há 4 dias");
   assert.equal(age("2026-12-31T23:00:00-03:00", "2027-01-02T08:00:00-03:00"), "Pago há 2 dias");
+  // Relógio do computador atrasado: o pagamento parece de amanhã e conta como hoje.
+  assert.equal(age("2026-12-23T00:30:00-03:00", "2026-12-22T23:50:00-03:00"), "Pago hoje");
 });
 
 test("só no pedido pago pelo correio com a hora do pagamento", () => {

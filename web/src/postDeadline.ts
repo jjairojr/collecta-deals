@@ -26,6 +26,20 @@ export function storeDate(at: string | undefined): string {
   return d && !Number.isNaN(d.getTime()) ? storeDay.format(d) : "";
 }
 
+/**
+ * G728: há quantos dias o pedido pago espera para sair, pelo dia de Brasília: "Pago hoje"
+ * ou "Pago há N dias". Vazio na retirada, que já mostra a própria espera, e no pedido sem
+ * a hora do pagamento.
+ */
+export function paidAge(o: Pick<Order, "status" | "shipping" | "paidAt">, now: Date): string {
+  const paid = storeDate(o.paidAt);
+  if (o.status !== "paid" || o.shipping.serviceID === PICKUP_SERVICE || !paid) {
+    return "";
+  }
+  const days = Math.max(0, Math.round((Date.parse(storeDay.format(now)) - Date.parse(paid)) / 86_400_000));
+  return days === 0 ? "Pago hoje" : `Pago há ${days} ${days === 1 ? "dia" : "dias"}`;
+}
+
 /** A data `days` dias úteis depois de `date`: de segunda a sexta, sem 25/12 e 01/01. */
 export function addBusinessDays(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00Z`);
