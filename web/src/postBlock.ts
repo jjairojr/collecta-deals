@@ -94,7 +94,8 @@ export const SHIPPED_TOAST_MS = 6_000;
  * quem foi junto, com o nome do cliente e como saiu.
  * - "#6 enviado, Ana Souza. SEDEX · AB123456789BR", ou "#6 e #7 enviados, …" quando foram juntos;
  * - "SEDEX · sem rastreio" sem o código, e "Junto com o #213." no que vai na caixa de outro;
- * - "#5 entregue, Ana Souza. PAC · …", e "#2 retirado, Ana Souza." na retirada, que não tem frete.
+ * - "#5 entregue, Ana Souza. PAC · …", e "#2 retirado, Ana Souza." na retirada, que não tem frete;
+ * - "Jadlog .Package · …" no serviço que começa com ponto, e "Cofre." no pedido do cofre.
  */
 export function markedText(
   marked: Pick<Order, "number" | "buyer" | "shipping" | "trackingCode">[],
@@ -108,7 +109,8 @@ export function markedText(
       : `${numbers.slice(0, -1).map((n) => `#${n}`).join(", ")} e #${numbers[numbers.length - 1]}`;
   const pickup = main.shipping.serviceID === PICKUP_SERVICE;
   const word = status === "shipped" ? "enviado" : pickup ? "retirado" : "entregue";
-  const name = main.buyer?.name?.trim() ?? "";
+  // "Ana S." não vira "Ana S..": o ponto do fim já está no head.
+  const name = (main.buyer?.name?.trim() ?? "").replace(/\.+$/, "").trimEnd();
   const head = `${list} ${word}${numbers.length > 1 ? "s" : ""}${name ? `, ${name}` : ""}.`;
   if (pickup) {
     return head;
@@ -116,7 +118,13 @@ export function markedText(
   if (main.shipping.serviceID === JOIN_SERVICE) {
     return `${head} Junto com ${main.shipping.joinOrder ? `o #${main.shipping.joinOrder}` : "outro pedido"}.`;
   }
-  const how = main.shipping.serviceName.trim();
+  // O cofre não tem frete nem rastreio. Só chega aqui o pedido do cofre posto em Pago à mão.
+  if (main.shipping.serviceID === VAULT_SERVICE) {
+    return `${head} Cofre.`;
+  }
+  // O Jadlog chama o serviço de ".Package": sem a empresa, sairia "Ana Souza. .Package".
+  const service = main.shipping.serviceName.trim();
+  const how = service.startsWith(".") ? `${(main.shipping.company ?? "").trim()} ${service}`.trim() : service;
   const code = (main.trackingCode ?? "").trim();
   return `${head} ${how ? `${how} · ` : ""}${code || "sem rastreio"}`;
 }

@@ -100,6 +100,30 @@ test("entregue, retirado, o que vai junto e o pedido sem nome", () => {
   assert.equal(markedText([out(9, 4, "", { trackingCode: " AB123456789BR " })], "shipped"), "#9 enviado, Ana Souza. AB123456789BR");
 });
 
+test("o Jadlog leva a empresa, o nome com ponto não dobra o ponto e o cofre diz Cofre", () => {
+  const jadlog = { serviceID: 3, serviceName: ".Package", company: "Jadlog" };
+  assert.equal(markedText([out(208, 0, "", { shipping: jadlog })], "shipped"), "#208 enviado, Ana Souza. Jadlog .Package · AB123456789BR");
+  assert.equal(
+    markedText([out(208, 0, "", { shipping: { ...jadlog, company: " " } })], "shipped"),
+    "#208 enviado, Ana Souza. .Package · AB123456789BR",
+    "sem a empresa, fica só o serviço",
+  );
+  assert.equal(markedText([out(208, 1, " PAC ")], "shipped"), "#208 enviado, Ana Souza. PAC · AB123456789BR");
+  assert.equal(markedText([out(208, 4, "SEDEX", { buyer: { name: "Ana S." } })], "shipped"), "#208 enviado, Ana S. SEDEX · AB123456789BR");
+  assert.equal(markedText([out(208, -1, "", { buyer: { name: " Ana S.. " } })], "delivered"), "#208 retirado, Ana S.");
+  assert.equal(markedText([out(208, 4, "SEDEX", { buyer: { name: "." } })], "shipped"), "#208 enviado. SEDEX · AB123456789BR");
+  assert.equal(markedText([out(208, -1, "", { buyer: { name: "Ana ." } })], "delivered"), "#208 retirado, Ana.");
+  assert.equal(markedText([out(208, 4, "SEDEX", { buyer: { name: "Dr. Ana" } })], "shipped"), "#208 enviado, Dr. Ana. SEDEX · AB123456789BR");
+  const vault = { serviceID: -3, serviceName: "Guardar no meu cofre", company: "Collecta" };
+  assert.equal(markedText([out(208, 0, "", { shipping: vault, trackingCode: "" })], "shipped"), "#208 enviado, Ana Souza. Cofre.");
+  assert.equal(markedText([out(208, 0, "", { shipping: vault })], "delivered"), "#208 entregue, Ana Souza. Cofre.");
+});
+
+test("do cofre, o pedido sai como entregue sem abrir aviso", () => {
+  const vault = (status) => ({ status, shipping: { serviceID: -3 } });
+  assert.equal(markedNow(vault("vault"), { status: "delivered" }, vault("delivered"), false), null);
+});
+
 test("o Desfazer só volta o status a Pago, como o seletor de Status", () => {
   assert.deepEqual(UNDO_SHIPPED, { status: "paid" });
 });
