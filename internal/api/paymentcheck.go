@@ -13,8 +13,8 @@ import (
 
 // Consulta do pedido vencido: quando o pedido vence sem pagamento, o servidor
 // pergunta ao Mercado Pago pela referência do pedido e guarda as tentativas, para
-// uma recusa não depender só do aviso assinado. O pedido cancelado com preferência
-// entra na mesma consulta (G909, ver paymentCheckDue).
+// uma recusa não depender só do aviso assinado. O pedido cancelado (G909) e o recusado
+// (G917) com preferência entram na mesma consulta (ver paymentCheckDue).
 //
 // Recusa e pagamento em análise: só registra, sem mudar situação, estoque, cupom nem
 // mensagem do pedido. Pagamento aprovado (G908): grava como o aviso do Mercado Pago
@@ -39,8 +39,8 @@ const (
 // análise.
 var paymentCheckAfter = []time.Duration{2 * time.Minute, 30 * time.Minute, 6 * time.Hour}
 
-// paymentCheckDue diz se o pedido venceu ou foi cancelado sem pagamento e tem
-// consulta a fazer.
+// paymentCheckDue diz se o pedido venceu, foi cancelado ou foi recusado sem pagamento
+// e tem consulta a fazer.
 //
 // Cancelado (G909): o pedido trocado por outro do mesmo comprador, cancelado no painel
 // ou abandonado depois de ter a preferência segue com a página do Mercado Pago pagável
@@ -48,13 +48,20 @@ var paymentCheckAfter = []time.Duration{2 * time.Minute, 30 * time.Minute, 6 * t
 // do vencido, contada do ExpiresAt, quando a página já não aceita pagamento. O cancelado
 // que já tem pagamento aprovado registrado fica de fora: é o oversold cancelado no
 // painel, com o pagamento já conhecido, e a consulta venderia o estoque de novo.
+//
+// Recusado (G917): a recusa não fecha a página do Mercado Pago. O comprador pode pagar
+// nela com outro cartão até o ExpiresAt, e esse pagamento também dependia só do aviso.
+// Mesma regra do cancelado: a consulta conta do ExpiresAt, e o recusado que já tem
+// aprovado registrado (o pago com valor diferente do total) fica de fora, para a
+// consulta não gravar o mesmo pagamento e a mesma nota de novo. O aprovado achado vai
+// pelo applyPayment, igual ao aviso atrasado de um recusado (G667).
 func paymentCheckDue(o orders.Order, now time.Time) bool {
 	if o.MP.PreferenceID == "" || o.ID == "" {
 		return false
 	}
 	switch orders.EffectiveStatus(o, now) {
 	case orders.StatusExpired:
-	case orders.StatusCancelled:
+	case orders.StatusCancelled, orders.StatusFailed:
 		if !o.PaidAt.IsZero() || o.MP.HasApproved() {
 			return false
 		}
