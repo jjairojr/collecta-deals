@@ -16,6 +16,7 @@ const { gameCap } = await import("../lib/game-cap.ts");
 const { GAME_NAMES } = await import("../lib/games.ts");
 const { giftProducts } = await import("../lib/gift-products.ts");
 const { GAME_HUBS } = await import("../lib/game-hubs.ts");
+const { sortRowScroll, SORT_ROW_GAP } = await import("../lib/sort-row.ts");
 
 const raw = JSON.parse(readFileSync(new URL("./busca-catalogo.json", import.meta.url), "utf8"));
 const CATALOG = {
@@ -368,4 +369,51 @@ test("#435 teto do jogo: a ordem não troca entre os casos e o preço igual fica
   const browse = readFileSync(new URL("../components/singles/SinglesBrowse.tsx", import.meta.url), "utf8");
   assert.match(results, /filtersOnTop\s*startSort=\{startSort\}/);
   assert.match(browse, /const defaultSort = startSort \?\? \(initialSet \? NUMBER_SORT : "relevancia"\);/);
+});
+
+// #435 O1 (Designer 22/12): a fila de ordem das cartas abre rolada até o botão aceso.
+// Fila de ponta a ponta da tela (-mx-5), como no celular; posições de botão medidas no lab.
+const visivel = (row, b, novo) => {
+  const d = (novo ?? row.scrollLeft) - row.scrollLeft;
+  return { left: b.left - d, right: b.right - d };
+};
+test("#435 O1: o botão aceso fora da tela faz a fila rolar até ele, a 320 e a 390", () => {
+  for (const W of [320, 390]) {
+    const row = { left: 0, right: W, scrollLeft: 0 };
+    // FILTROS, Mais relevantes, Menor preço, Maior preço: o aceso é o último, fora da tela.
+    for (const lit of [{ left: 446, right: 560 }, { left: 300, right: 420 }, { left: W - 20, right: W + 90 }]) {
+      const novo = sortRowScroll(row, lit);
+      assert.equal(novo, lit.left - SORT_ROW_GAP, `${W} ${lit.left}`);
+      const depois = visivel(row, lit, novo);
+      assert.ok(depois.left >= 0 && depois.right <= W, `${W}: ${JSON.stringify(depois)}`);
+      assert.equal(depois.left, SORT_ROW_GAP);
+      // Rolada, a fila não rola de novo.
+      assert.equal(sortRowScroll({ ...row, scrollLeft: novo }, depois), undefined);
+    }
+  }
+});
+
+test("#435 O1: com o aceso já inteiro na tela, nada muda; à esquerda, volta sem passar do 0", () => {
+  // "Mais relevantes" fora da busca: já visível.
+  assert.equal(sortRowScroll({ left: 0, right: 320, scrollLeft: 0 }, { left: 128, right: 262 }), undefined);
+  assert.equal(sortRowScroll({ left: 0, right: 390, scrollLeft: 0 }, { left: 0, right: 390 }), undefined);
+  // Fila já rolada e aceso escondido à esquerda.
+  assert.equal(sortRowScroll({ left: 0, right: 320, scrollLeft: 300 }, { left: -150, right: -30 }), 134);
+  assert.equal(sortRowScroll({ left: 0, right: 320, scrollLeft: 10 }, { left: -2, right: 100 }), 0);
+});
+
+test("#435 O1: a SinglesBrowse rola só a fila, na horizontal e sem animação", () => {
+  const browse = readFileSync(new URL("../components/singles/SinglesBrowse.tsx", import.meta.url), "utf8");
+  const efeito = browse.match(/const sortRowStart = useRef<HTMLButtonElement>\(null\);\s*useLayoutEffect\(\(\) => \{([\s\S]*?)\}, \[sort\]\);/);
+  assert.ok(efeito, "efeito da fila de ordem");
+  const corpo = efeito[1];
+  assert.match(corpo, /const row = sortRowStart\.current\?\.parentElement;/);
+  assert.match(corpo, /querySelector<HTMLElement>\('\[aria-pressed="true"\]'\)/);
+  assert.match(corpo, /sortRowScroll\(\{ left: r\.left, right: r\.right, scrollLeft: row\.scrollLeft \}, lit\.getBoundingClientRect\(\)\)/);
+  assert.match(corpo, /if \(left !== undefined\) row\.scrollTo\(\{ left, behavior: "instant" \}\);/);
+  // Nada que role a página na vertical.
+  assert.doesNotMatch(corpo, /scrollIntoView|window\.|document\.|top:|scrollTop|scrollBy|smooth/);
+  // A âncora é o FILTROS, 1º filho da fila de ordem; a fila e os botões não mudam.
+  assert.match(browse, /<ScrollRow label="Filtrar e ordenar">\s*\{\/\*[^*]*\*\/\}\s*<button\s+ref=\{sortRowStart\}/);
+  assert.match(browse, /\{SINGLE_SORTS\.map\(\(s\) => \(\s*<FilterChip/);
 });
