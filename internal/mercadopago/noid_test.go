@@ -63,14 +63,16 @@ func TestPaymentsByReferenceWithoutListOrID(t *testing.T) {
 		want string
 		n    int
 	}{
-		"{}":                   {`{}`, noList, 0},
-		"só a paginação":       {`{"paging":{"total":0,"limit":50,"offset":0}}`, noList, 0},
-		"lista null":           {`{"results":null}`, noList, 0},
-		"pagamento {}":         {`{"results":[{}]}`, noID, 0},
-		"deste, sem número":    {`{"results":[{"id":8,"external_reference":"abc"},{"status":"approved","external_reference":"abc"}]}`, noID, 0},
-		"de outro, sem número": {`{"results":[{"status":"approved","external_reference":"de-outro"}]}`, "", 0},
-		"nenhum pagamento":     {`{"paging":{"total":0,"limit":50,"offset":0},"results":[]}`, "", 0},
-		"um pagamento":         {`{"results":[{"id":8,"status":"pending","external_reference":"abc"}]}`, "", 1},
+		"{}":                            {`{}`, noList, 0},
+		"só a paginação":                {`{"paging":{"total":0,"limit":50,"offset":0}}`, noList, 0},
+		"lista null":                    {`{"results":null}`, noList, 0},
+		"pagamento {}":                  {`{"results":[{}]}`, noID, 0},
+		"deste, sem número":             {`{"results":[{"id":8,"external_reference":"abc"},{"status":"approved","external_reference":"abc"}]}`, noID, 0},
+		"de outro, sem número":          {`{"results":[{"status":"approved","external_reference":"de-outro"}]}`, "", 0},
+		"nenhum pagamento":              {`{"paging":{"total":0,"limit":50,"offset":0},"results":[]}`, "", 0},
+		"só a lista vazia":              {`{"results":[]}`, "", 0},
+		"de outro sem número e o nosso": {`{"results":[{"status":"approved","external_reference":"de-outro"},{"id":8,"status":"pending","external_reference":"abc"}]}`, "", 1},
+		"um pagamento":                  {`{"results":[{"id":8,"status":"pending","external_reference":"abc"}]}`, "", 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			list, err := clientWith(t, reply(200, tc.body)).PaymentsByReference(context.Background(), "abc")
@@ -81,7 +83,7 @@ func TestPaymentsByReferenceWithoutListOrID(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || len(list) != tc.n {
+			if err != nil || list == nil || len(list) != tc.n {
 				t.Errorf("%+v %v", list, err)
 			}
 		})
