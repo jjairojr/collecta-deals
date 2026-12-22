@@ -46,7 +46,17 @@ import { originRows, originSummary } from "../orderOrigin";
 import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
 import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
 import { serviceBadge, trackingInputProps } from "../shipLabel";
-import { nextInQueue, postTitle, shippedNow, shippedText, SHIPPED_TOAST_MS, UNDO_SHIPPED } from "../postBlock";
+import {
+  newCodeWarning,
+  nextInQueue,
+  notifiedLine,
+  postTitle,
+  shippedNow,
+  shippedText,
+  SHIPPED_TOAST_MS,
+  UNDO_SHIPPED,
+  undoneText,
+} from "../postBlock";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
   HalfwayError,
@@ -338,7 +348,7 @@ export default function PedidosPage({
     }
   }, [jumpTo, open]);
   useEffect(() => {
-    if (!shippedToast || shippedToast.busy || shippedToast.failed) {
+    if (!shippedToast || shippedToast.busy || shippedToast.failed || shippedToast.notice) {
       return;
     }
     const timer = window.setTimeout(() => setShippedToast(null), SHIPPED_TOAST_MS);
@@ -353,6 +363,7 @@ export default function PedidosPage({
       left: marked,
       busy: false,
       failed: null,
+      notice: null,
     });
     if (next) {
       setOpen(next);
@@ -366,18 +377,24 @@ export default function PedidosPage({
     }
     const left = [...shippedToast.left];
     const back = left[0].id;
+    // O pedido que volta já diz se o cliente recebeu o rastreio (caso c): aí o aviso fica.
+    let notice = shippedToast.notice;
     setShippedToast({ ...shippedToast, busy: true, failed: null });
     try {
       while (left.length > 0) {
-        replaceOrder(await updateOrder(left[0].id, UNDO_SHIPPED));
+        const updated = await updateOrder(left[0].id, UNDO_SHIPPED);
+        replaceOrder(updated);
+        if (updated.id === back) {
+          notice = undoneText(updated);
+        }
         left.shift();
       }
     } catch (err: unknown) {
-      setShippedToast({ ...shippedToast, left, busy: false, failed: reasonOf(err) });
+      setShippedToast({ ...shippedToast, left, busy: false, failed: reasonOf(err), notice });
       refresh();
       return;
     }
-    setShippedToast(null);
+    setShippedToast(notice ? { ...shippedToast, text: notice, left: [], busy: false, failed: null, notice } : null);
     setOpen(back);
     setJumpTo(back);
   };
@@ -545,15 +562,17 @@ export default function PedidosPage({
           className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-[12px] border-2 border-emerald-500 bg-panel px-4 py-3 shadow-lg"
         >
           <div className="min-w-0 flex-1 text-sm font-semibold">
-            <p className="break-words text-emerald-300">{shippedToast.text}</p>
+            <p className={cn("break-words", shippedToast.notice ? "text-amber-300" : "text-emerald-300")}>{shippedToast.text}</p>
             {shippedToast.failed && (
               <p className="mt-1 text-[11px] font-medium text-rose-300">Não voltou para Pago. {shippedToast.failed}</p>
             )}
           </div>
-          <Button variant="outline" size="sm" className="shrink-0 max-md:h-11" disabled={shippedToast.busy} onClick={undoShipped}>
-            <Undo2 className="h-3 w-3" /> {shippedToast.failed ? "Tentar de novo" : "Desfazer"}
-          </Button>
-          {shippedToast.failed && (
+          {shippedToast.left.length > 0 && (
+            <Button variant="outline" size="sm" className="shrink-0 max-md:h-11" disabled={shippedToast.busy} onClick={undoShipped}>
+              <Undo2 className="h-3 w-3" /> {shippedToast.failed ? "Tentar de novo" : "Desfazer"}
+            </Button>
+          )}
+          {(shippedToast.failed || shippedToast.notice) && (
             <Button variant="ghost" size="sm" className="shrink-0 max-md:h-11" onClick={() => setShippedToast(null)}>
               Fechar
             </Button>
@@ -570,6 +589,8 @@ interface ShippedToast {
   left: Order[];
   busy: boolean;
   failed: string | null;
+  /** Depois do Desfazer: o cliente já recebeu o rastreio, ou o aviso já está saindo. Fica até Fechar. */
+  notice: string | null;
 }
 
 interface KeepInPlaceProps {
@@ -883,6 +904,9 @@ function OrderRow({
   const deadline = postDeadline(order, new Date());
   const badge = serviceBadge(order);
   const post = canShip || shipped ? postTitle(order, deadline) : null;
+  // O cliente já tem o rastreio (casos a, b e c): o painel só informa, o servidor não muda.
+  const notified = pickup ? null : notifiedLine(order);
+  const codeWarning = pickup ? null : newCodeWarning(order, cleanTracking(tracking));
   // O erro aparece colado no que a pessoa clicou: no bloco Postar ou no fim do pedido.
   const postBlock = useRef<HTMLDivElement>(null);
   const [fromPost, setFromPost] = useState(false);
@@ -1278,6 +1302,8 @@ function OrderRow({
                         </Button>
                       </div>
                     )}
+                    {notified && <p className="text-[11px] text-slate-400">{notified}</p>}
+                    {codeWarning && <p className="text-[11px] font-semibold text-amber-300">{codeWarning}</p>}
                     {fromPost && <WriteError>{failed}</WriteError>}
                     {fromPost && halted && (
                       <div role="alert" className="rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg">

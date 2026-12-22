@@ -1,4 +1,5 @@
 import type { Order } from "./api";
+import { hasTime } from "./format";
 import { dayLabel, type PostDeadline } from "./postDeadline";
 
 // G955 (rodada 22/12, P8 e P10): o bloco "Postar" do pedido aberto e o aviso depois de
@@ -83,4 +84,63 @@ export function shippedNow(
   unsaved: boolean,
 ): boolean {
   return before.status === "paid" && sent.status === "shipped" && after.status === "shipped" && !unsaved;
+}
+
+// Aviso do rastreio ao cliente (G955, pedido do Lead em 22/12). O painel só lê o que o
+// servidor já manda (trackingNotified e trackingNotifiedAt) e informa quem está postando.
+// Nada aqui manda mensagem nem muda a regra do pós-venda (internal/api/postsale.go).
+
+type Notified = Pick<Order, "trackingCode" | "trackingNotified" | "trackingNotifiedAt">;
+
+/** Mesmo código para o cliente, como sameTracking do servidor: espaço e maiúscula não contam. */
+export function sameTracking(a: string, b: string): boolean {
+  return a.replace(/\s+/g, "").toUpperCase() === b.replace(/\s+/g, "").toUpperCase();
+}
+
+/**
+ * O código que o cliente já tem ou está para receber:
+ * - o já avisado (trackingNotified);
+ * - sem ele, mas com o aviso pego pelo pós-venda: o código do pedido, que está saindo.
+ * Nenhum: "".
+ */
+export function codeOnWay(o: Notified): string {
+  const sent = (o.trackingNotified ?? "").trim();
+  if (sent) {
+    return sent;
+  }
+  return hasTime(o.trackingNotifiedAt ?? "") ? (o.trackingCode ?? "").trim() : "";
+}
+
+/** A linha do bloco Postar quando o cliente já recebeu o rastreio. */
+export function notifiedLine(o: Notified): string | null {
+  const sent = (o.trackingNotified ?? "").trim();
+  return sent ? `Cliente avisado do rastreio ${sent}.` : null;
+}
+
+/**
+ * O alerta antes de gravar outro código: o cliente já tem (ou está recebendo) um código,
+ * e o digitado é outro. O pós-venda manda outra mensagem com ele (caso b).
+ */
+export function newCodeWarning(o: Notified, typed: string): string | null {
+  const known = codeOnWay(o);
+  const code = typed.trim();
+  if (!known || !code || sameTracking(known, code)) {
+    return null;
+  }
+  return "Um código novo manda outra mensagem ao cliente.";
+}
+
+/**
+ * O aviso depois do Desfazer, lido do pedido que o servidor devolveu já em Pago (caso c).
+ * Nenhum aviso saiu nem foi pego: null, e o aviso some como antes.
+ */
+export function undoneText(o: Notified): string | null {
+  const sent = (o.trackingNotified ?? "").trim();
+  if (sent) {
+    return `Voltou para Pago. O cliente já recebeu o rastreio ${sent}.`;
+  }
+  if (hasTime(o.trackingNotifiedAt ?? "")) {
+    return "Voltou para Pago. O aviso do rastreio já está saindo.";
+  }
+  return null;
 }

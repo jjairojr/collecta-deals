@@ -1742,6 +1742,10 @@ export interface Order {
   mp: OrderPayment;
   paymentMethod?: "pix" | "card";
   trackingCode?: string;
+  /** Código que o pós-venda já mandou ao cliente no WhatsApp. Ausente: nenhum aviso saiu. */
+  trackingNotified?: string;
+  /** Última vez que o pós-venda pegou o aviso do rastreio para mandar. "0001-…": nunca. */
+  trackingNotifiedAt?: string;
   notes?: string;
   createdAt: string;
   updatedAt: string;
