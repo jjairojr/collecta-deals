@@ -39,6 +39,12 @@ export interface SearchResult {
    * `number` é o termo como foi digitado, em maiúscula.
    */
   byNumber?: { number: string; singles: Single[] };
+  /**
+   * Só quando o termo é um código de carta que não temos ("op09-001") e a coleção dele
+   * tem algo em estoque: o código em maiúscula e a coleção, para a tela oferecer a lista
+   * dela (G505). A coleção também vai em `parts`.
+   */
+  missingCode?: { code: string; set: string };
 }
 
 /* ── Texto ─────────────────────────────────────────────────────── */
@@ -163,6 +169,14 @@ const ACCESSORY_NICKNAMES: { match: RegExp; words: string }[] = [
 // está na variante).
 const CARD_NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\balternate art\b/, words: "alt art" },
+  // G506: a raridade em sigla e com o nome do arquivo oficial da Pokémon Brasil
+  // ("Ilustração Rara Especial", "Ilustração Rara"). "ir" não traz carta SIR.
+  { match: /\bspecial illustration rare\b/, words: "sir ilustracao rara especial" },
+  { match: /(?<!special )\billustration rare\b/, words: "ir ilustracao rara" },
+  // G509: o nome impresso na carta em português, conferido no arquivo oficial da
+  // Pokémon Brasil (sv02/172 "Ordem da Chefia", sv02/185 "Kissera").
+  { match: /\bboss.?s orders\b/, words: "ordem da chefia" },
+  { match: /\biono\b/, words: "kissera" },
 ];
 
 const LANGUAGES: { match: RegExp; words: string }[] = [
@@ -438,6 +452,10 @@ const NUMBER_ONLY = /^[a-z]{0,3}\d+\/[a-z]{0,3}\d+$/i;
 
 const MAX_PARTS = 3;
 
+// Código de carta numa palavra só: "op09-001", "eb02-010", "st15-002". O que vem antes
+// do hífen é a coleção (G505). "dp-13" fica de fora: a coleção não tem número.
+const CARD_CODE = /^([a-z]{1,4}\d{1,3})-\d{1,3}[a-z]?$/;
+
 export function searchCatalog(
   catalog: SearchCatalog,
   term: string,
@@ -500,6 +518,13 @@ export function searchCatalog(
       if (result.total > 0) {
         return result;
       }
+    }
+  }
+  const code = words.length === 1 ? plain(words[0].raw).match(CARD_CODE) : null;
+  if (code) {
+    const set = parse(code[1], prefixes);
+    if (live.some((d) => docScore(set, d) > 0)) {
+      return { ...asTyped, parts: [code[1]], missingCode: { code: words[0].raw.toUpperCase(), set: code[1].toUpperCase() } };
     }
   }
   return { ...asTyped, parts: workingParts(words, live) };
