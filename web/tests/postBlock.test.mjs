@@ -152,6 +152,14 @@ test("caso c: o Desfazer diz quando o cliente já recebeu ou está recebendo o r
   assert.equal(undoneText({ trackingCode: "AB123456789BR" }), null, "campos ausentes");
 });
 
+// QA6 (ACEITE-452): o código do pedido mudou depois do aviso. O Desfazer diz o código que o cliente recebeu.
+test("caso c com código trocado: o Desfazer diz o código avisado, não o atual", () => {
+  const text = undoneText(tracked("AB987654321BR", "AB123456789BR", AT));
+  assert.equal(text, "Voltou para Pago. O cliente já recebeu o rastreio AB123456789BR.");
+  assert.doesNotMatch(text, /AB987654321BR/, "o código atual não aparece");
+  assert.equal(undoneText(tracked(" AB987654321BR ", " AB123456789BR ", AT)), "Voltou para Pago. O cliente já recebeu o rastreio AB123456789BR.", "com espaço em volta, o avisado sai limpo");
+});
+
 test("a tela mostra as linhas do rastreio no bloco e no aviso do Desfazer", () => {
   const block = page.slice(page.indexOf("ref={postBlock}"), page.indexOf("<SectionTitle>Endereço</SectionTitle>"));
   assert.match(block, /\{notified && </, "linha do cliente avisado no bloco Postar");
