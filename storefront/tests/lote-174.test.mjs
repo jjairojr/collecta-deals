@@ -121,7 +121,8 @@ test("G562: título da carta igual aos exemplos do Designer", () => {
     [carta("pokemon", "Mega Rayquaza ex (#138/103)", "138", "DLR", "Foil"), "Mega Rayquaza ex 138/103 – Reinado Delta – Pokémon"],
     [carta("pokemon", "Mega Delphox ex", "008/084", "PBL"), "Mega Delphox ex 008/084 – Escuridão Absoluta – Pokémon"],
     [carta("pokemon", "Gothorita", "213", "PAL", "EN"), "Gothorita 213 – Evoluções em Paldea – Pokémon | Collecta"],
-    [carta("pokemon", "Hop's Trevenant", "204", "M2A", "Foil JP"), "Hop's Trevenant 204 Foil JP – M2A – Pokémon | Collecta"],
+    // G923: M2A ganhou nome (MEGA Dream ex) e o JP virou "japonesa" (formato em g923-colecoes-jp).
+    [carta("pokemon", "Hop's Trevenant", "204", "M2A", "Foil JP"), "Hop's Trevenant 204 Foil japonesa – MEGA Dream ex – Pokémon"],
     [carta("onepiece", "Sabo (Alternate Art)", "OP15-046-AA", "OP15", "Alternate Art"), "Sabo OP15-046-AA – Adventure on Kami's Island – One Piece"],
     [carta("onepiece", "Nefeltari Vivi (001) (Alternate Art) (EB03-001-AA)", "EB03-001", "EB03", "Foil"), "Nefeltari Vivi EB03-001 – One Piece Heroines Edition"],
     [carta("onepiece", "Tony Tony.Chopper", "OP08-007", "OP08"), "Tony Tony.Chopper OP08-007 – Two Legends – One Piece"],
@@ -141,8 +142,9 @@ test("G562: sem total no cadastro vai só o número; com total, uma vez só", ()
 });
 
 test("G562: a coleção sai antes do nome, do número e do jogo", () => {
-  const longa = cardTitle(carta("pokemon", "Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle (3 cartas)", "101-103", "M-P", "JP"));
-  assert.match(longa, /^Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle 101-103 JP – Pokémon$/);
+  // Coleção sem nome (só a sigla), com nome longo: a sigla sai antes do jogo.
+  const longa = cardTitle(carta("pokemon", "Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle (3 cartas)", "101-103", "SV9", "JP"));
+  assert.equal(longa, "Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle 101-103 JP – Pokémon");
 });
 
 test("G562: título e descrição sem preço; esgotada muda só a descrição", () => {

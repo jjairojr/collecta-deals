@@ -1,5 +1,5 @@
 import { SEM_JUROS } from "@/lib/payment";
-import { setTitleName } from "@/lib/sets";
+import { japaneseSet, setTitleName, type JapaneseSet } from "@/lib/sets";
 import type { Single } from "@/lib/types";
 
 // Lote 174 (G561, G562): título e descrição das páginas de coleção e de carta, com o
@@ -183,6 +183,10 @@ export function cleanCard(item: CardFields): CleanCard {
  * Nome, número e jogo ficam sempre, mesmo quando sozinhos já passam de 60.
  */
 export function cardTitle(item: CardFields): string {
+  const japanese = japaneseCard(item);
+  if (japanese) {
+    return japaneseTitle(item, japanese);
+  }
   const card = cleanCard(item);
   const { name: setName } = setTitleName(item.game, item.set);
   const codeInNumber = !!item.set && glued(card.number).startsWith(glued(item.set));
@@ -201,11 +205,87 @@ export function cardTitle(item: CardFields): string {
   return options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
 }
 
+/* ── Carta japonesa (G923) ─────────────────────────────────────── */
+
+interface JapaneseCard {
+  card: CleanCard;
+  set: JapaneseSet;
+  /** Cartas no pacote (M-P), quando o item é pacote. */
+  packOf?: number;
+}
+
+/**
+ * A carta é japonesa (JP no cadastro) e a coleção tem nome confirmado (lib/sets.ts,
+ * SET_NAMES_JP). Fora disso o título e a descrição ficam como antes.
+ */
+function japaneseCard(item: CardFields): JapaneseCard | undefined {
+  const set = japaneseSet(item.game, item.set);
+  if (!set) {
+    return undefined;
+  }
+  const card = cleanCard(item);
+  if (!card.language.split(" ").includes("JP")) {
+    return undefined;
+  }
+  if (!set.pack) {
+    return { card, set };
+  }
+  // M-P: "(3 cartas)" no nome ou o número "101-103" dizem quantas vêm no pacote.
+  const said = /\b(\d+) cartas?\b/i.exec(card.variant);
+  const range = /^(\d+)-(\d+)$/.exec(card.number);
+  const packOf = said ? Number(said[1]) : range ? Number(range[2]) - Number(range[1]) + 1 : undefined;
+  if (!packOf || packOf < 2) {
+    return { card, set };
+  }
+  const variant = said ? card.variant.replace(said[0], "").replace(/\s+/g, " ").trim() : card.variant;
+  return { card: { ...card, variant }, set, packOf };
+}
+
+/** "pacote com 3" logo depois do nome, se o nome ainda não diz que é pacote. */
+function packWords(jp: JapaneseCard): string {
+  return jp.packOf && !/\bpacote\b/i.test(jp.card.name) ? `pacote com ${jp.packOf}` : "";
+}
+
+/**
+ * "{nome} {nº} {variante} japonesa – {coleção} – Pokémon | Collecta" (Designer, 21/12).
+ * Passou de 60: sai " | Collecta", depois " – Pokémon", depois a variante. A coleção e
+ * o nome ficam sempre, sem cortar palavra e sem "…".
+ */
+function japaneseTitle(item: CardFields, jp: JapaneseCard): string {
+  const { card, set } = jp;
+  const collection = set.title ?? set.name;
+  const others = card.language.split(" ").filter((l) => l && l !== "JP");
+  const hasGame = plain(collection).includes(plain(item.gameLabel));
+  const build = (withVariant: boolean, withGame: boolean, withBrand: boolean) => {
+    const head = [card.name, packWords(jp), card.number, withVariant ? card.variant : "", ...others, "japonesa"].filter(Boolean).join(" ");
+    const tail = [collection, withGame && !hasGame ? item.gameLabel : ""].filter(Boolean).join(" – ");
+    return `${head} – ${tail}${withBrand ? BRAND : ""}`;
+  };
+  const options = [build(true, true, true), build(true, true, false), build(true, false, false), build(false, false, false)];
+  return options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
+}
+
+/** "Froslass 104/101 Art Rare, carta japonesa de Pokémon, coleção Transformation Mask (SV6)". */
+function japaneseLead(item: CardFields, jp: JapaneseCard): string {
+  const { card, set } = jp;
+  const what = [card.name, card.number, card.variant].filter(Boolean).join(" ");
+  const kind = jp.packOf ? `pacote com ${jp.packOf} cartas promocionais japonesas` : "carta japonesa";
+  return `${what}, ${kind} de ${item.gameLabel}, coleção ${set.name} (${item.set})`;
+}
+
 function cardCollection(item: CardFields): string {
   return collectionNamed(item.game, item.set);
 }
 
 export function cardDescription(item: CardFields & { condition: string; soldOut?: boolean }): string {
+  const jp = japaneseCard(item);
+  if (jp) {
+    const lead = japaneseLead(item, jp);
+    if (item.soldOut) {
+      return `${lead}, está ${jp.packOf ? "esgotado" : "esgotada"} na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`;
+    }
+    return `${lead}, condição ${item.condition}. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`;
+  }
   const card = cleanCard(item);
   const what = `${card.name} ${card.number}`.trim();
   if (item.soldOut) {
