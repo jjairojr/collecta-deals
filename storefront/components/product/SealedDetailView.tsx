@@ -527,7 +527,7 @@ export default function SealedDetailView({
                 ? undefined
                 : (barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name))
             }
-            shipping={preorder ? preorderBar(item) : christmasMail && !kit && !barTitle ? "Chega depois do Natal" : undefined}
+            shipping={preorder ? preorderBar(item) : christmasMail && !kit && !barTitle ? "Correio: após o Natal" : undefined}
             price={brl(price)}
             priceNote={cardPrice !== undefined ? "no Pix" : undefined}
           >

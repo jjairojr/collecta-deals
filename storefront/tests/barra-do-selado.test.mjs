@@ -55,8 +55,8 @@ test("pré-venda: a barra diz quando sai, nos três casos", async () => {
 });
 
 test("pré-venda: a data entra no lugar do nome, embaixo do kit, e nunca é cortada", () => {
-  // G950: até 24/12 o ramo sem pré-venda leva "Chega depois do Natal" (tests/g950-*).
-  assert.match(barras[1], /shipping=\{preorder \? preorderBar\(item\) : christmasMail && !kit && !barTitle \? "Chega depois do Natal" : undefined\}/);
+  // G950: até 24/12 o ramo sem pré-venda leva "Correio: após o Natal" (tests/g950-*).
+  assert.match(barras[1], /shipping=\{preorder \? preorderBar\(item\) : christmasMail && !kit && !barTitle \? "Correio: após o Natal" : undefined\}/);
   assert.doesNotMatch(barras[0], /shipping/);
   assert.match(barra, /truncate[^"]*">\{title\}<\/div>\}\s+\{shipping && <div className="(?![^"]*(truncate|nowrap))[^"]*">\{shipping\}<\/div>\}/);
 });

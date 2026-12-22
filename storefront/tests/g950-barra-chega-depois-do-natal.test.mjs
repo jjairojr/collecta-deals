@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 // G950 (L1 da Designer, review/design.md, "Rodada (22/12 ~02h50)"). No celular, a barra fixa
-// do selado troca o nome cortado do produto por "Chega depois do Natal" enquanto christmasMail
+// do selado troca o nome cortado do produto por "Correio: após o Natal" enquanto christmasMail
 // valer (até 24/12). Kit, pré-venda, produto com aviso (barTitle) e a barra de esgotado ficam
 // como antes. Em 25/12 christmasMail vira falso e o nome volta.
 
@@ -61,8 +61,8 @@ const preorderBar = (i) => `Pré-venda: envio a partir de 28/12 (${i.slug})`;
 const de = ({ natal = true, preorder = false, kit, barTitle } = {}) =>
   barra(natal, preorder, kit, barTitle, item, preorderBar);
 
-test("G950: com christmasMail, a barra diz \"Chega depois do Natal\" no lugar do nome", () => {
-  assert.deepEqual(de(), { title: undefined, shipping: "Chega depois do Natal" });
+test("G950: com christmasMail, a barra diz \"Correio: após o Natal\" no lugar do nome", () => {
+  assert.deepEqual(de(), { title: undefined, shipping: "Correio: após o Natal" });
 });
 
 test("G950: sem christmasMail (25/12), volta o nome e some o aviso", () => {
@@ -107,8 +107,8 @@ test("G950: na tela, o aviso sai inteiro, na linha sem reticências, e o preço 
     createElement(BuyBar, { title, shipping, price: "R$ 55,90", priceNote: "no Pix" }, createElement("button", null, "ADICIONAR")),
   );
   assert.doesNotMatch(html, /truncate/, "sem a linha do nome, que corta");
-  assert.match(html, /<div class="text-\[13px\] text-\[#c9c9d1\] max-\[374px\]:text-\[12px\]">Chega depois do Natal<\/div>/);
-  assert.ok(html.indexOf("Chega depois do Natal") < html.indexOf("R$ 55,90"));
+  assert.match(html, /<div class="text-\[13px\] text-\[#c9c9d1\] max-\[374px\]:text-\[12px\]">Correio: após o Natal<\/div>/);
+  assert.ok(html.indexOf("Correio: após o Natal") < html.indexOf("R$ 55,90"));
   assert.match(html, />ADICIONAR</);
   // fora do Natal, a mesma barra de hoje: nome cortável e nenhum aviso
   const fora = de({ natal: false });
