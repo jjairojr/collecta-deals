@@ -1846,6 +1846,15 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	// G926: o Pago de um cancelado pergunta ao Mercado Pago antes da transação.
+	var checked int64
+	if in.Status != nil && orders.Status(*in.Status) == orders.StatusPaid {
+		var refuse string
+		if checked, refuse = s.checkParkedPayment(r.Context(), r.PathValue("id")); refuse != "" {
+			http.Error(w, refuse, http.StatusConflict)
+			return
+		}
+	}
 	var bad, partial string
 	var opened, cancelled, revived bool
 	o, err := s.Checkout.Orders.TransactAll(r.PathValue("id"), func(o *orders.Order, others []*orders.Order) error {
@@ -1866,7 +1875,7 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		if current == orders.StatusCancelled && to == orders.StatusPaid {
 			// G920: só o cancelado pago depois, com as travas do CEO (revive.go).
 			var err error
-			bad, opened, partial, err = s.revive(o, others, notesBefore, now)
+			bad, opened, partial, err = s.revive(o, others, notesBefore, checked, now)
 			if err != nil {
 				return err
 			}

@@ -109,7 +109,10 @@ func replacementBlocks(o orders.Order, others []*orders.Order, now time.Time) st
 // G921: notesBefore são as notas de antes da edição do mesmo PATCH. A trava 1 olha para
 // elas: apagar o "resolvido" ou escrever a nota "pago depois de cancelado" junto com o
 // Pago não abre a trava. O "resolvido" escrito na mesma edição também recusa.
-func (s *Server) revive(o *orders.Order, others []*orders.Order, notesBefore string, now time.Time) (bad string, opened bool, partial string, err error) {
+//
+// G926: checked é o pagamento que o Mercado Pago confirmou antes da transação
+// (checkParkedPayment). Outro pagamento na trava 1 recusa: ninguém o conferiu.
+func (s *Server) revive(o *orders.Order, others []*orders.Order, notesBefore string, checked int64, now time.Time) (bad string, opened bool, partial string, err error) {
 	if o.Vault != nil || o.VaultShip != nil {
 		return "pedido do cofre: o painel não passa para Pago", false, "", nil
 	}
@@ -121,6 +124,9 @@ func (s *Server) revive(o *orders.Order, others []*orders.Order, notesBefore str
 	}
 	if why != "" {
 		return why, false, "", nil
+	}
+	if pay.PaymentID != checked {
+		return reviveCheckFailed(pay.PaymentID), false, "", nil
 	}
 	// Igual no centavo: a tolerância de 1 centavo do settle não vale aqui.
 	if cents(pay.AmountBRL) != cents(o.Totals.TotalBRL) {
