@@ -237,6 +237,24 @@ test("V3: só a barra rola, sem animação, ao abrir cada página", () => {
   assert.doesNotMatch(efeito, /scrollIntoView|window\.scroll/);
 });
 
+test("V3 (M11 do QA): a barra rola de novo a cada troca de página, sem recarregar", () => {
+  // Com [] a barra só rolava na 1ª carga: ao ir de um jogo a outro pelo menu, a aba nova
+  // podia ficar escondida.
+  const fonte = le("components/chrome/TabBar.tsx");
+  const inicio = fonte.indexOf("useLayoutEffect(() => {");
+  assert.ok(inicio > 0);
+  const fecho = fonte.slice(inicio).match(/\n {2}\}, \[([^\]]*)\]\);/);
+  assert.ok(fecho, "o efeito fecha com a lista de dependências");
+  assert.equal(fecho[1], "pathname");
+});
+
+test("V2 (M17 do QA): a lista de avulsas tem listId próprio na medição", () => {
+  // hub_<jogo> é a lista dos selados; as avulsas não podem cair nela.
+  const secao = hub.slice(hub.indexOf("title={`Cartas avulsas ${gameName} em estoque`}"));
+  assert.match(secao, /<TrackViewItemList\s+items=\{singles\}\s+listId=\{`hub_\$\{hub\.game\}_avulsas`\}/);
+  assert.match(hub, /<SealedGrid list=\{shown\} listId=\{`hub_\$\{hub\.game\}`\}/);
+});
+
 test("V3: o layout passa a página de cada jogo para a barra", () => {
   assert.match(le("app/layout.tsx"), /hub: hubFor\(g\.id\)\?\.path/);
   assert.deepEqual(
