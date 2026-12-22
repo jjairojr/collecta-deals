@@ -70,10 +70,18 @@ import {
   riderLabel,
   ridersOf,
   ridersToMark,
-  togetherTitle,
   trackingDoubt,
   type TrackingDoubt,
 } from "../orderShipping";
+import {
+  leaves,
+  preorderQuestion,
+  togetherQuestion,
+  waitNote,
+  type Leaving,
+  type StopQuestion,
+  type TogetherQuestion,
+} from "../orderPosting";
 import { moneyStatus, moneyWarning, stockOnly } from "../orderRefund";
 import {
   boxOf,
@@ -664,9 +672,13 @@ type Returning = { order: Order; refused: string | null } & (
   | { about: "undo"; line: OrderLine; id: string; units: number }
 );
 
+// G729: uma pergunta de cada vez antes de o pedido sair: a pré-venda dele e quem vai junto.
+type Step = { about: "stop"; ask: StopQuestion } | { about: "together"; ask: TogetherQuestion<Order> };
+
 type Question =
   | { about: "tracking"; sent: OrderPatch; doubt: TrackingDoubt }
-  | { about: "riders"; sent: OrderPatch; status: "shipped" | "delivered"; riders: Order[] };
+  // left são as perguntas que ainda faltam, e riders, quem já se sabe que vai junto.
+  | { about: "leaving"; sent: OrderPatch; status: Leaving; step: Step; left: Step[]; riders: Order[] };
 
 // Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
 const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
@@ -778,38 +790,60 @@ function OrderRow({
     trackingField.current?.focus();
   }, []);
 
-  // Grava depois de perguntar o que precisa: primeiro o rastreio, depois quem vai junto.
+  // Grava depois de perguntar o que precisa, uma pergunta de cada vez: o rastreio, a
+  // pré-venda deste pedido (G729) e quem vai junto.
   const ask = (sent: OrderPatch) => {
     const doubt = trackingDoubt(order, sent, orders);
     if (doubt) {
       setQuestion({ about: "tracking", sent, doubt });
     } else {
-      askRiders(sent);
+      askLeaving(sent);
     }
   };
 
   // Relê os pedidos antes de perguntar: o Pix de quem vai junto pode ter caído agora. Se
   // a leitura falhar, vale o que está na tela.
-  const askRiders = async (sent: OrderPatch) => {
+  const askLeaving = async (sent: OrderPatch) => {
     setQuestion(null);
     const { status } = sent;
-    if (status === "shipped" || status === "delivered") {
-      let ready: Order[] = [];
-      await write(async () => {
-        const now = await listOrders().catch(() => orders);
-        ready = ridersToMark(order, status, now);
-      });
-      if (ready.length > 0) {
-        setQuestion({ about: "riders", sent, status, riders: ready });
-        return;
-      }
+    if (status !== "shipped" && status !== "delivered") {
+      patch(sent);
+      return;
     }
-    patch(sent);
+    const steps: Step[] = [];
+    const read = await write(async () => {
+      const list = await listOrders().catch(() => orders);
+      const now = new Date();
+      const early = leaves(order, status) ? preorderQuestion(order, status, now) : null;
+      if (early) {
+        steps.push({ about: "stop", ask: early });
+      }
+      const ready = ridersToMark(order, status, list);
+      if (ready.length > 0) {
+        steps.push({ about: "together", ask: togetherQuestion(order, ready, status, shipped, now) });
+      }
+    });
+    if (read) {
+      next(sent, status, steps, []);
+    }
+  };
+
+  const next = (sent: OrderPatch, status: Leaving, [step, ...left]: Step[], together: Order[]) => {
+    if (step) {
+      setQuestion({ about: "leaving", sent, status, step, left, riders: together });
+      return;
+    }
+    setQuestion(null);
+    if (together.length > 0) {
+      patchTogether(sent, status, together);
+    } else {
+      patch(sent);
+    }
   };
 
   // Quem vai junto é gravado antes: se algum falhar, este pedido ainda está na tela para
   // dizer qual foi, e tentar de novo só repete o que faltou.
-  const patchTogether = (sent: OrderPatch, status: "shipped" | "delivered", together: Order[]) =>
+  const patchTogether = (sent: OrderPatch, status: Leaving, together: Order[]) =>
     run(async () => {
       const left = [...together, order];
       const done: number[] = [];
@@ -1651,40 +1685,30 @@ function OrderRow({
                 cancel={question.doubt.fix ? "Corrigir" : "Cancelar"}
                 stayFirst={question.doubt.fix}
                 onCancel={backToTracking}
-                onConfirm={() => askRiders(question.sent)}
+                onConfirm={() => askLeaving(question.sent)}
               >
                 {question.doubt.reasons.map((reason) => (
                   <p key={reason}>{reason}</p>
                 ))}
               </ConfirmDialog>
             )}
-            {question?.about === "riders" && (
+            {question?.about === "leaving" && question.step.about === "stop" && (
               <ConfirmDialog
-                title={togetherTitle(question.riders.map((r) => r.number), shipped)}
-                confirm={question.riders.length === 1 ? "Marcar os dois" : `Marcar os ${question.riders.length + 1}`}
-                other={{
-                  label: `Só o #${order.number}`,
-                  onClick: () => {
-                    setQuestion(null);
-                    patch(question.sent);
-                  },
-                }}
+                key={question.step.ask.title}
+                title={question.step.ask.title}
+                confirm={question.step.ask.go}
+                cancel={question.step.ask.stay}
+                stayFirst
                 onCancel={dropQuestion}
-                onConfirm={() => {
-                  setQuestion(null);
-                  patchTogether(question.sent, question.status, question.riders);
-                }}
-              >
-                {question.riders.map((r) => (
-                  <p key={r.id}>
-                    {riderLabel(r)}:{" "}
-                    {r.lines
-                      .filter((l) => boxOf(l).count > 0)
-                      .map((l) => `${boxOf(l).text} ${l.name}`)
-                      .join(", ")}
-                  </p>
-                ))}
-              </ConfirmDialog>
+                onConfirm={() => next(question.sent, question.status, question.left, question.riders)}
+              />
+            )}
+            {question?.about === "leaving" && question.step.about === "together" && (
+              <TogetherDialog
+                ask={question.step.ask}
+                onCancel={dropQuestion}
+                onPick={(together) => next(question.sent, question.status, question.left, together)}
+              />
             )}
             {settling && (
               <ConfirmDialog
@@ -1705,6 +1729,36 @@ function OrderRow({
         </TableRow>
       )}
     </>
+  );
+}
+
+// TogetherDialog pergunta quem vai no mesmo pacote. O destaque é marcar todos, menos quando
+// um deles espera pré-venda: aí é deixar esse pedido na loja (G729).
+function TogetherDialog({
+  ask,
+  onCancel,
+  onPick,
+}: {
+  ask: TogetherQuestion<Order>;
+  onCancel: () => void;
+  onPick: (together: Order[]) => void;
+}) {
+  const all = { label: ask.all, onClick: () => onPick(ask.riders) };
+  const only = { label: ask.only, onClick: () => onPick(ask.onlyRiders) };
+  const [other, main] = ask.waiting ? [all, only] : [only, all];
+  const now = new Date();
+  return (
+    <ConfirmDialog title={ask.title} confirm={main.label} other={other} onCancel={onCancel} onConfirm={main.onClick}>
+      {ask.riders.map((r) => (
+        <p key={r.id}>
+          {riderLabel(r, waitNote(r, now))}:{" "}
+          {r.lines
+            .filter((l) => boxOf(l).count > 0)
+            .map((l) => `${boxOf(l).text} ${l.name}`)
+            .join(", ")}
+        </p>
+      ))}
+    </ConfirmDialog>
   );
 }
 
