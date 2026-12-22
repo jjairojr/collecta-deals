@@ -240,7 +240,10 @@ test("G966 fim da volta: 'slow' sem aviso no topo; retirada com o texto da retir
 test("G966 saída dos 5 s: cotação por CEP no ar vira 'slow'; o resto segue 'failed'", () => {
   assert.equal(resume.giveUpOutcome("ship", true), "slow");
   assert.equal(resume.giveUpOutcome("ship", false), "failed");
-  for (const m of ["pickup", "join", "vault"]) {
+  // G970: a retirada ainda no ar também espera sem erro (ver g969-971-checkout.test.mjs).
+  assert.equal(resume.giveUpOutcome("pickup", true), "slow");
+  assert.equal(resume.giveUpOutcome("pickup", false), "slow");
+  for (const m of ["join", "vault"]) {
     assert.equal(resume.giveUpOutcome(m, true), "failed", m);
     assert.equal(resume.giveUpOutcome(m, false), "failed", m);
   }
@@ -265,7 +268,7 @@ test("G966 aviso de falha: sai só com a cotação do mesmo CEP", () => {
 });
 
 // A volta de ponta a ponta no relógio, só com as funções puras: o que o checkout mostra.
-function resumeRun({ mode, cep, wanted, answerAt, touchAt = null, typeCEPAt = null }) {
+function resumeRun({ mode, cep, wanted, answerAt, touchAt = null, typeCEPAt = null, pickupFails = false }) {
   const clock = fakeClock();
   const r = { source: "local", mode, cep, wanted, step: 3, reached: 3 };
   const screen = { mode, step: null, note: undefined, cep, carrierID: null, quoting: mode === "ship" && cep !== "" };
@@ -307,17 +310,22 @@ function resumeRun({ mode, cep, wanted, answerAt, touchAt = null, typeCEPAt = nu
       screen.cep = "74000000";
     });
   }
+  const pickup = () => resume.localOutcome(pickupFails ? null : { serviceID: -1 }, pickupFails);
   clock.at(answerAt, () => {
     screen.quoting = false;
     if (!ended) {
       ended = true;
-      end(mode === "pickup" ? resume.localOutcome({ serviceID: -1 }, false) : resume.shippingOutcome(wanted, false, [{ serviceID: wanted }]));
+      end(mode === "pickup" ? pickup() : resume.shippingOutcome(wanted, false, [{ serviceID: wanted }]));
       return;
     }
+    // G970: a resposta tardia termina a volta como se fosse na hora, se a pessoa não mexeu.
     if (late && resume.latePickupTakes({ touched, mode: screen.mode, cepNow: screen.cep, cepThen: late.cep, carrierID: screen.carrierID })) {
       late = null;
-      screen.mode = "pickup";
-      end("local");
+      const outcome = pickup();
+      if (outcome === "local") {
+        screen.mode = "pickup";
+      }
+      end(outcome);
     }
   });
   const at = (t) => {
@@ -347,7 +355,8 @@ test("G966 volta com envio e cotação de 20 s: o mesmo, sem nada no topo até o
 test("G966 volta com retirada de 7 s, sem mexer: a retirada volta marcada com 'Voltamos'", () => {
   const s = resumeRun({ mode: "pickup", cep: "", wanted: 0, answerAt: 7000 });
   const five = s.at(5000);
-  assert.deepEqual([five.mode, five.step, five.note], ["ship", 1, resume.RESUME_PICKUP_FAILED]);
+  // G970: aos 5 s, Entrega sem erro (antes: RESUME_PICKUP_FAILED, que sumia aos 7 s).
+  assert.deepEqual([five.mode, five.step, five.note], ["ship", 1, null]);
   const seven = s.at(7000);
   assert.deepEqual([seven.mode, seven.step, seven.note], ["pickup", 3, resume.RESUME_BACK]);
 });
@@ -356,7 +365,7 @@ test("G966 volta com retirada de 7 s, mexendo: a resposta fica de fora", () => {
   for (const touch of [{ touchAt: 6000 }, { typeCEPAt: 5500 }, { touchAt: 2000 }]) {
     const s = resumeRun({ mode: "pickup", cep: "", wanted: 0, answerAt: 7000, ...touch });
     const seven = s.at(7000);
-    assert.deepEqual([seven.mode, seven.step, seven.note], ["ship", 1, resume.RESUME_PICKUP_FAILED], JSON.stringify(touch));
+    assert.deepEqual([seven.mode, seven.step, seven.note], ["ship", 1, null], JSON.stringify(touch));
   }
 });
 
@@ -407,8 +416,7 @@ test("G966 no checkout: a retirada tardia espera sem toque e não conta a volta 
   );
   assert.match(
     view,
-    /const r = latePickup\.current;\s*if \(!r \|\| !freshQuote\(localRun\.current, r\.localAfter, localDone\)\) \{\s*return;\s*\}\s*latePickup\.current = null;\s*if \(\s*localOutcome\(pickupOption, localError\) !== "local" \|\|\s*!latePickupTakes\(\{ touched: touched\.current, mode, cepNow: cepDigits, cepThen: r\.cep, carrierID \}\)\s*\) \{\s*return;\s*\}\s*setMode\("pickup"\);\s*endRestore\(r, "local", null, true\);/,
+    /const r = latePickup\.current;\s*if \(!r \|\| !freshQuote\(localRun\.current, r\.localAfter, localDone\)\) \{\s*return;\s*\}\s*latePickup\.current = null;\s*if \(!latePickupTakes\(\{ touched: touched\.current, mode, cepNow: cepDigits, cepThen: r\.cep, carrierID \}\)\) \{\s*return;\s*\}\s*const outcome = localOutcome\(pickupOption, localError\);\s*if \(outcome === "local"\) \{\s*setMode\("pickup"\);\s*\}\s*endRestore\(r, outcome, null, true\);/,
   );
-  assert.match(view, /if \(late\) \{\s*setNotice\(\(n\) => \(n === RESUME_PICKUP_FAILED \? null : n\)\);\s*\}/);
   assert.match(view, /if \(!late\) \{\s*trackCheckoutResume\(/);
 });
