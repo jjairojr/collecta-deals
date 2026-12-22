@@ -1547,6 +1547,15 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 				o.MP.Status = pay.Status
 				o.MP.Method = pay.Method
 			}
+			// Estorno ou chargeback do pagamento do pedido oversold (G949): a baixa pode
+			// ter vendido parte das linhas antes de falhar, e essas voltam ao estoque. Só o
+			// pagamento do pedido; pedido já estornado e aviso repetido não mudam nada.
+			if status == orders.StatusOversold && pay.ID == o.MP.PaymentID && (pay.Status == "refunded" || pay.Status == "charged_back") {
+				from := o.Status
+				o.Status = orders.StatusRefunded
+				o.MP.Status = pay.Status
+				s.refundStock(o, from, now)
+			}
 			return nil
 		case orders.StatusCancelled:
 			if pay.Status != "approved" {
