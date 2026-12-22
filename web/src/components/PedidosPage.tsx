@@ -589,7 +589,7 @@ interface ShippedToast {
   left: Order[];
   busy: boolean;
   failed: string | null;
-  /** Depois do Desfazer: o cliente já recebeu o rastreio, ou o aviso já está saindo. Fica até Fechar. */
+  /** Depois do Desfazer: o cliente já recebeu o rastreio, ou ele já está indo. Fica até Fechar. */
   notice: string | null;
 }
 
@@ -1303,7 +1303,7 @@ function OrderRow({
                       </div>
                     )}
                     {notified && <p className="text-[11px] text-slate-400">{notified}</p>}
-                    {codeWarning && <p className="text-[11px] font-semibold text-amber-300">{codeWarning}</p>}
+                    {codeWarning && <p className="text-[11px] text-slate-300">{codeWarning}</p>}
                     {fromPost && <WriteError>{failed}</WriteError>}
                     {fromPost && halted && (
                       <div role="alert" className="rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg">

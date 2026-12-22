@@ -104,7 +104,7 @@ test("a tela põe o bloco embaixo dos itens e tira o rastreio do fim", () => {
 const NEVER = "0001-01-01T00:00:00Z";
 const AT = "2026-12-26T11:31:00Z";
 const tracked = (code, notified = "", at = NEVER) => ({ trackingCode: code, trackingNotified: notified, trackingNotifiedAt: at });
-const NEW_CODE = "Um código novo manda outra mensagem ao cliente.";
+const NEW_CODE = "Com um código novo, o cliente recebe outra mensagem.";
 
 test("o código do cliente é o mesmo com espaço ou minúscula, como no servidor", () => {
   assert.equal(sameTracking("AB123456789BR", " ab 123456789br "), true);
@@ -116,7 +116,7 @@ test("caso a: o mesmo rastreio depois do Desfazer não pede outra mensagem", () 
   const sent = tracked("AB123456789BR", "AB123456789BR", AT);
   assert.equal(newCodeWarning(sent, "AB123456789BR"), null);
   assert.equal(newCodeWarning(sent, "ab123456789br"), null, "maiúscula não é código novo");
-  assert.equal(notifiedLine(sent), "Cliente avisado do rastreio AB123456789BR.");
+  assert.equal(notifiedLine(sent), "O cliente já recebeu o rastreio AB123456789BR.");
   // Aviso ainda não saiu: nada a dizer.
   const fresh = tracked("AB123456789BR");
   assert.equal(newCodeWarning(fresh, "AB123456789BR"), null);
@@ -139,13 +139,15 @@ test("caso b: código corrigido depois do aviso avisa que sai outra mensagem", (
   assert.equal(newCodeWarning(sent, "  "), null);
   // Já corrigido e gravado: a linha mostra o código que o cliente recebeu, não o novo.
   const fixed = tracked("AB987654321BR", "AB123456789BR", AT);
-  assert.equal(notifiedLine(fixed), "Cliente avisado do rastreio AB123456789BR.");
+  assert.equal(notifiedLine(fixed), "O cliente já recebeu o rastreio AB123456789BR.");
   assert.equal(newCodeWarning(fixed, "AB987654321BR"), NEW_CODE, "o certo ainda vai sair como outra mensagem");
 });
 
 test("caso c: o Desfazer diz quando o cliente já recebeu ou está recebendo o rastreio", () => {
   assert.equal(undoneText(tracked("AB123456789BR", "AB123456789BR", AT)), "Voltou para Pago. O cliente já recebeu o rastreio AB123456789BR.");
-  assert.equal(undoneText(tracked("AB123456789BR", "", AT)), "Voltou para Pago. O aviso do rastreio já está saindo.");
+  assert.equal(undoneText(tracked("AB123456789BR", "", AT)), "Voltou para Pago. O rastreio AB123456789BR já está indo para o cliente.");
+  assert.equal(undoneText(tracked(" AB123456789BR ", "", AT)), "Voltou para Pago. O rastreio AB123456789BR já está indo para o cliente.", "o código sai sem espaço em volta");
+  assert.equal(undoneText(tracked("", "", AT)), null, "sem código não há o que dizer");
   assert.equal(undoneText(tracked("AB123456789BR")), null, "nada saiu: o aviso some como antes");
   assert.equal(undoneText({ trackingCode: "AB123456789BR" }), null, "campos ausentes");
 });
@@ -158,4 +160,20 @@ test("a tela mostra as linhas do rastreio no bloco e no aviso do Desfazer", () =
   assert.match(page, /notice = undoneText\(updated\)/, "o aviso do Desfazer vem do pedido devolvido");
   assert.match(page, /shippedToast\.left\.length > 0 &&/, "depois do Desfazer não há outro Desfazer");
   assert.match(page, /shippedToast\.failed \|\| shippedToast\.notice\) \{\s*return;/, "o aviso do cliente fica até Fechar");
+  // Regras da Designer (12872): nota, não erro; linha no estilo secundário do bloco; sem hora.
+  const note = block.match(/\{codeWarning && (<p[^>]*>)/)[1];
+  assert.doesNotMatch(note, /rose|red|amber|font-semibold|role=/, "o código novo é nota: sem vermelho, âmbar nem destaque");
+  assert.doesNotMatch(block.slice(block.indexOf("{codeWarning &&"), block.indexOf("{codeWarning &&") + 160), /<[A-Z][A-Za-z]*Icon|<AlertTriangle|<TriangleAlert|<CircleAlert/, "sem ícone de alerta");
+  assert.match(block, /\{notified && <p className="text-\[11px\] text-slate-400">/, "a linha do cliente avisado usa o texto secundário do bloco");
+  assert.doesNotMatch(page, /trackingNotifiedAt/, "a hora da tentativa não aparece na tela");
+});
+
+test("os textos do aviso do rastreio não têm travessão e terminam com ponto", () => {
+  const sent = tracked("AB123456789BR", "AB123456789BR", AT);
+  const going = tracked("AB123456789BR", "", AT);
+  for (const text of [notifiedLine(sent), newCodeWarning(sent, "AB987654321BR"), undoneText(sent), undoneText(going)]) {
+    assert.ok(text, "o texto aparece");
+    assert.doesNotMatch(text, /[—–]/);
+    assert.match(text, /\.$/);
+  }
 });

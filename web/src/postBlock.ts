@@ -114,7 +114,7 @@ export function codeOnWay(o: Notified): string {
 /** A linha do bloco Postar quando o cliente já recebeu o rastreio. */
 export function notifiedLine(o: Notified): string | null {
   const sent = (o.trackingNotified ?? "").trim();
-  return sent ? `Cliente avisado do rastreio ${sent}.` : null;
+  return sent ? `O cliente já recebeu o rastreio ${sent}.` : null;
 }
 
 /**
@@ -127,7 +127,7 @@ export function newCodeWarning(o: Notified, typed: string): string | null {
   if (!known || !code || sameTracking(known, code)) {
     return null;
   }
-  return "Um código novo manda outra mensagem ao cliente.";
+  return "Com um código novo, o cliente recebe outra mensagem.";
 }
 
 /**
@@ -139,8 +139,9 @@ export function undoneText(o: Notified): string | null {
   if (sent) {
     return `Voltou para Pago. O cliente já recebeu o rastreio ${sent}.`;
   }
-  if (hasTime(o.trackingNotifiedAt ?? "")) {
-    return "Voltou para Pago. O aviso do rastreio já está saindo.";
+  const going = codeOnWay(o);
+  if (going) {
+    return `Voltou para Pago. O rastreio ${going} já está indo para o cliente.`;
   }
   return null;
 }
