@@ -86,6 +86,14 @@ export function reviveQuestion(order: Pick<Order, "number"> & BoxOrder, p: Extra
 // Os status em que o #M conta como pago para a G920 (revive.go, replacementBlocks).
 const paidLike: OrderStatus[] = ["paid", "oversold", "shipped", "delivered", "vault"];
 
+// Nestes o #M já saiu para o cliente ou está no cofre: o texto nunca manda devolver o
+// pagamento do #M, só o deste pedido.
+const alreadyOut: Partial<Record<OrderStatus, string>> = {
+  shipped: "já foi enviado ao cliente",
+  delivered: "já foi entregue ao cliente",
+  vault: "já está no cofre do cliente",
+};
+
 function sentence(text: string): string {
   const t = text.trim();
   if (t === "") {
@@ -114,6 +122,11 @@ export function reviveRefusal(
     }
     if (status && paidLike.includes(status)) {
       const own = p ? `devolva o pagamento nº ${p.paymentID}, deste pedido, no Mercado Pago` : "devolva o pagamento deste pedido no Mercado Pago";
+      const out = alreadyOut[status];
+      if (out) {
+        const twice = status === "vault" ? "cobrar a mesma compra" : send;
+        return `O #${m} ${out}, e ele pagou os dois. Para não ${twice} duas vezes, ${own}.`;
+      }
       return `O #${m} também está pago: o cliente pagou os dois. Escolha qual dos dois pagamentos devolver. Para ${send} este, devolva antes o pagamento do #${m} no Mercado Pago. Para ficar com o #${m}, ${own}.`;
     }
     return `Cancele o #${m} antes de passar este para Pago.`;

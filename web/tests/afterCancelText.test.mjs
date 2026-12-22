@@ -159,11 +159,52 @@ test("recusa do #M: pendente, pago e outro status", () => {
     "O #102 também está pago: o cliente pagou os dois. Escolha qual dos dois pagamentos devolver. Para enviar este, devolva antes o pagamento do #102 no Mercado Pago. Para ficar com o #102, devolva o pagamento deste pedido no Mercado Pago.",
   );
   assert.match(reviveRefusal("cancele o #102 antes", paid, true, others), /Para entregar este/);
-  for (const status of ["oversold", "shipped", "delivered", "vault"]) {
-    assert.match(reviveRefusal("cancele o #102 antes", paid, false, [{ number: 102, status }]), /também está pago/, status);
-  }
+  assert.match(reviveRefusal("cancele o #102 antes", paid, false, [{ number: 102, status: "oversold" }]), /também está pago/);
   assert.equal(reviveRefusal("cancele o #103 antes", paid, false, others), "Cancele o #103 antes de passar este para Pago.");
   assert.equal(reviveRefusal("cancele o #105 antes", paid, false, others), "Cancele o #105 antes de passar este para Pago.");
+});
+
+const outM = (status, p, pickup) => reviveRefusal("cancele o #102 antes", p, pickup, [{ number: 102, status }]);
+
+test("recusa do #M enviado: devolve só o deste pedido", () => {
+  assert.equal(
+    outM("shipped", paid, false),
+    "O #102 já foi enviado ao cliente, e ele pagou os dois. Para não enviar duas vezes, devolva o pagamento nº 8, deste pedido, no Mercado Pago.",
+  );
+  assert.equal(
+    outM("shipped", null, true),
+    "O #102 já foi enviado ao cliente, e ele pagou os dois. Para não entregar duas vezes, devolva o pagamento deste pedido no Mercado Pago.",
+  );
+});
+
+test("recusa do #M entregue: devolve só o deste pedido", () => {
+  assert.equal(
+    outM("delivered", paid, false),
+    "O #102 já foi entregue ao cliente, e ele pagou os dois. Para não enviar duas vezes, devolva o pagamento nº 8, deste pedido, no Mercado Pago.",
+  );
+  assert.equal(
+    outM("delivered", paid, true),
+    "O #102 já foi entregue ao cliente, e ele pagou os dois. Para não entregar duas vezes, devolva o pagamento nº 8, deste pedido, no Mercado Pago.",
+  );
+});
+
+test("recusa do #M no cofre: devolve só o deste pedido", () => {
+  assert.equal(
+    outM("vault", paid, false),
+    "O #102 já está no cofre do cliente, e ele pagou os dois. Para não cobrar a mesma compra duas vezes, devolva o pagamento nº 8, deste pedido, no Mercado Pago.",
+  );
+  assert.equal(
+    outM("vault", null, true),
+    "O #102 já está no cofre do cliente, e ele pagou os dois. Para não cobrar a mesma compra duas vezes, devolva o pagamento deste pedido no Mercado Pago.",
+  );
+  for (const status of ["shipped", "delivered", "vault"]) {
+    for (const p of [paid, null]) {
+      for (const pickup of [false, true]) {
+        const t = outM(status, p, pickup);
+        assert.doesNotMatch(t, /#102 no Mercado Pago|também está pago|Escolha/, `${status} ${pickup}`);
+      }
+    }
+  }
 });
 
 test("recusa de valor e de estoque: diz o que fazer e que nada foi separado", () => {
