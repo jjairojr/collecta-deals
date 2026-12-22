@@ -75,9 +75,10 @@ const riderStates: Partial<Record<OrderStatus, string>> = {
   delivered: ", já marcado como entregue",
 };
 
-export function riderLabel(rider: Shipped): string {
+// note é o que mais dizer de um pedido pago, como a data da pré-venda dele (G729).
+export function riderLabel(rider: Shipped, note = ""): string {
   const units = boxUnits(rider);
-  return `#${rider.number} (${units} ${units === 1 ? "item" : "itens"}${riderStates[rider.status] ?? ""})`;
+  return `#${rider.number} (${units} ${units === 1 ? "item" : "itens"}${riderStates[rider.status] ?? note})`;
 }
 
 const goneLabels: Partial<Record<OrderStatus, string>> = {
@@ -163,7 +164,7 @@ export function trackingDoubt<T extends Shipped>(order: T, sent: OrderPatch, ord
   return reasons.length > 0 ? { title: "Confira o código. Gravar assim?", reasons, confirm: "Gravar assim", fix: true } : null;
 }
 
-function names(numbers: number[]): string {
+export function names(numbers: number[]): string {
   const all = numbers.map((n) => `#${n}`);
   return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} e ${all[all.length - 1]}`;
 }

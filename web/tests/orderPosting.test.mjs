@@ -34,6 +34,14 @@ test("com outra pessoa recebendo, o campo tem o nome de quem recebe", () => {
   assert.equal(trackingLabel(blank), "Rastreio do #210, Cliente Exemplo");
 });
 
+test("sem nome do comprador e sem quem recebe, o campo fica só com o número", () => {
+  const nobody = order(210, {
+    buyer: { name: "  ", email: "", phone: "", cpf: "" },
+    address: { cep: "01001000", city: "São Paulo", state: "SP", recipient: "" },
+  });
+  assert.equal(trackingLabel(nobody), "Rastreio do #210");
+});
+
 test("o pedido que vai na caixa de outro diz em qual", () => {
   const joined = (status, joinOrder) =>
     order(217, { status, shipping: { serviceID: -2, serviceName: "Juntar com outro pedido", company: "Collecta", joinOrder } });
@@ -70,4 +78,21 @@ test("a tela põe campo e botão num formulário: o Enter grava com as mesmas pe
   assert.match(form, /label=\{trackingLabel\(order\)\}/);
   assert.match(form, /\{postButton\(order\)\}/);
   assert.doesNotMatch(block, /"Marcar enviado"/, "sem o texto antigo, sem número");
+});
+
+test("a 1024 a caixa tem 320 px e o botão encosta nela (Designer, lab 312c189f)", async () => {
+  const form = block.slice(block.indexOf("<form"), block.indexOf("</form>"));
+  const field = form.slice(form.indexOf("<Field"), form.indexOf("</Field>"));
+  assert.match(field, /<Field label=\{trackingLabel\(order\)\} className="[^"]*\bsm:w-\[320px\][^"]*\bsm:flex-none\b/, "o campo tem largura fixa, não só um teto");
+  assert.doesNotMatch(field, /sm:max-w-\[320px\]/, "sem o teto antigo, que deixava a caixa em 192 px");
+  assert.match(
+    field,
+    /\{\.\.\.trackingInputProps\}\s*className=\{cn\(trackingInputProps\.className, "sm:w-full"\)\}/,
+    "a classe vem depois do spread, para valer",
+  );
+  const { cn } = await vite.ssrLoadModule("/src/lib/utils.ts");
+  const { trackingInputProps } = await vite.ssrLoadModule("/src/shipLabel.ts");
+  const classes = cn(trackingInputProps.className, "sm:w-full").split(" ");
+  assert.ok(classes.includes("sm:w-full") && !classes.includes("sm:w-48"), "a caixa enche o campo a partir de sm");
+  assert.ok(classes.includes("font-mono"), "mantém a fonte do rastreio");
 });
