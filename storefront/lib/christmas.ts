@@ -1,4 +1,4 @@
-import { storeToday } from "@/lib/preorder";
+import { storeNow, storeToday } from "@/lib/preorder";
 import { SHIPPING } from "@/lib/store";
 
 /** Último dia em que um presente ainda chega a tempo. De 25/12 em diante não há aviso. */
@@ -60,11 +60,26 @@ export function isGoianiaCEP(cep: string): boolean {
 }
 
 /**
- * G913 (CEO): até 24/12, com CEP de Goiânia ou região, a retirada vai para o 1º lugar, sem vir
- * marcada. Com CEP de fora, ou de 25/12 em diante, a ordem de sempre.
+ * G953 (E384, exceção do CEO 22/12): em 24/12 (quinta) a loja fecha às 20h (lib/store.ts).
+ * Daí em diante a retirada é só a partir de 26/12, e nada promete "até 24/12 às 20h".
  */
-export function pickupFirstForChristmas(cep: string, today: string = storeToday()): boolean {
-  return beforeChristmas(today) && isGoianiaCEP(cep);
+const LAST_PICKUP = "2026-12-24T20:00";
+
+/**
+ * G953: se ainda dá para retirar antes do Natal, pela hora de Brasília (storeNow). Vale só para
+ * os textos da retirada e para ela vir em 1º. O aviso do correio segue no beforeChristmas, até
+ * 23h59. Uma data sozinha (AAAA-MM-DD) conta como o começo do dia.
+ */
+export function pickupBeforeChristmas(now: string = storeNow()): boolean {
+  return now < LAST_PICKUP;
+}
+
+/**
+ * G913 (CEO): até 24/12, com CEP de Goiânia ou região, a retirada vai para o 1º lugar, sem vir
+ * marcada. Com CEP de fora, ou depois, a ordem de sempre. G953: só até 24/12 às 19h59.
+ */
+export function pickupFirstForChristmas(cep: string, now: string = storeNow()): boolean {
+  return pickupBeforeChristmas(now) && isGoianiaCEP(cep);
 }
 
 /** Lote 264 (G828): 25/12 a loja não abre. Em 24/12 e 26/12 o horário é o normal. */
