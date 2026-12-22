@@ -603,6 +603,36 @@ func trackingDue(all []orders.Order, now time.Time) []orders.Order {
 	return due
 }
 
+// trackingUntoldSince é de quando em diante o painel diz que o rastreio não saiu (G722).
+// Pedido postado antes não diz nada: a loja pode ter avisado à mão.
+var trackingUntoldSince = time.Date(2026, time.December, 19, 0, 0, 0, 0, saoPaulo)
+
+// trackingUntold diz por que trackingDue nunca vai mandar o rastreio deste pedido, sem
+// falha gravada que explique: telefone incompleto ou prazo vencido. É só para o painel,
+// nada disso é gravado nem muda a fila. nil: o aviso saiu, ainda pode sair ou não se aplica.
+func trackingUntold(o orders.Order, now time.Time) *orders.TrackingFailure {
+	if o.Status != orders.StatusShipped || o.TrackingCode == "" || sameTracking(o.TrackingNotified, o.TrackingCode) {
+		return nil
+	}
+	if o.Shipping.ServiceID == shipping.JoinServiceID || o.Shipping.ServiceID == shipping.PickupServiceID {
+		return nil
+	}
+	if o.ShippedAt.Before(trackingUntoldSince) {
+		return nil
+	}
+	if len(whatsapp.BrazilE164(o.Buyer.Phone)) < 12 {
+		return &orders.TrackingFailure{Code: o.TrackingCode, Reason: orders.TrackingShortPhone}
+	}
+	if now.Sub(o.ShippedAt) <= trackingFreshness {
+		return nil
+	}
+	// Retirado da fila no fim do prazo, o aviso ainda pode estar sendo enviado agora.
+	if !o.TrackingNotifiedAt.IsZero() && now.Sub(o.TrackingNotifiedAt) < trackingRetry {
+		return nil
+	}
+	return &orders.TrackingFailure{Code: o.TrackingCode, Reason: orders.TrackingTooLate}
+}
+
 func renderTracking(o orders.Order) string {
 	carrier := strings.TrimSpace(o.Shipping.Company)
 	if carrier != "" {
