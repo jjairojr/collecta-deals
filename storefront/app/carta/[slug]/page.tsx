@@ -22,7 +22,7 @@ import { baseCardName, setLabel, setPath } from "@/lib/sets";
 import type { Single } from "@/lib/types";
 import { SEM_JUROS } from "@/lib/payment";
 import { cardDescription, cardTitle } from "@/lib/titles";
-import { beforeChristmas, showChristmasClosed } from "@/lib/christmas";
+import { beforeChristmas, christmasPickupNote } from "@/lib/christmas";
 
 export const revalidate = 60;
 
@@ -96,7 +96,7 @@ export default async function CartaPage({
         item={item}
         freeShippingMinBRL={freeShippingMinBRL}
         rating={<ProductRatingLink reviews={reviews} />}
-        christmasClosed={showChristmasClosed()}
+        christmasPickup={christmasPickupNote()}
         christmasMail={beforeChristmas()}
       />
       <Container className="pb-6">

@@ -18,14 +18,13 @@ test("a frase da retirada é a mesma do aviso de Natal, e o aviso não muda", ()
 
 test("a caixa Entrega repete a retirada logo depois de Em Goiânia", () => {
   const note = read("components/product/FreeShippingNote.tsx");
-  assert.match(note, /Em Goiânia, retire na loja sem frete\.\n\s*<ChristmasPickupNote initial=\{christmasClosed\} \/>/);
+  assert.match(note, /Em Goiânia, retire na loja sem frete\.\n\s*<ChristmasPickupNote initial=\{christmasPickup\} \/>/);
 });
 
 test("some junto com o aviso da descrição: mesma conta, também no navegador", () => {
   const src = read("components/chrome/ChristmasClosedNote.tsx");
   const pickup = src.slice(src.indexOf("export function ChristmasPickupNote"));
-  assert.match(pickup, /useChristmasClosed\(initial\)/);
-  assert.match(pickup, /CHRISTMAS_PICKUP_NOTE/);
+  assert.match(pickup, /useNow\(initial, \(\) => christmasPickupNote\(\)\)/);
   assert.equal(showChristmasClosed("2026-12-24"), true);
   assert.equal(showChristmasClosed("2026-12-25"), true);
   assert.equal(showChristmasClosed("2026-12-26"), false);
@@ -33,10 +32,10 @@ test("some junto com o aviso da descrição: mesma conta, também no navegador",
 
 test("as páginas de produto passam a conta do servidor, sem pular depois de montar", () => {
   for (const page of ["app/selado/[slug]/page.tsx", "app/acessorio/[slug]/page.tsx", "app/carta/[slug]/page.tsx"]) {
-    assert.match(read(page), /christmasClosed=\{showChristmasClosed\(\)\}/, page);
+    assert.match(read(page), /christmasPickup=\{christmasPickupNote\(\)\}/, page);
   }
-  assert.match(read("components/product/SealedDetailView.tsx"), /christmasClosed=\{christmasClosed\}/);
-  assert.match(read("components/product/SingleDetailView.tsx"), /christmasClosed=\{christmasClosed\}/);
+  assert.match(read("components/product/SealedDetailView.tsx"), /christmasPickup=\{christmasPickup\}/);
+  assert.match(read("components/product/SingleDetailView.tsx"), /christmasPickup=\{christmasPickup\}/);
   // O checkout não muda.
   assert.doesNotMatch(read("components/checkout/CheckoutView.tsx"), /ChristmasPickupNote|CHRISTMAS_PICKUP_NOTE/);
 });

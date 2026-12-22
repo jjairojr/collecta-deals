@@ -1,4 +1,4 @@
-import { storeToday } from "@/lib/preorder";
+import { storeMoment, storeToday } from "@/lib/preorder";
 import { SHIPPING } from "@/lib/store";
 
 /** Último dia em que um presente ainda chega a tempo. De 25/12 em diante não há aviso. */
@@ -10,12 +10,32 @@ const CHRISTMAS_EVE = "2026-12-24";
  */
 export const CHRISTMAS_NOTE = "Não chega antes do Natal. Retire na loja em Goiânia até 24/12 às 20h.";
 
+/** G918: o mesmo aviso de 24/12 às 20h até o fim do dia, sem a retirada que já fechou. */
+export const CHRISTMAS_NOTE_LATE = "Não chega antes do Natal.";
+
+/** G918: o aviso de cada transportadora agora (CHRISTMAS_NOTE ou, depois das 20h de 24/12, o curto). */
+export function christmasNote(moment: string = storeMoment()): string {
+  return christmasPickupOpen(moment) ? CHRISTMAS_NOTE : CHRISTMAS_NOTE_LATE;
+}
+
 /** G869: o começo da caixa Entrega da página do produto até 24/12 (beforeChristmas). */
 export const CHRISTMAS_MAIL_NOTE = "pelo correio, não chega antes do Natal.";
 
 /** Lote 272: até 24/12 (pela data de Brasília), o tempo em que nenhuma transportadora tem data até o Natal. */
 export function beforeChristmas(today: string = storeToday()): boolean {
-  return today <= CHRISTMAS_EVE;
+  return today.slice(0, 10) <= CHRISTMAS_EVE;
+}
+
+/**
+ * G918 (CEO): a retirada de Natal vai até 24/12 às 20h, hora de Brasília. Daí em diante some
+ * "até 24/12 às 20h" e "A única opção a tempo do Natal". A hora vem do relógio de quem monta a
+ * página (servidor ou navegador), sempre lida em Brasília (storeMoment).
+ */
+export const PICKUP_CUTOFF = "2026-12-24T20:00";
+
+/** Se ainda dá para retirar na loja antes do Natal. Aceita data (AAAA-MM-DD) ou data e hora. */
+export function christmasPickupOpen(moment: string = storeMoment()): boolean {
+  return moment < PICKUP_CUTOFF;
 }
 
 /**
@@ -31,6 +51,17 @@ const HOLIDAYS = new Set(["12-25", "01-01"]);
  */
 export const CHRISTMAS_SHIPPING_LINE =
   "Nenhuma entrega chega antes do Natal. Retirada na loja em Goiânia até 24/12 às 20h ou a partir de 26/12.";
+
+/** G918: a linha de 24/12 às 20h até o fim do dia. */
+export const CHRISTMAS_SHIPPING_LINE_LATE = "Nenhuma entrega chega antes do Natal. Retirada na loja em Goiânia a partir de 26/12.";
+
+/** G918: a linha acima das transportadoras agora; de 25/12 em diante, nenhuma. */
+export function christmasShippingLine(moment: string = storeMoment()): string | undefined {
+  if (!beforeChristmas(moment)) {
+    return undefined;
+  }
+  return christmasPickupOpen(moment) ? CHRISTMAS_SHIPPING_LINE : CHRISTMAS_SHIPPING_LINE_LATE;
+}
 
 /**
  * G913 (Lead, 21/12): a linha única só vale quando TODAS as opções cotadas levam o aviso de
@@ -63,8 +94,9 @@ export function isGoianiaCEP(cep: string): boolean {
  * G913 (CEO): até 24/12, com CEP de Goiânia ou região, a retirada vai para o 1º lugar, sem vir
  * marcada. Com CEP de fora, ou de 25/12 em diante, a ordem de sempre.
  */
-export function pickupFirstForChristmas(cep: string, today: string = storeToday()): boolean {
-  return beforeChristmas(today) && isGoianiaCEP(cep);
+export function pickupFirstForChristmas(cep: string, moment: string = storeMoment()): boolean {
+  // G918: até 24/12 às 20h. Depois disso a retirada já não chega a tempo: volta ao lugar de sempre.
+  return christmasPickupOpen(moment) && isGoianiaCEP(cep);
 }
 
 /** Lote 264 (G828): 25/12 a loja não abre. Em 24/12 e 26/12 o horário é o normal. */
@@ -75,12 +107,33 @@ export const CHRISTMAS_PICKUP_NOTE = "Retirada até 24/12 às 20h ou a partir de
 
 export const CHRISTMAS_CLOSED_NOTE = `Natal: loja fechada em 25/12. ${CHRISTMAS_PICKUP_NOTE}`;
 
+/** G918: de 24/12 às 20h até o fim de 25/12, a retirada só volta em 26/12. */
+export const CHRISTMAS_PICKUP_NOTE_LATE = "Retirada a partir de 26/12.";
+
+export const CHRISTMAS_CLOSED_NOTE_LATE = `Natal: loja fechada em 25/12. ${CHRISTMAS_PICKUP_NOTE_LATE}`;
+
 /**
  * Se o aviso da loja fechada no Natal aparece: até 25/12, pela data de Brasília. De 26/12
  * em diante, nada. Página estática ou ISR confere de novo no navegador (useChristmasClosed).
  */
 export function showChristmasClosed(today: string = storeToday()): boolean {
-  return today <= STORE_CLOSED_DAY;
+  return today.slice(0, 10) <= STORE_CLOSED_DAY;
+}
+
+/** G918: o aviso da loja fechada agora: com a retirada até 24/12 às 20h, depois sem ela; de 26/12 em diante, nenhum. */
+export function christmasClosedNote(moment: string = storeMoment()): string | undefined {
+  if (!showChristmasClosed(moment)) {
+    return undefined;
+  }
+  return christmasPickupOpen(moment) ? CHRISTMAS_CLOSED_NOTE : CHRISTMAS_CLOSED_NOTE_LATE;
+}
+
+/** G918: a frase da retirada da caixa Entrega agora, pela mesma conta do aviso da loja fechada. */
+export function christmasPickupNote(moment: string = storeMoment()): string | undefined {
+  if (!showChristmasClosed(moment)) {
+    return undefined;
+  }
+  return christmasPickupOpen(moment) ? CHRISTMAS_PICKUP_NOTE : CHRISTMAS_PICKUP_NOTE_LATE;
 }
 
 /**

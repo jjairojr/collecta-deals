@@ -43,7 +43,7 @@ import {
 import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
 import { sealedDescription, sealedStock, sealedTitle } from "@/lib/stock-words";
-import { beforeChristmas, showChristmasClosed } from "@/lib/christmas";
+import { beforeChristmas, christmasPickupNote } from "@/lib/christmas";
 
 export const revalidate = 60;
 
@@ -181,7 +181,7 @@ export default async function SeladoSlugPage({
         barTitle={barTitleOf(item)}
         setLabel={setLabelOf(item)}
         rating={<ProductRatingLink reviews={reviews} />}
-        christmasClosed={showChristmasClosed()}
+        christmasPickup={christmasPickupNote()}
         christmasMail={beforeChristmas()}
       />
       <Container className="pb-6">

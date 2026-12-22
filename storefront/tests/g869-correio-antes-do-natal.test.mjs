@@ -25,14 +25,16 @@ test("a caixa Entrega abre com o aviso só enquanto beforeChristmas, e mantém o
   assert.match(note, /<strong>Entrega:<\/strong>\{" "\}\n\s*\{mail \? `\$\{CHRISTMAS_MAIL_NOTE\} \$\{handling\.charAt\(0\)\.toUpperCase\(\)\}\$\{handling\.slice\(1\)\}` : handling\} prazo/);
   // O resto fica: postagem, prazo no checkout, retirada em Goiânia e o aviso da retirada no Natal.
   assert.match(note, /const handling = preorder \? "o" : `postamos em até \$\{HANDLING_LABEL\}\. O`;/);
-  assert.match(note, /Em Goiânia, retire na loja sem frete\.\n\s*<ChristmasPickupNote initial=\{christmasClosed\} \/>/);
+  assert.match(note, /Em Goiânia, retire na loja sem frete\.\n\s*<ChristmasPickupNote initial=\{christmasPickup\} \/>/);
 });
 
 test("o navegador refaz a conta: página ISR de 24/12 perde o aviso em 25/12", () => {
   const src = read("components/chrome/ChristmasClosedNote.tsx");
   const hook = src.slice(src.indexOf("export function useBeforeChristmas"), src.indexOf("export default function ChristmasClosedNote"));
-  assert.match(hook, /useState\(initial\)/);
-  assert.match(hook, /setShow\(beforeChristmas\(\)\)/);
+  assert.match(hook, /return useNow\(initial, \(\) => beforeChristmas\(\)\);/);
+  const useNow = src.slice(src.indexOf("function useNow"), src.indexOf("export function useChristmasClosedNote"));
+  assert.match(useNow, /useState\(initial\)/);
+  assert.match(useNow, /useEffect\(\(\) => \{\s*setValue\(now\(\)\);/);
 });
 
 test("as páginas de produto passam a conta do servidor até a caixa", () => {

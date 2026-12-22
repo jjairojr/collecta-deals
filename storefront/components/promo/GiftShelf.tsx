@@ -8,7 +8,7 @@ import type { GiftShelfItem } from "@/lib/gift-shelf";
 /**
  * Lote 275: o cartão "Presente de One Piece" do hub, no lugar e no estilo do cartão do Pokémon
  * (GiftPickupLine). O servidor passa `initial` e o navegador refaz a conta com a data de hoje:
- * uma página ISR montada até 24/12 perde o bloco sozinha em 25/12.
+ * uma página ISR montada antes perde o bloco sozinha em 24/12 às 20h (G918).
  */
 export default function GiftShelf({
   initial = false,

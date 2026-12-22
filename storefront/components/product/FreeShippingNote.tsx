@@ -16,14 +16,14 @@ export default function FreeShippingNote({
   minBRL,
   preorder = false,
   boosterQty = 0,
-  christmasClosed = false,
+  christmasPickup,
   christmasMail = false,
 }: {
   minBRL: number;
   preorder?: boolean;
   boosterQty?: number;
-  /** G835: a conta do servidor para o aviso da retirada no Natal (showChristmasClosed). */
-  christmasClosed?: boolean;
+  /** G835/G918: a frase da retirada no Natal pela conta do servidor (christmasPickupNote), ou nada. */
+  christmasPickup?: string;
   /** G869: a conta do servidor para o aviso do correio até a véspera do Natal (beforeChristmas). */
   christmasMail?: boolean;
 }) {
@@ -39,7 +39,7 @@ export default function FreeShippingNote({
           Frete e prazos
         </Link>
         . Em Goiânia, retire na loja sem frete.
-        <ChristmasPickupNote initial={christmasClosed} />
+        <ChristmasPickupNote initial={christmasPickup} />
       </p>
       {boosterQty > 0 && (
         <p className="mt-1">

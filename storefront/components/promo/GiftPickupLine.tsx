@@ -8,7 +8,7 @@ import { GIFT_PICKUP_LINE, showGiftPickup } from "@/lib/gift-pickup";
 /**
  * Lote 274: a linha "Presente de Natal: retire na loja até 24/12 às 20h", que leva ao guia de
  * presente. O servidor passa `initial` e o navegador refaz a conta com a data de hoje, como no
- * ChristmasClosedNote: uma página ISR montada até 24/12 perde a linha sozinha em 25/12.
+ * ChristmasClosedNote: uma página ISR montada antes perde a linha sozinha em 24/12 às 20h (G918).
  * `bar` é a faixa fina no alto da home; sem ela, o cartão curto do /pokemon-tcg.
  */
 // G846: a 360 e a 390 a linha quebrava em "…até 24/12 às" / "20h". O espaço fixo deixa "às 20h"

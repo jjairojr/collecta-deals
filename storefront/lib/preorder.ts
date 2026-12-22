@@ -11,6 +11,24 @@ export function storeToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+/**
+ * G918: the time at the store, AAAA-MM-DDTHH:MM (Brasília, 24 h). It sorts like storeToday, and a
+ * bare date reads as the start of that day ("2026-12-24" < "2026-12-24T00:00").
+ */
+export function storeMoment(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: STORE_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
 /** "2026-11-30" → "30/11". */
 export function shipsFromLabel(date: string): string {
   const [, month, day] = date.split("-");

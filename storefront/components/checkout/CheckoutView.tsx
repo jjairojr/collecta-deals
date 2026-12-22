@@ -13,7 +13,7 @@ import RecentOrderNotice from "@/components/checkout/RecentOrderNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
-import ChristmasClosedNote, { useChristmasClosed } from "@/components/chrome/ChristmasClosedNote";
+import ChristmasClosedNote, { useChristmasClosedNote } from "@/components/chrome/ChristmasClosedNote";
 import {
   CEP_IDLE,
   cepHandler,
@@ -29,10 +29,9 @@ import {
 import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
 import {
-  CHRISTMAS_CLOSED_NOTE,
-  CHRISTMAS_NOTE,
   CHRISTMAS_PICKUP_FIRST_LINE,
-  CHRISTMAS_SHIPPING_LINE,
+  christmasNote,
+  christmasShippingLine,
   allMissChristmas,
   businessDaysLabel,
   deliveryBy,
@@ -786,8 +785,8 @@ export default function CheckoutView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exitFrom]);
 
-  // Lote 264 (G828): a retirada continua igual; só ganha o aviso do Natal até 25/12.
-  const christmasClosed = useChristmasClosed();
+  // Lote 264 (G828): a retirada continua igual; só ganha o aviso do Natal até 25/12 (G918: o texto muda quando a retirada de Natal fecha).
+  const christmasClosedNote = useChristmasClosedNote();
   const pickupOption = local.find((s) => isPickup(s.serviceID)) ?? null;
   const joinOption = local.find((s) => isJoin(s.serviceID)) ?? null;
   const vaultOption = local.find((s) => isVault(s.serviceID)) ?? null;
@@ -1604,7 +1603,7 @@ export default function CheckoutView({
   // (mayMissChristmas, até a véspera). Se alguma chega a tempo, o aviso fica em cada cartão. Some no dia 25.
   const christmasLine =
     hasCEP && !localScreen && allMissChristmas((carriers ?? []).map((s) => mayMissChristmas(s.deliveryDays, lines)));
-  // G913 (CEO): com CEP de Goiânia ou região, até a véspera do Natal, a retirada vai para o 1º lugar. Só muda
+  // G913 (CEO): com CEP de Goiânia ou região, até a retirada de Natal fechar (G918), a retirada vai para o 1º lugar. Só muda
   // a ordem: nada vem marcado, e preço, frete e a escolha de cada um seguem iguais.
   const pickupFirst = pickupFirstForChristmas(cepDigits);
   const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && (
@@ -1612,7 +1611,7 @@ export default function CheckoutView({
       title="Retirar em Goiânia-GO"
       lines={[...(pickupFirst && christmasLine ? [CHRISTMAS_PICKUP_FIRST_LINE] : []), "Você busca. Dia combinado pelo WhatsApp."]}
       price="GRATIS"
-      note={christmasClosed ? CHRISTMAS_CLOSED_NOTE : undefined}
+      note={christmasClosedNote}
       selected={mode === "pickup"}
       onSelect={() => {
         leaveCEP();
@@ -1866,7 +1865,7 @@ export default function CheckoutView({
                       </div>
                     )}
                     {/* G913 (CEO): 1 linha acima das opções no lugar do aviso repetido em cada transportadora. */}
-                    {christmasLine && <p className="mb-3 text-sm font-bold text-white">{CHRISTMAS_SHIPPING_LINE}</p>}
+                    {christmasLine && <p className="mb-3 text-sm font-bold text-white">{christmasShippingLine()}</p>}
                     <div className="grid gap-[9px]" role="radiogroup" aria-label="Como receber">
                       {pickupFirst && pickupCard}
                       {hasCEP &&
@@ -1891,7 +1890,7 @@ export default function CheckoutView({
                               ]}
                               price={free ? "GRATIS" : brl(cents(s.priceBRL))}
                               was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
-                              note={!christmasLine && mayMissChristmas(s.deliveryDays, lines) ? CHRISTMAS_NOTE : undefined}
+                              note={!christmasLine && mayMissChristmas(s.deliveryDays, lines) ? christmasNote() : undefined}
                               selected={mode === "ship" && s.serviceID === carrierID}
                               onSelect={() => {
                                 leaveCEP();
@@ -2244,7 +2243,7 @@ export default function CheckoutView({
                   {/* Lote 272: até a véspera do Natal toda transportadora tem o aviso, também a cotação sem prazo. */}
                   {reviewMissesChristmas && (
                     <p>
-                      <strong className="block text-white">{CHRISTMAS_NOTE}</strong>
+                      <strong className="block text-white">{christmasNote()}</strong>
                     </p>
                   )}
                 </ReviewBlock>

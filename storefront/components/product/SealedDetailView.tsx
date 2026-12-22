@@ -46,7 +46,7 @@ export default function SealedDetailView({
   barTitle,
   setLabel,
   rating,
-  christmasClosed = false,
+  christmasPickup,
   christmasMail = false,
 }: {
   item: SealedDetail | AccessoryDetail;
@@ -62,8 +62,8 @@ export default function SealedDetailView({
   /** Lote 257: a linha de estrelas embaixo do título, só com avaliação real do produto.
    *  Fica junto do título também no celular (sem order), longe da caixa de compra. */
   rating?: React.ReactNode;
-  /** G835: se o aviso da retirada no Natal aparece, pela conta do servidor. */
-  christmasClosed?: boolean;
+  /** G835/G918: a frase da retirada de Natal pela conta do servidor (christmasPickupNote), ou nada. */
+  christmasPickup?: string;
   /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
   christmasMail?: boolean;
 }) {
@@ -399,7 +399,7 @@ export default function SealedDetailView({
                   minBRL={freeShippingMinBRL}
                   preorder={preorder}
                   boosterQty={boosterQty}
-                  christmasClosed={christmasClosed}
+                  christmasPickup={christmasPickup}
                   christmasMail={christmasMail}
                 />
               </div>

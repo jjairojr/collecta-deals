@@ -1,4 +1,4 @@
-import { beforeChristmas } from "@/lib/christmas";
+import { beforeChristmas, christmasPickupOpen } from "@/lib/christmas";
 import type { FaqItem } from "@/lib/seo";
 import { HANDLING_LABEL } from "@/lib/store";
 import type { Accessory, Sealed } from "@/lib/types";
@@ -29,19 +29,29 @@ const CHRISTMAS_ID = "chega-antes-do-natal";
 export const CHRISTMAS_ANSWER =
   "Envio pelos Correios ou transportadora não chega antes do Natal, nem em Goiânia. Para o Natal, retire na loja em Goiânia até 24/12 às 20h, de graça: escolha a retirada no checkout.";
 
+/** G918: a mesma resposta de 24/12 às 20h até o fim do dia, quando a retirada já fechou. */
+export const CHRISTMAS_ANSWER_LATE =
+  "Envio pelos Correios ou transportadora não chega antes do Natal, nem em Goiânia. A retirada na loja em Goiânia volta a partir de 26/12.";
+
 /**
  * Lote 276 (E324): o title e a description do guia como o Google lê hoje. Até 24/12, os de
- * `christmasMeta` (retirada em Goiânia); de 25/12 em diante, os de sempre.
+ * `christmasMeta` (retirada em Goiânia); de 24/12 às 20h em diante (G918), os de sempre.
  */
 export function guideMeta(guide: Guide, today?: string): { metaTitle: string; description: string } {
-  return guide.christmasMeta && beforeChristmas(today)
+  // G918: a retirada fecha em 24/12 às 20h; daí em diante, os de sempre.
+  return guide.christmasMeta && christmasPickupOpen(today)
     ? guide.christmasMeta
     : { metaTitle: guide.metaTitle, description: guide.description };
 }
 
 /** As perguntas do guia como a página mostra hoje: até 24/12, a do Natal com CHRISTMAS_ANSWER. */
 export function guideFaq(guide: Guide, today?: string): FaqItem[] {
-  return beforeChristmas(today) ? guide.faq.map((f) => (f.id === CHRISTMAS_ID ? { ...f, a: CHRISTMAS_ANSWER } : f)) : guide.faq;
+  if (!beforeChristmas(today)) {
+    return guide.faq;
+  }
+  // G918: de 24/12 às 20h até o fim do dia, a resposta sem a retirada que já fechou.
+  const a = christmasPickupOpen(today) ? CHRISTMAS_ANSWER : CHRISTMAS_ANSWER_LATE;
+  return guide.faq.map((f) => (f.id === CHRISTMAS_ID ? { ...f, a } : f));
 }
 
 export interface GuideLink {

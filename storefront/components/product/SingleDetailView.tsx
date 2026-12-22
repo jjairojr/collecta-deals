@@ -44,15 +44,15 @@ export default function SingleDetailView({
   item,
   freeShippingMinBRL = 0,
   rating,
-  christmasClosed = false,
+  christmasPickup,
   christmasMail = false,
 }: {
   item: SingleDetail;
   freeShippingMinBRL?: number;
   /** Lote 257: a linha de estrelas embaixo do título, só com avaliação real da carta. */
   rating?: React.ReactNode;
-  /** G835: se o aviso da retirada no Natal aparece, pela conta do servidor. */
-  christmasClosed?: boolean;
+  /** G835/G918: a frase da retirada de Natal pela conta do servidor (christmasPickupNote), ou nada. */
+  christmasPickup?: string;
   /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
   christmasMail?: boolean;
 }) {
@@ -240,7 +240,7 @@ export default function SingleDetailView({
               <div className="max-lg:order-1 max-lg:mt-2">
                 <FreeShippingNote
                   minBRL={freeShippingMinBRL}
-                  christmasClosed={christmasClosed}
+                  christmasPickup={christmasPickup}
                   christmasMail={christmasMail}
                 />
               </div>
