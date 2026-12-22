@@ -67,6 +67,7 @@ import {
   type ResumeEnd,
 } from "@/lib/checkout-resume";
 import {
+  BAR_WAIT_LINES,
   QUOTE_SLOW_TEXT,
   quoteClearsFailed,
   quoteSlowGuard,
@@ -2817,8 +2818,10 @@ export default function CheckoutView({
                   >
                     {brl(shownTotalCents)}
                   </span>
+                  {/* G969 (AJUSTE da Designer, 360 Chrome e 390 WebKit): na barra de 1 andar, a linha de
+                      espera desce em 2 linhas em vez de cortar com "…". Fora da espera, como era. */}
                   <span
-                    className={`col-span-3 col-start-1 min-w-0 text-[11px] text-muted ${floors("row-start-2 line-clamp-2", "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
+                    className={`col-span-3 col-start-1 min-w-0 text-[11px] text-muted ${shippingWaits && !barTwoFloors ? BAR_WAIT_LINES : floors("row-start-2 line-clamp-2", "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
                   >
                     {shippingWaits ? SHIPPING_PENDING_TEXT[payment] : barNote}
                   </span>

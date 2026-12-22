@@ -43,3 +43,11 @@ export function shippingPending(mode: string, chosen: boolean, quoting: boolean)
 export function shownTotal(itemsCents: number, shippingCents: number, discountCents: number, waits: boolean): number {
   return Math.max(itemsCents + (waits ? 0 : shippingCents) - discountCents, 0);
 }
+
+/**
+ * G969 (AJUSTE da Designer, rodada 7a708f1e): na barra de 1 andar a linha de espera tem 31 letras e
+ * cortava com "…" a 360 no Chrome e a 390 no WebKit. Na espera ela desce em até 2 linhas; abaixo
+ * de 360 fica como a barra de 2 andares. Só as classes da linha mudam, o texto não.
+ */
+export const BAR_WAIT_LINES =
+  "row-start-3 line-clamp-2 whitespace-normal max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal";

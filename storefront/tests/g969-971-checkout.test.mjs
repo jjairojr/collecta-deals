@@ -437,3 +437,33 @@ test("G972 no checkout: a linha de espera e as opções na Entrega", () => {
   // A marca e o toque seguem como eram (o botão continua travado na espera).
   assert.match(block, /selected=\{mode === "ship" && s\.serviceID === carrierID\}/);
 });
+
+// ---------- G969, AJUSTE da Designer (rodada 7a708f1e) ----------
+
+test("G969 AJUSTE: na espera a linha da barra de 1 andar desce em 2 linhas, sem '…'", () => {
+  const cls = wait.BAR_WAIT_LINES.split(" ");
+  for (const c of ["row-start-3", "line-clamp-2", "whitespace-normal", "max-[359px]:row-start-2", "max-[359px]:line-clamp-2", "max-[359px]:whitespace-normal"]) {
+    assert.ok(cls.includes(c), c);
+  }
+  for (const c of ["truncate", "block", "whitespace-nowrap"]) {
+    assert.ok(!cls.includes(c), c);
+  }
+});
+
+test("G969 AJUSTE no checkout: só com shippingWaits e só na barra de 1 andar; a nota de sempre não muda", () => {
+  const span = view.match(/className=\{`col-span-3 col-start-1 min-w-0 text-\[11px\] text-muted \$\{([\s\S]*?)\}`\}\s*>\s*\{shippingWaits \? SHIPPING_PENDING_TEXT\[payment\] : barNote\}/);
+  assert.ok(span, "a linha da nota da barra");
+  const expr = span[1];
+  assert.equal(
+    expr,
+    'shippingWaits && !barTwoFloors ? BAR_WAIT_LINES : floors("row-start-2 line-clamp-2", "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")',
+  );
+  const pick = new Function("shippingWaits", "barTwoFloors", "BAR_WAIT_LINES", "floors", `return (${expr});`);
+  const floorsOf = (two) => (a, b) => (two ? a : b);
+  const normalOne = "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal";
+  assert.equal(pick(true, false, wait.BAR_WAIT_LINES, floorsOf(false)), wait.BAR_WAIT_LINES);
+  assert.equal(pick(false, false, wait.BAR_WAIT_LINES, floorsOf(false)), normalOne);
+  assert.equal(pick(true, true, wait.BAR_WAIT_LINES, floorsOf(true)), "row-start-2 line-clamp-2");
+  assert.equal(pick(false, true, wait.BAR_WAIT_LINES, floorsOf(true)), "row-start-2 line-clamp-2");
+  assert.equal(view.match(/BAR_WAIT_LINES/g).length, 2);
+});
