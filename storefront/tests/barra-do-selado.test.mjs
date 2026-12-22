@@ -55,7 +55,8 @@ test("pré-venda: a barra diz quando sai, nos três casos", async () => {
 });
 
 test("pré-venda: a data entra no lugar do nome, embaixo do kit, e nunca é cortada", () => {
-  assert.match(barras[1], /shipping=\{preorder \? preorderBar\(item\) : undefined\}/);
+  // G950: até 24/12 o ramo sem pré-venda leva "Chega depois do Natal" (tests/g950-*).
+  assert.match(barras[1], /shipping=\{preorder \? preorderBar\(item\) : christmasMail && !kit && !barTitle \? "Chega depois do Natal" : undefined\}/);
   assert.doesNotMatch(barras[0], /shipping/);
   assert.match(barra, /truncate[^"]*">\{title\}<\/div>\}\s+\{shipping && <div className="(?![^"]*(truncate|nowrap))[^"]*">\{shipping\}<\/div>\}/);
 });
@@ -96,7 +97,7 @@ test("a barra repete a 1ª frase do aviso da página; produto sem aviso fica com
     assert.equal(barTitleOf(outro), undefined, outro.name);
   }
   assert.match(ler("app/selado/[slug]/page.tsx"), /barTitle=\{barTitleOf\(item\)\}/);
-  assert.match(barras[1], /title=\{barTitle \?\? /);
+  assert.match(barras[1], /: \(barTitle \?\? /);
   assert.doesNotMatch(barras[0], /barTitle/);
 });
 

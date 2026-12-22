@@ -520,8 +520,14 @@ export default function SealedDetailView({
           </BuyBar>
         ) : (
           <BuyBar
-            title={barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name)}
-            shipping={preorder ? preorderBar(item) : undefined}
+            // G950 (L1): até 24/12, no lugar do nome cortado, o prazo do correio. Kit, pré-venda e
+            // produto com aviso (barTitle) ficam como antes. Em 25/12 christmasMail vira falso e o nome volta.
+            title={
+              christmasMail && !preorder && !kit && !barTitle
+                ? undefined
+                : (barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name))
+            }
+            shipping={preorder ? preorderBar(item) : christmasMail && !kit && !barTitle ? "Chega depois do Natal" : undefined}
             price={brl(price)}
             priceNote={cardPrice !== undefined ? "no Pix" : undefined}
           >
