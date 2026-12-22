@@ -11,7 +11,9 @@ const { gameOf, sound, storeOf, storeRedirect, tcgAlone, withoutTcg, withAliases
   "../lib/search-terms.ts"
 );
 const { gamePixel } = await import("../lib/games.ts");
-const { capText, overCap, underPrice } = await import("../lib/gift-search.ts");
+const { capText, underPrice, withoutPrice } = await import("../lib/gift-search.ts");
+const { gameCap } = await import("../lib/game-cap.ts");
+const { GAME_NAMES } = await import("../lib/games.ts");
 const { giftProducts } = await import("../lib/gift-products.ts");
 const { GAME_HUBS } = await import("../lib/game-hubs.ts");
 
@@ -236,32 +238,127 @@ test("carta rara: sinônimo acha sem a linha de correção; erro de escrita tem 
   assert.equal(find("pikaxu").corrected, "pikachu");
 });
 
-test("teto do jogo: nada cabe, mostra os selados do jogo do menor preço (Design 21/12)", () => {
-  const s = (slug, game, reais, extra = {}) => ({ kind: "sealed", slug, game, price: reais * 100, qty: 3, ...extra });
-  const sealed = [
-    s("rb-case", "riftbound", 4389.9),
-    s("rb-box", "riftbound", 669.99),
-    s("rb-vendetta", "riftbound", 750),
-    s("rb-sem", "riftbound", 10, { qty: 0 }),
-    s("rb-fora", "riftbound", 20, { shipsFrom: "JP" }),
-    s("op-barato", "onepiece", 35),
-    s("pk-barato", "pokemon", 5),
-  ];
-  const game = gameOf("riftbound ate 100");
-  assert.equal(game, "riftbound");
-  // Do menor preço para o maior, só do jogo, só o que dá para comprar agora.
-  assert.deepEqual(overCap(sealed, 100, game).map((x) => x.slug), ["rb-box", "rb-vendetta", "rb-case"]);
-  // Cabe algum até o teto: fica o "até N" de sempre.
-  assert.deepEqual(overCap(sealed, 700, game), []);
-  // Sem jogo no termo ou jogo sem selado em estoque: fica o "Não achamos".
-  assert.deepEqual(overCap(sealed, 100, undefined), []);
-  assert.deepEqual(overCap(sealed.filter((x) => x.game !== "riftbound"), 100, game), []);
+// #435, "{jogo} ate N", regra final (Designer e Lead 22/12, review/design.md): o teto vale para
+// selado, carta avulsa e acessório do jogo. Catálogo pequeno, com preço no limite e preço igual.
+const cp = (kind, slug, game, name, reais) =>
+  ({ kind, slug, game, name, set: "", language: "", number: "", qty: 2, price: Math.round(reais * 100) });
+const CAP = {
+  singles: [
+    cp("single", "rb-s1", "riftbound", "Sacred Protector", 0.5),
+    cp("single", "rb-s2", "riftbound", "Jinx Rebel", 100),
+    cp("single", "rb-s3", "riftbound", "Ahri Nine", 100.01),
+    cp("single", "pk-rb", "pokemon", "Pikachu Riftbound", 9),
+    cp("single", "pk-s1", "pokemon", "Pikachu", 8),
+    cp("single", "op-s1", "onepiece", "Luffy", 1),
+  ],
+  sealed: [
+    cp("sealed", "rb-box", "riftbound", "Booster Box Origins", 669.99),
+    cp("sealed", "rb-bst", "riftbound", "Booster Origins", 30),
+    cp("sealed", "rb-bst2", "riftbound", "Booster Origins Promo", 30),
+    cp("sealed", "pk-etb", "pokemon", "ETB Pokemon", 400),
+    cp("sealed", "pk-bst", "pokemon", "Booster Pokemon", 30),
+  ],
+  accessories: [
+    cp("accessory", "ac-rb", "acessorios", "Sleeve Riftbound", 30),
+    cp("accessory", "ac-pk", "acessorios", "Sleeve Pokemon", 45),
+    cp("accessory", "ac-x", "acessorios", "Fichario", 5),
+  ],
+  soldOut: { singles: [], sealed: [], accessories: [] },
+};
+const all = (r) => [...r.sealed, ...r.singles, ...r.accessories];
+const slugs = (r) => all(r).map((p) => p.slug);
+const prices = (list) => list.map((p) => p.price);
+const desc = (list) => list.every((p, i) => i === 0 || list[i - 1].price >= p.price);
+const asc = (list) => list.every((p, i) => i === 0 || list[i - 1].price <= p.price);
+const PAGE = () => readFileSync(new URL("../app/buscar/page.tsx", import.meta.url), "utf8");
+
+test("#435 teto do jogo, cabe algo: só o que cabe, do mais caro, título Em estoque até R$ N, sem aviso", () => {
+  const g = gameCap(CAP, "riftbound ate 100");
+  assert.equal(g.fits, true);
+  assert.equal(g.game, "riftbound");
+  // O teto vale para selado, carta avulsa e acessório; R$ 100 cabe em "até 100", R$ 100,01 não.
+  assert.deepEqual(g.result.sealed.map((p) => p.slug), ["rb-bst", "rb-bst2"]);
+  assert.deepEqual(g.result.singles.map((p) => p.slug), ["rb-s2", "rb-s1"]);
+  assert.deepEqual(g.result.accessories.map((p) => p.slug), ["ac-rb"]);
+  assert.equal(g.result.total, 5);
+  // Igual à busca do jogo sem o teto, filtrada até o preço.
+  const plain = all(searchCatalog(CAP, "riftbound")).filter((p) => p.game === "riftbound" || p.game === "acessorios");
+  assert.deepEqual(slugs(g.result).sort(), plain.filter((p) => p.price <= 10000).map((p) => p.slug).sort());
+  // Produto de outro jogo nunca entra, nem com o nome do jogo.
+  assert.ok(all(g.result).every((p) => p.game !== "pokemon" && p.game !== "onepiece"));
+  assert.equal(all(g.result).some((p) => p.slug === "pk-rb"), false);
+  // No limite: o produto que custa o teto exato cabe.
+  assert.deepEqual(slugs(gameCap(CAP, "pokemon ate 8").result), ["pk-s1"]);
+  assert.equal(gameCap(CAP, "pokemon ate 7,99").fits, false);
+  assert.equal(GAME_NAMES.riftbound, "Riftbound");
+  const page = PAGE();
+  assert.match(page, /title=\{capped\.fits \? `Em estoque até \$\{capText\(capped\.cap\)\}` : undefined\}/);
+  assert.match(page, /note=\{\s*capped\.fits \? undefined : \(\s*<SearchNotice>/);
   assert.equal(capText(100), "R$\u00a0100");
   assert.equal(capText(99.9), "R$\u00a099,90");
   assert.equal(capText(1500), "R$\u00a01.500");
+});
 
-  const page = readFileSync(new URL("../app/buscar/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /cheap\.length === 0 && result\.soldOut\.length === 0 && !result\.byNumber\s*\? overCap\(catalog\.sealed, cap, game\)/);
-  assert.match(page, /<SearchNotice>\s*Não achamos \{name\} até \{capText\(cap\)\}\. Mostrando \{name\} em estoque, do menor preço\.\s*<\/SearchNotice>/);
-  assert.match(page, /result=\{\{ sealed: above, singles: \[\], accessories: \[\]/);
+test("#435 teto do jogo, nada cabe: tudo do jogo do menor preço, com o aviso e o nome com acento", () => {
+  const g = gameCap(CAP, "pokemon ate 5");
+  assert.equal(g.fits, false);
+  assert.equal(g.game, "pokemon");
+  // Tudo do jogo que a busca acha, de selado a acessório, sem teto.
+  assert.deepEqual(g.result.sealed.map((p) => p.slug), ["pk-bst", "pk-etb"]);
+  assert.deepEqual(g.result.singles.map((p) => p.slug), ["pk-s1", "pk-rb"]);
+  assert.deepEqual(g.result.accessories.map((p) => p.slug), ["ac-pk"]);
+  assert.deepEqual(g.result.order, ["single", "sealed", "accessory"]);
+  assert.ok(all(g.result).every((p) => p.game === "pokemon" || p.game === "acessorios"));
+  assert.equal(gameCap(CAP, "one piece ate 0,5").fits, false);
+  assert.deepEqual(slugs(gameCap(CAP, "one piece ate 0,5").result), ["op-s1"]);
+  // O aviso: "Não achamos Pokémon até R$ 5. Mostrando Pokémon em estoque, do menor preço."
+  assert.equal(GAME_NAMES.pokemon, "Pokémon");
+  assert.equal(GAME_NAMES.onepiece, "One Piece");
+  const page = PAGE();
+  assert.match(page, /const name = GAME_NAMES\[capped\.game\] \?\? capped\.game;/);
+  assert.match(page, /<SearchNotice>\s*Não achamos \{name\} até \{capText\(capped\.cap\)\}\. Mostrando \{name\} em estoque, do menor preço\.\s*<\/SearchNotice>/);
+  assert.equal((page.match(/<SearchNotice>/g) ?? []).length, 1);
+});
+
+test("#435 teto do jogo, jogo sem estoque: fica o Não achamos de hoje", () => {
+  const noRift = {
+    ...CAP,
+    singles: CAP.singles.filter((p) => p.game !== "riftbound"),
+    sealed: CAP.sealed.filter((p) => p.game !== "riftbound"),
+  };
+  // Só o sleeve sem jogo acharia "riftbound": não conta como estoque do jogo.
+  assert.equal(gameCap(noRift, "riftbound ate 100"), undefined);
+  assert.equal(gameCap(noRift, "riftbound ate 1"), undefined);
+  // Sem jogo, sem preço ou só o preço: não é o teto do jogo.
+  assert.equal(gameCap(CAP, "ate 100"), undefined);
+  assert.equal(gameCap(CAP, "riftbound"), undefined);
+  assert.equal(gameCap(CAP, "pokemon ou riftbound ate 100"), undefined);
+  // A página só usa o teto do jogo sem esgotado e sem número de carta.
+  assert.match(PAGE(), /const capped = result\.soldOut\.length === 0 && !result\.byNumber \? gameCap\(catalog, term\) : undefined;/);
+  // O resto do termo, sem a frase de preço.
+  assert.equal(withoutPrice("riftbound ate 100"), "riftbound");
+  assert.equal(withoutPrice("Pokémon até R$ 50"), "pokemon");
+  assert.equal(withoutPrice("one piece 50 reais"), "one piece");
+  assert.equal(withoutPrice("ate 100"), "");
+});
+
+test("#435 teto do jogo: a ordem não troca entre os casos e o preço igual fica estável", () => {
+  const fits = gameCap(CAP, "riftbound ate 100");
+  const none = gameCap(CAP, "pokemon ate 5");
+  // Cabe algo: do mais caro para o mais barato. Nada cabe: do menor para o maior.
+  for (const list of [fits.result.sealed, fits.result.singles]) {
+    assert.ok(desc(list), prices(list).join(","));
+  }
+  for (const list of [none.result.sealed, none.result.singles]) {
+    assert.ok(asc(list), prices(list).join(","));
+  }
+  assert.deepEqual(fits.result.order, ["single", "sealed", "accessory"]);
+  assert.equal(fits.result.order[0], "single");
+  assert.equal(all(fits.result).length > 0 && fits.result.singles[0].price, 10000);
+  // Preço igual: a ordem da busca, a mesma em toda rodada.
+  for (let i = 0; i < 3; i++) {
+    assert.deepEqual(gameCap(CAP, "riftbound ate 100").result.sealed.map((p) => p.slug), ["rb-bst", "rb-bst2"]);
+  }
+  // A página abre na mesma ordem: mais caro quando cabe, menor preço no aviso.
+  assert.match(PAGE(), /ordem=\{cleanTerm\(params\.ordem\) \|\| \(capped\.fits \? "maior-preco" : "menor-preco"\)\}/);
 });

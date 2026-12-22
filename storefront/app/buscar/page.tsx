@@ -10,7 +10,8 @@ import { SearchNotice, SearchTitle } from "@/components/search/SearchTitle";
 import SoldOutResults from "@/components/search/SoldOutResults";
 import Container from "@/components/ui/Container";
 import { loadCatalog } from "@/lib/catalog";
-import { capText, overCap, priceCap, underPrice } from "@/lib/gift-search";
+import { gameCap } from "@/lib/game-cap";
+import { capText, priceCap, underPrice } from "@/lib/gift-search";
 import { searchCatalog } from "@/lib/search";
 import { GAME_HUBS } from "@/lib/game-hubs";
 import { GAME_NAMES } from "@/lib/games";
@@ -78,36 +79,36 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
       </>
     );
   }
-  // "até 50 reais" sem resultado: os selados até o preço tomam o lugar do "Em estoque agora",
-  // que traria produto mais caro (lote 279). Sem nenhum até o preço, fica o bloco de sempre.
-  const cap = priceCap(term);
-  const game = gameOf(term);
-  const cheap = cap === undefined ? [] : underPrice(catalog.sealed, cap, game);
-  // Design 21/12: "riftbound ate 100" com selado do jogo em estoque, mas nenhum até o teto: os
-  // selados do jogo, do menor preço, com o aviso no lugar do "Não achamos". Nunca de outro jogo.
-  const above =
-    cap !== undefined && game && cheap.length === 0 && result.soldOut.length === 0 && !result.byNumber
-      ? overCap(catalog.sealed, cap, game)
-      : [];
-  if (cap !== undefined && game && above.length > 0) {
-    const name = GAME_NAMES[game] ?? game;
+  // #435, "{jogo} ate N" (regra final 22/12, lib/game-cap.ts): o teto vale para tudo do jogo.
+  // Cabe algo: o que cabe, do mais caro, com o título "Em estoque até R$ N". Nada cabe: tudo do
+  // jogo, do menor preço, com o aviso no lugar do "Não achamos". Jogo sem estoque: segue abaixo.
+  const capped = result.soldOut.length === 0 && !result.byNumber ? gameCap(catalog, term) : undefined;
+  if (capped) {
+    const name = GAME_NAMES[capped.game] ?? capped.game;
     return (
       <>
         <SearchedTerm term={term} />
         <Results
           term={term}
-          result={{ sealed: above, singles: [], accessories: [], total: above.length, order: ["sealed"], soldOut: [], parts: [] }}
+          title={capped.fits ? `Em estoque até ${capText(capped.cap)}` : undefined}
+          result={capped.result}
           tipo={cleanTerm(params.tipo)}
-          ordem={cleanTerm(params.ordem) || "menor-preco"}
+          ordem={cleanTerm(params.ordem) || (capped.fits ? "maior-preco" : "menor-preco")}
           note={
-            <SearchNotice>
-              Não achamos {name} até {capText(cap)}. Mostrando {name} em estoque, do menor preço.
-            </SearchNotice>
+            capped.fits ? undefined : (
+              <SearchNotice>
+                Não achamos {name} até {capText(capped.cap)}. Mostrando {name} em estoque, do menor preço.
+              </SearchNotice>
+            )
           }
         />
       </>
     );
   }
+  // "até 50 reais" sem resultado: os selados até o preço tomam o lugar do "Em estoque agora",
+  // que traria produto mais caro (lote 279). Sem nenhum até o preço, fica o bloco de sempre.
+  const cap = priceCap(term);
+  const cheap = cap === undefined ? [] : underPrice(catalog.sealed, cap, gameOf(term));
   const byPrice = cap !== undefined && cheap.length > 0 && result.soldOut.length === 0 ? { cap, list: cheap } : undefined;
   return (
     <Container className="pb-16 pt-7">

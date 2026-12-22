@@ -40,6 +40,15 @@ export function priceCap(term: string): number | undefined {
   return cap > 0 ? cap : undefined;
 }
 
+/** O termo sem a frase de preço: "riftbound ate 100" → "riftbound", "pokemon 50 reais" → "pokemon". */
+export function withoutPrice(term: string): string {
+  const text = plain(term);
+  const rest = PRICE_BEFORE.test(text)
+    ? text.replace(PRICE_BEFORE, " ").replace(/(?<![a-z])(?:reais|real)(?![a-z])/, " ")
+    : text.replace(PRICE_AFTER, " ");
+  return rest.replace(/\s+/g, " ").trim();
+}
+
 const ready = (s: Sealed) => s.qty > 0 && !s.soldOut && !s.shipsFrom;
 
 function bySlug(list: Sealed[]): Sealed[] {
@@ -69,21 +78,6 @@ export function inStockNow(sealed: Sealed[], shown: number, today?: string): Sea
     : [];
   const rest = list.filter((s) => !lead.includes(s));
   return bySlug([...lead, ...rest.filter((s) => s.featured), ...rest.filter((s) => !s.featured)]).slice(0, shown);
-}
-
-/**
- * Design 21/12 (achados do QA no #435): "riftbound ate 100" com selado do jogo em estoque, mas
- * nenhum até o teto. Mostra os selados do jogo, do menor preço para o maior, com o aviso. Nunca
- * de outro jogo. Vazio sem o jogo no termo, com selado até o teto (aí vale o underPrice) ou
- * quando o jogo não tem selado em estoque (fica o "Não achamos").
- */
-export function overCap(sealed: Sealed[], cap: number, game?: string): Sealed[] {
-  if (!game) {
-    return [];
-  }
-  const cents = Math.round(cap * 100);
-  const list = bySlug(sealed.filter((s) => ready(s) && s.game === game));
-  return list.some((s) => s.price <= cents) ? [] : list.sort((a, b) => a.price - b.price);
 }
 
 /** O teto como a pessoa escreveu: "R$ 100", "R$ 99,90". */
