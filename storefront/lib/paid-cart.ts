@@ -2,9 +2,22 @@
 // volta à aba reencontrava os itens pagos, prontos para pagar de novo. Ao abrir a loja ou
 // voltar à aba, esta página pergunta uma vez se o pedido guardado foi pago. Nada espera pela
 // resposta, e qualquer outra coisa que não "pago" deixa o carrinho como está.
-import { savedCartOrder } from "@/lib/cart-order";
-import type { PublicOrder } from "@/lib/checkout";
+import { forgetCartOrder, savedCartOrder } from "@/lib/cart-order";
+import type { OrderStatus, PublicOrder } from "@/lib/checkout";
 import { RECENT_MS, boughtFor, recentOrders } from "@/lib/recent-order";
+
+/**
+ * Nas primeiras 2 h, uma pergunta por minuto em cada página aberta. A leitura de um pedido
+ * pendente com Pix do site pode ir ao Mercado Pago (internal/api/pixread.go).
+ */
+export const ASK_EVERY_MS = 60 * 1000;
+/**
+ * Vencido ou cancelado há tanto tempo não vira pago: o servidor para de procurar o pagamento
+ * 72 h depois do vencimento (internal/api/paymentcheck.go, paymentCheckMaxAge), e o pedido
+ * vence 2 h depois de criado. Aí o pedido guardado é esquecido e a pergunta para.
+ */
+export const GIVE_UP_MS = RECENT_MS + 72 * 60 * 60 * 1000;
+const UNPAID_FINAL: readonly OrderStatus[] = ["expired", "cancelled"];
 
 /** Fica só na memória da página, até a pessoa abrir o carrinho e sair dele. */
 export interface PaidNotice {
@@ -20,10 +33,14 @@ function askedByPage(id: string, path: string): boolean {
   return path.startsWith(`/pedido/${id}`) || (path === "/checkout" && recentOrders()[0]?.id === id);
 }
 
-async function fetchPaid(id: string): Promise<number | null> {
+/** O número do pedido quando ele está pago; "final" quando venceu ou foi cancelado; senão nulo. */
+async function fetchPaid(id: string): Promise<number | "final" | null> {
   const res = await fetch(`/api/pedido/${id}`, { cache: "no-store" });
   const order = res.ok ? ((await res.json().catch(() => null)) as Partial<PublicOrder> | null) : null;
-  return order && boughtFor(order.status) && Number.isInteger(order.number) ? (order.number as number) : null;
+  if (order && boughtFor(order.status) && Number.isInteger(order.number)) {
+    return order.number as number;
+  }
+  return order?.status && UNPAID_FINAL.includes(order.status) ? "final" : null;
 }
 
 /**
@@ -43,23 +60,34 @@ export function paidCartCheck({
   // Depois de 2 h, uma pergunta por pedido nesta página aberta: a consulta de um pedido sem
   // pagamento pode ir ao Mercado Pago. Só na memória: nada novo fica no aparelho.
   let askedLate = "";
+  // A última pergunta das primeiras 2 h nesta página: pedido e hora.
+  let askedAt = { id: "", at: 0 };
   return async (path) => {
     const saved = savedCartOrder();
     if (asking || !saved || isEmpty() || askedByPage(saved.id, path)) {
       return;
     }
+    const now = Date.now();
     const until = (saved.at ?? 0) + RECENT_MS;
-    const late = Date.now() >= until;
-    if (late && askedLate === saved.id) {
+    const late = now >= until;
+    if (late ? askedLate === saved.id : askedAt.id === saved.id && now - askedAt.at < ASK_EVERY_MS) {
       return;
     }
     askedLate = late ? saved.id : "";
+    askedAt = late ? { id: "", at: 0 } : { id: saved.id, at: now };
     asking = true;
     try {
-      const number = await fetchPaid(saved.id);
-      const left = number === null ? null : settle(saved.id);
-      if (number !== null && left) {
-        onPaid({ number, rest: left.rest, link: late ? undefined : { id: saved.id, until } });
+      const answer = await fetchPaid(saved.id);
+      if (answer === "final") {
+        // Só o mesmo pedido: se outro foi criado enquanto a resposta vinha, ele fica.
+        if (now - (saved.at ?? 0) >= GIVE_UP_MS && savedCartOrder()?.id === saved.id) {
+          forgetCartOrder();
+        }
+        return;
+      }
+      const left = answer === null ? null : settle(saved.id);
+      if (answer !== null && left) {
+        onPaid({ number: answer, rest: left.rest, link: late ? undefined : { id: saved.id, until } });
       }
     } catch {
       // Sem conexão: o carrinho fica como está.
