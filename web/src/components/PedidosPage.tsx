@@ -559,21 +559,35 @@ export default function PedidosPage({
       {shippedToast && (
         <div
           role="status"
-          className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-[12px] border-2 border-emerald-500 bg-panel px-4 py-3 shadow-lg"
+          className={cn(
+            "fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-[12px] border-2 border-emerald-500 bg-panel px-4 py-3 shadow-lg",
+            (shippedToast.notice || shippedToast.failed) && "max-md:flex-wrap",
+          )}
         >
-          <div className="min-w-0 flex-1 text-sm font-semibold">
+          <div className={cn("min-w-0 flex-1 text-sm font-semibold", (shippedToast.notice || shippedToast.failed) && "max-md:basis-full")}>
             <p className={cn("break-words", shippedToast.notice ? "text-amber-300" : "text-emerald-300")}>{shippedToast.text}</p>
             {shippedToast.failed && (
               <p className="mt-1 text-[11px] font-medium text-rose-300">Não voltou para Pago. {shippedToast.failed}</p>
             )}
           </div>
           {shippedToast.left.length > 0 && (
-            <Button variant="outline" size="sm" className="shrink-0 max-md:h-11" disabled={shippedToast.busy} onClick={undoShipped}>
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn("shrink-0 max-md:h-11", (shippedToast.notice || shippedToast.failed) && "max-md:ml-auto")}
+              disabled={shippedToast.busy}
+              onClick={undoShipped}
+            >
               <Undo2 className="h-3 w-3" /> {shippedToast.failed ? "Tentar de novo" : "Desfazer"}
             </Button>
           )}
           {(shippedToast.failed || shippedToast.notice) && (
-            <Button variant="ghost" size="sm" className="shrink-0 max-md:h-11" onClick={() => setShippedToast(null)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn("shrink-0 max-md:h-11", shippedToast.left.length === 0 && "max-md:ml-auto")}
+              onClick={() => setShippedToast(null)}
+            >
               Fechar
             </Button>
           )}
@@ -1278,8 +1292,8 @@ function OrderRow({
                         </Button>
                       )
                     ) : (
-                      <div className="flex items-end gap-2">
-                        <Field label="Rastreio" className="min-w-0 flex-1 sm:flex-none">
+                      <div className="flex items-end gap-2 max-sm:flex-wrap">
+                        <Field label="Rastreio" className="min-w-0 flex-1 sm:flex-none max-sm:basis-full">
                           <Input
                             ref={trackingField}
                             value={tracking}
@@ -1292,7 +1306,7 @@ function OrderRow({
                         <Button
                           variant="primary"
                           size="sm"
-                          className="shrink-0 max-md:h-11"
+                          className="shrink-0 max-md:h-11 max-sm:w-full justify-center"
                           disabled={busy}
                           onClick={() =>
                             ask(shipped ? { trackingCode: cleanTracking(tracking) } : { status: "shipped", trackingCode: cleanTracking(tracking) })
