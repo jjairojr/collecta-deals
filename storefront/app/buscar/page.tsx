@@ -6,15 +6,17 @@ import InStockNow from "@/components/search/InStockNow";
 import NoResults from "@/components/search/NoResults";
 import Results from "@/components/search/Results";
 import SearchedTerm from "@/components/search/SearchedTerm";
-import { SearchTitle } from "@/components/search/SearchTitle";
+import { SearchNotice, SearchTitle } from "@/components/search/SearchTitle";
 import SoldOutResults from "@/components/search/SoldOutResults";
 import Container from "@/components/ui/Container";
 import { loadCatalog } from "@/lib/catalog";
-import { priceCap, underPrice } from "@/lib/gift-search";
+import { capText, overCap, priceCap, underPrice } from "@/lib/gift-search";
 import { searchCatalog } from "@/lib/search";
 import { GAME_HUBS } from "@/lib/game-hubs";
+import { GAME_NAMES } from "@/lib/games";
 import { giftProducts } from "@/lib/gift-products";
-import { gameOf, storeOf, tcgAlone } from "@/lib/search-terms";
+import { OPT_OUT_PARAM } from "@/lib/measure";
+import { gameOf, storeOf, storeRedirect, tcgAlone } from "@/lib/search-terms";
 import { cleanTerm } from "@/lib/search-path";
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
@@ -36,7 +38,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   // G935: "pokemon tcg" é a vitrine do jogo, não um produto.
   const store = storeOf(term, GAME_HUBS);
   if (store) {
-    redirect(store);
+    redirect(storeRedirect(store, params[OPT_OUT_PARAM]));
   }
   const catalog = await loadCatalog();
   // G935: "tcg" sozinho não diz o jogo. Sem "Não achamos": a pessoa escolhe entre os 3.
@@ -79,7 +81,33 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   // "até 50 reais" sem resultado: os selados até o preço tomam o lugar do "Em estoque agora",
   // que traria produto mais caro (lote 279). Sem nenhum até o preço, fica o bloco de sempre.
   const cap = priceCap(term);
-  const cheap = cap === undefined ? [] : underPrice(catalog.sealed, cap, gameOf(term));
+  const game = gameOf(term);
+  const cheap = cap === undefined ? [] : underPrice(catalog.sealed, cap, game);
+  // Design 21/12: "riftbound ate 100" com selado do jogo em estoque, mas nenhum até o teto: os
+  // selados do jogo, do menor preço, com o aviso no lugar do "Não achamos". Nunca de outro jogo.
+  const above =
+    cap !== undefined && game && cheap.length === 0 && result.soldOut.length === 0 && !result.byNumber
+      ? overCap(catalog.sealed, cap, game)
+      : [];
+  if (cap !== undefined && game && above.length > 0) {
+    const name = GAME_NAMES[game] ?? game;
+    return (
+      <>
+        <SearchedTerm term={term} />
+        <Results
+          term={term}
+          result={{ sealed: above, singles: [], accessories: [], total: above.length, order: ["sealed"], soldOut: [], parts: [] }}
+          tipo={cleanTerm(params.tipo)}
+          ordem={cleanTerm(params.ordem) || "menor-preco"}
+          note={
+            <SearchNotice>
+              Não achamos {name} até {capText(cap)}. Mostrando {name} em estoque, do menor preço.
+            </SearchNotice>
+          }
+        />
+      </>
+    );
+  }
   const byPrice = cap !== undefined && cheap.length > 0 && result.soldOut.length === 0 ? { cap, list: cheap } : undefined;
   return (
     <Container className="pb-16 pt-7">

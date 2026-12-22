@@ -7,8 +7,11 @@ import { readFileSync } from "node:fs";
 // produto), G938 (teto de preço por jogo), G939 (número que não existe), G864 (erros de escrita
 // e apelidos) e G838 (nome da coleção em português).
 const { searchCatalog } = await import("../lib/search.ts");
-const { gameOf, sound, storeOf, tcgAlone, withoutTcg, withAliases, onlyGameWords } = await import("../lib/search-terms.ts");
-const { underPrice } = await import("../lib/gift-search.ts");
+const { gameOf, sound, storeOf, storeRedirect, tcgAlone, withoutTcg, withAliases, onlyGameWords } = await import(
+  "../lib/search-terms.ts"
+);
+const { gamePixel } = await import("../lib/games.ts");
+const { capText, overCap, underPrice } = await import("../lib/gift-search.ts");
 const { giftProducts } = await import("../lib/gift-products.ts");
 const { GAME_HUBS } = await import("../lib/game-hubs.ts");
 
@@ -186,4 +189,79 @@ test("sem falso positivo: o que já achava continua igual", () => {
   for (const t of ["mesa", "cadeira", "sapato", "geladeira", "celular", "bola"]) {
     assert.equal(find(t).total, 0, t);
   }
+});
+
+test("G943: o 307 para a vitrine leva junto o nao-medir da busca", () => {
+  assert.equal(storeRedirect("/pokemon-tcg", "1"), "/pokemon-tcg?nao-medir=1");
+  assert.equal(storeRedirect("/one-piece-card-game", ["1", "0"]), "/one-piece-card-game?nao-medir=1");
+  assert.equal(storeRedirect("/pokemon-tcg", "0"), "/pokemon-tcg?nao-medir=0");
+  assert.equal(storeRedirect("/pokemon-tcg", undefined), "/pokemon-tcg");
+  // A página usa o helper no redirect, com o parâmetro da URL.
+  const page = readFileSync(new URL("../app/buscar/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /redirect\(storeRedirect\(store, params\[OPT_OUT_PARAM\]\)\)/);
+});
+
+test("G935: a tela Escolha o jogo e a linha do guia, no código da página", () => {
+  const page = readFileSync(new URL("../app/buscar/page.tsx", import.meta.url), "utf8");
+  const picker = readFileSync(new URL("../components/search/GamePicker.tsx", import.meta.url), "utf8");
+  // "tcg" sozinho abre a escolha do jogo, antes da busca.
+  assert.match(page, /if \(tcgAlone\(term\)\) \{\s*return \(\s*<Container[^>]*>\s*<SearchedTerm term=\{term\} \/>\s*<GamePicker \/>/);
+  // Os 3 jogos, sem cortar nenhum, com o nome do menu (Designer 21/12).
+  assert.match(picker, /\{GAME_HUBS\.map\(\(h\) => \(/);
+  assert.doesNotMatch(picker, /GAME_HUBS\.(slice|filter)/);
+  assert.deepEqual(GAME_HUBS.map((h) => h.game), ["pokemon", "onepiece", "riftbound"]);
+  assert.match(picker, /\{gamePixel\(h\.game, h\.name\)\}/);
+  assert.deepEqual(GAME_HUBS.map((h) => gamePixel(h.game, h.name)), ["POKEMON", "ONE PIECE", "RIFTBOUND"]);
+  // A linha do guia de presentes só com produto Pokémon.
+  assert.equal((page.match(/<GiftGuideNote \/>/g) ?? []).length, 1);
+  assert.match(page, /note=\{gift\.pokemon \? <GiftGuideNote \/> : undefined\}/);
+});
+
+test("G937: quem é o presente não vira produto (igual à main)", () => {
+  for (const quem of ["filho", "filha", "namorado", "namorada", "crianca", "menino", "menina", "amigo", "amiga"]) {
+    const t = `presente para ${quem} pikachu`;
+    assert.equal(giftProducts(CATALOG, t), undefined, t);
+    assert.equal(find(t).total, 0, t);
+  }
+});
+
+test("carta rara: sinônimo acha sem a linha de correção; erro de escrita tem a linha", () => {
+  for (const t of ["carta rara", "rara", "sir", "holografica"]) {
+    const r = find(t);
+    assert.ok(r.total > 0, t);
+    assert.equal(r.corrected, undefined, t);
+  }
+  assert.equal(find("carta rara").total, find("rara").total);
+  assert.equal(find("xarizard").corrected, "charizard");
+  assert.equal(find("pikaxu").corrected, "pikachu");
+});
+
+test("teto do jogo: nada cabe, mostra os selados do jogo do menor preço (Design 21/12)", () => {
+  const s = (slug, game, reais, extra = {}) => ({ kind: "sealed", slug, game, price: reais * 100, qty: 3, ...extra });
+  const sealed = [
+    s("rb-case", "riftbound", 4389.9),
+    s("rb-box", "riftbound", 669.99),
+    s("rb-vendetta", "riftbound", 750),
+    s("rb-sem", "riftbound", 10, { qty: 0 }),
+    s("rb-fora", "riftbound", 20, { shipsFrom: "JP" }),
+    s("op-barato", "onepiece", 35),
+    s("pk-barato", "pokemon", 5),
+  ];
+  const game = gameOf("riftbound ate 100");
+  assert.equal(game, "riftbound");
+  // Do menor preço para o maior, só do jogo, só o que dá para comprar agora.
+  assert.deepEqual(overCap(sealed, 100, game).map((x) => x.slug), ["rb-box", "rb-vendetta", "rb-case"]);
+  // Cabe algum até o teto: fica o "até N" de sempre.
+  assert.deepEqual(overCap(sealed, 700, game), []);
+  // Sem jogo no termo ou jogo sem selado em estoque: fica o "Não achamos".
+  assert.deepEqual(overCap(sealed, 100, undefined), []);
+  assert.deepEqual(overCap(sealed.filter((x) => x.game !== "riftbound"), 100, game), []);
+  assert.equal(capText(100), "R$\u00a0100");
+  assert.equal(capText(99.9), "R$\u00a099,90");
+  assert.equal(capText(1500), "R$\u00a01.500");
+
+  const page = readFileSync(new URL("../app/buscar/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /cheap\.length === 0 && result\.soldOut\.length === 0 && !result\.byNumber\s*\? overCap\(catalog\.sealed, cap, game\)/);
+  assert.match(page, /<SearchNotice>\s*Não achamos \{name\} até \{capText\(cap\)\}\. Mostrando \{name\} em estoque, do menor preço\.\s*<\/SearchNotice>/);
+  assert.match(page, /result=\{\{ sealed: above, singles: \[\], accessories: \[\]/);
 });

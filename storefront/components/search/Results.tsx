@@ -4,7 +4,7 @@ import SealedCard from "@/components/SealedCard";
 import SingleCard from "@/components/SingleCard";
 import TrackViewItemList from "@/components/analytics/TrackViewItemList";
 import SearchSort from "@/components/search/SearchSort";
-import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
+import { SEARCH_BUTTON, SEARCH_GRID, SearchNotice, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import Container from "@/components/ui/Container";
 import { GAME_NAMES } from "@/lib/games";
@@ -37,7 +37,7 @@ export default function Results({
   result: SearchResult;
   tipo: string;
   ordem: string;
-  /** G937: a linha do guia de presentes, logo abaixo do título. */
+  /** Logo abaixo do título: a linha do guia de presentes (G937) ou o aviso do teto de preço. */
   note?: ReactNode;
 }) {
   const { order, total, corrected, missingNumber } = result;
@@ -54,9 +54,9 @@ export default function Results({
       <SearchTitle>{title ?? `“${missingNumber?.shown ?? corrected ?? term}”`}</SearchTitle>
       {note}
       {missingNumber && (
-        <p className="mt-2 text-sm text-muted">
+        <SearchNotice>
           Não achamos o número {missingNumber.number}. Mostrando “{missingNumber.shown}” em estoque.
-        </p>
+        </SearchNotice>
       )}
       {corrected && (
         <p className="mt-2 text-sm text-muted">

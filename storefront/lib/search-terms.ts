@@ -2,6 +2,8 @@
 // Tudo aqui só entra quando o termo, do jeito que veio, não acha nada em estoque: o que
 // hoje acerta continua igual. Nada aqui muda preço, estoque ou página de produto.
 
+import { OPT_OUT_PARAM } from "@/lib/measure";
+
 export function plain(text: string): string {
   return text
     .normalize("NFD")
@@ -120,4 +122,14 @@ export function withoutTcg(term: string): string | undefined {
   }
   const rest = text.replace(TCG, " ").replace(/\s+/g, " ").trim();
   return /[a-z0-9]/.test(rest) ? rest : undefined;
+}
+
+/**
+ * G943: o 307 para a vitrine do jogo leva junto o ?nao-medir= da busca. Sem ele, a
+ * vitrine aberta por um agente ou pela equipe ("/buscar?q=pokemon+tcg&nao-medir=1")
+ * contava como visita de cliente.
+ */
+export function storeRedirect(store: string, optOut: string | string[] | undefined): string {
+  const value = Array.isArray(optOut) ? optOut[0] : optOut;
+  return value === undefined ? store : `${store}?${new URLSearchParams({ [OPT_OUT_PARAM]: value })}`;
 }
