@@ -50,10 +50,13 @@ import {
   newCodeWarning,
   nextInQueue,
   notifiedLine,
+  postButton,
+  postSent,
   postTitle,
   shippedNow,
   shippedText,
   SHIPPED_TOAST_MS,
+  trackingLabel,
   UNDO_SHIPPED,
   undoneText,
 } from "../postBlock";
@@ -1299,8 +1302,20 @@ function OrderRow({
                           </Button>
                         )
                       ) : (
-                        <div className="flex items-end gap-2 max-sm:flex-wrap">
-                          <Field label="Rastreio" className="min-w-0 flex-1 sm:flex-none max-sm:basis-full">
+                        // G727: o Enter no campo grava o mesmo que o botão, com as mesmas perguntas.
+                        <form
+                          aria-label={`Postar o #${order.number}`}
+                          className="flex items-end gap-2 max-sm:flex-wrap"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const sent = postSent(order, tracking);
+                            if (!busy && sent) {
+                              setFromPost(true);
+                              ask(sent);
+                            }
+                          }}
+                        >
+                          <Field label={trackingLabel(order)} className="min-w-0 flex-1 sm:max-w-[320px] sm:flex-none max-sm:basis-full">
                             <Input
                               ref={trackingField}
                               value={tracking}
@@ -1311,17 +1326,15 @@ function OrderRow({
                             />
                           </Field>
                           <Button
+                            type="submit"
                             variant="primary"
                             size="sm"
                             className="shrink-0 max-md:h-11 max-sm:w-full justify-center"
                             disabled={busy}
-                            onClick={() =>
-                              ask(shipped ? { trackingCode: cleanTracking(tracking) } : { status: "shipped", trackingCode: cleanTracking(tracking) })
-                            }
                           >
-                            <Truck className="h-4 w-4" /> {shipped ? "Atualizar rastreio" : "Marcar enviado"}
+                            <Truck className="h-4 w-4" /> {postButton(order)}
                           </Button>
-                        </div>
+                        </form>
                       )}
                       {notified && <p className="text-[11px] text-slate-400">{notified}</p>}
                       {codeWarning && <p className="text-[11px] text-slate-300">{codeWarning}</p>}
