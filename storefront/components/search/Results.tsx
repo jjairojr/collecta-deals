@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import SealedCard from "@/components/SealedCard";
 import SingleCard from "@/components/SingleCard";
 import TrackViewItemList from "@/components/analytics/TrackViewItemList";
@@ -27,13 +28,16 @@ export default function Results({
   result,
   tipo,
   ordem,
+  note,
 }: {
   term: string;
   result: SearchResult;
   tipo: string;
   ordem: string;
+  /** G937: o guia de presentes, logo abaixo do título. */
+  note?: ReactNode;
 }) {
-  const { order, total, corrected } = result;
+  const { order, total, corrected, missingNumber } = result;
   const listOf: Record<SearchKind, Product[]> = {
     sealed: result.sealed,
     single: result.singles,
@@ -44,7 +48,13 @@ export default function Results({
 
   const head = (
     <>
-      <SearchTitle>“{corrected ?? term}”</SearchTitle>
+      <SearchTitle>“{missingNumber?.shown ?? corrected ?? term}”</SearchTitle>
+      {note}
+      {missingNumber && (
+        <p className="mt-2 text-sm text-muted">
+          Não achamos o número {missingNumber.number}. Mostrando “{missingNumber.shown}” em estoque.
+        </p>
+      )}
       {corrected && (
         <p className="mt-2 text-sm text-muted">
           Mostrando resultado para “{corrected}”.{" "}

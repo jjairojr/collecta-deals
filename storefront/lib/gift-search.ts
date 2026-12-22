@@ -47,10 +47,13 @@ function bySlug(list: Sealed[]): Sealed[] {
   return list.filter((s) => !seen.has(s.slug) && seen.add(s.slug));
 }
 
-/** Selados em estoque com preço até o teto (em reais), do mais caro para o mais barato, no máximo 8. */
-export function underPrice(sealed: Sealed[], cap: number): Sealed[] {
+/**
+ * Selados em estoque com preço até o teto (em reais), do mais caro para o mais barato, no máximo 8.
+ * Com o jogo do termo ("one piece ate 50"), só os desse jogo (G938).
+ */
+export function underPrice(sealed: Sealed[], cap: number, game?: string): Sealed[] {
   const cents = Math.round(cap * 100);
-  return bySlug(sealed.filter((s) => ready(s) && s.price <= cents))
+  return bySlug(sealed.filter((s) => ready(s) && s.price <= cents && (!game || s.game === game)))
     .sort((a, b) => b.price - a.price)
     .slice(0, UNDER_PRICE_SHOWN);
 }
