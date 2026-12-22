@@ -14,8 +14,9 @@ const {
   notifiedLine,
   postTitle,
   sameTracking,
+  markedNow,
+  markedText,
   shippedNow,
-  shippedText,
   SHIPPED_TOAST_MS,
   UNDO_SHIPPED,
   undoneText,
@@ -63,11 +64,40 @@ test("o próximo da fila é o pago seguinte na lista da tela", () => {
   assert.equal(nextInQueue(list, "a", []), "b", "nunca o próprio pedido");
 });
 
-test("o aviso diz o número e o rastreio", () => {
-  assert.equal(shippedText([6], "AB123456789BR"), "#6 enviado · AB123456789BR");
-  assert.equal(shippedText([6, 7], "AB123456789BR"), "#6 e #7 enviados · AB123456789BR");
-  assert.equal(shippedText([6, 7, 8], ""), "#6, #7 e #8 enviados");
+// Lote 90, item 5: o aviso diz qual pedido saiu, de quem e como. Nomes inventados.
+const out = (number, serviceID, serviceName, more = {}) => ({
+  number,
+  buyer: { name: "Ana Souza" },
+  shipping: { serviceID, serviceName, company: "Correios" },
+  trackingCode: "AB123456789BR",
+  ...more,
+});
+
+test("o aviso diz o número, o cliente, o frete e o rastreio", () => {
+  assert.equal(markedText([out(6, 4, "SEDEX")], "shipped"), "#6 enviado, Ana Souza. SEDEX · AB123456789BR");
+  assert.equal(
+    markedText([out(6, 4, "SEDEX"), out(7, -2, "Juntar com outro pedido")], "shipped"),
+    "#6 e #7 enviados, Ana Souza. SEDEX · AB123456789BR",
+  );
+  assert.equal(
+    markedText([out(6, 1, "PAC", { trackingCode: "" }), out(7, -2, ""), out(8, -2, "")], "shipped"),
+    "#6, #7 e #8 enviados, Ana Souza. PAC · sem rastreio",
+  );
   assert.equal(SHIPPED_TOAST_MS, 6000);
+});
+
+test("entregue, retirado, o que vai junto e o pedido sem nome", () => {
+  assert.equal(markedText([out(5, 1, "PAC")], "delivered"), "#5 entregue, Ana Souza. PAC · AB123456789BR");
+  assert.equal(markedText([out(2, -1, "Retirar em mãos", { trackingCode: "" })], "delivered"), "#2 retirado, Ana Souza.");
+  assert.equal(markedText([out(2, -1, "Retirar em mãos")], "shipped"), "#2 enviado, Ana Souza.");
+  const rider = { serviceID: -2, serviceName: "Juntar com outro pedido", company: "Collecta", joinOrder: 213 };
+  assert.equal(markedText([out(217, 0, "", { shipping: rider, trackingCode: "" })], "shipped"), "#217 enviado, Ana Souza. Junto com o #213.");
+  assert.equal(
+    markedText([out(217, 0, "", { shipping: { ...rider, joinOrder: undefined } })], "shipped"),
+    "#217 enviado, Ana Souza. Junto com outro pedido.",
+  );
+  assert.equal(markedText([out(9, 4, "SEDEX", { buyer: { name: "  " } })], "shipped"), "#9 enviado. SEDEX · AB123456789BR");
+  assert.equal(markedText([out(9, 4, "", { trackingCode: " AB123456789BR " })], "shipped"), "#9 enviado, Ana Souza. AB123456789BR");
 });
 
 test("o Desfazer só volta o status a Pago, como o seletor de Status", () => {
@@ -84,6 +114,25 @@ test("só o pago que virou enviado, sem texto por salvar, abre o aviso", () => {
   assert.equal(shippedNow(row("a"), { status: "delivered" }, row("a", "delivered"), false), false);
 });
 
+test("o aviso vale para o que sai da loja: enviado com Desfazer, entregue e retirado sem", () => {
+  const at = (status, serviceID = 4) => ({ status, shipping: { serviceID } });
+  const ship = { status: "shipped", trackingCode: "AB123456789BR" };
+  const give = { status: "delivered" };
+  assert.equal(markedNow(at("paid"), ship, at("shipped"), false), "shipped");
+  assert.equal(markedNow(at("paid"), give, at("delivered"), false), "delivered", "pago entregue em mãos");
+  assert.equal(markedNow(at("paid", -1), give, at("delivered", -1), false), "delivered", "retirada paga");
+  assert.equal(markedNow(at("shipped", -1), give, at("delivered", -1), false), "delivered", "retirada que estava enviada");
+  assert.equal(markedNow(at("shipped"), give, at("delivered"), false), null, "o correio já tinha levado");
+  assert.equal(markedNow(at("delivered", -1), give, at("delivered", -1), false), null, "já retirado");
+  assert.equal(markedNow(at("paid"), give, at("delivered"), true), null, "com nota por salvar");
+  assert.equal(markedNow(at("paid"), give, at("paid"), false), null, "o servidor não gravou");
+  assert.equal(markedNow(at("oversold"), give, at("delivered"), false), null, "como no enviado, o vendido sem estoque fica de fora");
+  assert.equal(markedNow(at("paid"), { trackingCode: "X" }, at("paid"), false), null);
+  assert.equal(markedNow(at("paid"), ship, at("paid"), false), null, "enviado que o servidor não gravou");
+  assert.equal(markedNow(at("paid"), ship, at("shipped"), true), null, "enviado com nota por salvar");
+  assert.equal(markedNow(at("paid"), { trackingCode: "X" }, at("delivered"), false), null, "só o pedido de entregue abre o aviso");
+});
+
 const page = readFileSync(new URL("../src/components/PedidosPage.tsx", import.meta.url), "utf8");
 
 test("a tela põe o bloco embaixo dos itens e tira o rastreio do fim", () => {
@@ -95,7 +144,11 @@ test("a tela põe o bloco embaixo dos itens e tira o rastreio do fim", () => {
   assert.match(page, /xl:grid-cols-3/, "uma coluna abaixo de 1280");
   assert.doesNotMatch(page, /lg:grid-cols-3">\s*<section className="space-y-2 lg:col-span-2/);
   assert.match(page, /--box-w/, "o pedido aberto cabe na caixa da tabela");
-  assert.match(page, /shippedText\(/);
+  assert.match(page, /text: markedText\(marked, status\)/);
+  assert.match(page, /const out = markedNow\(order, sent, updated, unsaved\);\n\s+if \(out\) \{\n\s+onShipped\(\[updated, \.\.\.marked\.current\], out\);/);
+  // Só o enviado tem Desfazer e pula para o próximo da fila.
+  assert.match(page, /const next = shipped \? nextInQueue\(/);
+  assert.match(page, /left: shipped \? marked : \[\],/);
   assert.match(page, /UNDO_SHIPPED/);
 });
 

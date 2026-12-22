@@ -89,14 +89,36 @@ export function nextInQueue(
 /** Por quanto tempo o aviso fica na tela, com o "Desfazer". */
 export const SHIPPED_TOAST_MS = 6_000;
 
-/** "#6 enviado · AB123456789BR", ou "#6 e #7 enviados · …" quando foram juntos. */
-export function shippedText(numbers: number[], code: string): string {
+/**
+ * O aviso diz qual pedido acabou de sair da loja (lote 90, item 5): o aberto primeiro, depois
+ * quem foi junto, com o nome do cliente e como saiu.
+ * - "#6 enviado, Ana Souza. SEDEX · AB123456789BR", ou "#6 e #7 enviados, …" quando foram juntos;
+ * - "SEDEX · sem rastreio" sem o código, e "Junto com o #213." no que vai na caixa de outro;
+ * - "#5 entregue, Ana Souza. PAC · …", e "#2 retirado, Ana Souza." na retirada, que não tem frete.
+ */
+export function markedText(
+  marked: Pick<Order, "number" | "buyer" | "shipping" | "trackingCode">[],
+  status: "shipped" | "delivered",
+): string {
+  const [main] = marked;
+  const numbers = marked.map((o) => o.number);
   const list =
     numbers.length <= 1
       ? `#${numbers[0]}`
       : `${numbers.slice(0, -1).map((n) => `#${n}`).join(", ")} e #${numbers[numbers.length - 1]}`;
-  const word = numbers.length > 1 ? "enviados" : "enviado";
-  return code ? `${list} ${word} · ${code}` : `${list} ${word}`;
+  const pickup = main.shipping.serviceID === PICKUP_SERVICE;
+  const word = status === "shipped" ? "enviado" : pickup ? "retirado" : "entregue";
+  const name = main.buyer?.name?.trim() ?? "";
+  const head = `${list} ${word}${numbers.length > 1 ? "s" : ""}${name ? `, ${name}` : ""}.`;
+  if (pickup) {
+    return head;
+  }
+  if (main.shipping.serviceID === JOIN_SERVICE) {
+    return `${head} Junto com ${main.shipping.joinOrder ? `o #${main.shipping.joinOrder}` : "outro pedido"}.`;
+  }
+  const how = main.shipping.serviceName.trim();
+  const code = (main.trackingCode ?? "").trim();
+  return `${head} ${how ? `${how} · ` : ""}${code || "sem rastreio"}`;
 }
 
 /** O que o "Desfazer" grava em cada pedido marcado: volta a Pago, como no seletor de Status. */
@@ -113,6 +135,25 @@ export function shippedNow(
   unsaved: boolean,
 ): boolean {
   return before.status === "paid" && sent.status === "shipped" && after.status === "shipped" && !unsaved;
+}
+
+/**
+ * Qual aviso a gravação abre (lote 90, item 5): "shipped" no Marcar enviado de antes, com o
+ * Desfazer, e "delivered" quando o pedido sai da loja como entregue ou retirado, sem Desfazer.
+ * Sai da loja o pago e a retirada que estava enviada; o enviado pelo correio que vira entregue
+ * já tinha saído. Nada: null.
+ */
+export function markedNow(
+  before: Pick<Order, "status" | "shipping">,
+  sent: { status?: string },
+  after: Pick<Order, "status">,
+  unsaved: boolean,
+): "shipped" | "delivered" | null {
+  if (shippedNow(before, sent, after, unsaved)) {
+    return "shipped";
+  }
+  const inStore = before.status === "paid" || (before.status === "shipped" && before.shipping.serviceID === PICKUP_SERVICE);
+  return inStore && sent.status === "delivered" && after.status === "delivered" && !unsaved ? "delivered" : null;
 }
 
 // Aviso do rastreio ao cliente (G955, pedido do Lead em 22/12). O painel só lê o que o
