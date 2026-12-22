@@ -1347,7 +1347,7 @@ function OrderRow({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <SectionTitle>Endereço</SectionTitle>
-                      <Button variant="outline" size="sm" onClick={() => copy(addressLabel(order))}>
+                      <Button variant="outline" size="sm" className="max-md:h-11" onClick={() => copy(addressLabel(order))}>
                         <Copy className="h-3 w-3" /> {copied ? "Copiado" : "Copiar endereço"}
                       </Button>
                     </div>
