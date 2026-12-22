@@ -111,7 +111,7 @@ test("(b) nada do rascunho vai para evento, console, URL ou log; o evento leva s
   const pixel = analytics.slice(analytics.indexOf("PIXEL_EVENTS"), analytics.indexOf("PIXEL_EVENTS") + 2000);
   assert.doesNotMatch(pixel.slice(0, pixel.indexOf("]") + 1), /checkout_resume/);
   // Na tela, só o número do passo.
-  assert.match(view, /trackCheckoutResume\(Math\.min\(opens, 3\) as 1 \| 2 \| 3\);/);
+  assert.match(view, /trackCheckoutResume\(Math\.min\(end\.opens, 3\) as 1 \| 2 \| 3\);/);
   assert.equal((view.match(/trackCheckoutResume\(/g) ?? []).length, 1);
   assert.doesNotMatch(libCode, /console\.|Sentry|location|history\.|router|gtag|dataLayer|fbq|fetch\(/);
 });
@@ -338,7 +338,8 @@ test("#409 P5: o CONTINUAR fica travado até decidir a volta, desde o 1º desenh
   // Só a decisão libera: sem volta, troca de CEP no meio, e o fim da cotação nova.
   assert.equal((v.match(/setResumeReady\(/g) ?? []).length, 1);
   assert.match(v, /const settleResume = \(\) => \{\s*resumeSettled\.current = true;\s*setResumeReady\(true\);\s*\};/);
-  assert.equal((v.match(/settleResume\(\);/g) ?? []).length, 3);
+  // #409: mais a saída de segurança de 5 s; a decisão da cotação nova sai pelo endRestore.
+  assert.equal((v.match(/settleResume\(\);/g) ?? []).length, 4);
   assert.doesNotMatch(v, /resumeSettled\.current = true;(?![\s]*setResumeReady)/);
   // Os dois botões do passo (página e barra do celular) usam a mesma trava.
   assert.equal((v.match(/disabled=\{actionDisabled\}/g) ?? []).length, 2);
@@ -376,9 +377,21 @@ test("#409 joinOrder (b): o juntar só volta com o joinOption da cotação nova 
   assert.match(v, /if \(!freshQuote\(localRun\.current, r\.localAfter, localDone\)\) \{\s*return;\s*\}/);
   assert.match(v, /r\.mode === "join" \? joinOption :/);
   assert.match(v, /outcome = localOutcome\(option, localError\);/);
-  assert.match(v, /const back = outcome === "same" \|\| outcome === "local";/);
-  assert.match(v, /const opens: StepNumber = back \? r\.step : STEP_DELIVERY;/);
-  assert.match(v, /if \(!back && r\.mode !== "ship"\) \{\s*setMode\("ship"\);\s*\}/);
+  assert.match(v, /endRestore\(r, outcome, price\);/);
+  assert.match(v, /const end = resumeEnding\(r, outcome, price\);/);
+  assert.match(v, /if \(end\.toShip\) \{\s*setMode\("ship"\);\s*\}/);
+  assert.match(v, /setStep\(end\.opens\);\s*setReached\(end\.reached\);/);
+  // Sumiu ou falhou: Entrega, e o juntar vira envio.
+  const run = { source: "local", mode: "join", cep: "", wanted: 0, step: 3, reached: 3 };
+  for (const o of ["gone", "failed", "cart"]) {
+    const e = resume.resumeEnding(run, o, null);
+    assert.equal(e.opens, 1, o);
+    assert.equal(e.toShip, true, o);
+    assert.equal(e.reached, 1, o);
+  }
+  const ok = resume.resumeEnding(run, "local", null);
+  assert.equal(ok.opens, 3);
+  assert.equal(ok.toShip, false);
   // O joinOption é só o da cotação da loja, que vai ao servidor pelo /api/frete com a conta da sessão.
   assert.match(v, /const joinOption = local\.find\(\(s\) => isJoin\(s\.serviceID\)\) \?\? null;/);
   assert.match(v, /quote\("", payloadLines, payment\)\s*\.then\(\(services\) => \{/);
@@ -397,7 +410,8 @@ test("#409 joinOrder (c): o número da volta não vai a evento, console, URL nem
   // Os dois trechos da volta: ler o rascunho e decidir o passo.
   const v = code(view);
   const take = v.slice(v.indexOf("let r = pendingRestore;"), v.indexOf("[importing, lines.length, pendingRestore, appTick]"));
-  const decide = v.slice(v.indexOf("const r = restoring;"), v.indexOf("[restoring, quoting, carriers"));
+  // #409: o fim da volta (endRestore) fica logo antes da decisão e entra no mesmo trecho.
+  const decide = v.slice(v.indexOf("const endRestore ="), v.indexOf("[restoring, quoting, carriers"));
   assert.ok(take.length > 500 && decide.length > 500);
   for (const part of [take, decide]) {
     assert.doesNotMatch(part, /console\.|router\.|history\.|location|gtag|dataLayer|fbq|fetch\(|Sentry/);

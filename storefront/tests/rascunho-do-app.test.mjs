@@ -198,7 +198,8 @@ test("o checkout manda ao servidor só o rascunho, sem preço, e marca o Cartão
   // O frete é cotado de novo: o preço do rascunho não existe.
   assert.doesNotMatch(arrive, /priceBRL/);
   // Frete do rascunho sumiu: volta à Entrega sem dizer que faltam os dados (eles vieram).
-  assert.match(view, /const opens: StepNumber = back \? r\.step : STEP_DELIVERY;/);
+  assert.match(read("lib/checkout-resume.ts"), /const opens: ResumeStep = back \? r\.step : STEP_DELIVERY;/);
+  assert.match(view, /setStep\(end\.opens\);/);
   assert.match(view, /setDraftNote\(null\);\s*setLinkNote\(null\);\s*setNotice\(/);
   assert.match(view, /rememberOrderExit\(data\.id\);/);
 });

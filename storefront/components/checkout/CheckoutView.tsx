@@ -48,24 +48,22 @@ import {
 } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import {
-  RESUME_BACK,
-  RESUME_CART_CHANGED,
-  RESUME_QUOTE_FAILED,
-  RESUME_SHIPPING_CHANGED,
   forgetResume,
   freshQuote,
   loadResume,
   localOutcome,
-  resumeShippingNote,
+  resumeEnding,
+  resumeGuard,
   resumeStep,
   resumeWorthIt,
   sameCart,
   saveResume,
   shippingOutcome,
   type CheckoutResume,
+  type ResumeEnd,
 } from "@/lib/checkout-resume";
 import type { CartLine } from "@/lib/types";
-import { stockNotice } from "@/lib/cart-add";
+import { capChanges, stockNotice } from "@/lib/cart-add";
 import { rememberCartOrder } from "@/lib/cart-order";
 import {
   draftLink,
@@ -645,6 +643,9 @@ export default function CheckoutView({
   const carrierRun = useRef(0);
   const [localDone, setLocalDone] = useState(0);
   const [carrierDone, setCarrierDone] = useState(0);
+  // #409 (ACEITE b): o carrinho de agora, para saber se a falta de estoque muda alguma linha.
+  const linesNow = useRef(lines);
+  linesNow.current = lines;
 
   useEffect(() => {
     if (payloadLines.length === 0) {
@@ -673,7 +674,14 @@ export default function CheckoutView({
           return;
         }
         if (isOutOfStock(err)) {
+          // #409 (ACEITE b): o corte que não muda o carrinho não cota de novo. Esta cotação
+          // termina aqui, como falha, senão a volta do checkout espera por ela para sempre.
+          const changed = capChanges(linesNow.current, err.stock);
           cap(err.stock);
+          if (!changed) {
+            setLocalError(true);
+            setLocalDone(run);
+          }
           return;
         }
         // A retirada que já apareceu continua valendo; a que não carregou ganha "Tentar de novo".
@@ -719,7 +727,14 @@ export default function CheckoutView({
           return;
         }
         if (isOutOfStock(err)) {
+          // #409 (ACEITE b): o mesmo na cotação por CEP. Sem mudar o carrinho, termina como falha.
+          const changed = capChanges(linesNow.current, err.stock);
           cap(err.stock);
+          if (!changed) {
+            setCarriers([]);
+            setQuoteError(true);
+            setCarrierDone(run);
+          }
           return;
         }
         setCarriers([]);
@@ -795,6 +810,10 @@ export default function CheckoutView({
   // Pedido criado: nada mais é gravado nesta página.
   const orderMade = useRef(false);
   const [restoring, setRestoring] = useState<Restoring | null>(null);
+  // #409: a volta passou dos 5 s e foi encerrada. Nada mais do rascunho entra depois disso.
+  const resumeGaveUp = useRef(false);
+  const restoringNow = useRef<Restoring | null>(null);
+  restoringNow.current = restoring;
   const [resumeNote, setResumeNote] = useState<{ step: StepNumber; text: string } | null>(null);
   useEffect(() => {
     localResume.current = loadResume();
@@ -817,7 +836,9 @@ export default function CheckoutView({
     appDraft.current = true;
     void redeemDraft(code).then((draft) => {
       appDraft.current = false;
-      if (!draft) {
+      // #409: chegou depois da saída de segurança. O CONTINUAR já soltou e a pessoa pode estar
+      // digitando: o rascunho fica de fora, sem trocar a tela no meio e sem entrar duas vezes.
+      if (!draft || resumeGaveUp.current) {
         trackInAppExitArrive(exitFrom, "passo1", "codigo");
         setAppTick((n) => n + 1);
         return;
@@ -933,6 +954,35 @@ export default function CheckoutView({
   const shippingCents = chosen ? cents(chosen.priceBRL) : 0;
   const noCarrier = cepRefused({ hasCEP, quoting, failed: quoteError, carriers });
 
+  // O fim da volta, o mesmo para a cotação nova e para a saída de segurança (#409). O passo, o
+  // alcance e o aviso saem de resumeEnding (lib/checkout-resume.ts); aqui só se aplica.
+  const endRestore = (r: Restoring, outcome: ResumeEnd, price: string | null) => {
+    const end = resumeEnding(r, outcome, price);
+    if (outcome === "same") {
+      setCarrierID(r.wanted);
+    }
+    if (end.toShip) {
+      setMode("ship");
+    }
+    setStep(end.opens);
+    setReached(end.reached);
+    if (r.source === "app") {
+      // O rascunho do app mantém os avisos de antes (lote 159).
+      if (end.back) {
+        setDraftNote(DRAFT_LOADED_NOTE);
+      } else {
+        setDraftNote(null);
+        setLinkNote(null);
+        setNotice(end.appNotice);
+      }
+    } else {
+      setResumeNote({ step: end.opens, text: end.text });
+      trackCheckoutResume(Math.min(end.opens, 3) as 1 | 2 | 3);
+    }
+    scrollToStep();
+    setRestoring(null);
+    settleResume();
+  };
   // Lote 293 (G885 itens 3 e 4): o passo da volta só sai com a cotação que começou depois do
   // rascunho. Frete igual: abre no passo guardado. Sumiu ou falhou: volta à Entrega.
   useEffect(() => {
@@ -940,7 +990,7 @@ export default function CheckoutView({
     if (!r) {
       return;
     }
-    let outcome: "same" | "gone" | "failed" | "local" | "cart";
+    let outcome: ResumeEnd;
     let price: string | null = null;
     if (r.cartChanged) {
       outcome = "cart";
@@ -973,47 +1023,32 @@ export default function CheckoutView({
       const option = r.mode === "pickup" ? pickupOption : r.mode === "join" ? joinOption : vaultOption;
       outcome = localOutcome(option, localError);
     }
-    const back = outcome === "same" || outcome === "local";
-    const opens: StepNumber = back ? r.step : STEP_DELIVERY;
-    if (outcome === "same") {
-      setCarrierID(r.wanted);
-    }
-    if (!back && r.mode !== "ship") {
-      setMode("ship");
-    }
-    setStep(opens);
-    // O rascunho do app guarda o passo alcançado de antes (lote 159); o da aba volta a 1.
-    setReached(back || r.source === "app" ? r.reached : STEP_DELIVERY);
-    const text =
-      outcome === "same"
-        ? resumeShippingNote(price)
-        : outcome === "local"
-          ? RESUME_BACK
-          : outcome === "cart"
-            ? RESUME_CART_CHANGED
-            : outcome === "failed"
-              ? RESUME_QUOTE_FAILED
-              : r.mode === "ship" && (!r.cep || r.wanted <= 0)
-                ? RESUME_BACK
-                : RESUME_SHIPPING_CHANGED;
-    if (r.source === "app") {
-      // O rascunho do app mantém os avisos de antes (lote 159).
-      if (back) {
-        setDraftNote(DRAFT_LOADED_NOTE);
-      } else {
-        setDraftNote(null);
-        setLinkNote(null);
-        setNotice(outcome === "failed" ? RESUME_QUOTE_FAILED : RESUME_SHIPPING_CHANGED);
-      }
-    } else {
-      setResumeNote({ step: opens, text });
-      trackCheckoutResume(Math.min(opens, 3) as 1 | 2 | 3);
-    }
-    scrollToStep();
-    setRestoring(null);
-    settleResume();
+    endRestore(r, outcome, price);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restoring, quoting, carriers, carrierDone, localDone, cepDigits, quoteError, localError, local]);
+  // #409 (saída de segurança do CEO): a volta tem 5 s, contados da abertura do checkout. Passou
+  // disso, por qualquer motivo, ela acaba aqui. Com o rascunho já na tela, é a cotação que não
+  // veio: Entrega com RESUME_QUOTE_FAILED. Sem nada aplicado ainda (código do app lento, carrinho
+  // sem carregar), a pessoa já está na Entrega: só solta o CONTINUAR, e o que chegar depois fica de fora.
+  useEffect(
+    () =>
+      resumeGuard(() => {
+        if (resumeSettled.current) {
+          return;
+        }
+        resumeGaveUp.current = true;
+        restoreTaken.current = true;
+        const r = restoringNow.current;
+        if (r) {
+          endRestore(r, "failed", null);
+          return;
+        }
+        setPendingRestore(null);
+        settleResume();
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   // O aviso da volta some quando a pessoa muda de passo.
   useEffect(() => {
     setResumeNote((n) => (n && n.step !== step ? null : n));

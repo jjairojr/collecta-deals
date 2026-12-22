@@ -12,6 +12,7 @@
 //   sempre cotado de novo.
 import { cleanDraft, draftLines, type CheckoutDraft } from "@/lib/checkout-draft";
 import type { CartRef } from "@/lib/inapp";
+import { STEP_DELIVERY } from "@/lib/checkout-steps";
 
 export const RESUME_KEY = "collecta.checkout.v1";
 export const RESUME_TTL_MS = 30 * 60 * 1000;
@@ -195,4 +196,85 @@ export function localOutcome(option: { serviceID: number } | null, failed: boole
 /** O aviso da volta com a cotação nova. Frete grátis diz grátis, nunca "R$ 0,00". */
 export function resumeShippingNote(priceText: string | null): string {
   return priceText ? `${RESUME_BACK} Frete cotado de novo: ${priceText}.` : `${RESUME_BACK} Frete cotado de novo: grátis.`;
+}
+
+/** Como a volta terminou: a cotação nova decidiu ("same", "gone", "failed", "local") ou o carrinho mudou. */
+export type ResumeEnd = ResumeOutcome | "local" | "cart";
+
+/** O que a volta aplicada guarda para decidir no fim. */
+export interface ResumeRun {
+  source: "app" | "local";
+  mode: string;
+  cep: string;
+  wanted: number;
+  step: ResumeStep;
+  reached: ResumeStep;
+}
+
+export interface ResumeEnding {
+  /** Voltou ao passo guardado. */
+  back: boolean;
+  /** O passo que abre. */
+  opens: ResumeStep;
+  /** O passo mais longe liberado. */
+  reached: ResumeStep;
+  /** Retirada, juntar ou cofre que não voltou passa para o envio. */
+  toShip: boolean;
+  /** O aviso da volta da aba. */
+  text: string;
+  /** O aviso do rascunho do app quando não volta (lote 159); nulo quando volta. */
+  appNotice: string | null;
+}
+
+/**
+ * O fim da volta, numa função só: a cotação nova e a saída de segurança (#409) passam por
+ * aqui. Não volta: abre na Entrega, a 1ª etapa.
+ */
+export function resumeEnding(r: ResumeRun, outcome: ResumeEnd, price: string | null): ResumeEnding {
+  const back = outcome === "same" || outcome === "local";
+  const opens: ResumeStep = back ? r.step : STEP_DELIVERY;
+  const text =
+    outcome === "same"
+      ? resumeShippingNote(price)
+      : outcome === "local"
+        ? RESUME_BACK
+        : outcome === "cart"
+          ? RESUME_CART_CHANGED
+          : outcome === "failed"
+            ? RESUME_QUOTE_FAILED
+            : r.mode === "ship" && (!r.cep || r.wanted <= 0)
+              ? RESUME_BACK
+              : RESUME_SHIPPING_CHANGED;
+  return {
+    back,
+    opens,
+    // O rascunho do app guarda o passo alcançado de antes (lote 159); o da aba volta à Entrega.
+    reached: back || r.source === "app" ? r.reached : STEP_DELIVERY,
+    toShip: !back && r.mode !== "ship",
+    text,
+    appNotice: back ? null : outcome === "failed" ? RESUME_QUOTE_FAILED : RESUME_SHIPPING_CHANGED,
+  };
+}
+
+/**
+ * #409 (saída de segurança do CEO, desenho do Designer): a volta tem 5 s para decidir. Passou
+ * disso, por qualquer motivo (cotação presa, falta de estoque que não muda o carrinho, troca
+ * lenta do código do app), o CONTINUAR solta e a pessoa fica na Entrega.
+ */
+export const RESUME_GIVE_UP_MS = 5000;
+
+export interface ResumeTimers {
+  set: (fn: () => void, ms: number) => unknown;
+  clear: (id: unknown) => void;
+}
+
+const realTimers: ResumeTimers = {
+  set: (fn, ms) => setTimeout(fn, ms),
+  clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+};
+
+/** Liga o relógio da volta e devolve o "desliga". O onGiveUp roda no máximo uma vez. */
+export function resumeGuard(onGiveUp: () => void, ms = RESUME_GIVE_UP_MS, timers: ResumeTimers = realTimers): () => void {
+  const id = timers.set(onGiveUp, ms);
+  return () => timers.clear(id);
 }
