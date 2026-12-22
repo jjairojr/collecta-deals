@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import { Heart } from "lucide-react";
@@ -31,6 +32,7 @@ import {
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
 import { markBuyNowWithOthers } from "@/lib/buy-now-others";
+import { ALL_IN_CART, alreadyInCartText, roomLeft } from "@/lib/cart-notice";
 import { stockNow } from "@/lib/stock-now";
 import { brl, pixelText } from "@/lib/format";
 import { productFreeShippingLine } from "@/lib/free-shipping";
@@ -62,7 +64,12 @@ export default function SingleDetailView({
   const going = useRef(false);
   const plan = installmentPlan(unitPriceFor(item, "card"));
   const freeShipping = productFreeShippingLine(freeShippingMinBRL);
-  const [qty, setQty] = useState(1);
+  const [chosen, setQty] = useState(1);
+  // Lote 158 (G507): o seletor desconta o que já está no carrinho, e a escolha
+  // acompanha (escolheu 3, pôs 3 de 4: o seletor volta para 1).
+  const inCart = lines.find((l) => lineKey(l) === item.sku)?.qty ?? 0;
+  const room = roomLeft(item.qty, inCart);
+  const qty = Math.max(1, Math.min(chosen, room));
   const [wished, setWished] = useState(false);
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
   const [gone, setGone] = useState(false);
@@ -254,22 +261,31 @@ export default function SingleDetailView({
               )}
 
               <div className="mt-5 flex flex-wrap items-stretch gap-3">
-                <Stepper value={qty} onChange={setQty} max={item.qty} />
+                {room > 0 && <Stepper value={qty} onChange={setQty} max={room} />}
                 <button
                   ref={addButton}
                   type="button"
+                  disabled={room === 0}
                   onClick={async () => {
                     const { ok, left } = await checkStock();
                     if (ok) {
                       addMain(undefined, left);
                     }
                   }}
-                  aria-label="Adicionar ao carrinho"
-                  className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
+                  // Lote 158 (G507): o leitor de tela diz o mesmo que a tela.
+                  aria-label={room === 0 ? "Todas no carrinho" : "Adicionar ao carrinho"}
+                  className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] disabled:cursor-not-allowed disabled:opacity-60 sm:order-2"
                 >
-                  {/* G882: no celular só ADICIONAR, numa linha, como no selado e no acessório. */}
-                  ADICIONAR
-                  <span className="max-lg:hidden"> AO CARRINHO</span>
+                  {/* G882: no celular só ADICIONAR, numa linha, como no selado e no acessório.
+                      Lote 158 (G507): com tudo no carrinho, TODAS NO CARRINHO, desligado. */}
+                  {room === 0 ? (
+                    ALL_IN_CART
+                  ) : (
+                    <>
+                      ADICIONAR
+                      <span className="max-lg:hidden"> AO CARRINHO</span>
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"
@@ -295,6 +311,14 @@ export default function SingleDetailView({
                   COMPRAR AGORA
                 </button>
               </div>
+              {inCart > 0 && (
+                <p className="mt-2 flex flex-wrap items-center gap-x-3 text-[13px] text-brand-soft">
+                  {alreadyInCartText(inCart)}
+                  <Link href="/carrinho" className="inline-flex min-h-11 items-center font-pixel text-[10px] underline">
+                    VER CARRINHO
+                  </Link>
+                </p>
+              )}
             </div>
           )}
 

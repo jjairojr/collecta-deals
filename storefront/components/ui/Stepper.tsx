@@ -31,9 +31,10 @@ export default function Stepper({
   const pad = size === "sm" ? "px-2.5 py-1.5" : "px-3 py-2";
   const val = size === "sm" ? "min-w-6 text-[12px]" : "min-w-7 text-[14px]";
   const wide = touch ? "max-lg:w-10 max-lg:px-0" : "";
-  // No carrinho (com a lixeira) o próprio "−" (ou a lixeira) e o "+" têm 44 px de altura;
-  // com a borda de 4 px em cima e embaixo, a caixa fica com 52 px (CEO, 11/12 17h04).
-  const tall = onRemove ? "min-h-11" : "";
+  // O "−" (ou a lixeira) e o "+" têm 44 px de altura; com a borda de 4 px em cima e
+  // embaixo, a caixa fica com 52 px (CEO, 11/12 17h04). Desde o G510 (lote 158) também
+  // na página do produto, onde mediam 40.
+  const tall = "min-h-11";
   return (
     <div
       className={`sticker flex shrink-0 items-stretch overflow-hidden rounded-[10px] bg-white`}

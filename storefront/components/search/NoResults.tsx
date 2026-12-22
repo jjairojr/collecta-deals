@@ -22,17 +22,36 @@ export default function NoResults({
   parts,
   catalog,
   byNumber,
+  missingCode,
   underPrice,
 }: {
   term: string;
   parts: string[];
   catalog: Catalog;
   byNumber?: SearchResult["byNumber"];
+  missingCode?: SearchResult["missingCode"];
   /** "até 50 reais": os selados em estoque até o preço (lote 279). */
   underPrice?: { cap: number; list: Sealed[] };
 }) {
   if (byNumber) {
     return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
+  }
+  // G505: a escrita do código está certa; falta a carta. A coleção dela tem estoque.
+  if (missingCode) {
+    return (
+      <>
+        <SearchTitle>{`Não achamos “${term}”`}</SearchTitle>
+        <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+          Não temos a {missingCode.code} agora. Veja as cartas da{" "}
+          <Link href={searchPath(missingCode.set.toLowerCase())} className="text-brand-soft underline underline-offset-2">
+            {missingCode.set}
+          </Link>
+          .
+        </p>
+        <AskWhatsApp term={term} />
+        <ByKind catalog={catalog} />
+      </>
+    );
   }
   // Busca de presente leva ao guia, sem sugerir carta ou booster (G306). "Até 50 reais" também
   // é de presente (lote 279).

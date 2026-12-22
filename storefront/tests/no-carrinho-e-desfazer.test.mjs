@@ -54,9 +54,9 @@ test("119.2: no carrinho, o item tirado fica no lugar com DESFAZER por alguns se
   assert.match(v, /t\.undo\(\);\s*trackAddToCart\(cartLineItem\(t\.line\)\);/);
 });
 
-test("119.3: a lixeira do − tem 44 px no carrinho, e só lá", () => {
+test("119.3 e G510: o − (ou a lixeira) e o + têm 44 px no carrinho e na página do produto", () => {
   const s = le("components/ui/Stepper.tsx");
-  assert.match(s, /const tall = onRemove \? "min-h-11" : "";/);
+  assert.match(s, /const tall = "min-h-11";/);
   assert.equal((s.match(/\$\{tall\}/g) ?? []).length, 2, "o \"−\" e o \"+\" com 44 px");
 });
 
