@@ -10,6 +10,8 @@ import { readFileSync } from "node:fs";
 // G970: volta com retirada de 7 s. Aos 5 s, Entrega sem erro. A resposta termina a volta: retirada
 //       marcada e Pagamento se deu certo; o aviso da retirada só se falhou de fato.
 // G971: o CONTINUAR sem frete leva a tela ao CEP, logo acima das opções.
+// G972 (ACEITE-459): o aviso da retirada que falhou sai com outro CEP; de volta à Entrega durante a
+//       espera do cartão, a mesma linha da G969 e as opções sem o preço do Pix.
 
 const resume = await import("../lib/checkout-resume.ts");
 const wait = await import("../lib/quote-wait.ts");
@@ -113,7 +115,8 @@ test("G969 no checkout: a conta da espera e o que a barra e o resumo mostram", (
   assert.match(view, /\{shippingWaits \? SHIPPING_PENDING_TEXT\[payment\] : barNote\}/);
   // Nenhum outro total na barra ou no resumo: o pedido e a revisão seguem com totalCents.
   assert.equal((view.match(/\{brl\(shownTotalCents\)\}/g) ?? []).length, 2);
-  assert.equal((view.match(/SHIPPING_PENDING_TEXT\[payment\]/g) ?? []).length, 2);
+  // Barra, resumo e (G972) a linha da Entrega.
+  assert.equal((view.match(/SHIPPING_PENDING_TEXT\[payment\]/g) ?? []).length, 3);
   // O CONTINUAR segue travado na espera (G966): a nota diz o porquê.
   assert.match(view, /const actionDisabled = submitting \|\| !resumeReady \|\| shipLocked\(quoting, slowShown, mode\);/);
 });
@@ -323,4 +326,108 @@ test("G971 no checkout: a tela vai ao CEP e o cursor às opções", () => {
   // O CEP é um campo de nome "cep"; as opções, data-field="shipping".
   assert.match(view, /name="cep"/);
   assert.match(view, /<div data-field="shipping">/);
+});
+
+// ---------- G969: o caso exato do ACEITE-459 ----------
+
+test("G969 ACEITE-459: R$ 737,50 de 0 s a 62 s vira R$ 715,00 sem o frete; aos 62 s, R$ 742,50", () => {
+  // Lab da QA: itens no cartão R$ 715,00; PAC do Pix R$ 22,50; PAC do cartão R$ 27,50 (preço de lab).
+  const clock = fakeClock();
+  const s = { payment: "pix", quoting: false, ship: 2250, chosen: { serviceID: 1 } };
+  const items = { pix: 65000, card: 71500 };
+  const bar = () => {
+    const v = shown({ chosen: s.chosen, quoting: s.quoting, payment: s.payment, items: items[s.payment], ship: s.ship, note: "nota" });
+    return [v.label, v.total, v.freight, v.note];
+  };
+  assert.deepEqual(bar(), ["TOTAL", brl(67250), brl(2250), "nota"], "Pix com PAC: R$ 672,50");
+  s.payment = "card";
+  s.quoting = true;
+  clock.at(62_100, () => {
+    s.quoting = false;
+    s.ship = 2750;
+  });
+  // O que a barra mostrava antes: 715,00 + 22,50.
+  assert.equal(brl(wait.shownTotal(71500, 2250, 0, false)), brl(73750));
+  for (const t of [100, 1000, 5000, 7000, 10_000, 15_000, 18_000, 30_000, 60_000, 62_099]) {
+    clock.run(t);
+    const v = bar();
+    assert.deepEqual(v, ["SEM O FRETE", brl(71500), "CALCULANDO...", "Calculando o frete do cartão..."], String(t));
+    assert.notEqual(v[1], brl(73750), String(t));
+  }
+  clock.run(62_100);
+  assert.deepEqual(bar(), ["TOTAL", brl(74250), brl(2750), "nota"]);
+});
+
+// ---------- G972 ----------
+
+test("G972 aviso da retirada que falhou: sai quando o CEP muda; o do frete fica", () => {
+  const pickup = { step: 1, text: resume.RESUME_PICKUP_FAILED };
+  const quote = { step: 1, text: resume.RESUME_QUOTE_FAILED };
+  const back = { step: 3, text: resume.RESUME_BACK };
+  assert.equal(resume.noteAfterCEPChange(pickup), null);
+  assert.equal(resume.noteAfterCEPChange(quote), quote, "ponto 4: o aviso do frete fica com outro CEP");
+  assert.equal(resume.noteAfterCEPChange(back), back);
+  assert.equal(resume.noteAfterCEPChange(null), null);
+});
+
+// O ponto 5 do ACEITE com outro CEP: a volta da retirada falha, a pessoa digita um CEP.
+function cepAfterPickupFails({ answerAt, typeAt, cep = "74000000" }) {
+  const s = pickupRun({ answerAt, fails: true });
+  const screen = s.at(typeAt - 1);
+  let note = screen.note ? { step: screen.step, text: screen.note } : null;
+  // onCEP: os dígitos mudaram.
+  if (cep !== "") {
+    note = resume.noteAfterCEPChange(note);
+  }
+  return { before: screen.note, after: note?.text ?? null };
+}
+
+test("G972 retirada que falha e outro CEP: o aviso some, a tempo ou tarde", () => {
+  const onTime = cepAfterPickupFails({ answerAt: 300, typeAt: 2000 });
+  assert.deepEqual([onTime.before, onTime.after], [resume.RESUME_PICKUP_FAILED, null]);
+  const late = cepAfterPickupFails({ answerAt: 7000, typeAt: 9000 });
+  assert.deepEqual([late.before, late.after], [resume.RESUME_PICKUP_FAILED, null]);
+});
+
+test("G972 no checkout: o CEP novo tira o aviso da retirada", () => {
+  const onCEP = view.slice(view.indexOf("const onCEP = (raw: string) => {"), view.indexOf("const deliveryErrors = ()"));
+  assert.match(
+    onCEP,
+    /if \(digits\(raw\)\.slice\(0, 8\) !== cepDigits\) \{\s*setCarriers\(null\);\s*setCarrierID\(null\);\s*setResumeNote\(\(n\) => noteAfterCEPChange\(n\)\);\s*\}/,
+  );
+  assert.match(onCEP, /setNotice\(null\);/, "o aviso do app já saía com o CEP");
+});
+
+// As opções da Entrega, com as regras da tela.
+function option({ waits, priceBRL, quotedBRL = 0 }) {
+  const free = priceBRL === 0;
+  return {
+    price: waits ? undefined : free ? "GRATIS" : brl(Math.round(priceBRL * 100)),
+    was: !waits && free && quotedBRL ? brl(Math.round(quotedBRL * 100)) : undefined,
+    freeLine: free && !waits,
+  };
+}
+
+test("G972 de volta à Entrega na espera do cartão: linha da G969 e PAC sem o preço do Pix", () => {
+  // ACEITE-459: PAC 22,50 marcado e SEDEX 39,00, os preços do Pix, sem texto de espera.
+  const waits = wait.shippingPending("ship", true, true);
+  assert.equal(waits, true);
+  assert.deepEqual(option({ waits, priceBRL: 22.5 }), { price: undefined, was: undefined, freeLine: false });
+  assert.deepEqual(option({ waits, priceBRL: 0, quotedBRL: 22.5 }), { price: undefined, was: undefined, freeLine: false });
+  // A cotação do cartão chegou: os preços do cartão, como antes.
+  assert.deepEqual(option({ waits: false, priceBRL: 27.5 }), { price: brl(2750), was: undefined, freeLine: false });
+  assert.deepEqual(option({ waits: false, priceBRL: 0, quotedBRL: 27.5 }), { price: "GRATIS", was: brl(2750), freeLine: true });
+});
+
+test("G972 no checkout: a linha de espera e as opções na Entrega", () => {
+  const block = view.slice(view.indexOf('<div data-field="shipping">'), view.indexOf("{pickupOption && pickupAsCard"));
+  assert.match(
+    block,
+    /^<div data-field="shipping">\s*(?:\{\}\s*)?\{shippingWaits && \(\s*<p data-espera-frete role="status" className="mb-3 text-sm text-brand-soft">\s*\{SHIPPING_PENDING_TEXT\[payment\]\}\s*<\/p>\s*\)\}/,
+  );
+  assert.match(block, /\.\.\.\(free && !shippingWaits \? \["frete grátis nesta compra"\] : \[\]\),/);
+  assert.match(block, /price=\{shippingWaits \? undefined : free \? "GRATIS" : brl\(cents\(s\.priceBRL\)\)\}/);
+  assert.match(block, /was=\{!shippingWaits && free && s\.quotedBRL \? brl\(cents\(s\.quotedBRL\)\) : undefined\}/);
+  // A marca e o toque seguem como eram (o botão continua travado na espera).
+  assert.match(block, /selected=\{mode === "ship" && s\.serviceID === carrierID\}/);
 });

@@ -54,6 +54,7 @@ import {
   latePickupTakes,
   loadResume,
   localOutcome,
+  noteAfterCEPChange,
   RESUME_QUOTE_FAILED,
   resumeEnding,
   resumeGuard,
@@ -1629,6 +1630,8 @@ export default function CheckoutView({
     if (digits(raw).slice(0, 8) !== cepDigits) {
       setCarriers(null);
       setCarrierID(null);
+      // G972: o aviso da retirada que falhou não vale para o CEP novo.
+      setResumeNote((n) => noteAfterCEPChange(n));
     }
     if (addressErrors.cep) {
       setAddressErrors((e) => ({ ...e, cep: undefined }));
@@ -2152,6 +2155,13 @@ export default function CheckoutView({
                     </button>
                   )}
                   <div data-field="shipping">
+                    {/* G972: de volta à Entrega com a cotação nova no ar, a lista ainda é do outro
+                        pagamento. A mesma linha da barra (G969) e as opções sem preço. */}
+                    {shippingWaits && (
+                      <p data-espera-frete role="status" className="mb-3 text-sm text-brand-soft">
+                        {SHIPPING_PENDING_TEXT[payment]}
+                      </p>
+                    )}
                     {hasCEP && !localScreen && !carriers?.length && (
                       <div className="mb-3 text-sm">
                         {quoting && slowShown ? (
@@ -2213,10 +2223,10 @@ export default function CheckoutView({
                                   : s.deliveryDays > 0
                                     ? [`${businessDaysLabel(s.deliveryDays)} após a postagem`]
                                     : []),
-                                ...(free ? ["frete grátis nesta compra"] : []),
+                                ...(free && !shippingWaits ? ["frete grátis nesta compra"] : []),
                               ]}
-                              price={free ? "GRATIS" : brl(cents(s.priceBRL))}
-                              was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
+                              price={shippingWaits ? undefined : free ? "GRATIS" : brl(cents(s.priceBRL))}
+                              was={!shippingWaits && free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
                               note={mayMissChristmas(s.deliveryDays, lines) ? CHRISTMAS_NOTE : undefined}
                               selected={mode === "ship" && s.serviceID === carrierID}
                               onSelect={() => {

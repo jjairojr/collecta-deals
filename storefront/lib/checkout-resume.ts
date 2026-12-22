@@ -314,3 +314,12 @@ export function resumeGuard(onGiveUp: () => void, ms = RESUME_GIVE_UP_MS, timers
   const id = timers.set(onGiveUp, ms);
   return () => timers.clear(id);
 }
+
+/**
+ * G972 (ACEITE-459, observação 2): o aviso da retirada que falhou sai quando a pessoa muda o CEP.
+ * Ela já foi para o envio, e a lista do CEP novo aparece. O aviso do frete (RESUME_QUOTE_FAILED)
+ * fica com outro CEP, como a design.md pede (ponto 4).
+ */
+export function noteAfterCEPChange<T extends { text: string }>(n: T | null): T | null {
+  return n?.text === RESUME_PICKUP_FAILED ? null : n;
+}
