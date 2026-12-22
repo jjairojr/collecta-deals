@@ -187,11 +187,12 @@ function isoDay(iso: string): string | undefined {
   return p ? `${p.y}-${String(p.m).padStart(2, "0")}-${p.d.padStart(2, "0")}` : undefined;
 }
 
-/** A pergunta de cada item: carta (e slab) ou produto (selado e acessório). */
+/** A pergunta de cada item: carta (e slab) ou produto (selado e acessório). Lote 257 C (G813):
+ * "está", não "chegou", porque a /avaliar abre também para pedido enviado. */
 export function itemQuestion(tipo: string | undefined): string {
   return tipo === "sealed" || tipo === "accessory"
-    ? "O produto chegou como no anúncio?"
-    : "A carta chegou como no anúncio?";
+    ? "O produto está como no anúncio?"
+    : "A carta está como no anúncio?";
 }
 
 const text = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
@@ -306,6 +307,14 @@ export function deadReason(status: number): DeadReason | null {
 
 /** O id de um pedido do site: 16 letras de a a f ou números. */
 const ORDER_ID = /^[a-f0-9]{16}$/;
+
+/**
+ * Lote 257 C (G813): o selo do cartão de avaliar. O servidor libera também o pedido
+ * enviado há 7 dias, que pode não ter chegado: o selo não diz ENTREGUE.
+ */
+export function reviewEyebrow(pedido: number): string {
+  return `PEDIDO #${pedido} · AVALIAR`;
+}
 
 /** O link de AVALIAR MEU PEDIDO leva o pedido junto, para a tela de avaliar voltar a ele. */
 export function reviewLink(path: string, orderId: string): string {

@@ -7,8 +7,9 @@ const { addBusinessDays, businessDaysLabel, deliveryBy, deliveryLabel, mayMissCh
   "../lib/christmas.ts"
 );
 
-// Segunda 14/12: a loja posta na terça 15/12 (1 dia útil de despacho).
-const HOJE = "2026-12-14";
+// Lote 272: a conta da data longe do Natal (até 24/12 a regra é outra, tests/lote-272.test.mjs).
+// Segunda 11/01: a loja posta na quarta 13/01 (2 dias úteis de despacho).
+const HOJE = "2027-01-11";
 
 // Prazos medidos pelo Designer em 14/12 (Mini, PAC, Jadlog, SEDEX).
 const PRAZOS = {
@@ -18,12 +19,12 @@ const PRAZOS = {
 };
 
 const ESPERADO = {
-  "São Paulo": { Mini: "qua, 30/12", PAC: "qui, 24/12", Jadlog: "ter, 22/12", SEDEX: "sex, 18/12" },
-  Recife: { Mini: "ter, 05/01", PAC: "qua, 30/12", Jadlog: "ter, 29/12", SEDEX: "qua, 23/12" },
-  "Porto Alegre": { Mini: "qui, 31/12", PAC: "seg, 28/12", Jadlog: "qua, 23/12", SEDEX: "seg, 21/12" },
+  "São Paulo": { Mini: "qua, 27/01", PAC: "sex, 22/01", Jadlog: "qua, 20/01", SEDEX: "seg, 18/01" },
+  Recife: { Mini: "seg, 01/02", PAC: "qua, 27/01", Jadlog: "ter, 26/01", SEDEX: "qui, 21/01" },
+  "Porto Alegre": { Mini: "qui, 28/01", PAC: "seg, 25/01", Jadlog: "qui, 21/01", SEDEX: "ter, 19/01" },
 };
 
-test("G614: previsão por cidade e serviço, pulando fim de semana, 25/12 e 01/01", () => {
+test("G614: previsão por cidade e serviço, pulando fim de semana", () => {
   for (const [cidade, prazos] of Object.entries(PRAZOS)) {
     for (const [servico, dias] of Object.entries(prazos)) {
       const by = deliveryBy(dias, [], HOJE);
@@ -32,13 +33,16 @@ test("G614: previsão por cidade e serviço, pulando fim de semana, 25/12 e 01/0
   }
 });
 
-test("G614: a data é a mesma conta do aviso de Natal", () => {
+test("G614: a data conta 2 dias úteis para postar, depois o prazo; sem aviso longe do Natal", () => {
   for (const prazos of Object.values(PRAZOS)) {
     for (const dias of Object.values(prazos)) {
-      assert.equal(deliveryBy(dias, [], HOJE) > "2026-12-24", mayMissChristmas(dias, [], HOJE), `${dias} dias`);
+      assert.equal(mayMissChristmas(dias, [], HOJE), false, `${dias} dias`);
     }
   }
-  assert.equal(deliveryBy(3, [], HOJE), addBusinessDays(addBusinessDays(HOJE, 1), 3));
+  assert.equal(deliveryBy(3, [], HOJE), addBusinessDays(addBusinessDays(HOJE, 2), 3));
+  // Depois do Natal a conta pula 25/12 e 01/01: pagando em 28/12, posta 30/12 e chega 05/01.
+  assert.equal(deliveryBy(3, [], "2026-12-28"), "2027-01-05");
+  assert.equal(deliveryBy(1, [], "2026-12-25"), "2026-12-30");
 });
 
 test("G614: prazo 0 ou sem prazo não dá data", () => {
@@ -48,14 +52,14 @@ test("G614: prazo 0 ou sem prazo não dá data", () => {
 });
 
 test("G614: pré-venda conta da saída mais tarde; vencida não dá data", () => {
-  // Saída 21/12 depois da postagem normal (15/12): 3 dias úteis a partir de 21/12.
-  assert.equal(deliveryBy(3, [{ shipsFrom: "2026-12-21" }], HOJE), "2026-12-24");
+  // Saída 18/01 depois da postagem normal (13/01): 3 dias úteis a partir de 18/01.
+  assert.equal(deliveryBy(3, [{ shipsFrom: "2027-01-18" }], HOJE), "2027-01-21");
   // Saída antes da postagem normal: vale a postagem normal.
-  assert.equal(deliveryBy(3, [{ shipsFrom: "2026-12-14" }], HOJE), "2026-12-18");
+  assert.equal(deliveryBy(3, [{ shipsFrom: "2027-01-12" }], HOJE), "2027-01-18");
   // Duas pré-vendas: vale a mais tarde.
-  assert.equal(deliveryBy(1, [{ shipsFrom: "2026-12-21" }, { shipsFrom: "2026-12-28" }, {}], HOJE), "2026-12-29");
+  assert.equal(deliveryBy(1, [{ shipsFrom: "2027-01-18" }, { shipsFrom: "2027-01-25" }, {}], HOJE), "2027-01-26");
   // Data vencida: nenhuma data, e o texto de antes fica.
-  assert.equal(deliveryBy(3, [{ shipsFrom: "2026-12-10" }], HOJE), undefined);
+  assert.equal(deliveryBy(3, [{ shipsFrom: "2027-01-08" }], HOJE), undefined);
 });
 
 test("G614: rótulos da data e do prazo", () => {

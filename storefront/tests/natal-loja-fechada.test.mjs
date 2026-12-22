@@ -130,9 +130,9 @@ test("a opção Retirar só ganha o aviso: continua lá e selecionável", () => 
   assert.ok(html.includes('role="radio"') && !html.includes("disabled"));
   const checkout = read("components/checkout/CheckoutView.tsx");
   const card = checkout.slice(checkout.indexOf('title="Retirar em Goiânia-GO"') - 200, checkout.indexOf('title="Retirar em Goiânia-GO"') + 500);
-  assert.match(card, /\{pickupOption && pickupAsCard && \(/, "a condição de mostrar a opção é a de antes");
+  assert.match(card, /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(/, "a condição de mostrar a opção é a de antes (#397: no cofre, só o cartão do cofre)");
   assert.match(card, /note=\{christmasClosed \? CHRISTMAS_CLOSED_NOTE : undefined\}/);
-  assert.match(card, /pickMode\("pickup"\)/);
+  assert.match(card, /showLocal\("pickup"\)/);
 });
 
 test("cada lugar que mostra o horário ou a retirada usa o mesmo aviso", () => {

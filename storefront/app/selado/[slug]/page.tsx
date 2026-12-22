@@ -33,6 +33,7 @@ import {
   collectionItems,
   collectionOf,
   collectionPath,
+  setLabelOf,
   liveCollections,
   liveShelves,
   hasCollectionPage,
@@ -42,6 +43,7 @@ import {
 import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
 import { sealedDescription, sealedStock, sealedTitle } from "@/lib/stock-words";
+import { beforeChristmas, showChristmasClosed } from "@/lib/christmas";
 
 export const revalidate = 60;
 
@@ -177,7 +179,10 @@ export default async function SeladoSlugPage({
         boosterQty={boosterQty}
         notice={notice ? <SealedNotice text={notice} /> : undefined}
         barTitle={barTitleOf(item)}
+        setLabel={setLabelOf(item)}
         rating={<ProductRatingLink reviews={reviews} />}
+        christmasClosed={showChristmasClosed()}
+        christmasMail={beforeChristmas()}
       />
       <Container className="pb-6">
         {collection ? (

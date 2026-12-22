@@ -49,6 +49,8 @@ import { cartCompleteWith, nudgeBar, type SuggestCard } from "@/lib/free-shippin
 import TrustBlock from "@/components/cart/TrustBlock";
 import CofreBox from "@/components/cart/CofreBox";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
+import { CHRISTMAS_SHIPPING_LINE } from "@/lib/christmas";
+import { useBeforeChristmas } from "@/components/chrome/ChristmasClosedNote";
 
 // Quanto tempo o "Item tirado · DESFAZER" fica no lugar da linha.
 const UNDO_MS = 6000;
@@ -101,6 +103,7 @@ export default function CartView({
   const fromApp = origin === "app" || fromLink;
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
+  const beforeXmas = useBeforeChristmas();
   const [importing, setImporting] = useState(fromApp && !handoffFailed);
   useStockCheck({ onCut: setNotice });
   const [taken, setTaken] = useState<Taken[]>([]);
@@ -348,7 +351,7 @@ export default function CartView({
         Carrinho
       </h1>
       <div className="mt-3 font-pixel text-[9px] text-brand">
-        {count} {count === 1 ? "ITEM" : "ITENS"} · 1 FICHA PARA CONTINUAR
+        {count} {count === 1 ? "ITEM" : "ITENS"}
       </div>
       {banner ? <div className="mt-6">{banner}</div> : null}
 
@@ -470,6 +473,8 @@ export default function CartView({
             </Link>
             . Em Goiânia, retire na loja sem frete.
           </p>
+          {/* G911 (CEO, frase já aprovada): até a véspera do Natal, pela data de Brasília no navegador, como a caixa Entrega do produto. */}
+          {beforeXmas && <p className="mt-2 text-sm font-bold text-white">{CHRISTMAS_SHIPPING_LINE}</p>}
 
           <div className="my-5 border-t-[3px] border-brand" />
 

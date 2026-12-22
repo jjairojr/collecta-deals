@@ -1748,6 +1748,10 @@ export interface Order {
   expiresAt: string;
   paidAt: string;
   shippedAt: string;
+  /** Código que o pós-venda já mandou ao cliente no WhatsApp. Ausente: nenhum aviso saiu. */
+  trackingNotified?: string;
+  /** Última vez que o pós-venda pegou o aviso do rastreio para mandar. "0001-…": nunca. */
+  trackingNotifiedAt?: string;
   deliveredAt: string;
   stockReturnedAt?: string;
   /** Número do pedido anterior do mesmo cliente que foi pago e fez o servidor cancelar este. */

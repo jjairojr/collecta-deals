@@ -4,7 +4,19 @@ import { SHIPPING } from "@/lib/store";
 /** Último dia em que um presente ainda chega a tempo. De 25/12 em diante não há aviso. */
 const CHRISTMAS_EVE = "2026-12-24";
 
-export const CHRISTMAS_NOTE = "Pode não chegar antes do Natal.";
+/**
+ * Lote 272 (CEO, "N chega até dia 24"): nenhum envio por transportadora chega até 24/12, nem
+ * em Goiânia. Até 24/12 toda transportadora leva este aviso; para o Natal só vale a retirada.
+ */
+export const CHRISTMAS_NOTE = "Não chega antes do Natal. Retire na loja em Goiânia até 24/12 às 20h.";
+
+/** G869: o começo da caixa Entrega da página do produto até 24/12 (beforeChristmas). */
+export const CHRISTMAS_MAIL_NOTE = "pelo correio, não chega antes do Natal.";
+
+/** Lote 272: até 24/12 (pela data de Brasília), o tempo em que nenhuma transportadora tem data até o Natal. */
+export function beforeChristmas(today: string = storeToday()): boolean {
+  return today <= CHRISTMAS_EVE;
+}
 
 /**
  * Feriados nacionais (MM-DD) que caem no fim do ano, quando a conta mais pesa. Lote 192:
@@ -13,10 +25,55 @@ export const CHRISTMAS_NOTE = "Pode não chegar antes do Natal.";
  */
 const HOLIDAYS = new Set(["12-25", "01-01"]);
 
+/**
+ * G913 (texto exato do CEO, 21/12): 1 linha acima das transportadoras, no lugar do CHRISTMAS_NOTE
+ * de cada cartão. G911: a mesma frase vai no carrinho até 24/12 (a Jadlog não é correio).
+ */
+export const CHRISTMAS_SHIPPING_LINE =
+  "Nenhuma entrega chega antes do Natal. Retirada na loja em Goiânia até 24/12 às 20h ou a partir de 26/12.";
+
+/**
+ * G913 (Lead, 21/12): a linha única só vale quando TODAS as opções cotadas levam o aviso de
+ * Natal (mayMissChristmas de cada uma). Lista vazia (sem cotação ainda) não conta. Se alguma
+ * chega a tempo, cada cartão fica com o próprio aviso, como antes.
+ */
+export function allMissChristmas(misses: boolean[]): boolean {
+  return misses.length > 0 && misses.every(Boolean);
+}
+
+/**
+ * G913 (Designer, design.md "Rodada 21/12 noite · Natal"): 1ª linha da retirada no topo. Só
+ * aparece junto com a linha única (todas as entregas sem chegar) e com CEP de Goiânia/região.
+ */
+export const CHRISTMAS_PICKUP_FIRST_LINE = "A única opção a tempo do Natal.";
+
+/**
+ * G913: "Goiânia ou região" = CEP de 74000-000 a 74999-999. Pela faixa dos Correios, 74000 a
+ * 74899 é Goiânia e 74900 a 74999 é Aparecida de Goiânia, a cidade grudada nela (conferido no
+ * ViaCEP em 21/12). É o mesmo "74" que o checkout falso já usa para Goiânia (checkoutfake.go).
+ * Senador Canedo (752xx), Trindade (753xx) e Goianira (753xx) ficam de fora: veem a retirada
+ * no lugar de sempre, com a linha do topo falando dela.
+ */
+export function isGoianiaCEP(cep: string): boolean {
+  const d = cep.replace(/\D/g, "");
+  return d.length === 8 && d.startsWith("74");
+}
+
+/**
+ * G913 (CEO): até 24/12, com CEP de Goiânia ou região, a retirada vai para o 1º lugar, sem vir
+ * marcada. Com CEP de fora, ou de 25/12 em diante, a ordem de sempre.
+ */
+export function pickupFirstForChristmas(cep: string, today: string = storeToday()): boolean {
+  return beforeChristmas(today) && isGoianiaCEP(cep);
+}
+
 /** Lote 264 (G828): 25/12 a loja não abre. Em 24/12 e 26/12 o horário é o normal. */
 const STORE_CLOSED_DAY = "2026-12-25";
 
-export const CHRISTMAS_CLOSED_NOTE = "Natal: loja fechada em 25/12. Retirada até 24/12 às 20h ou a partir de 26/12.";
+/** G835: a parte da retirada, repetida na caixa Entrega da página do produto. */
+export const CHRISTMAS_PICKUP_NOTE = "Retirada até 24/12 às 20h ou a partir de 26/12.";
+
+export const CHRISTMAS_CLOSED_NOTE = `Natal: loja fechada em 25/12. ${CHRISTMAS_PICKUP_NOTE}`;
 
 /**
  * Se o aviso da loja fechada no Natal aparece: até 25/12, pela data de Brasília. De 26/12
@@ -24,6 +81,16 @@ export const CHRISTMAS_CLOSED_NOTE = "Natal: loja fechada em 25/12. Retirada at�
  */
 export function showChristmasClosed(today: string = storeToday()): boolean {
   return today <= STORE_CLOSED_DAY;
+}
+
+/**
+ * Lote 276 (E323): os dias em que a loja não abre, para o specialOpeningHoursSpecification do
+ * Google. Só 25/12, até o dia dele (showChristmasClosed). O 01/01 de HOLIDAYS só conta dias úteis
+ * de postagem: nenhuma página diz que a loja fecha nesse dia, então ele não entra. O 24/12 é
+ * horário normal e também não entra.
+ */
+export function storeClosedDays(today: string = storeToday()): string[] {
+  return showChristmasClosed(today) ? [STORE_CLOSED_DAY] : [];
 }
 
 /** A data (AAAA-MM-DD) `days` dias úteis depois de `date`: de segunda a sexta, sem 25/12 e 01/01. */
@@ -40,7 +107,7 @@ export function addBusinessDays(date: string, days: number): string {
 }
 
 /**
- * O dia em que a loja posta: hoje mais o dia útil de despacho ou, com pré-venda, a saída
+ * O dia em que a loja posta: hoje mais os dias úteis de despacho ou, com pré-venda, a saída
  * mais tarde. Pré-venda com a data vencida não tem dia: undefined.
  */
 function postedOn(lines: { shipsFrom?: string }[], today: string): string | undefined {
@@ -52,26 +119,23 @@ function postedOn(lines: { shipsFrom?: string }[], today: string): string | unde
 }
 
 /**
- * Se a entrega, no prazo máximo da cotação, passa de 24/12. O prazo dos Correios conta
- * depois da postagem, então soma o dia útil que a loja tem para postar. Item de pré-venda
- * segura o pedido até a data dele; com a data vencida não há como contar, e o aviso entra.
+ * Se a opção de transportadora leva o aviso de Natal. Lote 272: até 24/12, toda transportadora,
+ * qualquer que seja o prazo da cotação (o SEDEX de Goiânia também). De 25/12 em diante, nenhuma.
+ * A retirada e o cofre não chamam esta conta. Os parâmetros ficam para quem já chama assim.
  */
 export function mayMissChristmas(
-  deliveryDays: number,
-  lines: { shipsFrom?: string }[] = [],
+  _deliveryDays: number,
+  _lines: { shipsFrom?: string }[] = [],
   today: string = storeToday(),
 ): boolean {
-  if (today > CHRISTMAS_EVE || deliveryDays <= 0) {
-    return false;
-  }
-  const posted = postedOn(lines, today);
-  return posted === undefined || addBusinessDays(posted, deliveryDays) > CHRISTMAS_EVE;
+  return beforeChristmas(today);
 }
 
 /**
- * G614 (lote 192): a previsão de entrega (AAAA-MM-DD), a mesma conta do aviso de Natal:
- * dia da postagem mais o prazo da cotação, em dias úteis. Sem prazo (0) ou com pré-venda
- * vencida, nenhuma data: o checkout não inventa dia.
+ * G614 (lote 192): a previsão de entrega (AAAA-MM-DD): dia da postagem mais o prazo da
+ * cotação, em dias úteis. Sem prazo (0) ou com pré-venda vencida, nenhuma data: o checkout
+ * não inventa dia. Lote 272: até 24/12, uma previsão até 24/12 também não aparece, porque
+ * nenhum envio chega antes do Natal; o checkout mostra só o prazo em dias e o aviso.
  */
 export function deliveryBy(
   deliveryDays: number,
@@ -82,7 +146,8 @@ export function deliveryBy(
     return undefined;
   }
   const posted = postedOn(lines, today);
-  return posted && addBusinessDays(posted, deliveryDays);
+  const by = posted && addBusinessDays(posted, deliveryDays);
+  return by && beforeChristmas(today) && by <= CHRISTMAS_EVE ? undefined : by;
 }
 
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];

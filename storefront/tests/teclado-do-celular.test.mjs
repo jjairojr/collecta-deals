@@ -28,12 +28,13 @@ test("a barra do total do checkout segue o teclado, e aparelho antigo não quebr
 test("G659: com o CEP em uso a barra fica embaixo, e escolher a entrega fecha o teclado", () => {
   const view = read("components/checkout/CheckoutView.tsx");
   assert.match(view, /const up = cepFocused\(\) \? 0 : keyboardLift\(window\.innerHeight, vv\);/);
-  // Trocar de campo não muda o tamanho do teclado: a conta é refeita no foco.
-  assert.match(view, /document\.addEventListener\("focusin", place\);/);
-  assert.match(view, /document\.removeEventListener\("focusin", place\);/);
+  // Trocar de campo não muda o tamanho do teclado: a conta é refeita no foco (G874 c: só
+  // no foco de um campo de texto).
+  assert.match(view, /document\.addEventListener\("focusin", onFocus\);/);
+  assert.match(view, /document\.removeEventListener\("focusin", onFocus\);/);
   // As duas escolhas: uma entrega e a retirada. Só mexe no foco quando ele está no CEP.
   assert.match(view, /leaveCEP\(\);\s*setCarrierID\(s\.serviceID\);/);
-  assert.match(view, /leaveCEP\(\);\s*pickMode\("pickup"\);/);
+  assert.match(view, /leaveCEP\(\);\s*showLocal\("pickup"\);/);
   assert.match(view, /function leaveCEP\(\) \{\s*if \(cepFocused\(\)\) \{/);
   assert.match(view, /getAttribute\("name"\) === "cep"/);
   assert.match(view, /name="cep"/);
