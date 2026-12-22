@@ -30,7 +30,7 @@ test("G881: o aviso do carrinho tem um × de 44 px que fecha na hora, e o tempo 
 
 test("G882: na carta, o botão diz ADICIONAR no celular, como no selado; no computador segue AO CARRINHO", () => {
   const carta = ler("components/product/SingleDetailView.tsx");
-  const i = carta.indexOf('aria-label="Adicionar ao carrinho"');
+  const i = carta.indexOf('"Adicionar ao carrinho"}');
   assert.ok(i > 0);
   const botao = carta.slice(carta.lastIndexOf("<button", i), carta.indexOf("</button>", i));
   assert.match(botao, /ref=\{addButton\}/);

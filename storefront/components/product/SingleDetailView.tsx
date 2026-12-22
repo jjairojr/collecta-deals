@@ -269,7 +269,8 @@ export default function SingleDetailView({
                       addMain(undefined, left);
                     }
                   }}
-                  aria-label="Adicionar ao carrinho"
+                  // Lote 158 (G507): o leitor de tela diz o mesmo que a tela.
+                  aria-label={room === 0 ? "Todas no carrinho" : "Adicionar ao carrinho"}
                   className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] disabled:cursor-not-allowed disabled:opacity-60 sm:order-2"
                 >
                   {/* G882: no celular só ADICIONAR, numa linha, como no selado e no acessório.

@@ -163,3 +163,15 @@ test("G507: a página da carta conta o que já está no carrinho", async () => {
   assert.match(toast, /const partOf = shown && enteredPart\(shown\.added, shown\.asked\) \? shown\.asked : null;/);
   assert.match(toast, /\{enteredOfText\(shown\.added, partOf\)\}<\/div>\s*<div className="text-sm font-bold leading-snug text-white">\{capText\(shown\.stock\)\}<\/div>/);
 });
+
+test("G507: o leitor de tela diz TODAS NO CARRINHO quando a tela diz; no resto, o texto da main", () => {
+  const page = read("components/product/SingleDetailView.tsx");
+  const i = page.indexOf("ref={addButton}");
+  assert.ok(i > 0);
+  const botao = page.slice(page.lastIndexOf("<button", i), page.indexOf("</button>", i));
+  // Mesma condição do texto visível: room === 0 nos dois.
+  assert.match(botao, /aria-label=\{room === 0 \? "Todas no carrinho" : "Adicionar ao carrinho"\}/);
+  assert.match(botao, /\{room === 0 \? \(\s*ALL_IN_CART\s*\)/);
+  assert.equal(botao.match(/aria-label=/g).length, 1);
+  assert.equal("Todas no carrinho".toUpperCase(), "TODAS NO CARRINHO");
+});
