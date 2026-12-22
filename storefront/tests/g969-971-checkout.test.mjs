@@ -401,10 +401,12 @@ test("G972 no checkout: o CEP novo tira o aviso da retirada", () => {
 // As opções da Entrega, com as regras da tela.
 function option({ waits, priceBRL, quotedBRL = 0 }) {
   const free = priceBRL === 0;
+  const waitPrice = waits ? { price: undefined, was: undefined } : {};
   return {
-    price: waits ? undefined : free ? "GRATIS" : brl(Math.round(priceBRL * 100)),
-    was: !waits && free && quotedBRL ? brl(Math.round(quotedBRL * 100)) : undefined,
-    freeLine: free && !waits,
+    price: free ? "GRATIS" : brl(Math.round(priceBRL * 100)),
+    was: free && quotedBRL ? brl(Math.round(quotedBRL * 100)) : undefined,
+    freeLine: free,
+    ...waitPrice,
   };
 }
 
@@ -413,7 +415,7 @@ test("G972 de volta à Entrega na espera do cartão: linha da G969 e PAC sem o p
   const waits = wait.shippingPending("ship", true, true);
   assert.equal(waits, true);
   assert.deepEqual(option({ waits, priceBRL: 22.5 }), { price: undefined, was: undefined, freeLine: false });
-  assert.deepEqual(option({ waits, priceBRL: 0, quotedBRL: 22.5 }), { price: undefined, was: undefined, freeLine: false });
+  assert.deepEqual(option({ waits, priceBRL: 0, quotedBRL: 22.5 }), { price: undefined, was: undefined, freeLine: true });
   // A cotação do cartão chegou: os preços do cartão, como antes.
   assert.deepEqual(option({ waits: false, priceBRL: 27.5 }), { price: brl(2750), was: undefined, freeLine: false });
   assert.deepEqual(option({ waits: false, priceBRL: 0, quotedBRL: 27.5 }), { price: "GRATIS", was: brl(2750), freeLine: true });
@@ -425,7 +427,8 @@ test("G972 no checkout: a linha de espera e as opções na Entrega", () => {
     block,
     /^<div data-field="shipping">\s*(?:\{\}\s*)?\{shippingWaits && \(\s*<p data-espera-frete role="status" className="mb-3 text-sm text-brand-soft">\s*\{SHIPPING_PENDING_TEXT\[payment\]\}\s*<\/p>\s*\)\}/,
   );
-  assert.match(block, /\.\.\.\(free && !shippingWaits \? \["frete grátis nesta compra"\] : \[\]\),/);
+  // A linha "frete grátis nesta compra" fica como na main (g913 confere o texto exato).
+  assert.match(block, /\.\.\.\(free \? \["frete grátis nesta compra"\] : \[\]\),/);
   // O preço e o riscado de sempre, apagados por último na espera (sem tocar na linha da nota de Natal).
   assert.match(view, /const waitPrice: \{ price\?: string; was\?: string \} = shippingWaits \? \{ price: undefined, was: undefined \} : \{\};/);
   assert.match(block, /price=\{free \? "GRATIS" : brl\(cents\(s\.priceBRL\)\)\}/);

@@ -2225,7 +2225,7 @@ export default function CheckoutView({
                                   : s.deliveryDays > 0
                                     ? [`${businessDaysLabel(s.deliveryDays)} após a postagem`]
                                     : []),
-                                ...(free && !shippingWaits ? ["frete grátis nesta compra"] : []),
+                                ...(free ? ["frete grátis nesta compra"] : []),
                               ]}
                               price={free ? "GRATIS" : brl(cents(s.priceBRL))}
                               was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
