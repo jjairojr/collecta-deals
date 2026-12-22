@@ -51,6 +51,9 @@ export interface LastAdded {
   key: string;
   /** False when the tap put nothing in: the line was already at its cap. */
   entered: boolean;
+  /** Lote 158 (G507): quantas o toque pediu e quantas entraram. Só no ADICIONAR, que soma. */
+  asked?: number;
+  added: number;
   stock?: number;
   name: string;
   sku: string;
@@ -123,6 +126,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setLastAdded((prev) => ({
       key: lineKey(line),
       entered: added > 0,
+      // COMPRAR AGORA não soma (fica a maior quantidade): lá "entrou 1 de 3" não é falta.
+      asked: buyNow ? undefined : qty,
+      added,
       stock: line.stock,
       name: line.name,
       sku: line.sku,

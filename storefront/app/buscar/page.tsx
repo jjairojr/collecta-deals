@@ -57,6 +57,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           parts={result.parts}
           catalog={catalog}
           byNumber={result.byNumber}
+          missingCode={result.missingCode}
           underPrice={byPrice}
         />
       )}
