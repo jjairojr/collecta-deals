@@ -28,13 +28,16 @@ export default function Results({
   result,
   tipo,
   ordem,
+  title,
   note,
 }: {
   term: string;
+  /** G937: "Pikachu para presente", no lugar do termo entre aspas. */
+  title?: string;
   result: SearchResult;
   tipo: string;
   ordem: string;
-  /** G937: o guia de presentes, logo abaixo do título. */
+  /** G937: a linha do guia de presentes, logo abaixo do título. */
   note?: ReactNode;
 }) {
   const { order, total, corrected, missingNumber } = result;
@@ -48,7 +51,7 @@ export default function Results({
 
   const head = (
     <>
-      <SearchTitle>“{missingNumber?.shown ?? corrected ?? term}”</SearchTitle>
+      <SearchTitle>{title ?? `“${missingNumber?.shown ?? corrected ?? term}”`}</SearchTitle>
       {note}
       {missingNumber && (
         <p className="mt-2 text-sm text-muted">

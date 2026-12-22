@@ -1,21 +1,22 @@
 import Link from "next/link";
-import { SEARCH_BUTTON } from "@/components/search/SearchTitle";
 import { guideBySlug, guidePath } from "@/lib/guides";
 
-/** G937: o guia de presentes junto dos produtos achados ("presente pikachu"). */
+/** G937: uma linha com o guia de presentes, logo abaixo de "{Nome} para presente". */
 export default function GiftGuideNote() {
   const guide = guideBySlug("presente-pokemon");
   if (!guide) {
     return null;
   }
   return (
-    <div className="mt-4">
-      <p className="max-w-[680px] text-base leading-relaxed text-white">
-        Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.
-      </p>
-      <Link href={guidePath(guide)} className={`${SEARCH_BUTTON} mt-3 bg-brand text-outline`}>
-        VER O GUIA DE PRESENTES
-      </Link>
-    </div>
+    <p className="mt-2 text-sm text-muted">
+      Para outras ideias, veja o{" "}
+      {/* O ponto fica junto do link: sem isto, a 320 ele cai sozinho na linha de baixo. */}
+      <span className="whitespace-nowrap">
+        <Link href={guidePath(guide)} className="inline-block py-2 text-brand-soft underline underline-offset-2">
+          guia de presentes
+        </Link>
+        .
+      </span>
+    </p>
   );
 }

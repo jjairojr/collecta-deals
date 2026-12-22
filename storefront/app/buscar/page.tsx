@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import GamePicker from "@/components/search/GamePicker";
 import GiftGuideNote from "@/components/search/GiftGuideNote";
 import InStockNow from "@/components/search/InStockNow";
 import NoResults from "@/components/search/NoResults";
@@ -13,7 +14,7 @@ import { priceCap, underPrice } from "@/lib/gift-search";
 import { searchCatalog } from "@/lib/search";
 import { GAME_HUBS } from "@/lib/game-hubs";
 import { giftProducts } from "@/lib/gift-products";
-import { gameOf, storeOf } from "@/lib/search-terms";
+import { gameOf, storeOf, tcgAlone } from "@/lib/search-terms";
 import { cleanTerm } from "@/lib/search-path";
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
@@ -38,6 +39,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
     redirect(store);
   }
   const catalog = await loadCatalog();
+  // G935: "tcg" sozinho não diz o jogo. Sem "Não achamos": a pessoa escolhe entre os 3.
+  if (tcgAlone(term)) {
+    return (
+      <Container className="pb-16 pt-7">
+        <SearchedTerm term={term} />
+        <GamePicker />
+        <InStockNow sealed={catalog.sealed} />
+      </Container>
+    );
+  }
   const result = searchCatalog(catalog, term, { exact: params.exato === "1" });
 
   if (result.total > 0) {
@@ -48,7 +59,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
       </>
     );
   }
-  // G937: "presente pikachu" mostra os produtos do Pikachu com o guia de presentes.
+  // G937: "presente pikachu" é a busca de "pikachu", com o título "Pikachu para presente".
   const gift = result.soldOut.length === 0 && !result.byNumber ? giftProducts(catalog, term) : undefined;
   if (gift) {
     return (
@@ -56,10 +67,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
         <SearchedTerm term={term} />
         <Results
           term={gift.term}
+          title={gift.title}
           result={gift.result}
           tipo={cleanTerm(params.tipo)}
           ordem={cleanTerm(params.ordem)}
-          note={<GiftGuideNote />}
+          note={gift.pokemon ? <GiftGuideNote /> : undefined}
         />
       </>
     );

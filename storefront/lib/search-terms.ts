@@ -83,10 +83,6 @@ const TCG = /\btcg\b|\btrading cards?(?: games?)?\b|\bcard ?games?\b|\bjogos? de
 
 const GAME_TOKENS = /\b(pokemon|one ?piece|riftbound)\b/g;
 
-// Decisão da Designer (pendente): "tcg", "card game" ou "jogo de cartas" sem o jogo.
-// Até ela decidir, vai para Pokémon, o jogo da maior parte do estoque.
-export const TCG_ALONE = "/pokemon-tcg";
-
 /** Só o nome do jogo, sem produto ("pokemon", "one piece"), com ou sem "tcg". */
 export function onlyGameWords(term: string): boolean {
   const text = plain(term).replace(TCG, " ").replace(GAME_TOKENS, " ");
@@ -95,8 +91,8 @@ export function onlyGameWords(term: string): boolean {
 
 /**
  * A vitrine para onde vai a busca que é só o jogo com "tcg" ("pokemon tcg", "tcg pokemon",
- * "one piece tcg", "tcg"). "pokemon" sozinho continua na busca. Jogo que a loja não vende,
- * ou dois jogos, ficam na busca.
+ * "one piece card game"): o mesmo link do rodapé. "pokemon" sozinho continua na busca. Jogo
+ * que a loja não vende, ou dois jogos, ficam na busca.
  */
 export function storeOf(term: string, hubs: { game: string; path: string }[]): string | undefined {
   const text = plain(term);
@@ -104,8 +100,24 @@ export function storeOf(term: string, hubs: { game: string; path: string }[]): s
     return undefined;
   }
   const games = GAMES.filter((g) => g.match.test(text));
-  if (games.length === 0) {
-    return TCG_ALONE;
-  }
   return games.length === 1 ? hubs.find((h) => h.game === games[0].game)?.path : undefined;
+}
+
+/** "tcg", "card game" ou "jogo de cartas" sem o jogo nem outra palavra: a tela "Escolha o jogo". */
+export function tcgAlone(term: string): boolean {
+  const text = plain(term);
+  return Boolean(text.match(TCG)) && !/[a-z0-9]/.test(text.replace(TCG, " "));
+}
+
+/**
+ * Design 21/12: com outra palavra ("tcg charizard", "booster tcg"), "tcg" é palavra neutra,
+ * como "carta", e a busca usa só o resto. Undefined quando o termo não tem "tcg" ou só tem ele.
+ */
+export function withoutTcg(term: string): string | undefined {
+  const text = plain(term);
+  if (!text.match(TCG)) {
+    return undefined;
+  }
+  const rest = text.replace(TCG, " ").replace(/\s+/g, " ").trim();
+  return /[a-z0-9]/.test(rest) ? rest : undefined;
 }

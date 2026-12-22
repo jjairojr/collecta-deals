@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 // produto), G938 (teto de preço por jogo), G939 (número que não existe), G864 (erros de escrita
 // e apelidos) e G838 (nome da coleção em português).
 const { searchCatalog } = await import("../lib/search.ts");
-const { gameOf, sound, storeOf, withAliases, onlyGameWords, TCG_ALONE } = await import("../lib/search-terms.ts");
+const { gameOf, sound, storeOf, tcgAlone, withoutTcg, withAliases, onlyGameWords } = await import("../lib/search-terms.ts");
 const { underPrice } = await import("../lib/gift-search.ts");
 const { giftProducts } = await import("../lib/gift-products.ts");
 const { GAME_HUBS } = await import("../lib/game-hubs.ts");
@@ -28,10 +28,36 @@ test("G935: o jogo com tcg vai para a vitrine do jogo", () => {
   assert.equal(to("pokemon tcg"), "/pokemon-tcg");
   assert.equal(to("TCG Pokémon"), "/pokemon-tcg");
   assert.equal(to("one piece tcg"), "/one-piece-card-game");
+  assert.equal(to("pokemon card game"), "/pokemon-tcg");
   assert.equal(to("one piece card game"), "/one-piece-card-game");
   assert.equal(to("riftbound tcg"), "/riftbound");
-  for (const t of ["tcg", "card game", "jogo de cartas", "Jogo de Cartas", "trading card game"]) {
-    assert.equal(to(t), TCG_ALONE, t);
+  // O mesmo link do rodapé.
+  const footer = readFileSync(new URL("../components/chrome/Footer.tsx", import.meta.url), "utf8");
+  for (const h of GAME_HUBS) {
+    assert.ok(footer.includes(`href="${h.path}"`), h.path);
+  }
+});
+
+test("G935: tcg sozinho fica na busca, com a escolha do jogo", () => {
+  for (const t of ["tcg", "TCG", "card game", "jogo de cartas", "Jogo de Cartas", "trading card game", " tcg "]) {
+    assert.equal(storeOf(t, GAME_HUBS), undefined, t);
+    assert.equal(tcgAlone(t), true, t);
+  }
+  for (const t of ["pokemon tcg", "tcg charizard", "booster tcg", "", "tcgplayer", "card", "cartas", "jogo"]) {
+    assert.equal(tcgAlone(t), false, t);
+  }
+});
+
+test("G935: com outra palavra, tcg é neutro e a busca usa o resto", () => {
+  assert.equal(withoutTcg("tcg charizard"), "charizard");
+  assert.equal(withoutTcg("Booster TCG"), "booster");
+  assert.equal(withoutTcg("charizard card game"), "charizard");
+  assert.equal(withoutTcg("tcg"), undefined);
+  assert.equal(withoutTcg("charizard"), undefined);
+  assert.equal(withoutTcg("tcgplayer"), undefined);
+  for (const [t, same] of [["tcg charizard", "charizard"], ["booster tcg", "booster"], ["pikachu jogo de cartas", "pikachu"]]) {
+    assert.ok(find(same).total > 0, same);
+    assert.equal(ids(find(t)), ids(find(same)), t);
   }
 });
 
@@ -119,12 +145,25 @@ test("G938: o teto de preço respeita o jogo", () => {
   assert.deepEqual(underPrice(sealed, 50, gameOf("ate 50")).map((s) => s.slug).sort(), ["a", "b"]);
 });
 
-test("G937: presente com nome mostra os produtos junto do guia", () => {
+test("G937: presente com nome é a busca do nome, com o título para presente", () => {
   const charizard = giftProducts(CATALOG, "presente charizard");
   assert.equal(charizard?.term, "charizard");
-  assert.ok(charizard.result.total > 0);
-  assert.equal(giftProducts(CATALOG, "presente de natal para o luffy")?.term, "luffy");
-  assert.equal(giftProducts(CATALOG, "presente xarizard")?.term, "charizard");
+  assert.equal(charizard.title, "Charizard para presente");
+  assert.equal(charizard.pokemon, true);
+  // A grade é igual à da busca do nome: a mesma ordem e os mesmos cards.
+  assert.equal(ids(charizard.result), ids(find("charizard")));
+  assert.equal(giftProducts(CATALOG, "Presentes para Charizard")?.title, "Charizard para presente");
+  assert.equal(giftProducts(CATALOG, "presente pra pikachu")?.title, "Pikachu para presente");
+  const luffy = giftProducts(CATALOG, "presente de natal para o luffy");
+  assert.equal(luffy?.title, "Luffy para presente");
+  // O guia é de Pokémon: só aparece com pelo menos 1 produto Pokémon.
+  assert.equal(luffy.pokemon, false);
+  const xarizard = giftProducts(CATALOG, "presente xarizard");
+  assert.equal(xarizard?.title, "Charizard para presente");
+  assert.equal(xarizard.result.corrected, undefined);
+  for (const t of ["presente charizard", "presente xarizard", "presente de natal para o luffy"]) {
+    assert.doesNotMatch(giftProducts(CATALOG, t).title, /natal/i, t);
+  }
   // Só a ocasião, o jogo ou o preço continuam no guia.
   for (const t of ["presente", "natal", "kit de natal", "presente pokemon", "presente pokemon tcg", "presente ate 100", "presente xyzw"]) {
     assert.equal(giftProducts(CATALOG, t), undefined, t);

@@ -2,7 +2,7 @@ import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
 import { priceCap } from "@/lib/gift-search";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
-import { SET_NAMES_SEARCH, sound, withAliases } from "@/lib/search-terms";
+import { SET_NAMES_SEARCH, sound, withAliases, withoutTcg } from "@/lib/search-terms";
 import { baseCardName, setName } from "@/lib/sets";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
@@ -471,6 +471,8 @@ export function searchCatalog(
   term: string,
   { exact = false }: { exact?: boolean } = {},
 ): SearchResult {
+  // Design 21/12 (G935): "tcg charizard" é "charizard"; "tcg" só diz que é o jogo.
+  term = withoutTcg(term) ?? term;
   const sealed = catalog.sealed.map(docOf);
   const singles = catalog.singles.map(docOf);
   const accessories = catalog.accessories.map(docOf);
