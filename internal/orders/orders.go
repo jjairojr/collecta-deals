@@ -764,6 +764,18 @@ func (s *Store) Transact(id string, fn func(*Order) error) (Order, error) {
 // TransactWith é o Transact que também recebe os outros pedidos, lidos na mesma trava:
 // o que fn decidir com eles (estoque, cupom) não disputa com outro pedido.
 func (s *Store) TransactWith(id string, fn func(o *Order, others []Order) error) (Order, error) {
+	return s.transactWith(id, fn, true)
+}
+
+// TransactKeepUpdated é o Transact que não mexe no UpdatedAt. Serve para anotar o
+// que se viu no pedido sem mudá-lo, como a consulta de pagamentos que só achou
+// recusas: a hora da falha do recusado é o UpdatedAt (recovery.go), e a anotação
+// não pode adiar nem tirar da janela a mensagem de recuperação.
+func (s *Store) TransactKeepUpdated(id string, fn func(*Order) error) (Order, error) {
+	return s.transactWith(id, func(o *Order, _ []Order) error { return fn(o) }, false)
+}
+
+func (s *Store) transactWith(id string, fn func(o *Order, others []Order) error, touch bool) (Order, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	all, err := s.load()
@@ -774,11 +786,15 @@ func (s *Store) TransactWith(id string, fn func(o *Order, others []Order) error)
 		if all[i].ID != id {
 			continue
 		}
+		updated := all[i].UpdatedAt
 		if err := fn(&all[i], slices.Delete(slices.Clone(all), i, i+1)); err != nil {
 			return Order{}, err
 		}
 		all[i].ID = id
-		all[i].UpdatedAt = time.Now()
+		all[i].UpdatedAt = updated
+		if touch {
+			all[i].UpdatedAt = time.Now()
+		}
 		if err := s.persist(all); err != nil {
 			return Order{}, err
 		}

@@ -94,6 +94,33 @@ func TestTransactRollsBackOnError(t *testing.T) {
 	}
 }
 
+// G917: a anotação da consulta grava o que mudou e deixa o UpdatedAt, que no recusado
+// é a hora da falha. O Transact segue andando o UpdatedAt.
+func TestTransactKeepUpdated(t *testing.T) {
+	s := testStore(t)
+	o, _ := s.Create(func(map[string]int, []Order) (Order, error) { return Order{}, nil })
+	got, err := s.TransactKeepUpdated(o.ID, func(x *Order) error {
+		x.Notes = "anotado"
+		x.UpdatedAt = time.Now().Add(time.Hour)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, _ := s.Get(o.ID)
+	if !got.UpdatedAt.Equal(o.UpdatedAt) || !stored.UpdatedAt.Equal(o.UpdatedAt) || stored.Notes != "anotado" {
+		t.Fatalf("UpdatedAt %v / %v, antes %v, nota %q", got.UpdatedAt, stored.UpdatedAt, o.UpdatedAt, stored.Notes)
+	}
+	time.Sleep(time.Millisecond)
+	moved, _ := s.Transact(o.ID, func(*Order) error { return nil })
+	if !moved.UpdatedAt.After(o.UpdatedAt) {
+		t.Fatalf("Transact não andou o UpdatedAt: %v", moved.UpdatedAt)
+	}
+	if _, err := s.TransactKeepUpdated("missing", func(*Order) error { return nil }); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestEffectiveStatus(t *testing.T) {
 	now := time.Now()
 	o := Order{Status: StatusPending, ExpiresAt: now.Add(-time.Second)}

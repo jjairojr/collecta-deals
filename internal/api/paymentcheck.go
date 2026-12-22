@@ -168,8 +168,12 @@ func (s *Server) checkExpiredOrder(ctx context.Context, o orders.Order) error {
 			s.logCheckout("consulta do pedido #%d: pagamento %d aprovado, gravado pela consulta: pedido %s", o.Number, pay.ID, settledLabel(got.Status))
 		}
 	}
+	// Esta gravação só anota a consulta e as tentativas vistas: não muda o pedido, e por
+	// isso não mexe no UpdatedAt. No recusado ele é a hora da falha, que marca o envio
+	// e a janela da recuperação (G917). O aprovado acima passa pelo applyPayment, que
+	// muda o pedido e anda o UpdatedAt como o aviso.
 	var lines []string
-	_, err = s.Checkout.Orders.Transact(o.ID, func(cur *orders.Order) error {
+	_, err = s.Checkout.Orders.TransactKeepUpdated(o.ID, func(cur *orders.Order) error {
 		now := time.Now()
 		status := orders.EffectiveStatus(*cur, now)
 		cur.MP.CheckedAt = asked

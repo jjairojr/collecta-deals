@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"opdeals/internal/mercadopago"
 	"opdeals/internal/orders"
 )
 
@@ -136,6 +137,38 @@ func TestCheckRefusedOtherAmountOnce(t *testing.T) {
 	}
 }
 
+// Valor diferente: a consulta grava e o aviso chega depois, ou chegam dois avisos. A
+// nota fica uma vez, como no cancelado. Outro pagamento com valor diferente ganha a sua.
+func TestOtherAmountNotedOnce(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.refusedOrder(t, 5*time.Minute)
+	pay := cardPayment(8, o.ID, "approved", "accredited", 1)
+	pay.AmountBRL = o.Totals.TotalBRL - 10
+	f.approvedFound(8, pay)
+	_ = logOf(t, func() { _ = f.s.paymentCheckTick(t.Context()) })
+	_ = logOf(t, func() {
+		for range 2 {
+			if err := f.s.applyPayment(t.Context(), pay); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	got := f.order(t, o.ID)
+	if got.Status != orders.StatusFailed || got.MP.PaymentID != 8 || strings.Count(got.Notes, "difere do total") != 1 || soldUnits(f.soldTrades(t)) != 0 {
+		t.Fatalf("pedido %s, mp %+v, notas %q", got.Status, got.MP, got.Notes)
+	}
+	other := cardPayment(9, o.ID, "approved", "accredited", 1)
+	other.AmountBRL = o.Totals.TotalBRL - 10
+	_ = logOf(t, func() {
+		if err := f.s.applyPayment(t.Context(), other); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if got := f.order(t, o.ID); got.MP.PaymentID != 9 || strings.Count(got.Notes, "difere do total") != 2 {
+		t.Fatalf("outro pagamento: mp %+v, notas %q", got.MP, got.Notes)
+	}
+}
+
 // O cartão recusado no site também deixa a página do Mercado Pago: entra na consulta.
 func TestCheckSettlesSiteCardRefusal(t *testing.T) {
 	d := newCardDesk(t)
@@ -154,5 +187,79 @@ func TestCheckSettlesSiteCardRefusal(t *testing.T) {
 	got := d.order(t)
 	if *calls != 1 || got.Status != orders.StatusPaid || got.MP.PaymentID != 8 {
 		t.Fatalf("buscas %d, pedido %s, mp %+v", *calls, got.Status, got.MP)
+	}
+}
+
+// Caso do QA (ACEITE-438): recusado há 40 min, a consulta passa nos três momentos e só
+// acha recusas, uma delas nova. A hora da falha é o UpdatedAt (recovery.go): a consulta
+// não pode mexer nela, ou a mensagem de recuperação sai mais tarde e a janela de 18 h
+// conta da última consulta. O pedido fica na lista com a mesma hora, como sem consulta.
+func TestCheckKeepsRefusedRecoveryTime(t *testing.T) {
+	f := checkoutServer(t)
+	o := f.refusedOrder(t, 0)
+	refusedAt := o.UpdatedAt
+	inList := func(now time.Time) bool {
+		t.Helper()
+		all, err := f.s.Checkout.Orders.List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range recoveryCandidates(all, now, false) {
+			if c.ID == o.ID {
+				return true
+			}
+		}
+		return false
+	}
+	check := func(step string) {
+		t.Helper()
+		got := f.order(t, o.ID)
+		at, reason, ok := failedAt(got, refusedAt.Add(40*time.Minute))
+		if !ok || reason != recoveryReasonFail || !at.Equal(refusedAt) || !got.UpdatedAt.Equal(refusedAt) {
+			t.Fatalf("%s: falha em %v (%s, %v), UpdatedAt %v; recusado em %v", step, at, reason, ok, got.UpdatedAt, refusedAt)
+		}
+		// Mesmo envio e mesma janela de hoje: entra aos 15 min e sai às 18 h da recusa.
+		if inList(refusedAt.Add(14*time.Minute)) || !inList(refusedAt.Add(40*time.Minute)) ||
+			!inList(refusedAt.Add(18*time.Hour-time.Minute)) || inList(refusedAt.Add(18*time.Hour+time.Minute)) {
+			t.Fatalf("%s: janela da recuperação mudou", step)
+		}
+	}
+	check("sem consulta")
+	answers := [][]mercadopago.PaymentResult{
+		{{ID: 501, Status: "rejected", StatusDetail: "cc_rejected_other_reason", CreatedAt: mpTime}},
+		{{ID: 501, Status: "rejected", StatusDetail: "cc_rejected_other_reason", CreatedAt: mpTime},
+			{ID: 502, Status: "rejected", StatusDetail: "cc_rejected_high_risk", CreatedAt: mpTime}},
+		{{ID: 501, Status: "rejected", StatusDetail: "cc_rejected_other_reason", CreatedAt: mpTime},
+			{ID: 502, Status: "rejected", StatusDetail: "cc_rejected_high_risk", CreatedAt: mpTime}},
+	}
+	for i, after := range paymentCheckAfter {
+		// O relógio anda até o momento: o prazo e a consulta anterior recuam juntos, sem
+		// mexer no UpdatedAt.
+		if _, err := f.s.Checkout.Orders.TransactKeepUpdated(o.ID, func(x *orders.Order) error {
+			x.ExpiresAt = time.Now().Add(-after - time.Second)
+			if i > 0 {
+				x.MP.CheckedAt = x.ExpiresAt.Add(paymentCheckAfter[i-1])
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if !paymentCheckDue(f.order(t, o.ID), time.Now()) {
+			t.Fatalf("consulta %d não devida", i+1)
+		}
+		calls := f.answer(answers[i]...)
+		_ = logOf(t, func() {
+			if err := f.s.paymentCheckTick(t.Context()); err != nil {
+				t.Error(err)
+			}
+		})
+		got := f.order(t, o.ID)
+		if *calls != 1 || got.Status != orders.StatusFailed || got.MP.CheckedAt.IsZero() {
+			t.Fatalf("consulta %d: buscas %d, pedido %s, mp %+v", i+1, *calls, got.Status, got.MP)
+		}
+		check("depois da consulta " + string(rune('1'+i)))
+	}
+	if _, ok := attemptOf(f.order(t, o.ID), 502); !ok {
+		t.Fatal("a recusa nova não foi anotada")
 	}
 }
