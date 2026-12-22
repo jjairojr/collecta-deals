@@ -501,13 +501,11 @@ func freeService(services []shipping.Service) int {
 func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) (services []shipping.Service, carriersFailed bool) {
 	services = make([]shipping.Service, 0, 5)
 	if cep != "" && s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
-		items := make([]shipping.Item, 0, len(lines))
-		for _, l := range lines {
-			items = append(items, shipping.Item{Kind: l.Kind, Name: l.Name, Qty: l.StockUnits(), UnitBRL: l.UnitBRL / float64(l.UnitsPerItem())})
-		}
-		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(items))
+		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(packItems(lines)))
 		if err != nil {
-			s.logCheckout("frete %s: %v", cep, err)
+			// G878: só a UF e a categoria. O CEP e o texto da transportadora (que pode
+			// repetir o CEP) não vão ao log.
+			s.logCheckout("frete uf=%s: %s", ufFromCEP(cep), carrierErrCategory(err))
 			carriersFailed = !errors.Is(err, shipping.ErrCEP)
 		}
 		services = append(services, quoted...)
@@ -730,7 +728,9 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		promoSKUs = eligible
 	}
+	quoteStart := time.Now()
 	services, carriersFailed := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
+	steps := orderSteps{shipping: time.Since(quoteStart)}
 	services = s.withVault(services, in.CollectaUserID, preview.lines, preview.pixBRL)
 	var chosen *shipping.Service
 	for i := range services {
@@ -891,6 +891,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	payer := s.preferencePayer(order)
 	deviceID := cleanDeviceID(in.DeviceID)
 	notificationURL := apiURL + "/api/orders/mp-webhook"
+	prefStart := time.Now()
 	pref, err := s.Checkout.Gateway.CreatePreference(r.Context(), mercadopago.PreferenceInput{
 		OrderID:         order.ID,
 		Number:          order.Number,
@@ -904,7 +905,11 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		Method:          mercadopago.Method(order.PaymentMethod),
 		Installments:    installments(order),
 	})
+	steps.page = time.Since(prefStart)
 	if err != nil {
+		// G811: o erro já sai limpo de mercadopago.preferenceError (HTTP e código, ou o
+		// tipo da falha de rede), sem resposta nem dado do comprador.
+		s.logCheckout("pedido #%d cancelado, %v", order.Number, err)
 		s.abandonOrder(r.Context(), order, err.Error())
 		writeError(w, http.StatusBadGateway, map[string]any{"error": "pagamento indisponível no momento"})
 		return
@@ -917,9 +922,29 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		s.internalOrderError(w, fmt.Sprintf("gravar preferência pedido #%d", order.Number), err)
 		return
 	}
+	_, pixOn := s.pixGateway()
+	steps.pixTried = pixOn && saved.PaymentMethod == orders.PaymentPix
+	pixStart := time.Now()
 	order = s.createSitePix(r.Context(), saved, items, payer, deviceID, notificationURL)
+	steps.pix = time.Since(pixStart)
+	s.logCheckout("pedido #%d criado: %s", order.Number, steps)
 	s.recordOptInLater(order)
 	writeJSON(w, withOpenOrder(s.orderCreated(order, site), openOrder))
+}
+
+// orderSteps é quanto cada passo da criação do pedido levou (G809, só log): a
+// cotação do frete, a página do Mercado Pago e o Pix do site. Sem dado do comprador.
+type orderSteps struct {
+	shipping, page, pix time.Duration
+	pixTried            bool
+}
+
+func (st orderSteps) String() string {
+	pix := "-"
+	if st.pixTried {
+		pix = fmt.Sprintf("%d ms", st.pix.Milliseconds())
+	}
+	return fmt.Sprintf("frete %d ms, página do MP %d ms, Pix %s", st.shipping.Milliseconds(), st.page.Milliseconds(), pix)
 }
 
 // Códigos de erro do POST /api/orders que o site traduz (lote 122). O texto do erro
@@ -1372,8 +1397,10 @@ func withPhotoBase(o publicOrder, base string) publicOrder {
 
 func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	var asked int64
 	if pid := r.URL.Query().Get("payment_id"); pid != "" && s.Checkout.Gateway != nil {
 		if n, err := strconv.ParseInt(pid, 10, 64); err == nil {
+			asked = n
 			if pay, err := s.Checkout.Gateway.GetPayment(r.Context(), n); err == nil && pay.ExternalReference == id {
 				if err := s.applyPayment(r.Context(), pay); err != nil {
 					s.logCheckout("sync payment %d: %v", n, err)
@@ -1390,6 +1417,7 @@ func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	o, _ = s.checkSitePix(r.Context(), o, asked)
 	now := time.Now()
 	view := publicView(o, now, s.listingArt())
 	view.CardForm = s.siteCardRetry(o, view)
@@ -1465,6 +1493,9 @@ func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	pay, err := s.Checkout.Gateway.GetPayment(r.Context(), id)
 	if err != nil {
+		// Só o número do pagamento e o HTTP (ou o tipo da falha de rede): o erro já
+		// sai limpo de mercadopago.paymentError, sem resposta nem dado de quem pagou.
+		s.logCheckout("aviso do pagamento: leitura no Mercado Pago falhou, %v", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -1475,7 +1506,7 @@ func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "pagamento não gravado", http.StatusInternalServerError)
 		return
 	}
-	s.logCheckout("webhook payment %d %s (%s) → order %s", pay.ID, pay.Status, pay.StatusDetail, pay.ExternalReference)
+	s.logCheckout("webhook payment %d %s (%s) → order %s", pay.ID, pay.Status, pay.StatusDetail, s.orderTag(pay.ExternalReference))
 	writeJSON(w, map[string]bool{"ok": true})
 }
 

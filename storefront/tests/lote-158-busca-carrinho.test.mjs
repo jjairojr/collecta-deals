@@ -55,6 +55,12 @@ test("G505: a tela usa o texto do Designer, com o link da coleção", () => {
   assert.ok(tela.includes("Não temos a {missingCode.code} agora. Veja as cartas da{\" \"}"));
   assert.ok(tela.includes("href={searchPath(missingCode.set.toLowerCase())}"));
   assert.ok(read("app/buscar/page.tsx").includes("missingCode={result.missingCode}"));
+  // Sobre a cadeia da #462: a tela do código vem logo depois da busca por número e antes
+  // do guia de presente e da lista até o preço (lote 279), sem condição a mais.
+  const semNumero = tela.indexOf("if (byNumber) {");
+  const codigo = tela.indexOf("  if (missingCode) {\n    return (");
+  assert.ok(semNumero > 0 && codigo > semNumero, "depois do número");
+  assert.ok(codigo < tela.indexOf("const gift = "), "antes do presente");
 });
 
 test("G506: sigla de raridade acha a carta", () => {
@@ -141,7 +147,8 @@ test("G507: a página da carta conta o que já está no carrinho", async () => {
   assert.match(page, /const qty = Math\.max\(1, Math\.min\(chosen, room\)\);/);
   assert.match(page, /\{room > 0 && <Stepper value=\{qty\} onChange=\{setQty\} max=\{room\} \/>\}/);
   assert.match(page, /disabled=\{room === 0\}/);
-  assert.match(page, /\{room === 0 \? ALL_IN_CART : "ADICIONAR AO CARRINHO"\}/);
+  // Com a G882 da main: no celular ADICIONAR, no computador ADICIONAR AO CARRINHO.
+  assert.match(page, /\{room === 0 \? \(\s*ALL_IN_CART\s*\) : \(\s*<>\s*ADICIONAR\s*<span className="max-lg:hidden"> AO CARRINHO<\/span>\s*<\/>\s*\)\}/);
   // A linha vem depois dos botões, só com algo no carrinho, e o link tem 44 px de toque.
   const at = (t) => page.indexOf(t);
   assert.ok(at("COMPRAR AGORA\n") < at("{inCart > 0 && ("));

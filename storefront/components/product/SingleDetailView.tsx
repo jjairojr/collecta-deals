@@ -46,11 +46,17 @@ export default function SingleDetailView({
   item,
   freeShippingMinBRL = 0,
   rating,
+  christmasClosed = false,
+  christmasMail = false,
 }: {
   item: SingleDetail;
   freeShippingMinBRL?: number;
   /** Lote 257: a linha de estrelas embaixo do título, só com avaliação real da carta. */
   rating?: React.ReactNode;
+  /** G835: se o aviso da retirada no Natal aparece, pela conta do servidor. */
+  christmasClosed?: boolean;
+  /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
+  christmasMail?: boolean;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -239,7 +245,11 @@ export default function SingleDetailView({
                   Escura aqui: o botão de compra da carta é rosa, e a linha rosa parecia mais um botão. */}
               {freeShipping && <FreeShippingLine text={freeShipping} tone="escuro" />}
               <div className="max-lg:order-1 max-lg:mt-2">
-                <FreeShippingNote minBRL={freeShippingMinBRL} />
+                <FreeShippingNote
+                  minBRL={freeShippingMinBRL}
+                  christmasClosed={christmasClosed}
+                  christmasMail={christmasMail}
+                />
               </div>
               {item.marketAvg && (
                 <p className="mt-2 text-[13px] text-muted">
@@ -259,9 +269,19 @@ export default function SingleDetailView({
                       addMain(undefined, left);
                     }
                   }}
+                  aria-label="Adicionar ao carrinho"
                   className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] disabled:cursor-not-allowed disabled:opacity-60 sm:order-2"
                 >
-                  {room === 0 ? ALL_IN_CART : "ADICIONAR AO CARRINHO"}
+                  {/* G882: no celular só ADICIONAR, numa linha, como no selado e no acessório.
+                      Lote 158 (G507): com tudo no carrinho, TODAS NO CARRINHO, desligado. */}
+                  {room === 0 ? (
+                    ALL_IN_CART
+                  ) : (
+                    <>
+                      ADICIONAR
+                      <span className="max-lg:hidden"> AO CARRINHO</span>
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"

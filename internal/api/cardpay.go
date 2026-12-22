@@ -334,7 +334,7 @@ func (s *Server) payCard(w http.ResponseWriter, r *http.Request, gw mercadopago.
 		writeError(w, http.StatusConflict, map[string]any{"error": "cupom_esgotado", "mayHaveCharged": false})
 		return
 	case errors.Is(err, errStockUnknown):
-		s.logCheckout("cartão no site pedido %s: %v", r.PathValue("id"), err)
+		s.logCheckout("cartão no site pedido %s: %v", s.orderTag(r.PathValue("id")), err)
 		writeError(w, http.StatusServiceUnavailable, map[string]any{"error": "estoque_indisponivel", "mayHaveCharged": false})
 		return
 	case err != nil:

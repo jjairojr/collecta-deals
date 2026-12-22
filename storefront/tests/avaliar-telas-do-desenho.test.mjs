@@ -75,7 +75,8 @@ test("AVALIAR MEU PEDIDO leva o pedido no link; id estranho não vai junto", () 
   const path = "/avaliar/0123456789abcdef0123456789abcdef";
   assert.equal(lib.reviewLink(path, ID), `${path}?pedido=${ID}`);
   assert.equal(lib.reviewLink(path, "x&y=1"), path);
-  const order = read("components/checkout/OrderStatusView.tsx");
+  // Lote 257 C (G813): a caixa saiu de OrderStatusView.tsx para ReviewBox.tsx.
+  const order = read("components/checkout/ReviewBox.tsx");
   assert.match(order, /href=\{reviewLink\(path, order\.id\)\}[\s\S]{0,400}AVALIAR MEU PEDIDO/);
   // Na tela de avaliar, o rótulo sai da regra, não fica fixo.
   assert.match(view, /<Link href=\{order\.href\}[^>]*>\s*\{order\.label\}\s*<\/Link>/);

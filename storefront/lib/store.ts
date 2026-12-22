@@ -67,11 +67,13 @@ export const STORE_HOURS_BY_DAY = STORE_HOURS.flatMap((h) =>
 
 export const STORE_PROFILES = [STORE.instagram, STORE.facebook, STORE.ligaStore, STORE.mypcards];
 
+// Lote 272: 2 dias úteis, o normal dos pedidos marcados enviados desde 01/12 (16 de 26
+// passaram de 1 dia útil). Muda junto /frete, llms, a caixa Entrega, o JSON-LD e a previsão.
 export const SHIPPING = {
-  handlingDays: [0, 1],
+  handlingDays: [0, 2],
 } as const;
 
-/** "1 dia útil": o prazo para postar. O da entrega não tem número fixo: só a cotação do CEP diz. */
+/** "2 dias úteis": o prazo para postar. O da entrega não tem número fixo: só a cotação do CEP diz. */
 export const HANDLING_LABEL = `${SHIPPING.handlingDays[1]} ${Number(SHIPPING.handlingDays[1]) === 1 ? "dia útil" : "dias úteis"}`;
 
 /** O endereço sem o CEP, para conferir e não para chegar. */

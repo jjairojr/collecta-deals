@@ -9,7 +9,8 @@
     <array>
         <string>/Users/jjairo/Documents/www/opdeals/bin/cfgate</string>
         <string>-out</string>
-        <string>data/cf-clearance.json</string>
+        <!-- Fora de ~/Documents: o coletor (com.collecta.coletor) lê daqui. -->
+        <string>/Users/Shared/collecta-bot/coletor/data/cf-clearance.json</string>
     </array>
 
     <key>WorkingDirectory</key>
@@ -22,9 +23,9 @@
     <true/>
 
     <key>StandardOutPath</key>
-    <string>/Users/jjairo/Documents/www/opdeals/data/cfgate.log</string>
+    <string>/Users/jjairo/Library/Logs/collecta/cfgate.log</string>
 
     <key>StandardErrorPath</key>
-    <string>/Users/jjairo/Documents/www/opdeals/data/cfgate.log</string>
+    <string>/Users/jjairo/Library/Logs/collecta/cfgate.log</string>
 </dict>
 </plist>

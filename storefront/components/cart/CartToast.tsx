@@ -92,7 +92,7 @@ export default function CartToast({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div className="sticker animate-rise rounded-[12px] bg-outline p-3.5 [--sh:5px]">
+      <div className="sticker animate-rise relative rounded-[12px] bg-outline p-3.5 [--sh:5px]">
         <div className="flex items-center gap-3">
           {shown.entered && (
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border-2 border-outline bg-brand-soft font-pixel text-[8px] text-outline">
@@ -126,6 +126,26 @@ export default function CartToast({
             VER
           </Link>
         </div>
+        {/* G881: a 320 o aviso cobre o COMPRAR AGORA por até 7 s. O "×" fecha na hora.
+            Fica no canto de cima, fora da linha: a 320 não sobra largura na linha sem
+            quebrar o "NO CARRINHO: N". Toque de 44 px; o círculo de 28 px fica no canto,
+            e o toque termina acima do VER, sem encostar nele. */}
+        <button
+          type="button"
+          onClick={() => {
+            setVisible(false);
+            setHover(false);
+          }}
+          aria-label="Fechar aviso"
+          className="absolute -right-5 -top-8 grid h-11 w-11 place-items-center"
+        >
+          <span
+            aria-hidden="true"
+            className="grid h-7 w-7 place-items-center rounded-full border-2 border-brand-soft bg-outline text-[18px] leading-none text-white"
+          >
+            ×
+          </span>
+        </button>
         {bar && (
           <>
             <BarViewEvent place="toast" bar={bar} />

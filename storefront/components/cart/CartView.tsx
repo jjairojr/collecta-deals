@@ -9,6 +9,7 @@ import Container from "@/components/ui/Container";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutLines from "@/components/cart/SoldOutLines";
+import CartWaiting from "@/components/cart/CartWaiting";
 import {
   cartLineItem,
   trackAddToCart,
@@ -22,6 +23,7 @@ import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { eachText } from "@/lib/cart-notice";
 import { LINK_EXPIRED } from "@/lib/inapp";
+import { paidText } from "@/lib/paid-cart";
 import { useStockCheck } from "@/lib/cart-stock";
 import { ENVELOPE_NOTE, showsEnvelopeNote } from "@/lib/cards-envelope";
 import {
@@ -61,6 +63,10 @@ interface Taken {
   undo: () => void;
 }
 
+// Quanto a chegada do app espera a resposta. O servidor espera a loja por até 8 s e aí usa a cópia:
+// passou disto, não vem mais, e uma resposta atrasada não troca o carrinho que já está na tela.
+const ARRIVAL_MS = 12_000;
+
 const HANDOFF_EXPIRED = "O link do app expirou. Volte ao app e toque em Pagar no site de novo.";
 
 function handoffNotice(count: number, missing: number, fromLink = false): string {
@@ -88,7 +94,7 @@ export default function CartView({
   suggestions?: SuggestCard[];
   gameBySku?: Record<string, string>;
 } = {}) {
-  const { lines, soldOut, total, setQty, remove, clear, add } = useCart();
+  const { lines, soldOut, total, setQty, remove, clear, add, paid, dismissPaid } = useCart();
   const { refresh } = useAccount();
   const router = useRouter();
   const params = useSearchParams();
@@ -97,6 +103,7 @@ export default function CartView({
   const fromApp = origin === "app" || fromLink;
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
+  const [importing, setImporting] = useState(fromApp && !handoffFailed);
   useStockCheck({ onCut: setNotice });
   const [taken, setTaken] = useState<Taken[]>([]);
   const rowEls = useRef(new Map<string, HTMLDivElement>());
@@ -109,7 +116,9 @@ export default function CartView({
     order.current = [...keep, ...[...live.keys()].filter((k) => !keep.includes(k))];
     return order.current.map((k) => ({ key: k, line: live.get(k), taken: gone.get(k) }));
   }, [lines, taken]);
-  const undoing = rows.some((r) => r.taken);
+  // Com o carrinho do app a caminho, nem os esgotados do carrinho velho aparecem: vale a tela de
+  // espera, mais abaixo.
+  const undoing = importing || rows.some((r) => r.taken);
   const viewed = useRef(false);
   const imported = useRef(false);
 
@@ -123,8 +132,10 @@ export default function CartView({
       router.replace("/carrinho");
       return;
     }
-    fetch("/api/carrinho/app/linhas", { cache: "no-store" })
-      .then((res) => res.json())
+    const giveUp = new AbortController();
+    const late = window.setTimeout(() => giveUp.abort(), ARRIVAL_MS);
+    fetch("/api/carrinho/app/linhas", { cache: "no-store", signal: giveUp.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`linhas ${res.status}`))))
       .then((data: { lines: CartLine[]; missing: number }) => {
         // Pelo link, sem nada para trazer, o carrinho deste navegador fica como está.
         if (fromLink && data.lines.length === 0 && data.missing === 0) {
@@ -140,6 +151,8 @@ export default function CartView({
       })
       .catch(() => setNotice(fromLink ? LINK_EXPIRED : HANDOFF_EXPIRED))
       .finally(() => {
+        window.clearTimeout(late);
+        setImporting(false);
         void refresh();
         router.replace("/carrinho");
       });
@@ -193,14 +206,39 @@ export default function CartView({
     [],
   );
 
-  const banner = notice ? (
+  // Lote 213: o aviso do pedido pago some quando a pessoa sai do carrinho.
+  useEffect(() => dismissPaid, [dismissPaid]);
+
+  const paidBox = paid && (
     <div
+      role="status"
       className="sticker mb-6 rounded-[12px] bg-royal px-5 py-4 text-[15px] leading-snug text-white"
       style={{ ["--sh" as string]: "4px" }}
     >
-      {notice}
+      <p>{paidText(paid, paid.rest && lines.length + soldOut.length > 0)}</p>
+      {paid.link && Date.now() < paid.link.until && (
+        <Link
+          href={`/pedido/${paid.link.id}`}
+          className="-mb-3 inline-flex min-h-11 items-center font-bold text-white underline underline-offset-4"
+        >
+          Ver pedido
+        </Link>
+      )}
     </div>
-  ) : null;
+  );
+  const banner = (
+    <>
+      {paidBox}
+      {notice && (
+        <div
+          className="sticker mb-6 rounded-[12px] bg-royal px-5 py-4 text-[15px] leading-snug text-white"
+          style={{ ["--sh" as string]: "4px" }}
+        >
+          {notice}
+        </div>
+      )}
+    </>
+  );
 
   if (lines.length === 0 && !undoing && soldOut.length > 0) {
     return (
@@ -210,6 +248,16 @@ export default function CartView({
         <div className="max-w-xl">
           <SoldOutLines />
         </div>
+      </Container>
+    );
+  }
+
+  // Quem chega do app não vê o carrinho velho deste navegador, nem "Carrinho vazio", enquanto o de
+  // lá não vem: com o FINALIZAR à mão, o pedido saía com os itens errados.
+  if (importing) {
+    return (
+      <Container narrow className="py-16">
+        <CartWaiting />
       </Container>
     );
   }
@@ -307,6 +355,7 @@ export default function CartView({
     return (
       <Container narrow className="py-9">
         <h1 className="mb-7 font-display text-4xl font-bold leading-none text-white sm:text-[52px]">Carrinho</h1>
+        {paidBox}
         <div className="max-w-xl space-y-4">
           <SoldOutLines />
           {rows.map((r) => r.taken && takenRow(r.taken))}
@@ -327,9 +376,9 @@ export default function CartView({
         Carrinho
       </h1>
       <div className="mt-3 font-pixel text-[9px] text-brand">
-        {count} {count === 1 ? "ITEM" : "ITENS"} · 1 FICHA PARA CONTINUAR
+        {count} {count === 1 ? "ITEM" : "ITENS"}
       </div>
-      {banner ? <div className="mt-6">{banner}</div> : null}
+      {paid || notice ? <div className="mt-6">{banner}</div> : null}
 
       <div className="mt-7 grid gap-7 lg:grid-cols-[1.4fr_.6fr] lg:items-start">
         {/* Line items */}

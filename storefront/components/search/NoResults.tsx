@@ -2,10 +2,14 @@ import Link from "next/link";
 import SingleCard from "@/components/SingleCard";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
+import UnderPrice from "@/components/search/UnderPrice";
 import type { Catalog } from "@/lib/catalog";
-import { searchCatalog, type SearchResult } from "@/lib/search";
+import { priceCap } from "@/lib/gift-search";
+import { guideBySlug, guidePath } from "@/lib/guides";
+import { isGiftSearch, searchCatalog, type SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { whatsappURL } from "@/lib/whatsapp";
+import type { Sealed } from "@/lib/types";
 
 const EXAMPLES = ["booster", "sleeve", "charizard"];
 
@@ -19,12 +23,15 @@ export default function NoResults({
   catalog,
   byNumber,
   missingCode,
+  underPrice,
 }: {
   term: string;
   parts: string[];
   catalog: Catalog;
   byNumber?: SearchResult["byNumber"];
   missingCode?: SearchResult["missingCode"];
+  /** "até 50 reais": os selados em estoque até o preço (lote 279). */
+  underPrice?: { cap: number; list: Sealed[] };
 }) {
   if (byNumber) {
     return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
@@ -46,8 +53,14 @@ export default function NoResults({
       </>
     );
   }
+  // Busca de presente leva ao guia, sem sugerir carta ou booster (G306). "Até 50 reais" também
+  // é de presente (lote 279).
+  const gift = isGiftSearch(term) || priceCap(term) !== undefined;
+  const giftGuide = gift ? guideBySlug("presente-pokemon") : undefined;
   // Só sugere palavra que acha produto em estoque agora.
-  const examples = EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
+  const examples = giftGuide
+    ? []
+    : EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
   const suggestions = parts.length > 0 ? parts : examples;
   return (
     <>
@@ -69,6 +82,19 @@ export default function NoResults({
         )}
         .
       </p>
+
+      {giftGuide && (
+        <>
+          <p className="mt-4 max-w-[680px] text-base leading-relaxed text-white">
+            Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.
+          </p>
+          <Link href={guidePath(giftGuide)} className={`${SEARCH_BUTTON} mt-3 bg-brand text-outline`}>
+            VER O GUIA DE PRESENTES
+          </Link>
+        </>
+      )}
+
+      {underPrice && <UnderPrice cap={underPrice.cap} list={underPrice.list} />}
 
       <AskWhatsApp term={term} />
 

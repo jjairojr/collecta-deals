@@ -3,6 +3,7 @@ import CheckoutView from "@/components/checkout/CheckoutView";
 import { loadCatalog } from "@/lib/catalog";
 import { boosterDealFor } from "@/lib/free-shipping";
 import { EXIT_PARAM, exitApp } from "@/lib/checkout-draft";
+import { exitAttribution } from "@/lib/inapp";
 
 export const metadata = {
   title: "Checkout",
@@ -22,7 +23,8 @@ export default async function CheckoutPage({
   const from = exitApp(sp[EXIT_PARAM]);
   const de = from ? `&${EXIT_PARAM}=${from}` : "";
   if (typeof sp.l === "string" && /^[A-Za-z0-9_-]{1,4000}$/.test(sp.l)) {
-    redirect(`/carrinho/levar?l=${sp.l}${de}`);
+    // G874 (a): o anúncio (só utm_* e fbclid) segue junto.
+    redirect(`/carrinho/levar?l=${sp.l}${de}${exitAttribution(sp)}`);
   }
   // Carrinho que veio pelo link de /carrinho/levar: o checkout o lê do cookie de passagem.
   const fromLink = sp.origem === "link";

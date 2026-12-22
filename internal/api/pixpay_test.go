@@ -291,7 +291,9 @@ func TestPixInSiteLogsNothingPrivate(t *testing.T) {
 	}
 }
 
-func TestPixInSitePaidOnlyByNotice(t *testing.T) {
+// Desde o lote 259 (G808) a leitura do pedido também confere o Pix no Mercado Pago
+// (pixread_test.go); aqui fica o caminho do aviso, repetido, com 1 baixa só.
+func TestPixInSitePaidByNotice(t *testing.T) {
 	f, gw := pixServer(t, true)
 	id := createCardOrder(t, f, pixOrderBody()).ID
 	f.notify(t, testPixID)
@@ -299,9 +301,6 @@ func TestPixInSitePaidOnlyByNotice(t *testing.T) {
 		t.Fatalf("pendente mudou o pedido: %s, %d tentativas", o.Status, len(o.MP.Attempts))
 	}
 	gw.move(testPixID, "approved", "accredited")
-	if pub, _ := f.public(t, id); pub.Status != orders.StatusPending {
-		t.Fatalf("pago sem aviso nem consulta: %s", pub.Status)
-	}
 	f.notify(t, testPixID)
 	f.notify(t, testPixID)
 	o := f.order(t, id)

@@ -6,17 +6,19 @@ import { useRouter } from "next/navigation";
 import CopyButton from "@/components/account/CopyButton";
 import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import PixPanel from "@/components/checkout/PixPanel";
+import ReviewBox from "@/components/checkout/ReviewBox";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
-import { reviewLink } from "@/lib/avaliacoes";
 import { bankWaiting, clearChallenge } from "@/lib/bank-challenge";
+import { buyAgainLines, buyAgainView, type AgainLine } from "@/lib/buy-again";
 import type { CardForm } from "@/lib/card-in-site";
 import { awaitingCard, clearCardSent } from "@/lib/card-sent";
 import { useCart } from "@/lib/cart";
+import { cartLink, decodeCart, encodeCart } from "@/lib/inapp";
 import { markCartOrderHeld } from "@/lib/cart-order";
 import { forgetOrderExit, orderExitApp } from "@/lib/checkout-draft";
 import { purchaseOnce } from "@/lib/purchase-once";
@@ -33,7 +35,7 @@ import {
 } from "@/lib/checkout";
 import { cofreAteTexto, cofreData } from "@/lib/cofre";
 import { brl, pixelText } from "@/lib/format";
-import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, type TextPart } from "@/lib/order-situation";
+import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, talkButtonFits, type TextPart } from "@/lib/order-situation";
 import {
   CHECK_HELP,
   CHECKING_MIN_MS,
@@ -50,8 +52,9 @@ import { orderLine, orderNote } from "@/lib/preorder";
 import { retryAction } from "@/lib/order-retry";
 import { refusedText } from "@/lib/refused-text";
 import { forgetRecentOrder } from "@/lib/recent-order";
+import { fetchStock, TAP_CHECK_MS } from "@/lib/stock-now";
 import { openRange, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_WHATSAPP_URL } from "@/lib/store";
-import { openOrderWhatsApp, openPickupWhatsApp } from "@/lib/whatsapp";
+import { openOrderMessage, openOrderWhatsApp, openPickupWhatsApp, whatsappURL, type OrderMessageKind } from "@/lib/whatsapp";
 
 // Abrir a página: a primeira consulta e mais três. Se a loja demorar em vez de errar, o
 // aviso aparece do mesmo jeito, e a resposta que chegar depois ainda abre o pedido.
@@ -250,6 +253,22 @@ export default function OrderStatusView({
     setPolls(polls + 1);
   }, [polls]);
 
+  // Lote 242: o que há agora dos itens de um pedido que dá para comprar de novo. Uma pergunta
+  // só, com prazo: o título depende dela e não troca depois de aparecer.
+  const again = order && buyAgainLines(order);
+  const againKey = again ? encodeCart(again) : "";
+  const [stock, setStock] = useState<Record<string, number> | null>();
+  useEffect(() => {
+    if (!againKey) {
+      return;
+    }
+    let left = false;
+    void fetchStock(decodeCart(againKey), AbortSignal.timeout(TAP_CHECK_MS)).then((s) => !left && setStock(s));
+    return () => {
+      left = true;
+    };
+  }, [againKey]);
+
   const pix = order ? pixStage(order) : { kind: "none" as const };
   // Pix no site ou pedido pendente pela página do Mercado Pago: quem paga em outro app e
   // volta à aba vê a resposta na hora, também depois das consultas rápidas.
@@ -321,9 +340,18 @@ export default function OrderStatusView({
       <Shell title="Pedido não encontrado" eyebrow="GAME OVER">
         <p className="text-sm text-muted">
           Esse link não corresponde a nenhum pedido. Se você acabou de pagar, fale
-          com a gente no WhatsApp com o comprovante.
+          com a gente no WhatsApp e mande o comprovante.
         </p>
-        <Actions primary={{ href: "/", label: "VOLTAR PARA A LOJA" }} />
+        {/* Lote 266 (G814): pode ser link, porque esta tela não tem o número do pedido. */}
+        <Actions primary={{ href: "/", label: "VOLTAR PARA A LOJA" }}>
+          <WhatsAppLink
+            href={NOT_FOUND_WHATSAPP_URL}
+            origin="pedido_nao_encontrado"
+            className={`${TEXT_LINK} text-brand-soft`}
+          >
+            Falar no WhatsApp
+          </WhatsAppLink>
+        </Actions>
       </Shell>
     );
   }
@@ -355,13 +383,7 @@ export default function OrderStatusView({
   }
 
   if (phase === "loading" || !order) {
-    return (
-      <Shell title="Conferindo seu pedido" eyebrow="LOADING">
-        <p className="font-pixel text-[9px] text-brand-soft animate-blink">
-          AGUARDE...
-        </p>
-      </Shell>
-    );
+    return <Loading />;
   }
 
   const number = `#${order.number}`;
@@ -409,13 +431,7 @@ export default function OrderStatusView({
           <strong>Não pague de novo.</strong>
         </p>
         <OrderLines order={order} />
-        <WhatsAppLink
-          href={STORE_WHATSAPP_URL}
-          origin="pedido"
-          className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-white underline underline-offset-4"
-        >
-          Falar no WhatsApp
-        </WhatsAppLink>
+        <TalkButton number={order.number} kind="banco" origin="pedido_banco" />
       </Shell>
     );
   }
@@ -446,13 +462,7 @@ export default function OrderStatusView({
           </p>
         )}
         <OrderLines order={order} />
-        <WhatsAppLink
-          href={STORE_WHATSAPP_URL}
-          origin="pedido"
-          className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-white underline underline-offset-4"
-        >
-          Falar no WhatsApp
-        </WhatsAppLink>
+        <TalkButton number={order.number} kind="analise" origin="pedido_analise" />
       </Shell>
     );
   }
@@ -467,7 +477,7 @@ export default function OrderStatusView({
           expiresAt={order.expiresAt}
           onTimeUp={checkNow}
         />
-        <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
+        <AlreadyPaid number={order.number} checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
         <OrderLines order={order} />
       </Shell>
     );
@@ -476,13 +486,55 @@ export default function OrderStatusView({
   // Lote 172: trocado por um pedido novo do mesmo comprador. Sem link para o #N (quem tem
   // só o link deste abriria o outro) e sem chamar a fazer outro pedido nem ao carrinho.
   const newer = supersededNumber(order);
+  if (again && stock === undefined) {
+    return <Loading />;
+  }
+
+  if (again) {
+    const view = buyAgainView(order, again, stock ?? null);
+    const pixOver = pix.kind === "over";
+    const label = pixOver ? "PIX VENCIDO" : order.status === "failed" ? "TRY AGAIN" : "PRAZO ENCERRADO";
+    return (
+      <Shell title={view.title} eyebrow={pixelText(`PEDIDO ${number} · ${label}`)}>
+        <p className="text-sm text-[#c9c9d1]">{view.text}</p>
+        {pixOver && <p className="mt-2 text-sm font-bold text-white">Não pague com o código Pix antigo.</p>}
+        {view.missing && (
+          <p role="status" className="mt-3 rounded-[8px] border-[3px] border-brand px-3 py-2 text-sm text-white">
+            {view.missing}
+          </p>
+        )}
+        <div className="mt-5">
+          {view.soldOut ? (
+            <button
+              type="button"
+              onClick={() => {
+                trackWhatsAppContact("pedido_esgotado");
+                openOrderWhatsApp(order.number);
+              }}
+              className={AGAIN_BUTTON}
+            >
+              FALAR NO WHATSAPP
+            </button>
+          ) : (
+            // Link comum: o do Next buscaria o endereço antes do toque, e ele grava o carrinho.
+            <a href={cartLink("", view.cart)} rel="nofollow" className={AGAIN_BUTTON}>
+              COMPRAR DE NOVO
+            </a>
+          )}
+        </div>
+        {pixOver && <AlreadyPaid number={order.number} checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />}
+        <AgainLines lines={view.lines} />
+      </Shell>
+    );
+  }
+
   if (pix.kind === "over" && newer) {
     return (
       <Shell title="Este Pix não vale mais" eyebrow={pixelText(`PEDIDO ${number} · TROCADO PELO #${newer}`)}>
         <p className="text-sm text-[#c9c9d1]">
           {supersededLine(newer)} <strong className="text-white">Não pague o Pix deste pedido.</strong>
         </p>
-        <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
+        <AlreadyPaid number={order.number} checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
       </Shell>
     );
   }
@@ -496,7 +548,7 @@ export default function OrderStatusView({
             : "O prazo de 2 horas acabou e os itens voltaram para a loja. Não pague com o código antigo: faça um pedido novo."}
         </p>
         <Actions primary={{ href: "/carrinho", label: "FAZER PEDIDO NOVO" }} />
-        <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
+        <AlreadyPaid number={order.number} checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
       </Shell>
     );
   }
@@ -512,13 +564,14 @@ export default function OrderStatusView({
           eyebrow={pixelText(`PEDIDO ${number} · ${situation.eyebrow}`)}
           tone="win"
         >
-          <SituationText parts={situation.text} />
+          <SituationText parts={situation.text} number={order.number} />
           {order.vaultShip && order.vaultShip.length > 0 && <VaultShipNote numbers={order.vaultShip} />}
           {!situation.sent && <PreorderNote order={order} />}
           {!situation.sent && isPickup(order.shipping.serviceID) && <PickupBox order={order} />}
           {situation.trackingCode && <TrackingBox code={situation.trackingCode} />}
           <ReviewBox order={order} />
           <OrderLines order={order} sent={situation.sent} />
+          {talkButtonFits(order, situation) && <TalkButton number={order.number} kind="pedido" origin="pedido" />}
           <Actions primary={{ href: "/singles", label: "CONTINUAR COMPRANDO" }} />
         </Shell>
       );
@@ -576,7 +629,7 @@ export default function OrderStatusView({
             primary={order.initPoint ? { href: order.initPoint, label: "VOLTAR AO PAGAMENTO", external: true } : undefined}
             secondary={{ href: "/carrinho", label: "ver carrinho" }}
           />
-          {late && <AlreadyPaid checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />}
+          {late && <AlreadyPaid number={order.number} checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />}
         </Shell>
       );
     }
@@ -688,9 +741,12 @@ export default function OrderStatusView({
 
 const BUTTON =
   "arcade-press sticker inline-block rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
+const AGAIN_BUTTON = `${BUTTON} min-h-12 w-full text-center sm:w-auto`;
 const SECOND_BUTTON =
   "arcade-press sticker inline-block rounded-[10px] bg-outline px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
 const TEXT_LINK = "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
+/** G814: a frase de quem pagou e o link do pedido não abre. Não tem número de pedido. */
+const NOT_FOUND_WHATSAPP_URL = whatsappURL("Olá! Paguei um pedido no site e o link dele não abre. Vou mandar o comprovante.");
 
 function Shell({
   title,
@@ -724,6 +780,16 @@ function Shell({
   );
 }
 
+function Loading() {
+  return (
+    <Shell title="Conferindo seu pedido" eyebrow="LOADING">
+      <p className="font-pixel text-[9px] text-brand-soft animate-blink">
+        AGUARDE...
+      </p>
+    </Shell>
+  );
+}
+
 function StoreDown() {
   return (
     <p role="status" className="mt-3 text-sm text-brand">
@@ -733,11 +799,13 @@ function StoreDown() {
 }
 
 function AlreadyPaid({
+  number,
   checking,
   answer,
   down,
   onClick,
 }: {
+  number: number;
   checking: boolean;
   answer: CheckAnswer;
   /** A loja não responde: o aviso fica logo acima do botão. */
@@ -761,20 +829,56 @@ function AlreadyPaid({
       </button>
       <p aria-live="polite" className="mt-3 text-[13px] text-muted">
         {CHECK_HELP[answer ?? "none"]}
-        <WhatsAppLink
-          href={STORE_WHATSAPP_URL}
-          origin="pedido"
-          className="font-bold text-white underline underline-offset-4"
+        <TalkButton
+          number={number}
+          kind="paguei"
+          origin="pedido_paguei"
+          className="cursor-pointer font-bold text-white underline underline-offset-4"
         >
           fale com a gente no WhatsApp
-        </WhatsAppLink>
+        </TalkButton>
         .
       </p>
     </div>
   );
 }
 
-function SituationText({ parts }: { parts: TextPart[] }) {
+const TALK_BUTTON = "mt-4 inline-flex cursor-pointer min-h-11 items-center text-sm font-bold text-white underline underline-offset-4";
+
+/**
+ * Lote 266 (G815, G710): o WhatsApp com o número do pedido e a frase pronta. É botão, nunca
+ * link: o GA4 grava o endereço de todo link de fora, e o número iria junto. A origem da
+ * medição não leva o número.
+ */
+function TalkButton({
+  number,
+  kind,
+  origin,
+  className = TALK_BUTTON,
+  children = "Falar deste pedido no WhatsApp",
+}: {
+  number: number;
+  kind: OrderMessageKind;
+  origin: string;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        trackWhatsAppContact(origin);
+        openOrderMessage(number, kind);
+      }}
+      className={className}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** O WhatsApp da frase (entregue, retirado, retirada a combinar) fala deste pedido (G710). */
+function SituationText({ parts, number }: { parts: TextPart[]; number: number }) {
   return (
     <p className="text-sm text-[#c9c9d1]">
       {parts.map((part, i) => {
@@ -786,44 +890,18 @@ function SituationText({ parts }: { parts: TextPart[] }) {
             {part.strong}
           </strong>
         ) : (
-          <WhatsAppLink
+          <TalkButton
             key={i}
-            href={STORE_WHATSAPP_URL}
+            number={number}
+            kind="pedido"
             origin="pedido"
-            className="font-bold text-white underline underline-offset-4"
+            className="cursor-pointer font-bold text-white underline underline-offset-4"
           >
             {part.whatsapp}
-          </WhatsAppLink>
+          </TalkButton>
         );
       })}
     </p>
-  );
-}
-
-/**
- * Lote 257 (B2): o convite para avaliar, só quando o servidor manda o link (pedido
- * entregue, ou enviado há 7 dias). Depois de avaliar, só o obrigado, sem botão.
- */
-function ReviewBox({ order }: { order: PublicOrder }) {
-  if (order.reviewed) {
-    return <p className="mt-4 text-sm font-bold text-white">Obrigado pela avaliação.</p>;
-  }
-  const path = order.reviewPath;
-  if (!path || !/^\/avaliar\/[a-f0-9]{32}$/.test(path)) {
-    return null;
-  }
-  return (
-    <div className="sticker mt-4 rounded-[10px] bg-surface p-4 [--sh:3px] sm:max-w-[360px]">
-      <p className="text-[15px] leading-snug text-white">
-        <strong>Seu pedido chegou? Conte como foi.</strong> Leva menos de 1 minuto.
-      </p>
-      <Link
-        href={reviewLink(path, order.id)}
-        className="arcade-press sticker mt-3 flex min-h-12 w-full items-center justify-center rounded-[10px] bg-brand px-3 font-pixel text-[9px] text-white [--sh:3px]"
-      >
-        AVALIAR MEU PEDIDO
-      </Link>
-    </div>
   );
 }
 
@@ -1022,11 +1100,64 @@ function VaultShipNote({ numbers }: { numbers: number[] }) {
   );
 }
 
-function LineArt({ src, alt, onOpen }: { src?: string; alt: string; onOpen: () => void }) {
+// Comprar de novo (lote 242): os itens do pedido, sem o preço antigo, que pareceria valer agora.
+function AgainLines({ lines }: { lines: AgainLine[] }) {
+  const [viewing, setViewing] = useState<string | null>(null);
+  return (
+    <div className="mt-5 border-t-[3px] border-brand pt-4">
+      {viewing && <ArtViewer src={viewing} onClose={() => setViewing(null)} />}
+      <ul className="space-y-3 text-sm">
+        {lines.map((l) => (
+          <li key={l.sku} className="flex items-center gap-3 sm:gap-4">
+            <div className={l.take === 0 ? "opacity-60" : undefined}>
+              <LineArt
+                small
+                src={l.imageURL}
+                alt={l.name}
+                onOpen={() => {
+                  trackViewOrderArt(l.name);
+                  setViewing(l.imageURL ?? null);
+                }}
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <span
+                className={`block font-display text-[15px] font-bold leading-tight [overflow-wrap:anywhere] sm:text-lg ${l.take === 0 ? "text-muted" : "text-white"}`}
+              >
+                {l.take > 0 && `${l.take}× `}
+                {l.name}
+              </span>
+              {l.meta && !l.note && <span className="block text-xs text-muted">{l.meta}</span>}
+              {(l.note || l.shipsFrom) && (
+                <span className="block text-xs font-bold text-brand">
+                  {l.note ?? orderLine({ ...l, shipsFrom: l.shipsFrom ?? "" }, false)}
+                </span>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function LineArt({
+  src,
+  alt,
+  onOpen,
+  small = false,
+}: {
+  src?: string;
+  alt: string;
+  onOpen: () => void;
+  /** Menor no celular (lote 242). */
+  small?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
+  const size = small ? "h-[67px] w-12 sm:h-32 sm:w-[92px]" : "h-32 w-[92px]";
   if (!src || failed) {
     return (
-      <span className="art-stripes-90 block h-32 w-[92px] shrink-0 rounded-[8px] border-[3px] border-outline bg-royal" aria-hidden />
+      <span className={`art-stripes-90 block ${size} shrink-0 rounded-[8px] border-[3px] border-outline bg-royal`} aria-hidden />
     );
   }
   return (
@@ -1043,7 +1174,7 @@ function LineArt({ src, alt, onOpen }: { src?: string; alt: string; onOpen: () =
         height={128}
         loading="lazy"
         onError={() => setFailed(true)}
-        className="h-32 w-[92px] object-cover"
+        className={`${size} object-cover`}
       />
     </button>
   );
@@ -1052,11 +1183,14 @@ function LineArt({ src, alt, onOpen }: { src?: string; alt: string; onOpen: () =
 function Actions({
   primary,
   secondary,
+  children,
 }: {
   /** onClick: um botão que fica nesta página, em vez de um link. */
   primary?: { href: string; label: string; external?: boolean } | { label: string; onClick: () => void };
   /** button: um segundo botão, mais discreto que o primeiro, em vez do link. */
   secondary?: { href: string; label: string; button?: boolean };
+  /** Mais uma ação na mesma linha, depois das outras (G814). */
+  children?: React.ReactNode;
 }) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -1082,6 +1216,7 @@ function Actions({
           {secondary.label}
         </Link>
       )}
+      {children}
     </div>
   );
 }

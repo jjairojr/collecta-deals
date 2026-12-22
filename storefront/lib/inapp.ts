@@ -5,6 +5,9 @@
 // navegador do celular. Aqui ficam a detecção, o carrinho que vai junto no link
 // e o link que pede ao celular para abrir fora do app.
 
+import { cookieValue } from "@/lib/ga-cookie";
+import { ORIGIN_COOKIE, ORIGIN_PARAMS } from "@/lib/visit-origin";
+
 export type InApp = "instagram" | "facebook";
 
 export function inAppBrowser(ua: string): InApp | null {
@@ -90,13 +93,42 @@ export function decodeCart(s: string): CartRef[] {
 }
 
 /** Link que leva o carrinho para outro navegador. */
-export function cartLink(origin: string, lines: CartRef[], app?: InApp | null): string {
-  return `${origin}/carrinho/levar?l=${encodeCart(lines)}${exitSuffix(app)}`;
+export function cartLink(origin: string, lines: CartRef[], app?: InApp | null, attribution = ""): string {
+  return `${origin}/carrinho/levar?l=${encodeCart(lines)}${exitSuffix(app, attribution)}`;
 }
 
 // O app de onde a pessoa saiu (lote 159): mede a chegada lá fora, sem nada pessoal.
-function exitSuffix(app?: InApp | null): string {
-  return app ? `&de=${app}` : "";
+// G874 (a): e o anúncio de onde ela veio (exitAttribution).
+function exitSuffix(app?: InApp | null, attribution = ""): string {
+  return `${app ? `&de=${app}` : ""}${attribution}`;
+}
+
+// G874 (a): quem saía do app pelo "Abra no navegador" chegava lá fora sem o anúncio,
+// e o GA4 contava a visita como direta (14 a 18/12: o único inapp_exit_arrive veio numa
+// sessão "(direct)"). O link de saída leva os mesmos utm_* e fbclid do link do anúncio,
+// e nada mais: nem dado do cliente, nem gclid, nem o site de onde a pessoa veio.
+const EXIT_ATTRIBUTION_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"] as const;
+
+type ParamSource = URLSearchParams | Record<string, string | string[] | undefined>;
+
+/** Os utm_* e o fbclid de `src`, prontos para ir no fim do link ("&utm_source=…"), ou "". */
+export function exitAttribution(src: ParamSource): string {
+  const out = new URLSearchParams();
+  for (const key of EXIT_ATTRIBUTION_KEYS) {
+    const raw = src instanceof URLSearchParams ? src.get(key) : src[key];
+    const v = typeof raw === "string" ? raw.trim() : "";
+    // Valor com "@" é e-mail colado no link: fica de fora, como em visit-origin.ts.
+    if (v && !v.includes("@")) {
+      out.set(key, v.slice(0, ORIGIN_PARAMS[key]));
+    }
+  }
+  const query = out.toString();
+  return query ? `&${query}` : "";
+}
+
+/** O anúncio gravado no começo da visita (cookie da origem), para o link de saída. */
+export function exitAttributionFromCookie(cookieHeader: string): string {
+  return exitAttribution(new URLSearchParams(cookieValue(cookieHeader, ORIGIN_COOKIE)));
 }
 
 /**
@@ -104,8 +136,8 @@ function exitSuffix(app?: InApp | null): string {
  * está escolhido: o "⋯ › Abrir no navegador" do Instagram e do Facebook abre esse
  * endereço, e o checkout manda para /carrinho/levar com o carrinho junto.
  */
-export function checkoutCartPath(lines: CartRef[], app?: InApp | null): string {
-  return lines.length > 0 ? `/checkout?l=${encodeCart(lines)}${exitSuffix(app)}` : "/checkout";
+export function checkoutCartPath(lines: CartRef[], app?: InApp | null, attribution = ""): string {
+  return lines.length > 0 ? `/checkout?l=${encodeCart(lines)}${exitSuffix(app, attribution)}` : "/checkout";
 }
 
 /**
@@ -136,8 +168,9 @@ export const EARLY_CARD_ASK = "Cartão?";
 export const EARLY_CARD_LINK = "Abra no navegador";
 
 /** Aviso do passo 3: o carrinho, a entrega e os dados vão junto (lote 159). */
+// Lote 289 (G886, D7 do Designer): texto curto, para o aviso caber acima da barra a 320.
 export function stepCardText(app: InApp): string {
-  return `Aqui dentro do ${IN_APP_NAME[app]}, o cartão não funciona. Abra a loja no navegador do celular: o carrinho, a entrega e os seus dados vão junto, e lá você só digita o cartão. Ou pague no Pix aqui mesmo, com aprovação na hora.`;
+  return `Aqui no ${IN_APP_NAME[app]} o cartão não passa. Abra no navegador: carrinho, entrega e dados vão junto. Ou pague no Pix aqui.`;
 }
 
 /** Nota no passo Pagamento quando os dados chegam do app pelo rascunho (lote 159). */

@@ -64,7 +64,8 @@ test("a rota /api/frete é quem repete, pelo nome frete da lista", () => {
 test("a tela fica em CALCULANDO FRETE... enquanto espera e mede uma vez por CEP", () => {
   const view = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8");
   assert.match(view, /CALCULANDO FRETE\.\.\./);
-  assert.match(view, /setQuoting\(true\);\s*setQuoteError\(false\);\s*quote\(/);
+  // G966: até 5 s; depois a linha troca para "O frete está demorando." (tests/g966-cotacao-lenta.test.mjs).
+  assert.match(view, /setQuoting\(true\);\s*setQuoteError\(false\);\s*setQuoteSlow\(false\);[\s\S]{0,400}?quote\(cepDigits/);
   // Um evento por CEP, no fim, seja frete ou erro: a repetição no servidor não soma eventos.
   const tracks = view.match(/trackShippingQuote\("checkout"/g) ?? [];
   assert.equal(tracks.length, 2);

@@ -3,10 +3,11 @@ import { freeShippingRule, shipsFree } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { listingPhotoURL } from "@/lib/photo";
-import { collectionOf, contentsOf } from "@/lib/sealed-guide";
+import { collectionOf, contentsOf, setLabelOf } from "@/lib/sealed-guide";
 import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 import { productRatingJsonLd, type ProductReviews } from "@/lib/avaliacoes";
+import { storeClosedDays } from "@/lib/christmas";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
 const STORE_ID = `${siteURL}/#loja`;
@@ -74,7 +75,9 @@ export function organizationJsonLd(freeShippingMinBRL = 0) {
   };
 }
 
-export function storeJsonLd() {
+export function storeJsonLd(today?: string) {
+  // Lote 276: dia fechado (25/12) para o Google, com 00:00 a 00:00 como pede a regra dele.
+  const closed = storeClosedDays(today);
   return {
     "@context": "https://schema.org",
     "@type": ["Store", "HobbyShop"],
@@ -97,6 +100,17 @@ export function storeJsonLd() {
       opens: h.opens,
       closes: h.closes,
     })),
+    ...(closed.length > 0
+      ? {
+          specialOpeningHoursSpecification: closed.map((day) => ({
+            "@type": "OpeningHoursSpecification",
+            validFrom: day,
+            validThrough: day,
+            opens: "00:00",
+            closes: "00:00",
+          })),
+        }
+      : {}),
     sameAs: STORE_PROFILES,
     parentOrganization: { "@id": ORGANIZATION_ID },
     areaServed: ["Goiânia", "Brasil"],
@@ -233,6 +247,7 @@ export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0, review
     "@context": "https://schema.org",
     "@type": "Product",
     name: item.name,
+    alternateName: setLabelOf(item),
     sku: feedID(item.slug),
     gtin: item.gtin,
     description: [

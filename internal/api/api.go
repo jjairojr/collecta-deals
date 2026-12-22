@@ -101,6 +101,9 @@ type Server struct {
 	refusedMinute time.Time
 	refusedCount  int
 
+	// pixReads é a vez da conferência do Pix do site na leitura do pedido (G808).
+	pixReads pixReads
+
 	// logOptIn troca o destino do log do aceite nos testes (consent.go).
 	logOptIn func(format string, args ...any)
 

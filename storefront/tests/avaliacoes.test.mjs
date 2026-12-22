@@ -44,10 +44,10 @@ test("data pela hora de Goiânia, no formato 16 dez 2026", () => {
 });
 
 test("pergunta por item: carta e slab x selado e acessório", () => {
-  assert.equal(lib.itemQuestion("single"), "A carta chegou como no anúncio?");
-  assert.equal(lib.itemQuestion(undefined), "A carta chegou como no anúncio?");
-  assert.equal(lib.itemQuestion("sealed"), "O produto chegou como no anúncio?");
-  assert.equal(lib.itemQuestion("accessory"), "O produto chegou como no anúncio?");
+  assert.equal(lib.itemQuestion("single"), "A carta está como no anúncio?");
+  assert.equal(lib.itemQuestion(undefined), "A carta está como no anúncio?");
+  assert.equal(lib.itemQuestion("sealed"), "O produto está como no anúncio?");
+  assert.equal(lib.itemQuestion("accessory"), "O produto está como no anúncio?");
 });
 
 test("nota da loja: com 0 avaliações ou resposta estranha, nada aparece", () => {
@@ -249,8 +249,11 @@ test("páginas: /avaliar fora do Google; bloco e link só com dado do servidor",
   const box = order.indexOf("<ReviewBox order={order} />");
   const lines = order.indexOf("<OrderLines order={order} sent={situation.sent} />");
   assert.ok(tracking > 0 && tracking < box && box < lines, "o convite fica entre o rastreio e os itens");
-  assert.match(order, /AVALIAR MEU PEDIDO/);
-  assert.match(order, /Obrigado pela avaliação\./);
+  // Lote 257 C (G813): a caixa mora em ReviewBox.tsx.
+  assert.match(order, /import ReviewBox from "@\/components\/checkout\/ReviewBox";/);
+  const reviewBox = read("components/checkout/ReviewBox.tsx");
+  assert.match(reviewBox, /AVALIAR MEU PEDIDO/);
+  assert.match(reviewBox, /Obrigado pela avaliação\./);
 
   const blocks = read("components/avaliacoes/StoreReviewsBlock.tsx");
   assert.equal((blocks.match(/if \(!reviews\) \{\n\s+return null;/g) ?? []).length, 2);

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Coletor local de preços da Liga: o servidor com -schedule (preços de
+         mercado em data/tracking*, ofertas em data/snapshot*.json), o mesmo
+         comando do container "opdeals" do docker-compose.yml, sem Docker.
+         O sync-up das 8h30 manda os arquivos novos ao volume da Railway.
+         Sem variáveis de ambiente: checkout, cupom e pós-venda ficam desligados.
+         Instale com scripts/coletor-install.sh.
+         Roda e grava fora de ~/Documents, em /Users/Shared/collecta-bot/coletor
+         (data/ ali dentro): o macOS pede permissão para um binário novo ler
+         Documentos e, aberto pelo launchd, ele fica parado no pedido. -->
+    <key>Label</key>
+    <string>com.collecta.coletor</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/Shared/collecta-bot/coletor/opdeals-server</string>
+        <string>-addr</string>
+        <string>127.0.0.1:8089</string>
+        <string>-web=</string>
+        <string>-schedule</string>
+        <string>-schedule-interval</string>
+        <string>48h</string>
+        <string>-cf-clearance</string>
+        <string>data/cf-clearance.json</string>
+        <string>-liga-proxy</string>
+        <string>http://127.0.0.1:8891</string>
+        <string>-lor-deals=false</string>
+        <string>-lor-track=false</string>
+        <string>-gnd-deals=false</string>
+        <string>-gnd-track=false</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/Shared/collecta-bot/coletor</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>TZ</key>
+        <string>America/Sao_Paulo</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <!-- Log fora de ~/Documents: depois de um reinício do Mac o macOS barra o
+         launchd de abrir arquivo em Documentos e o serviço sai com código 78. -->
+    <key>StandardOutPath</key>
+    <string>/Users/jjairo/Library/Logs/collecta/coletor.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/Users/jjairo/Library/Logs/collecta/coletor.log</string>
+</dict>
+</plist>

@@ -70,6 +70,8 @@ export interface OrderLineInput {
 }
 
 export interface PublicOrderLine {
+  /** Só vem quando dá para comprar de novo (lote 242). Ausente no servidor antigo. */
+  sku?: string;
   name: string;
   meta?: string;
   kind: ProductKind;

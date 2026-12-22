@@ -7,6 +7,7 @@ import { SearchTitle } from "@/components/search/SearchTitle";
 import SoldOutResults from "@/components/search/SoldOutResults";
 import Container from "@/components/ui/Container";
 import { loadCatalog } from "@/lib/catalog";
+import { priceCap, underPrice } from "@/lib/gift-search";
 import { searchCatalog } from "@/lib/search";
 import { cleanTerm } from "@/lib/search-path";
 
@@ -37,6 +38,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
       </>
     );
   }
+  // "até 50 reais" sem resultado: os selados até o preço tomam o lugar do "Em estoque agora",
+  // que traria produto mais caro (lote 279). Sem nenhum até o preço, fica o bloco de sempre.
+  const cap = priceCap(term);
+  const cheap = cap === undefined ? [] : underPrice(catalog.sealed, cap);
+  const byPrice = cap !== undefined && cheap.length > 0 && result.soldOut.length === 0 ? { cap, list: cheap } : undefined;
   return (
     <Container className="pb-16 pt-7">
       <SearchedTerm term={term} />
@@ -46,9 +52,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           <SoldOutResults items={result.soldOut} />
         </>
       ) : (
-        <NoResults term={term} parts={result.parts} catalog={catalog} byNumber={result.byNumber} missingCode={result.missingCode} />
+        <NoResults
+          term={term}
+          parts={result.parts}
+          catalog={catalog}
+          byNumber={result.byNumber}
+          missingCode={result.missingCode}
+          underPrice={byPrice}
+        />
       )}
-      <InStockNow sealed={catalog.sealed} />
+      {!byPrice && <InStockNow sealed={catalog.sealed} />}
     </Container>
   );
 }
