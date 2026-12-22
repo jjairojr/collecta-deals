@@ -3,7 +3,7 @@
 // voltar à aba, esta página pergunta uma vez se o pedido guardado foi pago. Nada espera pela
 // resposta, e qualquer outra coisa que não "pago" deixa o carrinho como está.
 import { forgetCartOrder, savedCartOrder } from "@/lib/cart-order";
-import type { OrderStatus, PublicOrder } from "@/lib/checkout";
+import type { PublicOrder } from "@/lib/checkout";
 import { RECENT_MS, boughtFor, recentOrders } from "@/lib/recent-order";
 
 /**
@@ -12,12 +12,12 @@ import { RECENT_MS, boughtFor, recentOrders } from "@/lib/recent-order";
  */
 export const ASK_EVERY_MS = 60 * 1000;
 /**
- * Vencido ou cancelado há tanto tempo não vira pago: o servidor para de procurar o pagamento
- * 72 h depois do vencimento (internal/api/paymentcheck.go, paymentCheckMaxAge), e o pedido
- * vence 2 h depois de criado. Aí o pedido guardado é esquecido e a pergunta para.
+ * O servidor para de procurar o pagamento 72 h depois do vencimento (internal/api/paymentcheck.go,
+ * paymentCheckMaxAge), e o pedido vence 2 h depois de criado. Passado isso, a última pergunta
+ * que o servidor responde sem "pago" (pendente, recusado, estornado, 404, 503...) esquece o
+ * pedido guardado e a pergunta para. Sem conexão, nada é esquecido.
  */
 export const GIVE_UP_MS = RECENT_MS + 72 * 60 * 60 * 1000;
-const UNPAID_FINAL: readonly OrderStatus[] = ["expired", "cancelled"];
 
 /** Fica só na memória da página, até a pessoa abrir o carrinho e sair dele. */
 export interface PaidNotice {
@@ -33,14 +33,17 @@ function askedByPage(id: string, path: string): boolean {
   return path.startsWith(`/pedido/${id}`) || (path === "/checkout" && recentOrders()[0]?.id === id);
 }
 
-/** O número do pedido quando ele está pago; "final" quando venceu ou foi cancelado; senão nulo. */
-async function fetchPaid(id: string): Promise<number | "final" | null> {
+/**
+ * O número do pedido quando ele está pago; "unpaid" para qualquer outra resposta do servidor,
+ * erro HTTP incluído; nulo quando diz pago sem número. Sem conexão, o fetch joga o erro.
+ */
+async function fetchPaid(id: string): Promise<number | "unpaid" | null> {
   const res = await fetch(`/api/pedido/${id}`, { cache: "no-store" });
   const order = res.ok ? ((await res.json().catch(() => null)) as Partial<PublicOrder> | null) : null;
-  if (order && boughtFor(order.status) && Number.isInteger(order.number)) {
-    return order.number as number;
+  if (!order || !boughtFor(order.status)) {
+    return "unpaid";
   }
-  return order?.status && UNPAID_FINAL.includes(order.status) ? "final" : null;
+  return Number.isInteger(order.number) ? (order.number as number) : null;
 }
 
 /**
@@ -78,7 +81,7 @@ export function paidCartCheck({
     asking = true;
     try {
       const answer = await fetchPaid(saved.id);
-      if (answer === "final") {
+      if (answer === "unpaid") {
         // Só o mesmo pedido: se outro foi criado enquanto a resposta vinha, ele fica.
         if (now - (saved.at ?? 0) >= GIVE_UP_MS && savedCartOrder()?.id === saved.id) {
           forgetCartOrder();

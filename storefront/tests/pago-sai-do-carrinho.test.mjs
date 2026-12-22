@@ -199,8 +199,9 @@ for (const [nome, resposta] of Object.entries(semMudar)) {
       perguntas = [];
       comprou(idade);
       responde = resposta;
-      // Vencido ou cancelado há mais de 74 h: o pedido guardado é esquecido; o carrinho fica.
-      const esquece = ["vencido", "cancelado"].includes(nome) && idade >= GIVE_UP_MS;
+      // Há mais de 74 h, qualquer resposta não paga esquece o pedido guardado; o carrinho fica.
+      // Sem conexão não esquece; pago sem número é pago e também não.
+      const esquece = idade >= GIVE_UP_MS && !["sem conexão", "pago sem número"].includes(nome);
       const antes = [...guardado].filter(([k]) => !esquece || k !== "collecta.cart-order");
       const p = aba();
       await espera();
@@ -402,52 +403,132 @@ test("G961: pedido guardado com número estranho não vira consulta", async () =
   }
 });
 
-// Pedido do Lead (22/12, depois do par 7d77ebbf): o pedido guardado vencido ou cancelado não
-// faz 1 consulta por página para sempre. Some 72 h depois do vencimento, como no servidor.
-test("G961: vencido ou cancelado há mais de 74 h: esquece o pedido e para de perguntar; o carrinho fica", async () => {
+// Pedido do Lead (22/12): depois de 74 h da criação (72 h depois do vencimento, quando o servidor
+// para de procurar o pagamento), 1 última pergunta. Qualquer resposta que não seja pago esquece o
+// pedido guardado; sem conexão, não.
+const naoPago = {
+  pendente: pedido("pending"),
+  recusado: pedido("failed"),
+  vencido: pedido("expired"),
+  cancelado: pedido("cancelled"),
+  "sem estoque": pedido("oversold"),
+  estornado: pedido("refunded"),
+  "não encontrado (404)": () => new Response("{}", { status: 404 }),
+  "loja fora do ar (503)": () => new Response("", { status: 503 }),
+  "resposta que não é JSON": () => new Response("<html>", { status: 200 }),
+  "resposta nula": () => Response.json(null),
+  "sem status": () => Response.json({ number: 1 }),
+};
+
+test("G961: depois de 74 h, qualquer resposta não paga esquece o pedido e para de perguntar; o carrinho fica", async () => {
   assert.equal(GIVE_UP_MS, 74 * HORA);
-  for (const status of ["expired", "cancelled"]) {
-    for (const idade of [74 * HORA + MINUTO, 30 * 24 * HORA, null]) {
-      recomeca(status);
+  for (const [nome, resposta] of Object.entries(naoPago)) {
+    for (const idade of [74 * HORA, 74 * HORA + MINUTO, 30 * 24 * HORA, null]) {
+      guardado.clear();
+      perguntas = [];
+      responde = resposta;
       comprou(idade, { noPedido: [["caixa", 1]], noCarrinho: [["caixa", 1], ["booster", 2]] });
       const p = aba();
       await espera();
-      assert.equal(guardado.has("collecta.cart-order"), false);
+      assert.equal(guardado.has("collecta.cart-order"), false, `${nome}, ${idade}`);
       assert.deepEqual(resumo(p), [["caixa", 1], ["booster", 2]]);
       assert.equal(p.carrinho().paid, null);
       aba("/carrinho");
+      p.voltar();
       await espera();
-      assert.equal(perguntas.length, 1, "a próxima página já não pergunta");
+      assert.equal(perguntas.length, 1, `${nome}: depois da última pergunta, nenhuma`);
     }
   }
 });
 
-test("G961: vencido ou cancelado com menos de 74 h: o pedido fica guardado e cada página pergunta 1 vez", async () => {
-  for (const status of ["expired", "cancelled"]) {
+test("G961: com menos de 74 h, nenhuma resposta não paga esquece o pedido; cada página pergunta 1 vez", async () => {
+  for (const [nome, resposta] of Object.entries(naoPago)) {
     for (const idade of [3 * HORA, 74 * HORA - MINUTO]) {
-      recomeca(status);
+      guardado.clear();
+      perguntas = [];
+      responde = resposta;
       comprou(idade);
       aba();
       await espera();
       aba("/carrinho");
       await espera();
-      assert.equal(guardado.has("collecta.cart-order"), true);
+      assert.equal(guardado.has("collecta.cart-order"), true, `${nome}, ${idade}`);
       assert.equal(perguntas.length, 2);
     }
   }
 });
 
-test("G961: pendente, recusado, sem estoque, estornado ou sem resposta, mesmo velhos: o pedido fica guardado", async () => {
-  const respostas = [pedido("pending"), pedido("failed"), pedido("oversold"), pedido("refunded"),
-    () => new Response("{}", { status: 404 }), () => new Response("", { status: 503 }), () => Response.json({ number: 1 })];
-  for (const resposta of respostas) {
-    perguntas = [];
+test("G961: sem conexão depois de 74 h, o pedido fica guardado e cada página pergunta 1 vez", async () => {
+  for (const idade of [74 * HORA + MINUTO, 30 * 24 * HORA, null]) {
     guardado.clear();
-    comprou(30 * 24 * HORA);
-    responde = resposta;
-    aba();
+    perguntas = [];
+    responde = () => { throw new TypeError("Failed to fetch"); };
+    comprou(idade);
+    const antes = [...guardado];
+    for (const pagina of ["/", "/loja", "/carrinho"]) {
+      aba(pagina);
+      await espera();
+    }
+    assert.deepEqual([...guardado], antes, "nada é esquecido nem muda");
+    assert.equal(perguntas.length, 3);
+    // A conexão volta: a próxima página faz a última pergunta e esquece.
+    responde = pedido("pending");
+    const p = aba("/loja");
     await espera();
+    assert.equal(guardado.has("collecta.cart-order"), false);
+    assert.deepEqual(resumo(p), [["caixa", 2]]);
+    aba("/");
+    await espera();
+    assert.equal(perguntas.length, 4);
+  }
+});
+
+test("G961: pago sem número depois de 74 h não esquece o pedido nem tira itens", async () => {
+  responde = () => Response.json({ status: "paid" });
+  comprou(30 * 24 * HORA);
+  const p = aba();
+  await espera();
+  assert.equal(guardado.has("collecta.cart-order"), true);
+  assert.deepEqual(resumo(p), [["caixa", 2]]);
+});
+
+test("G961: caso (5) do QA: 1/min nas 2 h, 1 por página depois, 1 última após 74 h e zero depois", async () => {
+  responde = pedido("pending");
+  const r = relogio();
+  try {
+    comprou(0);
+    const p = aba(); // 1
+    for (let n = 0; n < 6; n++) {
+      r.anda(20 * 1000);
+      p.voltar(); // aos 60 s e aos 120 s: 2 e 3
+      await espera();
+    }
+    assert.equal(perguntas.length, 3);
+    r.anda(2 * HORA);
+    aba("/loja"); // 4
+    await espera();
+    p.voltar(); // a primeira página, já depois das 2 h: 5, a vez dela
+    await espera();
+    p.voltar(); // de novo na mesma página: não
+    await espera();
+    aba("/carrinho"); // 6
+    await espera();
+    assert.equal(perguntas.length, 6);
     assert.equal(guardado.has("collecta.cart-order"), true);
+    r.anda(72 * HORA);
+    aba("/"); // 7: a última
+    await espera();
+    assert.equal(guardado.has("collecta.cart-order"), false);
+    for (const pagina of ["/loja", "/carrinho", "/"]) {
+      aba(pagina);
+      await espera();
+    }
+    p.voltar();
+    await espera();
+    assert.equal(perguntas.length, 7);
+    assert.deepEqual(resumo(p), [["caixa", 2]]);
+  } finally {
+    r.solta();
   }
 });
 
