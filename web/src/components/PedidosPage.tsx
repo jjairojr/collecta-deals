@@ -41,7 +41,7 @@ import {
   supersededPaidLine,
 } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
-import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
+import { addressLabel, isPickup, paidAge, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
 import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
 import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
@@ -919,6 +919,7 @@ function OrderRow({
   const declared = declaredLabel(order);
   const waiting = pickupWait(order, new Date());
   const deadline = postDeadline(order, new Date());
+  const age = paidAge(order, new Date());
   const badge = serviceBadge(order);
   const post = canShip || shipped ? postTitle(order, deadline) : null;
   // O cliente já tem o rastreio (casos a, b e c): o painel só informa, o servidor não muda.
@@ -1011,6 +1012,10 @@ function OrderRow({
         </TableCell>
         <TableCell className="whitespace-nowrap tabular-nums text-slate-400">
           {fullStamp(order.createdAt)}
+          {/* G728: há quanto tempo pagou. Amarelo junto do "Atrasado" do prazo do site (G840). */}
+          {age && (
+            <div className={cn("text-[10px] font-semibold", deadline?.late ? "text-amber-300" : "text-slate-400")}>{age}</div>
+          )}
         </TableCell>
         <TableCell>
           <div className="min-w-0">

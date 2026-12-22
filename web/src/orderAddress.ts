@@ -47,6 +47,20 @@ export function pickupWait(o: Pick<Order, "shipping" | "status" | "paidAt">, now
   return `Retirada · ${days === 0 ? "hoje" : `há ${days} ${days === 1 ? "dia" : "dias"}`}`;
 }
 
+/**
+ * G728: há quantos dias o pedido pago pelo correio espera para sair, pelo calendário de
+ * Brasília: "Pago hoje" ou "Pago há N dias". Vazio na retirada, que já mostra a própria
+ * espera, e no pedido sem a hora do pagamento.
+ */
+export function paidAge(o: Pick<Order, "shipping" | "status" | "paidAt">, now: Date): string {
+  const paid = new Date(o.paidAt);
+  if (o.status !== "paid" || isPickup(o) || !o.paidAt || o.paidAt.startsWith("0001-") || Number.isNaN(paid.getTime())) {
+    return "";
+  }
+  const days = Math.max(0, dayNumber(now) - dayNumber(paid));
+  return days === 0 ? "Pago hoje" : `Pago há ${days} ${days === 1 ? "dia" : "dias"}`;
+}
+
 /** O que falta fazer com os pedidos pagos: "4 para postar · 2 para retirar". Só entra o que existe. */
 export function paidWaitLine(orders: Pick<Order, "shipping" | "status">[]): string {
   const paid = orders.filter((o) => o.status === "paid");
