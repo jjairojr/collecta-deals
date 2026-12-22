@@ -165,8 +165,13 @@ test("V1: a frase curta só no celular; no computador ela segue dentro da abertu
 
 test("V1: margens do celular sem mudar as do computador", () => {
   assert.match(hub, /<div className="order-1 flex flex-wrap gap-3 md:mt-5">/, "botões colados no H1 só no celular");
-  assert.match(hub, /<section className="order-3 mt-8 md:mt-10">/);
+  assert.match(hub, /<p className="order-2 mt-3 /, "frase colada nos botões");
+  assert.match(hub, /<section className="order-3 mt-6 md:mt-10">/);
   assert.match(hub, /<section className="order-4 mt-8 md:mt-10">/);
+  // Títulos das grades no tamanho "sm": 26 px no celular, 38 px no computador como antes.
+  assert.equal((hub.match(/size="sm"/g) ?? []).length, 2, "as duas grades com título sm");
+  assert.equal((hub.match(/size="md"/g) ?? []).length, 1, "o H1 segue md");
+  assert.match(le("components/ui/SectionHead.tsx"), /sm: "text-\[26px\] sm:text-\[38px\]"/);
   assert.match(hub, /<CategoryIntro className="order-5 max-md:mt-8">/);
   assert.match(hub, /<ShippingFacts freeShippingMinBRL=\{freeShippingMinBRL\} className="order-8" \/>/);
   // As classes extras entram no fim, sem tirar as de antes.
@@ -175,6 +180,27 @@ test("V1: margens do celular sem mudar as do computador", () => {
     le("components/ui/ShippingFacts.tsx"),
     /className=\{`mt-4 max-w-3xl rounded-\[10px\] border-2 border-outline bg-surface px-4 py-3 text-\[13px\] leading-relaxed text-white \$\{className\}`\}/,
   );
+});
+
+test("V1: no celular só SELADOS e CARTAS AVULSAS sob o H1; o presente segue no computador", () => {
+  assert.match(hub, /\{gift && \(\s*<Link href=\{guidePath\(gift\)\} className=\{`\$\{chip\} max-md:hidden`\}>/);
+  assert.equal((hub.match(/max-md:hidden/g) ?? []).length, 2, "no celular somem só o botão de presente e o VER TODOS repetido");
+  assert.match(
+    hub,
+    /action=\{\{ label: "VER TODOS ›", href: `\/selado\/\$\{hub\.game\}`, className: "max-md:hidden" \}\}/,
+    "VER TODOS dos selados some só no celular",
+  );
+  assert.match(hub, /action=\{\{ label: "VER TODAS ›", href: `\/singles\/\$\{hub\.game\}` \}\}/, "VER TODAS das avulsas fica");
+});
+
+test("SectionHead: a classe do link entra só quando vem; sem ela, o HTML é o de antes", async () => {
+  const { default: SectionHead } = await import("../components/ui/SectionHead.tsx");
+  const sem = renderToStaticMarkup(createElement(SectionHead, { title: "T", action: { label: "VER", href: "/x" } }));
+  assert.match(sem, /<a class="inline-flex min-h-11 items-center font-pixel text-\[10px\] text-white" href="\/x">/);
+  const com = renderToStaticMarkup(
+    createElement(SectionHead, { title: "T", action: { label: "VER", href: "/x", className: "max-md:hidden" } }),
+  );
+  assert.match(com, /<a class="inline-flex min-h-11 items-center font-pixel text-\[10px\] text-white max-md:hidden" href="\/x">/);
 });
 
 // ---------- V3 ----------

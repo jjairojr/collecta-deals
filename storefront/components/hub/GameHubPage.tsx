@@ -96,23 +96,26 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
                 CARTAS AVULSAS · {cards.length}
               </Link>
             )}
+            {/* No celular, só SELADOS e CARTAS AVULSAS sob o H1 (G948): o guia de presente segue na
+                lista de guias do fim da página. */}
             {gift && (
-              <Link href={guidePath(gift)} className={chip}>
+              <Link href={guidePath(gift)} className={`${chip} max-md:hidden`}>
                 PRESENTE {pixelText(gameName)}
               </Link>
             )}
           </div>
-          <p className="order-2 mt-4 text-[15px] leading-relaxed text-muted md:hidden">
+          <p className="order-2 mt-3 text-[15px] leading-relaxed text-muted md:hidden">
             {stockLine(boxes, cards, true, "selados")}
           </p>
 
           {shown.length > 0 && (
-            <section className="order-3 mt-8 md:mt-10">
+            <section className="order-3 mt-6 md:mt-10">
               <SectionHead
                 title={`Selados ${gameName} em estoque`}
                 eyebrow="LACRADO E CONFERIDO"
-                size="md"
-                action={{ label: "VER TODOS ›", href: `/selado/${hub.game}` }}
+                size="sm"
+                // No celular o botão SELADOS logo acima já leva a /selado/{jogo}: sem a linha repetida.
+                action={{ label: "VER TODOS ›", href: `/selado/${hub.game}`, className: "max-md:hidden" }}
               />
               <SealedGrid list={shown} listId={`hub_${hub.game}`} listName={hub.name} />
             </section>
@@ -123,7 +126,7 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
               <SectionHead
                 title={`Cartas avulsas ${gameName} em estoque`}
                 eyebrow="CONFERIDAS UMA A UMA"
-                size="md"
+                size="sm"
                 action={{ label: "VER TODAS ›", href: `/singles/${hub.game}` }}
               />
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-5">

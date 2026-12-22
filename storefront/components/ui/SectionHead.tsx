@@ -11,7 +11,8 @@ export default function SectionHead({
 }: {
   title: string;
   eyebrow?: string;
-  action?: { label: string; href: string };
+  // className entra no link (ex.: "max-md:hidden" quando um botão logo acima já leva ao mesmo lugar).
+  action?: { label: string; href: string; className?: string };
   size?: "lg" | "md" | "sm";
   heading?: "h1" | "h2";
 }) {
@@ -31,7 +32,9 @@ export default function SectionHead({
       {action && (
         <Link
           href={action.href}
-          className="inline-flex min-h-11 items-center font-pixel text-[10px] text-white"
+          className={["inline-flex min-h-11 items-center font-pixel text-[10px] text-white", action.className]
+            .filter(Boolean)
+            .join(" ")}
         >
           <span className="border-b-[3px] border-brand pb-1">
             {action.label}
