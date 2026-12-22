@@ -1354,13 +1354,15 @@ function OrderRow({
                             }
                           }}
                         >
-                          <Field label={trackingLabel(order)} className="min-w-0 flex-1 sm:max-w-[320px] sm:flex-none max-sm:basis-full">
+                          {/* Designer, lab 312c189f: a 1024 a caixa tem a largura do campo, 320 px, e o botão encosta nela. */}
+                          <Field label={trackingLabel(order)} className="min-w-0 flex-1 sm:w-[320px] sm:flex-none max-sm:basis-full">
                             <Input
                               ref={trackingField}
                               value={tracking}
                               onChange={(e) => setDraft({ ...draft, trackingCode: e.target.value })}
                               placeholder="AA123456789BR"
                               {...trackingInputProps}
+                              className={cn(trackingInputProps.className, "sm:w-full")}
                               disabled={busy}
                             />
                           </Field>

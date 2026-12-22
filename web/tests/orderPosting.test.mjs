@@ -79,3 +79,20 @@ test("a tela põe campo e botão num formulário: o Enter grava com as mesmas pe
   assert.match(form, /\{postButton\(order\)\}/);
   assert.doesNotMatch(block, /"Marcar enviado"/, "sem o texto antigo, sem número");
 });
+
+test("a 1024 a caixa tem 320 px e o botão encosta nela (Designer, lab 312c189f)", async () => {
+  const form = block.slice(block.indexOf("<form"), block.indexOf("</form>"));
+  const field = form.slice(form.indexOf("<Field"), form.indexOf("</Field>"));
+  assert.match(field, /<Field label=\{trackingLabel\(order\)\} className="[^"]*\bsm:w-\[320px\][^"]*\bsm:flex-none\b/, "o campo tem largura fixa, não só um teto");
+  assert.doesNotMatch(field, /sm:max-w-\[320px\]/, "sem o teto antigo, que deixava a caixa em 192 px");
+  assert.match(
+    field,
+    /\{\.\.\.trackingInputProps\}\s*className=\{cn\(trackingInputProps\.className, "sm:w-full"\)\}/,
+    "a classe vem depois do spread, para valer",
+  );
+  const { cn } = await vite.ssrLoadModule("/src/lib/utils.ts");
+  const { trackingInputProps } = await vite.ssrLoadModule("/src/shipLabel.ts");
+  const classes = cn(trackingInputProps.className, "sm:w-full").split(" ");
+  assert.ok(classes.includes("sm:w-full") && !classes.includes("sm:w-48"), "a caixa enche o campo a partir de sm");
+  assert.ok(classes.includes("font-mono"), "mantém a fonte do rastreio");
+});
