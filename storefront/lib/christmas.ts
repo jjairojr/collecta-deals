@@ -91,6 +91,35 @@ export const CHRISTMAS_PICKUP_NOTE = "Retirada até 24/12 às 20h ou a partir de
 export const CHRISTMAS_CLOSED_NOTE = `Natal: loja fechada em 25/12. ${CHRISTMAS_PICKUP_NOTE}`;
 
 /**
+ * G953 (Designer 12735, Lead 12748): de 24/12 às 20h em diante, a parte da retirada dos avisos
+ * diz só "a partir de 26/12". O aviso do correio fica igual e segue até 23h59 (beforeChristmas).
+ */
+export const CHRISTMAS_NOTE_LATE = "Não chega antes do Natal. Retirada na loja em Goiânia a partir de 26/12.";
+export const CHRISTMAS_SHIPPING_LINE_LATE = "Nenhuma entrega chega antes do Natal. Retirada na loja em Goiânia a partir de 26/12.";
+export const CHRISTMAS_PICKUP_NOTE_LATE = "Retirada a partir de 26/12.";
+export const CHRISTMAS_CLOSED_NOTE_LATE = `Natal: loja fechada em 25/12. ${CHRISTMAS_PICKUP_NOTE_LATE}`;
+
+/** G953: o aviso de cada transportadora e da Revisão, pela hora de Brasília. */
+export function christmasNote(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_NOTE : CHRISTMAS_NOTE_LATE;
+}
+
+/** G953: a linha única acima das transportadoras e do carrinho, pela hora de Brasília. */
+export function christmasShippingLine(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_SHIPPING_LINE : CHRISTMAS_SHIPPING_LINE_LATE;
+}
+
+/** G953: a retirada da caixa Entrega, pela hora de Brasília. */
+export function christmasPickupNote(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_PICKUP_NOTE : CHRISTMAS_PICKUP_NOTE_LATE;
+}
+
+/** G953: o aviso da loja fechada em 25/12, pela hora de Brasília. */
+export function christmasClosedNote(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_CLOSED_NOTE : CHRISTMAS_CLOSED_NOTE_LATE;
+}
+
+/**
  * Se o aviso da loja fechada no Natal aparece: até 25/12, pela data de Brasília. De 26/12
  * em diante, nada. Página estática ou ISR confere de novo no navegador (useChristmasClosed).
  */

@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // G953 (E384, exceção do CEO 22/12): em 24/12 a loja fecha às 20h. Das 20h às 23h59 nada promete
-// "retire até 24/12 às 20h" e a retirada sai do 1º lugar no checkout com CEP de Goiânia. O aviso do
+// "retire até 24/12 às 20h" e a retirada sai do 1º lugar no checkout com CEP de Goiânia. Nas 3 frases do aviso
+// a parte da retirada vira "a partir de 26/12" (Designer 12735, Lead 12748). O aviso do
 // correio segue até 23h59 (beforeChristmas, pela data). Preço e frete: nada muda.
 const { storeNow, storeToday } = await import("../lib/preorder.ts");
 const {
@@ -12,6 +13,15 @@ const {
   CHRISTMAS_SHIPPING_LINE,
   CHRISTMAS_PICKUP_FIRST_LINE,
   CHRISTMAS_PICKUP_NOTE,
+  CHRISTMAS_CLOSED_NOTE,
+  CHRISTMAS_NOTE_LATE,
+  CHRISTMAS_SHIPPING_LINE_LATE,
+  CHRISTMAS_PICKUP_NOTE_LATE,
+  CHRISTMAS_CLOSED_NOTE_LATE,
+  christmasNote,
+  christmasShippingLine,
+  christmasPickupNote,
+  christmasClosedNote,
   beforeChristmas,
   pickupBeforeChristmas,
   pickupFirstForChristmas,
@@ -132,7 +142,55 @@ test("\"Em estoque agora\" segue pela data até 23h59 (não é texto da retirada
   assert.equal(inStockNow(SEALED, 2, "2026-12-25")[0].slug, "kit");
 });
 
-test("textos sem mudança (exceção só para a regra da hora)", () => {
+test("as 3 frases do aviso: a parte da retirada vira \"a partir de 26/12\" às 20h (Lead 12748)", () => {
+  assert.equal(CHRISTMAS_NOTE_LATE, "Não chega antes do Natal. Retirada na loja em Goiânia a partir de 26/12.");
+  assert.equal(CHRISTMAS_SHIPPING_LINE_LATE, "Nenhuma entrega chega antes do Natal. Retirada na loja em Goiânia a partir de 26/12.");
+  assert.equal(CHRISTMAS_PICKUP_NOTE_LATE, "Retirada a partir de 26/12.");
+  assert.equal(CHRISTMAS_CLOSED_NOTE_LATE, "Natal: loja fechada em 25/12. Retirada a partir de 26/12.");
+  for (const k of ANTES) {
+    assert.equal(christmasNote(agora(k)), CHRISTMAS_NOTE, k);
+    assert.equal(christmasShippingLine(agora(k)), CHRISTMAS_SHIPPING_LINE, k);
+    assert.equal(christmasPickupNote(agora(k)), CHRISTMAS_PICKUP_NOTE, k);
+    assert.equal(christmasClosedNote(agora(k)), CHRISTMAS_CLOSED_NOTE, k);
+  }
+  for (const k of DEPOIS) {
+    assert.equal(christmasNote(agora(k)), CHRISTMAS_NOTE_LATE, k);
+    assert.equal(christmasShippingLine(agora(k)), CHRISTMAS_SHIPPING_LINE_LATE, k);
+    assert.equal(christmasPickupNote(agora(k)), CHRISTMAS_PICKUP_NOTE_LATE, k);
+    assert.equal(christmasClosedNote(agora(k)), CHRISTMAS_CLOSED_NOTE_LATE, k);
+    for (const t of [christmasNote(agora(k)), christmasShippingLine(agora(k)), christmasPickupNote(agora(k)), christmasClosedNote(agora(k))]) {
+      assert.doesNotMatch(t, /24\/12|20h/, `${k}: ${t}`);
+    }
+  }
+  // O aviso do correio fica igual: só a parte da retirada muda.
+  assert.ok(CHRISTMAS_NOTE_LATE.startsWith("Não chega antes do Natal. "));
+  assert.ok(CHRISTMAS_SHIPPING_LINE_LATE.startsWith("Nenhuma entrega chega antes do Natal. "));
+});
+
+test("onde as 3 frases aparecem, a conta é pela hora (checkout, carrinho, home, llms.txt)", () => {
+  const view = le("components/checkout/CheckoutView.tsx");
+  assert.match(view, /lines\) \? christmasNote\(\) : undefined\}/);
+  assert.match(view, /<strong className="block text-white">\{christmasNote\(\)\}<\/strong>/);
+  assert.match(view, /\{christmasShippingLine\(\)\}/);
+  assert.match(view, /note=\{christmasClosed \? christmasClosedNote\(\) : undefined\}/);
+  assert.doesNotMatch(view, /\bCHRISTMAS_NOTE\b|\bCHRISTMAS_SHIPPING_LINE\b|\bCHRISTMAS_CLOSED_NOTE\b/);
+  assert.match(le("components/cart/CartView.tsx"), /\{christmasShippingLine\(\)\}/);
+  assert.match(le("app/page.tsx"), /\$\{christmasClosedNote\(\)\}/);
+  assert.match(le("lib/llms.ts"), /`- \$\{christmasClosedNote\(\)\}`/);
+});
+
+test("aviso da loja fechada e caixa Entrega: o servidor passa a conta e o navegador refaz", () => {
+  const src = le("components/chrome/ChristmasClosedNote.tsx");
+  assert.match(src, /export function usePickupBeforeChristmas\(initial = true\)[\s\S]*?useEffect\(\(\) => \{\s*setOpen\(pickupBeforeChristmas\(\)\);/);
+  assert.match(src, /const open = usePickupBeforeChristmas\(pickup\);[\s\S]*?\{open \? CHRISTMAS_CLOSED_NOTE : CHRISTMAS_CLOSED_NOTE_LATE\}/);
+  const pickupNote = src.slice(src.indexOf("export function ChristmasPickupNote"));
+  assert.match(pickupNote, /const open = usePickupBeforeChristmas\(\);[\s\S]*?\{open \? CHRISTMAS_PICKUP_NOTE : CHRISTMAS_PICKUP_NOTE_LATE\}/);
+  for (const f of ["components/chrome/Footer.tsx", "app/page.tsx", "app/sobre/page.tsx", "app/loja/page.tsx"]) {
+    assert.match(le(f), /<ChristmasClosedNote initial=\{showChristmasClosed\(\)\} pickup=\{pickupBeforeChristmas\(\)\}/, f);
+  }
+});
+
+test("textos de antes das 20h sem mudança (exceção só para a regra da hora)", () => {
   assert.equal(CHRISTMAS_NOTE, "Não chega antes do Natal. Retire na loja em Goiânia até 24/12 às 20h.");
   assert.equal(
     CHRISTMAS_SHIPPING_LINE,
