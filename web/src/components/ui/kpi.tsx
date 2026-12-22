@@ -31,7 +31,7 @@ function Kpi({
   sub?: string;
   /**
    * A linha de baixo tem números que não podem ser cortados: quebra entre as partes (" · ") em vez de "…".
-   * De 1024 a 1279 px, uma parte por linha e sem o ponto (G723).
+   * De 1024 a 1535 px, uma parte por linha e sem o ponto (G723). A 1280 a frase não cabe numa linha.
    */
   subWraps?: boolean;
   missing?: Missing;
@@ -44,7 +44,7 @@ function Kpi({
     <div
       className={cn(
         "sticker grid grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-2 rounded-[14px] bg-panel p-3 sm:flex sm:gap-3 sm:p-4",
-        parts && "lg:max-xl:gap-2 lg:max-xl:pr-2",
+        parts && "lg:max-2xl:gap-2 lg:max-2xl:pr-2",
         className,
       )}
     >
@@ -61,8 +61,8 @@ function Kpi({
             {parts
               ? parts.map((part, i) => (
                   <Fragment key={i}>
-                    {i > 0 && <span className="lg:max-xl:hidden"> · </span>}
-                    <span className="whitespace-nowrap lg:max-xl:block">{part}</span>
+                    {i > 0 && <span className="lg:max-2xl:hidden"> · </span>}
+                    <span className="whitespace-nowrap lg:max-2xl:block">{part}</span>
                   </Fragment>
                 ))
               : sub}
