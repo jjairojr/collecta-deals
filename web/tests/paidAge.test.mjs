@@ -29,6 +29,15 @@ test("diz há quantos dias pagou, pelo dia de Brasília", () => {
   assert.equal(age("2026-12-23T00:30:00-03:00", "2026-12-22T23:50:00-03:00"), "Pago hoje");
 });
 
+test("a hora em UTC conta pelo dia de Brasília, não pela data escrita no texto", () => {
+  // 02h30 UTC de 23/12 é 23h30 de 22/12 em Brasília: pagou hoje.
+  assert.equal(age("2026-12-23T02:30:00Z", "2026-12-22T23:50:00-03:00"), "Pago hoje");
+  // 01h00 UTC de 22/12 é 22h00 de 21/12 em Brasília: pagou ontem. O texto diz dia 22.
+  assert.equal(age("2026-12-22T01:00:00Z", "2026-12-22T10:00:00-03:00"), "Pago há 1 dia");
+  // 02h00 UTC de 19/12 é 23h00 de 18/12 em Brasília: 4 dias até 22/12, não 3.
+  assert.equal(age("2026-12-19T02:00:00Z", "2026-12-22T09:00:00-03:00"), "Pago há 4 dias");
+});
+
 test("só no pedido pago pelo correio com a hora do pagamento", () => {
   const now = "2026-12-22T09:00:00-03:00";
   const paidAt = "2026-12-18T10:00:00-03:00";
