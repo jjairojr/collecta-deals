@@ -1042,16 +1042,15 @@ function OrderRow({
         </TableRow>
       )}
       {open && (
-        <TableRow className="bg-raised/30 hover:bg-raised/30">
-          <TableCell
-            colSpan={8}
-            className="p-4 [&>*:not(.fixed)]:max-w-[calc(var(--box-w,100vw)_-_2rem)]"
-            onClickCapture={(e) => {
-              if (e.currentTarget.contains(e.target as Node)) {
-                setFromPost(postBlock.current?.contains(e.target as Node) ?? false);
-              }
-            }}
-          >
+        <TableRow
+          className="bg-raised/30 hover:bg-raised/30 [&>td>*:not(.fixed)]:max-w-[calc(var(--box-w,100vw)_-_2rem)]"
+          onClickCapture={(e) => {
+            if (e.currentTarget.contains(e.target as Node)) {
+              setFromPost(postBlock.current?.contains(e.target as Node) ?? false);
+            }
+          }}
+        >
+          <TableCell colSpan={8} className="p-4">
             {doublePaid && (
               <div
                 className={cn(
