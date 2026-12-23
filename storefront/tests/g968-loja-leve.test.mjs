@@ -39,7 +39,7 @@ test("liga quando aparece na tela", () => {
 });
 
 test("liga no toque e sem IntersectionObserver", () => {
-  assert.match(mapa, /<button\s+type="button"\s+aria-label=\{title\}\s+onClick=\{\(\) => setOn\(true\)\}/);
+  assert.match(mapa, /<button\s+type="button"\s+aria-label=\{openLabel\}\s+onClick=\{\(\) => setOn\(true\)\}/);
   assert.match(mapa, /if \(!el \|\| typeof IntersectionObserver === "undefined"\) \{\s*setOn\(true\);\s*return;\s*\}/);
 });
 
@@ -48,11 +48,23 @@ test("o quadro de espera mostra o alfinete e VER MAPA embaixo, com cursor de mã
   const semTags = espera.replace(/\{[^}]*\}/g, "").replace(/<[^>]*>/g, "").trim();
   // O único texto visível é VER MAPA; o nome do mapa segue no aria-label.
   assert.equal(semTags, "VER MAPA");
-  assert.match(espera, /aria-label=\{title\}/);
+  assert.match(espera, /aria-label=\{openLabel\}/);
   // O alfinete vem antes, e o texto embaixo dele, na fonte pixel pequena e apagada.
   assert.ok(espera.indexOf("<svg aria-hidden=\"true\"") < espera.indexOf("VER MAPA"));
   assert.match(espera, /<\/svg>\s*<span className="font-pixel text-xs text-muted">VER MAPA<\/span>/);
   assert.match(espera, /className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2"/);
+});
+
+test("o nome acessível do botão começa com o texto da tela (Ver mapa)", () => {
+  const line = "  const openLabel = `Ver ${title.charAt(0).toLowerCase()}${title.slice(1)}`;\n";
+  assert.equal(mapa.split(line).length - 1, 1);
+  const title = loja.match(/<LazyStoreMap src=\{STORE_MAPS_EMBED_URL\} title="([^"]+)" \/>/)[1];
+  const openLabel = `Ver ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
+  assert.equal(openLabel, "Ver mapa da Collecta TCG na Galeria Badra, Goiânia");
+  assert.ok(openLabel.toLowerCase().startsWith("ver mapa"));
+  // O iframe segue com o nome do mapa, sem o "Ver".
+  assert.match(mapa, /<iframe\s+title=\{title\}/);
+  assert.equal(mapa.split("aria-label=").length - 1, 1);
 });
 
 test("a grade usa as fotos WebP de 480 px; o og:image segue a original", () => {

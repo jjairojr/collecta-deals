@@ -5,12 +5,14 @@ import { useEffect, useRef, useState } from "react";
 /**
  * G968: o mapa do Google (cerca de 440 KB de JS dentro do iframe) só carrega quando
  * aparece na tela ou quando a pessoa toca nele. Antes disso fica um quadro do mesmo
- * tamanho, com o alfinete e VER MAPA (Designer); o nome do mapa vai no aria-label.
+ * tamanho, com o alfinete e VER MAPA (Designer). O aria-label começa pelo texto da tela
+ * ("Ver mapa da …"), para o comando de voz achar o botão; o iframe segue com o title.
  * Sem IntersectionObserver, carrega logo, como era.
  */
 export default function LazyStoreMap({ src, title }: { src: string; title: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(false);
+  const openLabel = `Ver ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
 
   useEffect(() => {
     if (on) return;
@@ -39,7 +41,7 @@ export default function LazyStoreMap({ src, title }: { src: string; title: strin
       ) : (
         <button
           type="button"
-          aria-label={title}
+          aria-label={openLabel}
           onClick={() => setOn(true)}
           className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2"
         >
