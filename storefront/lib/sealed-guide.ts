@@ -543,11 +543,14 @@ export function shortContentsOf(text: string | undefined): string | undefined {
   if (packs) {
     parts.push(`${packs[1]} ${packs[2]}`);
   }
-  const cards = deck || packs ? null : /^(\d+) cartas\b/.exec(text);
-  if (cards) {
-    parts.push(`${cards[1]} cartas`);
+  const cards = deck || packs ? null : /^(\d+) cartas?\b/.exec(text);
+  // #490: o texto abre com "1 carta …". Com "brinde" ou "promocional", essa carta é a promo.
+  const oneCard = cards?.[1] === "1";
+  const oneCardPromo = oneCard && /\b(?:brinde|promocional)\b/i.test(text);
+  if (cards && !oneCardPromo) {
+    parts.push(oneCard ? "1 carta" : `${cards[1]} cartas`);
   }
-  const promo = /\b(\d+) cartas? promocion(?:al|ais)\b/.exec(text);
+  const promo = oneCardPromo ? ["1 carta", "1"] : /\b(\d+) cartas? promocion(?:al|ais)\b/.exec(text);
   if (promo) {
     parts.push(promo[1] === "1" ? "1 carta promo" : `${promo[1]} cartas promo`);
   }

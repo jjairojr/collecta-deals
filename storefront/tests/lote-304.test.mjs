@@ -58,7 +58,7 @@ const TABELA = [
   ["1 playmat e 1 carta de Estágio \"The Empty Throne\".", null],
   ["1 playmat e 1 carta do Luffy.", null],
   ["1 pacote com 3 cartas, em japonês. São 3 modelos de carta ao todo.", "1 pacote"],
-  ["1 carta Monkey D. Luffy P-159, em japonês. Foi brinde da revista Weekly Shonen Jump nº 33, de 13/07/2026.", null],
+  ["1 carta Monkey D. Luffy P-159, em japonês. Foi brinde da revista Weekly Shonen Jump nº 33, de 13/07/2026.", "1 carta promo"],
   ["24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 2 foil raras ou melhores, 1 foil de qualquer raridade e 1 ficha.", "24 pacotes"],
 ];
 
@@ -69,6 +69,22 @@ test("G1010: cada texto da tabela de hoje dá a linha curta conferida", () => {
   for (const [texto, curta] of TABELA) {
     assert.equal(shortContentsOf(texto) ?? null, curta, texto);
   }
+});
+
+test("#490: \"1 carta …\" vira \"1 carta\", e com brinde ou promocional, \"1 carta promo\"", () => {
+  const luffy = TABELA.find(([texto]) => /P-159/.test(texto));
+  assert.equal(shortContentsOf(luffy[0]), "1 carta promo");
+  assert.equal(shortContentsOf("1 carta Pikachu, em japonês."), "1 carta");
+  assert.equal(shortContentsOf("1 carta promocional foil do Mew, em japonês."), "1 carta promo");
+  assert.equal(shortContentsOf(`1 carta promocional foil do Mew. ${NO_BOOSTER}`), "1 carta promo, sem pacotes");
+  // Com pacote, a carta foil não entra na linha.
+  for (const nome of ["Greninja ex", "Sylveon ex"]) {
+    const [texto] = TABELA.find(([t]) => t.includes(nome));
+    assert.equal(shortContentsOf(texto), "3 pacotes", nome);
+  }
+  // Só no começo do texto: "1 playmat e 1 carta" segue sem linha.
+  assert.equal(shortContentsOf("1 playmat e 1 carta do Luffy."), undefined);
+  assert.equal(shortContentsOf("21 cartas no total, 3 delas promocionais."), "21 cartas");
 });
 
 test("G1010: os exemplos do Designer, e a maior linha tem 27 letras", () => {
@@ -222,6 +238,29 @@ const pacote = (extra = {}) => ({ kind: "sealed", slug: "pokemon-30th-booster-jp
 test("G1003: a caixa 30 anos JP acha o pacote avulso à venda, com o preço do sistema", () => {
   assert.deepEqual(singlePackOf(CAIXA, [pacote()]), { slug: "pokemon-30th-booster-jp", price: 5590 });
   assert.deepEqual(singlePackOf(CAIXA, [pacote({ price: 6190 })]), { slug: "pokemon-30th-booster-jp", price: 6190 });
+});
+
+test("G1003 (Q7): no catálogo de teste, o link leva o preço no Pix do pacote, não o do cartão", async () => {
+  // O recorte do catálogo público de 13/12 (o mesmo do lote 168a), servido no lugar do servidor.
+  const bruto = JSON.parse(readFileSync(new URL("./catalogo-168a.json", import.meta.url), "utf8"));
+  const cru = bruto.items.find((it) => it.slug === "pokemon-30th-booster-jp");
+  const antes = { api: process.env.STOREFRONT_API, fetch: globalThis.fetch };
+  process.env.STOREFRONT_API = "https://catalogo.teste";
+  globalThis.fetch = async () => new Response(JSON.stringify(bruto), { headers: { "content-type": "application/json" } });
+  try {
+    const { loadCatalog } = await import("../lib/catalog.ts");
+    const { sealed } = await loadCatalog();
+    const caixa = sealed.find((s) => s.slug === CAIXA.slug);
+    const avulso = sealed.find((s) => s.slug === "pokemon-30th-booster-jp");
+    // O teste só prova algo se o cartão e o Pix forem diferentes no catálogo.
+    assert.ok(avulso.cardPrice !== undefined && avulso.cardPrice !== avulso.price);
+    assert.equal(avulso.price, Math.round(cru.askBRL * 100));
+    assert.deepEqual(singlePackOf(caixa, sealed), { slug: avulso.slug, price: avulso.price });
+  } finally {
+    globalThis.fetch = antes.fetch;
+    if (antes.api === undefined) delete process.env.STOREFRONT_API;
+    else process.env.STOREFRONT_API = antes.api;
+  }
 });
 
 test("G1003: sem linha com o pacote esgotado, em pré-venda, fora do catálogo, ou em outra caixa", () => {
