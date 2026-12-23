@@ -58,7 +58,8 @@ test("G977: a pré-cotação em andamento é esperada; o Tentar de novo pede out
   assert.match(main, /\(flight \?\? quote\(cepDigits, payloadLines, payment\)\.then\(\(services\) => cheapestFirst\(carriersOf\(services\)\)\)\)\s*\.then\(\(found\) => \{/);
   // A pré-cotação guarda a promessa enquanto anda, e tira ao terminar.
   assert.match(prefetch, /const ask = quote\(cepDigits, payloadLines, otherMethod\)\.then\(\(services\) => cheapestFirst\(carriersOf\(services\)\)\);\s*prefetching\.current\.set\(flight, ask\);/);
-  assert.match(prefetch, /\.finally\(\(\) => prefetching\.current\.delete\(flight\)\);/);
+  // G989: ao terminar, tira só a própria promessa (o aviso de frete mudou pode ter limpado o mapa).
+  assert.match(prefetch, /\.finally\(\(\) => \{\s*if \(prefetching\.current\.get\(flight\) === ask\) \{\s*prefetching\.current\.delete\(flight\);\s*\}\s*\}\);/);
   assert.match(view, /const prefetching = useRef\(new Map<string, Promise<ShippingOption\[\]>>\(\)\);/);
 });
 
