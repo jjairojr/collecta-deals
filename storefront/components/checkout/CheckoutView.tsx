@@ -120,6 +120,7 @@ import {
   replyBody,
   otherRecipient,
   pickupIsCard,
+  quoteShown,
   checkoutBarNote,
   quoteKey,
   quoteShipping as quote,
@@ -1932,9 +1933,11 @@ export default function CheckoutView({
             ? "PAGAR COM PIX"
             : "PAGAR COM MERCADO PAGO"
         : "CONTINUAR";
-  const pickupAsCard = pickupIsCard(mode === "pickup", hasCEP && !quoting && carriers !== null);
+  // G975: na nova cotação com a lista na tela, o cartão fica (lib/checkout.ts, quoteShown).
+  const quoteDone = quoteShown(hasCEP, quoting, carriers);
+  const pickupAsCard = pickupIsCard(mode === "pickup", quoteDone);
   // O cofre aparece junto com a retirada, depois da cotação; escolhido, fica mesmo sem CEP.
-  const vaultAsCard = pickupIsCard(mode === "vault", hasCEP && !quoting && carriers !== null);
+  const vaultAsCard = pickupIsCard(mode === "vault", quoteDone);
   // #397: retirada ou cofre marcados mostram só o próprio cartão, sem CEP, CALCULAR nem fretes.
   const localScreen = mode === "pickup" || mode === "vault";
   const [deliveryTitle, deliveryHelp] = DELIVERY_TEXT[mode];
