@@ -54,6 +54,9 @@ const SET_NAMES: Record<string, Record<string, string>> = {
     CRZ: "Crown Zenith",
     CZGG: "Crown Zenith Galarian Gallery",
     LORTG: "Lost Origin Trainer Gallery",
+    // G996: sem o nome em inglês, "Prismatic Evolutions" achava só o selado. Nome do filtro
+    // de expansões do pokemon.com/us (sv8pt5), lido em 23/12.
+    PRE: "Prismatic Evolutions",
     FST: "Fusion Strike",
     HIF: "Hidden Fates",
     // Lote 174 (G561): nome oficial em inglês do pokemon.com/us, lido pelo Explorer em 13/12.
