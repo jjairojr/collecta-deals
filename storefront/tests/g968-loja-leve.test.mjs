@@ -43,11 +43,16 @@ test("liga no toque e sem IntersectionObserver", () => {
   assert.match(mapa, /if \(!el \|\| typeof IntersectionObserver === "undefined"\) \{\s*setOn\(true\);\s*return;\s*\}/);
 });
 
-test("o quadro de espera não tem texto visível", () => {
+test("o quadro de espera mostra o alfinete e VER MAPA embaixo, com cursor de mão", () => {
   const espera = mapa.slice(mapa.indexOf("<button"), mapa.indexOf("</button>"));
   const semTags = espera.replace(/\{[^}]*\}/g, "").replace(/<[^>]*>/g, "").trim();
-  assert.equal(semTags, "");
-  assert.match(espera, /<svg aria-hidden="true"/);
+  // O único texto visível é VER MAPA; o nome do mapa segue no aria-label.
+  assert.equal(semTags, "VER MAPA");
+  assert.match(espera, /aria-label=\{title\}/);
+  // O alfinete vem antes, e o texto embaixo dele, na fonte pixel pequena e apagada.
+  assert.ok(espera.indexOf("<svg aria-hidden=\"true\"") < espera.indexOf("VER MAPA"));
+  assert.match(espera, /<\/svg>\s*<span className="font-pixel text-xs text-muted">VER MAPA<\/span>/);
+  assert.match(espera, /className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2"/);
 });
 
 test("a grade usa as fotos WebP de 480 px; o og:image segue a original", () => {
