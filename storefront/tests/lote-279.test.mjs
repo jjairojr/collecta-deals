@@ -163,7 +163,7 @@ test("a página troca o \"Em estoque agora\" pela lista só quando ela tem produ
   assert.match(src, /cheap\.length > 0 && result\.soldOut\.length === 0/);
   assert.match(src, /underPrice=\{byPrice\}/);
   // Lote 302: também sai quando o bloco do G1004 já mostra estoque.
-  assert.match(src, /\{!byPrice && !result\.inStock && <InStockNow sealed=\{catalog\.sealed\} \/>\}/);
+  assert.match(src, /\{!byPrice && !result\.inStock && <InStockNow sealed=\{catalog\.sealed\} game=\{result\.game\} \/>\}/);
   const bloco = readFileSync(new URL("../components/search/InStockNow.tsx", import.meta.url), "utf8");
   assert.match(bloco, /inStockNow\(sealed, SHOWN\)/);
 });

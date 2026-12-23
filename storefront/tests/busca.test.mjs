@@ -43,7 +43,9 @@ const COUNTS = {
   fichario: [0, 0, 6],
   graduada: [0, 14, 0],
   "psa 10": [0, 14, 0],
-  "mew charizard": [0, 1, 0],
+  // Lote 303 (G1008): "mew" fora de jeito de código não casa a coleção MEW. Era [0, 1, 0].
+  "mew charizard": [0, 0, 0],
+  "mew 199": [0, 1, 0],
   "op16 118": [0, 2, 0],
   "op16-118": [0, 2, 0],
   "mega rayquaza ex": [1, 0, 0],
@@ -146,7 +148,9 @@ test("número com o total da coleção acha a carta certa junto do nome", () => 
 });
 
 test("\"alt art\" é a Alternate Art, do nome ou da variante (G391)", () => {
-  assert.deepEqual(names(find("alt art").singles), names(find("alternate art").singles));
+  // Lote 303 (G1007): na One Piece, "alt art" acha também a Parallel.
+  const paralelas = find("parallel").singles.filter((s) => s.game === "onepiece" && s.variant === "Parallel");
+  assert.deepEqual(names(find("alt art").singles).sort(), names([...find("alternate art").singles, ...paralelas]).sort());
   assert.ok(find("alt art").singles.length >= 6);
   assert.deepEqual(names(find("usopp alt art").singles), ["Usopp (Alternate Art)"]);
   assert.deepEqual(names(find("luffy alt art").singles), ["Monkey.D.Luffy (Alternate Art)"]);

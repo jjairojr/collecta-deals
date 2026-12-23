@@ -11,7 +11,9 @@ import { searchPath } from "@/lib/search-path";
 import { whatsappURL } from "@/lib/whatsapp";
 import type { Sealed } from "@/lib/types";
 
-const EXAMPLES = ["booster", "sleeve", "charizard"];
+// Palavras de exemplo pelo jogo da busca (G1006). Pokémon, outro jogo e sem jogo: as de sempre.
+const EXAMPLES: Record<string, string[]> = { onepiece: ["luffy", "zoro", "booster one piece"] };
+const EXAMPLES_ALL = ["booster", "sleeve", "charizard"];
 
 // Busca só pelo número com o total ("199/165"), G390. Textos do Designer (lote-128.md).
 const BY_NUMBER_SHOWN = 8;
@@ -23,6 +25,7 @@ export default function NoResults({
   catalog,
   byNumber,
   underPrice,
+  game,
 }: {
   term: string;
   parts: string[];
@@ -30,6 +33,8 @@ export default function NoResults({
   byNumber?: SearchResult["byNumber"];
   /** "até 50 reais": os selados em estoque até o preço (lote 279). */
   underPrice?: { cap: number; list: Sealed[] };
+  /** O jogo da busca, quando um decide (G1006). */
+  game?: string;
 }) {
   if (byNumber) {
     return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
@@ -41,7 +46,7 @@ export default function NoResults({
   // Só sugere palavra que acha produto em estoque agora.
   const examples = giftGuide
     ? []
-    : EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
+    : (EXAMPLES[game ?? ""] ?? EXAMPLES_ALL).filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
   const suggestions = parts.length > 0 ? parts : examples;
   return (
     <>

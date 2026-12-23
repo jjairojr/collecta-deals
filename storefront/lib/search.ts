@@ -45,6 +45,8 @@ export interface SearchResult {
    * que ela acha.
    */
   inStock?: { part: string; items: Product[]; kinds: SearchKind[] };
+  /** Só quando o termo não acha nada em estoque: o jogo da busca, se um decide (G1006). */
+  game?: string;
 }
 
 /* ── Texto ─────────────────────────────────────────────────────── */
@@ -171,6 +173,15 @@ const CARD_NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\balternate art\b/, words: "alt art" },
 ];
 
+// G1007 (Designer, 23/12): só One Piece. "Parallel" é o nome da Bandai; na One Piece a loja
+// chama de Alternate Art a mesma carta. "Eneru" é o nome japonês da Enel. Pokémon não ganha
+// "paralela".
+const ONE_PIECE_NICKNAMES: { match: RegExp; words: string }[] = [
+  { match: /\bparallel\b/, words: "parallel paralela paralelo alt art arte alternativa" },
+  { match: /\balternate art\b/, words: "parallel paralela paralelo" },
+  { match: /\benel\b/, words: "eneru" },
+];
+
 const LANGUAGES: { match: RegExp; words: string }[] = [
   { match: /\bjp\b|\bjap|\bjapon/, words: "japones japonesa japao jap jp" },
   { match: /\ben\b|\bing\b|\bingles/, words: "ingles inglesa ing en" },
@@ -219,8 +230,8 @@ const BILINGUAL = [
 interface Doc<T extends Product = Product> {
   item: T;
   name: Glued;
-  /** Campos do mais forte para o mais fraco, depois do nome. */
-  fields: { glued: Glued; weight: number }[];
+  /** Campos do mais forte para o mais fraco, depois do nome. `set` marca o código da coleção. */
+  fields: { glued: Glued; weight: number; set?: boolean }[];
   number: string[];
   words: string[];
 }
@@ -261,6 +272,9 @@ function docOf<T extends Product>(item: T): Doc<T> {
     const card = plain(`${item.name} ${variant}`);
     nicknames.push(...CARD_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
     nicknames.push(...CARD_NICKNAMES_PT.filter((n) => n.match.test(card)).map((n) => n.words));
+    if (item.game === "onepiece") {
+      nicknames.push(...ONE_PIECE_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
+    }
     const set = item.set.replace(/-/g, "").toUpperCase();
     nicknames.push(
       ...SET_NICKNAMES.filter((n) => n.game === item.game && n.set === set && (!n.number || n.number.test(item.number))).map(
@@ -276,7 +290,7 @@ function docOf<T extends Product>(item: T): Doc<T> {
     item,
     name: glue(name),
     fields: [
-      ...codes.filter(Boolean).map((c) => ({ glued: glue(tokens(c)), weight: CODE })),
+      ...codes.flatMap((c, i) => (c ? [{ glued: glue(tokens(c)), weight: CODE, set: i === 0 }] : [])),
       ...nicknames.filter(Boolean).map((n) => ({ glued: glue(tokens(n)), weight: NICKNAME })),
       ...group.filter(Boolean).map((g) => ({ glued: glue(tokens(g)), weight: GROUP })),
     ],
@@ -292,6 +306,8 @@ interface Word {
   raw: string;
   /** "134/132": número da carta e total da coleção. */
   fraction?: string;
+  /** G1008: nome de carta que é também código de coleção ("mew"), fora de jeito de código. */
+  nameOnly?: boolean;
 }
 
 // Letras que, no catálogo, vêm grudadas num número: "OP18", "ST-36", "Vol.2". Com
@@ -343,12 +359,34 @@ function parse(term: string, prefixes: Set<string>): Word[] {
     }));
 }
 
+// G1008 (Designer, 23/12): "mew" é nome de carta e código da coleção MEW. Só casa o código
+// quando vem como código: sozinho no termo, com o número logo depois ("mew 199") ou colado
+// ("MEW199", que já é outra palavra). "mew ex 151" não traz o Charizard da MEW.
+function asCode(words: Word[], nameCodes: Set<string>): Word[] {
+  return words.map((w, i) => ({
+    ...w,
+    nameOnly: words.length > 1 && nameCodes.has(w.glued) && !isNumber(words[i + 1]?.glued ?? ""),
+  }));
+}
+
+// Códigos de coleção só de letras que também são palavra do nome de uma carta.
+function nameCodesOf(docs: Doc[]): Set<string> {
+  const sets = new Set(docs.map((d) => plain(d.item.set).replace(/[^a-z\d]/g, "")).filter((s) => /^[a-z]+$/.test(s)));
+  const out = new Set<string>();
+  for (const { item } of docs) {
+    if (item.kind === "single") {
+      tokens(baseCardName(item.name)).forEach((t) => sets.has(t) && out.add(t));
+    }
+  }
+  return out;
+}
+
 /* ── Nota ──────────────────────────────────────────────────────── */
 
 function wordScore(word: Word, doc: Doc): number {
   let best = wordMatch(word.glued, doc.name) * NAME;
   for (const f of doc.fields) {
-    if (f.weight > best) {
+    if (f.weight > best && !(word.nameOnly && f.set)) {
       best = Math.max(best, wordMatch(word.glued, f.glued) * f.weight);
     }
   }
@@ -508,6 +546,74 @@ const TOTAL_OFTEN_MISSING = "pokemon";
 
 const MAX_PARTS = 3;
 
+/* ── Jogo da busca (G1006) ─────────────────────────────────────── */
+
+// Regra do Designer (design.md, "Lote 303"), nesta ordem: 1) nome do jogo no termo; 2) código
+// de coleção ("op18", "st-21", "sv9"); 3) a primeira palavra que acha produto, em estoque ou
+// esgotado, com pelo menos 2/3 de um jogo só. Palavra de produto não decide e passa a vez.
+// Só conta palavra inteira (com apelido); acessório fica fora da conta.
+// O nome do jogo é o id ("onepiece") ou o nome por extenso ("One Piece").
+const GAME_WORDS = Object.entries(GAME_NAMES).flatMap(([game, name]) => [tokens(game), tokens(name)].map((t) => ({ game, t })));
+
+const PRODUCT_WORDS = new Set("booster box display deck lata tin blister etb kit starter sleeve inicial".split(" "));
+
+interface SearchGame {
+  game: string;
+  /** A palavra do termo que decidiu (passo 3). */
+  word?: Word;
+}
+
+function oneGame(games: string[]): string | undefined {
+  const count = new Map<string, number>();
+  games.forEach((g) => count.set(g, (count.get(g) ?? 0) + 1));
+  return [...count].find(([, n]) => n * 3 >= games.length * 2)?.[0];
+}
+
+function gameOf(words: Word[], docs: Doc[]): SearchGame | undefined {
+  const products = docs.filter((d) => d.item.kind !== "accessory");
+  const typed = words.flatMap((w) => tokens(w.raw));
+  for (const { game, t: want } of GAME_WORDS) {
+    if (typed.some((_, at) => want.every((t, i) => typed[at + i] === t))) {
+      return { game };
+    }
+  }
+  for (const w of words) {
+    const prefix = w.glued.match(/^([a-z]{2,4})\d/)?.[1];
+    if (prefix === undefined) {
+      continue;
+    }
+    const coded = products.filter(({ item }) =>
+      [...plain(`${item.set} ${item.kind === "single" ? item.number : ""}`).matchAll(/(?<![a-z\d])([a-z]{2,4})[-.]?\d/g)].some(
+        (m) => m[1] === prefix,
+      ),
+    );
+    const game = oneGame(coded.map((d) => d.item.game));
+    if (game) {
+      return { game };
+    }
+  }
+  for (const w of words) {
+    const want = tokens(w.raw);
+    if (want.every((t) => PRODUCT_WORDS.has(t))) {
+      continue;
+    }
+    const game = oneGame(products.filter((d) => want.every((t) => d.words.includes(t))).map((d) => d.item.game));
+    if (game) {
+      return { game, word: w };
+    }
+  }
+  return undefined;
+}
+
+/** O jogo do termo como foi digitado, sem correção (G1006). Para os testes e a página. */
+export function searchGame(catalog: SearchCatalog, term: string): string | undefined {
+  const { soldOut } = catalog;
+  const docs = [catalog.sealed, catalog.singles, catalog.accessories, soldOut.singles, soldOut.sealed, soldOut.accessories]
+    .flat()
+    .map(docOf);
+  return gameOf(parse(term, codePrefixes(docs)), docs)?.game;
+}
+
 export function searchCatalog(
   catalog: SearchCatalog,
   term: string,
@@ -520,6 +626,18 @@ export function searchCatalog(
   const gone: Doc[] = [...catalog.soldOut.singles, ...catalog.soldOut.sealed, ...catalog.soldOut.accessories].map(docOf);
   const all = [...live, ...gone];
   const prefixes = codePrefixes(all);
+  const nameCodes = nameCodesOf(all);
+  const read = (text: string) => asCode(parse(text, prefixes), nameCodes);
+  // Sem parte que acha estoque do jogo, a palavra que decidiu o jogo vira sugestão quando acha
+  // um esgotado dele: "roger manga" sugere "roger", que leva à tela de esgotado (G1006).
+  const partsOf = (list: Word[], game?: SearchGame): string[] => {
+    const parts = workingParts(list, live, nameCodes, game?.game);
+    if (parts.length > 0 || game?.word === undefined) {
+      return parts;
+    }
+    const word = asCode([game.word], nameCodes);
+    return gone.some((d) => d.item.game === game.game && docScore(word, d) > 0) ? [game.word.raw] : [];
+  };
 
   const run = (words: Word[], corrected?: string): SearchResult => {
     const hits = {
@@ -543,7 +661,7 @@ export function searchCatalog(
     };
   };
 
-  const words = parse(term, prefixes);
+  const words = read(term);
   if (words.length === 0) {
     return { sealed: [], singles: [], accessories: [], total: 0, order: [], soldOut: [], parts: [] };
   }
@@ -551,20 +669,22 @@ export function searchCatalog(
   if (asTyped.total > 0) {
     return asTyped;
   }
+  const typedGame = gameOf(words, all);
   if (asTyped.soldOut.length > 0) {
     // G1004 (Designer, 23/12): o esgotado não esconde o que está em estoque. "starter deck
     // luffy" acha o ST-31 esgotado e, pela parte "starter deck", os Decks Iniciais.
-    const [part] = workingParts(words, live);
+    const game = typedGame?.game;
+    const [part] = workingParts(words, live, nameCodes, game);
     if (part === undefined) {
-      return asTyped;
+      return { ...asTyped, game };
     }
-    const found = run(parse(part, prefixes));
+    const found = run(read(part));
     const listOf: Record<SearchKind, Product[]> = {
       sealed: found.sealed,
       single: found.singles,
       accessory: found.accessories,
     };
-    return { ...asTyped, inStock: { part, items: found.order.flatMap((k) => listOf[k]), kinds: found.order } };
+    return { ...asTyped, game, inStock: { part, items: found.order.flatMap((k) => listOf[k]), kinds: found.order } };
   }
   if (words.length === 1 && NUMBER_ONLY.test(words[0].raw)) {
     const [left, right] = words[0].raw.split("/").map(tokens);
@@ -584,7 +704,7 @@ export function searchCatalog(
     const fits = (d: Doc<Single>) =>
       same(d.number, left) && d.item.game === TOTAL_OFTEN_MISSING && !totalInName(d);
     const found = singles.filter(fits).map((d) => d.item);
-    return { ...asTyped, byNumber: { number: words[0].raw.toUpperCase(), singles: found } };
+    return { ...asTyped, game: typedGame?.game, byNumber: { number: words[0].raw.toUpperCase(), singles: found } };
   }
   if (!exact) {
     const vocabulary = vocabularyOf(live);
@@ -592,17 +712,18 @@ export function searchCatalog(
     const fixes = words.map((w) => fix(w, all, vocabulary, short));
     if (fixes.some(Boolean)) {
       const fixed = words.map((w, i) => fixes[i] ?? w.raw).join(" ");
-      const fixedWords = parse(fixed, prefixes);
+      const fixedWords = read(fixed);
       const result = run(fixedWords, fixed);
       if (result.total > 0) {
         return result;
       }
       // Lote 296 (Designer, 23/12): corrigiu e mesmo assim deu 0, as partes saem da frase
-      // corrigida: "lufy gear 5" sugere "luffy". O texto da tela não muda.
-      return { ...asTyped, parts: workingParts(fixedWords, live) };
+      // corrigida: "lufy gear 5" sugere "luffy". O texto da tela não muda. O jogo também.
+      const game = gameOf(fixedWords, all);
+      return { ...asTyped, game: game?.game, parts: partsOf(fixedWords, game) };
     }
   }
-  return { ...asTyped, parts: workingParts(words, live) };
+  return { ...asTyped, game: typedGame?.game, parts: partsOf(words, typedGame) };
 }
 
 // Quem busca um presente não tem produto em mente: sem resultado, vai para o guia (G306).
@@ -617,8 +738,10 @@ export function isGiftSearch(term: string): boolean {
 // traz a Celebração de 30 Anos. Só o "30" exato: "030", "30/165" e "300" ficam fora.
 const SET_NUMBERS = ["30"];
 
-// Termo inteiro sem resultado: os maiores pedaços dele que acham algo em estoque.
-function workingParts(words: Word[], live: Doc[]): string[] {
+// Termo inteiro sem resultado: os maiores pedaços dele que acham algo em estoque. Com o jogo
+// da busca, sai o pedaço cujos achados em estoque não têm nenhum dele (G1006): "umbreon alt
+// art" não sugere "alt art", que só acha One Piece.
+function workingParts(words: Word[], live: Doc[], nameCodes: Set<string>, game?: string): string[] {
   // Número solto no meio de outras palavras acharia uma carta qualquer (G306). Só vale o que
   // é palavra do nome ou da coleção de um produto em estoque ("etb 151"), sem o que vem entre
   // parênteses: número da carta, "(100 Unidades)".
@@ -655,10 +778,16 @@ function workingParts(words: Word[], live: Doc[]): string[] {
       ) {
         continue;
       }
-      if (live.some((d) => docScore(part, d) > 0)) {
-        out.push(part.map((w) => w.raw).join(" "));
-        range.forEach((i) => used.add(i));
+      const coded = asCode(part, nameCodes);
+      const found = live.filter((d) => docScore(coded, d) > 0);
+      if (found.length === 0) {
+        continue;
       }
+      // A parte de outro jogo sai com as palavras dela: sem "alt art", nem "art" sozinho.
+      if (game === undefined || found.some((d) => d.item.game === game)) {
+        out.push(part.map((w) => w.raw).join(" "));
+      }
+      range.forEach((i) => used.add(i));
     }
   }
   return out;
