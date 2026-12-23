@@ -118,6 +118,12 @@ test("G1010: teto de 28 letras, tirando a última parte", () => {
     "60 cartas + 120 pacotes",
   );
   assert.equal(shortContentsOf("100 pacotes de booster e 100 cartas promocionais."), "100 pacotes");
+  // ", sem pacotes" é a última parte: sai quando não cabe, e a promo fica.
+  assert.equal(shortContentsOf(`${NO_BOOSTER} Vem com 1000 cartas promocionais.`), "1000 cartas promo");
+  assert.equal(shortContentsOf(`${NO_BOOSTER} Vem com 10 cartas promocionais.`), "10 cartas promo, sem pacotes");
+  assert.equal(shortContentsOf(`${NO_BOOSTER} Vem com 100 cartas promocionais.`), "100 cartas promo");
+  // Uma parte só, longa demais: sem linha.
+  assert.equal(shortContentsOf("123456789012345678901 pacotes de booster."), undefined);
   for (const texto of contentsTexts()) {
     assert.ok((shortContentsOf(texto) ?? "").length <= SHORT_CONTENTS_MAX, texto);
   }

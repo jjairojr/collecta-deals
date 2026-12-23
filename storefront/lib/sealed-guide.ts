@@ -522,6 +522,7 @@ export function contentsTexts(): string[] {
 
 /** G1010: a linha curta cabe no card a 320 em até 2 linhas e na página em 1. */
 export const SHORT_CONTENTS_MAX = 28;
+const SEM_PACOTES = ", sem pacotes";
 
 /**
  * G1010: a linha curta do "o que vem" ("3 pacotes + 1 carta promo"), tirada do texto
@@ -550,7 +551,11 @@ export function shortContentsOf(text: string | undefined): string | undefined {
   if (promo) {
     parts.push(promo[1] === "1" ? "1 carta promo" : `${promo[1]} cartas promo`);
   }
-  let line = parts.length === 1 && promo && noPacks ? `${parts[0]}, sem pacotes` : parts.join(" + ");
+  let line = parts.join(" + ");
+  // Só promo, e a tabela diz que não traz pacotes: a linha diz também, se couber.
+  if (parts.length === 1 && promo && noPacks && line.length + SEM_PACOTES.length <= SHORT_CONTENTS_MAX) {
+    line += SEM_PACOTES;
+  }
   while (line.length > SHORT_CONTENTS_MAX && parts.length > 1) {
     parts.pop();
     line = parts.join(" + ");
