@@ -19,9 +19,10 @@ const view = code(read("components/checkout/CheckoutView.tsx"));
 test("G984: com tudo no carrinho, o botão pede até 236 px, sem passar da caixa, e não quebra a linha", () => {
   const at = single.indexOf("ref={addButton}");
   const button = single.slice(at, single.indexOf(">", single.indexOf("className=", at)));
+  // Lote 300 (G1001): com o foco no botão ele fica aria-disabled, com a mesma cara.
   assert.match(
     button,
-    /className=\{`arcade-press sticker order-3 \$\{room === 0 \? "min-w-\[min\(236px,100%\)\] whitespace-nowrap max-\[359px\]:text-\[10px\]" : "min-w-\[220px\]"\} flex-1 rounded-\[10px\] bg-brand px-6 py-3\.5 font-pixel text-\[11px\] text-white \[--sh:6px\] disabled:cursor-not-allowed disabled:opacity-60 sm:order-2`\}/,
+    /className=\{`arcade-press sticker order-3 \$\{room === 0 \? "min-w-\[min\(236px,100%\)\] whitespace-nowrap max-\[359px\]:text-\[10px\]" : "min-w-\[220px\]"\} flex-1 rounded-\[10px\] bg-brand px-6 py-3\.5 font-pixel text-\[11px\] text-white \[--sh:6px\] disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 sm:order-2`\}/,
   );
   // Com unidades livres (ADICIONAR), o botão fica como era: 220 px, sem o nowrap e com 11 px.
   assert.equal((single.match(/min-w-\[min\(236px,100%\)\]/g) ?? []).length, 1);

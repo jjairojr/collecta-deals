@@ -69,8 +69,8 @@ test("a página da carta e o + ADICIONAR das listas conferem antes de pôr no ca
   assert.match(carta, /const left = await stockNow\(item\.sku, qty\);[\s\S]*?if \(left === 0\) \{\s+setGone\(true\);\s+router\.refresh\(\);/);
   // G924: o ADICIONAR da página e o da barra passam pelo mesmo addToCart.
   assert.match(carta, /const addToCart = async \(origin\?: string\) => \{\s+const \{ ok, left \} = await checkStock\(\);\s+if \(ok\) \{\s+addMain\(origin, left\);/);
-  assert.match(carta, /ref=\{addButton\}\s+type="button"\s+onClick=\{\(\) => addToCart\(\)\}/);
-  assert.match(carta, /stock: left \?\? item\.qty/);
+  assert.match(carta, /ref=\{addButton\}\s+type="button"\s+onClick=\{\(\) => room > 0 && addToCart\(\)\}/);
+  assert.match(carta, /stock: left \?\? stock,/);
   const card = ler("components/SingleCard.tsx");
   assert.match(card, /const left = await stockNow\(item\.sku\);\s+if \(left === 0\) \{\s+setState\("gone"\);\s+router\.refresh\(\);\s+return;/);
   assert.ok(card.indexOf("await stockNow(") < card.indexOf("add(left === null"));

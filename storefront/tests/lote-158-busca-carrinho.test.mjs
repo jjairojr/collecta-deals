@@ -146,7 +146,7 @@ test("G507: a página da carta conta o que já está no carrinho", async () => {
   assert.match(page, /const inCart = lines\.find\(\(l\) => lineKey\(l\) === item\.sku\)\?\.qty \?\? 0;/);
   assert.match(page, /const qty = Math\.max\(1, Math\.min\(chosen, room\)\);/);
   assert.match(page, /\{room > 0 && <Stepper value=\{qty\} onChange=\{setQty\} max=\{room\} \/>\}/);
-  assert.match(page, /disabled=\{room === 0\}/);
+  assert.match(page, /\{\.\.\.allInCartButton\(room, addFocused\)\}/);
   // Com a G882 da main: no celular ADICIONAR, no computador ADICIONAR AO CARRINHO.
   assert.match(page, /\{room === 0 \? \(\s*ALL_IN_CART\s*\) : \(\s*<>\s*ADICIONAR\s*<span className="max-lg:hidden"> AO CARRINHO<\/span>\s*<\/>\s*\)\}/);
   // A linha vem depois dos botões, só com algo no carrinho, e o link tem 44 px de toque.
