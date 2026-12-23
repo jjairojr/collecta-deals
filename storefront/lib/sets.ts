@@ -146,8 +146,66 @@ const DECK_NAMES: Record<string, Record<string, string>> = {
   },
 };
 
+// G923: coleções japonesas de Pokémon. Entram só as siglas em que o TCGplayer e a
+// Bulbapedia dão o mesmo nome, lidas em 21/12 (review/lotes/g923-siglas.md). As outras
+// (SV9, SV10, S8A-G…) ficam só com a sigla. Vale só para o título e a descrição da carta
+// japonesa: a página da coleção, a busca e o endereço não mudam.
+// `title` é o nome curto do título (promos); `pack` marca coleção vendida em pacote.
+export interface JapaneseSet {
+  name: string;
+  title?: string;
+  pack?: boolean;
+}
+
+const SET_NAMES_JP: Record<string, Record<string, JapaneseSet>> = {
+  pokemon: {
+    S12A: { name: "VSTAR Universe" },
+    M2A: { name: "MEGA Dream ex" },
+    SV1V: { name: "Violet ex" },
+    SV2D: { name: "Clay Burst" },
+    SV4K: { name: "Ancient Roar" },
+    SV6: { name: "Transformation Mask" },
+    SV7: { name: "Stellar Miracle" },
+    M2: { name: "Inferno X" },
+    M5: { name: "Abyss Eye" },
+    SV3: { name: "Ruler of the Black Flame" },
+    SV5A: { name: "Crimson Haze" },
+    M1S: { name: "Mega Symphonia" },
+    M4: { name: "Ninja Spinner" },
+    SV7A: { name: "Paradise Dragona" },
+    SV1S: { name: "Scarlet ex" },
+    SV5M: { name: "Cyber Judge" },
+    SV8: { name: "Super Electric Breaker" },
+    M1L: { name: "Mega Brave" },
+    M3: { name: "Nihil Zero" },
+    SV1A: { name: "Triplet Beat" },
+    SV4M: { name: "Future Flash" },
+    SV5K: { name: "Wild Force" },
+    SV2A: { name: "Pokémon Card 151" },
+    S10B: { name: "Pokémon GO" },
+    S8A: { name: "25th Anniversary Collection" },
+    SV2P: { name: "Snow Hazard" },
+    SV3A: { name: "Raging Surf" },
+    S11A: { name: "Incandescent Arcana" },
+    S8B: { name: "VMAX Climax" },
+    SV11B: { name: "Black Bolt" },
+    SV6A: { name: "Night Wanderer" },
+    SM11B: { name: "Dream League" },
+    SV8A: { name: "Terastal Fest ex" },
+    // Promos (Designer, 21/12): nome curto no título, oficial na descrição.
+    MP: { name: "M-P Promotional Cards", title: "Promo M-P", pack: true },
+    SP: { name: "Sword & Shield Promos", title: "Promo S-P" },
+    S8AP: { name: "Promo Card Pack 25th Anniversary Edition", title: "Promo 25th Anniversary" },
+  },
+};
+
 function key(code: string): string {
   return code.replace(/-/g, "").toUpperCase();
+}
+
+/** O nome da coleção japonesa (G923), ou nada quando a sigla não tem nome confirmado. */
+export function japaneseSet(game: string, code: string): JapaneseSet | undefined {
+  return code ? SET_NAMES_JP[game]?.[key(code)] : undefined;
 }
 
 function nameEN(game: string, code: string): string | undefined {
