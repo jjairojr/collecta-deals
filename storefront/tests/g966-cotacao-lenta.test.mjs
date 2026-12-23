@@ -384,7 +384,9 @@ test("G966 no checkout: o relógio de 5 s acompanha cada cotação por CEP", () 
   assert.match(effect, /return \(\) => \{\s*cancelled = true;\s*stopSlow\(\);\s*\};/);
   assert.equal((view.match(/quoteSlowGuard\(/g) ?? []).length, 1);
   // Sem CEP ou com "juntar": nada de linha de espera.
-  assert.match(view, /setQuoting\(false\);\s*setQuoteSlow\(false\);\s*return;\s*\}\s*let cancelled = false;\s*const run = \+\+carrierRun\.current;/);
+  assert.match(view, /setQuoting\(false\);\s*setQuoteSlow\(false\);\s*return;\s*\}\s*const key = quoteKey\(cepDigits, payloadLines\);/);
+  // G977: a cotação reaproveitada sai antes do relógio; as outras ligam o relógio como antes.
+  assert.match(view, /triesQuoted\.current = quoteTries;[^]*?let cancelled = false;\s*const run = \+\+carrierRun\.current;/);
 });
 
 test("G966 no checkout: o CONTINUAR e a linha de espera", () => {

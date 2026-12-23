@@ -20,9 +20,10 @@ test("G976: a troca do pagamento liga a espera antes de pintar, sem o total com 
   assert.ok(end > call, "a cotação termina nessas dependências");
   // Logo depois dela, o useLayoutEffect liga a espera com a mesma condição e as mesmas dependências.
   const layout = view.indexOf("useLayoutEffect(() => {", end);
-  assert.ok(layout > 0 && layout - end < 500, "o useLayoutEffect fica logo depois da cotação");
+  assert.ok(layout > 0 && layout - end < 700, "o useLayoutEffect fica logo depois da cotação");
   const block = view.slice(layout, view.indexOf("]);", layout) + 3);
-  assert.match(block, /^useLayoutEffect\(\(\) => \{\s*if \(!joining && hasCEP && payloadLines\.length > 0\) \{\s*setQuoting\(true\);\s*\}\s*\}, \[/);
+  // G977: a cotação já pronta deste método entra antes; sem ela, liga a espera.
+  assert.match(block, /^useLayoutEffect\(\(\) => \{\s*reusedQuote\.current = null;\s*if \(!joining && hasCEP && payloadLines\.length > 0\) \{[^]*?return;\s*\}\s*setQuoting\(true\);\s*\}\s*\}, \[/);
   assert.ok(block.endsWith(deps), "mesmas dependências da cotação");
   assert.equal((view.match(/setQuoting\(true\)/g) ?? []).length, 2, "a cotação e o useLayoutEffect, só");
   // A condição é o contrário da saída da cotação.
