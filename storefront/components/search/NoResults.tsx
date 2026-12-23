@@ -98,9 +98,9 @@ function NoResultsByNumber({
     return (
       <>
         <SearchTitle>{`Não achamos “${number}”`}</SearchTitle>
+        {/* Sem exemplo fixo: "charizard 025/165" dava 0 em quase todo número (Designer, "Telas de busca"). */}
         <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
-          Nenhuma carta em estoque com o número {number}. Busque com o nome junto, como charizard {number}, ou
-          pergunte no WhatsApp.
+          Nenhuma carta em estoque com o número {number}. Busque com o nome da carta junto, ou pergunte no WhatsApp.
         </p>
         <AskWhatsApp term={number} />
         <ByKind catalog={catalog} />
