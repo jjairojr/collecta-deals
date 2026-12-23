@@ -476,6 +476,13 @@ export function pickupIsCard(picked: boolean, quoteDone: boolean): boolean {
   return picked || quoteDone;
 }
 
+// G975: a nova cotação do mesmo CEP (troca do pagamento, volta à Entrega) mantém na tela a lista
+// que já estava, e com ela o cartão da retirada e do cofre, sem virar linha e voltar. Só esperam a
+// cotação, como na G649: o 1º CEP (lista ainda null) e o "tentar de novo" sem entregas (lista vazia).
+export function quoteShown(hasCEP: boolean, quoting: boolean, carriers: readonly unknown[] | null): boolean {
+  return hasCEP && !!carriers && (!quoting || carriers.length > 0);
+}
+
 /** O que a cotação mostrou, para medir onde a pessoa para no frete. */
 export function quoteSummary(carriers: ShippingOption[]): { options: number; cheapestBRL: number; free: boolean } {
   if (carriers.length === 0) {

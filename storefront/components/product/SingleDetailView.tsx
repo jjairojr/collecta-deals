@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import { Heart } from "lucide-react";
@@ -10,6 +11,7 @@ import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutBox from "@/components/product/SoldOutBox";
+import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
 import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
@@ -30,7 +32,10 @@ import {
   variantWithoutLanguage,
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
+import { markBuyNowWithOthers } from "@/lib/buy-now-others";
+import { ALL_IN_CART, alreadyInCartText, roomLeft } from "@/lib/cart-notice";
 import { stockNow } from "@/lib/stock-now";
+import { useOutOfView } from "@/lib/use-out-of-view";
 import { brl, pixelText } from "@/lib/format";
 import { productFreeShippingLine } from "@/lib/free-shipping";
 import { gameArtHue, gamePixel } from "@/lib/games";
@@ -39,6 +44,9 @@ import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/p
 import { LOW_STOCK, stockLabel } from "@/lib/stock";
 import { setLabel, setPath } from "@/lib/sets";
 import type { SingleDetail } from "@/lib/types";
+
+// G924: a barra fixa do celular, com a mesma marca de medição do selado (barra_selado).
+const BAR_LIST = "barra_carta";
 
 export default function SingleDetailView({
   item,
@@ -61,7 +69,12 @@ export default function SingleDetailView({
   const going = useRef(false);
   const plan = installmentPlan(unitPriceFor(item, "card"));
   const freeShipping = productFreeShippingLine(freeShippingMinBRL);
-  const [qty, setQty] = useState(1);
+  const [chosen, setQty] = useState(1);
+  // Lote 158 (G507): o seletor desconta o que já está no carrinho, e a escolha
+  // acompanha (escolheu 3, pôs 3 de 4: o seletor volta para 1).
+  const inCart = lines.find((l) => lineKey(l) === item.sku)?.qty ?? 0;
+  const room = roomLeft(item.qty, inCart);
+  const qty = Math.max(1, Math.min(chosen, room));
   const [wished, setWished] = useState(false);
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
   const [gone, setGone] = useState(false);
@@ -79,6 +92,9 @@ export default function SingleDetailView({
 
   const addButton = useRef<HTMLButtonElement>(null);
   useEffect(() => watchButton(addButton.current, trackCardButtonView), [item.slug]);
+  // G924: com o ADICIONAR da página fora da tela, a barra do selado assume no celular.
+  // Esgotada fica sem barra: o SoldOutBox já está no lugar do preço.
+  const barOpen = useOutOfView(addButton, `${item.slug}:${soldOut}`) && !soldOut;
 
   // Confere só esta carta antes de pôr no carrinho. Com 0, a página vira esgotada e
   // se atualiza; sem resposta, segue como antes. Devolve o estoque de agora, se veio.
@@ -122,6 +138,15 @@ export default function SingleDetailView({
     return added > 0 || lines.some((l) => lineKey(l) === lineKey(line));
   };
 
+  // O ADICIONAR da página e o da barra: confere o estoque e põe a quantidade escolhida.
+  // `origin` marca o toque da barra; o da página não manda nenhuma, como sempre.
+  const addToCart = async (origin?: string) => {
+    const { ok, left } = await checkStock();
+    if (ok) {
+      addMain(origin, left);
+    }
+  };
+
   // COMPRAR AGORA: põe sem somar ao que já estava (fica a maior quantidade) e abre o checkout.
   const buyNow = async () => {
     if (going.current) {
@@ -130,6 +155,8 @@ export default function SingleDetailView({
     const { ok, left } = await checkStock();
     if (ok && addMain(BUY_NOW_LIST, left)) {
       going.current = true;
+      // G925: com outros itens no carrinho, o checkout abre o resumo com o aviso.
+      markBuyNowWithOthers(lines, item.sku);
       router.push("/checkout");
     }
   };
@@ -251,22 +278,26 @@ export default function SingleDetailView({
               )}
 
               <div className="mt-5 flex flex-wrap items-stretch gap-3">
-                <Stepper value={qty} onChange={setQty} max={item.qty} />
+                {room > 0 && <Stepper value={qty} onChange={setQty} max={room} />}
                 <button
                   ref={addButton}
                   type="button"
-                  onClick={async () => {
-                    const { ok, left } = await checkStock();
-                    if (ok) {
-                      addMain(undefined, left);
-                    }
-                  }}
-                  aria-label="Adicionar ao carrinho"
-                  className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
+                  onClick={() => addToCart()}
+                  disabled={room === 0}
+                  // Lote 158 (G507): o leitor de tela diz o mesmo que a tela.
+                  aria-label={room === 0 ? "Todas no carrinho" : "Adicionar ao carrinho"}
+                  className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] disabled:cursor-not-allowed disabled:opacity-60 sm:order-2"
                 >
-                  {/* G882: no celular só ADICIONAR, numa linha, como no selado e no acessório. */}
-                  ADICIONAR
-                  <span className="max-lg:hidden"> AO CARRINHO</span>
+                  {/* G882: no celular só ADICIONAR, numa linha, como no selado e no acessório.
+                      Lote 158 (G507): com tudo no carrinho, TODAS NO CARRINHO, desligado. */}
+                  {room === 0 ? (
+                    ALL_IN_CART
+                  ) : (
+                    <>
+                      ADICIONAR
+                      <span className="max-lg:hidden"> AO CARRINHO</span>
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"
@@ -292,6 +323,14 @@ export default function SingleDetailView({
                   COMPRAR AGORA
                 </button>
               </div>
+              {inCart > 0 && (
+                <p className="mt-2 flex flex-wrap items-center gap-x-3 text-[13px] text-brand-soft">
+                  {alreadyInCartText(inCart)}
+                  <Link href="/carrinho" className="inline-flex min-h-11 items-center font-pixel text-[10px] underline">
+                    VER CARRINHO
+                  </Link>
+                </p>
+              )}
             </div>
           )}
 
@@ -328,6 +367,25 @@ export default function SingleDetailView({
           </p>
         </div>
       </div>
+      {barOpen && (
+        <BuyBar
+          title={item.name}
+          price={brl(item.price)}
+          priceNote={item.cardPrice !== undefined ? "no Pix" : undefined}
+        >
+          {/* A barra segue a regra do ADICIONAR da página (Lote 158, G507): com tudo no carrinho,
+              TODAS NO CARRINHO, desligado, e o leitor de tela diz o mesmo. */}
+          <button
+            type="button"
+            onClick={() => addToCart(BAR_LIST)}
+            disabled={room === 0}
+            aria-label={room === 0 ? "Todas no carrinho" : "Adicionar ao carrinho"}
+            className={`${BUY_BAR_BUTTON} disabled:cursor-not-allowed disabled:opacity-60`}
+          >
+            {room === 0 ? ALL_IN_CART : "ADICIONAR"}
+          </button>
+        </BuyBar>
+      )}
     </Container>
   );
 }

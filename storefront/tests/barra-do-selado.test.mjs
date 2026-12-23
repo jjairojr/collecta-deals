@@ -8,13 +8,12 @@ const pagina = ler("components/product/SealedDetailView.tsx");
 const barra = ler("components/product/BuyBar.tsx");
 const barras = pagina.match(/<BuyBar[\s\S]*?<\/BuyBar>/g);
 
-test("a barra é só do selado, só no celular, e fora da tela não está na página", () => {
+test("no selado a barra não aparece no acessório, só no celular, e fora da tela não está na página", () => {
   assert.match(pagina, /const barOpen = useOutOfView\(pageButton, [^)]+\) && sealed;/);
   assert.match(pagina, /\{barOpen &&\s+\(item\.soldOut \? \(\s*<BuyBar/);
   assert.match(barra, /className="barra-fixa fixed [^"]*\blg:hidden"/);
-  for (const f of ["SingleDetailView.tsx", "SoldOutBox.tsx"]) {
-    assert.doesNotMatch(ler(`components/product/${f}`), /BuyBar/, f);
-  }
+  // G924: a carta avulsa também tem a barra (tests/g924-barra-carta.test.mjs).
+  assert.doesNotMatch(ler("components/product/SoldOutBox.tsx"), /BuyBar/);
 });
 
 test("aparece com menos de 80% do botão da página à vista, com estoque ou esgotado", () => {

@@ -23,17 +23,18 @@ test("o total da barra é um botão que abre a lista, em qualquer etapa", () => 
   assert.match(tela, /const units = unitCount\(lines\);/);
   assert.match(barra, /\{barItems && \(\s*<div id="checkout-bar-itens"/);
   assert.doesNotMatch(barra.slice(0, barra.indexOf("{barItems && (")), /step ===/, "nada de etapa para abrir");
-  // A mesma lista do resumo, com o link do carrinho de 44px.
-  assert.equal((tela.match(/\{itemRows\}/g) ?? []).length, 2);
+  // A mesma lista do resumo, com o link do carrinho de 44px. A 3ª é o resumo do passo 1 (G925).
+  assert.equal((tela.match(/\{itemRows\}/g) ?? []).length, 3);
   assert.match(barra, /href="\/carrinho"\s+className="inline-flex min-h-11 items-center/);
   // Trocar de etapa fecha a lista, para ela não cobrir o formulário.
   assert.match(tela, /useEffect\(\(\) => setBarItems\(false\), \[step\]\);/);
 });
 
 test("preço, frete e etapas não mudam: o total da barra é o mesmo", () => {
-  assert.match(barra, /\{brl\(totalCents\)\}/);
+  // G969: o total mostrado é o de sempre, menos o frete que ainda espera a cotação nova.
+  assert.match(barra, /\{brl\(shownTotalCents\)\}/);
   // Lote 167 (G535): a nota da barra é a curta, que cabe a 360 (ver checkoutBarNote).
-  assert.match(barra, /\{barNote\}/);
+  assert.match(barra, /\{shippingWaits \? SHIPPING_PENDING_TEXT\[payment\] : barNote\}/);
 });
 
 test("ajustes do Designer: nome em até 2 linhas, rótulo de 13px e a lista fecha no foco de um campo", () => {
