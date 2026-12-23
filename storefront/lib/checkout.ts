@@ -307,6 +307,10 @@ export function validateBuyer(b: Buyer): Partial<Record<keyof Buyer, string>> {
   return errors;
 }
 
+// G916 (CEO, 23/12): "Quem recebe" até 80 letras, o mesmo número do servidor
+// (internal/orders/orders.go, MaxRecipientLen). Com 81 o servidor recusa o pedido.
+export const MAX_RECIPIENT_LEN = 80;
+
 /** Quem recebe, quando é outra pessoa; "" quando o campo está vazio ou repete o nome de quem compra. */
 export function otherRecipient(recipient: string, buyerName: string): string {
   const clean = (s: string) => s.trim().replace(/\s+/g, " ");

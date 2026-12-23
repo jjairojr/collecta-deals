@@ -10,7 +10,7 @@
 //   novo lá fora, e o preço sai do catálogo.
 // - Se a troca falhar (vencido, usado, servidor reiniciado), o checkout abre no
 //   passo 1 com o carrinho, como no #219.
-import type { Address, Buyer } from "@/lib/checkout";
+import { MAX_RECIPIENT_LEN, type Address, type Buyer } from "@/lib/checkout";
 import { encodeCart, MAX_LINK_LINES, type CartRef } from "@/lib/inapp";
 
 export const DRAFT_VERSION = 1;
@@ -107,7 +107,8 @@ export function cleanDraft(raw: unknown): CheckoutDraft | null {
       district: text(a.district, 120),
       city: text(a.city, 120),
       state: text(a.state, 2),
-      recipient: text(a.recipient, 120),
+      // Nunca mais que o campo e o servidor aceitam (G916).
+      recipient: text(a.recipient, MAX_RECIPIENT_LEN),
     },
     serviceID,
     joinOrder,

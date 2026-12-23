@@ -73,6 +73,7 @@ import {
   maskCEP,
   maskCPF,
   maskPhone,
+  MAX_RECIPIENT_LEN,
   measuredTier,
   orderErrorText,
   orderLines,
@@ -1965,7 +1966,7 @@ export default function CheckoutView({
                       }
                       placeholder="Nome e sobrenome"
                       autoComplete="off"
-                      maxLength={60}
+                      maxLength={MAX_RECIPIENT_LEN}
                       className="sm:col-span-6"
                     />
                   </div>
