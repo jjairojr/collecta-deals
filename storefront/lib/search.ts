@@ -465,10 +465,6 @@ const NUMBER_ONLY = /^[a-z]{0,3}\d+\/[a-z]{0,3}\d+$/i;
 
 const MAX_PARTS = 3;
 
-// Número curto que é nome de coleção à venda, como o "151" (Designer, 23/12): a busca "30"
-// traz a Celebração de 30 Anos. Só o "30" exato: "030", "30/165" e "300" ficam fora.
-const SET_NUMBERS = ["30"];
-
 export function searchCatalog(
   catalog: SearchCatalog,
   term: string,
@@ -547,6 +543,10 @@ const GIFT_WORD = /^(presentes?|presentear|natal|natalin[oa]s?)$/;
 export function isGiftSearch(term: string): boolean {
   return (plain(term).match(/[a-z]+/g) ?? []).some((w) => GIFT_WORD.test(w));
 }
+
+// Número curto que é nome de coleção à venda, como o "151" (Designer, 23/12): a busca "30"
+// traz a Celebração de 30 Anos. Só o "30" exato: "030", "30/165" e "300" ficam fora.
+const SET_NUMBERS = ["30"];
 
 // Termo inteiro sem resultado: os maiores pedaços dele que acham algo em estoque.
 function workingParts(words: Word[], live: Doc[]): string[] {
