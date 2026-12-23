@@ -206,7 +206,7 @@ test("só o número com o total: a regra fica, e vêm as cartas com aquele núme
   const tela = readFileSync(new URL("../components/search/NoResults.tsx", import.meta.url), "utf8");
   for (const texto of [
     "Cartas com o número {number}. Confira a coleção.",
-    "Nenhuma carta em estoque com o número {number}. Busque com o nome junto, como charizard {number}, ou",
+    "Nenhuma carta em estoque com o número {number}. Busque com o nome da carta junto, ou pergunte no WhatsApp.",
     "Mais 1 carta com este número. ",
     "`Mais ${more} cartas com este número. Busque com o nome para achar a sua. `",
     "Para ir direto, busque com o nome:",
