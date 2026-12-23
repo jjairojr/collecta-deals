@@ -46,6 +46,8 @@ registerHooks({
 
 const { default: SetPage } = await import("../app/singles/[jogo]/colecao/[set]/page.tsx");
 const { soldOutSetTarget } = await import("../lib/sets.ts");
+const { brl: brlDe } = await import("../lib/format.ts");
+const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
 // Cartas de teste, com nome e preço de teste. Nada do estoque real.
 const C = (o) => ({ kind: "single", language: "", condition: "NM", variant: "", price: 10, qty: 1, name: "Carta Teste", ...o });
@@ -98,4 +100,152 @@ test("G258: a regra sozinha, com a sigla em qualquer grafia do endereço", () =>
   assert.equal(soldOutSetTarget([SO_ESGOTADA], "pokemon", "svi"), "/singles/pokemon");
   assert.equal(soldOutSetTarget([SO_ESGOTADA], "pokemon", "sv"), null);
   assert.equal(soldOutSetTarget([], "pokemon", "svi"), null);
+});
+
+// Item 1 (G746, G516/Y1): o esgotado ganha um botão de compra antes do WhatsApp.
+const { default: SoldOutBox } = await import("../components/product/SoldOutBox.tsx");
+const { relatedCards } = await import("../lib/related-cards.ts");
+const { accessoryNext, cardNext, otherVersion, sealedNext, MORE_SEALED_ID } = await import("../lib/sold-out-next.ts");
+const { createElement } = await import("react");
+const { renderToStaticMarkup } = await import("react-dom/server");
+
+const caixa = (props) =>
+  renderToStaticMarkup(createElement(SoldOutBox, { name: "Carta Teste", price: 1000, path: "/carta/t", ...props }));
+const WHATS = /<a[^>]*href="https:\/\/wa\.me[^"]*"[^>]*class="([^"]*)"[^>]*>PERGUNTAR NO WHATSAPP<\/a>/;
+
+test("G746: sem próximo passo, a caixa fica como hoje", () => {
+  for (const compact of [false, true]) {
+    const html = caixa({ compact });
+    assert.match(html, /Acabou o nosso estoque\. Pergunte no WhatsApp se vai chegar de novo\./);
+    assert.equal((html.match(/<a /g) ?? []).length, 1);
+    const cls = WHATS.exec(html)[1].split(" ");
+    for (const c of ["bg-brand", "text-white", "sticker"]) {
+      assert.ok(cls.includes(c), c);
+    }
+    assert.ok(!cls.includes("border-brand-soft"));
+  }
+});
+
+test("G746: com próximo passo, a compra vem antes e o WhatsApp desce, em contorno, com o mesmo link", () => {
+  const next = { label: "VER SELADOS", href: "/selado/pokemon", text: "Frase de teste." };
+  for (const compact of [false, true]) {
+    const html = caixa({ compact, next });
+    const compra = html.indexOf('href="/selado/pokemon"');
+    const whats = html.indexOf("PERGUNTAR NO WHATSAPP");
+    assert.ok(compra > 0 && compra < whats);
+    const botao = /<a class="([^"]*)" href="\/selado\/pokemon">VER SELADOS<\/a>/.exec(html)[1].split(" ");
+    for (const c of ["bg-brand", "h-[52px]", "text-white", "sticker"]) {
+      assert.ok(botao.includes(c), c);
+    }
+    assert.match(html, />Frase de teste\.</);
+    assert.doesNotMatch(html, /Pergunte no WhatsApp se vai chegar de novo\./);
+    const cls = WHATS.exec(html)[1].split(" ");
+    for (const c of ["mt-3", "h-12", "border-4", "border-brand-soft", "text-brand-soft"]) {
+      assert.ok(cls.includes(c), c);
+    }
+    assert.ok(!cls.includes("bg-brand"));
+  }
+  // O link e a mensagem do WhatsApp são os de hoje.
+  assert.equal(WHATS.exec(caixa({ next })).input.match(/href="([^"]+wa\.me[^"]+)"/)[1], caixa({}).match(/href="([^"]+wa\.me[^"]+)"/)[1]);
+});
+
+test("G746: selado com irmão vai à grade da página; sem irmão, aos selados do jogo; sem selado do jogo, a todos", () => {
+  assert.deepEqual(sealedNext("pokemon", 3, "GEM Pack", true), {
+    label: "VER OUTROS PRODUTOS",
+    href: `#${MORE_SEALED_ID}`,
+    text: "Acabou o nosso estoque. Veja o que temos de GEM Pack, ou pergunte no WhatsApp se vai chegar de novo.",
+  });
+  assert.equal(sealedNext("pokemon", 1, "GEM Pack", true).label, "VER OUTRO PRODUTO");
+  const sem = sealedNext("pokemon", 0, "GEM Pack", true);
+  assert.deepEqual(sem, {
+    label: "VER SELADOS",
+    href: "/selado/pokemon",
+    text: "Acabou o nosso estoque. Veja os outros selados, ou pergunte no WhatsApp se vai chegar de novo.",
+  });
+  assert.equal(sealedNext("pokemon", 2, undefined, true).href, "/selado/pokemon");
+  assert.equal(sealedNext("riftbound", 0, undefined, false).href, "/selado");
+  // A página marca a grade que o botão abre, abaixo do topo fixo.
+  assert.match(le("app/selado/[slug]/page.tsx"), /<section id=\{MORE_SEALED_ID\} className="mt-10 scroll-mt-24">\s*<SectionHead\s*title=\{`Mais produtos de/);
+});
+
+test("G746: acessório vai à lista de acessórios, só se houver algum à venda", () => {
+  assert.deepEqual(accessoryNext(true), {
+    label: "VER ACESSORIOS",
+    href: "/acessorios",
+    text: "Acabou o nosso estoque. Veja os outros acessórios, ou pergunte no WhatsApp se vai chegar de novo.",
+  });
+  assert.equal(accessoryNext(false), undefined);
+});
+
+test("Y1: a versão escolhida é a mais barata com estoque", () => {
+  const v = (slug, price, qty = 1, soldOut = false) => ({ slug, price, qty, soldOut });
+  assert.equal(otherVersion([v("a", 30), v("b", 10, 0), v("c", 20), v("d", 5, 1, true)]).slug, "c");
+  assert.equal(otherVersion([v("b", 10, 0)]), undefined);
+  assert.equal(otherVersion([]), undefined);
+});
+
+test("G746 e Y1: carta com versão vai a ela; sem versão, à primeira grade; sem grade, à lista do jogo", () => {
+  const versao = { slug: "t-op10-032-pa", number: "OP10-032-PA", condition: "NM", price: 4464 };
+  assert.deepEqual(cardNext("onepiece", versao, "grade"), {
+    label: `OP10-032-PA · NM · ${brlDe(4464)} no Pix ›`,
+    href: "/carta/t-op10-032-pa",
+    text: "Esta acabou. Temos outra versão desta carta:",
+  });
+  const sem = { label: "VER OUTRAS CARTAS", text: "Acabou o nosso estoque. Veja outras cartas, ou pergunte no WhatsApp se vai chegar de novo." };
+  assert.deepEqual(cardNext("pokemon", undefined, "grade"), { ...sem, href: "#grade" });
+  assert.deepEqual(cardNext("pokemon", undefined, undefined), { ...sem, href: "/singles/pokemon" });
+  // Nada de "mesma carta", data ou reposição.
+  for (const n of [cardNext("onepiece", versao), sem]) {
+    assert.doesNotMatch(n.text, /mesma carta|reposi|dia \d|semana/i);
+  }
+});
+
+test("G746: a carta marca a primeira grade de cartas, e só as esgotadas ganham o botão", () => {
+  const pagina = le("app/carta/[slug]/page.tsx");
+  assert.match(pagina, /const firstGrid = sameName\.length > 0 \? GRID_SAME_NAME : sameSet\.length > 0 \? GRID_SAME_SET : undefined;/);
+  assert.match(pagina, /const soldOutNext = item\.soldOut \? cardNext\(item\.game, otherVersion\(versions\), firstGrid\) : undefined;/);
+  assert.match(pagina, /<section id=\{id\} className="mb-10 scroll-mt-24">/);
+  assert.match(le("app/selado/[slug]/page.tsx"), /const soldOutNext = item\.soldOut\s*\? sealedNext\(/);
+  assert.match(le("app/acessorio/[slug]/page.tsx"), /soldOutNext=\{item\.soldOut \? accessoryNext\(accessories\.length > 0\) : undefined\}/);
+  for (const f of ["SingleDetailView.tsx", "SealedDetailView.tsx"]) {
+    assert.match(le(`components/product/${f}`), /<SoldOutBox[\s\S]*?next=\{soldOutNext\}[\s\S]*?\/>/, f);
+  }
+});
+
+// Os 15 pares de screens/rodada-1512-busca/pares-repetidos.txt (G767), com nome, coleção,
+// número e versão como as páginas no ar mostravam em 23/12. Preços de teste.
+const PARES = [
+  ["onepiece", ["Charlotte Pudding (Alternate Art)", "OP11", "OP11-070"], ["Charlotte Pudding (Alternate Art)", "OP11", "OP11-070-AA", "Alternate Art"]],
+  ["onepiece", ["Jewelry Bonney - PRB02-004 (Alternate Art)", "PRB2", "PRB02-004"], ["Jewelry Bonney (004) (Alternate Art)", "PRB2", "PRB02-004-AA", "Alternate Art"]],
+  ["onepiece", ["Koala (Alternate Art)", "PRB", "OP05-006"], ["Koala (Alternate Art)", "OP05", "OP05-006-AA", "Alternate Art"]],
+  ["onepiece", ["Lucy (Alternate Art)", "OP15", "OP15-002"], ["Lucy (Alternate Art)", "OP15", "OP15-002-AA", "Alternate Art"]],
+  ["onepiece", ["Monkey.D.Dragon - OP07-015", "OP07", "OP07-015"], ["Monkey.D.Dragon (015)", "OP07", "OP07-015"]],
+  ["onepiece", ["Nami", "OP02", "OP02-036"], ["Nami (036)", "OP02", "OP02-036"]],
+  ["onepiece", ["Portgas.D.Ace (Parallel)", "OP02", "OP02-013"], ["Portgas.D.Ace", "OP02", "OP02-013-PAR", "Parallel"]],
+  ["onepiece", ["Sabo (Alternate Art)", "OP15", "OP15-046"], ["Sabo (Alternate Art)", "OP15", "OP15-046-AA", "Alternate Art"]],
+  ["onepiece", ["Shanks (Alternate Art)", "OP09", "OP09-004"], ["Shanks (004) (Alternate Art)", "OP09", "OP09-004-AA", "Alternate Art"]],
+  ["onepiece", ["Trafalgar Law (Alternate Art)", "OP05", "OP05-069"], ["Trafalgar Law (Alternate Art)", "OP05", "OP05-069-AA", "Alternate Art"]],
+  ["onepiece", ["Vinsmoke Reiju (Alternate Art)", "OP12", "OP12-063"], ["Vinsmoke Reiju (Alternate Art)", "OP12", "OP12-063-AA", "Alternate Art"]],
+  ["pokemon", ["Charcadet", "MEP", "022", "Foil"], ["Charcadet (#022)", "MEP", "022", "Foil"]],
+  ["pokemon", ["Tepig", "WHT", "096", "EN"], ["Tepig", "WHT", "096"]],
+  ["riftbound", ["Charm", "OGN", "43"], ["Charm", "OGN", "43"]],
+  ["riftbound", ["Defy", "OGN", "45"], ["Defy", "OGN", "45"]],
+];
+
+test("G767: nos 15 pares, a esgotada leva à versão à venda, nunca a carta de outro número", () => {
+  const carta = (game, [name, set, number, variant = ""], i, lado) =>
+    C({ slug: `t-par-${i}-${lado}`, game, name, set, number, variant, price: lado === "a" ? 20 : 10, qty: lado === "a" ? 0 : 1, soldOut: lado === "a" });
+  const pares = PARES.map(([game, a, b], i) => [carta(game, a, i, "a"), carta(game, b, i, "b")]);
+  // A loja inteira: as 15 à venda e mais uma carta de outro número com o mesmo nome em cada jogo.
+  const loja = [
+    ...pares.map(([, b]) => b),
+    C({ slug: "t-nami-outra", game: "onepiece", name: "Nami", set: "OP01", number: "OP01-016" }),
+    C({ slug: "t-tepig-outra", game: "pokemon", name: "Tepig", set: "SVI", number: "030" }),
+  ];
+  for (const [a, b] of pares) {
+    const next = cardNext(a.game, otherVersion(relatedCards(a, loja).versions), "grade");
+    assert.equal(next.href, `/carta/${b.slug}`, a.name);
+    assert.equal(next.label, `${b.number} · NM · ${brlDe(10)} no Pix ›`, a.name);
+    assert.doesNotMatch(next.text, /mesma carta|idioma|japon|ingl/i);
+  }
 });

@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { trackWhatsAppContact } from "@/lib/analytics";
 import { brl } from "@/lib/format";
+import type { SoldOutNext } from "@/lib/sold-out-next";
 import { restockURL } from "@/lib/whatsapp";
 
 export default function SoldOutBox({
@@ -11,6 +13,7 @@ export default function SoldOutBox({
   notice,
   compact = false,
   buttonRef,
+  next,
 }: {
   name: string;
   price: number;
@@ -20,7 +23,15 @@ export default function SoldOutBox({
   compact?: boolean;
   /** Para a página saber se o botão está na tela. */
   buttonRef?: React.Ref<HTMLAnchorElement>;
+  /**
+   * Lote 247 (G746, G516): o próximo passo à venda, antes do WhatsApp. Sem ele, tudo igual.
+   * Com "#", rola até a grade da própria página.
+   */
+  next?: SoldOutNext;
 }) {
+  const ask = next
+    ? "mt-3 h-12 border-4 border-brand-soft text-brand-soft"
+    : `sticker bg-brand text-white [--sh:6px] ${compact ? "max-lg:mt-3.5 max-lg:h-[52px] lg:mt-5 lg:py-3.5" : "mt-5 py-3.5"}`;
   return (
     <div
       className={`sticker rounded-[14px] ${
@@ -40,18 +51,24 @@ export default function SoldOutBox({
         <span className="text-[13px] text-muted">último preço na loja, no Pix</span>
       </div>
       <p className={`text-[14px] leading-relaxed text-muted ${compact ? "max-lg:order-1 max-lg:mt-3.5 lg:mt-3" : "mt-3"}`}>
-        Acabou o nosso estoque. Pergunte no WhatsApp se vai chegar de novo.
+        {next ? next.text : <>Acabou o nosso estoque. Pergunte no WhatsApp se vai chegar de novo.</>}
       </p>
       {notice}
+      {next && (
+        <Link
+          href={next.href}
+          className={`arcade-press sticker flex h-[52px] min-w-[220px] items-center justify-center rounded-[10px] bg-brand px-2 text-center font-pixel text-[11px] leading-snug text-white [--sh:6px] ${compact ? "max-lg:mt-3.5 lg:mt-5" : "mt-5"}`}
+        >
+          {next.label}
+        </Link>
+      )}
       <a
         ref={buttonRef}
         href={restockURL(name, path)}
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => trackWhatsAppContact("avise_me")}
-        className={`arcade-press sticker flex min-w-[220px] items-center justify-center rounded-[10px] bg-brand px-2 font-pixel text-[11px] text-white [--sh:6px] ${
-          compact ? "max-lg:mt-3.5 max-lg:h-[52px] lg:mt-5 lg:py-3.5" : "mt-5 py-3.5"
-        }`}
+        className={`arcade-press flex min-w-[220px] items-center justify-center rounded-[10px] px-2 font-pixel text-[11px] ${ask}`}
       >
         PERGUNTAR NO WHATSAPP
       </a>
