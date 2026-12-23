@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const { carriersOf, cheapestFirst, pickupIsCard, quoteSummary } = await import("../lib/checkout.ts");
+const { carriersOf, cheapestFirst, pickupIsCard, quoteShown, quoteSummary } = await import("../lib/checkout.ts");
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(path.join(root, file), "utf8");
@@ -39,7 +39,14 @@ test("G649: a retirada é linha até a cotação terminar, e depois o último ca
   assert.equal(pickupIsCard(false, true), true, "com entregas, recusado ou erro: cartão");
   assert.equal(pickupIsCard(true, false), true, "marcada antes do CEP: cartão rosa");
   // "Terminou" inclui a lista vazia (CEP recusado) e o erro, que também grava a lista vazia.
-  assert.match(view, /pickupIsCard\(mode === "pickup", hasCEP && !quoting && carriers !== null\)/);
+  // G975: a conta mora em quoteShown (lib/checkout.ts), a mesma para a retirada e o cofre.
+  assert.match(view, /const quoteDone = quoteShown\(hasCEP, quoting, carriers\);/);
+  assert.match(view, /const pickupAsCard = pickupIsCard\(mode === "pickup", quoteDone\);/);
+  assert.match(view, /const vaultAsCard = pickupIsCard\(mode === "vault", quoteDone\);/);
+  // G649 segue: sem CEP, ou no 1º CEP ainda calculando, é linha.
+  assert.equal(quoteShown(false, false, [service(1, "PAC", 28.82)]), false, "sem CEP: linha");
+  assert.equal(quoteShown(true, true, null), false, "1º CEP calculando: linha");
+  assert.equal(quoteShown(true, false, []), true, "CEP recusado ou erro: cartão");
   assert.match(view, /setCarriers\(\[\]\);\s*setQuoteError\(true\);/);
   // Nunca os dois juntos, e o toque na linha leva o foco ao cartão marcado.
   assert.match(view, /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(\s*<ChoiceCard/);
@@ -84,4 +91,25 @@ test("só o checkout e o pedido trocam o topo da loja", () => {
   for (const part of ["<DeadlineBar", "<Header />", "<TabBar"]) {
     assert.ok(shop.includes(part), part);
   }
+});
+
+test("G975: a nova cotação com a lista na tela mantém o cartão; o 1º CEP e o tentar de novo sem lista esperam", () => {
+  const list = [service(17, "Mini Envios", 23), service(1, "PAC", 28.82)];
+  // 1º CEP: ainda sem lista, a retirada é a linha "É de Goiânia-GO?" até a cotação chegar (G649).
+  assert.equal(quoteShown(true, true, null), false, "1º CEP, calculando");
+  assert.equal(quoteShown(true, false, null), false, "CEP pronto, cotação ainda não saiu");
+  assert.equal(quoteShown(true, false, list), true, "1º CEP, chegou");
+  // Nova cotação do mesmo CEP (troca do pagamento, volta à Entrega): a lista de antes fica, e o cartão também.
+  assert.equal(quoteShown(true, true, list), true, "nova cotação com a lista");
+  assert.equal(pickupIsCard(false, quoteShown(true, true, list)), true);
+  // "Tentar de novo" depois do erro: a lista é vazia, então volta a linha enquanto cota (como hoje).
+  assert.equal(quoteShown(true, true, []), false, "tentar de novo, lista vazia");
+  assert.equal(quoteShown(true, false, []), true, "tentar de novo, falhou outra vez");
+  // Sem CEP nunca é cartão, nem com lista guardada; marcada, a retirada é sempre cartão.
+  assert.equal(quoteShown(false, true, list), false);
+  assert.equal(pickupIsCard(true, quoteShown(true, true, null)), true);
+  // Com o cartão na tela, os textos do Natal dentro dele também ficam: não dependem de quoting.
+  const card = view.slice(view.indexOf("const pickupCard = "), view.indexOf("\n  );", view.indexOf("const pickupCard = ")));
+  assert.doesNotMatch(card, /quoting/);
+  assert.match(card, /pickupFirst && christmasLine \? \[CHRISTMAS_PICKUP_FIRST_LINE\]/);
 });
