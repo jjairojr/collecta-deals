@@ -83,8 +83,28 @@ test("feedGtin: só o ok sem prefixo 2 passa", () => {
   assert.equal(feedGtin(" 7 896192 38034 0 "), "7896192380340");
   // Os 3 formatos com 2 na frente e dígito certo: a leitura é ok, mas não vão ao feed.
   for (const [c, formato] of [["20000004", "EAN-8"], ["200000000004", "UPC-12"], ["2000000000008", "EAN-13"], ["2900000000001", "EAN-13"]]) {
-    assert.deepEqual(readGtin(c), { kind: "ok", value: c, format: formato }, c);
+    assert.deepEqual(readGtin(c), { kind: "ok", value: c, format: formato, internal: true }, c);
     assert.equal(feedGtin(c), undefined, c);
   }
   for (const t of [undefined, "", "7896192380341", "ABC", "1234567"]) assert.equal(feedGtin(t), undefined, String(t));
+});
+
+// G1013, parte 2 (Lead, 23/12): o JSON-LD da página segue a mesma regra do feed.
+// Código que não confere ou que começa com 2 não sai como gtin no Google da página.
+test("JSON-LD da página: mesmo gtin do feed, e nada quando o código não confere", async () => {
+  const { loadCatalog } = await import("../lib/catalog.ts");
+  const { sealedProductJsonLd, accessoryProductJsonLd } = await import("../lib/seo.ts");
+  const catalogo = await loadCatalog();
+  const pagina = {};
+  for (const s of catalogo.sealed) pagina[s.slug] = sealedProductJsonLd(s);
+  for (const a of catalogo.accessories) pagina[a.slug] = accessoryProductJsonLd(a);
+  assert.equal(Object.keys(pagina).length, ITENS.length, "todos os itens têm página");
+  assert.equal(pagina["ean13"].gtin, "7896192380340");
+  assert.equal(pagina["com-hifen"].gtin, "7896192369703");
+  assert.equal(pagina["acessorio-ok"].gtin, "810155276201");
+  for (const id of ["digito-errado", "comeca-com-2", "letra", "quatorze", "vazio", "acessorio-errado"]) {
+    assert.equal(pagina[id].gtin, undefined, id);
+    assert.doesNotMatch(JSON.stringify(pagina[id]), /"gtin"/, id);
+  }
+  for (const { slug } of ITENS) assert.equal(pagina[slug].gtin, gtinDe(slug), `página = feed em ${slug}`);
 });

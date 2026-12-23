@@ -1,16 +1,21 @@
 // G1013: leitor do código de barras (GTIN) digitado no cadastro de selado e acessório.
 // Aceita EAN-13, UPC-12 e EAN-8, com espaço, hífen ou ponto entre os números.
-// Só confere: nada aqui obriga a preencher, e o vazio é um estado válido.
+// GTIN-14 (caixa de atacado) não entra. Só confere: nada aqui obriga a preencher,
+// e o vazio é um estado válido. O servidor lê igual (internal/trades/gtin.go).
 export type GtinFormat = "EAN-13" | "UPC-12" | "EAN-8";
 
 export type GtinReading =
   | { kind: "empty" }
-  | { kind: "ok"; value: string; format: GtinFormat }
-  // letras: sobrou algo que não é número. tamanho: não tem 8, 12 nem 13 números.
-  // digito: o último número não bate com a conta dos outros; expected é o certo.
-  | { kind: "bad"; reason: "letras" }
-  | { kind: "bad"; reason: "tamanho"; digits: number }
-  | { kind: "bad"; reason: "digito"; value: string; format: GtinFormat; expected: number };
+  // ok: 8, 12 ou 13 números e o último confere. internal: começa com 2, código de loja.
+  | { kind: "ok"; value: string; format: GtinFormat; internal: boolean }
+  // short: 1 a 7 ou 9 a 11 números, o caminho normal enquanto digita.
+  | { kind: "short"; digits: number }
+  // long: 14 números ou mais.
+  | { kind: "long"; digits: number }
+  // letter: sobrou algo que não é número; letter é o primeiro achado.
+  | { kind: "letter"; letter: string }
+  // wrong: 8, 12 ou 13 números e o último não bate com a conta dos outros.
+  | { kind: "wrong"; value: string; format: GtinFormat };
 
 const FORMATS: Record<number, GtinFormat> = { 8: "EAN-8", 12: "UPC-12", 13: "EAN-13" };
 
@@ -30,24 +35,96 @@ export function readGtin(text: string | undefined): GtinReading {
   if (t === "") {
     return { kind: "empty" };
   }
-  if (!/^\d+$/.test(t)) {
-    return { kind: "bad", reason: "letras" };
+  const letter = [...t].find((c) => c < "0" || c > "9");
+  if (letter !== undefined) {
+    return { kind: "letter", letter };
+  }
+  if (t.length >= 14) {
+    return { kind: "long", digits: t.length };
   }
   const format = FORMATS[t.length];
   if (!format) {
-    return { kind: "bad", reason: "tamanho", digits: t.length };
+    return { kind: "short", digits: t.length };
   }
-  const expected = gtinCheckDigit(t.slice(0, -1));
-  if (expected !== Number(t[t.length - 1])) {
-    return { kind: "bad", reason: "digito", value: t, format, expected };
+  if (gtinCheckDigit(t.slice(0, -1)) !== Number(t[t.length - 1])) {
+    return { kind: "wrong", value: t, format };
   }
-  return { kind: "ok", value: t, format };
+  return { kind: "ok", value: t, format, internal: t[0] === "2" };
 }
 
-// G1013 (Lead, 23/12): o código que vai ao Google como g:gtin. Só sai quando a
-// leitura confere e o código não começa com 2, que é de uso interno de loja.
-// Senão o feed fica como hoje, com identifier_exists=no: GTIN errado é pior que nenhum.
+// O lote tem um código que confere? Vazio e "não confere" contam como sem código.
+export function hasGtin(text: string | undefined): boolean {
+  return readGtin(text).kind === "ok";
+}
+
+// O que o formulário manda ao servidor: os números de um código que confere, vazio
+// para apagar, e o texto como veio quando não confere (o servidor recusa e o antigo fica).
+export function gtinToSend(text: string | undefined): string {
+  const r = readGtin(text);
+  if (r.kind === "ok") {
+    return r.value;
+  }
+  return r.kind === "empty" ? "" : (text ?? "").trim();
+}
+
+export type GtinTone = "amber" | "slate" | "rose" | "emerald";
+
+export type GtinLine = {
+  text: string;
+  tone: GtinTone;
+  // alert: linha vermelha, role="alert", borda vermelha no campo.
+  alert: boolean;
+  // invalid: aria-invalid no campo (só o "não confere").
+  invalid: boolean;
+};
+
+// A linha embaixo do campo, com o texto exato do Designer. Nunca mostra o dígito
+// "certo": só a caixa tem o número. notSaved: depois de salvar um código que o
+// servidor recusou, a linha de erro ganha " Não foi gravado.".
+export function gtinLine(r: GtinReading, opts: { accessory?: boolean; notSaved?: boolean } = {}): GtinLine {
+  const tail = opts.notSaved ? " Não foi gravado." : "";
+  switch (r.kind) {
+    case "empty":
+      return {
+        text: "Sem código de barras: o Google não compara o preço. Os números ficam embaixo das barras, na caixa.",
+        tone: opts.accessory ? "slate" : "amber",
+        alert: false,
+        invalid: false,
+      };
+    case "short":
+      return { text: `${r.digits} números. O código tem 8, 12 ou 13.${tail}`, tone: "slate", alert: false, invalid: false };
+    case "long":
+      return {
+        text: `${r.digits} números. O código tem 8, 12 ou 13: confira na caixa.${tail}`,
+        tone: "rose",
+        alert: true,
+        invalid: false,
+      };
+    case "letter":
+      return { text: `Só números. Tire a letra “${r.letter}”.${tail}`, tone: "rose", alert: true, invalid: false };
+    case "wrong":
+      return {
+        text: `Este código não confere. Algum número foi trocado: confira na caixa.${tail}`,
+        tone: "rose",
+        alert: true,
+        invalid: true,
+      };
+    case "ok":
+      return r.internal
+        ? {
+            text: `✓ ${r.format} conferido. Começa com 2: é código interno de loja, não vai para o Google.`,
+            tone: "amber",
+            alert: false,
+            invalid: false,
+          }
+        : { text: `✓ ${r.format} conferido`, tone: "emerald", alert: false, invalid: false };
+  }
+}
+
+// G1013 (Lead, 23/12): o código que vai ao Google, no feed e no JSON-LD da página.
+// Só sai quando a leitura confere e não é código interno de loja (começa com 2).
+// Senão fica como hoje, sem gtin: mandar GTIN errado ao Google é pior que nenhum.
 export function feedGtin(text: string | undefined): string | undefined {
   const r = readGtin(text);
-  return r.kind === "ok" && !r.value.startsWith("2") ? r.value : undefined;
+  return r.kind === "ok" && !r.internal ? r.value : undefined;
 }
