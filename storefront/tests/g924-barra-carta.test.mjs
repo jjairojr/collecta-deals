@@ -18,7 +18,7 @@ test("a carta tem uma barra só, a do selado, só no celular", () => {
 test("aparece quando o ADICIONAR da página sai da tela, e some com ele à vista", () => {
   assert.match(carta, /const barOpen = useOutOfView\(addButton, `\$\{item\.slug\}:\$\{soldOut\}`\) && !soldOut;/);
   // o botão medido é o ADICIONAR da página
-  assert.match(carta, /<button\s+ref=\{addButton\}\s+type="button"\s+onClick=\{\(\) => addToCart\(\)\}\s+disabled=\{room === 0\}/);
+  assert.match(carta, /<button\s+ref=\{addButton\}\s+type="button"\s+onClick=\{\(\) => room > 0 && addToCart\(\)\}[\s\S]*?\{\.\.\.allInCartButton\(room, addFocused\)\}/);
   assert.match(carta, /\{barOpen && \(\s*<BuyBar/);
   assert.match(ler("lib/use-out-of-view.ts"), /intersectionRatio < SEEN/);
 });
@@ -73,7 +73,8 @@ test("com tudo no carrinho, a barra vira VER CARRINHO, ativa; a página segue TO
   // A página não muda: TODAS NO CARRINHO desligado, com o rótulo da #361.
   const i = carta.indexOf("ref={addButton}");
   const pagina = carta.slice(carta.lastIndexOf("<button", i), carta.indexOf("</button>", i));
-  assert.match(pagina, /disabled=\{room === 0\}/);
+  // Lote 300 (G1001): desligado por allInCartButton, aria-disabled com o foco nele.
+  assert.match(pagina, /\{\.\.\.allInCartButton\(room, addFocused\)\}/);
   assert.match(pagina, /aria-label=\{room === 0 \? "Todas no carrinho" : "Adicionar ao carrinho"\}/);
   assert.match(pagina, /\{room === 0 \? \(\s*ALL_IN_CART/);
   // O selado não muda.
@@ -88,6 +89,6 @@ test("o room da barra é o da página: o teto de 99 por compra conta (O1 da QA)"
   assert.equal(roomLeft(4, 4), 0);
   assert.equal(roomLeft(4, 1), 3);
   assert.equal(roomLeft(2, 5), 0);
-  assert.match(carta, /const room = roomLeft\(item\.qty, inCart\);/);
+  assert.match(carta, /const room = roomLeft\(stock, inCart\);/);
   assert.equal((carta.match(/const room = /g) ?? []).length, 1);
 });

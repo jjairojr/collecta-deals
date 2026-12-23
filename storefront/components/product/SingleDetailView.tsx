@@ -33,7 +33,14 @@ import {
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
 import { markBuyNowWithOthers } from "@/lib/buy-now-others";
-import { ALL_IN_CART, alreadyInCartText, roomLeft } from "@/lib/cart-notice";
+import {
+  ALL_IN_CART,
+  allInCartButton,
+  alreadyInCartText,
+  pageStock,
+  roomLeft,
+  type SeenStock,
+} from "@/lib/cart-notice";
 import { stockNow } from "@/lib/stock-now";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { brl, pixelText } from "@/lib/format";
@@ -73,13 +80,19 @@ export default function SingleDetailView({
   // Lote 158 (G507): o seletor desconta o que já está no carrinho, e a escolha
   // acompanha (escolheu 3, pôs 3 de 4: o seletor volta para 1).
   const inCart = lines.find((l) => lineKey(l) === item.sku)?.qty ?? 0;
-  const room = roomLeft(item.qty, inCart);
+  // Lote 300 (G1001): o estoque que voltou no toque vale para o selo, o seletor e o
+  // botão, não só no 0, sem perguntar ao servidor de novo. Trocou de carta, volta o da página.
+  const [seen, setSeen] = useState<SeenStock | null>(null);
+  const stock = pageStock(seen, item.slug, item.qty);
+  const room = roomLeft(stock, inCart);
   const qty = Math.max(1, Math.min(chosen, room));
   const [wished, setWished] = useState(false);
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
   const [gone, setGone] = useState(false);
   const soldOut = item.soldOut || gone;
   const checking = useRef(false);
+  // Lote 300 (G1001): com o foco no ADICIONAR, TODAS NO CARRINHO não usa disabled.
+  const [addFocused, setAddFocused] = useState(false);
 
   const japanese = isJapanese(item.variant);
   const meta = [item.set, item.number, variantWithoutLanguage(item.variant), item.rarity]
@@ -105,6 +118,9 @@ export default function SingleDetailView({
     checking.current = true;
     const left = await stockNow(item.sku, qty);
     checking.current = false;
+    if (left !== null) {
+      setSeen({ slug: item.slug, left });
+    }
     if (left === 0) {
       setGone(true);
       router.refresh();
@@ -126,7 +142,7 @@ export default function SingleDetailView({
       seller: item.seller.name,
       price: item.price,
       cardPrice: item.cardPrice,
-      stock: left ?? item.qty,
+      stock: left ?? stock,
       imageURL: item.imageURL,
     };
     // COMPRAR AGORA não soma de novo: deixa a maior entre o carrinho e a escolha (lote 111).
@@ -211,9 +227,9 @@ export default function SingleDetailView({
             {item.language && (
               <Badge className="bg-royal text-white">{item.language}</Badge>
             )}
-            {!soldOut && item.qty > 0 && item.qty <= LOW_STOCK && (
+            {!soldOut && stock > 0 && stock <= LOW_STOCK && (
               <Badge className="border-2 border-brand bg-outline text-brand">
-                {stockLabel(item.qty)}
+                {stockLabel(stock)}
               </Badge>
             )}
           </div>
@@ -282,13 +298,15 @@ export default function SingleDetailView({
                 <button
                   ref={addButton}
                   type="button"
-                  onClick={() => addToCart()}
-                  disabled={room === 0}
+                  onClick={() => room > 0 && addToCart()}
+                  onFocus={() => setAddFocused(true)}
+                  onBlur={() => setAddFocused(false)}
+                  {...allInCartButton(room, addFocused)}
                   // Lote 158 (G507): o leitor de tela diz o mesmo que a tela.
                   aria-label={room === 0 ? "Todas no carrinho" : "Adicionar ao carrinho"}
                   // G984 (Designer, 22/12): TODAS NO CARRINHO pede 235 px; com 220 quebrava em 2 linhas a 390.
                   // A 320 a caixa só tem 232 px: o mínimo não passa dela e a letra desce a 10 px abaixo de 360.
-                  className={`arcade-press sticker order-3 ${room === 0 ? "min-w-[min(236px,100%)] whitespace-nowrap max-[359px]:text-[10px]" : "min-w-[220px]"} flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] disabled:cursor-not-allowed disabled:opacity-60 sm:order-2`}
+                  className={`arcade-press sticker order-3 ${room === 0 ? "min-w-[min(236px,100%)] whitespace-nowrap max-[359px]:text-[10px]" : "min-w-[220px]"} flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 sm:order-2`}
                 >
                   {/* G882: no celular só ADICIONAR, numa linha, como no selado e no acessório.
                       Lote 158 (G507): com tudo no carrinho, TODAS NO CARRINHO, desligado. */}

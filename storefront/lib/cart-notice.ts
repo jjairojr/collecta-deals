@@ -35,6 +35,32 @@ export function roomLeft(stock: number, inCart: number): number {
   return Math.max(0, lineCap(stock) - inCart);
 }
 
+/** O estoque que a conferência do toque viu numa carta (lote 300, G1001). */
+export type SeenStock = { slug: string; left: number };
+
+/**
+ * Lote 300 (G1001): o estoque da página da carta. O que voltou na conferência do toque
+ * vale para o selo, o seletor e o botão até trocar de carta, maior ou menor que o da
+ * página; sem conferência, fica o da página.
+ */
+export function pageStock(seen: SeenStock | null, slug: string, qty: number): number {
+  return seen !== null && seen.slug === slug ? seen.left : qty;
+}
+
+/**
+ * Lote 300 (G1001): TODAS NO CARRINHO fica desligado. Com o foco no botão, ele fica só
+ * aria-disabled, com a mesma cara: um botão disabled perde o foco, e o foco cai no topo.
+ */
+export function allInCartButton(
+  room: number,
+  focused: boolean,
+): { disabled: boolean; "aria-disabled"?: true } {
+  if (room > 0) {
+    return { disabled: false };
+  }
+  return focused ? { disabled: false, "aria-disabled": true } : { disabled: true };
+}
+
 /** A linha de cima do aviso quando o toque pôs só parte do que foi pedido: "ENTROU 1 DE 4". */
 export function enteredOfText(entered: number, asked: number): string {
   return `ENTROU ${entered} DE ${asked}`;
