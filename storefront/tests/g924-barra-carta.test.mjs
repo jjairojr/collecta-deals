@@ -34,10 +34,10 @@ test("conteúdo: nome, o preço da página com no Pix, e ADICIONAR, sem texto no
   assert.match(b, /title=\{item\.name\}/);
   assert.match(b, /price=\{brl\(item\.price\)\}/);
   assert.match(b, /priceNote=\{item\.cardPrice !== undefined \? "no Pix" : undefined\}/);
-  // Com a #361 (G507), a barra segue a regra do ADICIONAR da página; o resto é o texto de antes.
-  assert.match(b, /aria-label=\{room === 0 \? "Todas no carrinho" : "Adicionar ao carrinho"\}/);
-  assert.match(b, /\{room === 0 \? ALL_IN_CART : "ADICIONAR"\}/);
-  assert.match(b, /className=\{`\$\{BUY_BAR_BUTTON\} /);
+  // Com algo a pôr, o ADICIONAR de sempre; com tudo no carrinho, VER CARRINHO (teste abaixo).
+  assert.match(b, /aria-label="Adicionar ao carrinho"/);
+  assert.match(b, />\s*ADICIONAR\s*</);
+  assert.match(b, /className=\{BUY_BAR_BUTTON\}/);
   assert.doesNotMatch(b, /COMPRAR AGORA|buyNow/);
 });
 
@@ -59,21 +59,25 @@ test("a 320, nome longo corta com reticências e o botão não sai da tela", () 
   assert.match(barra, /BUY_BAR_BUTTON =\s+"flex min-h-\[48px\] shrink-0 /);
 });
 
-test("com tudo no carrinho, a barra segue o ADICIONAR da página: desligada, TODAS NO CARRINHO e o mesmo rótulo", () => {
+test("com tudo no carrinho, a barra vira VER CARRINHO, ativa; a página segue TODAS NO CARRINHO desligada", () => {
   const b = barras[0];
+  // room === 0: link ativo para /carrinho, na classe da barra, sem disabled.
+  assert.match(b, /\{room === 0 \? \(\s*<Link href="\/carrinho" aria-label="Todas no carrinho\. Ver carrinho" className=\{BUY_BAR_BUTTON\}>\s*VER CARRINHO\s*<\/Link>\s*\) : \(\s*<button/);
+  const semComentario = b.replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+  assert.doesNotMatch(semComentario, /disabled/);
+  assert.doesNotMatch(semComentario, /ALL_IN_CART|TODAS NO CARRINHO/);
+  // room > 0: o ADICIONAR com a marca da barra, como antes.
+  const botao = b.slice(b.indexOf("<button"), b.indexOf("</button>"));
+  assert.match(botao, /onClick=\{\(\) => addToCart\(BAR_LIST\)\}/);
+  assert.equal((b.match(/href=/g) ?? []).length, 1);
+  // A página não muda: TODAS NO CARRINHO desligado, com o rótulo da #361.
   const i = carta.indexOf("ref={addButton}");
   const pagina = carta.slice(carta.lastIndexOf("<button", i), carta.indexOf("</button>", i));
-  // Mesma condição nos dois botões: room === 0 desliga, troca o texto e o rótulo.
-  for (const botao of [pagina, b]) {
-    assert.match(botao, /disabled=\{room === 0\}/);
-    assert.match(botao, /aria-label=\{room === 0 \? "Todas no carrinho" : "Adicionar ao carrinho"\}/);
-    assert.match(botao, /room === 0 \? \(?\s*ALL_IN_CART/);
-    assert.match(botao, /disabled:cursor-not-allowed disabled:opacity-60/);
-    assert.equal(botao.match(/aria-label=/g).length, 1);
-  }
-  assert.match(b, /className=\{`\$\{BUY_BAR_BUTTON\} disabled:cursor-not-allowed disabled:opacity-60`\}/);
-  // O selado não muda: o BUY_BAR_BUTTON segue sem o desligado.
-  assert.doesNotMatch(barra, /disabled:/);
+  assert.match(pagina, /disabled=\{room === 0\}/);
+  assert.match(pagina, /aria-label=\{room === 0 \? "Todas no carrinho" : "Adicionar ao carrinho"\}/);
+  assert.match(pagina, /\{room === 0 \? \(\s*ALL_IN_CART/);
+  // O selado não muda.
+  assert.doesNotMatch(barra, /disabled/);
 });
 
 test("o room da barra é o da página: o teto de 99 por compra conta (O1 da QA)", async () => {

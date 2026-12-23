@@ -373,17 +373,22 @@ export default function SingleDetailView({
           price={brl(item.price)}
           priceNote={item.cardPrice !== undefined ? "no Pix" : undefined}
         >
-          {/* A barra segue a regra do ADICIONAR da página (Lote 158, G507): com tudo no carrinho,
-              TODAS NO CARRINHO, desligado, e o leitor de tela diz o mesmo. */}
-          <button
-            type="button"
-            onClick={() => addToCart(BAR_LIST)}
-            disabled={room === 0}
-            aria-label={room === 0 ? "Todas no carrinho" : "Adicionar ao carrinho"}
-            className={`${BUY_BAR_BUTTON} disabled:cursor-not-allowed disabled:opacity-60`}
-          >
-            {room === 0 ? ALL_IN_CART : "ADICIONAR"}
-          </button>
+          {/* Com tudo no carrinho (Lote 158, G507), a barra leva ao carrinho em vez de um botão
+              desligado: TODAS NO CARRINHO não cabe ao lado do preço a 360 px. A página segue desligada. */}
+          {room === 0 ? (
+            <Link href="/carrinho" aria-label="Todas no carrinho. Ver carrinho" className={BUY_BAR_BUTTON}>
+              VER CARRINHO
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => addToCart(BAR_LIST)}
+              aria-label="Adicionar ao carrinho"
+              className={BUY_BAR_BUTTON}
+            >
+              ADICIONAR
+            </button>
+          )}
         </BuyBar>
       )}
     </Container>
