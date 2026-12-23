@@ -28,6 +28,9 @@ registerHooks({
           "export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();",
       );
     }
+    if (spec === "next/image") {
+      return faz('export default function Image(p) { return globalThis.__h247("img", { src: p.src, alt: p.alt, className: p.className }); }');
+    }
     if (/^next\/[a-z-]+$/.test(spec) && spec !== "next/server") {
       return next(`${spec}.js`, ctx);
     }
@@ -44,6 +47,7 @@ registerHooks({
   },
 });
 
+globalThis.__h247 = (await import("react")).createElement;
 const { default: SetPage } = await import("../app/singles/[jogo]/colecao/[set]/page.tsx");
 const { soldOutSetTarget } = await import("../lib/sets.ts");
 const { brl: brlDe } = await import("../lib/format.ts");
@@ -248,4 +252,32 @@ test("G767: nos 15 pares, a esgotada leva à versão à venda, nunca a carta de 
     assert.equal(next.label, `${b.number} · NM · ${brlDe(10)} no Pix ›`, a.name);
     assert.doesNotMatch(next.text, /mesma carta|idioma|japon|ingl/i);
   }
+});
+
+test("G747: no celular, a página não encontrada encolhe e põe SELADOS e SINGLES lado a lado", async () => {
+  const { default: NotFound } = await import("../app/not-found.tsx");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const html = renderToStaticMarkup(createElement(NotFound));
+  const classes = (re) => (html.match(re)?.[1] ?? "").split(/\s+/);
+  // O cartão: menos espaço só abaixo de sm; acima, como hoje.
+  const caixa = classes(/<div class="([^"]*max-w-\[1100px\][^"]*)"/);
+  assert.ok(caixa.includes("py-5") && caixa.includes("sm:py-16") && !caixa.includes("py-12"));
+  const cartao = classes(/<div class="(sticker sticker-5[^"]*)"/);
+  for (const c of ["gap-4", "py-5", "sm:gap-5", "sm:py-12"]) {
+    assert.ok(cartao.includes(c), c);
+  }
+  assert.ok(!cartao.includes("gap-5") && !cartao.includes("py-8"));
+  const mascote = classes(/<img[^>]*class="([^"]*)"/);
+  for (const c of ["h-14", "w-14", "sm:h-20", "sm:w-20"]) {
+    assert.ok(mascote.includes(c), c);
+  }
+  // Os 3 botões em 2 colunas; ACESSORIOS na largura toda, embaixo.
+  const nav = classes(/<nav[^>]*class="([^"]*)"/);
+  assert.ok(nav.includes("grid-cols-2") && nav.includes("sm:flex") && !nav.includes("grid-cols-1"));
+  const botoes = [...html.matchAll(/<a class="([^"]*)" href="\/(selado|singles|acessorios)"/g)].map((m) => [m[2], m[1].split(/\s+/)]);
+  assert.deepEqual(botoes.map(([h]) => h), ["selado", "singles", "acessorios"]);
+  assert.deepEqual(botoes.map(([, c]) => c.includes("max-sm:col-span-2")), [false, false, true]);
+  // A página de erro usa o mesmo cartão e segue com os botões um embaixo do outro.
+  assert.match(le("components/ui/ErrorScreen.tsx"), /grid w-full max-w-md grid-cols-1 gap-3 sm:flex/);
 });
