@@ -217,6 +217,7 @@ func TestReviveNeedsStock(t *testing.T) {
 }
 
 // Trava 4: o #M pendente ou pago recusa com "cancele o #M antes". Cancelado o #M, passa.
+// G930: o #M no cofre também recusa (revive.go, replacementBlocks).
 func TestReviveWaitsForReplacement(t *testing.T) {
 	f := checkoutServer(t)
 	a := mustCreate(t, f, validOrderBody(2, 25000))
@@ -229,7 +230,7 @@ func TestReviveWaitsForReplacement(t *testing.T) {
 		t.Fatalf("trocado por %d", before.SupersededBy)
 	}
 	f.refused(t, before, "cancele o #2 antes")
-	for _, st := range []orders.Status{orders.StatusPaid, orders.StatusOversold, orders.StatusShipped, orders.StatusDelivered} {
+	for _, st := range []orders.Status{orders.StatusPaid, orders.StatusOversold, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault} {
 		if _, err := f.s.Checkout.Orders.Update(b.ID, func(x *orders.Order) { x.Status = st }); err != nil {
 			t.Fatal(err)
 		}
