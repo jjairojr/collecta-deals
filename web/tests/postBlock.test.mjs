@@ -105,8 +105,8 @@ test("o Jadlog leva a empresa, o nome com ponto não dobra o ponto e o cofre diz
   assert.equal(markedText([out(208, 0, "", { shipping: jadlog })], "shipped"), "#208 enviado, Ana Souza. Jadlog .Package · AB123456789BR");
   assert.equal(
     markedText([out(208, 0, "", { shipping: { ...jadlog, company: " " } })], "shipped"),
-    "#208 enviado, Ana Souza. .Package · AB123456789BR",
-    "sem a empresa, fica só o serviço",
+    "#208 enviado, Ana Souza. Package · AB123456789BR",
+    "sem a empresa, fica só o serviço, sem o ponto da frente",
   );
   assert.equal(markedText([out(208, 1, " PAC ")], "shipped"), "#208 enviado, Ana Souza. PAC · AB123456789BR");
   assert.equal(markedText([out(208, 4, "SEDEX", { buyer: { name: "Ana S." } })], "shipped"), "#208 enviado, Ana S. SEDEX · AB123456789BR");
@@ -117,6 +117,19 @@ test("o Jadlog leva a empresa, o nome com ponto não dobra o ponto e o cofre diz
   const vault = { serviceID: -3, serviceName: "Guardar no meu cofre", company: "Collecta" };
   assert.equal(markedText([out(208, 0, "", { shipping: vault, trackingCode: "" })], "shipped"), "#208 enviado, Ana Souza. Cofre.");
   assert.equal(markedText([out(208, 0, "", { shipping: vault })], "delivered"), "#208 entregue, Ana Souza. Cofre.");
+});
+
+test("sem o nome do serviço, o Sem rastreio abre a frase; sem a empresa, o .Package perde o ponto (QA A2)", () => {
+  const blank = (more) => out(6, 3, "", { buyer: { name: "Ana" }, trackingCode: "", ...more });
+  assert.equal(markedText([blank()], "shipped"), "#6 enviado, Ana. Sem rastreio");
+  assert.equal(markedText([blank({ shipping: { serviceID: 3, serviceName: "  ", company: "Correios" } })], "shipped"), "#6 enviado, Ana. Sem rastreio");
+  assert.equal(markedText([blank({ trackingCode: "AB123456789BR" })], "delivered"), "#6 entregue, Ana. AB123456789BR");
+  const pkg = { serviceID: 3, serviceName: ".Package", company: "" };
+  assert.equal(markedText([blank({ shipping: pkg })], "shipped"), "#6 enviado, Ana. Package · sem rastreio");
+  assert.equal(markedText([blank({ shipping: { ...pkg, company: undefined }, buyer: { name: "" } })], "shipped"), "#6 enviado. Package · sem rastreio");
+  assert.equal(markedText([blank({ shipping: { ...pkg, serviceName: " . " } })], "shipped"), "#6 enviado, Ana. Sem rastreio", "só o ponto vira nada");
+  assert.equal(markedText([blank({ shipping: { ...pkg, serviceName: "..Package" } })], "shipped"), "#6 enviado, Ana. Package · sem rastreio", "todos os pontos da frente saem");
+  assert.equal(markedText([out(6, 1, "PAC", { trackingCode: "" })], "shipped"), "#6 enviado, Ana Souza. PAC · sem rastreio", "com serviço, segue minúsculo");
 });
 
 test("do cofre, o pedido sai como entregue sem abrir aviso", () => {

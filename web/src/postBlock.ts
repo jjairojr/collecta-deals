@@ -93,7 +93,8 @@ export const SHIPPED_TOAST_MS = 6_000;
  * O aviso diz qual pedido acabou de sair da loja (lote 90, item 5): o aberto primeiro, depois
  * quem foi junto, com o nome do cliente e como saiu.
  * - "#6 enviado, Ana Souza. SEDEX · AB123456789BR", ou "#6 e #7 enviados, …" quando foram juntos;
- * - "SEDEX · sem rastreio" sem o código, e "Junto com o #213." no que vai na caixa de outro;
+ * - "SEDEX · sem rastreio" sem o código, "Ana. Sem rastreio" sem o serviço também, e
+ *   "Junto com o #213." no que vai na caixa de outro;
  * - "#5 entregue, Ana Souza. PAC · …", e "#2 retirado, Ana Souza." na retirada, que não tem frete;
  * - "Jadlog .Package · …" no serviço que começa com ponto, e "Cofre." no pedido do cofre.
  */
@@ -123,10 +124,13 @@ export function markedText(
     return `${head} Cofre.`;
   }
   // O Jadlog chama o serviço de ".Package": sem a empresa, sairia "Ana Souza. .Package".
+  // Sem a empresa no pedido, o serviço sai sem o ponto da frente: "Package".
   const service = main.shipping.serviceName.trim();
-  const how = service.startsWith(".") ? `${(main.shipping.company ?? "").trim()} ${service}`.trim() : service;
+  const company = (main.shipping.company ?? "").trim();
+  const how = !service.startsWith(".") ? service : company ? `${company} ${service}` : service.replace(/^\.+/, "").trim();
   const code = (main.trackingCode ?? "").trim();
-  return `${head} ${how ? `${how} · ` : ""}${code || "sem rastreio"}`;
+  // Sem o nome do serviço, o "sem rastreio" abre a frase: "#6 enviado, Ana. Sem rastreio".
+  return how ? `${head} ${how} · ${code || "sem rastreio"}` : `${head} ${code || "Sem rastreio"}`;
 }
 
 /** O que o "Desfazer" grava em cada pedido marcado: volta a Pago, como no seletor de Status. */
