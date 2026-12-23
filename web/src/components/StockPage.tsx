@@ -78,6 +78,8 @@ import LoadError from "./LoadError";
 import PacksEditor, { packStockNote } from "./PacksEditor";
 import ShareList from "./ShareList";
 import StaleNotice from "./StaleNotice";
+import MergeWarning from "./MergeWarning";
+import { MERGE_CARDS_WARNING, MERGE_PRODUCTS_REFUSED, mergeCheck, mergeWarning } from "../mergeCheck";
 import WriteError from "./WriteError";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -296,6 +298,7 @@ export default function StockPage({ published }: { published: { id?: string } | 
   const [savedAt, setSavedAt] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmMerge, setConfirmMerge] = useState(false);
+  const [mergeWarn, setMergeWarn] = useState("");
   const [imgEditId, setImgEditId] = useState<string | null>(null);
   const [sort, setSort] = useState<SortState>(published ? NEWEST : BY_TOTAL);
   const [onlyOffSite, setOnlyOffSite] = useState(published !== null);
@@ -540,15 +543,19 @@ export default function StockPage({ published }: { published: { id?: string } | 
     const totalCost = selectedTrades.reduce((sum, t) => sum + t.costBRL, 0);
     const totalShip = selectedTrades.reduce((sum, t) => sum + t.shippingBRL, 0);
     const unit = qty > 0 ? round2((totalCost - totalShip) / qty) : 0;
-    const differentCards = new Set(selectedTrades.map((t) => t.number)).size > 1;
-    return { primary, qty, totalCost, unit, differentCards };
+    // G1014: o mesmo produto do servidor e do site. Selado e acessório de produtos
+    // diferentes não se juntam; carta diferente junta, com o aviso.
+    const check = mergeCheck(selectedTrades);
+    return { primary, qty, totalCost, unit, check };
   }, [selectedTrades]);
 
   const doMerge = async () => {
-    if (!mergePreview) {
+    if (!mergePreview || mergePreview.check === "differentProducts") {
       return;
     }
-    if (await writeMerge(() => mergeTrades(selectedTrades.map((t) => t.id)))) {
+    let warn = "";
+    if (await writeMerge(async () => (warn = mergeWarning(await mergeTrades(selectedTrades.map((t) => t.id)))))) {
+      setMergeWarn(warn);
       setConfirmMerge(false);
       await stockList.saved("merge");
     }
@@ -1002,6 +1009,7 @@ export default function StockPage({ published }: { published: { id?: string } | 
                   variant="outline"
                   onClick={() => {
                     setMergeFailed(null);
+                    setMergeWarn("");
                     setConfirmMerge(true);
                   }}
                   disabled={selected.size < 2}
@@ -1019,6 +1027,9 @@ export default function StockPage({ published }: { published: { id?: string } | 
             </Button>
           </div>
           <WriteError className="w-full text-right">{saveFailed}</WriteError>
+          <MergeWarning className="w-full" onClose={() => setMergeWarn("")}>
+            {mergeWarn}
+          </MergeWarning>
         </div>
       </div>
 
@@ -1082,16 +1093,21 @@ export default function StockPage({ published }: { published: { id?: string } | 
                 <div className="mt-1 text-lg font-bold tabular-nums text-fg">{brl(mergePreview.totalCost)}</div>
               </div>
             </div>
-            {mergePreview.differentCards && (
+            {mergePreview.check === "differentCards" && (
               <div className="mt-3 rounded-[10px] border-2 border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-                Atenção: você selecionou cartas com números diferentes — elas virarão uma linha só.
+                {MERGE_CARDS_WARNING}
+              </div>
+            )}
+            {mergePreview.check === "differentProducts" && (
+              <div role="alert" className="mt-3 rounded-[10px] border-2 border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                {MERGE_PRODUCTS_REFUSED}
               </div>
             )}
             <div className="mt-5 flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setConfirmMerge(false)} disabled={merging}>
                 Cancelar
               </Button>
-              <Button variant="accent" onClick={doMerge} disabled={merging}>
+              <Button variant="accent" onClick={doMerge} disabled={merging || mergePreview.check === "differentProducts"}>
                 <Combine /> {merging ? "Combinando…" : "Combinar"}
               </Button>
             </div>

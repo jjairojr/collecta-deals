@@ -1509,13 +1509,16 @@ export function detachPurchaseItems(items: ItemRef[]): Promise<{ updated: number
 }
 
 // Merging only works inside one ledger, so the game says which one: holdings of a
-// game merge with holdings of that game, accessories with accessories.
-export function mergeTrades(ids: string[], game?: string): Promise<Trade> {
+// game merge with holdings of that game, accessories with accessories. warning
+// vem quando o lote juntou, mas o frete do pedido não foi redividido (G1015).
+export type MergeResult = Trade & { warning?: string };
+
+export function mergeTrades(ids: string[], game?: string): Promise<MergeResult> {
   const params = gp(new URLSearchParams());
   if (game) {
     params.set("game", game);
   }
-  return sendJSON<Trade>(`${base}/trades/merge?${params.toString()}`, "POST", { ids });
+  return sendJSON<MergeResult>(`${base}/trades/merge?${params.toString()}`, "POST", { ids });
 }
 
 // Expenses are business-wide (frete, embalagens, aluguel…), not tied to a game,
