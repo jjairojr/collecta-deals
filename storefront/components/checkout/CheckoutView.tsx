@@ -804,6 +804,15 @@ export default function CheckoutView({
     };
   }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
 
+  // G976: a espera da cotação acima liga antes de pintar. Só com o useEffect, o Chrome pintava 1
+  // quadro com o total do pagamento novo e o frete do outro (R$ 737,50 em vez do total sem o
+  // frete). Mesmas dependências e a mesma condição da cotação: quem desliga é ela, no fim.
+  useLayoutEffect(() => {
+    if (!joining && hasCEP && payloadLines.length > 0) {
+      setQuoting(true);
+    }
+  }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
+
   // Lote 167 (G534): on the Pagamento step, the other method's quote too, so its card shows what
   // it charges. Once per method, CEP and cart; the browser asks once (the /api/frete route may
   // repeat on a server restart, G565), and a failure only leaves that card with "+ frete" (the
