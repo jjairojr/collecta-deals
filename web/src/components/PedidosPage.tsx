@@ -688,6 +688,11 @@ type Question =
 // Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
 const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
 
+// G994: os avisos do topo do pedido aberto (pago 2x, cartão em análise, Pix trocado, compra repetida,
+// ficou para trás, rastreio não avisado e vai junto) param em 720 px a partir de 640, para a frase não
+// se esticar na tela larga. Ficar à vista ao rolar a tabela de lado já vem da caixa sticky da G845, logo abaixo.
+const NOTICE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-[720px]";
+
 // G840: até quando postar, a previsão que o cliente viu e o destaque de atrasado, em texto
 // pequeno para a linha não crescer. Abaixo de xl (1280) a coluna Frete pode ficar fora da
 // caixa da tabela (celular, e tablet ou 1024 com o menu aberto): as linhas ficam na célula
@@ -1153,7 +1158,7 @@ function OrderRow({
                 <div
                   className={cn(
                     "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
-                    PHONE_WIDTH,
+                    NOTICE_WIDTH,
                   )}
                 >
                   {doublePaid}
@@ -1163,7 +1168,7 @@ function OrderRow({
                 <div
                   className={cn(
                     "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
-                    PHONE_WIDTH,
+                    NOTICE_WIDTH,
                   )}
                 >
                   {CARD_BOX}
@@ -1174,19 +1179,19 @@ function OrderRow({
                   <div
                     className={cn(
                       "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
-                      PHONE_WIDTH,
+                      NOTICE_WIDTH,
                     )}
                   >
                     {replaced.box}
                   </div>
                 ) : (
-                  <p className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>{replaced.box}</p>
+                  <p className={cn("mb-4 text-sm text-slate-400", NOTICE_WIDTH)}>{replaced.box}</p>
                 ))}
               {repeat && (
                 <div
                   className={cn(
                     "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
-                    PHONE_WIDTH,
+                    NOTICE_WIDTH,
                   )}
                 >
                   {repeatLabel(repeat)}. Confirme antes de {pickup ? "entregar" : "enviar"}.
@@ -1196,7 +1201,7 @@ function OrderRow({
                 <div
                   className={cn(
                     "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
-                    PHONE_WIDTH,
+                    NOTICE_WIDTH,
                   )}
                 >
                   {stranded}
@@ -1206,7 +1211,7 @@ function OrderRow({
                 <div
                   className={cn(
                     "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
-                    PHONE_WIDTH,
+                    NOTICE_WIDTH,
                   )}
                 >
                   {box}
@@ -1218,7 +1223,7 @@ function OrderRow({
                   className={cn(
                     "mb-4 rounded-[10px] border-2 px-3 py-2",
                     r.status === "pending" ? "border-dashed border-slate-500" : "border-amber-400 bg-amber-500/10",
-                    PHONE_WIDTH,
+                    NOTICE_WIDTH,
                   )}
                 >
                   <div className={cn("text-sm font-semibold", r.status === "pending" ? "text-slate-400" : "text-amber-300")}>
