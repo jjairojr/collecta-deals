@@ -2002,6 +2002,8 @@ export default function CheckoutView({
   const vaultAsCard = pickupIsCard(mode === "vault", quoteDone);
   // #397: retirada ou cofre marcados mostram só o próprio cartão, sem CEP, CALCULAR nem fretes.
   const localScreen = mode === "pickup" || mode === "vault";
+  // G985: as opções de frete do CEP estão na tela (as mesmas condições da lista abaixo).
+  const shippingListShown = hasCEP && !localScreen && (carriers?.length ?? 0) > 0;
   const [deliveryTitle, deliveryHelp] = DELIVERY_TEXT[mode];
   const deliveryLine = mode === "ship" && hasCEP ? null : deliveryHelp;
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
@@ -2326,7 +2328,13 @@ export default function CheckoutView({
                     {/* G972: de volta à Entrega com a cotação nova no ar, a lista ainda é do outro
                         pagamento. A mesma linha da barra (G969) e as opções sem preço. */}
                     {shippingWaits && (
-                      <p data-espera-frete role="status" className="mb-3 text-sm text-brand-soft">
+                      // G985: com a lista na tela, a linha só fala ao leitor de tela; a barra e o
+                      // resumo já mostram o texto. Visível, ela empurrava a lista 32 px.
+                      <p
+                        data-espera-frete
+                        role="status"
+                        className={shippingListShown ? "sr-only" : "mb-3 text-sm text-brand-soft"}
+                      >
                         {SHIPPING_PENDING_TEXT[payment]}
                       </p>
                     )}
