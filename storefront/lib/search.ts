@@ -462,6 +462,10 @@ function vocabularyOf(docs: Doc[]): Map<string, number> {
 
 // Só o número da carta com o total: "199/165", "GG30/GG70", "TG10/TG30".
 const NUMBER_ONLY = /^[a-z]{0,3}\d+\/[a-z]{0,3}\d+$/i;
+// O número com o total no nome da carta: "Iron Leaves ex (#025/162)".
+const NAME_FRACTION = /(?<![a-z\d])#?([a-z]{0,3}\d+)\s*\/\s*([a-z]{0,3}\d+)(?![a-z\d])/i;
+// O jogo em que a carta muitas vezes vem só com o número ("167", e não "167/165").
+const TOTAL_OFTEN_MISSING = "pokemon";
 
 const MAX_PARTS = 3;
 
@@ -511,11 +515,21 @@ export function searchCatalog(
   if (words.length === 1 && NUMBER_ONLY.test(words[0].raw)) {
     const [left, right] = words[0].raw.split("/").map(tokens);
     const same = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
-    // A carta gravada só com o número ("199", "GG30") ou com o mesmo total. Com outro
-    // total ("199/298") é de outra coleção: fica de fora.
-    const found = singles
-      .filter((d) => same(d.number, left) || same(d.number, [...left, ...right]))
-      .map((d) => d.item);
+    // A carta com o total certo, no número ou no nome, já saiu na busca acima. Aqui fica
+    // a carta gravada só com o número ("199", "GG30"). Com outro total ("199/298") é de
+    // outra coleção: fica de fora.
+    // G999: o total às vezes só está no nome ("Iron Leaves ex (#025/162)", número "025").
+    // Com outro total no nome, também sai. Sem total no número nem no nome, só fica carta
+    // Pokémon, o jogo em que o cadastro guarda muita carta sem o total. Nos outros o total
+    // vem no número quando a carta tem ("051/219", Riftbound): "Esteemed Hierophant 25"
+    // não é a 025/165.
+    const totalInName = (d: Doc<Single>) => {
+      const m = d.item.name.match(NAME_FRACTION);
+      return m !== null && same(tokens(m[1]), left);
+    };
+    const fits = (d: Doc<Single>) =>
+      same(d.number, left) && d.item.game === TOTAL_OFTEN_MISSING && !totalInName(d);
+    const found = singles.filter(fits).map((d) => d.item);
     return { ...asTyped, byNumber: { number: words[0].raw.toUpperCase(), singles: found } };
   }
   if (!exact) {
