@@ -124,6 +124,8 @@ import {
 import { confirmUndo } from "../undoSale";
 import { useFormWrite, useWrite, type Look } from "../useWrite";
 import WriteError from "./WriteError";
+import MergeWarning from "./MergeWarning";
+import { mergeCheck, mergeWarning } from "../mergeCheck";
 import { Kpi } from "./ui/kpi";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
@@ -1662,27 +1664,36 @@ function ItemRow({
 // MergeBar collapses several lots of the same card into one, summing quantity and
 // freight and averaging what was paid. Merging only works inside one ledger, so
 // the selection has to be of a single game, and a sold lot can no longer change.
-function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Promise<void> | void }) {
+export function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Promise<void> | void }) {
   const { busy, failed, write } = useWrite();
+  // G1015: o aviso de refazer o frete fica depois que a seleção limpa.
+  const [warn, setWarn] = useState("");
+  const closeWarn = <MergeWarning onClose={() => setWarn("")}>{warn}</MergeWarning>;
 
   if (items.length === 0) {
-    return null;
+    return warn ? <div className="mb-2">{closeWarn}</div> : null;
   }
   const games = new Set(items.map((it) => it.game));
   const anySold = items.some((it) => it.realized);
-  const canMerge = items.length >= 2 && games.size === 1 && !anySold;
+  // G1014: selado e acessório só se juntam com o mesmo produto; o servidor também recusa.
+  const mixed = mergeCheck(items) === "differentProducts";
+  const canMerge = items.length >= 2 && games.size === 1 && !anySold && !mixed;
   const why = anySold
     ? "um lote vendido não pode ser juntado"
     : games.size > 1
       ? "só dá para juntar itens do mesmo jogo"
-      : "selecione dois ou mais itens";
+      : mixed
+        ? "só dá para juntar lotes do mesmo produto"
+        : "selecione dois ou mais itens";
 
   const merge = async () => {
+    setWarn("");
     await write(async () => {
-      await mergeTrades(
+      const merged = await mergeTrades(
         items.map((it) => it.id),
         tradeGame(items[0]),
       );
+      setWarn(mergeWarning(merged));
       await onDone();
     });
   };
@@ -1698,6 +1709,7 @@ function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Prom
         </Button>
       </div>
       <WriteError className="w-full">{failed}</WriteError>
+      {warn && <div className="w-full">{closeWarn}</div>}
     </div>
   );
 }

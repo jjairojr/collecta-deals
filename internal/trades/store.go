@@ -549,9 +549,45 @@ func round2(v float64) float64 {
 // card identity, store, price and listed state. The buy date becomes the
 // earliest, notes are concatenated, and the lot counts as delivered only when
 // every part was. Sold trades cannot be merged.
+// Erros de quem pediu: a API os devolve como 400. Qualquer outro erro do Merge
+// (disco, arquivo) é do servidor.
+var (
+	ErrMergeTooFew = errors.New("select at least two holdings to merge")
+	ErrMergeSold   = errors.New("cannot merge a sold trade")
+	// G1014: selado e acessório só se juntam com lotes do mesmo produto (o SKU
+	// do site e do feed). Carta fica como antes: juntar versões é escolha do dono.
+	ErrMergeMixed = errors.New("Lotes de produtos diferentes não se juntam. Selecione só lotes do mesmo produto.")
+)
+
+// IsMergeRefusal diz se o erro do Merge é da seleção, não do servidor.
+func IsMergeRefusal(err error) bool {
+	return errors.Is(err, ErrMergeTooFew) || errors.Is(err, ErrMergeSold) || errors.Is(err, ErrMergeMixed)
+}
+
+// mixedProducts: há selado ou acessório na seleção e as partes não são todas o
+// mesmo produto. A loja é uma só por Store, então o jogo do SKU não muda a conta.
+func mixedProducts(parts []Trade) bool {
+	guarded := false
+	for _, t := range parts {
+		if t.Kind == "sealed" || t.Kind == KindAccessory {
+			guarded = true
+		}
+	}
+	if !guarded {
+		return false
+	}
+	first := SKU("", parts[0])
+	for _, t := range parts[1:] {
+		if SKU("", t) != first {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Store) Merge(ids []string) (Trade, error) {
 	if len(ids) < 2 {
-		return Trade{}, errors.New("select at least two holdings to merge")
+		return Trade{}, ErrMergeTooFew
 	}
 	want := make(map[string]bool, len(ids))
 	for _, id := range ids {
@@ -569,12 +605,15 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 			continue
 		}
 		if t.Status == "sold" {
-			return Trade{}, errors.New("cannot merge a sold trade")
+			return Trade{}, ErrMergeSold
 		}
 		parts = append(parts, t)
 	}
 	if len(parts) != len(want) {
 		return Trade{}, ErrNotFound
+	}
+	if mixedProducts(parts) {
+		return Trade{}, ErrMergeMixed
 	}
 
 	primary := parts[0]

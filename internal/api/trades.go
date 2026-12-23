@@ -585,15 +585,28 @@ func (s *Server) handleTradesMerge(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	if err != nil {
+	if trades.IsMergeRefusal(err) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if err := s.reallocateOrders(owners...); err != nil {
+	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, merged)
+	// G1015: o lote já está juntado. Se a divisão do frete falha, devolver erro
+	// faria a pessoa repetir, e a repetição daria 404. Fica 200 com o aviso.
+	if s.reallocateOrders(owners...) != nil {
+		writeJSON(w, mergeResponse{Trade: merged, Warning: mergeShippingWarning})
+		return
+	}
+	writeJSON(w, mergeResponse{Trade: merged})
+}
+
+const mergeShippingWarning = "Juntado. O frete do pedido não foi redividido: abra o pedido em Compras e salve o frete de novo."
+
+type mergeResponse struct {
+	trades.Trade
+	Warning string `json:"warning,omitempty"`
 }
 
 type quoteMatch struct {
