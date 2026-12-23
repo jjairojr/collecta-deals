@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import Container from "@/components/ui/Container";
@@ -49,6 +50,7 @@ export default function SealedDetailView({
   rating,
   christmasClosed = false,
   christmasMail = false,
+  singlePack,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -67,6 +69,8 @@ export default function SealedDetailView({
   christmasClosed?: boolean;
   /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
   christmasMail?: boolean;
+  /** G1003: o pacote avulso desta caixa, à venda, com o preço do sistema (singlePackOf). */
+  singlePack?: { slug: string; price: number };
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -361,6 +365,14 @@ export default function SealedDetailView({
                     ? ` em ${plan.count}x de ${brl(plan.each)} sem juros`
                     : ` em até ${installments}x${SEM_JUROS} no cartão`}
                 </p>
+              )}
+              {singlePack && (
+                <Link
+                  href={`/selado/${singlePack.slug}`}
+                  className="mt-2 text-sm font-semibold text-brand-soft underline underline-offset-2 inline-block py-[3px]"
+                >
+                  Prefere 1 pacote? {brl(singlePack.price)} no Pix ›
+                </Link>
               )}
               {kit && (
                 <p className="mt-2 text-sm text-muted">

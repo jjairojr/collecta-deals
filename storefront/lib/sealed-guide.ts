@@ -497,6 +497,19 @@ export function contentsOf(item: CollectionItem): string | undefined {
   )?.text;
 }
 
+// G1003: a caixa e o pacote avulso dela, para o "Prefere 1 pacote?" da página da caixa.
+// Só este par por enquanto; os links A01–A05 não passam por aqui.
+const SINGLE_PACK_OF: Record<string, string> = {
+  "pokemon-30th-jap-booster-box": "pokemon-30th-booster-jp",
+};
+
+/** G1003: o pacote avulso da caixa, só se estiver à venda (sem esgotado e sem pré-venda). */
+export function singlePackOf(box: { slug: string }, sealed: Sealed[]): { slug: string; price: number } | undefined {
+  const slug = SINGLE_PACK_OF[box.slug];
+  const pack = slug ? sealed.find((s) => s.slug === slug) : undefined;
+  return pack && !pack.soldOut && !pack.shipsFrom ? { slug: pack.slug, price: pack.price } : undefined;
+}
+
 /** Frase que o texto de "o que vem" e o aviso põem em destaque. */
 export const NO_BOOSTER = "Não traz pacotes de booster.";
 

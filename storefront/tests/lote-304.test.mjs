@@ -207,3 +207,36 @@ test("G1012: o zoom de 1,4x é só no celular, só na foto da página do selado"
   // O card da grade fica fora.
   assert.doesNotMatch(card, /zoomMobile|isLigaPhoto/);
 });
+
+const { singlePackOf } = await import("../lib/sealed-guide.ts");
+const rota = ler("app/selado/[slug]/page.tsx");
+const CAIXA = { slug: "pokemon-30th-jap-booster-box" };
+const pacote = (extra = {}) => ({ kind: "sealed", slug: "pokemon-30th-booster-jp", price: 5590, ...extra });
+
+test("G1003: a caixa 30 anos JP acha o pacote avulso à venda, com o preço do sistema", () => {
+  assert.deepEqual(singlePackOf(CAIXA, [pacote()]), { slug: "pokemon-30th-booster-jp", price: 5590 });
+  assert.deepEqual(singlePackOf(CAIXA, [pacote({ price: 6190 })]), { slug: "pokemon-30th-booster-jp", price: 6190 });
+});
+
+test("G1003: sem linha com o pacote esgotado, em pré-venda, fora do catálogo, ou em outra caixa", () => {
+  assert.equal(singlePackOf(CAIXA, [pacote({ soldOut: true })]), undefined);
+  assert.equal(singlePackOf(CAIXA, [pacote({ shipsFrom: "2027-01-10" })]), undefined);
+  assert.equal(singlePackOf(CAIXA, []), undefined);
+  assert.equal(singlePackOf({ slug: "pokemon-30th-booster-jp" }, [pacote()]), undefined);
+  assert.equal(singlePackOf({ slug: "pokemon-etb-30-anos" }, [pacote()]), undefined);
+});
+
+test("G1003: o link fica logo abaixo do \"ou R$ … em 6x\", antes do frete grátis, sem preço no código", () => {
+  assert.match(rota, /singlePack=\{singlePackOf\(item, sealed\)\}/);
+  const linha =
+    /\{singlePack && \(\s*<Link\s+href=\{`\/selado\/\$\{singlePack\.slug\}`\}\s+className="mt-2 text-sm font-semibold text-brand-soft underline underline-offset-2 inline-block py-\[3px\]"\s*>\s*Prefere 1 pacote\? \{brl\(singlePack\.price\)\} no Pix ›\s*<\/Link>\s*\)\}/;
+  assert.match(pagina, linha);
+  const at = pagina.search(linha);
+  assert.ok(pagina.indexOf("no cartão`}") < at);
+  assert.ok(at < pagina.indexOf("{kit && ("));
+  assert.ok(at < pagina.indexOf("<FreeShippingLine"));
+  // Dentro da caixa de compra: o esgotado da caixa troca tudo pelo PERGUNTAR.
+  assert.ok(pagina.indexOf("<SoldOutBox") < at);
+  assert.doesNotMatch(pagina + rota, /55,90|5590/);
+  assert.equal(pagina.match(/Prefere 1 pacote/g).length, 1);
+});
