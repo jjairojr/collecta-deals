@@ -6,7 +6,7 @@ import SearchSort from "@/components/search/SearchSort";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import Container from "@/components/ui/Container";
-import { GAME_NAMES } from "@/lib/games";
+import { GAME_NAMES, mixesGames } from "@/lib/games";
 import type { Product, SearchKind, SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { sortProducts } from "@/lib/sort";
@@ -131,11 +131,13 @@ export default function Results({
 }
 
 export function Grid({ list }: { list: Product[] }) {
+  // G650: com cartas de 2 jogos ou mais na lista, o card diz o jogo.
+  const showGame = mixesGames(list);
   return (
     <div className={SEARCH_GRID}>
       <TrackViewItemList items={list} listId="busca" listName="Busca do site" />
       {list.map((p) =>
-        p.kind === "single" ? <SingleCard key={p.slug} item={p} showLanguage /> : <SealedCard key={p.slug} item={p} />,
+        p.kind === "single" ? <SingleCard key={p.slug} item={p} showLanguage showGame={showGame} /> : <SealedCard key={p.slug} item={p} />,
       )}
     </div>
   );

@@ -15,6 +15,7 @@ import {
   trackViewItemList,
 } from "@/lib/analytics";
 import { languageKey, LANGUAGE_FILTER } from "@/lib/card-language";
+import { mixesGames } from "@/lib/games";
 import { brl } from "@/lib/format";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { type PackedSingle, unpackSingles } from "@/lib/singles-pack";
@@ -282,6 +283,8 @@ export default function SinglesBrowse({
     return sortProducts(list, sort);
   }, [catalog, gameSel, estado, idioma, colecaoSel, priceMin, priceMax, sort]);
 
+  // G650: só na busca, e só com 2 jogos ou mais depois do filtro. Um jogo marcado tira a linha.
+  const showGame = Boolean(searchTerm) && mixesGames(filtered);
   const pages = Math.max(1, Math.ceil(filtered.length / SINGLES_PAGE_SIZE));
   const current = Math.min(page, pages);
   const shown = useMemo(
@@ -655,7 +658,7 @@ export default function SinglesBrowse({
             className={`grid scroll-mt-[166px] grid-cols-2 gap-4 sm:scroll-mt-[110px] sm:grid-cols-3 lg:grid-cols-4 lg:gap-5 ${filtersOnTop ? "xl:grid-cols-5" : ""}`}
           >
             {shown.map((s) => (
-              <SingleCard key={s.slug} item={s} showLanguage hideSet={colecaoSel.length === 1} />
+              <SingleCard key={s.slug} item={s} showLanguage hideSet={colecaoSel.length === 1} showGame={showGame} />
             ))}
           </div>
         )}
