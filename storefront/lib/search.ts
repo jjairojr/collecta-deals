@@ -160,9 +160,22 @@ const ACCESSORY_NICKNAMES: { match: RegExp; words: string }[] = [
 ];
 
 // Apelidos que moram no nome ou na variante da carta ("Alternate Art" às vezes só
-// está na variante). G997 (E409): o mesmo em português.
+// está na variante).
 const CARD_NICKNAMES: { match: RegExp; words: string }[] = [
-  { match: /\balternate art\b/, words: "alt art arte alternativa" },
+  { match: /\balternate art\b/, words: "alt art" },
+];
+
+const LANGUAGES: { match: RegExp; words: string }[] = [
+  { match: /\bjp\b|\bjap|\bjapon/, words: "japones japonesa japao jap jp" },
+  { match: /\ben\b|\bing\b|\bingles/, words: "ingles inglesa ing en" },
+  { match: /\bpt\b|\bport\b|\bportug/, words: "portugues portuguesa port pt br" },
+];
+
+// G997 (E409): a variante da carta em português, numa tabela à parte. A G506 (lote 158,
+// fora desta base) liga SIR e IR a "ilustração rara" em CARD_NICKNAMES; juntas, o
+// apelido só se repete, sem mudar o resultado.
+const CARD_NICKNAMES_PT: { match: RegExp; words: string }[] = [
+  { match: /\balternate art\b/, words: "arte alternativa" },
   { match: /\billustration rare\b/, words: "ilustracao rara" },
   { match: /\bspecial illustration\b/, words: "ilustracao especial" },
 ];
@@ -176,12 +189,6 @@ const CARD_NICKNAMES: { match: RegExp; words: string }[] = [
 const SET_NICKNAMES: { game: string; set: string; number?: RegExp; words: string }[] = [
   { game: "pokemon", set: "MEW", words: "sv 151 scarlet violet 151 escarlate violeta 151" },
   { game: "onepiece", set: "ST21", number: /^st-?21-001\b/i, words: "gear 5" },
-];
-
-const LANGUAGES: { match: RegExp; words: string }[] = [
-  { match: /\bjp\b|\bjap|\bjapon/, words: "japones japonesa japao jap jp" },
-  { match: /\ben\b|\bing\b|\bingles/, words: "ingles inglesa ing en" },
-  { match: /\bpt\b|\bport\b|\bportug/, words: "portugues portuguesa port pt br" },
 ];
 
 // Coleções sem página própria que o cliente busca pelo nome em inglês (lojas de fora,
@@ -247,6 +254,7 @@ function docOf<T extends Product>(item: T): Doc<T> {
   if (item.kind === "single") {
     const card = plain(`${item.name} ${variant}`);
     nicknames.push(...CARD_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
+    nicknames.push(...CARD_NICKNAMES_PT.filter((n) => n.match.test(card)).map((n) => n.words));
     const set = item.set.replace(/-/g, "").toUpperCase();
     nicknames.push(
       ...SET_NICKNAMES.filter((n) => n.game === item.game && n.set === set && (!n.number || n.number.test(item.number))).map(
