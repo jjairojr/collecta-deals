@@ -398,6 +398,7 @@ type Order struct {
 	TrackingNotified   string           `json:"trackingNotified,omitempty"`
 	TrackingNotifiedAt time.Time        `json:"trackingNotifiedAt,omitempty"`
 	TrackingFailure    *TrackingFailure `json:"trackingFailure,omitempty"`
+	TrackingToldByHand *TrackingTold    `json:"trackingToldByHand,omitempty"`
 	Notes              string           `json:"notes,omitempty"`
 
 	CreatedAt   time.Time `json:"createdAt"`
@@ -444,6 +445,15 @@ type TrackingFailure struct {
 	Code   string                `json:"code"`
 	At     time.Time             `json:"at"`
 	Reason TrackingFailureReason `json:"reason"`
+}
+
+// TrackingTold diz que a loja avisou o rastreio por fora e tocou em "Já avisei o cliente"
+// (G751, lote 238). Só tira a marca do painel: não é aviso enviado pelo sistema, não entra em
+// TrackingNotified e não muda a fila.
+type TrackingTold struct {
+	// Code é o código avisado. Com outro código no pedido, não vale mais.
+	Code string    `json:"code"`
+	At   time.Time `json:"at"`
 }
 
 // TrackingFailureReason é uma lista fixa: o texto do atendente pode citar o cliente e não
