@@ -40,6 +40,11 @@ export const GAME_NAMES: Record<string, string> = {
 
 export const GAME_IDS = Object.keys(GAME_NAMES);
 
+/** G650 (Designer, 23/12): a busca diz o jogo no card só quando a lista mistura 2 jogos ou mais. */
+export function mixesGames(list: { kind?: string; game: string }[]): boolean {
+  return new Set(list.filter((p) => p.kind === undefined || p.kind === "single").map((p) => p.game)).size >= 2;
+}
+
 export function isGameId(id: string): boolean {
   return id in GAME_NAMES;
 }

@@ -22,11 +22,14 @@ export default function SingleCard({
   item,
   showLanguage = false,
   hideSet = false,
+  showGame = false,
 }: {
   item: Single;
   showLanguage?: boolean;
   /** Na página de uma coleção o nome dela já está no título: a linha fica só com o número e a versão. */
   hideSet?: boolean;
+  /** G650: na busca que mistura jogos, uma linha diz o jogo da carta. */
+  showGame?: boolean;
 }) {
   const { add, lines } = useCart();
   const router = useRouter();
@@ -111,6 +114,7 @@ export default function SingleCard({
               <span className="min-w-0 truncate">{item.number ? `\u00a0· ${rest}` : rest}</span>
             )}
           </p>
+          {showGame && <p className="mt-0.5 truncate text-xs font-semibold text-white">{item.gameLabel}</p>}
         </div>
 
         <div className="mt-auto flex flex-col gap-2 pt-1">
