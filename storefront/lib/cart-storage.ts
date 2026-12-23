@@ -52,5 +52,8 @@ export function cartStorage() {
     return { before, after: lines };
   };
 
-  return { changed, change };
+  /** O carrinho como esta página o conhece. */
+  const current = (): CartLine[] => lines;
+
+  return { changed, change, current };
 }
