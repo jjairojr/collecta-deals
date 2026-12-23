@@ -425,7 +425,8 @@ test("G972 no checkout: a linha de espera e as opções na Entrega", () => {
   const block = view.slice(view.indexOf('<div data-field="shipping">'), view.indexOf("{pickupOption && pickupAsCard"));
   assert.match(
     block,
-    /^<div data-field="shipping">\s*(?:\{\}\s*)?\{shippingWaits && \(\s*<p data-espera-frete role="status" className="mb-3 text-sm text-brand-soft">\s*\{SHIPPING_PENDING_TEXT\[payment\]\}\s*<\/p>\s*\)\}/,
+    // G985: a mesma linha; com a lista na tela, ela fica só para o leitor de tela (g985 confere).
+    /^<div data-field="shipping">\s*(?:\{\}\s*)?\{shippingWaits && \(\s*<p\s+data-espera-frete\s+role="status"\s+className=\{shippingListShown \? "sr-only" : "mb-3 text-sm text-brand-soft"\}\s*>\s*\{SHIPPING_PENDING_TEXT\[payment\]\}\s*<\/p>\s*\)\}/,
   );
   // A linha "frete grátis nesta compra" fica como na main (g913 confere o texto exato).
   assert.match(block, /\.\.\.\(free \? \["frete grátis nesta compra"\] : \[\]\),/);
