@@ -39,6 +39,12 @@ export interface SearchResult {
    * `number` é o termo como foi digitado, em maiúscula.
    */
   byNumber?: { number: string; singles: Single[] };
+  /**
+   * Só quando o termo inteiro acha só esgotado: a primeira parte dele que acha produto em
+   * estoque, com o que ela acha, na ordem da busca dela (G1004). `kinds` são os tipos
+   * que ela acha.
+   */
+  inStock?: { part: string; items: Product[]; kinds: SearchKind[] };
 }
 
 /* ── Texto ─────────────────────────────────────────────────────── */
@@ -426,7 +432,7 @@ function distance(a: string, b: string, limit: number): number {
 }
 
 // Só mexe em palavra que o site não conhece, nem esgotada.
-function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string | undefined {
+function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>, short: Map<string, number>): string | undefined {
   const typed = plain(word.raw);
   if (!/^[a-z]{4,}$/.test(typed) || REAL_NAMES.has(typed) || docs.some((d) => wordScore(word, d) > 0)) {
     return undefined;
@@ -443,7 +449,40 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
       best = { word: known, off, count };
     }
   }
+  return best?.word ?? fixShort(word.glued, short);
+}
+
+// G1005: nome de carta com 3 ou 4 letras (Nami, Law, Uta, Ace, Mew), só com a letra que
+// sobrou: "nammi" vira Nami. Letra trocada não: "sapo" não vira Sabo. Só quando nenhuma
+// palavra maior serve, para não mudar a correção de hoje.
+function fixShort(typed: string, short: Map<string, number>): string | undefined {
+  let best: { word: string; count: number } | undefined;
+  for (const [known, count] of short) {
+    if (
+      known[0] === typed[0] &&
+      typed.length === known.length + 1 &&
+      distance(typed, known, 1) <= 1 &&
+      (!best || count > best.count)
+    ) {
+      best = { word: known, count };
+    }
+  }
   return best?.word;
+}
+
+function shortNamesOf(docs: Doc[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const { item } of docs) {
+    if (item.kind !== "single") {
+      continue;
+    }
+    for (const w of new Set(tokens(baseCardName(item.name)))) {
+      if (/^[a-z]{3,4}$/.test(w)) {
+        out.set(w, (out.get(w) ?? 0) + 1);
+      }
+    }
+  }
+  return out;
 }
 
 function vocabularyOf(docs: Doc[]): Map<string, number> {
@@ -505,8 +544,23 @@ export function searchCatalog(
     return { sealed: [], singles: [], accessories: [], total: 0, order: [], soldOut: [], parts: [] };
   }
   const asTyped = run(words);
-  if (asTyped.total > 0 || asTyped.soldOut.length > 0) {
+  if (asTyped.total > 0) {
     return asTyped;
+  }
+  if (asTyped.soldOut.length > 0) {
+    // G1004 (Designer, 23/12): o esgotado não esconde o que está em estoque. "starter deck
+    // luffy" acha o ST-31 esgotado e, pela parte "starter deck", os Decks Iniciais.
+    const [part] = workingParts(words, live);
+    if (part === undefined) {
+      return asTyped;
+    }
+    const found = run(parse(part, prefixes));
+    const listOf: Record<SearchKind, Product[]> = {
+      sealed: found.sealed,
+      single: found.singles,
+      accessory: found.accessories,
+    };
+    return { ...asTyped, inStock: { part, items: found.order.flatMap((k) => listOf[k]), kinds: found.order } };
   }
   if (words.length === 1 && NUMBER_ONLY.test(words[0].raw)) {
     const [left, right] = words[0].raw.split("/").map(tokens);
@@ -520,7 +574,8 @@ export function searchCatalog(
   }
   if (!exact) {
     const vocabulary = vocabularyOf(live);
-    const fixes = words.map((w) => fix(w, all, vocabulary));
+    const short = shortNamesOf(live);
+    const fixes = words.map((w) => fix(w, all, vocabulary, short));
     if (fixes.some(Boolean)) {
       const fixed = words.map((w, i) => fixes[i] ?? w.raw).join(" ");
       const fixedWords = parse(fixed, prefixes);
