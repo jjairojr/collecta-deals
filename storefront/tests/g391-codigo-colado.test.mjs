@@ -82,6 +82,8 @@ test("G391: MEW-199 com hífen dá o mesmo que mew 199, com e sem o total", () =
   igual("MEW-199", "mew 199");
   igual("mew-199", "mew 199");
   igual("MEW-199/165", "mew 199/165");
+  // Hífen com espaço em volta, como sai de uma cópia (caso do Designer, 14800).
+  igual("MEW - 199", "mew 199");
   assert.equal(ver("MEW-199").singles.length, 1);
 });
 
@@ -131,4 +133,54 @@ test("G391: código de uma letra só não separa", () => {
   // "P" é coleção de promo no catálogo de teste, mas "p25" não vira "p 25", que acha outra carta.
   assert.ok(CATALOG.singles.some((s) => s.set === "P"));
   assert.deepEqual(ver("p25"), { sealed: [], singles: [], accessories: [] });
+});
+
+// Casos do Designer (Lead, 14800): coleção com algarismo no código. Catálogo à parte, para
+// não mudar os casos de "sv8" sozinho acima. Cartas de teste, com nome de teste.
+const comSv8 = {
+  ...CATALOG,
+  singles: [
+    ...CATALOG.singles,
+    T({ slug: "t-sv8-25", game: "pokemon", name: "Carta Teste E", set: "SV8", number: "25" }),
+    T({ slug: "t-sv8-26", game: "pokemon", name: "Carta Teste F", set: "SV8", number: "26" }),
+    T({ slug: "t-don-001", name: "DON!! Card (Carta Teste G)", set: "DON", number: "DON-001" }),
+    T({ slug: "t-don-002", name: "DON!! Card (Carta Teste H)", set: "DON", number: "DON-002" }),
+    // Número com hífen cuja esquerda não é coleção: tem de ficar inteiro.
+    T({ slug: "t-xy9-12", game: "pokemon", name: "Carta Teste K", set: "TST", number: "XY9-12" }),
+  ],
+};
+const em = (term) => searchCatalog(comSv8, term).singles.map((p) => p.slug).sort();
+
+test("G391: sv8-25 com hífen dá o mesmo que sv8 25", () => {
+  assert.deepEqual(em("sv8 25"), ["t-sv8-25"]);
+  assert.deepEqual(em("sv8-25"), ["t-sv8-25"]);
+  assert.deepEqual(em("SV8-25"), ["t-sv8-25"]);
+  assert.deepEqual(em("sv8 - 25"), ["t-sv8-25"]);
+});
+
+test("G391: com a SV8 no catálogo, sv8 sozinho e OP05-069 ficam como hoje", () => {
+  assert.deepEqual(em("sv8"), ["t-sv8-25", "t-sv8-26"]);
+  assert.deepEqual(em("OP05-069"), ["t-op05-069", "t-op05-069-p"]);
+  assert.deepEqual(em("ST10-001"), ["t-st10-001"]);
+  assert.deepEqual(em("op05"), ["t-op05-069", "t-op05-069-p", "t-op05-070"]);
+});
+
+test("G391: DON-001, carta DON!! de One Piece, segue achando a carta", () => {
+  // "DON" é coleção só de letras no feed público, e o número da carta já traz o código.
+  assert.deepEqual(em("DON-001"), ["t-don-001"]);
+  assert.deepEqual(em("don-001"), ["t-don-001"]);
+  assert.deepEqual(em("don 001"), ["t-don-001"]);
+  assert.deepEqual(em("don"), ["t-don-001", "t-don-002"]);
+});
+
+test("G391: número com hífen fica achando a própria carta, com ou sem coleção na esquerda", () => {
+  // Os números com hífen do catálogo de teste (OP17-062, OP07-119...) acham a carta deles.
+  const numeros = [...new Set(CATALOG.singles.map((s) => s.number).filter((n) => /^[A-Za-z]+\d[A-Za-z\d]*-\d+$/.test(n)))];
+  assert.ok(numeros.length >= 8, `${numeros.length} números`);
+  for (const n of numeros) {
+    const achou = searchCatalog(CATALOG, n).singles;
+    assert.ok(achou.some((p) => p.number === n), n);
+  }
+  // "XY9" não é coleção: "XY9-12" não separa e acha a carta.
+  assert.deepEqual(em("XY9-12"), ["t-xy9-12"]);
 });
