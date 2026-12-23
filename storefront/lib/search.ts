@@ -171,6 +171,26 @@ const LANGUAGES: { match: RegExp; words: string }[] = [
   { match: /\bpt\b|\bport\b|\bportug/, words: "portugues portuguesa port pt br" },
 ];
 
+// G997 (E409): a variante da carta em português, numa tabela à parte. A G506 (lote 158,
+// fora desta base) liga SIR e IR a "ilustração rara" em CARD_NICKNAMES; juntas, o
+// apelido só se repete, sem mudar o resultado.
+const CARD_NICKNAMES_PT: { match: RegExp; words: string }[] = [
+  { match: /\balternate art\b/, words: "arte alternativa" },
+  { match: /\billustration rare\b/, words: "ilustracao rara" },
+  { match: /\bspecial illustration\b/, words: "ilustracao especial" },
+];
+
+// Como o cliente chama a coleção ou a carta, só na busca: o título e o rótulo não mudam.
+// G998 (E410): a MEW é "Scarlet & Violet—151" (tcg.pokemon.com/en-us/expansions/151) e
+// "Escarlate e Violeta — 151" (tcg.pokemon.com/pt-br/expansions/151), lidos em 23/12.
+// G997: o líder ST21-001 é a "Gear 5 Monkey.D.Luffy" do deck oficial GEAR5
+// (en.onepiece-cardgame.com/products/decks/st21.php, 23/12). Só ele: o nome do deck
+// segue fora da busca (E184), senão "gear 5" traria o deck inteiro.
+const SET_NICKNAMES: { game: string; set: string; number?: RegExp; words: string }[] = [
+  { game: "pokemon", set: "MEW", words: "sv 151 scarlet violet 151 escarlate violeta 151" },
+  { game: "onepiece", set: "ST21", number: /^st-?21-001\b/i, words: "gear 5" },
+];
+
 // Coleções sem página própria que o cliente busca pelo nome em inglês (lojas de fora,
 // vídeos). Só o nome oficial nas duas línguas (G404).
 const SEALED_NAMES_EN: [pt: string, en: string][] = [
@@ -234,6 +254,13 @@ function docOf<T extends Product>(item: T): Doc<T> {
   if (item.kind === "single") {
     const card = plain(`${item.name} ${variant}`);
     nicknames.push(...CARD_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
+    nicknames.push(...CARD_NICKNAMES_PT.filter((n) => n.match.test(card)).map((n) => n.words));
+    const set = item.set.replace(/-/g, "").toUpperCase();
+    nicknames.push(
+      ...SET_NICKNAMES.filter((n) => n.game === item.game && n.set === set && (!n.number || n.number.test(item.number))).map(
+        (n) => n.words,
+      ),
+    );
     codes.push(item.number, item.grade ?? "", variant);
     nicknames.push(setName(item.game, item.set) ?? "", item.grade ? "graduada graduado slab" : "");
   }
@@ -496,10 +523,14 @@ export function searchCatalog(
     const fixes = words.map((w) => fix(w, all, vocabulary));
     if (fixes.some(Boolean)) {
       const fixed = words.map((w, i) => fixes[i] ?? w.raw).join(" ");
-      const result = run(parse(fixed, prefixes), fixed);
+      const fixedWords = parse(fixed, prefixes);
+      const result = run(fixedWords, fixed);
       if (result.total > 0) {
         return result;
       }
+      // Lote 296 (Designer, 23/12): corrigiu e mesmo assim deu 0, as partes saem da frase
+      // corrigida: "lufy gear 5" sugere "luffy". O texto da tela não muda.
+      return { ...asTyped, parts: workingParts(fixedWords, live) };
     }
   }
   return { ...asTyped, parts: workingParts(words, live) };
@@ -512,6 +543,10 @@ const GIFT_WORD = /^(presentes?|presentear|natal|natalin[oa]s?)$/;
 export function isGiftSearch(term: string): boolean {
   return (plain(term).match(/[a-z]+/g) ?? []).some((w) => GIFT_WORD.test(w));
 }
+
+// Número curto que é nome de coleção à venda, como o "151" (Designer, 23/12): a busca "30"
+// traz a Celebração de 30 Anos. Só o "30" exato: "030", "30/165" e "300" ficam fora.
+const SET_NUMBERS = ["30"];
 
 // Termo inteiro sem resultado: os maiores pedaços dele que acham algo em estoque.
 function workingParts(words: Word[], live: Doc[]): string[] {
@@ -539,6 +574,16 @@ function workingParts(words: Word[], live: Doc[]): string[] {
       }
       const part = range.map((i) => words[i]);
       if (!onlyNumbers && range.every((i) => digits[i]) && !part.every((w) => named.has(w.raw))) {
+        continue;
+      }
+      // Lote 296: com letras no termo, número de 1 ou 2 algarismos não vira sugestão sozinho
+      // ("gear 5" não sugere "5", que acha 49 produtos sem relação). O "151" fica, e o "30"
+      // de SET_NUMBERS também.
+      if (
+        !onlyNumbers &&
+        range.every((i) => digits[i]) &&
+        part.some((w) => w.raw.length <= 2 && !SET_NUMBERS.includes(w.raw))
+      ) {
         continue;
       }
       if (live.some((d) => docScore(part, d) > 0)) {
