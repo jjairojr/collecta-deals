@@ -1,25 +1,61 @@
 import Link from "next/link";
-import { SEARCH_GRID } from "@/components/search/SearchTitle";
+import { Grid, KINDS } from "@/components/search/Results";
+import { SEARCH_BUTTON, SEARCH_GRID, SectionTitle } from "@/components/search/SearchTitle";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import { gameArtHue } from "@/lib/games";
-import type { Product } from "@/lib/search";
+import type { Product, SearchResult } from "@/lib/search";
+import { searchPath } from "@/lib/search-path";
 
 const SHOWN = 4;
 const PATH: Record<Product["kind"], string> = { single: "/carta", sealed: "/selado", accessory: "/acessorio" };
 
 // Produto que o site tem e está sem estoque. Sem preço: o cartão leva à página dele,
 // que já tem o "Perguntar no WhatsApp".
-export default function SoldOutResults({ items }: { items: Product[] }) {
+export default function SoldOutResults({ items, inStock }: { items: Product[]; inStock?: SearchResult["inStock"] }) {
+  const soldOut = (
+    <div className={`mt-6 ${SEARCH_GRID}`}>
+      {items.slice(0, SHOWN).map((p) => (
+        <SoldOutCard key={p.slug} item={p} />
+      ))}
+    </div>
+  );
+  if (!inStock) {
+    return (
+      <>
+        <p role="status" className="mt-2 text-base text-muted">
+          Temos a página, mas está esgotado agora.
+        </p>
+        {soldOut}
+      </>
+    );
+  }
+  // G1004 (Designer, "Lote 302"): o que está em estoque com uma parte do termo vem antes.
+  const { part, items: stock, kinds } = inStock;
+  const n = stock.length;
   return (
     <>
       <p role="status" className="mt-2 text-base text-muted">
-        Temos a página, mas está esgotado agora.
+        Esgotado agora. Em estoque com “
+        <Link href={searchPath(part)} className="text-brand-soft underline underline-offset-2">
+          {part}
+        </Link>
+        ”: {n} {n === 1 ? "produto" : "produtos"}.
       </p>
-      <div className={`mt-6 ${SEARCH_GRID}`}>
-        {items.slice(0, SHOWN).map((p) => (
-          <SoldOutCard key={p.slug} item={p} />
-        ))}
+      <div className="mt-6">
+        <Grid list={stock.slice(0, SHOWN)} />
       </div>
+      {n > SHOWN && (
+        <div className="mt-6 flex justify-center">
+          <Link href={searchPath(part)} className={`${SEARCH_BUTTON} bg-royal text-white`}>
+            {kinds.length === 1 ? KINDS[kinds[0]].all(n) : `VER OS ${n} PRODUTOS`}
+          </Link>
+        </div>
+      )}
+      <section className="mt-11">
+        <SectionTitle>Esgotado</SectionTitle>
+        <p className="text-base text-muted">Temos a página, mas está esgotado agora.</p>
+        {soldOut}
+      </section>
     </>
   );
 }

@@ -49,7 +49,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
       {result.soldOut.length > 0 ? (
         <>
           <SearchTitle>“{term}”</SearchTitle>
-          <SoldOutResults items={result.soldOut} />
+          <SoldOutResults items={result.soldOut} inStock={result.inStock} />
         </>
       ) : (
         <NoResults
@@ -60,7 +60,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           underPrice={byPrice}
         />
       )}
-      {!byPrice && <InStockNow sealed={catalog.sealed} />}
+      {/* Com o bloco do G1004 já há estoque na tela: sem uma 3ª grade seguida. */}
+      {!byPrice && !result.inStock && <InStockNow sealed={catalog.sealed} />}
     </Container>
   );
 }

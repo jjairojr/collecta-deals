@@ -13,7 +13,7 @@ import { sortProducts } from "@/lib/sort";
 import { packSingles } from "@/lib/singles-pack";
 import type { Single } from "@/lib/types";
 
-const KINDS: Record<SearchKind, { tipo: string; label: string; all: (n: number) => string }> = {
+export const KINDS: Record<SearchKind, { tipo: string; label: string; all: (n: number) => string }> = {
   sealed: { tipo: "selados", label: "Selados", all: (n) => `VER OS ${n} SELADOS` },
   single: { tipo: "cartas", label: "Cartas", all: (n) => `VER AS ${n} CARTAS` },
   accessory: { tipo: "acessorios", label: "Acessórios", all: (n) => `VER OS ${n} ACESSORIOS` },
@@ -130,7 +130,7 @@ export default function Results({
   );
 }
 
-function Grid({ list }: { list: Product[] }) {
+export function Grid({ list }: { list: Product[] }) {
   return (
     <div className={SEARCH_GRID}>
       <TrackViewItemList items={list} listId="busca" listName="Busca do site" />
