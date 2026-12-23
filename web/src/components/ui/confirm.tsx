@@ -3,6 +3,9 @@ import { createPortal } from "react-dom";
 import { Button } from "./button";
 import { firstClickOnly } from "./firstClick";
 
+// Abaixo de 768 px os botões têm 44 px de altura; acima, os 36 px de sempre.
+const TAP = "max-md:h-11";
+
 // Pergunta antes de uma ação que muda muita coisa ou perde o que foi digitado. O foco
 // nasce no botão que não muda nada; Esc e clique fora também não mudam nada.
 export function ConfirmDialog({
@@ -55,16 +58,17 @@ export function ConfirmDialog({
         {children && <div className="mt-2 space-y-1 text-sm text-slate-300">{children}</div>}
         {/* Só o 1º clique vale: o 2º cairia na pergunta seguinte, que abre no mesmo lugar. */}
         <div className="mt-5 flex flex-wrap justify-end gap-2" onClickCapture={firstClickOnly}>
-          <Button ref={safe} variant={stayFirst ? "primary" : "outline"} onClick={onCancel}>
+          {/* G979: no celular, 44 px para o dedo. */}
+          <Button ref={safe} variant={stayFirst ? "primary" : "outline"} className={TAP} onClick={onCancel}>
             {confirm ? cancel : "Fechar"}
           </Button>
           {other && (
-            <Button variant="outline" onClick={other.onClick}>
+            <Button variant="outline" className={TAP} onClick={other.onClick}>
               {other.label}
             </Button>
           )}
           {confirm && (
-            <Button variant={stayFirst ? "outline" : "primary"} onClick={onConfirm}>
+            <Button variant={stayFirst ? "outline" : "primary"} className={TAP} onClick={onConfirm}>
               {confirm}
             </Button>
           )}

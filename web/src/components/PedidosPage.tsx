@@ -1043,7 +1043,12 @@ function OrderRow({
 
   return (
     <>
-      <TableRow ref={rowRef} className={cn("cursor-pointer", rowNotes && "border-b-0 sm:border-b-2")} onClick={onToggle}>
+      {/* G978: a barra do topo tem 64 px. Ao pular para o próximo, a linha aberta para 8 px abaixo dela. */}
+      <TableRow
+        ref={rowRef}
+        className={cn("cursor-pointer", rowRef && "scroll-mt-[72px]", rowNotes && "border-b-0 sm:border-b-2")}
+        onClick={onToggle}
+      >
         <TableCell className="whitespace-nowrap font-semibold tabular-nums text-slate-100">
           {/* A coluna guarda o lugar do selo: pedido novo não empurra as outras. */}
           <div className="sm:min-w-[88px]">
