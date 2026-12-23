@@ -108,7 +108,7 @@ function repeatsNumber(inner: string, number: string): boolean {
   if (!p || !n) {
     return false;
   }
-  return sameNumber(p, n) || n.endsWith(`-${p}`) || p.startsWith(`${n}-`) || (n.includes("-") && sameNumber(p, n.split("-").pop()!));
+  return sameNumber(p, n) || n.endsWith(`-${p}`) || p.startsWith(`${n}-`) || (n.includes("-") && n.split("-").some((seg) => sameNumber(p, seg)));
 }
 
 // "(30th Celebration JP)" nas cartas da coleção "30th Celebration (Japanese)".
@@ -191,13 +191,20 @@ export function cardTitle(item: CardFields): string {
   const noJapanese = (c?: string) => (jp && c ? c.replace(/\s*\(Japanese\)\s*$/i, "") || c : c);
   const full = noJapanese(setName ?? (codeInNumber ? undefined : item.set));
   const short = noJapanese(codeInNumber ? undefined : item.set);
-  const build = (withVariant: boolean, withBrand: boolean, collection?: string) => {
-    const head = [card.name, card.number, withVariant ? card.variant : "", card.language].filter(Boolean).join(" ");
+  const build = (withVariant: boolean, withBrand: boolean, collection?: string, variant = card.variant) => {
+    const head = [card.name, card.number, withVariant ? variant : "", card.language].filter(Boolean).join(" ");
     const hasGame = !!collection && plain(collection).includes(plain(item.gameLabel));
     const tail = [collection, hasGame ? "" : item.gameLabel].filter(Boolean).join(" – ");
     return `${head}${tail ? ` – ${tail}` : ""}${withBrand ? BRAND : ""}`;
   };
-  const options = [build(true, true, full), build(false, true, full), build(false, false, full), build(false, false, short), build(false, false)];
+  // G987 (E406): "Alternate Art", "Parallel", "Treasure Rare"... dizem o preço e o que a
+  // pessoa busca. Ficam antes da marca e do nome longo da coleção. Se não couber, sai
+  // primeiro o "Foil", depois o nome longo da coleção (Designer, 23/12). "Normal" e
+  // "cert NNNN" não têm prioridade: saem antes da marca e da coleção (Designer, 23/12).
+  const lean = card.variant.replace(/\s*\b(?:Normal|cert\s*\d+)\b/gi, "").trim();
+  const core = lean.replace(/\s*\bFoil\b/g, "").trim();
+  const keep = core ? [build(true, true, full, lean), build(true, false, full, lean), build(true, false, full, core), build(true, false, short, lean), build(true, false, short, core)] : [];
+  const options = [build(true, true, full), ...keep, build(false, true, full), build(false, false, full), build(false, false, short), build(false, false)];
   return options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
 }
 
