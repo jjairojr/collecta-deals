@@ -630,6 +630,7 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 	if merged.ImageURL == "" && len(merged.Photos) > 0 {
 		merged.ImageURL = merged.Photos[0]
 	}
+	merged.GTIN = mergedGTIN(parts)
 
 	merged.ID = primary.ID
 	merged.Qty = totalQty
@@ -695,4 +696,31 @@ func newID() string {
 		return hex.EncodeToString([]byte(time.Now().Format("150405.000000")))
 	}
 	return hex.EncodeToString(b[:])
+}
+
+// mergedGTIN é o código de barras que fica ao juntar lotes (G1013): o do lote
+// mais novo que tem um código que confere, como a loja escolhe (catalog.ts). Sem
+// nenhum que confira, fica o do lote mais novo que tem algum, para não perder o
+// que foi digitado. Sem nenhum, vazio.
+func mergedGTIN(parts []Trade) string {
+	var checked, typed *Trade
+	for i := range parts {
+		t := &parts[i]
+		if t.GTIN == "" {
+			continue
+		}
+		if typed == nil || t.CreatedAt.After(typed.CreatedAt) {
+			typed = t
+		}
+		if ReadGTIN(t.GTIN).Kind == GTINOK && (checked == nil || t.CreatedAt.After(checked.CreatedAt)) {
+			checked = t
+		}
+	}
+	switch {
+	case checked != nil:
+		return checked.GTIN
+	case typed != nil:
+		return typed.GTIN
+	}
+	return ""
 }
