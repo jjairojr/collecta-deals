@@ -58,10 +58,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           catalog={catalog}
           byNumber={result.byNumber}
           underPrice={byPrice}
+          game={result.game}
         />
       )}
       {/* Com o bloco do G1004 já há estoque na tela: sem uma 3ª grade seguida. */}
-      {!byPrice && !result.inStock && <InStockNow sealed={catalog.sealed} />}
+      {!byPrice && !result.inStock && <InStockNow sealed={catalog.sealed} game={result.game} />}
     </Container>
   );
 }

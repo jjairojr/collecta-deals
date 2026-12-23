@@ -60,7 +60,8 @@ test("G997: ilustração e arte alternativa acham como em inglês", () => {
   assert.deepEqual(achou("ilustração rara"), [CHARIZARD, ERIKA]);
   assert.deepEqual(achou("ilustracoes"), [CHARIZARD, ERIKA]);
   assert.deepEqual(achou("shanks arte alternativa"), [SHANKS]);
-  assert.deepEqual(achou("arte alternativa"), [SHANKS]);
+  // Lote 303 (G1007): na One Piece, a Parallel também é arte alternativa.
+  assert.deepEqual(achou("arte alternativa"), [SHANKS, CHOPPER]);
   // O que já achava segue achando.
   assert.deepEqual(achou("shanks alt"), [SHANKS]);
   assert.deepEqual(achou("alternate art"), [SHANKS]);
