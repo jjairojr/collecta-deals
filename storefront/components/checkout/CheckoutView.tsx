@@ -123,6 +123,7 @@ import {
   quoteShown,
   checkoutBarNote,
   quoteKey,
+  readyQuote,
   quoteShipping as quote,
   quoteSummary,
   rememberedCEP,
@@ -369,7 +370,18 @@ export default function CheckoutView({
   const [methodQuotes, setMethodQuotes] = useState<
     Partial<Record<PaymentMethod, { key: string; carriers: ShippingOption[] }>>
   >({});
-  const prefetching = useRef(new Set<string>());
+  // G977: a pré-cotação de cada método e CEP em andamento. A cotação por CEP espera por ela
+  // em vez de pedir de novo.
+  const prefetching = useRef(new Map<string, Promise<ShippingOption[]>>());
+  const methodQuotesNow = useRef(methodQuotes);
+  methodQuotesNow.current = methodQuotes;
+  // O quoteTries da última cotação por CEP: se mudou, foi o "Tentar de novo", que cota de novo.
+  const triesQuoted = useRef(0);
+  // A cotação que o useLayoutEffect reaproveitou ("método|chave"): a cotação abaixo não roda.
+  const reusedQuote = useRef<string | null>(null);
+  // G989: muda a cada "O valor do frete mudou". A pré-cotação que começou antes e chega depois
+  // não grava: ela pode trazer o frete velho que o servidor acabou de recusar.
+  const quotesGen = useRef(0);
   const [joinOrder, setJoinOrder] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
@@ -735,6 +747,15 @@ export default function CheckoutView({
       setQuoteSlow(false);
       return;
     }
+    const key = quoteKey(cepDigits, payloadLines);
+    if (reusedQuote.current === `${payment}|${key}`) {
+      return;
+    }
+    const retried = quoteTries !== triesQuoted.current;
+    triesQuoted.current = quoteTries;
+    // G977: a pré-cotação deste método ainda em andamento vale; o "Tentar de novo" pede outra.
+    const flight = retried ? undefined : prefetching.current.get(`${payment}|${key}`);
+    const gen = quotesGen.current;
     let cancelled = false;
     const run = ++carrierRun.current;
     setQuoting(true);
@@ -746,12 +767,11 @@ export default function CheckoutView({
         setQuoteSlow(true);
       }
     });
-    quote(cepDigits, payloadLines, payment)
-      .then((services) => {
-        if (cancelled) {
+    (flight ?? quote(cepDigits, payloadLines, payment).then((services) => cheapestFirst(carriersOf(services))))
+      .then((found) => {
+        if (cancelled || gen !== quotesGen.current) {
           return;
         }
-        const found = cheapestFirst(carriersOf(services));
         setCarriers(found);
         setCarrierDone(run);
         // G966 (Designer, nota 1): a cotação do mesmo CEP chegou; o aviso de falha da volta sai.
@@ -760,7 +780,7 @@ export default function CheckoutView({
           setResumeNote((n) => (n?.text === RESUME_QUOTE_FAILED ? null : n));
           setNotice((n) => (n === RESUME_QUOTE_FAILED ? null : n));
         }
-        setMethodQuotes((q) => ({ ...q, [payment]: { key: quoteKey(cepDigits, payloadLines), carriers: found } }));
+        setMethodQuotes((q) => ({ ...q, [payment]: { key, carriers: found } }));
         if (quotedCEP.current !== cepDigits) {
           quotedCEP.current = cepDigits;
           trackShippingQuote("checkout", found.length > 0 ? "ok" : "empty", quoteSummary(found), itemsCents);
@@ -769,7 +789,7 @@ export default function CheckoutView({
         setCarrierID((prev) => (found.some((s) => s.serviceID === prev) ? prev : null));
       })
       .catch((err: unknown) => {
-        if (cancelled) {
+        if (cancelled || gen !== quotesGen.current) {
           return;
         }
         if (isOutOfStock(err)) {
@@ -807,8 +827,28 @@ export default function CheckoutView({
   // G976: a espera da cotação acima liga antes de pintar. Só com o useEffect, o Chrome pintava 1
   // quadro com o total do pagamento novo e o frete do outro (R$ 737,50 em vez do total sem o
   // frete). Mesmas dependências e a mesma condição da cotação: quem desliga é ela, no fim.
+  // G977: com a cotação deste método já pronta para o mesmo CEP e carrinho (a pré-cotação do
+  // G534), ela entra aqui, no mesmo quadro, sem espera e sem cotar de novo.
   useLayoutEffect(() => {
+    reusedQuote.current = null;
     if (!joining && hasCEP && payloadLines.length > 0) {
+      const key = quoteKey(cepDigits, payloadLines);
+      const ready = readyQuote(methodQuotesNow.current[payment], key, quoteTries !== triesQuoted.current);
+      if (ready) {
+        reusedQuote.current = `${payment}|${key}`;
+        setCarriers(ready);
+        setCarrierDone(++carrierRun.current);
+        setCarrierID((prev) => (ready.some((s) => s.serviceID === prev) ? prev : null));
+        setQuoteError(false);
+        setQuoteSlow(false);
+        setQuoting(false);
+        if (quoteClearsFailed(failedCEP.current, cepDigits)) {
+          failedCEP.current = null;
+          setResumeNote((n) => (n?.text === RESUME_QUOTE_FAILED ? null : n));
+          setNotice((n) => (n === RESUME_QUOTE_FAILED ? null : n));
+        }
+        return;
+      }
       setQuoting(true);
     }
   }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
@@ -828,14 +868,21 @@ export default function CheckoutView({
     if (prefetching.current.has(flight)) {
       return;
     }
-    prefetching.current.add(flight);
-    quote(cepDigits, payloadLines, otherMethod)
-      .then((services) => {
-        const found = cheapestFirst(carriersOf(services));
-        setMethodQuotes((q) => ({ ...q, [otherMethod]: { key: currentQuoteKey, carriers: found } }));
+    const gen = quotesGen.current;
+    const ask = quote(cepDigits, payloadLines, otherMethod).then((services) => cheapestFirst(carriersOf(services)));
+    prefetching.current.set(flight, ask);
+    ask
+      .then((found) => {
+        if (gen === quotesGen.current) {
+          setMethodQuotes((q) => ({ ...q, [otherMethod]: { key: currentQuoteKey, carriers: found } }));
+        }
       })
       .catch(() => {})
-      .finally(() => prefetching.current.delete(flight));
+      .finally(() => {
+        if (prefetching.current.get(flight) === ask) {
+          prefetching.current.delete(flight);
+        }
+      });
   }, [step, mode, currentQuoteKey, cepDigits, payloadLines, otherMethod, otherQuoted]);
 
   // G906: veio do link de complemento. O número do pedido que vai junto está no
@@ -1832,6 +1879,12 @@ export default function CheckoutView({
         setStep(STEP_DELIVERY);
         scrollToStep();
         setNotice(shippingChangedNotice(failed, found.length, cepDigits));
+        // G989: as cotações guardadas dos dois métodos têm o frete que o servidor recusou. Saem as
+        // duas; fica só a lista nova que o servidor mandou, a deste método. A troca de Pix e Cartão
+        // cota de novo, e a pré-cotação que ainda anda não grava.
+        quotesGen.current++;
+        prefetching.current.clear();
+        setMethodQuotes(failed ? {} : { [payment]: { key: quoteKey(cepDigits, payloadLines), carriers: found } });
       } else if (data.error === "promo_changed" && promo && Array.isArray(data.eligibleSkus)) {
         // Lote 177 (T4): a novidade venceu entre aplicar e pagar. Nenhum pedido foi criado:
         // a tela mostra o total novo, e a pessoa confirma de novo.

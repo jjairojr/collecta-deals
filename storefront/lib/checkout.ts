@@ -518,6 +518,16 @@ export function quoteKey(cep: string, lines: OrderLineInput[]): string {
   return `${cep}|${JSON.stringify(lines)}`;
 }
 
+/** G977: a cotação por CEP deste método que já chegou para o mesmo CEP e carrinho (`key`), para
+ * a troca de Pix e Cartão não cotar de novo. O "Tentar de novo" (`retried`) sempre cota de novo. */
+export function readyQuote(
+  saved: { key: string; carriers: ShippingOption[] } | undefined,
+  key: string,
+  retried: boolean,
+): ShippingOption[] | null {
+  return !retried && saved !== undefined && saved.key === key ? saved.carriers : null;
+}
+
 /** The chosen service's price in a quote, in cents; null when that quote has not arrived, or
  * lacks the service: then the card shows the items with "+ frete", never a guessed total. */
 export function serviceCents(serviceID: number | null, carriers: ShippingOption[] | undefined): number | null {
