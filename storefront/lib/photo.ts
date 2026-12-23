@@ -1,6 +1,23 @@
 import { KEPT_UNTIL_168B } from "@/lib/kept-until-168b";
 
-const EXTERNAL_PHOTO_HOSTS = ["repositorio.sbrauble.com", "http2.mlstatic.com"];
+const LIGA_PHOTO_HOST = "repositorio.sbrauble.com";
+const EXTERNAL_PHOTO_HOSTS = [LIGA_PHOTO_HOST, "http2.mlstatic.com"];
+
+/**
+ * G1012: a foto vem da Liga, direto ou pelo /foto?u=. Essas fotos já são 5:7 com margem
+ * branca e a bandeira, então o quadro baixo do celular mostra o produto pequeno.
+ */
+export function isLigaPhoto(url: string | undefined): boolean {
+  if (!url) {
+    return false;
+  }
+  const target = url.startsWith("/foto?") ? (new URLSearchParams(url.slice("/foto?".length)).get("u") ?? "") : url;
+  try {
+    return new URL(target).host === LIGA_PHOTO_HOST;
+  } catch {
+    return false;
+  }
+}
 
 function backendHost(): string | undefined {
   const base = process.env.STOREFRONT_API;

@@ -22,6 +22,7 @@ import { lineCap, lineKey } from "@/lib/cart-add";
 import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
+import { isLigaPhoto } from "@/lib/photo";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
 import { kitFromSearch, kitLinkPick, stockLine } from "@/lib/stock";
@@ -222,6 +223,7 @@ export default function SealedDetailView({
                 alt={item.name}
                 priority
                 fit="contain-mobile"
+                zoomMobile={isLigaPhoto(item.imageURL)}
               />
               {item.imageURL && (
                 <button

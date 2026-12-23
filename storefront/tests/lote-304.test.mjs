@@ -168,3 +168,42 @@ test("G1010: com a linha, as 4 margens do celular somam -20 px; sem ela, as de h
   const com = ["max-lg:mt-0", "mt-1", "max-lg:mt-2.5", "max-lg:mt-2"].map(px);
   assert.equal(antes.reduce((a, b) => a + b) - com.reduce((a, b) => a + b), 20);
 });
+
+const { isLigaPhoto } = await import("../lib/photo.ts");
+const art = ler("components/ui/ArtPlaceholder.tsx");
+
+test("G1012: isLigaPhoto só com a foto da Liga, direta ou pelo /foto?u=", () => {
+  const liga = "https://repositorio.sbrauble.com/arquivos/up/ed_mtg/selados/lucario.jpg";
+  assert.equal(isLigaPhoto(liga), true);
+  assert.equal(isLigaPhoto(`/foto?u=${encodeURIComponent(liga)}`), true);
+  assert.equal(isLigaPhoto(`/foto?u=${encodeURIComponent(liga)}&canto=limpo`), true);
+  for (const outra of [
+    undefined,
+    "",
+    "https://http2.mlstatic.com/D_NQ_NP_1.jpg",
+    `/foto?u=${encodeURIComponent("https://http2.mlstatic.com/D_NQ_NP_1.jpg")}`,
+    "https://m.media-amazon.com/images/I/1.jpg",
+    "/foto?item=abc.jpg",
+    "https://api.loja/api/item-photos/abc.jpg",
+    "/img/selado/box.webp",
+    "https://repositorio.sbrauble.com.outro.site/foto.jpg",
+    "https://outro.site/?u=https://repositorio.sbrauble.com/x.jpg",
+    "/foto?u=nao-e-endereco",
+  ]) {
+    assert.equal(isLigaPhoto(outra), false, String(outra));
+  }
+});
+
+test("G1012: o zoom de 1,4x é só no celular, só na foto da página do selado", () => {
+  assert.match(art, /zoomMobile = false,/);
+  assert.match(art, /\$\{zoomMobile \? " max-lg:scale-\[1\.4\]" : ""\}/);
+  assert.equal(art.match(/className=\{className\}/g).length, 2);
+  assert.doesNotMatch(art, /(?<!max-lg:)scale-\[/);
+  // A página: o quadro baixo do celular, que já corta a sobra.
+  const quadro = pagina.slice(pagina.indexOf('<div className="relative h-[clamp(112px,15svh,200px)] overflow-hidden'));
+  const foto = quadro.slice(0, quadro.indexOf("/>"));
+  assert.match(foto, /fit="contain-mobile"\s+zoomMobile=\{isLigaPhoto\(item\.imageURL\)\}/);
+  assert.equal(pagina.match(/zoomMobile/g).length, 1);
+  // O card da grade fica fora.
+  assert.doesNotMatch(card, /zoomMobile|isLigaPhoto/);
+});
