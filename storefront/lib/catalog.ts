@@ -14,6 +14,7 @@ import { kitStock, kitToCartLine, sealedToCartLine, singleToCartLine } from "@/l
 import { gameSurface } from "@/lib/games";
 import { ownPhotoURL } from "@/lib/photo";
 import { SEALED_LANGUAGE } from "@/lib/sealed-language";
+import { contentsOf, shortContentsOf } from "@/lib/sealed-guide";
 import { setCode, setsOf } from "@/lib/sets";
 import LEGACY_SLUGS from "@/lib/legacy-slugs.json";
 import LEGACY_SOLD from "@/lib/legacy-sold.json";
@@ -326,6 +327,7 @@ function mapSealed(it: RawItem, version: string): Sealed {
     featured: it.featured,
     addedAt: it.addedAt,
     gtin: it.gtin,
+    contentsLine: shortContentsOf(contentsOf({ game: it.game, name, language })),
   };
 }
 

@@ -52,6 +52,10 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
         <h3 className="font-display line-clamp-8 text-base font-bold leading-tight text-outline sm:line-clamp-4 sm:text-xl">
           {item.name}
         </h3>
+        {/* G1010: o que vem, curto, da regra do servidor. Acessório e produto sem número ficam sem linha. */}
+        {sealed && item.contentsLine && (
+          <p className="text-xs font-semibold leading-snug text-outline">{item.contentsLine}</p>
+        )}
         <p className="text-xs text-on-soft">{item.meta}</p>
         {item.shipsFrom && (
           <p className="text-xs font-bold text-royal">

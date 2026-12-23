@@ -109,6 +109,9 @@ export interface Sealed {
   addedAt?: string;
   gtin?: string;
   kits?: KitOffer[];
+  // G1010: o "o que vem" curto ("3 pacotes + 1 carta promo"), da regra em sealed-guide.ts.
+  // Feito no servidor, para a tabela inteira não ir ao navegador. Sem número, sem linha.
+  contentsLine?: string;
 }
 
 export interface SealedDetail extends Sealed {

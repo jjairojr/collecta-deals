@@ -500,6 +500,51 @@ export function contentsOf(item: CollectionItem): string | undefined {
 /** Frase que o texto de "o que vem" e o aviso põem em destaque. */
 export const NO_BOOSTER = "Não traz pacotes de booster.";
 
+/** G1010: todas as linhas de "o que vem" da tabela, para o teste rodar a regra curta em cada uma. */
+export function contentsTexts(): string[] {
+  return [...SEALED_COLLECTIONS.flatMap((c) => c.contents), ...Object.values(OTHER_CONTENTS).flat()].map(
+    (c) => c.text,
+  );
+}
+
+/** G1010: a linha curta cabe no card a 320 em até 2 linhas e na página em 1. */
+export const SHORT_CONTENTS_MAX = 28;
+
+/**
+ * G1010: a linha curta do "o que vem" ("3 pacotes + 1 carta promo"), tirada do texto
+ * da tabela por regra, sem texto escrito por produto. Sem número de cartas ou de
+ * pacotes no texto, não há linha.
+ */
+export function shortContentsOf(text: string | undefined): string | undefined {
+  if (!text) {
+    return undefined;
+  }
+  const noPacks = text.includes(NO_BOOSTER);
+  const parts: string[] = [];
+  const deck = /^(?:Baralho|Deck) pronto\D*?(\d+) cartas\b/.exec(text);
+  if (deck) {
+    parts.push(`${deck[1]} cartas`);
+  }
+  const packs = noPacks ? null : /\b(\d+) (pacotes?)\b/.exec(text);
+  if (packs) {
+    parts.push(`${packs[1]} ${packs[2]}`);
+  }
+  const cards = deck || packs ? null : /^(\d+) cartas\b/.exec(text);
+  if (cards) {
+    parts.push(`${cards[1]} cartas`);
+  }
+  const promo = /\b(\d+) cartas? promocion(?:al|ais)\b/.exec(text);
+  if (promo) {
+    parts.push(promo[1] === "1" ? "1 carta promo" : `${promo[1]} cartas promo`);
+  }
+  let line = parts.length === 1 && promo && noPacks ? `${parts[0]}, sem pacotes` : parts.join(" + ");
+  while (line.length > SHORT_CONTENTS_MAX && parts.length > 1) {
+    parts.pop();
+    line = parts.join(" + ");
+  }
+  return line && line.length <= SHORT_CONTENTS_MAX ? line : undefined;
+}
+
 // Aviso acima do botão de comprar, só onde o nome ou a foto engana. "Box Coleção"
 // parece trazer booster (conferido no Pokémon Center Online do Japão em 11/12/2026); os
 // baralhos também não trazem, mas o nome deles já diz que são baralho. A foto da Mini

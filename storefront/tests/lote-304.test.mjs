@@ -1,0 +1,170 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import "./hooks.mjs";
+
+// Lote 304: G1010 (o que vem, curto), G1012 (foto da Liga mais perto no celular) e
+// G1003 ("Prefere 1 pacote?" na booster box 30 anos JP).
+const { contentsTexts, shortContentsOf, SHORT_CONTENTS_MAX, NO_BOOSTER } = await import("../lib/sealed-guide.ts");
+const ler = (arquivo) => readFileSync(new URL(`../${arquivo}`, import.meta.url), "utf8");
+const pagina = ler("components/product/SealedDetailView.tsx");
+const card = ler("components/SealedCard.tsx");
+const catalogo = ler("lib/catalog.ts");
+
+// As 47 linhas "text:" da tabela de 23/12 (46 textos diferentes: o GEM Pack de 18 pacotes
+// aparece duas vezes), cada uma com a linha curta que a regra tira dela. null: sem linha.
+const TABELA = [
+  ["1 pacote de booster com 6 cartas, sem carta promocional.", "1 pacote"],
+  ["36 pacotes de booster da coleção na caixa display lacrada.", "36 pacotes"],
+  ["9 pacotes de booster, 1 carta promocional, sleeves, cartas de energia, dados e marcadores, numa caixa que serve de organizador.", "9 pacotes + 1 carta promo"],
+  ["18 pacotes de booster da coleção numa só embalagem, sem acessórios.", "18 pacotes"],
+  ["3 pacotes de booster e 1 carta promocional.", "3 pacotes + 1 carta promo"],
+  ["4 pacotes de booster e 1 carta promocional.", "4 pacotes + 1 carta promo"],
+  ["Caixa lacrada com 15 pacotes de 4 cartas, todas foil (60 cartas), em chinês simplificado.", "15 pacotes"],
+  ["Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado.", "18 pacotes"],
+  ["Caixa lacrada com pacotes de 4 cartas, todas foil, em chinês simplificado.", null],
+  ["Não traz pacotes de booster. Vem com 1 carta promocional foil do Pikachu de Hiroshima, 1 caixa para cartas, 64 sleeves e 1 deck case, em japonês.", "1 carta promo, sem pacotes"],
+  ["Não traz pacotes de booster. Vem com 1 carta promocional foil do Pikachu de Tohoku, 1 caixa para cartas, 64 sleeves e 1 deck case, em japonês.", "1 carta promo, sem pacotes"],
+  ["3 pacotes de cartas da coleção de 30 anos, com 6 cartas sortidas em cada; 1 carta foil Greninja ex; 1 porta-carta temático em forma de chaveiro. Cartas em chinês.", "3 pacotes"],
+  ["3 pacotes de cartas da coleção de 30 anos, com 6 cartas sortidas em cada; 1 carta foil Sylveon ex; 1 porta-carta temático em forma de chaveiro. Cartas em chinês.", "3 pacotes"],
+  ["20 pacotes com 6 cartas cada, 120 no total, todas foil. Em japonês.", "20 pacotes"],
+  ["1 pacote com 6 cartas, todas foil, com 1 Energia Básica garantida. A coleção tem 30 tipos de Pikachu foil. Em japonês.", "1 pacote"],
+  ["1 mini lata lacrada. A foto mostra o expositor; o preço é de 1 lata.", null],
+  ["6 pacotes de booster com 6 cartas cada, 36 no total. Só os pacotes, sem acessórios.", "6 pacotes"],
+  ["3 pacotes de booster com 6 cartas cada, 3 cartas promocionais (Articuno, Zapdos e Moltres) e 1 pôster impresso dos dois lados.", "3 pacotes + 3 cartas promo"],
+  ["3 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Exeggutor de Alola e 1 folha de adesivos.", "3 pacotes + 1 carta promo"],
+  ["3 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Lucario e 1 folha de adesivos.", "3 pacotes + 1 carta promo"],
+  ["Baralho pronto de 60 cartas, 1 carta promocional do Victini, caixa de baralho, contadores de dano e moeda. Não traz pacotes de booster.", "60 cartas + 1 carta promo"],
+  ["Baralho pronto de 60 cartas, 1 carta promocional do Zeraora, caixa de baralho, contadores de dano e moeda. Não traz pacotes de booster.", "60 cartas + 1 carta promo"],
+  ["9 pacotes de booster, 1 carta promocional da Nidorina, 16 energias foil, 65 sleeves, guia da coleção, dados, moeda e caixa com 6 divisórias.", "9 pacotes + 1 carta promo"],
+  ["8 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Mega Darkrai ex e 1 carta-código. São 49 cartas no total.", "8 pacotes + 1 carta promo"],
+  ["8 pacotes de booster com 6 cartas cada, 1 carta promocional foil do Mega Zeraora ex e 1 carta-código. São 49 cartas no total.", "8 pacotes + 1 carta promo"],
+  ["Deck pronto para jogar, com 51 cartas (1 líder e 50), 10 cartas DON!!, 1 tapete de jogo e 1 pacote OP-16. Cartas em inglês.", "51 cartas + 1 pacote"],
+  ["Deck pronto para jogar, montado em torno do líder da cor indicada no nome.", null],
+  ["24 pacotes de booster de 14 cartas cada.", "24 pacotes"],
+  ["Baralho pronto de 60 cartas, caixa de baralho e contadores de dano. Não traz pacotes de booster.", "60 cartas"],
+  ["10 pacotes de booster com 6 cartas cada e 6 cartas promocionais. São 66 cartas no total.", "10 pacotes + 6 cartas promo"],
+  ["21 cartas no total, 3 delas promocionais.", "21 cartas"],
+  ["10 pacotes com 10 cartas cada, 100 no total. Em japonês.", "10 pacotes"],
+  ["30 pacotes com 5 cartas cada, 150 no total. Em japonês.", "30 pacotes"],
+  ["3 pacotes de 4 cartas, um de cada GEM Pack (Vol.4, Vol.5 e Vol.6), e 1 broche sortido, entre 52 modelos. Cartas em chinês simplificado.", "3 pacotes"],
+  ["9 pacotes de booster e 1 carta promocional do Eevee.", "9 pacotes + 1 carta promo"],
+  ["1 Double Pack: 2 pacotes OP-18 com 12 cartas cada e 1 carta DON!!, de 2 modelos. Cartas em inglês.", "2 pacotes"],
+  ["1 Double Pack: 2 pacotes OP-17 e 1 carta DON!!, de 2 modelos. Cartas em inglês.", "2 pacotes"],
+  ["1 pacote com 12 cartas. Em inglês.", "1 pacote"],
+  ["24 pacotes com 12 cartas cada, 288 no total. Em inglês.", "24 pacotes"],
+  ["2 pacotes EB-05, 70 sleeves especiais e 10 cartas promocionais, uma de cada modelo.", "2 pacotes + 10 cartas promo"],
+  ["6 cartas: Luffy ST21-001, Enel OP05-098, Perona OP08-021, Chopper OP08-001, Sugar OP10-003 e Usopp OP10-042. Não traz pacotes de booster.", "6 cartas"],
+  ["1 playmat e 1 carta de Estágio \"The Empty Throne\".", null],
+  ["1 playmat e 1 carta do Luffy.", null],
+  ["1 pacote com 3 cartas, em japonês. São 3 modelos de carta ao todo.", "1 pacote"],
+  ["1 carta Monkey D. Luffy P-159, em japonês. Foi brinde da revista Weekly Shonen Jump nº 33, de 13/07/2026.", null],
+  ["24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 2 foil raras ou melhores, 1 foil de qualquer raridade e 1 ficha.", "24 pacotes"],
+];
+
+test("G1010: cada texto da tabela de hoje dá a linha curta conferida", () => {
+  const hoje = [...new Set(contentsTexts())];
+  assert.equal(hoje.length, 46);
+  assert.deepEqual(hoje, TABELA.map(([texto]) => texto), "a tabela mudou: confira a linha curta do texto novo");
+  for (const [texto, curta] of TABELA) {
+    assert.equal(shortContentsOf(texto) ?? null, curta, texto);
+  }
+});
+
+test("G1010: os exemplos do Designer, e a maior linha tem 27 letras", () => {
+  const linhas = TABELA.map(([, curta]) => curta).filter(Boolean);
+  for (const ex of [
+    "3 pacotes + 1 carta promo",
+    "60 cartas + 1 carta promo",
+    "9 pacotes + 1 carta promo",
+    "20 pacotes",
+    "1 carta promo, sem pacotes",
+    "51 cartas + 1 pacote",
+  ]) {
+    assert.ok(linhas.includes(ex), ex);
+  }
+  assert.equal(Math.max(...linhas.map((l) => l.length)), 27);
+  // Mini Lata, playmats e GEM Pack sem número: sem linha.
+  for (const texto of [
+    "1 mini lata lacrada. A foto mostra o expositor; o preço é de 1 lata.",
+    "1 playmat e 1 carta do Luffy.",
+    "Caixa lacrada com pacotes de 4 cartas, todas foil, em chinês simplificado.",
+  ]) {
+    assert.equal(shortContentsOf(texto), undefined, texto);
+  }
+  assert.equal(shortContentsOf(undefined), undefined);
+  assert.equal(shortContentsOf(""), undefined);
+});
+
+test("G1010: \"Não traz pacotes\" nunca vira \"N pacotes\"", () => {
+  const hiroshima = TABELA.find(([texto]) => /Hiroshima/.test(texto));
+  assert.equal(shortContentsOf(hiroshima[0]), "1 carta promo, sem pacotes");
+  assert.equal(shortContentsOf(`Baralho pronto de 60 cartas e 1 pacote de marcadores. ${NO_BOOSTER}`), "60 cartas");
+  assert.equal(shortContentsOf(`${NO_BOOSTER} Vem com 2 pacotes de sleeves e 1 carta promocional.`), "1 carta promo, sem pacotes");
+  // Só promo, sem a frase da tabela: não diz "sem pacotes".
+  assert.equal(shortContentsOf("Vem com 2 cartas promocionais."), "2 cartas promo");
+  for (const [texto, curta] of TABELA) {
+    if (texto.includes(NO_BOOSTER) && curta) {
+      assert.doesNotMatch(curta, /\d+ pacotes?\b/, texto);
+    }
+  }
+});
+
+test("G1010: teto de 28 letras, tirando a última parte", () => {
+  assert.equal(SHORT_CONTENTS_MAX, 28);
+  assert.equal(shortContentsOf("12 pacotes de booster e 12 cartas promocionais."), "12 pacotes + 12 cartas promo");
+  assert.equal(
+    shortContentsOf("Baralho pronto de 60 cartas, 120 pacotes de booster e 10 cartas promocionais."),
+    "60 cartas + 120 pacotes",
+  );
+  assert.equal(shortContentsOf("100 pacotes de booster e 100 cartas promocionais."), "100 pacotes");
+  for (const texto of contentsTexts()) {
+    assert.ok((shortContentsOf(texto) ?? "").length <= SHORT_CONTENTS_MAX, texto);
+  }
+});
+
+test("G1010: a linha é feita no servidor, com o mesmo nome e idioma do produto", () => {
+  assert.match(catalogo, /^import "server-only";/);
+  assert.match(catalogo, /contentsLine: shortContentsOf\(contentsOf\(\{ game: it\.game, name, language \}\)\),/);
+  assert.doesNotMatch(card, /sealed-guide/);
+  assert.doesNotMatch(pagina, /sealed-guide/);
+});
+
+test("G1010: no card, logo depois do nome e antes do meta, sem linha no acessório", () => {
+  const trecho = card.slice(card.indexOf("</h3>"), card.indexOf("{item.meta}"));
+  assert.match(
+    trecho,
+    /\{sealed && item\.contentsLine && \(\s*<p className="text-xs font-semibold leading-snug text-outline">\{item\.contentsLine\}<\/p>\s*\)\}/,
+  );
+  assert.doesNotMatch(card.slice(card.indexOf("{item.meta}")), /contentsLine/);
+});
+
+test("G1010: na página, \"Vem: \" colado no título, antes do subtítulo", () => {
+  assert.match(pagina, /const contentsLine = item\.kind === "sealed" \? item\.contentsLine : undefined;/);
+  const trecho = pagina.slice(pagina.indexOf("{rating}"), pagina.indexOf('<p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}'));
+  assert.ok(trecho.length > 0);
+  assert.match(
+    trecho,
+    /\{contentsLine && \(\s*<p className="mt-1 text-sm font-semibold leading-\[18px\] text-brand-soft lg:mt-3 lg:text-base">\s*<span className="text-white">Vem: <\/span>\s*\{contentsLine\}\s*<\/p>\s*\)\}/,
+  );
+  assert.doesNotMatch(trecho, /order-1/);
+});
+
+test("G1010: com a linha, as 4 margens do celular somam -20 px; sem ela, as de hoje", () => {
+  // -8: caixa de compra.
+  assert.match(pagina, /sticker rounded-\[14px\] \$\{contentsLine \? "max-lg:mt-0" : "max-lg:mt-2"\} max-lg:flex/);
+  // -4: "ou R$ … em 6x".
+  assert.match(pagina, /<p className=\{`\$\{contentsLine \? "mt-1 lg:mt-2" : "mt-2"\} text-sm text-muted`\}>\s*\{\/\* G449/);
+  // -4: linha do ADICIONAR; no computador, a mesma margem de hoje (com e sem aviso).
+  assert.match(
+    pagina,
+    /\$\{contentsLine \? `max-lg:mt-2\.5 \$\{notice \? "lg:mt-3\.5" : "lg:mt-5"\}` : `mt-3\.5 \$\{notice \? "" : "lg:mt-5"\}`\} flex items-stretch gap-3 lg:flex-wrap/,
+  );
+  // -4: COMPRAR AGORA.
+  assert.match(pagina, /\$\{contentsLine \? "max-lg:mt-2 lg:mt-3" : "mt-3"\} w-full max-lg:shrink-0 \$\{BUY_NOW_BUTTON\}/);
+  // A soma, em px do Tailwind (1 = 4 px): 20 px a menos só com a linha.
+  const px = (c) => Number(c.match(/mt-([\d.]+)/)[1]) * 4;
+  const antes = ["max-lg:mt-2", "mt-2", "mt-3.5", "mt-3"].map(px);
+  const com = ["max-lg:mt-0", "mt-1", "max-lg:mt-2.5", "max-lg:mt-2"].map(px);
+  assert.equal(antes.reduce((a, b) => a + b) - com.reduce((a, b) => a + b), 20);
+});

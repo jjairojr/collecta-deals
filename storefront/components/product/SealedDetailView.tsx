@@ -107,6 +107,10 @@ export default function SealedDetailView({
       ? Math.round(((item.stockTotal - item.stockLeft) / item.stockTotal) * 100)
       : 0;
 
+  // G1010: o que vem, curto, logo abaixo do título. Com a linha (20 px no celular), quatro
+  // margens da caixa de compra encolhem os mesmos 20 px, só no celular: o botão de comprar
+  // agora fica onde está. Sem a linha, a página fica como era.
+  const contentsLine = item.kind === "sealed" ? item.contentsLine : undefined;
   const subtitle = [...new Set([item.set, item.meta, setLabel].filter(Boolean))].join(
     " · ",
   );
@@ -262,6 +266,12 @@ export default function SealedDetailView({
             {item.name}
           </h1>
           {rating}
+          {contentsLine && (
+            <p className="mt-1 text-sm font-semibold leading-[18px] text-brand-soft lg:mt-3 lg:text-base">
+              <span className="text-white">Vem: </span>
+              {contentsLine}
+            </p>
+          )}
           <p className="mt-3 text-base text-muted max-lg:order-1">{subtitle}</p>
 
           {item.soldOut ? (
@@ -275,7 +285,7 @@ export default function SealedDetailView({
             />
           ) : (
             <div
-              className="sticker rounded-[14px] max-lg:mt-2 max-lg:flex max-lg:flex-col max-lg:border-0! max-lg:shadow-none! lg:mt-6 lg:bg-surface lg:p-6"
+              className={`sticker rounded-[14px] ${contentsLine ? "max-lg:mt-0" : "max-lg:mt-2"} max-lg:flex max-lg:flex-col max-lg:border-0! max-lg:shadow-none! lg:mt-6 lg:bg-surface lg:p-6`}
               style={{ ["--sh" as string]: "6px" }}
             >
               {kits.length > 0 && (
@@ -342,7 +352,7 @@ export default function SealedDetailView({
                 )}
               </div>
               {cardPrice !== undefined && (
-                <p className="mt-2 text-sm text-muted">
+                <p className={`${contentsLine ? "mt-1 lg:mt-2" : "mt-2"} text-sm text-muted`}>
                   {/* G449: parcela mínima de R$ 5, como na carta avulsa. */}
                   ou <strong className="text-white">{brl(cardPrice)}</strong>
                   {plan
@@ -439,7 +449,9 @@ export default function SealedDetailView({
               )}
 
               {notice}
-              <div className={`mt-3.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "" : "lg:mt-5"}`}>
+              <div
+                className={`${contentsLine ? `max-lg:mt-2.5 ${notice ? "lg:mt-3.5" : "lg:mt-5"}` : `mt-3.5 ${notice ? "" : "lg:mt-5"}`} flex items-stretch gap-3 lg:flex-wrap`}
+              >
                 <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} touch />
                 <button
                   ref={pageButton}
@@ -458,7 +470,7 @@ export default function SealedDetailView({
                 type="button"
                 onClick={buyNow}
                 aria-label="Comprar agora e ir para o checkout"
-                className={`mt-3 w-full max-lg:shrink-0 ${BUY_NOW_BUTTON}`}
+                className={`${contentsLine ? "max-lg:mt-2 lg:mt-3" : "mt-3"} w-full max-lg:shrink-0 ${BUY_NOW_BUTTON}`}
                 style={{ ["--sh" as string]: "6px" }}
               >
                 COMPRAR AGORA
