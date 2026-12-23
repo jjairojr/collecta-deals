@@ -465,6 +465,10 @@ const NUMBER_ONLY = /^[a-z]{0,3}\d+\/[a-z]{0,3}\d+$/i;
 
 const MAX_PARTS = 3;
 
+// Número curto que é nome de coleção à venda, como o "151" (Designer, 23/12): a busca "30"
+// traz a Celebração de 30 Anos. Só o "30" exato: "030", "30/165" e "300" ficam fora.
+const SET_NUMBERS = ["30"];
+
 export function searchCatalog(
   catalog: SearchCatalog,
   term: string,
@@ -573,8 +577,13 @@ function workingParts(words: Word[], live: Doc[]): string[] {
         continue;
       }
       // Lote 296: com letras no termo, número de 1 ou 2 algarismos não vira sugestão sozinho
-      // ("gear 5" não sugere "5", que acha 49 produtos sem relação). O "151" fica.
-      if (!onlyNumbers && range.every((i) => digits[i]) && part.some((w) => w.raw.length <= 2)) {
+      // ("gear 5" não sugere "5", que acha 49 produtos sem relação). O "151" fica, e o "30"
+      // de SET_NUMBERS também.
+      if (
+        !onlyNumbers &&
+        range.every((i) => digits[i]) &&
+        part.some((w) => w.raw.length <= 2 && !SET_NUMBERS.includes(w.raw))
+      ) {
         continue;
       }
       if (live.some((d) => docScore(part, d) > 0)) {

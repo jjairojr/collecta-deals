@@ -136,3 +136,36 @@ test("o apelido fica só na busca: título, rótulo e nome da coleção não mud
   assert.equal(setLabel("pokemon", "MEW"), "MEW 151");
   assert.doesNotMatch(cardTitle(singles[0]), /Escarlate|Scarlet|SV/);
 });
+
+test("sugestão de parte: o \"30\" é exceção, como o \"151\" (SET_NUMBERS)", () => {
+  // Designer 23/12 (#482): "30" é nome de coleção à venda (Celebração de 30 Anos); o "5" de
+  // "gear 5" não é. Os selados "Exemplo ... 30 Anos" e "Exemplo ... 25" são inventados, só para
+  // ter o número no nome de um produto em estoque.
+  const trinta = { kind: "sealed", slug: "exemplo-booster-30-anos", game: "pokemon", gameLabel: "Pokémon", set: "", name: "Exemplo Booster Celebracao 30 Anos", price: 10 };
+  const vinteCinco = { kind: "sealed", slug: "exemplo-colecao-25", game: "pokemon", gameLabel: "Pokémon", set: "", name: "Exemplo Colecao 25", price: 10 };
+  const cinco = { kind: "sealed", slug: "exemplo-colecao-5", game: "onepiece", gameLabel: "One Piece", set: "", name: "Exemplo Colecao 5", price: 10 };
+  const semLider = singles.filter((s) => s.slug !== LIDER);
+  const cat = { ...catalog, singles: semLider, sealed: [...sealed, trinta, vinteCinco, cinco] };
+  const partes = (termo) => searchCatalog(cat, termo).parts;
+  assert.equal(searchCatalog(cat, "expansão 30").total, 0);
+  assert.deepEqual(partes("expansão 30"), ["30"]);
+  // Os outros números curtos seguem sem virar sugestão, mesmo com produto em estoque.
+  assert.equal(searchCatalog(cat, "expansão 25").total, 0);
+  assert.deepEqual(partes("expansão 25"), []);
+  assert.deepEqual(partes("lufy gear 5"), ["luffy"]);
+  assert.deepEqual(partes("gear 5"), []);
+  // Só o "30" exato: "030" não é o "30".
+  assert.ok(!partes("expansão 030").includes("30"));
+  // "até 30" segue sendo preço.
+  assert.ok(!partes("expansão até 30").includes("30"));
+});
+
+test("B9 (QA): o código da coleção com hífen ou minúscula acha o apelido", () => {
+  // O catálogo de teste já vem com "ST21" e "MEW". Esta carta de teste vem com "ST-21" e "mew",
+  // para o código passar pelo hífen e pela maiúscula antes de casar o apelido.
+  const lider = avulsa("exemplo-luffy-st-21-001", "onepiece", "ST-21", "Monkey.D.Luffy - ST21-001 (Luffy Deck)", "ST21-001");
+  const mew = avulsa("exemplo-charizard-mew-minuscula", "pokemon", "mew", "Charizard ex", "199", "Special Illustration Rare");
+  const cat = { ...catalog, singles: [lider, mew], sealed: [] };
+  assert.deepEqual(searchCatalog(cat, "gear 5").singles.map((s) => s.slug), ["exemplo-luffy-st-21-001"]);
+  assert.deepEqual(searchCatalog(cat, "sv 151").singles.map((s) => s.slug), ["exemplo-charizard-mew-minuscula"]);
+});

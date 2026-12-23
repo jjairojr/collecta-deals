@@ -106,7 +106,8 @@ test("o número que é nome de produto ou de coleção em estoque continua suger
   assert.deepEqual(sugere("expansão 151"), ["151"]);
   // Lote 296 (Designer, 23/12): com letras no termo, número de 1 ou 2 algarismos não é
   // sugerido sozinho, mesmo sendo nome de produto. No ar, "gear 5" sugeria "5" (49 produtos).
-  assert.deepEqual(sugere("expansão 30"), []);
+  // O "30" é a exceção (#482, Designer 23/12): a Celebração de 30 Anos, como o 151.
+  assert.deepEqual(sugere("expansão 30"), ["30"]);
   // Sem produto da coleção em estoque, o 151 não é sugerido.
   const semMew = { ...CATALOG, singles: CATALOG.singles.filter((s) => s.set !== "MEW") };
   assert.deepEqual(searchCatalog(semMew, "expansão 151").parts, []);
