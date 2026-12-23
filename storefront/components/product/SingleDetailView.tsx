@@ -11,6 +11,7 @@ import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutBox from "@/components/product/SoldOutBox";
+import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
 import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
@@ -34,6 +35,7 @@ import { lineKey } from "@/lib/cart-add";
 import { markBuyNowWithOthers } from "@/lib/buy-now-others";
 import { ALL_IN_CART, alreadyInCartText, roomLeft } from "@/lib/cart-notice";
 import { stockNow } from "@/lib/stock-now";
+import { useOutOfView } from "@/lib/use-out-of-view";
 import { brl, pixelText } from "@/lib/format";
 import { productFreeShippingLine } from "@/lib/free-shipping";
 import { gameArtHue, gamePixel } from "@/lib/games";
@@ -42,6 +44,9 @@ import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/p
 import { LOW_STOCK, stockLabel } from "@/lib/stock";
 import { setLabel, setPath } from "@/lib/sets";
 import type { SingleDetail } from "@/lib/types";
+
+// G924: a barra fixa do celular, com a mesma marca de medição do selado (barra_selado).
+const BAR_LIST = "barra_carta";
 
 export default function SingleDetailView({
   item,
@@ -87,6 +92,9 @@ export default function SingleDetailView({
 
   const addButton = useRef<HTMLButtonElement>(null);
   useEffect(() => watchButton(addButton.current, trackCardButtonView), [item.slug]);
+  // G924: com o ADICIONAR da página fora da tela, a barra do selado assume no celular.
+  // Esgotada fica sem barra: o SoldOutBox já está no lugar do preço.
+  const barOpen = useOutOfView(addButton, `${item.slug}:${soldOut}`) && !soldOut;
 
   // Confere só esta carta antes de pôr no carrinho. Com 0, a página vira esgotada e
   // se atualiza; sem resposta, segue como antes. Devolve o estoque de agora, se veio.
@@ -128,6 +136,15 @@ export default function SingleDetailView({
       trackAddToCart(singleItem(item, added), origin);
     }
     return added > 0 || lines.some((l) => lineKey(l) === lineKey(line));
+  };
+
+  // O ADICIONAR da página e o da barra: confere o estoque e põe a quantidade escolhida.
+  // `origin` marca o toque da barra; o da página não manda nenhuma, como sempre.
+  const addToCart = async (origin?: string) => {
+    const { ok, left } = await checkStock();
+    if (ok) {
+      addMain(origin, left);
+    }
   };
 
   // COMPRAR AGORA: põe sem somar ao que já estava (fica a maior quantidade) e abre o checkout.
@@ -265,13 +282,8 @@ export default function SingleDetailView({
                 <button
                   ref={addButton}
                   type="button"
+                  onClick={() => addToCart()}
                   disabled={room === 0}
-                  onClick={async () => {
-                    const { ok, left } = await checkStock();
-                    if (ok) {
-                      addMain(undefined, left);
-                    }
-                  }}
                   // Lote 158 (G507): o leitor de tela diz o mesmo que a tela.
                   aria-label={room === 0 ? "Todas no carrinho" : "Adicionar ao carrinho"}
                   className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] disabled:cursor-not-allowed disabled:opacity-60 sm:order-2"
@@ -355,6 +367,30 @@ export default function SingleDetailView({
           </p>
         </div>
       </div>
+      {barOpen && (
+        <BuyBar
+          title={item.name}
+          price={brl(item.price)}
+          priceNote={item.cardPrice !== undefined ? "no Pix" : undefined}
+        >
+          {/* Com tudo no carrinho (Lote 158, G507), a barra leva ao carrinho em vez de um botão
+              desligado: TODAS NO CARRINHO não cabe ao lado do preço a 360 px. A página segue desligada. */}
+          {room === 0 ? (
+            <Link href="/carrinho" aria-label="Todas no carrinho. Ver carrinho" className={BUY_BAR_BUTTON}>
+              VER CARRINHO
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => addToCart(BAR_LIST)}
+              aria-label="Adicionar ao carrinho"
+              className={BUY_BAR_BUTTON}
+            >
+              ADICIONAR
+            </button>
+          )}
+        </BuyBar>
+      )}
     </Container>
   );
 }
