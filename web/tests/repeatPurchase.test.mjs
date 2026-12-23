@@ -121,6 +121,10 @@ test("a pergunta diz se o outro já saiu, pelo jeito de entrega dele", () => {
   assert.equal(state({ status: "shipped" }), "O #101 já foi enviado.");
   assert.equal(state({ status: "delivered" }), "O #101 já foi entregue.");
   assert.equal(state({ status: "delivered", ...pickup }), "O #101 já foi retirado.");
+  // QA A1: o do cofre está guardado, não entregue.
+  const vault = { serviceID: -3, serviceName: "Guardar no meu cofre", company: "Collecta", priceBRL: 0, deliveryDays: 0 };
+  assert.equal(state({ status: "vault", shipping: vault }), "O #101 está no Cofre.");
+  assert.equal(state({ status: "delivered", shipping: vault }), "O #101 já foi entregue.", "do cofre e já entregue, diz entregue");
   // Marcando o primeiro, com o segundo já enviado.
   assert.equal(ask(first, [order(102, MIN, { status: "shipped" })]).reasons[0], "O #102 já foi enviado.");
 });

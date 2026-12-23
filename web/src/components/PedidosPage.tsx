@@ -53,8 +53,8 @@ import {
   postButton,
   postSent,
   postTitle,
-  shippedNow,
-  shippedText,
+  markedNow,
+  markedText,
   SHIPPED_TOAST_MS,
   trackingLabel,
   UNDO_SHIPPED,
@@ -352,6 +352,8 @@ export default function PedidosPage({
 
   // G955: depois de "Marcar enviado", um aviso com Desfazer por 6 s, e o próximo da fila
   // abre no topo da tela. O Desfazer volta o status a Pago, como o seletor de Status.
+  // Lote 90, item 5: o aviso diz o nome e como saiu, e vale também para entregue e
+  // retirado, sem Desfazer e sem pular para o próximo.
   const [shippedToast, setShippedToast] = useState<ShippedToast | null>(null);
   const [jumpTo, setJumpTo] = useState<string | null>(null);
   useEffect(() => {
@@ -368,12 +370,13 @@ export default function PedidosPage({
     return () => window.clearTimeout(timer);
   }, [shippedToast]);
 
-  const onShipped = (marked: Order[]) => {
+  const onShipped = (marked: Order[], status: Leaving) => {
     const [main] = marked;
-    const next = nextInQueue(visible, main.id, marked.map((o) => o.id));
+    const shipped = status === "shipped";
+    const next = shipped ? nextInQueue(visible, main.id, marked.map((o) => o.id)) : null;
     setShippedToast({
-      text: shippedText(marked.map((o) => o.number), main.trackingCode ?? ""),
-      left: marked,
+      text: markedText(marked, status),
+      left: shipped ? marked : [],
       busy: false,
       failed: null,
       notice: null,
@@ -725,8 +728,8 @@ function OrderRow({
   onToggle: () => void;
   onChanged: (o: Order, unsaved: boolean) => void;
   onReread: () => void;
-  /** O pedido aberto saiu de "A enviar": ele primeiro, depois quem foi junto. */
-  onShipped: (marked: Order[]) => void;
+  /** O pedido aberto saiu da loja: ele primeiro, depois quem foi junto. `status` diz se foi enviado ou entregue. */
+  onShipped: (marked: Order[], status: Leaving) => void;
 }) {
   const [draft, setDraft] = useState(emptyDraft);
   const tracking = shown(draft, order, "trackingCode");
@@ -763,8 +766,9 @@ function OrderRow({
         const unsaved = hasUnsaved(afterWrite(draft, sent), updated);
         onChanged(updated, unsaved);
         setDraft((d) => afterWrite(d, sent));
-        if (shippedNow(order, sent, updated, unsaved)) {
-          onShipped([updated, ...marked.current]);
+        const out = markedNow(order, sent, updated, unsaved);
+        if (out) {
+          onShipped([updated, ...marked.current], out);
         }
       } catch (err: unknown) {
         if (isUnauthorized(err)) {

@@ -100,8 +100,11 @@ export function repeatQuestion(order: Source, status: Leaving, orders: Source[])
   return {
     title: `O #${order.number} é igual ao #${other.number}. O cliente quer os dois?`,
     reasons: [
-      gone
-        ? `O #${other.number} já foi ${state}.`
+      // O do cofre não saiu da loja: fica guardado para o cliente (QA A1).
+      other.status === "vault"
+        ? `O #${other.number} está no Cofre.`
+        : gone
+          ? `O #${other.number} já foi ${state}.`
         : `O #${other.number} foi pago ${gapLabel(gapMS)} ${when} e ainda não saiu.`,
       isPickup(order)
         ? "Na dúvida, pergunte a quem veio retirar, ou no WhatsApp, antes de entregar."
