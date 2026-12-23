@@ -287,7 +287,8 @@ export default function SingleDetailView({
                   // Lote 158 (G507): o leitor de tela diz o mesmo que a tela.
                   aria-label={room === 0 ? "Todas no carrinho" : "Adicionar ao carrinho"}
                   // G984 (Designer, 22/12): TODAS NO CARRINHO pede 235 px; com 220 quebrava em 2 linhas a 390.
-                  className={`arcade-press sticker order-3 ${room === 0 ? "min-w-[236px] whitespace-nowrap" : "min-w-[220px]"} flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] disabled:cursor-not-allowed disabled:opacity-60 sm:order-2`}
+                  // A 320 a caixa só tem 232 px: o mínimo não passa dela e a letra desce a 10 px abaixo de 360.
+                  className={`arcade-press sticker order-3 ${room === 0 ? "min-w-[min(236px,100%)] whitespace-nowrap max-[359px]:text-[10px]" : "min-w-[220px]"} flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] disabled:cursor-not-allowed disabled:opacity-60 sm:order-2`}
                 >
                   {/* G882: no celular só ADICIONAR, numa linha, como no selado e no acessório.
                       Lote 158 (G507): com tudo no carrinho, TODAS NO CARRINHO, desligado. */}
