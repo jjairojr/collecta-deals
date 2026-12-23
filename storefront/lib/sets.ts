@@ -129,6 +129,12 @@ const SET_NAMES_PT: Record<string, Record<string, string>> = {
     DAA: "Escuridão Incandescente",
     GRI: "Guardiões Ascendentes",
     SUM: "Sol e Lua",
+    // G986 (E405): pokemon.com/br, arquivo de cartas, filtro de expansões, lido em 22/12.
+    // sv09 "Amigos de Jornada"; swsh12pt5gg "Realeza Absoluta Galeria de Galar", o
+    // subconjunto de swsh12pt5 "Realeza Absoluta". Fica o nome da expansão: o da galeria
+    // passa de 60 no título e a carta voltaria à sigla. O número GG já diz que é a galeria.
+    JTG: "Amigos de Jornada",
+    CZGG: "Realeza Absoluta",
   },
 };
 
