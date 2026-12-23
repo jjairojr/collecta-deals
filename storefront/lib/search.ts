@@ -160,9 +160,22 @@ const ACCESSORY_NICKNAMES: { match: RegExp; words: string }[] = [
 ];
 
 // Apelidos que moram no nome ou na variante da carta ("Alternate Art" às vezes só
-// está na variante).
+// está na variante). G997 (E409): o mesmo em português.
 const CARD_NICKNAMES: { match: RegExp; words: string }[] = [
-  { match: /\balternate art\b/, words: "alt art" },
+  { match: /\balternate art\b/, words: "alt art arte alternativa" },
+  { match: /\billustration rare\b/, words: "ilustracao rara" },
+  { match: /\bspecial illustration\b/, words: "ilustracao especial" },
+];
+
+// Como o cliente chama a coleção ou a carta, só na busca: o título e o rótulo não mudam.
+// G998 (E410): a MEW é "Scarlet & Violet—151" (tcg.pokemon.com/en-us/expansions/151) e
+// "Escarlate e Violeta — 151" (tcg.pokemon.com/pt-br/expansions/151), lidos em 23/12.
+// G997: o líder ST21-001 é a "Gear 5 Monkey.D.Luffy" do deck oficial GEAR5
+// (en.onepiece-cardgame.com/products/decks/st21.php, 23/12). Só ele: o nome do deck
+// segue fora da busca (E184), senão "gear 5" traria o deck inteiro.
+const SET_NICKNAMES: { game: string; set: string; number?: RegExp; words: string }[] = [
+  { game: "pokemon", set: "MEW", words: "sv 151 scarlet violet 151 escarlate violeta 151" },
+  { game: "onepiece", set: "ST21", number: /^st-?21-001\b/i, words: "gear 5" },
 ];
 
 const LANGUAGES: { match: RegExp; words: string }[] = [
@@ -234,6 +247,12 @@ function docOf<T extends Product>(item: T): Doc<T> {
   if (item.kind === "single") {
     const card = plain(`${item.name} ${variant}`);
     nicknames.push(...CARD_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
+    const set = item.set.replace(/-/g, "").toUpperCase();
+    nicknames.push(
+      ...SET_NICKNAMES.filter((n) => n.game === item.game && n.set === set && (!n.number || n.number.test(item.number))).map(
+        (n) => n.words,
+      ),
+    );
     codes.push(item.number, item.grade ?? "", variant);
     nicknames.push(setName(item.game, item.set) ?? "", item.grade ? "graduada graduado slab" : "");
   }
