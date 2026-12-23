@@ -96,6 +96,35 @@ test("G998: SV 151, escarlate e violeta 151 e scarlet violet 151 acham a coleç�
   assert.deepEqual(searchCatalog(comOutro, "sv 151").singles.map((s) => s.slug).sort(), [CHARIZARD, ERIKA]);
 });
 
+test("G998: sv 151 acha a 151 com e sem código SV em estoque (o parse junta em 1 código)", () => {
+  // Hipótese do Designer (design.md, Telas de busca): com um código "SV" no estoque, "sv 151"
+  // vira uma palavra só. Confirmado: sem a 151, as partes vêm vazias com o SV e "151" sem ele.
+  // A carta SV49 é um exemplo: não conferi se está em estoque.
+  const sv = avulsa("pokemon-charizard-gx-sv49-exemplo", "pokemon", "HIF", "Charizard GX", "SV49");
+  const com = (lista) => ({ ...catalog, singles: lista, sealed });
+  assert.deepEqual(searchCatalog(com([...singles, sv]), "sv 151").singles.map((s) => s.slug).sort(), [CHARIZARD, ERIKA]);
+  assert.deepEqual(searchCatalog(com([sv]), "sv 151").parts, []);
+  assert.deepEqual(searchCatalog(com([]), "sv 151").parts, ["151"]);
+});
+
+test("sugestão de parte: sai da frase corrigida e sem número curto sozinho", () => {
+  // Designer 23/12 (regra 1 do lote 296). No ar, sem a Gear 5 em estoque, "lufy gear 5"
+  // sugeria "5". A coleção "Exemplo 5" é inventada, só para ter um "5" no nome de um produto.
+  const semLider = singles.filter((s) => s.slug !== LIDER);
+  const exemplo = { kind: "sealed", slug: "exemplo-colecao-5", game: "onepiece", gameLabel: "One Piece", set: "", name: "Exemplo Colecao 5", price: 10 };
+  const cat = { ...catalog, singles: semLider, sealed: [...sealed, exemplo] };
+  const r = searchCatalog(cat, "lufy gear 5");
+  assert.equal(r.total, 0);
+  assert.deepEqual(r.parts, ["luffy"]);
+  assert.equal(r.corrected, undefined, "sem texto novo: a tela não diz que corrigiu");
+  // Sem correção, o mesmo: o "5" sozinho não vira sugestão.
+  assert.deepEqual(searchCatalog(cat, "luffy gear 5").parts, ["luffy"]);
+  // O "151" fica: 3 algarismos e nome de coleção.
+  assert.ok(searchCatalog(cat, "etb 151").parts.includes("151"));
+  // Só números segue como hoje.
+  assert.ok(searchCatalog(cat, "5").total > 0);
+});
+
 test("os casos que dão 0 porque não há produto seguem em 0", () => {
   for (const termo of ["charizard alt", "pikachu ilustração", "pikachu illustration rare", "etb 151"]) {
     assert.equal(searchCatalog(catalog, termo).total, 0, termo);

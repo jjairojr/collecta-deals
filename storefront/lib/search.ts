@@ -523,10 +523,14 @@ export function searchCatalog(
     const fixes = words.map((w) => fix(w, all, vocabulary));
     if (fixes.some(Boolean)) {
       const fixed = words.map((w, i) => fixes[i] ?? w.raw).join(" ");
-      const result = run(parse(fixed, prefixes), fixed);
+      const fixedWords = parse(fixed, prefixes);
+      const result = run(fixedWords, fixed);
       if (result.total > 0) {
         return result;
       }
+      // Lote 296 (Designer, 23/12): corrigiu e mesmo assim deu 0, as partes saem da frase
+      // corrigida: "lufy gear 5" sugere "luffy". O texto da tela não muda.
+      return { ...asTyped, parts: workingParts(fixedWords, live) };
     }
   }
   return { ...asTyped, parts: workingParts(words, live) };
@@ -566,6 +570,11 @@ function workingParts(words: Word[], live: Doc[]): string[] {
       }
       const part = range.map((i) => words[i]);
       if (!onlyNumbers && range.every((i) => digits[i]) && !part.every((w) => named.has(w.raw))) {
+        continue;
+      }
+      // Lote 296: com letras no termo, número de 1 ou 2 algarismos não vira sugestão sozinho
+      // ("gear 5" não sugere "5", que acha 49 produtos sem relação). O "151" fica.
+      if (!onlyNumbers && range.every((i) => digits[i]) && part.some((w) => w.raw.length <= 2)) {
         continue;
       }
       if (live.some((d) => docScore(part, d) > 0)) {
