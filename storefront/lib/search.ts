@@ -332,10 +332,53 @@ function unglue(word: string): string {
   return m ? `${m[1]}${m[2]}-${m[3]}` : word;
 }
 
-function parse(term: string, prefixes: Set<string>): Word[] {
+// G391 (Designer, 23/12): colado ou com hífen dá o mesmo que separado. "MEW199" e "MEW-199"
+// são "mew 199"; "MEW-199/165" é "mew 199/165". Só separa quando a esquerda é um código de
+// coleção só de letras que existe no catálogo e a direita é só número: "sv8", "ex8",
+// "pikachu-25" e "charizard-ex" ficam como estão. "OP05-069" já é o código da carta.
+const SET_AND_NUMBER = /^([a-z]{2,})-?(\d+(?:\/\d+)?)$/;
+// Com hífen, vale também o código de coleção com algarismo: "SV8-25" é "sv8 25". Colado
+// ("sv825") não, porque não dá para saber onde o código acaba.
+const DIGIT_SET_AND_NUMBER = /^([a-z]+\d[a-z\d]*)-(\d+(?:\/\d+)?)$/;
+
+interface SetCodes {
+  /** Só letras: "mew", "obf". */
+  letters: Set<string>;
+  /** Com algarismo: "sv8", "op05". */
+  digits: Set<string>;
+}
+
+function splitSet(word: string, sets: SetCodes): string[] {
+  const w = plain(word);
+  const m = w.match(SET_AND_NUMBER);
+  if (m && sets.letters.has(m[1])) {
+    return [m[1], m[2]];
+  }
+  const d = w.match(DIGIT_SET_AND_NUMBER);
+  return d && sets.digits.has(d[1]) ? [d[1], d[2]] : [word];
+}
+
+// Códigos de coleção como o catálogo grava. "OP05-069" também separa em "op05 069", e a
+// busca dá a mesma carta: o teste confere nos números com hífen do catálogo de teste.
+function setCodesOf(docs: Doc[]): SetCodes {
+  const letters = new Set<string>();
+  const digits = new Set<string>();
+  for (const { item } of docs) {
+    const c = plain(item.set).replace(/[^a-z\d]/g, "");
+    if (/^[a-z]+$/.test(c)) {
+      letters.add(c);
+    } else if (/^[a-z]+\d[a-z\d]*$/.test(c)) {
+      digits.add(c);
+    }
+  }
+  return { letters, digits };
+}
+
+function parse(term: string, prefixes: Set<string>, sets: SetCodes): Word[] {
   const raw = term
     .split(/[\s,;+&"“”()]+/)
     .map(unglue)
+    .flatMap((w) => splitSet(w, sets))
     .filter((w) => tokens(w).length > 0);
   const joined: string[] = [];
   for (const w of raw) {
@@ -361,7 +404,7 @@ function parse(term: string, prefixes: Set<string>): Word[] {
 
 // G1008 (Designer, 23/12): "mew" é nome de carta e código da coleção MEW. Só casa o código
 // quando vem como código: sozinho no termo, com o número logo depois ("mew 199") ou colado
-// ("MEW199", que já é outra palavra). "mew ex 151" não traz o Charizard da MEW.
+// ("MEW199", que a G391 separa em "mew 199"). "mew ex 151" não traz o Charizard da MEW.
 function asCode(words: Word[], nameCodes: Set<string>): Word[] {
   return words.map((w, i) => ({
     ...w,
@@ -370,8 +413,7 @@ function asCode(words: Word[], nameCodes: Set<string>): Word[] {
 }
 
 // Códigos de coleção só de letras que também são palavra do nome de uma carta.
-function nameCodesOf(docs: Doc[]): Set<string> {
-  const sets = new Set(docs.map((d) => plain(d.item.set).replace(/[^a-z\d]/g, "")).filter((s) => /^[a-z]+$/.test(s)));
+function nameCodesOf(docs: Doc[], sets: Set<string>): Set<string> {
   const out = new Set<string>();
   for (const { item } of docs) {
     if (item.kind === "single") {
@@ -611,7 +653,7 @@ export function searchGame(catalog: SearchCatalog, term: string): string | undef
   const docs = [catalog.sealed, catalog.singles, catalog.accessories, soldOut.singles, soldOut.sealed, soldOut.accessories]
     .flat()
     .map(docOf);
-  return gameOf(parse(term, codePrefixes(docs)), docs)?.game;
+  return gameOf(parse(term, codePrefixes(docs), setCodesOf(docs)), docs)?.game;
 }
 
 export function searchCatalog(
@@ -626,8 +668,9 @@ export function searchCatalog(
   const gone: Doc[] = [...catalog.soldOut.singles, ...catalog.soldOut.sealed, ...catalog.soldOut.accessories].map(docOf);
   const all = [...live, ...gone];
   const prefixes = codePrefixes(all);
-  const nameCodes = nameCodesOf(all);
-  const read = (text: string) => asCode(parse(text, prefixes), nameCodes);
+  const sets = setCodesOf(all);
+  const nameCodes = nameCodesOf(all, sets.letters);
+  const read = (text: string) => asCode(parse(text, prefixes, sets), nameCodes);
   // Sem parte que acha estoque do jogo, a palavra que decidiu o jogo vira sugestão quando acha
   // um esgotado dele: "roger manga" sugere "roger", que leva à tela de esgotado (G1006).
   const partsOf = (list: Word[], game?: SearchGame): string[] => {
