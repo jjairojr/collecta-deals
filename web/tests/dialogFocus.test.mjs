@@ -13,7 +13,10 @@ function dialog(labels) {
   const page = { active: null, done: [] };
   const buttons = labels.map((label) => ({
     label,
-    focus: () => (page.active = buttons.find((b) => b.label === label)),
+    focus: (options) => {
+      page.active = buttons.find((b) => b.label === label);
+      page.options = options;
+    },
   }));
   page.buttons = buttons;
   page.body = { label: "BODY" };
@@ -131,6 +134,27 @@ test("G982: outras teclas não são presas", () => {
   }
   const empty = dialog([]);
   assert.equal(press(empty, "Tab"), false, "sem botão, o Tab segue o navegador");
+});
+
+test("G981 e G982: o foco por script pede o anel no Safari e não rola a página", () => {
+  const ring = { preventScroll: true, focusVisible: true };
+  const page = together();
+  const [cancel, , both] = page.buttons;
+  both.focus();
+  page.options = undefined;
+  firstClickOnly({ detail: 2, stopPropagation: () => {} }, cancel);
+  assert.equal(page.active, cancel);
+  assert.deepEqual(page.options, ring, "a volta a Cancelar depois do 2º clique mostra o anel");
+  for (const shift of [false, true]) {
+    page.options = undefined;
+    press(page, "Tab", shift);
+    assert.deepEqual(page.options, ring, shift ? "Shift+Tab mostra o anel" : "Tab mostra o anel");
+  }
+  page.active = page.body;
+  page.options = undefined;
+  press(page, "Tab");
+  assert.equal(page.active, cancel);
+  assert.deepEqual(page.options, ring, "o Tab que entra na janela também mostra o anel");
 });
 
 test("G982: a lista de focáveis pega botões ligados e campos, e deixa de fora os desligados", () => {

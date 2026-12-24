@@ -11,9 +11,15 @@ export function firstClickOnly(
 ): void {
   if (e.detail > 1) {
     e.stopPropagation();
-    safe?.focus({ preventScroll: true });
+    safe?.focus(RING);
   }
 }
+
+// G981 e G982, ajuste da Designer: o foco por script pede o anel. O Safari só mostra o
+// :focus-visible depois de um gesto do teclado, então o Tab preso e a volta a "Cancelar"
+// ficavam sem anel. O Chrome ignora a opção e segue igual. Sem tipo escrito, porque o
+// FocusOptions do TS ainda não tem focusVisible e a checagem do objeto reclamaria.
+const RING = { preventScroll: true, focusVisible: true };
 
 // G982: o foco fica preso na janela. Tab e Shift+Tab giram entre os botões dela, também no
 // Safari, que sozinho pula os botões e sai da janela.
@@ -32,5 +38,5 @@ export function trapTab(
   const at = items.findIndex((item) => item === active);
   const last = items.length - 1;
   const next = e.shiftKey ? (at <= 0 ? last : at - 1) : at === last ? 0 : at + 1;
-  items[next].focus({ preventScroll: true });
+  items[next].focus(RING);
 }
