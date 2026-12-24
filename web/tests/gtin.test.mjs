@@ -174,6 +174,18 @@ test("G1026: 8 ou 12 que não conferem, em foco, mostram a linha neutra com a co
   assert.deepEqual(gtinLine(readGtin("8101-9950 2015"), { typing: true }), NEUTRO(12));
 });
 
+test("G1026: depois de salvar recusado, 8 e 12 que não conferem acusam mesmo em foco", () => {
+  for (const typed of ["78961923", "810199502015"]) {
+    const r = readGtin(typed);
+    const line = gtinLine(r, { typing: true, notSaved: true });
+    assert.deepEqual(line, gtinLine(r, { notSaved: true }), typed);
+    assert.equal(line.text, `${ERRADO} Não foi gravado.`, typed);
+    assert.equal(line.tone, "rose", typed);
+    assert.equal(line.alert, true, typed);
+    assert.equal(line.invalid, true, typed);
+  }
+});
+
 test("G1026: 13 números errados acusam na hora, mesmo em foco", () => {
   const line = gtinLine(readGtin("7896192380341"), { typing: true });
   assert.equal(line.text, ERRADO);

@@ -80,8 +80,9 @@ export type GtinLine = {
 
 // G1026: com o campo em foco, 8 e 12 números ainda podem ser o meio de um EAN-13.
 // Esses dois tamanhos ficam sem veredito até o 13º número ou até sair do campo.
-function midway(r: GtinReading, typing: boolean | undefined): boolean {
-  return !!typing && (r.kind === "wrong" || r.kind === "ok") && r.format !== "EAN-13";
+// Depois de um salvar recusado (notSaved), o veredito vale já, como na #495.
+function midway(r: GtinReading, opts: { typing?: boolean; notSaved?: boolean }): boolean {
+  return !!opts.typing && !opts.notSaved && (r.kind === "wrong" || r.kind === "ok") && r.format !== "EAN-13";
 }
 
 // A linha embaixo do campo, com o texto exato do Designer. Nunca mostra o dígito
@@ -93,7 +94,7 @@ export function gtinLine(
   opts: { accessory?: boolean; notSaved?: boolean; typing?: boolean } = {},
 ): GtinLine {
   const tail = opts.notSaved ? " Não foi gravado." : "";
-  if (r.kind === "wrong" && midway(r, opts.typing)) {
+  if (r.kind === "wrong" && midway(r, opts)) {
     return gtinLine({ kind: "short", digits: r.value.length }, opts);
   }
   switch (r.kind) {
@@ -143,5 +144,5 @@ export function gtinLine(
 // UPC-12 que confere com o campo em foco fica verde, mas calado, porque pode ser o
 // meio de um EAN-13.
 export function gtinLive(r: GtinReading, typing?: boolean): "polite" | undefined {
-  return r.kind === "ok" && !midway(r, typing) ? "polite" : undefined;
+  return r.kind === "ok" && !midway(r, { typing }) ? "polite" : undefined;
 }
