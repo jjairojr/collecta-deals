@@ -501,7 +501,7 @@ func freeService(services []shipping.Service) int {
 func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) (services []shipping.Service, carriersFailed bool) {
 	services = make([]shipping.Service, 0, 5)
 	if cep != "" && s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
-		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(packItems(lines)))
+		quoted, err := s.quoteFromCarrier(ctx, cep, shipping.Pack(packItems(lines)))
 		if err != nil {
 			// G878: só a UF e a categoria. O CEP e o texto da transportadora (que pode
 			// repetir o CEP) não vão ao log.
