@@ -43,6 +43,38 @@ export default function NoResults({
     ? []
     : EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
   const suggestions = parts.length > 0 ? parts : examples;
+  const links = suggestions.map((w, i) => (
+    <span key={w}>
+      {i > 0 && (i === suggestions.length - 1 ? " ou " : ", ")}
+      <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
+        {w}
+      </Link>
+    </span>
+  ));
+  // Busca de presente (G859, lote 284): o guia e a lista vêm logo abaixo, então o título é só o
+  // termo, como na tela de esgotados, sem "Não achamos" nem "Confira a escrita". O aviso para
+  // leitor de tela vai na frase do guia. A busca comum sem resultado não muda.
+  if (giftGuide) {
+    return (
+      <>
+        <SearchTitle>{`“${term}”`}</SearchTitle>
+        {parts.length > 0 && (
+          <p className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+            Busque só uma parte, como {links}.
+          </p>
+        )}
+        <p role="status" className="mt-4 max-w-[680px] text-base leading-relaxed text-white">
+          Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.
+        </p>
+        <Link href={guidePath(giftGuide)} className={`${SEARCH_BUTTON} mt-3 bg-brand text-outline`}>
+          VER O GUIA DE PRESENTES
+        </Link>
+        {underPrice && <UnderPrice cap={underPrice.cap} list={underPrice.list} />}
+        <AskWhatsApp term={term} />
+        <ByKind catalog={catalog} />
+      </>
+    );
+  }
   return (
     <>
       <SearchTitle>{term ? `Não achamos “${term}”` : "Buscar no site"}</SearchTitle>
@@ -51,29 +83,11 @@ export default function NoResults({
         {suggestions.length > 0 && (
           <>
             {parts.length > 0 ? " ou busque só uma parte, como " : term ? " ou busque uma palavra só, como " : ", como "}
-            {suggestions.map((w, i) => (
-              <span key={w}>
-                {i > 0 && (i === suggestions.length - 1 ? " ou " : ", ")}
-                <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
-                  {w}
-                </Link>
-              </span>
-            ))}
+            {links}
           </>
         )}
         .
       </p>
-
-      {giftGuide && (
-        <>
-          <p className="mt-4 max-w-[680px] text-base leading-relaxed text-white">
-            Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.
-          </p>
-          <Link href={guidePath(giftGuide)} className={`${SEARCH_BUTTON} mt-3 bg-brand text-outline`}>
-            VER O GUIA DE PRESENTES
-          </Link>
-        </>
-      )}
 
       {underPrice && <UnderPrice cap={underPrice.cap} list={underPrice.list} />}
 
