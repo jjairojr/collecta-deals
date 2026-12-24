@@ -11,6 +11,7 @@ import (
 
 	"opdeals/internal/logx"
 	"opdeals/internal/orders"
+	"opdeals/internal/trades"
 )
 
 // G1022: no painel, o estorno devolve as cartas ao estoque e o arquivo de pedidos falha
@@ -108,5 +109,85 @@ func TestPanelRefundRetryAfterOrderWriteFails(t *testing.T) {
 	}
 	if held() != 3 {
 		t.Fatalf("no estoque %d, quero 3 (nada devolvido duas vezes)", held())
+	}
+}
+
+// G1022, mutante B4 da QA: uma falha de verdade ao gravar o estoque, que não é
+// ErrNotSold nem ErrNotFound, continua dando "estoque não devolvido". A venda fica
+// no pedido e não entra em ReturnedTradeIDs. Só dado fictício.
+func TestPanelRefundRealStockFailureStaysNotReturned(t *testing.T) {
+	f := checkoutServer(t)
+	// O estoque numa pasta só dele, com os mesmos lotes do fixture.
+	ledger := filepath.Join(t.TempDir(), "trades.json")
+	lots, err := f.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.store = trades.NewStore(ledger, logx.New(io.Discard))
+	if err := f.store.Append(lots); err != nil {
+		t.Fatal(err)
+	}
+	f.s.games["onepiece"].Trades = f.store
+	now := time.Now()
+	o := f.seed(t, orders.Order{
+		ID: "pedido-g1022-falha", Number: 8, CreatedAt: now, ExpiresAt: now.Add(time.Hour),
+		Buyer:  orders.Buyer{Name: "Caio Exemplo"},
+		Lines:  []orders.Line{{SKU: teachSKU, Game: "onepiece", Name: "Teach", Qty: 2, UnitBRL: 250}},
+		Totals: orders.Totals{ItemsBRL: 500, TotalBRL: 500},
+	})
+	if _, err := f.s.Checkout.Orders.Update(o.ID, func(x *orders.Order) { x.Status = orders.StatusOversold }); err != nil {
+		t.Fatal(err)
+	}
+	patch := func(status, code string) (int, string) {
+		t.Helper()
+		h := map[string]string{"X-Admin-Token": "admin", writeCodeHeader: code, writeAttemptHeader: "1"}
+		rec := f.do(t, http.MethodPatch, "/api/orders/"+o.ID, map[string]string{"status": status}, h)
+		return rec.Code, rec.Body.String()
+	}
+	if code, body := patch("paid", "33333333-4444-5555-6666-111111111111"); code != http.StatusOK {
+		t.Fatalf("pago: %d %s", code, body)
+	}
+	paid, err := f.s.Checkout.Orders.Get(o.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sold := append([]string(nil), paid.Lines[0].TradeIDs...)
+	if len(sold) == 0 {
+		t.Fatal("o pago não baixou o estoque")
+	}
+	before, err := f.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Uma pasta no lugar do arquivo temporário: o estoque lê, mas não grava.
+	// O arquivo de pedidos segue gravando. Vale também como root.
+	if err := os.Mkdir(ledger+".tmp", 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if code, body := patch("refunded", "33333333-4444-5555-6666-222222222222"); code != http.StatusOK {
+		t.Fatalf("estorno: %d %s", code, body)
+	}
+	got, err := f.s.Checkout.Orders.Get(o.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(got.Notes, "estoque não devolvido") != len(sold) {
+		t.Fatalf("falta o aviso de cada venda: %q", got.Notes)
+	}
+	if strings.Contains(got.Notes, "já tinha voltado ao estoque") {
+		t.Fatalf("falha de verdade contada como devolvida: %q", got.Notes)
+	}
+	l := got.Lines[0]
+	if len(l.ReturnedTradeIDs) != 0 || strings.Join(l.TradeIDs, ",") != strings.Join(sold, ",") {
+		t.Fatalf("TradeIDs %v, ReturnedTradeIDs %v, quero %v e nenhum", l.TradeIDs, l.ReturnedTradeIDs, sold)
+	}
+	after, err := f.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != len(before) {
+		t.Fatalf("o estoque mudou: %d lotes antes, %d depois", len(before), len(after))
 	}
 }
