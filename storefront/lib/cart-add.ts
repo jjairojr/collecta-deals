@@ -76,6 +76,14 @@ export function capLines(lines: CartLine[], stock: Record<string, number>): Cart
   return next.some((l, i) => l !== lines[i]) ? next : lines;
 }
 
+/**
+ * #409 (ACEITE b): esse estoque muda o carrinho? Se não muda, o capLines devolve o mesmo
+ * carrinho, a cotação não roda de novo e quem esperava por ela tem que encerrar ali.
+ */
+export function capChanges(lines: CartLine[], stock: Record<string, number>): boolean {
+  return capLines(lines, stock) !== lines;
+}
+
 /** O que mudou no carrinho com esse estoque, em uma frase por item. Nulo se nada mudou. */
 export function stockNotice(lines: CartLine[], stock: Record<string, number>): string | null {
   const gone = lines.filter((l) => stock[l.sku] === 0);
