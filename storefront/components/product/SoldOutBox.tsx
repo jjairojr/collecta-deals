@@ -68,7 +68,7 @@ export default function SoldOutBox({
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => trackWhatsAppContact("avise_me")}
-        className={`arcade-press flex min-w-[220px] items-center justify-center rounded-[10px] px-2 font-pixel text-[11px] ${ask}`}
+        className={`arcade-press flex min-w-[220px] items-center justify-center rounded-[10px] px-2 text-center font-pixel text-[11px] ${ask}`}
       >
         PERGUNTAR NO WHATSAPP
       </a>

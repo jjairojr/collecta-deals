@@ -190,16 +190,16 @@ test("Y1: a versão escolhida é a mais barata com estoque", () => {
 
 test("G746 e Y1: carta com versão vai a ela; sem versão, à primeira grade; sem grade, à lista do jogo", () => {
   const versao = { slug: "t-op10-032-pa", number: "OP10-032-PA", condition: "NM", price: 4464 };
-  assert.deepEqual(cardNext("onepiece", versao, "grade"), {
+  assert.deepEqual(cardNext(versao, "grade", "/singles/onepiece"), {
     label: `OP10-032-PA · NM · ${brlDe(4464)} no Pix ›`,
     href: "/carta/t-op10-032-pa",
     text: "Esta acabou. Temos outra versão desta carta:",
   });
   const sem = { label: "VER OUTRAS CARTAS", text: "Acabou o nosso estoque. Veja outras cartas, ou pergunte no WhatsApp se vai chegar de novo." };
-  assert.deepEqual(cardNext("pokemon", undefined, "grade"), { ...sem, href: "#grade" });
-  assert.deepEqual(cardNext("pokemon", undefined, undefined), { ...sem, href: "/singles/pokemon" });
+  assert.deepEqual(cardNext(undefined, "grade", "/singles/pokemon"), { ...sem, href: "#grade" });
+  assert.deepEqual(cardNext(undefined, undefined, "/singles/pokemon"), { ...sem, href: "/singles/pokemon" });
   // Nada de "mesma carta", data ou reposição.
-  for (const n of [cardNext("onepiece", versao), sem]) {
+  for (const n of [cardNext(versao, undefined, undefined), sem]) {
     assert.doesNotMatch(n.text, /mesma carta|reposi|dia \d|semana/i);
   }
 });
@@ -207,7 +207,7 @@ test("G746 e Y1: carta com versão vai a ela; sem versão, à primeira grade; se
 test("G746: a carta marca a primeira grade de cartas, e só as esgotadas ganham o botão", () => {
   const pagina = le("app/carta/[slug]/page.tsx");
   assert.match(pagina, /const firstGrid = sameName\.length > 0 \? GRID_SAME_NAME : sameSet\.length > 0 \? GRID_SAME_SET : undefined;/);
-  assert.match(pagina, /const soldOutNext = item\.soldOut \? cardNext\(item\.game, otherVersion\(versions\), firstGrid\) : undefined;/);
+  assert.match(pagina, /const soldOutNext = item\.soldOut\s*\? cardNext\(otherVersion\(versions\), firstGrid, cardsListPath\(item\.game, singles\)\)\s*: undefined;/);
   assert.match(pagina, /<section id=\{id\} className="mb-10 scroll-mt-24">/);
   assert.match(le("app/selado/[slug]/page.tsx"), /const soldOutNext = item\.soldOut\s*\? sealedNext\(/);
   assert.match(le("app/acessorio/[slug]/page.tsx"), /soldOutNext=\{item\.soldOut \? accessoryNext\(accessories\.length > 0\) : undefined\}/);
@@ -247,7 +247,7 @@ test("G767: nos 15 pares, a esgotada leva à versão à venda, nunca a carta de 
     C({ slug: "t-tepig-outra", game: "pokemon", name: "Tepig", set: "SVI", number: "030" }),
   ];
   for (const [a, b] of pares) {
-    const next = cardNext(a.game, otherVersion(relatedCards(a, loja).versions), "grade");
+    const next = cardNext(otherVersion(relatedCards(a, loja).versions), "grade", `/singles/${a.game}`);
     assert.equal(next.href, `/carta/${b.slug}`, a.name);
     assert.equal(next.label, `${b.number} · NM · ${brlDe(10)} no Pix ›`, a.name);
     assert.doesNotMatch(next.text, /mesma carta|idioma|japon|ingl/i);

@@ -18,7 +18,7 @@ import { sealedForSet } from "@/lib/sealed-links";
 import SealedLinkLine from "@/components/sealed/SealedLinkLine";
 import { loadMarket } from "@/lib/market";
 import { relatedCards } from "@/lib/related-cards";
-import { cardNext, otherVersion } from "@/lib/sold-out-next";
+import { cardNext, cardsListPath, otherVersion } from "@/lib/sold-out-next";
 import { baseCardName, setLabel, setPath } from "@/lib/sets";
 import type { Single } from "@/lib/types";
 import { SEM_JUROS } from "@/lib/payment";
@@ -81,9 +81,11 @@ export default async function CartaPage({
   const { versions, sameName, sameSet } = relatedCards(item, singles);
   const collection = setLabel(item.game, item.set);
   // Lote 247 (G746, G516/Y1): a esgotada leva à outra versão à venda, ou à primeira grade de
-  // cartas da página; sem grade, à lista do jogo.
+  // cartas da página; sem grade, à lista do jogo. G1020: jogo sem carta à venda, todos os jogos.
   const firstGrid = sameName.length > 0 ? GRID_SAME_NAME : sameSet.length > 0 ? GRID_SAME_SET : undefined;
-  const soldOutNext = item.soldOut ? cardNext(item.game, otherVersion(versions), firstGrid) : undefined;
+  const soldOutNext = item.soldOut
+    ? cardNext(otherVersion(versions), firstGrid, cardsListPath(item.game, singles))
+    : undefined;
   return (
     <>
       {live && <JsonLd data={singleProductJsonLd(item, freeShippingMinBRL, reviews)} />}
