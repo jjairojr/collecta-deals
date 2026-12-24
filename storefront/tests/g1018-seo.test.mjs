@@ -169,11 +169,16 @@ test("R2: caixa e pacote OP18 diferem por mais que \"Box\", com o número do O q
 
 test("R2: todo selado com pacotes no O que vem leva o mesmo número no título; sem o texto, nada", () => {
   let com = 0;
-  // G1028 A1: o nome que já diz o número ("Triplo" com 3, "Booster …" com 1) fica sem ele.
+  // G1028 A1: o nome que já diz o número ("Duplo" com 2, "Triplo" com 3, "Booster …" com 1) fica sem ele.
   const nomeDiz = (nome, n) =>
-    ({ 1: /\bunit[aá]rio\b/i, 3: /\btriplo\b/i, 4: /\bqu[aá]druplo\b/i })[n]?.test(nome) ||
+    ({ 1: /\bunit[aá]rio\b/i, 2: /\bduplo\b/i, 3: /\btriplo\b/i, 4: /\bqu[aá]druplo\b/i })[n]?.test(nome) ||
     (n === "1" && /^booster\s+(?!(box|bundle)\b)/i.test(nome));
-  for (const s of selados) {
+  // Inventado: a Gift Collection com "2 pacotes" no O que vem e "Duplo" no nome.
+  const heroines = selado("onepiece-gift-collection-one-piece-heroines");
+  const duplo = { ...heroines, name: "Gift Collection Duplo - One Piece HEROINES", headline: undefined };
+  assert.ok(contentsOf(duplo).startsWith("2 pacotes"), "o O que vem da Heroines começa com 2 pacotes");
+  assert.ok(nomeDiz(duplo.name, "2"), "o helper conhece o 2 do Duplo");
+  for (const s of [...selados, duplo]) {
     const n = /^(\d+) pacotes?\b/i.exec(contentsOf(s) ?? "")?.[1];
     if (n && !/\d+\s*pacotes?\b/i.test(s.name) && !nomeDiz(s.headline ?? s.name, n)) {
       com++;
