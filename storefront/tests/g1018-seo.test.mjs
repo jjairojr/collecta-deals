@@ -127,6 +127,19 @@ test("R1-h1: \"GEM MT\" e espaço duplo do cadastro não vão ao título, ao h1 
   assert.equal(cardHeading(noNome), h1Main(noNome));
 });
 
+test("R1-h1: a nota já escrita no nome, sem parênteses, não repete no título, no h1 nem no Product.name", () => {
+  const charizard = graduadas.find((s) => s.slug === "pokemon-charizard-ex-199-special-illustration-rare-psa-10");
+  const noNome = { ...charizard, name: "Charizard ex PSA 10", variant: "" };
+  assert.equal(cardTitle(noNome), "Charizard ex PSA 10 199 – 151 – Pokémon | Collecta");
+  assert.equal(cardHeading(noNome), "Charizard ex PSA 10 199");
+  assert.equal(singleProductJsonLd(noNome).name, "Charizard ex PSA 10 199");
+  // Com a variante, ela fica e a nota segue uma vez só.
+  const comVariante = { ...noNome, variant: charizard.variant };
+  for (const t of [cardTitle(comVariante), cardHeading(comVariante), singleProductJsonLd(comVariante).name]) {
+    assert.equal(t.split("PSA 10").length - 1, 1, t);
+  }
+});
+
 test("R1-h1: a página usa o h1 novo e o selo segue com GEM MT", () => {
   const view = readFileSync(new URL("../components/product/SingleDetailView.tsx", import.meta.url), "utf8");
   assert.match(view, /<h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-\[54px\]">\s*\{cardHeading\(item\)\}\s*<\/h1>/);
