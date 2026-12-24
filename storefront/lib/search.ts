@@ -32,6 +32,8 @@ export interface SearchResult {
   corrected?: string;
   /** Pedaços do termo que acham algo, quando o termo inteiro não acha. */
   parts: string[];
+  /** Número de carta com zero na frente ("025") quando o termo não acha nada (G1075). */
+  missingNumber?: string;
   /**
    * Só quando o termo é só um número com o total ("199/165", "GG30/GG70") e não acha
    * nada: as cartas em estoque com aquele número, de qualquer coleção. A regra fica: o
@@ -519,7 +521,8 @@ export function searchCatalog(
       }
     }
   }
-  return { ...asTyped, parts: workingParts(words, live) };
+  const card = words.find((w) => w.card);
+  return { ...asTyped, parts: workingParts(words, live), missingNumber: card?.raw.replace(/^#/, "") };
 }
 
 // Quem busca um presente não tem produto em mente: sem resultado, vai para o guia (G306).

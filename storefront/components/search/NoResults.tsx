@@ -22,12 +22,15 @@ export default function NoResults({
   parts,
   catalog,
   byNumber,
+  missingNumber,
   underPrice,
 }: {
   term: string;
   parts: string[];
   catalog: Catalog;
   byNumber?: SearchResult["byNumber"];
+  /** "pikachu 025" sem a carta 025: o número digitado, sem o "#" (G1075). */
+  missingNumber?: string;
   /** "até 50 reais": os selados em estoque até o preço (lote 279). */
   underPrice?: { cap: number; list: Sealed[] };
 }) {
@@ -43,25 +46,43 @@ export default function NoResults({
     ? []
     : EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
   const suggestions = parts.length > 0 ? parts : examples;
+  // Número de carta com zero na frente que não achou (G1075). Na busca de presente, o guia vence.
+  const number = giftGuide ? undefined : missingNumber;
+  const onlyNumber = number !== undefined && parts.length === 0 && term.replace(/^#/, "") === number;
+  const links = (list: string[]) =>
+    list.map((w, i) => (
+      <span key={w}>
+        {i > 0 && (i === list.length - 1 ? " ou " : ", ")}
+        <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
+          {w}
+        </Link>
+      </span>
+    ));
   return (
     <>
       <SearchTitle>{term ? `Não achamos “${term}”` : "Buscar no site"}</SearchTitle>
       <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
-        {term ? "Confira a escrita" : "Escreva na busca do topo o nome da carta ou do produto"}
-        {suggestions.length > 0 && (
+        {number && parts.length > 0 ? (
           <>
-            {parts.length > 0 ? " ou busque só uma parte, como " : term ? " ou busque uma palavra só, como " : ", como "}
-            {suggestions.map((w, i) => (
-              <span key={w}>
-                {i > 0 && (i === suggestions.length - 1 ? " ou " : ", ")}
-                <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
-                  {w}
-                </Link>
-              </span>
-            ))}
+            Não temos a carta {number}. Confira o número ou veja o que temos de {links(parts)}.
+          </>
+        ) : onlyNumber ? (
+          <>
+            Nenhuma carta em estoque com o número {number}. Busque com o nome junto, como charizard {number}, ou
+            pergunte no WhatsApp.
+          </>
+        ) : (
+          <>
+            {term ? "Confira a escrita" : "Escreva na busca do topo o nome da carta ou do produto"}
+            {suggestions.length > 0 && (
+              <>
+                {parts.length > 0 ? " ou busque só uma parte, como " : term ? " ou busque uma palavra só, como " : ", como "}
+                {links(suggestions)}
+              </>
+            )}
+            .
           </>
         )}
-        .
       </p>
 
       {giftGuide && (
