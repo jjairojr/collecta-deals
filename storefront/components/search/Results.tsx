@@ -20,6 +20,13 @@ const KINDS: Record<SearchKind, { tipo: string; label: string; all: (n: number) 
   accessory: { tipo: "acessorios", label: "Acessórios", all: (n) => `VER OS ${n} ACESSORIOS` },
 };
 
+// G1060: com uma aba aberta, o texto de cima conta só a aba, com o nome do tipo.
+const NOUN: Record<SearchKind, [string, string]> = {
+  sealed: ["selado", "selados"],
+  single: ["carta", "cartas"],
+  accessory: ["acessório", "acessórios"],
+};
+
 // Quantos de cada tipo aparecem em "Tudo", antes do botão da lista inteira.
 const PREVIEW = 4;
 
@@ -44,7 +51,10 @@ export default function Results({
     accessory: result.accessories,
   };
   const open = order.length === 1 ? order[0] : order.find((k) => KINDS[k].tipo === tipo);
-  const preorder = order.some((k) => listOf[k].some((p) => p.kind !== "single" && p.shipsFrom));
+  const tab = order.length > 1 ? open : undefined;
+  const shown = tab ? listOf[tab].length : total;
+  const noun = tab ? NOUN[tab][shown === 1 ? 0 : 1] : shown === 1 ? "produto" : "produtos";
+  const preorder = (tab ? [tab] : order).some((k) => listOf[k].some((p) => p.kind !== "single" && p.shipsFrom));
 
   const head = (
     <>
@@ -61,7 +71,7 @@ export default function Results({
         </p>
       )}
       <p role="status" className="mt-2 text-sm text-muted">
-        {total.toLocaleString("pt-BR")} {total === 1 ? "produto" : "produtos"} {preorder ? "à venda" : "em estoque"}
+        {shown.toLocaleString("pt-BR")} {noun} {preorder ? "à venda" : "em estoque"}
       </p>
       {missingSealed && <MissingSealed code={missingSealed} />}
       {order.length > 1 && (
