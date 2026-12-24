@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Trash2 } from "lucide-react";
 
 // Arcade quantity stepper: white sticker body, light-pink −/+ pads, pixel value.
@@ -14,6 +15,7 @@ export default function Stepper({
   touch = false,
   onRemove,
   removeLabel,
+  capNote,
 }: {
   value: number;
   onChange: (n: number) => void;
@@ -26,7 +28,11 @@ export default function Stepper({
   onRemove?: () => void;
   /** aria-label da lixeira: "Tirar <nome> do carrinho". */
   removeLabel?: string;
+  /** G1074: lido pelo leitor de tela quando o valor chega no teto ("Temos 4 no estoque."). */
+  capNote?: string;
 }) {
+  const statusId = useId();
+  const atCap = value >= max;
   const trash = onRemove !== undefined && value <= min;
   const pad = size === "sm" ? "px-2.5 py-1.5" : "px-3 py-2";
   const val = size === "sm" ? "min-w-6 text-[12px]" : "min-w-7 text-[14px]";
@@ -56,12 +62,21 @@ export default function Stepper({
       <button
         type="button"
         aria-label="Aumentar quantidade"
-        disabled={value >= max}
-        onClick={() => onChange(Math.min(max, value + 1))}
-        className={`grid place-items-center border-l-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline disabled:opacity-40 px-3 ${tall} ${wide}`}
+        // G1074: aria-disabled, e não disabled, para o foco ficar no + quando chega no teto.
+        aria-disabled={atCap || undefined}
+        aria-describedby={atCap && capNote ? statusId : undefined}
+        onClick={() => {
+          if (!atCap) onChange(Math.min(max, value + 1));
+        }}
+        className={`grid place-items-center border-l-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline aria-disabled:opacity-40 px-3 ${tall} ${wide}`}
       >
         +
       </button>
+      {capNote !== undefined && (
+        <span id={statusId} role="status" className="sr-only">
+          {atCap ? capNote : ""}
+        </span>
+      )}
     </div>
   );
 }
