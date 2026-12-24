@@ -26,8 +26,8 @@ test("Enter e espaço no botão chegam com detail 0 e passam", () => {
 
 test("a janela de pergunta trava o 2º clique antes de chegar a qualquer botão", () => {
   const src = readFileSync(new URL("../src/components/ui/confirm.tsx", import.meta.url), "utf8");
-  const row = src.slice(src.indexOf("onClickCapture={firstClickOnly}"), src.indexOf("</div>\n      </div>\n    </div>,"));
-  assert.match(src, /<div className="mt-5 flex flex-wrap justify-end gap-2" onClickCapture=\{firstClickOnly\}>/);
+  const row = src.slice(src.indexOf("onClickCapture={(e) => firstClickOnly(e, safe.current)}"), src.indexOf("</div>\n      </div>\n    </div>,"));
+  assert.match(src, /<div className="mt-5 flex flex-wrap justify-end gap-2" onClickCapture=\{\(e\) => firstClickOnly\(e, safe\.current\)\}>/);
   // Os três botões ficam dentro dessa linha: Cancelar, a segunda saída e a principal.
   assert.match(row, /<Button ref=\{safe\}[^>]*onClick=\{onCancel\}>/);
   assert.match(row, /onClick=\{other\.onClick\}/);

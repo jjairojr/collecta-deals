@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button";
-import { firstClickOnly } from "./firstClick";
+import { FOCUSABLE, firstClickOnly, trapTab } from "./firstClick";
 
 // Abaixo de 768 px os botões têm 44 px de altura; acima, os 36 px de sempre.
 const TAP = "max-md:h-11";
@@ -32,6 +32,7 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   const safe = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   // Sem rolar: na janela mais alta que a tela, o foco esconderia o título.
   useEffect(() => safe.current?.focus({ preventScroll: true }), []);
 
@@ -39,6 +40,11 @@ export function ConfirmDialog({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onCancel();
+      }
+      // G982: só a janela de cima prende o foco.
+      const open = document.querySelectorAll('[role="alertdialog"]');
+      if (box.current && open[open.length - 1] === box.current) {
+        trapTab(e, Array.from(box.current.querySelectorAll<HTMLElement>(FOCUSABLE)), document.activeElement);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -48,6 +54,7 @@ export function ConfirmDialog({
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-outline/60 p-4" onClick={onCancel}>
       <div
+        ref={box}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
@@ -57,7 +64,7 @@ export function ConfirmDialog({
         <h2 className="font-display text-lg font-extrabold text-fg">{title}</h2>
         {children && <div className="mt-2 space-y-1 text-sm text-slate-300">{children}</div>}
         {/* Só o 1º clique vale: o 2º cairia na pergunta seguinte, que abre no mesmo lugar. */}
-        <div className="mt-5 flex flex-wrap justify-end gap-2" onClickCapture={firstClickOnly}>
+        <div className="mt-5 flex flex-wrap justify-end gap-2" onClickCapture={(e) => firstClickOnly(e, safe.current)}>
           {/* G979: no celular, 44 px para o dedo. */}
           <Button ref={safe} variant={stayFirst ? "primary" : "outline"} className={TAP} onClick={onCancel}>
             {confirm ? cancel : "Fechar"}
