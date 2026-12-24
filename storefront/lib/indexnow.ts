@@ -7,7 +7,8 @@ import { MODEL_UPDATED, newestItemDate, pageLastModified } from "@/lib/sitemap-d
 // G1030: a lista que o IndexNow recebe por dia. A página de produto usa a mesma data do
 // sitemap (pageLastModified, com o item e o modelo). A data do item tem hora e conta nas
 // 26 h do cron diário. A data do modelo é só o dia, então conta em 48 h: quando o modelo da
-// página de produto muda, todas as páginas de produto vão no cron seguinte ao deploy.
+// página de produto muda, todas as páginas de produto vão no cron seguinte ao deploy,
+// também a que mudou na madrugada do dia do modelo e já passou das 26 h.
 
 /** O cron roda uma vez por dia (vercel.json); a margem cobre atraso do cron. */
 export const ITEM_WINDOW_MS = 26 * 60 * 60 * 1000;
@@ -29,8 +30,7 @@ type ProductLike = { slug: string; addedAt?: string; siteChangedAt?: string };
 /** A página de produto entrou ou mudou desde o último cron, pela mesma data do sitemap. */
 export function productChanged(p: ProductLike, now: number): boolean {
   const at = pageLastModified("produto", newestItemDate(p.addedAt, p.siteChangedAt), new Date(now));
-  const windowMs = at === MODEL_UPDATED.produto ? MODEL_WINDOW_MS : ITEM_WINDOW_MS;
-  return within(at, now, windowMs);
+  return within(at, now, ITEM_WINDOW_MS) || within(MODEL_UPDATED.produto, now, MODEL_WINDOW_MS);
 }
 
 export type IndexNowCounts = {

@@ -32,6 +32,7 @@ globalThis.fetch = async (url, init) => {
 const { MODEL_UPDATED } = await import("../lib/sitemap-dates.ts");
 const { indexNowPaths, productChanged, ITEM_WINDOW_MS, MODEL_WINDOW_MS, BATCH } = await import("../lib/indexnow.ts");
 const { loadCatalog } = await import("../lib/catalog.ts");
+const { GUIDES, guidePath } = await import("../lib/guides.ts");
 const { GET } = await import("../app/api/indexnow/route.ts");
 
 const H = 3600 * 1000;
@@ -89,8 +90,16 @@ test("G1030.2: a data do modelo conta nas 48 h, e depois não", () => {
   assert.equal(productChanged(velho, MODELO + 10 * H), true);
   assert.equal(productChanged(velho, MODELO + 47 * H), true);
   assert.equal(productChanged(velho, MODELO + 49 * H), false);
-  // Item de 30 h, depois do modelo, com o modelo ainda nas 48 h: vale a data do item, como no sitemap.
-  assert.equal(productChanged({ slug: "a", addedAt: iso(MODELO + 10 * H) }, MODELO + 40 * H), false);
+  // Item de 30 h, depois do modelo, com o modelo ainda nas 48 h: o modelo ainda manda a página.
+  assert.equal(productChanged({ slug: "a", addedAt: iso(MODELO + 10 * H) }, MODELO + 40 * H), true);
+  // Mudou às 05h UTC do dia do modelo: o cron do dia seguinte (34 h) ainda manda, com o
+  // título novo.
+  const madrugada = { slug: "a", addedAt: iso(MODELO - 30 * 24 * H), siteChangedAt: iso(MODELO + 5 * H) };
+  assert.equal(productChanged(madrugada, MODELO + 34 * H), true);
+  // Passadas as 48 h do modelo, só a data do item conta.
+  assert.equal(productChanged(madrugada, MODELO + 49 * H), false);
+  assert.equal(productChanged({ slug: "a", siteChangedAt: iso(MODELO + 30 * H) }, MODELO + 49 * H), true);
+  assert.equal(productChanged({ slug: "a", siteChangedAt: iso(MODELO + 22 * H) }, MODELO + 49 * H), false);
 });
 
 test("G1030.3: uma semana depois do modelo, selado e acessório parados ficam de fora", async () => {
@@ -111,11 +120,15 @@ test("G1030.3: uma semana depois do modelo, selado e acessório parados ficam de
 });
 
 test("G1030.4: com o modelo novo, toda página de produto entra, em estoque e esgotada", async () => {
-  await comCatalogo({}, async (c) => {
+  // O recorte não tem acessório esgotado: entra um inventado, parado há um mês.
+  const acessorio = item("accessories", "teste-g1030-acessorio-esgotado", { qty: 0, addedAt: iso(MODELO - 30 * 24 * H) });
+  await comCatalogo({ soldOut: [...base.soldOut, acessorio] }, async (c) => {
     const { paths, counts } = indexNowPaths(c, MODELO + 10 * H);
     const lista = new Set(paths);
     const todos = produtos(c);
-    assert.ok(c.soldOut.singles.length + c.soldOut.sealed.length + c.soldOut.accessories.length > 0);
+    assert.ok(c.soldOut.singles.length > 0 && c.soldOut.sealed.length > 0);
+    assert.deepEqual(c.soldOut.accessories.map((p) => p.slug), ["teste-g1030-acessorio-esgotado"]);
+    assert.ok(lista.has("/acessorio/teste-g1030-acessorio-esgotado"));
     for (const p of todos) {
       assert.ok(lista.has(p), p);
     }
@@ -248,6 +261,9 @@ test("G1030.8: status fora de 200 e 202 e falha de rede saem como aviso", async 
     assert.equal(info.length, 0);
     assert.equal(warn.length, 1);
     assert.match(warn[0], /"erro":"rede"/);
+    // Nada de URL, nome, chave ou segredo no log da rede caída.
+    assert.doesNotMatch(warn[0], /\/carta\/|\/selado\/|\/acessorio\/|\/guia\/|https?:|collectatcg|indexnow\.org|"\/"/);
+    assert.doesNotMatch(warn[0], new RegExp(SEGREDO));
   });
 });
 
@@ -287,4 +303,26 @@ test("G1030.10: com o modelo novo a rota manda todo produto, em lotes de 10.000"
   } finally {
     catalogo = base;
   }
+});
+
+test("G1030.11: guia vai nas 26 h do updated, não nas 48 h", () => {
+  const guia = [...GUIDES].sort((a, b) => b.updated.localeCompare(a.updated))[0];
+  const dia = Date.parse(guia.updated);
+  const de = (agora) => indexNowPaths({ singles: [], sealed: [], accessories: [], soldOut: { singles: [], sealed: [], accessories: [] }, games: [] }, agora);
+  assert.ok(de(dia + 20 * H).paths.includes(guidePath(guia)));
+  assert.ok(de(dia + 20 * H).counts.guias >= 1);
+  assert.equal(de(dia + 30 * H).paths.includes(guidePath(guia)), false);
+  assert.equal(de(dia + 30 * H).counts.guias, 0);
+});
+
+test("G1030.12: um caminho repetido vai uma vez só", async () => {
+  // Selado inventado com o mesmo endereço da prateleira do jogo, que já vai todo dia.
+  const repetido = item("sealed", "pokemon", { sku: "teste|g1030|repetido", addedAt: iso(SEMANA - 2 * H) });
+  await comCatalogo({ items: [...base.items, repetido] }, async (c) => {
+    const { paths, counts } = indexNowPaths(c, SEMANA);
+    assert.ok(c.sealed.some((p) => p.slug === "pokemon"));
+    assert.equal(counts.selados, 1);
+    assert.equal(paths.filter((p) => p === "/selado/pokemon").length, 1);
+    assert.equal(paths.length, new Set(paths).size);
+  });
 });
