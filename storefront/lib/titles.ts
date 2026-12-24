@@ -194,7 +194,12 @@ function titleGrade(item: CardFields, card: CleanCard): { name: string; grade: s
   const kept = card.variant.split(/\s+/).filter(Boolean);
   for (let i = 0; i + words.length <= kept.length; i++) {
     if (kept.slice(i, i + words.length).map(plain).join(" ") === words.join(" ")) {
-      kept.splice(i, words.length);
+      // O "GEM MT" logo depois da nota sai junto, como no h1, mesmo depois de um sinal solto.
+      let k = i + words.length;
+      while (k < kept.length && plain(kept[k]) === "") k++;
+      const gem = /^gem (mt|mint)$/;
+      const end = gem.test(plain(kept[k] ?? "")) ? k + 1 : gem.test(kept.slice(k, k + 2).map(plain).join(" ")) ? k + 2 : i + words.length;
+      kept.splice(i, end - i);
       break;
     }
   }

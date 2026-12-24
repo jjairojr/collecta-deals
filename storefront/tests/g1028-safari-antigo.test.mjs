@@ -148,9 +148,11 @@ test("G1028.S4: \"(PSA 10 GEM MT)\" e \"[PSA 10]\" saem inteiros do nome", () =>
     ["Charizard ex [ PSA 10 ]", "PSA 10 GEM MT"],
     ["Charizard ex PSA 10 GEM MT", "PSA 10"],
     ["Charizard ex (PSA 10 - GEM MT)", "PSA 10"],
+    ["Charizard ex (PSA 10 GEM-MT)", "PSA 10"],
   ];
-  for (const [name, grade] of casos) {
-    const s = slab({ name, grade, condition: grade });
+  // Sem coleção o título não corta a variante, e nada pode sobrar nela.
+  for (const [name, grade, set] of casos.flatMap((c) => [[...c, "Coleção Inventada"], [...c, ""]])) {
+    const s = slab({ name, grade, condition: grade, set });
     assert.equal(withoutGrade(name, grade), "Charizard ex", name);
     assert.equal(cardHeading(s), "Charizard ex 199 PSA 10", name);
     assert.equal(singleProductJsonLd(s).name, "Charizard ex 199 PSA 10", name);
@@ -159,6 +161,12 @@ test("G1028.S4: \"(PSA 10 GEM MT)\" e \"[PSA 10]\" saem inteiros do nome", () =>
       assert.ok(!/[()[\]]|GEM/i.test(t.replace(" | Collecta", "")), t);
     }
   }
+  // Depois da nota, o que não é GEM MT fica na variante do título.
+  for (const name of ["Charizard ex (PSA 10 Promo)", "Charizard ex (PSA 10 GEM)", "Charizard ex (PSA 10 - Promo MT)"]) {
+    const t = cardTitle(slab({ name, set: "" }));
+    assert.equal(t, `Charizard ex 199 PSA 10 ${name.slice(name.indexOf("10 ") + 3, -1)} – Pokémon | Collecta`, name);
+  }
+  assert.equal(cardTitle(slab({ name: "Charizard ex (PSA 10 GEM-MT Promo)", set: "" })), "Charizard ex 199 PSA 10 Promo – Pokémon | Collecta");
   // Com variante, a ordem segue: nome, número, nota e variante.
   const comVariante = slab({ name: "Charizard ex [PSA 10]", variant: "Special Illustration Rare" });
   assert.equal(cardHeading(comVariante), "Charizard ex 199 PSA 10 Special Illustration Rare");
