@@ -1450,10 +1450,14 @@ type webhookBody struct {
 	} `json:"data"`
 }
 
+// webhookBodyLimit é o maior corpo que o aviso lê. Um aviso normal tem menos de 1 KB, e o
+// corpo chega antes da assinatura ser conferida (G678).
+const webhookBodyLimit = 64 << 10
+
 func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var body webhookBody
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, webhookBodyLimit)).Decode(&body)
 	topic := q.Get("type")
 	if topic == "" {
 		topic = q.Get("topic")
