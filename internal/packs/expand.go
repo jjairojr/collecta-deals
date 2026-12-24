@@ -74,6 +74,11 @@ func Expand(game string, all []trades.Trade, links []Link) ([]trades.Trade, map[
 			v.SemLastro = false
 			v.SplitFrom = ""
 			v.CreatedAt = p.CreatedAt
+			// A unidade mostra o preço do modelo e a quantidade da
+			// embalagem: vale a mudança mais nova dos dois (G1024).
+			if p.SiteChangedAt.After(v.SiteChangedAt) {
+				v.SiteChangedAt = p.SiteChangedAt
+			}
 			out = append(out, v)
 			origins[v.ID] = Origin{ParentID: p.ID, Units: l.Units}
 		}

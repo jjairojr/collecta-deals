@@ -46,6 +46,9 @@ type storefrontItem struct {
 	ShipsFrom string  `json:"shipsFrom,omitempty"`
 	Featured  bool    `json:"featured,omitempty"`
 	AddedAt   string  `json:"addedAt,omitempty"`
+	// SiteChangedAt (RFC3339) é a última mudança que o site mostra (G1024): a
+	// gravação do lote ou o fim de uma ação de preço já vencida. Vazio, não vai.
+	SiteChangedAt string `json:"siteChangedAt,omitempty"`
 }
 
 type storefrontResponse struct {
@@ -282,6 +285,9 @@ func publicItem(t trades.Trade, gameID, gameLabel string, qty int, fx float64, l
 	}
 	if !t.CreatedAt.IsZero() {
 		item.AddedAt = t.CreatedAt.UTC().Format(time.RFC3339)
+	}
+	if at := siteChangedAt(item.SKU, t.SiteChangedAt, priceActionNow()); !at.IsZero() {
+		item.SiteChangedAt = at.UTC().Format(time.RFC3339)
 	}
 	// A seller-supplied image wins over everything (the only art for products
 	// without TCG data, e.g. sealed starters). Otherwise the catalog resolves art
