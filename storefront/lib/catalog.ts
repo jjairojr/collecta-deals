@@ -56,6 +56,8 @@ interface RawItem {
   addedAt?: string;
   noArt?: boolean;
   gtin?: string;
+  // G1035: endereços antigos de um acessório que já foi de outra lista.
+  formerSlugs?: unknown;
 }
 
 const legacySold: RawItem[] = LEGACY_SOLD;
@@ -589,6 +591,7 @@ export async function loadCatalog(now = false): Promise<Catalog> {
   const sealed = withKits(inStock.sealed, data.kits ?? []);
   const accessories = withKits(inStock.accessories, data.kits ?? []);
   const gone = shelf([...(data.soldOut ?? []), ...legacySold]);
+  formerAccessorySlugs([...(data.items ?? []), ...(data.soldOut ?? [])], aliases);
   const taken = new Set([...singles, ...sealed, ...accessories].map((p) => p.slug));
   const known = new Set([
     ...taken,
@@ -737,6 +740,23 @@ export function stockFor(
     left.set(base, (left.get(base) ?? 0) - Math.min(qty, found) * units);
   }
   return stock;
+}
+
+// G1035: um acessório que mudou de lista traz os endereços que já teve. Cada um
+// vira um caminho para o endereço novo. Um endereço antigo que ainda é de outro
+// produto não muda de dono: productRedirects só leva o que não tem página.
+function formerAccessorySlugs(raw: RawItem[], aliases: Map<string, string>) {
+  for (const it of raw) {
+    if (it.kind !== "accessory" || !Array.isArray(it.formerSlugs)) {
+      continue;
+    }
+    const to = slugFor(it);
+    for (const from of it.formerSlugs) {
+      if (typeof from === "string" && from !== "" && !aliases.has(from)) {
+        aliases.set(from, to);
+      }
+    }
+  }
 }
 
 function productRedirects(
