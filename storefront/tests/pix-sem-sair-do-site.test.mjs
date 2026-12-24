@@ -36,7 +36,7 @@ test("G433: no celular, a Revisão com o Pix no site diz GERAR PIX; cartão e Pi
 
 test("G434: /pedido/ usa o topo do checkout (só a marca), sem busca, menu nem carrinho", () => {
   const topo = source("components/chrome/ShopTop.tsx");
-  assert.match(topo, /path === "\/checkout" \|\| path\.startsWith\("\/pedido\/"\) \? <CheckoutHeader \/> : <>\{children\}<\/>/);
+  assert.match(topo, /if \(path === "\/checkout" \|\| path\.startsWith\("\/pedido\/"\)\) return <CheckoutHeader \/>;/);
   // O topo do checkout não tem carrinho nem busca; a marca leva ao início.
   const cabecalho = source("components/chrome/CheckoutHeader.tsx");
   assert.match(cabecalho, /<Link href="\/"/);

@@ -100,24 +100,27 @@ export default async function RootLayout({
         <CartProvider>
           <Scanlines />
           {conflicts.length > 0 && <script dangerouslySetInnerHTML={{ __html: barBootScript(conflicts) }} />}
-          <ShopTop>
-            <DeadlineBar conflicts={conflicts}>
-              {vitrine.barImage ? (
-                <div className="overflow-hidden border-b-4 border-outline bg-royal">
-                  <PromoImage
-                    image={vitrine.barImage}
-                    href={vitrine.barImage.href}
-                    slot="faixa_topo"
-                    priority
-                    imgClassName="h-auto sm:h-[60px] sm:object-cover sm:object-center"
-                  />
-                </div>
-              ) : (
-                <AnnouncementBar extra={vitrine.phrases} freeShippingMinBRL={catalog.freeShippingMinBRL} />
-              )}
-            </DeadlineBar>
+          <ShopTop
+            strip={
+              <DeadlineBar conflicts={conflicts}>
+                {vitrine.barImage ? (
+                  <div className="overflow-hidden border-b-4 border-outline bg-royal">
+                    <PromoImage
+                      image={vitrine.barImage}
+                      href={vitrine.barImage.href}
+                      slot="faixa_topo"
+                      priority
+                      imgClassName="h-auto sm:h-[60px] sm:object-cover sm:object-center"
+                    />
+                  </div>
+                ) : (
+                  <AnnouncementBar extra={vitrine.phrases} freeShippingMinBRL={catalog.freeShippingMinBRL} />
+                )}
+              </DeadlineBar>
+            }
+            menu={<TabBar games={games} showAccessories={showAccessories} />}
+          >
             <Header />
-            <TabBar games={games} showAccessories={showAccessories} />
           </ShopTop>
           <main className="min-h-[60vh]">{children}</main>
           <Footer />
