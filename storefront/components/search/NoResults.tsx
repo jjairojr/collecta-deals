@@ -42,31 +42,35 @@ export default function NoResults({
   const examples = giftGuide
     ? []
     : EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
-  const suggestions = parts.length > 0 ? parts : examples;
+  // Na busca de presente, nenhuma parte do termo vira sugestão ("anos", "kit"): fica só o guia,
+  // e a frase do guia passa a ser o status (G1083).
+  const suggestions = giftGuide ? [] : parts.length > 0 ? parts : examples;
   return (
     <>
       <SearchTitle>{term ? `Não achamos “${term}”` : "Buscar no site"}</SearchTitle>
-      <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
-        {term ? "Confira a escrita" : "Escreva na busca do topo o nome da carta ou do produto"}
-        {suggestions.length > 0 && (
-          <>
-            {parts.length > 0 ? " ou busque só uma parte, como " : term ? " ou busque uma palavra só, como " : ", como "}
-            {suggestions.map((w, i) => (
-              <span key={w}>
-                {i > 0 && (i === suggestions.length - 1 ? " ou " : ", ")}
-                <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
-                  {w}
-                </Link>
-              </span>
-            ))}
-          </>
-        )}
-        .
-      </p>
+      {!giftGuide && (
+        <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+          {term ? "Confira a escrita" : "Escreva na busca do topo o nome da carta ou do produto"}
+          {suggestions.length > 0 && (
+            <>
+              {parts.length > 0 ? " ou busque só uma parte, como " : term ? " ou busque uma palavra só, como " : ", como "}
+              {suggestions.map((w, i) => (
+                <span key={w}>
+                  {i > 0 && (i === suggestions.length - 1 ? " ou " : ", ")}
+                  <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
+                    {w}
+                  </Link>
+                </span>
+              ))}
+            </>
+          )}
+          .
+        </p>
+      )}
 
       {giftGuide && (
         <>
-          <p className="mt-4 max-w-[680px] text-base leading-relaxed text-white">
+          <p role="status" className="mt-3 max-w-[680px] text-base leading-relaxed text-white">
             Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.
           </p>
           <Link href={guidePath(giftGuide)} className={`${SEARCH_BUTTON} mt-3 bg-brand text-outline`}>
