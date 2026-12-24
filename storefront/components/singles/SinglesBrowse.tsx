@@ -19,6 +19,7 @@ import { brl } from "@/lib/format";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { type PackedSingle, unpackSingles } from "@/lib/singles-pack";
 import { NUMBER_SORT, SINGLE_SORTS, sortProducts } from "@/lib/sort";
+import { sortRowScroll } from "@/lib/sort-row";
 import type { Single } from "@/lib/types";
 import { announceQuery, useUrlQuery } from "@/lib/url-query";
 
@@ -45,6 +46,7 @@ export default function SinglesBrowse({
   filteredIntro,
   footer,
   kindLabel = "Singles",
+  startSort,
 }: {
   catalog: PackedSingle[];
   games: { id: string; label: string }[];
@@ -65,6 +67,9 @@ export default function SinglesBrowse({
   footer?: React.ReactNode;
   /** What this list is, in the heading and the TIPO filter ("Singles", "Graduadas"). */
   kindLabel?: string;
+  /** Ordem de partida quando a página já manda a lista por preço (#435, o teto do jogo): o botão
+   *  aceso diz a ordem da tela, não "Mais relevantes". */
+  startSort?: string;
 }) {
   const catalog = useMemo(() => unpackSingles(packed), [packed]);
   const router = useRouter();
@@ -174,7 +179,7 @@ export default function SinglesBrowse({
   }, [urlParams, defaultSet]);
 
   // Na página de uma coleção a ordem de partida é a do número, a de quem monta coleção.
-  const defaultSort = initialSet ? NUMBER_SORT : "relevancia";
+  const defaultSort = startSort ?? (initialSet ? NUMBER_SORT : "relevancia");
   const urlSort = urlParams.get("ordem");
   const sort =
     urlSort !== null && SINGLE_SORTS.some((s) => s.id === urlSort)
@@ -246,6 +251,18 @@ export default function SinglesBrowse({
       grid.current?.scrollIntoView({ block: "start", behavior: "instant" });
     }
   }, [pageTaps]);
+  // #435 O1: ao abrir, a fila de ordem rola de lado até o botão aceso ficar inteiro na
+  // tela. Só a fila rola: nada de scrollIntoView, que também rolaria a página na vertical.
+  const sortRowStart = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const row = sortRowStart.current?.parentElement;
+    const lit = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!row || !lit) return;
+    const r = row.getBoundingClientRect();
+    const left = sortRowScroll({ left: r.left, right: r.right, scrollLeft: row.scrollLeft }, lit.getBoundingClientRect());
+    if (left !== undefined) row.scrollTo({ left, behavior: "instant" });
+  }, [sort]);
+
   const goPage = (n: number) => {
     patch({ pagina: n > 1 ? String(n) : null }, true);
     setPageTaps((t) => t + 1);
@@ -560,6 +577,7 @@ export default function SinglesBrowse({
           <ScrollRow label="Filtrar e ordenar">
             {/* Always visible in top mode, mobile-only otherwise. */}
             <button
+              ref={sortRowStart}
               type="button"
               onClick={() => setSheetOpen(true)}
               className={`flex min-h-11 shrink-0 items-center gap-2 rounded-[8px] border-[3px] border-outline bg-surface px-3 font-pixel text-[10px] text-white ${filtersOnTop ? "" : "md:hidden"}`}

@@ -132,8 +132,9 @@ test("termo curto não traz lixo", () => {
 test("o que a loja não tem cai na tela sem resultado, com um pedaço que acha", () => {
   assert.equal(find("ultra premium").total, 0);
   assert.equal(find("203/193").total, 0);
+  // G939 (lote busca 21/12): o número que não existe mostra o Ivysaur, com o aviso do número.
   const ivysaur = find("ivysaur 134/132");
-  assert.deepEqual([ivysaur.total, ivysaur.parts], [0, ["ivysaur"]]);
+  assert.deepEqual([names(ivysaur.singles), ivysaur.missingNumber], [["Ivysaur"], { number: "134/132", shown: "ivysaur" }]);
   const lata = find("lata de mega força");
   assert.deepEqual([lata.total, lata.parts], [0, ["mega força", "lata"]]);
 });

@@ -1,9 +1,10 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import SealedCard from "@/components/SealedCard";
 import SingleCard from "@/components/SingleCard";
 import TrackViewItemList from "@/components/analytics/TrackViewItemList";
 import SearchSort from "@/components/search/SearchSort";
-import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
+import { SEARCH_BUTTON, SEARCH_GRID, SearchNotice, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import Container from "@/components/ui/Container";
 import { GAME_NAMES } from "@/lib/games";
@@ -27,13 +28,22 @@ export default function Results({
   result,
   tipo,
   ordem,
+  title,
+  note,
+  startSort,
 }: {
   term: string;
+  /** G937: "Pikachu para presente", no lugar do termo entre aspas. */
+  title?: string;
   result: SearchResult;
   tipo: string;
   ordem: string;
+  /** Logo abaixo do título: a linha do guia de presentes (G937) ou o aviso do teto de preço. */
+  note?: ReactNode;
+  /** #435: a ordem de partida das cartas quando a página manda a lista por preço. */
+  startSort?: string;
 }) {
-  const { order, total, corrected } = result;
+  const { order, total, corrected, missingNumber } = result;
   const listOf: Record<SearchKind, Product[]> = {
     sealed: result.sealed,
     single: result.singles,
@@ -44,7 +54,13 @@ export default function Results({
 
   const head = (
     <>
-      <SearchTitle>“{corrected ?? term}”</SearchTitle>
+      <SearchTitle>{title ?? `“${missingNumber?.shown ?? corrected ?? term}”`}</SearchTitle>
+      {note}
+      {missingNumber && (
+        <SearchNotice>
+          Não achamos o número {missingNumber.number}. Mostrando “{missingNumber.shown}” em estoque.
+        </SearchNotice>
+      )}
       {corrected && (
         <p className="mt-2 text-sm text-muted">
           Mostrando resultado para “{corrected}”.{" "}
@@ -93,6 +109,7 @@ export default function Results({
           navGames={games}
           searchTerm={term}
           filtersOnTop
+          startSort={startSort}
         />
       </>
     );

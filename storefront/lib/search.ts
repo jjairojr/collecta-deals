@@ -1,6 +1,8 @@
 import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
+import { priceCap } from "@/lib/gift-search";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
+import { SET_NAMES_SEARCH, sound, withAliases, withoutTcg } from "@/lib/search-terms";
 import { baseCardName, setName } from "@/lib/sets";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
@@ -39,6 +41,11 @@ export interface SearchResult {
    * `number` é o termo como foi digitado, em maiúscula.
    */
   byNumber?: { number: string; singles: Single[] };
+  /**
+   * G939: o nome acha, o número não ("charizard 201"). A lista é a do nome (`shown`), e a
+   * tela avisa que o número não foi achado.
+   */
+  missingNumber?: { number: string; shown: string };
 }
 
 /* ── Texto ─────────────────────────────────────────────────────── */
@@ -236,6 +243,8 @@ function docOf<T extends Product>(item: T): Doc<T> {
     nicknames.push(...CARD_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
     codes.push(item.number, item.grade ?? "", variant);
     nicknames.push(setName(item.game, item.set) ?? "", item.grade ? "graduada graduado slab" : "");
+    // G838: "rivais predestinados" acha a DRI, que o site só conhece em inglês.
+    nicknames.push(SET_NAMES_SEARCH[item.game]?.[item.set] ?? "");
   }
   const group = [item.kind === "accessory" ? "" : (GAME_NAMES[item.game] ?? item.gameLabel), KIND_WORDS[item.kind]];
 
@@ -399,7 +408,12 @@ function distance(a: string, b: string, limit: number): number {
 }
 
 // Só mexe em palavra que o site não conhece, nem esgotada.
-function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string | undefined {
+function fix(
+  word: Word,
+  docs: Doc[],
+  vocabulary: Map<string, number>,
+  sounds: Map<string, { word: string; count: number }>,
+): string | undefined {
   const typed = plain(word.raw);
   if (!/^[a-z]{4,}$/.test(typed) || REAL_NAMES.has(typed) || docs.some((d) => wordScore(word, d) > 0)) {
     return undefined;
@@ -416,14 +430,28 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
       best = { word: known, off, count };
     }
   }
-  return best?.word;
+  // G864 (E364): sem nada a 1 ou 2 letras, a palavra que soa igual ("xarizard", "pikaxu",
+  // "esquirtle", "mewtu", "lufi", "zorro"). Só o som inteiro igual, nunca parecido.
+  return best?.word ?? sounds.get(sound(word.glued))?.word;
 }
 
-function vocabularyOf(docs: Doc[]): Map<string, number> {
+// O som de cada palavra do estoque com 4 letras ou mais ("zoro" entra), a mais comum primeiro.
+function soundsOf(vocabulary: Map<string, number>): Map<string, { word: string; count: number }> {
+  const out = new Map<string, { word: string; count: number }>();
+  for (const [word, count] of vocabulary) {
+    const key = sound(word);
+    if ((out.get(key)?.count ?? 0) < count) {
+      out.set(key, { word, count });
+    }
+  }
+  return out;
+}
+
+function vocabularyOf(docs: Doc[], min = MIN_FIX): Map<string, number> {
   const out = new Map<string, number>();
   for (const doc of docs) {
     for (const w of new Set(doc.words)) {
-      if (w.length >= MIN_FIX && !isNumber(w)) {
+      if (w.length >= min && !isNumber(w)) {
         out.set(w, (out.get(w) ?? 0) + 1);
       }
     }
@@ -443,6 +471,8 @@ export function searchCatalog(
   term: string,
   { exact = false }: { exact?: boolean } = {},
 ): SearchResult {
+  // Design 21/12 (G935): "tcg charizard" é "charizard"; "tcg" só diz que é o jogo.
+  term = withoutTcg(term) ?? term;
   const sealed = catalog.sealed.map(docOf);
   const singles = catalog.singles.map(docOf);
   const accessories = catalog.accessories.map(docOf);
@@ -478,7 +508,21 @@ export function searchCatalog(
     return { sealed: [], singles: [], accessories: [], total: 0, order: [], soldOut: [], parts: [] };
   }
   const asTyped = run(words);
-  if (asTyped.total > 0 || asTyped.soldOut.length > 0) {
+  if (asTyped.total > 0) {
+    return asTyped;
+  }
+  const vocabulary = vocabularyOf(live);
+  // Lote busca 21/12: o mesmo pedido em outras palavras, antes do esgotado. "mega evolução"
+  // é "megaevolucao" (G936); "sir", "bb", "tripack", "dourada" são apelidos (G864).
+  const other = otherWording(words, vocabulary);
+  const reworded = other === undefined ? undefined : parse(other, prefixes);
+  if (reworded) {
+    const result = run(reworded);
+    if (result.total > 0) {
+      return result;
+    }
+  }
+  if (asTyped.soldOut.length > 0) {
     return asTyped;
   }
   if (words.length === 1 && NUMBER_ONLY.test(words[0].raw)) {
@@ -491,18 +535,63 @@ export function searchCatalog(
       .map((d) => d.item);
     return { ...asTyped, byNumber: { number: words[0].raw.toUpperCase(), singles: found } };
   }
+  let current = reworded ?? words;
   if (!exact) {
-    const vocabulary = vocabularyOf(live);
-    const fixes = words.map((w) => fix(w, all, vocabulary));
+    const sounds = soundsOf(vocabularyOf(live, 4));
+    const fixes = current.map((w) => fix(w, all, vocabulary, sounds));
     if (fixes.some(Boolean)) {
-      const fixed = words.map((w, i) => fixes[i] ?? w.raw).join(" ");
-      const result = run(parse(fixed, prefixes), fixed);
+      const fixed = current.map((w, i) => fixes[i] ?? w.raw).join(" ");
+      current = parse(fixed, prefixes);
+      const result = run(current, fixed);
       if (result.total > 0) {
         return result;
       }
     }
   }
+  // G939: "charizard 201" sem a carta 201 mostra os Charizard, com o aviso do número.
+  // G939: número de nome de produto ("etb 151"), número com o total de outra carta
+  // ("pikachu 167/165") e frase de preço continuam como antes.
+  const number = priceCap(term) === undefined ? withoutNumber(current) : undefined;
+  if (number && !all.some((d) => numberTaken(number.word, d))) {
+    const result = run(number.rest);
+    if (result.total > 0) {
+      return { ...result, missingNumber: { number: number.raw, shown: number.rest.map((w) => w.raw).join(" ") } };
+    }
+  }
   return { ...asTyped, parts: workingParts(words, live) };
+}
+
+// Palavras separadas que no estoque são uma só ("mega evolucao" é "megaevolucao") e os
+// apelidos. Undefined quando não muda nada.
+function otherWording(words: Word[], vocabulary: Map<string, number>): string | undefined {
+  const joined: string[] = [];
+  for (const { raw } of words) {
+    const last = joined[joined.length - 1];
+    const glued = last === undefined ? "" : plain(last + raw);
+    if (/^[a-z]+$/.test(glued) && vocabulary.has(glued)) {
+      joined[joined.length - 1] = last + raw;
+    } else {
+      joined.push(raw);
+    }
+  }
+  const text = joined.join(" ");
+  const out = withAliases(text) ?? text;
+  return plain(out) === plain(words.map((w) => w.raw).join(" ")) ? undefined : out;
+}
+
+// O número está no nome de um produto ("etb 151") ou, com o total, é de outra carta
+// ("pikachu 167/165", do Ivysaur): não vira aviso.
+function numberTaken(word: Word, doc: Doc): boolean {
+  return doc.words.includes(word.glued) || (word.fraction !== undefined && doc.number[0] === word.fraction);
+}
+
+// Um só número solto (com ou sem o total) junto de outras palavras.
+function withoutNumber(words: Word[]): { raw: string; word: Word; rest: Word[] } | undefined {
+  const numbers = words.filter((w) => /^\d+$/.test(w.raw) || w.fraction);
+  if (numbers.length !== 1 || words.length < 2) {
+    return undefined;
+  }
+  return { raw: numbers[0].raw, word: numbers[0], rest: words.filter((w) => w !== numbers[0]) };
 }
 
 // Quem busca um presente não tem produto em mente: sem resultado, vai para o guia (G306).

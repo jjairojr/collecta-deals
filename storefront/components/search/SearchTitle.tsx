@@ -17,3 +17,8 @@ export const SEARCH_GRID = "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4
 
 export const SEARCH_BUTTON =
   "arcade-press sticker inline-flex min-h-12 items-center justify-center rounded-[10px] px-5 text-center font-pixel text-[10px] leading-relaxed [--sh:4px]";
+
+/** O aviso logo abaixo do título: o número que não existe (G939) e o teto de preço do jogo. */
+export function SearchNotice({ children }: { children: React.ReactNode }) {
+  return <p className="mt-2 text-sm text-muted">{children}</p>;
+}

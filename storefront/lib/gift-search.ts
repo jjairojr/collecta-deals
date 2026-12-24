@@ -41,6 +41,15 @@ export function priceCap(term: string): number | undefined {
   return cap > 0 ? cap : undefined;
 }
 
+/** O termo sem a frase de preço: "riftbound ate 100" → "riftbound", "pokemon 50 reais" → "pokemon". */
+export function withoutPrice(term: string): string {
+  const text = plain(term);
+  const rest = PRICE_BEFORE.test(text)
+    ? text.replace(PRICE_BEFORE, " ").replace(/(?<![a-z])(?:reais|real)(?![a-z])/, " ")
+    : text.replace(PRICE_AFTER, " ");
+  return rest.replace(/\s+/g, " ").trim();
+}
+
 const ready = (s: Sealed) => s.qty > 0 && !s.soldOut && !s.shipsFrom;
 
 function bySlug(list: Sealed[]): Sealed[] {
@@ -48,10 +57,13 @@ function bySlug(list: Sealed[]): Sealed[] {
   return list.filter((s) => !seen.has(s.slug) && seen.add(s.slug));
 }
 
-/** Selados em estoque com preço até o teto (em reais), do mais caro para o mais barato, no máximo 8. */
-export function underPrice(sealed: Sealed[], cap: number): Sealed[] {
+/**
+ * Selados em estoque com preço até o teto (em reais), do mais caro para o mais barato, no máximo 8.
+ * Com o jogo do termo ("one piece ate 50"), só os desse jogo (G938).
+ */
+export function underPrice(sealed: Sealed[], cap: number, game?: string): Sealed[] {
   const cents = Math.round(cap * 100);
-  return bySlug(sealed.filter((s) => ready(s) && s.price <= cents))
+  return bySlug(sealed.filter((s) => ready(s) && s.price <= cents && (!game || s.game === game)))
     .sort((a, b) => b.price - a.price)
     .slice(0, UNDER_PRICE_SHOWN);
 }
@@ -70,4 +82,10 @@ export function inStockNow(sealed: Sealed[], shown: number, today: string = stor
     : [];
   const rest = list.filter((s) => !lead.includes(s));
   return bySlug([...lead, ...rest.filter((s) => s.featured), ...rest.filter((s) => !s.featured)]).slice(0, shown);
+}
+
+/** O teto como a pessoa escreveu: "R$ 100", "R$ 99,90". */
+export function capText(cap: number): string {
+  const cents = Math.round(cap * 100) % 100 !== 0;
+  return `R$\u00a0${cap.toLocaleString("pt-BR", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 })}`;
 }
