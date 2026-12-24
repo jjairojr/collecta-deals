@@ -91,9 +91,46 @@ test("R1: carta sem nota tem título e Product.name iguais aos da main 56ecd5f4"
   }
 });
 
-test("R1: o h1 da carta não muda neste commit (espera o Designer)", () => {
+/* ── R1-h1 · o h1 da slab leva a nota, na mesma ordem do título ──────────── */
+
+const { cardHeading } = await import("../lib/grade.ts");
+// O h1 da main 56ecd5f4: "{item.name} {item.number}" e a variante, se houver.
+const h1Main = (s) => `${s.name} ${s.number}${s.variant ? ` ${s.variant}` : ""}`;
+
+test("R1-h1: a slab tem a nota logo depois do número, antes da variante", () => {
+  for (const slab of graduadas) {
+    const h1 = cardHeading(slab);
+    assert.equal(h1, `${slab.name} ${slab.number} ${slab.grade}${slab.variant ? ` ${slab.variant}` : ""}`);
+    assert.ok(!h1.includes("GEM MT"), h1);
+  }
+  const charizard = graduadas.find((s) => s.slug === "pokemon-charizard-ex-199-special-illustration-rare-psa-10");
+  assert.equal(cardHeading(charizard), "Charizard ex 199 PSA 10 Special Illustration Rare");
+});
+
+test("R1-h1: carta sem nota tem o h1 igual ao da main, letra por letra", () => {
+  for (const s of singles.filter((x) => !x.grade)) {
+    assert.equal(cardHeading(s), h1Main(s), s.slug);
+  }
+  for (const slab of graduadas) {
+    assert.equal(cardHeading(semNota(slab)), h1Main(slab), slab.slug);
+  }
+});
+
+test("R1-h1: \"GEM MT\" e espaço duplo do cadastro não vão ao título, ao h1 nem ao Product.name", () => {
+  const slab = { ...graduadas[0], grade: "PSA  10 GEM MT" };
+  for (const t of [cardTitle(slab), cardHeading(slab), singleProductJsonLd(slab).name]) {
+    assert.ok(t.includes("PSA 10"), t);
+    assert.ok(!/GEM|PSA {2}/.test(t), t);
+  }
+  // A nota que já está no nome não repete no h1.
+  const noNome = { ...graduadas[0], name: "Charizard ex (PSA 10)" };
+  assert.equal(cardHeading(noNome), h1Main(noNome));
+});
+
+test("R1-h1: a página usa o h1 novo e o selo segue com GEM MT", () => {
   const view = readFileSync(new URL("../components/product/SingleDetailView.tsx", import.meta.url), "utf8");
-  assert.ok(!view.includes("gradeTag"));
+  assert.match(view, /<h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-\[54px\]">\s*\{cardHeading\(item\)\}\s*<\/h1>/);
+  assert.ok(view.includes('{/^PSA\\s*10$/i.test(item.grade) ? " GEM MT" : ""}'));
 });
 
 /* ── R2 · o título do selado diz quantos pacotes vêm ─────────────────────── */

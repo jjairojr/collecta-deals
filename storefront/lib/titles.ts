@@ -1,4 +1,5 @@
 import { SEM_JUROS } from "@/lib/payment";
+import { gradeText, hasGradeWords } from "@/lib/grade";
 import { contentsOf } from "@/lib/sealed-guide";
 import { setTitleName } from "@/lib/sets";
 import type { Sealed, Single } from "@/lib/types";
@@ -177,24 +178,14 @@ export function cleanCard(item: CardFields): CleanCard {
   };
 }
 
-/**
- * G1018 R1: a nota da slab ("PSA 10") que vai no título e no nome do JSON-LD. Sai vazia
- * na carta sem nota e quando o nome ou a variante já trazem a nota.
- */
-export function gradeTag(item: CardFields): string {
-  const grade = (item.grade ?? "").trim();
-  return grade && !hasWords(`${item.name} ${item.variant ?? ""}`, grade) ? grade : "";
-}
-
-function hasWords(text: string, words: string): boolean {
-  return ` ${plain(text)} `.includes(` ${plain(words)} `);
-}
+// G1018 R1: a nota da slab mora em lib/grade, que o h1 da página (cliente) também usa.
+export { gradeTag } from "@/lib/grade";
 
 // "(PSA 10)" no nome vira variante em cleanCard, e a variante é a 1ª a sair: a nota fica no
 // título e sai da variante. Só quando o nome limpo já tem a nota ela não entra de novo.
 function titleGrade(item: CardFields, card: CleanCard): { grade: string; variant: string } {
-  const grade = (item.grade ?? "").trim();
-  if (!grade || hasWords(card.name, grade)) {
+  const grade = gradeText(item.grade);
+  if (!grade || hasGradeWords(card.name, grade)) {
     return { grade: "", variant: card.variant };
   }
   const words = plain(grade).split(" ");

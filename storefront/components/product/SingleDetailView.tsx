@@ -34,7 +34,7 @@ import { stockNow } from "@/lib/stock-now";
 import { brl, pixelText } from "@/lib/format";
 import { productFreeShippingLine } from "@/lib/free-shipping";
 import { gameArtHue, gamePixel } from "@/lib/games";
-import { graderOf } from "@/lib/grade";
+import { cardHeading, graderOf } from "@/lib/grade";
 import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/payment";
 import { LOW_STOCK, stockLabel } from "@/lib/stock";
 import { setLabel, setPath } from "@/lib/sets";
@@ -191,9 +191,9 @@ export default function SingleDetailView({
             )}
           </div>
 
+          {/* G1018 R1: a slab leva a nota ("PSA 10", sem "GEM MT"), como o título. O selo fica. */}
           <h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-[54px]">
-            {item.name} {item.number}
-            {item.variant ? ` ${item.variant}` : ""}
+            {cardHeading(item)}
           </h1>
           {rating}
           <p className="mt-3 text-base text-muted">
