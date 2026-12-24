@@ -74,16 +74,16 @@ func heldIn(t *testing.T, st *trades.Store) (held, sold int) {
 	return held, sold
 }
 
-// Pago pelo Mercado Pago, a baixa de um jogo sai e a do outro falha: o pedido fica
-// sem estoque com o aviso, e a linha que saiu guarda a venda para o estorno devolver.
-func TestWebhookSaleFailsMidOrderGoesOversold(t *testing.T) {
+// Pago pelo Mercado Pago, a baixa de um jogo sai e a do outro falha: desde a G679 (#291)
+// o pedido espera a baixa (500 e a marca, o aviso volta), e a linha que saiu guarda a venda.
+func TestWebhookSaleFailsMidOrderWaits(t *testing.T) {
 	f := checkoutServer(t)
-	id, dir, other, lot := twoGameOrder(t, f)
+	id, dir, other, _ := twoGameOrder(t, f)
 	f.gw.payments[777] = mercadopago.Payment{ID: 777, Status: "approved", ExternalReference: id, AmountBRL: 260, Method: "pix"}
 	readOnly(t, dir)
 
 	for i := range 2 {
-		if rec := f.webhook(t, "777", testWebhookSecret); rec.Code != http.StatusOK {
+		if rec := f.webhook(t, "777", testWebhookSecret); rec.Code != http.StatusInternalServerError {
 			t.Fatalf("aviso %d: %d %s", i, rec.Code, rec.Body)
 		}
 	}
@@ -91,10 +91,13 @@ func TestWebhookSaleFailsMidOrderGoesOversold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != orders.StatusOversold || !got.PaidAt.IsZero() || got.MP.PaymentID != 777 {
+	if got.Status != orders.StatusPending || !got.PaidAt.IsZero() || got.MP.PaymentID != 777 {
 		t.Fatalf("pedido = %s pago em %v pagamento %d", got.Status, got.PaidAt, got.MP.PaymentID)
 	}
-	if !strings.Contains(got.Notes, "baixa falhou em "+lot.ID) || strings.Count(got.Notes, "baixa falhou") != 1 {
+	if got.StockPending == nil || got.StockPending.PaymentID != 777 || got.StockPending.Tries != 2 {
+		t.Fatalf("marca = %+v", got.StockPending)
+	}
+	if strings.Contains(got.Notes, "falhou") {
 		t.Fatalf("aviso = %q", got.Notes)
 	}
 	if len(got.Lines[0].TradeIDs) != 1 || len(got.Lines[1].TradeIDs) != 0 {
@@ -157,9 +160,9 @@ func TestRefundKeepsSaleWhoseLedgerFails(t *testing.T) {
 	}
 }
 
-// Pago pelo Mercado Pago, a abertura da embalagem falha: o pedido fica sem estoque
-// com o aviso, e nenhum produto sai.
-func TestWebhookPackOpenFailsGoesOversold(t *testing.T) {
+// Pago pelo Mercado Pago, a abertura da embalagem falha: desde a G679 (#291) o pedido
+// espera a baixa (500 e a marca), e nenhum produto sai.
+func TestWebhookPackOpenFailsWaits(t *testing.T) {
 	p := packServer(t, 1)
 	broken := filepath.Join(t.TempDir(), "purchases.json")
 	if err := os.WriteFile(broken, []byte("{"), 0o600); err != nil {
@@ -178,15 +181,18 @@ func TestWebhookPackOpenFailsGoesOversold(t *testing.T) {
 	})
 	p.gw.payments[779] = mercadopago.Payment{ID: 779, Status: "approved", ExternalReference: o.ID, AmountBRL: 1400, Method: "pix"}
 
-	if rec := p.webhook(t, "779", testWebhookSecret); rec.Code != http.StatusOK {
+	if rec := p.webhook(t, "779", testWebhookSecret); rec.Code != http.StatusInternalServerError {
 		t.Fatalf("aviso: %d %s", rec.Code, rec.Body)
 	}
 	got, err := p.s.Checkout.Orders.Get(o.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != orders.StatusOversold || !strings.Contains(got.Notes, "abertura de Case OP18 falhou") {
-		t.Fatalf("pedido = %s %q", got.Status, got.Notes)
+	if got.Status != orders.StatusPending || !got.PaidAt.IsZero() || strings.Contains(got.Notes, "falhou") {
+		t.Fatalf("pedido = %s pago em %v %q", got.Status, got.PaidAt, got.Notes)
+	}
+	if got.StockPending == nil || got.StockPending.PaymentID != 779 || got.StockPending.Tries != 1 {
+		t.Fatalf("marca = %+v", got.StockPending)
 	}
 	if got.HoldsStock() {
 		t.Fatalf("nenhuma venda guardada: %v", got.Lines[0].TradeIDs)
