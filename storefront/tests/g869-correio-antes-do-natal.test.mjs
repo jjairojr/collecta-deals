@@ -25,7 +25,7 @@ test("a caixa Entrega abre com o aviso só enquanto beforeChristmas, e mantém o
   assert.match(note, /<strong>Entrega:<\/strong>\{" "\}\n\s*\{mail \? `\$\{CHRISTMAS_MAIL_NOTE\} \$\{handling\.charAt\(0\)\.toUpperCase\(\)\}\$\{handling\.slice\(1\)\}` : handling\} prazo/);
   // O resto fica: postagem, prazo no checkout, retirada em Goiânia e o aviso da retirada no Natal.
   assert.match(note, /const handling = preorder \? "o" : `postamos em até \$\{HANDLING_LABEL\}\. O`;/);
-  assert.match(note, /Em Goiânia, retire na loja sem frete\.\n\s*<ChristmasPickupNote initial=\{christmasClosed\} \/>/);
+  assert.match(note, /Em Goiânia, retire na loja sem frete: <StoreHoursInline \/>\.\n\s*<ChristmasPickupNote initial=\{christmasClosed\} \/>/);
 });
 
 test("o navegador refaz a conta: página ISR de 24/12 perde o aviso em 25/12", () => {

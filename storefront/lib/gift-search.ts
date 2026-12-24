@@ -1,4 +1,5 @@
 import { showGiftPickup } from "@/lib/gift-pickup";
+import { storeToday } from "@/lib/preorder";
 import type { Sealed } from "@/lib/types";
 
 /**
@@ -58,8 +59,11 @@ export function underPrice(sealed: Sealed[], cap: number): Sealed[] {
 // Os 2 de presente do guia e do lote 275, achados pelo nome no estoque.
 const GIFT_LEAD: RegExp[] = [/^booster cole[cç][aã]o de 30 anos japon/i, /^booster one piece op-?18\b/i];
 
-/** O "Em estoque agora": até 24/12 abre com os boosters de presente; depois, destaques primeiro. */
-export function inStockNow(sealed: Sealed[], shown: number, today?: string): Sealed[] {
+/**
+ * O "Em estoque agora": até 24/12 abre com os boosters de presente; depois, destaques primeiro.
+ * G953: pela data, não pela hora. A ordem não é texto da retirada, então segue até 23h59.
+ */
+export function inStockNow(sealed: Sealed[], shown: number, today: string = storeToday()): Sealed[] {
   const list = sealed.filter(ready);
   const lead = showGiftPickup(today)
     ? GIFT_LEAD.flatMap((match) => list.find((s) => match.test(s.name)) ?? [])

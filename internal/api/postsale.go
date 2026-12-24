@@ -114,6 +114,12 @@ func sendNtfy(topic, title, msg string) error {
 		return errors.New(netfail.Kind(err))
 	}
 	resp.Body.Close()
+	// G1072: o ntfy pode recusar o aviso (429 por excesso, 500 fora do ar), e antes ninguém
+	// ficava sabendo. Vai para o log só o número: o corpo da resposta pode repetir o texto do
+	// aviso, que tem o nome do comprador. Não reenvia.
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return fmt.Errorf("respondeu %d", resp.StatusCode)
+	}
 	return nil
 }
 
