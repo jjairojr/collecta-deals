@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -305,6 +306,12 @@ func (s *Server) returnStock(o *orders.Order, now time.Time) {
 				continue
 			}
 			res, err := st.UnsellSiteSale(id)
+			if errors.Is(err, trades.ErrNotSold) || errors.Is(err, trades.ErrNotFound) {
+				// Uma tentativa anterior já devolveu essa venda e o pedido não gravou (G1022).
+				o.Notes = appendNote(o.Notes, fmt.Sprintf("venda %s já tinha voltado ao estoque", id))
+				l.ReturnedTradeIDs = append(l.ReturnedTradeIDs, id)
+				continue
+			}
 			if err != nil {
 				o.Notes = appendNote(o.Notes, fmt.Sprintf("estoque não devolvido em %s: %v", id, err))
 				kept = append(kept, id)
