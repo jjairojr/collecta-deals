@@ -214,8 +214,9 @@ test("G1052.9: \"op14\" sem carta não tem linha, e a tela sem resultado fica a 
   const pagina = le("app/buscar/page.tsx");
   const lista = pagina.slice(pagina.indexOf("if (result.total > 0) {"), pagina.indexOf("const cap = priceCap(term);"));
   assert.match(lista, /missingSealed\(catalog, term, result\)/);
-  assert.doesNotMatch(pagina.slice(pagina.indexOf("const cap = priceCap(term);")), /missingSealed|MissingSealed/);
-  assert.doesNotMatch(le("components/search/NoResults.tsx"), /MissingSealed|missingSealed|Não temos selado/);
+  // A tela sem resultado tem a regra dela (G1053), sem a linha nem o link desta.
+  assert.doesNotMatch(pagina.slice(pagina.indexOf("const cap = priceCap(term);")), /missingSealed\(|<MissingSealed/);
+  assert.doesNotMatch(le("components/search/NoResults.tsx"), /<MissingSealed\b|Pergunte no WhatsApp/);
   const html = renderToStaticMarkup(h(NoResults, { term: "op14", parts: result.parts, catalog: cat }));
   assert.match(texto(html), /Não achamos “op14”/);
   assert.doesNotMatch(html, /Não temos selado/);
@@ -229,7 +230,9 @@ test("G1052.10: o link abre o WhatsApp com a mensagem do desenho, e nada promete
   const link = html.match(/<a[^>]*>Pergunte no WhatsApp<\/a>/)?.[0] ?? "";
   assert.ok(link.includes(`href="${href}"`), link);
   assert.match(link, /target="_blank"/);
-  assert.match(le("components/search/MissingSealed.tsx"), /origin="busca_colecao"/);
+  const fonte = le("components/search/MissingSealed.tsx");
+  assert.match(fonte, /ASK_TO_BRING_ORIGIN = "busca_colecao"/);
+  assert.match(fonte, /origin=\{ASK_TO_BRING_ORIGIN\}/);
   const linha = texto(html).match(/Não temos selado[^]*?trazer\./)?.[0];
   assert.equal(linha, LINHA("OP14"));
   assert.doesNotMatch(linha, /avis|quando chegar|chega|data|prazo/i);

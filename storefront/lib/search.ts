@@ -550,9 +550,36 @@ export function missingSealed(catalog: SearchCatalog, term: string, result: Sear
   if (!code) {
     return undefined;
   }
+  return sellsSealed(catalog, code) ? undefined : code;
+}
+
+/** O site vende agora algum selado da coleção (pré-venda conta como à venda). */
+function sellsSealed(catalog: SearchCatalog, code: string): boolean {
   // "ONE PIECE OP 18 … DOUBLE PACK" e "Deck Inicial - ST-32 - Zoro" trazem a sigla no nome.
   const own = new RegExp(`${code.replace(/-/g, "").toLowerCase()}(?!\\d)`);
-  return catalog.sealed.some((s) => own.test(plain(s.name).replace(/[\s-]+/g, ""))) ? undefined : code;
+  return catalog.sealed.some((s) => own.test(plain(s.name).replace(/[\s-]+/g, "")));
+}
+
+/**
+ * G1053: "caixa op14" não achou nada (nem esgotado), é de uma coleção de One Piece que o
+ * site conhece, e o site não vende selado dela agora. `hasCards` diz se a busca só pela
+ * sigla acha carta avulsa. Senão, `undefined`, e a tela sem resultado fica a de sempre.
+ */
+export function missingSealedNoResults(
+  catalog: SearchCatalog,
+  term: string,
+  result: SearchResult,
+): { code: string; hasCards: boolean } | undefined {
+  // Busca por número, de presente ou de preço não vira sigla: o onePieceCode já recusa.
+  if (result.total > 0 || result.soldOut.length > 0) {
+    return undefined;
+  }
+  const code = onePieceCode(term);
+  // Sem carta achada para provar que a coleção existe, só vale sigla da lista ("st 99" não).
+  if (!code || !setCodes("onepiece").includes(code) || sellsSealed(catalog, code)) {
+    return undefined;
+  }
+  return { code, hasCards: searchCatalog(catalog, code).singles.length > 0 };
 }
 
 // Quem busca um presente não tem produto em mente: sem resultado, vai para o guia (G306).
