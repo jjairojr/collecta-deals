@@ -138,7 +138,7 @@ import { QtyInput } from "./ui/qty-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { plural } from "../orderReturn";
-import { gtinLine, gtinLive, gtinToSend, readGtin, type GtinTone } from "../gtin";
+import { gtinLine, gtinSpeak, gtinToSend, gtinVerdict, gtinVoiceStart, readGtin, type GtinTone } from "../gtin";
 import { cn } from "../lib/utils";
 
 // Depois de anos de lançamentos os avulsos são centenas: a tabela corta aqui e
@@ -3028,28 +3028,40 @@ export function GtinField({
   const [typing, setTyping] = useState(false);
   const reading = readGtin(value);
   const line = gtinLine(reading, { accessory, notSaved, typing });
+  // G1039: as regiões do leitor de tela existem desde o início, vazias, e só
+  // mudam quando o veredito muda (gtinSpeak). Ficam fora do label para não
+  // entrar no nome do campo.
+  const { polite, alert } = gtinVerdict(reading, line, typing);
+  const [voice, setVoice] = useState(() => gtinVoiceStart({ polite, alert }));
+  useEffect(() => {
+    setVoice((v) => gtinSpeak(v, { polite, alert }));
+  }, [polite, alert]);
   return (
-    <Field label="GTIN / código de barras" className="max-sm:col-span-2">
-      <Input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onFocus={() => setTyping(true)}
-        onBlur={() => setTyping(false)}
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder="0 00000 00000 0"
-        aria-invalid={line.invalid || undefined}
-        className={cn(line.alert && "border-rose-500")}
-      />
-      <span className="flex min-h-[22px] flex-col">
-        <span
-          role={line.alert ? "alert" : undefined}
-          aria-live={gtinLive(reading, typing)}
-          className={cn("mt-1 block text-[11px] normal-case tracking-normal", GTIN_TONE[line.tone])}
-        >
-          {line.text}
+    <>
+      <Field label="GTIN / código de barras" className="max-sm:col-span-2">
+        <Input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="0 00000 00000 0"
+          aria-invalid={line.invalid || undefined}
+          className={cn(line.alert && "border-rose-500")}
+        />
+        <span className="flex min-h-[22px] flex-col">
+          <span className={cn("mt-1 block text-[11px] normal-case tracking-normal", GTIN_TONE[line.tone])}>
+            {line.text}
+          </span>
         </span>
+      </Field>
+      <span aria-live="polite" aria-atomic="true" className="sr-only">
+        {voice.said.polite}
       </span>
-    </Field>
+      <span role="alert" aria-atomic="true" className="sr-only">
+        {voice.said.alert}
+      </span>
+    </>
   );
 }

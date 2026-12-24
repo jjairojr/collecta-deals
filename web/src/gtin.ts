@@ -74,7 +74,8 @@ export type GtinLine = {
   tone: GtinTone;
   // alert: linha vermelha, role="alert", borda vermelha no campo.
   alert: boolean;
-  // invalid: aria-invalid no campo (só o "não confere").
+  // invalid: aria-invalid no campo, em todo erro certo: não confere, letra e 14
+  // números ou mais (G1039).
   invalid: boolean;
 };
 
@@ -117,10 +118,10 @@ export function gtinLine(
         text: `${r.digits} números. O código tem 8, 12 ou 13: confira na caixa.${tail}`,
         tone: "rose",
         alert: true,
-        invalid: false,
+        invalid: true,
       };
     case "letter":
-      return { text: `Só números. Tire a letra “${r.letter}”.${tail}`, tone: "rose", alert: true, invalid: false };
+      return { text: `Só números. Tire a letra “${r.letter}”.${tail}`, tone: "rose", alert: true, invalid: true };
     case "wrong":
       return {
         text: `Este código não confere. Algum número foi trocado: confira na caixa.${tail}`,
@@ -145,4 +146,50 @@ export function gtinLine(
 // meio de um EAN-13.
 export function gtinLive(r: GtinReading, typing?: boolean): "polite" | undefined {
   return r.kind === "ok" && !midway(r, { typing }) ? "polite" : undefined;
+}
+
+// G1039: o que o leitor de tela ouve. O campo tem duas regiões fixas, que existem
+// desde o início e vazias: uma educada, para o "conferido", e uma de alerta, para
+// o erro. A linha que se vê não anuncia nada. Uma região só muda quando o veredito
+// muda, então nada nasce junto com o texto e nada se repete.
+export type GtinSpeech = { polite: string; alert: string };
+export type GtinVoice = { said: GtinSpeech; heard: GtinSpeech };
+
+// O veredito de cada região agora. polite null: EAN-8 ou UPC-12 que confere, em
+// foco, que ainda pode ser o meio de um EAN-13. Ele espera a saída do campo.
+export function gtinVerdict(r: GtinReading, line: GtinLine, typing?: boolean): { polite: string | null; alert: string } {
+  return {
+    polite: gtinLive(r, typing) === "polite" ? line.text : r.kind === "ok" ? null : "",
+    alert: line.alert ? line.text : "",
+  };
+}
+
+// Ao abrir o campo, o veredito do valor que já veio conta como ouvido: abrir o
+// Editar de um item com código não anuncia nada.
+export function gtinVoiceStart(v: { polite: string | null; alert: string }): GtinVoice {
+  return { said: { polite: "", alert: "" }, heard: { polite: v.polite ?? "", alert: v.alert } };
+}
+
+// O passo seguinte. Devolve o mesmo objeto quando nada muda, para o React não
+// redesenhar. O EAN-8 ou UPC-12 em foco limpa a região sem anunciar, e o veredito
+// novo é anunciado na saída do campo. Sair sem mudar o valor não repete.
+export function gtinSpeak(v: GtinVoice, now: { polite: string | null; alert: string }): GtinVoice {
+  const said = { ...v.said };
+  const heard = { ...v.heard };
+  if (now.polite === null) {
+    said.polite = "";
+  } else if (now.polite !== heard.polite) {
+    said.polite = now.polite;
+    heard.polite = now.polite;
+  }
+  if (now.alert !== heard.alert) {
+    said.alert = now.alert;
+    heard.alert = now.alert;
+  }
+  const same =
+    said.polite === v.said.polite &&
+    said.alert === v.said.alert &&
+    heard.polite === v.heard.polite &&
+    heard.alert === v.heard.alert;
+  return same ? v : { said, heard };
 }

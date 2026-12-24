@@ -98,23 +98,26 @@ test("o produto conhecido traz o código que confere, mesmo que o mais novo este
 
 const field = (value, props = {}) => renderToStaticMarkup(h(GtinField, { value, onChange() {}, accessory: false, ...props }));
 
-test("o campo: borda e alerta só no erro, aria-invalid só no que não confere, linha reservada", () => {
+// G1039: a linha que se vê não anuncia; as duas regiões do leitor de tela ficam
+// depois do label, vazias no primeiro desenho.
+const REGIONS = '<span aria-live="polite" aria-atomic="true" class="sr-only"></span><span role="alert" aria-atomic="true" class="sr-only"></span>';
+
+test("o campo: borda e alerta só no erro, aria-invalid em todo erro, linha reservada", () => {
   const ok = field("7896192380340");
-  assert.match(ok, /min-h-\[22px\] flex-col"><span aria-live="polite" class="mt-1 block text-\[11px\] normal-case tracking-normal text-emerald-300">✓ EAN-13 conferido</);
-  assert.doesNotMatch(ok, /border-rose-500|aria-invalid|role="alert"/);
+  assert.match(ok, /min-h-\[22px\] flex-col"><span class="mt-1 block text-\[11px\] normal-case tracking-normal text-emerald-300">✓ EAN-13 conferido</);
+  assert.doesNotMatch(ok, /border-rose-500|aria-invalid/);
   const wrong = field("7896192380341");
   assert.match(wrong, /aria-invalid="true"/);
   assert.match(wrong, /border-rose-500/);
-  assert.match(wrong, /role="alert"[^>]*text-rose-300">Este código não confere\. Algum número foi trocado: confira na caixa\.</);
+  assert.match(wrong, /<span class="mt-1 block text-\[11px\] normal-case tracking-normal text-rose-300">Este código não confere\. Algum número foi trocado: confira na caixa\.</);
   for (const typed of ["78961923803401", "78961923803A0"]) {
     const html = field(typed);
     assert.match(html, /border-rose-500/, typed);
-    assert.match(html, /role="alert"/, typed);
-    assert.doesNotMatch(html, /aria-invalid/, typed);
+    assert.match(html, /aria-invalid="true"/, typed);
   }
   const short = field("7896192");
   assert.match(short, /text-slate-400">7 números\. O código tem 8, 12 ou 13\.</);
-  assert.doesNotMatch(short, /border-rose-500|role="alert"/);
+  assert.doesNotMatch(short, /border-rose-500|aria-invalid/);
   assert.match(field(""), /text-amber-300">Sem código de barras/);
   assert.match(field("", { accessory: true }), /text-slate-400">Sem código de barras/);
   assert.match(field("2000000000008"), /text-amber-300">✓ EAN-13 conferido\. Começa com 2/);
@@ -122,6 +125,17 @@ test("o campo: borda e alerta só no erro, aria-invalid só no que não confere,
   // Letra fica no campo: nada some calado.
   assert.match(field("78961923803A0"), /value="78961923803A0"/);
   assert.match(field(""), /max-sm:col-span-2/);
+});
+
+test("G1039: as regiões existem desde o início, vazias, fora do label, e só elas anunciam", () => {
+  for (const value of ["", "7", "96385074", "810199502014", "7896192380340", "7896192380341", "78961923803A0", "78961923803401"]) {
+    for (const props of [{}, { notSaved: true }, { accessory: true }]) {
+      const html = field(value, props);
+      assert.ok(html.endsWith("</label>" + REGIONS), `${value} ${JSON.stringify(props)}`);
+      assert.equal(html.match(/aria-live=/g).length, 1, value);
+      assert.equal(html.match(/role="alert"/g).length, 1, value);
+    }
+  }
 });
 
 const src = readFileSync(new URL("../src/components/PurchasesPage.tsx", import.meta.url), "utf8");
@@ -154,9 +168,15 @@ test("G1026: o campo sabe quando está em foco e passa isso à linha e ao aria-l
   assert.match(src, /const \[typing, setTyping\] = useState\(false\);/);
   assert.match(src, /onFocus=\{\(\) => setTyping\(true\)\}\n\s+onBlur=\{\(\) => setTyping\(false\)\}/);
   assert.match(src, /const line = gtinLine\(reading, \{ accessory, notSaved, typing \}\);/);
-  assert.match(src, /aria-live=\{gtinLive\(reading, typing\)\}/);
-  // Fora do foco (como o servidor desenha a primeira vez), o EAN-8 que confere anuncia.
-  assert.match(field("96385074"), /aria-live="polite"[^>]*>✓ EAN-8 conferido</);
-  assert.match(field("78961923"), /role="alert"[^>]*>Este código não confere/);
+  // G1039: o veredito vem da leitura e do foco, e a região só muda pelo gtinSpeak.
+  assert.match(src, /const \{ polite, alert \} = gtinVerdict\(reading, line, typing\);/);
+  assert.match(src, /useState\(\(\) => gtinVoiceStart\(\{ polite, alert \}\)\)/);
+  assert.match(src, /setVoice\(\(v\) => gtinSpeak\(v, \{ polite, alert \}\)\);\n\s+\}, \[polite, alert\]\);/);
+  assert.match(src, /className="sr-only">\n\s+\{voice\.said\.polite\}/);
+  assert.match(src, /className="sr-only">\n\s+\{voice\.said\.alert\}/);
+  assert.doesNotMatch(src, /gtinLive\(/);
+  // A linha que se vê segue com o texto e a cor de antes.
+  assert.match(field("96385074"), /text-emerald-300">✓ EAN-8 conferido</);
+  assert.match(field("78961923"), /text-rose-300">Este código não confere/);
   assert.match(field("7"), /text-slate-400">1 número\. O código tem 8, 12 ou 13\.</);
 });
