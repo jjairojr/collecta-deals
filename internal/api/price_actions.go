@@ -54,6 +54,23 @@ func activePriceAction(sku string, now time.Time) (priceAction, bool) {
 	return priceAction{}, false
 }
 
+// siteChangedAt is the date the site gets for a product (G1024): the newest of
+// the lot's own SiteChangedAt and the end of a price action on it that already
+// ended (the price went back by itself, with no write). Never a date after now:
+// a running action does not count, and neither does a stamp from the future.
+func siteChangedAt(sku string, stamped, now time.Time) time.Time {
+	var out time.Time
+	if !stamped.After(now) {
+		out = stamped
+	}
+	for _, a := range priceActions {
+		if a.SKU == sku && !now.Before(a.Until) && a.Until.After(out) {
+			out = a.Until
+		}
+	}
+	return out
+}
+
 // withPriceActions returns the stock with the action price on every listed unit
 // of a product on action. Units without a price or not listed stay off sale, as
 // before; the input slice is not changed.

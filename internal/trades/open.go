@@ -58,6 +58,7 @@ func (s *Store) Open(parentID string, qty, units int, template Trade) (Trade, er
 	}
 	if target >= 0 {
 		c := &all[target]
+		before := *c
 		if c.Qty <= 0 {
 			c.Qty = 1
 		}
@@ -65,6 +66,7 @@ func (s *Store) Open(parentID string, qty, units int, template Trade) (Trade, er
 		c.ShippingBRL = round2(c.ShippingBRL + ship)
 		c.OrderShippingBRL = round2(c.OrderShippingBRL + orderShip)
 		c.UpdatedAt = now
+		stampSite(before, c, now)
 		child = *c
 	} else {
 		child = template
@@ -91,6 +93,8 @@ func (s *Store) Open(parentID string, qty, units int, template Trade) (Trade, er
 		child.Notes = "Aberto de " + parent.Name
 		child.CreatedAt = now
 		child.UpdatedAt = now
+		// Lote novo que entra no site: abrir embalagem conta (G1024).
+		child.SiteChangedAt = now
 		if child.Slug == "" {
 			child.Slug = SlugBase(child)
 		}
@@ -101,10 +105,12 @@ func (s *Store) Open(parentID string, qty, units int, template Trade) (Trade, er
 		all = append(all[:at:at], all[at+1:]...)
 	} else {
 		p := &all[at]
+		before := *p
 		p.Qty = parent.Qty - qty
 		p.ShippingBRL = round2(parent.ShippingBRL - ship)
 		p.OrderShippingBRL = round2(parent.OrderShippingBRL - orderShip)
 		p.UpdatedAt = now
+		stampSite(before, p, now)
 	}
 	if err := s.persist(all); err != nil {
 		return Trade{}, err
