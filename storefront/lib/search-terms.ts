@@ -25,6 +25,9 @@ const ALIASES: [RegExp, string][] = [
   [/\brar[ao]s?\b/g, "rare"],
   // O baralho que já vem montado é o selado; sem isto viriam os deck box.
   [/\b(baralho|deck)s? (pronto|pre ?construido)s?\b/g, "baralho selado"],
+  // G1058 (E448): o nome do jogo e o do personagem como o cliente escreve.
+  [/\bone ?peace\b/g, "one piece"],
+  [/\bruff?[iy]\b/g, "luffy"],
 ];
 
 /** O termo com os apelidos trocados, ou undefined quando nenhum apelido aparece. */
