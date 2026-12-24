@@ -1,6 +1,8 @@
 // G594 (lote 182): a data de cada endereço do sitemap é a mais recente entre a mudança do
-// item e a mudança do modelo da página. A data do modelo é fixa no código: o lote que muda
-// a cara de um tipo de página atualiza a data dele aqui. Nunca "agora" em toda leitura,
+// item e a mudança do modelo da página. G1024: a mudança do item é o cadastro (addedAt) ou
+// a última mudança que aparece no site (siteChangedAt, gravado pelo servidor). A data do
+// modelo é fixa no código: o lote que muda a cara de um tipo de página atualiza a data dele
+// aqui. Nunca "agora" em toda leitura,
 // senão o Google deixa de confiar na data.
 
 /** Último dia em que cada tipo de página mudou (AAAA-MM-DD). */
@@ -22,6 +24,22 @@ function time(at: string | Date | undefined): number {
     return NaN;
   }
   return new Date(at).getTime();
+}
+
+/**
+ * G1024: a mais recente entre as datas do item (addedAt e siteChangedAt), no texto
+ * original. Data vazia ou quebrada não conta. Sem nenhuma válida, fica `undefined`, e a
+ * página leva a data do modelo. Nunca cria data: só escolhe uma que veio do servidor.
+ */
+export function newestItemDate<T extends string | Date>(...dates: (T | undefined)[]): T | undefined {
+  let chosen: T | undefined;
+  for (const at of dates) {
+    const t = time(at);
+    if (!Number.isNaN(t) && (chosen === undefined || t > time(chosen))) {
+      chosen = at;
+    }
+  }
+  return chosen;
 }
 
 /**
