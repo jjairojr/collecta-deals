@@ -13,6 +13,7 @@ import SoldOutBox from "@/components/product/SoldOutBox";
 import type { SoldOutNext } from "@/lib/sold-out-next";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
+import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
 import {
   singleItem,
@@ -30,6 +31,7 @@ import {
   showsJapaneseNote,
   variantWithoutLanguage,
 } from "@/lib/card-language";
+import { cardBarNote, cardBarTitle } from "@/lib/card-bar";
 import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
 import { brl, pixelText } from "@/lib/format";
@@ -40,6 +42,10 @@ import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/p
 import { LOW_STOCK, stockLabel } from "@/lib/stock";
 import { setLabel, setPath } from "@/lib/sets";
 import type { SingleDetail } from "@/lib/types";
+import { useOutOfView } from "@/lib/use-out-of-view";
+
+// G1036: o que a barra do celular põe no carrinho, no rastreio (o selado usa "barra_selado").
+const CARD_BAR_LIST = "barra_carta";
 
 export default function SingleDetailView({
   item,
@@ -83,6 +89,8 @@ export default function SingleDetailView({
 
   const addButton = useRef<HTMLButtonElement>(null);
   useEffect(() => watchButton(addButton.current, trackCardButtonView), [item.slug]);
+  // G1036: no celular, a barra fixa aparece enquanto o ADICIONAR da página está fora da tela.
+  const barOpen = useOutOfView(addButton, `${item.slug}:${soldOut}`) && !soldOut;
 
   // Confere só esta carta antes de pôr no carrinho. Com 0, a página vira esgotada e
   // se atualiza; sem resposta, segue como antes. Devolve o estoque de agora, se veio.
@@ -334,6 +342,23 @@ export default function SingleDetailView({
           </p>
         </div>
       </div>
+      {barOpen && (
+        <BuyBar title={cardBarTitle(item)} price={brl(item.price)} priceNote={cardBarNote(item)}>
+          <button
+            type="button"
+            onClick={async () => {
+              const { ok, left } = await checkStock();
+              if (ok) {
+                addMain(CARD_BAR_LIST, left);
+              }
+            }}
+            aria-label="Adicionar ao carrinho"
+            className={BUY_BAR_BUTTON}
+          >
+            ADICIONAR
+          </button>
+        </BuyBar>
+      )}
     </Container>
   );
 }
