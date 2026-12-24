@@ -20,7 +20,7 @@ const { singleProductJsonLd } = await import("../lib/seo.ts");
 const { contentsOf } = await import("../lib/sealed-guide.ts");
 const { loadCatalog } = await import("../lib/catalog.ts");
 const lido = await loadCatalog();
-const selados = [...lido.sealed, ...(lido.soldOutSealed ?? [])];
+const selados = [...lido.sealed, ...lido.soldOut.sealed];
 const selado = (slug) => selados.find((s) => s.slug === slug);
 const titulo = (s) => sealedProductTitle(s).absolute;
 const plano = (t) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -182,4 +182,43 @@ test("R3: o h1 e o link do selado continuam com o nome gravado", () => {
   assert.ok(!view.includes("sealedProductTitle"));
   const links = readFileSync(new URL("../lib/sealed-links.ts", import.meta.url), "utf8");
   assert.ok(links.includes("return s.headline ?? s.name;"));
+});
+
+/* ── R6 · a coleção de cartas OP18 e as cartas dela citam a caixa e o case ─── */
+
+const CASE = "onepiece-case-op18";
+
+test("R6: sealedForSet do OP18 devolve a caixa e o case, com o código das cartas", async () => {
+  const { sealedForSet, sealedForShelf, sealedLinkName } = await import("../lib/sealed-links.ts");
+  const cartasOP18 = lido.singles.filter((s) => s.game === "onepiece" && s.set === "OP18");
+  assert.ok(cartasOP18.length > 0, "o catálogo de teste tem cartas OP18");
+  const achados = sealedForSet("onepiece", "OP18", lido.sealed).map((s) => s.slug).sort();
+  assert.deepEqual(achados, [CAIXA, CASE].sort());
+  for (const s of sealedForSet("onepiece", "OP18", lido.sealed)) {
+    assert.equal(sealedLinkName(s), s.headline ?? s.name);
+  }
+  // Nenhuma prateleira nova, e o 30th continua igual.
+  for (const shelf of ["booster-box", "case", "combo-de-pacotes", "blister"]) {
+    assert.deepEqual(sealedForShelf("onepiece", shelf, lido.sealed, []), []);
+  }
+  assert.deepEqual(sealedForSet("onepiece", "OP17", lido.sealed), []);
+  assert.deepEqual(
+    sealedForSet("pokemon", "30C", lido.sealed).map((s) => s.slug),
+    lido.sealed.filter((s) => s.slug === "pokemon-30th-booster-jp").map((s) => s.slug),
+  );
+});
+
+test("R6: com o produto fora da loja, o link não aparece", async () => {
+  const { sealedForSet } = await import("../lib/sealed-links.ts");
+  const semCaixa = lido.sealed.filter((s) => s.slug !== CAIXA);
+  assert.deepEqual(sealedForSet("onepiece", "OP18", semCaixa).map((s) => s.slug), [CASE]);
+  const semNenhum = semCaixa.filter((s) => s.slug !== CASE);
+  assert.deepEqual(sealedForSet("onepiece", "OP18", semNenhum), []);
+  // As duas páginas passam só o selado à venda (catalog.sealed); o esgotado fica em soldOut.
+  assert.ok(lido.soldOut.sealed.length > 0);
+  assert.ok(lido.soldOut.sealed.every((s) => !lido.sealed.some((v) => v.slug === s.slug)));
+  const colecao = readFileSync(new URL("../app/singles/[jogo]/colecao/[set]/page.tsx", import.meta.url), "utf8");
+  assert.ok(colecao.includes("sealedForSet(jogo, found.code, catalog.sealed)"));
+  const carta = readFileSync(new URL("../app/carta/[slug]/page.tsx", import.meta.url), "utf8");
+  assert.ok(carta.includes("sealedForSet(item.game, item.set, sealed)"));
 });
