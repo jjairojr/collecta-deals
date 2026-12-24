@@ -319,3 +319,77 @@ test("R6: com o produto fora da loja, o link não aparece", async () => {
   const carta = readFileSync(new URL("../app/carta/[slug]/page.tsx", import.meta.url), "utf8");
   assert.ok(carta.includes("sealedForSet(item.game, item.set, sealed)"));
 });
+
+// R5: o OP18 ganha o "Sobre" (aboutOnly), sem página de coleção. Caixa, pacote e DP-13 se citam.
+const DP13 = "onepiece-case-double-pack-op18";
+const OP18_SUMMARY =
+  "Décima oitava coleção de boosters do One Piece Card Game, lançada em inglês em 20 de novembro de 2026. Os temas são Water Seven e os Holy Knights of God: Saint Gunko e Saint Shamrock estreiam no jogo, e a carta Super Alt Art é da Nico Robin.";
+// O "O que vem" da main, copiado à mão: a entrada nova só muda o lugar das linhas.
+const OP18_MAIN = {
+  [CAIXA]: "24 pacotes com 12 cartas cada, 288 no total. Em inglês.",
+  [PACOTE]: "1 pacote com 12 cartas. Em inglês.",
+  [DP13]: "1 Double Pack: 2 pacotes OP-18 com 12 cartas cada e 1 carta DON!!, de 2 modelos. Cartas em inglês.",
+};
+
+test("R5: caixa, pacote e DP-13 caem no OP18; o case fica fora", async () => {
+  const { collectionOf } = await import("../lib/sealed-guide.ts");
+  for (const slug of Object.keys(OP18_MAIN)) {
+    assert.ok(selado(slug), slug);
+    assert.equal(collectionOf(selado(slug))?.slug, "op18", slug);
+  }
+  assert.equal(collectionOf(selado(CASE)), undefined);
+  // Nenhum outro selado do catálogo entra.
+  const dentro = selados.filter((s) => collectionOf(s)?.slug === "op18").map((s) => s.slug).sort();
+  assert.deepEqual(dentro, Object.keys(OP18_MAIN).sort());
+});
+
+test("R5: os campos da entrada são os do Designer", async () => {
+  const { SEALED_COLLECTIONS } = await import("../lib/sealed-guide.ts");
+  const op18 = SEALED_COLLECTIONS.filter((c) => c.game === "onepiece" && c.slug === "op18");
+  assert.equal(op18.length, 1);
+  const [c] = op18;
+  assert.equal(c.name, "OP-18 — The Dominance of God");
+  assert.equal(c.short, "OP18");
+  assert.equal(c.released, "2026-11-20");
+  assert.equal(c.aboutOnly, true);
+  assert.equal(c.summary, OP18_SUMMARY);
+  assert.equal(c.summary.length, 241);
+  assert.equal(c.nameEN, undefined);
+});
+
+test("R5: o O que vem dos três fica igual à main, e o case segue sem", () => {
+  for (const [slug, texto] of Object.entries(OP18_MAIN)) assert.equal(contentsOf(selado(slug)), texto, slug);
+  assert.equal(contentsOf(selado(CASE)), undefined);
+});
+
+test("R5: sem página de coleção, sem link VER e com os três em Mais produtos de OP18", async () => {
+  const g = await import("../lib/sealed-guide.ts");
+  const c = g.collectionOf(selado(CAIXA));
+  const irmaos = g.collectionItems(c, lido.sealed).map((s) => s.slug).sort();
+  assert.deepEqual(irmaos, Object.keys(OP18_MAIN).sort());
+  assert.equal(g.hasCollectionPage(c, irmaos.length), false);
+  assert.equal(g.collectionBySlug("onepiece", "op18"), undefined);
+  assert.ok(!g.liveCollections(lido.sealed).some(({ collection }) => collection.slug === "op18"));
+  for (const slug of irmaos) {
+    const outros = irmaos.filter((s) => s !== slug);
+    assert.equal(outros.length, 2, slug);
+  }
+  // A página do selado usa o "Sobre" quando há coleção, e o título do bloco vem do short.
+  const pagina = readFileSync(new URL("../app/selado/[slug]/page.tsx", import.meta.url), "utf8");
+  assert.ok(pagina.includes("<SealedCollectionAbout collection={collection}"));
+  assert.ok(pagina.includes("title={`Mais produtos de ${collection.short}`}"));
+});
+
+test("R5: o JSON-LD dos três ganha o resumo, a data e a coleção; o case não muda", async () => {
+  const { sealedProductJsonLd } = await import("../lib/seo.ts");
+  for (const slug of Object.keys(OP18_MAIN)) {
+    const ld = sealedProductJsonLd(carta(selado(slug)));
+    assert.ok(ld.description.endsWith(OP18_SUMMARY), slug);
+    assert.equal(ld.releaseDate, "2026-11-20");
+    assert.ok(ld.additionalProperty.some((p) => p.name === "Coleção" && p.value === "OP-18 — The Dominance of God"));
+  }
+  const ld = sealedProductJsonLd(carta(selado(CASE)));
+  assert.equal(ld.releaseDate, undefined);
+  assert.ok(!ld.description.includes("Décima oitava"));
+  assert.ok(!ld.additionalProperty.some((p) => p.name === "Coleção"));
+});
