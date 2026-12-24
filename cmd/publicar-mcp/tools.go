@@ -419,7 +419,8 @@ func (a *app) pushAttached(ctx context.Context, headers map[string]string, body,
 func (a *app) push(ctx context.Context, headers map[string]string, body io.Reader) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, a.cfg.NtfyURL, body)
 	if err != nil {
-		return err
+		// O erro de URL do Go traz o endereço inteiro, com o tópico (G1082).
+		return errors.New("endereço do ntfy inválido")
 	}
 	for k, v := range headers {
 		req.Header.Set(k, encodeHeader(v))

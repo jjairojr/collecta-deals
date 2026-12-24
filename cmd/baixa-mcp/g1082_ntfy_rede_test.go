@@ -158,3 +158,40 @@ func TestG1082RecusaDoNtfyDizSoONumero(t *testing.T) {
 		t.Fatalf("envio mudou: caminho %q, título %q, corpo %q", gotPath, gotTitle, gotBody)
 	}
 }
+
+// G1082: um NtfyURL malformado faz o http.NewRequestWithContext falhar, e o erro de
+// URL do Go traz o endereço inteiro. O erro passa a ser fixo, e nada sai.
+func TestG1082EnderecoMalformadoNaoMostraOTopico(t *testing.T) {
+	f := newFixture(t)
+	net := &g1082Net{}
+	f.app.client = &http.Client{Transport: net}
+	f.app.cfg.NtfyURL = "https://" + g1082Host + ":porta/" + g1082Topic
+	logs := g1082Log(t)
+	const want = "não consegui avisar o dono: endereço do ntfy inválido"
+
+	err := f.app.notify(t.Context(), "Baixa de vendas", "1 baixa", "default")
+	if err == nil {
+		t.Fatal("com endereço malformado o aviso devia falhar")
+	}
+	if got := err.Error(); got != want {
+		t.Fatalf("erro = %q, quero %q", got, want)
+	}
+
+	out, errText := callTool[reportOutput](t, f, "relatorio", map[string]any{"resumo": "1 baixa", "corpo": ""})
+	if errText != want {
+		t.Fatalf("erro da ferramenta = %q", errText)
+	}
+	if out.Enviado {
+		t.Fatal("com endereço malformado o relatório não pode dizer enviado")
+	}
+	if g1082Leaks(logs.String()) {
+		t.Fatalf("o log guarda o endereço do ntfy: %q", logs)
+	}
+	g1082Files(t, f.dir)
+	if n := net.count(); n != 0 {
+		t.Fatalf("envios ao ntfy = %d, quero 0", n)
+	}
+	if len(f.pushed()) != 0 {
+		t.Fatal("o ntfy de mentira da fixture não devia receber nada")
+	}
+}

@@ -155,3 +155,34 @@ func TestG1082AvisoDoExecutorSemRedeNaoVaiAoLog(t *testing.T) {
 		t.Fatalf("tentativas = %d, quero 1", n)
 	}
 }
+
+// G1082: um NtfyURL malformado faz o http.NewRequestWithContext falhar, e o erro de
+// URL do Go traz o endereço inteiro. O erro passa a ser fixo, e nada sai.
+func TestG1082EnderecoMalformadoNaoMostraOTopico(t *testing.T) {
+	a, net, logs := g1082App(t)
+	a.cfg.NtfyURL = "https://" + g1082Host + ":porta/" + g1082Topic
+
+	err := a.push(t.Context(), map[string]string{"Title": "teste"}, strings.NewReader("corpo"))
+	if err == nil {
+		t.Fatal("com endereço malformado o aviso devia falhar")
+	}
+	if got := err.Error(); got != "endereço do ntfy inválido" {
+		t.Fatalf("erro = %q", got)
+	}
+
+	it := publishq.Item{ID: "tt3", Channel: "tiktok", Format: "video", Caption: "legenda", Files: []publishq.File{{Path: filepath.Join(t.TempDir(), "nao-existe.png")}}}
+	if a.tellOwner(t.Context(), it) {
+		t.Fatal("com endereço malformado não pode dizer que a prévia foi")
+	}
+	line := g1082ReadLog(t, a, "publicacoes.log")
+	if !strings.Contains(line, "aviso do TikTok tt3 não chegou: endereço do ntfy inválido") {
+		t.Fatalf("linha do log = %q", line)
+	}
+	if g1082Leaks(logs.String()) {
+		t.Fatalf("o log do processo guarda o endereço: %q", logs)
+	}
+	g1082Files(t, a.cfg.DataDir)
+	if n := net.count(); n != 0 {
+		t.Fatalf("envios = %d, quero 0", n)
+	}
+}
