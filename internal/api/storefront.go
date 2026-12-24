@@ -49,6 +49,9 @@ type storefrontItem struct {
 	// SiteChangedAt (RFC3339) é a última mudança que o site mostra (G1024): a
 	// gravação do lote ou o fim de uma ação de preço já vencida. Vazio, não vai.
 	SiteChangedAt string `json:"siteChangedAt,omitempty"`
+	// FormerSlugs são os slugs que o item já teve na vitrine (G1035): o site
+	// leva a URL antiga à atual com 301. Vazio, não vai.
+	FormerSlugs []string `json:"formerSlugs,omitempty"`
 }
 
 type storefrontResponse struct {
@@ -277,6 +280,8 @@ func publicItem(t trades.Trade, gameID, gameLabel string, qty int, fx float64, l
 		AskBRL:    round2(t.AskBRL),
 		ShipsFrom: t.ShipsFrom,
 		Featured:  t.Featured,
+		// O slug antigo (G1035) leva o jogo de antes: o site redireciona dele.
+		FormerSlugs: t.FormerSlugs,
 	}
 	// The card price the checkout charges (pricing.Card): at least Pix × 1,10,
 	// for every product, so the site never shows the card at the Pix price.

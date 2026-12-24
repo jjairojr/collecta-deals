@@ -91,6 +91,7 @@ func (s *Store) Add(t Trade) (Trade, error) {
 	t.DeliveredAt = time.Time{}
 	t.DeliveredUndated = false
 	t.SiteChangedAt = time.Time{}
+	t.FormerSlugs = nil
 	if t.Delivered {
 		t.DeliveredAt = now
 	}
