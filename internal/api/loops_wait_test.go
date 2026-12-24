@@ -257,7 +257,8 @@ func TestSweepCouponsStopsAfterFailuresInARow(t *testing.T) {
 }
 
 // Os números fixos da regra: 3 erros de rede seguidos param a rodada, e a resposta
-// de erro do Collecta nunca conta, nem 5 seguidas, nem antes de erros de rede.
+// de erro do Collecta nunca conta, nem 5 seguidas, nem antes de erros de rede. Ela
+// também não zera a conta: os erros de rede antes e depois dela somam.
 func TestSweepCouponsFailureRule(t *testing.T) {
 	network := errors.New("collecta fora")
 	api := &collecta.APIError{Status: 500}
@@ -269,6 +270,7 @@ func TestSweepCouponsFailureRule(t *testing.T) {
 		{"5 erros de rede: para no 3º", []error{network, network, network, network, network}, 3},
 		{"5 erros do Collecta: tenta os 5", []error{api, api, api, api, api}, 5},
 		{"2 do Collecta e 3 de rede: tenta os 5", []error{api, api, network, network, network}, 5},
+		{"rede, rede, Collecta, rede, rede: para no 4º", []error{network, network, api, network, network}, 4},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
