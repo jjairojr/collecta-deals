@@ -1,8 +1,36 @@
 // G730: as perguntas abrem uma no lugar da outra. O 2º clique de um clique duplo cai na
 // pergunta seguinte e a responderia antes de alguém ler. Só o 1º clique vale. O Enter e o
 // espaço chegam com detail 0 e passam.
-export function firstClickOnly(e: { detail: number; stopPropagation: () => void }): void {
+//
+// G981: o 2º clique para aqui, mas o mousedown dele já tirou o foco do lugar. No Chrome ele
+// fica no botão embaixo do ponteiro, que pode ser o que marca; no Safari vai para a página.
+// Um Enter logo depois responderia a pergunta. Por isso o foco volta ao botão que não muda nada.
+export function firstClickOnly(
+  e: { detail: number; stopPropagation: () => void },
+  safe?: { focus: (options?: FocusOptions) => void } | null,
+): void {
   if (e.detail > 1) {
     e.stopPropagation();
+    safe?.focus({ preventScroll: true });
   }
+}
+
+// G982: o foco fica preso na janela. Tab e Shift+Tab giram entre os botões dela, também no
+// Safari, que sozinho pula os botões e sai da janela.
+export const FOCUSABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export function trapTab(
+  e: { key: string; shiftKey: boolean; preventDefault: () => void },
+  items: readonly { focus: (options?: FocusOptions) => void }[],
+  active: unknown,
+): void {
+  if (e.key !== "Tab" || items.length === 0) {
+    return;
+  }
+  e.preventDefault();
+  const at = items.findIndex((item) => item === active);
+  const last = items.length - 1;
+  const next = e.shiftKey ? (at <= 0 ? last : at - 1) : at === last ? 0 : at + 1;
+  items[next].focus({ preventScroll: true });
 }
