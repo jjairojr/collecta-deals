@@ -188,6 +188,9 @@ func (s *Server) addTrade(gs *GameStack, t trades.Trade) (trades.Trade, error) {
 	if t.Kind == trades.KindSingle {
 		t.Kind = ""
 	}
+	// G1013: só entra código que confere. O que não confere não é gravado e o
+	// item entra sem código, como o painel avisa. Vazio segue valendo.
+	t.GTIN, _ = trades.CleanGTIN(t.GTIN)
 	// A graded slab is not priced by the raw card's market.
 	if t.RefUSD == 0 && t.Kind == "" && !trades.IsGraded(t.Condition) {
 		if gs.Deals != nil {
@@ -389,6 +392,16 @@ func patchTrade(cur trades.Trade, patch map[string]json.RawMessage) (trades.Trad
 	}
 	if next.ImageURL == "" && len(next.Photos) > 0 {
 		next.ImageURL = next.Photos[0]
+	}
+	// G1013: o código de barras só muda para um que confere ou para vazio (que
+	// apaga). Um que não confere não é gravado: fica o que estava, e os outros
+	// campos do mesmo PUT gravam normal.
+	if _, has := patch["gtin"]; has {
+		if clean, ok := trades.CleanGTIN(next.GTIN); ok {
+			next.GTIN = clean
+		} else {
+			next.GTIN = cur.GTIN
+		}
 	}
 	return next, nil
 }

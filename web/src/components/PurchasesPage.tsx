@@ -1,6 +1,7 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
+  Barcode,
   Boxes,
   Camera,
   Check,
@@ -105,10 +106,13 @@ import { WRITE_OFF_NOTE, buyerField, exitButton, firstTab, isNarrow, saleNote, s
 import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
 import {
   ACCESSORIES,
+  codedProducts,
   itemLook,
   keepItem,
   kindOf,
+  lacksGtin,
   matchesItem,
+  missingGtin,
   noCost,
   showsEmptyOrder,
   type ItemKind,
@@ -132,6 +136,8 @@ import { QtyInput } from "./ui/qty-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { plural } from "../orderReturn";
+import { gtinLine, gtinToSend, readGtin, type GtinTone } from "../gtin";
+import { cn } from "../lib/utils";
 
 // Depois de anos de lançamentos os avulsos são centenas: a tabela corta aqui e
 // diz quantos ficaram de fora, para a busca continuar respondendo.
@@ -295,6 +301,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
   const [kinds, setKinds] = useState<Set<ItemKind>>(new Set());
   const [transitOnly, setTransitOnly] = useState(false);
   const [noCostOnly, setNoCostOnly] = useState(false);
+  const [noGtinOnly, setNoGtinOnly] = useState(false);
 
   // Os vínculos de embalagem são por jogo, e só selado tem.
   const sealedGames = useRef<string[]>([]);
@@ -354,6 +361,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
     setStatus("sold");
     setTransitOnly(false);
     setNoCostOnly(false);
+    setNoGtinOnly(false);
   };
 
   const toggleKind = (kind: ItemKind) =>
@@ -404,9 +412,11 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
   // One filter set drives both tabs: an item is shown when its game, category,
   // status and the search all match. Orders keep their own totals, which stay the
   // full order — a filter narrows what is listed, never what was paid.
+  // G1013: os produtos com código de barras que confere, em qualquer lote.
+  const coded = useMemo(() => codedProducts([...orders.flatMap((o) => o.items), ...loose]), [orders, loose]);
   const filter = useMemo<StockFilter>(
-    () => ({ q, game: gameFilter, kinds, status, transitOnly, noCostOnly }),
-    [q, gameFilter, kinds, status, transitOnly, noCostOnly],
+    () => ({ q, game: gameFilter, kinds, status, transitOnly, noCostOnly, noGtinOnly, coded }),
+    [q, gameFilter, kinds, status, transitOnly, noCostOnly, noGtinOnly, coded],
   );
   const keep = useCallback((item: PurchaseItem) => keepItem(item, filter), [filter]);
 
@@ -430,6 +440,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
     setStatus((s) => (s === "sold" ? "holding" : s));
     setTransitOnly(false);
     setNoCostOnly(false);
+    setNoGtinOnly(false);
   };
   const lookForItem = (place: StockPlace) => (sent: SentItem) => {
     const list = place.tab === "items" ? visibleAll : visibleLoose;
@@ -442,6 +453,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
     );
     return { count: rows.length, askBRL: rows.reduce((s, it) => s + askOf(it) * it.qty, 0) };
   }, [allItems, status]);
+  const missingGtinCount = useMemo(() => missingGtin(allItems, coded, status), [allItems, coded, status]);
 
   const totals = useMemo(() => {
     let spent = 0;
@@ -478,6 +490,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
     <div className="space-y-6">
       {loadError}
       <StaleContext.Provider value={stale}>
+      <CodedContext.Provider value={coded}>
       {/* No celular as abas e a busca vêm primeiro, e o resumo fica recolhido. */}
       <div className="flex flex-col gap-6">
       <details
@@ -531,6 +544,12 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           {missingCost.count} {missingCost.count === 1 ? "lote sem custo" : "lotes sem custo"}
           {missingCost.askBRL > 0 ? ` (${brl2(missingCost.askBRL)} a preço de venda)` : ""}. Filtre por
           “Sem custo” e preencha na linha.
+        </p>
+      )}
+      {missingGtinCount > 0 && (
+        <p className="text-[11px] text-amber-300">
+          {missingGtinCount} {missingGtinCount === 1 ? "selado" : "selados"} sem código de barras no estoque. O Google
+          não compara o preço deles. Filtre por “Sem código de barras” e preencha em Editar.
         </p>
       )}
 
@@ -618,6 +637,11 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
         </Chip>
         <Chip active={noCostOnly} onClick={() => setNoCostOnly((v) => !v)}>
           Sem custo · {missingCost.count}
+        </Chip>
+        <Chip active={noGtinOnly} onClick={() => setNoGtinOnly((v) => !v)}>
+          <span className="inline-flex items-center gap-1">
+            <Barcode className="h-3 w-3" /> Sem código de barras · {missingGtinCount}
+          </span>
         </Chip>
         <span className="ml-auto text-[11px] text-slate-500">
           {kinds.size === 0 ? "todas as categorias" : `${kinds.size} de 3 categorias`}
@@ -751,6 +775,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           onCostSaved={noteCost}
         />
       )}
+      </CodedContext.Provider>
       </StaleContext.Provider>
     </div>
   );
@@ -1259,6 +1284,10 @@ function OrderCard({
 // Células mais justas na lista de itens, para Vender e as outras ações caberem em 1440px.
 const itemCells = "[&_td]:px-2.5 [&_th]:px-2.5";
 
+// G1013: os produtos com código de barras, para o selo "sem código" da linha. Fora
+// da tela de compras não há conta, e o selo não aparece.
+const CodedContext = createContext<ReadonlySet<string> | null>(null);
+
 function ItemRow({
   item,
   orders,
@@ -1287,6 +1316,7 @@ function ItemRow({
   onCostSaved: (saved: CostSaved) => void;
 }) {
   const changed = () => onChanged(item.id);
+  const coded = useContext(CodedContext);
   const { busy, failed, setFailed, write } = useWrite();
   const [panel, setPanel] = useState<"none" | "move" | "edit" | "sell" | "open">("none");
   const [viewing, setViewing] = useState(false);
@@ -1505,6 +1535,11 @@ function ItemRow({
               {noCost(item) && (
                 <span className="shrink-0 rounded-[6px] border-2 border-outline bg-amber-500/10 px-1.5 text-[10px] font-bold text-amber-300">
                   sem custo
+                </span>
+              )}
+              {coded && !item.realized && lacksGtin(item, coded) && (
+                <span className="shrink-0 rounded-[6px] border-2 border-outline bg-slate-500/10 px-1.5 text-[10px] font-bold text-slate-300">
+                  sem código
                 </span>
               )}
             </div>
@@ -1793,6 +1828,8 @@ function EditItemForm({
   const savedRef = (kindOf(item) === "single" ? item.refUSD : item.manualBRL) || 0;
   const [refValue, setRefValue] = useState(savedRef ? moneyText(savedRef) : "");
   const [gtin, setGtin] = useState(item.gtin ?? "");
+  // O servidor não gravou o código digitado (não confere): o formulário fica aberto e diz.
+  const [gtinRefused, setGtinRefused] = useState(false);
   const { busy: saving, failed, write } = useWrite();
   // Mudar de jogo e mudar os campos são duas gravações: se só a primeira entrou,
   // repetir tem que partir do jogo onde o item já está.
@@ -1866,8 +1903,10 @@ function EditItemForm({
       if (notes !== (item.notes ?? "")) {
         patch.notes = notes;
       }
-      const nextGtin = gtin.replace(/\D/g, "");
-      if (nextGtin !== (item.gtin ?? "")) {
+      // Letra não some calada (G1013): o que não confere vai como foi digitado, e o
+      // servidor recusa sem perder o resto do que foi salvo.
+      const nextGtin = gtinToSend(gtin);
+      if (!single && nextGtin !== (item.gtin ?? "")) {
         patch.gtin = nextGtin;
       }
       if (single && nextRef !== (item.refUSD || 0)) {
@@ -1876,15 +1915,23 @@ function EditItemForm({
       if (!single && nextRef !== (item.manualBRL || 0)) {
         patch.manualBRL = nextRef;
       }
+      let refused = false;
       if (Object.keys(patch).length > 0) {
         try {
-          await updateTrade(item.id, patch, moved ? game : tradeGame(item));
+          const saved = await updateTrade(item.id, patch, moved ? game : tradeGame(item));
+          refused = patch.gtin !== undefined && (saved.gtin ?? "") !== patch.gtin;
         } catch (err: unknown) {
           if (moved && err instanceof Error) {
             throw new Error(`O item já mudou de jogo, mas as outras mudanças não entraram. ${err.message}`);
           }
           throw err;
         }
+      }
+      setGtinRefused(refused);
+      if (refused) {
+        // Os outros campos gravaram; o código antigo ficou. O formulário segue aberto.
+        await onReload();
+        return;
       }
       await onSaved();
     });
@@ -1954,14 +2001,15 @@ function EditItemForm({
           <MoneyInput reserveNote value={refValue} onChange={setRefValue} unit={single ? "US$" : "R$"} placeholder="0,00" />
         </Field>
         {!single && (
-          <Field label="GTIN / código de barras">
-            <Input
-              value={gtin}
-              onChange={(e) => setGtin(e.target.value)}
-              inputMode="numeric"
-              placeholder="0 00000 00000 0"
-            />
-          </Field>
+          <GtinField
+            value={gtin}
+            onChange={(text) => {
+              setGtin(text);
+              setGtinRefused(false);
+            }}
+            accessory={kind === "accessory"}
+            notSaved={gtinRefused}
+          />
         )}
         <Field label="Imagem (URL)">
           <Input value={imageURL} onChange={(e) => setImageURL(e.target.value)} placeholder="https://…" />
@@ -2313,7 +2361,14 @@ function AddItemForm({
   const [shipping, setShipping] = useState("");
   const [refValue, setRefValue] = useState("");
   const { busy: saving, failed, write, looks, release } = useFormWrite(reread, lookFor);
-  const [entered, setEntered] = useState<{ id?: string; name: string; game?: string; priced: boolean } | null>(null);
+  // gtinRefused: o código digitado não conferia, e o item entrou sem ele (G1013).
+  const [entered, setEntered] = useState<{
+    id?: string;
+    name: string;
+    game?: string;
+    priced: boolean;
+    gtinRefused?: string;
+  } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [chosen, setChosen] = useState<Known | null>(null);
   const [samePrice, setSamePrice] = useState(false);
@@ -2397,6 +2452,8 @@ function AddItemForm({
     setFiles([]);
     setChosen(null);
     setSamePrice(false);
+    // O código é do produto: não passa para o próximo item.
+    setGtin("");
   };
 
   const submit = async () => {
@@ -2438,7 +2495,8 @@ function AddItemForm({
         status: "holding",
         // Foto de fora vai pelo endereço: o navegador não deixa baixar.
         ...(files.length === 0 && outside ? { imageURL: outside } : {}),
-        ...(same?.gtin ? { gtin: gtin.replace(/\D/g, "") || undefined } : {}),
+        // Todo selado e acessório leva o código, não só o produto que já tinha (G1013).
+        ...(kind !== "single" && gtinToSend(gtin) ? { gtin: gtinToSend(gtin) } : {}),
         ...(same && samePrice ? { askBRL: same.askBRL, cardBRL: same.cardBRL || undefined } : {}),
       };
       const ledger = game === ACCESSORIES ? undefined : game;
@@ -2446,10 +2504,15 @@ function AddItemForm({
         ? await addPurchaseItem(target, game, body, code)
         : await createTrade({ ...body, store: store.trim(), buyDate }, ledger, code);
       // O item já entrou: daqui para baixo nada pode parecer que ele falhou.
+      const sentGtin = readGtin(body.gtin);
+      const gtinRefused =
+        body.gtin && sentGtin.kind !== "ok"
+          ? gtinLine(sentGtin, { accessory: kind === "accessory", notSaved: true }).text
+          : undefined;
       reset();
       const label = body.name || number;
       const shopGame = kind === "accessory" ? undefined : game;
-      setEntered({ id: made?.id, name: label, game: shopGame, priced: Boolean(body.askBRL) });
+      setEntered({ id: made?.id, name: label, game: shopGame, priced: Boolean(body.askBRL), gtinRefused });
       if (files.length > 0 || own.length > 0) {
         await photos.send({ id: made?.id, name: label, game: ledger, shopGame, files, copies: own });
       }
@@ -2612,11 +2675,7 @@ function AddItemForm({
             placeholder="0,00"
           />
         </Field>
-        {same?.gtin && (
-          <Field label="GTIN / código de barras">
-            <Input value={gtin} onChange={(e) => setGtin(e.target.value)} inputMode="numeric" />
-          </Field>
-        )}
+        {kind !== "single" && <GtinField value={gtin} onChange={setGtin} accessory={kind === "accessory"} />}
         {!target && (
           <>
             <Field label="Vendedor / loja">
@@ -2658,6 +2717,11 @@ function AddItemForm({
         >
           {entered.priced ? "Entrou no estoque com preço. Falta publicar." : "Entrou no estoque. Falta preço e publicar."}
         </DoneNotice>
+      )}
+      {entered?.gtinRefused && !started && (
+        <p role="alert" className="text-[11px] text-rose-300">
+          {entered.gtinRefused}
+        </p>
       )}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={saving} whileStale>
@@ -2918,11 +2982,58 @@ function ItemsList({
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <label className="flex flex-col gap-1">
+    <label className={cn("flex flex-col gap-1", className)}>
       <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{label}</span>
       {children}
     </label>
+  );
+}
+
+const GTIN_TONE: Record<GtinTone, string> = {
+  amber: "text-amber-300",
+  slate: "text-slate-400",
+  rose: "text-rose-300",
+  emerald: "text-emerald-300",
+};
+
+// G1013: o campo do código de barras de selado e acessório, com a linha que diz se o
+// código confere. Nada aqui obriga: salvar segue liberado em todos os estados. O que
+// não confere o servidor não grava, e notSaved diz isso depois de salvar.
+export function GtinField({
+  value,
+  onChange,
+  accessory,
+  notSaved,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  accessory: boolean;
+  notSaved?: boolean;
+}) {
+  const reading = readGtin(value);
+  const line = gtinLine(reading, { accessory, notSaved });
+  return (
+    <Field label="GTIN / código de barras" className="max-sm:col-span-2">
+      <Input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="0 00000 00000 0"
+        aria-invalid={line.invalid || undefined}
+        className={cn(line.alert && "border-rose-500")}
+      />
+      <span className="flex min-h-[22px] flex-col">
+        <span
+          role={line.alert ? "alert" : undefined}
+          aria-live={reading.kind === "ok" ? "polite" : undefined}
+          className={cn("mt-1 block text-[11px] normal-case tracking-normal", GTIN_TONE[line.tone])}
+        >
+          {line.text}
+        </span>
+      </span>
+    </Field>
   );
 }

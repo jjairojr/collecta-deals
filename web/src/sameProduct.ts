@@ -1,5 +1,6 @@
 import type { PurchaseItem } from "./api";
 import { brl2 } from "./format";
+import { hasGtin } from "./gtin";
 
 // O cadastro procura no estoque o produto que a pessoa está digitando. O servidor e o site
 // juntam lotes pelo texto exato (internal/trades/sku.go): "PSA10" e "PSA 10" são dois
@@ -135,7 +136,8 @@ export function knownProducts(stock: PurchaseItem[], typed: Typed): Known[] {
         askBRL: priced?.askBRL ?? 0,
         cardBRL: priced?.cardBRL ?? 0,
         onSite: live.length > 0,
-        gtin: (typed.kind !== "single" && newest.find((t) => t.gtin)?.gtin) || "",
+        // O código do lote mais novo que confere; sem nenhum, o mais novo digitado (G1013).
+        gtin: (typed.kind !== "single" && (newest.find((t) => hasGtin(t.gtin)) ?? newest.find((t) => t.gtin))?.gtin) || "",
         noLanguage: asked !== "" && languageOf(typed.kind, tagged(typed.kind, ref)) === "",
       };
     })
