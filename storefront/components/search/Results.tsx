@@ -2,6 +2,7 @@ import Link from "next/link";
 import SealedCard from "@/components/SealedCard";
 import SingleCard from "@/components/SingleCard";
 import TrackViewItemList from "@/components/analytics/TrackViewItemList";
+import MissingSealed from "@/components/search/MissingSealed";
 import SearchSort from "@/components/search/SearchSort";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
@@ -19,6 +20,13 @@ const KINDS: Record<SearchKind, { tipo: string; label: string; all: (n: number) 
   accessory: { tipo: "acessorios", label: "Acessórios", all: (n) => `VER OS ${n} ACESSORIOS` },
 };
 
+// G1060: com uma aba aberta, o texto de cima conta só a aba, com o nome do tipo.
+const NOUN: Record<SearchKind, [string, string]> = {
+  sealed: ["selado", "selados"],
+  single: ["carta", "cartas"],
+  accessory: ["acessório", "acessórios"],
+};
+
 // Quantos de cada tipo aparecem em "Tudo", antes do botão da lista inteira.
 const PREVIEW = 4;
 
@@ -27,11 +35,14 @@ export default function Results({
   result,
   tipo,
   ordem,
+  missingSealed,
 }: {
   term: string;
   result: SearchResult;
   tipo: string;
   ordem: string;
+  /** G1052: a coleção de One Piece sem selado à venda ("OP14"). */
+  missingSealed?: string;
 }) {
   const { order, total, corrected } = result;
   const listOf: Record<SearchKind, Product[]> = {
@@ -40,7 +51,10 @@ export default function Results({
     accessory: result.accessories,
   };
   const open = order.length === 1 ? order[0] : order.find((k) => KINDS[k].tipo === tipo);
-  const preorder = order.some((k) => listOf[k].some((p) => p.kind !== "single" && p.shipsFrom));
+  const tab = order.length > 1 ? open : undefined;
+  const shown = tab ? listOf[tab].length : total;
+  const noun = tab ? NOUN[tab][shown === 1 ? 0 : 1] : shown === 1 ? "produto" : "produtos";
+  const preorder = (tab ? [tab] : order).some((k) => listOf[k].some((p) => p.kind !== "single" && p.shipsFrom));
 
   const head = (
     <>
@@ -57,8 +71,9 @@ export default function Results({
         </p>
       )}
       <p role="status" className="mt-2 text-sm text-muted">
-        {total.toLocaleString("pt-BR")} {total === 1 ? "produto" : "produtos"} {preorder ? "à venda" : "em estoque"}
+        {shown.toLocaleString("pt-BR")} {noun} {preorder ? "à venda" : "em estoque"}
       </p>
+      {missingSealed && <MissingSealed code={missingSealed} />}
       {order.length > 1 && (
         <nav
           aria-label="Tipo de produto"

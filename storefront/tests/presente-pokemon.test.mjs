@@ -40,11 +40,16 @@ test("esgotado e pré-venda somem; sem produto a prateleira fica vazia", () => {
 });
 
 test("o texto não traz preço de produto nem promessa de prazo, de carta ou de escassez", () => {
-  const { shelf, ...texto } = guia;
+  // Lote 276: o christmasMeta leva o horário da retirada ("às 20h"); fica conferido abaixo.
+  const { shelf, christmasMeta, ...texto } = guia;
   const tudo = JSON.stringify(texto);
   // Só os limites das faixas, sem centavos.
   assert.deepEqual([...new Set(tudo.match(/R\$ [\d.,]*\d/g))].sort(), ["R$ 100", "R$ 125", "R$ 300", "R$ 60"]);
-  assert.doesNotMatch(tudo, /em até \d+ dias úteis|\d+ ?h(oras)?\b|últim[ao]s|poucas unidades|garanti|corre|mais rápid/i);
+  // Lote 272: "posta em até 2 dias úteis" é o prazo de postagem de /frete, não de entrega.
+  assert.doesNotMatch(tudo, /(?<!posta )em até \d+ dias úteis|\d+ ?h(oras)?\b|últim[ao]s|poucas unidades|garanti|corre|mais rápid/i);
+  // No christmasMeta, a única hora é a da retirada na loja, e não há preço nem prazo de envio.
+  const natal = JSON.stringify(christmasMeta).replace("até 24/12 às 20h", "");
+  assert.doesNotMatch(natal, /R\$|dias úteis|\d+ ?h(oras)?\b|últim[ao]s|poucas unidades|garanti|corre|mais rápid|chega/i);
 });
 
 test("o guia aparece em /selado/pokemon", () => {

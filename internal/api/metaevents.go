@@ -54,9 +54,15 @@ type metaSkipped struct {
 	BalcaoSemContato int `json:"balcao_sem_contato"`
 }
 
+// paidSale diz se o pedido conta como venda paga (Purchase do Meta e do GA). O pedido
+// que só cobra o frete do "Enviar meu cofre" (lote 258) não é venda: as cartas já
+// contaram quando entraram no cofre.
 func paidSale(o orders.Order) bool {
+	if o.VaultShip != nil {
+		return false
+	}
 	switch o.Status {
-	case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+	case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 		return !o.PaidAt.IsZero()
 	}
 	return false

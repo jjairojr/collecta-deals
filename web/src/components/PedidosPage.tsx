@@ -41,8 +41,10 @@ import {
   supersededPaidLine,
 } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
-import { addressLabel, isPickup, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
+import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
+import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
+import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
   HalfwayError,
@@ -58,6 +60,7 @@ import {
   type TrackingDoubt,
 } from "../orderShipping";
 import { moneyStatus, moneyWarning, stockOnly } from "../orderRefund";
+import { STOCK_WAIT_LABEL, STOCK_WAIT_RULE, stockWaitLine, stockWaitOf, stockWaits } from "../stockPending";
 import {
   boxOf,
   canUndo,
@@ -66,6 +69,7 @@ import {
   itemsTitle,
   outOf,
   partialMoney,
+  plural,
   removedUnits,
   resaleNote,
   returnButton,
@@ -87,7 +91,7 @@ import { useOrderFollowUps } from "./ConversasPage";
 import CopyByHand from "./CopyByHand";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
-import { ExtraPaymentAlert, MispaidAlert, NoStockAlert } from "./OrderAlert";
+import { ExtraPaymentAlert, MispaidAlert, NoStockAlert, StockWaitAlert } from "./OrderAlert";
 import ReturnDialog from "./ReturnDialog";
 import TokenCard from "./TokenCard";
 import WriteError from "./WriteError";
@@ -99,11 +103,12 @@ import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
+import { paidRevenue } from "../revenue";
 
 type Filter = "all" | "paid" | "shipped" | "delivered" | "pending" | "problems" | "closed";
 
 const filterStatuses: Record<Filter, OrderStatus[]> = {
-  all: ["pending", "paid", "failed", "expired", "cancelled", "oversold", "shipped", "delivered", "refunded"],
+  all: ["pending", "paid", "failed", "expired", "cancelled", "oversold", "shipped", "delivered", "refunded", "vault"],
   paid: ["paid"],
   shipped: ["shipped"],
   delivered: ["delivered"],
@@ -113,8 +118,12 @@ const filterStatuses: Record<Filter, OrderStatus[]> = {
 };
 
 // Pagamento a mais é problema também em pedido pago, enviado ou entregue. Pago depois de
-// cancelado também: o cliente pagou duas vezes.
+// cancelado também: o cliente pagou duas vezes. Pago com a baixa pendente é problema, e não
+// "aguardando pagamento".
 function inFilter(o: Order, f: Filter): boolean {
+  if (stockWaitOf(o)) {
+    return f === "all" || f === "problems";
+  }
   return (
     filterStatuses[f].includes(o.status) ||
     (f === "problems" && (extraPaymentsOf(o).length > 0 || paidAfterCancel(o, false) !== null))
@@ -143,6 +152,7 @@ const statusLabels: Record<OrderStatus, string> = {
   shipped: "Enviado",
   delivered: "Entregue",
   refunded: "Reembolsado",
+  vault: "No cofre",
 };
 
 const statusVariants: Record<OrderStatus, BadgeProps["variant"]> = {
@@ -155,6 +165,7 @@ const statusVariants: Record<OrderStatus, BadgeProps["variant"]> = {
   shipped: "sky",
   delivered: "default",
   refunded: "rose",
+  vault: "violet",
 };
 
 const manualTargets: Record<OrderStatus, OrderStatus[]> = {
@@ -167,9 +178,25 @@ const manualTargets: Record<OrderStatus, OrderStatus[]> = {
   delivered: ["paid", "shipped", "refunded"],
   refunded: ["paid", "shipped", "delivered"],
   cancelled: [],
+  // Do cofre só sai pela retirada (entregue) ou pelo envio que o cliente pede no site.
+  vault: ["delivered", "refunded"],
 };
 
-const fulfilled: OrderStatus[] = ["paid", "shipped", "delivered"];
+// stillKept: comprado para o cofre e ainda não saiu. Só ele volta ao cofre (estorno desfeito).
+const stillKept = (o: Order) => Boolean(o.vault && !o.vault.shipOrder && !o.vault.releasedAt);
+
+function targetsOf(o: Order): OrderStatus[] {
+  const list = manualTargets[o.status];
+  if (!stillKept(o)) {
+    return list;
+  }
+  if (o.status === "oversold" || o.status === "refunded") {
+    return ["vault", ...list.filter((s) => s !== "paid" && s !== "shipped")];
+  }
+  return list;
+}
+
+const fulfilled: OrderStatus[] = ["paid", "shipped", "delivered", "vault"];
 
 function holdsStock(o: Order): boolean {
   return o.lines.some((l) => (l.tradeIDs ?? []).length > 0);
@@ -200,13 +227,22 @@ function mpStatusLabel(status?: string): string {
   return status === "in_process" ? "em análise" : (status ?? "");
 }
 
-export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
+export default function PedidosPage({
+  alerts,
+  focus,
+  onFocused,
+}: {
+  alerts: OrderAlerts;
+  /** Pedido para abrir ao entrar, vindo de outra tela (ex.: Avaliações). */
+  focus?: string | null;
+  onFocused?: () => void;
+}) {
   // A lista é a mesma do número do menu e se renova sozinha.
   const { orders, loaded, failure, since, refresh, replace: replaceOrder, markSeen } = alerts;
   const [refreshing, setRefreshing] = useState(false);
   const [showToken, setShowToken] = useState(false);
-  const [picked, setPicked] = useState<Filter | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Filter | null>(focus ? "all" : null);
+  const [open, setOpen] = useState<string | null>(focus ?? null);
   const unauthorized = isUnauthorized(failure);
   const error =
     failure === null || unauthorized ? null : failure instanceof Error ? failure.message : "falha ao carregar os pedidos";
@@ -232,23 +268,24 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
       shipped: 0,
       delivered: 0,
       refunded: 0,
+      vault: 0,
     };
-    let revenue = 0;
     for (const o of orders) {
       byStatus[o.status] += 1;
-      if (fulfilled.includes(o.status)) {
-        revenue += o.totals.totalBRL;
-      }
     }
-    return { byStatus, revenue };
+    return { byStatus, revenue: paidRevenue(orders) };
   }, [orders]);
 
   const filter: Filter = picked ?? (counts.byStatus.paid > 0 ? "paid" : "all");
 
   const { followUps, followUpsError, reloadFollowUps } = useOrderFollowUps(counts.byStatus.paid > 0);
 
-  // O pedido aberto fica na tela mesmo quando outra pessoa muda o status dele.
-  const visible = useMemo(() => orders.filter((o) => inFilter(o, filter) || o.id === open), [orders, filter, open]);
+  // O pedido aberto fica na tela mesmo quando outra pessoa muda o status dele. Em "A
+  // enviar", o mais urgente vem no topo (G840): pelo "postar até", não pela data do pedido.
+  const visible = useMemo(() => {
+    const shown = orders.filter((o) => inFilter(o, filter) || o.id === open);
+    return filter === "paid" ? byPostDeadline(shown) : shown;
+  }, [orders, filter, open]);
 
   const pick = (next: Filter) => {
     setPicked(next);
@@ -282,8 +319,20 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
 
   const openRow = useRef<HTMLTableRowElement>(null);
 
+  // O pedido que veio de outra tela abre e rola até ficar à vista, uma vez só.
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!focus || focused.current || !loaded) {
+      return;
+    }
+    focused.current = true;
+    openRow.current?.scrollIntoView({ block: "center" });
+    onFocused?.();
+  }, [focus, loaded, onFocused]);
+
   const mispaid = useMemo(() => mispaidOrders(orders), [orders]);
   const extra = useMemo(() => extraPayments(orders), [orders]);
+  const stockWait = useMemo(() => stockWaits(orders), [orders]);
 
   const countOf = (f: Filter) => orders.filter((o) => inFilter(o, f)).length;
 
@@ -335,26 +384,31 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
           label="Pagos para enviar"
           value={String(counts.byStatus.paid)}
           missing={missing}
-          sub="aguardando postagem"
+          sub={paidWaitLine(orders)}
+          subWraps
         />
         <Kpi
           icon={<Truck className="h-5 w-5" />}
           label="Enviados"
           value={String(counts.byStatus.shipped)}
           missing={missing}
-          sub={`já postados · ${counts.byStatus.delivered} entregues`}
+          sub={`já postados · ${plural(counts.byStatus.delivered, "entregue", "entregues")}`}
         />
         <Kpi
           icon={<Coins className="h-5 w-5" />}
           label="Receita paga"
-          value={brl2(counts.revenue)}
+          value={brl2(counts.revenue.salesBRL)}
           missing={missing}
-          sub="pagos, enviados e entregues, com frete"
+          sub={
+            counts.revenue.vaultFreightBRL > 0
+              ? `pagos, enviados e entregues, com frete · frete do cofre à parte: ${brl2(counts.revenue.vaultFreightBRL)}`
+              : "pagos, enviados e entregues, com frete"
+          }
         />
         <Kpi
           icon={<Clock className="h-5 w-5" />}
           label="Pendentes"
-          value={String(counts.byStatus.pending)}
+          value={String(counts.byStatus.pending - stockWait.length)}
           missing={missing}
           sub="aguardando pagamento"
         />
@@ -364,6 +418,14 @@ export default function PedidosPage({ alerts }: { alerts: OrderAlerts }) {
 
       {counts.byStatus.oversold > 0 && filter !== "problems" && (
         <NoStockAlert count={counts.byStatus.oversold} action="Ver quais são" onOpen={() => pick("problems")} />
+      )}
+
+      {stockWait.length > 0 && (
+        <StockWaitAlert
+          orders={stockWait}
+          action="Ver quais são"
+          onOpen={filter === "problems" ? undefined : () => pick("problems")}
+        />
       )}
 
       {mispaid.length > 0 && (
@@ -479,6 +541,25 @@ type Question =
 // Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
 const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
 
+// G840: até quando postar, a previsão que o cliente viu e o destaque de atrasado, em texto
+// pequeno para a linha não crescer. Abaixo de xl (1280) a coluna Frete pode ficar fora da
+// caixa da tabela (celular, e tablet ou 1024 com o menu aberto): as linhas ficam na célula
+// do comprador, com o destaque embaixo, para não sair da tela.
+function PostDeadlineLines({ deadline, className, stacked }: { deadline: PostDeadline; className?: string; stacked?: boolean }) {
+  const mark = (text: string, tone: string) => (
+    <span className={cn("rounded px-1 font-bold", stacked ? "mt-0.5 block w-fit" : "ml-1", tone)}>{text}</span>
+  );
+  return (
+    <div className={cn("whitespace-nowrap text-[10px]", className)}>
+      <div className={cn("font-semibold", deadline.late ? "text-amber-300" : "text-slate-200")}>
+        {deadline.line}
+        {deadline.late && mark("Atrasado", "bg-amber-400 text-slate-950")}
+      </div>
+      {deadline.promised && <div className="font-medium text-slate-400">{deadline.promised}</div>}
+    </div>
+  );
+}
+
 function OrderRow({
   rowRef,
   order,
@@ -506,6 +587,8 @@ function OrderRow({
   const { busy, failed, write } = useWrite();
   const [halted, setHalted] = useState<string | null>(null);
   const { copied, refused, copy } = useCopy();
+  // Lote 273: o valor declarado tem o seu próprio "Copiado", separado do endereço.
+  const declaredCopy = useCopy();
   const [viewing, setViewing] = useState<string | null>(null);
   const [target, setTarget] = useState<OrderStatus>(order.status);
   const [returned, setReturned] = useState<ReturnDone | null>(null);
@@ -686,11 +769,19 @@ function OrderRow({
     ask(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
   };
 
-  const targets = manualTargets[order.status];
+  // O servidor só aceita "Reembolsado" enquanto a baixa espera.
+  const stockWait = stockWaitOf(order);
+  const targets: OrderStatus[] = stockWait ? ["refunded"] : targetsOf(order);
+  const statusLabel = stockWait ? STOCK_WAIT_LABEL : statusLabels[order.status];
+  const statusBadge = <Badge variant={stockWait ? "rose" : statusVariants[order.status]}>{statusLabel}</Badge>;
   const shipped = order.status === "shipped" || order.status === "delivered";
   const canShip = order.status === "paid";
   const pickup = isPickup(order);
+  // G841: o pacote da etiqueta. Lote 273: e o valor a declarar, até R$ 111,80.
+  const packages = packageLines(order.packages);
+  const declared = declaredLabel(order);
   const waiting = pickupWait(order, new Date());
+  const deadline = postDeadline(order, new Date());
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
   const returnsStock = releasing && !shipped;
@@ -787,10 +878,11 @@ function OrderRow({
             </div>
             {/* No celular a coluna Status fica fora da tela. */}
             {waiting && <div className="whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:hidden">{waiting}</div>}
+            {deadline && <PostDeadlineLines deadline={deadline} className="xl:hidden" stacked />}
             <div className="sm:hidden">
               {order.status !== "paid" && (
                 <div className="mt-1">
-                  <Badge variant={statusVariants[order.status]}>{statusLabels[order.status]}</Badge>
+                  {statusBadge}
                 </div>
               )}
               {statusLines}
@@ -798,7 +890,7 @@ function OrderRow({
           </div>
         </TableCell>
         <TableCell>
-          <Badge variant={statusVariants[order.status]}>{statusLabels[order.status]}</Badge>
+          {statusBadge}
           {preorder && (
             <Badge variant="amber" className="ml-1">
               Pré-venda · {shipsFromLabel(preorder)}
@@ -816,6 +908,7 @@ function OrderRow({
         </TableCell>
         <TableCell className="whitespace-nowrap text-[11px] text-slate-400">
           {[order.shipping.company, serviceLabel(order)].filter(Boolean).join(" · ") || "—"}
+          {deadline && <PostDeadlineLines deadline={deadline} className="hidden xl:block" stacked />}
         </TableCell>
         <TableCell className="font-mono text-[11px] text-slate-300">{order.trackingCode || "—"}</TableCell>
         <TableCell className="text-right">
@@ -836,6 +929,16 @@ function OrderRow({
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
+            {stockWait && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                  PHONE_WIDTH,
+                )}
+              >
+                O dinheiro entrou, mas o estoque não baixou ({stockWaitLine(stockWait)}). {STOCK_WAIT_RULE}
+              </div>
+            )}
             {doublePaid && (
               <div
                 className={cn(
@@ -1017,7 +1120,7 @@ function OrderRow({
                   <Stamp label="Enviado" value={order.shippedAt} />
                   <Stamp label="Entregue" value={order.deliveredAt} />
                   <Stamp label="Estoque devolvido" value={order.stockReturnedAt ?? ""} />
-                  {order.status === "pending" && <Stamp label="Expira" value={order.expiresAt} />}
+                  {order.status === "pending" && !stockWait && <Stamp label="Expira" value={order.expiresAt} />}
                 </dl>
               </section>
 
@@ -1038,6 +1141,30 @@ function OrderRow({
                     <CopyByHand text={refused} className="ml-auto max-w-[320px]" />
                   ) : (
                     <p className="whitespace-pre-line text-sm text-slate-200">{addressLabel(order)}</p>
+                  )}
+                  {packages.length > 0 && (
+                    <div className="text-[11px]">
+                      <span className="font-semibold text-slate-500">Etiqueta</span>
+                      {packages.map((line, i) => (
+                        <p key={i} className="tabular-nums text-slate-200">
+                          {line}
+                        </p>
+                      ))}
+                      {declared && (
+                        <div className="mt-1 flex max-w-[320px] items-center justify-between gap-2 xl:max-w-none">
+                          <p className="tabular-nums text-slate-200">{declared}</p>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            aria-label="Copiar valor declarado"
+                            onClick={() => declaredCopy.copy(declaredValue(order))}
+                          >
+                            <Copy className="h-3 w-3" /> {declaredCopy.copied ? "Copiado" : "Copiar valor"}
+                          </Button>
+                        </div>
+                      )}
+                      {declaredCopy.refused && <CopyByHand text={declaredCopy.refused} className="mt-2 max-w-[320px]" />}
+                    </div>
                   )}
                 </div>
                 <div className="space-y-1">
@@ -1182,7 +1309,7 @@ function OrderRow({
                       >
                         {[order.status, ...targets].map((s) => (
                           <option key={s} value={s}>
-                            {statusLabels[s]}
+                            {s === order.status ? statusLabel : statusLabels[s]}
                           </option>
                         ))}
                       </Select>

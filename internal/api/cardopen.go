@@ -179,6 +179,6 @@ func (s *Server) changeOpenCard(orderID, key string, change func(*orders.MP)) {
 		return nil
 	})
 	if err != nil {
-		s.logCheckout("cartão no site pedido %s: envio em aberto: %v", orderID, err)
+		s.logCheckout("cartão no site pedido %s: envio em aberto: %v", s.orderTag(orderID), err)
 	}
 }

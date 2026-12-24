@@ -13,7 +13,7 @@ export interface RepeatPurchase {
   gapMS: number;
 }
 
-const paidStatuses: Order["status"][] = ["paid", "shipped", "delivered"];
+const paidStatuses: Order["status"][] = ["paid", "shipped", "delivered", "vault"];
 
 const digits = (s: string) => s.replace(/\D/g, "");
 

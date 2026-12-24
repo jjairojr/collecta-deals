@@ -56,6 +56,7 @@ const { cardTitle, cardDescription, cleanCard, collectionTitle, collectionDescri
 const { searchCatalog } = await import("../lib/search.ts");
 const { SEM_JUROS } = await import("../lib/payment.ts");
 const { keepsOld } = await import("../lib/sitemap-unique.ts");
+const { MODEL_UPDATED } = await import("../lib/sitemap-dates.ts");
 const { default: sitemap } = await import("../app/sitemap.ts");
 
 const texto = (t) => (typeof t === "string" ? `${t} — Collecta` : t.absolute);
@@ -115,14 +116,15 @@ test("G561: descrição da coleção sem preço", () => {
 
 test("G562: título da carta igual aos exemplos do Designer", () => {
   const casos = [
-    [carta("pokemon", "Radiant Alakazam (#059/195)", "059", "SIT", "Foil"), "Radiant Alakazam 059/195 – Silver Tempest – Pokémon"],
+    [carta("pokemon", "Radiant Alakazam (#059/195)", "059", "SIT", "Foil"), "Radiant Alakazam 059/195 – Tempestade Prateada – Pokémon"],
     // DLR ganhou nome na tabela do Explorer (Reinado Delta): a coleção vem antes da variante e da marca.
     [carta("pokemon", "Mega Rayquaza ex (#138/103)", "138", "DLR", "Foil"), "Mega Rayquaza ex 138/103 – Reinado Delta – Pokémon"],
     [carta("pokemon", "Mega Delphox ex", "008/084", "PBL"), "Mega Delphox ex 008/084 – Escuridão Absoluta – Pokémon"],
     [carta("pokemon", "Gothorita", "213", "PAL", "EN"), "Gothorita 213 – Evoluções em Paldea – Pokémon | Collecta"],
     [carta("pokemon", "Hop's Trevenant", "204", "M2A", "Foil JP"), "Hop's Trevenant 204 Foil JP – M2A – Pokémon | Collecta"],
-    [carta("onepiece", "Sabo (Alternate Art)", "OP15-046-AA", "OP15", "Alternate Art"), "Sabo OP15-046-AA – Adventure on Kami's Island – One Piece"],
-    [carta("onepiece", "Nefeltari Vivi (001) (Alternate Art) (EB03-001-AA)", "EB03-001", "EB03", "Foil"), "Nefeltari Vivi EB03-001 – One Piece Heroines Edition"],
+    // G1042: a versão ("Alternate Art") fica, e a coleção sai antes dela.
+    [carta("onepiece", "Sabo (Alternate Art)", "OP15-046-AA", "OP15", "Alternate Art"), "Sabo OP15-046-AA Alternate Art – One Piece"],
+    [carta("onepiece", "Nefeltari Vivi (001) (Alternate Art) (EB03-001-AA)", "EB03-001", "EB03", "Foil"), "Nefeltari Vivi EB03-001 Alternate Art – One Piece"],
     [carta("onepiece", "Tony Tony.Chopper", "OP08-007", "OP08"), "Tony Tony.Chopper OP08-007 – Two Legends – One Piece"],
     [carta("onepiece", "Monkey.D.Luffy (061)", "EB04-061", "EB04"), "Monkey.D.Luffy EB04-061 – One Piece | Collecta"],
   ];
@@ -169,7 +171,9 @@ test("G563: cada endereço uma vez no sitemap; em estoque ganha do esgotado, sen
   assert.equal(daViva.priority, 0.7);
   const reiju = mapa.filter((u) => u.url.endsWith("/carta/onepiece-vinsmoke-reiju-op12-063-nm"));
   assert.equal(reiju.length, 1);
-  assert.equal(reiju[0].lastModified, "2026-09-01T00:00:00Z");
+  // Lote 182 (G594): os dois cadastros são mais velhos que o modelo da página, então a data
+  // publicada é a do modelo. A escolha pelo addedAt segue testada em lote-182 (182.5).
+  assert.equal(reiju[0].lastModified, MODEL_UPDATED.produto);
   assert.equal(keepsOld({ url: "x", priority: 0.7 }, { url: "x", priority: 0.4 }), true);
   assert.equal(keepsOld({ url: "x", priority: 0.4, lastModified: "2026-03-01" }, { url: "x", priority: 0.4, lastModified: "2026-09-01" }), false);
 });

@@ -1,11 +1,15 @@
 import { absoluteURL, siteURL } from "@/lib/site";
+import { JAPANESE, languageKey } from "@/lib/card-language";
 import { freeShippingRule, shipsFree } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { listingPhotoURL } from "@/lib/photo";
-import { collectionOf, contentsOf } from "@/lib/sealed-guide";
+import { collectionOf, contentsOf, setLabelOf } from "@/lib/sealed-guide";
 import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
+import { productRatingJsonLd, type ProductReviews } from "@/lib/avaliacoes";
+import { storeClosedDays } from "@/lib/christmas";
+import { cardHeading } from "@/lib/grade";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
 const STORE_ID = `${siteURL}/#loja`;
@@ -73,7 +77,9 @@ export function organizationJsonLd(freeShippingMinBRL = 0) {
   };
 }
 
-export function storeJsonLd() {
+export function storeJsonLd(today?: string) {
+  // Lote 276: dia fechado (25/12) para o Google, com 00:00 a 00:00 como pede a regra dele.
+  const closed = storeClosedDays(today);
   return {
     "@context": "https://schema.org",
     "@type": ["Store", "HobbyShop"],
@@ -96,6 +102,17 @@ export function storeJsonLd() {
       opens: h.opens,
       closes: h.closes,
     })),
+    ...(closed.length > 0
+      ? {
+          specialOpeningHoursSpecification: closed.map((day) => ({
+            "@type": "OpeningHoursSpecification",
+            validFrom: day,
+            validThrough: day,
+            opens: "00:00",
+            closes: "00:00",
+          })),
+        }
+      : {}),
     sameAs: STORE_PROFILES,
     parentOrganization: { "@id": ORGANIZATION_ID },
     areaServed: ["Goiânia", "Brasil"],
@@ -196,11 +213,13 @@ export function productOpenGraph(path: string, imageURL?: string) {
   };
 }
 
-export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0) {
+/** `reviews`: só com avaliação real da carta (lote 257); sem ela, nenhum campo de nota. */
+export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: `${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`,
+    // G1018 R1 e G1028: a slab leva a nota no nome, na ordem do h1.
+    name: cardHeading(item),
     sku: feedID(item.slug),
     description: `Carta ${item.name} (${item.number}) de ${item.gameLabel}, set ${item.set}${item.variant ? `, versão ${item.variant}` : ""}, condição ${item.condition}.`,
     image: item.imageURL ? absoluteURL(item.imageURL) : undefined,
@@ -208,7 +227,7 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0) {
     category: "Trading Card Game",
     // A slab carries its grade (grader + note) as a property; the condition stays
     // UsedCondition like every single, since the card itself is not new stock.
-    additionalProperty: item.grade ? property("Graduação", item.grade) : undefined,
+    additionalProperty: singleProperties(item),
     offers: offerJsonLd(
       `/carta/${item.slug}`,
       item.price,
@@ -216,20 +235,35 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0) {
       freeShippingMinBRL,
       item.soldOut,
     ),
+    ...productRatingJsonLd(reviews),
   };
+}
+
+// G1080: a condição (NM, MP…) vai sempre como campo. Na carta graduada a condição já
+// é a nota ("PSA 10"), que sai como Graduação, sem repetir. O idioma só entra quando
+// o cadastro tem: a marca JP da versão (a mesma do "· Japonês" da página) ou o campo
+// de idioma. Nunca é deduzido do nome nem da coleção (G104).
+function singleProperties(item: Single) {
+  const language = languageKey(item) === "JP" ? JAPANESE : item.language?.trim();
+  const props = [
+    ...(item.grade ? property("Graduação", item.grade) : property("Condição", item.condition?.trim())),
+    ...property("Idioma", language),
+  ];
+  return props.length > 0 ? props : undefined;
 }
 
 function property(name: string, value: string | undefined) {
   return value ? [{ "@type": "PropertyValue", name, value }] : [];
 }
 
-export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0) {
+export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
   const collection = collectionOf(item);
   const contents = contentsOf(item);
   return {
     "@context": "https://schema.org",
     "@type": "Product",
     name: item.name,
+    alternateName: setLabelOf(item),
     sku: feedID(item.slug),
     gtin: item.gtin,
     description: [
@@ -260,6 +294,7 @@ export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0) {
       item,
       freeShippingMinBRL,
     ),
+    ...productRatingJsonLd(reviews),
   };
 }
 
@@ -312,7 +347,7 @@ export function accessoryBrand(item: { kind: string; name: string }): string | u
   return brand && (FULL_BRAND[brand] ?? brand);
 }
 
-export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0) {
+export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
   const brand = accessoryBrand(item);
   return {
     "@context": "https://schema.org",
@@ -332,6 +367,7 @@ export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0) 
       item.soldOut,
       item.shipsFrom,
     ),
+    ...productRatingJsonLd(reviews),
   };
 }
 
@@ -403,6 +439,8 @@ export function articleJsonLd(a: {
 export interface FaqItem {
   q: string;
   a: string;
+  /** Endereço da pergunta na página, para um link levar até ela. Não vai para o Google. */
+  id?: string;
 }
 
 export function faqJsonLd(items: FaqItem[]) {

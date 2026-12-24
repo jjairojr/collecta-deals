@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -46,11 +47,17 @@ type Store struct {
 	log        *logx.Logger
 	imgRe      *regexp.Regexp
 	uniqueNums bool
+	// bumped is the version Reload stamped after new content arrived, in case
+	// the file's time could not be moved (see Version).
+	bumped atomic.Int64
+	// loadedVersion is the version of the content last read into memory.
+	loadedVersion atomic.Int64
 }
 
 func NewStore(path string, client Fetcher, log *logx.Logger, imgRe *regexp.Regexp, uniqueNums bool) *Store {
 	s := &Store{path: path, urls: map[string]string{}, byNum: map[string]string{}, http: client, log: log, imgRe: imgRe, uniqueNums: uniqueNums}
 	s.load()
+	s.loadedVersion.Store(s.Version())
 	return s
 }
 
@@ -58,14 +65,31 @@ func key(set, number string) string { return set + "/" + number }
 
 // Version identifies the current state of the cache on disk, so a consumer that
 // caches the art it proxies can tell a corrected image apart from the one it
-// already holds. It is the file's modification time; a cache that was never
-// written reports 0.
+// already holds. It is the file's modification time (or the later stamp of
+// stampNewVersion); a cache that was never written reports 0.
 func (s *Store) Version() int64 {
+	v := s.bumped.Load()
 	info, err := os.Stat(s.path)
 	if err != nil {
-		return 0
+		return v
 	}
-	return info.ModTime().Unix()
+	return max(v, info.ModTime().Unix())
+}
+
+// stampNewVersion moves the version past every value served so far once Reload
+// sees new content. sync-up.sh -i replaces images.json with an upload whose file
+// time is not guaranteed to be newer (a copy that keeps the local time can carry
+// an older one), and the storefront keys its day-long /img copies by this
+// version: an unchanged version keeps a card's old 404 for up to 24 h. The new
+// time goes on the file itself so it survives a restart; the in-memory stamp
+// covers a volume that refuses it.
+func (s *Store) stampNewVersion(prev int64) {
+	v := max(time.Now().Unix(), prev+1, s.Version())
+	t := time.Unix(v, 0)
+	if err := os.Chtimes(s.path, t, t); err != nil && s.log != nil {
+		s.log.Printf("cardimg: could not stamp %s: %v", s.path, err)
+	}
+	s.bumped.Store(v)
 }
 
 // numberOf extracts the card number from a "set/number" cache key. When a
@@ -106,7 +130,11 @@ func (s *Store) load() {
 // lock. A serve-only instance never resolves new card art itself (its Liga host is
 // Cloudflare-challenged), so it depends on the images.json a local scrape pushes
 // onto the volume — this lets POST /api/admin/reload pick that up without a restart.
+//
+// When the content differs from what was in memory, the version moves forward
+// (stampNewVersion), so the storefront drops the art it cached for the old one.
 func (s *Store) Reload() error {
+	prev := s.loadedVersion.Load()
 	body, err := os.ReadFile(s.path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -127,9 +155,14 @@ func (s *Store) Reload() error {
 		}
 	}
 	s.mu.Lock()
+	changed := !maps.Equal(s.urls, m)
 	s.urls = m
 	s.byNum = byNum
 	s.mu.Unlock()
+	if changed {
+		s.stampNewVersion(prev)
+	}
+	s.loadedVersion.Store(s.Version())
 	return nil
 }
 
@@ -212,6 +245,38 @@ func (s *Store) SeedMany(set string, urls map[string]string) {
 	if err != nil {
 		s.log.Printf("cardimg: seed save: %v", err)
 	}
+}
+
+// SeedMissing caches image URLs only for cards that have none yet, so a photo
+// added by hand never replaces art the cache already serves. It saves at most
+// once and returns how many cards it added.
+func (s *Store) SeedMissing(set string, urls map[string]string) (int, error) {
+	if len(urls) == 0 {
+		return 0, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	added := 0
+	for number, url := range urls {
+		if url == "" {
+			continue
+		}
+		k := key(set, number)
+		if s.urls[k] != "" {
+			continue
+		}
+		s.urls[k] = url
+		if s.uniqueNums {
+			if _, ok := s.byNum[number]; !ok {
+				s.byNum[number] = url
+			}
+		}
+		added++
+	}
+	if added == 0 {
+		return 0, nil
+	}
+	return added, s.save()
 }
 
 // Resolve returns the CDN image URL for a card, fetching and scraping the card

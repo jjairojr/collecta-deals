@@ -1,4 +1,5 @@
 import Link from "next/link";
+import CofreLink from "@/components/account/CofreLink";
 import CopyButton from "@/components/account/CopyButton";
 import LogoutButton from "@/components/account/LogoutButton";
 import TrackPageEvent from "@/components/analytics/TrackPageEvent";
@@ -33,13 +34,14 @@ export default function AccountView({ user, referral }: { user: SessionUser; ref
           </h1>
           {user.email && <p className="mt-2 text-sm text-muted">{user.email}</p>}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/conta/pedidos"
             className="arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[9px] text-white [--sh:4px]"
           >
             MEUS PEDIDOS
           </Link>
+          <CofreLink />
           <LogoutButton />
         </div>
       </div>

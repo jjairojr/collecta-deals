@@ -4,8 +4,12 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-DATA_DIR="$REPO_DIR/data"
-ENV_FILE="$SCRIPT_DIR/deploy.env"
+# DATA_DIR can come from the environment.
+DATA_DIR="${DATA_DIR:-$REPO_DIR/data}"
+# ENV_FILE and RAILWAY_DIR can also come from the environment: the sync-up
+# service runs a copy of these scripts from /Users/Shared/collecta-bot/coletor/scripts.
+ENV_FILE="${ENV_FILE:-$SCRIPT_DIR/deploy.env}"
+RAILWAY_DIR="${RAILWAY_DIR:-$REPO_DIR}"
 
 if [ ! -f "$ENV_FILE" ]; then
 	echo "error: $ENV_FILE not found. Copy scripts/deploy.env.example to scripts/deploy.env and fill it in." >&2
@@ -41,7 +45,12 @@ fi
 # vf wraps the volume-files CLI with the resolved volume. Remote paths are
 # relative to the volume root, which is the /app/data mount (so "/snapshot.json"
 # is /app/data/snapshot.json on the running service).
-vf() { railway volume files -v "$RAILWAY_VOLUME" "$@"; }
+# It always runs from RAILWAY_DIR (the linked repo): the railway CLI finds the
+# project by the current folder, and DATA_DIR may live outside the repo.
+vf() { (cd "$RAILWAY_DIR" && railway volume files -v "$RAILWAY_VOLUME" "$@"); }
+
+# abs makes a local path absolute, so it survives vf's cd into RAILWAY_DIR.
+abs() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; esac; }
 
 # The volume-files transport occasionally flakes with a transient
 # "SSH authentication failed" / SFTP timeout; retry a few times before giving up.
@@ -49,7 +58,8 @@ vf() { railway volume files -v "$RAILWAY_VOLUME" "$@"; }
 # without it the CLI aborts as soon as the remote path exists (i.e. every sync
 # after the initial seed).
 vf_upload() {
-	local src="$1" dst="$2" n=0
+	local src dst="$2" n=0
+	src="$(abs "$1")"
 	until vf upload "$src" "$dst" --overwrite; do
 		n=$((n + 1))
 		if [ "$n" -ge 4 ]; then
@@ -65,7 +75,8 @@ vf_upload() {
 # local files up first), so --overwrite is required — without it the CLI aborts
 # whenever the local file already exists.
 vf_download() {
-	local src="$1" dst="$2" n=0
+	local src="$1" dst n=0
+	dst="$(abs "$2")"
 	until vf download "$src" "$dst" --overwrite; do
 		n=$((n + 1))
 		if [ "$n" -ge 4 ]; then

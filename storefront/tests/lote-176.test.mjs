@@ -38,9 +38,10 @@ test("G567: Kit 6 sem frete escolhido diz frete grátis liberado; 1 booster não
   assert.match(regraFonte, /export const FREE_SHIPPING_UNLOCKED = "frete grátis liberado";/);
   assert.doesNotMatch(tela, /frete grátis liberado/);
   assert.doesNotMatch(regra.checkoutBarUnlockedNote("pix", false, MINIMO, KIT6), /booster/i);
+  // G789 (lote 256): com a caixa do topo à vista, a barra não repete o "liberado".
   assert.match(
     tela,
-    /const barNote =\s*checkoutBarUnlockedNote\(payment, !!chosen, freeShippingMinBRL, pixCents\) \?\?\s*checkoutBarNote\(/,
+    /const barNote =\s*\(topInView \? null : checkoutBarUnlockedNote\(payment, !!chosen, freeShippingMinBRL, pixCents\)\) \?\?\s*checkoutBarNote\(/,
   );
   // O rótulo continua "SEM O FRETE" até escolher.
   assert.match(tela, /\{chosen \? "TOTAL" : "SEM O FRETE"\}/);
@@ -70,6 +71,7 @@ test("G570: a reserva de 2 horas fica no bloco Pagamento, só no Pix; a linha de
     bloco,
     /"O QR Code e o código copia e cola aparecem na próxima tela, aqui no site\."[\s\S]*\{payment === "pix" && \(\s*<p className="text-muted">Os itens ficam reservados por 2 horas depois que você gera o Pix\.<\/p>/,
   );
-  assert.match(tela, /<p className="mt-3 hidden text-center font-pixel text-\[8px\] leading-relaxed text-faint sm:block">\s*\{pixHere/);
-  assert.match(tela, /ESTOQUE RESERVADO POR 2 HORAS/);
+  // G1034: a linha segue só do sm para cima, agora em letra normal, como o carrinho.
+  assert.match(tela, /<p className="mt-3 hidden text-balance text-center text-xs text-muted sm:block">\s*\{pixHere/);
+  assert.match(tela, /<br \/>\s*Estoque reservado por 2 horas\.\s*<\/p>/);
 });

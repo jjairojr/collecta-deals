@@ -57,6 +57,7 @@ import { MoneyInput, moneyRow } from "./ui/money-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ChartContainer, ChartTooltip, axisTick, chartColors, tooltipCursor } from "./ui/chart";
+import { plural } from "../orderReturn";
 
 // The page opens on what sold, newest first — the question asked most often is
 // "o que vendeu?", and grouping by package answered a different one.
@@ -266,7 +267,7 @@ export default function LigaSalesPage() {
           icon={<Coins className="h-5 w-5" />}
           label="Receita"
           value={brl2(totals.revenueBRL)}
-          sub={`${totals.units} un. em ${totals.items} vendas`}
+          sub={`${totals.units} un. em ${plural(totals.items, "venda", "vendas")}`}
         />
         <Kpi
           icon={<Receipt className="h-5 w-5" />}
@@ -284,7 +285,7 @@ export default function LigaSalesPage() {
           icon={<Package className="h-5 w-5" />}
           label="Última venda"
           value={lastSale ? dayLabel(lastSale) : "—"}
-          sub={`${totals.packages} pedidos no filtro`}
+          sub={`${plural(totals.packages, "pedido", "pedidos")} no filtro`}
         />
       </div>
 

@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"opdeals/internal/netfail"
 )
 
 type Coupon struct {
@@ -28,8 +30,10 @@ type APIError struct {
 	Message string
 }
 
+// Error vai para o log e para as notas do pedido, sem o texto que veio de fora. Message é
+// só para a resposta a quem está comprando.
 func (e *APIError) Error() string {
-	return fmt.Sprintf("collecta: HTTP %d: %s", e.Status, e.Message)
+	return fmt.Sprintf("collecta: HTTP %d", e.Status)
 }
 
 func (e *APIError) Rejected() bool {
@@ -87,21 +91,21 @@ func (c *HTTP) post(ctx context.Context, path string, body any, out any) error {
 	req.Header.Set("X-Store-Token", c.token)
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("collecta: %w", err)
+		return errors.New("collecta: " + netfail.Kind(err))
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return fmt.Errorf("collecta: %w", err)
+		return errors.New("collecta: " + netfail.Kind(err))
 	}
 	if resp.StatusCode >= 400 && resp.StatusCode < 500 {
 		return &APIError{Status: resp.StatusCode, Message: messageOf(data)}
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("collecta: HTTP %d: %s", resp.StatusCode, truncate(data, 300))
+		return fmt.Errorf("collecta: HTTP %d", resp.StatusCode)
 	}
 	if err := json.Unmarshal(data, out); err != nil {
-		return fmt.Errorf("collecta: %w: %s", err, truncate(data, 300))
+		return errors.New("collecta: HTTP 200, resposta ilegível")
 	}
 	return nil
 }
@@ -114,12 +118,4 @@ func messageOf(data []byte) string {
 		return body.Message
 	}
 	return "cupom recusado"
-}
-
-func truncate(b []byte, n int) string {
-	s := strings.TrimSpace(string(b))
-	if len(s) > n {
-		return s[:n] + "…"
-	}
-	return s
 }

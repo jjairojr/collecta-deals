@@ -7,7 +7,8 @@ import { SearchTitle } from "@/components/search/SearchTitle";
 import SoldOutResults from "@/components/search/SoldOutResults";
 import Container from "@/components/ui/Container";
 import { loadCatalog } from "@/lib/catalog";
-import { searchCatalog } from "@/lib/search";
+import { priceCap, underPrice } from "@/lib/gift-search";
+import { missingSealed, missingSealedNoResults, searchCatalog } from "@/lib/search";
 import { cleanTerm } from "@/lib/search-path";
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
@@ -33,10 +34,21 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
     return (
       <>
         <SearchedTerm term={term} />
-        <Results term={term} result={result} tipo={cleanTerm(params.tipo)} ordem={cleanTerm(params.ordem)} />
+        <Results
+          term={term}
+          result={result}
+          tipo={cleanTerm(params.tipo)}
+          ordem={cleanTerm(params.ordem)}
+          missingSealed={missingSealed(catalog, term, result)}
+        />
       </>
     );
   }
+  // "até 50 reais" sem resultado: os selados até o preço tomam o lugar do "Em estoque agora",
+  // que traria produto mais caro (lote 279). Sem nenhum até o preço, fica o bloco de sempre.
+  const cap = priceCap(term);
+  const cheap = cap === undefined ? [] : underPrice(catalog.sealed, cap);
+  const byPrice = cap !== undefined && cheap.length > 0 && result.soldOut.length === 0 ? { cap, list: cheap } : undefined;
   return (
     <Container className="pb-16 pt-7">
       <SearchedTerm term={term} />
@@ -46,9 +58,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           <SoldOutResults items={result.soldOut} />
         </>
       ) : (
-        <NoResults term={term} parts={result.parts} catalog={catalog} byNumber={result.byNumber} />
+        <NoResults
+          term={term}
+          parts={result.parts}
+          catalog={catalog}
+          byNumber={result.byNumber}
+          underPrice={byPrice}
+          collection={missingSealedNoResults(catalog, term, result)}
+        />
       )}
-      <InStockNow sealed={catalog.sealed} />
+      {!byPrice && <InStockNow sealed={catalog.sealed} />}
     </Container>
   );
 }

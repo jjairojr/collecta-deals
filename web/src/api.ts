@@ -688,7 +688,10 @@ export interface PortfolioSummary {
 export interface PortfolioResponse {
   targetPct: number;
   fxRate: number;
+  // The game's own items only. The shared accessories stay in trades but are
+  // summarized once, apart, in accessoriesSummary (G593).
   summary: PortfolioSummary;
+  accessoriesSummary?: PortfolioSummary;
   trades: TradeView[];
 }
 
@@ -785,6 +788,62 @@ export function markSyncDone(id: string): Promise<SyncTask> {
 
 export function retrySync(id: string): Promise<SyncTask> {
   return sendJSON<SyncTask>(`${base}/syncqueue/${id}/retry`, "POST", {});
+}
+
+// Avaliações do site (lote 257): só as que o cliente mandou pelo link do pedido.
+export type ReviewHideReason = "spam" | "ofensa";
+
+export interface ReviewItemStars {
+  linha: number;
+  sku: string;
+  stockSku?: string;
+  nome: string;
+  nota: number;
+}
+
+export interface Review {
+  orderId: string;
+  orderNumber: number;
+  stars: number;
+  comment?: string;
+  items?: ReviewItemStars[];
+  displayName: string;
+  city?: string;
+  at: string;
+  reply?: { texto: string; em: string };
+  hidden?: { motivo: ReviewHideReason; em: string };
+  seen: boolean;
+}
+
+export interface ReviewList {
+  reviews: Review[];
+  average: number;
+  count: number;
+  lowUnseen: number;
+}
+
+export function listReviews(): Promise<ReviewList> {
+  return getJSON<ReviewList>(`${base}/avaliacoes`);
+}
+
+export function lowReviewsUnseen(): Promise<{ lowUnseen: number }> {
+  return getJSON<{ lowUnseen: number }>(`${base}/avaliacoes/pendentes`);
+}
+
+export function markReviewsSeen(): Promise<{ marked: number }> {
+  return sendJSON<{ marked: number }>(`${base}/avaliacoes/vistas`, "POST", {});
+}
+
+export function replyReview(orderId: string, text: string): Promise<Review> {
+  return sendJSON<Review>(`${base}/avaliacoes/${encodeURIComponent(orderId)}/resposta`, "POST", { text });
+}
+
+export function hideReview(orderId: string, reason: ReviewHideReason): Promise<Review> {
+  return sendJSON<Review>(`${base}/avaliacoes/${encodeURIComponent(orderId)}/ocultar`, "POST", { reason });
+}
+
+export function showReview(orderId: string): Promise<Review> {
+  return sendJSON<Review>(`${base}/avaliacoes/${encodeURIComponent(orderId)}/mostrar`, "POST", {});
 }
 
 export type PromoKind = "percent" | "fixed";
@@ -1568,7 +1627,9 @@ export type OrderStatus =
   | "oversold"
   | "shipped"
   | "delivered"
-  | "refunded";
+  | "refunded"
+  // Pago e guardado no cofre da loja (lote 258), até o cliente pedir o envio.
+  | "vault";
 
 export interface OrderLine {
   sku: string;
@@ -1695,6 +1756,74 @@ export interface Order {
   supersededBy?: number;
   /** De onde veio a visita. Ausente: pedido de antes disto ou navegador sem o cookie. */
   origin?: OrderOrigin;
+  /** Pago, mas a baixa no estoque falhou: o servidor segue tentando (G679). Some quando resolve. */
+  stockPending?: { paymentID: number; since: string; lastTry: string; tries: number };
+  /** Comprado para o cofre (lote 258). shipOrder: já saiu, no envio do pedido #N. */
+  vault?: OrderVault;
+  /** Pedido só do frete do "Enviar meu cofre", com os números que ele leva. */
+  vaultShip?: { orders: number[]; shipping: OrderShipping };
+  /** Pacotes da etiqueta (G841), como a cotação do frete os manda. Ausente: não vai pela transportadora. */
+  packages?: OrderPackage[];
+}
+
+/** Um pacote da etiqueta: medidas em cm e peso em kg. O valor declarado sai de declaredBRL (orderPackage.ts). */
+export interface OrderPackage {
+  envelope: boolean;
+  width: number;
+  height: number;
+  length: number;
+  weightKG: number;
+  quantity: number;
+}
+
+export interface OrderVault {
+  pixBRL: number;
+  until?: string;
+  place?: string;
+  shipOrder?: number;
+  releasedAt?: string;
+}
+
+/** Um pedido guardado no cofre, como o painel mostra. */
+export interface VaultOrder {
+  id: string;
+  number: number;
+  lines: { name: string; meta?: string; kind?: string; qty: number; unitBRL: number; imageURL?: string }[];
+  pixBRL: number;
+  paidAt: string;
+  until?: string;
+  daysKept: number;
+  warning?: number;
+  overdue?: boolean;
+  itemCount: number;
+}
+
+/** O cofre de um cliente: os pedidos ainda guardados dele. */
+export interface Vault {
+  collectaUserId: string;
+  name: string;
+  place: string;
+  pixBRL: number;
+  until?: string;
+  daysKept: number;
+  warning?: number;
+  overdue?: boolean;
+  orders: VaultOrder[];
+}
+
+export interface VaultList {
+  vaults: Vault[];
+  enabled: boolean;
+  keepDays: number;
+  warnDays: number[];
+}
+
+export function listVaults(): Promise<VaultList> {
+  return getJSON<VaultList>(`${base}/cofres`, adminHeaders());
+}
+
+export function setVaultPlace(collectaUserId: string, place: string): Promise<{ place: string; orders: number }> {
+  return sendJSON<{ place: string; orders: number }>(`${base}/cofres/local`, "PATCH", { collectaUserId, place }, adminHeaders());
 }
 
 export interface OrderPatch {

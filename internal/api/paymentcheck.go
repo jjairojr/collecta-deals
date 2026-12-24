@@ -17,7 +17,8 @@ import (
 //
 // Só registra. Não muda situação, estoque, cupom nem mensagem do pedido, também
 // quando acha um pagamento aprovado: nesse caso avisa no log. A exceção é o envio de
-// cartão em aberto, que a mesma rodada resolve (checkOpenCard). Roda fora do
+// cartão em aberto, que a mesma rodada resolve (checkOpenCard), e o pedido pago que
+// espera a baixa no estoque, que ela tenta de novo (checkStockPending). Roda fora do
 // checkout: o vencimento é uma conta de hora (orders.EffectiveStatus) e não espera
 // esta consulta, e nenhuma trava do arquivo de pedidos fica presa durante a chamada.
 const (
@@ -91,7 +92,12 @@ func (s *Server) paymentCheckTick(ctx context.Context) (err error) {
 		}
 		now := time.Now()
 		check := s.checkExpiredOrder
-		if openCardDue(o, now) {
+		if o.StockPending != nil {
+			if !stockPendingDue(o, now) {
+				continue
+			}
+			check = s.checkStockPending
+		} else if openCardDue(o, now) {
 			check = s.checkOpenCard
 		} else if !paymentCheckDue(o, now) {
 			continue
@@ -105,6 +111,35 @@ func (s *Server) paymentCheckTick(ctx context.Context) (err error) {
 		}
 	}
 	return err
+}
+
+// stockPendingDue diz se está na hora de tentar de novo a baixa de um pedido já pago. As
+// tentativas se espaçam com a idade, de 1 a 30 minutos, e não param: o dinheiro já entrou.
+func stockPendingDue(o orders.Order, now time.Time) bool {
+	p := o.StockPending
+	return p != nil && now.Sub(p.LastTry) >= min(max(time.Minute, p.LastTry.Sub(p.Since)/4), paymentCheckMaxWait)
+}
+
+// checkStockPending pergunta de novo pelo pagamento e refaz a baixa. O estoque que não grava
+// só vai ao log: não é falha do Mercado Pago, e não atrasa a consulta dos outros pedidos.
+func (s *Server) checkStockPending(ctx context.Context, o orders.Order) error {
+	cctx, cancel := context.WithTimeout(ctx, paymentCheckTimeout)
+	pay, err := s.Checkout.Gateway.GetPayment(cctx, o.StockPending.PaymentID)
+	cancel()
+	if err != nil {
+		return err
+	}
+	if pay.ExternalReference != o.ID {
+		return fmt.Errorf("pagamento %d não é deste pedido", pay.ID)
+	}
+	if err := s.applyPayment(ctx, pay); err != nil {
+		s.logCheckout("nova tentativa da baixa: %v", err)
+		return nil
+	}
+	if cur, err := s.Checkout.Orders.Get(o.ID); err == nil && cur.StockPending == nil {
+		s.logCheckout("pedido #%d: a baixa pendente terminou em %s", cur.Number, cur.Status)
+	}
+	return nil
 }
 
 func (s *Server) checkExpiredOrder(ctx context.Context, o orders.Order) error {

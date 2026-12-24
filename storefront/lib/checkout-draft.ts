@@ -26,7 +26,8 @@ export const DRAFT_MAX_BYTES = 16 * 1024;
 const CODE_RE = /^[A-Za-z0-9_-]{43}$/;
 const MAX_QTY = 99;
 
-export type DraftMode = "ship" | "pickup" | "join";
+// Lote 258 B1: "vault" é o "Guardar no meu cofre"; lá fora ele só volta se a cotação oferecer.
+export type DraftMode = "ship" | "pickup" | "join" | "vault";
 export type DraftAddress = Address & { recipient: string };
 
 export interface CheckoutDraft {
@@ -61,6 +62,20 @@ function obj(v: unknown): Record<string, unknown> {
   return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
+/** As linhas do carrinho como o rascunho as guarda: SKU cortado em 80, quantidade e número de linhas no limite. */
+export function draftLines(raw: unknown): CartRef[] {
+  const lines: CartRef[] = [];
+  for (const item of Array.isArray(raw) ? raw.slice(0, MAX_LINK_LINES) : []) {
+    const l = obj(item);
+    const sku = text(l.sku, 80);
+    const qty = typeof l.qty === "number" && Number.isInteger(l.qty) ? l.qty : 0;
+    if (sku && qty > 0) {
+      lines.push({ sku, qty: Math.min(qty, MAX_QTY) });
+    }
+  }
+  return lines;
+}
+
 /**
  * Só os campos combinados com o servidor (#220), cortados no tamanho. Qualquer
  * outra coisa (preço, cupom, dado do Mercado Pago) fica de fora. Nulo quando não
@@ -71,21 +86,13 @@ export function cleanDraft(raw: unknown): CheckoutDraft | null {
   if (d.v !== DRAFT_VERSION) {
     return null;
   }
-  const lines: CartRef[] = [];
-  for (const item of Array.isArray(d.lines) ? d.lines.slice(0, MAX_LINK_LINES) : []) {
-    const l = obj(item);
-    const sku = text(l.sku, 80);
-    const qty = typeof l.qty === "number" && Number.isInteger(l.qty) ? l.qty : 0;
-    if (sku && qty > 0) {
-      lines.push({ sku, qty: Math.min(qty, MAX_QTY) });
-    }
-  }
+  const lines = draftLines(d.lines);
   if (lines.length === 0) {
     return null;
   }
   const b = obj(d.buyer);
   const a = obj(d.address);
-  const mode: DraftMode = d.mode === "pickup" || d.mode === "join" ? d.mode : "ship";
+  const mode: DraftMode = d.mode === "pickup" || d.mode === "join" || d.mode === "vault" ? d.mode : "ship";
   const serviceID = typeof d.serviceID === "number" && Number.isInteger(d.serviceID) ? d.serviceID : 0;
   const joinOrder = typeof d.joinOrder === "string" && /^\d{1,12}$/.test(d.joinOrder) ? d.joinOrder : "";
   return {
@@ -117,8 +124,8 @@ export function cleanDraft(raw: unknown): CheckoutDraft | null {
  * Link do passo 3 com o rascunho: `/checkout?l=<carrinho>&de=<app>#r=<código>`.
  * Sem código (a gravação falhou), o mesmo link só com o carrinho.
  */
-export function draftLink(origin: string, lines: CartRef[], app: ExitApp, code?: string): string {
-  const base = `${origin}/checkout?l=${encodeCart(lines)}&${EXIT_PARAM}=${app}`;
+export function draftLink(origin: string, lines: CartRef[], app: ExitApp, code?: string, attribution = ""): string {
+  const base = `${origin}/checkout?l=${encodeCart(lines)}&${EXIT_PARAM}=${app}${attribution}`;
   return code && isDraftCode(code) ? `${base}#${DRAFT_HASH_KEY}=${code}` : base;
 }
 

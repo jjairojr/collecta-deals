@@ -25,6 +25,7 @@ import CartToast from "@/components/cart/CartToast";
 import { pickCardAccessory } from "@/lib/offers";
 import GAFlush from "@/components/chrome/GAFlush";
 import MetaPixel from "@/components/chrome/MetaPixel";
+import MeasureFallback from "@/components/chrome/MeasureFallback";
 import JsonLd from "@/components/seo/JsonLd";
 
 export const metadata: Metadata = {
@@ -78,10 +79,19 @@ export default async function RootLayout({
       suppressHydrationWarning
       className={fontVariables}
     >
+      <head>
+        {/* O Safari do iPhone transforma o telefone do rodapé em link antes de o React ligar, e a
+            página inteira é refeita (erro #418, G231). Fica aqui, e não no `metadata`: nas páginas
+            montadas na hora (checkout, busca, conta, pedido) o Next manda o `metadata` depois do
+            rodapé, e aí o Safari já criou o link. */}
+        <meta name="format-detection" content="telephone=no" />
+      </head>
       <body>
         <script
           dangerouslySetInnerHTML={{ __html: measureBootScript(measuredHosts(), process.env.NEXT_PUBLIC_GA_ID) }}
         />
+        {/* G1066: nas 404 feitas na hora o script acima não roda; este decide no navegador. */}
+        <MeasureFallback />
         {/* De onde veio a visita (utm, fbclid, gclid, domínio), antes de o GA e o Pixel mexerem no link. */}
         <script dangerouslySetInnerHTML={{ __html: originBootScript(measuredHosts()) }} />
         {/* Lote 159: tira o código do rascunho ("#r=") da barra antes do GA e do Pixel. */}
@@ -114,7 +124,7 @@ export default async function RootLayout({
           </ShopTop>
           <main className="min-h-[60vh]">{children}</main>
           <Footer />
-          <CartToast accessory={pickCardAccessory(accessories)} />
+          <CartToast accessory={pickCardAccessory(accessories)} freeShippingMinBRL={catalog.freeShippingMinBRL} />
           <ExitPopup product={popupProduct(catalog, vitrine.popup)} />
         </CartProvider>
         </AccountProvider>

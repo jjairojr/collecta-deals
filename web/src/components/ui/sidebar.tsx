@@ -12,6 +12,7 @@ import {
 import { ChevronsLeft, Menu } from "lucide-react";
 import { cn } from "../../lib/utils";
 import type { Icon } from "../../brand";
+import { plural } from "../../orderReturn";
 
 const STORAGE_KEY = "opdeals.sidebar.collapsed";
 const EXPANDED = "lg:w-64";
@@ -202,7 +203,7 @@ export function SidebarNavItem({ icon: IconCmp, label, active, badge, count, cla
         />
         {count !== undefined && count > 0 && (
           <span
-            aria-label={`${count} novos`}
+            aria-label={plural(count, "novo", "novos")}
             className="font-pixel absolute -right-2.5 -top-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-outline bg-rose-500 px-1 text-[8px] leading-none text-white"
           >
             {count > 99 ? "99+" : count}
