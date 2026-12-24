@@ -60,3 +60,19 @@ export function dialogKey(
   }
   trapTab(e, items(), active);
 }
+
+// G1071: com duas janelas, quando a de cima fechava, o foco caía na página e quem usa teclado
+// perdia o lugar. Agora ele vai ao botão seguro (data-safe) da janela que ficou, com o anel.
+// Só vale para uma janela que já estava aberta antes da que fechou: com 1 janela, ou quando
+// uma pergunta abre no lugar da outra, nada muda (a nova já nasce no seu Cancelar). O
+// data-safe, e não o 1º botão, porque o texto da janela pode ter um link antes dos botões.
+export function focusTopSafe(
+  open: ArrayLike<{ querySelector: (selector: string) => unknown }>,
+  below: readonly unknown[],
+): void {
+  const top = open[open.length - 1];
+  if (!top || !below.includes(top)) {
+    return;
+  }
+  (top.querySelector("[data-safe]") as { focus: (options?: FocusOptions) => void } | null)?.focus(RING);
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button";
-import { FOCUSABLE, dialogKey, firstClickOnly } from "./firstClick";
+import { FOCUSABLE, dialogKey, firstClickOnly, focusTopSafe } from "./firstClick";
 
 // Abaixo de 768 px os botões têm 44 px de altura; acima, os 36 px de sempre.
 const TAP = "max-md:h-11";
@@ -33,8 +33,14 @@ export function ConfirmDialog({
 }) {
   const safe = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  // Sem rolar: na janela mais alta que a tela, o foco esconderia o título.
-  useEffect(() => safe.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    // Sem rolar: na janela mais alta que a tela, o foco esconderia o título.
+    safe.current?.focus({ preventScroll: true });
+    // G1071: as janelas que já estavam abertas embaixo desta. Ao fechar, o foco volta ao
+    // botão seguro da de cima que ficou, depois que o React tira esta da página.
+    const below = Array.from(document.querySelectorAll('[role="alertdialog"]')).filter((d) => d !== box.current);
+    return () => queueMicrotask(() => focusTopSafe(document.querySelectorAll('[role="alertdialog"]'), below));
+  }, []);
 
   useEffect(() => {
     // G982 e G1065: só a janela de cima responde ao teclado, no Esc e no Tab.
@@ -66,7 +72,7 @@ export function ConfirmDialog({
         {/* Só o 1º clique vale: o 2º cairia na pergunta seguinte, que abre no mesmo lugar. */}
         <div className="mt-5 flex flex-wrap justify-end gap-2" onClickCapture={(e) => firstClickOnly(e, safe.current)}>
           {/* G979: no celular, 44 px para o dedo. */}
-          <Button ref={safe} variant={stayFirst ? "primary" : "outline"} className={TAP} onClick={onCancel}>
+          <Button ref={safe} data-safe variant={stayFirst ? "primary" : "outline"} className={TAP} onClick={onCancel}>
             {confirm ? cancel : "Fechar"}
           </Button>
           {other && (
