@@ -41,7 +41,18 @@ import {
   supersededPaidLine,
 } from "../orderWatch";
 import { isNewOrder, type OrderAlerts } from "../orderAlerts";
-import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
+import {
+  LABEL_NAME_CUT_NOTICE,
+  addressCopy,
+  addressLabel,
+  isPickup,
+  labelNameCut,
+  paidWaitLine,
+  phoneLabel,
+  pickupWait,
+  recipientOf,
+  serviceLabel,
+} from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
 import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
 import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
@@ -1100,7 +1111,7 @@ function OrderRow({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <SectionTitle>Endereço</SectionTitle>
-                    <Button variant="outline" size="sm" onClick={() => copy(addressLabel(order))}>
+                    <Button variant="outline" size="sm" onClick={() => copy(addressCopy(order))}>
                       <Copy className="h-3 w-3" /> {copied ? "Copiado" : "Copiar endereço"}
                     </Button>
                   </div>
@@ -1108,6 +1119,9 @@ function OrderRow({
                     <p className="text-[11px] font-medium text-amber-300">
                       Outra pessoa recebe. Quem comprou está em Contato.
                     </p>
+                  )}
+                  {labelNameCut(order) && (
+                    <p className="text-[11px] font-medium text-amber-300">{LABEL_NAME_CUT_NOTICE}</p>
                   )}
                   {refused ? (
                     <CopyByHand text={refused} className="ml-auto max-w-[320px]" />

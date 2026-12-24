@@ -71,18 +71,76 @@ export function recipientOf(o: Order): string {
 }
 
 /**
- * Endereço mostrado no pedido e copiado por "Copiar endereço". Com quem recebe,
- * o nome dele abre o endereço no lugar do de quem comprou; o telefone continua
- * o de quem comprou.
+ * Limite do nome do destinatário na etiqueta: Correios, API Pré-postagem,
+ * DestinatarioDTO.nome, de 3 a 50 caracteres (G916). O Melhor Envio não publica
+ * o dele; não conferido.
+ */
+export const LABEL_NAME_MAX = 50;
+
+/** Aviso no pedido aberto quando o nome copiado vai cortado. Texto provisório até o Designer. */
+export const LABEL_NAME_CUT_NOTICE = "Nome com mais de 50 letras: na etiqueta vai cortado.";
+
+/**
+ * O nome como vai na etiqueta: espaços repetidos viram um, sem espaço nas pontas,
+ * e no máximo LABEL_NAME_MAX letras. Corta na última palavra inteira que cabe; se a
+ * 1ª palavra sozinha já passa do limite, corta seco nele. Conta letras, não unidades
+ * de UTF-16, para um acento solto (NFD) não contar em dobro.
+ */
+export function labelName(name: string): string {
+  const clean = name.normalize("NFC").replace(/\s+/g, " ").trim();
+  if ([...clean].length <= LABEL_NAME_MAX) {
+    return clean;
+  }
+  let out = "";
+  for (const word of clean.split(" ")) {
+    const next = out ? `${out} ${word}` : word;
+    if ([...next].length > LABEL_NAME_MAX) {
+      break;
+    }
+    out = next;
+  }
+  return out || [...clean].slice(0, LABEL_NAME_MAX).join("");
+}
+
+/** O nome que abre o endereço de envio: quem recebe ou, sem ele, quem comprou. */
+function shipName(o: Order): string {
+  return recipientOf(o) || o.buyer.name;
+}
+
+/**
+ * Verdadeiro quando "Copiar endereço" leva o nome cortado. Só no envio: retirada
+ * não tem etiqueta. Espaço repetido que some não conta como corte.
+ */
+export function labelNameCut(o: Order): boolean {
+  if (!o.address.cep) {
+    return false;
+  }
+  const clean = shipName(o).normalize("NFC").replace(/\s+/g, " ").trim();
+  return labelName(clean) !== clean;
+}
+
+/**
+ * Endereço mostrado no pedido. Com quem recebe, o nome dele abre o endereço no
+ * lugar do de quem comprou; o telefone continua o de quem comprou. Na tela o nome
+ * vai inteiro; o texto copiado é o de addressCopy.
  */
 export function addressLabel(o: Order): string {
+  return addressText(o, false);
+}
+
+/** O que "Copiar endereço" copia: o mesmo endereço, com o nome no tamanho da etiqueta. */
+export function addressCopy(o: Order): string {
+  return addressText(o, true);
+}
+
+function addressText(o: Order, forLabel: boolean): string {
   const a = o.address;
   if (!a.cep) {
     return [o.buyer.name, `${serviceLabel(o)} · ${o.shipping.company}`, `Tel ${phoneLabel(o.buyer.phone)}`].join("\n");
   }
   const street = [a.street, a.number, a.complement].filter(Boolean).join(", ");
   return [
-    recipientOf(o) || o.buyer.name,
+    forLabel ? labelName(shipName(o)) : shipName(o),
     street,
     a.district,
     `${a.city} - ${a.state}`,
