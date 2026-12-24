@@ -1,5 +1,5 @@
 import { SEM_JUROS } from "@/lib/payment";
-import { gradeText, hasGradeWords } from "@/lib/grade";
+import { gradeText, hasGradeWords, withoutGrade } from "@/lib/grade";
 import { contentsOf } from "@/lib/sealed-guide";
 import { setTitleName } from "@/lib/sets";
 import type { Sealed, Single } from "@/lib/types";
@@ -182,11 +182,13 @@ export function cleanCard(item: CardFields): CleanCard {
 export { gradeTag } from "@/lib/grade";
 
 // "(PSA 10)" no nome vira variante em cleanCard, e a variante é a 1ª a sair: a nota fica no
-// título e sai da variante. Só quando o nome limpo já tem a nota ela não entra de novo.
-function titleGrade(item: CardFields, card: CleanCard): { grade: string; variant: string } {
+// título e sai da variante. A nota escrita no nome limpo sai dele e vai depois do número
+// (G1028, igual ao h1). Só se não der para tirar ela fica no nome e não entra de novo.
+function titleGrade(item: CardFields, card: CleanCard): { name: string; grade: string; variant: string } {
   const grade = gradeText(item.grade);
-  if (!grade || hasGradeWords(card.name, grade)) {
-    return { grade: "", variant: card.variant };
+  const name = grade ? withoutGrade(card.name, grade) : card.name;
+  if (!grade || hasGradeWords(name, grade)) {
+    return { name, grade: "", variant: card.variant };
   }
   const words = plain(grade).split(" ");
   const kept = card.variant.split(/\s+/).filter(Boolean);
@@ -196,7 +198,7 @@ function titleGrade(item: CardFields, card: CleanCard): { grade: string; variant
       break;
     }
   }
-  return { grade, variant: kept.join(" ") };
+  return { name, grade, variant: kept.join(" ") };
 }
 
 /**
@@ -207,8 +209,8 @@ function titleGrade(item: CardFields, card: CleanCard): { grade: string; variant
  */
 export function cardTitle(item: CardFields): string {
   const clean = cleanCard(item);
-  const { grade, variant } = titleGrade(item, clean);
-  const card = { ...clean, variant };
+  const { name, grade, variant } = titleGrade(item, clean);
+  const card = { ...clean, name, variant };
   const { name: setName } = setTitleName(item.game, item.set);
   const codeInNumber = !!item.set && glued(card.number).startsWith(glued(item.set));
   // O título já diz JP: "30th Celebration (Japanese)" vira "30th Celebration".

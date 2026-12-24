@@ -43,9 +43,28 @@ export function gradeTag(item: Omit<GradedCard, "number">): string {
   return grade && !hasGradeWords(`${item.name} ${item.variant ?? ""}`, grade) ? grade : "";
 }
 
-/** O h1 da carta: "{nome} {número} {nota} {variante}". Sem nota, igual ao de antes. */
+/**
+ * G1028: tira do nome a nota da slab, com ou sem parênteses, para ela ir depois do número.
+ * "Charizard ex PSA 10" com "PSA 10" vira "Charizard ex". Outra nota ("PSA 10.5") fica.
+ * Sem nota, ou se o nome for só a nota, o nome fica como está.
+ */
+export function withoutGrade(name: string, grade: string | undefined): string {
+  const words = plainWords(gradeText(grade)).split(" ").filter(Boolean);
+  if (!words.length) {
+    return name;
+  }
+  const seq = `(?<![\\p{L}\\p{N}])${words.join("[^\\p{L}\\p{N}]+")}(?![\\p{L}\\p{N}]|[.,]\\d)`;
+  const out = name.replace(new RegExp(`\\(\\s*${seq}\\s*\\)|${seq}`, "iu"), " ").replace(/\s+/g, " ").trim();
+  return out || name;
+}
+
+/**
+ * O h1 da carta: "{nome} {número} {nota} {variante}". Sem nota, igual ao de antes. A nota que
+ * já está no nome vai para depois do número (G1028); a que está na variante fica nela.
+ */
 export function cardHeading(item: GradedCard): string {
-  return [item.name, item.number, gradeTag(item), item.variant ?? ""].filter(Boolean).join(" ");
+  const name = withoutGrade(item.name, item.grade);
+  return [name, item.number, gradeTag({ ...item, name }), item.variant ?? ""].filter(Boolean).join(" ");
 }
 
 /**

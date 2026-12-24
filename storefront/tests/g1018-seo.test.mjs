@@ -67,7 +67,8 @@ test("R1: a nota que já está no nome ou na variante não repete", () => {
 test("R1: o Product.name da slab leva a nota; Graduação e UsedCondition ficam", () => {
   for (const slab of graduadas) {
     const ld = singleProductJsonLd(slab);
-    assert.ok(ld.name.endsWith(` ${slab.grade}`), ld.name);
+    // G1028: na ordem do h1, "{nome} {número} {nota} {variante}".
+    assert.equal(ld.name, `${slab.name} ${slab.number} ${slab.grade}${slab.variant ? ` ${slab.variant}` : ""}`);
     assert.deepEqual(ld.additionalProperty, [{ "@type": "PropertyValue", name: "Graduação", value: slab.grade }]);
     assert.equal(ld.offers.itemCondition, "https://schema.org/UsedCondition");
     assert.ok(!singleProductJsonLd(semNota(slab)).name.includes(slab.grade));
@@ -122,17 +123,18 @@ test("R1-h1: \"GEM MT\" e espaço duplo do cadastro não vão ao título, ao h1 
     assert.ok(t.includes("PSA 10"), t);
     assert.ok(!/GEM|PSA {2}/.test(t), t);
   }
-  // A nota que já está no nome não repete no h1.
+  // A nota que já está no nome não repete no h1 e vai para depois do número (G1028).
   const noNome = { ...graduadas[0], name: "Charizard ex (PSA 10)" };
-  assert.equal(cardHeading(noNome), h1Main(noNome));
+  assert.equal(cardHeading(noNome), `Charizard ex ${noNome.number} PSA 10${noNome.variant ? ` ${noNome.variant}` : ""}`);
 });
 
 test("R1-h1: a nota já escrita no nome, sem parênteses, não repete no título, no h1 nem no Product.name", () => {
   const charizard = graduadas.find((s) => s.slug === "pokemon-charizard-ex-199-special-illustration-rare-psa-10");
   const noNome = { ...charizard, name: "Charizard ex PSA 10", variant: "" };
-  assert.equal(cardTitle(noNome), "Charizard ex PSA 10 199 – 151 – Pokémon | Collecta");
-  assert.equal(cardHeading(noNome), "Charizard ex PSA 10 199");
-  assert.equal(singleProductJsonLd(noNome).name, "Charizard ex PSA 10 199");
+  // G1028: a nota vai para depois do número, como na slab com a nota só no cadastro.
+  assert.equal(cardTitle(noNome), "Charizard ex 199 PSA 10 – 151 – Pokémon | Collecta");
+  assert.equal(cardHeading(noNome), "Charizard ex 199 PSA 10");
+  assert.equal(singleProductJsonLd(noNome).name, "Charizard ex 199 PSA 10");
   // Com a variante, ela fica e a nota segue uma vez só.
   const comVariante = { ...noNome, variant: charizard.variant };
   for (const t of [cardTitle(comVariante), cardHeading(comVariante), singleProductJsonLd(comVariante).name]) {
