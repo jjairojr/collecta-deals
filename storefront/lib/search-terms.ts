@@ -77,7 +77,8 @@ const GAMES: { game: string; match: RegExp }[] = [
 
 /** O jogo que o termo diz ("one piece ate 50"), quando diz só um. */
 export function gameOf(term: string): string | undefined {
-  const text = plain(term);
+  // G1063: com o apelido do jogo também ("one peace ate 50" é One Piece, como na busca).
+  const text = withAliases(term) ?? plain(term);
   const games = GAMES.filter((g) => g.match.test(text));
   return games.length === 1 ? games[0].game : undefined;
 }
