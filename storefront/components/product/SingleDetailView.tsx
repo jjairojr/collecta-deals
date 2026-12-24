@@ -10,6 +10,7 @@ import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutBox from "@/components/product/SoldOutBox";
+import type { SoldOutNext } from "@/lib/sold-out-next";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
 import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
@@ -36,7 +37,7 @@ import { stockNow } from "@/lib/stock-now";
 import { brl, pixelText } from "@/lib/format";
 import { productFreeShippingLine } from "@/lib/free-shipping";
 import { gameArtHue, gamePixel } from "@/lib/games";
-import { graderOf } from "@/lib/grade";
+import { cardHeading, graderOf, keepGradeTogether } from "@/lib/grade";
 import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/payment";
 import { LOW_STOCK, stockLabel } from "@/lib/stock";
 import { setLabel, setPath } from "@/lib/sets";
@@ -52,6 +53,7 @@ export default function SingleDetailView({
   rating,
   christmasClosed = false,
   christmasMail = false,
+  soldOutNext,
 }: {
   item: SingleDetail;
   freeShippingMinBRL?: number;
@@ -61,6 +63,8 @@ export default function SingleDetailView({
   christmasClosed?: boolean;
   /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
   christmasMail?: boolean;
+  /** Lote 247: na esgotada, o botão de compra antes do WhatsApp (outra versão ou outras cartas). */
+  soldOutNext?: SoldOutNext;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -199,9 +203,10 @@ export default function SingleDetailView({
             )}
           </div>
 
+          {/* G1018 R1: a slab leva a nota ("PSA 10", sem "GEM MT"), como o título. O selo fica.
+              G1028: "PSA" e "10" não quebram de linha no h1. */}
           <h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-[54px]">
-            {item.name} {item.number}
-            {item.variant ? ` ${item.variant}` : ""}
+            {keepGradeTogether(cardHeading(item))}
           </h1>
           {rating}
           <p className="mt-3 text-base text-muted">
@@ -217,6 +222,7 @@ export default function SingleDetailView({
               name={`${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`}
               price={item.price}
               path={`/carta/${item.slug}`}
+              next={soldOutNext}
             />
           ) : (
             <div

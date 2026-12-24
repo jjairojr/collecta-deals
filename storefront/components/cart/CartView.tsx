@@ -51,6 +51,7 @@ import CofreBox from "@/components/cart/CofreBox";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import { christmasShippingLine } from "@/lib/christmas";
 import { useBeforeChristmas } from "@/components/chrome/ChristmasClosedNote";
+import StoreHoursInline from "@/components/chrome/StoreHoursInline";
 
 // Quanto tempo o "Item tirado · DESFAZER" fica no lugar da linha.
 const UNDO_MS = 6000;
@@ -415,7 +416,14 @@ export default function CartView({
                   <Trash2 size={16} strokeWidth={2.6} aria-hidden />
                   Tirar
                 </button>
-                <div className="ml-auto font-pixel text-[13px] text-brand sm:ml-0">{brl(l.price * l.qty)}</div>
+                {/* G1054: "no Pix", ou "Pix ou cartão" como no Resumo, e a conta por unidade com 2 ou mais. */}
+                <div className="ml-auto text-right sm:ml-0">
+                  <div className="font-pixel text-[13px] text-brand">{brl(l.price * l.qty)}</div>
+                  <div className="mt-1 whitespace-nowrap text-xs text-muted">
+                    {unitPriceFor(l, "card") !== l.price ? "no Pix" : "Pix ou cartão"}
+                    {l.qty > 1 ? ` · ${l.qty} × ${brl(l.price)}` : ""}
+                  </div>
+                </div>
               </div>
               <BoosterLineNote
                 note={cartLineBoosterNote(boosterDeal, lines, l, lineCap(l.stock), freeShippingMinBRL, total)}
@@ -442,8 +450,7 @@ export default function CartView({
               <strong className="font-bold text-brand-soft">
                 Pix ou cartão
               </strong>{" "}
-              pelo Mercado Pago. O frete é calculado pelo seu CEP na próxima
-              etapa, e enviamos para todo o Brasil com código de rastreio.
+              pelo Mercado Pago. Enviamos para todo o Brasil com rastreio.
             </p>
           </div>
         </div>
@@ -471,7 +478,7 @@ export default function CartView({
             <Link href="/frete" className="text-brand-soft underline underline-offset-4">
               Frete e prazos
             </Link>
-            . Em Goiânia, retire na loja sem frete.
+            . Em Goiânia, retire na loja sem frete: <StoreHoursInline />.
           </p>
           {/* G911 (CEO, frase já aprovada): até a véspera do Natal, pela data de Brasília no navegador, como a caixa Entrega do produto. */}
           {beforeXmas && <p className="mt-2 text-sm font-bold text-white">{christmasShippingLine()}</p>}
@@ -488,6 +495,9 @@ export default function CartView({
             {cardTotal !== total
               ? `sem o frete · no Pix · ${brl(cardTotal)} no cartão em até ${installments}x${SEM_JUROS}`
               : `sem o frete · Pix ou cartão em até ${installments}x${SEM_JUROS}`}
+          </p>
+          <p className="mt-1 text-xs font-bold text-white">
+            Retirando na loja em Goiânia, o total é este: sem frete.
           </p>
 
           {note && (
@@ -510,9 +520,8 @@ export default function CartView({
           >
             ou feche o pedido pelo WhatsApp
           </button>
-          <p className="mt-3 text-center font-pixel text-[8px] leading-relaxed text-faint">
-            PAGAMENTO SEGURO VIA MERCADO PAGO
-          </p>
+          {/* G1029: em letra normal e uma linha só a 320 e a 360 (cerca de 213 px em 230). */}
+          <p className="mt-3 text-center text-xs text-muted">Pagamento seguro pelo Mercado Pago</p>
           <a
             href="#confianca"
             className="mt-2 block rounded px-2 py-2 text-center text-xs text-muted underline-offset-4 hover:text-brand-soft hover:underline lg:hidden"
@@ -557,10 +566,18 @@ export default function CartView({
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-xs text-[#c9c9d1]">Total sem o frete</div>
-            <div className="mt-1 whitespace-nowrap font-pixel text-[13px] text-brand">{brl(total)}</div>
-            {/* G446: quem vai pagar no cartão vê o total dele sem descer até o Resumo. */}
+            {/* G1061: a 320, total de 5 dígitos em 12px para não encostar no botão. */}
+            <div className={`mt-1 whitespace-nowrap font-pixel ${total >= 1_000_000 ? "text-[12px] min-[360px]:text-[13px]" : "text-[13px]"} text-brand`}>{brl(total)}</div>
+            {/* G446: quem vai pagar no cartão vê o total dele sem descer até o Resumo.
+                G1061: se quebrar, quebra depois de "no Pix ·"; o valor no cartão fica inteiro. */}
             <div className="text-[11px] text-muted">
-              {cardTotal !== total ? `no Pix · ${brl(cardTotal)} no cartão` : "no Pix"}
+              {cardTotal !== total ? (
+                <>
+                  no Pix · <span className="whitespace-nowrap">{brl(cardTotal)} no cartão</span>
+                </>
+              ) : (
+                "no Pix"
+              )}
             </div>
           </div>
           <Link
