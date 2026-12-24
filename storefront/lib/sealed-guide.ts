@@ -606,7 +606,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Elite Trainer Box (ETB) Pokémon",
     count: ["Elite Trainer Box (ETB) Pokémon", "Elite Trainer Boxes (ETB) Pokémon"],
     short: "Elite Trainer Box",
-    title: "ETB Pokémon: Elite Trainer Box e Coleção Treinador Avançado",
+    title: "Elite Trainer Box (ETB) Pokémon: Coleção Treinador Avançado",
     test: named(/\betb\b|elite trainer|treinador avan[cç]ado/i),
     summary:
       "A Elite Trainer Box, vendida em português como Coleção Treinador Avançado, é a caixa de colecionador de cada coleção: pacotes de booster, carta promocional, sleeves, cartas de energia, dados e marcadores numa caixa que serve de organizador.",
