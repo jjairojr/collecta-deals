@@ -56,7 +56,7 @@ export default function TabBar({
 
   return (
     <nav className="relative z-30 border-b-4 border-royal bg-outline">
-      <Container className="relative flex items-stretch">
+      <Container nosnippet className="relative flex items-stretch">
         <div
           ref={scrollerRef}
           className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:overflow-x-visible"

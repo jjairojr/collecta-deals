@@ -18,5 +18,5 @@ export default function DeadlineBar({ conflicts, children }: { conflicts: string
     }
   }, [hidden, pathname]);
 
-  return hidden ? null : <div data-faixa>{children}</div>;
+  return hidden ? null : <div data-faixa data-nosnippet="">{children}</div>;
 }

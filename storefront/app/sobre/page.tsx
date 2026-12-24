@@ -8,6 +8,7 @@ import SectionHead from "@/components/ui/SectionHead";
 import { loadStoreReviews } from "@/lib/avaliacoes-server";
 import { pickupBeforeChristmas, showChristmasClosed } from "@/lib/christmas";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
+import { TRUST_FACTS } from "@/lib/trust";
 
 export const metadata: Metadata = {
   title: "Sobre a Collecta",
@@ -34,6 +35,27 @@ export default async function SobrePage() {
             descrita no anúncio.
           </p>
         </Section>
+        {/* Lote 267 (G818): as frases do carrinho (TRUST_FACTS) e os dados da loja (STORE). */}
+        <Section title="Compra segura">
+          <ul className="grid gap-2">
+            <li>
+              <Fact text={TRUST_FACTS.payment} />
+            </li>
+            <li>
+              <Fact text={TRUST_FACTS.shipping} />
+            </li>
+            <li>
+              <Fact text={TRUST_FACTS.returns} />{" "}
+              <Link href="/politica-de-devolucao" className="text-brand-soft underline-offset-4 hover:underline">
+                Ver política de devolução
+              </Link>
+              .
+            </li>
+            <li>
+              <strong className="text-white">Loja física em {STORE.city}</strong> e empresa registrada, CNPJ {STORE.cnpj}.
+            </li>
+          </ul>
+        </Section>
         <AboutReviews reviews={reviews} />
         <Section title="Loja física">
           <p>
@@ -53,5 +75,16 @@ export default async function SobrePage() {
         </Section>
       </div>
     </Container>
+  );
+}
+
+/** A frase com o começo, até a primeira vírgula, em destaque. */
+function Fact({ text }: { text: string }) {
+  const cut = text.indexOf(", ");
+  return (
+    <>
+      <strong className="text-white">{text.slice(0, cut)}</strong>
+      {text.slice(cut)}
+    </>
   );
 }
