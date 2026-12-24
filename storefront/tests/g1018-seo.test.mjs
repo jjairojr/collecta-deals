@@ -67,7 +67,8 @@ test("R1: a nota que já está no nome ou na variante não repete", () => {
 test("R1: o Product.name da slab leva a nota; Graduação e UsedCondition ficam", () => {
   for (const slab of graduadas) {
     const ld = singleProductJsonLd(slab);
-    assert.ok(ld.name.endsWith(` ${slab.grade}`), ld.name);
+    // G1028: na ordem do h1, "{nome} {número} {nota} {variante}".
+    assert.equal(ld.name, `${slab.name} ${slab.number} ${slab.grade}${slab.variant ? ` ${slab.variant}` : ""}`);
     assert.deepEqual(ld.additionalProperty, [{ "@type": "PropertyValue", name: "Graduação", value: slab.grade }]);
     assert.equal(ld.offers.itemCondition, "https://schema.org/UsedCondition");
     assert.ok(!singleProductJsonLd(semNota(slab)).name.includes(slab.grade));
@@ -122,17 +123,18 @@ test("R1-h1: \"GEM MT\" e espaço duplo do cadastro não vão ao título, ao h1 
     assert.ok(t.includes("PSA 10"), t);
     assert.ok(!/GEM|PSA {2}/.test(t), t);
   }
-  // A nota que já está no nome não repete no h1.
+  // A nota que já está no nome não repete no h1 e vai para depois do número (G1028).
   const noNome = { ...graduadas[0], name: "Charizard ex (PSA 10)" };
-  assert.equal(cardHeading(noNome), h1Main(noNome));
+  assert.equal(cardHeading(noNome), `Charizard ex ${noNome.number} PSA 10${noNome.variant ? ` ${noNome.variant}` : ""}`);
 });
 
 test("R1-h1: a nota já escrita no nome, sem parênteses, não repete no título, no h1 nem no Product.name", () => {
   const charizard = graduadas.find((s) => s.slug === "pokemon-charizard-ex-199-special-illustration-rare-psa-10");
   const noNome = { ...charizard, name: "Charizard ex PSA 10", variant: "" };
-  assert.equal(cardTitle(noNome), "Charizard ex PSA 10 199 – 151 – Pokémon | Collecta");
-  assert.equal(cardHeading(noNome), "Charizard ex PSA 10 199");
-  assert.equal(singleProductJsonLd(noNome).name, "Charizard ex PSA 10 199");
+  // G1028: a nota vai para depois do número, como na slab com a nota só no cadastro.
+  assert.equal(cardTitle(noNome), "Charizard ex 199 PSA 10 – 151 – Pokémon | Collecta");
+  assert.equal(cardHeading(noNome), "Charizard ex 199 PSA 10");
+  assert.equal(singleProductJsonLd(noNome).name, "Charizard ex 199 PSA 10");
   // Com a variante, ela fica e a nota segue uma vez só.
   const comVariante = { ...noNome, variant: charizard.variant };
   for (const t of [cardTitle(comVariante), cardHeading(comVariante), singleProductJsonLd(comVariante).name]) {
@@ -142,7 +144,7 @@ test("R1-h1: a nota já escrita no nome, sem parênteses, não repete no título
 
 test("R1-h1: a página usa o h1 novo e o selo segue com GEM MT", () => {
   const view = readFileSync(new URL("../components/product/SingleDetailView.tsx", import.meta.url), "utf8");
-  assert.match(view, /<h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-\[54px\]">\s*\{cardHeading\(item\)\}\s*<\/h1>/);
+  assert.match(view, /<h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-\[54px\]">\s*\{keepGradeTogether\(cardHeading\(item\)\)\}\s*<\/h1>/);
   assert.ok(view.includes('{/^PSA\\s*10$/i.test(item.grade) ? " GEM MT" : ""}'));
 });
 
@@ -151,7 +153,7 @@ test("R1-h1: a página usa o h1 novo e o selo segue com GEM MT", () => {
 const CAIXA = "onepiece-booster-box-one-piece-op18-the-dominance-of-god";
 const PACOTE = "onepiece-booster-one-piece-op18-the-dominance-of-god";
 
-test("R2: caixa e pacote OP18 diferem por mais que \"Box\", com o número do O que vem", () => {
+test("R2: caixa e pacote OP18 diferem por mais que \"Box\", com o número do O que vem na caixa", () => {
   const caixa = selado(CAIXA);
   const pacote = selado(PACOTE);
   assert.ok(caixa && pacote, "os dois estão no catálogo de teste");
@@ -159,14 +161,25 @@ test("R2: caixa e pacote OP18 diferem por mais que \"Box\", com o número do O q
   const tp = titulo(pacote);
   assert.notEqual(tc.replace(/\bBox\b/, "").replace(/\s+/g, " "), tp);
   assert.equal(tc.match(/\((\d+) pacotes\)/)?.[1], contentsOf(caixa).match(/^(\d+) pacotes/)[1]);
-  assert.equal(tp.match(/\((\d+) pacote\)/)?.[1], contentsOf(pacote).match(/^(\d+) pacote/)[1]);
+  // G1028 A1: "Booster …" já diz que é 1 pacote; o "(1 pacote)" sai.
+  assert.equal(contentsOf(pacote).match(/^(\d+) pacote/)[1], "1");
+  assert.ok(!tp.includes("(1 pacote)"), tp);
 });
 
 test("R2: todo selado com pacotes no O que vem leva o mesmo número no título; sem o texto, nada", () => {
   let com = 0;
-  for (const s of selados) {
+  // G1028 A1: o nome que já diz o número ("Duplo" com 2, "Triplo" com 3, "Booster …" com 1) fica sem ele.
+  const nomeDiz = (nome, n) =>
+    ({ 1: /\bunit[aá]rio\b/i, 2: /\bduplo\b/i, 3: /\btriplo\b/i, 4: /\bqu[aá]druplo\b/i })[n]?.test(nome) ||
+    (n === "1" && /^booster\s+(?!(box|bundle)\b)/i.test(nome));
+  // Inventado: a Gift Collection com "2 pacotes" no O que vem e "Duplo" no nome.
+  const heroines = selado("onepiece-gift-collection-one-piece-heroines");
+  const duplo = { ...heroines, name: "Gift Collection Duplo - One Piece HEROINES", headline: undefined };
+  assert.ok(contentsOf(duplo).startsWith("2 pacotes"), "o O que vem da Heroines começa com 2 pacotes");
+  assert.ok(nomeDiz(duplo.name, "2"), "o helper conhece o 2 do Duplo");
+  for (const s of [...selados, duplo]) {
     const n = /^(\d+) pacotes?\b/i.exec(contentsOf(s) ?? "")?.[1];
-    if (n && !/\d+\s*pacotes?\b/i.test(s.name)) {
+    if (n && !/\d+\s*pacotes?\b/i.test(s.name) && !nomeDiz(s.headline ?? s.name, n)) {
       com++;
       // G1018 R4: na ETB os pacotes saem quando não cabem em 60 (testes da R4 abaixo).
       assert.ok(titulo(s).includes(`(${n} pacote`) || titulo(s).startsWith("ETB "), titulo(s));
@@ -204,14 +217,18 @@ test("R3: nenhum título de selado repete o jogo", () => {
   assert.equal(titulo(selado(CAIXA)).split("One Piece").length - 1, 1);
 });
 
-test("R3: todo título cabe em 60, ou só passa com nome e pacotes inteiros", () => {
+test("R3: todo título cabe em 60, ou só passa com nome e pacotes inteiros e o jogo", () => {
   for (const s of selados) {
     const t = titulo(s);
     const nome = s.headline ?? s.name;
     // A ETB (R4) começa por "ETB {coleção}" e tem os testes dela abaixo.
     if (t.length > TITLE_MAX && !t.startsWith("ETB ")) {
       assert.ok(t.startsWith(nome.slice(0, 20)), t);
-      assert.ok(!t.includes(" | Collecta") && !t.endsWith(` · ${s.gameLabel}`), t);
+      assert.ok(!t.includes(" | Collecta"), t);
+      // G1028 A2: se nem sem o jogo cabe em 60, o jogo fica.
+      if (!vezes(nome, s.gameLabel)) {
+        assert.ok(t.endsWith(` · ${s.gameLabel}`), t);
+      }
     }
   }
   assert.ok(titulo(selado(CAIXA)).length <= TITLE_MAX);

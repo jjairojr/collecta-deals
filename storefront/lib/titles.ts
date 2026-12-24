@@ -1,5 +1,5 @@
 import { SEM_JUROS } from "@/lib/payment";
-import { gradeText, hasGradeWords } from "@/lib/grade";
+import { gradeText, hasGradeWords, withoutGrade } from "@/lib/grade";
 import { contentsOf } from "@/lib/sealed-guide";
 import { setTitleName } from "@/lib/sets";
 import type { Sealed, Single } from "@/lib/types";
@@ -182,21 +182,28 @@ export function cleanCard(item: CardFields): CleanCard {
 export { gradeTag } from "@/lib/grade";
 
 // "(PSA 10)" no nome vira variante em cleanCard, e a variante é a 1ª a sair: a nota fica no
-// título e sai da variante. Só quando o nome limpo já tem a nota ela não entra de novo.
-function titleGrade(item: CardFields, card: CleanCard): { grade: string; variant: string } {
+// título e sai da variante. A nota escrita no nome limpo sai dele e vai depois do número
+// (G1028, igual ao h1). Só se não der para tirar ela fica no nome e não entra de novo.
+function titleGrade(item: CardFields, card: CleanCard): { name: string; grade: string; variant: string } {
   const grade = gradeText(item.grade);
-  if (!grade || hasGradeWords(card.name, grade)) {
-    return { grade: "", variant: card.variant };
+  const name = grade ? withoutGrade(card.name, grade) : card.name;
+  if (!grade || hasGradeWords(name, grade)) {
+    return { name, grade: "", variant: card.variant };
   }
   const words = plain(grade).split(" ");
   const kept = card.variant.split(/\s+/).filter(Boolean);
   for (let i = 0; i + words.length <= kept.length; i++) {
     if (kept.slice(i, i + words.length).map(plain).join(" ") === words.join(" ")) {
-      kept.splice(i, words.length);
+      // O "GEM MT" logo depois da nota sai junto, como no h1, mesmo depois de um sinal solto.
+      let k = i + words.length;
+      while (k < kept.length && plain(kept[k]) === "") k++;
+      const gem = /^gem (mt|mint)$/;
+      const end = gem.test(plain(kept[k] ?? "")) ? k + 1 : gem.test(kept.slice(k, k + 2).map(plain).join(" ")) ? k + 2 : i + words.length;
+      kept.splice(i, end - i);
       break;
     }
   }
-  return { grade, variant: kept.join(" ") };
+  return { name, grade, variant: kept.join(" ") };
 }
 
 /**
@@ -207,8 +214,8 @@ function titleGrade(item: CardFields, card: CleanCard): { grade: string; variant
  */
 export function cardTitle(item: CardFields): string {
   const clean = cleanCard(item);
-  const { grade, variant } = titleGrade(item, clean);
-  const card = { ...clean, variant };
+  const { name, grade, variant } = titleGrade(item, clean);
+  const card = { ...clean, name, variant };
   const { name: setName } = setTitleName(item.game, item.set);
   const codeInNumber = !!item.set && glued(card.number).startsWith(glued(item.set));
   // O título já diz JP: "30th Celebration (Japanese)" vira "30th Celebration".
@@ -247,10 +254,30 @@ type SealedFields = Pick<Sealed, "game" | "gameLabel" | "name" | "headline" | "l
 // começa com a quantidade de pacotes. "1 Double Pack: 2 pacotes..." não conta.
 const PACKS = /^(\d+) (pacotes?)\b/i;
 
-/** G1018 R2: "(24 pacotes)", lido do "O que vem". Vazio sem o texto ou quando o nome já diz. */
+// G1028 A1: o nome que já diz quantos pacotes vêm ("Blister Triplo" = 3). Só em
+// português: "Double Pack" fica de fora.
+const COUNT_WORDS: [RegExp, number][] = [
+  [/\bunit[aá]rio\b/i, 1],
+  [/\bduplo\b/i, 2],
+  [/\btriplo\b/i, 3],
+  [/\bqu[aá]druplo\b/i, 4],
+];
+
+/** O nome já diz os n pacotes: "Triplo" com 3, ou "Booster …" (que não é Box nem Bundle) com 1. */
+function nameSaysPacks(name: string, n: number): boolean {
+  if (COUNT_WORDS.some(([word, count]) => count === n && word.test(name))) {
+    return true;
+  }
+  return n === 1 && /^booster\s+(?!(box|bundle)\b)\S/i.test(name.trim());
+}
+
+/**
+ * G1018 R2: "(24 pacotes)", lido do "O que vem". Vazio sem o texto ou quando o nome já diz
+ * (G1028 A1: "Blister Triplo" com 3, "Booster OP18" com 1). Combo segue com o número.
+ */
 export function sealedPacks(item: SealedFields): string {
   const m = PACKS.exec(contentsOf(item) ?? "");
-  if (!m || /\d+\s*pacotes?\b/i.test(item.name)) {
+  if (!m || /\d+\s*pacotes?\b/i.test(item.name) || nameSaysPacks(item.headline ?? item.name, Number(m[1]))) {
     return "";
   }
   return `(${m[1]} ${m[2].toLowerCase()})`;
@@ -306,6 +333,7 @@ function etbTitle(full: string, packs: string): string | undefined {
  * G1018 R2 e R3: "{Nome} {(N pacotes)} · {Jogo} | Collecta", sem preço, até 60. O jogo não
  * entra quando o nome já tem. Corta nesta ordem: a marca, o subtítulo da coleção, o jogo.
  * Nome do produto, código e pacotes ficam sempre, mesmo quando sozinhos passam de 60.
+ * G1028 A2: o jogo só sai quando isso faz o título caber em 60. Se nem assim cabe, ele fica.
  */
 export function sealedProductTitle(item: SealedFields): { absolute: string } {
   const full = item.headline ?? item.name;
@@ -319,5 +347,5 @@ export function sealedProductTitle(item: SealedFields): { absolute: string } {
     `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${withBrand ? BRAND : ""}`;
   const short = withoutSubtitle(full, item.game);
   const options = [build(full, true, true), build(full, true, false), build(short, true, false), build(short, false, false)];
-  return { absolute: options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1] };
+  return { absolute: options.find((t) => t.length <= TITLE_MAX) ?? build(short, true, false) };
 }
