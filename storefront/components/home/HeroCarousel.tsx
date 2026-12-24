@@ -352,7 +352,7 @@ function ImageSlide({ slide, index, onView }: { slide: HeroImageSlide; index: nu
           height={1080}
           loading={index === 0 ? "eager" : "lazy"}
           fetchPriority={index === 0 ? "high" : "auto"}
-          className="sticker aspect-square w-full rounded-[16px] object-cover [--sh:7px] sm:aspect-[34/10]"
+          className="sticker aspect-square w-full rounded-[16px] object-cover [--sh:8px] sm:aspect-[34/10]"
         />
       </picture>
     </Link>
