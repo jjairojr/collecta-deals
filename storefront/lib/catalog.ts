@@ -1,4 +1,5 @@
 import "server-only";
+import { RETRY_DELAYS_MS, RETRY_STATUSES } from "@/lib/api-retry";
 import { comRepeticao } from "@/lib/backend";
 import { promoOf } from "@/lib/promo";
 import {
@@ -525,9 +526,6 @@ function mockCatalog(): Catalog {
     cardInSite: false,
   };
 }
-
-const RETRY_STATUSES = new Set([502, 503, 504]);
-const RETRY_DELAYS_MS = [2000, 5000, 10000, 20000];
 
 async function fetchStorefront(base: string): Promise<RawResponse> {
   for (let attempt = 0; ; attempt++) {

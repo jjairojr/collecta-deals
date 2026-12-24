@@ -1,6 +1,7 @@
 // The editable campaign content (faixa, banner da home e pop-up de saída) that the
 // owner fills on the dashboard's "Vitrine" screen. The backend already filters it
 // to what is live today in Goiânia, so nothing here knows about dates.
+import { fetchRetrying } from "@/lib/api-retry";
 import type { Catalog } from "@/lib/catalog";
 import { findBySku } from "@/lib/catalog";
 import { kitToCartLine, sealedToCartLine, singleToCartLine } from "@/lib/cart-lines";
@@ -83,7 +84,8 @@ export async function loadVitrine(): Promise<VitrineLive> {
     return EMPTY;
   }
   try {
-    const res = await fetch(`${base}/api/storefront/vitrine`, { next: { revalidate: 60 } });
+    // G894: num deploy do servidor, repete em vez de deixar a vitrine vazia.
+    const res = await fetchRetrying(`${base}/api/storefront/vitrine`, { next: { revalidate: 60 } });
     if (!res.ok) {
       return EMPTY;
     }
