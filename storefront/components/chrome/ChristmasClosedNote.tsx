@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   beforeChristmas,
   CHRISTMAS_CLOSED_NOTE,
   CHRISTMAS_CLOSED_NOTE_LATE,
   CHRISTMAS_PICKUP_NOTE,
   CHRISTMAS_PICKUP_NOTE_LATE,
-  NEW_YEAR_CLOSED_NOTE,
+  newYearClosedNote,
+  openEveryDay,
   pickupBeforeChristmas,
   showChristmasClosed,
-  showNewYearClosed,
 } from "@/lib/christmas";
 
 /**
@@ -27,13 +27,30 @@ export function useChristmasClosed(initial = false): boolean {
   return show;
 }
 
-/** G1064: a mesma conta para o aviso de 01/01 (showNewYearClosed), de 26/12 até 01/01. */
-export function useNewYearClosed(initial = false): boolean {
-  const [show, setShow] = useState(initial);
+/**
+ * G1064: a mesma conta para o aviso do Ano Novo (newYearClosedNote), de 26/12 até 01/01. Guarda o
+ * texto: uma página montada até 31/12 e aberta em 01/01 troca "31/12 e 01/01" por "01/01".
+ */
+export function useNewYearClosed(initial: string | null = null): string | null {
+  const [note, setNote] = useState(initial);
   useEffect(() => {
-    setShow(showNewYearClosed());
+    setNote(newYearClosedNote());
   }, []);
-  return show;
+  return note;
+}
+
+/** G1064: se "aberta todos os dias" aparece (openEveryDay). Sai de 26/12 até 01/01. */
+export function useOpenEveryDay(initial = true): boolean {
+  const [open, setOpen] = useState(initial);
+  useEffect(() => {
+    setOpen(openEveryDay());
+  }, []);
+  return open;
+}
+
+/** G1064: o pedaço "aberta todos os dias" da frase, só fora da semana do Ano Novo. */
+export function OpenEveryDay({ initial = true, children }: { initial?: boolean; children: ReactNode }) {
+  return useOpenEveryDay(initial) ? <>{children}</> : null;
 }
 
 /**
@@ -64,23 +81,23 @@ export function usePickupBeforeChristmas(initial = true): boolean {
 export default function ChristmasClosedNote({
   initial = false,
   pickup = true,
-  newYear = false,
+  newYear = null,
   className = "",
 }: {
   initial?: boolean;
   /** G953: a conta do servidor para a retirada (pickupBeforeChristmas). */
   pickup?: boolean;
-  /** G1064: a conta do servidor para o aviso de 01/01 (showNewYearClosed). */
-  newYear?: boolean;
+  /** G1064: a conta do servidor para o aviso do Ano Novo (newYearClosedNote). */
+  newYear?: string | null;
   className?: string;
 }) {
   const show = useChristmasClosed(initial);
   const open = usePickupBeforeChristmas(pickup);
-  const newYearShow = useNewYearClosed(newYear);
+  const newYearNote = useNewYearClosed(newYear);
   if (show) {
     return <span className={`block ${className}`}>{open ? CHRISTMAS_CLOSED_NOTE : CHRISTMAS_CLOSED_NOTE_LATE}</span>;
   }
-  return newYearShow ? <span className={`block ${className}`}>{NEW_YEAR_CLOSED_NOTE}</span> : null;
+  return newYearNote ? <span className={`block ${className}`}>{newYearNote}</span> : null;
 }
 
 /**

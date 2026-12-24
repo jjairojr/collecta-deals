@@ -138,7 +138,7 @@ test("a opção Retirar só ganha o aviso: continua lá e selecionável", () => 
   const checkout = read("components/checkout/CheckoutView.tsx");
   const card = checkout.slice(checkout.indexOf('title="Retirar em Goiânia-GO"') - 200, checkout.indexOf('title="Retirar em Goiânia-GO"') + 500);
   assert.match(card, /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(/, "a condição de mostrar a opção é a de antes (#397: no cofre, só o cartão do cofre)");
-  assert.match(card, /note=\{christmasClosed \? christmasClosedNote\(\) : newYearClosed \? NEW_YEAR_CLOSED_NOTE : undefined\}/);
+  assert.match(card, /note=\{christmasClosed \? christmasClosedNote\(\) : \(newYearClosed \?\? undefined\)\}/);
   assert.match(card, /showLocal\("pickup"\)/);
 });
 

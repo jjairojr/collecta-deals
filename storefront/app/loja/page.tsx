@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import TrackPageEvent from "@/components/analytics/TrackPageEvent";
-import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
+import ChristmasClosedNote, { OpenEveryDay } from "@/components/chrome/ChristmasClosedNote";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import StorePickupCard from "@/components/promo/StorePickupCard";
 import JsonLd from "@/components/seo/JsonLd";
 import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
-import { pickupBeforeChristmas, showChristmasClosed, showNewYearClosed } from "@/lib/christmas";
+import { newYearClosedNote, openEveryDay, pickupBeforeChristmas, showChristmasClosed } from "@/lib/christmas";
 import { showGiftPickup } from "@/lib/gift-pickup";
 import { breadcrumbJsonLd } from "@/lib/seo";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_BY_DAY, STORE_HOURS_TEXT, STORE_MAPS_EMBED_URL, STORE_MAPS_URL, STORE_PHOTOS, STORE_WHATSAPP_URL } from "@/lib/store";
@@ -114,8 +114,10 @@ export default function LojaPage() {
                 ))}
               </tbody>
             </table>
-            <p>Aberta todos os dias. Telefone e WhatsApp: {STORE.phone}.</p>
-            <ChristmasClosedNote initial={showChristmasClosed()} pickup={pickupBeforeChristmas()} newYear={showNewYearClosed()} className="font-bold text-white" />
+            <p>
+              <OpenEveryDay initial={openEveryDay()}>Aberta todos os dias. </OpenEveryDay>Telefone e WhatsApp: {STORE.phone}.
+            </p>
+            <ChristmasClosedNote initial={showChristmasClosed()} pickup={pickupBeforeChristmas()} newYear={newYearClosedNote()} className="font-bold text-white" />
           </Panel>
 
           <Panel title="Torneios toda semana">

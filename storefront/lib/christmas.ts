@@ -127,13 +127,19 @@ export function showChristmasClosed(today: string = storeToday()): boolean {
   return today <= STORE_CLOSED_DAY;
 }
 
-/** G1064: 01/01 a loja também não abre. Mesmo jeito do 25/12; a postagem (HOLIDAYS) não muda. */
+/**
+ * G1064 (Jairo, 24/12): 31/12 e 01/01 a loja também não abre. Mesmo jeito do 25/12; a postagem
+ * (HOLIDAYS) não muda: 31/12 segue dia útil para os Correios.
+ */
+const NEW_YEAR_EVE_CLOSED_DAY = "2026-12-31";
 const NEW_YEAR_CLOSED_DAY = "2027-01-01";
 
-export const NEW_YEAR_CLOSED_NOTE = "Ano Novo: loja fechada em 01/01.";
+/** G1064: de 26/12 até 31/12, os dois dias. Em 01/01, só ele: o 31/12 já passou. */
+export const NEW_YEAR_CLOSED_NOTE = "Ano Novo: loja fechada em 31/12 e 01/01.";
+export const NEW_YEAR_CLOSED_NOTE_LAST = "Ano Novo: loja fechada em 01/01.";
 
 /**
- * G1064: se o aviso da loja fechada em 01/01 aparece: quando o do Natal sai (26/12) até 01/01,
+ * G1064: se o aviso da loja fechada no Ano Novo aparece: quando o do Natal sai (26/12) até 01/01,
  * pela data de Brasília. De 02/01 em diante, nada. Página estática ou ISR confere de novo no
  * navegador (useNewYearClosed).
  */
@@ -141,14 +147,33 @@ export function showNewYearClosed(today: string = storeToday()): boolean {
   return today > STORE_CLOSED_DAY && today <= NEW_YEAR_CLOSED_DAY;
 }
 
+/** G1064: o aviso do Ano Novo de hoje, ou null fora de 26/12 a 01/01. */
+export function newYearClosedNote(today: string = storeToday()): string | null {
+  if (!showNewYearClosed(today)) {
+    return null;
+  }
+  return today <= NEW_YEAR_EVE_CLOSED_DAY ? NEW_YEAR_CLOSED_NOTE : NEW_YEAR_CLOSED_NOTE_LAST;
+}
+
+/**
+ * G1064: "aberta todos os dias" vale fora da semana do Ano Novo. De 26/12 até 01/01 a frase sai,
+ * porque a loja fecha em 31/12 e 01/01. O horário de cada dia continua o mesmo.
+ */
+export function openEveryDay(today: string = storeToday()): boolean {
+  return !showNewYearClosed(today);
+}
+
 /**
  * Lote 276 (E323): os dias em que a loja não abre, para o specialOpeningHoursSpecification do
- * Google. 25/12 até o dia dele (showChristmasClosed); G1064: depois, 01/01 até o dia dele
- * (showNewYearClosed). Um dia de cada vez, o mesmo do aviso. O 24/12 é horário normal e não entra.
+ * Google. 25/12 até o dia dele (showChristmasClosed); G1064: de 26/12 em diante, 31/12 e 01/01,
+ * cada um até o dia dele. O mesmo tempo do aviso. O 24/12 é horário normal e não entra.
  * O HOLIDAYS segue à parte: só conta os dias úteis de postagem.
  */
 export function storeClosedDays(today: string = storeToday()): string[] {
-  return showChristmasClosed(today) ? [STORE_CLOSED_DAY] : showNewYearClosed(today) ? [NEW_YEAR_CLOSED_DAY] : [];
+  if (showChristmasClosed(today)) {
+    return [STORE_CLOSED_DAY];
+  }
+  return showNewYearClosed(today) ? [NEW_YEAR_EVE_CLOSED_DAY, NEW_YEAR_CLOSED_DAY].filter((day) => day >= today) : [];
 }
 
 /** A data (AAAA-MM-DD) `days` dias úteis depois de `date`: de segunda a sexta, sem 25/12 e 01/01. */

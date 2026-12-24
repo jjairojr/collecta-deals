@@ -100,7 +100,7 @@ test("checkout: a retirada é o mesmo cartão, antes dos fretes só com pickupFi
   // O cartão não muda de condição, preço nem escolha; só ganha a 1ª linha quando sobe.
   assert.match(
     view,
-    /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(\s*<ChoiceCard\s*title="Retirar em Goiânia-GO"\s*lines=\{\[\.\.\.\(pickupFirst && christmasLine \? \[CHRISTMAS_PICKUP_FIRST_LINE\] : \[\]\), "Você busca\. Dia combinado pelo WhatsApp\."\]\}\s*price="GRATIS"\s*note=\{christmasClosed \? christmasClosedNote\(\) : newYearClosed \? NEW_YEAR_CLOSED_NOTE : undefined\}\s*selected=\{mode === "pickup"\}/,
+    /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(\s*<ChoiceCard\s*title="Retirar em Goiânia-GO"\s*lines=\{\[\.\.\.\(pickupFirst && christmasLine \? \[CHRISTMAS_PICKUP_FIRST_LINE\] : \[\]\), "Você busca\. Dia combinado pelo WhatsApp\."\]\}\s*price="GRATIS"\s*note=\{christmasClosed \? christmasClosedNote\(\) : \(newYearClosed \?\? undefined\)\}\s*selected=\{mode === "pickup"\}/,
   );
 });
 

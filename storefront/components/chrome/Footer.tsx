@@ -3,7 +3,7 @@ import Container from "@/components/ui/Container";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
-import { pickupBeforeChristmas, showChristmasClosed, showNewYearClosed } from "@/lib/christmas";
+import { pickupBeforeChristmas, showChristmasClosed, newYearClosedNote } from "@/lib/christmas";
 import { STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT, STORE_MAPS_URL, storeWhatsAppDigits } from "@/lib/store";
 
 export default function Footer() {
@@ -30,7 +30,7 @@ export default function Footer() {
             </TrackedLink>
             <br />
             Horário: {STORE_HOURS_TEXT} · {STORE.phone}
-            <ChristmasClosedNote initial={showChristmasClosed()} pickup={pickupBeforeChristmas()} newYear={showNewYearClosed()} className="mt-1 font-bold" />
+            <ChristmasClosedNote initial={showChristmasClosed()} pickup={pickupBeforeChristmas()} newYear={newYearClosedNote()} className="mt-1 font-bold" />
           </address>
         </div>
         <nav className="flex max-w-md flex-wrap items-center gap-x-7 gap-y-1">

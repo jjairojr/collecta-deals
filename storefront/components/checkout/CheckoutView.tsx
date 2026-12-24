@@ -33,7 +33,6 @@ import {
   allMissChristmas,
   businessDaysLabel,
   christmasClosedNote,
-  NEW_YEAR_CLOSED_NOTE,
   christmasNote,
   christmasShippingLine,
   deliveryBy,
@@ -789,7 +788,7 @@ export default function CheckoutView({
 
   // Lote 264 (G828): a retirada continua igual; só ganha o aviso do Natal até 25/12.
   const christmasClosed = useChristmasClosed();
-  // G1064: e o de 01/01, de 26/12 até 01/01, do mesmo jeito.
+  // G1064: e o do Ano Novo (31/12 e 01/01), de 26/12 até 01/01, do mesmo jeito.
   const newYearClosed = useNewYearClosed();
   const pickupOption = local.find((s) => isPickup(s.serviceID)) ?? null;
   const joinOption = local.find((s) => isJoin(s.serviceID)) ?? null;
@@ -1615,7 +1614,7 @@ export default function CheckoutView({
       title="Retirar em Goiânia-GO"
       lines={[...(pickupFirst && christmasLine ? [CHRISTMAS_PICKUP_FIRST_LINE] : []), "Você busca. Dia combinado pelo WhatsApp."]}
       price="GRATIS"
-      note={christmasClosed ? christmasClosedNote() : newYearClosed ? NEW_YEAR_CLOSED_NOTE : undefined}
+      note={christmasClosed ? christmasClosedNote() : (newYearClosed ?? undefined)}
       selected={mode === "pickup"}
       onSelect={() => {
         leaveCEP();
