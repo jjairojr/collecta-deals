@@ -8,6 +8,7 @@ import SoldOutResults from "@/components/search/SoldOutResults";
 import Container from "@/components/ui/Container";
 import { loadCatalog } from "@/lib/catalog";
 import { priceCap, underPrice } from "@/lib/gift-search";
+import { missingGame } from "@/lib/missing-game";
 import { searchCatalog } from "@/lib/search";
 import { cleanTerm } from "@/lib/search-path";
 
@@ -38,11 +39,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
       </>
     );
   }
+  // G1033: um jogo que a loja não tem. Os sleeves que servem tomam o lugar do "Em
+  // estoque agora", que traria booster de Pokémon.
+  const missing =
+    result.soldOut.length === 0 && !result.byNumber ? missingGame(catalog, term, result.game) : undefined;
   // "até 50 reais" sem resultado: os selados até o preço tomam o lugar do "Em estoque agora",
   // que traria produto mais caro (lote 279). Sem nenhum até o preço, fica o bloco de sempre.
   const cap = priceCap(term);
   const cheap = cap === undefined ? [] : underPrice(catalog.sealed, cap);
-  const byPrice = cap !== undefined && cheap.length > 0 && result.soldOut.length === 0 ? { cap, list: cheap } : undefined;
+  const byPrice =
+    !missing && cap !== undefined && cheap.length > 0 && result.soldOut.length === 0 ? { cap, list: cheap } : undefined;
   return (
     <Container className="pb-16 pt-7">
       <SearchedTerm term={term} />
@@ -59,10 +65,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           byNumber={result.byNumber}
           underPrice={byPrice}
           game={result.game}
+          missing={missing}
         />
       )}
       {/* Com o bloco do G1004 já há estoque na tela: sem uma 3ª grade seguida. */}
-      {!byPrice && !result.inStock && <InStockNow sealed={catalog.sealed} game={result.game} />}
+      {!byPrice && !result.inStock && !missing && <InStockNow sealed={catalog.sealed} game={result.game} />}
     </Container>
   );
 }
