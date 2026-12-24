@@ -54,6 +54,8 @@ export interface Single {
   grade?: string;
   imageURL?: string;
   addedAt?: string;
+  // G1024: the last change shown on the site (RFC3339), when the server sends it.
+  siteChangedAt?: string;
   soldOut?: boolean;
 }
 
@@ -107,6 +109,8 @@ export interface Sealed {
   featured?: boolean;
   soldOut?: boolean;
   addedAt?: string;
+  // G1024: the last change shown on the site (RFC3339), when the server sends it.
+  siteChangedAt?: string;
   gtin?: string;
   kits?: KitOffer[];
   // G1010: o "o que vem" curto ("3 pacotes + 1 carta promo"), da regra em sealed-guide.ts.

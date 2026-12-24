@@ -294,6 +294,39 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
       { match: /deck/i, text: "Deck pronto para jogar, montado em torno do líder da cor indicada no nome." },
     ],
   },
+  // G1018 R5: só o "Sobre" na caixa, no pacote e no DP-13, que passam a se citar em
+  // "Mais produtos de OP18". O "O que vem" dos três é o mesmo de antes, só mudou de lugar.
+  // O case fica fora. Fonte: https://en.onepiece-cardgame.com/products/op18.html (Bandai,
+  // lida pelo Designer em 23/12/2026); trecho em review/lotes/g1018/fonte-op18-bandai.txt.
+  {
+    game: "onepiece",
+    slug: "op18",
+    name: "OP-18 — The Dominance of God",
+    short: "OP18",
+    released: "2026-11-20",
+    match: /^(?!case\b).*\b(op[- ]?18|dp-?13)\b/i,
+    aboutOnly: true,
+    summary:
+      "Décima oitava coleção de boosters do One Piece Card Game, lançada em inglês em 20 de novembro de 2026. Os temas são Water Seven e os Holy Knights of God: Saint Gunko e Saint Shamrock estreiam no jogo, e a carta Super Alt Art é da Nico Robin.",
+    contents: [
+      {
+        match: /double pack.*\bDP-?13\b/i,
+        language: "Inglês",
+        text: "1 Double Pack: 2 pacotes OP-18 com 12 cartas cada e 1 carta DON!!, de 2 modelos. Cartas em inglês.",
+      },
+      // Só a edição em inglês: a japonesa tem 6 cartas por pacote. A quantidade do case não tem fonte.
+      {
+        match: /^booster one piece op-?18\b/i,
+        language: "Inglês",
+        text: "1 pacote com 12 cartas. Em inglês.",
+      },
+      {
+        match: /^booster box one piece op-?18\b/i,
+        language: "Inglês",
+        text: "24 pacotes com 12 cartas cada, 288 no total. Em inglês.",
+      },
+    ],
+  },
   {
     game: "riftbound",
     slug: "vendetta",
@@ -352,25 +385,9 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
   ],
   onepiece: [
     {
-      match: /double pack.*\bDP-?13\b/i,
-      language: "Inglês",
-      text: "1 Double Pack: 2 pacotes OP-18 com 12 cartas cada e 1 carta DON!!, de 2 modelos. Cartas em inglês.",
-    },
-    {
       match: /double pack.*\bDP-?12\b/i,
       language: "Inglês",
       text: "1 Double Pack: 2 pacotes OP-17 e 1 carta DON!!, de 2 modelos. Cartas em inglês.",
-    },
-    // Só a edição em inglês: a japonesa tem 6 cartas por pacote. A quantidade do case não tem fonte.
-    {
-      match: /^booster one piece op-?18\b/i,
-      language: "Inglês",
-      text: "1 pacote com 12 cartas. Em inglês.",
-    },
-    {
-      match: /^booster box one piece op-?18\b/i,
-      language: "Inglês",
-      text: "24 pacotes com 12 cartas cada, 288 no total. Em inglês.",
     },
     {
       match: /gift collection.*heroines/i,
@@ -694,7 +711,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Elite Trainer Box (ETB) Pokémon",
     count: ["Elite Trainer Box (ETB) Pokémon", "Elite Trainer Boxes (ETB) Pokémon"],
     short: "Elite Trainer Box",
-    title: "ETB Pokémon: Elite Trainer Box e Coleção Treinador Avançado",
+    title: "Elite Trainer Box (ETB) Pokémon: Coleção Treinador Avançado",
     test: named(/\betb\b|elite trainer|treinador avan[cç]ado/i),
     summary:
       "A Elite Trainer Box, vendida em português como Coleção Treinador Avançado, é a caixa de colecionador de cada coleção: pacotes de booster, carta promocional, sleeves, cartas de energia, dados e marcadores numa caixa que serve de organizador.",

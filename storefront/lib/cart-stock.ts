@@ -47,13 +47,20 @@ export function useStockCheck({ paused = false, onCut }: { paused?: boolean; onC
         void check();
       }
     };
+    // G1084: o pageshow também dispara no carregamento comum, logo depois da conferência
+    // da montagem. Só a volta da memória do navegador (persisted) pede outra conferência.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        onShow();
+      }
+    };
     void check();
     document.addEventListener("visibilitychange", onShow);
-    window.addEventListener("pageshow", onShow);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
       closed = true;
       document.removeEventListener("visibilitychange", onShow);
-      window.removeEventListener("pageshow", onShow);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, [empty, cap]);
 }

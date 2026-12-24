@@ -1,10 +1,39 @@
 package api
 
 import (
+	"context"
 	"errors"
+	"net/http"
+	"strings"
 
 	"opdeals/internal/shipping"
 )
+
+// G940: a chamada de teste do QA em /api/frete chega com o cabeçalho X-Collecta-Teste,
+// que o site repassa. O servidor só marca "teste" na linha do frete, para essas
+// chamadas saírem das contas de recusa de CEP. Não muda a cotação, o preço nem a
+// resposta. O valor do cabeçalho não vai ao log: qualquer valor não vazio marca.
+const testCallHeader = "X-Collecta-Teste"
+
+type testCallKey struct{}
+
+// withTestCall devolve o contexto da requisição, marcado quando ela traz o cabeçalho
+// de teste.
+func withTestCall(r *http.Request) context.Context {
+	if strings.TrimSpace(r.Header.Get(testCallHeader)) == "" {
+		return r.Context()
+	}
+	return context.WithValue(r.Context(), testCallKey{}, true)
+}
+
+// testCallMark é o que a linha do frete ganha no fim: " teste" na chamada de teste,
+// nada na do cliente.
+func testCallMark(ctx context.Context) string {
+	if marked, _ := ctx.Value(testCallKey{}).(bool); marked {
+		return " teste"
+	}
+	return ""
+}
 
 // G878 (P1): dado de cliente não vai ao log. A linha de falha da cotação diz só a UF
 // de destino e a categoria do erro, nunca o CEP nem o texto da transportadora.
