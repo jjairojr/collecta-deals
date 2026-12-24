@@ -113,3 +113,39 @@ test("G1042.7: carta sem versão mantém o title da base", () => {
     assert.equal(cardTitle(item), esperado);
   }
 });
+
+test("G1042.8: no One Piece, title que passa de 72 perde o \" – One Piece\" do fim; até 72 fica", () => {
+  const pack = (name) => carta("onepiece", name, "OP15-075-BS", "OP15", "Winner Pack 2026 Vol. 9 Teste Longo");
+  assert.equal(cardTitle(pack("Capitão Inve")), "Capitão Inve OP15-075-BS Winner Pack 2026 Vol. 9 Teste Longo – One Piece");
+  assert.equal(cardTitle(pack("Capitão Inve")).length, 72);
+  assert.equal(cardTitle(pack("Capitão Inven")), "Capitão Inven OP15-075-BS Winner Pack 2026 Vol. 9 Teste Longo");
+  const premium = carta("onepiece", "Capitão Inventado", "OP15-075-BS", "OP15", "Premium Card Collection -Best Selection Vol. 9-");
+  assert.equal(cardTitle(premium), "Capitão Inventado OP15-075-BS Premium Card Collection -Best Selection Vol. 9-");
+  // Código de outra coleção (OP06 na PRB2): o código ainda diz o jogo.
+  const outra = carta("onepiece", "Capitão Inventado", "OP06-115-AA", "PRB2", "Alternate Art Coleção de Teste Bem Longa Mesmo");
+  assert.equal(cardTitle(outra), "Capitão Inventado OP06-115-AA Alternate Art Coleção de Teste Bem Longa Mesmo");
+  // Nos outros jogos o número não diz o jogo: ele fica, mesmo passando de 72.
+  const parceiros = carta("pokemon", "Parceiros Inventados 30 Anos Teste: Um, Dois, Três, Quatro (3 cartas)", "201-203", "M-P", "JP");
+  assert.equal(cardTitle(parceiros), "Parceiros Inventados 30 Anos Teste: Um, Dois, Três, Quatro 201-203 JP – Pokémon");
+  const campea = carta("riftbound", "Campeã Inventada - Nome Comprido de Teste Para o Teto", "141A", "SFD", "Alternate Art");
+  assert.equal(cardTitle(campea), "Campeã Inventada - Nome Comprido de Teste Para o Teto 141A Alternate Art – Riftbound");
+  for (const s of todas.filter((c) => c.game === "onepiece")) {
+    const t = cardTitle(s);
+    assert.ok(t.length <= 72 || !t.endsWith(" – One Piece"), t);
+  }
+});
+
+test("G1042.9: \"(Inglês)\" no nome fica como versão e não troca o nome da coleção pela sigla", () => {
+  assert.equal(cardTitle(carta("pokemon", "Mega Inventado ex (Inglês)", "048/084", "PBL")), "Mega Inventado ex 048/084 Inglês – Escuridão Absoluta – Pokémon");
+  assert.equal(cardTitle(carta("pokemon", "Mega Inventado ex (Ingles)", "048/084", "PBL")), "Mega Inventado ex 048/084 Ingles – Escuridão Absoluta – Pokémon");
+  assert.equal(cardTitle(carta("pokemon", "Inventado (Inglês)", "088", "PBL")), "Inventado 088 Inglês – Escuridão Absoluta – Pokémon");
+  // Quando já cabe com a coleção, nada muda: a marca fica.
+  assert.equal(cardTitle(carta("pokemon", "Mew (Inglês)", "001", "PBL")), "Mew 001 Inglês – Escuridão Absoluta – Pokémon | Collecta");
+  // Sem o "Inglês" o nome já não cabia: segue a regra de corte.
+  assert.equal(cardTitle(carta("pokemon", "Mega Inventado ex Nome Bem Mais Comprido (Inglês)", "048/084", "PBL")), "Mega Inventado ex Nome Bem Mais Comprido 048/084 Inglês – Pokémon");
+  // Sem o "Inglês" o nome com a coleção passava de 60 (fica a sigla), mesmo com ele cabendo em 72.
+  assert.equal(cardTitle(carta("pokemon", "Mega Inventado ex Teste (Inglês)", "048/084", "PBL")), "Mega Inventado ex Teste 048/084 Inglês – PBL – Pokémon");
+  // Versão que não é idioma segue a regra de corte de antes: a sigla.
+  assert.equal(cardTitle(carta("pokemon", "Mega Inventado ex", "048/084", "PBL", "Special Art")), "Mega Inventado ex 048/084 Special Art – PBL – Pokémon");
+  assert.equal(cardTitle(carta("pokemon", "Mega Inventado ex", "048/084", "PBL")), "Mega Inventado ex 048/084 – Escuridão Absoluta – Pokémon");
+});
