@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // G1058 (E448): "one peace" acha One Piece e "rufy" acha Luffy, como "one piece" e "luffy".
-// "peace" sozinho continua achando só o produto que tem a palavra.
+// "rift bound" acha Riftbound. "peace" sozinho continua achando só o produto que tem a palavra.
 const { searchCatalog } = await import("../lib/search.ts");
 const { withAliases } = await import("../lib/search-terms.ts");
 
@@ -58,6 +58,23 @@ test("G1058.5: o apelido só troca a palavra inteira", () => {
   assert.equal(withAliases("rufy"), "luffy");
   assert.equal(withAliases("ruffy"), "luffy");
   for (const t of ["peace", "peacekeeper", "one peacekeeper", "one piece", "luffy", "rufyo", "truffi"]) {
+    assert.equal(withAliases(t), undefined, t);
+  }
+});
+
+test("G1058.6: rift bound acha o mesmo que riftbound, sem aviso de correção", () => {
+  const certo = find("riftbound");
+  assert.ok(certo.total > 3);
+  for (const t of ["rift bound", "Rift Bound", "RIFT BOUND", "rift  bound"]) {
+    const r = find(t);
+    assert.equal(ids(r), ids(certo), t);
+    assert.equal(r.corrected, undefined, t);
+  }
+  assert.ok(find("booster riftbound").total > 0);
+  assert.equal(ids(find("booster rift bound")), ids(find("booster riftbound")));
+  assert.equal(withAliases("rift bound"), "riftbound");
+  assert.equal(withAliases("rift bound x rift bound"), "riftbound x riftbound");
+  for (const t of ["rift", "bound", "rift boundary", "drift bound", "riftbound"]) {
     assert.equal(withAliases(t), undefined, t);
   }
 });

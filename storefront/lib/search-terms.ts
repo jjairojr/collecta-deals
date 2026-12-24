@@ -28,6 +28,7 @@ const ALIASES: [RegExp, string][] = [
   // G1058 (E448): o nome do jogo e o do personagem como o cliente escreve.
   [/\bone ?peace\b/g, "one piece"],
   [/\bruff?[iy]\b/g, "luffy"],
+  [/\brift bound\b/g, "riftbound"],
 ];
 
 /** O termo com os apelidos trocados, ou undefined quando nenhum apelido aparece. */
