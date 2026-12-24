@@ -94,3 +94,27 @@ test("G1028.A2: o jogo sai só quando isso faz caber em 60", () => {
   const curto = "Kit Colecionável Inventado Vol.1";
   assert.equal(titulo(onepiece(curto)), `${curto} · One Piece | Collecta`);
 });
+
+test("G1028.A1: \"Duplo\" já diz 2 pacotes; \"Double Pack\" não", () => {
+  const op = (name) => ({ ...onepiece(name), language: "Inglês" });
+  const duplo = op("Gift Collection Duplo - Heroines Inventada");
+  assert.equal(pacotesDoTexto(duplo), "2");
+  assert.equal(sealedPacks(duplo), "");
+  assert.ok(!/\(\d+ pacotes?\)/.test(titulo(duplo)), titulo(duplo));
+  assert.equal(sealedPacks(op("Gift Collection DUPLO - Heroines Inventada")), "");
+
+  // Em inglês, e em palavra maior, o número fica.
+  for (const name of ["Gift Collection Double Pack - Heroines Inventada", "Gift Collection Duplos - Heroines Inventada", "Gift Collection Reduplo - Heroines Inventada"]) {
+    assert.equal(pacotesDoTexto(op(name)), "2");
+    assert.equal(sealedPacks(op(name)), "(2 pacotes)", name);
+  }
+
+  // "Duplo" não apaga um número que não é 2.
+  const combo = pokemon("Combo de Pacotes - Reinado Delta - Edição Duplo Inventada");
+  assert.equal(sealedPacks(combo), "(18 pacotes)");
+
+  // O Double Pack DP-12 segue igual: o "O que vem" começa com "1 Double Pack".
+  const dp = "Caixa Colecionável - Double Pack Set Vol.12 - DP-12 - The World's Strongest Warriors";
+  assert.equal(sealedPacks(op(dp)), "");
+  assert.equal(titulo(op(dp)), `${dp} · One Piece`);
+});
