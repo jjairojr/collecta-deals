@@ -135,8 +135,8 @@ const NEW_YEAR_EVE_CLOSED_DAY = "2026-12-31";
 const NEW_YEAR_CLOSED_DAY = "2027-01-01";
 
 /** G1064: de 26/12 até 31/12, os dois dias. Em 01/01, só ele: o 31/12 já passou. */
-export const NEW_YEAR_CLOSED_NOTE = "Ano Novo: loja fechada em 31/12 e 01/01.";
-export const NEW_YEAR_CLOSED_NOTE_LAST = "Ano Novo: loja fechada em 01/01.";
+export const NEW_YEAR_CLOSED_NOTE = "Ano-Novo: loja fechada em 31/12 e 01/01.";
+export const NEW_YEAR_CLOSED_NOTE_LAST = "Ano-Novo: loja fechada em 01/01.";
 
 /**
  * G1064: se o aviso da loja fechada no Ano Novo aparece: quando o do Natal sai (26/12) até 01/01,

@@ -51,6 +51,10 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
+// G1064: o aviso de 31/12 e 01/01 e a frase do horário (openEveryDay) seguem a data do servidor,
+// então a página é refeita a cada 60 s, como a home e a /sobre.
+export const revalidate = 60;
+
 export default function LojaPage() {
   return (
     <Container narrow className="py-9">

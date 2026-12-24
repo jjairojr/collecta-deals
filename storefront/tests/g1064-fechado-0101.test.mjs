@@ -8,7 +8,7 @@ import ts from "typescript";
 
 // G1064 (E449; Jairo, 24/12): 31/12 e 01/01 fechados do mesmo jeito do 25/12. Onde o aviso de 25/12
 // aparece (rodapé, home, /loja, /sobre, produto, checkout, cartão da retirada, página do pedido) entra
-// "Ano Novo: loja fechada em 31/12 e 01/01." de 26/12 até 31/12, e "Ano Novo: loja fechada em
+// "Ano-Novo: loja fechada em 31/12 e 01/01." de 26/12 até 31/12, e "Ano-Novo: loja fechada em
 // 01/01." no próprio 01/01, pela data de Brasília. Some em 02/01. O JSON-LD da loja leva os dois
 // dias, e cada um sai no dia seguinte. "aberta todos os dias" sai de 26/12 até 01/01. O horário de
 // cada dia, a postagem (HOLIDAYS), a previsão dos Correios, a caixa Entrega e o llms.txt não mudam.
@@ -95,8 +95,8 @@ const FECHADOS = { natal: ["2026-12-25"], "natal-tarde": ["2026-12-25"], "ano-no
 const anoNovo = (qual) => qual.startsWith("ano-novo");
 
 test("G1064.1 o texto segue o do 25/12: os dois dias, e em 01/01 só ele", () => {
-  assert.equal(NEW_YEAR_CLOSED_NOTE, "Ano Novo: loja fechada em 31/12 e 01/01.");
-  assert.equal(NEW_YEAR_CLOSED_NOTE_LAST, "Ano Novo: loja fechada em 01/01.");
+  assert.equal(NEW_YEAR_CLOSED_NOTE, "Ano-Novo: loja fechada em 31/12 e 01/01.");
+  assert.equal(NEW_YEAR_CLOSED_NOTE_LAST, "Ano-Novo: loja fechada em 01/01.");
   for (const d of ["2026-12-26", "2026-12-30", "2026-12-31"]) {
     assert.equal(newYearClosedNote(d), NEW_YEAR_CLOSED_NOTE, d);
   }
@@ -266,4 +266,17 @@ test("G1064.11 a postagem não muda: pago em 31/12 posta até 05/01", () => {
   assert.match(src, /const HOLIDAYS = new Set\(\["12-25", "01-01"\]\);/);
   const conta = src.slice(src.indexOf("export function addBusinessDays"), src.indexOf("export function mayMissChristmas"));
   assert.doesNotMatch(conta, /NEW_YEAR|NewYear|STORE_CLOSED/);
+});
+
+test("G1064.14 a /loja, a home e a /sobre são refeitas a cada 60 s, para o aviso seguir a data", () => {
+  for (const page of ["app/loja/page.tsx", "app/page.tsx", "app/sobre/page.tsx"]) {
+    const src = read(page);
+    assert.equal(src.match(/^export const revalidate = (\d+);$/gm)?.length, 1, page);
+    assert.match(src, /^export const revalidate = 60;$/m, page);
+    assert.doesNotMatch(src, /export const dynamic = "force-static"/, page);
+  }
+  // A /loja usa o aviso e a conta de "aberta todos os dias".
+  const loja = read("app/loja/page.tsx");
+  assert.match(loja, /newYearClosedNote/);
+  assert.match(loja, /openEveryDay/);
 });
