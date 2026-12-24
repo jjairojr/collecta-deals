@@ -110,7 +110,11 @@ function repeatsNumber(inner: string, number: string): boolean {
   if (!p || !n) {
     return false;
   }
-  return sameNumber(p, n) || n.endsWith(`-${p}`) || p.startsWith(`${n}-`) || (n.includes("-") && sameNumber(p, n.split("-").pop()!));
+  if (sameNumber(p, n) || n.endsWith(`-${p}`) || p.startsWith(`${n}-`) || (n.includes("-") && sameNumber(p, n.split("-").pop()!))) {
+    return true;
+  }
+  // G1042: "(118)" em OP16-118-AA. Só número: "(AA)" não é o código.
+  return /^\d+$/.test(p) && n.split("-").some((seg) => sameNumber(p, seg));
 }
 
 // "(30th Celebration JP)" nas cartas da coleção "30th Celebration (Japanese)".
@@ -201,15 +205,40 @@ function titleGrade(item: CardFields, card: CleanCard): { name: string; grade: s
   return { name, grade, variant: kept.join(" ") };
 }
 
+// "Foil" e "Normal" dizem o acabamento, e "(3 cartas)" a quantidade, não a versão da carta:
+// saem antes da coleção.
+const FINISH = /^(foil|normal|non-?foil)$/i;
+const CARD_COUNT = /(^|\s)\d+ cartas?(?=\s|$)/gi;
+
+/**
+ * G1042: a versão é a variante sem o acabamento ("Alternate Art", não "Foil"). Ela não repete
+ * o que o nome já diz: "Luffy Alternate Art" com a variante "Alternate Art" fica sem versão.
+ */
+function cardVersion(name: string, variant: string): { variant: string; version: string } {
+  const words = variant.split(/\s+/).filter(Boolean);
+  const version = words
+    .filter((w) => !FINISH.test(w))
+    .join(" ")
+    .replace(CARD_COUNT, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (version && ` ${plain(name)} `.includes(` ${plain(version)} `)) {
+    return { variant: words.filter((w) => FINISH.test(w)).join(" "), version: "" };
+  }
+  return { variant: words.join(" "), version };
+}
+
 /**
  * "{Nome} {Nº[/total]} {nota} {variante} {JP} – {Coleção} – {Jogo} | Collecta", sem preço,
- * até 60. Corta nesta ordem: a variante, a marca, e o nome da coleção vira a sigla (no One
- * Piece a sigla já está no número, então a coleção sai). Se ainda passar, a coleção sai.
- * Nome, número, nota (G1018 R1) e jogo ficam sempre, mesmo quando sozinhos já passam de 60.
+ * até 60. Corta nesta ordem: o acabamento da variante, a marca, e o nome da coleção vira a
+ * sigla (no One Piece a sigla já está no número, então a coleção sai). Se ainda passar, a
+ * coleção sai. Nome, número, nota (G1018 R1), versão (G1042) e jogo ficam sempre, mesmo
+ * quando sozinhos já passam de 60.
  */
 export function cardTitle(item: CardFields): string {
   const clean = cleanCard(item);
-  const { name, grade, variant } = titleGrade(item, clean);
+  const { name, grade, variant: graded } = titleGrade(item, clean);
+  const { variant, version } = cardVersion(name, graded);
   const card = { ...clean, name, variant };
   const { name: setName } = setTitleName(item.game, item.set);
   const codeInNumber = !!item.set && glued(card.number).startsWith(glued(item.set));
@@ -219,7 +248,7 @@ export function cardTitle(item: CardFields): string {
   const full = noJapanese(setName ?? (codeInNumber ? undefined : item.set));
   const short = noJapanese(codeInNumber ? undefined : item.set);
   const build = (withVariant: boolean, withBrand: boolean, collection?: string) => {
-    const head = [card.name, card.number, grade, withVariant ? card.variant : "", card.language].filter(Boolean).join(" ");
+    const head = [card.name, card.number, grade, withVariant ? card.variant : version, card.language].filter(Boolean).join(" ");
     const hasGame = !!collection && plain(collection).includes(plain(item.gameLabel));
     const tail = [collection, hasGame ? "" : item.gameLabel].filter(Boolean).join(" – ");
     return `${head}${tail ? ` – ${tail}` : ""}${withBrand ? BRAND : ""}`;
