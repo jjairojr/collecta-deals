@@ -42,18 +42,19 @@ test("R1: a mesma carta com e sem nota tem títulos diferentes, e o da slab diz 
     assert.notEqual(com, sem, slab.slug);
     assert.ok(com.includes(slab.grade), `${com} sem ${slab.grade}`);
     assert.ok(!sem.includes("PSA"), sem);
-    // G1042: a versão fica, então passa de 60 só quando não sobra coleção nem marca.
-    assert.ok(com.length <= TITLE_MAX || com.endsWith(` ${slab.variant} – ${slab.gameLabel}`), `${com} (${com.length})`);
+    // G1042: com a versão, o title passa de 60 até 72; acima disso fica o de antes, sem ela.
+    assert.ok(com.length <= TITLE_MAX || com.length <= 72 || !com.includes(slab.variant), `${com} (${com.length})`);
   }
   const blastoise = graduadas.find((s) => s.slug === "pokemon-blastoise-ex-200-special-illustration-rare-psa-10");
-  assert.equal(cardTitle(blastoise), "Blastoise ex 200 PSA 10 Special Illustration Rare – Pokémon");
+  assert.equal(cardTitle(blastoise), "Blastoise ex 200 PSA 10 Special Illustration Rare – 151 – Pokémon");
   assert.equal(cardTitle(semNota(blastoise)), "Blastoise ex 200 Special Illustration Rare – 151 – Pokémon");
 });
 
-test("R1: a nota nunca sai nos cortes; a versão também fica (G1042) e a coleção sai antes", () => {
+test("R1: a nota nunca sai nos cortes; acima de 72 a versão sai (G1042) e a nota fica", () => {
   const longa = { ...graduadas[0], name: "Charizard ex Nome Bem Comprido de Teste", variant: "Special Illustration Rare" };
-  const t = cardTitle(longa);
-  assert.equal(t, `Charizard ex Nome Bem Comprido de Teste ${graduadas[0].number} PSA 10 Special Illustration Rare – Pokémon`);
+  assert.equal(cardTitle(longa), `Charizard ex Nome Bem Comprido de Teste ${graduadas[0].number} PSA 10 – Pokémon`);
+  const curta = { ...graduadas[0], name: "Charizard ex Nome", variant: "Special Illustration Rare" };
+  assert.equal(cardTitle(curta), `Charizard ex Nome ${graduadas[0].number} PSA 10 Special Illustration Rare – 151 – Pokémon`);
 });
 
 test("R1: a nota que já está no nome ou na variante não repete", () => {

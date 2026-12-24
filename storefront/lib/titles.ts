@@ -13,8 +13,6 @@ export const TITLE_MAX = 60;
 const TITLE_CAP = 72;
 /** Jogos em que o código da carta (OP06-115, ST12-003) já diz o jogo. */
 const CODE_SAYS_GAME = new Set(["onepiece"]);
-/** A versão que é só o idioma escrito por extenso: "(Inglês)" no nome. */
-const LANGUAGE_WORD = /^(ingl[eê]s|english|portugu[eê]s|japon[eê]s|japanese)$/i;
 const BRAND = " | Collecta";
 /** O layout põe " — Collecta" no fim de todo título que não é `absolute`. */
 const TEMPLATE_SUFFIX = " — Collecta";
@@ -244,7 +242,9 @@ function cardVersion(name: string, variant: string): { variant: string; version:
  * até 60. Corta nesta ordem: o acabamento da variante, a marca, e o nome da coleção vira a
  * sigla (no One Piece a sigla já está no número, então a coleção sai). Se ainda passar, a
  * coleção sai. Nome, número, nota (G1018 R1), versão (G1042) e jogo ficam sempre, mesmo
- * quando sozinhos já passam de 60. Só no One Piece o jogo sai quando o title passa de 72.
+ * quando sozinhos já passam de 60. Com a versão, a coleção só vira a sigla acima de 72, e no
+ * One Piece o jogo sai quando o title passa de 72. Se ainda passar de 72, fica o title sem a
+ * versão, como está hoje.
  */
 export function cardTitle(item: CardFields): string {
   const clean = cleanCard(item);
@@ -258,25 +258,30 @@ export function cardTitle(item: CardFields): string {
   const noJapanese = (c?: string) => (jp && c ? c.replace(/\s*\(Japanese\)\s*$/i, "") || c : c);
   const full = noJapanese(setName ?? (codeInNumber ? undefined : item.set));
   const short = noJapanese(codeInNumber ? undefined : item.set);
-  const build = (withVariant: boolean, withBrand: boolean, collection?: string, withVersion = true) => {
-    const head = [card.name, card.number, grade, withVariant ? card.variant : withVersion ? version : "", card.language].filter(Boolean).join(" ");
+  const build = (middle: string, withBrand: boolean, collection?: string) => {
+    const head = [card.name, card.number, grade, middle, card.language].filter(Boolean).join(" ");
     const hasGame = !!collection && plain(collection).includes(plain(item.gameLabel));
     const tail = [collection, hasGame ? "" : item.gameLabel].filter(Boolean).join(" – ");
     return `${head}${tail ? ` – ${tail}` : ""}${withBrand ? BRAND : ""}`;
   };
-  const options = [build(true, true, full), build(false, true, full), build(false, false, full), build(false, false, short), build(false, false)];
-  const title = options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
-  // "Inglês" no nome fica como versão, mas não tira o nome da coleção: se sem ele o nome
-  // cabia em 60, ele fica. Com o idioma, o title passa de 60 por no máximo 10.
-  if (full && LANGUAGE_WORD.test(version) && !title.includes(full) && build(false, false, full, false).length <= TITLE_MAX) {
-    return build(false, false, full);
+  const fit = (withVariant: string, middle: string) => {
+    const options = [build(withVariant, true, full), build(middle, true, full), build(middle, false, full), build(middle, false, short), build(middle, false)];
+    return options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
+  };
+  // O title sem a versão, como era antes da G1042.
+  const before = fit(graded, "");
+  let title = fit(card.variant, version);
+  // Com a versão ("Inglês", "Special Art"), a coleção só vira a sigla acima de 72.
+  if (version && full && short && !title.includes(full) && build(version, false, full).length <= TITLE_CAP) {
+    title = build(version, false, full);
   }
   // No One Piece o código da carta já diz o jogo: passou de 72, o " – One Piece" sai.
   const gameEnd = ` – ${item.gameLabel}`;
   if (title.length > TITLE_CAP && CODE_SAYS_GAME.has(item.game) && title.endsWith(gameEnd)) {
-    return title.slice(0, -gameEnd.length);
+    title = title.slice(0, -gameEnd.length);
   }
-  return title;
+  // Ainda passou de 72: fica o de antes, como está hoje.
+  return title.length > TITLE_CAP ? before : title;
 }
 
 function cardCollection(item: CardFields): string {
