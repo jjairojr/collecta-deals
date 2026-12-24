@@ -1,4 +1,4 @@
-import { storeToday } from "@/lib/preorder";
+import { storeNow, storeToday } from "@/lib/preorder";
 import { SHIPPING } from "@/lib/store";
 
 /** Último dia em que um presente ainda chega a tempo. De 25/12 em diante não há aviso. */
@@ -25,6 +25,63 @@ export function beforeChristmas(today: string = storeToday()): boolean {
  */
 const HOLIDAYS = new Set(["12-25", "01-01"]);
 
+/**
+ * G913 (texto exato do CEO, 21/12): 1 linha acima das transportadoras, no lugar do CHRISTMAS_NOTE
+ * de cada cartão. G911: a mesma frase vai no carrinho até 24/12 (a Jadlog não é correio).
+ */
+export const CHRISTMAS_SHIPPING_LINE =
+  "Nenhuma entrega chega antes do Natal. Retirada na loja em Goiânia até 24/12 às 20h ou a partir de 26/12.";
+
+/**
+ * G913 (Lead, 21/12): a linha única só vale quando TODAS as opções cotadas levam o aviso de
+ * Natal (mayMissChristmas de cada uma). Lista vazia (sem cotação ainda) não conta. Se alguma
+ * chega a tempo, cada cartão fica com o próprio aviso, como antes.
+ */
+export function allMissChristmas(misses: boolean[]): boolean {
+  return misses.length > 0 && misses.every(Boolean);
+}
+
+/**
+ * G913 (Designer, design.md "Rodada 21/12 noite · Natal"): 1ª linha da retirada no topo. Só
+ * aparece junto com a linha única (todas as entregas sem chegar) e com CEP de Goiânia/região.
+ */
+export const CHRISTMAS_PICKUP_FIRST_LINE = "A única opção a tempo do Natal.";
+
+/**
+ * G913: "Goiânia ou região" = CEP de 74000-000 a 74999-999. Pela faixa dos Correios, 74000 a
+ * 74899 é Goiânia e 74900 a 74999 é Aparecida de Goiânia, a cidade grudada nela (conferido no
+ * ViaCEP em 21/12). É o mesmo "74" que o checkout falso já usa para Goiânia (checkoutfake.go).
+ * Senador Canedo (752xx), Trindade (753xx) e Goianira (753xx) ficam de fora: veem a retirada
+ * no lugar de sempre, com a linha do topo falando dela.
+ */
+export function isGoianiaCEP(cep: string): boolean {
+  const d = cep.replace(/\D/g, "");
+  return d.length === 8 && d.startsWith("74");
+}
+
+/**
+ * G953 (E384, exceção do CEO 22/12): em 24/12 (quinta) a loja fecha às 20h (lib/store.ts).
+ * Daí em diante a retirada é só a partir de 26/12, e nada promete "até 24/12 às 20h".
+ */
+const LAST_PICKUP = "2026-12-24T20:00";
+
+/**
+ * G953: se ainda dá para retirar antes do Natal, pela hora de Brasília (storeNow). Vale só para
+ * os textos da retirada e para ela vir em 1º. O aviso do correio segue no beforeChristmas, até
+ * 23h59. Uma data sozinha (AAAA-MM-DD) conta como o começo do dia.
+ */
+export function pickupBeforeChristmas(now: string = storeNow()): boolean {
+  return now < LAST_PICKUP;
+}
+
+/**
+ * G913 (CEO): até 24/12, com CEP de Goiânia ou região, a retirada vai para o 1º lugar, sem vir
+ * marcada. Com CEP de fora, ou depois, a ordem de sempre. G953: só até 24/12 às 19h59.
+ */
+export function pickupFirstForChristmas(cep: string, now: string = storeNow()): boolean {
+  return pickupBeforeChristmas(now) && isGoianiaCEP(cep);
+}
+
 /** Lote 264 (G828): 25/12 a loja não abre. Em 24/12 e 26/12 o horário é o normal. */
 const STORE_CLOSED_DAY = "2026-12-25";
 
@@ -32,6 +89,35 @@ const STORE_CLOSED_DAY = "2026-12-25";
 export const CHRISTMAS_PICKUP_NOTE = "Retirada até 24/12 às 20h ou a partir de 26/12.";
 
 export const CHRISTMAS_CLOSED_NOTE = `Natal: loja fechada em 25/12. ${CHRISTMAS_PICKUP_NOTE}`;
+
+/**
+ * G953 (Designer 12735, Lead 12748): de 24/12 às 20h em diante, a parte da retirada dos avisos
+ * diz só "a partir de 26/12". O aviso do correio fica igual e segue até 23h59 (beforeChristmas).
+ */
+export const CHRISTMAS_NOTE_LATE = "Não chega antes do Natal. Retirada na loja em Goiânia a partir de 26/12.";
+export const CHRISTMAS_SHIPPING_LINE_LATE = "Nenhuma entrega chega antes do Natal. Retirada na loja em Goiânia a partir de 26/12.";
+export const CHRISTMAS_PICKUP_NOTE_LATE = "Retirada a partir de 26/12.";
+export const CHRISTMAS_CLOSED_NOTE_LATE = `Natal: loja fechada em 25/12. ${CHRISTMAS_PICKUP_NOTE_LATE}`;
+
+/** G953: o aviso de cada transportadora e da Revisão, pela hora de Brasília. */
+export function christmasNote(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_NOTE : CHRISTMAS_NOTE_LATE;
+}
+
+/** G953: a linha única acima das transportadoras e do carrinho, pela hora de Brasília. */
+export function christmasShippingLine(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_SHIPPING_LINE : CHRISTMAS_SHIPPING_LINE_LATE;
+}
+
+/** G953: a retirada da caixa Entrega, pela hora de Brasília. */
+export function christmasPickupNote(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_PICKUP_NOTE : CHRISTMAS_PICKUP_NOTE_LATE;
+}
+
+/** G953: o aviso da loja fechada em 25/12, pela hora de Brasília. */
+export function christmasClosedNote(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_CLOSED_NOTE : CHRISTMAS_CLOSED_NOTE_LATE;
+}
 
 /**
  * Se o aviso da loja fechada no Natal aparece: até 25/12, pela data de Brasília. De 26/12
