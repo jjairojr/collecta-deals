@@ -157,8 +157,14 @@ test("G1033.5: com 1 item de Lorcana no catálogo, a busca de sempre volta", asy
   }
   // Sem Lorcana, a mesma busca diz que não tem.
   assert.equal(titulo(await pagina("booster lorcana")), "Ainda não temos Lorcana");
-  // Um jogo do site com produto também segue a busca de sempre.
+  // Um jogo do site com produto também segue a busca de sempre, mesmo com "magic" no termo.
   assert.doesNotMatch(texto(await pagina("pokemon xyzw")), /Ainda não temos/);
+  assert.doesNotMatch(texto(await pagina("pikachu magic")), /Ainda não temos/);
+  // Um esgotado com o nome do jogo: a tela de esgotado de sempre, com o "Em estoque agora".
+  const folgado = A({ slug: "t-sleeve-ygo", name: "Sleeve Teste Yu-Gi-Oh! Small", qty: 0 });
+  const html2 = await pagina("yugioh", { ...base, soldOut: { ...base.soldOut, accessories: [folgado] } });
+  assert.match(texto(html2), /esgotado agora.*Em estoque agora/);
+  assert.doesNotMatch(texto(html2), /Ainda não temos/);
 });
 
 test("G1033.6: \"charizrd\" (erro de escrita) segue \"Confira a escrita\"", async () => {
@@ -167,6 +173,32 @@ test("G1033.6: \"charizrd\" (erro de escrita) segue \"Confira a escrita\"", asyn
   assert.match(status(html), /^Confira a escrita/);
   assert.doesNotMatch(texto(html), /Ainda não temos|Sleeves que servem/);
   assert.match(texto(html), /Em estoque agora/);
+});
+
+test("G1033.7: \"sleeve lorcana\" mostra os 3 sleeves standard", async () => {
+  for (const [q, nome] of [["sleeve lorcana", "Lorcana"], ["Sleeves Disney Lorcana", "Lorcana"], ["sleeves para gundam", "Gundam"], ["sleeve magic", "Magic"]]) {
+    const html = await pagina(q);
+    assert.equal(titulo(html), `Sleeves para ${nome}`, q);
+    assert.equal(status(html), `O tamanho standard serve nas cartas de ${nome}.`, q);
+    assert.deepEqual(acessorios(html), STANDARD.map((s) => s.slug), q);
+    assert.doesNotMatch(texto(html), /Ainda não temos|Confira a escrita|Em estoque agora/, q);
+  }
+  // Todos os standard, sem o limite de 4 da outra tela.
+  const seis = [1, 2, 3, 4, 5, 6].map((i) => A({ slug: `t-sleeve-${i}`, name: `Sleeve Teste Matte: Cor ${i}` }));
+  assert.equal(acessorios(await pagina("sleeve lorcana", { ...base, accessories: [JAPONES, ...seis] })).length, 6);
+  // Sem standard em estoque: a tela do jogo que a loja não tem.
+  const sem = await pagina("sleeve lorcana", { ...base, accessories: [JAPONES, DECK_BOX] });
+  assert.equal(titulo(sem), "Ainda não temos Lorcana");
+  assert.equal(status(sem), "Mande uma mensagem e a loja avisa se chegar.");
+  // "sleeve yugioh" segue a regra de hoje: 0, com a sugestão "sleeve".
+  const yugioh = await pagina("sleeve yugioh");
+  assert.equal(titulo(yugioh), "Não achamos “sleeve yugioh”");
+  assert.match(status(yugioh), /^Confira a escrita ou busque só uma parte, como sleeve ?\.$/);
+  assert.match(yugioh, /<p role="status"[^>]*>[^]*href="\/buscar\?q=sleeve"[^]*<\/p>/);
+  assert.doesNotMatch(texto(yugioh), /Ainda não temos|Sleeves para/);
+  // Outra palavra junto não é a busca de sleeve: fica na tela do jogo.
+  assert.equal(titulo(await pagina("deck box lorcana")), "Ainda não temos Lorcana");
+  assert.equal(titulo(await pagina("sleeve azul lorcana")), "Ainda não temos Lorcana");
 });
 
 test("G1033: o começo do título fica numa constante só", () => {

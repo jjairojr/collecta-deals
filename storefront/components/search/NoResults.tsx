@@ -163,7 +163,22 @@ function NoResultsByNumber({
 // O sleeve standard da loja serve ou não no jogo: o mapa diz (lib/missing-game.ts).
 function NoResultsMissingGame({ term, missing, catalog }: { term: string; missing: MissingGame; catalog: Catalog }) {
   const { name, sleeveFits } = missing;
-  const sleeves = sleeveFits ? standardSleeves(catalog).slice(0, SLEEVES_SHOWN) : [];
+  const standard = sleeveFits ? standardSleeves(catalog) : [];
+  // "sleeve" e o nome do jogo: o resultado de "sleeve", só os standard. Sem nenhum, a tela de baixo.
+  if (missing.sleeves && standard.length > 0) {
+    return (
+      <>
+        <SearchTitle>{`Sleeves para ${name}`}</SearchTitle>
+        <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+          O tamanho standard serve nas cartas de {name}.
+        </p>
+        <div className="mt-6">
+          <SealedGrid list={standard} listId="busca_sleeves_do_jogo" listName="Busca: sleeves que servem no jogo" />
+        </div>
+      </>
+    );
+  }
+  const sleeves = standard.slice(0, SLEEVES_SHOWN);
   return (
     <>
       <SearchTitle>{`${MISSING_GAME_TITLE} ${name}`}</SearchTitle>

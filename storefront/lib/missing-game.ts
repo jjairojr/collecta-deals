@@ -14,6 +14,8 @@ export interface MissingGame {
   name: string;
   /** O sleeve standard da loja serve nas cartas dele. */
   sleeveFits: boolean;
+  /** O termo é só sleeve e o jogo ("sleeve lorcana"): a tela mostra os sleeves standard. */
+  sleeves?: boolean;
 }
 
 // Lorcana e Gundam o site já conhece (games.ts), e a busca decide o jogo. Yu-Gi-Oh! e Magic
@@ -37,6 +39,10 @@ const spaced = (text: string) =>
 
 const has = (term: string, word: string) => spaced(term).includes(` ${word} `);
 
+// "sleeve lorcana", "sleeves para gundam": fora o nome do jogo, só sobra sleeve.
+const SLEEVE = /^sleeves?$/;
+const SLEEVE_TERM = /^(sleeves?|para|pra|de)$/;
+
 /**
  * O jogo sem produto da busca. Vale o jogo que a busca decidiu (G1006) ou, sem jogo decidido,
  * o nome de Yu-Gi-Oh! ou Magic no termo. Com 1 item do jogo no catálogo, em estoque ou
@@ -52,8 +58,17 @@ export function missingGame(catalog: SearchCatalog, term: string, game?: string)
   if (items.some((list) => list.some((p) => p.game === found.id))) {
     return undefined;
   }
+  const left = found.words
+    .reduce((rest, w) => rest.split(` ${w} `).join(" "), spaced(term))
+    .split(" ")
+    .filter(Boolean);
+  const sleeves = left.some((w) => SLEEVE.test(w)) && left.every((w) => SLEEVE_TERM.test(w));
+  // "sleeve yugioh" segue a busca de sempre: o standard não serve.
+  if (sleeves && !found.sleeveFits) {
+    return undefined;
+  }
   const { id, name, sleeveFits } = found;
-  return { id, name, sleeveFits };
+  return { id, name, sleeveFits, sleeves };
 }
 
 // O Accessory não tem campo de tamanho: o que não é standard sai pelo nome.
