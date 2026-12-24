@@ -126,9 +126,10 @@ func isPixOrder(o orders.Order) bool {
 }
 
 // reminderDue diz se o pedido espera um Pix que ainda dá para pagar com folga.
-// Pedido com item vendido no balcão (lote 151) não recebe lembrete.
+// Pedido com item vendido no balcão (lote 151) não recebe lembrete, nem o que já foi pago e
+// espera a baixa no estoque (G679).
 func reminderDue(o orders.Order, now time.Time) bool {
-	return o.CounterSoldAt.IsZero() && orders.EffectiveStatus(o, now) == orders.StatusPending && isPixOrder(o) && (o.MP.InitPoint != "" || o.MP.Pix != nil) &&
+	return o.CounterSoldAt.IsZero() && o.StockPending == nil && orders.EffectiveStatus(o, now) == orders.StatusPending && isPixOrder(o) && (o.MP.InitPoint != "" || o.MP.Pix != nil) &&
 		now.Sub(o.CreatedAt) >= reminderMinAge && o.ExpiresAt.Sub(now) >= reminderMinLeft
 }
 

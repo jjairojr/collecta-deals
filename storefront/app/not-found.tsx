@@ -18,14 +18,14 @@ export default function NotFound() {
       text="O link está errado ou o produto saiu do site. Busque de novo ou escolha por onde continuar."
     >
       <SearchBox />
-      <nav aria-label="Continuar no site" className="grid w-full max-w-md grid-cols-1 gap-3 sm:flex sm:justify-center">
+      <nav aria-label="Continuar no site" className="grid w-full max-w-md grid-cols-2 gap-3 sm:flex sm:justify-center">
         <Link href="/selado" className={DEAD_END_BUTTON.link}>
           SELADOS
         </Link>
         <Link href="/singles" className={DEAD_END_BUTTON.link}>
           SINGLES
         </Link>
-        <Link href="/acessorios" className={DEAD_END_BUTTON.link}>
+        <Link href="/acessorios" className={`${DEAD_END_BUTTON.link} max-sm:col-span-2`}>
           ACESSORIOS
         </Link>
       </nav>
