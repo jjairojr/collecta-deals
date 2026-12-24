@@ -44,6 +44,12 @@ body {
     --barra-fixa-linha: 52px;
   }
 }
+/* G244: no computador a barra do carrinho só aparece às vezes; o fim da página guarda o lugar dela sempre. */
+@media (min-width: 1024px) {
+  body:has(.barra-fixa-lg) {
+    padding-bottom: 92px;
+  }
+}
 /* Abaixo de 360px a barra do checkout tem sempre dois andares. */
 @media (max-width: 359.98px) {
   body:has(.barra-checkout) {

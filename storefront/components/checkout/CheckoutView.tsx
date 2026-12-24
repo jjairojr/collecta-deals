@@ -138,7 +138,7 @@ import {
   type CheckoutCoupon,
   type PromoCoupon,
 } from "@/lib/coupons";
-import { brl, brlTogether } from "@/lib/format";
+import { brl, brlTogether, totalLgSize } from "@/lib/format";
 import { showsEnvelopeNote } from "@/lib/cards-envelope";
 import {
   CARD_COUNTS_PIX,
@@ -1104,6 +1104,8 @@ export default function CheckoutView({
   const discountCents = promo ? promoCents : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
   const discountCodes = promo ? [promo.code] : activeCoupons.map((c) => c.code);
   const totalCents = Math.max(itemsCents + shippingCents - discountCents, 0);
+  // G1089: o mesmo TOTAL do carrinho (G1088). Valor sem quebra, e a fonte desce no computador com 4 ou mais dígitos.
+  const totalText = brlTogether(totalCents);
   // What the customer pays with each method (lote 167, G534): the items of that method and the
   // chosen service in that method's own quote. Null while that quote has not arrived: the card
   // then shows the items with "+ frete", never the other method's shipping.
@@ -2595,7 +2597,7 @@ export default function CheckoutView({
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <span className="font-pixel text-[10px] text-white">{chosen ? "TOTAL" : "TOTAL SEM O FRETE"}</span>
-            <span className="font-pixel text-[18px] text-brand sm:text-[22px]">{brl(totalCents)}</span>
+            <span className={`font-pixel text-[18px] text-brand sm:text-[22px] ${totalLgSize(totalText)}`}>{totalText}</span>
           </div>
           <p className="mt-2 text-xs text-muted">{methodNote}</p>
           {preorder && (

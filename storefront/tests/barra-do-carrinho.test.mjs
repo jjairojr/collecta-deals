@@ -16,7 +16,8 @@ test("barra do carrinho e botão do Resumo: mesmo evento, um de cada vez na tela
   const [resumo, barra] = links;
   assert.match(resumo, /\bhidden\b[^"]*\blg:block\b/);
   assert.match(barra, /FINALIZAR\s*<\/Link>/);
-  assert.match(carrinho, /className="barra-fixa [^"]*\blg:hidden\b/);
+  // G244: no computador, a barra só fica escondida com o FINALIZAR COMPRA do Resumo inteiro na tela.
+  assert.match(carrinho, /className=\{`barra-fixa [^`]*\$\{payInView \? "lg:hidden" : ""\}`\}/);
   assert.equal(carrinho.match(/trackBeginCheckout\(lines, total\)/g).length, 2, "o da compra e o do WhatsApp");
 });
 
