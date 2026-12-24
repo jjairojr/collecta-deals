@@ -192,7 +192,10 @@ test("G1044.1 a frase vem logo depois da linha sem o frete, no Resumo", () => {
 });
 
 test("G1044.2 a barra fixa do celular tem o mesmo HTML de antes", () => {
-  assert.equal(bloco(carrinho(), '<div class="barra-fixa '), BARRA_ANTES);
+  // G1061: a única troca é o valor no cartão num nowrap, para a linha só quebrar depois de "no Pix ·".
+  const g1061 = BARRA_ANTES.replace("no Pix · R$ 11,00 no cartão<", 'no Pix · <span class="whitespace-nowrap">R$ 11,00 no cartão</span><');
+  assert.notEqual(g1061, BARRA_ANTES);
+  assert.equal(bloco(carrinho(), '<div class="barra-fixa '), g1061);
 });
 
 test("G1044.3 nenhum valor novo: a mesma contagem de R$ de antes", () => {
