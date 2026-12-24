@@ -177,6 +177,7 @@ import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { unitCount, unitsLabel } from "@/lib/units";
+import { paidText } from "@/lib/paid-cart";
 import { forgetRecentOrder, rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
 import { clearJoinOrder, readJoinOrder } from "@/lib/join-handoff";
 import { STORE_ADDRESS_SHORT } from "@/lib/store";
@@ -306,7 +307,7 @@ export default function CheckoutView({
   /** O QR Code e o copia e cola do Pix aparecem na página do pedido. */
   pixInSite?: boolean;
 }) {
-  const { lines, soldOut, reprice, cap, clear, add } = useCart();
+  const { lines, soldOut, reprice, cap, clear, add, paid } = useCart();
   const [payment, setPayment] = useState<PaymentMethod>("pix");
   const pixHere = pixInSite && payment === "pix";
   const pixCents = lines.reduce((s, l) => s + unitPriceFor(l, "pix") * l.qty, 0);
@@ -1454,6 +1455,11 @@ export default function CheckoutView({
     );
   }
 
+  // Lote 213: o item saiu porque já estava pago. Nas primeiras 2 h o aviso do pedido, em cima,
+  // já diz isso.
+  const recentShown = recent !== null && recent.kind !== "open";
+  const emptyNote = (paid && !recentShown ? paidText(paid) : null) ?? notice ?? linkNote;
+
   if (lines.length === 0 && soldOut.length > 0) {
     return (
       <Container narrow className="py-9">
@@ -1480,7 +1486,7 @@ export default function CheckoutView({
           <p className="font-pixel text-[10px] leading-relaxed text-brand-soft">
             SEU CARRINHO ESTA VAZIO
           </p>
-          {(notice ?? linkNote) && <p className="text-sm text-[#c9c9d1]">{notice ?? linkNote}</p>}
+          {emptyNote && <p className="text-sm text-[#c9c9d1]">{emptyNote}</p>}
           <Link
             href="/singles"
             className="arcade-press sticker rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white"

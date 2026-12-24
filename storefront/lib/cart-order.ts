@@ -41,6 +41,12 @@ function write(order: CartOrder | null): void {
   }
 }
 
+/** O último pedido deste navegador que ainda não tirou os itens do carrinho. */
+export function savedCartOrder(): { id: string; at?: number } | null {
+  const saved = read();
+  return saved && /^[a-f0-9]{16}$/.test(String(saved.id)) ? { id: saved.id, at: saved.at } : null;
+}
+
 /** O pedido acabou de ser criado com estes itens do carrinho. */
 export function rememberCartOrder(id: string, lines: OrderedLine[]): void {
   write({ id, lines: lines.map(({ sku, qty }) => ({ sku, qty })), at: Date.now() });
