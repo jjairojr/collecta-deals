@@ -187,7 +187,7 @@ function NoResultsMissingGame({ term, missing, catalog }: { term: string; missin
           ? `As cartas de ${name} são menores, e o sleeve standard da loja fica folgado nelas.`
           : sleeves.length > 0
             ? `Mas o sleeve standard da loja serve nas cartas de ${name}.`
-            : "Mande uma mensagem e a loja avisa se chegar."}
+            : "Pergunte no WhatsApp se a loja consegue trazer."}
       </p>
       {sleeves.length > 0 && (
         <section className="mt-6">

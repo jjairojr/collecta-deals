@@ -125,7 +125,8 @@ test("G1033.3: sem sleeve standard em estoque, sem bloco e sem a frase do sleeve
   // Só o japonês em estoque e um standard esgotado: nada de sleeve na tela.
   const html = await pagina("lorcana", { ...base, accessories: [JAPONES, DECK_BOX] });
   assert.equal(titulo(html), "Ainda não temos Lorcana");
-  assert.equal(status(html), "Mande uma mensagem e a loja avisa se chegar.");
+  assert.equal(status(html), "Pergunte no WhatsApp se a loja consegue trazer.");
+  assert.doesNotMatch(texto(html), /avisa se chegar|a loja avisa/);
   assert.doesNotMatch(texto(html), /sleeve standard|Sleeves que servem|VER TODOS OS SLEEVES/);
   assert.deepEqual(acessorios(html), []);
   assert.match(texto(html), /Está procurando algo específico\?/);
@@ -189,7 +190,7 @@ test("G1033.7: \"sleeve lorcana\" mostra os 3 sleeves standard", async () => {
   // Sem standard em estoque: a tela do jogo que a loja não tem.
   const sem = await pagina("sleeve lorcana", { ...base, accessories: [JAPONES, DECK_BOX] });
   assert.equal(titulo(sem), "Ainda não temos Lorcana");
-  assert.equal(status(sem), "Mande uma mensagem e a loja avisa se chegar.");
+  assert.equal(status(sem), "Pergunte no WhatsApp se a loja consegue trazer.");
   // "sleeve yugioh" segue a regra de hoje: 0, com a sugestão "sleeve".
   const yugioh = await pagina("sleeve yugioh");
   assert.equal(titulo(yugioh), "Não achamos “sleeve yugioh”");
@@ -218,4 +219,28 @@ test("G1033: o começo do título fica numa constante só", () => {
   ["app", "components", "lib"].forEach((d) => anda(join(raiz, d)));
   assert.deepEqual(achados, ["lib/missing-game.ts"]);
   assert.match(readFileSync(join(raiz, "components/search/NoResults.tsx"), "utf8"), /\$\{MISSING_GAME_TITLE\} \$\{name\}/);
+});
+
+test("G1033: a frase que promete aviso não volta", async () => {
+  // Ninguém guarda pedido de aviso (o "avise-me" saiu do site em 11/12). A tela sem sleeve
+  // só convida a perguntar.
+  const raiz = fileURLToPath(new URL("..", import.meta.url));
+  const achados = [];
+  const anda = (dir) => {
+    for (const nome of readdirSync(dir)) {
+      const caminho = join(dir, nome);
+      if (statSync(caminho).isDirectory()) {
+        anda(caminho);
+      } else if (/\.tsx?$/.test(nome) && /avisa se chegar|Mande uma mensagem e a loja/i.test(readFileSync(caminho, "utf8"))) {
+        achados.push(caminho.slice(raiz.length));
+      }
+    }
+  };
+  ["app", "components", "lib"].forEach((d) => anda(join(raiz, d)));
+  assert.deepEqual(achados, []);
+  for (const q of ["lorcana", "gundam", "magic", "sleeve lorcana"]) {
+    const html = await pagina(q, { ...base, accessories: [JAPONES, DECK_BOX] });
+    assert.equal(status(html), "Pergunte no WhatsApp se a loja consegue trazer.", q);
+    assert.doesNotMatch(texto(html), /avis[ae]|se chegar/i, q);
+  }
 });
