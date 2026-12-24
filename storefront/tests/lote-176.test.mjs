@@ -71,6 +71,7 @@ test("G570: a reserva de 2 horas fica no bloco Pagamento, só no Pix; a linha de
     bloco,
     /"O QR Code e o código copia e cola aparecem na próxima tela, aqui no site\."[\s\S]*\{payment === "pix" && \(\s*<p className="text-muted">Os itens ficam reservados por 2 horas depois que você gera o Pix\.<\/p>/,
   );
-  assert.match(tela, /<p className="mt-3 hidden text-center font-pixel text-\[8px\] leading-relaxed text-faint sm:block">\s*\{pixHere/);
-  assert.match(tela, /ESTOQUE RESERVADO POR 2 HORAS/);
+  // G1034: a linha segue só do sm para cima, agora em letra normal, como o carrinho.
+  assert.match(tela, /<p className="mt-3 hidden text-center text-xs text-muted sm:block">\s*\{pixHere/);
+  assert.match(tela, /<br \/>\s*Estoque reservado por 2 horas\.\s*<\/p>/);
 });
