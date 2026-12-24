@@ -12,7 +12,7 @@ export default function MissingSealed({ code }: { code: string }) {
       <WhatsAppLink
         href={whatsappURL(`Procurei selado da ${code} no site e não achei. Vocês conseguem trazer?`)}
         origin="busca_colecao"
-        className="font-semibold text-brand-soft underline underline-offset-2"
+        className="whitespace-nowrap font-semibold text-brand-soft underline underline-offset-2"
       >
         Pergunte no WhatsApp
       </WhatsAppLink>{" "}
