@@ -120,8 +120,11 @@ function wordMatch(word: string, field: Glued): number {
     if (field.ends.has(at + word.length)) {
       return EXACT;
     }
+    // G1059: o começo vale só com 4 letras ou mais depois do fim da última palavra colada
+    // ("charizarde" não é começo de "charizard ex"; "megaevol" é de "mega evolucao").
     const tail = word.match(/[a-z]+$/);
-    if (tail && tail[0].length >= MIN_PREFIX) {
+    const glued = Math.max(at, ...[...field.ends].filter((e) => e < at + word.length));
+    if (tail && tail[0].length >= MIN_PREFIX && at + word.length - glued >= MIN_PREFIX) {
       best = PREFIX;
     }
   }
