@@ -2365,14 +2365,15 @@ export default function CheckoutView({
               >
                 ou feche o pedido pelo WhatsApp
               </button>
-              <p className="mt-3 hidden text-center font-pixel text-[8px] leading-relaxed text-faint sm:block">
+              {/* G1034: o selo segue o carrinho (G1029), em letra normal. Só do sm para cima. */}
+              <p className="mt-3 hidden text-center text-xs text-muted sm:block">
                 {pixHere
-                  ? "O QR CODE APARECE NA PROXIMA TELA"
+                  ? "O QR Code aparece na próxima tela."
                   : cardInSite && payment === "card"
-                    ? "PAGAMENTO SEGURO PELO MERCADO PAGO"
-                    : "VOCE SERA REDIRECIONADO AO MERCADO PAGO"}
+                    ? "Pagamento seguro pelo Mercado Pago."
+                    : "Você vai pagar no site do Mercado Pago."}
                 <br />
-                ESTOQUE RESERVADO POR 2 HORAS
+                Estoque reservado por 2 horas.
               </p>
             </>
           )}
