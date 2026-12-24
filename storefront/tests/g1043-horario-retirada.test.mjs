@@ -171,7 +171,7 @@ test("G1043.4 o horário entra pelo mesmo componente nas 3 telas e na etapa 4", 
   // A frase da etapa 1 sobre a retirada fica como está.
   assert.match(checkout, /"Você busca na loja em Goiânia-GO\. Não precisa de CEP\."/);
   // O cartão da etapa 1 não muda de preço, condição nem escolha.
-  assert.match(checkout, /lines=\{[^\n]*\}\s*price="GRATIS"\s*note=\{christmasClosed \? christmasClosedNote\(\) : undefined\}\s*selected=\{mode === "pickup"\}/);
+  assert.match(checkout, /lines=\{[^\n]*\}\s*price="GRATIS"\s*note=\{christmasClosed \? christmasClosedNote\(\) : \(newYearClosed \?\? undefined\)\}\s*selected=\{mode === "pickup"\}/);
 });
 
 // A barra fixa do celular desenhada na main 56ecd5f4, com o item inventado acima.
