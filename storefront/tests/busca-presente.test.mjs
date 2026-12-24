@@ -85,9 +85,9 @@ test("sem resultado, a busca de presente leva ao guia e não sugere carta nem bo
   }
 });
 
-test("presente com o nome de um produto leva ao guia, sem sugerir parte do termo (G1083)", () => {
+test("presente com o nome de um produto mantém a sugestão do nome", () => {
   const html = tela("presente pokemon charizard");
-  assert.doesNotMatch(html, /href="\/buscar/);
+  assert.match(html, /href="\/buscar\?q=[^"]*charizard"/);
   assert.match(html, /VER O GUIA DE PRESENTES/);
 });
 

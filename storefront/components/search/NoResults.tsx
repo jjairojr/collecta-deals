@@ -6,7 +6,7 @@ import UnderPrice from "@/components/search/UnderPrice";
 import type { Catalog } from "@/lib/catalog";
 import { priceCap } from "@/lib/gift-search";
 import { guideBySlug, guidePath } from "@/lib/guides";
-import { isGiftSearch, searchCatalog, type SearchResult } from "@/lib/search";
+import { giftParts, isGiftSearch, searchCatalog, type SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { whatsappURL } from "@/lib/whatsapp";
 import type { Sealed } from "@/lib/types";
@@ -42,9 +42,10 @@ export default function NoResults({
   const examples = giftGuide
     ? []
     : EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
-  // Na busca de presente, nenhuma parte do termo vira sugestão ("anos", "kit"): fica só o guia,
-  // e a frase do guia passa a ser o status (G1083).
+  // Na busca de presente, a linha "Confira a escrita" sai. Só parte com nome de produto vira
+  // sugestão, em "Veja o que temos de"; "anos" e "kit" não. Sem nome, a frase do guia é o status (G1083).
   const suggestions = giftGuide ? [] : parts.length > 0 ? parts : examples;
+  const named = giftGuide ? giftParts(parts) : [];
   return (
     <>
       <SearchTitle>{term ? `Não achamos “${term}”` : "Buscar no site"}</SearchTitle>
@@ -70,7 +71,24 @@ export default function NoResults({
 
       {giftGuide && (
         <>
-          <p role="status" className="mt-3 max-w-[680px] text-base leading-relaxed text-white">
+          {named.length > 0 && (
+            <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+              Veja o que temos de{" "}
+              {named.map((w, i) => (
+                <span key={w}>
+                  {i > 0 && (i === named.length - 1 ? " ou " : ", ")}
+                  <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
+                    {w}
+                  </Link>
+                </span>
+              ))}
+              .
+            </p>
+          )}
+          <p
+            role={named.length > 0 ? undefined : "status"}
+            className="mt-3 max-w-[680px] text-base leading-relaxed text-white"
+          >
             Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.
           </p>
           <Link href={guidePath(giftGuide)} className={`${SEARCH_BUTTON} mt-3 bg-brand text-outline`}>

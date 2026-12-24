@@ -43,7 +43,7 @@ registerHooks({
 });
 
 const { giftShelf } = await import("../lib/gift-search.ts");
-const { searchCatalog } = await import("../lib/search.ts");
+const { giftParts, searchCatalog } = await import("../lib/search.ts");
 const { default: SearchPage } = await import("../app/buscar/page.tsx");
 const { renderToStaticMarkup } = await import("react-dom/server");
 
@@ -150,4 +150,34 @@ test("G1083.4 item repetido no catálogo aparece uma vez só na prateleira de pr
   const linksOnce = [...s1.slice(0, s1.indexOf("</section>")).matchAll(/<a[^>]+href="\/selado\/mini-lata"/g)].length;
   assert.ok(linksOnce > 0);
   assert.equal(links, linksOnce, "o card repetido não entra duas vezes");
+});
+
+test("G1083.5 presente pokemon charizard: \"Veja o que temos de\" com o nome, um status só, depois o guia", async () => {
+  const term = "presente pokemon charizard";
+  const charizard = {
+    kind: "single", game: "pokemon", gameLabel: "Pokémon", set: "MEW", language: "Português", qty: 1,
+    slug: "charizard-teste", name: "Charizard ex", number: "199", condition: "NM", price: 9990,
+  };
+  const catalog = { ...catalogOf(LIST), singles: [charizard] };
+  const result = searchCatalog(catalog, term);
+  assert.equal(result.total, 0);
+  const html = await tela(term, catalog);
+  assert.match(html, /<a class="text-brand-soft underline underline-offset-2" href="\/buscar\?q=[^"]*charizard">/);
+  assert.doesNotMatch(texto(html), /Confira a escrita|busque só uma parte/);
+  const status = statusDe(html);
+  assert.equal(status.length, 1, "um status só");
+  assert.match(status[0][1], /class="mt-3 max-w-\[680px\] text-base leading-8 text-\[#c9c9d1\]"/);
+  assert.match(texto(status[0][2]).trim(), /^Veja o que temos de [^.]*charizard ?\.$/);
+  // A frase do guia continua, com as mesmas classes, sem ser status.
+  assert.match(html, new RegExp(`<p class="mt-3 max-w-\\[680px\\] text-base leading-relaxed text-white">${GUIA.replace(/[?.]/g, "\\$&")}</p>`));
+  const order = [`Não achamos “${term}”`, "Veja o que temos de", GUIA, "VER O GUIA DE PRESENTES"].map((s) => html.indexOf(s));
+  assert.ok(order.every((i) => i >= 0), String(order));
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+});
+
+test("G1083.5b só parte com nome vira sugestão no presente; com uma palavra de nome, a parte fica", () => {
+  assert.deepEqual(
+    giftParts(["kit", "anos", "10 anos", "Mães", "menino 10", "kit sylveon", "pokemon charizard", "charizard"]),
+    ["kit sylveon", "pokemon charizard", "charizard"],
+  );
 });
