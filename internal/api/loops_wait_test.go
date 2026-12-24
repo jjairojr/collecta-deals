@@ -1,0 +1,220 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"opdeals/internal/collecta"
+	"opdeals/internal/mercadopago"
+	"opdeals/internal/orders"
+)
+
+// G1017: a espera das duas rodadas de fundo, com o relógio falso do synctest.
+// Só teste: nenhuma regra de pagamento ou de cupom muda. Mercado Pago e Collecta
+// são falsos; nenhum pedido de verdade.
+
+// calls guarda quando cada chamada aconteceu, contado do início da rodada.
+type calls struct {
+	mu    sync.Mutex
+	start time.Time
+	at    []time.Duration
+}
+
+func (c *calls) mark() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.at = append(c.at, time.Since(c.start))
+}
+
+func (c *calls) got() []time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.at)
+}
+
+func minutes(ms ...int) []time.Duration {
+	out := make([]time.Duration, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, time.Duration(m)*time.Minute)
+	}
+	return out
+}
+
+// runFor roda loop por d de relógio falso, para e confere que parou na hora.
+func runFor(t *testing.T, d time.Duration, loop func(ctx context.Context)) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		loop(ctx)
+		close(done)
+	}()
+	time.Sleep(d)
+	stopAt := time.Now()
+	cancel()
+	<-done
+	if waited := time.Since(stopAt); waited != 0 {
+		t.Fatalf("a rodada demorou %v para parar depois do ctx", waited)
+	}
+}
+
+// Com o Mercado Pago falhando, a consulta de vencidos espera o dobro a cada vez,
+// até 30 minutos, e não passa disso.
+func TestRunPaymentCheckBacksOffUpTo30Minutes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := checkoutServer(t)
+		f.expiredOrder(t, 5*time.Minute)
+		c := &calls{start: time.Now()}
+		f.gw.mu.Lock()
+		f.gw.search = func(context.Context, string) ([]mercadopago.PaymentResult, error) {
+			c.mark()
+			return nil, errors.New("mercado pago fora")
+		}
+		f.gw.mu.Unlock()
+
+		runFor(t, 2*time.Hour+time.Second, func(ctx context.Context) { f.s.RunPaymentCheck(ctx, time.Minute) })
+
+		// Esperas: 2, 4, 8, 16, depois 30, 30, 30.
+		if want := minutes(0, 2, 6, 14, 30, 60, 90, 120); !slices.Equal(c.got(), want) {
+			t.Fatalf("consultas em %v, quero %v", c.got(), want)
+		}
+	})
+}
+
+// Quando o Mercado Pago volta, a espera volta a ser a de sempre (every): a
+// consulta seguinte do pedido sai no minuto em que ela vence.
+func TestRunPaymentCheckResetsWaitAfterSuccess(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := checkoutServer(t)
+		o := f.expiredOrder(t, 5*time.Minute)
+		c := &calls{start: time.Now()}
+		f.gw.mu.Lock()
+		f.gw.search = func(context.Context, string) ([]mercadopago.PaymentResult, error) {
+			c.mark()
+			if len(c.got()) <= 2 {
+				return nil, errors.New("mercado pago fora")
+			}
+			return nil, nil
+		}
+		f.gw.mu.Unlock()
+
+		runFor(t, 40*time.Minute, func(ctx context.Context) { f.s.RunPaymentCheck(ctx, time.Minute) })
+
+		// Falha em 0 e 2, responde em 6. A próxima consulta do pedido vence 30 min
+		// depois do vencimento (25 min daqui): com a espera de volta a 1 min, sai
+		// em 25, não em 30 nem depois.
+		if want := minutes(0, 2, 6, 25); !slices.Equal(c.got(), want) {
+			t.Fatalf("consultas em %v, quero %v", c.got(), want)
+		}
+		if got := f.order(t, o.ID); got.MP.CheckedAt.IsZero() {
+			t.Fatalf("a consulta que respondeu não ficou registrada: %+v", got.MP)
+		}
+	})
+}
+
+// releaseCoupons devolve os cupons com release no lugar do Collecta.
+type releaseCoupons struct {
+	*fakeCoupons
+	calls   *calls
+	release func(codes []string) error
+}
+
+func (r *releaseCoupons) Release(_ context.Context, codes []string) error {
+	r.calls.mark()
+	return r.release(codes)
+}
+
+func cancelledCouponOrder(t *testing.T, f *checkoutFixture, id string) orders.Order {
+	t.Helper()
+	o := f.createCouponOrder(t, id)
+	o, err := f.s.Checkout.Orders.Update(o.ID, func(cur *orders.Order) { cur.Status = orders.StatusCancelled })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return o
+}
+
+// A rodada de cupons não aumenta a espera: roda ao começar e depois a cada
+// every, também com o Collecta falhando.
+func TestSweepCouponsKeepsTheSameWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, fc := couponServer(t)
+		cancelledCouponOrder(t, f, "c1")
+		c := &calls{start: time.Now()}
+		f.s.Checkout.Coupons = &releaseCoupons{fakeCoupons: fc, calls: c, release: func([]string) error { return errors.New("collecta fora") }}
+
+		runFor(t, 5*time.Minute+time.Second, func(ctx context.Context) { f.s.SweepCoupons(ctx, time.Minute) })
+
+		if want := minutes(0, 1, 2, 3, 4, 5); !slices.Equal(c.got(), want) {
+			t.Fatalf("liberações em %v, quero %v", c.got(), want)
+		}
+	})
+}
+
+// Liberado uma vez, o pedido sai da rodada.
+func TestSweepCouponsStopsAfterRelease(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, fc := couponServer(t)
+		o := cancelledCouponOrder(t, f, "c1")
+		c := &calls{start: time.Now()}
+		f.s.Checkout.Coupons = &releaseCoupons{fakeCoupons: fc, calls: c, release: func([]string) error {
+			if len(c.got()) == 1 {
+				return errors.New("collecta fora")
+			}
+			return nil
+		}}
+
+		runFor(t, 5*time.Minute, func(ctx context.Context) { f.s.SweepCoupons(ctx, time.Minute) })
+
+		if want := minutes(0, 1); !slices.Equal(c.got(), want) {
+			t.Fatalf("liberações em %v, quero %v", c.got(), want)
+		}
+		if got := f.order(t, o.ID); got.CouponsReleasedAt.IsZero() {
+			t.Fatalf("pedido sem a hora da liberação: %+v", got)
+		}
+	})
+}
+
+// Como é hoje (coupons.go): erro de rede num pedido para a rodada, e os pedidos
+// seguintes esperam a próxima; resposta de erro do Collecta pula para o seguinte.
+// Mudar isso é decisão do CEO, num diff à parte.
+func TestSweepCouponsRoundOnFailureToday(t *testing.T) {
+	cases := []struct {
+		name  string
+		err   error
+		tries int
+	}{
+		{"erro de rede para a rodada", errors.New("collecta fora"), 1},
+		{"erro do Collecta segue para o próximo", &collecta.APIError{Status: 500}, 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f, fc := couponServer(t)
+			cancelledCouponOrder(t, f, "c1")
+			cancelledCouponOrder(t, f, "c2")
+			var mu sync.Mutex
+			var tried []string
+			f.s.Checkout.Coupons = &releaseCoupons{fakeCoupons: fc, calls: &calls{start: time.Now()}, release: func(codes []string) error {
+				mu.Lock()
+				defer mu.Unlock()
+				tried = append(tried, codes...)
+				// O primeiro pedido da lista falha; o outro daria certo.
+				if len(tried) == 1 {
+					return tc.err
+				}
+				return nil
+			}}
+
+			f.s.sweepCoupons(t.Context())
+
+			if len(tried) != tc.tries || len(tried) == 2 && tried[0] == tried[1] {
+				t.Fatalf("tentou %v, quero %d pedidos diferentes", tried, tc.tries)
+			}
+		})
+	}
+}
