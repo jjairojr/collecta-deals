@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./button";
-import { FOCUSABLE, firstClickOnly, trapTab } from "./firstClick";
+import { FOCUSABLE, dialogKey, firstClickOnly } from "./firstClick";
 
 // Abaixo de 768 px os botões têm 44 px de altura; acima, os 36 px de sempre.
 const TAP = "max-md:h-11";
@@ -37,16 +37,16 @@ export function ConfirmDialog({
   useEffect(() => safe.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onCancel();
-      }
-      // G982: só a janela de cima prende o foco.
-      const open = document.querySelectorAll('[role="alertdialog"]');
-      if (box.current && open[open.length - 1] === box.current) {
-        trapTab(e, Array.from(box.current.querySelectorAll<HTMLElement>(FOCUSABLE)), document.activeElement);
-      }
-    };
+    // G982 e G1065: só a janela de cima responde ao teclado, no Esc e no Tab.
+    const onKey = (e: KeyboardEvent) =>
+      dialogKey(
+        e,
+        box.current,
+        document.querySelectorAll('[role="alertdialog"]'),
+        onCancel,
+        () => Array.from(box.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []),
+        document.activeElement,
+      );
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);

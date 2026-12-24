@@ -40,3 +40,23 @@ export function trapTab(
   const next = e.shiftKey ? (at <= 0 ? last : at - 1) : at === last ? 0 : at + 1;
   items[next].focus(RING);
 }
+
+// G1065: com duas janelas abertas, um Esc fechava as duas, porque cada uma escuta a tecla na
+// página. Agora só a de cima (a última aberta) responde ao teclado: Esc fecha só ela, e o Tab
+// fica preso só nela. A de baixo volta a responder quando a de cima fecha.
+export function dialogKey(
+  e: { key: string; shiftKey: boolean; preventDefault: () => void },
+  box: unknown,
+  open: ArrayLike<unknown>,
+  onCancel: () => void,
+  items: () => readonly { focus: (options?: FocusOptions) => void }[],
+  active: unknown,
+): void {
+  if (open[open.length - 1] !== box) {
+    return;
+  }
+  if (e.key === "Escape") {
+    onCancel();
+  }
+  trapTab(e, items(), active);
+}
