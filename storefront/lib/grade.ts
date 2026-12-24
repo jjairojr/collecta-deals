@@ -51,7 +51,8 @@ export function cardHeading(item: GradedCard): string {
 /**
  * G1028: só no h1. A graduadora e a nota ficam na mesma linha ("PSA 10", "BGS 9.5"), com espaço
  * fixo. O título, o Product.name e o card da lista seguem com o cardHeading de espaço normal.
+ * Só em maiúscula, como o cadastro escreve a nota: "Tag 5" ou "tag 5" no nome fica como está.
  */
 export function keepGradeTogether(s: string): string {
-  return s.replace(/\b(PSA|BGS|CGC|SGC|TAG) (\d)/gi, "$1\u00A0$2");
+  return s.replace(/\b(PSA|BGS|CGC|SGC|TAG) (\d)/g, "$1\u00A0$2");
 }
