@@ -22,14 +22,26 @@ export function otherVersion<T extends Pick<Single, "price" | "qty" | "soldOut">
 }
 
 /**
+ * G1020: a lista de cartas que não vem vazia. A do jogo, se ele tem carta à venda; senão,
+ * a de todos os jogos; sem carta nenhuma à venda, nada (undefined).
+ */
+export function cardsListPath(game: string, live: Pick<Single, "game">[]): string | undefined {
+  if (live.some((s) => s.game === game)) {
+    return `/singles/${game}`;
+  }
+  return live.length > 0 ? "/singles" : undefined;
+}
+
+/**
  * Carta esgotada. Com outra versão à venda, o botão leva a ela (Y1). Sem versão, VER OUTRAS
- * CARTAS: a primeira grade de cartas da página; sem grade, a lista do jogo.
+ * CARTAS: a primeira grade de cartas da página; sem grade, a lista de cartas (cardsListPath).
+ * G1020: sem lista com carta, não há botão, e a caixa fica como antes (só o WhatsApp).
  */
 export function cardNext(
-  game: string,
   version: Pick<Single, "slug" | "number" | "condition" | "price"> | undefined,
   firstGrid: string | undefined,
-): SoldOutNext {
+  list: string | undefined,
+): SoldOutNext | undefined {
   if (version) {
     return {
       label: `${version.number} · ${version.condition} · ${brl(version.price)} no Pix ›`,
@@ -37,9 +49,13 @@ export function cardNext(
       text: "Esta acabou. Temos outra versão desta carta:",
     };
   }
+  const href = firstGrid ? `#${firstGrid}` : list;
+  if (!href) {
+    return undefined;
+  }
   return {
     label: "VER OUTRAS CARTAS",
-    href: firstGrid ? `#${firstGrid}` : `/singles/${game}`,
+    href,
     text: "Acabou o nosso estoque. Veja outras cartas, ou pergunte no WhatsApp se vai chegar de novo.",
   };
 }
