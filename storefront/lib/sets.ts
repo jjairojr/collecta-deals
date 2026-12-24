@@ -85,6 +85,11 @@ const SET_NAMES: Record<string, Record<string, string>> = {
   },
 };
 
+/** As siglas das coleções que o site conhece num jogo, como no cadastro ("OP14", "EB03"). */
+export function setCodes(game: string): string[] {
+  return Object.keys(SET_NAMES[game] ?? {});
+}
+
 export function setSlug(code: string): string {
   return code
     .normalize("NFD")
