@@ -192,7 +192,8 @@ func (a *app) notify(ctx context.Context, title, body, priority string) error {
 	req.Header.Set("Priority", priority)
 	resp, err := a.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("não consegui avisar o dono: %v", err)
+		// O erro do Go traz o endereço do ntfy, e o tópico é o segredo do aviso (G1082).
+		return errors.New("não consegui avisar o dono: sem conexão com o ntfy")
 	}
 	resp.Body.Close()
 	if resp.StatusCode >= 300 {

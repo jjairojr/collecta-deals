@@ -426,7 +426,8 @@ func (a *app) push(ctx context.Context, headers map[string]string, body io.Reade
 	}
 	resp, err := a.client.Do(req)
 	if err != nil {
-		return err
+		// O erro do Go traz o endereço do ntfy, e o tópico é o segredo do aviso (G1082).
+		return errors.New("sem conexão com o ntfy")
 	}
 	resp.Body.Close()
 	if resp.StatusCode >= 300 {
