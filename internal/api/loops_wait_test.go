@@ -255,3 +255,41 @@ func TestSweepCouponsStopsAfterFailuresInARow(t *testing.T) {
 		})
 	}
 }
+
+// Os números fixos da regra: 3 erros de rede seguidos param a rodada, e a resposta
+// de erro do Collecta nunca conta, nem 5 seguidas, nem antes de erros de rede.
+func TestSweepCouponsFailureRule(t *testing.T) {
+	network := errors.New("collecta fora")
+	api := &collecta.APIError{Status: 500}
+	cases := []struct {
+		name  string
+		errs  []error
+		tries int
+	}{
+		{"5 erros de rede: para no 3º", []error{network, network, network, network, network}, 3},
+		{"5 erros do Collecta: tenta os 5", []error{api, api, api, api, api}, 5},
+		{"2 do Collecta e 3 de rede: tenta os 5", []error{api, api, network, network, network}, 5},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f, fc := couponServer(t)
+			for _, id := range []string{"c1", "c2", "c3", "c4", "c5"} {
+				cancelledCouponOrder(t, f, id)
+			}
+			var mu sync.Mutex
+			n := 0
+			f.s.Checkout.Coupons = &releaseCoupons{fakeCoupons: fc, calls: &calls{start: time.Now()}, release: func([]string) error {
+				mu.Lock()
+				defer mu.Unlock()
+				n++
+				return tc.errs[n-1]
+			}}
+
+			f.s.sweepCoupons(t.Context())
+
+			if n != tc.tries {
+				t.Fatalf("tentou %d pedidos, quero %d", n, tc.tries)
+			}
+		})
+	}
+}
