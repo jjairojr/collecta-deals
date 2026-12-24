@@ -6,8 +6,10 @@ import SingleDetailView from "@/components/product/SingleDetailView";
 import SingleCard from "@/components/SingleCard";
 import TrackViewItemList from "@/components/analytics/TrackViewItemList";
 import JsonLd from "@/components/seo/JsonLd";
+import { ProductRatingLink, ProductReviewsSection } from "@/components/avaliacoes/ProductReviews";
 import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
+import { loadProductReviews } from "@/lib/avaliacoes-server";
 import { loadCatalog, loadSingleDetail } from "@/lib/catalog";
 import { freeShippingRule } from "@/lib/free-shipping";
 import { breadcrumbJsonLd, productOpenGraph, singleProductJsonLd } from "@/lib/seo";
@@ -20,6 +22,7 @@ import { baseCardName, setLabel, setPath } from "@/lib/sets";
 import type { Single } from "@/lib/types";
 import { SEM_JUROS } from "@/lib/payment";
 import { cardDescription, cardTitle } from "@/lib/titles";
+import { beforeChristmas, showChristmasClosed } from "@/lib/christmas";
 
 export const revalidate = 60;
 
@@ -68,13 +71,17 @@ export default async function CartaPage({
   }
   const { live } = res;
   const item = await withCardArt(res.item);
-  const [{ singles, sealed, freeShippingMinBRL }, market] = await Promise.all([loadCatalog(), loadMarket(item)]);
+  const [{ singles, sealed, freeShippingMinBRL }, market, reviews] = await Promise.all([
+    loadCatalog(),
+    loadMarket(item),
+    loadProductReviews(item.sku),
+  ]);
   const base = baseCardName(item.name);
   const { versions, sameName, sameSet } = relatedCards(item, singles);
   const collection = setLabel(item.game, item.set);
   return (
     <>
-      {live && <JsonLd data={singleProductJsonLd(item, freeShippingMinBRL)} />}
+      {live && <JsonLd data={singleProductJsonLd(item, freeShippingMinBRL, reviews)} />}
       {live && (
         <JsonLd
           data={breadcrumbJsonLd([
@@ -85,7 +92,13 @@ export default async function CartaPage({
           ])}
         />
       )}
-      <SingleDetailView item={item} freeShippingMinBRL={freeShippingMinBRL} />
+      <SingleDetailView
+        item={item}
+        freeShippingMinBRL={freeShippingMinBRL}
+        rating={<ProductRatingLink reviews={reviews} />}
+        christmasClosed={showChristmasClosed()}
+        christmasMail={beforeChristmas()}
+      />
       <Container className="pb-6">
         <div className="-mt-4 mb-10 max-w-2xl lg:ml-auto lg:w-[55%]">
           <MarketPrice rows={market} cardLabel={cardLabel(item)} />
@@ -95,6 +108,7 @@ export default async function CartaPage({
             className="mt-4"
           />
         </div>
+        <ProductReviewsSection reviews={reviews} card className="mb-10" />
         <RelatedGrid
           title={`Outras versões de ${base} ${item.number}`}
           eyebrow="MESMA CARTA, OUTRA VARIANTE OU CONDICAO"

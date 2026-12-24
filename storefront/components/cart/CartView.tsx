@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -8,6 +9,7 @@ import Container from "@/components/ui/Container";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutLines from "@/components/cart/SoldOutLines";
+import CartWaiting from "@/components/cart/CartWaiting";
 import {
   cartLineItem,
   trackAddToCart,
@@ -34,14 +36,21 @@ import {
   freeShippingRule,
   type BoosterDeal,
 } from "@/lib/free-shipping";
+import { watchSummaryPhrase, type SummarySource } from "@/lib/barra-frete-resumo";
 import { brl } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
 import { cartNote, preorderLine } from "@/lib/preorder";
 import type { CartLine } from "@/lib/types";
 import type { BoosterKitOffer } from "@/lib/offers";
 import CartKitOffer from "@/components/cart/CartKitOffer";
+import CompleteWith from "@/components/cart/CompleteWith";
+import { BarViewEvent } from "@/components/cart/FreeShippingNudge";
+import { cartCompleteWith, nudgeBar, type SuggestCard } from "@/lib/free-shipping-nudge";
 import TrustBlock from "@/components/cart/TrustBlock";
+import CofreBox from "@/components/cart/CofreBox";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
+import { christmasShippingLine } from "@/lib/christmas";
+import { useBeforeChristmas } from "@/components/chrome/ChristmasClosedNote";
 
 // Quanto tempo o "Item tirado · DESFAZER" fica no lugar da linha.
 const UNDO_MS = 6000;
@@ -53,6 +62,10 @@ interface Taken {
   height: number;
   undo: () => void;
 }
+
+// Quanto a chegada do app espera a resposta. O servidor espera a loja por até 8 s e aí usa a cópia:
+// passou disto, não vem mais, e uma resposta atrasada não troca o carrinho que já está na tela.
+const ARRIVAL_MS = 12_000;
 
 const HANDOFF_EXPIRED = "O link do app expirou. Volte ao app e toque em Pagar no site de novo.";
 
@@ -72,7 +85,15 @@ export default function CartView({
   kitOffer,
   freeShippingMinBRL = 0,
   boosterDeal = null,
-}: { kitOffer?: BoosterKitOffer; freeShippingMinBRL?: number; boosterDeal?: BoosterDeal | null } = {}) {
+  suggestions = [],
+  gameBySku = {},
+}: {
+  kitOffer?: BoosterKitOffer;
+  freeShippingMinBRL?: number;
+  boosterDeal?: BoosterDeal | null;
+  suggestions?: SuggestCard[];
+  gameBySku?: Record<string, string>;
+} = {}) {
   const { lines, soldOut, total, setQty, remove, clear, add } = useCart();
   const { refresh } = useAccount();
   const router = useRouter();
@@ -82,6 +103,8 @@ export default function CartView({
   const fromApp = origin === "app" || fromLink;
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
+  const beforeXmas = useBeforeChristmas();
+  const [importing, setImporting] = useState(fromApp && !handoffFailed);
   useStockCheck({ onCut: setNotice });
   const [taken, setTaken] = useState<Taken[]>([]);
   const rowEls = useRef(new Map<string, HTMLDivElement>());
@@ -94,7 +117,9 @@ export default function CartView({
     order.current = [...keep, ...[...live.keys()].filter((k) => !keep.includes(k))];
     return order.current.map((k) => ({ key: k, line: live.get(k), taken: gone.get(k) }));
   }, [lines, taken]);
-  const undoing = rows.some((r) => r.taken);
+  // Com o carrinho do app a caminho, nem os esgotados do carrinho velho aparecem: vale a tela de
+  // espera, mais abaixo.
+  const undoing = importing || rows.some((r) => r.taken);
   const viewed = useRef(false);
   const imported = useRef(false);
 
@@ -108,8 +133,10 @@ export default function CartView({
       router.replace("/carrinho");
       return;
     }
-    fetch("/api/carrinho/app/linhas", { cache: "no-store" })
-      .then((res) => res.json())
+    const giveUp = new AbortController();
+    const late = window.setTimeout(() => giveUp.abort(), ARRIVAL_MS);
+    fetch("/api/carrinho/app/linhas", { cache: "no-store", signal: giveUp.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`linhas ${res.status}`))))
       .then((data: { lines: CartLine[]; missing: number }) => {
         // Pelo link, sem nada para trazer, o carrinho deste navegador fica como está.
         if (fromLink && data.lines.length === 0 && data.missing === 0) {
@@ -125,6 +152,8 @@ export default function CartView({
       })
       .catch(() => setNotice(fromLink ? LINK_EXPIRED : HANDOFF_EXPIRED))
       .finally(() => {
+        window.clearTimeout(late);
+        setImporting(false);
         void refresh();
         router.replace("/carrinho");
       });
@@ -136,6 +165,47 @@ export default function CartView({
       trackViewCart(lines);
     }
   }, [lines]);
+
+  // G788: a linha do frete na barra fixa some enquanto a frase do Resumo está na tela acima da
+  // barra. Depois de cada render, só volta a olhar se a frase, a linha ou a barra trocaram de
+  // elemento. QA G788: useLayoutEffect mede antes da pintura, então quem abre com o Resumo à
+  // vista já vê a linha escondida no 1º quadro; a rolagem acerta antes do quadro (flushSync).
+  // QA G788 (5ec40a6): ao voltar pelo app, a rolagem devolvida é medida no rAF dos primeiros
+  // quadros e também acerta antes da pintura (flushSync).
+  const [summaryInView, setSummaryInView] = useState(false);
+  const summaryShown = useRef(false);
+  const watched = useRef<{ phrase: Element | null; line: Element | null; bar: Element | null; stop: () => void } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    const phrase = document.querySelector("[data-frete-resumo]");
+    const line = document.querySelector<HTMLElement>("[data-linha-frete-barra]");
+    const bar = line?.closest<HTMLElement>(".barra-fixa") ?? null;
+    const w = watched.current;
+    if (w && w.phrase === phrase && w.line === line && w.bar === bar) {
+      return;
+    }
+    w?.stop();
+    const show = (inView: boolean, source: SummarySource) => {
+      if (inView === summaryShown.current) {
+        return;
+      }
+      summaryShown.current = inView;
+      if (source === "rolagem" || source === "quadro") {
+        flushSync(() => setSummaryInView(inView));
+      } else {
+        setSummaryInView(inView);
+      }
+    };
+    watched.current = { phrase, line, bar, stop: watchSummaryPhrase(phrase, bar, line, show) };
+  });
+  useEffect(
+    () => () => {
+      watched.current?.stop();
+      watched.current = null;
+    },
+    [],
+  );
 
   const banner = notice ? (
     <div
@@ -154,6 +224,16 @@ export default function CartView({
         <div className="max-w-xl">
           <SoldOutLines />
         </div>
+      </Container>
+    );
+  }
+
+  // Quem chega do app não vê o carrinho velho deste navegador, nem "Carrinho vazio", enquanto o de
+  // lá não vem: com o FINALIZAR à mão, o pedido saía com os itens errados.
+  if (importing) {
+    return (
+      <Container narrow className="py-16">
+        <CartWaiting />
       </Container>
     );
   }
@@ -201,6 +281,11 @@ export default function CartView({
     total,
     showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total),
   );
+
+  // A faixa "Complete com": o que falta no Pix, null com o frete grátis ou sem mínimo. G799: o
+  // "Ver cartas" da barra fixa só aparece quando a faixa tem carta (a mesma conta dela).
+  const stripMissing = cartFreeShipping(freeShippingMinBRL, total) === "missing" ? Math.round(freeShippingMinBRL * 100) - total : null;
+  const stripHasCards = cartCompleteWith(suggestions, lines, gameBySku, stripMissing, total).length > 0;
 
   const startCheckout = () => trackBeginCheckout(lines, total);
 
@@ -266,7 +351,7 @@ export default function CartView({
         Carrinho
       </h1>
       <div className="mt-3 font-pixel text-[9px] text-brand">
-        {count} {count === 1 ? "ITEM" : "ITENS"} · 1 FICHA PARA CONTINUAR
+        {count} {count === 1 ? "ITEM" : "ITENS"}
       </div>
       {banner ? <div className="mt-6">{banner}</div> : null}
 
@@ -372,6 +457,11 @@ export default function CartView({
 
           {/* Sem CEP no carrinho: o frete é cotado só na etapa 1 do checkout, que começa pelo CEP. */}
           <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} lines={lines} boosterDeal={boosterDeal} />
+          {/* Lote 256: o evento da barra e a faixa "Complete com", logo abaixo dela. */}
+          <BarViewEvent place="cart" bar={nudgeBar(freeShippingMinBRL, total, showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total))} />
+          <CompleteWith missingCents={stripMissing} cartPixCents={total} cards={suggestions} gameBySku={gameBySku} />
+          {/* Lote 258 B2: com o cofre ligado e o carrinho cabendo nele, a caixa do cofre. */}
+          <CofreBox lines={lines} />
 
           <dl className="mt-5 space-y-3 text-[15px]">
             <Row label="Subtotal" value={brl(total)} />
@@ -383,6 +473,8 @@ export default function CartView({
             </Link>
             . Em Goiânia, retire na loja sem frete.
           </p>
+          {/* G911 (CEO, frase já aprovada): até a véspera do Natal, pela data de Brasília no navegador, como a caixa Entrega do produto. */}
+          {beforeXmas && <p className="mt-2 text-sm font-bold text-white">{christmasShippingLine()}</p>}
 
           <div className="my-5 border-t-[3px] border-brand" />
 
@@ -438,14 +530,26 @@ export default function CartView({
           classe barra-fixa-alta, abre mais. */}
       <div className="barra-fixa fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
         {/* G529: o empurrão para o mínimo sem rolar. A caixa do Resumo segue com o detalhe e o
-            aviso para leitor de tela; esta linha não repete o anúncio. */}
+            aviso para leitor de tela; esta linha não repete o anúncio. G788: com a frase do Resumo
+            na tela, a linha só ganha hidden. Fica no DOM com a barra-fixa-alta, então o espaço no
+            fim da página não muda durante a rolagem. */}
         {barLine && (
-          <p data-linha-frete-barra className="barra-fixa-alta mb-2 text-[12px] font-bold leading-[18px] text-white">
+          <p data-linha-frete-barra className="barra-fixa-alta mb-2 text-[12px] font-bold leading-[18px] text-white" hidden={summaryInView}>
             {barLine.kind === "free" ? (
               <span className="text-brand">✓ Frete grátis liberado</span>
             ) : (
               <>
                 Faltam <span className="text-brand">{barLine.amount}</span> para o frete grátis
+                {stripHasCards && (
+                  <>
+                    {" · "}
+                    {/* G799: leva à faixa "Complete com". O py-3 com -my-3 dá área de toque sem
+                        aumentar a linha nem a barra. */}
+                    <a href="#complete-com" className="-my-3 inline-block py-3 text-brand underline">
+                      Ver cartas ›
+                    </a>
+                  </>
+                )}
               </>
             )}
           </p>
@@ -519,7 +623,7 @@ function BoosterProgress({ deal, missing, minBRL }: { deal: BoosterDeal; missing
   const pct = Math.round(((deal.qty - missing) / deal.qty) * 100);
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
-      <p className="text-[13px] text-white">
+      <p data-frete-resumo className="text-[13px] text-white">
         {missing === 0 ? `Frete grátis liberado ${FREE_OPTION}.` : `${boosterMissingNote(missing)}.`}
       </p>
       <div
@@ -581,7 +685,7 @@ function FreeShippingProgress({
   }
   return (
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
-      <p className="text-[13px] text-white">
+      <p data-frete-resumo className="text-[13px] text-white">
         {state === "free" ? `Frete grátis liberado ${FREE_OPTION}.` : `Faltam ${missing} para o frete grátis.`}
       </p>
       <div

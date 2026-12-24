@@ -19,23 +19,26 @@ import (
 // NO cost basis, profit, or margin — only what a buyer needs to see. This is the
 // security boundary between the internal portfolio and the public catalog.
 type storefrontItem struct {
-	SKU       string  `json:"sku"`
-	Slug      string  `json:"slug"`
-	Game      string  `json:"game"`
-	GameLabel string  `json:"gameLabel"`
-	Kind      string  `json:"kind,omitempty"` // "sealed" | "accessory" for manual products, empty for singles
-	Number    string  `json:"number"`
-	Name      string  `json:"name"`
-	Set       string  `json:"set"`
-	Variant   string  `json:"variant,omitempty"`
-	Condition string  `json:"condition,omitempty"`
-	GTIN      string  `json:"gtin,omitempty"`
-	Qty       int     `json:"qty"`
-	ProductID int     `json:"productID,omitempty"`
-	ImageURL  string  `json:"imageURL,omitempty"`
-	AskBRL    float64 `json:"askBRL"`
-	AskUSD    float64 `json:"askUSD,omitempty"`
-	CardBRL   float64 `json:"cardBRL,omitempty"`
+	SKU       string `json:"sku"`
+	Slug      string `json:"slug"`
+	Game      string `json:"game"`
+	GameLabel string `json:"gameLabel"`
+	Kind      string `json:"kind,omitempty"` // "sealed" | "accessory" for manual products, empty for singles
+	Number    string `json:"number"`
+	Name      string `json:"name"`
+	Set       string `json:"set"`
+	Variant   string `json:"variant,omitempty"`
+	Condition string `json:"condition,omitempty"`
+	GTIN      string `json:"gtin,omitempty"`
+	Qty       int    `json:"qty"`
+	ProductID int    `json:"productID,omitempty"`
+	ImageURL  string `json:"imageURL,omitempty"`
+	// NoArt tells the site to show the placeholder instead of asking /img for
+	// art: the automatic art of this card is another variant (NoAutoArt).
+	NoArt   bool    `json:"noArt,omitempty"`
+	AskBRL  float64 `json:"askBRL"`
+	AskUSD  float64 `json:"askUSD,omitempty"`
+	CardBRL float64 `json:"cardBRL,omitempty"`
 	// WasBRL and Promo are set only while a price action runs (price_actions.go):
 	// the panel Pix price, struck through on the site, and the action's seal.
 	WasBRL    float64 `json:"wasBRL,omitempty"`
@@ -289,6 +292,8 @@ func publicItem(t trades.Trade, gameID, gameLabel string, qty int, fx float64, l
 	// with nothing behind it.
 	if t.ImageURL != "" {
 		item.ImageURL = t.ImageURL
+	} else if t.Kind == "" && NoAutoArt(item.SKU) {
+		item.NoArt = true
 	} else if t.Kind == "" && lookup != nil {
 		if _, url, ok := lookup(t.Number, t.Name, t.Set); ok {
 			item.ProductID = productIDFromURL(url)

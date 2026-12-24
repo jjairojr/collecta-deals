@@ -77,6 +77,9 @@ Itens carregam: `item_id` (slug), `item_name`, `item_category` (jogo), `item_cat
 | `whatsapp_contact` | `origin` (footer/loja/politica_devolucao/checkout_sem_frete) | clique em "Fale no WhatsApp" |
 | `trust_view` | `origin` (carrinho/checkout/pagamento) | bloco "Tá com dúvida se somos confiáveis?" aparece na tela, uma vez por página (`TrustBlock`) |
 | `trust_click` | `origin`, `trust_target` (`reel_<código>`, `loja`, `devolucao`, `whatsapp`, `instagram`) | toque num vídeo ou numa prova do bloco |
+| `free_shipping_bar_view` | `place` (cart/toast/checkout), `missing_brl` (o que falta em reais no Pix, 0 se já é grátis) | a barra do frete grátis aparece, uma vez por tela (`BarViewEvent`) |
+| `free_shipping_add_suggested` | `item_id`, `item_name`, `price`, `value`, `missing_brl`, `items` | "+ ADICIONAR" da faixa "Complete com" do carrinho pôs a carta (sai junto com o `add_to_cart` de `item_list_name` `carrinho_complete_com`) |
+| `free_shipping_unlocked` | `place` (cart/toast/checkout), `value` (total no Pix) | um toque leva o total no Pix ao mínimo do frete grátis, uma vez por sessão (abrir o carrinho guardado não conta) |
 
 ## Validação
 

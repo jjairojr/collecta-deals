@@ -2,25 +2,42 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import TrackPageEvent from "@/components/analytics/TrackPageEvent";
+import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
+import StorePickupCard from "@/components/promo/StorePickupCard";
 import JsonLd from "@/components/seo/JsonLd";
 import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
+import { pickupBeforeChristmas, showChristmasClosed } from "@/lib/christmas";
+import { showGiftPickup } from "@/lib/gift-pickup";
 import { breadcrumbJsonLd } from "@/lib/seo";
-import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_BY_DAY, STORE_MAPS_EMBED_URL, STORE_MAPS_URL, STORE_PHOTOS, STORE_WHATSAPP_URL } from "@/lib/store";
+import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_BY_DAY, STORE_HOURS_TEXT, STORE_MAPS_EMBED_URL, STORE_MAPS_URL, STORE_PHOTOS, STORE_WHATSAPP_URL } from "@/lib/store";
+
+// Lote 281 (G851, E340): texto do Designer para o Google. O horário vem de STORE_HOURS_TEXT,
+// com a primeira letra em maiúscula. Sem data, preço ou frete; até 155 caracteres. O og e o
+// twitter repetem os campos do layout (type, locale, siteName, card), como a home no #387.
+const LOJA_TITLE = "Loja TCG em Goiânia: Pokémon e One Piece";
+const LOJA_SHARE_TITLE = `${LOJA_TITLE} — Collecta`;
+const LOJA_DESCRIPTION = `Loja física de TCG em Goiânia, no Setor Oeste (Galeria Badra). Compre no site e retire grátis. ${STORE_HOURS_TEXT.charAt(0).toUpperCase()}${STORE_HOURS_TEXT.slice(1)}.`;
 
 export const metadata: Metadata = {
-  title: "Loja de card games e cartinhas Pokémon em Goiânia",
-  description: `Loja de card games (TCG) na Galeria Badra, Setor Oeste, Goiânia: produto selado, cartas avulsas e acessórios de ${STORE_GAMES}, torneios semanais, mesas para jogar e compra de coleções. Seg a sex 13h às 20h, sáb 13h às 22h, dom 10h às 22h.`,
+  title: LOJA_TITLE,
+  description: LOJA_DESCRIPTION,
   alternates: { canonical: "/loja" },
   openGraph: {
-    title: "Collecta TCG — loja de cartas em Goiânia",
-    description: "Galeria Badra, Setor Oeste. Seg a sex 13h às 20h, sáb 13h às 22h, dom 10h às 22h. Retire seu pedido na loja ou jogue com a gente.",
+    title: LOJA_SHARE_TITLE,
+    description: LOJA_DESCRIPTION,
     url: "/loja",
     type: "website",
     siteName: "Collecta",
     locale: "pt_BR",
+    images: [STORE_PHOTOS[0].src],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: LOJA_SHARE_TITLE,
+    description: LOJA_DESCRIPTION,
     images: [STORE_PHOTOS[0].src],
   },
 };
@@ -53,6 +70,7 @@ export default function LojaPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1.1fr_.9fr] lg:items-start">
         <div className="grid gap-4">
+          <StorePickupCard initial={showGiftPickup()} />
           <Panel title="Onde fica">
             <address className="not-italic">
               <p className="text-white">{STORE_ADDRESS_LINE}</p>
@@ -97,6 +115,7 @@ export default function LojaPage() {
               </tbody>
             </table>
             <p>Aberta todos os dias. Telefone e WhatsApp: {STORE.phone}.</p>
+            <ChristmasClosedNote initial={showChristmasClosed()} pickup={pickupBeforeChristmas()} className="font-bold text-white" />
           </Panel>
 
           <Panel title="Torneios toda semana">

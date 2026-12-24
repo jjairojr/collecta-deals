@@ -34,6 +34,7 @@ import { EnterForm, Missing } from "./ui/enter-form";
 import { Input } from "./ui/input";
 import { MoneyInput, moneyRow } from "./ui/money-input";
 import { ToggleGroup } from "./ui/toggle-group";
+import { plural } from "../orderReturn";
 
 const CATEGORY_SUGGESTIONS = [
   "Frete",
@@ -275,14 +276,14 @@ export default function ExpensesPage() {
           label="Variáveis"
           value={brl2(oneOffTotal)}
           missing={missing}
-          sub={`${oneOffs.length} lançamentos`}
+          sub={plural(oneOffs.length, "lançamento", "lançamentos")}
         />
         <Kpi
           icon={<Coins className="h-5 w-5" />}
           label="Total all time"
           value={brl2(allTime)}
           missing={missing}
-          sub={`${expenses.length} despesas cadastradas`}
+          sub={plural(expenses.length, "despesa cadastrada", "despesas cadastradas")}
         />
       </div>
 

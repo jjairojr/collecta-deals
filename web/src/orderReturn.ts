@@ -20,8 +20,12 @@ const returnedOf = (l: Line) => (l.returns ?? []).reduce((n, r) => n + r.units, 
 export const outOf = (l: Line): number => l.unitsOut ?? (l.tradeIDs?.length ? soldIn(l) : 0);
 export const unitsOut = (order: Lines): number => order.lines.reduce((n, l) => n + outOf(l), 0);
 
-const live: OrderStatus[] = ["paid", "shipped", "delivered"];
+const live: OrderStatus[] = ["paid", "shipped", "delivered", "vault"];
+// inStore: pago e ainda na loja, sem envio (no cofre também).
+const inStore = (order: Pick<Order, "status">): boolean => order.status === "paid" || order.status === "vault";
 export const isLive = (order: Pick<Order, "status">): boolean => live.includes(order.status);
+const restGoes = (order: Pick<Order, "status" | "shipping">): string =>
+  order.status === "vault" ? "fica no cofre" : isPickup(order) ? "fica para a retirada" : "segue para envio";
 
 // removedUnits é o que saiu com o pedido valendo.
 export function removedUnits(order: Lines): number {
@@ -82,7 +86,7 @@ const sendVerb = (order: Pick<Order, "shipping">) => (isPickup(order) ? "entrega
 // goneText é a situação de uma volta, na linha cinza. Em pedido pago ela é ordem: não vai na caixa.
 export function goneText(order: Pick<Order, "status" | "shipping">, r: { at: string; shipped?: boolean; live?: boolean }) {
   const day = dayOf(r.at);
-  if (order.status === "paid" && r.live) {
+  if (inStore(order) && r.live) {
     return { text: `Saiu do pedido em ${day}: não ${sendVerb(order)}`, alert: true };
   }
   return { text: r.live && !r.shipped ? `Saiu do pedido em ${day}, antes do envio` : `Voltou ao estoque em ${day}`, alert: false };
@@ -91,7 +95,7 @@ export function goneText(order: Pick<Order, "status" | "shipping">, r: { at: str
 // canUndo: só com o pedido valendo. O que saiu antes do envio não foi na caixa, e depois
 // dele não volta para o pedido.
 export function canUndo(order: Pick<Order, "status">, r: { shipped?: boolean; live?: boolean }): boolean {
-  return isLive(order) && Boolean(r.live) && (Boolean(r.shipped) || order.status === "paid");
+  return isLive(order) && Boolean(r.live) && (Boolean(r.shipped) || inStore(order));
 }
 
 // rowNote é o aviso na linha do pedido, na lista.
@@ -100,7 +104,7 @@ export function rowNote(order: Pick<Order, "status" | "shipping"> & Lines): { te
   if (removed === 0 || !isLive(order)) {
     return null;
   }
-  if (order.status === "paid") {
+  if (inStore(order)) {
     return { text: `${plural(removed, "unidade saiu", "unidades saíram")} do pedido: não ${sendVerb(order)}`, alert: true };
   }
   const all = order.lines.reduce((n, l) => n + soldIn(l), 0);
@@ -111,7 +115,7 @@ export const boxUnits = (order: Lines): number => order.lines.reduce((n, l) => n
 
 // itemsTitle conta o que falta separar; depois do envio, o pedido como foi comprado.
 export function itemsTitle(order: Pick<Order, "status" | "shipping"> & Lines): string {
-  const sending = order.status === "paid" && removedUnits(order) > 0;
+  const sending = inStore(order) && removedUnits(order) > 0;
   const n = sending ? boxUnits(order) : order.lines.reduce((sum, l) => sum + l.qty, 0);
   const products = sending ? order.lines.filter((l) => boxOf(l).count > 0).length : order.lines.length;
   const verb = isPickup(order) ? "Entregar" : "Enviar";
@@ -142,10 +146,10 @@ export function returnButton(order: Pick<Order, "status" | "shipping"> & Lines):
   if (!isLive(order) || out < 2 || order.lines.some((l) => l.unitsOut === undefined)) {
     return null;
   }
-  return order.status === "paid"
+  return inStore(order)
     ? {
         label: "Tirar item do pedido",
-        help: `O cliente desistiu de uma parte. O resto ${isPickup(order) ? "fica para a retirada" : "segue para envio"}.`,
+        help: `O cliente desistiu de uma parte. O resto ${restGoes(order)}.`,
         whole: false,
       }
     : { label: "Devolver item ao estoque", help: "Voltou só uma parte? Escolha o item. O resto do pedido não muda.", whole: false };
@@ -165,10 +169,10 @@ export interface ReturnWindow {
 
 export function returnWindow(order: Pick<Order, "status" | "number" | "totals" | "shipping">): ReturnWindow {
   const values = `Valor pago${order.totals.discountBRL ? ", já com o cupom e" : ""} sem o frete. Só para consulta.`;
-  if (order.status === "paid") {
+  if (inStore(order)) {
     return {
       title: `Tirar item do pedido #${order.number}`,
-      intro: `O item volta à venda agora, e o resto ${isPickup(order) ? "fica para a retirada" : "segue para envio"}. ${resale}`,
+      intro: `O item volta à venda agora, e o resto ${restGoes(order)}. ${resale}`,
       values,
       trade: null,
       startsFull: false,
@@ -199,7 +203,7 @@ export function returnRow(order: Pick<Order, "status">, l: Line, money: (v: numb
   const max = outOf(l);
   const all = soldIn(l);
   const back = all - max;
-  const left = order.status === "paid";
+  const left = inStore(order);
   const ofLine =
     perItem(l) > 1 ? (l.qty > 1 ? ` pelos ${l.qty} kits` : " pelo kit") : l.qty > 1 ? ` por ${l.qty}` : "";
   const neverSold = max === 0 && !l.returns?.length && !l.returnedTradeIDs?.length;
@@ -239,13 +243,13 @@ export function wholeOrder(order: Pick<Order, "status"> & Lines, chosen: number)
   if (!isLive(order) || chosen < unitsOut(order)) {
     return null;
   }
-  return order.status === "paid"
+  return inStore(order)
     ? "Isso é o pedido inteiro. Mude o status para Reembolsado."
     : "Isso é o pedido inteiro. Mude o status para Reembolsado e depois toque em Devolver ao estoque.";
 }
 
 export function sendLabel(order: Pick<Order, "status"> & Lines, chosen: number): string {
-  const verb = order.status === "paid" ? "Tirar" : "Devolver";
+  const verb = inStore(order) ? "Tirar" : "Devolver";
   if (chosen === 0) {
     return verb;
   }
@@ -273,7 +277,7 @@ export function returnDone(
   statusLabel: string,
 ): ReturnDone {
   const left = boxUnits(order);
-  if (order.status === "paid") {
+  if (inStore(order)) {
     return {
       text: `${units === 1 ? "1 unidade saiu do pedido e voltou" : `${units} unidades saíram do pedido e voltaram`} ao estoque. Falta ${sendVerb(order)} ${unitsText(left)}.`,
       remind: "Avise o cliente: a página dele continua com o pedido inteiro.",
@@ -293,11 +297,11 @@ export function returnDone(
 const named = (l: Line, units: number) => (perItem(l) > 1 ? `${units} un. de ${l.name}` : `${units}× ${l.name}`);
 
 export function undoQuestion(order: Pick<Order, "status" | "number">, l: Line, units: number) {
-  const stays = order.status === "paid" ? "para o pedido" : `a contar como ${units === 1 ? "vendida" : "vendidas"} no pedido`;
+  const stays = inStore(order) ? "para o pedido" : `a contar como ${units === 1 ? "vendida" : "vendidas"} no pedido`;
   return {
-    title: order.status === "paid" ? "Pôr o item de volta no pedido?" : "Desfazer a devolução?",
+    title: inStore(order) ? "Pôr o item de volta no pedido?" : "Desfazer a devolução?",
     text: `${named(l, units)} ${units === 1 ? "sai" : "saem"} do estoque e ${units === 1 ? "volta" : "voltam"} ${stays} #${order.number}.`,
-    confirm: order.status === "paid" ? "Pôr de volta" : "Desfazer",
+    confirm: inStore(order) ? "Pôr de volta" : "Desfazer",
   };
 }
 

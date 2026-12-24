@@ -6,6 +6,7 @@ import {
   Boxes,
   FileText,
   HandCoins,
+  Vault,
   LayoutGrid,
   LineChart,
   Megaphone,
@@ -17,6 +18,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Sparkles,
+  Star,
   Store,
   Swords,
   Ticket,
@@ -34,6 +36,8 @@ export type View =
   | "vendas"
   | "pedidos"
   | "conversas"
+  | "avaliacoes"
+  | "cofres"
   | "compras"
   | "importar"
   | "importarjp"
@@ -91,7 +95,9 @@ export const navGroups: NavGroup[] = [
       { key: "financeiro", label: "Financeiro", icon: PiggyBank },
       { key: "vendas", label: "Vendas", icon: ShoppingBag },
       { key: "pedidos", label: "Pedidos", icon: Truck },
+      { key: "cofres", label: "Cofres", icon: Vault },
       { key: "conversas", label: "Conversas", icon: MessageCircle },
+      { key: "avaliacoes", label: "Avaliações", icon: Star },
       { key: "cupons", label: "Cupons", icon: Ticket },
       { key: "vitrine", label: "Vitrine", icon: Megaphone },
       { key: "arena", label: "Arena", icon: Trophy },

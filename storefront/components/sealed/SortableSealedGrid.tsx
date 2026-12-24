@@ -3,14 +3,15 @@
 import SealedGrid from "@/components/SealedGrid";
 import FilterChip from "@/components/ui/FilterChip";
 import { trackSortChange } from "@/lib/analytics";
-import { byLowestPrice } from "@/lib/sealed-sort";
+import { byLowestPrice, byRelevance } from "@/lib/sealed-sort";
 import type { Sealed } from "@/lib/types";
 import { announceQuery, useUrlQuery } from "@/lib/url-query";
 
 const LOWEST = "menor-preco";
 
 // A ordem fica no endereço (?ordem=menor-preco), como nas cartas avulsas: voltar do
-// produto mantém a escolha. Sem ela, a lista sai na ordem que a página mandou.
+// produto mantém a escolha. Sem ela, "Mais relevantes" (lote 271): destaque, promoção,
+// o resto na ordem que a página mandou. "Menor preço" parte da lista da página, como antes.
 export default function SortableSealedGrid({
   list,
   listId,
@@ -48,7 +49,7 @@ export default function SortableSealedGrid({
           </FilterChip>
         </div>
       )}
-      <SealedGrid list={lowest ? byLowestPrice(list) : list} listId={listId} listName={listName} />
+      <SealedGrid list={lowest ? byLowestPrice(list) : byRelevance(list)} listId={listId} listName={listName} />
     </>
   );
 }

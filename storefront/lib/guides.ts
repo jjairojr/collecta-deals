@@ -1,4 +1,7 @@
+import { beforeChristmas, pickupBeforeChristmas } from "@/lib/christmas";
+import { storeNow } from "@/lib/preorder";
 import type { FaqItem } from "@/lib/seo";
+import { HANDLING_LABEL } from "@/lib/store";
 import type { Accessory, Sealed } from "@/lib/types";
 
 type Product = Sealed | Accessory;
@@ -17,19 +20,65 @@ export interface GuideShelf {
 /** Endereço da prateleira dentro da página do guia. */
 export const SHELF_ID = "prateleira";
 
-/** Parágrafo simples, ou um que abre com o assunto em destaque e pode levar a uma página. */
-export type GuideText = string | { lead: string; text: string; link?: { label: string; href: string } };
+/** Endereço da resposta sobre o Natal, nas perguntas do guia de presente. */
+const CHRISTMAS_ID = "chega-antes-do-natal";
+
+/**
+ * Lote 272 (CEO: nenhum envio chega até 24/12, nem em Goiânia): a resposta "O presente chega
+ * antes do Natal?" até 24/12. De 25/12 em diante, a resposta normal do guia.
+ */
+/** G953: só a parte do correio da resposta do Natal, de 24/12 às 20h até 23h59 (loja fechada). */
+export const CHRISTMAS_MAIL_ANSWER = "Envio pelos Correios ou transportadora não chega antes do Natal, nem em Goiânia.";
+
+export const CHRISTMAS_ANSWER = `${CHRISTMAS_MAIL_ANSWER} Para o Natal, retire na loja em Goiânia até 24/12 às 20h, de graça: escolha a retirada no checkout.`;
+
+/**
+ * Lote 276 (E324): o title e a description do guia como o Google lê hoje. Até 24/12 às 19h59
+ * (G953, pickupBeforeChristmas), os de `christmasMeta` (retirada em Goiânia); depois, os de sempre.
+ */
+export function guideMeta(guide: Guide, now: string = storeNow()): { metaTitle: string; description: string } {
+  return guide.christmasMeta && pickupBeforeChristmas(now)
+    ? guide.christmasMeta
+    : { metaTitle: guide.metaTitle, description: guide.description };
+}
+
+/**
+ * As perguntas do guia como a página mostra agora: até 24/12, a do Natal com CHRISTMAS_ANSWER.
+ * G953: das 20h às 23h59 de 24/12, só a parte do correio (CHRISTMAS_MAIL_ANSWER).
+ */
+export function guideFaq(guide: Guide, now: string = storeNow()): FaqItem[] {
+  if (!beforeChristmas(now.slice(0, 10))) {
+    return guide.faq;
+  }
+  const a = pickupBeforeChristmas(now) ? CHRISTMAS_ANSWER : CHRISTMAS_MAIL_ANSWER;
+  return guide.faq.map((f) => (f.id === CHRISTMAS_ID ? { ...f, a } : f));
+}
+
+export interface GuideLink {
+  label: string;
+  href: string;
+}
+
+/**
+ * Parágrafo simples, ou um que abre com o assunto em destaque e pode levar a uma página
+ * (`link`) ou a duas (`also`, depois da primeira).
+ */
+export type GuideText = string | { lead: string; text: string; link?: GuideLink; also?: GuideLink };
 
 export interface Guide {
   slug: string;
   title: string;
   metaTitle: string;
   description: string;
+  /** Lote 276: title e description até 24/12 (guideMeta). O site põe " — Collecta" no title. */
+  christmasMeta?: { metaTitle: string; description: string };
   eyebrow: string;
   games: string[];
   answer: string;
   sections: { title: string; body: GuideText[] }[];
   faq: FaqItem[];
+  /** Link ao lado do botão do alto, para uma pergunta desta página (o `id` dela). */
+  question?: GuideLink;
   shelf?: GuideShelf;
   links: { label: string; href: string }[];
   updated: string;
@@ -41,13 +90,19 @@ const named = (re: RegExp) => (p: Product) => re.test(p.name);
 
 export const GUIDES: Guide[] = [
   // Depois de 24/12 sai a palavra Natal: título "Presente Pokémon: o que comprar" e sem a
-  // pergunta "O presente chega antes do Natal?". O endereço continua o mesmo.
+  // pergunta "O presente chega antes do Natal?" nem o link para ela (`question`). O
+  // endereço continua o mesmo.
   {
     slug: "presente-pokemon",
     title: "Presente de Natal Pokémon: o que comprar",
     metaTitle: "Presente de Natal Pokémon: ideias por preço e idade",
     description:
       "O que dar para quem gosta de Pokémon: sugestões por faixa de preço, para criança, para quem joga e para quem coleciona. Produtos originais em estoque.",
+    christmasMeta: {
+      metaTitle: "Presente Pokémon em Goiânia: retire na loja até 24/12",
+      description:
+        "Retire na loja em Goiânia até 24/12 às 20h, sem frete. Ideias de presente de Natal Pokémon por preço, para criança, quem joga e quem coleciona.",
+    },
     eyebrow: "GUIA DE SELADOS",
     games: ["pokemon"],
     answer:
@@ -94,7 +149,8 @@ export const GUIDES: Guide[] = [
           {
             lead: "De R$ 125 a R$ 300.",
             text: "Coleções com mais cartas promocionais e combos com vários pacotes para abrir.",
-            link: { label: "Ver os combos de pacotes", href: "/selado/pokemon/combo-de-pacotes" },
+            link: { label: "Ver as boxes de coleção", href: "/selado/pokemon/box-de-colecao" },
+            also: { label: "Ver os combos de pacotes", href: "/selado/pokemon/combo-de-pacotes" },
           },
           {
             lead: "Acima de R$ 300.",
@@ -108,6 +164,7 @@ export const GUIDES: Guide[] = [
         body: [
           "Não abra o lacre. Produto selado só pode ser devolvido com o lacre original intacto.",
           "As cartas de cada pacote são sorteadas. Nem a loja sabe quais vêm dentro, então não prometa uma carta específica.",
+          'Vai mandar direto para quem ganha? No checkout, na Entrega, preencha "Quem vai receber?".',
         ],
       },
     ],
@@ -122,7 +179,10 @@ export const GUIDES: Guide[] = [
       },
       {
         q: "O presente chega antes do Natal?",
-        a: "Depende do seu CEP e do envio que você escolher. O prazo aparece no checkout antes de você pagar. Em Goiânia, dá para escolher a retirada na loja.",
+        // O dia da postagem é o mesmo do frete e do checkout. Sem data. Até 24/12 a página
+        // mostra CHRISTMAS_ANSWER no lugar (guideFaq, lote 272).
+        a: `Depende do seu CEP e do envio que você escolher. A loja posta em até ${HANDLING_LABEL}, e o prazo do envio conta depois da postagem. No checkout, antes de pagar, você vê o prazo de cada opção. Em Goiânia, dá para escolher a retirada na loja.`,
+        id: CHRISTMAS_ID,
       },
       {
         q: "E se a pessoa não gostar do presente?",
@@ -133,6 +193,7 @@ export const GUIDES: Guide[] = [
         a: "Sim. A Collecta só vende produto oficial, com lacre de fábrica. Os selados em português são os distribuídos pela Copag.",
       },
     ],
+    question: { label: "Chega antes do Natal?", href: `#${CHRISTMAS_ID}` },
     shelf: {
       // Espaço que não quebra: o "R$" não fica sozinho no fim da linha no celular.
       title: "Presentes de R$\u00a060 a R$\u00a0125",
@@ -160,7 +221,7 @@ export const GUIDES: Guide[] = [
       { label: "Frete e entrega", href: "/frete" },
       { label: "Política de devolução", href: "/politica-de-devolucao" },
     ],
-    updated: "2026-12-11",
+    updated: "2026-12-15",
     published: "2026-12-11",
   },
   {
@@ -446,7 +507,7 @@ export const GUIDES: Guide[] = [
     title: "Pokémon 30 anos: os produtos da celebração",
     metaTitle: "Pokémon 30 anos: produtos da Celebração de 30 Anos",
     description:
-      "Os produtos selados da celebração de 30 anos de Pokémon disponíveis na Collecta, em português, inglês e chinês, com preço de cada um.",
+      "Os produtos selados da celebração de 30 anos de Pokémon disponíveis na Collecta, em português, inglês, japonês e chinês, com preço de cada um.",
     eyebrow: "GUIA DE SELADOS",
     games: ["pokemon"],
     answer:
@@ -455,7 +516,8 @@ export const GUIDES: Guide[] = [
       {
         title: "O que existe na linha",
         body: [
-          "Na Collecta a linha aparece em três frentes: os produtos em português da Celebração de 30 Anos, a Coleção Treinador Avançado em inglês e os kits Card Display 30th Celebration em chinês.",
+          "Na Collecta a linha aparece em quatro frentes: os produtos em português da Celebração de 30 Anos, a Coleção Treinador Avançado em inglês, o Booster 30th Celebration (M6a) em japonês e os kits Card Display 30th Celebration em chinês.",
+          "O Booster 30th Celebration (M6a) é o pacote japonês da coleção: 6 cartas, todas foil, com 1 Energia Básica garantida. A coleção tem 30 tipos de Pikachu foil.",
           "A lista abaixo mostra o que está em estoque agora, com o preço de cada item.",
         ],
       },
@@ -478,7 +540,7 @@ export const GUIDES: Guide[] = [
       { label: "Kits de 30 anos em chinês", href: "/selado/pokemon/30-anos-china" },
       { label: "Selados Pokémon", href: "/selado/pokemon" },
     ],
-    updated: "2026-11-14",
+    updated: "2026-12-21",
   },
   {
     slug: "como-saber-se-carta-pokemon-e-original",

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Container from "@/components/ui/Container";
 import { trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import { saveJoinOrder } from "@/lib/join-handoff";
 import type { CartLine } from "@/lib/types";
 import { whatsappURL } from "@/lib/whatsapp";
 
@@ -28,6 +29,11 @@ export default function ComplementView({ token }: { token: string }) {
       return;
     }
     started.current = true;
+    if (!token) {
+      // Sem o cookie do link (expirou ou a página foi aberta direto).
+      setState({ kind: "expired" });
+      return;
+    }
     fetch(`/api/complemento/${encodeURIComponent(token)}`, { cache: "no-store" })
       .then((res) => res.json())
       .then((data: ComplementResponse) => {
@@ -45,7 +51,9 @@ export default function ComplementView({ token }: { token: string }) {
           add(rest, qty);
           setQty(line, qty);
         }
-        router.replace(`/checkout?join=${orderNumber}`);
+        // G906: o número vai pelo sessionStorage; o endereço que o GA4 e o Pixel veem fica /checkout.
+        saveJoinOrder(orderNumber);
+        router.replace("/checkout");
       })
       .catch(() => setState({ kind: "expired" }));
   }, [token, add, setQty, router]);

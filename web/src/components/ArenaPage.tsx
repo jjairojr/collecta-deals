@@ -1262,7 +1262,8 @@ function EventDetailPanel({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-pixel text-[8px] uppercase text-brand-label">Check-ins de {event.name}</h3>
         <span className="text-xs text-slate-400">
-          {points(event.checkins.length)} check-ins · {points(paid)} pagos com Collectas
+          {points(event.checkins.length)} {event.checkins.length === 1 ? "check-in" : "check-ins"} · {points(paid)}{" "}
+          {paid === 1 ? "pago" : "pagos"} com Collectas
         </span>
       </div>
       {event.checkins.length === 0 ? (

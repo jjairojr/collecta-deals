@@ -1288,7 +1288,7 @@ function SaveQuestions({
       {undelivered.length > 0 && (
         <div className={both ? "mt-4 border-t-2 border-outline pt-3" : ""}>
           {both && <div className="font-semibold text-amber-300">{noMark}</div>}
-          <p>Já está na loja? Se ainda não chegou, ponha a data: sem ela, o site promete envio em 1 dia útil.</p>
+          <p>Já está na loja? Se ainda não chegou, ponha a data: sem ela, o site promete postar em até 2 dias úteis.</p>
           <ul className="mt-2 max-h-56 space-y-3 overflow-y-auto pb-1">
             {undelivered.map((t) => (
               <li key={t.id}>

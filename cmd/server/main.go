@@ -15,6 +15,7 @@ import (
 
 	"opdeals/internal/adtestq"
 	"opdeals/internal/api"
+	"opdeals/internal/avaliacoes"
 	"opdeals/internal/cardimg"
 	"opdeals/internal/clearance"
 	"opdeals/internal/collecta"
@@ -70,6 +71,7 @@ func run() error {
 	publishPath := flag.String("publishq", "data/publishq.json", "path to the social posting approval queue (fila do Publicador)")
 	adTestsPath := flag.String("adtests", "data/adtests.json", "path to the Meta ad test approval queue (testes de anúncio do Social)")
 	consentsPath := flag.String("consents", "data/consents.json", "path to the WhatsApp news opt-in ledger (aceite de novidades)")
+	avaliacoesPath := flag.String("avaliacoes", "data/avaliacoes.json", "path to the site's customer reviews (avaliações pelo link /avaliar, lote 257); not the Google review ledger")
 	ordersPath := flag.String("orders", "data/orders.json", "path to the storefront order ledger (pedidos pagos pelo site)")
 	conversationsPath := flag.String("conversations", "data/conversations.json", "path to the post-sale WhatsApp conversation ledger (pós-venda)")
 	reviewsPath := flag.String("reviews", "data/reviews.json", "path to the Google review request ledger (pedido de avaliação, um por telefone)")
@@ -83,11 +85,13 @@ func run() error {
 	refreshInterval := flag.Duration("refresh-interval", 2*time.Hour, "auto-refresh interval for the deals snapshot (0 = disabled)")
 	timeout := flag.Duration("timeout", 30*time.Second, "per-request timeout")
 	track := flag.Bool("track", true, "capture daily collection tracking snapshots")
-	trackSet := flag.String("track-set", "OP-16,OP-15,OP-14,OP-13,OP-12,OP-11,OP-10,OP-09,OP-08,OP-07,OP-06,OP-05,OP-04,OP-03,OP-02,OP-01,EB-04,EB03,EB02,EB01,PRB2,PRB,ST30,ST29,ST28,ST27,ST26,ST25,ST24,ST23,ST22,ST21,ST20,ST19,ST18,ST17,ST16,ST15,ST14,ST-13,ST-12,ST-11,ST-10,ST-09,ST-08,ST-07,ST-06,ST-05,ST-04,ST-03,ST-02,ST-01", "comma-separated Liga set codes to track daily")
+	trackSet := flag.String("track-set", strings.Join(game.OnePiece().DefaultTrackSets, ","), "comma-separated Liga set codes to track daily")
 	captureOnce := flag.Bool("capture-once", false, "run one tracking capture then exit (for cron); does not start the HTTP server")
 	trackSchedule := flag.Bool("track-schedule", false, "auto-capture tracking snapshots on track-interval; off by default — trigger manually via POST /api/tracking/capture or -capture-once")
 	backfillImages := flag.Bool("backfill-images", false, "resolve and cache card image URLs for all tracked cards then exit")
 	backfillImagesGame := flag.String("backfill-images-game", "onepiece", "game whose tracked cards -backfill-images resolves (onepiece, pokemon, riftbound, lorcana, gundam)")
+	backfillLigaPhotosSheet := flag.String("backfill-liga-photos", "", "CSV of checked photos of our Liga listings (jogo, sku, colecao, numero, variante, url_foto, confere): caches each exact card and variant without art into its game's images.json, then exits")
+	backfillLigaPhotosDry := flag.Bool("backfill-liga-photos-dry", false, "with -backfill-liga-photos, only report what would be cached")
 	trackDir := flag.String("track-dir", "data/tracking", "directory to store daily tracking snapshots")
 	trackSealed := flag.Bool("track-sealed", true, "also capture sealed-product (boxes/packs/decks) per-store stock as the SEALED set")
 	captureSealedOnce := flag.Bool("capture-sealed-once", false, "run one sealed-product capture then exit (skips the singles scan)")
@@ -292,6 +296,9 @@ func run() error {
 		return err
 	}
 	opStack.Deals = st
+	if opCapturer != nil {
+		opCapturer.SetPhotoStock(stockedCardNumbers(tradeStore))
+	}
 
 	pkmLog := logger.WithPrefix("POKEMON")
 	pkmStack, pkmCapturer, err := buildStack(stackParams{
@@ -413,6 +420,10 @@ func run() error {
 		return backfillCardImages(context.Background(), trackLog, gs.Track, gs.Cardimg)
 	}
 
+	if *backfillLigaPhotosSheet != "" {
+		return backfillLigaPhotos(*backfillLigaPhotosSheet, *backfillLigaPhotosDry, games, os.Stdout)
+	}
+
 	if *captureSealedOnce || *captureOnce {
 		if opCapturer == nil {
 			return fmt.Errorf("capture-once requires -track enabled")
@@ -520,6 +531,7 @@ func run() error {
 	srv.Vitrine = vitrine.NewStore(*vitrinePath)
 	srv.Packs = packs.NewStore(*packsPath)
 	srv.Consents = consent.NewStore(*consentsPath)
+	srv.Avaliacoes = avaliacoes.NewStore(*avaliacoesPath)
 	if checkout.Coupons != nil {
 		sweepCtx, stopSweep := context.WithCancel(context.Background())
 		defer stopSweep()
@@ -816,12 +828,16 @@ func buildJPCapturer(store *tracking.Store, pkm *api.GameStack, tracked, only []
 	return c, nil
 }
 
-func backfillCardImages(ctx context.Context, logger *logx.Logger, ts *tracking.Store, is *cardimg.Store) error {
+// backfillItems lists the cards whose art -backfill-images resolves: every
+// card of each set's latest capture, plus the photo-only pages of stocked
+// cards below the price minimum (G592), which have no capture day.
+func backfillItems(ts *tracking.Store) ([]cardimg.Item, int, error) {
 	sets, err := ts.ListSets()
 	if err != nil {
-		return fmt.Errorf("backfill list sets: %w", err)
+		return nil, 0, fmt.Errorf("backfill list sets: %w", err)
 	}
 	var items []cardimg.Item
+	seen := map[string]bool{}
 	for _, set := range sets {
 		day, ok, err := ts.LatestDay(set)
 		if err != nil || !ok {
@@ -829,9 +845,24 @@ func backfillCardImages(ctx context.Context, logger *logx.Logger, ts *tracking.S
 		}
 		for _, c := range day.Cards {
 			items = append(items, cardimg.Item{Set: set, Number: c.Number, PageURL: c.URL})
+			seen[set+"|"+model.NormalizeNumber(c.Number)] = true
 		}
 	}
-	logger.Printf("cardimg: backfilling %d cards from %d sets", len(items), len(sets))
+	for _, p := range ts.PhotoPages() {
+		if seen[p.Set+"|"+p.Number] {
+			continue
+		}
+		items = append(items, cardimg.Item{Set: p.Set, Number: p.Number, PageURL: p.URL})
+	}
+	return items, len(sets), nil
+}
+
+func backfillCardImages(ctx context.Context, logger *logx.Logger, ts *tracking.Store, is *cardimg.Store) error {
+	items, sets, err := backfillItems(ts)
+	if err != nil {
+		return err
+	}
+	logger.Printf("cardimg: backfilling %d cards from %d sets", len(items), sets)
 	resolved, total := is.Warm(ctx, items, 2, 700*time.Millisecond)
 	logger.Printf("cardimg: backfill done: %d/%d resolved", resolved, total)
 	return nil
@@ -872,6 +903,28 @@ func heldCardKeys(ledger *trades.Store, m compare.Matcher) func() []string {
 			keys = append(keys, m.LookupKey(t.Number, t.Name, t.Set))
 		}
 		return keys
+	}
+}
+
+// stockedCardNumbers returns the normalized numbers of the cards in stock. The
+// capture uses it to keep the Liga page address (never the price) of a stocked
+// card below -track-min-price, so its photo still loads (G592).
+func stockedCardNumbers(ledger *trades.Store) func() map[string]bool {
+	return func() map[string]bool {
+		all, err := ledger.List()
+		if err != nil {
+			return nil
+		}
+		out := make(map[string]bool, len(all))
+		for _, t := range all {
+			if t.Status == "sold" || t.Qty <= 0 || (t.Kind != "" && t.Kind != trades.KindSingle) {
+				continue
+			}
+			if n := model.NormalizeNumber(t.Number); n != "" {
+				out[n] = true
+			}
+		}
+		return out
 	}
 }
 

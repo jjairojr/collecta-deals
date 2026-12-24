@@ -47,7 +47,7 @@ test("só o toque em JA PAGUEI pede retorno; voltar à aba e o fim do Pix não",
 });
 
 test("o aviso aparece em toda tela que espera pagamento", () => {
-  assert.equal((tela.match(/down=\{storeDown\}/g) || []).length, 3, "Pix, Pix que não vale mais e pendente com JA PAGUEI");
+  assert.equal((tela.match(/down=\{storeDown\}/g) || []).length, 5, "Pix, Pix que não vale mais, Pix do pedido trocado (lote 172), Pix para comprar de novo (lote 242) e pendente com JA PAGUEI");
   const confirmando = plano.slice(plano.indexOf("if (confirming) {"), plano.indexOf('if (pix.kind === "pay")'));
   assert.match(confirmando, /\{storeDown && <StoreDown \/>\}/);
   const pendente = plano.slice(plano.indexOf('case "pending": {'), plano.indexOf('case "failed":'));

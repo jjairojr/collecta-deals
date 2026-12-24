@@ -18,7 +18,8 @@ const ARQUIVOS = [
 test("nenhum texto diz que o envio é só pelos Correios", () => {
   for (const f of ARQUIVOS) {
     const s = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-    assert.doesNotMatch(s, /pelos\s+Correios|Entrega: Correios/, f);
+    // Lote 272: "pelos Correios ou transportadora" fala dos dois, e vale.
+    assert.doesNotMatch(s, /pelos\s+Correios(?!\s+ou\s+transportadora)|Entrega: Correios/, f);
   }
 });
 

@@ -21,17 +21,28 @@ function Kpi({
   label,
   value,
   sub,
+  subWraps,
   missing,
+  className,
 }: {
   icon: ReactNode;
   label: string;
   value: string;
   sub?: string;
+  /** A linha de baixo tem números que não podem ser cortados: quebra em vez de "…". */
+  subWraps?: boolean;
   missing?: Missing;
+  /** Tom do quadro (ex.: fundo âmbar quando pede atenção). */
+  className?: string;
 }) {
   return (
     // No celular o ícone fica na linha do nome: ao lado do valor, ele cortava o dinheiro.
-    <div className="sticker grid grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-2 rounded-[14px] bg-panel p-3 sm:flex sm:gap-3 sm:p-4">
+    <div
+      className={cn(
+        "sticker grid grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-2 rounded-[14px] bg-panel p-3 sm:flex sm:gap-3 sm:p-4",
+        className,
+      )}
+    >
       <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border-2 border-outline bg-brand text-white max-sm:[&>svg]:size-4 sm:h-10 sm:w-10">
         {icon}
       </div>
@@ -40,7 +51,9 @@ function Kpi({
         <div className="min-w-0 max-sm:col-span-2">
           <KpiValue value={value} missing={missing} className="mt-1 text-[15px] font-bold text-fg sm:text-lg xl:text-xl" />
         </div>
-        {sub && !missing && <div className="truncate text-[11px] text-slate-500 max-sm:col-span-2">{sub}</div>}
+        {sub && !missing && (
+          <div className={cn("text-[11px] text-slate-500 max-sm:col-span-2", !subWraps && "truncate")}>{sub}</div>
+        )}
       </div>
     </div>
   );

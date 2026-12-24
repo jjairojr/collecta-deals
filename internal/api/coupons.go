@@ -165,7 +165,7 @@ func (s *Server) releaseCoupons(ctx context.Context, o orders.Order) error {
 			continue
 		}
 		switch orders.EffectiveStatus(other, now) {
-		case orders.StatusPending, orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+		case orders.StatusPending, orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 			for _, c := range other.Coupons {
 				held[c.Code] = true
 			}

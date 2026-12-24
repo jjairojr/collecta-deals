@@ -27,8 +27,8 @@ test("quem recebe só vai no pedido, nunca na medição", () => {
 test("Entrega: \"Quem vai receber?\" aparece uma vez, com o endereço, depois de UF", () => {
   const view = read("components/checkout/CheckoutView.tsx");
   assert.equal(view.split('name="recipient"').length - 1, 1);
-  const from = view.indexOf('title="Entrega"');
-  const order = ['{hasCEP && mode === "ship" && (', "ENDERECO DE ENTREGA", 'name="complement"', "<UFSelect", 'name="recipient"', "{joinOption && (", 'title="Seus dados"'];
+  const from = view.indexOf("<StepCard step={STEP_DELIVERY}");
+  const order = ['{hasCEP && mode === "ship" && !noCarrier && (', "ENDERECO DE ENTREGA", 'name="complement"', "<UFSelect", 'name="recipient"', "{joinOption && (", 'title="Seus dados"'];
   const at = order.map((text) => view.indexOf(text, from));
   assert.ok(from > 0 && at.every((n) => n > from), String(at));
   assert.deepEqual(at, [...at].sort((a, b) => a - b));

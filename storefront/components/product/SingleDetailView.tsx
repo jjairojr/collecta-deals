@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import { Heart } from "lucide-react";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
@@ -39,7 +40,22 @@ import { LOW_STOCK, stockLabel } from "@/lib/stock";
 import { setLabel, setPath } from "@/lib/sets";
 import type { SingleDetail } from "@/lib/types";
 
-export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { item: SingleDetail; freeShippingMinBRL?: number }) {
+export default function SingleDetailView({
+  item,
+  freeShippingMinBRL = 0,
+  rating,
+  christmasClosed = false,
+  christmasMail = false,
+}: {
+  item: SingleDetail;
+  freeShippingMinBRL?: number;
+  /** Lote 257: a linha de estrelas embaixo do título, só com avaliação real da carta. */
+  rating?: React.ReactNode;
+  /** G835: se o aviso da retirada no Natal aparece, pela conta do servidor. */
+  christmasClosed?: boolean;
+  /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
+  christmasMail?: boolean;
+}) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
   const going = useRef(false);
@@ -179,6 +195,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             {item.name} {item.number}
             {item.variant ? ` ${item.variant}` : ""}
           </h1>
+          {rating}
           <p className="mt-3 text-base text-muted">
             {meta}
             {japanese && <strong className="text-white"> · {JAPANESE}</strong>}
@@ -221,7 +238,11 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                   Escura aqui: o botão de compra da carta é rosa, e a linha rosa parecia mais um botão. */}
               {freeShipping && <FreeShippingLine text={freeShipping} tone="escuro" />}
               <div className="max-lg:order-1 max-lg:mt-2">
-                <FreeShippingNote minBRL={freeShippingMinBRL} />
+                <FreeShippingNote
+                  minBRL={freeShippingMinBRL}
+                  christmasClosed={christmasClosed}
+                  christmasMail={christmasMail}
+                />
               </div>
               {item.marketAvg && (
                 <p className="mt-2 text-[13px] text-muted">
@@ -240,9 +261,12 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                       addMain(undefined, left);
                     }
                   }}
+                  aria-label="Adicionar ao carrinho"
                   className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
                 >
-                  ADICIONAR AO CARRINHO
+                  {/* G882: no celular só ADICIONAR, numa linha, como no selado e no acessório. */}
+                  ADICIONAR
+                  <span className="max-lg:hidden"> AO CARRINHO</span>
                 </button>
                 <button
                   type="button"
@@ -300,6 +324,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             condição {item.condition}, conferida uma a uma antes do envio. Pague por Pix ou cartão em até 6x{SEM_JUROS},
             receba em todo o Brasil ou retire na loja em Goiânia.
             {soldOut ? " No momento está esgotada: pergunte no WhatsApp se vai chegar de novo." : ""}
+            <ChristmasClosedNote className="mt-2 font-bold text-white" />
           </p>
         </div>
       </div>

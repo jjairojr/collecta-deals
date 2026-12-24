@@ -431,6 +431,10 @@ type Order struct {
 
 	// StockPending: o pagamento foi aprovado e a baixa no estoque não gravou (G679).
 	StockPending *StockPending `json:"stockPending,omitempty"`
+
+	// Vault e VaultShip são do cofre "Guarda na Collecta" (lote 258, vault.go).
+	Vault     *Vault     `json:"vault,omitempty"`
+	VaultShip *VaultShip `json:"vaultShip,omitempty"`
 }
 
 // StockPending é o pagamento aprovado que espera a baixa no estoque. O pedido segue
@@ -525,11 +529,12 @@ var manualTargets = map[Status][]Status{
 	StatusPending:   {StatusCancelled},
 	StatusFailed:    {StatusCancelled},
 	StatusExpired:   {StatusCancelled},
-	StatusOversold:  {StatusPaid, StatusShipped, StatusDelivered, StatusRefunded, StatusCancelled},
+	StatusOversold:  {StatusPaid, StatusShipped, StatusDelivered, StatusRefunded, StatusCancelled, StatusVault},
 	StatusPaid:      {StatusShipped, StatusDelivered, StatusRefunded},
 	StatusShipped:   {StatusPaid, StatusDelivered, StatusRefunded},
 	StatusDelivered: {StatusPaid, StatusShipped, StatusRefunded},
-	StatusRefunded:  {StatusPaid, StatusShipped, StatusDelivered},
+	StatusRefunded:  {StatusPaid, StatusShipped, StatusDelivered, StatusVault},
+	StatusVault:     {StatusDelivered, StatusRefunded},
 }
 
 func ManualTargets(from Status) []Status {
@@ -547,6 +552,9 @@ func CanSetStatus(o Order, to Status, now time.Time) error {
 			return nil
 		}
 		return ErrTransition
+	}
+	if err := vaultTransition(o, to); err != nil {
+		return err
 	}
 	for _, s := range manualTargets[current] {
 		if s == to {
@@ -577,6 +585,14 @@ func SetStatus(o *Order, to Status, now time.Time) error {
 	case StatusDelivered:
 		stamp(&o.PaidAt, now)
 		stamp(&o.DeliveredAt, now)
+	case StatusVault:
+		stamp(&o.PaidAt, now)
+		o.ShippedAt = time.Time{}
+		o.DeliveredAt = time.Time{}
+	}
+	// Retirada na loja do pedido guardado: ele sai do cofre.
+	if to == StatusDelivered && o.Kept() {
+		o.Vault.ReleasedAt = now
 	}
 	return nil
 }

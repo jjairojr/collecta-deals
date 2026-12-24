@@ -25,6 +25,11 @@ export interface SealedCollection {
    */
   aboutOnly?: boolean;
   /**
+   * G890: o set oficial da coleção, com o código da fonte citada na entrada. Só a coleção
+   * japonesa de 30 anos tem: o cadastro grava o selado sem set e o sets.go não chega à vitrine.
+   */
+  set?: { name: string; code: string };
+  /**
    * Mesmo tema com outro nome no cadastro: a página mostra num bloco à parte o que
    * casa aqui e não é da coleção. `first` vem antes; o resto, por preço.
    */
@@ -218,6 +223,8 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     // A loja cadastrou sem a etiqueta "(JAP)": o idioma está no nome.
     match: /30 anos japon[eê]s/i,
     aboutOnly: true,
+    // Página oficial (https://www.30th.pokemon-card.com/product/m6a): "30th Celebration", código M6a.
+    set: { name: "30th Celebration", code: "M6a" },
     summary: "Coleção de 30 anos de Pokémon, com as cartas impressas em japonês.",
     contents: [
       {
@@ -464,6 +471,12 @@ function belongs(c: SealedCollection, item: CollectionItem): boolean {
 
 export function collectionOf(item: CollectionItem): SealedCollection | undefined {
   return SEALED_COLLECTIONS.find((c) => belongs(c, item));
+}
+
+/** G890: "30th Celebration (M6a)", só para a coleção que tem o set oficial. */
+export function setLabelOf(item: CollectionItem): string | undefined {
+  const set = collectionOf(item)?.set;
+  return set ? `${set.name} (${set.code})` : undefined;
 }
 
 /** Collections with a page of their own; an aboutOnly one does not open. */

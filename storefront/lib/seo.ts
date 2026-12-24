@@ -3,9 +3,11 @@ import { freeShippingRule, shipsFree } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
 import { listingPhotoURL } from "@/lib/photo";
-import { collectionOf, contentsOf } from "@/lib/sealed-guide";
+import { collectionOf, contentsOf, setLabelOf } from "@/lib/sealed-guide";
 import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
+import { productRatingJsonLd, type ProductReviews } from "@/lib/avaliacoes";
+import { storeClosedDays } from "@/lib/christmas";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
 const STORE_ID = `${siteURL}/#loja`;
@@ -73,7 +75,9 @@ export function organizationJsonLd(freeShippingMinBRL = 0) {
   };
 }
 
-export function storeJsonLd() {
+export function storeJsonLd(today?: string) {
+  // Lote 276: dia fechado (25/12) para o Google, com 00:00 a 00:00 como pede a regra dele.
+  const closed = storeClosedDays(today);
   return {
     "@context": "https://schema.org",
     "@type": ["Store", "HobbyShop"],
@@ -96,6 +100,17 @@ export function storeJsonLd() {
       opens: h.opens,
       closes: h.closes,
     })),
+    ...(closed.length > 0
+      ? {
+          specialOpeningHoursSpecification: closed.map((day) => ({
+            "@type": "OpeningHoursSpecification",
+            validFrom: day,
+            validThrough: day,
+            opens: "00:00",
+            closes: "00:00",
+          })),
+        }
+      : {}),
     sameAs: STORE_PROFILES,
     parentOrganization: { "@id": ORGANIZATION_ID },
     areaServed: ["Goiânia", "Brasil"],
@@ -196,7 +211,8 @@ export function productOpenGraph(path: string, imageURL?: string) {
   };
 }
 
-export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0) {
+/** `reviews`: só com avaliação real da carta (lote 257); sem ela, nenhum campo de nota. */
+export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -216,6 +232,7 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0) {
       freeShippingMinBRL,
       item.soldOut,
     ),
+    ...productRatingJsonLd(reviews),
   };
 }
 
@@ -223,13 +240,14 @@ function property(name: string, value: string | undefined) {
   return value ? [{ "@type": "PropertyValue", name, value }] : [];
 }
 
-export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0) {
+export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
   const collection = collectionOf(item);
   const contents = contentsOf(item);
   return {
     "@context": "https://schema.org",
     "@type": "Product",
     name: item.name,
+    alternateName: setLabelOf(item),
     sku: feedID(item.slug),
     gtin: item.gtin,
     description: [
@@ -260,6 +278,7 @@ export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0) {
       item,
       freeShippingMinBRL,
     ),
+    ...productRatingJsonLd(reviews),
   };
 }
 
@@ -312,7 +331,7 @@ export function accessoryBrand(item: { kind: string; name: string }): string | u
   return brand && (FULL_BRAND[brand] ?? brand);
 }
 
-export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0) {
+export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
   const brand = accessoryBrand(item);
   return {
     "@context": "https://schema.org",
@@ -332,6 +351,7 @@ export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0) 
       item.soldOut,
       item.shipsFrom,
     ),
+    ...productRatingJsonLd(reviews),
   };
 }
 
@@ -403,6 +423,8 @@ export function articleJsonLd(a: {
 export interface FaqItem {
   q: string;
   a: string;
+  /** Endereço da pergunta na página, para um link levar até ela. Não vai para o Google. */
+  id?: string;
 }
 
 export function faqJsonLd(items: FaqItem[]) {

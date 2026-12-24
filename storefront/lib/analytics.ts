@@ -210,7 +210,8 @@ export function trackAddShippingInfo(lines: CartLine[], totalCents: number, tier
   send("add_shipping_info", {
     currency: CURRENCY,
     value: reais(totalCents),
-    shipping_tier: tier,
+    // G903: nenhum "#123" de pedido vai ao GA, mesmo que um rótulo novo traga um.
+    shipping_tier: tier.replace(/\s*#\s*\d+/g, ""),
     items: lines.map(cartLineItem),
   });
 }
@@ -415,6 +416,34 @@ export function trackTrustView(origin: string): void {
 
 export function trackTrustClick(origin: string, target: string): void {
   send("trust_click", { origin, trust_target: target });
+}
+
+/**
+ * Lote 256: o empurrão para o frete grátis. Passam por send(), então respeitam o
+ * ?nao-medir=1 como todo evento (lib/measure.ts).
+ * - `free_shipping_bar_view`: a barra apareceu (uma vez por tela); `place` é `cart`, `toast`
+ *   ou `checkout`; `missing_brl` é o que falta em reais (0 quando já é grátis).
+ * - `free_shipping_add_suggested`: um "+ ADICIONAR" da faixa "Complete com" pôs a carta.
+ * - `free_shipping_unlocked`: o total no Pix chegou ao mínimo (uma vez por sessão).
+ */
+export function trackFreeShippingBarView(place: string, missingBRL: number): void {
+  send("free_shipping_bar_view", { place, missing_brl: missingBRL });
+}
+
+export function trackFreeShippingAddSuggested(item: GAItem, missingBRL: number): void {
+  send("free_shipping_add_suggested", {
+    currency: CURRENCY,
+    value: itemsValue([item]),
+    item_id: item.item_id,
+    item_name: item.item_name,
+    price: item.price,
+    missing_brl: missingBRL,
+    items: [item],
+  });
+}
+
+export function trackFreeShippingUnlocked(place: string, totalCents: number): void {
+  send("free_shipping_unlocked", { place, currency: CURRENCY, value: reais(totalCents) });
 }
 
 export function trackViewOrderArt(name: string): void {

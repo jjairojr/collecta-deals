@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -292,8 +293,17 @@ func (s *Server) listingArt() map[string]string {
 }
 
 // orderLineImage replaces the number-based guess older orders stored for a
-// listing-art-only game with the listing's own art.
+// listing-art-only game with the listing's own art. A card on the no-auto-art
+// list never shows the number-based guess, only a photo someone saved.
 func orderLineImage(l orders.Line, art map[string]string) string {
+	img := savedOrderLineImage(l, art)
+	if NoAutoArt(l.SKU) && strings.HasPrefix(img, cardImagePath) {
+		return ""
+	}
+	return img
+}
+
+func savedOrderLineImage(l orders.Line, art map[string]string) string {
 	if !listingArtOnly(l.Game) {
 		return legacyLineImage(l)
 	}
@@ -491,13 +501,11 @@ func freeService(services []shipping.Service) int {
 func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.Line, pixItems float64) (services []shipping.Service, carriersFailed bool) {
 	services = make([]shipping.Service, 0, 5)
 	if cep != "" && s.Checkout.Quoter != nil && s.Checkout.FromCEP != "" {
-		items := make([]shipping.Item, 0, len(lines))
-		for _, l := range lines {
-			items = append(items, shipping.Item{Kind: l.Kind, Name: l.Name, Qty: l.StockUnits(), UnitBRL: l.UnitBRL / float64(l.UnitsPerItem())})
-		}
-		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(items))
+		quoted, err := s.Checkout.Quoter.Quote(ctx, s.Checkout.FromCEP, cep, shipping.Pack(packItems(lines)))
 		if err != nil {
-			s.logCheckout("frete %s: %v", cep, err)
+			// G878: só a UF e a categoria. O CEP e o texto da transportadora (que pode
+			// repetir o CEP) não vão ao log.
+			s.logCheckout("frete uf=%s: %s", ufFromCEP(cep), carrierErrCategory(err))
 			carriersFailed = !errors.Is(err, shipping.ErrCEP)
 		}
 		services = append(services, quoted...)
@@ -577,6 +585,9 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		CEP           string           `json:"cep"`
 		Lines         []orderLineInput `json:"lines"`
 		PaymentMethod string           `json:"paymentMethod"`
+		// CollectaUserID é a conta logada: com o cofre ligado, ela recebe "Guardar no meu
+		// cofre" (lote 258).
+		CollectaUserID string `json:"collectaUserId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -607,6 +618,7 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	services, carriersFailed := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
+	services = s.withVault(services, in.CollectaUserID, res.lines, res.pixBRL)
 	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
 }
 
@@ -716,7 +728,10 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		promoSKUs = eligible
 	}
+	quoteStart := time.Now()
 	services, carriersFailed := s.quoteShipping(r.Context(), in.Address.CEP, preview.lines, preview.pixBRL)
+	steps := orderSteps{shipping: time.Since(quoteStart)}
+	services = s.withVault(services, in.CollectaUserID, preview.lines, preview.pixBRL)
 	var chosen *shipping.Service
 	for i := range services {
 		if services[i].ID == in.Shipping.ServiceID {
@@ -779,7 +794,8 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	// cartão do site em aberto fica: a aprovação ainda pode chegar, e ele precisa continuar
 	// valendo, com o estoque reservado. O checkout já avisa dele.
 	replaces := func(o orders.Order) bool {
-		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil
+		// O frete do cofre em aberto fica: ele tem a troca própria (cofre.go).
+		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil && o.VaultShip == nil
 	}
 	order, superseded, err := s.Checkout.Orders.CreateReplacing(replaces, "substituído por uma nova tentativa do mesmo comprador", func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
 		openOrder = openCardOrder(existing, in.Buyer, time.Now())
@@ -817,6 +833,11 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			Ads:            in.Ads.Clean(),
 			Origin:         in.Origin.Clean(time.Now()),
 			PaymentMethod:  method,
+		}
+		if ship.ServiceID == shipping.VaultServiceID {
+			// Fica no cofre quando for pago (settle). O valor no Pix vale para o frete
+			// grátis do envio, somado aos outros pedidos guardados.
+			o.Vault = &orders.Vault{PixBRL: res.pixBRL, Place: placeOf(existing, in.CollectaUserID)}
 		}
 		if in.PromoCode == "" {
 			return o, nil
@@ -870,6 +891,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	payer := s.preferencePayer(order)
 	deviceID := cleanDeviceID(in.DeviceID)
 	notificationURL := apiURL + "/api/orders/mp-webhook"
+	prefStart := time.Now()
 	pref, err := s.Checkout.Gateway.CreatePreference(r.Context(), mercadopago.PreferenceInput{
 		OrderID:         order.ID,
 		Number:          order.Number,
@@ -883,8 +905,12 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		Method:          mercadopago.Method(order.PaymentMethod),
 		Installments:    installments(order),
 	})
+	steps.page = time.Since(prefStart)
 	if err != nil {
-		s.abandonOrder(r.Context(), order, "preferência MP falhou: "+err.Error())
+		// G811: o erro já sai limpo de mercadopago.preferenceError (HTTP e código, ou o
+		// tipo da falha de rede), sem resposta nem dado do comprador.
+		s.logCheckout("pedido #%d cancelado, %v", order.Number, err)
+		s.abandonOrder(r.Context(), order, err.Error())
 		writeError(w, http.StatusBadGateway, map[string]any{"error": "pagamento indisponível no momento"})
 		return
 	}
@@ -896,9 +922,29 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		s.internalOrderError(w, fmt.Sprintf("gravar preferência pedido #%d", order.Number), err)
 		return
 	}
+	_, pixOn := s.pixGateway()
+	steps.pixTried = pixOn && saved.PaymentMethod == orders.PaymentPix
+	pixStart := time.Now()
 	order = s.createSitePix(r.Context(), saved, items, payer, deviceID, notificationURL)
+	steps.pix = time.Since(pixStart)
+	s.logCheckout("pedido #%d criado: %s", order.Number, steps)
 	s.recordOptInLater(order)
 	writeJSON(w, withOpenOrder(s.orderCreated(order, site), openOrder))
+}
+
+// orderSteps é quanto cada passo da criação do pedido levou (G809, só log): a
+// cotação do frete, a página do Mercado Pago e o Pix do site. Sem dado do comprador.
+type orderSteps struct {
+	shipping, page, pix time.Duration
+	pixTried            bool
+}
+
+func (st orderSteps) String() string {
+	pix := "-"
+	if st.pixTried {
+		pix = fmt.Sprintf("%d ms", st.pix.Milliseconds())
+	}
+	return fmt.Sprintf("frete %d ms, página do MP %d ms, Pix %s", st.shipping.Milliseconds(), st.page.Milliseconds(), pix)
 }
 
 // Códigos de erro do POST /api/orders que o site traduz (lote 122). O texto do erro
@@ -1043,7 +1089,7 @@ func lastPurchase(all []orders.Order, buyer orders.Buyer, now time.Time) time.Ti
 			continue
 		}
 		switch orders.EffectiveStatus(o, now) {
-		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 			if o.PaidAt.After(last) {
 				last = o.PaidAt
 			}
@@ -1169,6 +1215,9 @@ type publicLine struct {
 	UnitBRL   float64 `json:"unitBRL"`
 	ImageURL  string  `json:"imageURL,omitempty"`
 	ShipsFrom string  `json:"shipsFrom,omitempty"`
+	// SKU só vai no pedido que dá para comprar de novo (canBuyAgain). Sem ele, a página
+	// não oferece a compra.
+	SKU string `json:"sku,omitempty"`
 }
 
 type publicCoupon struct {
@@ -1215,6 +1264,19 @@ type publicOrder struct {
 	PaymentMethod orders.PaymentMethod `json:"paymentMethod,omitempty"`
 
 	Pix *publicPix `json:"pix,omitempty"`
+
+	// ReviewPath é o link para avaliar o pedido ("/avaliar/<token>", lote 257). Só vai
+	// na página do pedido, quando ele foi entregue ou saiu há 7 dias ou mais, e ainda
+	// não foi avaliado.
+	ReviewPath string `json:"reviewPath,omitempty"`
+	// Reviewed: o cliente já avaliou este pedido.
+	Reviewed bool `json:"reviewed,omitempty"`
+	// VaultUntil: pedido guardado no cofre, com a data limite (lote 258). VaultShipOrder:
+	// já saiu do cofre, no envio do pedido #N. VaultShip: este pedido é só o frete do
+	// "Enviar meu cofre", com os números que ele leva.
+	VaultUntil     time.Time `json:"vaultUntil,omitzero"`
+	VaultShipOrder int       `json:"vaultShipOrder,omitempty"`
+	VaultShip      []int     `json:"vaultShip,omitempty"`
 }
 
 func publicView(o orders.Order, now time.Time, art map[string]string) publicOrder {
@@ -1257,6 +1319,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 	if o.Promo != nil {
 		out.Coupons = append(out.Coupons, publicCoupon{Code: o.Promo.Code, ValueBRL: o.Promo.ValueBRL})
 	}
+	again := canBuyAgain(o, now)
 	for _, l := range o.Lines {
 		out.Lines = append(out.Lines, publicLine{
 			Name:      l.Name,
@@ -1267,11 +1330,54 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 			ImageURL:  storefrontImage(orderLineImage(l, art)),
 			ShipsFrom: l.ShipsFrom,
 		})
+		if again {
+			out.Lines[len(out.Lines)-1].SKU = l.SKU
+		}
 	}
 	if (status == orders.StatusPending || status == orders.StatusFailed) && o.MP.Pix == nil && o.StockPending == nil {
 		out.InitPoint = o.MP.InitPoint
 	}
+	if o.Vault != nil {
+		if o.Kept() {
+			out.VaultUntil = o.Vault.Until
+		}
+		out.VaultShipOrder = o.Vault.ShipOrder
+	}
+	if o.VaultShip != nil {
+		out.VaultShip = slices.Clone(o.VaultShip.Orders)
+	}
 	return out
+}
+
+// canBuyAgain diz se a página do pedido pode oferecer os mesmos itens de novo (lote 242):
+// vencido, ou recusado com a reserva já solta. Nunca quando já houve pagamento aprovado (de
+// valor diferente, por exemplo) ou um cartão ainda pode cobrar, para ninguém pagar duas
+// vezes, nem quando o item foi vendido no balcão.
+func canBuyAgain(o orders.Order, now time.Time) bool {
+	switch orders.EffectiveStatus(o, now) {
+	case orders.StatusExpired, orders.StatusFailed:
+	default:
+		return false
+	}
+	return !o.Reserves(now) && !o.MP.HasApproved() && !cardMayCharge(o.MP) && o.CounterSoldAt.IsZero()
+}
+
+// cardMayCharge: envio do cartão no site em aberto, ou pagamento em análise no Mercado Pago,
+// também o da página dele, que não deixa SiteCardOpen. O Pix sem pagar fica "pending" e não conta.
+func cardMayCharge(mp orders.MP) bool {
+	if mp.SiteCardOpen != nil || inReview(mp.Status) {
+		return true
+	}
+	for _, a := range mp.Attempts {
+		if inReview(a.Status) {
+			return true
+		}
+	}
+	return false
+}
+
+func inReview(status string) bool {
+	return status == "in_process" || status == "authorized" || status == "in_mediation"
 }
 
 var internalCode = regexp.MustCompile(`^\d{5,}$`)
@@ -1296,8 +1402,10 @@ func withPhotoBase(o publicOrder, base string) publicOrder {
 
 func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	var asked int64
 	if pid := r.URL.Query().Get("payment_id"); pid != "" && s.Checkout.Gateway != nil {
 		if n, err := strconv.ParseInt(pid, 10, 64); err == nil {
+			asked = n
 			if pay, err := s.Checkout.Gateway.GetPayment(r.Context(), n); err == nil && pay.ExternalReference == id {
 				if err := s.applyPayment(r.Context(), pay); err != nil {
 					s.logCheckout("sync payment %d: %v", n, err)
@@ -1314,11 +1422,13 @@ func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	o, _ = s.checkSitePix(r.Context(), o, asked)
 	now := time.Now()
 	view := publicView(o, now, s.listingArt())
 	view.CardForm = s.siteCardRetry(o, view)
 	out := withPhotoBase(view, publicBase(r))
 	out.Pix = pixView(o, now)
+	out.ReviewPath, out.Reviewed = s.avalPath(o, now)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, out)
 }
@@ -1388,6 +1498,9 @@ func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	pay, err := s.Checkout.Gateway.GetPayment(r.Context(), id)
 	if err != nil {
+		// Só o número do pagamento e o HTTP (ou o tipo da falha de rede): o erro já
+		// sai limpo de mercadopago.paymentError, sem resposta nem dado de quem pagou.
+		s.logCheckout("aviso do pagamento: leitura no Mercado Pago falhou, %v", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -1398,7 +1511,7 @@ func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "pagamento não gravado", http.StatusInternalServerError)
 		return
 	}
-	s.logCheckout("webhook payment %d %s (%s) → order %s", pay.ID, pay.Status, pay.StatusDetail, pay.ExternalReference)
+	s.logCheckout("webhook payment %d %s (%s) → order %s", pay.ID, pay.Status, pay.StatusDetail, s.orderTag(pay.ExternalReference))
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
@@ -1431,7 +1544,7 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			status, reserved = mark.Was, mark.Held
 		}
 		switch status {
-		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 			if pay.ID != o.MP.PaymentID && pay.Status == "approved" {
 				o.Notes = appendNote(o.Notes, fmt.Sprintf("pagamento duplicado %d", pay.ID))
 			}
@@ -1472,6 +1585,9 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			}
 			if stockErr == nil && !soldOut {
 				stockErr = s.settle(o, pay, now)
+				if stockErr == nil {
+					settleVaultShip(o, others, now)
+				}
 			}
 			// O estoque não leu ou não gravou. O pagamento fica marcado no pedido, com as
 			// unidades que já saíram, e quem chamou recebe o erro: o Mercado Pago manda o
@@ -1646,6 +1762,10 @@ func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time)
 	}
 	o.Status = orders.StatusPaid
 	o.PaidAt = now
+	if o.Vault != nil && o.Shipping.ServiceID == shipping.VaultServiceID {
+		o.Status = orders.StatusVault
+		o.Vault.Until = s.cofreConfig().Until(now)
+	}
 	return nil
 }
 
@@ -1761,6 +1881,9 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := orders.SetStatus(o, to, now); err != nil {
 			return err
+		}
+		if to == orders.StatusVault && o.Vault.Until.IsZero() {
+			o.Vault.Until = s.cofreConfig().Until(o.PaidAt)
 		}
 		if releasesStock(to) {
 			s.refundStock(o, current, now)

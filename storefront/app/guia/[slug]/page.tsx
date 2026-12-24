@@ -11,11 +11,12 @@ import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
-import { GUIDES, guideBySlug, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
+import { GUIDES, guideBySlug, guideFaq, guideMeta, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
 import { shipsByPromise } from "@/lib/preorder";
 import { articleJsonLd, breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
 
-export const revalidate = 300;
+// G953: 60 s (era 300). O title e a pergunta do Natal mudam às 20h de 24/12 só no servidor.
+export const revalidate = 60;
 export const dynamicParams = false;
 
 export function generateStaticParams() {
@@ -28,9 +29,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!guide) {
     return {};
   }
+  // Lote 276: até 24/12, o title e a description da retirada em Goiânia (guideMeta).
+  const meta = guideMeta(guide);
   return {
-    title: guide.metaTitle,
-    description: guide.description,
+    title: meta.metaTitle,
+    description: meta.description,
     alternates: { canonical: guidePath(guide) },
   };
 }
@@ -89,13 +92,25 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
         >
           {guide.answer}
         </p>
-        {jump && (
-          <a
-            href={`#${SHELF_ID}`}
-            className="arcade-press sticker mt-4 inline-flex min-h-11 items-center justify-center rounded-[10px] bg-brand px-5 font-pixel text-[10px] uppercase text-outline sm:mt-6 [--sh:4px]"
-          >
-            {jump}
-          </a>
+        {(jump || guide.question) && (
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 sm:mt-6">
+            {jump && (
+              <a
+                href={`#${SHELF_ID}`}
+                className="arcade-press sticker inline-flex min-h-11 items-center justify-center rounded-[10px] bg-brand px-5 font-pixel text-[10px] uppercase text-outline [--sh:4px]"
+              >
+                {jump}
+              </a>
+            )}
+            {guide.question && (
+              <a
+                href={guide.question.href}
+                className="inline-flex min-h-11 items-center text-[15px] text-brand-soft underline underline-offset-4"
+              >
+                {guide.question.label}
+              </a>
+            )}
+          </div>
         )}
         <div className="mt-8 grid gap-4">
           {guide.sections.map((s) => (
@@ -111,6 +126,14 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
                         {" "}
                         <Link href={p.link.href} className="text-brand-soft underline underline-offset-4">
                           {p.link.label}
+                        </Link>
+                      </>
+                    )}
+                    {p.also && (
+                      <>
+                        {" · "}
+                        <Link href={p.also.href} className="text-brand-soft underline underline-offset-4">
+                          {p.also.label}
                         </Link>
                       </>
                     )}
@@ -141,7 +164,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
             </ul>
           </section>
         )}
-        <FaqSection items={[...priceFaq, ...guide.faq]} />
+        <FaqSection items={[...priceFaq, ...guideFaq(guide)]} />
         <section className="sticker mt-10 rounded-[14px] bg-surface p-6 sm:p-8 [--sh:6px]">
           <h2 className="font-display text-3xl font-bold leading-none text-white">Continue por aqui</h2>
           <ul className="mt-5 grid gap-x-8 gap-y-3 text-[15px] sm:grid-cols-2">

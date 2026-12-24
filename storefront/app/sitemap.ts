@@ -7,6 +7,7 @@ import { GUIDES, guidePath } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
+import { pageLastModified } from "@/lib/sitemap-dates";
 import { keepsOld, type SitemapEntry } from "@/lib/sitemap-unique";
 
 export const revalidate = 3600;
@@ -18,13 +19,17 @@ function xmlSafe(url: string): string {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { singles, sealed, accessories, soldOut, games, live } =
     await loadCatalog();
+  // G594: cada endereço com a data mais recente entre o item e o modelo da página
+  // (lib/sitemap-dates.ts). Páginas fixas (loja, frete, termos...) seguem sem data.
+  const now = new Date();
+  const listAt = pageLastModified("lista", undefined, now);
   const urls: MetadataRoute.Sitemap = [
-    { url: absoluteURL("/"), changeFrequency: "daily", priority: 1 },
-    { url: absoluteURL("/singles"), changeFrequency: "daily", priority: 0.9 },
-    { url: absoluteURL("/selado"), changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteURL("/"), lastModified: pageLastModified("home", undefined, now), changeFrequency: "daily", priority: 1 },
+    { url: absoluteURL("/singles"), lastModified: listAt, changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteURL("/selado"), lastModified: listAt, changeFrequency: "daily", priority: 0.9 },
     { url: absoluteURL("/loja"), changeFrequency: "monthly", priority: 0.8 },
     { url: absoluteURL("/torneios"), changeFrequency: "weekly", priority: 0.8 },
-    { url: absoluteURL("/cartinhas-pokemon"), changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteURL("/cartinhas-pokemon"), lastModified: listAt, changeFrequency: "daily", priority: 0.9 },
     {
       url: absoluteURL("/politica-de-devolucao"),
       changeFrequency: "yearly",
@@ -34,10 +39,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteURL("/termos"), changeFrequency: "yearly", priority: 0.3 },
     { url: absoluteURL("/privacidade"), changeFrequency: "yearly", priority: 0.3 },
     { url: absoluteURL("/sobre"), changeFrequency: "yearly", priority: 0.3 },
-    { url: absoluteURL("/guia"), changeFrequency: "weekly", priority: 0.7 },
+    { url: absoluteURL("/guia"), lastModified: pageLastModified("guia", undefined, now), changeFrequency: "weekly", priority: 0.7 },
     ...GUIDES.map((g) => ({
       url: absoluteURL(guidePath(g)),
-      lastModified: g.updated,
+      lastModified: pageLastModified("guia", g.updated, now),
       changeFrequency: "weekly" as const,
       priority: 0.7,
     })),
@@ -45,6 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (live && accessories.length > 0) {
     urls.push({
       url: absoluteURL("/acessorios"),
+      lastModified: listAt,
       changeFrequency: "daily",
       priority: 0.9,
     });
@@ -55,6 +61,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (let n = 2; n <= pageCount(singles.length); n += 1) {
     urls.push({
       url: absoluteURL(`/singles/pagina/${n}`),
+      lastModified: listAt,
       changeFrequency: "daily",
       priority: 0.6,
     });
@@ -63,12 +70,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const s of setsOf(singles, g.id)) {
       urls.push({
         url: absoluteURL(`/singles/${g.id}/colecao/${s.slug}`),
+        lastModified: listAt,
         changeFrequency: "daily",
         priority: 0.7,
       });
       for (let n = 2; n <= pageCount(s.count); n += 1) {
         urls.push({
           url: absoluteURL(`/singles/${g.id}/colecao/${s.slug}/pagina/${n}`),
+          lastModified: listAt,
           changeFrequency: "daily",
           priority: 0.5,
         });
@@ -79,6 +88,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (singles.some((s) => s.game === g.id && s.grade)) {
       urls.push({
         url: absoluteURL(`/graduadas/${g.id}`),
+        lastModified: listAt,
         changeFrequency: "daily",
         priority: 0.8,
       });
@@ -87,12 +97,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const g of games) {
     urls.push({
       url: absoluteURL(`/singles/${g.id}`),
+      lastModified: listAt,
       changeFrequency: "daily",
       priority: 0.8,
     });
     for (let n = 2; n <= pageCount(g.count); n += 1) {
       urls.push({
         url: absoluteURL(`/singles/${g.id}/pagina/${n}`),
+        lastModified: listAt,
         changeFrequency: "daily",
         priority: 0.6,
       });
@@ -102,24 +114,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const id of sealedGames) {
     urls.push({
       url: absoluteURL(`/selado/${id}`),
+      lastModified: listAt,
       changeFrequency: "daily",
       priority: 0.8,
     });
   }
   for (const hub of GAME_HUBS) {
     if (singles.some((s) => s.game === hub.game) || sealed.some((s) => s.game === hub.game)) {
-      urls.push({ url: absoluteURL(hub.path), changeFrequency: "daily", priority: 0.9 });
+      urls.push({ url: absoluteURL(hub.path), lastModified: listAt, changeFrequency: "daily", priority: 0.9 });
     }
   }
   for (const { shelf } of liveShelves(sealed)) {
-    urls.push({ url: absoluteURL(shelfPath(shelf)), changeFrequency: "daily", priority: 0.8 });
+    urls.push({ url: absoluteURL(shelfPath(shelf)), lastModified: listAt, changeFrequency: "daily", priority: 0.8 });
   }
   for (const { category } of liveCategories(accessories)) {
-    urls.push({ url: absoluteURL(categoryPath(category)), changeFrequency: "daily", priority: 0.7 });
+    urls.push({ url: absoluteURL(categoryPath(category)), lastModified: listAt, changeFrequency: "daily", priority: 0.7 });
   }
   for (const { collection } of liveCollections(sealed)) {
     urls.push({
       url: absoluteURL(collectionPath(collection)),
+      lastModified: listAt,
       changeFrequency: "daily",
       priority: 0.8,
     });
@@ -167,6 +181,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   for (const a of soldOut.accessories) {
     product(`/acessorio/${a.slug}`, a, 0.4);
+  }
+  // A escolha do G563 acima usa o addedAt de cada cadastro; só depois entra a data do modelo.
+  for (const at of seen.values()) {
+    urls[at] = { ...urls[at], lastModified: pageLastModified("produto", urls[at].lastModified, now) };
   }
   return urls.map((u) => ({ ...u, url: xmlSafe(u.url) }));
 }

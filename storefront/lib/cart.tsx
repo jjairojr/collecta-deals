@@ -13,6 +13,7 @@ import { addLine, addedUnits, atLeastLine, capLines, ensuredUnits, isSoldOut, li
 import { forgetCartOrder, takeCartOrder, withoutBought } from "@/lib/cart-order";
 import { cartStorage } from "@/lib/cart-storage";
 import { putBack } from "@/lib/cart-undo";
+import { clearJoinOrder } from "@/lib/join-handoff";
 import { resetBeginCheckout } from "@/lib/checkout-once";
 import { markRecentPaid } from "@/lib/recent-order";
 import type { CartLine } from "@/lib/types";
@@ -85,6 +86,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible, true);
     };
   }, [storage]);
+
+  // G906: carrinho vazio apaga o número do "juntar". Vem antes do efeito de baixo, que
+  // marca o carrinho como carregado: o 1º desenho, ainda vazio, não conta.
+  useEffect(() => {
+    if (hydrated.current && all.length === 0) {
+      clearJoinOrder();
+    }
+  }, [all]);
 
   useEffect(() => {
     if (!hydrated.current) {

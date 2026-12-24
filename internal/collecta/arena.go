@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
+
+	"opdeals/internal/netfail"
 )
 
 const arenaPrefix = "/store/arena/"
@@ -30,7 +31,7 @@ func (c *HTTP) Arena(ctx context.Context, method, path, rawQuery string, body []
 	}
 	req, err := http.NewRequestWithContext(ctx, method, target, reader)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, errors.New("collecta: endereço inválido")
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -39,12 +40,12 @@ func (c *HTTP) Arena(ctx context.Context, method, path, rawQuery string, body []
 	req.Header.Set("X-Store-Token", c.token)
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return 0, nil, fmt.Errorf("collecta: %w", err)
+		return 0, nil, errors.New("collecta: " + netfail.Kind(err))
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
-		return 0, nil, fmt.Errorf("collecta: %w", err)
+		return 0, nil, errors.New("collecta: " + netfail.Kind(err))
 	}
 	return resp.StatusCode, data, nil
 }
