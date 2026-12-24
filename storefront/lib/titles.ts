@@ -249,9 +249,11 @@ type SealedFields = Pick<Sealed, "game" | "gameLabel" | "name" | "headline" | "l
 // começa com a quantidade de pacotes. "1 Double Pack: 2 pacotes..." não conta.
 const PACKS = /^(\d+) (pacotes?)\b/i;
 
-// G1028 A1: o nome que já diz quantos pacotes vêm ("Blister Triplo" = 3).
+// G1028 A1: o nome que já diz quantos pacotes vêm ("Blister Triplo" = 3). Só em
+// português: "Double Pack" fica de fora.
 const COUNT_WORDS: [RegExp, number][] = [
   [/\bunit[aá]rio\b/i, 1],
+  [/\bduplo\b/i, 2],
   [/\btriplo\b/i, 3],
   [/\bqu[aá]druplo\b/i, 4],
 ];
