@@ -1,7 +1,7 @@
 import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
-import { baseCardName, setName } from "@/lib/sets";
+import { baseCardName, setCodes, setName } from "@/lib/sets";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
 // Busca do site: cartas, selados e acessórios do catálogo que o servidor já
@@ -503,6 +503,56 @@ export function searchCatalog(
     }
   }
   return { ...asTyped, parts: workingParts(words, live) };
+}
+
+/* ── Coleção sem selado (G1052) ────────────────────────────────── */
+
+// Só One Piece: o nome do selado de Pokémon e de Riftbound não traz a sigla da coleção, e
+// a linha diria "não temos" do que a loja tem.
+const SEALED_WORD = /^(booster|box|caixa|display|pacote|selado)s?$/;
+
+/** "op14", "OP-14", "op 14" e "caixa op14" viram "OP14"; "st-32" vira "ST-32". */
+function onePieceCode(term: string): string | undefined {
+  const words: string[] = [];
+  for (const w of plain(term).split(/\s+/).filter(Boolean).map((w) => w.replace(/-/g, ""))) {
+    const last = words[words.length - 1];
+    if (last && /^[a-z]+$/.test(last) && /^\d+$/.test(w)) {
+      words[words.length - 1] = `${last}${w}`;
+    } else {
+      words.push(w);
+    }
+  }
+  const codes = words.filter((w) => !SEALED_WORD.test(w));
+  if (codes.length !== 1 || words.length > 2) {
+    return undefined;
+  }
+  const m = codes[0].match(/^([a-z]+)(\d+)$/);
+  if (!m) {
+    return undefined;
+  }
+  if (m[1] === "st" && m[2].length === 2) {
+    return `ST-${m[2]}`;
+  }
+  const code = `${m[1]}${m[2]}`.toUpperCase();
+  return setCodes("onepiece").includes(code) ? code : undefined;
+}
+
+/**
+ * A busca é de uma coleção de One Piece, achou carta e nenhum selado, e o site não vende
+ * nenhum selado dela agora (pré-venda conta como à venda): o código para a linha "Não
+ * temos selado da OP14 agora". Senão, `undefined`.
+ */
+export function missingSealed(catalog: SearchCatalog, term: string, result: SearchResult): string | undefined {
+  if (result.singles.length === 0 || result.sealed.length > 0) {
+    return undefined;
+  }
+  const code = onePieceCode(term);
+  if (!code) {
+    return undefined;
+  }
+  // "ONE PIECE OP 18 … DOUBLE PACK" e "Deck Inicial - ST-32 - Zoro" trazem a sigla no nome.
+  const own = new RegExp(`${code.replace(/-/g, "").toLowerCase()}(?!\\d)`);
+  return catalog.sealed.some((s) => own.test(plain(s.name).replace(/[\s-]+/g, ""))) ? undefined : code;
 }
 
 // Quem busca um presente não tem produto em mente: sem resultado, vai para o guia (G306).
