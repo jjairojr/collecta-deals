@@ -378,6 +378,7 @@ export default function PedidosPage({
           label="Pagos para enviar"
           value={String(counts.byStatus.paid)}
           missing={missing}
+          narrowLg
           sub={paidWaitLine(orders)}
           subWraps
         />
@@ -386,6 +387,7 @@ export default function PedidosPage({
           label="Enviados"
           value={String(counts.byStatus.shipped)}
           missing={missing}
+          narrowLg
           sub={`já postados · ${plural(counts.byStatus.delivered, "entregue", "entregues")}`}
         />
         <Kpi
@@ -393,6 +395,7 @@ export default function PedidosPage({
           label="Receita paga"
           value={brl2(counts.revenue.salesBRL)}
           missing={missing}
+          narrowLg
           sub={
             counts.revenue.vaultFreightBRL > 0
               ? `pagos, enviados e entregues, com frete · frete do cofre à parte: ${brl2(counts.revenue.vaultFreightBRL)}`
@@ -404,6 +407,7 @@ export default function PedidosPage({
           label="Pendentes"
           value={String(counts.byStatus.pending)}
           missing={missing}
+          narrowLg
           sub="aguardando pagamento"
         />
       </div>
