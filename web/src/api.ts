@@ -1756,6 +1756,8 @@ export interface Order {
   supersededBy?: number;
   /** De onde veio a visita. Ausente: pedido de antes disto ou navegador sem o cookie. */
   origin?: OrderOrigin;
+  /** Pago, mas a baixa no estoque falhou: o servidor segue tentando (G679). Some quando resolve. */
+  stockPending?: { paymentID: number; since: string; lastTry: string; tries: number };
   /** Comprado para o cofre (lote 258). shipOrder: já saiu, no envio do pedido #N. */
   vault?: OrderVault;
   /** Pedido só do frete do "Enviar meu cofre", com os números que ele leva. */

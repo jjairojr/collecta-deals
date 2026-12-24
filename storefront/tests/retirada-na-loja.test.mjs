@@ -66,7 +66,7 @@ test("mensagem pronta: retirada marcada diz retirada; o resto continua a combina
 });
 
 test("carrinho: sem cotação, a retirada fica na linha do frete, com a frase da página do produto", () => {
-  const frase = /Frete e prazos\s+<\/Link>\s+\. Em Goiânia, retire na loja sem frete\./;
+  const frase = /Frete e prazos\s+<\/Link>\s+\. Em Goiânia, retire na loja sem frete: <StoreHoursInline \/>\./;
   assert.match(le("components/cart/CartView.tsx"), frase);
   assert.match(le("components/product/FreeShippingNote.tsx"), frase);
   // A frase não depende de CEP porque o servidor oferece a retirada em toda cotação.

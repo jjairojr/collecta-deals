@@ -18,6 +18,7 @@ import { sealedForSet } from "@/lib/sealed-links";
 import SealedLinkLine from "@/components/sealed/SealedLinkLine";
 import { loadMarket } from "@/lib/market";
 import { relatedCards } from "@/lib/related-cards";
+import { cardNext, cardsListPath, otherVersion } from "@/lib/sold-out-next";
 import { baseCardName, setLabel, setPath } from "@/lib/sets";
 import type { Single } from "@/lib/types";
 import { SEM_JUROS } from "@/lib/payment";
@@ -79,6 +80,12 @@ export default async function CartaPage({
   const base = baseCardName(item.name);
   const { versions, sameName, sameSet } = relatedCards(item, singles);
   const collection = setLabel(item.game, item.set);
+  // Lote 247 (G746, G516/Y1): a esgotada leva à outra versão à venda, ou à primeira grade de
+  // cartas da página; sem grade, à lista do jogo. G1020: jogo sem carta à venda, todos os jogos.
+  const firstGrid = sameName.length > 0 ? GRID_SAME_NAME : sameSet.length > 0 ? GRID_SAME_SET : undefined;
+  const soldOutNext = item.soldOut
+    ? cardNext(otherVersion(versions), firstGrid, cardsListPath(item.game, singles))
+    : undefined;
   return (
     <>
       {live && <JsonLd data={singleProductJsonLd(item, freeShippingMinBRL, reviews)} />}
@@ -98,6 +105,7 @@ export default async function CartaPage({
         rating={<ProductRatingLink reviews={reviews} />}
         christmasClosed={showChristmasClosed()}
         christmasMail={beforeChristmas()}
+        soldOutNext={soldOutNext}
       />
       <Container className="pb-6">
         <div className="-mt-4 mb-10 max-w-2xl lg:ml-auto lg:w-[55%]">
@@ -120,12 +128,14 @@ export default async function CartaPage({
           eyebrow="OUTRAS CARTAS DO MESMO PERSONAGEM"
           items={sameName}
           listId="carta_mesmo_nome"
+          id={GRID_SAME_NAME}
         />
         <RelatedGrid
           title={`Mais cartas de ${collection}`}
           eyebrow={`COLECAO ${item.set}`}
           items={sameSet}
           listId="carta_mesmo_set"
+          id={GRID_SAME_SET}
           action={{ label: "VER A COLECAO ›", href: setPath(item.game, item.set) }}
         />
         <section className="sticker rounded-[14px] bg-surface p-6 sm:p-8 [--sh:6px]">
@@ -173,6 +183,9 @@ export default async function CartaPage({
   );
 }
 
+const GRID_SAME_NAME = "mais-cartas-do-personagem";
+const GRID_SAME_SET = "mais-cartas-da-colecao";
+
 function cardLabel(item: Single): string {
   return `${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`;
 }
@@ -183,18 +196,21 @@ function RelatedGrid({
   items,
   listId,
   action,
+  id,
 }: {
   title: string;
   eyebrow: string;
   items: Single[];
   listId: string;
   action?: { label: string; href: string };
+  /** A âncora do botão VER OUTRAS CARTAS da esgotada (lote 247). */
+  id?: string;
 }) {
   if (items.length === 0) {
     return null;
   }
   return (
-    <section className="mb-10">
+    <section id={id} className="mb-10 scroll-mt-24">
       <SectionHead title={title} eyebrow={eyebrow} size="md" action={action} />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-5">
         <TrackViewItemList items={items} listId={listId} listName={title} />

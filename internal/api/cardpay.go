@@ -215,6 +215,9 @@ func cardBlock(o orders.Order, key string, now time.Time) error {
 	if o.PaymentMethod != orders.PaymentCard {
 		return errNotCardOrder
 	}
+	if o.StockPending != nil { // já cobrado, só falta a baixa no estoque
+		return errOrderPaid
+	}
 	switch orders.EffectiveStatus(o, now) {
 	case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 		return errOrderPaid

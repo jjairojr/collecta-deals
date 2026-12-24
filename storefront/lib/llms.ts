@@ -1,4 +1,4 @@
-import { CHRISTMAS_CLOSED_NOTE, showChristmasClosed } from "@/lib/christmas";
+import { christmasClosedNote, showChristmasClosed } from "@/lib/christmas";
 import { gradedGames, scopeToGraded, type Catalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
 import { GAME_NAMES, isGameId } from "@/lib/games";
@@ -42,7 +42,7 @@ export function llmsLines(catalog: Catalog, today: string = storeToday()): strin
     `- Endereço: ${STORE_ADDRESS_LINE}`,
     `- Horário: ${STORE_HOURS_TEXT}`,
     // Lote 264 (G828): até 25/12, o dia em que a loja fecha.
-    ...(showChristmasClosed(today) ? [`- ${CHRISTMAS_CLOSED_NOTE}`] : []),
+    ...(showChristmasClosed(today) ? [`- ${christmasClosedNote()}`] : []),
     `- WhatsApp: ${STORE.phone}`,
     `- Empresa: ${STORE.legalName}, CNPJ ${STORE.cnpj}`,
     `- Pagamento: Pix ou cartão pelo Mercado Pago, no checkout do site; no cartão, em até ${MAX_INSTALLMENTS}x${SEM_JUROS}, sobre o preço no cartão`,
