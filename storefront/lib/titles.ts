@@ -68,7 +68,7 @@ export function collectionDescription(game: string, code: string, gameName: stri
 
 /* ── Carta ─────────────────────────────────────────────────────── */
 
-type CardFields = Pick<Single, "game" | "gameLabel" | "name" | "number" | "set" | "variant">;
+type CardFields = Pick<Single, "game" | "gameLabel" | "name" | "number" | "set" | "variant"> & Partial<Pick<Single, "grade">>;
 
 export interface CleanCard {
   /** O nome sem os parênteses que repetem número, variante, idioma ou coleção. */
@@ -177,13 +177,46 @@ export function cleanCard(item: CardFields): CleanCard {
 }
 
 /**
- * "{Nome} {Nº[/total]} {variante} {JP} – {Coleção} – {Jogo} | Collecta", sem preço, até 60.
- * Corta nesta ordem: a variante, a marca, e o nome da coleção vira a sigla (no One Piece
- * a sigla já está no número, então a coleção sai). Se ainda passar, a coleção sai.
- * Nome, número e jogo ficam sempre, mesmo quando sozinhos já passam de 60.
+ * G1018 R1: a nota da slab ("PSA 10") que vai no título e no nome do JSON-LD. Sai vazia
+ * na carta sem nota e quando o nome ou a variante já trazem a nota.
+ */
+export function gradeTag(item: CardFields): string {
+  const grade = (item.grade ?? "").trim();
+  return grade && !hasWords(`${item.name} ${item.variant ?? ""}`, grade) ? grade : "";
+}
+
+function hasWords(text: string, words: string): boolean {
+  return ` ${plain(text)} `.includes(` ${plain(words)} `);
+}
+
+// "(PSA 10)" no nome vira variante em cleanCard, e a variante é a 1ª a sair: a nota fica no
+// título e sai da variante. Só quando o nome limpo já tem a nota ela não entra de novo.
+function titleGrade(item: CardFields, card: CleanCard): { grade: string; variant: string } {
+  const grade = (item.grade ?? "").trim();
+  if (!grade || hasWords(card.name, grade)) {
+    return { grade: "", variant: card.variant };
+  }
+  const words = plain(grade).split(" ");
+  const kept = card.variant.split(/\s+/).filter(Boolean);
+  for (let i = 0; i + words.length <= kept.length; i++) {
+    if (kept.slice(i, i + words.length).map(plain).join(" ") === words.join(" ")) {
+      kept.splice(i, words.length);
+      break;
+    }
+  }
+  return { grade, variant: kept.join(" ") };
+}
+
+/**
+ * "{Nome} {Nº[/total]} {nota} {variante} {JP} – {Coleção} – {Jogo} | Collecta", sem preço,
+ * até 60. Corta nesta ordem: a variante, a marca, e o nome da coleção vira a sigla (no One
+ * Piece a sigla já está no número, então a coleção sai). Se ainda passar, a coleção sai.
+ * Nome, número, nota (G1018 R1) e jogo ficam sempre, mesmo quando sozinhos já passam de 60.
  */
 export function cardTitle(item: CardFields): string {
-  const card = cleanCard(item);
+  const clean = cleanCard(item);
+  const { grade, variant } = titleGrade(item, clean);
+  const card = { ...clean, variant };
   const { name: setName } = setTitleName(item.game, item.set);
   const codeInNumber = !!item.set && glued(card.number).startsWith(glued(item.set));
   // O título já diz JP: "30th Celebration (Japanese)" vira "30th Celebration".
@@ -192,7 +225,7 @@ export function cardTitle(item: CardFields): string {
   const full = noJapanese(setName ?? (codeInNumber ? undefined : item.set));
   const short = noJapanese(codeInNumber ? undefined : item.set);
   const build = (withVariant: boolean, withBrand: boolean, collection?: string) => {
-    const head = [card.name, card.number, withVariant ? card.variant : "", card.language].filter(Boolean).join(" ");
+    const head = [card.name, card.number, grade, withVariant ? card.variant : "", card.language].filter(Boolean).join(" ");
     const hasGame = !!collection && plain(collection).includes(plain(item.gameLabel));
     const tail = [collection, hasGame ? "" : item.gameLabel].filter(Boolean).join(" – ");
     return `${head}${tail ? ` – ${tail}` : ""}${withBrand ? BRAND : ""}`;
