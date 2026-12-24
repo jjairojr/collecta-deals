@@ -8,6 +8,7 @@ import KindToggle from "@/components/ui/KindToggle";
 import FaqSection from "@/components/ui/FaqSection";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import SealedDetailView from "@/components/product/SealedDetailView";
+import { MORE_SEALED_ID, sealedNext } from "@/lib/sold-out-next";
 import {
   SealedCollectionAbout,
   SealedCollectionLinks,
@@ -160,6 +161,10 @@ export default async function SeladoSlugPage({
   const booster = boosterDealFor(freeShippingBooster, sealed);
   const boosterQty = booster?.sku === item.sku ? booster.qty : 0;
   const withPage = collection !== undefined && hasCollectionPage(collection, siblings.length);
+  // Lote 247 (G746): o esgotado leva à grade da coleção ou aos selados do jogo.
+  const soldOutNext = item.soldOut
+    ? sealedNext(item.game, others.length, collection?.short, sealed.some((s) => s.game === item.game))
+    : undefined;
   return (
     <>
       {live && <JsonLd data={sealedProductJsonLd(item, freeShippingMinBRL, reviews)} />}
@@ -183,6 +188,7 @@ export default async function SeladoSlugPage({
         rating={<ProductRatingLink reviews={reviews} />}
         christmasClosed={showChristmasClosed()}
         christmasMail={beforeChristmas()}
+        soldOutNext={soldOutNext}
       />
       <Container className="pb-6">
         {collection ? (
@@ -192,7 +198,7 @@ export default async function SeladoSlugPage({
         )}
         <ProductReviewsSection reviews={reviews} card={false} className="mt-10" />
         {others.length > 0 && collection && (
-          <section className="mt-10">
+          <section id={MORE_SEALED_ID} className="mt-10 scroll-mt-24">
             <SectionHead
               title={`Mais produtos de ${collection.short}`}
               eyebrow="MESMA COLECAO"

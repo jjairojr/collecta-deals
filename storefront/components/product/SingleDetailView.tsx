@@ -10,6 +10,7 @@ import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutBox from "@/components/product/SoldOutBox";
+import type { SoldOutNext } from "@/lib/sold-out-next";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
 import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
@@ -46,6 +47,7 @@ export default function SingleDetailView({
   rating,
   christmasClosed = false,
   christmasMail = false,
+  soldOutNext,
 }: {
   item: SingleDetail;
   freeShippingMinBRL?: number;
@@ -55,6 +57,8 @@ export default function SingleDetailView({
   christmasClosed?: boolean;
   /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
   christmasMail?: boolean;
+  /** Lote 247: na esgotada, o botão de compra antes do WhatsApp (outra versão ou outras cartas). */
+  soldOutNext?: SoldOutNext;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -209,6 +213,7 @@ export default function SingleDetailView({
               name={`${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`}
               price={item.price}
               path={`/carta/${item.slug}`}
+              next={soldOutNext}
             />
           ) : (
             <div

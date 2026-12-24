@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import JsonLd from "@/components/seo/JsonLd";
 import { SetIntro, SetLinks } from "@/components/singles/CategoryExtras";
@@ -8,7 +8,7 @@ import { loadCatalog, scopeToGame } from "@/lib/catalog";
 import { GAME_NAMES } from "@/lib/games";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { breadcrumbJsonLd, collectionPageJsonLd, itemListJsonLd } from "@/lib/seo";
-import { findSet, setsOf } from "@/lib/sets";
+import { findSet, setsOf, soldOutSetTarget } from "@/lib/sets";
 import { collectionDescription, collectionNamed, collectionTitle } from "@/lib/titles";
 import { byCardNumber } from "@/lib/sort";
 import { sealedForSet } from "@/lib/sealed-links";
@@ -54,6 +54,10 @@ export default async function SetPage({ params }: { params: Promise<{ jogo: stri
   const scope = scopeToGame(catalog, jogo);
   const found = findSet(scope.singles, jogo, set);
   if (!found) {
+    const target = soldOutSetTarget(catalog.soldOut.singles, jogo, set);
+    if (target) {
+      redirect(target);
+    }
     notFound();
   }
   const sealedHere = sealedForSet(jogo, found.code, catalog.sealed);
