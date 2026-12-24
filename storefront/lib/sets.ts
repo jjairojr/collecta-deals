@@ -54,6 +54,9 @@ const SET_NAMES: Record<string, Record<string, string>> = {
     CRZ: "Crown Zenith",
     CZGG: "Crown Zenith Galarian Gallery",
     LORTG: "Lost Origin Trainer Gallery",
+    // G996: sem o nome em inglês, "Prismatic Evolutions" achava só o selado. Nome do filtro
+    // de expansões do pokemon.com/us (sv8pt5), lido em 23/12.
+    PRE: "Prismatic Evolutions",
     FST: "Fusion Strike",
     HIF: "Hidden Fates",
     // Lote 174 (G561): nome oficial em inglês do pokemon.com/us, lido pelo Explorer em 13/12.
@@ -140,6 +143,32 @@ const SET_NAMES_PT: Record<string, Record<string, string>> = {
     // passa de 60 no título e a carta voltaria à sigla. O número GG já diz que é a galeria.
     JTG: "Amigos de Jornada",
     CZGG: "Realeza Absoluta",
+    // G992: pokemon.com/br, arquivo de cartas, filtro de expansões, lido em 23/12. A sigla
+    // ligada ao código da expansão pelo rótulo em inglês do mesmo filtro no pokemon.com/us;
+    // PRE pela carta Leafeon ex sv8pt5/6. LORTG (swsh11tg) fica com o nome da expansão,
+    // como a CZGG: o número TG já diz que é a galeria. SFA: o filtro escreve "Fábula
+    // Nebulosas"; vale "Fábulas Nebulosas", da página da expansão (tcg.pokemon.com/pt-br/
+    // expansions/shrouded-fable) e do release oficial (press.pokemon.com/pt-BR), 23/12.
+    // SSPR ("Cartas promocionais", genérico) e PGO (fora da fonte) ficam em inglês.
+    ASR: "Estrelas Radiantes",
+    BLK: "Raio Preto",
+    BRS: "Astros Cintilantes",
+    DRI: "Rivais Predestinados",
+    FST: "Golpe Fusão",
+    HIF: "Destinos Ocultos",
+    LORTG: "Origem Perdida",
+    MEG: "Megaevolução",
+    MEW: "151",
+    OBF: "Obsidiana em Chamas",
+    PAF: "Destinos de Paldea",
+    PAR: "Fenda Paradoxal",
+    PRE: "Evoluções Prismáticas",
+    SFA: "Fábulas Nebulosas",
+    SIT: "Tempestade Prateada",
+    SV1: "Escarlate e Violeta",
+    TEF: "Forças Temporais",
+    TWM: "Máscaras do Crepúsculo",
+    WHT: "Fogo Branco",
   },
 };
 
