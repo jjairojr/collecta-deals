@@ -332,6 +332,7 @@ function ProductSlide({ slide, index, theme, inCart, allInCart, onBuy, onView }:
             fit="contain"
             blend
             sizes="(min-width: 768px) 420px, 210px"
+            list
           />
         </div>
       </Link>

@@ -38,6 +38,7 @@ function SoldOutCard({ item }: { item: Product }) {
           label={single ? "FOTO DA CARTA" : "FOTO DO PRODUTO"}
           imageURL={item.imageURL}
           alt={item.name}
+          list
         />
         <span className="absolute bottom-2 right-2 bg-outline px-1.5 py-1 font-pixel text-[8px] text-white">
           ESGOTADO

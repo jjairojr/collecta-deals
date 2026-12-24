@@ -7,13 +7,21 @@ import { GUIDES, guidePath } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
-import { pageLastModified } from "@/lib/sitemap-dates";
+import { pageLastModified, withPageDate } from "@/lib/sitemap-dates";
 import { keepsOld, type SitemapEntry } from "@/lib/sitemap-unique";
 
 export const revalidate = 3600;
 
 function xmlSafe(url: string): string {
   return url.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// G827: depois de tudo, a data própria das páginas de PAGE_UPDATED (só elas).
+function withPageDates(urls: MetadataRoute.Sitemap, now: Date): MetadataRoute.Sitemap {
+  return urls.map((u) => {
+    const at = withPageDate(new URL(u.url).pathname, u.lastModified, now);
+    return at === u.lastModified ? u : { ...u, lastModified: at };
+  });
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -56,7 +64,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
   if (!live) {
-    return urls;
+    return withPageDates(urls, now);
   }
   for (let n = 2; n <= pageCount(singles.length); n += 1) {
     urls.push({
@@ -186,5 +194,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const at of seen.values()) {
     urls[at] = { ...urls[at], lastModified: pageLastModified("produto", urls[at].lastModified, now) };
   }
-  return urls.map((u) => ({ ...u, url: xmlSafe(u.url) }));
+  return withPageDates(urls, now).map((u) => ({ ...u, url: xmlSafe(u.url) }));
 }

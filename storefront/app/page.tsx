@@ -238,9 +238,13 @@ export default async function HomePage() {
             <Link href="/cartinhas-pokemon" className="text-brand-soft underline-offset-4 hover:underline">
               cartinhas Pokémon
             </Link>
-            ? Tem selado em português, inglês, japonês e chinês. Cada produto é
-            conferido antes do envio; você paga por Pix ou cartão e retira na
-            loja ou recebe em todo o Brasil.
+            ? Tem selado em português, inglês e chinês, e{" "}
+            {/* G797: a página dos japoneses ganha link da home. */}
+            <Link href="/selado/pokemon/japones" className="text-brand-soft underline-offset-4 hover:underline">
+              booster Pokémon japonês
+            </Link>
+            . Cada produto é conferido antes do envio; você paga por Pix ou
+            cartão e retira na loja ou recebe em todo o Brasil.
           </p>
           <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-muted">
             Loja física na {STORE_ADDRESS_LINE}, aberta todos os dias ({STORE_HOURS_TEXT}).{" "}

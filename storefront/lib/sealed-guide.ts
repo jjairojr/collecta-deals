@@ -678,7 +678,8 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Selados Pokémon em japonês",
     count: ["selado Pokémon em japonês", "selados Pokémon em japonês"],
     short: "Japonês",
-    title: "Pokémon japonês selado: booster box e boxes do Pokémon Center",
+    // G797: o título começa pelo que o comprador digita ("booster pokemon japones").
+    title: "Booster Pokémon japonês: avulso, booster box e Pokémon Center",
     test: isJapanese,
     summary:
       "Produtos selados de Pokémon impressos em japonês, importados lacrados de origem. O Japão recebe coleções e boxes que não saem em português, como as boxes das lojas Pokémon Center.",

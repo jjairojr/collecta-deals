@@ -48,6 +48,28 @@ export function itemPhotoSource(id: string): string | undefined {
   return base && isItemPhotoID(id) ? `${base}${ITEM_PHOTO_PATH}${id}` : undefined;
 }
 
+// G804: /foto entrega 900 px (página do produto, Google) ou, quando a lista pede
+// com &w=, 480 ou 640 px. Fora desta lista, 900: ninguém escolhe outro tamanho.
+export const PHOTO_WIDTH = 900;
+export const LIST_PHOTO_WIDTHS = [480, 640] as const;
+
+export function photoWidth(raw: string | null | undefined): number {
+  const w = Number(raw);
+  return (LIST_PHOTO_WIDTHS as readonly number[]).includes(w) ? w : PHOTO_WIDTH;
+}
+
+/**
+ * As larguras de uma foto de lista (card da home, da busca, do carrinho), para o
+ * navegador escolher pelo tamanho na tela e pela densidade: 480 no celular comum e
+ * no computador, 640 na tela de 3x, 900 só se precisar. Só para fotos do /foto.
+ */
+export function listPhotoSrcSet(url: string | undefined): string | undefined {
+  if (!url || !url.startsWith("/foto?")) {
+    return undefined;
+  }
+  return [...LIST_PHOTO_WIDTHS.map((w) => `${url}&w=${w} ${w}w`), `${url} ${PHOTO_WIDTH}w`].join(", ");
+}
+
 export function ownPhotoURL(url: string | undefined): string | undefined {
   if (!url) {
     return url;

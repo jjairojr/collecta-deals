@@ -35,6 +35,7 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
           imageURL={item.imageURL}
           alt={item.name}
           fit="contain"
+          list
         />
         {item.badge && (
           <span className="absolute left-2 top-2 bg-brand px-1.5 py-1 font-pixel text-[8px] text-white">
