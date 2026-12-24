@@ -281,6 +281,7 @@ func (s *Server) handleTradesUpdate(w http.ResponseWriter, r *http.Request) {
 	// G1035: o item do jogo que vira acessório muda de estoque nesta mesma
 	// edição. Antes de gravar, o PUT confere pedido e carrinho do site.
 	moving := false
+	formerSlug := ""
 	if cur, found, err := findTrade(gs.Trades, id); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -296,6 +297,7 @@ func (s *Server) handleTradesUpdate(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			moving = true
+			formerSlug = trades.Slug(gs.Game.ID, cur)
 		}
 	}
 	var patchErr error
@@ -337,7 +339,7 @@ func (s *Server) handleTradesUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err == nil && moving {
-		updated, err = s.moveToAccessories(gs, id)
+		updated, err = s.moveToAccessories(gs, id, formerSlug)
 	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
