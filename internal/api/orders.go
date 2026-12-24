@@ -505,7 +505,8 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 		if err != nil {
 			// G878: só a UF e a categoria. O CEP e o texto da transportadora (que pode
 			// repetir o CEP) não vão ao log.
-			s.logCheckout("frete uf=%s: %s", ufFromCEP(cep), carrierErrCategory(err))
+			// G940: " teste" no fim quando a chamada é do QA (withTestCall).
+			s.logCheckout("frete uf=%s: %s%s", ufFromCEP(cep), carrierErrCategory(err), testCallMark(ctx))
 			carriersFailed = !errors.Is(err, shipping.ErrCEP)
 		}
 		services = append(services, quoted...)
@@ -617,7 +618,7 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": res.shortages})
 		return
 	}
-	services, carriersFailed := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
+	services, carriersFailed := s.quoteShipping(withTestCall(r), cep, res.lines, res.pixBRL)
 	services = s.withVault(services, in.CollectaUserID, res.lines, res.pixBRL)
 	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
 }
