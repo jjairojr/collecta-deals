@@ -274,7 +274,7 @@ test("G1003: sem linha com o pacote esgotado, em pré-venda, fora do catálogo, 
 test("G1003: o link fica logo abaixo do \"ou R$ … em 6x\", antes do frete grátis, sem preço no código", () => {
   assert.match(rota, /singlePack=\{singlePackOf\(item, sealed\)\}/);
   const linha =
-    /\{singlePack && \(\s*<Link\s+href=\{`\/selado\/\$\{singlePack\.slug\}`\}\s+className="mt-2 text-sm font-semibold text-brand-soft underline underline-offset-2 inline-block py-\[3px\]"\s*>\s*Prefere 1 pacote\? \{brl\(singlePack\.price\)\} no Pix ›\s*<\/Link>\s*\)\}/;
+    /\{singlePack && \(\s*<Link\s+href=\{`\/selado\/\$\{singlePack\.slug\}`\}\s+className="mt-1 text-sm font-semibold text-brand-soft underline underline-offset-2 inline-block py-0"\s*>\s*Prefere 1 pacote\? \{brl\(singlePack\.price\)\} no Pix ›\s*<\/Link>\s*\)\}/;
   assert.match(pagina, linha);
   const at = pagina.search(linha);
   assert.ok(pagina.indexOf("no cartão`}") < at);
@@ -284,4 +284,31 @@ test("G1003: o link fica logo abaixo do \"ou R$ … em 6x\", antes do frete grá
   assert.ok(pagina.indexOf("<SoldOutBox") < at);
   assert.doesNotMatch(pagina + rota, /55,90|5590/);
   assert.equal(pagina.match(/Prefere 1 pacote/g).length, 1);
+});
+
+// #490 item 7 (design.md, "#490 item 7 + G1020 botão"): o link ocupa 24 px, para o COMPRAR AGORA
+// caber na 1ª tela a 360x740. A conta sai das classes e do tema do Tailwind; não é medida na tela.
+test("#490 item 7: o \"Prefere 1 pacote?\" ocupa no máximo 24 px (linha + padding + margem)", () => {
+  const classes = pagina.match(/className="([^"]*)"\s*>\s*Prefere 1 pacote\?/)[1].split(/\s+/);
+  const tema = readFileSync(new URL("../node_modules/tailwindcss/theme.css", import.meta.url), "utf8");
+  const nosso = ler("../shared/arcade.css") + ler("app/globals.css");
+  // Nem a loja nem o arcade trocam o tamanho do text-sm ou o passo do espaçamento.
+  assert.doesNotMatch(nosso, /--text-sm|--spacing\s*:/);
+  const rem = (v) => Number(v) * 16;
+  const passo = rem(tema.match(/--spacing:\s*([\d.]+)rem/)[1]);
+  const fonte = rem(tema.match(/--text-sm:\s*([\d.]+)rem/)[1]);
+  const [a, b] = tema.match(/--text-sm--line-height:\s*calc\(([\d.]+)\s*\/\s*([\d.]+)\)/).slice(1).map(Number);
+  const linha = fonte * (a / b);
+  const medida = (prefixo) => {
+    const c = classes.find((x) => x.startsWith(`${prefixo}-`));
+    if (!c) return 0;
+    const v = c.slice(prefixo.length + 1);
+    return /^\[(\d+)px\]$/.test(v) ? Number(v.slice(1, -3)) : Number(v) * passo;
+  };
+  assert.ok(classes.includes("text-sm") && classes.includes("inline-block"));
+  assert.ok(!classes.some((c) => /^(leading|h|min-h|my|mb|pt|pb)-/.test(c)), classes.join(" "));
+  assert.equal(linha, 20);
+  const altura = linha + 2 * medida("py") + medida("mt");
+  assert.ok(altura <= 24, `altura ${altura}`);
+  assert.equal(altura, 24);
 });

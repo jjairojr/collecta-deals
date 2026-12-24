@@ -369,7 +369,7 @@ export default function SealedDetailView({
               {singlePack && (
                 <Link
                   href={`/selado/${singlePack.slug}`}
-                  className="mt-2 text-sm font-semibold text-brand-soft underline underline-offset-2 inline-block py-[3px]"
+                  className="mt-1 text-sm font-semibold text-brand-soft underline underline-offset-2 inline-block py-0"
                 >
                   Prefere 1 pacote? {brl(singlePack.price)} no Pix ›
                 </Link>
