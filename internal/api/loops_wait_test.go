@@ -180,16 +180,15 @@ func TestSweepCouponsStopsAfterRelease(t *testing.T) {
 	})
 }
 
-// Como é hoje (coupons.go): erro de rede num pedido para a rodada, e os pedidos
-// seguintes esperam a próxima; resposta de erro do Collecta pula para o seguinte.
-// Mudar isso é decisão do CEO, num diff à parte.
+// Erro de rede num pedido pula para o seguinte, como a resposta de erro do
+// Collecta. Só couponSweepMaxFailures erros de rede seguidos param a rodada.
 func TestSweepCouponsRoundOnFailureToday(t *testing.T) {
 	cases := []struct {
 		name  string
 		err   error
 		tries int
 	}{
-		{"erro de rede para a rodada", errors.New("collecta fora"), 1},
+		{"erro de rede pula para o próximo", errors.New("collecta fora"), 2},
 		{"erro do Collecta segue para o próximo", &collecta.APIError{Status: 500}, 2},
 	}
 	for _, tc := range cases {
@@ -214,6 +213,44 @@ func TestSweepCouponsRoundOnFailureToday(t *testing.T) {
 
 			if len(tried) != tc.tries || len(tried) == 2 && tried[0] == tried[1] {
 				t.Fatalf("tentou %v, quero %d pedidos diferentes", tried, tc.tries)
+			}
+		})
+	}
+}
+
+// Com o Collecta fora, a rodada para no terceiro erro de rede seguido e não
+// espera o tempo de cada pedido; um acerto no meio zera a conta.
+func TestSweepCouponsStopsAfterFailuresInARow(t *testing.T) {
+	cases := []struct {
+		name  string
+		fail  func(n int) bool
+		tries int
+	}{
+		{"todos falham: para no terceiro", func(int) bool { return true }, couponSweepMaxFailures},
+		{"um acerto no meio zera a conta", func(n int) bool { return n != 2 }, 5},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f, fc := couponServer(t)
+			for _, id := range []string{"c1", "c2", "c3", "c4", "c5"} {
+				cancelledCouponOrder(t, f, id)
+			}
+			var mu sync.Mutex
+			n := 0
+			f.s.Checkout.Coupons = &releaseCoupons{fakeCoupons: fc, calls: &calls{start: time.Now()}, release: func([]string) error {
+				mu.Lock()
+				defer mu.Unlock()
+				n++
+				if tc.fail(n) {
+					return errors.New("collecta fora")
+				}
+				return nil
+			}}
+
+			f.s.sweepCoupons(t.Context())
+
+			if n != tc.tries {
+				t.Fatalf("tentou %d pedidos, quero %d", n, tc.tries)
 			}
 		})
 	}
