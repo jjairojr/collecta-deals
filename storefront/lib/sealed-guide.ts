@@ -497,17 +497,39 @@ export function contentsOf(item: CollectionItem): string | undefined {
   )?.text;
 }
 
-// G1003: a caixa e o pacote avulso dela, para o "Prefere 1 pacote?" da página da caixa.
-// Só este par por enquanto; os links A01–A05 não passam por aqui.
+// G1003: a caixa e o pacote avulso dela, para o "Prefere 1 pacote?" da página da caixa e o
+// "Prefere a caixa?" da página do pacote. O par é pelo slug exato: o case e o Double Pack da
+// mesma coleção ficam fora. Os links A01–A05 não passam por aqui.
 const SINGLE_PACK_OF: Record<string, string> = {
   "pokemon-30th-jap-booster-box": "pokemon-30th-booster-jp",
+  "onepiece-booster-box-one-piece-op18-the-dominance-of-god": "onepiece-booster-one-piece-op18-the-dominance-of-god",
 };
+
+/** À venda: no catálogo, sem esgotado e sem pré-venda. Leva o preço no Pix do sistema. */
+function onSale(slug: string | undefined, sealed: Sealed[]): { slug: string; price: number } | undefined {
+  const item = slug ? sealed.find((s) => s.slug === slug) : undefined;
+  return item && !item.soldOut && !item.shipsFrom ? { slug: item.slug, price: item.price } : undefined;
+}
 
 /** G1003: o pacote avulso da caixa, só se estiver à venda (sem esgotado e sem pré-venda). */
 export function singlePackOf(box: { slug: string }, sealed: Sealed[]): { slug: string; price: number } | undefined {
-  const slug = SINGLE_PACK_OF[box.slug];
-  const pack = slug ? sealed.find((s) => s.slug === slug) : undefined;
-  return pack && !pack.soldOut && !pack.shipsFrom ? { slug: pack.slug, price: pack.price } : undefined;
+  return onSale(SINGLE_PACK_OF[box.slug], sealed);
+}
+
+/** G1003: o caminho de volta, a caixa do pacote avulso, só se ela estiver à venda. */
+export function boxOfPack(pack: { slug: string }, sealed: Sealed[]): { slug: string; price: number } | undefined {
+  return onSale(Object.keys(SINGLE_PACK_OF).find((box) => SINGLE_PACK_OF[box] === pack.slug), sealed);
+}
+
+/** G1003: o link do par da página, com o rótulo. Uma página tem no máximo um dos dois. */
+export function pairLinkOf(
+  item: { slug: string },
+  sealed: Sealed[],
+): { slug: string; price: number; label: string } | undefined {
+  const pack = singlePackOf(item, sealed);
+  if (pack) return { ...pack, label: "Prefere 1 pacote?" };
+  const box = boxOfPack(item, sealed);
+  return box ? { ...box, label: "Prefere a caixa?" } : undefined;
 }
 
 /** Frase que o texto de "o que vem" e o aviso põem em destaque. */

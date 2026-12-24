@@ -50,7 +50,7 @@ export default function SealedDetailView({
   rating,
   christmasClosed = false,
   christmasMail = false,
-  singlePack,
+  pairLink,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -69,8 +69,8 @@ export default function SealedDetailView({
   christmasClosed?: boolean;
   /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
   christmasMail?: boolean;
-  /** G1003: o pacote avulso desta caixa, à venda, com o preço do sistema (singlePackOf). */
-  singlePack?: { slug: string; price: number };
+  /** G1003: o par desta página (caixa ↔ pacote), à venda, com o preço do sistema (pairLinkOf). */
+  pairLink?: { slug: string; price: number; label: string };
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -366,14 +366,6 @@ export default function SealedDetailView({
                     : ` em até ${installments}x${SEM_JUROS} no cartão`}
                 </p>
               )}
-              {singlePack && (
-                <Link
-                  href={`/selado/${singlePack.slug}`}
-                  className="mt-1 text-sm font-semibold text-brand-soft underline underline-offset-2 inline-block py-0"
-                >
-                  Prefere 1 pacote? {brl(singlePack.price)} no Pix ›
-                </Link>
-              )}
               {kit && (
                 <p className="mt-2 text-sm text-muted">
                   Kit com {kit.units} unidades: sai a{" "}
@@ -489,6 +481,15 @@ export default function SealedDetailView({
               >
                 COMPRAR AGORA
               </button>
+              {/* G1003: abaixo do COMPRAR AGORA, para ele não descer. */}
+              {pairLink && (
+                <Link
+                  href={`/selado/${pairLink.slug}`}
+                  className="mt-2 inline-block py-[2px] text-sm font-semibold text-brand-soft underline underline-offset-2"
+                >
+                  {pairLink.label} {brl(pairLink.price)} no Pix ›
+                </Link>
+              )}
             </div>
           )}
 
