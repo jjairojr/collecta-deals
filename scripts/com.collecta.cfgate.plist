@@ -7,14 +7,17 @@
 
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/jjairo/Documents/www/opdeals/bin/cfgate</string>
+        <!-- Fora de ~/Documents: o macOS liga a permissão de Documentos à
+             assinatura do binário, e cada build novo travava esperando o aviso
+             na tela (23/12/2026). Instale com scripts/cfgate-install.sh. -->
+        <string>/Users/Shared/collecta-bot/bin/cfgate</string>
         <string>-out</string>
         <!-- Fora de ~/Documents: o coletor (com.collecta.coletor) lê daqui. -->
         <string>/Users/Shared/collecta-bot/coletor/data/cf-clearance.json</string>
     </array>
 
     <key>WorkingDirectory</key>
-    <string>/Users/jjairo/Documents/www/opdeals</string>
+    <string>/Users/Shared/collecta-bot/coletor</string>
 
     <key>RunAtLoad</key>
     <true/>
