@@ -61,6 +61,7 @@ import {
 } from "../orderShipping";
 import { TRACKING_FAILED_LINE, anyTrackingUntold, trackingFailureBox } from "../trackingFailure";
 import { moneyStatus, moneyWarning, stockOnly } from "../orderRefund";
+import { STOCK_WAIT_LABEL, STOCK_WAIT_RULE, stockWaitLine, stockWaitOf, stockWaits } from "../stockPending";
 import {
   boxOf,
   canUndo,
@@ -91,7 +92,7 @@ import { useOrderFollowUps } from "./ConversasPage";
 import CopyByHand from "./CopyByHand";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
-import { ExtraPaymentAlert, MispaidAlert, NoStockAlert } from "./OrderAlert";
+import { ExtraPaymentAlert, MispaidAlert, NoStockAlert, StockWaitAlert } from "./OrderAlert";
 import ReturnDialog from "./ReturnDialog";
 import TokenCard from "./TokenCard";
 import WriteError from "./WriteError";
@@ -118,8 +119,12 @@ const filterStatuses: Record<Filter, OrderStatus[]> = {
 };
 
 // Pagamento a mais é problema também em pedido pago, enviado ou entregue. Pago depois de
-// cancelado também: o cliente pagou duas vezes.
+// cancelado também: o cliente pagou duas vezes. Pago com a baixa pendente é problema, e não
+// "aguardando pagamento".
 function inFilter(o: Order, f: Filter): boolean {
+  if (stockWaitOf(o)) {
+    return f === "all" || f === "problems";
+  }
   return (
     filterStatuses[f].includes(o.status) ||
     (f === "problems" && (extraPaymentsOf(o).length > 0 || paidAfterCancel(o, false) !== null))
@@ -338,6 +343,7 @@ export default function PedidosPage({
 
   const mispaid = useMemo(() => mispaidOrders(orders), [orders]);
   const extra = useMemo(() => extraPayments(orders), [orders]);
+  const stockWait = useMemo(() => stockWaits(orders), [orders]);
 
   const untold = useMemo(() => anyTrackingUntold(orders), [orders]);
 
@@ -422,7 +428,7 @@ export default function PedidosPage({
         <Kpi
           icon={<Clock className="h-5 w-5" />}
           label="Pendentes"
-          value={String(counts.byStatus.pending)}
+          value={String(counts.byStatus.pending - stockWait.length)}
           missing={missing}
           sub="aguardando pagamento"
         />
@@ -432,6 +438,14 @@ export default function PedidosPage({
 
       {counts.byStatus.oversold > 0 && filter !== "problems" && (
         <NoStockAlert count={counts.byStatus.oversold} action="Ver quais são" onOpen={() => pick("problems")} />
+      )}
+
+      {stockWait.length > 0 && (
+        <StockWaitAlert
+          orders={stockWait}
+          action="Ver quais são"
+          onOpen={filter === "problems" ? undefined : () => pick("problems")}
+        />
       )}
 
       {mispaid.length > 0 && (
@@ -775,7 +789,11 @@ function OrderRow({
     ask(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
   };
 
-  const targets = targetsOf(order);
+  // O servidor só aceita "Reembolsado" enquanto a baixa espera.
+  const stockWait = stockWaitOf(order);
+  const targets: OrderStatus[] = stockWait ? ["refunded"] : targetsOf(order);
+  const statusLabel = stockWait ? STOCK_WAIT_LABEL : statusLabels[order.status];
+  const statusBadge = <Badge variant={stockWait ? "rose" : statusVariants[order.status]}>{statusLabel}</Badge>;
   const shipped = order.status === "shipped" || order.status === "delivered";
   const canShip = order.status === "paid";
   const pickup = isPickup(order);
@@ -886,7 +904,7 @@ function OrderRow({
             <div className="sm:hidden">
               {order.status !== "paid" && (
                 <div className="mt-1">
-                  <Badge variant={statusVariants[order.status]}>{statusLabels[order.status]}</Badge>
+                  {statusBadge}
                 </div>
               )}
               {statusLines}
@@ -894,7 +912,7 @@ function OrderRow({
           </div>
         </TableCell>
         <TableCell>
-          <Badge variant={statusVariants[order.status]}>{statusLabels[order.status]}</Badge>
+          {statusBadge}
           {preorder && (
             <Badge variant="amber" className="ml-1">
               Pré-venda · {shipsFromLabel(preorder)}
@@ -933,6 +951,16 @@ function OrderRow({
       {open && (
         <TableRow className="bg-raised/30 hover:bg-raised/30">
           <TableCell colSpan={8} className="p-4">
+            {stockWait && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                  PHONE_WIDTH,
+                )}
+              >
+                O dinheiro entrou, mas o estoque não baixou ({stockWaitLine(stockWait)}). {STOCK_WAIT_RULE}
+              </div>
+            )}
             {doublePaid && (
               <div
                 className={cn(
@@ -1124,7 +1152,7 @@ function OrderRow({
                   <Stamp label="Enviado" value={order.shippedAt} />
                   <Stamp label="Entregue" value={order.deliveredAt} />
                   <Stamp label="Estoque devolvido" value={order.stockReturnedAt ?? ""} />
-                  {order.status === "pending" && <Stamp label="Expira" value={order.expiresAt} />}
+                  {order.status === "pending" && !stockWait && <Stamp label="Expira" value={order.expiresAt} />}
                 </dl>
               </section>
 
@@ -1313,7 +1341,7 @@ function OrderRow({
                       >
                         {[order.status, ...targets].map((s) => (
                           <option key={s} value={s}>
-                            {statusLabels[s]}
+                            {s === order.status ? statusLabel : statusLabels[s]}
                           </option>
                         ))}
                       </Select>

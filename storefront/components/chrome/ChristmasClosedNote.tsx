@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { beforeChristmas, CHRISTMAS_CLOSED_NOTE, CHRISTMAS_PICKUP_NOTE, showChristmasClosed } from "@/lib/christmas";
+import {
+  beforeChristmas,
+  CHRISTMAS_CLOSED_NOTE,
+  CHRISTMAS_CLOSED_NOTE_LATE,
+  CHRISTMAS_PICKUP_NOTE,
+  CHRISTMAS_PICKUP_NOTE_LATE,
+  pickupBeforeChristmas,
+  showChristmasClosed,
+} from "@/lib/christmas";
 
 /**
  * Lote 264 (G828): se o aviso do Natal aparece. O servidor passa `initial` (a conta dele na
@@ -29,9 +37,32 @@ export function useBeforeChristmas(initial = false): boolean {
   return show;
 }
 
-export default function ChristmasClosedNote({ initial = false, className = "" }: { initial?: boolean; className?: string }) {
+/**
+ * G953: se a retirada antes do Natal ainda vale (até 24/12 às 19h59, hora de Brasília). O servidor
+ * passa `initial` (pickupBeforeChristmas na hora em que montou) e o navegador refaz a conta: uma
+ * página estática ou ISR montada antes das 20h troca o texto da retirada sozinha.
+ */
+export function usePickupBeforeChristmas(initial = true): boolean {
+  const [open, setOpen] = useState(initial);
+  useEffect(() => {
+    setOpen(pickupBeforeChristmas());
+  }, []);
+  return open;
+}
+
+export default function ChristmasClosedNote({
+  initial = false,
+  pickup = true,
+  className = "",
+}: {
+  initial?: boolean;
+  /** G953: a conta do servidor para a retirada (pickupBeforeChristmas). */
+  pickup?: boolean;
+  className?: string;
+}) {
   const show = useChristmasClosed(initial);
-  return show ? <span className={`block ${className}`}>{CHRISTMAS_CLOSED_NOTE}</span> : null;
+  const open = usePickupBeforeChristmas(pickup);
+  return show ? <span className={`block ${className}`}>{open ? CHRISTMAS_CLOSED_NOTE : CHRISTMAS_CLOSED_NOTE_LATE}</span> : null;
 }
 
 /**
@@ -40,10 +71,11 @@ export default function ChristmasClosedNote({ initial = false, className = "" }:
  */
 export function ChristmasPickupNote({ initial = false }: { initial?: boolean }) {
   const show = useChristmasClosed(initial);
+  const open = usePickupBeforeChristmas();
   return show ? (
     <>
       {" "}
-      <strong>{CHRISTMAS_PICKUP_NOTE}</strong>
+      <strong>{open ? CHRISTMAS_PICKUP_NOTE : CHRISTMAS_PICKUP_NOTE_LATE}</strong>
     </>
   ) : null;
 }

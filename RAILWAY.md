@@ -119,6 +119,38 @@ railway variable set "NTFY_TOPIC=<owner topic>"                       # drafts, 
 
 ---
 
+## Deploys and the 502 gap (G531)
+
+Every server deploy leaves the API unreachable for about 15 to 22 seconds, and
+Railway answers 502 meanwhile. Measured from the logs on 21/12: the old process
+gets SIGTERM and exits in 0 to 3 s, the new one is listening about 3 s after
+that, and Railway still sends 502 for another 12 to 17 s until it routes to the
+new deployment. This cannot be removed from the app side while the service has
+a volume:
+
+- **No overlap with a volume.** Railway never runs two deployments mounted on the
+  same volume ("there will be a small amount of downtime when re-deploying a
+  service that has a volume attached, even if there is a healthcheck endpoint
+  configured", docs.railway.com/reference/volumes). `overlapSeconds` /
+  `RAILWAY_DEPLOYMENT_OVERLAP_SECONDS` does nothing here.
+- **Healthcheck** is `/api/games`. The server only starts listening after every
+  store is loaded, so a 200 there already means ready.
+- **Draining.** On SIGTERM the server stops accepting connections and waits up to
+  `shutdownGrace` (15 s, `cmd/server/httpserver.go`) for requests and background
+  work. `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` (service variable, default 0) is the
+  SIGTERM-to-SIGKILL window; keep it at 20 or more so Railway never kills a slow
+  drain. Changing it is a panel/variable change for the owner.
+- **Config cutoff.** Railway stops reading `railway.toml` on 2027-01-01
+  (docs.railway.com/infrastructure-as-code). The image's own command is
+  serve-only for that reason; `TestDockerCMDMatchesRailway` keeps it equal to
+  `startCommand`. Healthcheck, restart policy and `watchPatterns` still need to
+  move to the dashboard or to Railway IaC (`railway config migrate`) before then.
+- **Fewer 502s seen by users** come from fewer server deploys and from callers
+  retrying idempotent GETs on 502/503 (the storefront calls `/api/storefront/*`
+  from Vercel).
+
+---
+
 ## Transport notes / gotchas
 
 - **`railway volume files` needs a registered SSH key** (`railway ssh keys add`)
