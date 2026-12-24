@@ -1,4 +1,5 @@
 import { absoluteURL, siteURL } from "@/lib/site";
+import { JAPANESE, languageKey } from "@/lib/card-language";
 import { freeShippingRule, shipsFree } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
@@ -224,7 +225,7 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, review
     category: "Trading Card Game",
     // A slab carries its grade (grader + note) as a property; the condition stays
     // UsedCondition like every single, since the card itself is not new stock.
-    additionalProperty: item.grade ? property("Graduação", item.grade) : undefined,
+    additionalProperty: singleProperties(item),
     offers: offerJsonLd(
       `/carta/${item.slug}`,
       item.price,
@@ -234,6 +235,19 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, review
     ),
     ...productRatingJsonLd(reviews),
   };
+}
+
+// G1080: a condição (NM, MP…) vai sempre como campo. Na carta graduada a condição já
+// é a nota ("PSA 10"), que sai como Graduação, sem repetir. O idioma só entra quando
+// o cadastro tem: a marca JP da versão (a mesma do "· Japonês" da página) ou o campo
+// de idioma. Nunca é deduzido do nome nem da coleção (G104).
+function singleProperties(item: Single) {
+  const language = languageKey(item) === "JP" ? JAPANESE : item.language?.trim();
+  const props = [
+    ...(item.grade ? property("Graduação", item.grade) : property("Condição", item.condition?.trim())),
+    ...property("Idioma", language),
+  ];
+  return props.length > 0 ? props : undefined;
 }
 
 function property(name: string, value: string | undefined) {
