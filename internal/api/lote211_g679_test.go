@@ -97,7 +97,7 @@ func (f *checkoutFixture) wantWaiting(t *testing.T, id string, payID int64) orde
 		t.Fatalf("notas = %q", o.Notes)
 	}
 	view, raw := f.public(t, id)
-	if view.Status != orders.StatusPending || !view.CardOpen || !view.CardReview || view.InitPoint != "" || view.Held || view.SiteRefusal || view.CardForm != nil {
+	if view.Status != orders.StatusPending || !view.CardOpen || !view.CardReview || !view.PaymentReceived || view.InitPoint != "" || view.Held || view.SiteRefusal || view.CardForm != nil {
 		t.Fatalf("página = %s", raw)
 	}
 	if view.Pix != nil && (view.Pix.Code != "" || view.Pix.QRBase64 != "") {
