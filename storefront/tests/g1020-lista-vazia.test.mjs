@@ -147,3 +147,19 @@ test("G1020: coleção só de esgotadas de um jogo sem carta à venda vai a todo
   assert.deepEqual(await abre([], "riftbound", "ogn"), { status: 404 });
   assert.deepEqual(await abre([VENDE], "riftbound", "xyz"), { status: 404 });
 });
+
+// #489, nota da QA (design.md, "#490 item 7 + G1020 botão"): a 320 o rótulo quebra em 2 linhas.
+// Só text-center: rótulo, altura de 48 px e fonte iguais.
+test("G1020: PERGUNTAR NO WHATSAPP fica centralizado quando quebra, com o resto igual", () => {
+  const caixa = le("components/product/SoldOutBox.tsx");
+  const botao = caixa.match(/<a\s+ref=\{buttonRef\}[\s\S]*?className=\{`([^`]*)`\}\s*>\s*PERGUNTAR NO WHATSAPP\s*<\/a>/);
+  assert.ok(botao, "botão do WhatsApp");
+  const classes = botao[1].split(/\s+/);
+  assert.ok(classes.includes("text-center"));
+  for (const c of ["flex", "items-center", "justify-center", "font-pixel", "text-[11px]", "px-2", "min-w-[220px]"]) {
+    assert.ok(classes.includes(c), c);
+  }
+  assert.ok(!classes.some((c) => /^(leading|h|text-(xs|sm|base))/.test(c)), botao[1]);
+  assert.match(caixa, /const ask = next\s*\?\s*"mt-3 h-12 border-4 border-brand-soft text-brand-soft"/);
+  assert.equal(caixa.match(/PERGUNTAR NO WHATSAPP/g).length, 1);
+});
