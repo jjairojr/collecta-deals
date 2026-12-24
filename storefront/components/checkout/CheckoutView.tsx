@@ -2365,8 +2365,9 @@ export default function CheckoutView({
               >
                 ou feche o pedido pelo WhatsApp
               </button>
-              {/* G1034: o selo segue o carrinho (G1029), em letra normal. Só do sm para cima. */}
-              <p className="mt-3 hidden text-center text-xs text-muted sm:block">
+              {/* G1034: o selo segue o carrinho (G1029), em letra normal. Só do sm para cima.
+                  text-balance: a frase que quebra fica em 2 linhas parecidas, sem 1 palavra sozinha. */}
+              <p className="mt-3 hidden text-balance text-center text-xs text-muted sm:block">
                 {pixHere
                   ? "O QR Code aparece na próxima tela."
                   : cardInSite && payment === "card"
