@@ -346,17 +346,22 @@ export default function CartView({
     window.open(whatsappURL(buildOrder(lines, total)), "_blank", "noopener");
   };
 
+  // G952 (E380): no celular pequeno (320x460) o item ficava abaixo da barra. Abaixo do sm,
+  // menos respiro em cima, "Carrinho" menor e na mesma linha do "1 ITEM", e a grade mais
+  // perto. Do sm para cima fica igual.
   return (
-    <Container narrow className="py-9">
-      <h1 className="font-display text-4xl font-bold leading-none text-white sm:text-[52px]">
-        Carrinho
-      </h1>
-      <div className="mt-3 font-pixel text-[9px] text-brand">
-        {count} {count === 1 ? "ITEM" : "ITENS"}
+    <Container narrow className="pt-4 pb-9 sm:py-9">
+      <div className="flex items-baseline gap-3 sm:block">
+        <h1 className="font-display text-[28px] font-bold leading-none text-white sm:text-[52px]">
+          Carrinho
+        </h1>
+        <div className="font-pixel text-[9px] text-brand sm:mt-3">
+          {count} {count === 1 ? "ITEM" : "ITENS"}
+        </div>
       </div>
       {banner ? <div className="mt-6">{banner}</div> : null}
 
-      <div className="mt-7 grid gap-7 lg:grid-cols-[1.4fr_.6fr] lg:items-start">
+      <div className="mt-4 grid gap-7 sm:mt-7 lg:grid-cols-[1.4fr_.6fr] lg:items-start">
         {/* Line items */}
         <div className="min-w-0 space-y-4">
           <SoldOutLines />
