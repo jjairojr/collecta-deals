@@ -1810,6 +1810,10 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if needsStock(current, to) {
+			// Uma tentativa anterior pode ter dado a baixa sem o pedido gravar (G1023).
+			if err := s.adoptRecordedSales(o); err != nil {
+				return err
+			}
 			plan, packs, short, err := s.planStock(*o)
 			opened = packs
 			if err != nil {
