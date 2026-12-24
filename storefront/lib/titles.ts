@@ -300,7 +300,20 @@ function withoutSubtitle(name: string, game: string): string {
 
 const ETB_LINE = "Coleção Treinador Avançado";
 const ETB_PART = /^cole[cç][aã]o treinador avan[cç]ado$/i;
+const ETB_WORDS = /cole[cç][aã]o treinador avan[cç]ado/i;
 const POKEMON_CENTER = /^pok[eé]mon center$/i;
+// O headline troca o "(ETB)" do nome por "Elite Trainer Box" na frente: os dois já dizem ETB.
+const ETB_SAID = /\betb\b|elite trainer box/i;
+
+/**
+ * G1041: quem busca escreve "etb". "Coleção Treinador Avançado - Celebração de 30 Anos" vira
+ * "Coleção Treinador Avançado (ETB) - Celebração de 30 Anos" no title e na description. O
+ * nome do cadastro não muda. Nome que já diz ETB ou Elite Trainer Box, ou que não é Coleção
+ * Treinador Avançado, fica igual.
+ */
+export function etbName(name: string): string {
+  return ETB_SAID.test(name) ? name : name.replace(ETB_WORDS, (words) => `${words} (ETB)`);
+}
 
 /**
  * G1018 R4: "ETB {coleção} ({n} pacotes) – Coleção Treinador Avançado | Collecta", para o
@@ -336,12 +349,13 @@ function etbTitle(full: string, packs: string): string | undefined {
  * G1028 A2: o jogo só sai quando isso faz o título caber em 60. Se nem assim cabe, ele fica.
  */
 export function sealedProductTitle(item: SealedFields): { absolute: string } {
-  const full = item.headline ?? item.name;
   const packs = sealedPacks(item);
-  const etb = etbTitle(full, packs);
+  const etb = etbTitle(item.headline ?? item.name, packs);
   if (etb) {
     return { absolute: etb };
   }
+  // G1041: Coleção Treinador Avançado fora do molde do etbTitle também diz "ETB".
+  const full = etbName(item.headline ?? item.name);
   const hasGame = plain(full).includes(plain(item.gameLabel));
   const build = (name: string, withGame: boolean, withBrand: boolean) =>
     `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${withBrand ? BRAND : ""}`;

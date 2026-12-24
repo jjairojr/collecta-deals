@@ -45,7 +45,7 @@ import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
 import { sealedDescription, sealedStock, sealedTitle } from "@/lib/stock-words";
 import { beforeChristmas, showChristmasClosed } from "@/lib/christmas";
-import { sealedProductTitle } from "@/lib/titles";
+import { etbName, sealedProductTitle } from "@/lib/titles";
 
 export const revalidate = 60;
 
@@ -80,11 +80,12 @@ export async function generateMetadata({
   }
   const { item, live } = res;
   return {
-    // G1018 R2 e R3: pacotes do "O que vem", jogo sem repetir e teto de 60.
+    // G1018 R2 e R3: pacotes do "O que vem", jogo sem repetir e teto de 60. G1041: "ETB"
+    // no title e na description da Coleção Treinador Avançado.
     title: sealedProductTitle(item),
     description: item.soldOut
-      ? `${item.name} está esgotado na Collecta.${KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""} Pergunte pelo WhatsApp se vai voltar ao estoque.`
-      : `Comprar ${item.name} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original${KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
+      ? `${etbName(item.name)} está esgotado na Collecta.${KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""} Pergunte pelo WhatsApp se vai voltar ao estoque.`
+      : `Comprar ${etbName(item.name)} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original${KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
     alternates: { canonical: `/selado/${slug}` },
     robots: live ? undefined : { index: false },
     openGraph: productOpenGraph(`/selado/${slug}`, listingPhotoURL(item.slug, item.imageURL)),
