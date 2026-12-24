@@ -170,7 +170,10 @@ test("a janela liga as duas coisas: o botão seguro no 2º clique e o Tab preso 
   assert.match(src, /<Button ref=\{safe\} [^>]*onClick=\{onCancel\}>/, "o seguro é o Cancelar");
   assert.match(src, /ref=\{box\}\n\s*role="alertdialog"/);
   const key = src.slice(src.indexOf("const onKey"), src.indexOf('window.addEventListener("keydown", onKey)'));
-  assert.match(key, /if \(e\.key === "Escape"\) \{\n\s*onCancel\(\);\n\s*\}/, "Esc fecha como antes");
-  assert.match(key, /open\[open\.length - 1\] === box\.current/, "só a janela de cima");
-  assert.match(key, /trapTab\(e, Array\.from\(box\.current\.querySelectorAll<HTMLElement>\(FOCUSABLE\)\), document\.activeElement\)/);
+  // G1065: o Esc e o Tab passam pelo dialogKey, que só deixa a janela de cima responder.
+  assert.match(
+    key,
+    /dialogKey\(\n\s*e,\n\s*box\.current,\n\s*document\.querySelectorAll\('\[role="alertdialog"\]'\),\n\s*onCancel,\n\s*\(\) => Array\.from\(box\.current\?\.querySelectorAll<HTMLElement>\(FOCUSABLE\) \?\? \[\]\),\n\s*document\.activeElement,\n\s*\)/,
+  );
+  assert.doesNotMatch(src, /Escape|trapTab\(/, "a janela não trata Esc nem Tab por fora do dialogKey");
 });
