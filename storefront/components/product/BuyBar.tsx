@@ -26,7 +26,10 @@ export default function BuyBar({
         {shipping && <div className="text-[13px] text-[#c9c9d1] max-[374px]:text-[12px]">{shipping}</div>}
         <div className="mt-0.5 whitespace-nowrap text-white">
           <strong className="text-[18px]">{price}</strong>
-          {priceNote && <span className="text-[13px] text-[#c9c9d1]"> {priceNote}</span>}
+          {/* G980: abaixo de 375 px o "no Pix" sai da tela, para o preço não passar por baixo do
+              botão (a 320 px, R$ 1.234,56 no Pix não cabe ao lado de VER CARRINHO). O leitor de tela
+              segue lendo. O preço não muda. */}
+          {priceNote && <span className="text-[13px] text-[#c9c9d1] max-[375px]:sr-only"> {priceNote}</span>}
         </div>
       </div>
       {children}
