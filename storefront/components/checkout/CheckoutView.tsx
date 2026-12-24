@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
@@ -9,6 +9,7 @@ import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
 import InAppEarlyNotice from "@/components/checkout/InAppEarlyNotice";
+import { orderErrorNotice } from "@/components/checkout/OrderErrorNotice";
 import RecentOrderNotice from "@/components/checkout/RecentOrderNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
@@ -73,7 +74,6 @@ import {
   maskCEP,
   maskCPF,
   maskPhone,
-  orderErrorText,
   orderLines,
   replyBody,
   otherRecipient,
@@ -309,7 +309,7 @@ export default function CheckoutView({
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [cardPay, setCardPay] = useState<{ id: string; number: number; initPoint: string; form: CardForm } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ReactNode>(null);
   const [step, setStep] = useState<StepNumber>(1);
   const [reached, setReached] = useState<StepNumber>(1);
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -1448,7 +1448,7 @@ export default function CheckoutView({
         setPromo(null);
         setNotice("Sua sessão expirou. Entre de novo para usar cupons.");
       } else {
-        setNotice(orderErrorText(data.error));
+        setNotice(orderErrorNotice(data.error, data.previousOrder));
       }
     } catch {
       setNotice("Sem conexão com a loja. Tente de novo em instantes.");
