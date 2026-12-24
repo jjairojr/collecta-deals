@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gtinCheckDigit, gtinLine, gtinLive, gtinToSend, hasGtin, readGtin } from "../src/gtin.ts";
+import { gtinCheckDigit, gtinLine, gtinLive, gtinSpeak, gtinToSend, gtinVerdict, gtinVoiceStart, hasGtin, readGtin } from "../src/gtin.ts";
 
 // Códigos que já estão no catálogo de teste (storefront/tests/catalogo-168a.json)
 // e nos testes do painel. Nenhum foi buscado na internet.
@@ -101,7 +101,8 @@ test("a tabela do Designer: estado, texto e cor de cada linha", () => {
     assert.equal(line.text, text, typed);
     assert.equal(line.tone, tone, typed);
     assert.equal(line.alert, tone === "rose", typed);
-    assert.equal(line.invalid, kind === "wrong", typed);
+    // G1039: todo erro certo ganha aria-invalid, não só o "não confere".
+    assert.equal(line.invalid, tone === "rose", typed);
   }
 });
 
@@ -224,6 +225,7 @@ test("G1026: letra e 14 números são erro certo e acusam mesmo em foco", () => 
     const line = gtinLine(readGtin(typed), { typing: true });
     assert.equal(line.alert, true, typed);
     assert.equal(line.tone, "rose", typed);
+    assert.equal(line.invalid, true, typed);
   }
 });
 
@@ -236,4 +238,102 @@ test("G1026: o singular do 1 número", () => {
 
 test("G1026: o aviso de não gravado, sem o foco, segue igual", () => {
   assert.equal(gtinLine(readGtin("96385075"), { notSaved: true }).text, ERRADO + " Não foi gravado.");
+});
+
+// G1039: o leitor de tela. Simula o campo: abre com um valor, ganha foco, recebe
+// os números um por um e perde o foco. Anúncio é uma região que muda para um texto
+// não vazio. Só dado inventado.
+const verdict = (value, typing, opts = {}) => {
+  const r = readGtin(value);
+  return gtinVerdict(r, gtinLine(r, { ...opts, typing }), typing);
+};
+function session(start, typed, { blur = true, opts = {} } = {}) {
+  let v = gtinVoiceStart(verdict(start, false, opts));
+  const said = [];
+  const step = (value, typing) => {
+    const next = gtinSpeak(v, verdict(value, typing, opts));
+    for (const region of ["polite", "alert"]) {
+      if (next.said[region] !== v.said[region] && next.said[region] !== "") {
+        said.push([region, next.said[region]]);
+      }
+    }
+    v = next;
+  };
+  step(start, true);
+  for (const value of typed) {
+    step(value, true);
+  }
+  if (blur) {
+    step(typed.length ? typed[typed.length - 1] : start, false);
+  }
+  return { said, voice: v };
+}
+const byHand = (code) => [...code].map((_, i) => code.slice(0, i + 1));
+
+test("G1039: as regiões começam vazias, também com um código que já veio", () => {
+  for (const value of ["", "7896192380340", "96385074", "810199502014", "7896192380341", "78961923803A0", "78961923803401"]) {
+    assert.deepEqual(gtinVoiceStart(verdict(value, false)).said, { polite: "", alert: "" }, value);
+    // Abrir, entrar e sair do campo sem mudar nada não anuncia.
+    const { said, voice } = session(value, []);
+    assert.deepEqual(said, [], value);
+    assert.equal(voice.said.polite, "", value);
+  }
+});
+
+test("G1039: EAN-13 digitado anuncia uma vez só, no 13º, e a saída não repete", () => {
+  for (const code of ["7896192380340", "0000000000017"]) {
+    assert.deepEqual(session("", byHand(code)).said, [["polite", "✓ EAN-13 conferido"]], code);
+    assert.deepEqual(session("", byHand(code), { blur: false }).said, [["polite", "✓ EAN-13 conferido"]], code);
+  }
+});
+
+test("G1039: EAN-8 e UPC-12 digitados à mão são anunciados ao sair do campo", () => {
+  for (const [code, format] of [["96385074", "EAN-8"], ["810199502014", "UPC-12"]]) {
+    assert.deepEqual(session("", byHand(code), { blur: false }).said, [], code);
+    assert.deepEqual(session("", byHand(code)).said, [["polite", `✓ ${format} conferido`]], code);
+  }
+});
+
+test("G1039: voltar ao campo e sair de novo sem mudar o código não repete", () => {
+  let { voice } = session("", byHand("96385074"));
+  for (const typing of [true, false, true, false]) {
+    const next = gtinSpeak(voice, verdict("96385074", typing));
+    assert.equal(next.said.polite, "", String(typing));
+    voice = next;
+  }
+});
+
+test("G1039: o erro de letra e de 14 números vai à região de alerta, uma vez por texto", () => {
+  assert.deepEqual(session("", ["7", "7A", "7AB"]).said, [["alert", "Só números. Tire a letra “A”."]]);
+  const fourteen = byHand("78961923803401");
+  assert.deepEqual(session("", fourteen).said, [
+    ["polite", "✓ EAN-13 conferido"],
+    ["alert", "14 números. O código tem 8, 12 ou 13: confira na caixa."],
+  ]);
+  // Tirar o erro limpa a região sem anunciar.
+  const fixed = session("", ["7A", "7"]);
+  assert.deepEqual(fixed.said, [["alert", "Só números. Tire a letra “A”."]]);
+  assert.equal(fixed.voice.said.alert, "");
+});
+
+test("G1039: nada de veredito velho na região; o 8º e o 12º seguem calados no caminho", () => {
+  // EAN-13 anunciado e depois o último número apagado: a região fica vazia.
+  const back = session("", [...byHand("7896192380340"), "789619238034"], { blur: false });
+  assert.equal(back.voice.said.polite, "");
+  for (const code of ["7896192380340", "0000000000017"]) {
+    const midway = session("", byHand(code).slice(0, 12), { blur: false });
+    assert.deepEqual(midway.said, [], code);
+  }
+});
+
+test("G1039: depois de salvar recusado, o erro é anunciado na hora", () => {
+  const before = gtinVoiceStart(verdict("7896192380341", false));
+  const after = gtinSpeak(before, verdict("7896192380341", false, { notSaved: true }));
+  assert.equal(after.said.alert, "Este código não confere. Algum número foi trocado: confira na caixa. Não foi gravado.");
+});
+
+test("G1039: sem mudança, o passo devolve o mesmo objeto", () => {
+  const v = gtinVoiceStart(verdict("7896192380340", false));
+  assert.equal(gtinSpeak(v, verdict("7896192380340", false)), v);
+  assert.equal(gtinSpeak(v, verdict("7896192380340", true)), v);
 });
