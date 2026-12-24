@@ -49,11 +49,14 @@ const hierophant = card("riftbound", "Esteemed Hierophant", "25", "Origins");
 const zoro = card("onepiece", "Roronoa Zoro", "OP01-025", "OP01");
 const charizard = card("pokemon", "Charizard ex", "006", "Pokemon 151", { grade: "PSA 10", language: "JP" });
 const pikachu30 = card("pokemon", "Pikachu (30th Celebration JP)", "002/103", "30th Celebration (Japanese)", { language: "JP" });
+// No catálogo, parte da 30th Celebration vem com o código "30C".
+const chandelure = card("pokemon", "Chandelure (#137/128)", "137", "30C", { variant: "Foil", language: "JP" });
+const mewtwo = card("pokemon", "Mewtwo V", "030", "S10B", { grade: "PSA 10", language: "JP" });
 const booster30 = sealed("Booster Coleção de 30 Anos Japonês", "30th Celebration");
 const anos25 = sealed("Pikachu Box 25 Anos", "Celebrations");
 
 const catalogOf = (extra = [], extraSealed = []) => ({
-  singles: [...golden, flying, chopper, anime, ironLeaves, hierophant, zoro, charizard, pikachu30, ...extra],
+  singles: [...golden, flying, chopper, anime, ironLeaves, hierophant, zoro, charizard, pikachu30, chandelure, mewtwo, ...extra],
   sealed: [booster30, anos25, ...extraSealed],
   accessories: [],
   soldOut: { singles: [], sealed: [], accessories: [] },
@@ -80,7 +83,8 @@ test("G1075: com a carta 025 em estoque, \"pikachu 025\" acha só ela", () => {
   // O número no nome conta, mesmo depois de um "25th" ou antes de uma palavra com "th".
   const promo = card("pokemon", "Pikachu 25th Anniversary Promo 025", "", "Promos");
   const thunder = card("pokemon", "Pikachu 025 Thundershock", "", "Promos");
-  assert.deepEqual(slugs(searchCatalog(catalogOf([promo, thunder]), "pikachu 025")), of(promo, thunder));
+  const celebrations = card("pokemon", "Pikachu 025 Celebrations", "", "Promos");
+  assert.deepEqual(slugs(searchCatalog(catalogOf([promo, thunder, celebrations]), "pikachu 025")), of(promo, thunder, celebrations));
 });
 
 test("G1075: \"025\" sozinho traz só cartas de número 025, de qualquer jogo", () => {
@@ -88,8 +92,10 @@ test("G1075: \"025\" sozinho traz só cartas de número 025, de qualquer jogo", 
   assert.deepEqual(slugs(searchCatalog(catalog, "  025 ")), of(ironLeaves, hierophant, zoro));
 });
 
-test("G1075: \"030\" não acha os 30 Anos; \"pikachu 030\" também não", () => {
-  assert.deepEqual(slugs(searchCatalog(catalog, "030")), []);
+test("G1075: \"030\" acha a carta 030, e não os 30 Anos nem a 30C; \"pikachu 030\" não acha nada", () => {
+  assert.deepEqual(slugs(searchCatalog(catalog, "030")), of(mewtwo));
+  assert.deepEqual(slugs(searchCatalog(catalog, "mewtwo 030")), of(mewtwo));
+  assert.deepEqual(slugs(searchCatalog(catalog, "30c")), of(chandelure));
   assert.deepEqual(slugs(searchCatalog(catalog, "pikachu 030")), []);
 });
 
@@ -103,6 +109,7 @@ test("G1075: sem zero na frente nada muda: \"25\", \"pikachu 25\", \"30\" e \"bo
   assert.deepEqual(slugs(searchCatalog(catalog, "25")), of(...golden, flying, chopper, anime, ironLeaves, hierophant, zoro, anos25));
   assert.deepEqual(slugs(searchCatalog(catalog, "pikachu 25")), of(...golden, flying, anos25));
   assert.deepEqual(slugs(searchCatalog(catalog, "booster 30")), of(booster30));
+  assert.deepEqual(slugs(searchCatalog(catalog, "chandelure 30")), of(chandelure));
   assert.deepEqual(slugs(searchCatalog(catalog, "30 anos")), of(booster30, pikachu30));
   // "100" tem zero, mas não na frente: segue achando os 100 Anos.
   const cem = sealed("Coleção 100 Anos", "Especial");

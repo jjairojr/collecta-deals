@@ -102,12 +102,14 @@ const EXACT = 1;
 const PREFIX = 0.6;
 const MIN_PREFIX = 4;
 
-// G1075: o "25" de "25th" ou de "25 anos" é aniversário, não número de carta.
+// G1075: o "25" de "25th" ou de "25 anos" é aniversário, não número de carta. O "30C"
+// é o código da 30th Celebration.
 const ANNIVERSARY = /^(st|nd|rd|th|ano)/;
 
 function anniversary(field: Glued, end: number): boolean {
-  const m = field.text.slice(end).match(ANNIVERSARY);
-  return !!m && field.ends.has(end + m[0].length);
+  const rest = field.text.slice(end);
+  const m = rest.match(ANNIVERSARY);
+  return (!!m && field.ends.has(end + m[0].length)) || rest === "c";
 }
 
 // Palavra inteira vale mais que começo de palavra. O começo só conta com 4 letras ou
