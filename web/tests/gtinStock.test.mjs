@@ -149,3 +149,14 @@ test("selo, chip e aviso do topo com o texto do Designer", () => {
     /\{missingGtinCount\} \{missingGtinCount === 1 \? "selado" : "selados"\} sem código de barras no estoque\. O Google\s+não compara o preço deles\. Filtre por “Sem código de barras” e preencha em Editar\./,
   );
 });
+
+test("G1026: o campo sabe quando está em foco e passa isso à linha e ao aria-live", () => {
+  assert.match(src, /const \[typing, setTyping\] = useState\(false\);/);
+  assert.match(src, /onFocus=\{\(\) => setTyping\(true\)\}\n\s+onBlur=\{\(\) => setTyping\(false\)\}/);
+  assert.match(src, /const line = gtinLine\(reading, \{ accessory, notSaved, typing \}\);/);
+  assert.match(src, /aria-live=\{gtinLive\(reading, typing\)\}/);
+  // Fora do foco (como o servidor desenha a primeira vez), o EAN-8 que confere anuncia.
+  assert.match(field("96385074"), /aria-live="polite"[^>]*>✓ EAN-8 conferido</);
+  assert.match(field("78961923"), /role="alert"[^>]*>Este código não confere/);
+  assert.match(field("7"), /text-slate-400">1 número\. O código tem 8, 12 ou 13\.</);
+});

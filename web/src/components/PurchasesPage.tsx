@@ -138,7 +138,7 @@ import { QtyInput } from "./ui/qty-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { plural } from "../orderReturn";
-import { gtinLine, gtinToSend, readGtin, type GtinTone } from "../gtin";
+import { gtinLine, gtinLive, gtinToSend, readGtin, type GtinTone } from "../gtin";
 import { cn } from "../lib/utils";
 
 // Depois de anos de lançamentos os avulsos são centenas: a tabela corta aqui e
@@ -3024,13 +3024,17 @@ export function GtinField({
   accessory: boolean;
   notSaved?: boolean;
 }) {
+  // G1026: em foco, o 8º e o 12º número ficam neutros; o 13º e a saída decidem.
+  const [typing, setTyping] = useState(false);
   const reading = readGtin(value);
-  const line = gtinLine(reading, { accessory, notSaved });
+  const line = gtinLine(reading, { accessory, notSaved, typing });
   return (
     <Field label="GTIN / código de barras" className="max-sm:col-span-2">
       <Input
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setTyping(true)}
+        onBlur={() => setTyping(false)}
         inputMode="numeric"
         autoComplete="off"
         placeholder="0 00000 00000 0"
@@ -3040,7 +3044,7 @@ export function GtinField({
       <span className="flex min-h-[22px] flex-col">
         <span
           role={line.alert ? "alert" : undefined}
-          aria-live={reading.kind === "ok" ? "polite" : undefined}
+          aria-live={gtinLive(reading, typing)}
           className={cn("mt-1 block text-[11px] normal-case tracking-normal", GTIN_TONE[line.tone])}
         >
           {line.text}
