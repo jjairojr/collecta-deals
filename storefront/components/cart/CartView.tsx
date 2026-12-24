@@ -21,6 +21,7 @@ import {
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
+import { cartCapNote } from "@/lib/stock";
 import { LINK_EXPIRED } from "@/lib/inapp";
 import { useStockCheck } from "@/lib/cart-stock";
 import { ENVELOPE_NOTE, showsEnvelopeNote } from "@/lib/cards-envelope";
@@ -406,7 +407,14 @@ export default function CartView({
                   size="sm"
                   onRemove={() => take(l)}
                   removeLabel={`Tirar ${l.name} do carrinho`}
+                  capNote={cartCapNote(l.stock)}
                 />
+                {/* G1074: no teto, a linha diz por quê; no limite da linha, "Até 99 por item.". */}
+                {l.qty >= lineCap(l.stock) && (
+                  <p aria-hidden="true" className="order-last basis-full text-xs leading-4 text-muted sm:order-none sm:basis-auto sm:whitespace-nowrap sm:text-right">
+                    {cartCapNote(l.stock)}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={() => take(l)}
