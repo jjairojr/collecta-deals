@@ -151,7 +151,7 @@ test("R1-h1: a página usa o h1 novo e o selo segue com GEM MT", () => {
 const CAIXA = "onepiece-booster-box-one-piece-op18-the-dominance-of-god";
 const PACOTE = "onepiece-booster-one-piece-op18-the-dominance-of-god";
 
-test("R2: caixa e pacote OP18 diferem por mais que \"Box\", com o número do O que vem", () => {
+test("R2: caixa e pacote OP18 diferem por mais que \"Box\", com o número do O que vem na caixa", () => {
   const caixa = selado(CAIXA);
   const pacote = selado(PACOTE);
   assert.ok(caixa && pacote, "os dois estão no catálogo de teste");
@@ -159,14 +159,20 @@ test("R2: caixa e pacote OP18 diferem por mais que \"Box\", com o número do O q
   const tp = titulo(pacote);
   assert.notEqual(tc.replace(/\bBox\b/, "").replace(/\s+/g, " "), tp);
   assert.equal(tc.match(/\((\d+) pacotes\)/)?.[1], contentsOf(caixa).match(/^(\d+) pacotes/)[1]);
-  assert.equal(tp.match(/\((\d+) pacote\)/)?.[1], contentsOf(pacote).match(/^(\d+) pacote/)[1]);
+  // G1028 A1: "Booster …" já diz que é 1 pacote; o "(1 pacote)" sai.
+  assert.equal(contentsOf(pacote).match(/^(\d+) pacote/)[1], "1");
+  assert.ok(!tp.includes("(1 pacote)"), tp);
 });
 
 test("R2: todo selado com pacotes no O que vem leva o mesmo número no título; sem o texto, nada", () => {
   let com = 0;
+  // G1028 A1: o nome que já diz o número ("Triplo" com 3, "Booster …" com 1) fica sem ele.
+  const nomeDiz = (nome, n) =>
+    ({ 1: /\bunit[aá]rio\b/i, 3: /\btriplo\b/i, 4: /\bqu[aá]druplo\b/i })[n]?.test(nome) ||
+    (n === "1" && /^booster\s+(?!(box|bundle)\b)/i.test(nome));
   for (const s of selados) {
     const n = /^(\d+) pacotes?\b/i.exec(contentsOf(s) ?? "")?.[1];
-    if (n && !/\d+\s*pacotes?\b/i.test(s.name)) {
+    if (n && !/\d+\s*pacotes?\b/i.test(s.name) && !nomeDiz(s.headline ?? s.name, n)) {
       com++;
       // G1018 R4: na ETB os pacotes saem quando não cabem em 60 (testes da R4 abaixo).
       assert.ok(titulo(s).includes(`(${n} pacote`) || titulo(s).startsWith("ETB "), titulo(s));
@@ -204,14 +210,18 @@ test("R3: nenhum título de selado repete o jogo", () => {
   assert.equal(titulo(selado(CAIXA)).split("One Piece").length - 1, 1);
 });
 
-test("R3: todo título cabe em 60, ou só passa com nome e pacotes inteiros", () => {
+test("R3: todo título cabe em 60, ou só passa com nome e pacotes inteiros e o jogo", () => {
   for (const s of selados) {
     const t = titulo(s);
     const nome = s.headline ?? s.name;
     // A ETB (R4) começa por "ETB {coleção}" e tem os testes dela abaixo.
     if (t.length > TITLE_MAX && !t.startsWith("ETB ")) {
       assert.ok(t.startsWith(nome.slice(0, 20)), t);
-      assert.ok(!t.includes(" | Collecta") && !t.endsWith(` · ${s.gameLabel}`), t);
+      assert.ok(!t.includes(" | Collecta"), t);
+      // G1028 A2: se nem sem o jogo cabe em 60, o jogo fica.
+      if (!vezes(nome, s.gameLabel)) {
+        assert.ok(t.endsWith(` · ${s.gameLabel}`), t);
+      }
     }
   }
   assert.ok(titulo(selado(CAIXA)).length <= TITLE_MAX);

@@ -247,10 +247,28 @@ type SealedFields = Pick<Sealed, "game" | "gameLabel" | "name" | "headline" | "l
 // começa com a quantidade de pacotes. "1 Double Pack: 2 pacotes..." não conta.
 const PACKS = /^(\d+) (pacotes?)\b/i;
 
-/** G1018 R2: "(24 pacotes)", lido do "O que vem". Vazio sem o texto ou quando o nome já diz. */
+// G1028 A1: o nome que já diz quantos pacotes vêm ("Blister Triplo" = 3).
+const COUNT_WORDS: [RegExp, number][] = [
+  [/\bunit[aá]rio\b/i, 1],
+  [/\btriplo\b/i, 3],
+  [/\bqu[aá]druplo\b/i, 4],
+];
+
+/** O nome já diz os n pacotes: "Triplo" com 3, ou "Booster …" (que não é Box nem Bundle) com 1. */
+function nameSaysPacks(name: string, n: number): boolean {
+  if (COUNT_WORDS.some(([word, count]) => count === n && word.test(name))) {
+    return true;
+  }
+  return n === 1 && /^booster\s+(?!(box|bundle)\b)\S/i.test(name.trim());
+}
+
+/**
+ * G1018 R2: "(24 pacotes)", lido do "O que vem". Vazio sem o texto ou quando o nome já diz
+ * (G1028 A1: "Blister Triplo" com 3, "Booster OP18" com 1). Combo segue com o número.
+ */
 export function sealedPacks(item: SealedFields): string {
   const m = PACKS.exec(contentsOf(item) ?? "");
-  if (!m || /\d+\s*pacotes?\b/i.test(item.name)) {
+  if (!m || /\d+\s*pacotes?\b/i.test(item.name) || nameSaysPacks(item.headline ?? item.name, Number(m[1]))) {
     return "";
   }
   return `(${m[1]} ${m[2].toLowerCase()})`;
@@ -306,6 +324,7 @@ function etbTitle(full: string, packs: string): string | undefined {
  * G1018 R2 e R3: "{Nome} {(N pacotes)} · {Jogo} | Collecta", sem preço, até 60. O jogo não
  * entra quando o nome já tem. Corta nesta ordem: a marca, o subtítulo da coleção, o jogo.
  * Nome do produto, código e pacotes ficam sempre, mesmo quando sozinhos passam de 60.
+ * G1028 A2: o jogo só sai quando isso faz o título caber em 60. Se nem assim cabe, ele fica.
  */
 export function sealedProductTitle(item: SealedFields): { absolute: string } {
   const full = item.headline ?? item.name;
@@ -319,5 +338,5 @@ export function sealedProductTitle(item: SealedFields): { absolute: string } {
     `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${withBrand ? BRAND : ""}`;
   const short = withoutSubtitle(full, item.game);
   const options = [build(full, true, true), build(full, true, false), build(short, true, false), build(short, false, false)];
-  return { absolute: options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1] };
+  return { absolute: options.find((t) => t.length <= TITLE_MAX) ?? build(short, true, false) };
 }

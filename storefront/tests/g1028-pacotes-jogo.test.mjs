@@ -1,0 +1,96 @@
+import "./hooks.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+// G1028 A1 e A2, da revisão do Designer (review/design.md, "G1018 revisão"). Só dado inventado.
+// A1: o nome que já diz quantos pacotes vêm não ganha "(N pacotes)".
+// A2: o jogo só sai do título quando isso faz caber em 60; se nem assim cabe, ele fica.
+process.env.STOREFRONT_API = "https://teste.invalid";
+process.env.STOREFRONT_TOKEN = "teste";
+
+const { sealedPacks, sealedProductTitle, TITLE_MAX } = await import("../lib/titles.ts");
+const { contentsOf } = await import("../lib/sealed-guide.ts");
+
+const pokemon = (name, over = {}) => ({ game: "pokemon", gameLabel: "Pokémon", language: "Português", name, ...over });
+const onepiece = (name) => ({ game: "onepiece", gameLabel: "One Piece", language: "Inglês", name });
+const titulo = (s) => sealedProductTitle(s).absolute;
+const pacotesDoTexto = (s) => /^(\d+) pacotes?\b/i.exec(contentsOf(s) ?? "")?.[1];
+
+test("G1028.A1: Triplo, Quádruplo e Unitário já dizem os pacotes", () => {
+  for (const [name, n] of [
+    ["Blister Triplo - Reinado Delta - Bicho Inventado", "3"],
+    ["Blister Quádruplo - Reinado Delta - Bicho Inventado", "4"],
+    ["Blister Quadruplo - Reinado Delta - Bicho Inventado", "4"],
+    ["Blister Unitário - Reinado Delta", "1"],
+  ]) {
+    const s = pokemon(name);
+    assert.equal(pacotesDoTexto(s), n, `${name}: o O que vem tem ${n}`);
+    assert.equal(sealedPacks(s), "", name);
+    assert.ok(!/\(\d+ pacotes?\)/.test(titulo(s)), titulo(s));
+  }
+});
+
+test("G1028.A1: a palavra do número só vale com o número certo", () => {
+  // O "O que vem" diz 18; "Triplo" no nome não apaga um número que não é 3.
+  const s = pokemon("Combo de Pacotes - Reinado Delta - Edição Triplo Inventada");
+  assert.equal(pacotesDoTexto(s), "18");
+  assert.equal(sealedPacks(s), "(18 pacotes)");
+});
+
+test("G1028.A1: \"Booster …\" é 1 pacote; Booster Box e Booster Bundle seguem com o número", () => {
+  const pacote = pokemon("Booster coleção de 30 Anos Japonês Inventado", { language: undefined });
+  assert.equal(pacotesDoTexto(pacote), "1");
+  assert.equal(sealedPacks(pacote), "");
+  assert.ok(!titulo(pacote).includes("(1 pacote)"), titulo(pacote));
+
+  const bundle = pokemon("Booster Bundle coleção de 30 Anos Japonês Inventado", { language: undefined });
+  assert.equal(pacotesDoTexto(bundle), "1");
+  assert.equal(sealedPacks(bundle), "(1 pacote)");
+
+  // O nome da página (headline) é o que se lê: "Booster Box" não é 1 pacote.
+  const box = { ...pacote, headline: "Booster Box coleção de 30 Anos Japonês Inventado" };
+  assert.equal(sealedPacks(box), "(1 pacote)");
+
+  // "Booster …" só apaga o 1; outro número fica.
+  const varios = pokemon("Booster Combo de Pacotes - Reinado Delta Inventado");
+  assert.equal(pacotesDoTexto(varios), "18");
+  assert.equal(sealedPacks(varios), "(18 pacotes)");
+
+  const caixa = pokemon("Booster Box Reinado Delta Inventada");
+  assert.equal(sealedPacks(caixa), "(36 pacotes)");
+  assert.ok(titulo(caixa).includes("(36 pacotes)"), titulo(caixa));
+});
+
+test("G1028.A1: o combo segue com o número", () => {
+  const combo = pokemon("Combo de Pacotes - Reinado Delta");
+  assert.equal(sealedPacks(combo), "(18 pacotes)");
+  assert.ok(titulo(combo).includes("(18 pacotes)"), titulo(combo));
+});
+
+test("G1028.A1: o Blister Unitário não ganha \"(1 pacote)\" nem perde o jogo", () => {
+  assert.equal(titulo(pokemon("Blister Unitário - Reinado Delta")), "Blister Unitário - Reinado Delta · Pokémon | Collecta");
+});
+
+test("G1028.A2: título que passa de 60 mesmo sem o jogo fica com o jogo", () => {
+  const nome = "Playmat Inventado Edição Limitada Vol. 9 - Cinco Sábios + Trono Vazio";
+  assert.ok(nome.length > TITLE_MAX);
+  assert.equal(titulo(onepiece(nome)), `${nome} · One Piece`);
+  // Com os pacotes também: nome e pacotes inteiros, e o jogo.
+  const blister = pokemon("Blister Quádruplo Megaevolução 6 - Reinado Delta - Bicho Inventado Comprido");
+  assert.ok(blister.name.length > TITLE_MAX);
+  assert.equal(titulo(blister), `${blister.name} · Pokémon`);
+  // O subtítulo da coleção sai antes do jogo, e segue fora quando o jogo volta.
+  const sleeve = onepiece("Sleeve Oficial Edição de Teste Muito Mais Comprida OP18 The Dominance of God Azul Claro");
+  const semSub = "Sleeve Oficial Edição de Teste Muito Mais Comprida OP18 Azul Claro";
+  assert.ok(semSub.length > TITLE_MAX);
+  assert.equal(titulo(sleeve), `${semSub} · One Piece`);
+});
+
+test("G1028.A2: o jogo sai só quando isso faz caber em 60", () => {
+  const nome = "Kit Colecionável - Base Shop Inventada Card Collection V.1"; // 58
+  assert.equal(nome.length, 58);
+  assert.equal(titulo(onepiece(nome)), nome);
+  // Até 60 com o jogo, ele fica.
+  const curto = "Kit Colecionável Inventado Vol.1";
+  assert.equal(titulo(onepiece(curto)), `${curto} · One Piece | Collecta`);
+});
