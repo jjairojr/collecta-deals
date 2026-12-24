@@ -506,9 +506,12 @@ export function searchCatalog(
 }
 
 // Quem busca um presente não tem produto em mente: sem resultado, vai para o guia (G306).
-const GIFT_WORD = /^(presentes?|presentear|natal|natalin[oa]s?)$/;
+// G1068: "criança", "barato" e "iniciante" também. O guia tem "Para criança" e "Para quem quer
+// aprender a jogar". Kit, caixa, lata e deck sozinhos acham produto e nunca chegam aqui.
+const GIFT_WORD =
+  /^(presentes?|presentear|natal|natalin[oa]s?|criancas?|infantil|barat[oa]s?|iniciantes?|comecar|comecando)$/;
 
-/** "presente", "presente até 100 reais", "kit de Natal". */
+/** "presente", "presente até 100 reais", "kit de Natal", "pokemon barato". */
 export function isGiftSearch(term: string): boolean {
   return (plain(term).match(/[a-z]+/g) ?? []).some((w) => GIFT_WORD.test(w));
 }
