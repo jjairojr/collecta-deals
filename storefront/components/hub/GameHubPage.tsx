@@ -6,6 +6,7 @@ import DocSection from "@/components/ui/DocSection";
 import FaqSection from "@/components/ui/FaqSection";
 import SectionHead from "@/components/ui/SectionHead";
 import SealedGrid from "@/components/SealedGrid";
+import StockRow from "@/components/hub/StockRow";
 import GuideLinks from "@/components/guide/GuideLinks";
 import GiftPickupLine from "@/components/promo/GiftPickupLine";
 import GiftShelf from "@/components/promo/GiftShelf";
@@ -23,6 +24,7 @@ import { liveCollections, liveShelves } from "@/lib/sealed-guide";
 import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 import { setsOf } from "@/lib/sets";
+import { inStockNow, stockRowItems } from "@/lib/stock-row";
 
 async function shelfOf(hub: GameHub) {
   const { sealed, singles, live } = await loadCatalog();
@@ -64,6 +66,8 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
   const gift = hub.giftGuide ? guideBySlug(hub.giftGuide) : undefined;
   // Lote 275 (E321): os produtos de presente, do estoque de hoje. Esgotado não entra.
   const giftItems = hub.giftShelf ? giftShelfItems(hub.giftShelf.picks, boxes) : [];
+  // Lote 292 (G891): só no hub que pede a fileira (hoje, o de Pokémon).
+  const rowItems = hub.stockRow ? stockRowItems(boxes) : [];
   const chip = "arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[10px] text-white [--sh:4px]";
   return (
     <>
@@ -73,6 +77,13 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
       )}
       <Container className="py-9">
         <SectionHead title={hub.name} eyebrow={hub.eyebrow} size="md" heading="h1" />
+        <StockRow
+          items={rowItems}
+          total={inStockNow(boxes).length}
+          href={`/selado/${hub.game}`}
+          listId={`hub_${hub.game}_fileira`}
+          listName={`${hub.name} · em estoque agora`}
+        />
         <CategoryIntro>
           {hub.lead} {stockLine(boxes, cards)} Pague por Pix ou cartão e receba em casa ou retire na loja.
         </CategoryIntro>
