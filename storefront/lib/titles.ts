@@ -302,14 +302,17 @@ const ETB_LINE = "Coleção Treinador Avançado";
 const ETB_PART = /^cole[cç][aã]o treinador avan[cç]ado$/i;
 const ETB_WORDS = /cole[cç][aã]o treinador avan[cç]ado/i;
 const POKEMON_CENTER = /^pok[eé]mon center$/i;
+// O headline troca o "(ETB)" do nome por "Elite Trainer Box" na frente: os dois já dizem ETB.
+const ETB_SAID = /\betb\b|elite trainer box/i;
 
 /**
  * G1041: quem busca escreve "etb". "Coleção Treinador Avançado - Celebração de 30 Anos" vira
  * "Coleção Treinador Avançado (ETB) - Celebração de 30 Anos" no title e na description. O
- * nome do cadastro não muda. Nome que já diz ETB, ou que não é Coleção Treinador Avançado, fica igual.
+ * nome do cadastro não muda. Nome que já diz ETB ou Elite Trainer Box, ou que não é Coleção
+ * Treinador Avançado, fica igual.
  */
 export function etbName(name: string): string {
-  return /\betb\b/i.test(name) ? name : name.replace(ETB_WORDS, (words) => `${words} (ETB)`);
+  return ETB_SAID.test(name) ? name : name.replace(ETB_WORDS, (words) => `${words} (ETB)`);
 }
 
 /**

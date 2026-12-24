@@ -156,3 +156,40 @@ test("G1041.6: nenhum title repetido entre as páginas de selado", async () => {
     titles.set(t, s.slug);
   }
 });
+
+test("G1041.7: nome que já diz ETB não ganha outro (ETB), nem depois que o headline vira Elite Trainer Box", async () => {
+  assert.equal(etbName("Elite Trainer Box Coleção Treinador Avançado - Inventada"), "Elite Trainer Box Coleção Treinador Avançado - Inventada");
+  assert.equal(etbName("elite trainer box coleção treinador avançado"), "elite trainer box coleção treinador avançado");
+  // "Elite Trainer" sem "Box" não é o nome inteiro: a regra segue a da busca do pedido.
+  assert.equal(etbName("Coleção Treinador Avançado Elite Trainer"), "Coleção Treinador Avançado (ETB) Elite Trainer");
+  const inventado = (slug, name, qty) => ({
+    sku: `sealed|pokemon|${slug}|||`,
+    slug,
+    game: "pokemon",
+    gameLabel: "Pokémon",
+    kind: "sealed",
+    number: "",
+    name,
+    set: "SEALED",
+    qty,
+    askBRL: 999.9,
+    askUSD: 190,
+    cardBRL: 1099.89,
+    addedAt: "2026-12-01T00:00:00Z",
+  });
+  // Como o Reinado Delta: esgotado, com "(ETB)" no nome. E um à venda com ETB solto.
+  const esgotado = inventado("pokemon-etb-inventada-esgotada", "(ING) Coleção Treinador Avançado (ETB) - Megaevolução Inventada - Reinado Inventado", 0);
+  const avenda = inventado("pokemon-etb-inventada-avenda", "(ING) Coleção Treinador Avançado ETB - Inventada QA", 1);
+  usar({ ...base, items: [...base.items, avenda], soldOut: [...(base.soldOut ?? []), esgotado] });
+  const e = await meta(esgotado.slug);
+  const v = await meta(avenda.slug);
+  // O title fica como antes da G1041: ETB uma vez só, no "Elite Trainer Box" da frente.
+  assert.equal(e.title.absolute, "Elite Trainer Box Coleção Treinador Avançado - Megaevolução Inventada - Reinado Inventado · Pokémon");
+  assert.equal(v.title.absolute, "Elite Trainer Box Coleção Treinador Avançado - Inventada QA");
+  // A description usa o nome, que já diz ETB: fica igual.
+  assert.ok(e.description.startsWith("Coleção Treinador Avançado (ETB) - Megaevolução Inventada - Reinado Inventado está esgotado"), e.description);
+  assert.ok(v.description.startsWith("Comprar Coleção Treinador Avançado ETB - Inventada QA lacrado"), v.description);
+  for (const t of [e.title.absolute, v.title.absolute]) {
+    assert.equal(t.match(/\betb\b|elite trainer box/gi).length, 1, t);
+  }
+});
