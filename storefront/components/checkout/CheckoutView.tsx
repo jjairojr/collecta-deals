@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
@@ -14,6 +14,7 @@ import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ChristmasClosedNote, { useChristmasClosed } from "@/components/chrome/ChristmasClosedNote";
+import StoreHoursInline from "@/components/chrome/StoreHoursInline";
 import {
   CEP_IDLE,
   cepHandler,
@@ -162,7 +163,7 @@ import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { unitCount, unitsLabel } from "@/lib/units";
 import { forgetRecentOrder, rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
 import { clearJoinOrder, readJoinOrder } from "@/lib/join-handoff";
-import { STORE_ADDRESS_SHORT, STORE_HOURS_PARTS } from "@/lib/store";
+import { STORE_ADDRESS_SHORT } from "@/lib/store";
 import { useRecentOrder } from "@/lib/use-recent-order";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import SoldOutLines from "@/components/cart/SoldOutLines";
@@ -1610,7 +1611,7 @@ export default function CheckoutView({
   const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && (
     <ChoiceCard
       title="Retirar em Goiânia-GO"
-      lines={[...(pickupFirst && christmasLine ? [CHRISTMAS_PICKUP_FIRST_LINE] : []), "Você busca. Dia combinado pelo WhatsApp."]}
+      lines={[...(pickupFirst && christmasLine ? [CHRISTMAS_PICKUP_FIRST_LINE] : []), "Você busca. Dia combinado pelo WhatsApp.", <StoreHoursInline key="horario" capital />]}
       price="GRATIS"
       note={christmasClosed ? christmasClosedNote() : undefined}
       selected={mode === "pickup"}
@@ -2505,15 +2506,7 @@ function PickupPlace() {
       <p className="text-muted">{STORE_ADDRESS_SHORT}</p>
       <ChristmasClosedNote className="font-bold text-white" />
       <p className="text-muted">
-        {STORE_HOURS_PARTS.map((part, i, all) => (
-          <Fragment key={part}>
-            {i > 0 && " "}
-            <span className="whitespace-nowrap">
-              {i === 0 ? part[0].toUpperCase() + part.slice(1) : part}
-              {i < all.length - 1 && ";"}
-            </span>
-          </Fragment>
-        ))}
+        <StoreHoursInline capital />
       </p>
     </>
   );

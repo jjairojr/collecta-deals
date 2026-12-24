@@ -51,6 +51,7 @@ import CofreBox from "@/components/cart/CofreBox";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import { christmasShippingLine } from "@/lib/christmas";
 import { useBeforeChristmas } from "@/components/chrome/ChristmasClosedNote";
+import StoreHoursInline from "@/components/chrome/StoreHoursInline";
 
 // Quanto tempo o "Item tirado · DESFAZER" fica no lugar da linha.
 const UNDO_MS = 6000;
@@ -470,7 +471,7 @@ export default function CartView({
             <Link href="/frete" className="text-brand-soft underline underline-offset-4">
               Frete e prazos
             </Link>
-            . Em Goiânia, retire na loja sem frete.
+            . Em Goiânia, retire na loja sem frete: <StoreHoursInline />.
           </p>
           {/* G911 (CEO, frase já aprovada): até a véspera do Natal, pela data de Brasília no navegador, como a caixa Entrega do produto. */}
           {beforeXmas && <p className="mt-2 text-sm font-bold text-white">{christmasShippingLine()}</p>}
@@ -487,6 +488,9 @@ export default function CartView({
             {cardTotal !== total
               ? `sem o frete · no Pix · ${brl(cardTotal)} no cartão em até ${installments}x${SEM_JUROS}`
               : `sem o frete · Pix ou cartão em até ${installments}x${SEM_JUROS}`}
+          </p>
+          <p className="mt-1 text-xs font-bold text-white">
+            Retirando na loja em Goiânia, o total é este: sem frete.
           </p>
 
           {note && (
