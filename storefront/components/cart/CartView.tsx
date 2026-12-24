@@ -442,8 +442,7 @@ export default function CartView({
               <strong className="font-bold text-brand-soft">
                 Pix ou cartão
               </strong>{" "}
-              pelo Mercado Pago. O frete é calculado pelo seu CEP na próxima
-              etapa, e enviamos para todo o Brasil com código de rastreio.
+              pelo Mercado Pago. Enviamos para todo o Brasil com rastreio.
             </p>
           </div>
         </div>
@@ -510,9 +509,8 @@ export default function CartView({
           >
             ou feche o pedido pelo WhatsApp
           </button>
-          <p className="mt-3 text-center font-pixel text-[8px] leading-relaxed text-faint">
-            PAGAMENTO SEGURO VIA MERCADO PAGO
-          </p>
+          {/* G1029: em letra normal e uma linha só a 320 e a 360 (cerca de 213 px em 230). */}
+          <p className="mt-3 text-center text-xs text-muted">Pagamento seguro pelo Mercado Pago</p>
           <a
             href="#confianca"
             className="mt-2 block rounded px-2 py-2 text-center text-xs text-muted underline-offset-4 hover:text-brand-soft hover:underline lg:hidden"
