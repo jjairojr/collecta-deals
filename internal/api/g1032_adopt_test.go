@@ -118,3 +118,25 @@ func TestAdoptOnlyTakesThisOrdersSiteSales(t *testing.T) {
 		t.Fatalf("linha = %v, quero só [venda-certa]", got)
 	}
 }
+
+// A11: o que falta desconta a quantidade da venda, não 1 por venda. Numa linha
+// de 3, a 1ª venda de 2 entra e falta 1; a 2ª venda de 2 não cabe; a venda de 1
+// fecha a linha. São 3 unidades, nunca 4 ou 5.
+func TestAdoptCountsTheUnitsOfEachSale(t *testing.T) {
+	f, o := adoptFixture(t, 3, nil, teachSale("venda-duas-a", 2), teachSale("venda-duas-b", 2), teachSale("venda-uma", 1))
+	if err := f.s.adoptRecordedSales(&o); err != nil {
+		t.Fatal(err)
+	}
+	got := o.Lines[0].TradeIDs
+	if !slices.Equal(got, []string{"venda-duas-a", "venda-uma"}) {
+		t.Fatalf("linha de 3 unidades = %v, quero [venda-duas-a venda-uma]", got)
+	}
+	qty := map[string]int{"venda-duas-a": 2, "venda-duas-b": 2, "venda-uma": 1}
+	units := 0
+	for _, id := range got {
+		units += qty[id]
+	}
+	if units != 3 {
+		t.Fatalf("a linha pegou %d unidades, quero 3", units)
+	}
+}
