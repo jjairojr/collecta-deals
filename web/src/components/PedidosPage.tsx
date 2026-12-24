@@ -45,6 +45,7 @@ import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipient
 import { originRows, originSummary } from "../orderOrigin";
 import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
 import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
+import { serviceBadge, trackingInputProps } from "../shipLabel";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
   HalfwayError,
@@ -782,6 +783,7 @@ function OrderRow({
   const declared = declaredLabel(order);
   const waiting = pickupWait(order, new Date());
   const deadline = postDeadline(order, new Date());
+  const badge = serviceBadge(order);
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
   const returnsStock = releasing && !shipped;
@@ -876,6 +878,17 @@ function OrderRow({
             <div className="truncate text-[10px] text-slate-500">
               {order.address.city ? `${order.address.city} - ${order.address.state}` : serviceLabel(order)}
             </div>
+            {/* G955: o serviço à vista mesmo com a coluna Frete fora da caixa da tabela. */}
+            {badge && (
+              <Badge
+                className={cn(
+                  "mt-0.5 h-5 bg-transparent px-1.5 text-[10px] text-slate-300",
+                  badge.rush && "border-amber-400 text-amber-300",
+                )}
+              >
+                {badge.text}
+              </Badge>
+            )}
             {/* No celular a coluna Status fica fora da tela. */}
             {waiting && <div className="whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:hidden">{waiting}</div>}
             {deadline && <PostDeadlineLines deadline={deadline} className="xl:hidden" stacked />}
@@ -1272,13 +1285,13 @@ function OrderRow({
                 )
               ) : (
                 <>
-                  <Field label="Rastreio">
+                  <Field label="Rastreio" className="w-full sm:w-auto">
                     <Input
                       ref={trackingField}
                       value={tracking}
                       onChange={(e) => setDraft({ ...draft, trackingCode: e.target.value })}
                       placeholder="AA123456789BR"
-                      className="w-48 font-mono"
+                      {...trackingInputProps}
                       disabled={busy || !(canShip || shipped)}
                     />
                   </Field>
@@ -1600,9 +1613,9 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="font-pixel text-[8px] uppercase text-brand-label">{children}</h3>;
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1">
+    <label className={cn("flex flex-col gap-1", className)}>
       <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{label}</span>
       {children}
     </label>
