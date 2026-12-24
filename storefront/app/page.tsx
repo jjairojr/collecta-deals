@@ -10,7 +10,7 @@ import HolidayBanner from "@/components/promo/HolidayBanner";
 import HeroCarousel from "@/components/home/HeroCarousel";
 import HomeHero from "@/components/home/HomeHero";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
-import { christmasClosedNote, pickupBeforeChristmas, showChristmasClosed } from "@/lib/christmas";
+import { christmasClosedNote, pickupBeforeChristmas, showChristmasClosed, showNewYearClosed } from "@/lib/christmas";
 import NextEventBar from "@/components/home/NextEventBar";
 import GiftPickupLine from "@/components/promo/GiftPickupLine";
 import { GIFT_GUIDE_SLUG, showGiftPickup } from "@/lib/gift-pickup";
@@ -249,7 +249,7 @@ export default async function HomePage() {
             </Link>
             .
           </p>
-          <ChristmasClosedNote initial={showChristmasClosed()} pickup={pickupBeforeChristmas()} className="mt-2 max-w-3xl text-[15px] font-bold leading-relaxed text-white" />
+          <ChristmasClosedNote initial={showChristmasClosed()} pickup={pickupBeforeChristmas()} newYear={showNewYearClosed()} className="mt-2 max-w-3xl text-[15px] font-bold leading-relaxed text-white" />
           <div className="mt-6 flex flex-wrap gap-3">
             {games.map((g) => (
               <Link

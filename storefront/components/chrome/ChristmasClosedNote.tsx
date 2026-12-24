@@ -7,8 +7,10 @@ import {
   CHRISTMAS_CLOSED_NOTE_LATE,
   CHRISTMAS_PICKUP_NOTE,
   CHRISTMAS_PICKUP_NOTE_LATE,
+  NEW_YEAR_CLOSED_NOTE,
   pickupBeforeChristmas,
   showChristmasClosed,
+  showNewYearClosed,
 } from "@/lib/christmas";
 
 /**
@@ -21,6 +23,15 @@ export function useChristmasClosed(initial = false): boolean {
   const [show, setShow] = useState(initial);
   useEffect(() => {
     setShow(showChristmasClosed());
+  }, []);
+  return show;
+}
+
+/** G1064: a mesma conta para o aviso de 01/01 (showNewYearClosed), de 26/12 até 01/01. */
+export function useNewYearClosed(initial = false): boolean {
+  const [show, setShow] = useState(initial);
+  useEffect(() => {
+    setShow(showNewYearClosed());
   }, []);
   return show;
 }
@@ -53,16 +64,23 @@ export function usePickupBeforeChristmas(initial = true): boolean {
 export default function ChristmasClosedNote({
   initial = false,
   pickup = true,
+  newYear = false,
   className = "",
 }: {
   initial?: boolean;
   /** G953: a conta do servidor para a retirada (pickupBeforeChristmas). */
   pickup?: boolean;
+  /** G1064: a conta do servidor para o aviso de 01/01 (showNewYearClosed). */
+  newYear?: boolean;
   className?: string;
 }) {
   const show = useChristmasClosed(initial);
   const open = usePickupBeforeChristmas(pickup);
-  return show ? <span className={`block ${className}`}>{open ? CHRISTMAS_CLOSED_NOTE : CHRISTMAS_CLOSED_NOTE_LATE}</span> : null;
+  const newYearShow = useNewYearClosed(newYear);
+  if (show) {
+    return <span className={`block ${className}`}>{open ? CHRISTMAS_CLOSED_NOTE : CHRISTMAS_CLOSED_NOTE_LATE}</span>;
+  }
+  return newYearShow ? <span className={`block ${className}`}>{NEW_YEAR_CLOSED_NOTE}</span> : null;
 }
 
 /**

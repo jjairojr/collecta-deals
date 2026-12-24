@@ -74,8 +74,19 @@ test("JSON-LD da loja: 25/12 fechado até o dia, sem 24/12 e sem 01/01", () => {
   assert.doesNotMatch(json, /2026-12-24|01-01/);
 });
 
-test("JSON-LD da loja: de 26/12 em diante, sem dia especial", () => {
-  for (const hoje of ["2026-12-26", "2027-01-01"]) {
+test("JSON-LD da loja: de 26/12 a 01/01, só o 01/01 (G1064)", () => {
+  for (const hoje of ["2026-12-26", "2026-12-31", "2027-01-01"]) {
+    assert.deepEqual(storeClosedDays(hoje), ["2027-01-01"], hoje);
+    assert.deepEqual(
+      storeJsonLd(hoje).specialOpeningHoursSpecification,
+      [{ "@type": "OpeningHoursSpecification", validFrom: "2027-01-01", validThrough: "2027-01-01", opens: "00:00", closes: "00:00" }],
+      hoje,
+    );
+  }
+});
+
+test("JSON-LD da loja: de 02/01 em diante, sem dia especial", () => {
+  for (const hoje of ["2027-01-02", "2027-01-15"]) {
     assert.deepEqual(storeClosedDays(hoje), [], hoje);
     assert.equal("specialOpeningHoursSpecification" in storeJsonLd(hoje), false, hoje);
   }
