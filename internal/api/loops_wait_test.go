@@ -189,7 +189,7 @@ func TestSweepCouponsRoundOnFailureToday(t *testing.T) {
 		tries int
 	}{
 		{"erro de rede pula para o próximo", errors.New("collecta fora"), 2},
-		{"erro do Collecta segue para o próximo", &collecta.APIError{Status: 500}, 2},
+		{"erro do Collecta segue para o próximo", &collecta.APIError{Status: 409}, 2},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -261,7 +261,9 @@ func TestSweepCouponsStopsAfterFailuresInARow(t *testing.T) {
 // também não zera a conta: os erros de rede antes e depois dela somam.
 func TestSweepCouponsFailureRule(t *testing.T) {
 	network := errors.New("collecta fora")
-	api := &collecta.APIError{Status: 500}
+	// 409, como o cliente de verdade: ele só dá APIError para 4xx. Um 500 vem
+	// como erro comum e conta como erro de rede.
+	api := &collecta.APIError{Status: 409}
 	cases := []struct {
 		name  string
 		errs  []error
