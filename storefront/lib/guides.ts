@@ -782,11 +782,11 @@ export const GUIDES: Guide[] = [
     title: "Qual tamanho de sleeve usar",
     metaTitle: "Sleeves para Pokémon e One Piece: qual tamanho usar",
     description:
-      "Qual tamanho de sleeve usar em cartas de Pokémon, One Piece, Riftbound, Lorcana e Gundam, e para que servem inner sleeve, outer sleeve e toploader.",
+      "Qual tamanho de sleeve usar em cartas de Pokémon, One Piece, Magic, Riftbound, Lorcana e Gundam, e para que servem inner sleeve, outer sleeve e toploader.",
     eyebrow: "GUIA DE ACESSORIOS",
     games: ["acessorios"],
     answer:
-      "Cartas de Pokémon, One Piece, Riftbound, Lorcana e Gundam têm o tamanho padrão, 63 × 88 mm, e usam sleeve tamanho standard, de cerca de 66 × 91 mm. O tamanho japonês, menor, é o de Yu-Gi-Oh! e não serve para esses jogos.",
+      "Cartas de Pokémon, One Piece, Magic, Riftbound, Lorcana e Gundam têm o tamanho padrão, 63 × 88 mm, e usam sleeve tamanho standard, de cerca de 66 × 91 mm. O tamanho japonês, menor, é o de Yu-Gi-Oh! e não serve para esses jogos.",
     sections: [
       {
         title: "Uma camada ou duas",
