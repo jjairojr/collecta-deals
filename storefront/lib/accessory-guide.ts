@@ -24,7 +24,7 @@ export const ACCESSORY_CATEGORIES: AccessoryCategory[] = [
     faq: [
       {
         q: "Qual sleeve serve em carta de Pokémon?",
-        a: "O tamanho standard, de cerca de 66 × 91 mm. Ele serve também em One Piece, Riftbound, Lorcana e Gundam, que usam carta do mesmo tamanho.",
+        a: "O tamanho standard, de cerca de 66 × 91 mm. Ele serve também em One Piece, Magic, Riftbound, Lorcana e Gundam, que usam carta do mesmo tamanho.",
       },
       {
         q: "Sleeve fosco ou transparente?",
