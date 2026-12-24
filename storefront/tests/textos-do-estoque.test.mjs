@@ -79,6 +79,7 @@ test("textos fixos: só os jogos que a loja vende; Lorcana e Gundam ficam onde s
     "lib/accessory-guide.ts", // o tamanho standard de sleeve serve nesses jogos
     "lib/games.ts", // nome e cor, se um dia entrar em estoque
     "lib/guides.ts", // o mesmo tamanho de sleeve
+    "lib/missing-game.ts", // a busca de um jogo que a loja não tem (G1033)
     "lib/product-id.ts", // fabricante, para o Google
     "lib/referral.ts", // app de organizar coleção, não é venda
     "lib/stock-words.ts", // comentário

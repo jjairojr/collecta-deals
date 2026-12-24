@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SealedGrid from "@/components/SealedGrid";
 import SingleCard from "@/components/SingleCard";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
@@ -6,6 +7,7 @@ import UnderPrice from "@/components/search/UnderPrice";
 import type { Catalog } from "@/lib/catalog";
 import { priceCap } from "@/lib/gift-search";
 import { guideBySlug, guidePath } from "@/lib/guides";
+import { MISSING_GAME_TITLE, standardSleeves, type MissingGame } from "@/lib/missing-game";
 import { isGiftSearch, searchCatalog, type SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { whatsappURL } from "@/lib/whatsapp";
@@ -18,6 +20,9 @@ const EXAMPLES_ALL = ["booster", "sleeve", "charizard"];
 // Busca só pelo número com o total ("199/165"), G390. Textos do Designer (lote-128.md).
 const BY_NUMBER_SHOWN = 8;
 
+// Jogo que a loja não tem (G1033): até 4 sleeves, 2 linhas de 2 no celular.
+const SLEEVES_SHOWN = 4;
+
 /** A busca não achou: ajuda a escrever de novo, o WhatsApp e por onde continuar. */
 export default function NoResults({
   term,
@@ -26,6 +31,7 @@ export default function NoResults({
   byNumber,
   underPrice,
   game,
+  missing,
 }: {
   term: string;
   parts: string[];
@@ -35,9 +41,14 @@ export default function NoResults({
   underPrice?: { cap: number; list: Sealed[] };
   /** O jogo da busca, quando um decide (G1006). */
   game?: string;
+  /** O jogo da busca que a loja não tem (G1033). */
+  missing?: MissingGame;
 }) {
   if (byNumber) {
     return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
+  }
+  if (missing) {
+    return <NoResultsMissingGame term={term} missing={missing} catalog={catalog} />;
   }
   // Busca de presente leva ao guia, sem sugerir carta ou booster (G306). "Até 50 reais" também
   // é de presente (lote 279).
@@ -143,6 +154,51 @@ function NoResultsByNumber({
         .
       </p>
       <AskWhatsApp term={number} />
+      <ByKind catalog={catalog} />
+    </>
+  );
+}
+
+// A escrita está certa: a loja é que não tem o jogo. Sem "Confira a escrita" e sem exemplos.
+// O sleeve standard da loja serve ou não no jogo: o mapa diz (lib/missing-game.ts).
+function NoResultsMissingGame({ term, missing, catalog }: { term: string; missing: MissingGame; catalog: Catalog }) {
+  const { name, sleeveFits } = missing;
+  const standard = sleeveFits ? standardSleeves(catalog) : [];
+  // "sleeve" e o nome do jogo: o resultado de "sleeve", só os standard. Sem nenhum, a tela de baixo.
+  if (missing.sleeves && standard.length > 0) {
+    return (
+      <>
+        <SearchTitle>{`Sleeves para ${name}`}</SearchTitle>
+        <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+          O tamanho standard serve nas cartas de {name}.
+        </p>
+        <div className="mt-6">
+          <SealedGrid list={standard} listId="busca_sleeves_do_jogo" listName="Busca: sleeves que servem no jogo" />
+        </div>
+      </>
+    );
+  }
+  const sleeves = standard.slice(0, SLEEVES_SHOWN);
+  return (
+    <>
+      <SearchTitle>{`${MISSING_GAME_TITLE} ${name}`}</SearchTitle>
+      <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+        {!sleeveFits
+          ? `As cartas de ${name} são menores, e o sleeve standard da loja fica folgado nelas.`
+          : sleeves.length > 0
+            ? `Mas o sleeve standard da loja serve nas cartas de ${name}.`
+            : "Pergunte no WhatsApp se a loja consegue trazer."}
+      </p>
+      {sleeves.length > 0 && (
+        <section className="mt-6">
+          <SectionTitle>{`Sleeves que servem em ${name}`}</SectionTitle>
+          <SealedGrid list={sleeves} listId="busca_sleeves_do_jogo" listName="Busca: sleeves que servem no jogo" />
+          <Link href={searchPath("sleeve")} className={`${SEARCH_BUTTON} bg-brand text-outline mt-4 w-full sm:w-auto`}>
+            VER TODOS OS SLEEVES
+          </Link>
+        </section>
+      )}
+      <AskWhatsApp term={term} />
       <ByKind catalog={catalog} />
     </>
   );
