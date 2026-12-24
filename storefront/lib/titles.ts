@@ -271,6 +271,37 @@ function withoutSubtitle(name: string, game: string): string {
   return name;
 }
 
+const ETB_LINE = "Coleção Treinador Avançado";
+const ETB_PART = /^cole[cç][aã]o treinador avan[cç]ado$/i;
+const POKEMON_CENTER = /^pok[eé]mon center$/i;
+
+/**
+ * G1018 R4: "ETB {coleção} ({n} pacotes) – Coleção Treinador Avançado | Collecta", para o
+ * nome "Coleção Treinador Avançado - {série} - {coleção}[ - Pokémon Center]". A coleção é o
+ * último trecho, sem a série; "Pokémon Center" vem logo depois dela, porque é outro produto.
+ * Corta nesta ordem até caber em 60: a marca, os pacotes. "ETB", a coleção e "Coleção
+ * Treinador Avançado" ficam sempre. Sem esse molde no nome (ou com "ETB"), não se aplica.
+ */
+function etbTitle(full: string, packs: string): string | undefined {
+  if (/\betb\b/i.test(full)) {
+    return undefined;
+  }
+  const parts = full
+    .replace(/\((ING|PT-BR|JP|JAP)\)/gi, " ")
+    .split(/\s+-\s+/)
+    .map((p) => p.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const rest = parts.filter((p) => !ETB_PART.test(p) && !POKEMON_CENTER.test(p));
+  if (!parts.some((p) => ETB_PART.test(p)) || rest.length === 0) {
+    return undefined;
+  }
+  const collection = [rest[rest.length - 1], parts.find((p) => POKEMON_CENTER.test(p))].filter(Boolean).join(" ");
+  const build = (withPacks: boolean, withBrand: boolean) =>
+    `ETB ${[collection, withPacks ? packs : ""].filter(Boolean).join(" ")} – ${ETB_LINE}${withBrand ? BRAND : ""}`;
+  const options = [build(true, true), build(true, false), build(false, false)];
+  return options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
+}
+
 /**
  * G1018 R2 e R3: "{Nome} {(N pacotes)} · {Jogo} | Collecta", sem preço, até 60. O jogo não
  * entra quando o nome já tem. Corta nesta ordem: a marca, o subtítulo da coleção, o jogo.
@@ -279,6 +310,10 @@ function withoutSubtitle(name: string, game: string): string {
 export function sealedProductTitle(item: SealedFields): { absolute: string } {
   const full = item.headline ?? item.name;
   const packs = sealedPacks(item);
+  const etb = etbTitle(full, packs);
+  if (etb) {
+    return { absolute: etb };
+  }
   const hasGame = plain(full).includes(plain(item.gameLabel));
   const build = (name: string, withGame: boolean, withBrand: boolean) =>
     `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${withBrand ? BRAND : ""}`;
