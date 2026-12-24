@@ -59,6 +59,8 @@ interface RawItem {
   siteChangedAt?: string;
   noArt?: boolean;
   gtin?: string;
+  // G1035: endereços antigos de um acessório que já foi de outra lista.
+  formerSlugs?: unknown;
 }
 
 const legacySold: RawItem[] = LEGACY_SOLD;
@@ -606,6 +608,7 @@ export async function loadCatalog(now = false): Promise<Catalog> {
   const sealed = withKits(inStock.sealed, data.kits ?? []);
   const accessories = withKits(inStock.accessories, data.kits ?? []);
   const gone = shelf([...(data.soldOut ?? []), ...legacySold]);
+  const former = formerAccessorySlugs([...(data.items ?? []), ...(data.soldOut ?? [])]);
   const taken = new Set([...singles, ...sealed, ...accessories].map((p) => p.slug));
   const known = new Set([
     ...taken,
@@ -626,7 +629,7 @@ export async function loadCatalog(now = false): Promise<Catalog> {
     sealed,
     accessories,
     soldOut,
-    redirects: productRedirects(resolveAliases(aliases), [
+    redirects: productRedirects(withFormerSlugs(resolveAliases(aliases), former), [
       ...[...singles, ...soldOut.singles].map((p) => ({ slug: p.slug, path: `/carta/${p.slug}` })),
       ...[...sealed, ...soldOut.sealed].map((p) => ({ slug: p.slug, path: `/selado/${p.slug}` })),
       ...[...accessories, ...soldOut.accessories].map((p) => ({ slug: p.slug, path: `/acessorio/${p.slug}` })),
@@ -754,6 +757,37 @@ export function stockFor(
     left.set(base, (left.get(base) ?? 0) - Math.min(qty, found) * units);
   }
   return stock;
+}
+
+// G1035: um acessório que mudou de lista traz os endereços que já teve. Cada um
+// vira um caminho para o endereço novo. Um endereço antigo que ainda é de outro
+// produto não muda de dono: productRedirects só leva o que não tem página. Eles
+// ficam fora da cadeia de apelidos: um endereço que ainda tem página e é destino
+// de outro apelido segue levando ao mesmo produto.
+function formerAccessorySlugs(raw: RawItem[]): Map<string, string> {
+  const former = new Map<string, string>();
+  for (const it of raw) {
+    if (it.kind !== "accessory" || !Array.isArray(it.formerSlugs)) {
+      continue;
+    }
+    const to = slugFor(it);
+    for (const from of it.formerSlugs) {
+      if (typeof from === "string" && from !== "" && !former.has(from)) {
+        former.set(from, to);
+      }
+    }
+  }
+  return former;
+}
+
+// Junta os endereços antigos aos apelidos já resolvidos. Um apelido que já existe fica.
+function withFormerSlugs(resolved: Map<string, string>, former: Map<string, string>): Map<string, string> {
+  for (const [from, to] of former) {
+    if (!resolved.has(from)) {
+      resolved.set(from, resolved.get(to) ?? to);
+    }
+  }
+  return resolved;
 }
 
 function productRedirects(
