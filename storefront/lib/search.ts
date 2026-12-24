@@ -516,9 +516,15 @@ export function isGiftSearch(term: string): boolean {
   return (plain(term).match(/[a-z]+/g) ?? []).some((w) => GIFT_WORD.test(w));
 }
 
-// G1083: na busca de presente, parte só com número, idade, pessoa ou "kit" não vira sugestão. Nome de produto, sim.
-const GIFT_FILLER = /^(\d+|anos?|kits?|menin[oa]s?|filh[oa]s?|sobrinh[oa]s?|namorad[oa]s?|pais?|maes?)$/;
-export const giftParts = (parts: string[]) => parts.filter((p) => p.split(/\s+/).some((w) => !GIFT_FILLER.test(plain(w))));
+// G1083: na busca de presente, número, idade e pessoa saem da sugestão; "kit" sozinho também. Nome de produto fica.
+const GIFT_FILLER = /^(\d+|anos?|menin[oa]s?|filh[oa]s?|sobrinh[oa]s?|namorad[oa]s?|pais?|maes?)$/;
+export const giftParts = (parts: string[]) => [
+  ...new Set(
+    parts
+      .map((p) => p.split(/\s+/).filter((w) => !GIFT_FILLER.test(plain(w))).join(" "))
+      .filter((p) => p && !/^kits?$/.test(plain(p))),
+  ),
+];
 
 // Termo inteiro sem resultado: os maiores pedaços dele que acham algo em estoque.
 function workingParts(words: Word[], live: Doc[]): string[] {

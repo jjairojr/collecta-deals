@@ -181,3 +181,17 @@ test("G1083.5b só parte com nome vira sugestão no presente; com uma palavra de
     ["kit sylveon", "pokemon charizard", "charizard"],
   );
 });
+
+// No presente o número é a idade: "pokemon 10" sugere "pokemon", não a carta nº 10. "kit pokemon" fica.
+test("G1083.6 presente pokemon 10 anos: a sugestão é \"pokemon\", sem o 10; \"kit pokemon\" fica", async () => {
+  assert.deepEqual(giftParts(["pokemon 10", "kit pokemon", "pokemon"]), ["pokemon", "kit pokemon"]);
+  assert.deepEqual(giftParts(["kit 10", "menino kit"]), []);
+  // Um produto com "Pokémon" e "10" no nome faz de "pokemon 10" uma parte que acha algo.
+  const catalog = catalogOf([...LIST, sealed("pacote-10", "(PT-BR) Pokémon Pacote Teste 10 Cartas", 60)]);
+  assert.equal(searchCatalog(catalog, "presente pokemon 10 anos").total, 0);
+  assert.ok(searchCatalog(catalog, "pokemon 10").total > 0);
+  const html = await tela("presente pokemon 10 anos", catalog);
+  assert.match(html, /href="\/buscar\?q=pokemon"/);
+  assert.doesNotMatch(html, /q=pokemon(%20|\+)10/);
+  assert.match(texto(html), /Veja o que temos de pokemon ?\./);
+});
