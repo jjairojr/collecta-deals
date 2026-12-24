@@ -24,7 +24,8 @@ export interface MissingGame {
 const GAMES: (MissingGame & { words: string[] })[] = [
   { id: "lorcana", name: "Lorcana", sleeveFits: true, words: ["disney lorcana", "lorcana"] },
   { id: "gundam", name: "Gundam", sleeveFits: true, words: ["gundam card game", "gundam"] },
-  { id: "magic", name: "Magic", sleeveFits: true, words: ["magic the gathering", "magic"] },
+  // G1067: "mtg" é a sigla de Magic: The Gathering.
+  { id: "magic", name: "Magic", sleeveFits: true, words: ["magic the gathering", "magic", "mtg"] },
   { id: "yugioh", name: "Yu-Gi-Oh!", sleeveFits: false, words: ["yu gi oh", "yugioh"] },
 ];
 

@@ -244,3 +244,28 @@ test("G1033: a frase que promete aviso não volta", async () => {
     assert.doesNotMatch(texto(html), /avis[ae]|se chegar/i, q);
   }
 });
+
+test("G1067: \"mtg\" é Magic, como \"magic\"", async () => {
+  for (const q of ["mtg", "MTG", "booster mtg", "Mtg: The Gathering"]) {
+    const html = await pagina(q);
+    assert.equal(titulo(html), "Ainda não temos Magic", q);
+    assert.equal(status(html), "Mas o sleeve standard da loja serve nas cartas de Magic.", q);
+    assert.deepEqual(acessorios(html), STANDARD.map((s) => s.slug), q);
+    assert.doesNotMatch(texto(html), /Confira a escrita|Em estoque agora/, q);
+  }
+  assert.match(decodeURIComponent(await pagina("mtg")), /Procurei "mtg" no site e não achei\. Vocês têm\?/);
+  // "sleeve mtg" é a busca de sleeve, como "sleeve magic".
+  const sleeve = await pagina("sleeve mtg");
+  assert.equal(titulo(sleeve), "Sleeves para Magic");
+  assert.deepEqual(acessorios(sleeve), STANDARD.map((s) => s.slug));
+  // Só a palavra inteira: "mtgx" e "smtg" seguem a busca de sempre.
+  for (const q of ["mtgx", "smtg"]) {
+    assert.doesNotMatch(texto(await pagina(q)), /Ainda não temos|Sleeves para/, q);
+  }
+  // Com 1 item de Magic no catálogo, "booster mtg" volta à busca de sempre.
+  const CARTA = S({ slug: "t-magic", game: "magic", name: "Carta Magic (teste)", set: "TST", number: "1" });
+  const comMagic = { ...base, singles: [...base.singles, CARTA] };
+  assert.doesNotMatch(texto(await pagina("booster mtg", comMagic)), /Ainda não temos/);
+  // Um termo com produto também segue a busca de sempre.
+  assert.doesNotMatch(texto(await pagina("pikachu mtg")), /Ainda não temos/);
+});
