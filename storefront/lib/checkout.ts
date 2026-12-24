@@ -23,6 +23,23 @@ export const VAULT_SERVICE_ID = -3;
 // O nome da retirada no GA. Não é texto de tela: trocar parte o histórico em dois.
 export const PICKUP_TIER = "Retirada em mãos";
 
+// G903: o nome do "juntar" no GA, fixo. O número do pedido fica só na tela.
+export const JOIN_TIER = "Junto com outro pedido";
+
+/**
+ * O `shipping_tier` do add_shipping_info. Retirada e "juntar" vão com nome fixo:
+ * o número do pedido que vai junto nunca sai para o GA. Frete e cofre levam o texto da tela.
+ */
+export function measuredTier(mode: string, label: string): string {
+  if (mode === "pickup") {
+    return PICKUP_TIER;
+  }
+  if (mode === "join") {
+    return JOIN_TIER;
+  }
+  return label;
+}
+
 export function isPickup(serviceID: number): boolean {
   return serviceID === PICKUP_SERVICE_ID;
 }

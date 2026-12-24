@@ -21,4 +21,8 @@ COPY --from=build /opdeals-server /usr/local/bin/opdeals-server
 COPY --from=web /src/web/dist web/dist
 EXPOSE 8080
 ENTRYPOINT ["opdeals-server"]
-CMD ["-web=web/dist", "-schedule"]
+# Same flags as startCommand in railway.toml (G531). Railway stops reading
+# railway.toml on 2027-01-01; without this, a deploy after that date would start
+# prod with -schedule and scrape. docker-compose.yml sets its own command, so the
+# local scraper is unchanged. TestDockerCMDMatchesRailway keeps the two in step.
+CMD ["-web=web/dist", "-serve-only"]

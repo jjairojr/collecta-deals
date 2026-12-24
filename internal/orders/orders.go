@@ -429,9 +429,36 @@ type Order struct {
 	// CounterSoldNote, e sai da recuperação de pedidos sem pagamento.
 	CounterSoldAt time.Time `json:"counterSoldAt,omitzero"`
 
+	// StockPending: o pagamento foi aprovado e a baixa no estoque não gravou (G679).
+	StockPending *StockPending `json:"stockPending,omitempty"`
+
 	// Vault e VaultShip são do cofre "Guarda na Collecta" (lote 258, vault.go).
 	Vault     *Vault     `json:"vault,omitempty"`
 	VaultShip *VaultShip `json:"vaultShip,omitempty"`
+}
+
+// StockPending é o pagamento aprovado que espera a baixa no estoque. O pedido segue
+// "pending", mas não vence, não solta a reserva e não pode ser cobrado de novo. As
+// unidades que já saíram ficam nas linhas (TradeIDs): a nova tentativa só baixa o resto.
+type StockPending struct {
+	PaymentID int64     `json:"paymentID"`
+	Since     time.Time `json:"since"`
+	LastTry   time.Time `json:"lastTry"`
+	Tries     int       `json:"tries"`
+	// Was e Held são a situação do pedido e se ele reservava o estoque quando o pagamento
+	// chegou. A nova tentativa decide com eles, e não com o "pending" de agora.
+	Was  Status `json:"was"`
+	Held bool   `json:"held,omitempty"`
+}
+
+// HoldPaid marca, ou conta mais uma tentativa, do pagamento aprovado sem baixa no estoque.
+func (o *Order) HoldPaid(paymentID int64, was Status, held bool, now time.Time) {
+	if o.StockPending == nil {
+		o.StockPending = &StockPending{PaymentID: paymentID, Since: now, Was: was, Held: held}
+	}
+	o.StockPending.Tries++
+	o.StockPending.LastTry = now
+	o.Status = StatusPending
 }
 
 // CounterSoldNote é a nota gravada no pedido cujo item reservado foi vendido no balcão.
@@ -474,6 +501,9 @@ func (o Order) HoldsStock() bool {
 }
 
 func EffectiveStatus(o Order, now time.Time) Status {
+	if o.StockPending != nil { // pago, esperando a baixa: não vence
+		return o.Status
+	}
 	if o.Status == StatusPending && !o.ExpiresAt.IsZero() && now.After(o.ExpiresAt) {
 		return StatusExpired
 	}
@@ -482,7 +512,7 @@ func EffectiveStatus(o Order, now time.Time) Status {
 
 func (o Order) PixPayable(now time.Time) bool {
 	pix := o.MP.Pix
-	if pix == nil || pix.Code == "" || !now.Before(pix.ExpiresAt) || EffectiveStatus(o, now) != StatusPending {
+	if o.StockPending != nil || pix == nil || pix.Code == "" || !now.Before(pix.ExpiresAt) || EffectiveStatus(o, now) != StatusPending {
 		return false
 	}
 	for _, a := range o.MP.Attempts {
@@ -516,6 +546,13 @@ func CanSetStatus(o Order, to Status, now time.Time) error {
 	if to == current {
 		return nil
 	}
+	// Já foi pago: cancelar deixaria o próximo aviso aprovado reviver o pedido.
+	if o.StockPending != nil {
+		if to == StatusRefunded {
+			return nil
+		}
+		return ErrTransition
+	}
 	if err := vaultTransition(o, to); err != nil {
 		return err
 	}
@@ -535,6 +572,7 @@ func SetStatus(o *Order, to Status, now time.Time) error {
 		return nil
 	}
 	o.Status = to
+	o.StockPending = nil
 	switch to {
 	case StatusPaid:
 		stamp(&o.PaidAt, now)

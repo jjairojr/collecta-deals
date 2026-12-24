@@ -60,7 +60,7 @@ async function at(iso, fn) {
   }
 }
 
-const { CHRISTMAS_CLOSED_NOTE, showChristmasClosed } = await import("../lib/christmas.ts");
+const { CHRISTMAS_CLOSED_NOTE, CHRISTMAS_CLOSED_NOTE_LATE, showChristmasClosed } = await import("../lib/christmas.ts");
 const { storeToday } = await import("../lib/preorder.ts");
 const { STORE_HOURS_TEXT } = await import("../lib/store.ts");
 const { useChristmasClosed } = await import("../components/chrome/ChristmasClosedNote.tsx");
@@ -95,14 +95,21 @@ test("a virada conta pela meia-noite de Brasília, não a de UTC", () => {
   assert.equal(showChristmasClosed(storeToday(new Date("2026-12-26T03:00:00Z"))), false);
 });
 
-for (const [dia, iso, visto] of [[24, DIA[24], true], [25, DIA[25], true], [26, DIA[26], false]]) {
-  test(`com a data simulada em ${dia}/12: rodapé, llms.txt e conferência do navegador`, async () => {
+// G953: de 24/12 às 20h em diante, a parte da retirada diz só "a partir de 26/12" (CHRISTMAS_CLOSED_NOTE_LATE).
+for (const [dia, iso, visto, nota] of [
+  [24, DIA[24], true, CHRISTMAS_CLOSED_NOTE],
+  [24, "2026-12-24T23:30:00Z", true, CHRISTMAS_CLOSED_NOTE_LATE],
+  [25, DIA[25], true, CHRISTMAS_CLOSED_NOTE_LATE],
+  [26, DIA[26], false, CHRISTMAS_CLOSED_NOTE_LATE],
+]) {
+  test(`com a data simulada em ${iso}: rodapé, llms.txt e conferência do navegador`, async () => {
     await at(iso, async () => {
       assert.equal(storeToday(), `2026-12-${dia}`);
       const footer = renderToStaticMarkup(createElement(Footer));
-      assert.equal(footer.includes(CHRISTMAS_CLOSED_NOTE), visto, "rodapé");
+      assert.equal(footer.includes(nota), visto, "rodapé");
+      assert.equal(footer.includes("loja fechada em 25/12"), visto, "um aviso só");
       assert.ok(footer.includes(STORE_HOURS_TEXT), "o horário normal continua no rodapé");
-      assert.equal(llmsLines(catalog).includes(`- ${CHRISTMAS_CLOSED_NOTE}`), visto, "llms.txt");
+      assert.equal(llmsLines(catalog).includes(`- ${nota}`), visto, "llms.txt");
       // Página montada antes (initial true), aberta neste dia: o navegador grava a conta de hoje.
       delete globalThis.__natalShow;
       assert.equal(useChristmasClosed(true), true);
@@ -130,8 +137,8 @@ test("a opção Retirar só ganha o aviso: continua lá e selecionável", () => 
   assert.ok(html.includes('role="radio"') && !html.includes("disabled"));
   const checkout = read("components/checkout/CheckoutView.tsx");
   const card = checkout.slice(checkout.indexOf('title="Retirar em Goiânia-GO"') - 200, checkout.indexOf('title="Retirar em Goiânia-GO"') + 500);
-  assert.match(card, /\{pickupOption && pickupAsCard && mode !== "vault" && \(/, "a condição de mostrar a opção é a de antes (#397: no cofre, só o cartão do cofre)");
-  assert.match(card, /note=\{christmasClosed \? CHRISTMAS_CLOSED_NOTE : undefined\}/);
+  assert.match(card, /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(/, "a condição de mostrar a opção é a de antes (#397: no cofre, só o cartão do cofre)");
+  assert.match(card, /note=\{christmasClosed \? christmasClosedNote\(\) : undefined\}/);
   assert.match(card, /showLocal\("pickup"\)/);
 });
 

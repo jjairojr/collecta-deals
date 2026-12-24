@@ -1,4 +1,5 @@
-import { beforeChristmas } from "@/lib/christmas";
+import { beforeChristmas, pickupBeforeChristmas } from "@/lib/christmas";
+import { storeNow } from "@/lib/preorder";
 import type { FaqItem } from "@/lib/seo";
 import { HANDLING_LABEL } from "@/lib/store";
 import type { Accessory, Sealed } from "@/lib/types";
@@ -26,22 +27,31 @@ const CHRISTMAS_ID = "chega-antes-do-natal";
  * Lote 272 (CEO: nenhum envio chega até 24/12, nem em Goiânia): a resposta "O presente chega
  * antes do Natal?" até 24/12. De 25/12 em diante, a resposta normal do guia.
  */
-export const CHRISTMAS_ANSWER =
-  "Envio pelos Correios ou transportadora não chega antes do Natal, nem em Goiânia. Para o Natal, retire na loja em Goiânia até 24/12 às 20h, de graça: escolha a retirada no checkout.";
+/** G953: só a parte do correio da resposta do Natal, de 24/12 às 20h até 23h59 (loja fechada). */
+export const CHRISTMAS_MAIL_ANSWER = "Envio pelos Correios ou transportadora não chega antes do Natal, nem em Goiânia.";
+
+export const CHRISTMAS_ANSWER = `${CHRISTMAS_MAIL_ANSWER} Para o Natal, retire na loja em Goiânia até 24/12 às 20h, de graça: escolha a retirada no checkout.`;
 
 /**
- * Lote 276 (E324): o title e a description do guia como o Google lê hoje. Até 24/12, os de
- * `christmasMeta` (retirada em Goiânia); de 25/12 em diante, os de sempre.
+ * Lote 276 (E324): o title e a description do guia como o Google lê hoje. Até 24/12 às 19h59
+ * (G953, pickupBeforeChristmas), os de `christmasMeta` (retirada em Goiânia); depois, os de sempre.
  */
-export function guideMeta(guide: Guide, today?: string): { metaTitle: string; description: string } {
-  return guide.christmasMeta && beforeChristmas(today)
+export function guideMeta(guide: Guide, now: string = storeNow()): { metaTitle: string; description: string } {
+  return guide.christmasMeta && pickupBeforeChristmas(now)
     ? guide.christmasMeta
     : { metaTitle: guide.metaTitle, description: guide.description };
 }
 
-/** As perguntas do guia como a página mostra hoje: até 24/12, a do Natal com CHRISTMAS_ANSWER. */
-export function guideFaq(guide: Guide, today?: string): FaqItem[] {
-  return beforeChristmas(today) ? guide.faq.map((f) => (f.id === CHRISTMAS_ID ? { ...f, a: CHRISTMAS_ANSWER } : f)) : guide.faq;
+/**
+ * As perguntas do guia como a página mostra agora: até 24/12, a do Natal com CHRISTMAS_ANSWER.
+ * G953: das 20h às 23h59 de 24/12, só a parte do correio (CHRISTMAS_MAIL_ANSWER).
+ */
+export function guideFaq(guide: Guide, now: string = storeNow()): FaqItem[] {
+  if (!beforeChristmas(now.slice(0, 10))) {
+    return guide.faq;
+  }
+  const a = pickupBeforeChristmas(now) ? CHRISTMAS_ANSWER : CHRISTMAS_MAIL_ANSWER;
+  return guide.faq.map((f) => (f.id === CHRISTMAS_ID ? { ...f, a } : f));
 }
 
 export interface GuideLink {

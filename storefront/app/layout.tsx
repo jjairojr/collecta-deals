@@ -25,6 +25,7 @@ import CartToast from "@/components/cart/CartToast";
 import { pickCardAccessory } from "@/lib/offers";
 import GAFlush from "@/components/chrome/GAFlush";
 import MetaPixel from "@/components/chrome/MetaPixel";
+import MeasureFallback from "@/components/chrome/MeasureFallback";
 import JsonLd from "@/components/seo/JsonLd";
 
 export const metadata: Metadata = {
@@ -89,6 +90,8 @@ export default async function RootLayout({
         <script
           dangerouslySetInnerHTML={{ __html: measureBootScript(measuredHosts(), process.env.NEXT_PUBLIC_GA_ID) }}
         />
+        {/* G1066: nas 404 feitas na hora o script acima não roda; este decide no navegador. */}
+        <MeasureFallback />
         {/* De onde veio a visita (utm, fbclid, gclid, domínio), antes de o GA e o Pixel mexerem no link. */}
         <script dangerouslySetInnerHTML={{ __html: originBootScript(measuredHosts()) }} />
         {/* Lote 159: tira o código do rascunho ("#r=") da barra antes do GA e do Pixel. */}
