@@ -45,6 +45,7 @@ import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipient
 import { originRows, originSummary } from "../orderOrigin";
 import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
 import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
+import { packing } from "../orderPacking";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
   HalfwayError,
@@ -457,7 +458,7 @@ export default function PedidosPage({
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Total</TableHead>
                 <TableHead>Frete</TableHead>
-                <TableHead>Rastreio</TableHead>
+                <TableHead>{filter === "paid" ? "Itens" : "Rastreio"}</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
@@ -469,6 +470,7 @@ export default function PedidosPage({
                   order={o}
                   orders={orders}
                   fresh={isNewOrder(o, since)}
+                  toPack={filter === "paid"}
                   followUp={o.status === "paid" ? followUps[o.id] : undefined}
                   open={open === o.id}
                   onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
@@ -551,6 +553,7 @@ function OrderRow({
   order,
   orders,
   fresh,
+  toPack,
   followUp,
   open,
   onToggle,
@@ -561,6 +564,8 @@ function OrderRow({
   order: Order;
   orders: Order[];
   fresh: boolean;
+  // Em "A enviar" a linha diz o que separar, no lugar do rastreio que ainda não existe.
+  toPack: boolean;
   followUp?: string;
   open: boolean;
   onToggle: () => void;
@@ -763,6 +768,7 @@ function OrderRow({
   const packages = packageLines(order.packages);
   const declared = declaredLabel(order);
   const waiting = pickupWait(order, new Date());
+  const pack = toPack ? packing(order) : null;
   const deadline = postDeadline(order, new Date());
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
@@ -858,6 +864,7 @@ function OrderRow({
             <div className="truncate text-[10px] text-slate-500">
               {order.address.city ? `${order.address.city} - ${order.address.state}` : serviceLabel(order)}
             </div>
+            {pack && <div className="whitespace-nowrap text-xs font-bold text-slate-100 sm:hidden">{pack.phone}</div>}
             {/* No celular a coluna Status fica fora da tela. */}
             {waiting && <div className="whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:hidden">{waiting}</div>}
             {deadline && <PostDeadlineLines deadline={deadline} className="xl:hidden" stacked />}
@@ -888,11 +895,25 @@ function OrderRow({
         <TableCell className="text-right font-semibold tabular-nums text-slate-200">
           {brl2(order.totals.totalBRL)}
         </TableCell>
-        <TableCell className="whitespace-nowrap text-[11px] text-slate-400">
-          {[order.shipping.company, serviceLabel(order)].filter(Boolean).join(" · ") || "—"}
+        <TableCell className={pack ? "whitespace-nowrap" : "whitespace-nowrap text-[11px] text-slate-400"}>
+          {pack ? (
+            <>
+              <div className="text-sm font-bold text-slate-100">{pack.service}</div>
+              {pack.company && <div className="text-[11px] text-slate-400">{pack.company}</div>}
+            </>
+          ) : (
+            [order.shipping.company, serviceLabel(order)].filter(Boolean).join(" · ") || "—"
+          )}
           {deadline && <PostDeadlineLines deadline={deadline} className="hidden xl:block" stacked />}
         </TableCell>
-        <TableCell className="font-mono text-[11px] text-slate-300">{order.trackingCode || "—"}</TableCell>
+        {pack ? (
+          <TableCell className="w-[200px] min-w-[120px]">
+            <div className="text-sm font-semibold text-slate-100">{pack.units}</div>
+            <div className="line-clamp-2 text-[11px] text-slate-400">{pack.names}</div>
+          </TableCell>
+        ) : (
+          <TableCell className="font-mono text-[11px] text-slate-300">{order.trackingCode || "—"}</TableCell>
+        )}
         <TableCell className="text-right">
           {open ? (
             <ChevronDown className="h-4 w-4 text-slate-500" />
