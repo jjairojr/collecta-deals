@@ -12,6 +12,7 @@ import Stepper from "@/components/ui/Stepper";
 import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
 import SoldOutBox from "@/components/product/SoldOutBox";
+import type { SoldOutNext } from "@/lib/sold-out-next";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
@@ -48,6 +49,7 @@ export default function SealedDetailView({
   rating,
   christmasClosed = false,
   christmasMail = false,
+  soldOutNext,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -66,6 +68,8 @@ export default function SealedDetailView({
   christmasClosed?: boolean;
   /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
   christmasMail?: boolean;
+  /** Lote 247: no esgotado, o botão de compra antes do WhatsApp (sealedNext, accessoryNext). */
+  soldOutNext?: SoldOutNext;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -272,6 +276,7 @@ export default function SealedDetailView({
               notice={notice}
               compact
               buttonRef={pageButton}
+              next={soldOutNext}
             />
           ) : (
             <div

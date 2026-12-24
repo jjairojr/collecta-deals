@@ -100,7 +100,7 @@ test("checkout: a retirada é o mesmo cartão, antes dos fretes só com pickupFi
   // O cartão não muda de condição, preço nem escolha; só ganha a 1ª linha quando sobe.
   assert.match(
     view,
-    /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(\s*<ChoiceCard\s*title="Retirar em Goiânia-GO"\s*lines=\{\[\.\.\.\(pickupFirst && christmasLine \? \[CHRISTMAS_PICKUP_FIRST_LINE\] : \[\]\), "Você busca\. Dia combinado pelo WhatsApp\."\]\}\s*price="GRATIS"\s*note=\{christmasClosed \? christmasClosedNote\(\) : \(newYearClosed \?\? undefined\)\}\s*selected=\{mode === "pickup"\}/,
+    /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(\s*<ChoiceCard\s*title="Retirar em Goiânia-GO"\s*lines=\{\[\.\.\.\(pickupFirst && christmasLine \? \[CHRISTMAS_PICKUP_FIRST_LINE\] : \[\]\), "Você busca\. Dia combinado pelo WhatsApp\.", <StoreHoursInline key="horario" capital \/>\]\}\s*price="GRATIS"\s*note=\{christmasClosed \? christmasClosedNote\(\) : \(newYearClosed \?\? undefined\)\}\s*selected=\{mode === "pickup"\}/,
   );
 });
 
@@ -208,7 +208,7 @@ test("carrinho: a linha de Natal só até 24/12, pela data do navegador", () => 
   assert.match(cart, /\{beforeXmas && <p className="mt-2 text-sm font-bold text-white">\{christmasShippingLine\(\)\}<\/p>\}/);
   assert.doesNotMatch(cart, /Pelo correio, não chega/, "a Jadlog não é correio");
   // Logo depois do parágrafo do frete, que não muda.
-  const frete = cart.indexOf(". Em Goiânia, retire na loja sem frete.");
+  const frete = cart.indexOf(". Em Goiânia, retire na loja sem frete: <StoreHoursInline />.");
   const linha = cart.indexOf("{christmasShippingLine()}");
   assert.ok(frete > 0 && linha > frete && linha - frete < 400);
   assert.equal(beforeChristmas("2026-12-24"), true);

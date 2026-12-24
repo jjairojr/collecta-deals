@@ -1,4 +1,5 @@
 import { absoluteURL, siteURL } from "@/lib/site";
+import { JAPANESE, languageKey } from "@/lib/card-language";
 import { freeShippingRule, shipsFree } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
@@ -8,6 +9,7 @@ import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 import { productRatingJsonLd, type ProductReviews } from "@/lib/avaliacoes";
 import { storeClosedDays } from "@/lib/christmas";
+import { cardHeading } from "@/lib/grade";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
 const STORE_ID = `${siteURL}/#loja`;
@@ -216,7 +218,8 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, review
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: `${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`,
+    // G1018 R1 e G1028: a slab leva a nota no nome, na ordem do h1.
+    name: cardHeading(item),
     sku: feedID(item.slug),
     description: `Carta ${item.name} (${item.number}) de ${item.gameLabel}, set ${item.set}${item.variant ? `, versão ${item.variant}` : ""}, condição ${item.condition}.`,
     image: item.imageURL ? absoluteURL(item.imageURL) : undefined,
@@ -224,7 +227,7 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, review
     category: "Trading Card Game",
     // A slab carries its grade (grader + note) as a property; the condition stays
     // UsedCondition like every single, since the card itself is not new stock.
-    additionalProperty: item.grade ? property("Graduação", item.grade) : undefined,
+    additionalProperty: singleProperties(item),
     offers: offerJsonLd(
       `/carta/${item.slug}`,
       item.price,
@@ -234,6 +237,19 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, review
     ),
     ...productRatingJsonLd(reviews),
   };
+}
+
+// G1080: a condição (NM, MP…) vai sempre como campo. Na carta graduada a condição já
+// é a nota ("PSA 10"), que sai como Graduação, sem repetir. O idioma só entra quando
+// o cadastro tem: a marca JP da versão (a mesma do "· Japonês" da página) ou o campo
+// de idioma. Nunca é deduzido do nome nem da coleção (G104).
+function singleProperties(item: Single) {
+  const language = languageKey(item) === "JP" ? JAPANESE : item.language?.trim();
+  const props = [
+    ...(item.grade ? property("Graduação", item.grade) : property("Condição", item.condition?.trim())),
+    ...property("Idioma", language),
+  ];
+  return props.length > 0 ? props : undefined;
 }
 
 function property(name: string, value: string | undefined) {
