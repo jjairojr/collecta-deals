@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gtinCheckDigit, gtinLine, gtinToSend, hasGtin, readGtin } from "../src/gtin.ts";
+import { gtinCheckDigit, gtinLine, gtinLive, gtinToSend, hasGtin, readGtin } from "../src/gtin.ts";
 
 // Códigos que já estão no catálogo de teste (storefront/tests/catalogo-168a.json)
 // e nos testes do painel. Nenhum foi buscado na internet.
@@ -141,4 +141,99 @@ test("só o código que confere conta como tendo código", () => {
   for (const typed of ["", undefined, "7896192380341", "7896192", "78961923803A0"]) {
     assert.equal(hasGtin(typed), false, String(typed));
   }
+});
+
+// G1026 (design.md, seção G1026): com o campo em foco, o 8º e o 12º número ficam
+// neutros; o 13º número e a saída do campo decidem.
+const NEUTRO = (n) => ({ text: `${n} ${n === 1 ? "número" : "números"}. O código tem 8, 12 ou 13.`, tone: "slate", alert: false, invalid: false });
+
+test("G1026: EAN-13 digitado um número por vez não acusa nada antes do 13º", () => {
+  // 7896192380340: o 8º não confere e o 12º confere como UPC-12 por acaso.
+  // 0000000000017: o 8º confere como EAN-8 por acaso.
+  for (const code of ["7896192380340", "0000000000017", "7896192369703"]) {
+    for (let n = 1; n <= 12; n++) {
+      const r = readGtin(code.slice(0, n));
+      const line = gtinLine(r, { typing: true });
+      assert.equal(line.alert, false, `${code} ${n}`);
+      assert.equal(line.invalid, false, `${code} ${n}`);
+      assert.equal(gtinLive(r, true), undefined, `${code} ${n}`);
+    }
+    const r = readGtin(code);
+    assert.deepEqual(gtinLine(r, { typing: true }), { text: "✓ EAN-13 conferido", tone: "emerald", alert: false, invalid: false }, code);
+    assert.equal(gtinLive(r, true), "polite", code);
+  }
+  // Sem o foco, as mesmas paradas acusam: o teste acima prova algo.
+  assert.equal(gtinLine(readGtin("78961923")).alert, true);
+  assert.equal(gtinLive(readGtin("789619238034")), "polite");
+  assert.equal(gtinLive(readGtin("00000000")), "polite");
+});
+
+test("G1026: 8 ou 12 que não conferem, em foco, mostram a linha neutra com a conta", () => {
+  assert.deepEqual(gtinLine(readGtin("78961923"), { typing: true }), NEUTRO(8));
+  assert.deepEqual(gtinLine(readGtin("810199502015"), { typing: true }), NEUTRO(12));
+  assert.deepEqual(gtinLine(readGtin("8101-9950 2015"), { typing: true }), NEUTRO(12));
+});
+
+test("G1026: depois de salvar recusado, 8 e 12 que não conferem acusam mesmo em foco", () => {
+  for (const typed of ["78961923", "810199502015"]) {
+    const r = readGtin(typed);
+    const line = gtinLine(r, { typing: true, notSaved: true });
+    assert.deepEqual(line, gtinLine(r, { notSaved: true }), typed);
+    assert.equal(line.text, `${ERRADO} Não foi gravado.`, typed);
+    assert.equal(line.tone, "rose", typed);
+    assert.equal(line.alert, true, typed);
+    assert.equal(line.invalid, true, typed);
+  }
+});
+
+test("G1026: 13 números errados acusam na hora, mesmo em foco", () => {
+  const line = gtinLine(readGtin("7896192380341"), { typing: true });
+  assert.equal(line.text, ERRADO);
+  assert.equal(line.alert, true);
+  assert.equal(line.invalid, true);
+});
+
+test("G1026: ao sair do campo, 8 e 12 que não conferem voltam a acusar", () => {
+  for (const typed of ["78961923", "96385075", "810199502015"]) {
+    for (const opts of [{}, { typing: false }]) {
+      const line = gtinLine(readGtin(typed), opts);
+      assert.equal(line.text, ERRADO, typed);
+      assert.equal(line.alert, true, typed);
+      assert.equal(line.invalid, true, typed);
+    }
+  }
+});
+
+test("G1026: EAN-8 e UPC-12 seguem aceitos; em foco ficam verdes, mas calados", () => {
+  for (const [typed, format] of [["96385074", "EAN-8"], ["810199502014", "UPC-12"]]) {
+    const r = readGtin(typed);
+    const line = { text: `✓ ${format} conferido`, tone: "emerald", alert: false, invalid: false };
+    assert.deepEqual(gtinLine(r, { typing: true }), line, typed);
+    assert.deepEqual(gtinLine(r, { typing: false }), line, typed);
+    assert.equal(gtinLive(r, true), undefined, typed);
+    assert.equal(gtinLive(r, false), "polite", typed);
+    assert.equal(hasGtin(typed), true, typed);
+  }
+  for (const typed of ["", "7896192", "78961923", "7896192380341"]) {
+    assert.equal(gtinLive(readGtin(typed), false), undefined, typed);
+  }
+});
+
+test("G1026: letra e 14 números são erro certo e acusam mesmo em foco", () => {
+  for (const typed of ["78961923803A0", "7896A", "78961923803401"]) {
+    const line = gtinLine(readGtin(typed), { typing: true });
+    assert.equal(line.alert, true, typed);
+    assert.equal(line.tone, "rose", typed);
+  }
+});
+
+test("G1026: o singular do 1 número", () => {
+  assert.equal(gtinLine(readGtin("7")).text, "1 número. O código tem 8, 12 ou 13.");
+  assert.equal(gtinLine(readGtin("78")).text, "2 números. O código tem 8, 12 ou 13.");
+  assert.equal(gtinLine(readGtin("7"), { notSaved: true }).text, "1 número. O código tem 8, 12 ou 13. Não foi gravado.");
+  assert.equal(gtinLine(readGtin("78961923803401")).text, "14 números. O código tem 8, 12 ou 13: confira na caixa.");
+});
+
+test("G1026: o aviso de não gravado, sem o foco, segue igual", () => {
+  assert.equal(gtinLine(readGtin("96385075"), { notSaved: true }).text, ERRADO + " Não foi gravado.");
 });
