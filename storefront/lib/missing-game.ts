@@ -50,7 +50,11 @@ const SLEEVE_TERM = /^(sleeves?|para|pra|de)$/;
  * esgotado, volta a busca de sempre.
  */
 export function missingGame(catalog: SearchCatalog, term: string, game?: string): MissingGame | undefined {
-  const found = game ? GAMES.find((g) => g.id === game) : GAMES.find((g) => g.words.some((w) => has(term, w)));
+  // G1073: o nome inteiro, de mais de uma palavra ("magic the gathering"), vale antes do jogo
+  // que a busca decidiu por uma palavra solta ("gathering").
+  const named = GAMES.find((g) => g.words.some((w) => w.includes(" ") && has(term, w)));
+  const found =
+    named ?? (game ? GAMES.find((g) => g.id === game) : GAMES.find((g) => g.words.some((w) => has(term, w))));
   if (!found) {
     return undefined;
   }

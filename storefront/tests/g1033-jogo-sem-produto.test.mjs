@@ -269,3 +269,36 @@ test("G1067: \"mtg\" é Magic, como \"magic\"", async () => {
   // Um termo com produto também segue a busca de sempre.
   assert.doesNotMatch(texto(await pagina("pikachu mtg")), /Ainda não temos/);
 });
+
+test("G1073: o nome inteiro \"magic the gathering\" é Magic, mesmo com \"gathering\" em outro jogo", async () => {
+  // Catálogo inventado: "gathering" só num selado de Pokémon, e "the" em Pokémon e One Piece.
+  const comPalavras = {
+    ...base,
+    sealed: [
+      ...base.sealed,
+      SE({ slug: "t-gathering", game: "pokemon", name: "Pokémon Gathering Box Teste" }),
+      SE({ slug: "t-the-best", game: "onepiece", name: "One Piece The Best Teste" }),
+    ],
+  };
+  for (const q of ["magic the gathering", "Magic: The Gathering", "MAGIC THE GATHERING", "booster magic the gathering"]) {
+    const html = await pagina(q, comPalavras);
+    assert.equal(titulo(html), "Ainda não temos Magic", q);
+    assert.equal(status(html), "Mas o sleeve standard da loja serve nas cartas de Magic.", q);
+    assert.deepEqual(acessorios(html), STANDARD.map((s) => s.slug), q);
+    assert.doesNotMatch(texto(html), /Confira a escrita|Não achamos|Em estoque agora/, q);
+  }
+  // "sleeve magic the gathering" é a busca de sleeve, como "sleeve magic".
+  assert.equal(titulo(await pagina("sleeve magic the gathering", comPalavras)), "Sleeves para Magic");
+  // Sem o nome inteiro não é Magic: "the gathering" acha o selado, e "gathering magic" não é o nome.
+  const semMagic = await pagina("the gathering", comPalavras);
+  assert.doesNotMatch(texto(semMagic), /Ainda não temos|Sleeves para/);
+  assert.ok(semMagic.includes('/selado/t-gathering"'));
+  assert.doesNotMatch(texto(await pagina("gathering magic xyz", comPalavras)), /Ainda não temos Magic/);
+  // Só o nome com as palavras inteiras.
+  assert.doesNotMatch(texto(await pagina("xmagic the gathering", comPalavras)), /Ainda não temos Magic/);
+  assert.doesNotMatch(texto(await pagina("pokemon gathering zzz", comPalavras)), /Ainda não temos/);
+  // Com 1 item de Magic no catálogo, volta à busca de sempre.
+  const CARTA = S({ slug: "t-magic", game: "magic", name: "Carta Magic (teste)", set: "TST", number: "1" });
+  const comMagic = { ...comPalavras, singles: [...comPalavras.singles, CARTA] };
+  assert.doesNotMatch(texto(await pagina("magic the gathering", comMagic)), /Ainda não temos/);
+});
