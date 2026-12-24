@@ -68,3 +68,29 @@ test("G1036.7: a foto da carta continua do mesmo tamanho", () => {
   // A altura do selado (clamp) não vem para a carta.
   assert.doesNotMatch(carta, /h-\[clamp\(/);
 });
+
+test("G1036.8: o nome que já traz a nota perde a nota, que fica só na frente", () => {
+  const vezes = (t, w) => t.split(w).length - 1;
+  const charizard = (name, grade = "PSA 10") => cardBarTitle({ name, number: "199", grade, price: 900_000 });
+  for (const name of ["Charizard ex", "Charizard ex (PSA 10)", "Charizard ex PSA 10", "Charizard ex (psa 10)", "Charizard ex PSA10", "PSA 10 Charizard ex", "Charizard ex ( PSA 10 )"]) {
+    const t = charizard(name);
+    assert.equal(t, "PSA 10 · Charizard ex 199", name);
+    assert.equal(vezes(t.toUpperCase().replace(/\s+/g, ""), "PSA10"), 1, t);
+  }
+  assert.equal(charizard("Blastoise ex (BGS 9.5)", "BGS 9.5"), "BGS 9.5 · Blastoise ex 199");
+  assert.equal(charizard("Blastoise ex (BGS 9x5)", "BGS 9.5"), "BGS 9.5 · Blastoise ex (BGS 9x5) 199");
+  // Só a nota inteira sai.
+  assert.equal(charizard("Charizard ex PSA 100"), "PSA 10 · Charizard ex PSA 100 199");
+  assert.equal(charizard("Charizard ex (PSA 9)"), "PSA 10 · Charizard ex (PSA 9) 199");
+  assert.equal(charizard("Dracule Mihawk (2026 PSA Magazine Promo)"), "PSA 10 · Dracule Mihawk (2026 PSA Magazine Promo) 199");
+  assert.equal(charizard("PSA 10"), "PSA 10 · PSA 10 199");
+  assert.equal(charizard("Charizard ex (PSA 10) PSA 10"), "PSA 10 · Charizard ex 199");
+  assert.equal(charizard("Charizard ex XPSA 10"), "PSA 10 · Charizard ex XPSA 10 199");
+});
+
+test("G1036.9: carta sem nota fica com o nome inteiro", () => {
+  for (const grade of [undefined, "", "  "]) {
+    assert.equal(cardBarTitle(inventada({ name: "Charizard ex (PSA 10)", number: "199", grade })), "Charizard ex (PSA 10) 199");
+    assert.equal(cardBarTitle(inventada({ name: "Dracule Mihawk (2026 PSA Magazine Promo)", number: "OP14-020-MP", grade })), "Dracule Mihawk (2026 PSA Magazine Promo) OP14-020-MP");
+  }
+});
