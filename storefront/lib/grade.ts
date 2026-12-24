@@ -47,14 +47,22 @@ export function gradeTag(item: Omit<GradedCard, "number">): string {
  * G1028: tira do nome a nota da slab, com ou sem parênteses, para ela ir depois do número.
  * "Charizard ex PSA 10" com "PSA 10" vira "Charizard ex". Outra nota ("PSA 10.5") fica.
  * Sem nota, ou se o nome for só a nota, o nome fica como está.
+ * O "GEM MT" logo depois da nota sai junto, e o colchete conta como parêntese.
+ * Esta função roda no navegador (h1 da carta): nada de lookbehind no regex. A letra antes
+ * da nota é lida no próprio match e volta no lugar.
  */
 export function withoutGrade(name: string, grade: string | undefined): string {
   const words = plainWords(gradeText(grade)).split(" ").filter(Boolean);
   if (!words.length) {
     return name;
   }
-  const seq = `(?<![\\p{L}\\p{N}])${words.join("[^\\p{L}\\p{N}]+")}(?![\\p{L}\\p{N}]|[.,]\\d)`;
-  const out = name.replace(new RegExp(`\\(\\s*${seq}\\s*\\)|${seq}`, "iu"), " ").replace(/\s+/g, " ").trim();
+  const gap = "[^\\p{L}\\p{N}]+";
+  const seq = `${words.join(gap)}(?:${gap}gem${gap}(?:mt|mint))?(?![\\p{L}\\p{N}]|[.,]\\d)`;
+  const re = new RegExp(`\\(\\s*${seq}\\s*\\)|\\[\\s*${seq}\\s*\\]|(^|[^\\p{L}\\p{N}])${seq}`, "iu");
+  const out = name
+    .replace(re, (_all, before: string | undefined) => `${before ?? ""} `)
+    .replace(/\s+/g, " ")
+    .trim();
   return out || name;
 }
 
