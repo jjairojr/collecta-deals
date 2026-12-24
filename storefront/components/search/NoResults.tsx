@@ -22,7 +22,7 @@ export default function NoResults({
   parts,
   catalog,
   byNumber,
-  missingNumber,
+  missingCardNumber,
   underPrice,
 }: {
   term: string;
@@ -30,7 +30,7 @@ export default function NoResults({
   catalog: Catalog;
   byNumber?: SearchResult["byNumber"];
   /** "pikachu 025" sem a carta 025: o número digitado, sem o "#" (G1075). */
-  missingNumber?: string;
+  missingCardNumber?: string;
   /** "até 50 reais": os selados em estoque até o preço (lote 279). */
   underPrice?: { cap: number; list: Sealed[] };
 }) {
@@ -47,7 +47,7 @@ export default function NoResults({
     : EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
   const suggestions = parts.length > 0 ? parts : examples;
   // Número de carta com zero na frente que não achou (G1075). Na busca de presente, o guia vence.
-  const number = giftGuide ? undefined : missingNumber;
+  const number = giftGuide ? undefined : missingCardNumber;
   const onlyNumber = number !== undefined && parts.length === 0 && term.replace(/^#/, "") === number;
   const links = (list: string[]) =>
     list.map((w, i) => (

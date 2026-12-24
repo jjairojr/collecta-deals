@@ -87,11 +87,15 @@ const status = (html) => {
   return all[0][1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 };
 
+// Caso esperado depois da #435 (G939): com o nome em estoque, "pikachu 025" mostra os Pikachu com
+// o aviso da G939, "Não achamos o número 025. Mostrando “pikachu” em estoque.", e nenhum texto A.
+// O A fica só para quando a busca cai mesmo no "Não achamos". Aqui a base é a #554, sem a G939,
+// por isso o G1075b.1 ainda vê o A. Quem entrar por último entre a #536 e a #563 põe o teste da soma.
 test("G1075b.1: \"pikachu 025\" sem a carta 025 diz que não temos a carta e leva ao pikachu", async () => {
   const r = searchCatalog(CATALOG, "pikachu 025");
   assert.equal(r.total, 0);
   assert.deepEqual(r.parts, ["pikachu"]);
-  assert.equal(r.missingNumber, "025");
+  assert.equal(r.missingCardNumber, "025");
   const html = await tela("pikachu 025");
   assert.match(html, /Não achamos “pikachu 025”/);
   assert.equal(status(html), "Não temos a carta 025. Confira o número ou veja o que temos de pikachu.");
@@ -100,14 +104,14 @@ test("G1075b.1: \"pikachu 025\" sem a carta 025 diz que não temos a carta e lev
 });
 
 test("G1075b.2: \"#025 pikachu\" mostra o número sem o #", async () => {
-  assert.equal(searchCatalog(CATALOG, "#025 pikachu").missingNumber, "025");
+  assert.equal(searchCatalog(CATALOG, "#025 pikachu").missingCardNumber, "025");
   assert.equal(status(await tela("#025 pikachu")), "Não temos a carta 025. Confira o número ou veja o que temos de pikachu.");
 });
 
 test("G1075b.3: com a carta 025 no estoque, \"025\" acha e não há número faltando", () => {
   const r = searchCatalog(catalogOf([pikachu, charizard, single("Iron Leaves ex", "025/162", "Temporal Forces")]), "025");
   assert.ok(r.total > 0);
-  assert.equal(r.missingNumber, undefined);
+  assert.equal(r.missingCardNumber, undefined);
 });
 
 test("G1075b.4: \"025\" sem carta 025 mantém o título e diz que não há carta com o número", async () => {
@@ -121,7 +125,7 @@ test("G1075b.4: \"025\" sem carta 025 mantém o título e diz que não há carta
 });
 
 test("G1075b.5: \"pikachu 25\", sem zero na frente, fica como hoje", async () => {
-  assert.equal(searchCatalog(CATALOG, "pikachu 25").missingNumber, undefined);
+  assert.equal(searchCatalog(CATALOG, "pikachu 25").missingCardNumber, undefined);
   const html = await tela("pikachu 25");
   assert.doesNotMatch(html, /Não temos|Nenhuma carta em estoque/);
   assert.equal(status(html), "Confira a escrita ou busque só uma parte, como pikachu.");
@@ -135,7 +139,7 @@ test("G1075b.6: \"charizrd 025\", sem parte que ache, fica com o texto de hoje",
 
 test("G1075b: na busca de presente o número não aparece (\"presente 025\", \"kit presente 025\")", async () => {
   for (const term of ["presente 025", "kit presente 025"]) {
-    assert.equal(searchCatalog(CATALOG, term).missingNumber, "025", term);
+    assert.equal(searchCatalog(CATALOG, term).missingCardNumber, "025", term);
     const html = await tela(term);
     assert.match(html, /VER O GUIA DE PRESENTES/, term);
     assert.doesNotMatch(html, /Não temos|Nenhuma carta em estoque/, term);
