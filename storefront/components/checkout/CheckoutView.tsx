@@ -87,6 +87,7 @@ import {
   measuredTier,
   orderErrorText,
   orderLines,
+  previousOrderText,
   replyBody,
   otherRecipient,
   pickupIsCard,
@@ -1472,6 +1473,9 @@ export default function CheckoutView({
         setSelectedCoupons([]);
         setPromo(null);
         setNotice("Sua sessão expirou. Entre de novo para usar cupons.");
+      } else if (data.error === "previous_order_active") {
+        // G907: só a tela recebe o número; nada de evento, URL, console ou storage.
+        setNotice(previousOrderText(data.previousOrder));
       } else {
         setNotice(orderErrorText(data.error));
       }

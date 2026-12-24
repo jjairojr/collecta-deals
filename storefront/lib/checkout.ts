@@ -165,6 +165,8 @@ export interface CheckoutError {
   carriersFailed?: boolean;
   /** Lote 177 (promo_changed): os SKUs do carrinho que ainda são novidade, pela hora do servidor. */
   eligibleSkus?: unknown;
+  /** G907 (previous_order_active, #412): o número do pedido anterior. Só vai para a tela. */
+  previousOrder?: unknown;
 }
 
 export const UFS = [
@@ -420,6 +422,19 @@ export async function replyBody(res: Response): Promise<object> {
 
 export function orderErrorText(error?: string): string {
   return ORDER_ERRORS[error ?? ""] ?? "Não foi possível criar o pedido. Tente de novo em instantes.";
+}
+
+/**
+ * G907: o servidor recusa com 409 previous_order_active quando o mesmo CPF ou e-mail já tem um
+ * pedido valendo, e cancela a tentativa nova antes do Pix (#412). Regra do CEO: a tela mostra só
+ * o número do anterior, sem status, valor, itens, data, link nem id. Número fora do padrão
+ * (ausente, não inteiro ou ≤ 0) mostra o texto sem número. Textos do Designer (design.md, 21/12 ~18h45).
+ */
+export function previousOrderText(n: unknown): string {
+  if (typeof n === "number" && Number.isSafeInteger(n) && n > 0) {
+    return `Já existe o pedido #${n} com estes dados. Este não foi criado e nada foi cobrado. Confira o #${n} antes de comprar de novo.`;
+  }
+  return "Já existe um pedido com estes dados. Este não foi criado e nada foi cobrado. Confira esse pedido antes de comprar de novo.";
 }
 
 export const ORDER_STORAGE_PREFIX = "collecta.purchase.";
