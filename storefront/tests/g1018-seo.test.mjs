@@ -6,9 +6,25 @@ import { readFileSync } from "node:fs";
 // G1018-L: SEO das páginas do E431. Regras em review/lotes/g1018-seo.md.
 // Cartas do catálogo de teste da busca; nenhum número de preço fixo.
 const busca = JSON.parse(readFileSync(new URL("./busca-catalogo.json", import.meta.url), "utf8"));
+// Os selados vêm do recorte público do lote 168a, pelo mesmo caminho da loja (loadCatalog).
+const catalogo = JSON.parse(readFileSync(new URL("./catalogo-168a.json", import.meta.url), "utf8"));
+process.env.STOREFRONT_API = "https://teste.invalid";
+process.env.STOREFRONT_TOKEN = "teste";
+globalThis.fetch = async (url) =>
+  new URL(String(url)).pathname === "/api/storefront"
+    ? new Response(JSON.stringify(catalogo), { headers: { "content-type": "application/json" } })
+    : new Response("", { status: 404 });
 
-const { cardTitle, TITLE_MAX } = await import("../lib/titles.ts");
+const { cardTitle, sealedPacks, sealedProductTitle, TITLE_MAX } = await import("../lib/titles.ts");
 const { singleProductJsonLd } = await import("../lib/seo.ts");
+const { contentsOf } = await import("../lib/sealed-guide.ts");
+const { loadCatalog } = await import("../lib/catalog.ts");
+const lido = await loadCatalog();
+const selados = [...lido.sealed, ...(lido.soldOutSealed ?? [])];
+const selado = (slug) => selados.find((s) => s.slug === slug);
+const titulo = (s) => sealedProductTitle(s).absolute;
+const plano = (t) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+const vezes = (t, w) => plano(t).split(plano(w)).length - 1;
 
 const LABEL = { pokemon: "Pokémon", onepiece: "One Piece", riftbound: "Riftbound" };
 const carta = (s) => ({ ...s, gameLabel: LABEL[s.game], price: 100, soldOut: false });
@@ -78,4 +94,92 @@ test("R1: carta sem nota tem título e Product.name iguais aos da main 56ecd5f4"
 test("R1: o h1 da carta não muda neste commit (espera o Designer)", () => {
   const view = readFileSync(new URL("../components/product/SingleDetailView.tsx", import.meta.url), "utf8");
   assert.ok(!view.includes("gradeTag"));
+});
+
+/* ── R2 · o título do selado diz quantos pacotes vêm ─────────────────────── */
+
+const CAIXA = "onepiece-booster-box-one-piece-op18-the-dominance-of-god";
+const PACOTE = "onepiece-booster-one-piece-op18-the-dominance-of-god";
+
+test("R2: caixa e pacote OP18 diferem por mais que \"Box\", com o número do O que vem", () => {
+  const caixa = selado(CAIXA);
+  const pacote = selado(PACOTE);
+  assert.ok(caixa && pacote, "os dois estão no catálogo de teste");
+  const tc = titulo(caixa);
+  const tp = titulo(pacote);
+  assert.notEqual(tc.replace(/\bBox\b/, "").replace(/\s+/g, " "), tp);
+  assert.equal(tc.match(/\((\d+) pacotes\)/)?.[1], contentsOf(caixa).match(/^(\d+) pacotes/)[1]);
+  assert.equal(tp.match(/\((\d+) pacote\)/)?.[1], contentsOf(pacote).match(/^(\d+) pacote/)[1]);
+});
+
+test("R2: todo selado com pacotes no O que vem leva o mesmo número no título; sem o texto, nada", () => {
+  let com = 0;
+  for (const s of selados) {
+    const n = /^(\d+) pacotes?\b/i.exec(contentsOf(s) ?? "")?.[1];
+    if (n && !/\d+\s*pacotes?\b/i.test(s.name)) {
+      com++;
+      assert.ok(titulo(s).includes(`(${n} pacote`), titulo(s));
+    } else {
+      assert.equal(sealedPacks(s), "", s.slug);
+      assert.ok(!/\(\d+ pacotes?\)/.test(titulo(s)), titulo(s));
+    }
+  }
+  assert.ok(com >= 10, `${com} selados com pacotes`);
+  // "1 Double Pack: 2 pacotes..." não começa com pacotes: o DP-13 fica sem número.
+  const dp13 = selados.find((s) => /DP-?13/.test(s.name));
+  assert.ok(contentsOf(dp13).startsWith("1 Double Pack"));
+  assert.equal(sealedPacks(dp13), "");
+});
+
+test("R2: o nome que já diz os pacotes não ganha outro número", () => {
+  const base = selado(CAIXA);
+  assert.equal(sealedPacks({ ...base, name: `${base.name} 24 pacotes` }), "");
+});
+
+test("R2: a description fica fora (KEPT_UNTIL_168B e preço não mudam)", () => {
+  const page = readFileSync(new URL("../app/selado/[slug]/page.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("title: sealedProductTitle(item),"));
+  assert.ok(page.includes('KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""'));
+  assert.ok(page.includes('KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""'));
+});
+
+/* ── R3 · sem jogo repetido e com teto de 60 ─────────────────────────────── */
+
+test("R3: nenhum título de selado repete o jogo", () => {
+  for (const s of selados) {
+    const t = titulo(s);
+    assert.ok(vezes(t, s.gameLabel) <= Math.max(1, vezes(s.headline ?? s.name, s.gameLabel)), t);
+  }
+  assert.equal(titulo(selado(CAIXA)).split("One Piece").length - 1, 1);
+});
+
+test("R3: todo título cabe em 60, ou só passa com nome e pacotes inteiros", () => {
+  for (const s of selados) {
+    const t = titulo(s);
+    const nome = s.headline ?? s.name;
+    if (t.length > TITLE_MAX) {
+      assert.ok(t.startsWith(nome.slice(0, 20)), t);
+      assert.ok(!t.includes(" | Collecta") && !t.endsWith(` · ${s.gameLabel}`), t);
+    }
+  }
+  assert.ok(titulo(selado(CAIXA)).length <= TITLE_MAX);
+  assert.ok(titulo(selado(PACOTE)).length <= TITLE_MAX);
+});
+
+test("R3: corta a marca, depois o subtítulo da coleção, depois o jogo; nome e código ficam", () => {
+  const base = { game: "onepiece", gameLabel: "One Piece", language: "Inglês" };
+  assert.equal(sealedProductTitle({ ...base, name: "Case OP18" }).absolute, "Case OP18 · One Piece | Collecta");
+  const longo = { ...base, name: "Sleeve Oficial Edição de Teste OP18 The Dominance of God Azul" };
+  assert.equal(sealedProductTitle(longo).absolute, "Sleeve Oficial Edição de Teste OP18 Azul · One Piece");
+  const maior = { ...base, name: "Sleeve Oficial Edição de Teste Comprida OP18 The Dominance of God Azul Claro" };
+  assert.equal(sealedProductTitle(maior).absolute, "Sleeve Oficial Edição de Teste Comprida OP18 Azul Claro");
+  const caixa = selado(CAIXA);
+  assert.equal(titulo(caixa), "Booster Box One Piece OP18 The Dominance of God (24 pacotes)");
+});
+
+test("R3: o h1 e o link do selado continuam com o nome gravado", () => {
+  const view = readFileSync(new URL("../components/product/SealedDetailView.tsx", import.meta.url), "utf8");
+  assert.ok(!view.includes("sealedProductTitle"));
+  const links = readFileSync(new URL("../lib/sealed-links.ts", import.meta.url), "utf8");
+  assert.ok(links.includes("return s.headline ?? s.name;"));
 });

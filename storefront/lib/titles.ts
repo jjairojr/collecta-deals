@@ -1,6 +1,7 @@
 import { SEM_JUROS } from "@/lib/payment";
+import { contentsOf } from "@/lib/sealed-guide";
 import { setTitleName } from "@/lib/sets";
-import type { Single } from "@/lib/types";
+import type { Sealed, Single } from "@/lib/types";
 
 // Lote 174 (G561, G562): título e descrição das páginas de coleção e de carta, com o
 // nome da coleção e sem preço. Modelos do Designer em review/design.md, seção "Lote 174".
@@ -245,4 +246,52 @@ export function cardDescription(item: CardFields & { condition: string; soldOut?
     return `${what} de ${item.gameLabel}, coleção ${cardCollection(item)}, está esgotada na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`;
   }
   return `${what} de ${item.gameLabel}, coleção ${cardCollection(item)}, condição ${item.condition}. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`;
+}
+
+/* ── Selado ────────────────────────────────────────────────────── */
+
+type SealedFields = Pick<Sealed, "game" | "gameLabel" | "name" | "headline" | "language">;
+
+// "24 pacotes com 12 cartas cada..." e "1 pacote com 12 cartas": só quando o "O que vem"
+// começa com a quantidade de pacotes. "1 Double Pack: 2 pacotes..." não conta.
+const PACKS = /^(\d+) (pacotes?)\b/i;
+
+/** G1018 R2: "(24 pacotes)", lido do "O que vem". Vazio sem o texto ou quando o nome já diz. */
+export function sealedPacks(item: SealedFields): string {
+  const m = PACKS.exec(contentsOf(item) ?? "");
+  if (!m || /\d+\s*pacotes?\b/i.test(item.name)) {
+    return "";
+  }
+  return `(${m[1]} ${m[2].toLowerCase()})`;
+}
+
+// "OP18 The Dominance of God" → "OP18": o subtítulo da coleção que já está em lib/sets.
+function withoutSubtitle(name: string, game: string): string {
+  for (const code of name.match(/\b[A-Z]{1,4}-?\d{1,3}[a-z]?\b/gi) ?? []) {
+    const sub = setTitleName(game, code.toUpperCase().replace("-", "")).name;
+    if (!sub) {
+      continue;
+    }
+    const at = name.toLowerCase().indexOf(`${code} ${sub}`.toLowerCase());
+    if (at >= 0) {
+      return `${name.slice(0, at + code.length)}${name.slice(at + code.length + sub.length + 1)}`.replace(/\s+/g, " ").trim();
+    }
+  }
+  return name;
+}
+
+/**
+ * G1018 R2 e R3: "{Nome} {(N pacotes)} · {Jogo} | Collecta", sem preço, até 60. O jogo não
+ * entra quando o nome já tem. Corta nesta ordem: a marca, o subtítulo da coleção, o jogo.
+ * Nome do produto, código e pacotes ficam sempre, mesmo quando sozinhos passam de 60.
+ */
+export function sealedProductTitle(item: SealedFields): { absolute: string } {
+  const full = item.headline ?? item.name;
+  const packs = sealedPacks(item);
+  const hasGame = plain(full).includes(plain(item.gameLabel));
+  const build = (name: string, withGame: boolean, withBrand: boolean) =>
+    `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${withBrand ? BRAND : ""}`;
+  const short = withoutSubtitle(full, item.game);
+  const options = [build(full, true, true), build(full, true, false), build(short, true, false), build(short, false, false)];
+  return { absolute: options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1] };
 }
