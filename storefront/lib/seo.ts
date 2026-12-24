@@ -1,4 +1,5 @@
 import { absoluteURL, siteURL } from "@/lib/site";
+import { JAPANESE, languageKey } from "@/lib/card-language";
 import { freeShippingRule, shipsFree } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
@@ -8,7 +9,6 @@ import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 import { productRatingJsonLd, type ProductReviews } from "@/lib/avaliacoes";
 import { storeClosedDays } from "@/lib/christmas";
-import { JAPANESE, languageKey } from "@/lib/card-language";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
 const STORE_ID = `${siteURL}/#loja`;
