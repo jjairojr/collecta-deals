@@ -107,7 +107,8 @@ test("G1074.2: no teto o + tem aria-disabled, não disabled, e o status diz o es
   const teto = passo({ value: 4, max: 4, capNote: capNote(4) });
   assert.match(mais(teto), /aria-disabled="true"/);
   assert.doesNotMatch(mais(teto), /\sdisabled=""/);
-  assert.match(mais(teto), /aria-disabled:opacity-40/);
+  // No teto, o + clareia com cor misturada, sem opacidade (G1074, anel).
+  assert.match(mais(teto), /aria-disabled:bg-\[color:color-mix\(in_srgb,var\(--color-brand-soft\)_40%,white\)\]/);
   assert.equal(status(teto)[1], "Temos 4 no estoque.");
   const id = status(teto)[0].match(/id="([^"]+)"/)[1];
   assert.match(mais(teto), new RegExp(`aria-describedby="${id}"`));
@@ -159,6 +160,29 @@ test("G1074.3: no carrinho, Temos 4 no estoque. no teto do estoque e Até 99 por
   const linha = src.indexOf("{l.qty >= lineCap(l.stock) && (");
   const tirar = src.indexOf("onClick={() => take(l)}");
   assert.ok(stepper > 0 && linha > stepper && tirar > linha);
+});
+
+test("G1074.5: o anel de foco do − e do + não é cortado nem apagado, também no teto", () => {
+  const caixa = (html) => html.match(/<div class="sticker[^"]*"/)[0];
+  const menos = (html) => html.match(/<button[^>]*aria-label="Diminuir quantidade"[^>]*>/)[0];
+  for (const props of [{ value: 2, max: 4 }, { value: 4, max: 4, capNote: capNote(4) }, { value: 1, max: 4, onRemove() {} }]) {
+    const h = passo(props);
+    // A caixa não corta o que sai dos botões.
+    assert.doesNotMatch(caixa(h), /overflow-(hidden|clip)/);
+    assert.match(caixa(h), /rounded-\[10px\]/);
+    // Os cantos de fora dos botões seguem a borda da caixa.
+    assert.match(menos(passo({ value: 2, max: 4 })), /rounded-l-\[6px\]/);
+    assert.match(mais(h), /rounded-r-\[6px\]/);
+    // O + não usa opacidade: ela apagaria o anel junto.
+    assert.doesNotMatch(mais(h), /opacity/);
+  }
+  const teto = mais(passo({ value: 4, max: 4, capNote: capNote(4) }));
+  assert.match(teto, /aria-disabled:text-\[color:color-mix\(in_srgb,var\(--color-outline\)_40%,white\)\]/);
+  assert.match(teto, /aria-disabled:border-\[color:color-mix\(in_srgb,var\(--color-outline\)_40%,white\)\]/);
+  // O anel continua o mesmo, e só no foco de teclado.
+  const arcade = le("../shared/arcade.css");
+  assert.match(arcade, /:where\(a, button, input, select, \[tabindex\]\):focus-visible \{\s*outline: 3px solid var\(--color-brand-soft\);\s*outline-offset: 2px;/);
+  assert.doesNotMatch(le("components/ui/Stepper.tsx"), /focus:|outline-/);
 });
 
 test("G1074.4: nenhuma frase tem urgência nem promessa de aviso", () => {

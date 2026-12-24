@@ -40,9 +40,13 @@ export default function Stepper({
   // No carrinho (com a lixeira) o próprio "−" (ou a lixeira) e o "+" têm 44 px de altura;
   // com a borda de 4 px em cima e embaixo, a caixa fica com 52 px (CEO, 11/12 17h04).
   const tall = onRemove ? "min-h-11" : "";
+  // G1074: sem overflow-hidden na caixa, para o anel de foco do − e do + aparecer inteiro.
+  // Os cantos de fora dos dois botões seguem a borda (10 px − 4 px de borda = 6 px).
+  // No teto, o + clareia com cores já misturadas no branco (o mesmo tom da opacidade 0,4),
+  // e não com opacidade, que apagava o anel junto.
   return (
     <div
-      className={`sticker flex shrink-0 items-stretch overflow-hidden rounded-[10px] bg-white`}
+      className={`sticker flex shrink-0 items-stretch rounded-[10px] bg-white`}
       style={{ ["--sh" as string]: "0px" }}
     >
       <button
@@ -50,7 +54,7 @@ export default function Stepper({
         aria-label={trash ? (removeLabel ?? "Tirar do carrinho") : "Diminuir quantidade"}
         disabled={value <= min && !trash}
         onClick={() => (trash ? onRemove() : onChange(Math.max(min, value - 1)))}
-        className={`grid place-items-center border-r-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline disabled:opacity-40 px-3 ${tall} ${wide}`}
+        className={`grid place-items-center rounded-l-[6px] border-r-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline disabled:opacity-40 px-3 ${tall} ${wide}`}
       >
         {trash ? <Trash2 size={15} strokeWidth={2.6} aria-hidden /> : "−"}
       </button>
@@ -68,7 +72,7 @@ export default function Stepper({
         onClick={() => {
           if (!atCap) onChange(Math.min(max, value + 1));
         }}
-        className={`grid place-items-center border-l-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline aria-disabled:opacity-40 px-3 ${tall} ${wide}`}
+        className={`grid place-items-center rounded-r-[6px] border-l-4 border-outline bg-brand-soft font-pixel text-[14px] text-outline aria-disabled:border-[color:color-mix(in_srgb,var(--color-outline)_40%,white)] aria-disabled:bg-[color:color-mix(in_srgb,var(--color-brand-soft)_40%,white)] aria-disabled:text-[color:color-mix(in_srgb,var(--color-outline)_40%,white)] px-3 ${tall} ${wide}`}
       >
         +
       </button>
