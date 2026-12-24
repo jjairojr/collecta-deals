@@ -86,14 +86,14 @@ export default function CartToast({
 
   const card = shown && (
     <div
-      className="fixed inset-x-4 bottom-[calc(1rem+var(--barra-fixa,0px))] z-50 sm:inset-x-auto sm:right-6 sm:w-[360px]"
+      className="fixed inset-x-3 bottom-[calc(0.5rem+var(--barra-fixa,0px))] z-50 sm:inset-x-auto sm:bottom-[calc(1rem+var(--barra-fixa,0px))] sm:right-6 sm:w-[360px]"
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div className="sticker animate-rise relative rounded-[12px] bg-outline p-3.5 [--sh:5px]">
+      <div className="sticker animate-rise relative rounded-[12px] bg-outline p-3 sm:p-3.5 [--sh:5px]">
         <div className="flex items-center gap-3">
           {shown.entered && (
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border-2 border-outline bg-brand-soft font-pixel text-[8px] text-outline">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] border-2 border-outline bg-brand-soft font-pixel text-[8px] text-outline">
               OK
             </span>
           )}
@@ -101,12 +101,12 @@ export default function CartToast({
             {shown.entered ? (
               <>
                 <div className="font-pixel text-[8px] text-brand-soft">{inCartText(qty)}</div>
-                <div className="truncate text-sm font-bold text-white">{shown.name}</div>
+                <div className="line-clamp-2 break-words text-[13px] font-bold leading-[18px] text-white">{shown.name}</div>
               </>
             ) : (
               <>
                 <div className="text-sm font-bold leading-snug text-white">{capText(shown.stock)}</div>
-                <div className="truncate text-xs text-muted">{shown.name}</div>
+                <div className="line-clamp-2 break-words text-xs text-muted">{shown.name}</div>
               </>
             )}
           </div>
@@ -141,11 +141,11 @@ export default function CartToast({
         {bar && (
           <>
             <BarViewEvent place="toast" bar={bar} />
-            <FreeShippingNudgeBar bar={bar} className="mt-3 border-t-2 border-surface pt-3" />
+            <FreeShippingNudgeBar bar={bar} className="mt-2 border-t-2 border-surface pt-2" />
           </>
         )}
         {offer && (
-          <div className="mt-3 flex items-center gap-3 border-t-2 border-surface pt-3">
+          <div className="mt-2 flex items-center gap-3 border-t-2 border-surface pt-2">
             <div className="min-w-0 flex-1">
               <div className="font-pixel text-[8px] text-brand-soft">PROTEJA A CARTA</div>
               <div className="truncate text-sm text-white">{offer.name}</div>

@@ -15,6 +15,7 @@ import { gameSurface } from "@/lib/games";
 import { ownPhotoURL } from "@/lib/photo";
 import { SEALED_LANGUAGE } from "@/lib/sealed-language";
 import { setCode, setsOf } from "@/lib/sets";
+import { newestItemDate } from "@/lib/sitemap-dates";
 import LEGACY_SLUGS from "@/lib/legacy-slugs.json";
 import LEGACY_SOLD from "@/lib/legacy-sold.json";
 import type {
@@ -54,6 +55,8 @@ interface RawItem {
   shipsFrom?: string;
   featured?: boolean;
   addedAt?: string;
+  /** G1024: a última mudança que aparece no site (RFC3339). Ausente em lote antigo. */
+  siteChangedAt?: string;
   noArt?: boolean;
   gtin?: string;
 }
@@ -220,7 +223,13 @@ function mapItem(it: RawItem, version: string): Single {
     grade: isGradedCondition(condition) ? condition : undefined,
     imageURL: resolveImage(it, version),
     addedAt: it.addedAt,
+    ...siteChangedOf(it),
   };
+}
+
+// G1024: a data só entra quando o servidor manda; sem ela, o item fica igual ao de antes.
+function siteChangedOf(it: RawItem): { siteChangedAt?: string } {
+  return it.siteChangedAt ? { siteChangedAt: it.siteChangedAt } : {};
 }
 
 // Language rides along inside the product name, at either end: "(PT-BR) Caixa
@@ -325,6 +334,7 @@ function mapSealed(it: RawItem, version: string): Sealed {
     imageURL: ownPhotoURL(resolveImage(it, version)),
     featured: it.featured,
     addedAt: it.addedAt,
+    ...siteChangedOf(it),
     gtin: it.gtin,
   };
 }
@@ -351,6 +361,7 @@ function mapAccessory(it: RawItem, version: string): Accessory {
     imageURL: ownPhotoURL(resolveImage(it, version)),
     featured: it.featured,
     addedAt: it.addedAt,
+    ...siteChangedOf(it),
     gtin: it.gtin,
   };
 }
@@ -390,6 +401,7 @@ interface Product {
   shipsFrom?: string;
   featured?: boolean;
   addedAt?: string;
+  siteChangedAt?: string;
   imageURL?: string;
   gtin?: string;
 }
@@ -458,6 +470,11 @@ function dedupProducts<T extends Product>(items: T[], aliases: Map<string, strin
     }
     if (s.addedAt && (!cur.addedAt || s.addedAt > cur.addedAt)) {
       cur.addedAt = s.addedAt;
+    }
+    // G1024: a mudança mais nova entre os lotes, comparada como hora.
+    const changed = newestItemDate(cur.siteChangedAt, s.siteChangedAt);
+    if (changed) {
+      cur.siteChangedAt = changed;
     }
   }
   return [...bySKU.values()].map((g) => g.item);

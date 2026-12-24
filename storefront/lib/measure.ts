@@ -35,6 +35,24 @@ export function measureBootScript(hosts: string[], gaId?: string): string {
   }})(window);`;
 }
 
+/**
+ * G1066: o mesmo script, rodado no navegador quando o do layout não rodou. Nas 404 de carta,
+ * selado e coleção feitas na hora, o <body> chega vazio e o React desenha o layout no
+ * navegador; um <script> posto pelo React não roda. Sem a decisão, o GA e o Pixel mediriam
+ * mesmo com ?nao-medir=1. Com a decisão já tomada, não faz nada. Verdadeiro quando rodou.
+ */
+export function measureFallback(
+  w: Window | undefined = typeof window === "undefined" ? undefined : window,
+  hosts: string[] = measuredHosts(),
+  gaId: string | undefined = process.env.NEXT_PUBLIC_GA_ID,
+): boolean {
+  if (!w || w.__collectaMedir !== undefined) {
+    return false;
+  }
+  new Function("window", measureBootScript(hosts, gaId))(w);
+  return true;
+}
+
 /** Falso só quando o script acima desligou a medição. */
 export function measuring(): boolean {
   return typeof window !== "undefined" && window.__collectaMedir !== false;
