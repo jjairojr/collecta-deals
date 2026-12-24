@@ -505,7 +505,8 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 		if err != nil {
 			// G878: só a UF e a categoria. O CEP e o texto da transportadora (que pode
 			// repetir o CEP) não vão ao log.
-			s.logCheckout("frete uf=%s: %s", ufFromCEP(cep), carrierErrCategory(err))
+			// G940: " teste" no fim quando a chamada é do QA (withTestCall).
+			s.logCheckout("frete uf=%s: %s%s", ufFromCEP(cep), carrierErrCategory(err), testCallMark(ctx))
 			carriersFailed = !errors.Is(err, shipping.ErrCEP)
 		}
 		services = append(services, quoted...)
@@ -617,7 +618,7 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": res.shortages})
 		return
 	}
-	services, carriersFailed := s.quoteShipping(r.Context(), cep, res.lines, res.pixBRL)
+	services, carriersFailed := s.quoteShipping(withTestCall(r), cep, res.lines, res.pixBRL)
 	services = s.withVault(services, in.CollectaUserID, res.lines, res.pixBRL)
 	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
 }
@@ -789,15 +790,17 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	// invalid guarda o erro de pedido mal formado (400). Outro erro é do servidor (G480).
 	var invalid error
 	openOrder := 0
-	// As tentativas abertas do mesmo comprador são trocadas pelo pedido novo na mesma trava
-	// que o grava: se ele for recusado, elas seguem valendo (G478). O pedido com envio de
+	// As tentativas abertas do mesmo comprador são trocadas pelo pedido novo. O pedido novo
+	// já conta com o estoque delas, mas a troca só vale depois que ele chega ao comprador,
+	// com a página do Mercado Pago gravada (G898). Se ele for recusado ou falhar antes,
+	// elas seguem valendo, com o Pix e a reserva (G478). O pedido com envio de
 	// cartão do site em aberto fica: a aprovação ainda pode chegar, e ele precisa continuar
 	// valendo, com o estoque reservado. O checkout já avisa dele.
 	replaces := func(o orders.Order) bool {
 		// O frete do cofre em aberto fica: ele tem a troca própria (cofre.go).
 		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil && o.VaultShip == nil
 	}
-	order, superseded, err := s.Checkout.Orders.CreateReplacing(replaces, "substituído por uma nova tentativa do mesmo comprador", func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
+	order, previous, err := s.Checkout.Orders.CreateBeside(replaces, func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
 		openOrder = openCardOrder(existing, in.Buyer, time.Now())
 		idx, err := s.buildSKUIndex()
 		if err != nil {
@@ -871,11 +874,15 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		s.internalOrderError(w, "gravar pedido", err)
 		return
 	}
-	for _, o := range superseded {
-		s.releaseLater(r.Context(), o)
+	// O cupom que a tentativa anterior segura e a nova pede tem de sair dela antes da
+	// reserva: aí a troca vale já, como antes do G898.
+	if holdsCoupon(previous, couponIDs) {
+		if err := s.replaceAttempts(r.Context(), order, previous, replaces); err != nil {
+			s.replaceFailed(r.Context(), w, order, err)
+			return
+		}
+		previous = nil
 	}
-	// O Pix do pedido trocado para de valer: pago depois, tiraria o estoque de outro (G477).
-	s.cancelPixLater(r.Context(), superseded...)
 	if len(couponIDs) > 0 {
 		var status int
 		var body map[string]any
@@ -922,6 +929,14 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		s.internalOrderError(w, fmt.Sprintf("gravar preferência pedido #%d", order.Number), err)
 		return
 	}
+	// O pedido novo já tem a página do Mercado Pago: só agora as tentativas anteriores são
+	// trocadas (G898), antes do Pix do site e da resposta. Se a troca não vale (anterior paga
+	// no meio, ou a gravação falhou duas vezes), o pedido novo é cancelado e não chega ao
+	// comprador: nada de dois Pix valendo nem de estoque contado duas vezes.
+	if err := s.replaceAttempts(r.Context(), saved, previous, replaces); err != nil {
+		s.replaceFailed(r.Context(), w, saved, err)
+		return
+	}
 	_, pixOn := s.pixGateway()
 	steps.pixTried = pixOn && saved.PaymentMethod == orders.PaymentPix
 	pixStart := time.Now()
@@ -930,6 +945,82 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	s.logCheckout("pedido #%d criado: %s", order.Number, steps)
 	s.recordOptInLater(order)
 	writeJSON(w, withOpenOrder(s.orderCreated(order, site), openOrder))
+}
+
+// replacedNote é a nota da tentativa trocada por um pedido novo do mesmo comprador.
+const replacedNote = "substituído por uma nova tentativa do mesmo comprador"
+
+// errPreviousActive: uma tentativa anterior ficou valendo (paga no meio do caminho, por
+// exemplo) e ainda segura ou já usou o estoque que o pedido novo contou como livre.
+type errPreviousActive struct{ number int }
+
+func (e errPreviousActive) Error() string {
+	return fmt.Sprintf("o pedido #%d, anterior, ficou valendo", e.number)
+}
+
+// replaceOrders é o Store.Replace. É variável só para o teste simular a falha na gravação.
+var replaceOrders = func(st *orders.Store, ids []string, match func(orders.Order) bool, note string, by int) ([]orders.Order, []orders.Order, error) {
+	return st.Replace(ids, match, note, by)
+}
+
+// replaceAttempts troca as tentativas anteriores pelo pedido novo e só então solta os
+// cupons delas e cancela o Pix: pago depois, tiraria o estoque de outro (G477). A gravação
+// que falha é tentada de novo uma vez. Se alguma anterior ficou valendo, devolve
+// errPreviousActive: o estoque que o pedido novo contou como livre não está livre.
+func (s *Server) replaceAttempts(ctx context.Context, order orders.Order, previous []orders.Order, match func(orders.Order) bool) error {
+	if len(previous) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(previous))
+	for _, o := range previous {
+		ids = append(ids, o.ID)
+	}
+	replaced, kept, err := replaceOrders(s.Checkout.Orders, ids, match, replacedNote, order.Number)
+	if err != nil {
+		s.logCheckout("pedido #%d: trocar as tentativas anteriores, tentando de novo: %v", order.Number, err)
+		replaced, kept, err = replaceOrders(s.Checkout.Orders, ids, match, replacedNote, order.Number)
+	}
+	if err != nil {
+		return err
+	}
+	for _, o := range replaced {
+		s.releaseLater(ctx, o)
+	}
+	s.cancelPixLater(ctx, replaced...)
+	if len(kept) > 0 {
+		return errPreviousActive{number: kept[0].Number}
+	}
+	return nil
+}
+
+// replaceFailed cancela o pedido novo cuja troca não valeu, antes do Pix do site e da
+// resposta. Anterior que ficou valendo: 409 previous_order_active, com o número dela.
+// Gravação que falhou duas vezes: 500 erro_interno, e a anterior segue com o Pix dela.
+func (s *Server) replaceFailed(ctx context.Context, w http.ResponseWriter, order orders.Order, err error) {
+	var active errPreviousActive
+	if errors.As(err, &active) {
+		s.logCheckout("pedido #%d cancelado: %v", order.Number, err)
+		s.abandonOrder(ctx, order, active.Error())
+		writeError(w, http.StatusConflict, map[string]any{"error": "previous_order_active", "previousOrder": active.number})
+		return
+	}
+	s.abandonOrder(ctx, order, "falha ao trocar as tentativas anteriores")
+	s.internalOrderError(w, fmt.Sprintf("trocar tentativas pedido #%d", order.Number), err)
+}
+
+// holdsCoupon diz se alguma tentativa anterior ainda segura um dos cupons pedidos.
+func holdsCoupon(previous []orders.Order, couponIDs []string) bool {
+	for _, o := range previous {
+		if !o.CouponsReleasedAt.IsZero() {
+			continue
+		}
+		for _, c := range o.Coupons {
+			if slices.Contains(couponIDs, c.ID) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // orderSteps é quanto cada passo da criação do pedido levou (G809, só log): a
@@ -1296,6 +1387,11 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 		PaymentMethod: o.PaymentMethod,
 	}
 	out.CardReview = out.CardOpen && o.MP.Status == "in_process"
+	if o.StockPending != nil {
+		// Pago, esperando a baixa no estoque: a página diz "não pague de novo" e segue
+		// atualizando, no cartão e no Pix (G679).
+		out.CardOpen, out.CardReview = true, true
+	}
 	out.Held = status == orders.StatusFailed && o.Reserves(now)
 	out.SiteRefusal = status == orders.StatusFailed && o.MP.SiteCardTries > 0 && !o.MP.HeldAfterRefusal
 	if status == orders.StatusCancelled {
@@ -1329,7 +1425,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 			out.Lines[len(out.Lines)-1].SKU = l.SKU
 		}
 	}
-	if (status == orders.StatusPending || status == orders.StatusFailed) && o.MP.Pix == nil {
+	if (status == orders.StatusPending || status == orders.StatusFailed) && o.MP.Pix == nil && o.StockPending == nil {
 		out.InitPoint = o.MP.InitPoint
 	}
 	if o.Vault != nil {
@@ -1515,11 +1611,13 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		return nil
 	}
 	var replaced []orders.Order
+	var stockErr error
 	o, err := s.Checkout.Orders.TransactAll(pay.ExternalReference, func(o *orders.Order, others []*orders.Order) error {
 		now := time.Now()
 		status := orders.EffectiveStatus(*o, now)
 		reserved := o.Reserves(now)
-		hadOpenSend := o.MP.SiteCardOpen != nil
+		mark := o.StockPending
+		hadOpenSend := o.MP.SiteCardOpen != nil || mark != nil
 		// Toda tentativa fica registrada, também a que não muda o pedido: recusa de
 		// pedido cancelado (substituído por outro) ou já pago.
 		o.MP.RecordAttempt(orders.PaymentAttempt{
@@ -1528,6 +1626,13 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		}, now)
 		if refusedPayment(pay.Status) && fromSend(pay, o.MP.SiteCardOpen) {
 			o.MP.SiteCardOpen = nil
+		}
+		if mark != nil {
+			if pay.ID != mark.PaymentID || pay.Status != "approved" {
+				s.payWhileStockPending(o, pay, now)
+				return nil
+			}
+			status, reserved = mark.Was, mark.Held
 		}
 		switch status {
 		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
@@ -1565,19 +1670,25 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		o.MP.Installments = pay.Installments
 		switch pay.Status {
 		case "approved":
-			soldOut := false
+			notes, soldOut := o.Notes, false
 			if !reserved {
-				var err error
-				if soldOut, err = s.paidWithoutHold(o, pay, status, others, now); err != nil {
-					return err
+				soldOut, stockErr = s.paidWithoutHold(o, pay, status, others, now)
+			}
+			if stockErr == nil && !soldOut {
+				stockErr = s.settle(o, pay, now)
+				if stockErr == nil {
+					settleVaultShip(o, others, now)
 				}
 			}
-			if !soldOut {
-				if err := s.settle(o, pay, now); err != nil {
-					return err
-				}
-				settleVaultShip(o, others, now)
+			// O estoque não leu ou não gravou. O pagamento fica marcado no pedido, com as
+			// unidades que já saíram, e quem chamou recebe o erro: o Mercado Pago manda o
+			// aviso de novo, e a conferência automática também tenta (G679).
+			if stockErr != nil {
+				o.Notes = notes
+				o.HoldPaid(pay.ID, status, reserved, now)
+				return nil
 			}
+			o.StockPending = nil
 			// Cobrado com o envio do site em aberto: os pedidos que o mesmo comprador fez
 			// depois, enquanto esperava, ficariam pagos em dobro (lote 117).
 			if hadOpenSend && (o.Status == orders.StatusPaid || o.Status == orders.StatusOversold) {
@@ -1602,6 +1713,9 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 	if err != nil {
 		return err
 	}
+	if stockErr != nil {
+		return fmt.Errorf("pedido #%d pago, baixa no estoque pendente (tentativa %d): %w", o.Number, o.StockPending.Tries, stockErr)
+	}
 	s.releaseLater(ctx, o)
 	for _, r := range replaced {
 		s.logCheckout("pedido #%d cancelado: o pedido #%d, anterior, do mesmo comprador foi pago", r.Number, o.Number)
@@ -1611,6 +1725,32 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 	// espera mais o Mercado Pago responder (metade do G377).
 	s.cancelPixLater(ctx, replaced...)
 	return nil
+}
+
+// payWhileStockPending cuida do aviso que chega com o pedido pago esperando a baixa, quando
+// não é o próprio pagamento aprovado de novo.
+func (s *Server) payWhileStockPending(o *orders.Order, pay mercadopago.Payment, now time.Time) {
+	if pay.ID != o.StockPending.PaymentID {
+		note := fmt.Sprintf("pagamento duplicado %d", pay.ID)
+		if pay.Status == "approved" && !strings.Contains(o.Notes, note) {
+			o.Notes = appendNote(o.Notes, note)
+		}
+		return
+	}
+	switch pay.Status {
+	case "refunded", "charged_back":
+		o.Status = orders.StatusRefunded
+	case "rejected", "cancelled":
+		o.Status = orders.StatusFailed
+		o.MP.HeldAfterRefusal = false
+	default: // em análise, por exemplo: segue esperando
+		o.StockPending.LastTry = now
+		return
+	}
+	// O dinheiro não está mais com a loja: volta o que tinha saído.
+	o.MP.Status, o.MP.StatusDetail = pay.Status, pay.StatusDetail
+	o.StockPending = nil
+	s.returnStock(o, now)
 }
 
 // replaceNewer cancela os pedidos pendentes do mesmo comprador criados depois de paid,
@@ -1684,6 +1824,8 @@ func (s *Server) paidWithoutHold(o *orders.Order, pay mercadopago.Payment, was o
 	return true, nil
 }
 
+// settle dá baixa no estoque e marca o pedido pago. Erro é estoque que não leu ou não
+// gravou: quem chama guarda o pagamento e tenta de novo. Falta de estoque não é erro.
 func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time) error {
 	if math.Abs(pay.AmountBRL-o.Totals.TotalBRL) >= 0.01 {
 		o.Status = orders.StatusFailed
@@ -1702,10 +1844,8 @@ func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time)
 		o.Notes = appendNote(o.Notes, short)
 		return nil
 	}
-	if failed := s.sellStock(o, plan, now); failed != "" {
-		o.Status = orders.StatusOversold
-		o.Notes = appendNote(o.Notes, failed)
-		return nil
+	if err := s.sellStock(o, plan, now); err != nil {
+		return err
 	}
 	if !o.CouponsReleasedAt.IsZero() {
 		o.Notes = appendNote(o.Notes, "cupons liberados antes do pagamento")
@@ -1813,15 +1953,18 @@ func (s *Server) handleOrderPatch(w http.ResponseWriter, r *http.Request) {
 			plan, packs, short, err := s.planStock(*o)
 			opened = packs
 			if err != nil {
-				return err
+				if !opened {
+					return err
+				}
+				short = err.Error()
 			}
 			if short != "" {
 				bad = short + ": dê entrada no estoque antes de marcar o pedido como " + string(to)
 				return errors.New(bad)
 			}
-			if failed := s.sellStock(o, plan, now); failed != "" {
-				o.Notes = appendNote(o.Notes, failed)
-				partial = failed
+			if err := s.sellStock(o, plan, now); err != nil {
+				partial = err.Error()
+				o.Notes = appendNote(o.Notes, partial)
 				return nil
 			}
 			o.StockReturnedAt = time.Time{}

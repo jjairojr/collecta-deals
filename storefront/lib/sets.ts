@@ -85,6 +85,11 @@ const SET_NAMES: Record<string, Record<string, string>> = {
   },
 };
 
+/** As siglas das coleções que o site conhece num jogo, como no cadastro ("OP14", "EB03"). */
+export function setCodes(game: string): string[] {
+  return Object.keys(SET_NAMES[game] ?? {});
+}
+
 export function setSlug(code: string): string {
   return code
     .normalize("NFD")
@@ -215,6 +220,15 @@ export function setsOf(singles: Single[], game: string): SetSummary[] {
 
 export function findSet(singles: Single[], game: string, slug: string): SetSummary | null {
   return setsOf(singles, game).find((s) => s.slug === slug) ?? null;
+}
+
+/**
+ * Lote 247 (G258): a coleção que só existe entre as cartas esgotadas leva à lista do jogo,
+ * em vez de 404. Temporário, porque ela volta a abrir quando entrar carta. Sigla inventada
+ * segue 404 (null).
+ */
+export function soldOutSetTarget(soldOut: Single[], game: string, slug: string): string | null {
+  return findSet(soldOut, game, slug) ? `/singles/${game}` : null;
 }
 
 export function setPath(game: string, code: string): string {

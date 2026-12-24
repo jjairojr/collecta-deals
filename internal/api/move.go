@@ -122,7 +122,15 @@ func (s *Server) handleTradesMove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	if err := dst.Trades.Append(taken); err != nil {
+	// A URL do lote muda, porque o slug leva o jogo: o site vê uma mudança (G1024).
+	// Se não der para gravar no jogo novo, o lote volta com a data de antes.
+	now := time.Now()
+	moved := make([]trades.Trade, len(taken))
+	for i, x := range taken {
+		x.SiteChangedAt = now
+		moved[i] = x
+	}
+	if err := dst.Trades.Append(moved); err != nil {
 		if back := src.Trades.Append(taken); back != nil {
 			http.Error(w, "falha ao mover e ao devolver o item: "+back.Error(), http.StatusInternalServerError)
 			return
@@ -130,5 +138,5 @@ func (s *Server) handleTradesMove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, taken[0])
+	writeJSON(w, moved[0])
 }

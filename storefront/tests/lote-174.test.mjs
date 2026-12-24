@@ -122,8 +122,9 @@ test("G562: título da carta igual aos exemplos do Designer", () => {
     [carta("pokemon", "Mega Delphox ex", "008/084", "PBL"), "Mega Delphox ex 008/084 – Escuridão Absoluta – Pokémon"],
     [carta("pokemon", "Gothorita", "213", "PAL", "EN"), "Gothorita 213 – Evoluções em Paldea – Pokémon | Collecta"],
     [carta("pokemon", "Hop's Trevenant", "204", "M2A", "Foil JP"), "Hop's Trevenant 204 Foil JP – M2A – Pokémon | Collecta"],
-    [carta("onepiece", "Sabo (Alternate Art)", "OP15-046-AA", "OP15", "Alternate Art"), "Sabo OP15-046-AA – Adventure on Kami's Island – One Piece"],
-    [carta("onepiece", "Nefeltari Vivi (001) (Alternate Art) (EB03-001-AA)", "EB03-001", "EB03", "Foil"), "Nefeltari Vivi EB03-001 – One Piece Heroines Edition"],
+    // G1042: a versão ("Alternate Art") fica, e a coleção sai antes dela.
+    [carta("onepiece", "Sabo (Alternate Art)", "OP15-046-AA", "OP15", "Alternate Art"), "Sabo OP15-046-AA Alternate Art – One Piece"],
+    [carta("onepiece", "Nefeltari Vivi (001) (Alternate Art) (EB03-001-AA)", "EB03-001", "EB03", "Foil"), "Nefeltari Vivi EB03-001 Alternate Art – One Piece"],
     [carta("onepiece", "Tony Tony.Chopper", "OP08-007", "OP08"), "Tony Tony.Chopper OP08-007 – Two Legends – One Piece"],
     [carta("onepiece", "Monkey.D.Luffy (061)", "EB04-061", "EB04"), "Monkey.D.Luffy EB04-061 – One Piece | Collecta"],
   ];
