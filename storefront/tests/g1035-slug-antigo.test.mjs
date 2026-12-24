@@ -138,3 +138,55 @@ test("G1035.7: o mesmo código com dois endereços segue até o que fica no ar",
   assert.equal(r["onepiece-deckbox-inventado"], `/acessorio/${vivo}`);
   assert.equal(r["onepiece-deckbox-inventado"], r["pokemon-deckbox-inventado-001"]);
 });
+
+// B1, B2 e B3 da QA: o endereço antigo é o de um selado que ainda tem página e é
+// destino de outro endereço. O endereço que ficou segue no selado.
+const casosB = [
+  ["B1: 2 lotes no ar", "onepiece-caixa-x", "onepiece-caixa-x-2", (fs) => ({
+    items: [
+      cru(NOVO, "Deck Box Inventado", { formerSlugs: fs }),
+      selado("onepiece-caixa-x", "Caixa X", { addedAt: "2026-11-01" }),
+      selado("onepiece-caixa-x-2", "Caixa X", { sku: "sealed|onepiece-caixa-x", addedAt: "2026-11-20" }),
+    ],
+    soldOut: [],
+  })],
+  ["B2: 2 lotes esgotados", "onepiece-caixa-y", "onepiece-caixa-y-2", (fs) => ({
+    items: [cru(NOVO, "Deck Box Inventado", { formerSlugs: fs })],
+    soldOut: [
+      selado("onepiece-caixa-y", "Caixa Y", { qty: 0, addedAt: "2026-10-01" }),
+      selado("onepiece-caixa-y-2", "Caixa Y", { sku: "sealed|onepiece-caixa-y", qty: 0, addedAt: "2026-10-20" }),
+    ],
+  })],
+  ["B3: gêmeo esgotado", "onepiece-caixa-z", "onepiece-caixa-z-lacrada", (fs) => ({
+    items: [cru(NOVO, "Deck Box Inventado", { formerSlugs: fs }), selado("onepiece-caixa-z", "Caixa Z")],
+    soldOut: [selado("onepiece-caixa-z-lacrada", "Caixa Z Lacrada", { sku: "sealed|outro", qty: 0 })],
+  })],
+];
+for (const [nome, ficou, repetido, dados] of casosB) {
+  test(`G1035.8 ${nome}: o endereço que ficou segue no selado`, async () => {
+    const sem = await caminhos(dados([]));
+    assert.deepEqual(sem, { [repetido]: `/selado/${ficou}` }, nome);
+    const com = await caminhos(dados([ficou, "onepiece-deckbox-inventado"]));
+    assert.deepEqual(com, { ...sem, "onepiece-deckbox-inventado": `/acessorio/${NOVO}` }, nome);
+    globalThis.fetch = async () => Response.json(dados([ficou]));
+    assert.deepEqual(await loadSealedDetail(repetido), { redirect: `/selado/${ficou}` }, nome);
+    globalThis.fetch = async () => Response.json(dados([ficou]));
+    assert.equal((await loadSealedDetail(ficou)).item.slug, ficou, nome);
+  });
+}
+
+test("G1035.9: o endereço antigo segue até o lote que fica no ar, mesmo vindo do lote que sai", async () => {
+  for (const comCampo of [0, 1]) {
+    const dados = base();
+    const sku = dados.items[0].sku;
+    const fs = dados.items[0].formerSlugs;
+    dados.items.push(cru("acessorios-deck-box-inventado-2", "Deck Box Inventado", { sku, qty: 1 }));
+    const lotes = [dados.items[0], dados.items[4]];
+    lotes.forEach((it, i) => { it.formerSlugs = i === comCampo ? fs : undefined; });
+    const c = await catalogo(dados);
+    const vivo = c.accessories.find((p) => p.sku === sku).slug;
+    const r = r0(c);
+    assert.equal(r["onepiece-deckbox-inventado"], `/acessorio/${vivo}`, String(comCampo));
+    assert.equal(r["pokemon-deckbox-inventado-001"], `/acessorio/${vivo}`, String(comCampo));
+  }
+});
