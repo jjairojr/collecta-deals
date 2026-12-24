@@ -62,8 +62,12 @@ import { useCart } from "@/lib/cart";
 import {
   forgetResume,
   freshQuote,
+  giveUpOutcome,
+  latePickupTakes,
   loadResume,
   localOutcome,
+  RESUME_PICKUP_FAILED,
+  RESUME_QUOTE_FAILED,
   resumeEnding,
   resumeGuard,
   resumeStep,
@@ -74,6 +78,7 @@ import {
   type CheckoutResume,
   type ResumeEnd,
 } from "@/lib/checkout-resume";
+import { QUOTE_SLOW_TEXT, quoteClearsFailed, quoteSlowGuard, shipLocked } from "@/lib/quote-wait";
 import type { CartLine } from "@/lib/types";
 import { capChanges, stockNotice } from "@/lib/cart-add";
 import { rememberCartOrder } from "@/lib/cart-order";
@@ -341,6 +346,9 @@ export default function CheckoutView({
   const [local, setLocal] = useState<ShippingOption[]>([]);
   const [carriers, setCarriers] = useState<ShippingOption[] | null>(null);
   const [quoting, setQuoting] = useState(false);
+  // G966: a cotação por CEP passou dos 5 s. A linha troca para "O frete está demorando." e o
+  // CONTINUAR solta; a resposta que chegar depois ainda vale.
+  const [quoteSlow, setQuoteSlow] = useState(false);
   const [quoteError, setQuoteError] = useState(false);
   const [localError, setLocalError] = useState(false);
   const [quoteTries, setQuoteTries] = useState(0);
@@ -653,6 +661,8 @@ export default function CheckoutView({
   // "cotando" velho de antes (design.md, G885 item 4).
   const localRun = useRef(0);
   const carrierRun = useRef(0);
+  // G966: o CEP cuja cotação falhou na volta. A cotação dele que chegar tira o aviso.
+  const failedCEP = useRef<string | null>(null);
   const [localDone, setLocalDone] = useState(0);
   const [carrierDone, setCarrierDone] = useState(0);
   // #409 (ACEITE b): o carrinho de agora, para saber se a falta de estoque muda alguma linha.
@@ -712,12 +722,20 @@ export default function CheckoutView({
       setCarrierID(null);
       // A cotação cancelada no meio (CEP apagado, "juntar" escolhido) não solta o botão sozinha.
       setQuoting(false);
+      setQuoteSlow(false);
       return;
     }
     let cancelled = false;
     const run = ++carrierRun.current;
     setQuoting(true);
     setQuoteError(false);
+    setQuoteSlow(false);
+    // G966: 5 s de espera, contados do começo desta cotação. TENTAR DE NOVO começa outra.
+    const stopSlow = quoteSlowGuard(() => {
+      if (!cancelled) {
+        setQuoteSlow(true);
+      }
+    });
     quote(cepDigits, payloadLines, payment)
       .then((services) => {
         if (cancelled) {
@@ -726,6 +744,12 @@ export default function CheckoutView({
         const found = cheapestFirst(carriersOf(services));
         setCarriers(found);
         setCarrierDone(run);
+        // G966 (Designer, nota 1): a cotação do mesmo CEP chegou; o aviso de falha da volta sai.
+        if (quoteClearsFailed(failedCEP.current, cepDigits)) {
+          failedCEP.current = null;
+          setResumeNote((n) => (n?.text === RESUME_QUOTE_FAILED ? null : n));
+          setNotice((n) => (n === RESUME_QUOTE_FAILED ? null : n));
+        }
         setMethodQuotes((q) => ({ ...q, [payment]: { key: quoteKey(cepDigits, payloadLines), carriers: found } }));
         if (quotedCEP.current !== cepDigits) {
           quotedCEP.current = cepDigits;
@@ -758,12 +782,15 @@ export default function CheckoutView({
         }
       })
       .finally(() => {
+        stopSlow();
         if (!cancelled) {
           setQuoting(false);
+          setQuoteSlow(false);
         }
       });
     return () => {
       cancelled = true;
+      stopSlow();
     };
   }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
 
@@ -836,6 +863,12 @@ export default function CheckoutView({
   const resumeGaveUp = useRef(false);
   const restoringNow = useRef<Restoring | null>(null);
   restoringNow.current = restoring;
+  const quotingNow = useRef(false);
+  quotingNow.current = quoting;
+  // G966 (Designer, nota 3): a volta com retirada que passou dos 5 s espera a retirada aqui. Ela
+  // só volta marcada se a pessoa não tocou em nada (`touched`): a escolha dela vale mais.
+  const latePickup = useRef<Restoring | null>(null);
+  const touched = useRef(false);
   const [resumeNote, setResumeNote] = useState<{ step: StepNumber; text: string } | null>(null);
   useEffect(() => {
     localResume.current = loadResume();
@@ -978,11 +1011,13 @@ export default function CheckoutView({
 
   // O fim da volta, o mesmo para a cotação nova e para a saída de segurança (#409). O passo, o
   // alcance e o aviso saem de resumeEnding (lib/checkout-resume.ts); aqui só se aplica.
-  const endRestore = (r: Restoring, outcome: ResumeEnd, price: string | null) => {
+  const endRestore = (r: Restoring, outcome: ResumeEnd, price: string | null, late = false) => {
     const end = resumeEnding(r, outcome, price);
     if (outcome === "same") {
       setCarrierID(r.wanted);
     }
+    // G966: o aviso de falha do frete sai quando a cotação deste CEP chegar.
+    failedCEP.current = outcome === "failed" && r.mode === "ship" ? r.cep : null;
     if (end.toShip) {
       setMode("ship");
     }
@@ -997,9 +1032,15 @@ export default function CheckoutView({
         setLinkNote(null);
         setNotice(end.appNotice);
       }
+      if (late) {
+        setNotice((n) => (n === RESUME_PICKUP_FAILED ? null : n));
+      }
     } else {
-      setResumeNote({ step: end.opens, text: end.text });
-      trackCheckoutResume(Math.min(end.opens, 3) as 1 | 2 | 3);
+      setResumeNote(end.text ? { step: end.opens, text: end.text } : null);
+      // A volta já foi contada na saída dos 5 s: a retirada tardia não conta de novo.
+      if (!late) {
+        trackCheckoutResume(Math.min(end.opens, 3) as 1 | 2 | 3);
+      }
     }
     scrollToStep();
     setRestoring(null);
@@ -1062,7 +1103,11 @@ export default function CheckoutView({
         restoreTaken.current = true;
         const r = restoringNow.current;
         if (r) {
-          endRestore(r, "failed", null);
+          // G966: a retirada ainda pode chegar; a cotação por CEP no ar fica com a linha de espera.
+          if (r.mode === "pickup") {
+            latePickup.current = r;
+          }
+          endRestore(r, giveUpOutcome(r.mode, quotingNow.current), null);
           return;
         }
         setPendingRestore(null);
@@ -1071,6 +1116,40 @@ export default function CheckoutView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+  // G966 (Designer, nota 3): qualquer toque ou tecla na página vale como escolha da pessoa.
+  useEffect(() => {
+    const mark = () => {
+      touched.current = true;
+      latePickup.current = null;
+    };
+    const events = ["pointerdown", "keydown", "input"] as const;
+    for (const ev of events) {
+      window.addEventListener(ev, mark, true);
+    }
+    return () => {
+      for (const ev of events) {
+        window.removeEventListener(ev, mark, true);
+      }
+    };
+  }, []);
+  // G966 (Designer, nota 3): a retirada que respondeu depois dos 5 s volta marcada, como na
+  // hora, se a pessoa não mexeu em nada. Senão a resposta fica de fora.
+  useEffect(() => {
+    const r = latePickup.current;
+    if (!r || !freshQuote(localRun.current, r.localAfter, localDone)) {
+      return;
+    }
+    latePickup.current = null;
+    if (
+      localOutcome(pickupOption, localError) !== "local" ||
+      !latePickupTakes({ touched: touched.current, mode, cepNow: cepDigits, cepThen: r.cep, carrierID })
+    ) {
+      return;
+    }
+    setMode("pickup");
+    endRestore(r, "local", null, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localDone, local]);
   // O aviso da volta some quando a pessoa muda de passo.
   useEffect(() => {
     setResumeNote((n) => (n && n.step !== step ? null : n));
@@ -1832,7 +1911,10 @@ export default function CheckoutView({
   const deliveryLine = mode === "ship" && hasCEP ? null : deliveryHelp;
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
   // Lote 293: e enquanto a volta do checkout guardado não foi decidida.
-  const actionDisabled = submitting || !resumeReady || (quoting && mode === "ship");
+  // G966: até 5 s. Depois, com "O frete está demorando." na tela, o botão solta. Com a lista de
+  // fretes de antes na tela (troca de pagamento), segue esperando: ela é do outro pagamento.
+  const slowShown = quoteSlow && !carriers?.length;
+  const actionDisabled = submitting || !resumeReady || shipLocked(quoting, slowShown, mode);
   const methodNote =
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   // Lote 167 (G535): the phone bar's note, short enough for 360px next to the back arrow.
@@ -2107,7 +2189,9 @@ export default function CheckoutView({
                   <div data-field="shipping">
                     {hasCEP && !localScreen && !carriers?.length && (
                       <div className="mb-3 text-sm">
-                        {quoting || !carriers ? (
+                        {quoting && slowShown ? (
+                          <RetryNote onRetry={retryQuote}>{QUOTE_SLOW_TEXT}</RetryNote>
+                        ) : quoting || !carriers ? (
                           <p className="font-pixel text-[9px] text-brand-soft animate-blink">CALCULANDO FRETE...</p>
                         ) : quoteError ? (
                           <>
