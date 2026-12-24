@@ -108,6 +108,22 @@ test("G1075b.2: \"#025 pikachu\" mostra o número sem o #", async () => {
   assert.equal(status(await tela("#025 pikachu")), "Não temos a carta 025. Confira o número ou veja o que temos de pikachu.");
 });
 
+// Com uma carta 025 de outro nome no estoque, "#025" acharia essa carta e viraria parte.
+test("G1075b.2b: \"#025 pikachu\" com outra carta 025 no estoque não sugere \"#025\"", async () => {
+  const outra = catalogOf([pikachu, charizard, single("Iron Leaves ex", "025/162", "Temporal Forces")]);
+  for (const term of ["#025 pikachu", "pikachu 025"]) {
+    const r = searchCatalog(outra, term);
+    assert.equal(r.total, 0, term);
+    assert.deepEqual(r.parts, ["pikachu"], term);
+    assert.equal(r.missingCardNumber, "025", term);
+    assert.equal(
+      status(await tela(term, outra)),
+      "Não temos a carta 025. Confira o número ou veja o que temos de pikachu.",
+      term,
+    );
+  }
+});
+
 test("G1075b.3: com a carta 025 no estoque, \"025\" acha e não há número faltando", () => {
   const r = searchCatalog(catalogOf([pikachu, charizard, single("Iron Leaves ex", "025/162", "Temporal Forces")]), "025");
   assert.ok(r.total > 0);

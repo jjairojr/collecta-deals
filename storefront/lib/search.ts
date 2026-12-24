@@ -538,7 +538,7 @@ function workingParts(words: Word[], live: Doc[]): string[] {
   // Número solto no meio de outras palavras acharia uma carta qualquer (G306). Só vale o que
   // é palavra do nome ou da coleção de um produto em estoque ("etb 151"), sem o que vem entre
   // parênteses: número da carta, "(100 Unidades)".
-  const digits = words.map((w) => /^\d+$/.test(w.raw));
+  const digits = words.map((w) => /^#?\d+$/.test(w.raw));
   const onlyNumbers = digits.every(Boolean);
   const named = new Set(
     live.flatMap(({ item }) => `${baseCardName(item.name)} ${setName(item.game, item.set) ?? ""}`.split(/\s+/)),
