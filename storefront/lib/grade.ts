@@ -10,3 +10,40 @@ export function isGradedCondition(condition: string): boolean {
 export function graderOf(grade: string): string {
   return grade.trim().split(/\s+|(?=\d)/)[0].toUpperCase();
 }
+
+/* ── G1018 R1: a nota no título, no h1 e no Product.name ──────────────────── */
+
+/** A nota como está no cadastro, sem "GEM MT" e sem espaço duplo: "PSA 10", "CGC 9.5". */
+export function gradeText(grade: string | undefined): string {
+  return (grade ?? "").replace(/\bGEM\s+(MT|MINT)\b/gi, " ").replace(/\s+/g, " ").trim();
+}
+
+function plainWords(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** O texto já tem estas palavras, inteiras e em sequência ("PSA 10" em "Mew (PSA 10)"). */
+export function hasGradeWords(text: string, words: string): boolean {
+  return ` ${plainWords(text)} `.includes(` ${plainWords(words)} `);
+}
+
+type GradedCard = { name: string; number: string; variant?: string; grade?: string };
+
+/**
+ * A nota da slab que vai no título, no h1 e no nome do JSON-LD. Sai vazia na carta sem
+ * nota e quando o nome ou a variante já trazem a nota.
+ */
+export function gradeTag(item: Omit<GradedCard, "number">): string {
+  const grade = gradeText(item.grade);
+  return grade && !hasGradeWords(`${item.name} ${item.variant ?? ""}`, grade) ? grade : "";
+}
+
+/** O h1 da carta: "{nome} {número} {nota} {variante}". Sem nota, igual ao de antes. */
+export function cardHeading(item: GradedCard): string {
+  return [item.name, item.number, gradeTag(item), item.variant ?? ""].filter(Boolean).join(" ");
+}

@@ -45,6 +45,7 @@ import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
 import { sealedDescription, sealedStock, sealedTitle } from "@/lib/stock-words";
 import { beforeChristmas, showChristmasClosed } from "@/lib/christmas";
+import { sealedProductTitle } from "@/lib/titles";
 
 export const revalidate = 60;
 
@@ -79,7 +80,8 @@ export async function generateMetadata({
   }
   const { item, live } = res;
   return {
-    title: `${item.headline ?? item.name} · ${item.gameLabel}`,
+    // G1018 R2 e R3: pacotes do "O que vem", jogo sem repetir e teto de 60.
+    title: sealedProductTitle(item),
     description: item.soldOut
       ? `${item.name} está esgotado na Collecta.${KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""} Pergunte pelo WhatsApp se vai voltar ao estoque.`
       : `Comprar ${item.name} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original${KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""}. Retire na loja em Goiânia ou receba em todo o Brasil.`,

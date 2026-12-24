@@ -1,6 +1,8 @@
 import { SEM_JUROS } from "@/lib/payment";
+import { gradeText, hasGradeWords } from "@/lib/grade";
+import { contentsOf } from "@/lib/sealed-guide";
 import { setTitleName } from "@/lib/sets";
-import type { Single } from "@/lib/types";
+import type { Sealed, Single } from "@/lib/types";
 
 // Lote 174 (G561, G562): título e descrição das páginas de coleção e de carta, com o
 // nome da coleção e sem preço. Modelos do Designer em review/design.md, seção "Lote 174".
@@ -68,7 +70,7 @@ export function collectionDescription(game: string, code: string, gameName: stri
 
 /* ── Carta ─────────────────────────────────────────────────────── */
 
-type CardFields = Pick<Single, "game" | "gameLabel" | "name" | "number" | "set" | "variant">;
+type CardFields = Pick<Single, "game" | "gameLabel" | "name" | "number" | "set" | "variant"> & Partial<Pick<Single, "grade">>;
 
 export interface CleanCard {
   /** O nome sem os parênteses que repetem número, variante, idioma ou coleção. */
@@ -176,14 +178,37 @@ export function cleanCard(item: CardFields): CleanCard {
   };
 }
 
+// G1018 R1: a nota da slab mora em lib/grade, que o h1 da página (cliente) também usa.
+export { gradeTag } from "@/lib/grade";
+
+// "(PSA 10)" no nome vira variante em cleanCard, e a variante é a 1ª a sair: a nota fica no
+// título e sai da variante. Só quando o nome limpo já tem a nota ela não entra de novo.
+function titleGrade(item: CardFields, card: CleanCard): { grade: string; variant: string } {
+  const grade = gradeText(item.grade);
+  if (!grade || hasGradeWords(card.name, grade)) {
+    return { grade: "", variant: card.variant };
+  }
+  const words = plain(grade).split(" ");
+  const kept = card.variant.split(/\s+/).filter(Boolean);
+  for (let i = 0; i + words.length <= kept.length; i++) {
+    if (kept.slice(i, i + words.length).map(plain).join(" ") === words.join(" ")) {
+      kept.splice(i, words.length);
+      break;
+    }
+  }
+  return { grade, variant: kept.join(" ") };
+}
+
 /**
- * "{Nome} {Nº[/total]} {variante} {JP} – {Coleção} – {Jogo} | Collecta", sem preço, até 60.
- * Corta nesta ordem: a variante, a marca, e o nome da coleção vira a sigla (no One Piece
- * a sigla já está no número, então a coleção sai). Se ainda passar, a coleção sai.
- * Nome, número e jogo ficam sempre, mesmo quando sozinhos já passam de 60.
+ * "{Nome} {Nº[/total]} {nota} {variante} {JP} – {Coleção} – {Jogo} | Collecta", sem preço,
+ * até 60. Corta nesta ordem: a variante, a marca, e o nome da coleção vira a sigla (no One
+ * Piece a sigla já está no número, então a coleção sai). Se ainda passar, a coleção sai.
+ * Nome, número, nota (G1018 R1) e jogo ficam sempre, mesmo quando sozinhos já passam de 60.
  */
 export function cardTitle(item: CardFields): string {
-  const card = cleanCard(item);
+  const clean = cleanCard(item);
+  const { grade, variant } = titleGrade(item, clean);
+  const card = { ...clean, variant };
   const { name: setName } = setTitleName(item.game, item.set);
   const codeInNumber = !!item.set && glued(card.number).startsWith(glued(item.set));
   // O título já diz JP: "30th Celebration (Japanese)" vira "30th Celebration".
@@ -192,7 +217,7 @@ export function cardTitle(item: CardFields): string {
   const full = noJapanese(setName ?? (codeInNumber ? undefined : item.set));
   const short = noJapanese(codeInNumber ? undefined : item.set);
   const build = (withVariant: boolean, withBrand: boolean, collection?: string) => {
-    const head = [card.name, card.number, withVariant ? card.variant : "", card.language].filter(Boolean).join(" ");
+    const head = [card.name, card.number, grade, withVariant ? card.variant : "", card.language].filter(Boolean).join(" ");
     const hasGame = !!collection && plain(collection).includes(plain(item.gameLabel));
     const tail = [collection, hasGame ? "" : item.gameLabel].filter(Boolean).join(" – ");
     return `${head}${tail ? ` – ${tail}` : ""}${withBrand ? BRAND : ""}`;
@@ -212,4 +237,87 @@ export function cardDescription(item: CardFields & { condition: string; soldOut?
     return `${what} de ${item.gameLabel}, coleção ${cardCollection(item)}, está esgotada na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`;
   }
   return `${what} de ${item.gameLabel}, coleção ${cardCollection(item)}, condição ${item.condition}. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`;
+}
+
+/* ── Selado ────────────────────────────────────────────────────── */
+
+type SealedFields = Pick<Sealed, "game" | "gameLabel" | "name" | "headline" | "language">;
+
+// "24 pacotes com 12 cartas cada..." e "1 pacote com 12 cartas": só quando o "O que vem"
+// começa com a quantidade de pacotes. "1 Double Pack: 2 pacotes..." não conta.
+const PACKS = /^(\d+) (pacotes?)\b/i;
+
+/** G1018 R2: "(24 pacotes)", lido do "O que vem". Vazio sem o texto ou quando o nome já diz. */
+export function sealedPacks(item: SealedFields): string {
+  const m = PACKS.exec(contentsOf(item) ?? "");
+  if (!m || /\d+\s*pacotes?\b/i.test(item.name)) {
+    return "";
+  }
+  return `(${m[1]} ${m[2].toLowerCase()})`;
+}
+
+// "OP18 The Dominance of God" → "OP18": o subtítulo da coleção que já está em lib/sets.
+function withoutSubtitle(name: string, game: string): string {
+  for (const code of name.match(/\b[A-Z]{1,4}-?\d{1,3}[a-z]?\b/gi) ?? []) {
+    const sub = setTitleName(game, code.toUpperCase().replace("-", "")).name;
+    if (!sub) {
+      continue;
+    }
+    const at = name.toLowerCase().indexOf(`${code} ${sub}`.toLowerCase());
+    if (at >= 0) {
+      return `${name.slice(0, at + code.length)}${name.slice(at + code.length + sub.length + 1)}`.replace(/\s+/g, " ").trim();
+    }
+  }
+  return name;
+}
+
+const ETB_LINE = "Coleção Treinador Avançado";
+const ETB_PART = /^cole[cç][aã]o treinador avan[cç]ado$/i;
+const POKEMON_CENTER = /^pok[eé]mon center$/i;
+
+/**
+ * G1018 R4: "ETB {coleção} ({n} pacotes) – Coleção Treinador Avançado | Collecta", para o
+ * nome "Coleção Treinador Avançado - {série} - {coleção}[ - Pokémon Center]". A coleção é o
+ * último trecho, sem a série; "Pokémon Center" vem logo depois dela, porque é outro produto.
+ * Corta nesta ordem até caber em 60: a marca, os pacotes. "ETB", a coleção e "Coleção
+ * Treinador Avançado" ficam sempre. Sem esse molde no nome (ou com "ETB"), não se aplica.
+ */
+function etbTitle(full: string, packs: string): string | undefined {
+  if (/\betb\b/i.test(full)) {
+    return undefined;
+  }
+  const parts = full
+    .replace(/\((ING|PT-BR|JP|JAP)\)/gi, " ")
+    .split(/\s+-\s+/)
+    .map((p) => p.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const rest = parts.filter((p) => !ETB_PART.test(p) && !POKEMON_CENTER.test(p));
+  if (!parts.some((p) => ETB_PART.test(p)) || rest.length === 0) {
+    return undefined;
+  }
+  const collection = [rest[rest.length - 1], parts.find((p) => POKEMON_CENTER.test(p))].filter(Boolean).join(" ");
+  const build = (withPacks: boolean, withBrand: boolean) =>
+    `ETB ${[collection, withPacks ? packs : ""].filter(Boolean).join(" ")} – ${ETB_LINE}${withBrand ? BRAND : ""}`;
+  const options = [build(true, true), build(true, false), build(false, false)];
+  return options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
+}
+
+/**
+ * G1018 R2 e R3: "{Nome} {(N pacotes)} · {Jogo} | Collecta", sem preço, até 60. O jogo não
+ * entra quando o nome já tem. Corta nesta ordem: a marca, o subtítulo da coleção, o jogo.
+ * Nome do produto, código e pacotes ficam sempre, mesmo quando sozinhos passam de 60.
+ */
+export function sealedProductTitle(item: SealedFields): { absolute: string } {
+  const full = item.headline ?? item.name;
+  const packs = sealedPacks(item);
+  const etb = etbTitle(full, packs);
+  if (etb) {
+    return { absolute: etb };
+  }
+  const hasGame = plain(full).includes(plain(item.gameLabel));
+  const build = (name: string, withGame: boolean, withBrand: boolean) =>
+    `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${withBrand ? BRAND : ""}`;
+  const short = withoutSubtitle(full, item.game);
+  const options = [build(full, true, true), build(full, true, false), build(short, true, false), build(short, false, false)];
+  return { absolute: options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1] };
 }
