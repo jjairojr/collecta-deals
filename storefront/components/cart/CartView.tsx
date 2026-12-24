@@ -566,10 +566,18 @@ export default function CartView({
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-xs text-[#c9c9d1]">Total sem o frete</div>
-            <div className="mt-1 whitespace-nowrap font-pixel text-[13px] text-brand">{brl(total)}</div>
-            {/* G446: quem vai pagar no cartão vê o total dele sem descer até o Resumo. */}
+            {/* G1061: a 320, total de 5 dígitos em 12px para não encostar no botão. */}
+            <div className={`mt-1 whitespace-nowrap font-pixel ${total >= 1_000_000 ? "text-[12px] min-[360px]:text-[13px]" : "text-[13px]"} text-brand`}>{brl(total)}</div>
+            {/* G446: quem vai pagar no cartão vê o total dele sem descer até o Resumo.
+                G1061: se quebrar, quebra depois de "no Pix ·"; o valor no cartão fica inteiro. */}
             <div className="text-[11px] text-muted">
-              {cardTotal !== total ? `no Pix · ${brl(cardTotal)} no cartão` : "no Pix"}
+              {cardTotal !== total ? (
+                <>
+                  no Pix · <span className="whitespace-nowrap">{brl(cardTotal)} no cartão</span>
+                </>
+              ) : (
+                "no Pix"
+              )}
             </div>
           </div>
           <Link
