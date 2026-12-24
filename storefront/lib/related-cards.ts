@@ -5,9 +5,14 @@ import type { Single } from "@/lib/types";
 
 type Card = Pick<Single, "game" | "set" | "number" | "name" | "slug" | "price">;
 
-/** O nome sem variante nem pontuação: "Ivern - Nurturer" e "Ivern, Nurturer" são a mesma. */
+/**
+ * O nome sem variante nem pontuação: "Ivern - Nurturer" e "Ivern, Nurturer" são a mesma.
+ * Lote 247: o código do One Piece colado no fim do nome também sai ("Monkey.D.Dragon -
+ * OP07-015" e "Monkey.D.Dragon (015)"), senão a esgotada não acha a irmã à venda.
+ */
 function nameKey(name: string): string {
   return baseCardName(name)
+    .replace(/\s+-\s+[A-Z]{2,4}\d{0,2}-\d{3}$/i, "")
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()

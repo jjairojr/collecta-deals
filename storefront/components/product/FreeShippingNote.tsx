@@ -5,6 +5,7 @@ import { ChristmasPickupNote, useBeforeChristmas } from "@/components/chrome/Chr
 import { CHRISTMAS_MAIL_NOTE } from "@/lib/christmas";
 import { boosterDealHeadline, FREE_OPTION, freeShippingRule } from "@/lib/free-shipping";
 import { HANDLING_LABEL } from "@/lib/store";
+import StoreHoursInline from "@/components/chrome/StoreHoursInline";
 
 // The delivery box next to the price: when the buyer learns the deadline, and the free
 // shipping rule from the server's minimum (freeShippingMinBRL), so the page confirms what the
@@ -38,7 +39,7 @@ export default function FreeShippingNote({
         <Link href="/frete" className="text-brand-soft underline underline-offset-4">
           Frete e prazos
         </Link>
-        . Em Goiânia, retire na loja sem frete.
+        . Em Goiânia, retire na loja sem frete: <StoreHoursInline />.
         <ChristmasPickupNote initial={christmasClosed} />
       </p>
       {boosterQty > 0 && (
