@@ -151,6 +151,22 @@ func TestSiteChangedAtMoves(t *testing.T) {
 		}},
 		{"foto", nil, update(func(x *Trade) { x.ImageURL = "https://exemplo.test/b.jpg" })},
 		{"nome", nil, update(func(x *Trade) { x.Name = "Booster Teste Novo" })},
+		// M13, M14 e M15 da QA: destaque, data de envio e GTIN também aparecem
+		// no site. Só o campo muda; o resto do Listing fica igual ao do lote.
+		{"destaque", nil, func(st *Store) []Trade {
+			if _, err := st.SetListings(map[string]Listing{"a": {AskBRL: 35, Listed: true, ImageURL: "https://exemplo.test/a.jpg", Featured: true}}); err != nil {
+				t.Fatal(err)
+			}
+			return []Trade{siteLotByID(t, st, "a")}
+		}},
+		{"data de envio", nil, func(st *Store) []Trade {
+			ships := "2027-01-15"
+			if _, err := st.SetListings(map[string]Listing{"a": {AskBRL: 35, Listed: true, ImageURL: "https://exemplo.test/a.jpg", ShipsFrom: &ships}}); err != nil {
+				t.Fatal(err)
+			}
+			return []Trade{siteLotByID(t, st, "a")}
+		}},
+		{"GTIN", nil, update(func(x *Trade) { x.GTIN = "7890000000017" })},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
