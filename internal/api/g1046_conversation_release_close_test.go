@@ -152,14 +152,24 @@ func TestG1046DiscardTakesOnlyThePendingDraft(t *testing.T) {
 	c := f.fakeConversation(t, conversations.StateActive, f.now.Add(2*time.Hour),
 		f.msg(conversations.RoleCustomer, "tem a Nami?", conversations.MsgReceived),
 		f.msg(conversations.RoleAssistant, "tenho sim", conversations.MsgSent),
+		// O agente respondeu 2 vezes sem envio automático: ficam 2 rascunhos.
+		f.msg(conversations.RoleAssistant, "rascunho antigo", conversations.MsgDraft),
 		f.msg(conversations.RoleAssistant, "rascunho pendente", conversations.MsgDraft),
 	)
 	if code, body := f.convAction(t, c.ID, "discard"); code != http.StatusOK {
 		t.Fatalf("descartar: %d %s", code, body)
 	}
 	got := f.conv(t, c.ID)
+	if got.State != conversations.StateActive || len(got.Messages) != 3 || drafts(got) != 1 ||
+		got.Messages[1].Text != "tenho sim" || got.Messages[2].Text != "rascunho antigo" {
+		t.Fatalf("descartar levou mais que o rascunho pendente: estado %s, mensagens %+v", got.State, got.Messages)
+	}
+	if code, body := f.convAction(t, c.ID, "discard"); code != http.StatusOK {
+		t.Fatalf("descartar o rascunho antigo: %d %s", code, body)
+	}
+	got = f.conv(t, c.ID)
 	if got.State != conversations.StateActive || len(got.Messages) != 2 || drafts(got) != 0 || got.Messages[1].Text != "tenho sim" {
-		t.Fatalf("depois de descartar: estado %s, mensagens %+v", got.State, got.Messages)
+		t.Fatalf("depois do 2º descarte: estado %s, mensagens %+v", got.State, got.Messages)
 	}
 	code, body := f.convAction(t, c.ID, "discard")
 	if code != http.StatusConflict || !strings.Contains(body, "nada para descartar") {

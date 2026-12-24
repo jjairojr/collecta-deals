@@ -27,6 +27,7 @@ func TestG1049LineImage(t *testing.T) {
 	sealedWithArt.ImageURL = "https://exemplo.invalid/caixa.jpg"
 	noNumber := single
 	noNumber.Number = ""
+	other := trades.Trade{Number: "123", Name: "Charizard Teste", Set: "OBF", Qty: 1}
 
 	for _, c := range []struct {
 		name   string
@@ -43,6 +44,7 @@ func TestG1049LineImage(t *testing.T) {
 		{"acessório com número fica sem foto", []trades.Trade{accessory}, "pokemon", "https://loja.invalid/product/123", true, ""},
 		{"avulsa sem número fica sem foto", []trades.Trade{noNumber}, "pokemon", "https://loja.invalid/product/123", true, ""},
 		{"avulsa com ID do produto", []trades.Trade{single}, "pokemon", "https://loja.invalid/product/123", true, "/api/card-image?game=pokemon&number=086&productID=123&set=MEG"},
+		{"lote com várias linhas usa a 1ª", []trades.Trade{single, other}, "pokemon", "", false, "/api/card-image?game=pokemon&number=086&set=MEG"},
 		{"avulsa sem ID no link", []trades.Trade{single}, "pokemon", "https://loja.invalid/busca?q=086", true, "/api/card-image?game=pokemon&number=086&set=MEG"},
 		{"avulsa sem preço achado", []trades.Trade{single}, "pokemon", "https://loja.invalid/product/123", false, "/api/card-image?game=pokemon&number=086&set=MEG"},
 		{"one piece sem arte fica sem foto", []trades.Trade{single}, "onepiece", "https://loja.invalid/product/123", true, ""},
