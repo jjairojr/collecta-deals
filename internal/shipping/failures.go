@@ -29,8 +29,9 @@ func cleanFailure(text string) string {
 	return string([]rune(text)[:failureTextMax]) + "…"
 }
 
-// quoteFailures é a linha dos serviços em erro, ou "" quando nenhum falhou.
-func quoteFailures(rows []calculateResponse) string {
+// quoteFailures é a linha dos serviços em erro, ou "" quando nenhum falhou. G895:
+// começa pela UF de destino, como a linha de falha inteira (orders.go); o CEP não.
+func quoteFailures(toCEP string, rows []calculateResponse) string {
 	var failed []string
 	for _, r := range rows {
 		if r.Error == "" {
@@ -45,11 +46,11 @@ func quoteFailures(rows []calculateResponse) string {
 	if len(failed) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%d de %d serviços com erro: %s", len(failed), len(rows), strings.Join(failed, "; "))
+	return fmt.Sprintf("uf=%s: %d de %d serviços com erro: %s", UF(toCEP), len(failed), len(rows), strings.Join(failed, "; "))
 }
 
-func logQuoteFailures(rows []calculateResponse) {
-	if line := quoteFailures(rows); line != "" {
-		logf("[CHECKOUT] frete: %s\n", line)
+func logQuoteFailures(toCEP string, rows []calculateResponse) {
+	if line := quoteFailures(toCEP, rows); line != "" {
+		logf("[CHECKOUT] frete %s\n", line)
 	}
 }

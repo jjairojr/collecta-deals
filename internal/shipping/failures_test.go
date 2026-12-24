@@ -36,7 +36,7 @@ func TestQuoteLogsFailedServices(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].ID != 1 || got[0].PriceBRL != 20.5 {
 		t.Fatalf("a cotação mudou: %v, %v", got, err)
 	}
-	want := "[CHECKOUT] frete: 2 de 3 serviços com erro: Correios SEDEX: Serviço indisponível para o trecho ….; Correios Mini Envios: Peso acima do limite para …\n"
+	want := "[CHECKOUT] frete uf=SP: 2 de 3 serviços com erro: Correios SEDEX: Serviço indisponível para o trecho ….; Correios Mini Envios: Peso acima do limite para …\n"
 	if log.String() != want {
 		t.Fatalf("log = %q", log.String())
 	}
@@ -75,5 +75,35 @@ func TestCleanFailure(t *testing.T) {
 	long := cleanFailure(strings.Repeat("á", 300))
 	if n := len([]rune(long)); n != failureTextMax+1 || !strings.HasSuffix(long, "…") {
 		t.Fatalf("texto longo com %d letras", n)
+	}
+}
+
+// G895: a linha dos serviços em erro começa pela UF de destino e nunca traz o CEP.
+func TestQuoteFailuresUF(t *testing.T) {
+	rows := []calculateResponse{{ID: 1, Name: "PAC"}, {ID: 17, Name: "Mini Envios", Error: "Dimensões inválidas"}}
+	for cep, want := range map[string]string{
+		"74180015": "uf=GO: 1 de 2 serviços com erro: Mini Envios: Dimensões inválidas",
+		"01310100": "uf=SP: 1 de 2 serviços com erro: Mini Envios: Dimensões inválidas",
+		"7418001":  "uf=-: 1 de 2 serviços com erro: Mini Envios: Dimensões inválidas",
+		"":         "uf=-: 1 de 2 serviços com erro: Mini Envios: Dimensões inválidas",
+	} {
+		got := quoteFailures(cep, rows)
+		if got != want {
+			t.Fatalf("%q: %q, quer %q", cep, got, want)
+		}
+		if cep != "" && strings.Contains(got, cep[:5]) {
+			t.Fatalf("a linha mostra o CEP: %q", got)
+		}
+	}
+}
+
+func TestUF(t *testing.T) {
+	for cep, want := range map[string]string{
+		"01310100": "SP", "74180015": "GO", "73000000": "DF", "00999999": "invalido",
+		"78900000": "desconhecida", "0131a100": "-", "": "-",
+	} {
+		if got := UF(cep); got != want {
+			t.Errorf("UF(%q) = %q, quer %q", cep, got, want)
+		}
 	}
 }
