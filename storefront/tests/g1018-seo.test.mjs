@@ -142,7 +142,7 @@ test("R1-h1: a nota já escrita no nome, sem parênteses, não repete no título
 
 test("R1-h1: a página usa o h1 novo e o selo segue com GEM MT", () => {
   const view = readFileSync(new URL("../components/product/SingleDetailView.tsx", import.meta.url), "utf8");
-  assert.match(view, /<h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-\[54px\]">\s*\{cardHeading\(item\)\}\s*<\/h1>/);
+  assert.match(view, /<h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-\[54px\]">\s*\{keepGradeTogether\(cardHeading\(item\)\)\}\s*<\/h1>/);
   assert.ok(view.includes('{/^PSA\\s*10$/i.test(item.grade) ? " GEM MT" : ""}'));
 });
 
