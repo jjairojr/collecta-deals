@@ -42,18 +42,19 @@ test("R1: a mesma carta com e sem nota tem títulos diferentes, e o da slab diz 
     assert.notEqual(com, sem, slab.slug);
     assert.ok(com.includes(slab.grade), `${com} sem ${slab.grade}`);
     assert.ok(!sem.includes("PSA"), sem);
-    assert.ok(com.length <= TITLE_MAX, `${com} (${com.length})`);
+    // G1042: com a versão, o title passa de 60 até 72; acima disso fica o de antes, sem ela.
+    assert.ok(com.length <= TITLE_MAX || com.length <= 72 || !com.includes(slab.variant), `${com} (${com.length})`);
   }
   const blastoise = graduadas.find((s) => s.slug === "pokemon-blastoise-ex-200-special-illustration-rare-psa-10");
-  assert.equal(cardTitle(blastoise), "Blastoise ex 200 PSA 10 – 151 – Pokémon | Collecta");
-  assert.equal(cardTitle(semNota(blastoise)), "Blastoise ex 200 – 151 – Pokémon | Collecta");
+  assert.equal(cardTitle(blastoise), "Blastoise ex 200 PSA 10 Special Illustration Rare – 151 – Pokémon");
+  assert.equal(cardTitle(semNota(blastoise)), "Blastoise ex 200 Special Illustration Rare – 151 – Pokémon");
 });
 
-test("R1: a nota nunca sai nos cortes; a variante sai antes", () => {
+test("R1: a nota nunca sai nos cortes; acima de 72 a versão sai (G1042) e a nota fica", () => {
   const longa = { ...graduadas[0], name: "Charizard ex Nome Bem Comprido de Teste", variant: "Special Illustration Rare" };
-  const t = cardTitle(longa);
-  assert.ok(t.includes("PSA 10"), t);
-  assert.ok(!t.includes("Special Illustration Rare"), t);
+  assert.equal(cardTitle(longa), `Charizard ex Nome Bem Comprido de Teste ${graduadas[0].number} PSA 10 – Pokémon`);
+  const curta = { ...graduadas[0], name: "Charizard ex Nome", variant: "Special Illustration Rare" };
+  assert.equal(cardTitle(curta), `Charizard ex Nome ${graduadas[0].number} PSA 10 Special Illustration Rare – 151 – Pokémon`);
 });
 
 test("R1: a nota que já está no nome ou na variante não repete", () => {
@@ -76,10 +77,11 @@ test("R1: o Product.name da slab leva a nota; Graduação e UsedCondition ficam"
 });
 
 test("R1: carta sem nota tem título e Product.name iguais aos da main 56ecd5f4", () => {
-  // Saída da main 56ecd5f4 para estas cartas do catálogo de teste.
+  // Saída da main 56ecd5f4 para estas cartas do catálogo de teste. G1042: o title do Usopp
+  // ganha a versão; o Product.name não muda.
   const MAIN = [
     ["riftbound-sacred-protector-129-nm", "Sacred Protector 129 – Vendetta – Riftbound | Collecta", "Sacred Protector 129"],
-    ["onepiece-usopp-alternate-art-op17-080-aa-alternate-art-nm", "Usopp OP17-080-AA – One Piece", "Usopp (Alternate Art) OP17-080-AA Alternate Art"],
+    ["onepiece-usopp-alternate-art-op17-080-aa-alternate-art-nm", "Usopp OP17-080-AA Alternate Art – One Piece", "Usopp (Alternate Art) OP17-080-AA Alternate Art"],
     ["pokemon-zapdos-30th-celebration-jp-108-103-foil-jp-nm", "Zapdos 108/103 JP – 30th Celebration – Pokémon | Collecta", "Zapdos (30th Celebration JP) 108/103 Foil JP"],
   ];
   for (const [slug, title, name] of MAIN) {
