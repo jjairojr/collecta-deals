@@ -84,6 +84,7 @@ import {
   maskCEP,
   maskCPF,
   maskPhone,
+  MAX_RECIPIENT_LEN,
   measuredTier,
   orderErrorText,
   orderLines,
@@ -1963,6 +1964,7 @@ export default function CheckoutView({
                       name="complement"
                       value={address.complement}
                       onChange={(v) => setAddressField("complement", v)}
+                      error={addressErrors.complement}
                       placeholder="apto, bloco…"
                       className="sm:col-span-2"
                     />
@@ -2002,7 +2004,7 @@ export default function CheckoutView({
                       }
                       placeholder="Nome e sobrenome"
                       autoComplete="off"
-                      maxLength={60}
+                      maxLength={MAX_RECIPIENT_LEN}
                       className="sm:col-span-6"
                     />
                   </div>
