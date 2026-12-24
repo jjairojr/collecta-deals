@@ -28,9 +28,12 @@ const caminho = (url) => new URL(url).pathname;
 const FIXAS = ["/loja", "/torneios", "/politica-de-devolucao", "/frete", "/termos", "/privacidade", "/sobre"];
 
 test("182.1: lastmod é o mais recente entre o item e o modelo, nunca no futuro", () => {
-  const agora = new Date("2026-12-20T12:00:00Z");
+  // G1030: as datas são contadas a partir do modelo, que muda com o lote.
+  const dia = 24 * 3600 * 1000;
+  const agora = new Date(ms(MODEL_UPDATED.produto) + 6.5 * dia);
+  const novo = new Date(ms(MODEL_UPDATED.produto) + 4 * dia + 9.5 * 3600 * 1000).toISOString().replace(".000Z", "Z");
   // Item mais novo que o modelo: vale o item, no texto original.
-  assert.equal(pageLastModified("produto", "2026-12-18T09:30:00Z", agora), "2026-12-18T09:30:00Z");
+  assert.equal(pageLastModified("produto", novo, agora), novo);
   // Item mais velho: vale o modelo.
   assert.equal(pageLastModified("produto", "2026-03-01T00:00:00Z", agora), MODEL_UPDATED.produto);
   // Sem data ou com data quebrada: vale o modelo.
@@ -94,7 +97,9 @@ test("182.4: cada página leva a data do seu modelo ou a do item, a mais recente
   }
 });
 
-test("182.5: o endereço repetido (G563) ainda escolhe pelo addedAt, e a data futura vira agora", async () => {
+test("182.5: o endereço repetido (G563) ainda escolhe pelo addedAt, e a data futura vira agora", async (t) => {
+  // G1030: o relógio fica 7 dias depois do modelo, que é o dia do deploy.
+  t.mock.timers.enable({ apis: ["Date"], now: ms(MODEL_UPDATED.produto) + 7 * 24 * 3600 * 1000 });
   const viva = base.items.find((i) => i.kind !== "sealed" && i.kind !== "accessory");
   const esgotada = (slug, addedAt, sku) => ({ ...viva, sku, slug, qty: 0, addedAt });
   // Os dois cadastros são mais novos que o modelo: se a escolha usasse a data já trocada, empatava.

@@ -11,8 +11,11 @@ export const MODEL_UPDATED = {
   home: "2026-12-14",
   /** Listas: /singles, jogo, coleção, páginas 2+, /selado, prateleiras, acessórios, hubs. */
   lista: "2026-12-14",
-  /** Página de produto: /carta, /selado/<slug>, /acessorio. */
-  produto: "2026-12-14",
+  /**
+   * Página de produto: /carta, /selado/<slug>, /acessorio. G1030: o título novo da #499. É o
+   * dia do deploy, nunca no futuro: o IndexNow manda toda página de produto até 48 h depois.
+   */
+  produto: "2026-12-24",
   /** Página de guia: /guia/<slug>. */
   guia: "2026-12-14",
 } as const;

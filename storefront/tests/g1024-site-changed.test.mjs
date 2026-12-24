@@ -1,5 +1,5 @@
 import "./hooks.mjs";
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -24,6 +24,9 @@ const { loadCatalog } = await import("../lib/catalog.ts");
 const { default: sitemap } = await import("../app/sitemap.ts");
 
 const ms = (at) => new Date(at).getTime();
+// G1030: o relógio fica 7 dias depois do modelo. O modelo é o dia do deploy, então no dia
+// do deploy as datas de teste abaixo (até 30 h depois dele) estariam no futuro.
+mock.timers.enable({ apis: ["Date"], now: ms(MODEL_UPDATED.produto) + 7 * 24 * 3600 * 1000 });
 const caminho = (url) => new URL(url).pathname;
 // Depois do modelo e antes de hoje, para nenhuma data ser cortada para "agora".
 const depois = (horas) => new Date(ms(MODEL_UPDATED.produto) + horas * 3600 * 1000).toISOString();
