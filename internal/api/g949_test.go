@@ -113,7 +113,11 @@ func g949Holding(t *testing.T, st *trades.Store) int {
 
 const g949PayID = 60
 
-// g949Partial paga o pedido com a baixa do Pikachu falhando: oversold, Teach vendida.
+// g949Partial monta o oversold com a Teach vendida como ele ficava antes da G679 (#291):
+// a baixa do Pikachu falhava e o pedido virava oversold. Desde a G679 essa falha deixa o
+// pagamento esperando a baixa; os oversold de antes seguem no arquivo, e é deles que o
+// estorno da G949 cuida. O aviso com a pasta sem escrita vende a Teach e marca a espera;
+// a marca vira à mão o oversold antigo, com a nota da baixa que falhou.
 func g949Partial(t *testing.T) (*g949Fixture, orders.Order) {
 	t.Helper()
 	if os.Geteuid() == 0 {
@@ -125,8 +129,22 @@ func g949Partial(t *testing.T) (*g949Fixture, orders.Order) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(f.pokeDir, 0o755) })
-	got := f.notify(t, o.ID, g949PayID, "approved")
+	f.gw.payments[g949PayID] = mercadopago.Payment{ID: g949PayID, Status: "approved", ExternalReference: o.ID, AmountBRL: 302, Method: "pix"}
+	if rec := f.webhook(t, strconv.FormatInt(g949PayID, 10), testWebhookSecret); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("aviso: %d %s", rec.Code, rec.Body.String())
+	}
 	if err := os.Chmod(f.pokeDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.s.Checkout.Orders.Update(o.ID, func(x *orders.Order) {
+		if x.StockPending == nil {
+			return
+		}
+		x.StockPending = nil
+		x.Status = orders.StatusOversold
+		x.Notes = appendNote(x.Notes, "baixa falhou em "+f.pika.ID+": permission denied")
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Status != orders.StatusOversold || got.MP.PaymentID != g949PayID || !strings.Contains(got.Notes, "baixa falhou em "+f.pika.ID) {
