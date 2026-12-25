@@ -285,7 +285,9 @@ func (s *Server) sellStock(o *orders.Order, plan [][]orders.Pick, now time.Time)
 				return fmt.Errorf("baixa falhou em %s: %w", p.TradeID, err)
 			}
 			l.TradeIDs = append(l.TradeIDs, sold.ID)
-			s.queueStockExit(l.Game, sold)
+			if note := s.queueStockExit(l.Game, sold); note != "" {
+				o.Notes = appendNote(o.Notes, note)
+			}
 			s.queueLinkedExit(l.Game, sold)
 		}
 	}
@@ -313,7 +315,9 @@ func (s *Server) returnStock(o *orders.Order, now time.Time) {
 				kept = append(kept, id)
 				continue
 			}
-			s.queueStockReturn(l.Game, res.Sale)
+			if note := s.queueStockReturn(l.Game, res.Sale); note != "" {
+				o.Notes = appendNote(o.Notes, note)
+			}
 			s.queueLinkedReturn(l.Game, res.Sale)
 			touched[res.Restored.PurchaseID] = true
 			l.ReturnedTradeIDs = append(l.ReturnedTradeIDs, id)

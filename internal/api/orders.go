@@ -1696,7 +1696,7 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			// unidades que já saíram, e quem chamou recebe o erro: o Mercado Pago manda o
 			// aviso de novo, e a conferência automática também tenta (G679).
 			if stockErr != nil {
-				o.Notes = notes
+				o.Notes = keepLigaNotes(notes, o.Notes)
 				o.HoldPaid(pay.ID, status, reserved, now)
 				return nil
 			}
