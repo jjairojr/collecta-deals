@@ -146,16 +146,16 @@ test("G562: a coleção sai antes do nome, do número e do jogo", () => {
   assert.match(longa, /^Parceiros Iniciais 30 Anos Kanto: Bulbasaur, Charmander, Squirtle 101-103 JP – Pokémon$/);
 });
 
-test("G562: título e descrição sem preço; esgotada muda só a descrição", () => {
+test("G562: título e descrição sem preço; esgotada muda só a descrição (até 155, G1111)", () => {
   const item = { ...carta("pokemon", "Mega Delphox ex", "008/084", "PBL"), condition: "NM" };
   assert.doesNotMatch(cardTitle(item), /R\$|Preço/);
   assert.equal(
     cardDescription(item),
-    `Mega Delphox ex 008/084 de Pokémon, coleção Escuridão Absoluta (PBL), condição NM. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`,
+    "Mega Delphox ex 008/084 de Pokémon, coleção Escuridão Absoluta (PBL), condição NM. Em estoque, conferida uma a uma. Envio para todo o Brasil.",
   );
   assert.equal(
     cardDescription({ ...item, soldOut: true }),
-    "Mega Delphox ex 008/084 de Pokémon, coleção Escuridão Absoluta (PBL), está esgotada na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.",
+    "Mega Delphox ex 008/084 de Pokémon, coleção Escuridão Absoluta (PBL), está esgotada na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque.",
   );
   assert.doesNotMatch(cardDescription(item), /R\$|Preço/);
   const pagina = readFileSync(new URL("../app/carta/[slug]/page.tsx", import.meta.url), "utf8");
