@@ -8,6 +8,7 @@ import KindToggle from "@/components/ui/KindToggle";
 import FaqSection from "@/components/ui/FaqSection";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import SealedDetailView from "@/components/product/SealedDetailView";
+import { LIST_PRIORITY } from "@/lib/list-priority";
 import { MORE_SEALED_ID, sealedNext } from "@/lib/sold-out-next";
 import {
   SealedCollectionAbout,
@@ -123,7 +124,12 @@ export default async function SeladoSlugPage({
           />
           <KindToggle singlesHref={`/singles/${slug}`} />
           <div className="mt-5">
-            <SortableSealedGrid list={list} listId={`selado_${slug}`} listName={`${gameName} · Selado`} />
+            <SortableSealedGrid
+              list={list}
+              listId={`selado_${slug}`}
+              listName={`${gameName} · Selado`}
+              priorityCount={LIST_PRIORITY}
+            />
           </div>
           {/* Texto e frete depois da grade (lote 179): o preço do 1º card cabe na 1ª tela.
               mt-2 + o mt-4 do texto = 24 px abaixo da grade. */}

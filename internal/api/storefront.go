@@ -93,7 +93,7 @@ func storefrontKits(listed []kits.Kit, inStock []storefrontItem) []storefrontKit
 		stock[it.SKU] += it.Qty
 	}
 	for _, k := range listed {
-		if stock[k.BaseSKU] < k.Units {
+		if stock[k.BaseSKU] < k.Units || pricing.Incoherent(k.AskBRL, k.CardBRL) {
 			continue
 		}
 		item := storefrontKit{SKU: k.SKU(), BaseSKU: k.BaseSKU, Units: k.Units, AskBRL: round2(k.AskBRL)}

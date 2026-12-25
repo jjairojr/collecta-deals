@@ -12,6 +12,7 @@ import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { gamePixel, GAME_NAMES, inGameOrder, isGameId } from "@/lib/games";
 import { GUIDES, guideBySlug, guidePath } from "@/lib/guides";
+import { LIST_PRIORITY } from "@/lib/list-priority";
 import { stockCount } from "@/lib/preorder";
 import { liveCollections, liveShelves, sealedShortcuts } from "@/lib/sealed-guide";
 import { sealedGeneral } from "@/lib/sealed-faq";
@@ -77,7 +78,7 @@ export default async function SeladoPage() {
             ))}
           </nav>
         )}
-        <SortableSealedGrid list={sealed} />
+        <SortableSealedGrid list={sealed} priorityCount={LIST_PRIORITY} />
         <SealedShelfLinks title="Selados por formato e idioma" shelves={liveShelves(sealed)} />
         <SealedCollectionLinks title="Coleções seladas" collections={liveCollections(sealed)} />
         <SealedFormatGuide title="Qual selado comprar?" list={sealed} />

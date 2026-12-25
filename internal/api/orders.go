@@ -208,11 +208,29 @@ func (s *Server) listedKits() ([]kits.Kit, error) {
 	}
 	out := make([]kits.Kit, 0, len(all))
 	for _, k := range all {
+		if k.Listed && k.AskBRL > 0 && pricing.Incoherent(k.AskBRL, k.CardBRL) {
+			s.logHiddenKitPrice(k)
+			continue
+		}
 		if k.Listed && k.AskBRL > 0 && kitOnSale(k, priceActionNow()) {
 			out = append(out, k)
 		}
 	}
 	return out, nil
+}
+
+// logHiddenKitPrice notes once per kit and price pair that a kit left the site
+// and the checkout because its Pix is below half its card price, the same rule
+// and the same line as a unit in logHiddenPrice.
+func (s *Server) logHiddenKitPrice(k kits.Kit) {
+	if s.Checkout.Log == nil {
+		return
+	}
+	key := fmt.Sprintf("kit|%s|%.2f|%.2f", k.SKU(), k.AskBRL, k.CardBRL)
+	if _, seen := s.hiddenPrices.LoadOrStore(key, true); seen {
+		return
+	}
+	s.Checkout.Log.Printf("PRECO fora da venda: %s (Pix R$ %.2f, cartão R$ %.2f): Pix menor que a metade do cartão", k.SKU(), k.AskBRL, k.CardBRL)
 }
 
 const cardImagePath = "/api/card-image?"

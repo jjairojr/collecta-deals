@@ -75,10 +75,9 @@ test("Charizard/Case de R$ 9.000: a página monta a linha (o checkout dá a opç
     assert.equal(regra.cartFreeShipping(300, cents), "free", String(cents));
     assert.ok(regra.shipsFree(300, cents), String(cents));
   }
-  // As duas telas de produto chamam a linha só com o mínimo, sem o preço do item.
-  for (const f of ["components/product/SingleDetailView.tsx", "components/product/SealedDetailView.tsx"]) {
-    assert.match(le(f), /const freeShipping = productFreeShippingLine\(freeShippingMinBRL\);/, f);
-  }
+  // O selado chama a linha só com o mínimo. A carta passa também o Pix (G1120: "nesta carta").
+  assert.match(le("components/product/SealedDetailView.tsx"), /const freeShipping = productFreeShippingLine\(freeShippingMinBRL\);/);
+  assert.match(le("components/product/SingleDetailView.tsx"), /const freeShipping = singleFreeShippingLine\(freeShippingMinBRL, item\.price\);/);
   const html = renderToStaticMarkup(createElement(FreeShippingLine, { text: regra.productFreeShippingLine(300) }));
   assert.equal(texto(/<a[^>]*data-linha-frete[^>]*>(.*?)<\/a>/.exec(html)[1]), "Frete grátis a partir de R$\u00a0300 (valor no Pix) ›");
 });
@@ -121,7 +120,7 @@ test("na carta e no slab a linha é escura, para não parecer o ADICIONAR rosa (
 test("a linha entra nas páginas de produto, depois das parcelas e antes do botão e da caixa Entrega", () => {
   // Carta avulsa e slab PSA: SingleDetailView. Selado, booster e acessório: SealedDetailView.
   const carta = le("components/product/SingleDetailView.tsx");
-  assert.match(carta, /const freeShipping = productFreeShippingLine\(freeShippingMinBRL\);/);
+  assert.match(carta, /const freeShipping = singleFreeShippingLine\(freeShippingMinBRL, item\.price\);/);
   const naCarta = carta.indexOf("<FreeShippingLine");
   assert.ok(naCarta > carta.indexOf("no cartão"), "depois das parcelas");
   assert.ok(naCarta < carta.indexOf("<FreeShippingNote"), "antes da caixa Entrega");

@@ -13,6 +13,7 @@ import {
 import { kitStock, kitToCartLine, sealedToCartLine, singleToCartLine } from "@/lib/cart-lines";
 import { gameSurface } from "@/lib/games";
 import { ownPhotoURL } from "@/lib/photo";
+import { promisedDate } from "@/lib/preorder";
 import { SEALED_LANGUAGE } from "@/lib/sealed-language";
 import { setCode, setsOf } from "@/lib/sets";
 import { newestItemDate } from "@/lib/sitemap-dates";
@@ -308,8 +309,15 @@ function cleanSet(set: string): string {
   return /^(sealed|acessorio)$/i.test(s) ? "" : s;
 }
 
+// G1134: passada a data de envio, o item sai de pré-venda sozinho, no site todo. O servidor
+// manda a data como está no painel; daqui em diante ele vale como em estoque (ou esgotado).
+function liveShipsFrom(it: RawItem): string | undefined {
+  return promisedDate(it.shipsFrom || undefined);
+}
+
 function mapSealed(it: RawItem, version: string): Sealed {
   const set = cleanSet(it.set);
+  const shipsFrom = liveShipsFrom(it);
   const slug = slugFor(it);
   const language = sealedLanguage(it.name) ?? (/\(CHN\)/i.test(it.name) ? undefined : SEALED_LANGUAGE[slug]);
   const format = sealedFormat(it.name);
@@ -330,10 +338,10 @@ function mapSealed(it: RawItem, version: string): Sealed {
     language,
     price: Math.round(it.askBRL * 100),
     cardPrice: it.cardBRL ? Math.round(it.cardBRL * 100) : undefined,
-    shipsFrom: it.shipsFrom || undefined,
+    shipsFrom,
     ...promoOf(it),
     qty: Math.max(it.qty, 0),
-    badge: it.shipsFrom ? "PRE-VENDA" : "LACRADO",
+    badge: shipsFrom ? "PRE-VENDA" : "LACRADO",
     imageURL: ownPhotoURL(resolveImage(it, version)),
     featured: it.featured,
     addedAt: it.addedAt,
@@ -347,6 +355,7 @@ function mapSealed(it: RawItem, version: string): Sealed {
 // there is one instead of a game name.
 function mapAccessory(it: RawItem, version: string): Accessory {
   const set = cleanSet(it.set);
+  const shipsFrom = liveShipsFrom(it);
   return {
     kind: "accessory",
     slug: slugFor(it),
@@ -358,9 +367,9 @@ function mapAccessory(it: RawItem, version: string): Accessory {
     meta: set || "Acessório",
     price: Math.round(it.askBRL * 100),
     cardPrice: it.cardBRL ? Math.round(it.cardBRL * 100) : undefined,
-    shipsFrom: it.shipsFrom || undefined,
+    shipsFrom,
     qty: Math.max(it.qty, 0),
-    badge: it.shipsFrom ? "PRE-VENDA" : "ACESSORIO",
+    badge: shipsFrom ? "PRE-VENDA" : "ACESSORIO",
     imageURL: ownPhotoURL(resolveImage(it, version)),
     featured: it.featured,
     addedAt: it.addedAt,

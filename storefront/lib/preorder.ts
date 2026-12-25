@@ -1,6 +1,7 @@
 // Pre-order dates (shipsFrom, AAAA-MM-DD, set on the dashboard) as the buyer reads
-// them. A date that already went by promises nothing: the text says it is to be
-// confirmed until the dashboard gets a new date, and then shows it again by itself.
+// them. A date that already went by promises nothing. G1134: in the catalog, the
+// item then leaves pre-order by itself (in stock, or sold out without units); the
+// "to be confirmed" texts stay for lines that keep an old date, like an order.
 
 export const PREORDER_TBD = "Pré-venda, data de envio a confirmar";
 

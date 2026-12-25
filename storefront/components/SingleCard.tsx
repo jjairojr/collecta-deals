@@ -23,9 +23,12 @@ export default function SingleCard({
   item,
   showLanguage = false,
   hideSet = false,
+  priority = false,
 }: {
   item: Single;
   showLanguage?: boolean;
+  /** Só os 2 primeiros cards de uma lista: a foto deles é o maior elemento da 1ª tela (G601). */
+  priority?: boolean;
   /** Na página de uma coleção o nome dela já está no título: a linha fica só com o número e a versão. */
   hideSet?: boolean;
 }) {
@@ -82,6 +85,7 @@ export default function SingleCard({
           angle="90"
           label="FOTO DA CARTA"
           imageURL={item.imageURL}
+          priority={priority}
           alt={cardProductName(item)}
         />
         {item.grade && (
