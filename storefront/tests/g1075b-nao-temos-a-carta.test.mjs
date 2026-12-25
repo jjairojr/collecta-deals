@@ -158,7 +158,9 @@ test("G1075b: na busca de presente o número não aparece (\"presente 025\", \"k
     assert.equal(searchCatalog(CATALOG, term).missingCardNumber, "025", term);
     const html = await tela(term);
     assert.match(html, /VER O GUIA DE PRESENTES/, term);
-    assert.doesNotMatch(html, /Não temos|Nenhuma carta em estoque/, term);
+    assert.doesNotMatch(html, /Não temos|Nenhuma carta em estoque|Confira a escrita/, term);
+    // Com a G1083 (#562): só a frase do guia é o status, e uma só.
+    assert.equal(status(html), "Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.", term);
   }
 });
 
