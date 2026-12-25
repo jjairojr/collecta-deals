@@ -29,3 +29,6 @@ sellerquote
 
 # local secrets (checkout tests)
 .env.checkout.local
+
+# SDK da Railway para railway config plan/apply (G941)
+/.railway/node_modules/
