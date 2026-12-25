@@ -73,7 +73,7 @@ func couponsReleasable(o orders.Order, now time.Time) bool {
 	return false
 }
 
-func (s *Server) reserveCoupons(ctx context.Context, order orders.Order, couponIDs []string) (orders.Order, int, map[string]any) {
+func (s *Server) reserveCoupons(ctx context.Context, order orders.Order, couponIDs []string, codes map[string]string) (orders.Order, int, map[string]any) {
 	cancel := func(note string) {
 		_, err := s.Checkout.Orders.Update(order.ID, func(o *orders.Order) {
 			o.Status = orders.StatusCancelled
@@ -91,6 +91,7 @@ func (s *Server) reserveCoupons(ctx context.Context, order orders.Order, couponI
 		if errors.As(err, &apiErr) && apiErr.Rejected() {
 			return order, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": apiErr.Message}
 		}
+		s.releaseLostCoupons(ctx, order, couponIDs, codes)
 		s.logCheckout("reserva de cupons pedido #%d: %v", order.Number, err)
 		return order, http.StatusBadGateway, map[string]any{"error": "cupons indisponíveis no momento"}
 	}
@@ -122,6 +123,66 @@ func (s *Server) reserveCoupons(ctx context.Context, order orders.Order, couponI
 	}
 	return updated, 0, nil
 }
+
+// maxCouponCode é o tamanho máximo de um código vindo da rota do site (G1114-B).
+const maxCouponCode = 64
+
+// lostCoupons casa os códigos que a rota do site achou com os ids pedidos (G1114-B).
+// Só entra o código de um id pedido; o resto do mapa é ignorado. O valor fica 0: o
+// desconto nunca foi aplicado.
+func lostCoupons(couponIDs []string, codes map[string]string) []orders.Coupon {
+	out := make([]orders.Coupon, 0, len(couponIDs))
+	for _, id := range couponIDs {
+		code := strings.TrimSpace(codes[id])
+		if code == "" || len(code) > maxCouponCode {
+			continue
+		}
+		out = append(out, orders.Coupon{ID: id, Code: code})
+	}
+	return out
+}
+
+// releaseLostCoupons trata a reserva cuja resposta se perdeu (prazo, 5xx ou corpo
+// ilegível; nunca a recusa). O Collecta pode ter reservado os cupons sem o servidor
+// saber. O pedido já cancelado guarda os códigos e a soltura passa pela
+// releaseCoupons, que pula o cupom que outro pedido vivo segura e marca
+// CouponsReleasedAt. Ela roda em segundo plano, para não somar ao tempo que o
+// comprador já esperou. Se falhar, o pedido fica cancelado, com os códigos e sem
+// CouponsReleasedAt, e a varredura tenta de novo. Uma linha de log, sem os códigos.
+func (s *Server) releaseLostCoupons(ctx context.Context, order orders.Order, couponIDs []string, codes map[string]string) {
+	lost := lostCoupons(couponIDs, codes)
+	if len(lost) == 0 {
+		return
+	}
+	updated, err := s.Checkout.Orders.Transact(order.ID, func(o *orders.Order) error {
+		if o.Status != orders.StatusCancelled || len(o.Coupons) > 0 {
+			return errLostCouponsSkip
+		}
+		o.Coupons = lost
+		return nil
+	})
+	if errors.Is(err, errLostCouponsSkip) {
+		return
+	}
+	if err != nil {
+		s.logCheckout("cupons da resposta perdida pedido #%d: gravar falhou: %v", order.Number, err)
+		return
+	}
+	bg := context.WithoutCancel(ctx)
+	s.goBackground(func() {
+		cctx, cancel := context.WithTimeout(bg, couponCallTimeout)
+		defer cancel()
+		if err := s.releaseCoupons(cctx, updated); err != nil {
+			s.logCheckout("cupons da resposta perdida pedido #%d: soltura falhou, fica para a varredura: %v", updated.Number, err)
+			return
+		}
+		s.logCheckout("cupons da resposta perdida pedido #%d: soltura ok, %d no pedido", updated.Number, len(lost))
+	}, func(r any) {
+		s.logCheckout("cupons da resposta perdida pedido #%d: panic: %v", updated.Number, r)
+	})
+}
+
+var errLostCouponsSkip = errors.New("pedido não está cancelado ou já tem cupons")
 
 func codesOf(coupons []orders.Coupon) []string {
 	codes := make([]string, 0, len(coupons))
