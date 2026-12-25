@@ -23,8 +23,15 @@ test("COMPRAR AGORA fica logo abaixo do ADICIONAR, no bloco que o esgotado troca
   assert.ok(c("{soldOut ? (") < c('aria-label="Adicionar ao carrinho"'));
   assert.ok(c('aria-label="Adicionar ao carrinho"') < c("COMPRAR AGORA\n"));
   assert.ok(c("COMPRAR AGORA\n") < c("{/* Seller bar */}"));
-  // A barra fixa do celular continua só com o ADICIONAR.
-  assert.doesNotMatch(selado.match(/<BuyBar[\s\S]*<\/BuyBar>/g).join(""), /AGORA/);
+  // A barra fixa do celular continua só com o ADICIONAR no selado sem kits. G1129: com kits,
+  // o botão da barra é o COMPRAR AGORA (o resto em g1129-comprar-agora-na-barra.test.mjs).
+  const barra = selado.match(/<BuyBar[\s\S]*<\/BuyBar>/g).join("");
+  assert.match(selado, /const barBuyNow = kits\.length > 0 && !preorder;/);
+  assert.equal(barra.match(/AGORA/g).length, 1);
+  assert.match(
+    barra,
+    /\{barBuyNow \? \(\s*<button[^>]*onClick=\{buyNow\}[^>]*>\s*COMPRAR AGORA\s*<\/button>\s*\) : \(\s*<button[^>]*onClick=\{\(\) => addToCart\(BAR_LIST\)\}[^>]*>\s*\{preorder \? "GARANTIR" : "ADICIONAR"\}\s*<\/button>\s*\)\}/,
+  );
 });
 
 test("não apaga o carrinho e só então abre o checkout, uma vez", () => {
