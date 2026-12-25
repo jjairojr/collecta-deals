@@ -235,8 +235,9 @@ func (s *Server) renameWarningsFor(wr *renameWarnings, game string, ledger []tra
 		}
 	}
 	// Com outro lote em estoque, o código velho segue no site: kit, capa,
-	// pop-up, preço de ação e o conteúdo da embalagem continuam, e a linha dos
-	// outros lotes conta o que acontece (G1132).
+	// pop-up e preço de ação continuam, e a linha dos outros lotes conta o que
+	// acontece (G1132). O vínculo do lado pai avisa mesmo assim: o conteúdo
+	// virtual sai lote a lote (packs.Expand), e o deste lote some do site.
 	alone := wr.OtherLots == nil
 	if holding && alone {
 		if err := s.renameKits(wr, old); err != nil {
@@ -257,7 +258,7 @@ func (s *Server) renameWarningsFor(wr *renameWarnings, game string, ledger []tra
 	if err != nil {
 		return err
 	}
-	if l, ok := packs.ByParent(links, game, old); ok && holding && alone {
+	if l, ok := packs.ByParent(links, game, old); ok && holding {
 		if child, ok := packs.Template(game, ledger, l.ChildSKU); ok {
 			wr.PackParent = &renamePackParent{Units: max(cur.Qty, 1) * l.Units, Child: child.Name}
 		}

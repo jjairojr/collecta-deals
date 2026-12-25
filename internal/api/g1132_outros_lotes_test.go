@@ -10,10 +10,10 @@ import (
 )
 
 // G1132: com outro lote em estoque no código velho, o produto segue no site.
-// O preço de ação e o conteúdo da embalagem (vínculo do lado pai) seguem a
-// mesma regra do kit, da capa e do pop-up: não avisam, e a linha dos outros
-// lotes pede a confirmação. Sem outro lote em estoque, os dois avisam como
-// antes. Dado inventado.
+// O preço de ação segue a regra do kit, da capa e do pop-up: não avisa, e a
+// linha dos outros lotes pede a confirmação. O vínculo do lado pai avisa
+// sempre: o conteúdo virtual sai lote a lote (packs.Expand), e as unidades
+// deste lote somem do site mesmo com outro lote. Dado inventado.
 
 const g1132OtherBox = `{"kind":"sealed","name":"Caixa Inventada","set":"SEALED","qty":3,"buyBRL":90,"status":"holding"}`
 
@@ -68,15 +68,15 @@ func TestG1132PriceActionFollowsOtherLots(t *testing.T) {
 	}
 }
 
-func TestG1132PackParentFollowsOtherLots(t *testing.T) {
+func TestG1132PackParentWarnsWithOtherLots(t *testing.T) {
 	for _, tc := range []struct {
-		name  string
-		other string
-		warn  bool
+		name   string
+		other  string
+		others bool
 	}{
-		{"sozinho", "", true},
-		{"outro lote vendido", `{"kind":"sealed","name":"Caixa Inventada","set":"SEALED","qty":0,"buyBRL":100,"status":"sold"}`, true},
-		{"outro lote em estoque", g1132OtherBox, false},
+		{"sozinho", "", false},
+		{"outro lote vendido", `{"kind":"sealed","name":"Caixa Inventada","set":"SEALED","qty":0,"buyBRL":100,"status":"sold"}`, false},
+		{"outro lote em estoque", g1132OtherBox, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, op, _, _ := g332Server(t)
@@ -91,13 +91,13 @@ func TestG1132PackParentFollowsOtherLots(t *testing.T) {
 			if rec.Code != http.StatusConflict {
 				t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 			}
-			if got := c.Warnings.PackParent != nil; got != tc.warn {
-				t.Fatalf("embalagem = %+v, quer aviso = %v", c.Warnings.PackParent, tc.warn)
-			}
-			if tc.warn && *c.Warnings.PackParent != (renamePackParent{Units: 48, Child: "Booster Inventado"}) {
+			if c.Warnings.PackParent == nil || *c.Warnings.PackParent != (renamePackParent{Units: 48, Child: "Booster Inventado"}) {
 				t.Fatalf("embalagem = %+v", c.Warnings.PackParent)
 			}
-			if !tc.warn && (c.Warnings.OtherLots == nil || *c.Warnings.OtherLots != (renameOtherLots{Lots: 1, Units: 3})) {
+			if tc.others && (c.Warnings.OtherLots == nil || *c.Warnings.OtherLots != (renameOtherLots{Lots: 1, Units: 3})) {
+				t.Fatalf("outros lotes = %+v", c.Warnings.OtherLots)
+			}
+			if !tc.others && c.Warnings.OtherLots != nil {
 				t.Fatalf("outros lotes = %+v", c.Warnings.OtherLots)
 			}
 			if g332Name(t, op, box.ID) != "Caixa Inventada" {
@@ -125,5 +125,49 @@ func TestG1132ConfirmedRenameWithOtherLotsSaves(t *testing.T) {
 	}
 	if g332Name(t, op, box.ID) != "Caixa Renomeada" {
 		t.Fatal("não gravou")
+	}
+}
+
+func g1132BoosterStock(t *testing.T, s *Server, op *trades.Store, sku string) int {
+	t.Helper()
+	all, err := op.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stock, _, err := s.expandStock("onepiece", all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, tr := range stock {
+		if tr.Status == "holding" && trades.SKU("onepiece", tr) == sku {
+			n += tr.Qty
+		}
+	}
+	return n
+}
+
+// O aviso do vínculo é verdadeiro com outro lote: confirmada a troca, as 48
+// un de booster deste lote saem do site e ficam só as 72 do outro lote.
+func TestG1132ConfirmedRenameDropsThisLotsPackUnits(t *testing.T) {
+	s, op, _, _ := g332Server(t)
+	box := createTrade(t, s, "onepiece", g332Box)
+	booster := createTrade(t, s, "onepiece", `{"kind":"sealed","name":"Booster Inventado","set":"SEALED","qty":0,"buyBRL":5,"status":"sold"}`)
+	boosterSKU := trades.SKU("onepiece", booster)
+	addLink(t, s, packs.Link{Game: "onepiece", ParentSKU: trades.SKU("onepiece", box), ChildSKU: boosterSKU, Units: 24})
+	createTrade(t, s, "onepiece", g1132OtherBox)
+
+	if got := g1132BoosterStock(t, s, op, boosterSKU); got != 120 {
+		t.Fatalf("booster antes = %d, quer 120", got)
+	}
+	rec, c := g332Put(t, s, "onepiece", box.ID, `{"name":"Caixa Renomeada"}`)
+	if rec.Code != http.StatusConflict || c.Warnings.PackParent == nil || c.Warnings.PackParent.Units != 48 {
+		t.Fatalf("status = %d, embalagem = %+v", rec.Code, c.Warnings.PackParent)
+	}
+	if rec, _ := g332Put(t, s, "onepiece", box.ID, `{"name":"Caixa Renomeada","confirmRename":true}`); rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	if got := g1132BoosterStock(t, s, op, boosterSKU); got != 72 {
+		t.Fatalf("booster depois = %d, quer 72", got)
 	}
 }
