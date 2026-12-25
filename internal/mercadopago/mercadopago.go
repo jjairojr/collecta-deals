@@ -136,6 +136,10 @@ func (c *Client) CreatePreference(ctx context.Context, in PreferenceInput) (Pref
 	if resp == nil {
 		return Preference{}, errors.New("página de pagamento não criada, resposta vazia do Mercado Pago")
 	}
+	// Sem o número ou sem o link não há página para abrir: é falha, não um pedido sem link.
+	if resp.ID == "" || resp.InitPoint == "" {
+		return Preference{}, errors.New("página de pagamento não criada, resposta do Mercado Pago sem número ou sem link")
+	}
 	return Preference{ID: resp.ID, InitPoint: resp.InitPoint}, nil
 }
 
@@ -231,6 +235,10 @@ func (c *Client) GetPayment(ctx context.Context, id int64) (Payment, error) {
 	if resp == nil {
 		return Payment{}, fmt.Errorf("mercadopago payment %d: resposta vazia", id)
 	}
+	// Sem o número não dá para saber de quem é. Com o erro, o Mercado Pago avisa de novo.
+	if resp.ID == 0 {
+		return Payment{}, fmt.Errorf("mercadopago payment %d: resposta sem o número do pagamento", id)
+	}
 	return Payment{
 		ID:                int64(resp.ID),
 		Status:            resp.Status,
@@ -267,9 +275,16 @@ func (c *Client) PaymentsByReference(ctx context.Context, ref string) ([]Payment
 	if resp == nil {
 		return nil, errors.New("mercadopago: resposta vazia")
 	}
+	// "Nenhum pagamento" vem com a lista vazia. Sem a lista, não deu para saber.
+	if resp.Results == nil {
+		return nil, errors.New("mercadopago busca: resposta sem a lista de pagamentos")
+	}
 	out := make([]PaymentResult, 0, len(resp.Results))
 	for _, r := range resp.Results {
-		if r.ExternalReference != ref || r.ID == 0 {
+		if r.ID == 0 && (r.ExternalReference == ref || r.ExternalReference == "") {
+			return nil, errors.New("mercadopago busca: pagamento sem número")
+		}
+		if r.ExternalReference != ref {
 			continue
 		}
 		out = append(out, PaymentResult{ID: int64(r.ID), Status: r.Status, StatusDetail: r.StatusDetail, CreatedAt: r.DateCreated})
