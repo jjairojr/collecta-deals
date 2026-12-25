@@ -43,11 +43,13 @@ func TestSiteChangedAtRule(t *testing.T) {
 	}
 }
 
-// O caso do 30 Anos: a ação termina em 25/12 e o preço volta sozinho, sem
-// gravação. A vitrine passa a mandar 25/12 00:00 (São Paulo) em RFC3339.
+// O caso do 30 Anos: a ação termina à meia-noite de São Paulo e o preço volta
+// sozinho, sem gravação. A vitrine passa a mandar essa meia-noite em RFC3339.
+// G1103: a gravação usa o relógio de verdade, então o fim da ação conta a partir
+// dela (meia-noite de São Paulo, 2 dias depois), e não de uma data fixa que o
+// relógio passa.
 func TestStorefrontSiteChangedAt(t *testing.T) {
 	k := kitServer(t)
-	end := time.Date(2026, 12, 25, 0, 0, 0, 0, saoPaulo)
 	single := trades.Trade{ID: "carta", Number: "OP99-001", Name: "Carta Teste", Set: "OP99", Qty: 1, AskBRL: 10,
 		Listed: true, Status: "holding", CreatedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
 	if err := k.store.Append([]trades.Trade{single}); err != nil {
@@ -69,6 +71,8 @@ func TestStorefrontSiteChangedAt(t *testing.T) {
 	if stamped.IsZero() {
 		t.Fatal("o booster listado pelo painel devia ter siteChangedAt")
 	}
+	day := stamped.In(saoPaulo)
+	end := time.Date(day.Year(), day.Month(), day.Day()+2, 0, 0, 0, 0, saoPaulo)
 	field := func(now time.Time) map[string]string {
 		setPriceAction(t, priceAction{SKU: packSKU, Pix: 25, Card: 27.5, Until: end}, &now)
 		rec := k.do(t, http.MethodGet, "/api/storefront", nil, nil)
@@ -101,8 +105,11 @@ func TestStorefrontSiteChangedAt(t *testing.T) {
 	}
 
 	after := field(end.Add(time.Hour))
-	if got, want := after[packSKU], "2026-12-25T03:00:00Z"; got != want {
+	if got, want := after[packSKU], end.UTC().Format(time.RFC3339); got != want {
 		t.Errorf("ação vencida: %s, esperava %s", got, want)
+	}
+	if got := after[packSKU]; len(got) < 10 || got[10:] != "T03:00:00Z" {
+		t.Errorf("ação vencida: %s não é a meia-noite de São Paulo", got)
 	}
 
 	before := field(stamped.Add(-time.Hour))
