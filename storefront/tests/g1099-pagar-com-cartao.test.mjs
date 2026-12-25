@@ -74,3 +74,13 @@ test("G1099.5: PAGAR COM CARTÃO só no botão de lg; a barra do celular não te
   // Cabe onde o texto de hoje já cabe: tem menos letras que PAGAR COM MERCADO PAGO.
   assert.ok("PAGAR COM CARTÃO".length < "PAGAR COM MERCADO PAGO".length);
 });
+
+test("G1099.6: o botão de lg tem px-4, como a barra do celular, e a letra segue 11px", () => {
+  const lg = checkout.match(/className="(mt-5 hidden w-full [^"]* lg:block)"[^>]*> \{actionLabel\} <\/button>/);
+  assert.ok(lg, "o botão de lg existe");
+  const cls = lg[1].split(" ");
+  assert.ok(cls.includes("px-4"));
+  assert.ok(!cls.includes("px-6"));
+  assert.ok(cls.includes("text-[11px]"));
+  assert.ok(cls.includes("font-pixel"));
+});

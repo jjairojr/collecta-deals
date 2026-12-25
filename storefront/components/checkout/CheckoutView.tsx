@@ -2712,7 +2712,7 @@ export default function CheckoutView({
           <button
             type="submit"
             disabled={actionDisabled}
-            className="mt-5 hidden w-full rounded-[10px] border-4 border-white bg-brand px-6 py-3.5 font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 lg:block"
+            className="mt-5 hidden w-full rounded-[10px] border-4 border-white bg-brand px-4 py-3.5 font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 lg:block"
             style={{ boxShadow: "0 0 0 4px #0b0b0c" }}
           >
             {actionLabel}
