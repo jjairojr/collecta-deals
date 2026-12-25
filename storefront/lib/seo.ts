@@ -10,6 +10,7 @@ import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 import { productRatingJsonLd, type ProductReviews } from "@/lib/avaliacoes";
 import { storeClosedDays } from "@/lib/christmas";
 import { cardHeading } from "@/lib/grade";
+import { feedGtin } from "@/lib/gtin";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
 const STORE_ID = `${siteURL}/#loja`;
@@ -265,7 +266,7 @@ export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0, review
     name: item.name,
     alternateName: setLabelOf(item),
     sku: feedID(item.slug),
-    gtin: item.gtin,
+    gtin: feedGtin(item.gtin),
     description: [
       `${item.name} — produto selado de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, lacre original.`,
       contents ? `O que vem: ${contents}` : "",
@@ -354,7 +355,7 @@ export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0, 
     "@type": "Product",
     name: item.name,
     sku: feedID(item.slug),
-    gtin: item.gtin,
+    gtin: feedGtin(item.gtin),
     description: `${item.name} — acessório para TCG, produto novo, serve para qualquer jogo.`,
     image: item.imageURL ? absoluteURL(item.imageURL) : undefined,
     brand: brand ? { "@type": "Brand", name: brand } : undefined,

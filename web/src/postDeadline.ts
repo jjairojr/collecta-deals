@@ -123,16 +123,25 @@ export function postDeadline(
 
 /**
  * "A enviar" com o mais urgente no topo: pelo "postar até", e no mesmo dia quem pagou
- * antes. Retirada, pedido que vai junto e pedido sem hora do pagamento ficam depois, na
- * ordem em que vieram. O pedido aberto que acabou de ser enviado fica no mesmo lugar.
+ * antes. Depois as retiradas, da que espera há mais tempo para a mais nova (G955). Pedido
+ * que vai junto e pedido sem hora do pagamento ficam no fim, na ordem em que vieram. O
+ * pedido aberto que acabou de ser enviado fica no mesmo lugar.
  */
 export function byPostDeadline<T extends Pick<Order, "shipping" | "lines" | "paidAt">>(orders: T[]): T[] {
-  const keyed = orders.map((o, i) => ({ o, i, by: deadlineOf(o) ?? "", paid: Date.parse(o.paidAt) || 0 }));
+  const keyed = orders.map((o, i) => {
+    const by = deadlineOf(o) ?? "";
+    const paid = Date.parse(o.paidAt) || 0;
+    const group = by ? 0 : o.shipping.serviceID === PICKUP_SERVICE && paid ? 1 : 2;
+    return { o, i, by, paid, group };
+  });
   keyed.sort((a, b) => {
-    if (a.by !== b.by) {
-      return !a.by ? 1 : !b.by ? -1 : a.by < b.by ? -1 : 1;
+    if (a.group !== b.group) {
+      return a.group - b.group;
     }
-    if (a.by && a.paid !== b.paid) {
+    if (a.by !== b.by) {
+      return a.by < b.by ? -1 : 1;
+    }
+    if (a.group < 2 && a.paid !== b.paid) {
       return a.paid < b.paid ? -1 : 1;
     }
     return a.i - b.i;
