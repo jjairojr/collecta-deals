@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"sort"
@@ -173,6 +174,10 @@ func (s *Server) releaseLostCoupons(ctx context.Context, order orders.Order, cou
 		cctx, cancel := context.WithTimeout(bg, couponCallTimeout)
 		defer cancel()
 		if err := s.releaseCoupons(cctx, updated); err != nil {
+			if errors.Is(err, errReleaseRefused) {
+				s.logCheckout("cupons da resposta perdida pedido #%d: %v", updated.Number, err)
+				return
+			}
 			s.logCheckout("cupons da resposta perdida pedido #%d: soltura falhou, fica para a varredura: %v", updated.Number, err)
 			return
 		}
@@ -183,6 +188,53 @@ func (s *Server) releaseLostCoupons(ctx context.Context, order orders.Order, cou
 }
 
 var errLostCouponsSkip = errors.New("pedido não está cancelado ou já tem cupons")
+
+// errReleaseRefused diz que o Collecta recusou a soltura dos códigos de uma resposta
+// perdida e que o pedido ficou marcado como solto (G1114-C). O erro devolvido também
+// embrulha o *collecta.APIError da recusa.
+var errReleaseRefused = errors.New("soltura recusada pelo Collecta, marcada; a varredura não repete")
+
+// lostReply diz se os cupons do pedido vieram de uma resposta perdida (G1114-B): pedido
+// cancelado, sem desconto e com todo cupom de valor 0. Uma reserva que voltou grava o
+// valor de cada cupom.
+func lostReply(o orders.Order) bool {
+	if o.Status != orders.StatusCancelled || len(o.Coupons) == 0 || o.Totals.DiscountBRL != 0 {
+		return false
+	}
+	for _, c := range o.Coupons {
+		if c.ValueBRL != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// releaseRefused diz se a soltura falhou por recusa do Collecta (400, 404, 409 ou 422)
+// num pedido de resposta perdida (G1114-C). A recusa quer dizer que a reserva não
+// chegou a acontecer: repetir não muda nada. 5xx, prazo, rede, 401, 403 e 429 não são
+// recusa do código e seguem para a varredura.
+func releaseRefused(o orders.Order, err error) bool {
+	var apiErr *collecta.APIError
+	return lostReply(o) && errors.As(err, &apiErr) && apiErr.Rejected()
+}
+
+// markReleaseRefused marca CouponsReleasedAt com uma nota, para a varredura parar
+// (G1114-C). A nota leva só o status HTTP, sem os códigos nem o texto do Collecta.
+func (s *Server) markReleaseRefused(o orders.Order, now time.Time, cause error) error {
+	_, err := s.Checkout.Orders.Transact(o.ID, func(cur *orders.Order) error {
+		if !cur.CouponsReleasedAt.IsZero() {
+			return nil
+		}
+		cur.CouponsReleasedAt = now
+		cur.Notes = appendNote(cur.Notes, "cupons da resposta perdida: soltura recusada pelo Collecta ("+cause.Error()+"), sem reserva a soltar")
+		return nil
+	})
+	if err != nil {
+		// Sem a marca, a varredura tenta de novo.
+		return fmt.Errorf("%w; marcar a recusa falhou: %w", cause, err)
+	}
+	return fmt.Errorf("%w (%w)", errReleaseRefused, cause)
+}
 
 func codesOf(coupons []orders.Coupon) []string {
 	codes := make([]string, 0, len(coupons))
@@ -240,6 +292,9 @@ func (s *Server) releaseCoupons(ctx context.Context, o orders.Order) error {
 	}
 	if len(codes) > 0 {
 		if err := s.Checkout.Coupons.Release(ctx, codes); err != nil {
+			if releaseRefused(current, err) {
+				return s.markReleaseRefused(current, now, err)
+			}
 			return err
 		}
 	}
