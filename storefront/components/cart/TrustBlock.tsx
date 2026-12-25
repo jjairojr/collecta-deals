@@ -3,7 +3,9 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { BadgeCheck, CreditCard, Play, RotateCcw, Store, Truck } from "lucide-react";
+import ChristmasClosedNote, { useChristmasClosed } from "@/components/chrome/ChristmasClosedNote";
 import { trackTrustClick, trackTrustView, trackWhatsAppContact } from "@/lib/analytics";
+import { pickupBeforeChristmas } from "@/lib/christmas";
 import { STORE, storeWhatsAppDigits } from "@/lib/store";
 import { TRUST_FACTS, TRUST_VIDEOS } from "@/lib/trust";
 
@@ -15,6 +17,9 @@ import { TRUST_FACTS, TRUST_VIDEOS } from "@/lib/trust";
  * para não empurrar o botão.
  */
 export default function TrustBlock({ origin, className = "" }: { origin: "carrinho" | "checkout" | "pagamento"; className?: string }) {
+  // G1105: o aviso do Natal logo abaixo do horário, enquanto showChristmasClosed valer. A conta é
+  // só do navegador: o servidor e a 1ª pintura saem sem o aviso, e a hidratação fica igual.
+  const christmasClosed = useChristmasClosed();
   const ref = useRef<HTMLElement>(null);
   const seen = useRef(false);
 
@@ -110,6 +115,7 @@ export default function TrustBlock({ origin, className = "" }: { origin: "carrin
           <Link href="/loja" {...newTab} onClick={click("loja")} className="relative inline-block py-[13px] -my-[13px] text-brand-soft underline underline-offset-2">
             Ver endereço e mapa
           </Link>
+          {christmasClosed ? <ChristmasClosedNote initial pickup={pickupBeforeChristmas()} className="mt-1 font-bold text-white" /> : null}
         </Fact>
         <Fact icon={<BadgeCheck size={18} aria-hidden />}>{TRUST_FACTS.company}</Fact>
         <Fact icon={<CreditCard size={18} aria-hidden />}>{TRUST_FACTS.payment}</Fact>
