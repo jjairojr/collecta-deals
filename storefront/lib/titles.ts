@@ -242,8 +242,8 @@ function cardVersion(name: string, variant: string): { variant: string; version:
  * até 60. Corta nesta ordem: o acabamento da variante, a marca, e o nome da coleção vira a
  * sigla (no One Piece a sigla já está no número, então a coleção sai). Se ainda passar, a
  * coleção sai. Nome, número, nota (G1018 R1), versão (G1042) e jogo ficam sempre, mesmo
- * quando sozinhos já passam de 60. Com a versão, a coleção só vira a sigla acima de 72, e no
- * One Piece o jogo sai quando o title passa de 72. Se ainda passar de 72, fica o title sem a
+ * quando sozinhos já passam de 60. Com ou sem a versão, a coleção só vira a sigla acima de 72
+ * (G1090), e no One Piece o jogo sai quando o title passa de 72. Se ainda passar de 72, fica o title sem a
  * versão, como está hoje.
  */
 export function cardTitle(item: CardFields): string {
@@ -271,8 +271,9 @@ export function cardTitle(item: CardFields): string {
   // O title sem a versão, como era antes da G1042.
   const before = fit(graded, "");
   let title = fit(card.variant, version);
-  // Com a versão ("Inglês", "Special Art"), a coleção só vira a sigla acima de 72.
-  if (version && full && short && !title.includes(full) && build(version, false, full).length <= TITLE_CAP) {
+  // Com a versão ("Inglês", "Special Art") ou sem ela (G1090), a coleção só vira a sigla
+  // acima de 72: o nome da coleção vale como a versão.
+  if (full && short && !title.includes(full) && build(version, false, full).length <= TITLE_CAP) {
     title = build(version, false, full);
   }
   // No One Piece o código da carta já diz o jogo: passou de 72, o " – One Piece" sai.
