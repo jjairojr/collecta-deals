@@ -158,9 +158,15 @@ export function newYearClosedNote(today: string = storeToday()): string | null {
 /**
  * G1064: "aberta todos os dias" vale fora da semana do Ano Novo. De 26/12 até 01/01 a frase sai,
  * porque a loja fecha em 31/12 e 01/01. O horário de cada dia continua o mesmo.
+ * G1102: no próprio 25/12 também sai, porque a loja está fechada. Em 24/12 fica.
  */
 export function openEveryDay(today: string = storeToday()): boolean {
-  return !showNewYearClosed(today);
+  return !christmasDay(today) && !showNewYearClosed(today);
+}
+
+/** G1102: hoje é o 25/12, o dia em que a loja não abre (o fim do showChristmasClosed). */
+export function christmasDay(today: string = storeToday()): boolean {
+  return today === STORE_CLOSED_DAY;
 }
 
 /**

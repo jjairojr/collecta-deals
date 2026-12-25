@@ -17,8 +17,8 @@ const catalog = { sealed: [], accessories: [], singles: [], games: [], freeShipp
 const torneiosLine = (today) => llmsLines(catalog, today).find((l) => l.startsWith("- Torneios:"));
 
 // [data, abre todos os dias, aviso do Ano-Novo]
+// O 25/12 (Natal, G1102) está no g1102-torneios-natal.
 const DIAS = [
-  ["2026-12-25", true, null],
   ["2026-12-26", false, NEW_YEAR_CLOSED_NOTE],
   ["2026-12-31", false, NEW_YEAR_CLOSED_NOTE],
   ["2027-01-01", false, NEW_YEAR_CLOSED_NOTE_LAST],
