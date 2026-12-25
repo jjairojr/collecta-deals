@@ -13,7 +13,10 @@ import { addLine, addedUnits, atLeastLine, capLines, ensuredUnits, isSoldOut, li
 import { forgetCartOrder, takeCartOrder, withoutBought } from "@/lib/cart-order";
 import { cartStorage } from "@/lib/cart-storage";
 import { putBack } from "@/lib/cart-undo";
+import { clearJoinOrder } from "@/lib/join-handoff";
 import { resetBeginCheckout } from "@/lib/checkout-once";
+import { forgetResume } from "@/lib/checkout-resume";
+import { paidCartCheck, type PaidNotice } from "@/lib/paid-cart";
 import { markRecentPaid } from "@/lib/recent-order";
 import type { CartLine } from "@/lib/types";
 
@@ -35,6 +38,10 @@ interface CartContext {
   clear: () => void;
   /** O pedido foi pago: tira do carrinho só o que foi comprado nele. */
   settle: (orderID: string) => void;
+  /** O pedido pago fora desta página que acabou de tirar itens do carrinho (lote 213). */
+  paid: PaidNotice | null;
+  /** A pessoa leu o aviso e saiu do carrinho. */
+  dismissPaid: () => void;
   reprice: (prices: Record<string, { price: number; cardPrice: number }>) => void;
   cap: (stock: Record<string, number>) => void;
 }
@@ -57,6 +64,7 @@ const Ctx = createContext<CartContext | null>(null);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [all, setLines] = useState<CartLine[]>([]);
   const [lastAdded, setLastAdded] = useState<LastAdded | null>(null);
+  const [paid, setPaid] = useState<PaidNotice | null>(null);
   const [storage] = useState(cartStorage);
   const hydrated = useRef(false);
 
@@ -86,6 +94,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     };
   }, [storage]);
 
+  // G906: carrinho vazio apaga o número do "juntar". Vem antes do efeito de baixo, que
+  // marca o carrinho como carregado: o 1º desenho, ainda vazio, não conta.
+  useEffect(() => {
+    if (hydrated.current && all.length === 0) {
+      clearJoinOrder();
+    }
+  }, [all]);
+
   useEffect(() => {
     if (!hydrated.current) {
       hydrated.current = true;
@@ -93,6 +109,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
     if (all.length === 0) {
       resetBeginCheckout();
+      // Lote 293 (a): carrinho vazio apaga o checkout guardado. Só depois de carregar o
+      // carrinho guardado, como o begin_checkout: o 1º desenho, ainda vazio, não conta.
+      forgetResume();
     }
   }, [all]);
 
@@ -152,17 +171,47 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clear = useCallback(() => {
     forgetCartOrder();
+    setPaid(null);
     change(() => []);
   }, [change]);
 
-  const settle = useCallback((orderID: string) => {
+  // Devolve se algum item saiu de verdade, e se sobrou algo. Nulo quando nada saiu.
+  const settle = useCallback((orderID: string): { rest: boolean } | null => {
     markRecentPaid(orderID);
     const bought = takeCartOrder(orderID);
-    if (bought.length > 0) {
-      change((prev) => withoutBought(prev, bought));
-      resetBeginCheckout();
+    if (bought.length === 0) {
+      return null;
     }
+    const before = change((prev) => withoutBought(prev, bought));
+    resetBeginCheckout();
+    return before.some((l) => bought.some((b) => b.sku === l.sku))
+      ? { rest: withoutBought(before, bought).length > 0 }
+      : null;
   }, [change]);
+  const dismissPaid = useCallback(() => setPaid(null), []);
+
+  // Ao abrir a loja e ao voltar para a aba, depois de o carrinho guardado entrar (a leitura
+  // dele é na captura): o pedido pago no app do banco tira os itens daqui (lote 213).
+  useEffect(() => {
+    const ask = paidCartCheck({ isEmpty: () => storage.current().length === 0, settle, onPaid: setPaid });
+    const onShow = () => {
+      if (document.visibilityState === "visible") {
+        void ask(window.location.pathname);
+      }
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        onShow();
+      }
+    };
+    onShow();
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onShow);
+    };
+  }, [storage, settle]);
 
   const reprice = useCallback((prices: Record<string, { price: number; cardPrice: number }>) => {
     change((prev) =>
@@ -188,8 +237,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<CartContext>(() => {
     const count = lines.reduce((n, l) => n + l.qty, 0);
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
-    return { lines, soldOut, count, total, lastAdded, add, ensure, setQty, remove, clear, settle, reprice, cap };
-  }, [lines, soldOut, lastAdded, add, ensure, setQty, remove, clear, settle, reprice, cap]);
+    return { lines, soldOut, count, total, lastAdded, add, ensure, setQty, remove, clear, settle, paid, dismissPaid, reprice, cap };
+  }, [lines, soldOut, lastAdded, add, ensure, setQty, remove, clear, settle, paid, dismissPaid, reprice, cap]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

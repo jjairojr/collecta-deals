@@ -3,6 +3,7 @@ import { authorizedEvent, listOrders, type Order } from "./api";
 import { extraPayments, extraPaymentsOf, paidAfterCancelPayments, type ExtraPayment } from "./extraPayment";
 import { mispaidOf, mispaidOrders, type Mispaid } from "./mispaid";
 import { ordersReader } from "./ordersReader";
+import { stockWaitOf, stockWaits, type StockWait } from "./stockPending";
 
 const SEEN_KEY = "opdeals.orders.seenAt";
 const POLL_MS = 60_000;
@@ -48,6 +49,8 @@ export interface OrderAlerts {
   failure: unknown;
   // Pago e sem estoque: fica até alguém repor, devolver o dinheiro ou cancelar.
   noStock: number;
+  // Pago e com a baixa no estoque pendente: fica até o servidor conseguir.
+  stockWait: StockWait[];
   // Pago com valor diferente do total: fica até cancelar o pedido ou devolver o dinheiro.
   mispaid: Mispaid[];
   // Segundo pagamento aprovado no mesmo pedido: fica até devolver ou marcar como resolvido.
@@ -123,11 +126,17 @@ export function useOrderAlerts(watching: boolean): OrderAlerts {
       loaded,
       failure,
       noStock: orders.filter((o) => o.status === "oversold").length,
+      stockWait: stockWaits(orders),
       mispaid: mispaidOrders(orders),
       extra: extraPayments(orders),
       afterCancel: paidAfterCancelPayments(orders),
       pending: orders.filter(
-        (o) => o.status === "paid" || o.status === "oversold" || mispaidOf(o) !== null || extraPaymentsOf(o).length > 0,
+        (o) =>
+          o.status === "paid" ||
+          o.status === "oversold" ||
+          stockWaitOf(o) !== null ||
+          mispaidOf(o) !== null ||
+          extraPaymentsOf(o).length > 0,
       ).length,
       fresh: orders.filter((o) => isNewOrder(o, seenAt)).length,
       since,

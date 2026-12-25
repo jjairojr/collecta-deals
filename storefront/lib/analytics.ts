@@ -210,7 +210,8 @@ export function trackAddShippingInfo(lines: CartLine[], totalCents: number, tier
   send("add_shipping_info", {
     currency: CURRENCY,
     value: reais(totalCents),
-    shipping_tier: tier,
+    // G903: nenhum "#123" de pedido vai ao GA, mesmo que um rótulo novo traga um.
+    shipping_tier: tier.replace(/\s*#\s*\d+/g, ""),
     items: lines.map(cartLineItem),
   });
 }
@@ -487,4 +488,12 @@ export function trackInAppExitArrive(
   link: "codigo" | "carrinho",
 ): void {
   send("inapp_exit_arrive", { inapp_browser: app, result, link });
+}
+
+/**
+ * Lote 293 (G873): o checkout recarregado voltou de onde a pessoa parou. Condição (b) do CEO:
+ * leva só o número do passo que abriu (1 a 3). Nada de dado, frete, total ou o que foi guardado.
+ */
+export function trackCheckoutResume(step: 1 | 2 | 3): void {
+  send("checkout_resume", { step });
 }

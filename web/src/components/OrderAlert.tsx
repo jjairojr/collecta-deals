@@ -1,8 +1,9 @@
-import { CircleDollarSign, Copy, PackageX, type LucideIcon } from "lucide-react";
+import { CircleDollarSign, Copy, PackageSearch, PackageX, type LucideIcon } from "lucide-react";
 import { AFTER_CANCEL_ALERT, afterCancelItem, afterCancelTitle } from "../afterCancelText";
 import { brl2 } from "../format";
 import type { ExtraPayment } from "../extraPayment";
 import type { Mispaid } from "../mispaid";
+import { STOCK_WAIT_RULE, stockWaitLine, type StockWait } from "../stockPending";
 import { Button } from "./ui/button";
 
 // Aviso vermelho de pedido que tem dinheiro de cliente parado. Sem onOpen não há botão.
@@ -56,6 +57,28 @@ export function NoStockAlert({ count, action, onOpen }: { count: number; action:
 }
 
 const MAX_LISTED = 3;
+
+export function StockWaitAlert({ orders, action, onOpen }: { orders: StockWait[]; action: string; onOpen?: () => void }) {
+  const rest = orders.length - MAX_LISTED;
+  return (
+    <OrderAlert
+      icon={PackageSearch}
+      title={`${orders.length} ${orders.length > 1 ? "pedidos pagos com a baixa pendente" : "pedido pago com a baixa pendente"}`}
+      action={action}
+      onOpen={onOpen}
+    >
+      <ul className="font-semibold text-fg">
+        {orders.slice(0, MAX_LISTED).map((o) => (
+          <li key={o.number}>
+            Pedido #{o.number}: {stockWaitLine(o)}
+          </li>
+        ))}
+        {rest > 0 && <li>e mais {rest}</li>}
+      </ul>
+      <p className="mt-1">O dinheiro entrou, mas o estoque não baixou. {STOCK_WAIT_RULE}</p>
+    </OrderAlert>
+  );
+}
 
 export function MispaidAlert({ orders, action, onOpen }: { orders: Mispaid[]; action: string; onOpen?: () => void }) {
   const plural = orders.length > 1;

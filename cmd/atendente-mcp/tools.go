@@ -536,14 +536,16 @@ func (a *app) toolHandoff(ctx context.Context, _ *mcp.CallToolRequest, in handof
 func (a *app) notify(ctx context.Context, title, body, priority string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.cfg.NtfyURL, strings.NewReader(body))
 	if err != nil {
-		return err
+		// O erro de URL do Go traz o endereço inteiro, com o tópico (G1085).
+		return errors.New("não consegui avisar o dono: endereço do ntfy inválido")
 	}
 	req.Header.Set("Title", title)
 	req.Header.Set("Tags", "speech_balloon")
 	req.Header.Set("Priority", priority)
 	resp, err := a.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("não consegui avisar o dono: %v", err)
+		// O erro de rede do Go também traz o endereço, com o tópico (G1085).
+		return errors.New("não consegui avisar o dono: sem conexão com o ntfy")
 	}
 	resp.Body.Close()
 	if resp.StatusCode >= 300 {
