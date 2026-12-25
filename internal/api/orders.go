@@ -1667,6 +1667,16 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 			}
 			return nil
 		case orders.StatusCancelled:
+			// Marca da baixa de antes da G909 (StockPending.Was cancelado), decisão do CEO
+			// (24/12): vai para Problemas, igual à G909. A marca sai, nada sai do estoque,
+			// nenhuma venda é registrada e o pedido volta a cancelado. Preço, pagamento e
+			// estorno ficam como estão. A nova tentativa já não tem marca e não repete a nota.
+			if mark != nil {
+				o.StockPending = nil
+				o.Status = orders.StatusCancelled
+				parked = parkPaidAfterCancel(o, pay)
+				return nil
+			}
 			// G909, decisão do CEO (21/12): o aprovado num cancelado, venha do aviso ou da
 			// consulta, só fica registrado (acima) e vai para Problemas. Ver parkPaidAfterCancel.
 			// O Pix do próprio pedido também: ele nasce com MP.PaymentID e status pendente.

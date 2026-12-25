@@ -54,8 +54,11 @@ export function extraPaymentsOf(order: Source): ExtraPayment[] {
   // O pagamento do próprio pedido não é a mais. No cancelado ele só vale como do pedido se
   // foi aprovado antes de cancelar: o Pix do próprio pedido pago depois de cancelado fica
   // anotado como duplicado e vai para Problemas (G909).
+  // A marca da baixa de antes da G909 deixou o pagamento como do pedido, aprovado; o
+  // servidor anota "pago depois de cancelado" e a nota manda (decisão do CEO, 24/12).
+  const parkedOwn = (id: number) => new RegExp(`pago depois de cancelado: pagamento duplicado ${id}\\b`).test(order.notes ?? "");
   const own = (id: number) =>
-    id === order.mp.paymentID && (order.status !== "cancelled" || order.mp.status === "approved");
+    id === order.mp.paymentID && (order.status !== "cancelled" || (order.mp.status === "approved" && !parkedOwn(id)));
   const extras = counted
     .filter((a) => a.status === "approved" && !own(a.paymentID))
     .map((a) => ({ number: order.number, paymentID: a.paymentID, amount: a.amountBRL ?? null }));
