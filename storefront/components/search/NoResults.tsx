@@ -271,6 +271,12 @@ function ByKind({ catalog }: { catalog: Catalog }) {
       href: "/one-piece-card-game",
       show: [...sealed, ...singles].some((s) => s.game === "onepiece"),
     },
+    // G1185: a loja vende Riftbound e o botão faltava.
+    {
+      label: "RIFTBOUND",
+      href: "/riftbound",
+      show: [...sealed, ...singles].some((s) => s.game === "riftbound"),
+    },
     { label: "ACESSORIOS", href: "/acessorios", show: accessories.length > 0 },
   ].filter((l) => l.show);
   if (links.length === 0) {
@@ -280,8 +286,13 @@ function ByKind({ catalog }: { catalog: Catalog }) {
     <nav aria-label="Ver por tipo" className="mt-8">
       <SectionTitle>Ver por tipo</SectionTitle>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-        {links.map((l) => (
-          <Link key={l.href} href={l.href} className={`${SEARCH_BUTTON} bg-royal text-white`}>
+        {links.map((l, i) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            // Número ímpar de botões: o último ocupa a linha no celular, como em not-found.tsx.
+            className={`${SEARCH_BUTTON} bg-royal text-white${links.length % 2 === 1 && i === links.length - 1 ? " max-sm:col-span-2" : ""}`}
+          >
             {l.label}
           </Link>
         ))}
