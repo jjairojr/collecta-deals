@@ -1,4 +1,4 @@
-import { cardHeading, gradeText, hasGradeWords, isGradedCondition, withoutGrade } from "@/lib/grade";
+import { cardHeading, gradeText, hasGradeWords, withoutGrade } from "@/lib/grade";
 import { setTitleName } from "@/lib/sets";
 import type { NameTie, Single } from "@/lib/types";
 
@@ -183,7 +183,7 @@ export function cardVersion(name: string, variant: string): { variant: string; v
   return { variant: words.join(" "), version };
 }
 
-/* ── G1110, G1136 e G1140: o mesmo nome limpo no h1, no card, no alt, no Product e no feed ── */
+/* ── G1110, G1136 e G1140: o mesmo nome limpo no h1, no card, no alt e no Product ── */
 
 interface CardNameParts {
   name: string;
@@ -210,22 +210,22 @@ function cardNameParts(item: CardFields): CardNameParts {
 /**
  * "{nome} {nº[/total]} {nota da slab} {versão} {idioma}": número uma vez, sem parênteses nem "#".
  * O acabamento (Foil, Normal) só entra quando outra carta do catálogo tem o mesmo nome
- * (`nameTie`), ou no feed. Se ainda repetir, entra a sigla da coleção; se nem assim
+ * (`nameTie`). Se ainda repetir, entra a sigla da coleção, e o acabamento fica; se nem assim
  * desempata, fica o h1 de antes.
  */
-function cardHead(item: CardFields, withFinish = false): string {
+function cardHead(item: CardFields): string {
   if (item.nameTie === "raw") {
     return cardHeading(item);
   }
   const p = cardNameParts(item);
-  const finish = withFinish || item.nameTie === "finish" || item.nameTie === "set" ? p.finish : "";
+  const finish = item.nameTie === "finish" || item.nameTie === "set" ? p.finish : "";
   const set = item.nameTie === "set" ? (item.set ?? "") : "";
   return [p.name, p.number, p.grade, p.version, finish, set, p.language].filter(Boolean).join(" ");
 }
 
-// " – {Coleção} – {Jogo}": a coleção pelo nome; sem nome, a sigla, como no title (#588), menos
-// quando o número já traz o código (One Piece). A carta JP perde o " (Japanese)", como no
-// title, e o jogo não repete quando a coleção já diz ("Pokémon GO").
+// " – {Coleção} – Carta {Jogo}", como o alt de antes: a coleção pelo nome; sem nome, a sigla,
+// como no title (#588), menos quando o número já traz o código (One Piece). A carta JP perde
+// o " (Japanese)", como no title, e o jogo não repete quando a coleção já diz: "Carta Pokémon GO".
 function cardNameTail(item: CardFields): string {
   const { name } = setTitleName(item.game, item.set);
   let collection = name ?? (numberHasSet(item) ? "" : (item.set ?? ""));
@@ -233,7 +233,10 @@ function cardNameTail(item: CardFields): string {
     collection = collection.replace(/\s*\(Japanese\)\s*$/i, "") || collection;
   }
   const hasGame = !!collection && plain(collection).includes(plain(item.gameLabel));
-  return [collection, hasGame ? "" : item.gameLabel].filter(Boolean).join(" – ");
+  if (hasGame) {
+    return `Carta ${collection}`;
+  }
+  return [collection, `Carta ${item.gameLabel}`].filter(Boolean).join(" – ");
 }
 
 /** Se o número da carta já começa com a sigla da coleção ("OP17-040-TR" na OP17). */
@@ -247,25 +250,11 @@ export function cardName(item: CardFields): string {
 }
 
 /**
- * G1110: o Product.name, inteiro e sem teto: o h1 + " – {Coleção} – {Jogo}". G1136: é também o
- * alt da foto da carta, na página, na lista e no carrinho.
+ * G1110: o Product.name, inteiro e sem teto: o h1 + " – {Coleção} – Carta {Jogo}". G1136: é
+ * também o alt da foto da carta, na página, na lista e no carrinho.
  */
 export function cardProductName(item: CardFields): string {
   return [cardHead(item), cardNameTail(item)].filter(Boolean).join(" – ") || `Carta ${item.gameLabel}`;
-}
-
-/**
- * G1110: o g:title do feed. O Product.name com o acabamento depois da versão e " · {condição}"
- * no fim, até `max`. A slab vai sem condição (a nota já diz). Passou do teto, o acabamento é o
- * primeiro a sair.
- */
-export function cardFeedTitle(item: CardFields & { condition: string }, max = 150): string {
-  const slab = !!gradeText(item.grade) || isGradedCondition(item.condition);
-  const condition = slab || !item.condition ? "" : ` · ${item.condition}`;
-  const build = (withFinish: boolean) =>
-    `${[cardHead(item, withFinish), cardNameTail(item)].filter(Boolean).join(" – ")}${condition}`;
-  const full = build(true);
-  return full.length <= max ? full : build(false);
 }
 
 /**

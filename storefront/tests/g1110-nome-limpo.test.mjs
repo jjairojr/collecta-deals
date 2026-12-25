@@ -3,8 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// G1110 + G1136 + G1140: o h1, o alt das fotos, o card da lista, o Product.name e o g:title
-// saem da mesma limpeza do nome. Duas cartas com o mesmo nome limpo ficam com o acabamento, e o
+// G1110 + G1136 + G1140: o h1, o alt das fotos, o card da lista e o Product.name saem da mesma
+// limpeza do nome. O g:title do feed fica como está (vai num PR próprio). Duas cartas com o mesmo nome limpo ficam com o acabamento, e o
 // idioma (EN ou JP) fica no h1. Catálogo inventado, em cima do catalogo-168a.
 
 const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -44,6 +44,22 @@ const NOVAS = [
     set: "ASR",
     variant: "Foil",
   }),
+  // Foil e Normal em duas coleções: o acabamento não desempata sozinho, então entra a sigla e o
+  // acabamento fica junto. Sem ele, o Foil e o Normal da mesma coleção ficariam iguais.
+  ...["TS1", "TS2"].flatMap((set) =>
+    ["Foil", "Normal"].map((variant) =>
+      carta(`teste-monstro-901-${set.toLowerCase()}-${variant.toLowerCase()}-nm`, {
+        game: "pokemon",
+        gameLabel: "Pokémon",
+        name: "Monstro Teste",
+        number: "901",
+        set,
+        variant,
+      }),
+    ),
+  ),
+  // A coleção que já diz o jogo: o jogo não repete no alt nem no Product.name.
+  carta("teste-pikachu-950-pgo-nm", { game: "pokemon", gameLabel: "Pokémon", name: "Pikachu Teste", number: "950", set: "PGO" }),
 ];
 // Uma esgotada com o mesmo nome limpo de uma no ar: as duas têm página, então desempata também.
 const ESGOTADA = carta("teste-capitao-045-op99-045-normal-mp", { name: "Capitão Teste (045)", number: "OP99-045", set: "OP99", variant: "Normal", condition: "MP", qty: 0 });
@@ -56,7 +72,7 @@ globalThis.fetch = async (url) =>
     ? new Response(JSON.stringify(catalogo), { headers: { "content-type": "application/json" } })
     : new Response("", { status: 404 });
 
-const { cardName, cardProductName, cardFeedTitle, cardListName } = await import("../lib/card-name.ts");
+const { cardName, cardProductName, cardListName } = await import("../lib/card-name.ts");
 const titles = await import("../lib/titles.ts");
 const { cardHeading } = await import("../lib/grade.ts");
 const { singleProductJsonLd } = await import("../lib/seo.ts");
@@ -83,12 +99,31 @@ test("G1110.1: o par Foil e normal fica com o acabamento no h1, no alt e no Prod
   assert.equal(cardName(foil), "Capitão Teste OP99-045 Foil");
   assert.equal(cardName(normal), "Capitão Teste OP99-045");
   assert.equal(cardName(esgotada), "Capitão Teste OP99-045 Normal");
-  assert.equal(cardProductName(foil), "Capitão Teste OP99-045 Foil – One Piece");
-  assert.equal(cardProductName(normal), "Capitão Teste OP99-045 – One Piece");
-  // Sem par, o acabamento sai do h1 e fica no g:title.
+  assert.equal(cardProductName(foil), "Capitão Teste OP99-045 Foil – Carta One Piece");
+  assert.equal(cardProductName(normal), "Capitão Teste OP99-045 – Carta One Piece");
+  // Sem par, o acabamento sai do h1.
   const kalifa = por("teste-kalifa-alternate-art-op18-100-aa-nm");
   assert.equal(cardName(kalifa), "Kalifa OP18-100-AA Alternate Art");
-  assert.equal(cardFeedTitle(foil), "Capitão Teste OP99-045 Foil – One Piece · NM");
+});
+
+test("G1110.4: com a sigla, o acabamento fica; sem ele, o Foil e o Normal da coleção se repetem", () => {
+  const nomes = ["TS1", "TS2"].flatMap((set) =>
+    ["Foil", "Normal"].map((v) => cardName(por(`teste-monstro-901-${set.toLowerCase()}-${v.toLowerCase()}-nm`))),
+  );
+  assert.deepEqual(nomes, ["Monstro Teste 901 Foil TS1", "Monstro Teste 901 Normal TS1", "Monstro Teste 901 Foil TS2", "Monstro Teste 901 Normal TS2"]);
+  assert.equal(cardProductName(por("teste-monstro-901-ts2-foil-nm")), "Monstro Teste 901 Foil TS2 – TS2 – Carta Pokémon");
+});
+
+test("G1136: o alt e o Product.name levam \"Carta {Jogo}\", e o jogo não repete quando a coleção já diz", () => {
+  const pgo = por("teste-pikachu-950-pgo-nm");
+  assert.equal(cardProductName(pgo), "Pikachu Teste 950 – Carta Pokémon GO");
+  assert.equal(singleProductJsonLd(pgo, 0).name, "Pikachu Teste 950 – Carta Pokémon GO");
+  assert.equal(cardProductName(por("teste-snorlax-master-ball-102-nm")), "Snorlax 102/189 Master Ball Pattern – Estrelas Radiantes – Carta Pokémon");
+  for (const s of todas) {
+    const nome = cardProductName(s);
+    assert.match(nome, /(^| – )Carta /, s.slug);
+    assert.equal(nome.split(s.gameLabel).length - 1, 1, `${s.slug}: o jogo uma vez só em "${nome}"`);
+  }
 });
 
 test("G1110.2: nenhum h1 nem Product.name se repete no catálogo, no ar e esgotadas", () => {
@@ -99,7 +134,7 @@ test("G1110.2: nenhum h1 nem Product.name se repete no catálogo, no ar e esgota
   assert.equal(cardName(por("riftbound-calm-rune-alternate-art-r02a-alternate-art-nm")), "Calm Rune R02A Alternate Art UNL");
   assert.equal(
     cardProductName(por("riftbound-calm-rune-alternate-art-r02a-alternate-art")),
-    "Calm Rune R02A Alternate Art SFD – Spiritforged – Riftbound",
+    "Calm Rune R02A Alternate Art SFD – Spiritforged – Carta Riftbound",
   );
   // O que nem o acabamento nem a sigla desempatam fica com o h1 de antes.
   const a = por("teste-nami-036-op02-036-nm");
@@ -139,10 +174,10 @@ test("G1140: o card mostra o nome limpo e o número inteiro embaixo", () => {
 test("G1110: a página da carta e o JSON-LD levam o desempate", async () => {
   const r = await loadSingleDetail("teste-capitao-045-op99-045-foil-nm");
   assert.equal(r.item.nameTie, "finish");
-  assert.equal(singleProductJsonLd(r.item, 0).name, "Capitão Teste OP99-045 Foil – One Piece");
+  assert.equal(singleProductJsonLd(r.item, 0).name, "Capitão Teste OP99-045 Foil – Carta One Piece");
 });
 
-test("G1136 + G1140: h1, alt, card, Product.name e g:title vêm de lib/card-name", () => {
+test("G1136 + G1140: h1, alt, card e Product.name vêm de lib/card-name; o feed fica como está", () => {
   const card = le("components/SingleCard.tsx");
   assert.match(card, /alt=\{cardProductName\(item\)\}/);
   assert.match(card, /\{card\.name\}/);
@@ -152,7 +187,8 @@ test("G1136 + G1140: h1, alt, card, Product.name e g:title vêm de lib/card-name
   assert.match(pagina, /keepGradeTogether\(cardName\(item\)\)/);
   assert.match(le("components/cart/CompleteWith.tsx"), /alt=\{cardProductName\(c\)\}/);
   assert.match(le("lib/seo.ts"), /name: cardProductName\(item\)/);
-  assert.match(le("lib/feed.ts"), /title: clamp\(cardFeedTitle\(s\), 150\)/);
+  assert.doesNotMatch(le("lib/feed.ts"), /card-name/);
+  assert.match(le("lib/feed.ts"), /— Carta \$\{s\.gameLabel\}/);
   // O "Complete com" do carrinho guarda o desempate.
   assert.match(le("lib/free-shipping-nudge.ts"), /nameTie \? \{ nameTie \} : \{\}/);
   // Os cards do cliente não levam o guia dos selados de lib/titles.

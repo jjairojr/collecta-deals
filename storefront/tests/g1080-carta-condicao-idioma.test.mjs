@@ -75,7 +75,7 @@ test("G1080: o itemCondition não muda, e o resto do Product fica igual", () => 
   }
   const ld = seo.singleProductJsonLd(carta({ condition: "MP", variant: "Foil JP" }), 0);
   // G1110: o nome limpo, sem o acabamento, com a coleção e o jogo.
-  assert.equal(ld.name, "Pikachu Teste 001 JP – TST – Pokémon");
+  assert.equal(ld.name, "Pikachu Teste 001 JP – TST – Carta Pokémon");
   assert.equal(ld.description, "Carta Pikachu Teste (001) de Pokémon, set TST, versão Foil JP, condição MP.");
   assert.equal(ld.offers.price, "10.00");
 });

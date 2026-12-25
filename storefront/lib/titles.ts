@@ -62,7 +62,7 @@ export function collectionDescription(game: string, code: string, gameName: stri
 /* ── Carta ─────────────────────────────────────────────────────── */
 
 // G1110: a limpeza do nome mora em lib/card-name, que os cards do cliente também usam.
-export { cardFeedTitle, cardName, cardProductName, cleanCard, type CleanCard } from "@/lib/card-name";
+export { cardName, cardProductName, cleanCard, type CleanCard } from "@/lib/card-name";
 
 // G1018 R1: a nota da slab mora em lib/grade, que o h1 da página (cliente) também usa.
 export { gradeTag } from "@/lib/grade";

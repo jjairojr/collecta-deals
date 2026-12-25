@@ -78,7 +78,7 @@ test("R1: o Product.name da slab leva a nota; Graduação, Idioma do cadastro e 
     const ld = singleProductJsonLd(slab);
     // G1028: na ordem do h1, "{nome} {número} {nota} {variante}". G1110: depois, a coleção e o jogo.
     assert.ok(ld.name.startsWith(`${slab.name} ${slab.number} ${slab.grade}${slab.variant ? ` ${slab.variant}` : ""} – `), ld.name);
-    assert.ok(ld.name.endsWith(` – ${slab.gameLabel}`), ld.name);
+    assert.ok(ld.name.endsWith(` – Carta ${slab.gameLabel}`), ld.name);
     assert.deepEqual(ld.additionalProperty, propriedadesDaSlab(slab));
     assert.equal(ld.offers.itemCondition, "https://schema.org/UsedCondition");
     assert.ok(!singleProductJsonLd(semNota(slab)).name.includes(slab.grade));
@@ -102,9 +102,9 @@ test("R1: carta sem nota tem título igual ao da main 56ecd5f4, e o Product.name
   // Saída da main 56ecd5f4 para estas cartas do catálogo de teste. G1042: o title do Usopp
   // ganha a versão. G1110: o Product.name é o h1 limpo, com a coleção e o jogo.
   const MAIN = [
-    ["riftbound-sacred-protector-129-nm", "Sacred Protector 129 – Vendetta – Riftbound | Collecta", "Sacred Protector 129 – Vendetta – Riftbound"],
-    ["onepiece-usopp-alternate-art-op17-080-aa-alternate-art-nm", "Usopp OP17-080-AA Alternate Art – One Piece", "Usopp OP17-080-AA Alternate Art – The World's Strongest Warriors – One Piece"],
-    ["pokemon-zapdos-30th-celebration-jp-108-103-foil-jp-nm", "Zapdos 108/103 JP – 30th Celebration – Pokémon | Collecta", "Zapdos 108/103 JP – 30th Celebration – Pokémon"],
+    ["riftbound-sacred-protector-129-nm", "Sacred Protector 129 – Vendetta – Riftbound | Collecta", "Sacred Protector 129 – Vendetta – Carta Riftbound"],
+    ["onepiece-usopp-alternate-art-op17-080-aa-alternate-art-nm", "Usopp OP17-080-AA Alternate Art – One Piece", "Usopp OP17-080-AA Alternate Art – The World's Strongest Warriors – Carta One Piece"],
+    ["pokemon-zapdos-30th-celebration-jp-108-103-foil-jp-nm", "Zapdos 108/103 JP – 30th Celebration – Pokémon | Collecta", "Zapdos 108/103 JP – 30th Celebration – Carta Pokémon"],
   ];
   for (const [slug, title, name] of MAIN) {
     const s = singles.find((x) => x.slug === slug);
@@ -158,7 +158,7 @@ test("R1-h1: a nota já escrita no nome, sem parênteses, não repete no título
   // G1028: a nota vai para depois do número, como na slab com a nota só no cadastro.
   assert.equal(cardTitle(noNome), "Charizard ex 199 PSA 10 – 151 – Pokémon | Collecta");
   assert.equal(cardHeading(noNome), "Charizard ex 199 PSA 10");
-  assert.equal(singleProductJsonLd(noNome).name, "Charizard ex 199 PSA 10 – 151 – Pokémon");
+  assert.equal(singleProductJsonLd(noNome).name, "Charizard ex 199 PSA 10 – 151 – Carta Pokémon");
   // Com a variante, ela fica e a nota segue uma vez só.
   const comVariante = { ...noNome, variant: charizard.variant };
   for (const t of [cardTitle(comVariante), cardHeading(comVariante), singleProductJsonLd(comVariante).name]) {

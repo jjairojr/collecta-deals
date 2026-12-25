@@ -36,7 +36,7 @@ test("G1028.6: a nota escrita no nome vai para depois do número, com ou sem par
   for (const name of ["Cleffa PSA 10", "Cleffa (PSA 10)", "Cleffa ( PSA 10 )", "Cleffa psa 10", "Cleffa PSA  10", "Cleffa PSA-10"]) {
     const s = slab({ name });
     assert.equal(cardHeading(s), "Cleffa 009 PSA 10", name);
-    assert.equal(singleProductJsonLd(s).name, "Cleffa 009 PSA 10 – Coleção Inventada – Pokémon", name);
+    assert.equal(singleProductJsonLd(s).name, "Cleffa 009 PSA 10 – Coleção Inventada – Carta Pokémon", name);
     assert.ok(cardTitle(s).startsWith("Cleffa 009 PSA 10 – "), cardTitle(s));
   }
   // No meio do nome também; sobra um espaço só.
@@ -46,11 +46,11 @@ test("G1028.6: a nota escrita no nome vai para depois do número, com ou sem par
 test("G1028.7: com variante, a ordem é nome, número, nota e variante, igual nos três", () => {
   const s = slab({ name: "Cleffa PSA 10", variant: "Holo", set: "Teste" });
   assert.equal(cardHeading(s), "Cleffa 009 PSA 10 Holo");
-  assert.equal(singleProductJsonLd(s).name, `${cardHeading(s)} – Teste – Pokémon`);
+  assert.equal(singleProductJsonLd(s).name, `${cardHeading(s)} – Teste – Carta Pokémon`);
   assert.ok(cardTitle(s).startsWith("Cleffa 009 PSA 10 Holo – "), cardTitle(s));
   // A slab com a nota só no cadastro: o Product.name passa a ter a nota antes da variante.
   const cadastro = slab({ variant: "Holo" });
-  assert.equal(singleProductJsonLd(cadastro).name, "Cleffa 009 PSA 10 Holo – Coleção Inventada – Pokémon");
+  assert.equal(singleProductJsonLd(cadastro).name, "Cleffa 009 PSA 10 Holo – Coleção Inventada – Carta Pokémon");
 });
 
 test("G1028.8: nota quebrada e as outras graduadoras", () => {
@@ -89,8 +89,8 @@ test("G1028.10: sem nota, ou com o nome só da nota, o nome fica como está", ()
   assert.equal(withoutGrade(" Cleffa  Promo", undefined), " Cleffa  Promo");
   const semNota = slab({ name: "Cleffa PSA 10", grade: undefined, condition: "NM" });
   assert.equal(cardHeading(semNota), "Cleffa PSA 10 009");
-  assert.equal(singleProductJsonLd(semNota).name, "Cleffa PSA 10 009 – Coleção Inventada – Pokémon");
+  assert.equal(singleProductJsonLd(semNota).name, "Cleffa PSA 10 009 – Coleção Inventada – Carta Pokémon");
   // Carta sem nota, com variante: o h1 de antes, com a coleção e o jogo (G1110).
   const carta = slab({ name: "Psyduck", number: "199", variant: "Art Rare", grade: undefined, condition: "NM" });
-  assert.equal(singleProductJsonLd(carta).name, "Psyduck 199 Art Rare – Coleção Inventada – Pokémon");
+  assert.equal(singleProductJsonLd(carta).name, "Psyduck 199 Art Rare – Coleção Inventada – Carta Pokémon");
 });
