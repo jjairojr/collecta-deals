@@ -233,7 +233,8 @@ test("abre no passo mais longe, no máximo o Pagamento; a Revisão volta no Paga
   assert.equal(resume.resumeStep(3), 3);
   assert.equal(resume.resumeStep(4), 3);
   assert.equal(resume.RESUME_MAX_STEP, 3);
-  assert.match(view, /const opens = resumeStep\(saved\.reached\);/);
+  // G1170: a volta da aba passa por resumeOpens, que não passa dos Dados sem CPF.
+  assert.match(view, /const opens = resumeOpens\(saved\);/);
 });
 
 test("checkout em branco no passo 1 não ganha aviso", () => {

@@ -10,9 +10,12 @@
 // - (e) Só os campos do rascunho do app (cleanDraft) mais passo, "pix"/"card" e a hora.
 //   Nenhum preço, total, cupom, frete em reais nem id de pedido entra ou sai. O frete é
 //   sempre cotado de novo.
+// - G1170 (QA, ACEITE #626): o CPF não fica na aba, nem inteiro nem em pedaço. O campo volta
+//   vazio, a volta abre nos Dados, e o rascunho antigo com CPF é lido sem erro e regravado sem ele.
+//   O pedido continua indo com o CPF digitado, que só existe na tela.
 import { cleanDraft, draftLines, type CheckoutDraft } from "@/lib/checkout-draft";
 import type { CartRef } from "@/lib/inapp";
-import { STEP_DELIVERY } from "@/lib/checkout-steps";
+import { STEP_BUYER, STEP_DELIVERY } from "@/lib/checkout-steps";
 
 export const RESUME_KEY = "collecta.checkout.v1";
 export const RESUME_TTL_MS = 30 * 60 * 1000;
@@ -47,6 +50,11 @@ function session(): ResumeStorage | null {
   }
 }
 
+/** G1170: o rascunho da aba nunca leva o CPF. */
+function withoutCPF(draft: CheckoutDraft): CheckoutDraft {
+  return { ...draft, buyer: { ...draft.buyer, cpf: "" } };
+}
+
 function isStep(v: unknown): v is ResumeStep {
   return v === 1 || v === 2 || v === 3 || v === 4;
 }
@@ -60,7 +68,7 @@ export function encodeResume(draft: CheckoutDraft, reached: ResumeStep, payment:
   if (!clean) {
     return null;
   }
-  return JSON.stringify({ ...clean, reached, payment: payment === "card" ? "card" : "pix", savedAt: now });
+  return JSON.stringify({ ...withoutCPF(clean), reached, payment: payment === "card" ? "card" : "pix", savedAt: now });
 }
 
 /**
@@ -89,7 +97,7 @@ export function parseResume(raw: string | null, now: number): CheckoutResume | n
   if (typeof savedAt !== "number" || !Number.isFinite(savedAt) || savedAt > now || now - savedAt > RESUME_TTL_MS) {
     return null;
   }
-  return { draft, reached: d.reached, payment: d.payment, savedAt };
+  return { draft: withoutCPF(draft), reached: d.reached, payment: d.payment, savedAt };
 }
 
 /** Grava. Sem armazenamento (aba anônima cheia, bloqueio), segue sem guardar. */
@@ -104,10 +112,16 @@ export function saveResume(
   if (!storage || !value) {
     return;
   }
+  write(storage, value);
+}
+
+/** A única escrita da chave. Cheio ou bloqueado: o checkout segue, só não volta preenchido. */
+function write(storage: ResumeStorage, value: string): boolean {
   try {
     storage.setItem(RESUME_KEY, value);
+    return true;
   } catch {
-    // cheio ou bloqueado: o checkout segue, só não volta preenchido
+    return false;
   }
 }
 
@@ -137,6 +151,13 @@ export function loadResume(now = Date.now(), storage: ResumeStorage | null = ses
   const found = parseResume(raw, now);
   if (!found) {
     forgetResume(storage);
+    return null;
+  }
+  // G1170: o rascunho gravado antes desta versão tinha o CPF. Regrava sem ele, com a mesma hora.
+  // Sem conseguir regravar, apaga: o CPF não fica.
+  const clean = encodeResume(found.draft, found.reached, found.payment, found.savedAt);
+  if (clean !== raw && !(clean && write(storage, clean))) {
+    forgetResume(storage);
   }
   return found;
 }
@@ -150,6 +171,15 @@ export function resumeWorthIt(r: CheckoutResume): boolean {
 /** O passo que abre: o mais longe alcançado, no máximo o Pagamento. */
 export function resumeStep(reached: ResumeStep): ResumeStep {
   return reached > RESUME_MAX_STEP ? RESUME_MAX_STEP : reached;
+}
+
+/**
+ * G1170: o passo que a volta da aba abre. Sem CPF (a aba não guarda mais), não passa dos Dados:
+ * a pessoa digita o CPF de novo antes do Pagamento, em vez de achar o erro só no GERAR PIX.
+ */
+export function resumeOpens(r: Pick<CheckoutResume, "draft" | "reached">): ResumeStep {
+  const step = resumeStep(r.reached);
+  return step > STEP_BUYER && r.draft.buyer.cpf.trim() === "" ? STEP_BUYER : step;
 }
 
 /**
