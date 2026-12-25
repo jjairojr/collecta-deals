@@ -289,13 +289,39 @@ function cardCollection(item: CardFields): string {
   return collectionNamed(item.game, item.set);
 }
 
+/** G1111: o Google mostra uns 155 caracteres da descrição. */
+export const DESCRIPTION_MAX = 155;
+
+/**
+ * "{Nome} {Nº[/total]} {versão}, carta japonesa de {Jogo}, coleção {Coleção} ({CÓD}), condição
+ * {cond}. Em estoque, ...". A versão é a do title (G1042): sem o acabamento e sem a nota da
+ * slab, que já está na condição. "carta japonesa" só com JP (G1111). Até 155, o fim sai
+ * frase por frase; a 1ª frase fica sempre, mesmo quando sozinha já passa.
+ */
 export function cardDescription(item: CardFields & { condition: string; soldOut?: boolean }): string {
   const card = cleanCard(item);
-  const what = `${card.name} ${card.number}`.trim();
+  const { name, variant: graded } = titleGrade(item, card);
+  const { version } = cardVersion(name, graded);
+  const what = [name, card.number, version].filter(Boolean).join(" ");
+  const jp = card.language.split(" ").includes("JP");
+  const head = `${what}${jp ? ", carta japonesa" : ""} de ${item.gameLabel}, coleção ${cardCollection(item)}`;
+  let options: string[];
   if (item.soldOut) {
-    return `${what} de ${item.gameLabel}, coleção ${cardCollection(item)}, está esgotada na Collecta. Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.`;
+    const first = `${head}, está esgotada na Collecta.`;
+    const ask = `${first} Pergunte pelo WhatsApp se vai voltar ao estoque.`;
+    options = [`${ask} Envio para todo o Brasil e retirada em Goiânia.`, ask, first];
+  } else {
+    const first = `${head}, condição ${item.condition}.`;
+    const stock = `${first} Em estoque, conferida uma a uma.`;
+    options = [
+      `${stock} Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`,
+      `${stock} Envio para todo o Brasil.`,
+      stock,
+      `${first} Em estoque.`,
+      first,
+    ];
   }
-  return `${what} de ${item.gameLabel}, coleção ${cardCollection(item)}, condição ${item.condition}. Em estoque, conferida uma a uma. Envio para todo o Brasil, Pix ou cartão em até 6x${SEM_JUROS}.`;
+  return options.find((d) => d.length <= DESCRIPTION_MAX) ?? options[options.length - 1];
 }
 
 /* ── Selado ────────────────────────────────────────────────────── */
