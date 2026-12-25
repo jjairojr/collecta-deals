@@ -33,7 +33,7 @@ import {
 import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
 import { brl } from "@/lib/format";
-import { productFreeShippingLine } from "@/lib/free-shipping";
+import { singleFreeShippingLine } from "@/lib/single-free-shipping";
 import { gameArtHue } from "@/lib/games";
 import { cardHeading, graderOf, keepGradeTogether } from "@/lib/grade";
 import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/payment";
@@ -68,7 +68,7 @@ export default function SingleDetailView({
   const router = useRouter();
   const going = useRef(false);
   const plan = installmentPlan(unitPriceFor(item, "card"));
-  const freeShipping = productFreeShippingLine(freeShippingMinBRL);
+  const freeShipping = singleFreeShippingLine(freeShippingMinBRL, item.price);
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
@@ -237,7 +237,7 @@ export default function SingleDetailView({
               )}
               {/* Lote 164: a linha do frete grátis colada no preço, antes do botão também no
                   celular (a caixa Entrega desce para depois dele). Some só sem mínimo, em qualquer preço.
-                  Escura aqui: o botão de compra da carta é rosa, e a linha rosa parecia mais um botão. */}
+                  G1120: com o Pix da carta no mínimo, diz "nesta carta". Escura aqui: o botão de compra da carta é rosa, e a linha rosa parecia mais um botão. */}
               {freeShipping && <FreeShippingLine text={freeShipping} tone="escuro" />}
               <div className="max-lg:order-1 max-lg:mt-2">
                 <FreeShippingNote
