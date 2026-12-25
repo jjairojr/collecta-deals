@@ -135,7 +135,9 @@ test("cada idioma, nos seis: só o idioma deles muda, e nada sai do lugar", asyn
       const esperado = [...slugs].sort();
       assert.deepEqual(mudou(antes.produto, depois.produto), esperado);
       for (const s of slugs) {
-        assert.deepEqual(depois.produto[s], { ...antes.produto[s], language: idioma, meta: depois.produto[s].meta });
+        // G1010: a linha curta do "o que vem" segue o texto do idioma, pela regra.
+        const contentsLine = guia.shortContentsOf(guia.contentsOf(depois.produto[s]));
+        assert.deepEqual(depois.produto[s], { ...antes.produto[s], language: idioma, meta: depois.produto[s].meta, contentsLine });
       }
       assert.deepEqual(mudou(antes.google, depois.google), esperado);
       assert.deepEqual(mudou(antes.feed, depois.feed).map((l) => l.split("/").at(-1)), esperado);

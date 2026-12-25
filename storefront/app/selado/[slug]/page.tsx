@@ -40,6 +40,7 @@ import {
   hasCollectionPage,
   noticeOf,
   barTitleOf,
+  singlePackOf,
 } from "@/lib/sealed-guide";
 import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
@@ -191,6 +192,7 @@ export default async function SeladoSlugPage({
         rating={<ProductRatingLink reviews={reviews} />}
         christmasClosed={showChristmasClosed()}
         christmasMail={beforeChristmas()}
+        singlePack={singlePackOf(item, sealed)}
         soldOutNext={soldOutNext}
       />
       <Container className="pb-6">

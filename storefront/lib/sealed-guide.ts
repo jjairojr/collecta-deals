@@ -514,8 +514,74 @@ export function contentsOf(item: CollectionItem): string | undefined {
   )?.text;
 }
 
+// G1003: a caixa e o pacote avulso dela, para o "Prefere 1 pacote?" da página da caixa.
+// Só este par por enquanto; os links A01–A05 não passam por aqui.
+const SINGLE_PACK_OF: Record<string, string> = {
+  "pokemon-30th-jap-booster-box": "pokemon-30th-booster-jp",
+};
+
+/** G1003: o pacote avulso da caixa, só se estiver à venda (sem esgotado e sem pré-venda). */
+export function singlePackOf(box: { slug: string }, sealed: Sealed[]): { slug: string; price: number } | undefined {
+  const slug = SINGLE_PACK_OF[box.slug];
+  const pack = slug ? sealed.find((s) => s.slug === slug) : undefined;
+  return pack && !pack.soldOut && !pack.shipsFrom ? { slug: pack.slug, price: pack.price } : undefined;
+}
+
 /** Frase que o texto de "o que vem" e o aviso põem em destaque. */
 export const NO_BOOSTER = "Não traz pacotes de booster.";
+
+/** G1010: todas as linhas de "o que vem" da tabela, para o teste rodar a regra curta em cada uma. */
+export function contentsTexts(): string[] {
+  return [...SEALED_COLLECTIONS.flatMap((c) => c.contents), ...Object.values(OTHER_CONTENTS).flat()].map(
+    (c) => c.text,
+  );
+}
+
+/** G1010: a linha curta cabe no card a 320 em até 2 linhas e na página em 1. */
+export const SHORT_CONTENTS_MAX = 28;
+const SEM_PACOTES = ", sem pacotes";
+
+/**
+ * G1010: a linha curta do "o que vem" ("3 pacotes + 1 carta promo"), tirada do texto
+ * da tabela por regra, sem texto escrito por produto. Sem número de cartas ou de
+ * pacotes no texto, não há linha.
+ */
+export function shortContentsOf(text: string | undefined): string | undefined {
+  if (!text) {
+    return undefined;
+  }
+  const noPacks = text.includes(NO_BOOSTER);
+  const parts: string[] = [];
+  const deck = /^(?:Baralho|Deck) pronto\D*?(\d+) cartas\b/.exec(text);
+  if (deck) {
+    parts.push(`${deck[1]} cartas`);
+  }
+  const packs = noPacks ? null : /\b(\d+) (pacotes?)\b/.exec(text);
+  if (packs) {
+    parts.push(`${packs[1]} ${packs[2]}`);
+  }
+  const cards = deck || packs ? null : /^(\d+) cartas?\b/.exec(text);
+  // #490: o texto abre com "1 carta …". Com "brinde" ou "promocional", essa carta é a promo.
+  const oneCard = cards?.[1] === "1";
+  const oneCardPromo = oneCard && /\b(?:brinde|promocional)\b/i.test(text);
+  if (cards && !oneCardPromo) {
+    parts.push(oneCard ? "1 carta" : `${cards[1]} cartas`);
+  }
+  const promo = oneCardPromo ? ["1 carta", "1"] : /\b(\d+) cartas? promocion(?:al|ais)\b/.exec(text);
+  if (promo) {
+    parts.push(promo[1] === "1" ? "1 carta promo" : `${promo[1]} cartas promo`);
+  }
+  let line = parts.join(" + ");
+  // Só promo, e a tabela diz que não traz pacotes: a linha diz também, se couber.
+  if (parts.length === 1 && promo && noPacks && line.length + SEM_PACOTES.length <= SHORT_CONTENTS_MAX) {
+    line += SEM_PACOTES;
+  }
+  while (line.length > SHORT_CONTENTS_MAX && parts.length > 1) {
+    parts.pop();
+    line = parts.join(" + ");
+  }
+  return line && line.length <= SHORT_CONTENTS_MAX ? line : undefined;
+}
 
 // Aviso acima do botão de comprar, só onde o nome ou a foto engana. "Box Coleção"
 // parece trazer booster (conferido no Pokémon Center Online do Japão em 11/12/2026); os

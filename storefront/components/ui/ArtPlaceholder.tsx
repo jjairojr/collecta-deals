@@ -44,6 +44,7 @@ export default function ArtPlaceholder({
   sizes = "(min-width: 1024px) 240px, (min-width: 640px) 30vw, 45vw",
   fit = "cover",
   blend = false,
+  zoomMobile = false,
 }: {
   hue?: Hue;
   angle?: Angle;
@@ -60,7 +61,13 @@ export default function ArtPlaceholder({
   fit?: keyof typeof fits;
   /** Multiplies the photo over its tray, so a product shot on white loses the white box. */
   blend?: boolean;
+  /**
+   * G1012: 1,4x mais perto abaixo de 1024px, para a foto da Liga (5:7, margem branca e
+   * bandeira) no quadro baixo do celular. O quadro corta a sobra (overflow-hidden).
+   */
+  zoomMobile?: boolean;
 }) {
+  const className = `h-full w-full ${fits[fit]}${blend ? " mix-blend-multiply" : ""}${zoomMobile ? " max-lg:scale-[1.4]" : ""}`;
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setFailed(false);
@@ -76,7 +83,7 @@ export default function ArtPlaceholder({
         sizes={sizes}
         priority={priority}
         onError={() => setFailed(true)}
-        className={`h-full w-full ${fits[fit]}${blend ? " mix-blend-multiply" : ""}`}
+        className={className}
       />
     );
   }
@@ -92,7 +99,7 @@ export default function ArtPlaceholder({
         fetchPriority={priority ? "high" : "auto"}
         decoding="async"
         onError={() => setFailed(true)}
-        className={`h-full w-full ${fits[fit]}${blend ? " mix-blend-multiply" : ""}`}
+        className={className}
       />
     );
   }
