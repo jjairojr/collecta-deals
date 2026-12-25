@@ -65,15 +65,36 @@ test("R1: a nota que já está no nome ou na variante não repete", () => {
   assert.equal(cardTitle(naVariante).split("PSA 10").length - 1, 1, cardTitle(naVariante));
 });
 
-test("R1: o Product.name da slab leva a nota; Graduação e UsedCondition ficam", () => {
+// G1080: o Idioma só vem do cadastro (a marca JP da versão ou o campo de idioma), nunca do nome.
+const idiomaDoCadastro = (s) => (/\(JP\)|\bJP\b/.test(s.variant ?? "") || s.language === "JP" ? "Japonês" : s.language?.trim());
+const propriedadesDaSlab = (s) => [
+  { "@type": "PropertyValue", name: "Graduação", value: s.grade },
+  ...(idiomaDoCadastro(s) ? [{ "@type": "PropertyValue", name: "Idioma", value: idiomaDoCadastro(s) }] : []),
+];
+
+test("R1: o Product.name da slab leva a nota; Graduação, Idioma do cadastro e UsedCondition ficam", () => {
+  assert.ok(graduadas.some((s) => idiomaDoCadastro(s)) && graduadas.some((s) => !idiomaDoCadastro(s)), "slabs com e sem idioma");
   for (const slab of graduadas) {
     const ld = singleProductJsonLd(slab);
     // G1028: na ordem do h1, "{nome} {número} {nota} {variante}".
     assert.equal(ld.name, `${slab.name} ${slab.number} ${slab.grade}${slab.variant ? ` ${slab.variant}` : ""}`);
-    assert.deepEqual(ld.additionalProperty, [{ "@type": "PropertyValue", name: "Graduação", value: slab.grade }]);
+    assert.deepEqual(ld.additionalProperty, propriedadesDaSlab(slab));
     assert.equal(ld.offers.itemCondition, "https://schema.org/UsedCondition");
     assert.ok(!singleProductJsonLd(semNota(slab)).name.includes(slab.grade));
   }
+});
+
+test("R1: Idioma da slab só com idioma no cadastro; nome com JP ou Japonês não conta", () => {
+  const base = { ...graduadas.find((s) => !idiomaDoCadastro(s)), language: undefined };
+  const grad = { "@type": "PropertyValue", name: "Graduação", value: base.grade };
+  const idioma = (value) => ({ "@type": "PropertyValue", name: "Idioma", value });
+  // Sem idioma no cadastro: só a Graduação, mesmo com "JP" ou "Japonês" no nome.
+  assert.deepEqual(singleProductJsonLd(base).additionalProperty, [grad]);
+  assert.deepEqual(singleProductJsonLd({ ...base, name: `${base.name} JP Japonês` }).additionalProperty, [grad]);
+  // Com idioma no cadastro: Graduação e depois Idioma.
+  assert.deepEqual(singleProductJsonLd({ ...base, variant: "Art Rare JP" }).additionalProperty, [grad, idioma("Japonês")]);
+  assert.deepEqual(singleProductJsonLd({ ...base, language: "JP" }).additionalProperty, [grad, idioma("Japonês")]);
+  assert.deepEqual(singleProductJsonLd({ ...base, language: "Inglês" }).additionalProperty, [grad, idioma("Inglês")]);
 });
 
 test("R1: carta sem nota tem título e Product.name iguais aos da main 56ecd5f4", () => {

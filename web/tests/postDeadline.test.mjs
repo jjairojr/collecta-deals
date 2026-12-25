@@ -124,6 +124,24 @@ test("A enviar: o mais urgente no topo, retirada e junto no fim, na ordem de ant
   );
 });
 
+// G955: as retiradas vinham da mais nova para a mais velha, e a que esperava há 4 dias
+// era a última linha da página.
+test("A enviar: retiradas da mais velha para a mais nova, depois de quem posta", () => {
+  const pickup = (id, paidAt) => order({ id, paidAt, shipping: { ...PAC, serviceID: -1 } });
+  const newest = [
+    pickup("pickup-22", "2026-12-22T11:00:00Z"),
+    order({ id: "join", paidAt: "2026-12-21T15:00:00Z", shipping: { ...PAC, serviceID: -2 } }),
+    order({ id: "pac-21", paidAt: "2026-12-21T12:00:00Z" }),
+    pickup("pickup-20", "2026-12-20T18:00:00Z"),
+    order({ id: "no-time", paidAt: "", shipping: { ...PAC, serviceID: -1 } }),
+    pickup("pickup-18", "2026-12-18T09:00:00Z"),
+  ];
+  assert.deepEqual(
+    byPostDeadline(newest).map((o) => o.id),
+    ["pac-21", "pickup-18", "pickup-20", "pickup-22", "join", "no-time"],
+  );
+});
+
 // QA 20/12: a 1024 com o menu aberto a coluna Frete sai da caixa da tabela. O prazo fica
 // na célula do comprador até xl (1280) e só passa para a coluna Frete a partir dela.
 test("prazo de postar fica no comprador até xl e na coluna Frete só a partir de xl", async () => {

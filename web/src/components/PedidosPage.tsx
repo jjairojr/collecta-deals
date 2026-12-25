@@ -1,4 +1,4 @@
-import { Component, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Component, createRef, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -40,11 +40,23 @@ import {
   replacedOf,
   supersededPaidLine,
 } from "../orderWatch";
-import { isNewOrder, type OrderAlerts } from "../orderAlerts";
+import type { OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
 import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
 import { byPostDeadline, postDeadline, type PostDeadline } from "../postDeadline";
+import { serviceBadge, trackingInputProps } from "../shipLabel";
+import {
+  newCodeWarning,
+  nextInQueue,
+  notifiedLine,
+  postTitle,
+  shippedNow,
+  shippedText,
+  SHIPPED_TOAST_MS,
+  UNDO_SHIPPED,
+  undoneText,
+} from "../postBlock";
 import { afterWrite, emptyDraft, hasUnsaved, shown } from "../orderDraft";
 import {
   HalfwayError,
@@ -59,6 +71,7 @@ import {
   trackingDoubt,
   type TrackingDoubt,
 } from "../orderShipping";
+import { TRACKING_FAILED_LINE, anyTrackingUntold, trackingFailureBox } from "../trackingFailure";
 import { moneyStatus, moneyWarning, stockOnly } from "../orderRefund";
 import { STOCK_WAIT_LABEL, STOCK_WAIT_RULE, stockWaitLine, stockWaitOf, stockWaits } from "../stockPending";
 import {
@@ -84,6 +97,7 @@ import {
   type ReturnDone,
 } from "../orderReturn";
 import { repeatLabel, repeatOf } from "../repeatPurchase";
+import { matchesSearch, newOrders, newOrdersLine, summaryLine } from "../orderList";
 import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
@@ -100,6 +114,7 @@ import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { ConfirmDialog } from "./ui/confirm";
 import { Input } from "./ui/input";
+import { Menu } from "./ui/menu";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
@@ -227,6 +242,16 @@ function mpStatusLabel(status?: string): string {
   return status === "in_process" ? "em análise" : (status ?? "");
 }
 
+// Pedidos abre em "A enviar": sem o ponto, ninguém vê o aviso que está em Enviados (G726).
+function UntoldDot() {
+  return (
+    <>
+      <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-amber-400 ring-2 ring-outline" aria-hidden />
+      <span className="sr-only">, tem rastreio não avisado</span>
+    </>
+  );
+}
+
 export default function PedidosPage({
   alerts,
   focus,
@@ -243,6 +268,8 @@ export default function PedidosPage({
   const [showToken, setShowToken] = useState(false);
   const [picked, setPicked] = useState<Filter | null>(focus ? "all" : null);
   const [open, setOpen] = useState<string | null>(focus ?? null);
+  // G955: "Buscar nº, nome ou CEP", dentro do filtro escolhido.
+  const [query, setQuery] = useState("");
   const unauthorized = isUnauthorized(failure);
   const error =
     failure === null || unauthorized ? null : failure instanceof Error ? failure.message : "falha ao carregar os pedidos";
@@ -283,9 +310,13 @@ export default function PedidosPage({
   // O pedido aberto fica na tela mesmo quando outra pessoa muda o status dele. Em "A
   // enviar", o mais urgente vem no topo (G840): pelo "postar até", não pela data do pedido.
   const visible = useMemo(() => {
-    const shown = orders.filter((o) => inFilter(o, filter) || o.id === open);
+    const shown = orders.filter((o) => (inFilter(o, filter) && matchesSearch(o, query)) || o.id === open);
     return filter === "paid" ? byPostDeadline(shown) : shown;
-  }, [orders, filter, open]);
+  }, [orders, filter, open, query]);
+
+  // G955: "Novo" só no pago desde a última vez que a lista foi vista e nas últimas 12 h.
+  // Com mais de 5, um aviso só acima da lista.
+  const fresh = useMemo(() => newOrders(orders, since, Date.now()), [orders, since]);
 
   const pick = (next: Filter) => {
     setPicked(next);
@@ -330,9 +361,73 @@ export default function PedidosPage({
     onFocused?.();
   }, [focus, loaded, onFocused]);
 
+  // G955: depois de "Marcar enviado", um aviso com Desfazer por 6 s, e o próximo da fila
+  // abre no topo da tela. O Desfazer volta o status a Pago, como o seletor de Status.
+  const [shippedToast, setShippedToast] = useState<ShippedToast | null>(null);
+  const [jumpTo, setJumpTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (jumpTo !== null && open === jumpTo) {
+      setJumpTo(null);
+      openRow.current?.scrollIntoView({ block: "start" });
+    }
+  }, [jumpTo, open]);
+  useEffect(() => {
+    if (!shippedToast || shippedToast.busy || shippedToast.failed || shippedToast.notice) {
+      return;
+    }
+    const timer = window.setTimeout(() => setShippedToast(null), SHIPPED_TOAST_MS);
+    return () => window.clearTimeout(timer);
+  }, [shippedToast]);
+
+  const onShipped = (marked: Order[]) => {
+    const [main] = marked;
+    const next = nextInQueue(visible, main.id, marked.map((o) => o.id));
+    setShippedToast({
+      text: shippedText(marked.map((o) => o.number), main.trackingCode ?? ""),
+      left: marked,
+      busy: false,
+      failed: null,
+      notice: null,
+    });
+    if (next) {
+      setOpen(next);
+      setJumpTo(next);
+    }
+  };
+
+  const undoShipped = async () => {
+    if (!shippedToast || shippedToast.busy) {
+      return;
+    }
+    const left = [...shippedToast.left];
+    const back = left[0].id;
+    // O pedido que volta já diz se o cliente recebeu o rastreio (caso c): aí o aviso fica.
+    let notice = shippedToast.notice;
+    setShippedToast({ ...shippedToast, busy: true, failed: null });
+    try {
+      while (left.length > 0) {
+        const updated = await updateOrder(left[0].id, UNDO_SHIPPED);
+        replaceOrder(updated);
+        if (updated.id === back) {
+          notice = undoneText(updated);
+        }
+        left.shift();
+      }
+    } catch (err: unknown) {
+      setShippedToast({ ...shippedToast, left, busy: false, failed: reasonOf(err), notice });
+      refresh();
+      return;
+    }
+    setShippedToast(notice ? { ...shippedToast, text: notice, left: [], busy: false, failed: null, notice } : null);
+    setOpen(back);
+    setJumpTo(back);
+  };
+
   const mispaid = useMemo(() => mispaidOrders(orders), [orders]);
   const extra = useMemo(() => extraPayments(orders), [orders]);
   const stockWait = useMemo(() => stockWaits(orders), [orders]);
+
+  const untold = useMemo(() => anyTrackingUntold(orders), [orders]);
 
   const countOf = (f: Filter) => orders.filter((o) => inFilter(o, f)).length;
 
@@ -361,58 +456,96 @@ export default function PedidosPage({
           }}
           options={FILTER_ORDER.map((f) => ({
             value: f,
-            label: missing ? filterLabels[f] : `${filterLabels[f]} · ${countOf(f)}`,
+            label: missing ? (
+              filterLabels[f]
+            ) : (
+              <>
+                {`${filterLabels[f]} · ${countOf(f)}`}
+                {f === "shipped" && untold && <UntoldDot />}
+              </>
+            ),
           }))}
         />
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setShowToken((v) => !v)}
-            className="inline-flex items-center gap-1 text-xs font-medium text-sky-300 hover:text-sky-200"
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar nº, nome ou CEP"
+            aria-label="Buscar nº, nome ou CEP"
+            autoComplete="off"
+            className="min-w-0 flex-1 text-base sm:w-60 sm:flex-none sm:text-sm"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-md:h-9"
+            onClick={load}
+            disabled={refreshing}
+            aria-label="Atualizar pedidos"
+            title="Atualizar pedidos"
           >
-            <KeyRound className="h-3 w-3" /> trocar token
-          </button>
-          <Button variant="outline" size="sm" onClick={load} disabled={refreshing}>
-            <RefreshCw className={refreshing ? "animate-spin" : ""} /> Atualizar
+            <RefreshCw className={refreshing ? "animate-spin" : ""} />
           </Button>
+          <Menu
+            label="Mais opções dos pedidos"
+            variant="outline"
+            items={[
+              {
+                label: showToken ? "Fechar o token" : "Trocar token",
+                icon: <KeyRound className="h-4 w-4" />,
+                onSelect: () => setShowToken((v) => !v),
+                note: "O token de administrador deste navegador",
+              },
+            ]}
+          />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi
-          icon={<PackageCheck className="h-5 w-5" />}
-          label="Pagos para enviar"
-          value={String(counts.byStatus.paid)}
-          missing={missing}
-          sub={paidWaitLine(orders)}
-          subWraps
-        />
-        <Kpi
-          icon={<Truck className="h-5 w-5" />}
-          label="Enviados"
-          value={String(counts.byStatus.shipped)}
-          missing={missing}
-          sub={`já postados · ${plural(counts.byStatus.delivered, "entregue", "entregues")}`}
-        />
-        <Kpi
-          icon={<Coins className="h-5 w-5" />}
-          label="Receita paga"
-          value={brl2(counts.revenue.salesBRL)}
-          missing={missing}
-          sub={
-            counts.revenue.vaultFreightBRL > 0
-              ? `pagos, enviados e entregues, com frete · frete do cofre à parte: ${brl2(counts.revenue.vaultFreightBRL)}`
-              : "pagos, enviados e entregues, com frete"
-          }
-        />
-        <Kpi
-          icon={<Clock className="h-5 w-5" />}
-          label="Pendentes"
-          value={String(counts.byStatus.pending - stockWait.length)}
-          missing={missing}
-          sub="aguardando pagamento"
-        />
-      </div>
+      {/* G955: fora de "Todos", uma linha de resumo no lugar dos cartões, e a lista começa acima da dobra. */}
+      {filter !== "all" ? (
+        !missing && (
+          <p className="flex min-h-8 items-center text-sm text-slate-300">
+            {summaryLine(orders, brl2(counts.revenue.salesBRL))}
+          </p>
+        )
+      ) : (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi
+            icon={<PackageCheck className="h-5 w-5" />}
+            label="Pagos para enviar"
+            value={String(counts.byStatus.paid)}
+            missing={missing}
+            sub={paidWaitLine(orders)}
+            subWraps
+          />
+          <Kpi
+            icon={<Truck className="h-5 w-5" />}
+            label="Enviados"
+            value={String(counts.byStatus.shipped)}
+            missing={missing}
+            sub={`já postados · ${plural(counts.byStatus.delivered, "entregue", "entregues")}`}
+          />
+          <Kpi
+            icon={<Coins className="h-5 w-5" />}
+            label="Receita paga"
+            value={brl2(counts.revenue.salesBRL)}
+            missing={missing}
+            sub={
+              counts.revenue.vaultFreightBRL > 0
+                ? `pagos, enviados e entregues, com frete · frete do cofre à parte: ${brl2(counts.revenue.vaultFreightBRL)}`
+                : "pagos, enviados e entregues, com frete"
+            }
+          />
+          <Kpi
+            icon={<Clock className="h-5 w-5" />}
+            label="Pendentes"
+            value={String(counts.byStatus.pending - stockWait.length)}
+            missing={missing}
+            sub="aguardando pagamento"
+          />
+        </div>
+      )}
 
       {tokenCard}
 
@@ -452,6 +585,12 @@ export default function PedidosPage({
         </LoadError>
       )}
 
+      {!fresh.badges && (filter === "paid" || filter === "all") && (
+        <p role="status" className="text-sm font-semibold text-rose-300">
+          {newOrdersLine(fresh.ids.size, fresh.from, Date.now())}
+        </p>
+      )}
+
       {unauthorized && !loaded ? (
         <EmptyState hint="informe o token acima">Os pedidos pedem o token de administrador.</EmptyState>
       ) : missing ? (
@@ -459,7 +598,9 @@ export default function PedidosPage({
       ) : orders.length === 0 ? (
         <EmptyState>Nenhum pedido pelo site ainda.</EmptyState>
       ) : visible.length === 0 ? (
-        <EmptyState hint="troque o filtro">Nenhum pedido em “{filterLabels[filter]}”.</EmptyState>
+        <EmptyState hint={query ? "mude a busca ou olhe em Todos" : "troque o filtro"}>
+          {query ? `Nenhum pedido com “${query}” em “${filterLabels[filter]}”.` : `Nenhum pedido em “${filterLabels[filter]}”.`}
+        </EmptyState>
       ) : (
         <KeepInPlace anchor={openRow} openID={open} orders={orders}>
           <Table className="min-w-[900px]">
@@ -482,20 +623,69 @@ export default function PedidosPage({
                   rowRef={open === o.id ? openRow : undefined}
                   order={o}
                   orders={orders}
-                  fresh={isNewOrder(o, since)}
+                  fresh={fresh.badges && fresh.ids.has(o.id)}
                   followUp={o.status === "paid" ? followUps[o.id] : undefined}
                   open={open === o.id}
                   onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
                   onChanged={replace}
                   onReread={refresh}
+                  onShipped={onShipped}
                 />
               ))}
             </TableBody>
           </Table>
         </KeepInPlace>
       )}
+
+      {shippedToast && (
+        <div
+          role="status"
+          className={cn(
+            "fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-[12px] border-2 border-emerald-500 bg-panel px-4 py-3 shadow-lg",
+            (shippedToast.notice || shippedToast.failed) && "max-md:flex-wrap",
+          )}
+        >
+          <div className={cn("min-w-0 flex-1 text-sm font-semibold", (shippedToast.notice || shippedToast.failed) && "max-md:basis-full")}>
+            <p className={cn("break-words", shippedToast.notice ? "text-amber-300" : "text-emerald-300")}>{shippedToast.text}</p>
+            {shippedToast.failed && (
+              <p className="mt-1 text-[11px] font-medium text-rose-300">Não voltou para Pago. {shippedToast.failed}</p>
+            )}
+          </div>
+          {shippedToast.left.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn("shrink-0 max-md:h-11", (shippedToast.notice || shippedToast.failed) && "max-md:ml-auto")}
+              disabled={shippedToast.busy}
+              onClick={undoShipped}
+            >
+              <Undo2 className="h-3 w-3" /> {shippedToast.failed ? "Tentar de novo" : "Desfazer"}
+            </Button>
+          )}
+          {(shippedToast.failed || shippedToast.notice) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn("shrink-0 max-md:h-11", shippedToast.left.length === 0 && "max-md:ml-auto")}
+              onClick={() => setShippedToast(null)}
+            >
+              Fechar
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
+}
+
+interface ShippedToast {
+  text: string;
+  /** Os pedidos que o Desfazer ainda volta a Pago: o aberto primeiro, depois quem foi junto. */
+  left: Order[];
+  busy: boolean;
+  failed: string | null;
+  /** Depois do Desfazer: o cliente já recebeu o rastreio, ou ele já está indo. Fica até Fechar. */
+  notice: string | null;
 }
 
 interface KeepInPlaceProps {
@@ -508,6 +698,24 @@ interface KeepInPlaceProps {
 // KeepInPlace segura o pedido aberto na mesma altura da tela quando uma linha nova entra
 // acima dele. O Safari não faz isso sozinho; nos outros, overflow-anchor evita contar duas vezes.
 class KeepInPlace extends Component<KeepInPlaceProps> {
+  // G955: a largura da caixa vai para --box-w, e o pedido aberto cabe nela a 1024 em vez
+  // de seguir os 900 px da tabela (o endereço ficava cortado).
+  private box = createRef<HTMLDivElement>();
+  private sizes: ResizeObserver | null = null;
+
+  componentDidMount() {
+    const el = this.box.current;
+    if (!el || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    this.sizes = new ResizeObserver(() => el.style.setProperty("--box-w", `${el.clientWidth}px`));
+    this.sizes.observe(el);
+  }
+
+  componentWillUnmount() {
+    this.sizes?.disconnect();
+  }
+
   getSnapshotBeforeUpdate(): number | null {
     return this.props.anchor.current?.getBoundingClientRect().top ?? null;
   }
@@ -521,7 +729,7 @@ class KeepInPlace extends Component<KeepInPlaceProps> {
 
   render() {
     return (
-      <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel [overflow-anchor:none]">
+      <div ref={this.box} className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel [overflow-anchor:none]">
         {this.props.children}
       </div>
     );
@@ -570,6 +778,7 @@ function OrderRow({
   onToggle,
   onChanged,
   onReread,
+  onShipped,
 }: {
   rowRef?: RefObject<HTMLTableRowElement | null>;
   order: Order;
@@ -580,6 +789,8 @@ function OrderRow({
   onToggle: () => void;
   onChanged: (o: Order, unsaved: boolean) => void;
   onReread: () => void;
+  /** O pedido aberto saiu de "A enviar": ele primeiro, depois quem foi junto. */
+  onShipped: (marked: Order[]) => void;
 }) {
   const [draft, setDraft] = useState(emptyDraft);
   const tracking = shown(draft, order, "trackingCode");
@@ -604,14 +815,21 @@ function OrderRow({
     setTarget(order.status);
   }, [order.status]);
 
+  // Quem foi marcado junto nesta gravação, para o aviso e o Desfazer (G955).
+  const marked = useRef<Order[]>([]);
   const run = (call: () => Promise<Order>, sent: OrderPatch = {}) =>
     write(async () => {
       setHalted(null);
       setReturned(null);
+      marked.current = [];
       try {
         const updated = await call();
-        onChanged(updated, hasUnsaved(afterWrite(draft, sent), updated));
+        const unsaved = hasUnsaved(afterWrite(draft, sent), updated);
+        onChanged(updated, unsaved);
         setDraft((d) => afterWrite(d, sent));
+        if (shippedNow(order, sent, updated, unsaved)) {
+          onShipped([updated, ...marked.current]);
+        }
       } catch (err: unknown) {
         if (isUnauthorized(err)) {
           onReread();
@@ -681,6 +899,7 @@ function OrderRow({
             return updated;
           }
           onChanged(updated, false);
+          marked.current.push(updated);
         } catch (err: unknown) {
           if (isUnauthorized(err)) {
             throw err;
@@ -782,6 +1001,14 @@ function OrderRow({
   const declared = declaredLabel(order);
   const waiting = pickupWait(order, new Date());
   const deadline = postDeadline(order, new Date());
+  const badge = serviceBadge(order);
+  const post = canShip || shipped ? postTitle(order, deadline) : null;
+  // O cliente já tem o rastreio (casos a, b e c): o painel só informa, o servidor não muda.
+  const notified = pickup ? null : notifiedLine(order);
+  const codeWarning = pickup ? null : newCodeWarning(order, cleanTracking(tracking));
+  // O erro aparece colado no que a pessoa clicou: no bloco Postar ou no fim do pedido.
+  const postBlock = useRef<HTMLDivElement>(null);
+  const [fromPost, setFromPost] = useState(false);
   const takesStock = (order.status === "oversold" || order.status === "refunded") && fulfilled.includes(target);
   const releasing = (target === "cancelled" || target === "refunded") && holdsStock(order);
   const returnsStock = releasing && !shipped;
@@ -800,6 +1027,7 @@ function OrderRow({
   const replaced = replacedOf(order, Date.now());
   const doublePaid = paidAfterCancel(order, pickup);
   const supersededLine = supersededPaidLine(order);
+  const untold = trackingFailureBox(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
 
@@ -824,6 +1052,7 @@ function OrderRow({
       {doublePaid && (
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">{PAID_AFTER_CANCEL_LINE}</div>
       )}
+      {untold && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{TRACKING_FAILED_LINE}</div>}
       {mispaid && (
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
           {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
@@ -876,6 +1105,17 @@ function OrderRow({
             <div className="truncate text-[10px] text-slate-500">
               {order.address.city ? `${order.address.city} - ${order.address.state}` : serviceLabel(order)}
             </div>
+            {/* G955: o serviço à vista mesmo com a coluna Frete fora da caixa da tabela. */}
+            {badge && (
+              <Badge
+                className={cn(
+                  "mt-0.5 h-5 bg-transparent px-1.5 text-[10px] text-slate-300",
+                  badge.rush && "border-amber-400 text-amber-300",
+                )}
+              >
+                {badge.text}
+              </Badge>
+            )}
             {/* No celular a coluna Status fica fora da tela. */}
             {waiting && <div className="whitespace-nowrap text-[10px] font-semibold text-amber-300 sm:hidden">{waiting}</div>}
             {deadline && <PostDeadlineLines deadline={deadline} className="xl:hidden" stacked />}
@@ -927,7 +1167,14 @@ function OrderRow({
         </TableRow>
       )}
       {open && (
-        <TableRow className="bg-raised/30 hover:bg-raised/30">
+        <TableRow
+          className="bg-raised/30 hover:bg-raised/30 [&>td>*:not(.fixed)]:max-w-[calc(var(--box-w,100vw)_-_2rem)]"
+          onClickCapture={(e) => {
+            if (e.currentTarget.contains(e.target as Node)) {
+              setFromPost(postBlock.current?.contains(e.target as Node) ?? false);
+            }
+          }}
+        >
           <TableCell colSpan={8} className="p-4">
             {stockWait && (
               <div
@@ -972,6 +1219,16 @@ function OrderRow({
               ) : (
                 <p className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>{replaced.box}</p>
               ))}
+            {untold && (
+              <div
+                className={cn(
+                  "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                  PHONE_WIDTH,
+                )}
+              >
+                {untold}
+              </div>
+            )}
             {repeat && (
               <div
                 className={cn(
@@ -1024,8 +1281,8 @@ function OrderRow({
                 </ul>
               </div>
             ))}
-            <div className="grid gap-4 lg:grid-cols-3">
-              <section className="space-y-2 lg:col-span-2">
+            <div className="grid gap-4 xl:grid-cols-3">
+              <section className="space-y-2 xl:col-span-2">
                 <SectionTitle>{itemsTitle(order)}</SectionTitle>
                 <div className="sticker sticker-sm overflow-x-auto rounded-[10px] bg-panel">
                   <table className="w-full text-sm">
@@ -1114,6 +1371,68 @@ function OrderRow({
                     </tbody>
                   </table>
                 </div>
+                {post && (
+                  <div
+                    ref={postBlock}
+                    className={cn(
+                      "space-y-2 rounded-[10px] border-2 bg-panel p-3",
+                      deadline?.late && !shipped ? "border-amber-400" : "border-outline/30",
+                      PHONE_WIDTH,
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <h3 className="text-sm font-semibold text-slate-100">{post}</h3>
+                      {deadline?.late && !shipped && <Badge variant="amber">Atrasado</Badge>}
+                      {waiting && <span className="text-[11px] font-semibold text-amber-300">{waiting}</span>}
+                    </div>
+                    {deadline?.promised && !shipped && <p className="text-[11px] text-slate-400">{deadline.promised}</p>}
+                    {pickup ? (
+                      (canShip || order.status === "shipped") && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          className="max-md:h-11"
+                          disabled={busy}
+                          onClick={() => ask({ status: "delivered" })}
+                        >
+                          <PackageCheck className="h-4 w-4" /> Marcar retirado
+                        </Button>
+                      )
+                    ) : (
+                      <div className="flex items-end gap-2 max-sm:flex-wrap">
+                        <Field label="Rastreio" className="min-w-0 flex-1 sm:flex-none max-sm:basis-full">
+                          <Input
+                            ref={trackingField}
+                            value={tracking}
+                            onChange={(e) => setDraft({ ...draft, trackingCode: e.target.value })}
+                            placeholder="AA123456789BR"
+                            {...trackingInputProps}
+                            disabled={busy}
+                          />
+                        </Field>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          className="shrink-0 max-md:h-11 max-sm:w-full justify-center"
+                          disabled={busy}
+                          onClick={() =>
+                            ask(shipped ? { trackingCode: cleanTracking(tracking) } : { status: "shipped", trackingCode: cleanTracking(tracking) })
+                          }
+                        >
+                          <Truck className="h-4 w-4" /> {shipped ? "Atualizar rastreio" : "Marcar enviado"}
+                        </Button>
+                      </div>
+                    )}
+                    {notified && <p className="text-[11px] text-slate-400">{notified}</p>}
+                    {codeWarning && <p className="text-[11px] text-slate-300">{codeWarning}</p>}
+                    {fromPost && <WriteError>{failed}</WriteError>}
+                    {fromPost && halted && (
+                      <div role="alert" className="rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg">
+                        {halted}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-500 sm:grid-cols-4">
                   <Stamp label="Criado" value={order.createdAt} />
                   <Stamp label="Pago" value={order.paidAt} />
@@ -1258,42 +1577,6 @@ function OrderRow({
             </div>
 
             <div className={cn("mt-4 flex flex-wrap items-end gap-2 border-t-2 border-outline/20 pt-4", PHONE_WIDTH)}>
-              {pickup ? (
-                (canShip || order.status === "shipped") && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="max-md:h-11"
-                    disabled={busy}
-                    onClick={() => ask({ status: "delivered" })}
-                  >
-                    <PackageCheck className="h-4 w-4" /> Marcar retirado
-                  </Button>
-                )
-              ) : (
-                <>
-                  <Field label="Rastreio">
-                    <Input
-                      ref={trackingField}
-                      value={tracking}
-                      onChange={(e) => setDraft({ ...draft, trackingCode: e.target.value })}
-                      placeholder="AA123456789BR"
-                      className="w-48 font-mono"
-                      disabled={busy || !(canShip || shipped)}
-                    />
-                  </Field>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={busy || !(canShip || shipped)}
-                    onClick={() =>
-                      ask(shipped ? { trackingCode: cleanTracking(tracking) } : { status: "shipped", trackingCode: cleanTracking(tracking) })
-                    }
-                  >
-                    <Truck className="h-4 w-4" /> {shipped ? "Atualizar rastreio" : "Marcar enviado"}
-                  </Button>
-                </>
-              )}
               {targets.length > 0 && (
                 <>
                   <Field label="Status">
@@ -1388,8 +1671,8 @@ function OrderRow({
                 {returned.remind && <p className="mt-1 text-amber-300">{returned.remind}</p>}
               </div>
             )}
-            <WriteError className={cn("mt-2", PHONE_WIDTH)}>{failed}</WriteError>
-            {halted && (
+            <WriteError className={cn("mt-2", PHONE_WIDTH)}>{fromPost ? null : failed}</WriteError>
+            {halted && !fromPost && (
               <div
                 role="alert"
                 className={cn(
@@ -1600,9 +1883,9 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="font-pixel text-[8px] uppercase text-brand-label">{children}</h3>;
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1">
+    <label className={cn("flex flex-col gap-1", className)}>
       <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{label}</span>
       {children}
     </label>

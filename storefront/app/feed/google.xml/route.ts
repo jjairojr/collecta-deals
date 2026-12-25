@@ -1,4 +1,5 @@
 import { buildFeed, type FeedItem } from "@/lib/feed";
+import { feedGtin } from "@/lib/gtin";
 import { promisedDate } from "@/lib/preorder";
 import { siteURL } from "@/lib/site";
 
@@ -17,6 +18,7 @@ function tag(name: string, value: string): string {
 }
 
 function itemXML(it: FeedItem): string {
+  const gtin = feedGtin(it.gtin);
   const lines = [
     "  <item>",
     tag("title", it.title),
@@ -39,8 +41,9 @@ function itemXML(it: FeedItem): string {
       : []),
     ...(it.brand ? [tag("g:brand", it.brand)] : []),
     // Trading cards carry no GTIN or MPN. Without this Merchant Center rejects
-    // every item for a missing unique identifier.
-    it.gtin ? tag("g:gtin", it.gtin) : tag("g:identifier_exists", "no"),
+    // every item for a missing unique identifier. G1013: a code that fails the
+    // GS1 check digit, or starts with 2 (store-internal), goes out the same way.
+    gtin ? tag("g:gtin", gtin) : tag("g:identifier_exists", "no"),
     tag("g:google_product_category", it.googleCategory),
     tag("g:product_type", it.productType),
     ...it.labels.map((l, i) => tag(`g:custom_label_${i}`, l)),

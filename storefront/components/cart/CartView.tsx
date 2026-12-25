@@ -21,7 +21,9 @@ import {
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
+import { cartCapNote } from "@/lib/stock";
 import { LINK_EXPIRED } from "@/lib/inapp";
+import { paidText } from "@/lib/paid-cart";
 import { useStockCheck } from "@/lib/cart-stock";
 import { ENVELOPE_NOTE, showsEnvelopeNote } from "@/lib/cards-envelope";
 import {
@@ -95,7 +97,7 @@ export default function CartView({
   suggestions?: SuggestCard[];
   gameBySku?: Record<string, string>;
 } = {}) {
-  const { lines, soldOut, total, setQty, remove, clear, add } = useCart();
+  const { lines, soldOut, total, setQty, remove, clear, add, paid, dismissPaid } = useCart();
   const { refresh } = useAccount();
   const router = useRouter();
   const params = useSearchParams();
@@ -221,14 +223,39 @@ export default function CartView({
     return () => io.disconnect();
   }, [payLink]);
 
-  const banner = notice ? (
+  // Lote 213: o aviso do pedido pago some quando a pessoa sai do carrinho.
+  useEffect(() => dismissPaid, [dismissPaid]);
+
+  const paidBox = paid && (
     <div
+      role="status"
       className="sticker mb-6 rounded-[12px] bg-royal px-5 py-4 text-[15px] leading-snug text-white"
       style={{ ["--sh" as string]: "4px" }}
     >
-      {notice}
+      <p>{paidText(paid, paid.rest && lines.length + soldOut.length > 0)}</p>
+      {paid.link && Date.now() < paid.link.until && (
+        <Link
+          href={`/pedido/${paid.link.id}`}
+          className="-mb-3 inline-flex min-h-11 items-center font-bold text-white underline underline-offset-4"
+        >
+          Ver pedido
+        </Link>
+      )}
     </div>
-  ) : null;
+  );
+  const banner = (
+    <>
+      {paidBox}
+      {notice && (
+        <div
+          className="sticker mb-6 rounded-[12px] bg-royal px-5 py-4 text-[15px] leading-snug text-white"
+          style={{ ["--sh" as string]: "4px" }}
+        >
+          {notice}
+        </div>
+      )}
+    </>
+  );
 
   if (lines.length === 0 && !undoing && soldOut.length > 0) {
     return (
@@ -346,6 +373,7 @@ export default function CartView({
     return (
       <Container narrow className="py-9">
         <h1 className="mb-7 font-display text-4xl font-bold leading-none text-white sm:text-[52px]">Carrinho</h1>
+        {paidBox}
         <div className="max-w-xl space-y-4">
           <SoldOutLines />
           {rows.map((r) => r.taken && takenRow(r.taken))}
@@ -368,7 +396,7 @@ export default function CartView({
       <div className="mt-3 font-pixel text-[9px] text-brand">
         {count} {count === 1 ? "ITEM" : "ITENS"}
       </div>
-      {banner ? <div className="mt-6">{banner}</div> : null}
+      {paid || notice ? <div className="mt-6">{banner}</div> : null}
 
       <div className="mt-7 grid gap-7 lg:grid-cols-[1.4fr_.6fr] lg:items-start">
         {/* Line items */}
@@ -420,7 +448,14 @@ export default function CartView({
                   size="sm"
                   onRemove={() => take(l)}
                   removeLabel={`Tirar ${l.name} do carrinho`}
+                  capNote={cartCapNote(l.stock)}
                 />
+                {/* G1074: no teto, a linha diz por quê; no limite da linha, "Até 99 por item.". */}
+                {l.qty >= lineCap(l.stock) && (
+                  <p aria-hidden="true" className="order-last basis-full text-xs leading-4 text-muted sm:order-none sm:basis-auto sm:whitespace-nowrap sm:text-right">
+                    {cartCapNote(l.stock)}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={() => take(l)}

@@ -184,7 +184,7 @@ test("G1088 o TOTAL do Resumo: R$ junto do número e a letra pelo tamanho só no
 });
 
 test("G1089 o TOTAL do checkout segue a mesma regra; a barra do celular fica com brl()", () => {
-  assert.match(checkout, /const totalText = brlTogether\(totalCents\);/);
+  assert.match(checkout, /const totalText = brlTogether\(shownTotalCents\);/);
   const span = checkout.match(/<span className=\{`font-pixel text-\[18px\] text-brand sm:text-\[22px\] \$\{totalLgSize\(totalText\)\}`\}>\{totalText\}<\/span>/);
   assert.ok(span, "o TOTAL do resumo do checkout");
   for (const [cents, lg] of [
@@ -200,6 +200,7 @@ test("G1089 o TOTAL do checkout segue a mesma regra; a barra do celular fica com
     assert.equal(m[2], brlTogether(cents));
     assert.ok(m[2].startsWith("R$\u00a0"));
   }
-  assert.equal(checkout.match(/\{brl\(totalCents\)\}/g).length, 1, "só a barra fixa do celular");
+  assert.equal((checkout.match(/\{brl\(shownTotalCents\)\}/g) ?? []).length, 1, "só a barra fixa do celular");
+  assert.equal((checkout.match(/\{brl\(totalCents\)\}/g) ?? []).length, 0);
   assert.equal(cart.match(/totalLgSize\(/g).length, 1);
 });

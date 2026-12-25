@@ -37,7 +37,7 @@ import { productFreeShippingLine } from "@/lib/free-shipping";
 import { gameArtHue, gamePixel } from "@/lib/games";
 import { cardHeading, graderOf, keepGradeTogether } from "@/lib/grade";
 import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/payment";
-import { LOW_STOCK, stockLabel } from "@/lib/stock";
+import { capNote, stockLabel } from "@/lib/stock";
 import { setLabel, setPath } from "@/lib/sets";
 import type { SingleDetail } from "@/lib/types";
 
@@ -188,7 +188,8 @@ export default function SingleDetailView({
             {item.language && (
               <Badge className="bg-royal text-white">{item.language}</Badge>
             )}
-            {!soldOut && item.qty > 0 && item.qty <= LOW_STOCK && (
+            {/* G1074: o estoque aparece sempre que há: "RESTAM 3" até 3, "4 UN" de 4 em diante. */}
+            {!soldOut && item.qty > 0 && (
               <Badge className="border-2 border-brand bg-outline text-brand">
                 {stockLabel(item.qty)}
               </Badge>
@@ -257,7 +258,7 @@ export default function SingleDetailView({
               )}
 
               <div className="mt-5 flex flex-wrap items-stretch gap-3">
-                <Stepper value={qty} onChange={setQty} max={item.qty} />
+                <Stepper value={qty} onChange={setQty} max={item.qty} capNote={capNote(item.qty)} />
                 <button
                   ref={addButton}
                   type="button"
@@ -288,6 +289,12 @@ export default function SingleDetailView({
                 >
                   <Heart className={`h-5 w-5 ${wished ? "fill-brand-soft" : ""}`} />
                 </button>
+                {/* G1074: no teto, a linha explica o + cinza. O Stepper já lê o texto para o leitor de tela. */}
+                {qty >= item.qty && (
+                  <p aria-hidden="true" className="order-2 -mt-1 basis-full text-[13px] leading-5 text-muted sm:order-3">
+                    Temos <strong className="text-white">{item.qty}</strong> no estoque.
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={buyNow}

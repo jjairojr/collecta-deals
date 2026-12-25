@@ -23,6 +23,8 @@ export const RESUME_BACK = "Voltamos de onde você parou.";
 export const RESUME_SHIPPING_CHANGED = "O valor do frete mudou. Escolha de novo a forma de envio.";
 export const RESUME_QUOTE_FAILED = "Não conseguimos cotar o frete agora. Tente de novo em instantes.";
 export const RESUME_CART_CHANGED = "Seu carrinho mudou. Escolha de novo a forma de envio.";
+/** G966 (Designer, nota 3): a retirada que não respondeu a tempo. A pessoa nem digitou CEP. */
+export const RESUME_PICKUP_FAILED = 'Não conseguimos carregar a retirada agora. Toque em "Retire na loja, grátis" de novo.';
 
 export type ResumeStep = 1 | 2 | 3 | 4;
 export type ResumePayment = "pix" | "card";
@@ -198,8 +200,11 @@ export function resumeShippingNote(priceText: string | null): string {
   return priceText ? `${RESUME_BACK} Frete cotado de novo: ${priceText}.` : `${RESUME_BACK} Frete cotado de novo: grátis.`;
 }
 
-/** Como a volta terminou: a cotação nova decidiu ("same", "gone", "failed", "local") ou o carrinho mudou. */
-export type ResumeEnd = ResumeOutcome | "local" | "cart";
+/**
+ * Como a volta terminou: a cotação nova decidiu ("same", "gone", "failed", "local"), o carrinho
+ * mudou, ou a cotação por CEP ainda está no ar aos 5 s ("slow", G966).
+ */
+export type ResumeEnd = ResumeOutcome | "local" | "cart" | "slow";
 
 /** O que a volta aplicada guarda para decidir no fim. */
 export interface ResumeRun {
@@ -220,8 +225,8 @@ export interface ResumeEnding {
   reached: ResumeStep;
   /** Retirada, juntar ou cofre que não voltou passa para o envio. */
   toShip: boolean;
-  /** O aviso da volta da aba. */
-  text: string;
+  /** O aviso da volta da aba; nulo quando o aviso fica só perto do CEP (G966). */
+  text: string | null;
   /** O aviso do rascunho do app quando não volta (lote 159); nulo quando volta. */
   appNotice: string | null;
 }
@@ -233,15 +238,20 @@ export interface ResumeEnding {
 export function resumeEnding(r: ResumeRun, outcome: ResumeEnd, price: string | null): ResumeEnding {
   const back = outcome === "same" || outcome === "local";
   const opens: ResumeStep = back ? r.step : STEP_DELIVERY;
+  // G966 (Designer, nota 3): o rascunho com retirada fala da retirada, não do frete.
+  const failedText = r.mode === "pickup" ? RESUME_PICKUP_FAILED : RESUME_QUOTE_FAILED;
   const text =
-    outcome === "same"
+    outcome === "slow"
+      ? // G966 (Designer, nota 1): o topo não repete "O frete está demorando.". Um aviso só, perto do CEP.
+        null
+      : outcome === "same"
       ? resumeShippingNote(price)
       : outcome === "local"
         ? RESUME_BACK
         : outcome === "cart"
           ? RESUME_CART_CHANGED
           : outcome === "failed"
-            ? RESUME_QUOTE_FAILED
+            ? failedText
             : r.mode === "ship" && (!r.cep || r.wanted <= 0)
               ? RESUME_BACK
               : RESUME_SHIPPING_CHANGED;
@@ -252,8 +262,34 @@ export function resumeEnding(r: ResumeRun, outcome: ResumeEnd, price: string | n
     reached: back || r.source === "app" ? r.reached : STEP_DELIVERY,
     toShip: !back && r.mode !== "ship",
     text,
-    appNotice: back ? null : outcome === "failed" ? RESUME_QUOTE_FAILED : RESUME_SHIPPING_CHANGED,
+    appNotice: back || outcome === "slow" ? null : outcome === "failed" ? failedText : RESUME_SHIPPING_CHANGED,
   };
+}
+
+/**
+ * G966: a saída de segurança com a cotação por CEP ainda no ar não diz que falhou. A linha
+ * "O frete está demorando." aparece perto do CEP, e o topo fica sem aviso.
+ * G970 (Designer, rodada #459, nota 2): a retirada ainda no ar também não. Antes o erro aparecia
+ * aos 5 s e sumia aos 7 s, no pulo para Pagamento. Agora a tela fica na Entrega sem aviso, e a
+ * resposta, quando chega, termina a volta como se fosse na hora: "local" volta marcada; "failed"
+ * e "gone" mostram o aviso de sempre, agora que ele é verdade (latePickupTakes decide se vale).
+ */
+export function giveUpOutcome(mode: string, quoting: boolean): "slow" | "failed" {
+  return mode === "pickup" || (mode === "ship" && quoting) ? "slow" : "failed";
+}
+
+/**
+ * G966 (Designer, nota 3): a retirada que chega depois dos 5 s volta marcada só se a pessoa não
+ * tocou em nada, não digitou CEP e não escolheu outra coisa. A escolha dela vale mais.
+ */
+export function latePickupTakes(t: {
+  touched: boolean;
+  mode: string;
+  cepNow: string;
+  cepThen: string;
+  carrierID: number | null;
+}): boolean {
+  return !t.touched && t.mode === "ship" && t.cepNow === t.cepThen && t.carrierID === null;
 }
 
 /**
@@ -277,4 +313,13 @@ const realTimers: ResumeTimers = {
 export function resumeGuard(onGiveUp: () => void, ms = RESUME_GIVE_UP_MS, timers: ResumeTimers = realTimers): () => void {
   const id = timers.set(onGiveUp, ms);
   return () => timers.clear(id);
+}
+
+/**
+ * G972 (ACEITE-459, observação 2): o aviso da retirada que falhou sai quando a pessoa muda o CEP.
+ * Ela já foi para o envio, e a lista do CEP novo aparece. O aviso do frete (RESUME_QUOTE_FAILED)
+ * fica com outro CEP, como a design.md pede (ponto 4).
+ */
+export function noteAfterCEPChange<T extends { text: string }>(n: T | null): T | null {
+  return n?.text === RESUME_PICKUP_FAILED ? null : n;
 }

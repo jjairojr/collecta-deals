@@ -3,13 +3,14 @@ import { JAPANESE, languageKey } from "@/lib/card-language";
 import { freeShippingRule, shipsFree } from "@/lib/free-shipping";
 import { promisedDate } from "@/lib/preorder";
 import { feedID, maker } from "@/lib/product-id";
-import { listingPhotoURL } from "@/lib/photo";
+import { listingPhotoURL, ownPhotoURL } from "@/lib/photo";
 import { collectionOf, contentsOf, setLabelOf } from "@/lib/sealed-guide";
 import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 import { productRatingJsonLd, type ProductReviews } from "@/lib/avaliacoes";
 import { storeClosedDays } from "@/lib/christmas";
 import { cardHeading } from "@/lib/grade";
+import { feedGtin } from "@/lib/gtin";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
 const STORE_ID = `${siteURL}/#loja`;
@@ -213,6 +214,14 @@ export function productOpenGraph(path: string, imageURL?: string) {
   };
 }
 
+/**
+ * G1094: a foto da carta no og:image e no JSON-LD, pelo /foto do site, como no selado e no
+ * acessório. A tela segue com o endereço de sempre, que passa pelo otimizador de imagens.
+ */
+export function singleSharePhoto(item: Pick<Single, "imageURL">): string | undefined {
+  return ownPhotoURL(item.imageURL);
+}
+
 /** `reviews`: só com avaliação real da carta (lote 257); sem ela, nenhum campo de nota. */
 export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
   return {
@@ -222,7 +231,7 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, review
     name: cardHeading(item),
     sku: feedID(item.slug),
     description: `Carta ${item.name} (${item.number}) de ${item.gameLabel}, set ${item.set}${item.variant ? `, versão ${item.variant}` : ""}, condição ${item.condition}.`,
-    image: item.imageURL ? absoluteURL(item.imageURL) : undefined,
+    image: item.imageURL ? absoluteURL(singleSharePhoto(item)!) : undefined,
     brand: { "@type": "Brand", name: maker(item.game, item.gameLabel) },
     category: "Trading Card Game",
     // A slab carries its grade (grader + note) as a property; the condition stays
@@ -265,7 +274,7 @@ export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0, review
     name: item.name,
     alternateName: setLabelOf(item),
     sku: feedID(item.slug),
-    gtin: item.gtin,
+    gtin: feedGtin(item.gtin),
     description: [
       `${item.name} — produto selado de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, lacre original.`,
       contents ? `O que vem: ${contents}` : "",
@@ -354,7 +363,7 @@ export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0, 
     "@type": "Product",
     name: item.name,
     sku: feedID(item.slug),
-    gtin: item.gtin,
+    gtin: feedGtin(item.gtin),
     description: `${item.name} — acessório para TCG, produto novo, serve para qualquer jogo.`,
     image: item.imageURL ? absoluteURL(item.imageURL) : undefined,
     brand: brand ? { "@type": "Brand", name: brand } : undefined,

@@ -4,6 +4,7 @@
 // the TCGplayer CDN.
 import sharp from "sharp";
 import { coverFlags } from "@/lib/flag-corner";
+import { fetchUpstream } from "@/lib/upstream";
 
 export const revalidate = 86400;
 
@@ -31,8 +32,16 @@ export async function GET(req: Request): Promise<Response> {
   const cleanCorner = incoming.searchParams.get("canto") === "limpo";
   incoming.searchParams.delete("canto");
   const target = `${base}/api/card-image?${incoming.searchParams.toString()}`;
+  // G1091: num 5xx (o servidor reiniciando) tenta de novo 1 vez. Se ainda falhar,
+  // responde 503 sem cache: um 404 aqui dizia "não tem arte" ao Google e ao navegador.
+  const res = await fetchUpstream(target, { next: { revalidate: 86400 } });
+  if (res === null || res.status >= 500) {
+    return new Response("upstream error", {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "Retry-After": "20" },
+    });
+  }
   try {
-    const res = await fetch(target, { next: { revalidate: 86400 } });
     if (!res.ok) {
       return new Response("not found", { status: 404 });
     }

@@ -184,16 +184,17 @@ test("#409 causa, no checkout: as duas cotações encerram quando o corte não m
 });
 
 test("#409 saída, no checkout: o guarda encerra a volta e solta o botão", () => {
+  // G966: com a cotação por CEP no ar, o fim é "slow" (sem aviso no topo); a retirada fica à espera.
   assert.match(
     view,
-    /resumeGuard\(\(\) => \{\s*if \(resumeSettled\.current\) \{\s*return;\s*\}\s*resumeGaveUp\.current = true;\s*restoreTaken\.current = true;\s*const r = restoringNow\.current;\s*if \(r\) \{\s*endRestore\(r, "failed", null\);\s*return;\s*\}\s*setPendingRestore\(null\);\s*settleResume\(\);\s*\}\),\s*\[\],/,
+    /resumeGuard\(\(\) => \{\s*if \(resumeSettled\.current\) \{\s*return;\s*\}\s*resumeGaveUp\.current = true;\s*restoreTaken\.current = true;\s*const r = restoringNow\.current;\s*if \(r\) \{\s*if \(r\.mode === "pickup"\) \{\s*latePickup\.current = r;\s*\}\s*endRestore\(r, giveUpOutcome\(r\.mode, quotingNow\.current\), null\);\s*return;\s*\}\s*setPendingRestore\(null\);\s*settleResume\(\);\s*\}\),\s*\[\],/,
   );
   // Prazo único, o da lib.
   assert.equal((view.match(/resumeGuard\(/g) ?? []).length, 1);
   assert.match(view, /const restoringNow = useRef<Restoring \| null>\(null\);\s*restoringNow\.current = restoring;/);
   // O mesmo fim para a cotação nova e para a saída.
   assert.match(view, /endRestore\(r, outcome, price\);/);
-  assert.match(view, /const endRestore = \(r: Restoring, outcome: ResumeEnd, price: string \| null\) => \{/);
+  assert.match(view, /const endRestore = \(r: Restoring, outcome: ResumeEnd, price: string \| null, late = false\) => \{/);
   assert.match(view, /setRestoring\(null\);\s*settleResume\(\);\s*\};/);
   // A leitura do rascunho respeita a saída.
   assert.match(view, /if \(importing \|\| lines\.length === 0 \|\| restoreTaken\.current\) \{/);

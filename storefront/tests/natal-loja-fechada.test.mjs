@@ -136,10 +136,13 @@ test("a opção Retirar só ganha o aviso: continua lá e selecionável", () => 
   assert.ok(html.includes(CHRISTMAS_CLOSED_NOTE));
   assert.ok(html.includes('role="radio"') && !html.includes("disabled"));
   const checkout = read("components/checkout/CheckoutView.tsx");
-  const card = checkout.slice(checkout.indexOf('title="Retirar em Goiânia-GO"') - 200, checkout.indexOf('title="Retirar em Goiânia-GO"') + 500);
+  // O cartão inteiro, da const ao fim do JSX, sem janela fixa de letras: cabe details= e note= sem sair dele.
+  const start = checkout.indexOf("const pickupCard =");
+  const card = checkout.slice(start, checkout.indexOf("\n  );", start));
+  assert.ok(start >= 0 && card.includes('title="Retirar em Goiânia-GO"'), "o cartão da retirada");
   assert.match(card, /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(/, "a condição de mostrar a opção é a de antes (#397: no cofre, só o cartão do cofre)");
-  assert.match(card, /note=\{christmasClosed \? christmasClosedNote\(\) : undefined\}/);
-  assert.match(card, /showLocal\("pickup"\)/);
+  assert.match(card, /note=\{christmasClosed \? christmasClosedNote\(\) : \(newYearClosed \?\? undefined\)\}/);
+  assert.match(card, /onSelect=\{\(\) => \{[^}]*showLocal\("pickup"\)/, "tocar na opção marca a retirada");
 });
 
 test("cada lugar que mostra o horário ou a retirada usa o mesmo aviso", () => {
