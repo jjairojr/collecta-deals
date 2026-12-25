@@ -88,52 +88,60 @@ export default async function CartinhasPokemonPage() {
       {shown.length > 0 && (
         <JsonLd data={itemListJsonLd("Cartinhas Pokémon seladas", shown.map((s) => `/selado/${s.slug}`))} />
       )}
-      <Container className="py-9">
-        <SectionHead title="Cartinhas Pokémon" eyebrow="ONDE COMPRAR ORIGINAIS" size="md" heading="h1" />
-        <CategoryIntro>
-          Na Collecta você compra cartinhas Pokémon originais: {list.length} produtos selados
-          {blister ? `, com blister a partir de ${brl(blister.price)}` : ""}, booster box e ETB lacrados, e {singles}{" "}
-          cartas avulsas conferidas uma a uma. Tem produto em português, inglês, japonês e chinês, loja física em Goiânia
-          e envio para todo o Brasil.
-        </CategoryIntro>
+      <Container className="py-9 max-sm:pt-4">
+        <SectionHead title="Cartinhas Pokémon" eyebrow="ONDE COMPRAR ORIGINAIS" size="sm" heading="h1" eyebrowDesktopOnly />
+        {/* G743: no celular a lista de selados vem logo depois do título; a abertura e os 2 quadros
+            descem para depois dela, com as mesmas palavras e na mesma ordem do HTML. */}
+        <div className="max-sm:flex max-sm:flex-col">
+          <div className="max-sm:order-1">
+            <CategoryIntro>
+              Na Collecta você compra cartinhas Pokémon originais: {list.length} produtos selados
+              {blister ? `, com blister a partir de ${brl(blister.price)}` : ""}, booster box e ETB lacrados, e {singles}{" "}
+              cartas avulsas conferidas uma a uma. Tem produto em português, inglês, japonês e chinês, loja física em Goiânia
+              e envio para todo o Brasil.
+            </CategoryIntro>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          <DocSection title="Por onde começar">
-            <p>
-              <strong className="text-white">Para presentear ou começar a colecionar:</strong> um blister (alguns boosters
-              com carta promocional) ou uma Coleção Treinador Avançado (ETB).
-            </p>
-            <p>
-              <strong className="text-white">Para abrir em quantidade ou guardar lacrado:</strong> a booster box, que nas
-              coleções principais traz 36 pacotes.
-            </p>
-            <p>
-              <strong className="text-white">Para buscar uma carta específica:</strong> as{" "}
-              <Link href="/singles/pokemon" className="text-brand-soft underline-offset-4 hover:underline">
-                cartas Pokémon avulsas
-              </Link>
-              , com a condição descrita em cada anúncio.
-            </p>
-          </DocSection>
-          <DocSection title="Como saber se a cartinha é original">
-            <p>Compre de loja com CNPJ e endereço. A Collecta tem loja física: {STORE_ADDRESS_LINE}.</p>
-            <p>
-              No Brasil, os produtos em português são distribuídos pela Copag. Desconfie de caixa sem lacre de fábrica ou
-              com plástico refeito.
-            </p>
-            <p>Preço muito abaixo do mercado é o sinal mais comum de falsificação ou de produto relacrado.</p>
-          </DocSection>
+            <div className="mt-8 grid gap-4 sm:grid-cols-2">
+              <DocSection title="Por onde começar">
+                <p>
+                  <strong className="text-white">Para presentear ou começar a colecionar:</strong> um blister (alguns boosters
+                  com carta promocional) ou uma Coleção Treinador Avançado (ETB).
+                </p>
+                <p>
+                  <strong className="text-white">Para abrir em quantidade ou guardar lacrado:</strong> a booster box, que nas
+                  coleções principais traz 36 pacotes.
+                </p>
+                <p>
+                  <strong className="text-white">Para buscar uma carta específica:</strong> as{" "}
+                  <Link href="/singles/pokemon" className="text-brand-soft underline-offset-4 hover:underline">
+                    cartas Pokémon avulsas
+                  </Link>
+                  , com a condição descrita em cada anúncio.
+                </p>
+              </DocSection>
+              <DocSection title="Como saber se a cartinha é original">
+                <p>Compre de loja com CNPJ e endereço. A Collecta tem loja física: {STORE_ADDRESS_LINE}.</p>
+                <p>
+                  No Brasil, os produtos em português são distribuídos pela Copag. Desconfie de caixa sem lacre de fábrica ou
+                  com plástico refeito.
+                </p>
+                <p>Preço muito abaixo do mercado é o sinal mais comum de falsificação ou de produto relacrado.</p>
+              </DocSection>
+            </div>
+          </div>
+
+          <section className="mt-10 max-sm:mt-0 max-sm:flex max-sm:flex-col">
+            <SectionHead
+              title="Selados Pokémon em estoque"
+              eyebrow="BOOSTER BOX · ETB · BLISTER"
+              size="xs"
+              eyebrowDesktopOnly
+              actionBelowOnMobile
+              action={{ label: "VER TODOS ›", href: "/selado/pokemon" }}
+            />
+            <SealedGrid list={shown} listId="cartinhas_pokemon" listName="Cartinhas Pokémon" shortPhoto />
+          </section>
         </div>
-
-        <section className="mt-10">
-          <SectionHead
-            title="Selados Pokémon em estoque"
-            eyebrow="BOOSTER BOX · ETB · BLISTER"
-            size="md"
-            action={{ label: "VER TODOS ›", href: "/selado/pokemon" }}
-          />
-          <SealedGrid list={shown} listId="cartinhas_pokemon" listName="Cartinhas Pokémon" />
-        </section>
 
         <SealedCollectionLinks title="Coleções Pokémon" collections={liveCollections(sealed, "pokemon")} />
         <FaqSection items={faq} />

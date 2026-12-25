@@ -78,7 +78,10 @@ export function StepCard({
 // sits on the right, an optional struck-through "was" price under it. A note goes
 // below, in the whole width of the card. Below 360px the price drops under the title,
 // lined up with the text after the dot: at 320 "R$ 9.900,00" passed the right edge
-// (Designer, lote 167).
+// (Designer, lote 167). `details` opens under the card once it is picked (lote 216): it stays out
+// of the button, so the option name is not the whole address. Whoever passes it, even false,
+// always gets the same box around: if the box came only on picking, the button would be
+// created again and lose the keyboard focus.
 export function ChoiceCard({
   title,
   lines,
@@ -87,6 +90,7 @@ export function ChoiceCard({
   priceNote,
   note,
   notePlain = false,
+  details,
   selected,
   onSelect,
 }: {
@@ -99,16 +103,19 @@ export function ChoiceCard({
   note?: React.ReactNode;
   /** Lote 258: a nota em peso normal, para o trecho em negrito aparecer (nota do cofre). */
   notePlain?: boolean;
+  details?: React.ReactNode;
   selected: boolean;
   onSelect: () => void;
 }) {
-  return (
+  const boxed = details !== undefined;
+  const frame = !boxed ? "sticker rounded-[12px] [--sh:3px]" : details ? "rounded-t-[8px]" : "rounded-[8px]";
+  const button = (
     <button
       type="button"
       role="radio"
       aria-checked={selected}
       onClick={onSelect}
-      className={`sticker flex min-h-[64px] w-full flex-col items-stretch justify-center rounded-[12px] px-3.5 py-3 text-left transition-colors [--sh:3px] ${
+      className={`${frame} flex min-h-[64px] w-full flex-col items-stretch justify-center px-3.5 py-3 text-left transition-colors ${
         selected ? "bg-brand text-white" : "bg-outline text-[#c9c9d1] hover:text-white"
       }`}
     >
@@ -147,6 +154,15 @@ export function ChoiceCard({
         </span>
       )}
     </button>
+  );
+  if (!boxed) {
+    return button;
+  }
+  return (
+    <div data-escolha-caixa className="sticker rounded-[12px] bg-outline [--sh:3px] max-lg:scroll-mb-[calc(var(--barra-fixa)+12px)]">
+      {button}
+      {details && <div className="px-3.5 pb-3 pt-2.5 text-[13px] leading-snug">{details}</div>}
+    </div>
   );
 }
 

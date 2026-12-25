@@ -5,7 +5,7 @@ import { hasTime } from "./format";
 // confirmação, com o cancelado cujo QR do Pix ainda pode ser pago e com o pedido pago
 // depois de cancelado. Os textos são os do design.md, "Pedidos no balcão".
 
-type Source = Pick<Order, "status" | "paymentMethod" | "mp" | "notes" | "expiresAt" | "replacedBy" | "supersededBy">;
+type Source = Pick<Order, "status" | "paymentMethod" | "mp" | "notes" | "expiresAt" | "replacedBy" | "supersededBy" | "stockPending">;
 
 // Nota que o servidor grava quando não conseguiu cancelar o Pix (pixcancel.go).
 const MAY_STILL_PAY = "pode ainda valer";
@@ -27,8 +27,14 @@ export function untilLabel(iso: string, now: number): string {
 }
 
 // cardConfirming: o cartão ainda está em análise no Mercado Pago ou no banco do cliente.
+// Com a baixa pendente o cartão já foi aprovado: quem avisa é stockPending.ts.
 export function cardConfirming(o: Source): boolean {
-  return o.status === "pending" && o.paymentMethod === "card" && (Boolean(o.mp.siteCardOpen) || o.mp.status === "in_process");
+  return (
+    o.status === "pending" &&
+    !o.stockPending &&
+    o.paymentMethod === "card" &&
+    (Boolean(o.mp.siteCardOpen) || o.mp.status === "in_process")
+  );
 }
 
 export const CARD_LINE = "Cartão em confirmação";

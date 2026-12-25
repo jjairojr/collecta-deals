@@ -1,4 +1,4 @@
-import { storeToday } from "@/lib/preorder";
+import { storeNow, storeToday } from "@/lib/preorder";
 import { SHIPPING } from "@/lib/store";
 
 /** Último dia em que um presente ainda chega a tempo. De 25/12 em diante não há aviso. */
@@ -60,11 +60,26 @@ export function isGoianiaCEP(cep: string): boolean {
 }
 
 /**
- * G913 (CEO): até 24/12, com CEP de Goiânia ou região, a retirada vai para o 1º lugar, sem vir
- * marcada. Com CEP de fora, ou de 25/12 em diante, a ordem de sempre.
+ * G953 (E384, exceção do CEO 22/12): em 24/12 (quinta) a loja fecha às 20h (lib/store.ts).
+ * Daí em diante a retirada é só a partir de 26/12, e nada promete "até 24/12 às 20h".
  */
-export function pickupFirstForChristmas(cep: string, today: string = storeToday()): boolean {
-  return beforeChristmas(today) && isGoianiaCEP(cep);
+const LAST_PICKUP = "2026-12-24T20:00";
+
+/**
+ * G953: se ainda dá para retirar antes do Natal, pela hora de Brasília (storeNow). Vale só para
+ * os textos da retirada e para ela vir em 1º. O aviso do correio segue no beforeChristmas, até
+ * 23h59. Uma data sozinha (AAAA-MM-DD) conta como o começo do dia.
+ */
+export function pickupBeforeChristmas(now: string = storeNow()): boolean {
+  return now < LAST_PICKUP;
+}
+
+/**
+ * G913 (CEO): até 24/12, com CEP de Goiânia ou região, a retirada vai para o 1º lugar, sem vir
+ * marcada. Com CEP de fora, ou depois, a ordem de sempre. G953: só até 24/12 às 19h59.
+ */
+export function pickupFirstForChristmas(cep: string, now: string = storeNow()): boolean {
+  return pickupBeforeChristmas(now) && isGoianiaCEP(cep);
 }
 
 /** Lote 264 (G828): 25/12 a loja não abre. Em 24/12 e 26/12 o horário é o normal. */
@@ -76,6 +91,35 @@ export const CHRISTMAS_PICKUP_NOTE = "Retirada até 24/12 às 20h ou a partir de
 export const CHRISTMAS_CLOSED_NOTE = `Natal: loja fechada em 25/12. ${CHRISTMAS_PICKUP_NOTE}`;
 
 /**
+ * G953 (Designer 12735, Lead 12748): de 24/12 às 20h em diante, a parte da retirada dos avisos
+ * diz só "a partir de 26/12". O aviso do correio fica igual e segue até 23h59 (beforeChristmas).
+ */
+export const CHRISTMAS_NOTE_LATE = "Não chega antes do Natal. Retirada na loja em Goiânia a partir de 26/12.";
+export const CHRISTMAS_SHIPPING_LINE_LATE = "Nenhuma entrega chega antes do Natal. Retirada na loja em Goiânia a partir de 26/12.";
+export const CHRISTMAS_PICKUP_NOTE_LATE = "Retirada a partir de 26/12.";
+export const CHRISTMAS_CLOSED_NOTE_LATE = `Natal: loja fechada em 25/12. ${CHRISTMAS_PICKUP_NOTE_LATE}`;
+
+/** G953: o aviso de cada transportadora e da Revisão, pela hora de Brasília. */
+export function christmasNote(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_NOTE : CHRISTMAS_NOTE_LATE;
+}
+
+/** G953: a linha única acima das transportadoras e do carrinho, pela hora de Brasília. */
+export function christmasShippingLine(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_SHIPPING_LINE : CHRISTMAS_SHIPPING_LINE_LATE;
+}
+
+/** G953: a retirada da caixa Entrega, pela hora de Brasília. */
+export function christmasPickupNote(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_PICKUP_NOTE : CHRISTMAS_PICKUP_NOTE_LATE;
+}
+
+/** G953: o aviso da loja fechada em 25/12, pela hora de Brasília. */
+export function christmasClosedNote(now: string = storeNow()): string {
+  return pickupBeforeChristmas(now) ? CHRISTMAS_CLOSED_NOTE : CHRISTMAS_CLOSED_NOTE_LATE;
+}
+
+/**
  * Se o aviso da loja fechada no Natal aparece: até 25/12, pela data de Brasília. De 26/12
  * em diante, nada. Página estática ou ISR confere de novo no navegador (useChristmasClosed).
  */
@@ -84,13 +128,58 @@ export function showChristmasClosed(today: string = storeToday()): boolean {
 }
 
 /**
+ * G1064 (Jairo, 24/12): 31/12 e 01/01 a loja também não abre. Mesmo jeito do 25/12; a postagem
+ * (HOLIDAYS) não muda: 31/12 segue dia útil para os Correios.
+ */
+const NEW_YEAR_EVE_CLOSED_DAY = "2026-12-31";
+const NEW_YEAR_CLOSED_DAY = "2027-01-01";
+
+/** G1064: de 26/12 até 31/12, os dois dias. Em 01/01, só ele: o 31/12 já passou. */
+export const NEW_YEAR_CLOSED_NOTE = "Ano-Novo: loja fechada em 31/12 e 01/01.";
+export const NEW_YEAR_CLOSED_NOTE_LAST = "Ano-Novo: loja fechada em 01/01.";
+
+/**
+ * G1064: se o aviso da loja fechada no Ano Novo aparece: quando o do Natal sai (26/12) até 01/01,
+ * pela data de Brasília. De 02/01 em diante, nada. Página estática ou ISR confere de novo no
+ * navegador (useNewYearClosed).
+ */
+export function showNewYearClosed(today: string = storeToday()): boolean {
+  return today > STORE_CLOSED_DAY && today <= NEW_YEAR_CLOSED_DAY;
+}
+
+/** G1064: o aviso do Ano Novo de hoje, ou null fora de 26/12 a 01/01. */
+export function newYearClosedNote(today: string = storeToday()): string | null {
+  if (!showNewYearClosed(today)) {
+    return null;
+  }
+  return today <= NEW_YEAR_EVE_CLOSED_DAY ? NEW_YEAR_CLOSED_NOTE : NEW_YEAR_CLOSED_NOTE_LAST;
+}
+
+/**
+ * G1064: "aberta todos os dias" vale fora da semana do Ano Novo. De 26/12 até 01/01 a frase sai,
+ * porque a loja fecha em 31/12 e 01/01. O horário de cada dia continua o mesmo.
+ * G1102: no próprio 25/12 também sai, porque a loja está fechada. Em 24/12 fica.
+ */
+export function openEveryDay(today: string = storeToday()): boolean {
+  return !christmasDay(today) && !showNewYearClosed(today);
+}
+
+/** G1102: hoje é o 25/12, o dia em que a loja não abre (o fim do showChristmasClosed). */
+export function christmasDay(today: string = storeToday()): boolean {
+  return today === STORE_CLOSED_DAY;
+}
+
+/**
  * Lote 276 (E323): os dias em que a loja não abre, para o specialOpeningHoursSpecification do
- * Google. Só 25/12, até o dia dele (showChristmasClosed). O 01/01 de HOLIDAYS só conta dias úteis
- * de postagem: nenhuma página diz que a loja fecha nesse dia, então ele não entra. O 24/12 é
- * horário normal e também não entra.
+ * Google. 25/12 até o dia dele (showChristmasClosed); G1064: de 26/12 em diante, 31/12 e 01/01,
+ * cada um até o dia dele. O mesmo tempo do aviso. O 24/12 é horário normal e não entra.
+ * O HOLIDAYS segue à parte: só conta os dias úteis de postagem.
  */
 export function storeClosedDays(today: string = storeToday()): string[] {
-  return showChristmasClosed(today) ? [STORE_CLOSED_DAY] : [];
+  if (showChristmasClosed(today)) {
+    return [STORE_CLOSED_DAY];
+  }
+  return showNewYearClosed(today) ? [NEW_YEAR_EVE_CLOSED_DAY, NEW_YEAR_CLOSED_DAY].filter((day) => day >= today) : [];
 }
 
 /** A data (AAAA-MM-DD) `days` dias úteis depois de `date`: de segunda a sexta, sem 25/12 e 01/01. */

@@ -1,4 +1,4 @@
-import { lineCap } from "@/lib/cart-add";
+import { lineCap, MAX_LINE_QTY } from "@/lib/cart-add";
 import type { KitOffer } from "@/lib/types";
 
 // Stock shown on product cards: the real count, as "RESTAM X" when it is low.
@@ -7,6 +7,17 @@ export const LOW_STOCK = 3;
 
 export function stockLabel(qty: number): string {
   return qty > 0 && qty <= LOW_STOCK ? `RESTAM ${qty}` : `${qty} UN`;
+}
+
+// G1074: a linha perto do + quando a quantidade chega no teto. Diz só o número que
+// existe, sem plural e sem urgência; nada de "últimas", nem promessa de aviso.
+export function capNote(stock: number): string {
+  return `Temos ${stock} no estoque.`;
+}
+
+/** No carrinho o teto pode ser o limite da linha (99), e não o estoque. */
+export function cartCapNote(stock?: number): string {
+  return lineCap(stock) === MAX_LINE_QTY ? "Até 99 por item." : capNote(stock ?? MAX_LINE_QTY);
 }
 
 // What one unit of a sealed product is, from its name: the catalog has no type

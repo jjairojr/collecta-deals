@@ -54,6 +54,9 @@ const SET_NAMES: Record<string, Record<string, string>> = {
     CRZ: "Crown Zenith",
     CZGG: "Crown Zenith Galarian Gallery",
     LORTG: "Lost Origin Trainer Gallery",
+    // G996: sem o nome em inglês, "Prismatic Evolutions" achava só o selado. Nome do filtro
+    // de expansões do pokemon.com/us (sv8pt5), lido em 23/12.
+    PRE: "Prismatic Evolutions",
     FST: "Fusion Strike",
     HIF: "Hidden Fates",
     // Lote 174 (G561): nome oficial em inglês do pokemon.com/us, lido pelo Explorer em 13/12.
@@ -84,6 +87,11 @@ const SET_NAMES: Record<string, Record<string, string>> = {
     VEN: "Vendetta",
   },
 };
+
+/** As siglas das coleções que o site conhece num jogo, como no cadastro ("OP14", "EB03"). */
+export function setCodes(game: string): string[] {
+  return Object.keys(SET_NAMES[game] ?? {});
+}
 
 export function setSlug(code: string): string {
   return code
@@ -129,6 +137,38 @@ const SET_NAMES_PT: Record<string, Record<string, string>> = {
     DAA: "Escuridão Incandescente",
     GRI: "Guardiões Ascendentes",
     SUM: "Sol e Lua",
+    // G986 (E405): pokemon.com/br, arquivo de cartas, filtro de expansões, lido em 22/12.
+    // sv09 "Amigos de Jornada"; swsh12pt5gg "Realeza Absoluta Galeria de Galar", o
+    // subconjunto de swsh12pt5 "Realeza Absoluta". Fica o nome da expansão: o da galeria
+    // passa de 60 no título e a carta voltaria à sigla. O número GG já diz que é a galeria.
+    JTG: "Amigos de Jornada",
+    CZGG: "Realeza Absoluta",
+    // G992: pokemon.com/br, arquivo de cartas, filtro de expansões, lido em 23/12. A sigla
+    // ligada ao código da expansão pelo rótulo em inglês do mesmo filtro no pokemon.com/us;
+    // PRE pela carta Leafeon ex sv8pt5/6. LORTG (swsh11tg) fica com o nome da expansão,
+    // como a CZGG: o número TG já diz que é a galeria. SFA: o filtro escreve "Fábula
+    // Nebulosas"; vale "Fábulas Nebulosas", da página da expansão (tcg.pokemon.com/pt-br/
+    // expansions/shrouded-fable) e do release oficial (press.pokemon.com/pt-BR), 23/12.
+    // SSPR ("Cartas promocionais", genérico) e PGO (fora da fonte) ficam em inglês.
+    ASR: "Estrelas Radiantes",
+    BLK: "Raio Preto",
+    BRS: "Astros Cintilantes",
+    DRI: "Rivais Predestinados",
+    FST: "Golpe Fusão",
+    HIF: "Destinos Ocultos",
+    LORTG: "Origem Perdida",
+    MEG: "Megaevolução",
+    MEW: "151",
+    OBF: "Obsidiana em Chamas",
+    PAF: "Destinos de Paldea",
+    PAR: "Fenda Paradoxal",
+    PRE: "Evoluções Prismáticas",
+    SFA: "Fábulas Nebulosas",
+    SIT: "Tempestade Prateada",
+    SV1: "Escarlate e Violeta",
+    TEF: "Forças Temporais",
+    TWM: "Máscaras do Crepúsculo",
+    WHT: "Fogo Branco",
   },
 };
 
@@ -217,6 +257,24 @@ export function findSet(singles: Single[], game: string, slug: string): SetSumma
   return setsOf(singles, game).find((s) => s.slug === slug) ?? null;
 }
 
+/**
+ * Lote 247 (G258): a coleção que só existe entre as cartas esgotadas leva à lista do jogo,
+ * em vez de 404. Temporário, porque ela volta a abrir quando entrar carta. Sigla inventada
+ * segue 404 (null).
+ */
+export function soldOutSetTarget(soldOut: Single[], game: string, slug: string): string | null {
+  return findSet(soldOut, game, slug) ? `/singles/${game}` : null;
+}
+
 export function setPath(game: string, code: string): string {
   return `/singles/${game}/colecao/${setSlug(code)}`;
+}
+
+/**
+ * G1126: o link da coleção na trilha da carta. Só existe quando a página da coleção abre, pela
+ * mesma conta da página (findSet nas cartas à venda). Sem carta à venda, null: a trilha vai do
+ * jogo direto à carta, na tela e no BreadcrumbList.
+ */
+export function cardSetHref(singles: Single[], game: string, code: string): string | null {
+  return findSet(singles, game, setSlug(code)) ? setPath(game, code) : null;
 }

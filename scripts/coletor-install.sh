@@ -27,6 +27,12 @@ if [ ! -d "$dest/data" ]; then
 	mv "$dest/data.novo" "$dest/data"
 fi
 (cd "$repo" && CGO_ENABLED=0 go build -o "$dest/opdeals-server.new" ./cmd/server)
+# cfgate também fora de ~/Documents (ver scripts/com.collecta.cfgate.plist).
+bindir="/Users/Shared/collecta-bot/bin"
+mkdir -p "$bindir"
+(cd "$repo" && go build -o "$bindir/cfgate.new" ./cmd/cfgate)
+chmod 755 "$bindir" "$bindir/cfgate.new"
+mv "$bindir/cfgate.new" "$bindir/cfgate"
 mv "$dest/opdeals-server.new" "$dest/opdeals-server"
 chmod 755 "$dest" "$dest/opdeals-server"
 

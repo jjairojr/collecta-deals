@@ -30,8 +30,8 @@ test("G433: no celular, a Revisão com o Pix no site diz GERAR PIX; cartão e Pi
   // Mesmo tamanho de letra e de recuo: "GERAR PIX" tem as 9 letras de "CONTINUAR", que já cabe a 360.
   assert.equal("GERAR PIX".length, "CONTINUAR".length);
   assert.equal("GERANDO...".length, "ABRINDO...".length);
-  // O computador continua com PAGAR COM PIX.
-  assert.ok(checkout.includes(': pixHere ? "PAGAR COM PIX" : "PAGAR COM MERCADO PAGO"'));
+  // O computador também diz GERAR PIX (G1098); o cartão e o Pix de fora seguem PAGAR COM MERCADO PAGO.
+  assert.ok(checkout.includes(': pixHere ? "GERAR PIX" // G1098: o mesmo texto da barra do celular (G433) : "PAGAR COM MERCADO PAGO"'));
 });
 
 test("G434: /pedido/ usa o topo do checkout (só a marca), sem busca, menu nem carrinho", () => {

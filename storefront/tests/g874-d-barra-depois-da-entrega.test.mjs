@@ -33,7 +33,7 @@ test("a nota da barra (#343, G789) continua igual e dentro da barra", () => {
     view,
     /const barNote =\s*\(topInView \? null : checkoutBarUnlockedNote\(payment, !!chosen, freeShippingMinBRL, pixCents\)\) \?\?\s*checkoutBarNote\(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0\);/,
   );
-  assert.match(bar, /\{barNote\}/);
+  assert.match(bar, /\{shippingWaits \? SHIPPING_PENDING_TEXT\[payment\] : barNote\}/);
   assert.match(bar, /\{notice && \(/);
 });
 

@@ -16,10 +16,12 @@ export default function SortableSealedGrid({
   list,
   listId,
   listName,
+  priorityCount = 0,
 }: {
   list: Sealed[];
   listId?: string;
   listName?: string;
+  priorityCount?: number;
 }) {
   const lowest = new URLSearchParams(useUrlQuery()).get("ordem") === LOWEST;
   const choose = (next: boolean) => {
@@ -49,7 +51,7 @@ export default function SortableSealedGrid({
           </FilterChip>
         </div>
       )}
-      <SealedGrid list={lowest ? byLowestPrice(list) : byRelevance(list)} listId={listId} listName={listName} />
+      <SealedGrid list={lowest ? byLowestPrice(list) : byRelevance(list)} listId={listId} listName={listName} priorityCount={priorityCount} />
     </>
   );
 }

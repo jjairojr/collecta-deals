@@ -16,7 +16,7 @@ import { brandFor, iconOf, isView, ligaLabels, scopeOf, type View } from "./bran
 import SelectionTray from "./components/SelectionTray";
 import AppSidebar from "./components/AppSidebar";
 import TopBar from "./components/TopBar";
-import { ExtraPaymentAlert, MispaidAlert, NoStockAlert } from "./components/OrderAlert";
+import { ExtraPaymentAlert, MispaidAlert, NoStockAlert, StockWaitAlert } from "./components/OrderAlert";
 import PageHeader from "./components/PageHeader";
 import ScreenBoundary from "./components/ScreenBoundary";
 import TokenCard from "./components/TokenCard";
@@ -69,15 +69,16 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   },
   sealed: {
     title: "Selados",
-    description: "Produtos selados — tendência de preço e vendas inferidas.",
+    description: "Produtos selados: tendência de preço e vendas inferidas.",
   },
   vendas: {
     title: "Vendas",
-    description: "O que já vendeu, da mais recente para a mais antiga — receita, custo e lucro de cada item.",
+    description: "O que já vendeu, da mais recente para a mais antiga: receita, custo e lucro de cada item.",
   },
   pedidos: {
     title: "Pedidos",
-    description: "Pedidos pagos pelo site — endereço, frete escolhido, rastreio e baixa automática no estoque.",
+    // G955: sem subtítulo, para a lista começar acima da dobra num dia cheio.
+    description: "",
   },
   conversas: {
     title: "Conversas",
@@ -90,11 +91,11 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   importar: {
     title: "Importar / Exportar",
     description:
-      "Piso em inglês da Liga contra o anúncio ao vivo da TCGplayer, nos dois sentidos — o que trazer dos EUA e o que mandar pra lá.",
+      "Piso em inglês da Liga contra o anúncio ao vivo da TCGplayer, nos dois sentidos: o que trazer dos EUA e o que mandar para lá.",
   },
   importarjp: {
     title: "Importar Japão",
-    description: "AR e SAR japonesas da Card Rush contra o piso japonês e português da Liga — o que vale trazer do Japão.",
+    description: "AR e SAR japonesas da Card Rush contra o piso japonês e português da Liga: o que vale trazer do Japão.",
   },
   financeiro: {
     title: "Financeiro",
@@ -102,11 +103,11 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   },
   despesas: {
     title: "Despesas",
-    description: "Gastos do negócio — lançamentos do mês e despesas fixas recorrentes.",
+    description: "Gastos do negócio: lançamentos do mês e despesas fixas.",
   },
   estoque: {
     title: "Anúncios",
-    description: "Preço de venda, vitrine do site e Liga — como cada item está anunciado.",
+    description: "Preço de venda, vitrine do site e Liga: como cada item está anunciado.",
   },
   orcamento: {
     title: "Orçamento",
@@ -146,7 +147,7 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   },
   guialiga: {
     title: "Guia da Liga",
-    description: "Como mexer na loja da LigaMagic no dia a dia — passo a passo, com prints.",
+    description: "Como mexer na loja da LigaMagic no dia a dia: passo a passo, com prints.",
   },
 };
 
@@ -324,6 +325,11 @@ export default function App() {
                   <NoStockAlert count={orderAlerts.noStock} action="Ver pedidos" onOpen={() => openView("pedidos")} />
                 </div>
               )}
+              {orderAlerts.stockWait.length > 0 && activeView !== "pedidos" && (
+                <div className="mb-6">
+                  <StockWaitAlert orders={orderAlerts.stockWait} action="Ver pedidos" onOpen={() => openView("pedidos")} />
+                </div>
+              )}
               {orderAlerts.mispaid.length > 0 && activeView !== "pedidos" && (
                 <div className="mb-6">
                   <MispaidAlert orders={orderAlerts.mispaid} action="Ver pedidos" onOpen={() => openView("pedidos")} />
@@ -380,7 +386,15 @@ export default function App() {
                   </div>
                 ) : activeView === "compras" ? (
                   <div className="mt-6">
-                    <PurchasesPage onPublish={openOffSite} />
+                    <PurchasesPage
+                      onPublish={openOffSite}
+                      onOpenOrder={(id) => {
+                        if (id) {
+                          setFocusOrder(id);
+                        }
+                        openView("pedidos");
+                      }}
+                    />
                   </div>
                 ) : activeView === "importar" ? (
                   <div className="mt-6">
