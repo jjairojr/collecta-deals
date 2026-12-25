@@ -166,10 +166,26 @@
   animation: rise 0.35s ease both;
 }
 
+/* G1038: o aviso do carrinho que abre em cima desce em vez de subir. */
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-drop {
+  animation: drop 0.35s ease both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-blink,
   .animate-bob,
-  .animate-rise {
+  .animate-rise,
+  .animate-drop {
     animation: none;
   }
 }

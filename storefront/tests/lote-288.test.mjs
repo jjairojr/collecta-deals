@@ -14,10 +14,11 @@ test("G881: o aviso do carrinho tem um × de 44 px que fecha na hora, e o tempo 
   assert.match(botao, /\bw-11\b/);
   assert.match(botao, /setVisible\(false\)/);
   assert.match(botao, />\s*×\s*<\/span>\s*$/);
-  // Fica no canto de cima do aviso, fora da linha do VER: a linha fica como era
+  // Fica num canto do aviso (G1038: de cima embaixo, de baixo em cima), fora da linha do VER: a linha fica como era
   // (gap-3), e o "NO CARRINHO: N" não perde largura a 320.
-  assert.match(botao, /className="absolute /);
-  assert.match(toast, /<div className="sticker animate-rise relative /);
+  assert.match(botao, /className=\{`absolute /);
+  assert.match(toast, /<div className=\{`sticker \$\{SIDE\[side\]\.rise\} relative /);
+  assert.match(toast, /bottom: \{[^}]*rise: "animate-rise"/);
   const linha = toast.slice(toast.indexOf('<div className="flex items-center gap-3">'), toast.indexOf("VER\n"));
   assert.ok(linha.length > 0);
   assert.ok(i > toast.indexOf("VER\n"));

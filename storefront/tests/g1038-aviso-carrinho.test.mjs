@@ -26,13 +26,22 @@ test("G1038.1: o nome do produto vai em até 2 linhas, sem reticências na 1ª",
   assert.ok(!/\{shown\.name\}/.test(toast.match(/<div className="[^"]*\btruncate\b[^"]*">[^<]*<\/div>/g)?.join("") ?? ""));
 });
 
-test("G1038.2: no celular mais perto da borda e da barra fixa; a partir de sm, igual a antes", () => {
-  const caixa = toast.match(/<div\s+className="(fixed [^"]*)"\s+onMouseEnter/)?.[1] ?? "";
-  assert.ok(tem(caixa, "fixed", "z-50", "inset-x-3", "bottom-[calc(0.5rem+var(--barra-fixa,0px))]"), caixa);
-  assert.ok(tem(caixa, "sm:inset-x-auto", "sm:right-6", "sm:w-[360px]", "sm:bottom-[calc(1rem+var(--barra-fixa,0px))]"), caixa);
-  assert.ok(!tem(caixa, "inset-x-4") && !tem(caixa, "bottom-[calc(1rem+var(--barra-fixa,0px))]"), caixa);
+test("G1038.2: embaixo, igual a antes; em cima, a 8 px do topo (design.md:16647)", () => {
+  const base = toast.match(/className=\{`(fixed [^`$]*) \$\{SIDE\[side\]\.box\}`\}/)?.[1] ?? "";
+  assert.ok(tem(base, "fixed", "z-50", "inset-x-3", "sm:inset-x-auto", "sm:right-6", "sm:w-[360px]"), base);
+  assert.ok(!tem(base, "inset-x-4"), base);
+  const lado = (nome) => toast.match(new RegExp(`${nome}: \\{\\s*box: "([^"]*)",\\s*rise: "([^"]*)",\\s*close: "([^"]*)"`))?.slice(1) ?? [];
+  const [baixo, sobeBaixo, xBaixo] = lado("bottom");
+  const [cima, sobeCima, xCima] = lado("top");
+  assert.equal(baixo, "bottom-[calc(0.5rem+var(--barra-fixa,0px))] sm:bottom-[calc(1rem+var(--barra-fixa,0px))]");
+  assert.equal(cima, "top-[max(0.5rem,env(safe-area-inset-top))] sm:top-6");
+  assert.equal(sobeBaixo, "animate-rise");
+  assert.equal(sobeCima, "animate-drop");
+  assert.equal(xBaixo, "-top-8");
+  assert.equal(xCima, "-bottom-8");
+  assert.doesNotMatch(toast, /onMouseEnter|onMouseLeave/);
   // Por dentro, um pouco menor no celular.
-  assert.match(toast, /<div className="sticker animate-rise relative rounded-\[12px\] bg-outline p-3 sm:p-3\.5 \[--sh:5px\]">/);
+  assert.match(toast, /<div className=\{`sticker \$\{SIDE\[side\]\.rise\} relative rounded-\[12px\] bg-outline p-3 sm:p-3\.5 \[--sh:5px\]`\}>/);
   assert.match(toast, /<span className="grid h-8 w-8 shrink-0 place-items-center[^"]*">\s*OK\s*<\/span>/);
   assert.match(toast, /<FreeShippingNudgeBar bar=\{bar\} className="mt-2 border-t-2 border-surface pt-2" \/>/);
   assert.match(toast, /<div className="mt-2 flex items-center gap-3 border-t-2 border-surface pt-2">\s*<div className="min-w-0 flex-1">\s*<div className="font-pixel text-\[8px\] text-brand-soft">PROTEJA A CARTA/);
@@ -55,4 +64,53 @@ test("G1038.4: nada de travar a âncora de rolagem da página inteira", () => {
   for (const f of ["components/cart/CartToast.tsx", "app/globals.css"]) {
     assert.doesNotMatch(ler(f), /overflow-?anchor/i, f);
   }
+});
+
+// Sem o comentário, para as regras não acharem o texto do comentário.
+const codigo = toast.replace(/\/\/[^\n]*/g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+
+test("G1038.5: o toque é ouvido com capture, fora do aviso, e o limite é 45%", () => {
+  assert.match(codigo, /const TOP_LIMIT = 0\.45;/);
+  assert.match(codigo, /window\.addEventListener\("pointerdown", onDown, \{ capture: true, passive: true \}\);/);
+  assert.match(codigo, /window\.removeEventListener\("pointerdown", onDown, \{ capture: true \}\);/);
+  const onDown = codigo.slice(codigo.indexOf("const onDown"), codigo.indexOf("window.addEventListener"));
+  assert.match(onDown, /closest\?\.\("\[data-aviso-carrinho\]"\)\) return;\s*tapY\.current = e\.clientY;/);
+  // Não fecha ao tocar fora nem ao rolar: o toque só guarda o lugar.
+  assert.doesNotMatch(onDown, /setVisible|setHover/);
+  assert.doesNotMatch(codigo, /"scroll"|onScroll|"touchmove"|"wheel"/);
+  assert.match(codigo, /<div\s+data-aviso-carrinho\s+className=\{`fixed /);
+  assert.match(codigo, /setSide\(y !== null && y < window\.innerHeight \* TOP_LIMIT \? "bottom" : "top"\);/);
+  assert.match(codigo, /useState<"top" \| "bottom">\("top"\)/);
+});
+
+test("G1038.6: o lado só muda com o aviso fechado", () => {
+  const efeito = codigo.slice(codigo.indexOf("if (!lastAdded)"), codigo.indexOf("}, [lastAdded]);"));
+  const i = efeito.indexOf("if (!visibleRef.current) {");
+  assert.ok(i > 0, efeito);
+  assert.ok(efeito.indexOf("setSide(") > i && efeito.indexOf("setSide(") < efeito.indexOf("setVisible(true)"), efeito);
+  assert.equal(codigo.split("setSide(").length - 1, 1);
+  assert.match(codigo, /visibleRef\.current = visible;/);
+});
+
+test("G1038.7: hover só com o mouse; no toque o tempo corre sempre", () => {
+  assert.match(codigo, /onPointerEnter=\{\(e\) => \{\s*if \(e\.pointerType === "mouse"\) setHover\(true\);\s*\}\}/);
+  assert.match(codigo, /onPointerLeave=\{\(\) => setHover\(false\)\}/);
+  assert.equal(codigo.split("setHover(true)").length - 1, 1);
+});
+
+test("G1038.8: o × muda de canto e mantém o toque de 44 px", () => {
+  const i = toast.indexOf('aria-label="Fechar aviso"');
+  const cls = toast.slice(i).match(/className=\{`([^`]*)`\}/)?.[1] ?? "";
+  assert.equal(cls, "absolute -right-5 ${SIDE[side].close} grid h-11 w-11 place-items-center");
+});
+
+test("G1038.9: animate-drop em shared/arcade.css, parado com menos movimento", () => {
+  const css = ler("../shared/arcade.css");
+  const kf = css.match(/@keyframes drop \{([\s\S]*?)\n\}/)?.[1] ?? "";
+  assert.match(kf, /from \{\s*opacity: 0;\s*transform: translateY\(-8px\);\s*\}/);
+  assert.match(kf, /to \{\s*opacity: 1;\s*transform: translateY\(0\);\s*\}/);
+  assert.match(css, /\.animate-drop \{\s*animation: drop 0\.35s ease both;\s*\}/);
+  const menos = css.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
+  assert.match(menos, /\.animate-rise,\s*\.animate-drop \{\s*animation: none;/);
+  assert.match(css, /@keyframes rise \{\s*from \{\s*opacity: 0;\s*transform: translateY\(8px\);/);
 });
