@@ -69,11 +69,11 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   },
   sealed: {
     title: "Selados",
-    description: "Produtos selados — tendência de preço e vendas inferidas.",
+    description: "Produtos selados: tendência de preço e vendas inferidas.",
   },
   vendas: {
     title: "Vendas",
-    description: "O que já vendeu, da mais recente para a mais antiga — receita, custo e lucro de cada item.",
+    description: "O que já vendeu, da mais recente para a mais antiga: receita, custo e lucro de cada item.",
   },
   pedidos: {
     title: "Pedidos",
@@ -91,11 +91,11 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   importar: {
     title: "Importar / Exportar",
     description:
-      "Piso em inglês da Liga contra o anúncio ao vivo da TCGplayer, nos dois sentidos — o que trazer dos EUA e o que mandar pra lá.",
+      "Piso em inglês da Liga contra o anúncio ao vivo da TCGplayer, nos dois sentidos: o que trazer dos EUA e o que mandar para lá.",
   },
   importarjp: {
     title: "Importar Japão",
-    description: "AR e SAR japonesas da Card Rush contra o piso japonês e português da Liga — o que vale trazer do Japão.",
+    description: "AR e SAR japonesas da Card Rush contra o piso japonês e português da Liga: o que vale trazer do Japão.",
   },
   financeiro: {
     title: "Financeiro",
@@ -147,7 +147,7 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   },
   guialiga: {
     title: "Guia da Liga",
-    description: "Como mexer na loja da LigaMagic no dia a dia — passo a passo, com prints.",
+    description: "Como mexer na loja da LigaMagic no dia a dia: passo a passo, com prints.",
   },
 };
 
