@@ -1,5 +1,6 @@
 import "server-only";
 import type { Single } from "@/lib/types";
+import { fetchUpstream } from "@/lib/upstream";
 
 export interface MarketRow {
   language: string;
@@ -32,6 +33,12 @@ interface RawMarket {
   date?: string;
 }
 
+// G1091: a linha guardada vale 1 h. Quando a 1ª tentativa dá 5xx (o servidor
+// reiniciando), a 2ª pede 10 s: assim a página que sair sem o preço de mercado fica
+// no máximo 10 s no cache, em vez de 60 s, e a próxima visita já a refaz.
+export const MARKET_REVALIDATE = 3600;
+export const MARKET_FAILURE_REVALIDATE = 10;
+
 export async function loadMarket(item: Single): Promise<MarketRow[]> {
   const base = process.env.STOREFRONT_API;
   // The market rows are the raw card's NM prices: beside a graded slab they
@@ -43,8 +50,12 @@ export async function loadMarket(item: Single): Promise<MarketRow[]> {
     languagesFor(item).map(async (lang) => {
       const p = new URLSearchParams({ game: item.game, set: item.recordSet ?? item.set, number: item.number, lang: lang.code });
       try {
-        const res = await fetch(`${base}/api/storefront/market?${p.toString()}`, { next: { revalidate: 3600 } });
-        if (!res.ok) {
+        const res = await fetchUpstream(
+          `${base}/api/storefront/market?${p.toString()}`,
+          { next: { revalidate: MARKET_REVALIDATE } },
+          { next: { revalidate: MARKET_FAILURE_REVALIDATE } },
+        );
+        if (!res?.ok) {
           return null;
         }
         const m = (await res.json()) as RawMarket;

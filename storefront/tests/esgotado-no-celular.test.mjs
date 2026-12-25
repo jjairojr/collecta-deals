@@ -13,7 +13,8 @@ test("botão logo depois do preço só no selado e no acessório; a página da c
 
 test("tudo o que muda no esgotado vale só abaixo de 1024px", () => {
   const ligado = [...bloco.matchAll(/compact\s*\? "([^"]+)"/g)].map((m) => m[1].split(" "));
-  assert.equal(ligado.length, 5);
+  // Lote 247: o botão de compra antes do WhatsApp é o sexto.
+  assert.equal(ligado.length, 6);
   for (const classe of ligado.flat()) {
     assert.match(classe, /^(max-lg|lg):/, classe);
   }

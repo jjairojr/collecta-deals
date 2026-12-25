@@ -27,8 +27,9 @@ test("G880: na barra de 2 andares, itens e preço dividem a 1ª linha", () => {
   // O botão continua com 44 px ou mais de toque.
   assert.match(view, /floors\("order-first basis-full min-h-11", "min-h-12 /);
   // Os textos e a conta não mudam.
-  assert.match(view, /\{chosen \? "TOTAL" : "SEM O FRETE"\}/);
+  assert.match(view, /\{shownChosen \? "TOTAL" : "SEM O FRETE"\}/);
   assert.match(view, /\{unitsLabel\(units\)\}/);
-  assert.match(view, /\{brl\(totalCents\)\}/);
-  assert.match(view, /\{barNote\}/);
+  // G969: o total mostrado tira o frete só enquanto a cotação nova não chega.
+  assert.match(view, /\{brl\(shownTotalCents\)\}/);
+  assert.match(view, /\{shippingWaits \? SHIPPING_PENDING_TEXT\[payment\] : barNote\}/);
 });

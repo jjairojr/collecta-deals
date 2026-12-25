@@ -15,7 +15,8 @@ import { GUIDES, guideBySlug, guideFaq, guideMeta, guidePath, SHELF_ID, shelfPro
 import { shipsByPromise } from "@/lib/preorder";
 import { articleJsonLd, breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
 
-export const revalidate = 300;
+// G953: 60 s (era 300). O title e a pergunta do Natal mudam às 20h de 24/12 só no servidor.
+export const revalidate = 60;
 export const dynamicParams = false;
 
 export function generateStaticParams() {

@@ -9,7 +9,7 @@ export interface ExtraPayment {
   amount: number | null;
 }
 
-type Source = Pick<Order, "number" | "status" | "mp" | "notes">;
+type Source = Pick<Order, "number" | "status" | "mp" | "notes" | "stockPending">;
 
 function noted(notes: string | undefined): number[] {
   return [...(notes ?? "").matchAll(/pagamento duplicado (\d+)/g)].map((m) => Number(m[1]));
@@ -40,8 +40,10 @@ function isSettled(notes: string | undefined, paymentID: number): boolean {
 // O que entrou a mais e ainda está com a loja: sai quando o Mercado Pago avisa a devolução
 // daquele pagamento, ou quando alguém marca como resolvido.
 export function extraPaymentsOf(order: Source): ExtraPayment[] {
-  // Com "Pagamento falhou" quem avisa é o valor diferente.
-  if (order.status === "failed" || order.status === "pending" || order.status === "expired") {
+  // Com "Pagamento falhou" quem avisa é o valor diferente. Pendente com a baixa esperando já
+  // foi pago: o segundo pagamento conta.
+  const unpaid = order.status === "pending" && !order.stockPending;
+  if (order.status === "failed" || unpaid || order.status === "expired") {
     return [];
   }
   const attempts = order.mp.attempts ?? [];

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
+import { OpenEveryDay } from "@/components/chrome/ChristmasClosedNote";
 import JsonLd from "@/components/seo/JsonLd";
 import Container from "@/components/ui/Container";
 import DocSection from "@/components/ui/DocSection";
@@ -10,19 +11,23 @@ import FaqSection from "@/components/ui/FaqSection";
 import SectionHead from "@/components/ui/SectionHead";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import { eventLines, eventWhatsAppText, fixedDaysSentence, nextDated, type EventLine } from "@/lib/events";
+import { openEveryDay } from "@/lib/christmas";
 import { breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
 import { STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT, STORE_MAPS_URL } from "@/lib/store";
+import { playTablesAnswer, torneiosDescription } from "@/lib/torneios";
 import { whatsappURL } from "@/lib/whatsapp";
 
 // O evento com data some sozinho no dia seguinte: a página se refaz ao menos de hora em hora.
 export const revalidate = 3600;
 
-export const metadata: Metadata = {
-  title: "Torneios de TCG em Goiânia: semanais, com premiação e gratuitos",
-  description:
-    "A Collecta recebe torneios de card games toda semana em Goiânia: torneios com premiação, torneios gratuitos e encontros 4fun para jogar por diversão. Galeria Badra, Setor Oeste, com mesas para jogar todos os dias.",
-  alternates: { canonical: "/torneios" },
-};
+// G1095: a descrição segue a data (lib/torneios.ts), por causa de 31/12 e 01/01.
+export function generateMetadata(): Metadata {
+  return {
+    title: "Torneios de TCG em Goiânia: semanais, com premiação e gratuitos",
+    description: torneiosDescription(),
+    alternates: { canonical: "/torneios" },
+  };
+}
 
 const faq = (fixedDays: string | null, next: EventLine | null): FaqItem[] => [
   {
@@ -49,7 +54,7 @@ const faq = (fixedDays: string | null, next: EventLine | null): FaqItem[] => [
   },
   {
     q: "Dá para jogar na loja fora dos dias de torneio?",
-    a: `Sim. A loja tem mesas para jogar e abre todos os dias: ${STORE_HOURS_TEXT}.`,
+    a: playTablesAnswer(),
   },
 ];
 
@@ -110,7 +115,8 @@ export default function TorneiosPage() {
             <CategoryIntro>
               A Collecta é loja e ponto de encontro de card games em Goiânia. Toda semana tem torneio na loja: torneios
               com premiação, torneios gratuitos e encontros 4fun, para quem quer jogar por diversão. Fica na Galeria
-              Badra, Setor Oeste, com mesas para jogar todos os dias ({STORE_HOURS_TEXT}).
+              Badra, Setor Oeste, com mesas para jogar
+              <OpenEveryDay initial={openEveryDay()}> todos os dias</OpenEveryDay> ({STORE_HOURS_TEXT}).
             </CategoryIntro>
           </>
         )}
