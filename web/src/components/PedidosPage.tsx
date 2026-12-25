@@ -16,8 +16,10 @@ import {
 } from "lucide-react";
 import {
   listOrders,
+  markTrackingTold,
   returnOrderStock,
   undoOrderReturn,
+  undoTrackingTold,
   updateOrder,
   type Order,
   type OrderLine,
@@ -71,7 +73,13 @@ import {
   trackingDoubt,
   type TrackingDoubt,
 } from "../orderShipping";
-import { TRACKING_FAILED_LINE, anyTrackingUntold, trackingFailureBox } from "../trackingFailure";
+import {
+  TRACKING_FAILED_LINE,
+  anyTrackingUntold,
+  trackingFailureBox,
+  trackingToldError,
+  trackingToldLine,
+} from "../trackingFailure";
 import { moneyStatus, moneyWarning, stockOnly } from "../orderRefund";
 import { STOCK_WAIT_LABEL, STOCK_WAIT_RULE, stockWaitLine, stockWaitOf, stockWaits } from "../stockPending";
 import {
@@ -746,8 +754,14 @@ type Question =
   | { about: "tracking"; sent: OrderPatch; doubt: TrackingDoubt }
   | { about: "riders"; sent: OrderPatch; status: "shipped" | "delivered"; riders: Order[] };
 
+// O botão do rastreio avisado à mão que foi tocado: o erro dele aparece na caixa, não no pé do pedido.
+type Told = "tell" | "untell";
+
 // Os avisos do pedido aberto cabem na largura do celular, sem arrastar a tabela.
 const PHONE_WIDTH = "max-w-[calc(100vw-81px)] sm:max-w-none";
+// Com botão à direita, a caixa também para na parte visível da tabela até ela caber inteira. A partir de 1024 px desconta o menu lateral.
+const VISIBLE_WIDTH =
+  "max-w-[calc(100vw-81px)] sm:max-w-[calc(100vw-100px)] lg:max-w-[calc(100vw-372px)] xl:max-w-none";
 
 // G840: até quando postar, a previsão que o cliente viu e o destaque de atrasado, em texto
 // pequeno para a linha não crescer. Abaixo de xl (1280) a coluna Frete pode ficar fora da
@@ -815,10 +829,13 @@ function OrderRow({
     setTarget(order.status);
   }, [order.status]);
 
+  // wrote: o botão do rastreio avisado à mão que gravou por último, ou null para os outros.
+  const [wrote, setWrote] = useState<Told | null>(null);
   // Quem foi marcado junto nesta gravação, para o aviso e o Desfazer (G955).
   const marked = useRef<Order[]>([]);
-  const run = (call: () => Promise<Order>, sent: OrderPatch = {}) =>
+  const run = (call: () => Promise<Order>, sent: OrderPatch = {}, from: Told | null = null) =>
     write(async () => {
+      setWrote(from);
       setHalted(null);
       setReturned(null);
       marked.current = [];
@@ -1028,8 +1045,35 @@ function OrderRow({
   const doublePaid = paidAfterCancel(order, pickup);
   const supersededLine = supersededPaidLine(order);
   const untold = trackingFailureBox(order);
+  const told = trackingToldLine(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
+
+  // Só um dos dois botões existe por vez. O que foi tocado some ao salvar, e o foco cairia no topo da página.
+  const toldButton = useRef<HTMLButtonElement>(null);
+  const toldTapped = useRef(false);
+  useEffect(() => {
+    if (toldTapped.current && !busy) {
+      toldTapped.current = false;
+      if (document.activeElement === document.body) {
+        toldButton.current?.focus({ preventScroll: true });
+      }
+    }
+  }, [busy]);
+
+  // Na falha a lista não é relida: com o código novo na tela, o próximo toque marcaria um código que o cliente não tem.
+  const sendTold = (from: Told) => {
+    toldTapped.current = true;
+    const send = from === "tell" ? markTrackingTold : undoTrackingTold;
+    return run(
+      () =>
+        send(order.id, order.trackingCode ?? "").catch((err: unknown) => {
+          throw isUnauthorized(err) ? err : new Error(trackingToldError(err, from === "untell"));
+        }),
+      {},
+      from,
+    );
+  };
 
   // Grava só o "resolvido", por cima da nota que já estava salva.
   const settle = (paymentID: number) =>
@@ -1223,10 +1267,40 @@ function OrderRow({
               <div
                 className={cn(
                   "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
-                  PHONE_WIDTH,
+                  VISIBLE_WIDTH,
                 )}
               >
-                {untold}
+                <div className="flex flex-col items-start gap-x-4 gap-y-2 pb-1 sm:flex-row sm:items-center sm:justify-between sm:pb-0">
+                  <p>{untold}</p>
+                  <Button
+                    ref={toldButton}
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 max-md:h-11"
+                    disabled={busy}
+                    onClick={() => sendTold("tell")}
+                  >
+                    {busy && wrote === "tell" ? "Salvando…" : "Já avisei o cliente"}
+                  </Button>
+                </div>
+                {wrote === "tell" && <WriteError className="mt-2 font-normal">{failed}</WriteError>}
+              </div>
+            )}
+            {told && (
+              <div className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>
+                <div className="flex flex-wrap items-center gap-x-3">
+                  <p role="status">{told}</p>
+                  <button
+                    ref={toldButton}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => sendTold("untell")}
+                    className="flex min-h-11 min-w-[74px] items-center text-xs font-bold text-brand-label underline underline-offset-4 disabled:opacity-50 sm:min-h-8"
+                  >
+                    {busy && wrote === "untell" ? "Desfazendo…" : "Desfazer"}
+                  </button>
+                </div>
+                {wrote === "untell" && <WriteError>{failed}</WriteError>}
               </div>
             )}
             {repeat && (
@@ -1671,7 +1745,7 @@ function OrderRow({
                 {returned.remind && <p className="mt-1 text-amber-300">{returned.remind}</p>}
               </div>
             )}
-            <WriteError className={cn("mt-2", PHONE_WIDTH)}>{fromPost ? null : failed}</WriteError>
+            <WriteError className={cn("mt-2", PHONE_WIDTH)}>{wrote || fromPost ? null : failed}</WriteError>
             {halted && !fromPost && (
               <div
                 role="alert"
