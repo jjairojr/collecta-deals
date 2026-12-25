@@ -375,7 +375,9 @@ func TestStockFailureLatePaymentStillRespectsOthers(t *testing.T) {
 	}
 }
 
-// Cancelado e pago depois: cada nova tentativa não pode repetir a nota do pagamento atrasado.
+// Cancelado e pago depois (G909, decisão do CEO de 21/12, no lugar da regra do G679): o
+// aprovado vai para Problemas sem tocar no estoque, então o estoque travado não gera marca
+// de espera nem erro, e o aviso repetido não repete a nota.
 func TestStockFailurePaidAfterCancelNotesOnce(t *testing.T) {
 	f := splitFiles(t, checkoutServer(t))
 	o := f.createOrder(t)
@@ -384,14 +386,15 @@ func TestStockFailurePaidAfterCancelNotesOnce(t *testing.T) {
 	}
 	f.put(o, 1, "approved")
 	fix := jam(t, folderOf(f.store), 0o500)
-	f.notice(t, 1, http.StatusInternalServerError)
-	f.notice(t, 1, http.StatusInternalServerError)
-	if got := f.wantWaiting(t, o.ID, 1); got.StockPending.Was != orders.StatusCancelled || got.StockPending.Tries != 2 {
-		t.Fatalf("marca = %+v", got.StockPending)
-	}
+	f.notice(t, 1, http.StatusOK)
+	f.notice(t, 1, http.StatusOK)
 	fix()
 	f.notice(t, 1, http.StatusOK)
-	if got := f.wantPaid(t, o.ID, 2); strings.Count(got.Notes, "aprovado com o pedido já cancelado") != 1 {
+	got := f.order(t, o.ID)
+	if got.Status != orders.StatusCancelled || got.StockPending != nil || !got.PaidAt.IsZero() || unitsSold(t, f.store) != 0 {
+		t.Fatalf("pedido = %s, marca %+v, pago em %v", got.Status, got.StockPending, got.PaidAt)
+	}
+	if strings.Count(got.Notes, "pago depois de cancelado") != 1 || strings.Contains(got.Notes, "aprovado com o pedido já cancelado") {
 		t.Fatalf("notas = %q", got.Notes)
 	}
 }
