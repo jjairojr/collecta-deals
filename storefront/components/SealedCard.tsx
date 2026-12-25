@@ -11,7 +11,14 @@ import type { Accessory, Sealed } from "@/lib/types";
 
 // Grid item for a boxy product (sealed or accessory). Light-pink sticker with a
 // blue box-art block. Links to the product page for its kind.
-export default function SealedCard({ item }: { item: Sealed | Accessory }) {
+export default function SealedCard({
+  item,
+  priority = false,
+}: {
+  item: Sealed | Accessory;
+  /** Só os 2 primeiros cards de uma lista: a foto deles é o maior elemento da 1ª tela (G601). */
+  priority?: boolean;
+}) {
   const sealed = item.kind === "sealed";
   const promo =
     item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price
@@ -34,6 +41,7 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
           label={sealed ? "FOTO DA CAIXA" : "FOTO DO PRODUTO"}
           imageURL={item.imageURL}
           alt={item.name}
+          priority={priority}
           fit="contain"
         />
         {item.badge && (
@@ -49,7 +57,7 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
       </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <h3 className="font-display line-clamp-8 text-base font-bold leading-tight text-outline sm:line-clamp-4 sm:text-xl">
+        <h3 className="font-display line-clamp-8 text-base font-bold leading-tight text-outline [overflow-wrap:anywhere] sm:line-clamp-4 sm:text-xl">
           {item.name}
         </h3>
         <p className="text-xs text-on-soft">{item.meta}</p>

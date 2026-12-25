@@ -90,6 +90,8 @@ func (s *Store) Add(t Trade) (Trade, error) {
 	t.UpdatedAt = now
 	t.DeliveredAt = time.Time{}
 	t.DeliveredUndated = false
+	t.SiteChangedAt = time.Time{}
+	t.FormerSlugs = nil
 	if t.Delivered {
 		t.DeliveredAt = now
 	}
@@ -174,6 +176,7 @@ func (s *Store) Update(id string, mut func(*Trade)) (Trade, error) {
 			if all[i].Qty <= 0 {
 				all[i].Qty = 1
 			}
+			stampSite(before, &all[i], now)
 			if err := s.persist(all); err != nil {
 				return Trade{}, err
 			}
@@ -275,6 +278,7 @@ func (s *Store) SetListings(updates map[string]Listing) (int, error) {
 		if !ok {
 			continue
 		}
+		before := all[i]
 		all[i].AskBRL = u.AskBRL
 		all[i].Listed = u.Listed
 		all[i].ImageURL = u.ImageURL
@@ -286,6 +290,7 @@ func (s *Store) SetListings(updates map[string]Listing) (int, error) {
 			all[i].ShipsFrom = *u.ShipsFrom
 		}
 		all[i].UpdatedAt = now
+		stampSite(before, &all[i], now)
 		n++
 	}
 	if n == 0 {
@@ -414,6 +419,7 @@ func sellAt(all []Trade, i int, sale Sale, now time.Time) ([]Trade, Trade) {
 	if orig.Qty <= 0 {
 		orig.Qty = 1
 	}
+	before := *orig
 	if sale.Qty <= 0 || sale.Qty >= orig.Qty {
 		orig.Status = "sold"
 		orig.SellPrice = sale.SellPrice
@@ -423,6 +429,7 @@ func sellAt(all []Trade, i int, sale Sale, now time.Time) ([]Trade, Trade) {
 		orig.Channel = sale.Channel
 		orig.WriteOff = sale.WriteOff
 		orig.UpdatedAt = now
+		stampSite(before, orig, now)
 		return all, *orig
 	}
 	sold := *orig
@@ -439,10 +446,12 @@ func sellAt(all []Trade, i int, sale Sale, now time.Time) ([]Trade, Trade) {
 	sold.WriteOff = sale.WriteOff
 	sold.SplitFrom = orig.ID
 	sold.UpdatedAt = now
+	stampSite(before, &sold, now)
 	orig.Qty -= sale.Qty
 	orig.ShippingBRL = round2(orig.ShippingBRL - sold.ShippingBRL)
 	orig.OrderShippingBRL = round2(orig.OrderShippingBRL - sold.OrderShippingBRL)
 	orig.UpdatedAt = now
+	stampSite(before, orig, now)
 	return append(all, sold), sold
 }
 
@@ -508,6 +517,7 @@ func unsellAt(all []Trade, at int, now time.Time) ([]Trade, Trade) {
 	if back.Qty <= 0 {
 		back.Qty = 1
 	}
+	stampSite(sale, &back, now)
 
 	origin := originOf(all, sale)
 	if origin < 0 {
@@ -515,12 +525,14 @@ func unsellAt(all []Trade, at int, now time.Time) ([]Trade, Trade) {
 		return all, back
 	}
 	o := &all[origin]
+	before := *o
 	qty := o.Qty + back.Qty
 	o.BuyBRL = round2((float64(o.Qty)*o.BuyBRL + float64(back.Qty)*back.BuyBRL) / float64(qty))
 	o.Qty = qty
 	o.ShippingBRL = round2(o.ShippingBRL + back.ShippingBRL)
 	o.OrderShippingBRL = round2(o.OrderShippingBRL + back.OrderShippingBRL)
 	o.UpdatedAt = now
+	stampSite(before, o, now)
 	restored := *o
 	return append(all[:at:at], all[at+1:]...), restored
 }
@@ -649,6 +661,7 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 	if len(notes) > 0 {
 		merged.Notes = strings.Join(notes, "; ")
 	}
+	stampSite(primary, &merged, merged.UpdatedAt)
 
 	out := make([]Trade, 0, len(all)-len(parts)+1)
 	for _, t := range all {

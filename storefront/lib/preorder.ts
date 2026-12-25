@@ -1,6 +1,7 @@
 // Pre-order dates (shipsFrom, AAAA-MM-DD, set on the dashboard) as the buyer reads
-// them. A date that already went by promises nothing: the text says it is to be
-// confirmed until the dashboard gets a new date, and then shows it again by itself.
+// them. A date that already went by promises nothing. G1134: in the catalog, the
+// item then leaves pre-order by itself (in stock, or sold out without units); the
+// "to be confirmed" texts stay for lines that keep an old date, like an order.
 
 export const PREORDER_TBD = "Pré-venda, data de envio a confirmar";
 
@@ -9,6 +10,27 @@ const STORE_TZ = "America/Sao_Paulo";
 /** Today at the store, AAAA-MM-DD. */
 export function storeToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/**
+ * G953: agora na loja, AAAA-MM-DDTHH:MM (24 h). Os 10 primeiros caracteres são o storeToday.
+ * Comparado como texto com outro AAAA-MM-DDTHH:MM; uma data sozinha conta como o começo dela.
+ */
+export function storeNow(now: Date = new Date()): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: STORE_TZ,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
 /** "2026-11-30" → "30/11". */

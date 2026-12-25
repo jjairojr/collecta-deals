@@ -8,6 +8,8 @@
 // cai na mesma cópia guardada pelo Next e não pede a arte de novo ao servidor.
 // Só um 404 claro tira a arte: erro de rede ou 5xx mantém a foto, que no
 // navegador já volta às listras se não carregar (ArtPlaceholder).
+// G1091: num 5xx (o servidor reiniciando) tenta de novo 1 vez (fetchUpstream).
+import { fetchUpstream } from "@/lib/upstream";
 
 export async function cardArtMissing(imageURL: string | undefined): Promise<boolean> {
   const base = process.env.STOREFRONT_API;
@@ -15,12 +17,8 @@ export async function cardArtMissing(imageURL: string | undefined): Promise<bool
     return false;
   }
   const query = new URLSearchParams(imageURL.slice("/img?".length)).toString();
-  try {
-    const res = await fetch(`${base}/api/card-image?${query}`, { next: { revalidate: 86400 } });
-    return res.status === 404;
-  } catch {
-    return false;
-  }
+  const res = await fetchUpstream(`${base}/api/card-image?${query}`, { next: { revalidate: 86400 } });
+  return res?.status === 404;
 }
 
 /** O item com a arte só quando ela existe. */

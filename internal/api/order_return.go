@@ -45,10 +45,17 @@ type resalePart struct {
 }
 
 func (s *Server) adminOrders(all []orders.Order) []adminOrder {
+	now := s.psNow()
 	held := make(map[string]*heldStock)
 	out := make([]adminOrder, 0, len(all))
 	for _, o := range all {
 		view := adminOrder{Order: o, Lines: make([]adminLine, 0, len(o.Lines)), Packages: labelPackages(o)}
+		view.TrackingFailure = trackingMark(o, now)
+		if toldByHand(o) {
+			view.TrackingFailure = nil
+		} else {
+			view.TrackingToldByHand = nil
+		}
 		shares := discountShares(o.Lines, cents(o.Totals.DiscountBRL))
 		for i, l := range o.Lines {
 			line := adminLine{Line: l, PaidBRL: brl(lineCents(l) - shares[i])}

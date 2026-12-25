@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import GiftSearchShelf from "@/components/search/GiftSearchShelf";
 import InStockNow from "@/components/search/InStockNow";
 import NoResults from "@/components/search/NoResults";
 import Results from "@/components/search/Results";
@@ -7,8 +8,8 @@ import { SearchTitle } from "@/components/search/SearchTitle";
 import SoldOutResults from "@/components/search/SoldOutResults";
 import Container from "@/components/ui/Container";
 import { loadCatalog } from "@/lib/catalog";
-import { priceCap, underPrice } from "@/lib/gift-search";
-import { searchCatalog } from "@/lib/search";
+import { giftShelf, priceCap, underPrice } from "@/lib/gift-search";
+import { missingSealed, missingSealedNoResults, searchCatalog } from "@/lib/search";
 import { cleanTerm } from "@/lib/search-path";
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
@@ -34,7 +35,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
     return (
       <>
         <SearchedTerm term={term} />
-        <Results term={term} result={result} tipo={cleanTerm(params.tipo)} ordem={cleanTerm(params.ordem)} />
+        <Results
+          term={term}
+          result={result}
+          tipo={cleanTerm(params.tipo)}
+          ordem={cleanTerm(params.ordem)}
+          missingSealed={missingSealed(catalog, term, result)}
+        />
       </>
     );
   }
@@ -43,6 +50,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   const cap = priceCap(term);
   const cheap = cap === undefined ? [] : underPrice(catalog.sealed, cap);
   const byPrice = cap !== undefined && cheap.length > 0 && result.soldOut.length === 0 ? { cap, list: cheap } : undefined;
+  // G1068: "presente", "pokemon barato" e "deck pokemon iniciante" sem resultado mostram a prateleira
+  // do guia no lugar do "Em estoque agora". Sem produto nela, fica o bloco de sempre.
+  const shelf = !byPrice && cap === undefined && result.soldOut.length === 0 ? giftShelf(term, catalog) : undefined;
   return (
     <Container className="pb-16 pt-7">
       <SearchedTerm term={term} />
@@ -57,10 +67,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           parts={result.parts}
           catalog={catalog}
           byNumber={result.byNumber}
+          missingCardNumber={result.missingCardNumber}
           underPrice={byPrice}
+          collection={missingSealedNoResults(catalog, term, result)}
         />
       )}
-      {!byPrice && <InStockNow sealed={catalog.sealed} />}
+      {shelf ? <GiftSearchShelf {...shelf} /> : !byPrice && <InStockNow sealed={catalog.sealed} />}
     </Container>
   );
 }

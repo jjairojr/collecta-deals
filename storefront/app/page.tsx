@@ -9,8 +9,8 @@ import TrackViewItemList from "@/components/analytics/TrackViewItemList";
 import HolidayBanner from "@/components/promo/HolidayBanner";
 import HeroCarousel from "@/components/home/HeroCarousel";
 import HomeHero from "@/components/home/HomeHero";
-import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
-import { CHRISTMAS_CLOSED_NOTE, showChristmasClosed } from "@/lib/christmas";
+import ChristmasClosedNote, { OpenEveryDay } from "@/components/chrome/ChristmasClosedNote";
+import { christmasClosedNote, newYearClosedNote, openEveryDay, pickupBeforeChristmas, showChristmasClosed } from "@/lib/christmas";
 import NextEventBar from "@/components/home/NextEventBar";
 import GiftPickupLine from "@/components/promo/GiftPickupLine";
 import { GIFT_GUIDE_SLUG, showGiftPickup } from "@/lib/gift-pickup";
@@ -34,7 +34,7 @@ import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/
 const homeFaq = (next: EventLine | null, freeShippingMinBRL: number): FaqItem[] => [
   {
     q: "A Collecta tem loja física?",
-    a: `Sim. Fica na ${STORE_ADDRESS_LINE}, aberta todos os dias (${STORE_HOURS_TEXT}). Dá para comprar na hora, retirar pedidos do site e jogar nas mesas da loja.${showChristmasClosed() ? ` ${CHRISTMAS_CLOSED_NOTE}` : ""}`,
+    a: `Sim. Fica na ${STORE_ADDRESS_LINE}${openEveryDay() ? ", aberta todos os dias" : ""} (${STORE_HOURS_TEXT}). Dá para comprar na hora, retirar pedidos do site e jogar nas mesas da loja.${showChristmasClosed() ? ` ${christmasClosedNote()}` : newYearClosedNote() ? ` ${newYearClosedNote()}` : ""}`,
   },
   {
     q: "A Collecta tem torneios?",
@@ -243,13 +243,14 @@ export default async function HomePage() {
             loja ou recebe em todo o Brasil.
           </p>
           <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-muted">
-            Loja física na {STORE_ADDRESS_LINE}, aberta todos os dias ({STORE_HOURS_TEXT}).{" "}
+            Loja física na {STORE_ADDRESS_LINE}
+            <OpenEveryDay initial={openEveryDay()}>, aberta todos os dias</OpenEveryDay> ({STORE_HOURS_TEXT}).{" "}
             <Link href="/loja" className="text-brand-soft underline-offset-4 hover:underline">
               Veja como chegar
             </Link>
             .
           </p>
-          <ChristmasClosedNote initial={showChristmasClosed()} className="mt-2 max-w-3xl text-[15px] font-bold leading-relaxed text-white" />
+          <ChristmasClosedNote initial={showChristmasClosed()} pickup={pickupBeforeChristmas()} newYear={newYearClosedNote()} className="mt-2 max-w-3xl text-[15px] font-bold leading-relaxed text-white" />
           <div className="mt-6 flex flex-wrap gap-3">
             {games.map((g) => (
               <Link

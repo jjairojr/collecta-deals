@@ -13,8 +13,10 @@ import {
 import { kitStock, kitToCartLine, sealedToCartLine, singleToCartLine } from "@/lib/cart-lines";
 import { gameSurface } from "@/lib/games";
 import { ownPhotoURL } from "@/lib/photo";
+import { promisedDate } from "@/lib/preorder";
 import { SEALED_LANGUAGE } from "@/lib/sealed-language";
 import { setCode, setsOf } from "@/lib/sets";
+import { newestItemDate } from "@/lib/sitemap-dates";
 import LEGACY_SLUGS from "@/lib/legacy-slugs.json";
 import LEGACY_SOLD from "@/lib/legacy-sold.json";
 import type {
@@ -54,8 +56,12 @@ interface RawItem {
   shipsFrom?: string;
   featured?: boolean;
   addedAt?: string;
+  /** G1024: a última mudança que aparece no site (RFC3339). Ausente em lote antigo. */
+  siteChangedAt?: string;
   noArt?: boolean;
   gtin?: string;
+  // G1035: endereços antigos de um acessório que já foi de outra lista.
+  formerSlugs?: unknown;
 }
 
 const legacySold: RawItem[] = LEGACY_SOLD;
@@ -220,7 +226,13 @@ function mapItem(it: RawItem, version: string): Single {
     grade: isGradedCondition(condition) ? condition : undefined,
     imageURL: resolveImage(it, version),
     addedAt: it.addedAt,
+    ...siteChangedOf(it),
   };
+}
+
+// G1024: a data só entra quando o servidor manda; sem ela, o item fica igual ao de antes.
+function siteChangedOf(it: RawItem): { siteChangedAt?: string } {
+  return it.siteChangedAt ? { siteChangedAt: it.siteChangedAt } : {};
 }
 
 // Language rides along inside the product name, at either end: "(PT-BR) Caixa
@@ -296,8 +308,15 @@ function cleanSet(set: string): string {
   return /^(sealed|acessorio)$/i.test(s) ? "" : s;
 }
 
+// G1134: passada a data de envio, o item sai de pré-venda sozinho, no site todo. O servidor
+// manda a data como está no painel; daqui em diante ele vale como em estoque (ou esgotado).
+function liveShipsFrom(it: RawItem): string | undefined {
+  return promisedDate(it.shipsFrom || undefined);
+}
+
 function mapSealed(it: RawItem, version: string): Sealed {
   const set = cleanSet(it.set);
+  const shipsFrom = liveShipsFrom(it);
   const slug = slugFor(it);
   const language = sealedLanguage(it.name) ?? (/\(CHN\)/i.test(it.name) ? undefined : SEALED_LANGUAGE[slug]);
   const format = sealedFormat(it.name);
@@ -318,13 +337,14 @@ function mapSealed(it: RawItem, version: string): Sealed {
     language,
     price: Math.round(it.askBRL * 100),
     cardPrice: it.cardBRL ? Math.round(it.cardBRL * 100) : undefined,
-    shipsFrom: it.shipsFrom || undefined,
+    shipsFrom,
     ...promoOf(it),
     qty: Math.max(it.qty, 0),
-    badge: it.shipsFrom ? "PRE-VENDA" : "LACRADO",
+    badge: shipsFrom ? "PRE-VENDA" : "LACRADO",
     imageURL: ownPhotoURL(resolveImage(it, version)),
     featured: it.featured,
     addedAt: it.addedAt,
+    ...siteChangedOf(it),
     gtin: it.gtin,
   };
 }
@@ -334,6 +354,7 @@ function mapSealed(it: RawItem, version: string): Sealed {
 // there is one instead of a game name.
 function mapAccessory(it: RawItem, version: string): Accessory {
   const set = cleanSet(it.set);
+  const shipsFrom = liveShipsFrom(it);
   return {
     kind: "accessory",
     slug: slugFor(it),
@@ -345,12 +366,13 @@ function mapAccessory(it: RawItem, version: string): Accessory {
     meta: set || "Acessório",
     price: Math.round(it.askBRL * 100),
     cardPrice: it.cardBRL ? Math.round(it.cardBRL * 100) : undefined,
-    shipsFrom: it.shipsFrom || undefined,
+    shipsFrom,
     qty: Math.max(it.qty, 0),
-    badge: it.shipsFrom ? "PRE-VENDA" : "ACESSORIO",
+    badge: shipsFrom ? "PRE-VENDA" : "ACESSORIO",
     imageURL: ownPhotoURL(resolveImage(it, version)),
     featured: it.featured,
     addedAt: it.addedAt,
+    ...siteChangedOf(it),
     gtin: it.gtin,
   };
 }
@@ -390,6 +412,7 @@ interface Product {
   shipsFrom?: string;
   featured?: boolean;
   addedAt?: string;
+  siteChangedAt?: string;
   imageURL?: string;
   gtin?: string;
 }
@@ -458,6 +481,11 @@ function dedupProducts<T extends Product>(items: T[], aliases: Map<string, strin
     }
     if (s.addedAt && (!cur.addedAt || s.addedAt > cur.addedAt)) {
       cur.addedAt = s.addedAt;
+    }
+    // G1024: a mudança mais nova entre os lotes, comparada como hora.
+    const changed = newestItemDate(cur.siteChangedAt, s.siteChangedAt);
+    if (changed) {
+      cur.siteChangedAt = changed;
     }
   }
   return [...bySKU.values()].map((g) => g.item);
@@ -589,6 +617,7 @@ export async function loadCatalog(now = false): Promise<Catalog> {
   const sealed = withKits(inStock.sealed, data.kits ?? []);
   const accessories = withKits(inStock.accessories, data.kits ?? []);
   const gone = shelf([...(data.soldOut ?? []), ...legacySold]);
+  const former = formerAccessorySlugs([...(data.items ?? []), ...(data.soldOut ?? [])]);
   const taken = new Set([...singles, ...sealed, ...accessories].map((p) => p.slug));
   const known = new Set([
     ...taken,
@@ -609,7 +638,7 @@ export async function loadCatalog(now = false): Promise<Catalog> {
     sealed,
     accessories,
     soldOut,
-    redirects: productRedirects(resolveAliases(aliases), [
+    redirects: productRedirects(withFormerSlugs(resolveAliases(aliases), former), [
       ...[...singles, ...soldOut.singles].map((p) => ({ slug: p.slug, path: `/carta/${p.slug}` })),
       ...[...sealed, ...soldOut.sealed].map((p) => ({ slug: p.slug, path: `/selado/${p.slug}` })),
       ...[...accessories, ...soldOut.accessories].map((p) => ({ slug: p.slug, path: `/acessorio/${p.slug}` })),
@@ -737,6 +766,37 @@ export function stockFor(
     left.set(base, (left.get(base) ?? 0) - Math.min(qty, found) * units);
   }
   return stock;
+}
+
+// G1035: um acessório que mudou de lista traz os endereços que já teve. Cada um
+// vira um caminho para o endereço novo. Um endereço antigo que ainda é de outro
+// produto não muda de dono: productRedirects só leva o que não tem página. Eles
+// ficam fora da cadeia de apelidos: um endereço que ainda tem página e é destino
+// de outro apelido segue levando ao mesmo produto.
+function formerAccessorySlugs(raw: RawItem[]): Map<string, string> {
+  const former = new Map<string, string>();
+  for (const it of raw) {
+    if (it.kind !== "accessory" || !Array.isArray(it.formerSlugs)) {
+      continue;
+    }
+    const to = slugFor(it);
+    for (const from of it.formerSlugs) {
+      if (typeof from === "string" && from !== "" && !former.has(from)) {
+        former.set(from, to);
+      }
+    }
+  }
+  return former;
+}
+
+// Junta os endereços antigos aos apelidos já resolvidos. Um apelido que já existe fica.
+function withFormerSlugs(resolved: Map<string, string>, former: Map<string, string>): Map<string, string> {
+  for (const [from, to] of former) {
+    if (!resolved.has(from)) {
+      resolved.set(from, resolved.get(to) ?? to);
+    }
+  }
+  return resolved;
 }
 
 function productRedirects(
