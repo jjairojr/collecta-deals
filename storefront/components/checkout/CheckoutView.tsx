@@ -1901,7 +1901,7 @@ export default function CheckoutView({
             ? "GERANDO O PIX..."
             : "ABRINDO PAGAMENTO..."
           : pixHere
-            ? "PAGAR COM PIX"
+            ? "GERAR PIX" // G1098: o mesmo texto da barra do celular (G433)
             : "PAGAR COM MERCADO PAGO"
         : "CONTINUAR";
   const pickupAsCard = pickupIsCard(mode === "pickup", hasCEP && !quoting && carriers !== null);
