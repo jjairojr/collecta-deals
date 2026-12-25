@@ -24,7 +24,43 @@ const (
 	promoExhausted  = "Esse cupom esgotou"
 	// Texto do Designer (design.md, Lote 177).
 	promoOnlyNew = "Esse cupom vale só para as novidades, e o carrinho não tem nenhuma"
+	// Rótulos de recusa que não vêm de promoRejection (orders.go e coupons.go).
+	couponsUnavailable = "cupons indisponíveis no momento"
+	couponsCoverAll    = "o desconto não pode cobrir o pedido inteiro"
 )
+
+// couponRefusal é a recusa de um cupom (G1176). reason é o rótulo da medição
+// (coupon_error no site), igual letra por letra ao texto de antes, para não quebrar
+// a série. message é o texto da tela (design.md, 10ª volta). Regra e valor não mudam.
+type couponRefusal struct {
+	reason  string
+	message string
+}
+
+func (c couponRefusal) body() map[string]any {
+	return map[string]any{"error": "coupon_invalid", "reason": c.reason, "message": c.message}
+}
+
+var (
+	refusalUnknown     = couponRefusal{promoUnknown, "Não achamos esse cupom. Confira o código e digite de novo."}
+	refusalNotFirst    = couponRefusal{promoNotFirst, "Esse cupom vale só na primeira compra. Siga sem ele ou use outro."}
+	refusalNoStacking  = couponRefusal{promoNoStacking, "Esse cupom não junta com cupom de indicação. Use só um dos dois."}
+	refusalInactive    = couponRefusal{promoInactive, "Esse cupom não está valendo agora. Siga sem ele ou use outro."}
+	refusalNotYet      = couponRefusal{promoNotYet, "Esse cupom ainda não começou a valer. Siga sem ele ou use outro."}
+	refusalExpired     = couponRefusal{promoExpired, "Esse cupom já venceu. Siga sem ele ou use outro."}
+	refusalExhausted   = couponRefusal{promoExhausted, "Esse cupom já acabou. Siga sem ele ou use outro."}
+	refusalOnlyNew     = couponRefusal{promoOnlyNew, "Esse cupom vale só para as novidades, e o carrinho não tem nenhuma. Siga sem ele ou adicione uma novidade."}
+	refusalUnavailable = couponRefusal{couponsUnavailable, "Não conseguimos usar seus cupons agora. Nada foi cobrado. Tente de novo em instantes ou siga sem eles."}
+	refusalCoverAll    = couponRefusal{couponsCoverAll, "O desconto dos cupons cobre o pedido inteiro, e o site não fecha pedido de R$ 0. Nada foi cobrado. Use menos cupons ou adicione itens."}
+)
+
+func refusalMinItems(minCents int64) couponRefusal {
+	v := brlText(minCents)
+	return couponRefusal{
+		reason:  fmt.Sprintf("Esse cupom vale para pedidos a partir de R$ %s", v),
+		message: fmt.Sprintf("Esse cupom vale a partir de R$ %s em produtos. Adicione itens ou siga sem ele.", v),
+	}
+}
 
 func normalizePromoCode(code string) string {
 	return promos.NormalizeCode(code)
@@ -190,27 +226,27 @@ func promoUses(existing []orders.Order, code string, now time.Time) int {
 	return n
 }
 
-func promoRejection(p promos.Promo, existing []orders.Order, userID, cpf string, itemsCents int64, now time.Time) string {
+func promoRejection(p promos.Promo, existing []orders.Order, userID, cpf string, itemsCents int64, now time.Time) (couponRefusal, bool) {
 	if !p.Active {
-		return promoInactive
+		return refusalInactive, true
 	}
 	today := now.In(saoPaulo).Format("2006-01-02")
 	if p.ValidFrom != "" && today < p.ValidFrom {
-		return promoNotYet
+		return refusalNotYet, true
 	}
 	if p.ValidUntil != "" && today > p.ValidUntil {
-		return promoExpired
+		return refusalExpired, true
 	}
 	if p.MaxUses > 0 && promoUses(existing, p.Code, now) >= p.MaxUses {
-		return promoExhausted
+		return refusalExhausted, true
 	}
 	if itemsCents >= 0 && p.MinItemsCents > 0 && itemsCents < p.MinItemsCents {
-		return fmt.Sprintf("Esse cupom vale para pedidos a partir de R$ %s", brlText(p.MinItemsCents))
+		return refusalMinItems(p.MinItemsCents), true
 	}
 	if p.FirstOrderOnly && hasPurchase(existing, userID, cpf, now) {
-		return promoNotFirst
+		return refusalNotFirst, true
 	}
-	return ""
+	return couponRefusal{}, false
 }
 
 func brlText(c int64) string {
@@ -240,7 +276,7 @@ func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	p, ok := s.lookupPromo(in.Code)
 	if !ok {
-		writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoUnknown})
+		writeError(w, http.StatusConflict, refusalUnknown.body())
 		return
 	}
 	all, err := s.Checkout.Orders.List()
@@ -248,8 +284,8 @@ func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	if msg := promoRejection(p, all, userID, "", -1, time.Now()); msg != "" {
-		writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": msg})
+	if ref, refused := promoRejection(p, all, userID, "", -1, time.Now()); refused {
+		writeError(w, http.StatusConflict, ref.body())
 		return
 	}
 	skus := make([]string, 0, len(in.Lines))
@@ -262,7 +298,7 @@ func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if p.NovidadesHoras > 0 && len(skus) > 0 && len(eligible) == 0 {
-		writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoOnlyNew})
+		writeError(w, http.StatusConflict, refusalOnlyNew.body())
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
