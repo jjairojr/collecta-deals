@@ -172,7 +172,7 @@ test("onde as 3 frases aparecem, a conta é pela hora (checkout, carrinho, home,
   assert.match(view, /lines\) \? christmasNote\(\) : undefined\}/);
   assert.match(view, /<strong className="block text-white">\{christmasNote\(\)\}<\/strong>/);
   assert.match(view, /\{christmasShippingLine\(\)\}/);
-  assert.match(view, /note=\{christmasClosed \? christmasClosedNote\(\) : undefined\}/);
+  assert.match(view, /note=\{christmasClosed \? christmasClosedNote\(\) : \(newYearClosed \?\? undefined\)\}/);
   assert.doesNotMatch(view, /\bCHRISTMAS_NOTE\b|\bCHRISTMAS_SHIPPING_LINE\b|\bCHRISTMAS_CLOSED_NOTE\b/);
   assert.match(le("components/cart/CartView.tsx"), /\{christmasShippingLine\(\)\}/);
   assert.match(le("app/page.tsx"), /\$\{christmasClosedNote\(\)\}/);

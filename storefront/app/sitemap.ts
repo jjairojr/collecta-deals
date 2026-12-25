@@ -7,7 +7,7 @@ import { GUIDES, guidePath } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { setsOf } from "@/lib/sets";
 import { absoluteURL } from "@/lib/site";
-import { pageLastModified } from "@/lib/sitemap-dates";
+import { newestItemDate, pageLastModified } from "@/lib/sitemap-dates";
 import { keepsOld, type SitemapEntry } from "@/lib/sitemap-unique";
 
 export const revalidate = 3600;
@@ -141,9 +141,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // G563: o mesmo endereço pode vir duas vezes (a mesma carta esgotada em dois cadastros,
   // de meses diferentes). Fica um só: o em estoque antes do esgotado, senão o mais recente.
   const seen = new Map<string, number>();
+  // G1024: a última mudança no site de quem ficou com o endereço (fora da escolha do G563).
+  const changed = new Map<number, string | undefined>();
   const product = (
     path: string,
-    p: { imageURL?: string; addedAt?: string },
+    p: { imageURL?: string; addedAt?: string; siteChangedAt?: string },
     priority: number,
   ) => {
     const entry: SitemapEntry = {
@@ -156,6 +158,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const at = seen.get(entry.url);
     if (at === undefined) {
       seen.set(entry.url, urls.length);
+      changed.set(urls.length, p.siteChangedAt);
       urls.push(entry);
       return;
     }
@@ -163,6 +166,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       return;
     }
     urls[at] = entry;
+    changed.set(at, p.siteChangedAt);
   };
   for (const s of singles) {
     product(`/carta/${s.slug}`, s, 0.7);
@@ -182,9 +186,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const a of soldOut.accessories) {
     product(`/acessorio/${a.slug}`, a, 0.4);
   }
-  // A escolha do G563 acima usa o addedAt de cada cadastro; só depois entra a data do modelo.
+  // A escolha do G563 acima usa o addedAt de cada cadastro; só depois entram a última
+  // mudança no site (G1024) e a data do modelo.
   for (const at of seen.values()) {
-    urls[at] = { ...urls[at], lastModified: pageLastModified("produto", urls[at].lastModified, now) };
+    const itemAt = newestItemDate(urls[at].lastModified, changed.get(at));
+    urls[at] = { ...urls[at], lastModified: pageLastModified("produto", itemAt, now) };
   }
   return urls.map((u) => ({ ...u, url: xmlSafe(u.url) }));
 }
