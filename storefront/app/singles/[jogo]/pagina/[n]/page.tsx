@@ -5,7 +5,7 @@ import { packSingles } from "@/lib/singles-pack";
 import ListPageJsonLd from "@/components/seo/ListPageJsonLd";
 import { loadCatalog, scopeToGame } from "@/lib/catalog";
 import { GAME_NAMES } from "@/lib/games";
-import { LATER_PAGE_ROBOTS, pageCount, pagePath, parsePage } from "@/lib/paging";
+import { pageCount, pagePath, parsePage } from "@/lib/paging";
 
 export const revalidate = 60;
 
@@ -32,13 +32,13 @@ export async function generateMetadata({
   if (!name || page === null) {
     return {};
   }
-  const { games } = await loadCatalog();
+  const { games, live } = await loadCatalog();
   const count = games.find((g) => g.id === jogo)?.count ?? 0;
   return {
     title: `Cartas ${name} avulsas (singles) — página ${page}`,
     description: `Página ${page} do catálogo de ${count} cartas ${name} avulsas em estoque na Collecta, conferidas uma a uma. Pix ou cartão e envio para todo o Brasil.`,
     alternates: { canonical: `/singles/${jogo}/pagina/${page}` },
-    robots: LATER_PAGE_ROBOTS,
+    robots: live ? undefined : { index: false },
   };
 }
 

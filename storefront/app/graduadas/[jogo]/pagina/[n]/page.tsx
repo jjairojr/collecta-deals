@@ -5,7 +5,7 @@ import { packSingles } from "@/lib/singles-pack";
 import ListPageJsonLd from "@/components/seo/ListPageJsonLd";
 import { loadCatalog, scopeToGraded } from "@/lib/catalog";
 import { GAME_IDS, GAME_NAMES } from "@/lib/games";
-import { LATER_PAGE_ROBOTS, pageCount, pagePath, parsePage } from "@/lib/paging";
+import { pageCount, pagePath, parsePage } from "@/lib/paging";
 
 export const revalidate = 60;
 
@@ -31,11 +31,12 @@ export async function generateMetadata({
   if (!name || page === null) {
     return {};
   }
+  const { live } = await loadCatalog();
   return {
     title: `Cartas ${name} graduadas — página ${page}`,
     description: `Página ${page} das cartas ${name} graduadas (slabs) em estoque na Collecta. Pix ou cartão e envio para todo o Brasil.`,
     alternates: { canonical: `/graduadas/${jogo}/pagina/${page}` },
-    robots: LATER_PAGE_ROBOTS,
+    robots: live ? undefined : { index: false },
   };
 }
 

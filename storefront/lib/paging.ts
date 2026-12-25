@@ -1,13 +1,5 @@
 export const SINGLES_PAGE_SIZE = 24;
 
-/**
- * G1137: as páginas 2+ de uma lista (/pagina/N) ficam fora da busca, e os links delas
- * seguem valendo (noindex, follow). Assim a busca mostra a 1ª página, que tem o texto da
- * lista. O canonical continua sendo a própria página. As cartas seguem no sitemap e nas
- * coleções, então nenhuma carta perde caminho.
- */
-export const LATER_PAGE_ROBOTS = { index: false, follow: true } as const;
-
 export function pageCount(total: number): number {
   return Math.max(1, Math.ceil(total / SINGLES_PAGE_SIZE));
 }

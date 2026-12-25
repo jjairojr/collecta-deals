@@ -65,7 +65,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!live) {
     return urls;
   }
-  // G1137: as páginas 2+ das listas (/pagina/N) não entram: elas levam noindex.
+  // G1137: as páginas 2+ das listas (/pagina/N) não entram no sitemap. Elas seguem indexáveis,
+  // com canonical nelas mesmas; quem chega nelas é pelo link da página 1.
   for (const g of games) {
     const cards = singlesOf(g.id);
     for (const s of setsOf(singles, g.id)) {

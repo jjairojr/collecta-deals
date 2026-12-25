@@ -4,7 +4,7 @@ import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import { packSingles } from "@/lib/singles-pack";
 import ListPageJsonLd from "@/components/seo/ListPageJsonLd";
 import { loadCatalog } from "@/lib/catalog";
-import { LATER_PAGE_ROBOTS, pageCount, pagePath, parsePage } from "@/lib/paging";
+import { pageCount, pagePath, parsePage } from "@/lib/paging";
 import { singlesDescription } from "@/lib/stock-words";
 
 export const revalidate = 60;
@@ -20,12 +20,12 @@ export async function generateMetadata({ params }: { params: Promise<{ n: string
   if (page === null) {
     return {};
   }
-  const { singles } = await loadCatalog();
+  const { singles, live } = await loadCatalog();
   return {
     title: `Cartas avulsas (singles) de TCG — página ${page}`,
     description: singlesDescription(singles, page),
     alternates: { canonical: `/singles/pagina/${page}` },
-    robots: LATER_PAGE_ROBOTS,
+    robots: live ? undefined : { index: false },
   };
 }
 

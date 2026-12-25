@@ -140,7 +140,7 @@ test("G1101.4: carta nova hoje muda a coleção dela, o jogo e /singles, com as 
   for (const p of ["/singles", "/singles/onepiece", "/singles/onepiece/colecao/op18", "/one-piece-card-game", "/graduadas/pokemon", "/singles/pokemon/colecao/scr", "/cartinhas-pokemon"]) {
     assert.equal(l.get(p), HOJE, p);
   }
-  // G1137: as páginas 2+ não estão mais no sitemap (levam noindex).
+  // G1137: as páginas 2+ não estão mais no sitemap.
   assert.deepEqual([...l.keys()].filter((p) => p.includes("/pagina/")), []);
   assert.equal(l.get("/singles/onepiece/colecao/eb05"), MODEL_UPDATED.lista);
   assert.equal(l.get("/graduadas/onepiece"), MODEL_UPDATED.lista);

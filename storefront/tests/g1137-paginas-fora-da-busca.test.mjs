@@ -6,9 +6,9 @@ import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-// G1137: as páginas 2+ das listas (/pagina/N) levam noindex, follow e saem do sitemap. A
-// 1ª página de cada lista segue na busca e no sitemap, e toda carta em estoque segue no
-// sitemap. Só dado inventado: o recorte público do lote 168a mais cartas fictícias.
+// G1137: as páginas 2+ das listas (/pagina/N) saem do sitemap, mas seguem indexáveis, com o
+// canonical nelas mesmas. A 1ª página de cada lista segue na busca e no sitemap, e toda carta
+// em estoque segue no sitemap. Só dado inventado: o recorte público do lote 168a mais cartas fictícias.
 registerHooks({
   resolve(spec, ctx, next) {
     if (spec === "next/navigation") {
@@ -102,13 +102,24 @@ test("G1137.1: o sitemap não tem nenhuma página 2+, e as listas e cartas segue
   assert.deepEqual(cartas.filter((p) => !urls.includes(p)), []);
 });
 
-test("G1137.2: as páginas 2+ levam noindex, follow e o canonical delas mesmas", async () => {
+test("G1137.2: as páginas 2+ seguem indexáveis, sem robots novo, com o canonical delas mesmas", async () => {
   for (const [mod, params, path] of PAGINAS) {
     const m = await meta(mod, params);
-    assert.deepEqual(m.robots, { index: false, follow: true }, path);
+    assert.equal(m.robots, undefined, path);
     assert.equal(m.alternates?.canonical, path, path);
     assert.match(String(m.title), /página 2/, path);
   }
+  for (const f of [
+    "../app/singles/[jogo]/pagina/[n]/page.tsx",
+    "../app/singles/pagina/[n]/page.tsx",
+    "../app/singles/[jogo]/colecao/[set]/pagina/[n]/page.tsx",
+    "../app/graduadas/[jogo]/pagina/[n]/page.tsx",
+  ]) {
+    const src = readFileSync(new URL(f, import.meta.url), "utf8");
+    assert.match(src, /robots: live \? undefined : \{ index: false \}/, f);
+    assert.doesNotMatch(src, /LATER_PAGE_ROBOTS|follow: true/, f);
+  }
+  assert.doesNotMatch(readFileSync(new URL("../lib/paging.ts", import.meta.url), "utf8"), /LATER_PAGE_ROBOTS|noindex/);
 });
 
 test("G1137.3: a 1ª página das listas segue na busca, com o canonical na base", async () => {
