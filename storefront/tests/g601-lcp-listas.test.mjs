@@ -47,6 +47,7 @@ const { createElement: h } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { default: SealedGrid } = await import("../components/SealedGrid.tsx");
 const { default: SingleCard } = await import("../components/SingleCard.tsx");
+const { default: SortableSealedGrid } = await import("../components/sealed/SortableSealedGrid.tsx");
 const { default: Results } = await import("../components/search/Results.tsx");
 const { searchCatalog } = await import("../lib/search.ts");
 const { LIST_PRIORITY } = await import("../lib/list-priority.ts");
@@ -166,4 +167,33 @@ test("G601.7: as páginas de lista passam a prioridade; as grades do meio da pá
     assert.doesNotMatch(le(f), /priority/, `${f}: sem prioridade`);
   }
   assert.match(le("components/singles/SinglesBrowse.tsx"), /priority=\{i < LIST_PRIORITY\}/);
+});
+
+test("G601.8: /selado e /selado/[jogo] usam a grade com ordem: ela repassa a prioridade dos 2 primeiros", () => {
+  const list = [selado("Caixa H"), selado("Caixa I"), selado("Caixa J")];
+  const html = renderToStaticMarkup(h(SortableSealedGrid, { list, listId: "selado", listName: "Selados", priorityCount: LIST_PRIORITY }));
+  const f = fotos(html);
+  assert.equal(f.length, 3);
+  assert.deepEqual(f.map(naHora), [true, true, false]);
+  assert.equal(preloads(html).length, 2);
+  // Sem priorityCount, a grade com ordem fica toda na rolagem.
+  assert.ok(fotos(renderToStaticMarkup(h(SortableSealedGrid, { list }))).every(naRolagem));
+});
+
+test("G601.9: busca com a aba de um tipo aberta (?tipo=): a grade aberta prioriza as 2 primeiras", () => {
+  const singles = [1, 2].map((i) => carta(`Usopinho Inventado ${i}`));
+  const sealed = [1, 2, 3, 4, 5].map((i) => selado(`Box Usopinho Inventado ${i}`));
+  const term = "usopinho";
+  const result = searchCatalog(catalogo({ singles, sealed }), term);
+  assert.ok(result.order.length === 2 && result.sealed.length === 5);
+  const html = renderToStaticMarkup(h(Results, { term, result, tipo: "selados", ordem: "" }));
+  const f = fotos(html);
+  assert.equal(f.length, 5, "só a aba aberta");
+  assert.deepEqual(f.map(naHora), [true, true, false, false, false]);
+  assert.equal(preloads(html).length, 2);
+  // Busca que só acha selados também abre direto essa grade.
+  const soSelado = searchCatalog(catalogo({ sealed }), term);
+  assert.equal(soSelado.order.length, 1);
+  const so = fotos(renderToStaticMarkup(h(Results, { term, result: soSelado, tipo: "", ordem: "" })));
+  assert.deepEqual(so.map(naHora), [true, true, false, false, false]);
 });
