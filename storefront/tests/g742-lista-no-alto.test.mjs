@@ -291,3 +291,11 @@ test("SealedCard: a foto baixa é de 148 px só abaixo de 640, e sem a prop fica
   assert.doesNotMatch(normal, /h-\[148px\]/);
   assert.match(normal, /h-\[196px\]/);
 });
+
+test("SealedGrid: a foto baixa chega a todo card da grade, também com a prioridade da G601", () => {
+  const list = catalogo.sealed.slice(0, 3);
+  const conta = (html) => (html.match(/h-\[148px\] sm:h-\[196px\]/g) ?? []).length;
+  assert.equal(conta(renderToStaticMarkup(createElement(SealedGrid, { list, shortPhoto: true }))), 3);
+  assert.equal(conta(renderToStaticMarkup(createElement(SealedGrid, { list, shortPhoto: true, priorityCount: 2 }))), 3);
+  assert.equal(conta(renderToStaticMarkup(createElement(SealedGrid, { list }))), 0);
+});
