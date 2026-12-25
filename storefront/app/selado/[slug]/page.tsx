@@ -139,7 +139,7 @@ export default async function SeladoSlugPage({
           <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
           <SealedFormatGuide title={`Qual selado de ${gameName} comprar?`} list={list} />
           <GuideLinks guides={guidesFor(slug)} title={`Guias de ${gameName}`} />
-          <FaqSection items={sealedGeneral(freeShippingMinBRL)} />
+          <FaqSection items={sealedGeneral(freeShippingMinBRL, slug)} />
         </Container>
       </>
     );

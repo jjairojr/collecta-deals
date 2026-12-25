@@ -37,7 +37,7 @@ import {
 } from "@/lib/sealed-guide";
 import { sealedForShelf } from "@/lib/sealed-links";
 import { byLowestPrice } from "@/lib/sealed-sort";
-import { collectionFaq, SEALED_ORIGINAL, sealedShipping, shelfPriceFaq } from "@/lib/sealed-faq";
+import { collectionFaq, sealedOriginal, sealedShipping, shelfPriceFaq } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 import type { Sealed } from "@/lib/types";
 
@@ -269,7 +269,7 @@ export default async function SealedCollectionPage({
             {!found.shelf.adOnly && (
               <SealedCollectionLinks title={`Coleções de ${gameName}`} collections={liveCollections(sealed, slug)} />
             )}
-            <FaqSection items={[shelfPriceFaq(found.shelf, sorted), ...found.shelf.faq, SEALED_ORIGINAL, sealedShipping(found.freeShippingMinBRL)]} />
+            <FaqSection items={[shelfPriceFaq(found.shelf, sorted), ...found.shelf.faq, sealedOriginal(found.shelf.game), sealedShipping(found.freeShippingMinBRL)]} />
           </>
         )}
         {found.kind === "shelf" && found.shelf.adOnly ? null : (

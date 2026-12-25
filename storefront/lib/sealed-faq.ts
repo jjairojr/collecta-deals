@@ -33,6 +33,28 @@ export const SEALED_PAYMENT: FaqItem = {
 
 export const SEALED_GENERAL: FaqItem[] = [SEALED_ORIGINAL, SEALED_LANGUAGES, SEALED_SHIPPING, SEALED_PAYMENT];
 
+/** G324: Copag e GEM Pack são de Pokémon. Nos outros jogos, só o que vale para todo selado. */
+export const SEALED_ORIGINAL_OTHER: FaqItem = {
+  q: SEALED_ORIGINAL.q,
+  a: "Sim. Só vendemos produto oficial com lacre de fábrica. Cada caixa é conferida antes do envio.",
+};
+
+/** Sem jogo (as páginas de todos os jogos) ou em Pokémon, a resposta de sempre. */
+function isPokemonOrAll(game?: string): boolean {
+  return !game || game === "pokemon";
+}
+
+/** "Os produtos selados são originais?" do jogo da página. */
+export function sealedOriginal(game?: string): FaqItem {
+  return isPokemonOrAll(game) ? SEALED_ORIGINAL : SEALED_ORIGINAL_OTHER;
+}
+
+/** O FAQ geral do jogo, com o envio do servidor. Fora de Pokémon, sem a resposta dos idiomas. */
+function generalFor(minBRL: number, game?: string): FaqItem[] {
+  const list = isPokemonOrAll(game) ? SEALED_GENERAL : SEALED_GENERAL.filter((f) => f !== SEALED_LANGUAGES);
+  return list.map((f) => (f === SEALED_SHIPPING ? sealedShipping(minBRL) : f === SEALED_ORIGINAL ? sealedOriginal(game) : f));
+}
+
 function contentsFaq(items: Sealed[]): FaqItem[] {
   return items.flatMap((s) => {
     const contents = contentsOf(s);
@@ -53,7 +75,7 @@ export function collectionFaq(collection: SealedCollection, items: Sealed[], fre
       a: `${collection.name} foi lançada em ${releaseLabel(collection.released)}${collection.nameEN && collection.nameEN !== collection.short ? `; em inglês, a coleção se chama ${collection.nameEN}` : ""}.`,
     });
   }
-  return [...out, ...contentsFaq(items), SEALED_ORIGINAL, sealedShipping(freeShippingMinBRL)];
+  return [...out, ...contentsFaq(items), sealedOriginal(collection.game), sealedShipping(freeShippingMinBRL)];
 }
 
 export function shelfPriceFaq(shelf: SealedShelf, items: Sealed[]): FaqItem {
@@ -70,11 +92,11 @@ export function sealedShipping(minBRL: number): FaqItem {
   return minBRL > 0 ? { ...SEALED_SHIPPING, a: `${SEALED_SHIPPING.a} ${freeShippingRule(minBRL)}` } : SEALED_SHIPPING;
 }
 
-/** The general selado FAQ with the shipping answer of the selado page (with the free shipping rule
+/** The general selado FAQ (G324: of the game, when there is one) with the shipping answer of the selado page (with the free shipping rule
  * when the server has one). The home, /selado, /selado/[jogo] and llms-full use it, so the
  * "Como é o envio dos selados?" answer is the same in all four (lote 167, G538). */
-export function sealedGeneral(minBRL: number): FaqItem[] {
-  return SEALED_GENERAL.map((f) => (f === SEALED_SHIPPING ? sealedShipping(minBRL) : f));
+export function sealedGeneral(minBRL: number, game?: string): FaqItem[] {
+  return generalFor(minBRL, game);
 }
 
 export function productFaq(
@@ -99,5 +121,5 @@ export function productFaq(
       a: `${collection.name} foi lançada em ${releaseLabel(collection.released)}.`,
     });
   }
-  return [...out, ...SEALED_GENERAL.map((f) => (f === SEALED_SHIPPING ? sealedShipping(freeShippingMinBRL) : f))];
+  return [...out, ...generalFor(freeShippingMinBRL, item.game)];
 }
