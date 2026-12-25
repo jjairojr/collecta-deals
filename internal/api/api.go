@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -1479,11 +1480,18 @@ func (s *Server) spaHandler() http.Handler {
 	})
 }
 
+// writeJSON encodes v fully before sending anything, so an encoding error
+// still becomes a clean 500. Once the body is on its way the status is sent:
+// a failed write (the client went away) is not answered with http.Error,
+// which only logged "superfluous response.WriteHeader" (G1164).
 func writeJSON(w http.ResponseWriter, v interface{}) {
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(v); err != nil {
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(v); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
 	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(buf.Bytes())
 }
 
 func cors(next http.Handler) http.Handler {
