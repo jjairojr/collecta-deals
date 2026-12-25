@@ -30,12 +30,15 @@ export function cardTrailJsonLd(item: TrailCard, setHref: string | null, card: s
   ];
 }
 
-/** A trilha visível da carta: jogo, coleção (se abre) e o nome. */
+/**
+ * A trilha visível da carta: jogo, coleção (se abre) e o nome. G1135: o nome fica só no
+ * computador, como no selado; no celular o h1 logo abaixo já diz, e a trilha cabe numa linha.
+ */
 export function cardTrailCrumbs(item: TrailCard, setHref: string | null): Crumb[] {
   return levels(
     { name: gamePixel(item.game, item.gameLabel), path: `/singles/${item.game}` },
     { name: pixelText(item.set) },
     setHref,
     pixelText(item.name),
-  ).map((l) => (l.path ? { label: l.name, href: l.path } : { label: l.name }));
+  ).map((l) => (l.path ? { label: l.name, href: l.path } : { label: l.name, desktopOnly: true }));
 }
