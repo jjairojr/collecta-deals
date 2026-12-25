@@ -144,15 +144,18 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
           ))}
         </div>
         {guide.shelf && hasShelf && (
-          <section id={jump ? SHELF_ID : undefined} className={jump ? "mt-10 scroll-mt-5" : "mt-10"}>
+          <section id={jump ? SHELF_ID : undefined} className={jump ? "mt-10 scroll-mt-5 max-sm:flex max-sm:flex-col" : "mt-10"}>
+            {/* G744: com o salto, no celular, o título fica numa linha e o link desce para depois da grade. */}
             <SectionHead
               title={guide.shelf.title}
               eyebrow="NA COLLECTA"
-              size="md"
+              size={jump ? "xs" : "md"}
+              eyebrowDesktopOnly={!!jump}
+              actionBelowOnMobile={!!jump}
               action={{ label: guide.shelf.hrefLabel, href: guide.shelf.href }}
             />
             <SealedGrid list={products.slice(0, 8)} listId={`guia_${guide.slug}`} listName={guide.title} />
-            <ul className="mt-6 space-y-1 text-sm text-muted">
+            <ul className={jump ? "mt-6 space-y-1 text-sm text-muted max-sm:order-last" : "mt-6 space-y-1 text-sm text-muted"}>
               {products.slice(0, 8).map((p) => (
                 <li key={p.slug}>
                   <Link href={`/${base}/${p.slug}`} className="text-white underline-offset-4 hover:underline">

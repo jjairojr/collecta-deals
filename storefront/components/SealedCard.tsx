@@ -11,7 +11,7 @@ import type { Accessory, Sealed } from "@/lib/types";
 
 // Grid item for a boxy product (sealed or accessory). Light-pink sticker with a
 // blue box-art block. Links to the product page for its kind.
-export default function SealedCard({ item }: { item: Sealed | Accessory }) {
+export default function SealedCard({ item, shortPhoto = false }: { item: Sealed | Accessory; shortPhoto?: boolean }) {
   const sealed = item.kind === "sealed";
   const promo =
     item.kind === "sealed" && item.wasPrice !== undefined && item.wasPrice > item.price
@@ -27,7 +27,7 @@ export default function SealedCard({ item }: { item: Sealed | Accessory }) {
       onClick={() => trackSelectItem(sealedItem(item))}
       className="arcade-press sticker animate-rise flex flex-col overflow-hidden rounded-[14px] bg-brand-soft"
     >
-      <div className={`relative h-[196px] border-b-4 border-outline ${item.imageURL ? "bg-white p-2" : ""}`}>
+      <div className={`relative ${shortPhoto ? "h-[148px] sm:h-[196px]" : "h-[196px]"} border-b-4 border-outline ${item.imageURL ? "bg-white p-2" : ""}`}>
         <ArtPlaceholder
           hue="royal"
           angle="45"

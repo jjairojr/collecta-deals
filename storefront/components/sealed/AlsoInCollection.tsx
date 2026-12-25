@@ -21,7 +21,7 @@ export default function AlsoInCollection({
   listId: string;
 }) {
   return (
-    <section className="mt-6">
+    <section className="mt-6 max-sm:mt-0">
       <TrackViewItemList items={items} listId={listId} listName={title} />
       <h2 className="font-display text-2xl font-bold leading-[1.1] text-white">{title}</h2>
       <p className="mt-1.5 text-sm leading-[1.4] text-muted">{text}</p>
