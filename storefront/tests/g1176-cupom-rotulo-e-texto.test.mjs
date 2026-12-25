@@ -94,7 +94,7 @@ test("G1176.5 /api/cupom com código vazio ou longo: texto novo na tela, rótulo
 test("G1176.6 os 2 códigos do pedido ganham texto próprio, não o genérico", () => {
   assert.equal(
     orderErrorText("cupons indisponíveis no momento"),
-    "Não conseguimos conferir seus cupons agora. Nada foi cobrado. Tente de novo em instantes ou siga sem eles.",
+    "Não conseguimos conferir seus cupons agora. Nada foi cobrado. Tente de novo ou siga sem eles: em Pagamento, toque em Alterar e tire os cupons.",
   );
   assert.equal(orderErrorText("forma de pagamento inválida"), "Escolha Pix ou cartão de novo e tente outra vez. Nada foi cobrado.");
   assert.equal(orderErrorText("outro código"), GENERICO);
