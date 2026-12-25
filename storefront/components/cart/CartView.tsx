@@ -715,10 +715,15 @@ function BoosterProgress({ deal, missing, minBRL }: { deal: BoosterDeal; missing
 // products reach the minimum at the Pix price, whatever the payment
 // (internal/api/orders.go, applyFreeShipping), so the cart counts the Pix total too.
 // G1158: o "Continuar comprando ›" das caixas com falta (reais e envelope). O py-3 com -my-3 dá
-// área de toque sem aumentar a linha.
+// área de toque sem aumentar a linha. O min-h-11 garante os 44 px: só o py-3 dava 43-43,5 px,
+// porque a linha do texto de 13 px tem menos de 20 px.
 function KeepShoppingLink({ href }: { href: string }) {
   return (
-    <Link data-continuar-comprando href={href} className="-my-3 inline-block whitespace-nowrap py-3 font-bold text-brand underline">
+    <Link
+      data-continuar-comprando
+      href={href}
+      className="-my-3 inline-block min-h-11 whitespace-nowrap py-3 font-bold text-brand underline"
+    >
       Continuar comprando ›
     </Link>
   );

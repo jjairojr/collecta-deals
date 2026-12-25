@@ -134,7 +134,49 @@ test("G1158.5: o link fica junto da falta do frete grátis, nos reais e no envel
   assert.match(v, /\{ENVELOPE_NOTE\}<\/p>\s*<p className="mt-2 text-\[11px\] text-muted">\s*\{freeShippingRule\(minBRL\)\}\s*<\/p>\s*<p className="mt-2 text-\[13px\]">\s*<KeepShoppingLink href=\{keepShopping\} \/>/);
   assert.equal((v.match(/<KeepShoppingLink /g) ?? []).length, 2);
   const link = v.slice(v.indexOf("function KeepShoppingLink"), v.indexOf("// The other rule"));
-  assert.match(link, /<Link data-continuar-comprando href=\{href\} className="-my-3 inline-block whitespace-nowrap py-3 [^"]*">\s*Continuar comprando ›\s*<\/Link>/, "área de toque de 44 px");
+  assert.match(link, /<Link\s+data-continuar-comprando\s+href=\{href\}\s+className="[^"]*"\s*>\s*Continuar comprando ›\s*<\/Link>/);
   assert.equal((v.match(/>\s*Continuar comprando ›\s*</g) ?? []).length, 1);
   assert.match(le("app/carrinho/page.tsx"), /openSets=\{openSetPaths\(singles\)\}/);
+});
+
+// G1158 (ACEITE da #630): o QA mediu 43-43,5 px no Chrome e no WebKit, a 360 e 390, só com o
+// py-3. A linha do texto de 13 px tem menos de 20 px, então o padding sozinho não chega a 44.
+// O teste lê as classes do link e calcula a menor altura que o navegador pode dar.
+const PX_POR_PASSO = 4; // Tailwind 4: --spacing = 0.25rem
+const ALVO_PX = 44;
+
+function classesDoLink() {
+  const v = le("components/cart/CartView.tsx");
+  const link = v.slice(v.indexOf("function KeepShoppingLink"), v.indexOf("// The other rule"));
+  const m = link.match(/className="([^"]*)"/);
+  assert.ok(m, "o link tem className fixo");
+  return m[1].split(/\s+/).filter(Boolean);
+}
+
+// A altura mínima que só as classes garantem, sem contar com a altura da linha do texto.
+function alturaGarantidaPx(classes) {
+  let minH = 0;
+  let py = 0;
+  for (const c of classes) {
+    const passo = c.match(/^min-h-(\d+(?:\.\d+)?)$/);
+    const fixo = c.match(/^min-h-\[(\d+(?:\.\d+)?)px\]$/);
+    const pad = c.match(/^py-(\d+(?:\.\d+)?)$/);
+    if (passo) minH = Number(passo[1]) * PX_POR_PASSO;
+    if (fixo) minH = Number(fixo[1]);
+    if (pad) py = Number(pad[1]) * PX_POR_PASSO;
+  }
+  return Math.max(minH, 2 * py);
+}
+
+test("G1158.6: o Continuar comprando tem 44 px de toque garantidos pela altura mínima, não pela linha do texto", () => {
+  const classes = classesDoLink();
+  assert.ok(alturaGarantidaPx(classes) >= ALVO_PX, `altura garantida ${alturaGarantidaPx(classes)} px, pedido ${ALVO_PX} px`);
+  // min-height só vale com caixa: num link inline, o navegador ignora.
+  assert.ok(classes.includes("inline-block"), "inline-block para o min-h valer");
+  // O -my-3 continua: a área cresce sem empurrar a linha da caixa do frete.
+  assert.ok(classes.includes("-my-3") && classes.includes("py-3"));
+  // A conta pega o caso reprovado: só py-3 dá 24 px garantidos, e o resto dependia da linha.
+  assert.equal(alturaGarantidaPx(["-my-3", "inline-block", "py-3"]), 24);
+  assert.equal(alturaGarantidaPx(["inline-block", "min-h-10", "py-3"]), 40);
+  assert.equal(alturaGarantidaPx(["inline-block", "min-h-[44px]"]), 44);
 });
