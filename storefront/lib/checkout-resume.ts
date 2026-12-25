@@ -269,9 +269,13 @@ export function resumeEnding(r: ResumeRun, outcome: ResumeEnd, price: string | n
 /**
  * G966: a saída de segurança com a cotação por CEP ainda no ar não diz que falhou. A linha
  * "O frete está demorando." aparece perto do CEP, e o topo fica sem aviso.
+ * G970 (Designer, rodada #459, nota 2): a retirada ainda no ar também não. Antes o erro aparecia
+ * aos 5 s e sumia aos 7 s, no pulo para Pagamento. Agora a tela fica na Entrega sem aviso, e a
+ * resposta, quando chega, termina a volta como se fosse na hora: "local" volta marcada; "failed"
+ * e "gone" mostram o aviso de sempre, agora que ele é verdade (latePickupTakes decide se vale).
  */
 export function giveUpOutcome(mode: string, quoting: boolean): "slow" | "failed" {
-  return mode === "ship" && quoting ? "slow" : "failed";
+  return mode === "pickup" || (mode === "ship" && quoting) ? "slow" : "failed";
 }
 
 /**
@@ -309,4 +313,13 @@ const realTimers: ResumeTimers = {
 export function resumeGuard(onGiveUp: () => void, ms = RESUME_GIVE_UP_MS, timers: ResumeTimers = realTimers): () => void {
   const id = timers.set(onGiveUp, ms);
   return () => timers.clear(id);
+}
+
+/**
+ * G972 (ACEITE-459, observação 2): o aviso da retirada que falhou sai quando a pessoa muda o CEP.
+ * Ela já foi para o envio, e a lista do CEP novo aparece. O aviso do frete (RESUME_QUOTE_FAILED)
+ * fica com outro CEP, como a design.md pede (ponto 4).
+ */
+export function noteAfterCEPChange<T extends { text: string }>(n: T | null): T | null {
+  return n?.text === RESUME_PICKUP_FAILED ? null : n;
 }

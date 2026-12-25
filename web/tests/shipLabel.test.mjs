@@ -47,4 +47,7 @@ test("a tela usa o campo e o selo", () => {
   assert.match(page, /\{\.\.\.trackingInputProps\}/);
   assert.match(page, /serviceBadge\(order\)/);
   assert.doesNotMatch(page, /className="w-48 font-mono"/);
+  // G1096: os 2 mutantes de tela que a QA achou vivos na #451.
+  assert.match(page, /<Field label="Rastreio" className="[^"]*\bmax-sm:basis-full\b/, "no celular o campo do rastreio ocupa a linha inteira");
+  assert.match(page, /badge\.rush && "[^"]*\bborder-amber-400\b/, "o selo de SEDEX ganha a borda âmbar");
 });

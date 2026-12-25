@@ -44,7 +44,7 @@ test("G567: Kit 6 sem frete escolhido diz frete grátis liberado; 1 booster não
     /const barNote =\s*\(topInView \? null : checkoutBarUnlockedNote\(payment, !!chosen, freeShippingMinBRL, pixCents\)\) \?\?\s*checkoutBarNote\(/,
   );
   // O rótulo continua "SEM O FRETE" até escolher.
-  assert.match(tela, /\{chosen \? "TOTAL" : "SEM O FRETE"\}/);
+  assert.match(tela, /\{shownChosen \? "TOTAL" : "SEM O FRETE"\}/);
 });
 
 test("Nada vem marcado: frete, forma de envio e novidades seguem sem escolha ao abrir", () => {

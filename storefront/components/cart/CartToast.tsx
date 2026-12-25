@@ -8,7 +8,7 @@ import { sealedItem, trackAddToCart, trackViewItemList } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineKey } from "@/lib/cart-add";
 import { sealedToCartLine } from "@/lib/cart-lines";
-import { capText, inCartText } from "@/lib/cart-notice";
+import { capText, inCartText, toastOffer } from "@/lib/cart-notice";
 import { showsEnvelopeNote } from "@/lib/cards-envelope";
 import { brl } from "@/lib/format";
 import { nudgeBar, toastShowsNudge } from "@/lib/free-shipping-nudge";
@@ -17,7 +17,7 @@ import type { Accessory } from "@/lib/types";
 const OFFER_LIST = "oferta_toast_acessorio";
 
 // "Added to cart" toast: how many of that product are in the cart now, or why the
-// tap put nothing in. After a single or a graded slab it also offers one card
+// tap put nothing in. After a raw single it also offers one card
 // accessory (sleeve or toploader, picked from real stock by the layout) with a
 // one-tap add. Without an offer it closes after 2.6 s; with one it stays longer
 // and pauses while the pointer is over it. Lote 256: the cart's free shipping bar, too.
@@ -37,13 +37,7 @@ export default function CartToast({
   const [hover, setHover] = useState(false);
   const seen = useRef<number | null>(null);
 
-  const offer =
-    accessory &&
-    lastAdded?.kind === "single" &&
-    lastAdded.sku !== accessory.sku &&
-    !lines.some((l) => l.sku === accessory.sku)
-      ? accessory
-      : undefined;
+  const offer = toastOffer(accessory, lastAdded, lines);
 
   useEffect(() => {
     if (!lastAdded) {

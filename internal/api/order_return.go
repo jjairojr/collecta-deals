@@ -50,11 +50,11 @@ func (s *Server) adminOrders(all []orders.Order) []adminOrder {
 	out := make([]adminOrder, 0, len(all))
 	for _, o := range all {
 		view := adminOrder{Order: o, Lines: make([]adminLine, 0, len(o.Lines)), Packages: labelPackages(o)}
-		if f := o.TrackingFailure; f != nil && !sameTracking(f.Code, o.TrackingCode) {
+		view.TrackingFailure = trackingMark(o, now)
+		if toldByHand(o) {
 			view.TrackingFailure = nil
-		}
-		if view.TrackingFailure == nil {
-			view.TrackingFailure = trackingUntold(o, now)
+		} else {
+			view.TrackingToldByHand = nil
 		}
 		shares := discountShares(o.Lines, cents(o.Totals.DiscountBRL))
 		for i, l := range o.Lines {
