@@ -158,7 +158,7 @@ func TestCouponInputValidation(t *testing.T) {
 	}
 	plain := checkoutServer(t)
 	rec = plain.do(t, http.MethodPost, "/api/orders", couponBody(1, 25000, "c1"), storefrontHeaders())
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "coupon_invalid") {
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "cupons_desligados") {
 		t.Fatalf("coupons disabled: %d %s", rec.Code, rec.Body.String())
 	}
 	if all, _ := plain.s.Checkout.Orders.List(); len(all) != 0 {
