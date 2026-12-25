@@ -150,13 +150,13 @@ test("G1042.9: \"(Inglês)\" no nome fica como versão e não troca o nome da co
   assert.equal(cardTitle(carta("pokemon", "Mega Inventado ex", "048/084", "PBL")), "Mega Inventado ex 048/084 – Escuridão Absoluta – Pokémon");
 });
 
-test("G1042.10: com a versão, o nome da coleção só vira a sigla acima de 72; sem versão nada muda", () => {
+test("G1042.10: com a versão, o nome da coleção só vira a sigla acima de 72; sem versão também (G1090)", () => {
   const ingles = (name) => cardTitle(carta("pokemon", `${name} (Inglês)`, "048/084", "PBL"));
   assert.equal(ingles("Mega Inventado ex Teste Um"), "Mega Inventado ex Teste Um 048/084 Inglês – Escuridão Absoluta – Pokémon");
   assert.equal(ingles("Mega Inventado ex Teste Um").length, 72);
   assert.equal(ingles("Mega Inventado ex Teste Um2"), "Mega Inventado ex Teste Um2 048/084 Inglês – PBL – Pokémon");
-  // Sem versão fica o title de antes: a sigla, ou sem a coleção.
-  assert.equal(cardTitle(carta("pokemon", "Mega Inventado ex Teste", "048/084", "PBL")), "Mega Inventado ex Teste 048/084 – PBL – Pokémon");
+  // G1090: sem versão, o nome da coleção vale como a versão e também fica até 72.
+  assert.equal(cardTitle(carta("pokemon", "Mega Inventado ex Teste", "048/084", "PBL")), "Mega Inventado ex Teste 048/084 – Escuridão Absoluta – Pokémon");
   const semVersao = carta("pokemon", "Pikachu Inventado de Teste Longo Para Passar o Teto Total", "025", "MEW");
   assert.equal(cardTitle(semVersao), "Pikachu Inventado de Teste Longo Para Passar o Teto Total 025 – Pokémon");
 });
