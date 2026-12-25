@@ -3,7 +3,7 @@ import { loadCatalog } from "@/lib/catalog";
 import { shipsFree } from "@/lib/free-shipping";
 import { feedID, maker } from "@/lib/product-id";
 import { listingPhotoURL } from "@/lib/photo";
-import { accessoryBrand } from "@/lib/seo";
+import { accessoryBrand, singleSharePhoto } from "@/lib/seo";
 import { absoluteURL } from "@/lib/site";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import type { Accessory, Sealed, Single } from "@/lib/types";
@@ -88,7 +88,8 @@ async function usableImage(url: string | undefined): Promise<string | null> {
 }
 
 async function singleRow(s: Single): Promise<FeedItem | null> {
-  const image = await usableImage(s.imageURL);
+  // G1097: a foto própria da carta sai pelo /foto do site, como no og:image e no JSON-LD (G1094).
+  const image = await usableImage(singleSharePhoto(s));
   if (!image) {
     return null;
   }

@@ -6,6 +6,7 @@ import { GAME_HUBS } from "@/lib/game-hubs";
 import { GUIDES, guidePath } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { setsOf } from "@/lib/sets";
+import { ownPhotoURL } from "@/lib/photo";
 import { absoluteURL } from "@/lib/site";
 import { newestItemDate, pageLastModified } from "@/lib/sitemap-dates";
 import { keepsOld, type SitemapEntry } from "@/lib/sitemap-unique";
@@ -153,7 +154,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: p.addedAt,
       changeFrequency: "weekly",
       priority,
-      images: p.imageURL ? [xmlSafe(absoluteURL(p.imageURL))] : undefined,
+      // G1097: a foto pelo /foto do site, a mesma do feed e do og:image (G1094).
+      images: p.imageURL ? [xmlSafe(absoluteURL(ownPhotoURL(p.imageURL)!))] : undefined,
     };
     const at = seen.get(entry.url);
     if (at === undefined) {
