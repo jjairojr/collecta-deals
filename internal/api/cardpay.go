@@ -320,7 +320,8 @@ func (s *Server) payCard(w http.ResponseWriter, r *http.Request, gw mercadopago.
 	order, err := s.claimCard(r.Context(), r.PathValue("id"), key)
 	switch {
 	case errors.Is(err, orders.ErrNotFound):
-		http.Error(w, "not found", http.StatusNotFound)
+		// G1117: JSON com código, como as outras respostas. Nada foi ao Mercado Pago.
+		writeError(w, http.StatusNotFound, map[string]any{"error": "pedido_nao_encontrado", "mayHaveCharged": false})
 		return
 	case errors.Is(err, errOrderPaid):
 		writeJSON(w, map[string]any{"status": "approved"})

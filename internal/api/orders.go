@@ -641,6 +641,13 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
 }
 
+// orderBodyMax é o tamanho máximo do corpo do pedido (G1116). Um carrinho de 1.000
+// itens com SKU longo tem cerca de 78 KB; o pedido real do site tem poucos itens.
+const orderBodyMax = 128 << 10
+
+// errOrderInvalid é a resposta fixa para corpo que não lê como pedido (G1116).
+const errOrderInvalid = "pedido inválido"
+
 func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	if !s.requireStorefront(w, r) {
 		return
@@ -650,8 +657,12 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in orderCreateInput
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, orderBodyMax)).Decode(&in); err != nil {
+		// G1116: o erro do Go não vai ao cliente; ele diz o nome dos campos por dentro.
+		if tooBig := (*http.MaxBytesError)(nil); errors.As(err, &tooBig) {
+			s.logCheckout("pedido recusado: corpo acima de %d bytes", orderBodyMax)
+		}
+		writeError(w, http.StatusBadRequest, map[string]any{"error": errOrderInvalid})
 		return
 	}
 	method, ok := orders.ParsePaymentMethod(in.PaymentMethod)
@@ -703,7 +714,9 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if s.Checkout.Coupons == nil {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": "cupons indisponíveis no momento"})
+			// G1116: cupons desligados não é queda; tentar de novo não adianta. O site
+			// mostra o texto próprio desse código (design.md, seção G1116).
+			writeError(w, http.StatusConflict, map[string]any{"error": "cupons_desligados"})
 			return
 		}
 	}
