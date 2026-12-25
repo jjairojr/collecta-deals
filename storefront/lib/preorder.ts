@@ -11,6 +11,27 @@ export function storeToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: STORE_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+/**
+ * G953: agora na loja, AAAA-MM-DDTHH:MM (24 h). Os 10 primeiros caracteres são o storeToday.
+ * Comparado como texto com outro AAAA-MM-DDTHH:MM; uma data sozinha conta como o começo dela.
+ */
+export function storeNow(now: Date = new Date()): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: STORE_TZ,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
 /** "2026-11-30" → "30/11". */
 export function shipsFromLabel(date: string): string {
   const [, month, day] = date.split("-");

@@ -104,7 +104,7 @@ test("o erro do botão do rastreio aparece na caixa dele, não no pé do pedido 
   assert.match(page, /write\(async \(\) => \{\n\s*setWrote\(from\);/, "cada gravação diz de onde veio");
   assert.match(page, /\{wrote === "tell" && <WriteError className="mt-2 font-normal">\{failed\}<\/WriteError>\}/);
   assert.match(page, /\{wrote === "untell" && <WriteError>\{failed\}<\/WriteError>\}/);
-  assert.match(page, /<WriteError className=\{cn\("mt-2", PHONE_WIDTH\)\}>\{wrote \? null : failed\}<\/WriteError>/, "sem repetir no pé");
+  assert.match(page, /<WriteError className=\{cn\("mt-2", PHONE_WIDTH\)\}>\{wrote \|\| fromPost \? null : failed\}<\/WriteError>/, "sem repetir no pé");
   assert.match(page, /onClick=\{\(\) => sendTold\("tell"\)\}/);
   assert.match(page, /onClick=\{\(\) => sendTold\("untell"\)\}/);
   assert.match(page, /\{busy && wrote === "tell" \? "Salvando…" : "Já avisei o cliente"\}/);

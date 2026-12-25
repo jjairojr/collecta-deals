@@ -1,7 +1,7 @@
 import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
-import { baseCardName, setName } from "@/lib/sets";
+import { baseCardName, setCodes, setName } from "@/lib/sets";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
 // Busca do site: cartas, selados e acessórios do catálogo que o servidor já
@@ -102,15 +102,29 @@ const EXACT = 1;
 const PREFIX = 0.6;
 const MIN_PREFIX = 4;
 
+// G1075: o "25" de "25th" ou de "25 anos" é aniversário, não número de carta. O "30C"
+// é o código da 30th Celebration.
+const ANNIVERSARY = /^(st|nd|rd|th|ano)/;
+
+function anniversary(field: Glued, end: number): boolean {
+  const rest = field.text.slice(end);
+  const m = rest.match(ANNIVERSARY);
+  return (!!m && field.ends.has(end + m[0].length)) || rest === "c";
+}
+
 // Palavra inteira vale mais que começo de palavra. O começo só conta com 4 letras ou
 // mais: "mew" não traz Mewtwo, "chari" traz Charizard. Número é sempre inteiro.
-function wordMatch(word: string, field: Glued): number {
+// `card`: número digitado com zero na frente ("025"), que é sempre número de carta.
+function wordMatch(word: string, field: Glued, card = false): number {
   let best = 0;
   for (let at = field.text.indexOf(word); at >= 0; at = field.text.indexOf(word, at + 1)) {
     if (!field.starts.has(at)) {
       continue;
     }
     if (field.ends.has(at + word.length)) {
+      if (card && anniversary(field, at + word.length)) {
+        continue;
+      }
       return EXACT;
     }
     const tail = word.match(/[a-z]+$/);
@@ -259,6 +273,8 @@ interface Word {
   raw: string;
   /** "134/132": número da carta e total da coleção. */
   fraction?: string;
+  /** "025": só o número, com zero na frente (G1075). */
+  card?: boolean;
 }
 
 // Letras que, no catálogo, vêm grudadas num número: "OP18", "ST-36", "Vol.2". Com
@@ -307,16 +323,17 @@ function parse(term: string, prefixes: Set<string>): Word[] {
       raw: w,
       glued: glue(tokens(w)).text,
       fraction: /^\d+\/\d+$/.test(w) ? tokens(w)[0] : undefined,
+      card: /^#?0\d+$/.test(w),
     }));
 }
 
 /* ── Nota ──────────────────────────────────────────────────────── */
 
 function wordScore(word: Word, doc: Doc): number {
-  let best = wordMatch(word.glued, doc.name) * NAME;
+  let best = wordMatch(word.glued, doc.name, word.card) * NAME;
   for (const f of doc.fields) {
     if (f.weight > best) {
-      best = Math.max(best, wordMatch(word.glued, f.glued) * f.weight);
+      best = Math.max(best, wordMatch(word.glued, f.glued, word.card) * f.weight);
     }
   }
   return best;
@@ -505,13 +522,103 @@ export function searchCatalog(
   return { ...asTyped, parts: workingParts(words, live) };
 }
 
-// Quem busca um presente não tem produto em mente: sem resultado, vai para o guia (G306).
-const GIFT_WORD = /^(presentes?|presentear|natal|natalin[oa]s?)$/;
+/* ── Coleção sem selado (G1052) ────────────────────────────────── */
 
-/** "presente", "presente até 100 reais", "kit de Natal". */
+// Só One Piece: o nome do selado de Pokémon e de Riftbound não traz a sigla da coleção, e
+// a linha diria "não temos" do que a loja tem.
+const SEALED_WORD = /^(booster|box|caixa|display|pacote|selado)s?$/;
+
+/** "op14", "OP-14", "op 14" e "caixa op14" viram "OP14"; "st-32" vira "ST-32". */
+function onePieceCode(term: string): string | undefined {
+  const words: string[] = [];
+  for (const w of plain(term).split(/\s+/).filter(Boolean).map((w) => w.replace(/-/g, ""))) {
+    const last = words[words.length - 1];
+    if (last && /^[a-z]+$/.test(last) && /^\d+$/.test(w)) {
+      words[words.length - 1] = `${last}${w}`;
+    } else {
+      words.push(w);
+    }
+  }
+  const codes = words.filter((w) => !SEALED_WORD.test(w));
+  if (codes.length !== 1 || words.length > 2) {
+    return undefined;
+  }
+  const m = codes[0].match(/^([a-z]+)(\d+)$/);
+  if (!m) {
+    return undefined;
+  }
+  if (m[1] === "st" && m[2].length === 2) {
+    return `ST-${m[2]}`;
+  }
+  const code = `${m[1]}${m[2]}`.toUpperCase();
+  return setCodes("onepiece").includes(code) ? code : undefined;
+}
+
+/**
+ * A busca é de uma coleção de One Piece, achou carta e nenhum selado, e o site não vende
+ * nenhum selado dela agora (pré-venda conta como à venda): o código para a linha "Não
+ * temos selado da OP14 agora". Senão, `undefined`.
+ */
+export function missingSealed(catalog: SearchCatalog, term: string, result: SearchResult): string | undefined {
+  if (result.singles.length === 0 || result.sealed.length > 0) {
+    return undefined;
+  }
+  const code = onePieceCode(term);
+  if (!code) {
+    return undefined;
+  }
+  return sellsSealed(catalog, code) ? undefined : code;
+}
+
+/** O site vende agora algum selado da coleção (pré-venda conta como à venda). */
+function sellsSealed(catalog: SearchCatalog, code: string): boolean {
+  // "ONE PIECE OP 18 … DOUBLE PACK" e "Deck Inicial - ST-32 - Zoro" trazem a sigla no nome.
+  const own = new RegExp(`${code.replace(/-/g, "").toLowerCase()}(?!\\d)`);
+  return catalog.sealed.some((s) => own.test(plain(s.name).replace(/[\s-]+/g, "")));
+}
+
+/**
+ * G1053: "caixa op14" não achou nada (nem esgotado), é de uma coleção de One Piece que o
+ * site conhece, e o site não vende selado dela agora. `hasCards` diz se a busca só pela
+ * sigla acha carta avulsa. Senão, `undefined`, e a tela sem resultado fica a de sempre.
+ */
+export function missingSealedNoResults(
+  catalog: SearchCatalog,
+  term: string,
+  result: SearchResult,
+): { code: string; hasCards: boolean } | undefined {
+  // Busca por número, de presente ou de preço não vira sigla: o onePieceCode já recusa.
+  if (result.total > 0 || result.soldOut.length > 0) {
+    return undefined;
+  }
+  const code = onePieceCode(term);
+  // Sem carta achada para provar que a coleção existe, só vale sigla da lista ("st 99" não).
+  if (!code || !setCodes("onepiece").includes(code) || sellsSealed(catalog, code)) {
+    return undefined;
+  }
+  return { code, hasCards: searchCatalog(catalog, code).singles.length > 0 };
+}
+
+// Quem busca um presente não tem produto em mente: sem resultado, vai para o guia (G306).
+// G1068: "criança", "barato" e "iniciante" também. O guia tem "Para criança" e "Para quem quer
+// aprender a jogar". Kit, caixa, lata e deck sozinhos acham produto e nunca chegam aqui.
+const GIFT_WORD =
+  /^(presentes?|presentear|natal|natalin[oa]s?|criancas?|infantil|barat[oa]s?|iniciantes?|comecar|comecando)$/;
+
+/** "presente", "presente até 100 reais", "kit de Natal", "pokemon barato". */
 export function isGiftSearch(term: string): boolean {
   return (plain(term).match(/[a-z]+/g) ?? []).some((w) => GIFT_WORD.test(w));
 }
+
+// G1083: na busca de presente, número, idade e pessoa saem da sugestão; "kit" sozinho também. Nome de produto fica.
+const GIFT_FILLER = /^(\d+|anos?|menin[oa]s?|filh[oa]s?|sobrinh[oa]s?|namorad[oa]s?|pais?|maes?)$/;
+export const giftParts = (parts: string[]) => [
+  ...new Set(
+    parts
+      .map((p) => p.split(/\s+/).filter((w) => !GIFT_FILLER.test(plain(w))).join(" "))
+      .filter((p) => p && !/^kits?$/.test(plain(p))),
+  ),
+];
 
 // Termo inteiro sem resultado: os maiores pedaços dele que acham algo em estoque.
 function workingParts(words: Word[], live: Doc[]): string[] {
