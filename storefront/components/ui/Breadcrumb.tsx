@@ -8,6 +8,8 @@ export interface Crumb {
   href?: string;
   /** Fora da trilha no celular: o nome do produto, que o h1 logo abaixo já diz. */
   desktopOnly?: boolean;
+  /** G742: fora da trilha só abaixo de 640 px. De 640 para cima, a trilha fica inteira. */
+  hideOnMobile?: boolean;
 }
 
 export default function Breadcrumb({ items, className }: { items: Crumb[]; className?: string }) {
@@ -19,7 +21,7 @@ export default function Breadcrumb({ items, className }: { items: Crumb[]; class
       {items.map((it, i) => {
         const last = i === items.length - 1;
         return (
-          <span key={it.label} className={it.desktopOnly ? "max-lg:hidden" : undefined}>
+          <span key={it.label} className={it.desktopOnly ? "max-lg:hidden" : it.hideOnMobile ? "max-sm:hidden" : undefined}>
             {i > 0 && <span className="mx-1.5 text-faint">{">"}</span>}
             {it.href && !last ? (
               <Link href={it.href} className="text-faint transition-colors hover:text-brand">

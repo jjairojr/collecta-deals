@@ -8,6 +8,7 @@ export default function SealedGrid({
   listName = "Produto selado",
   empty = "NENHUM SELADO DISPONIVEL NO MOMENTO",
   priorityCount = 0,
+  shortPhoto = false,
 }: {
   list: (Sealed | Accessory)[];
   listId?: string;
@@ -18,6 +19,8 @@ export default function SealedGrid({
    * página passa 2; grades no meio ou no fim da página (produto, guia) ficam com 0.
    */
   priorityCount?: number;
+  /** G742/G743: foto de 148 px abaixo de 640, para o 1º preço caber na 1ª tela. */
+  shortPhoto?: boolean;
 }) {
   if (list.length === 0) {
     return (
@@ -30,7 +33,7 @@ export default function SealedGrid({
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-5">
       <TrackViewItemList items={list} listId={listId} listName={listName} />
       {list.map((s, i) => (
-        <SealedCard key={s.slug} item={s} priority={i < priorityCount} />
+        <SealedCard key={s.slug} item={s} priority={i < priorityCount} shortPhoto={shortPhoto} />
       ))}
     </div>
   );

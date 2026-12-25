@@ -75,24 +75,32 @@ export default async function AccessoryCategoryPage({ params }: { params: Promis
         ])}
       />
       <JsonLd data={itemListJsonLd(category.name, items.map((a) => `/acessorio/${a.slug}`))} />
-      <Container className="py-9">
-        <Breadcrumb items={[{ label: "ACESSORIOS", href: "/acessorios" }, { label: pixelText(category.short) }]} />
-        <div className="mt-6">
-          <SectionHead title={category.name} eyebrow="PROTEJA SUA COLECAO" size="md" heading="h1" />
+      <Container className="py-9 max-sm:pt-4">
+        <Breadcrumb
+          items={[{ label: "ACESSORIOS", href: "/acessorios" }, { label: pixelText(category.short), hideOnMobile: true }]}
+        />
+        <div className="mt-6 max-sm:mt-3">
+          <SectionHead title={category.name} eyebrow="PROTEJA SUA COLECAO" size="sm" heading="h1" eyebrowDesktopOnly />
         </div>
-        <CategoryIntro>{category.summary}</CategoryIntro>
-        <CategoryIntro>
-          {items.length} opções em estoque, de {brl(items[0].price)} a {brl(items[items.length - 1].price)} no Pix. Envio
-          para todo o Brasil ou retirada na loja em Goiânia.
-        </CategoryIntro>
-        <div className="mt-8">
-          <SealedGrid
-            list={items}
-            listId={`acessorios_${category.slug}`}
-            listName={category.name}
-            empty="NENHUM ACESSORIO DISPONIVEL NO MOMENTO"
-            priorityCount={LIST_PRIORITY}
-          />
+        {/* G742: no celular a lista vem logo depois do título; os 2 textos descem para depois dela. */}
+        <div className="max-sm:flex max-sm:flex-col">
+          <div className="max-sm:order-last">
+            <CategoryIntro>{category.summary}</CategoryIntro>
+            <CategoryIntro>
+              {items.length} opções em estoque, de {brl(items[0].price)} a {brl(items[items.length - 1].price)} no Pix. Envio
+              para todo o Brasil ou retirada na loja em Goiânia.
+            </CategoryIntro>
+          </div>
+          <div className="mt-8 max-sm:mt-0">
+            <SealedGrid
+              list={items}
+              listId={`acessorios_${category.slug}`}
+              listName={category.name}
+              empty="NENHUM ACESSORIO DISPONIVEL NO MOMENTO"
+              priorityCount={LIST_PRIORITY}
+              shortPhoto
+            />
+          </div>
         </div>
         <FaqSection
           items={[
