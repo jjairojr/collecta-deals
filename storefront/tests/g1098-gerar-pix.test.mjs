@@ -9,18 +9,20 @@ const checkout = readFileSync(new URL("../components/checkout/CheckoutView.tsx",
 
 // Os rótulos de um ternário "pixHere ? A : B", na ordem em que aparecem.
 const pixLabels = (code) => [...code.matchAll(/pixHere \? "([^"]+)" : "([^"]+)"/g)].map((m) => [m[1], m[2]]);
+// Só o rótulo do Pix: no computador, o "senão" agora é outro ternário (G1099).
+const pixFirst = (code) => [...code.matchAll(/pixHere \? "([^"]+)" :/g)].map((m) => m[1]);
 
 const desktop = checkout.slice(checkout.indexOf("const actionLabel ="), checkout.indexOf('"CONTINUAR"', checkout.indexOf("const actionLabel =")));
 const barStart = checkout.indexOf('"ABRIR NAVEGADOR"');
 const bar = checkout.slice(barStart, checkout.indexOf('"CONTINUAR"', barStart));
 
 test("G1098.1: a partir de lg, a Revisão com o Pix no site diz GERAR PIX", () => {
-  const labels = pixLabels(desktop);
-  assert.deepEqual(labels.at(-1), ["GERAR PIX", "PAGAR COM MERCADO PAGO"]);
+  assert.equal(pixFirst(desktop).at(-1), "GERAR PIX");
+  // O "senão" (cartão no site e Pix ou cartão de fora) está no g1099-pagar-com-cartao.
 });
 
 test("G1098.2: o computador e a barra do celular dizem o mesmo com o Pix no site", () => {
-  assert.equal(pixLabels(desktop).at(-1)[0], pixLabels(bar).at(-1)[0]);
+  assert.equal(pixFirst(desktop).at(-1), pixFirst(bar).at(-1));
   assert.equal(pixLabels(bar).at(-1)[0], "GERAR PIX");
 });
 
