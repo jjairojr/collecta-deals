@@ -201,6 +201,35 @@ func TestG332WarningsAskAndConfirmSaves(t *testing.T) {
 	}
 }
 
+// Nota do CEO na #609: confirmRename false (ou qualquer valor que não seja
+// true) não troca nada e devolve a mesma conferência, para o painel perguntar
+// de novo.
+func TestG332ConfirmFalseAsksAgain(t *testing.T) {
+	for _, no := range []string{`false`, `null`, `"true"`, `1`, `"sim"`, `{}`} {
+		t.Run(no, func(t *testing.T) {
+			s, op, _, _ := g332Server(t)
+			item := createTrade(t, s, "onepiece", g332Box)
+			sku := trades.SKU("onepiece", item)
+			addKit(t, s, kits.Kit{BaseSKU: sku, Units: 5, AskBRL: 400, Listed: true})
+
+			rec, c := g332Put(t, s, "onepiece", item.ID, `{"name":"Caixa Renomeada","notes":"junto","qty":3,"confirmRename":`+no+`}`)
+			if rec.Code != http.StatusConflict {
+				t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+			}
+			if !c.RenameCheck || c.blocked() || !slices.Equal(c.Warnings.Kits, []int{5}) {
+				t.Fatalf("não pediu confirmação de novo: %+v", c)
+			}
+			if c.OldSKU != sku || c.NewSKU != "sealed|onepiece|caixa renomeada|||" {
+				t.Fatalf("códigos = %q -> %q", c.OldSKU, c.NewSKU)
+			}
+			after := ledgerTrades(t, op)[item.ID]
+			if after.Name != "Caixa Inventada" || after.Notes != "" || after.Qty != 2 {
+				t.Fatalf("gravou sem confirmar: %+v", after)
+			}
+		})
+	}
+}
+
 func TestG332BlockWinsOverWarnings(t *testing.T) {
 	s, op, _, ords := g332Server(t)
 	item := createTrade(t, s, "onepiece", g332Box)
