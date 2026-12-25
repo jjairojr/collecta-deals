@@ -102,15 +102,29 @@ const EXACT = 1;
 const PREFIX = 0.6;
 const MIN_PREFIX = 4;
 
+// G1075: o "25" de "25th" ou de "25 anos" é aniversário, não número de carta. O "30C"
+// é o código da 30th Celebration.
+const ANNIVERSARY = /^(st|nd|rd|th|ano)/;
+
+function anniversary(field: Glued, end: number): boolean {
+  const rest = field.text.slice(end);
+  const m = rest.match(ANNIVERSARY);
+  return (!!m && field.ends.has(end + m[0].length)) || rest === "c";
+}
+
 // Palavra inteira vale mais que começo de palavra. O começo só conta com 4 letras ou
 // mais: "mew" não traz Mewtwo, "chari" traz Charizard. Número é sempre inteiro.
-function wordMatch(word: string, field: Glued): number {
+// `card`: número digitado com zero na frente ("025"), que é sempre número de carta.
+function wordMatch(word: string, field: Glued, card = false): number {
   let best = 0;
   for (let at = field.text.indexOf(word); at >= 0; at = field.text.indexOf(word, at + 1)) {
     if (!field.starts.has(at)) {
       continue;
     }
     if (field.ends.has(at + word.length)) {
+      if (card && anniversary(field, at + word.length)) {
+        continue;
+      }
       return EXACT;
     }
     const tail = word.match(/[a-z]+$/);
@@ -259,6 +273,8 @@ interface Word {
   raw: string;
   /** "134/132": número da carta e total da coleção. */
   fraction?: string;
+  /** "025": só o número, com zero na frente (G1075). */
+  card?: boolean;
 }
 
 // Letras que, no catálogo, vêm grudadas num número: "OP18", "ST-36", "Vol.2". Com
@@ -307,16 +323,17 @@ function parse(term: string, prefixes: Set<string>): Word[] {
       raw: w,
       glued: glue(tokens(w)).text,
       fraction: /^\d+\/\d+$/.test(w) ? tokens(w)[0] : undefined,
+      card: /^#?0\d+$/.test(w),
     }));
 }
 
 /* ── Nota ──────────────────────────────────────────────────────── */
 
 function wordScore(word: Word, doc: Doc): number {
-  let best = wordMatch(word.glued, doc.name) * NAME;
+  let best = wordMatch(word.glued, doc.name, word.card) * NAME;
   for (const f of doc.fields) {
     if (f.weight > best) {
-      best = Math.max(best, wordMatch(word.glued, f.glued) * f.weight);
+      best = Math.max(best, wordMatch(word.glued, f.glued, word.card) * f.weight);
     }
   }
   return best;
