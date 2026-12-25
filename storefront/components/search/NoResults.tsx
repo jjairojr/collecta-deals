@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SingleCard from "@/components/SingleCard";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
+import { ASK_TO_BRING_ORIGIN, askToBringURL } from "@/components/search/MissingSealed";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import UnderPrice from "@/components/search/UnderPrice";
 import type { Catalog } from "@/lib/catalog";
@@ -23,6 +24,7 @@ export default function NoResults({
   catalog,
   byNumber,
   underPrice,
+  collection,
 }: {
   term: string;
   parts: string[];
@@ -30,6 +32,8 @@ export default function NoResults({
   byNumber?: SearchResult["byNumber"];
   /** "até 50 reais": os selados em estoque até o preço (lote 279). */
   underPrice?: { cap: number; list: Sealed[] };
+  /** G1053: "caixa op14", coleção de One Piece sem selado à venda (missingSealedNoResults). */
+  collection?: { code: string; hasCards: boolean };
 }) {
   if (byNumber) {
     return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
@@ -49,7 +53,9 @@ export default function NoResults({
   return (
     <>
       <SearchTitle>{term ? `Não achamos “${term}”` : "Buscar no site"}</SearchTitle>
-      {!giftGuide && (
+      {collection ? (
+        <MissingCollection code={collection.code} hasCards={collection.hasCards} />
+      ) : giftGuide ? null : (
         <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
           {term ? "Confira a escrita" : "Escreva na busca do topo o nome da carta ou do produto"}
           {suggestions.length > 0 && (
@@ -99,10 +105,38 @@ export default function NoResults({
 
       {underPrice && <UnderPrice cap={underPrice.cap} list={underPrice.list} />}
 
-      <AskWhatsApp term={term} />
+      {collection ? (
+        <AskWhatsApp
+          term={term}
+          text="Mande a mensagem pronta. A loja responde se consegue trazer."
+          href={askToBringURL(collection.code)}
+          origin={ASK_TO_BRING_ORIGIN}
+        />
+      ) : (
+        <AskWhatsApp term={term} />
+      )}
 
       <ByKind catalog={catalog} />
     </>
+  );
+}
+
+// G1053: a busca da coleção está certa; o "Confira a escrita" daria a pista errada.
+function MissingCollection({ code, hasCards }: { code: string; hasCards: boolean }) {
+  return (
+    <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+      {hasCards ? (
+        <>
+          Não temos selado da {code} agora. As cartas avulsas da {code} estão em{" "}
+          <Link href={searchPath(code.toLowerCase())} className="text-brand-soft underline underline-offset-2">
+            {code.toLowerCase()}
+          </Link>
+          .
+        </>
+      ) : (
+        `Não temos selado nem carta avulsa da ${code} agora.`
+      )}
+    </p>
   );
 }
 
@@ -165,23 +199,39 @@ function NoResultsByNumber({
   );
 }
 
-/** "Está procurando algo específico?", com o termo já na mensagem do WhatsApp. */
-function AskWhatsApp({ term }: { term: string }) {
+/**
+ * "Está procurando algo específico?", com o termo já na mensagem do WhatsApp. A G1053 troca
+ * só o texto, a mensagem e a origem; sem elas, fica como sempre.
+ */
+function AskWhatsApp({
+  term,
+  text = "Mande o nome do produto. A loja responde se tem.",
+  href,
+  origin = "busca_sem_resultado",
+}: {
+  term: string;
+  text?: string;
+  href?: string;
+  origin?: string;
+}) {
   return (
     <div className="sticker mt-6 max-w-[760px] rounded-[14px] bg-surface p-5 [--sh:6px]">
       <h2 className="font-display text-[22px] font-bold leading-tight text-white">
         Está procurando algo específico?
       </h2>
       <p className="mb-4 mt-2 text-[15px] leading-relaxed text-[#c9c9d1]">
-        Mande o nome do produto. A loja responde se tem.
+        {text}
       </p>
       <WhatsAppLink
-        href={whatsappURL(
-          term
-            ? `Olá! Procurei "${term}" no site e não achei. Vocês têm?`
-            : "Olá! Estou procurando um produto. Podem me ajudar?",
-        )}
-        origin="busca_sem_resultado"
+        href={
+          href ??
+          whatsappURL(
+            term
+              ? `Olá! Procurei "${term}" no site e não achei. Vocês têm?`
+              : "Olá! Estou procurando um produto. Podem me ajudar?",
+          )
+        }
+        origin={origin}
         className={`${SEARCH_BUTTON} w-full bg-brand-soft text-outline sm:max-w-[340px]`}
       >
         PERGUNTAR NO WHATSAPP

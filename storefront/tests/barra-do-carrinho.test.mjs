@@ -31,11 +31,14 @@ test("a barra só existe com item no carrinho e mostra o mesmo total do Resumo",
 // cartão, o mesmo do Resumo, na mesma linha pequena de hoje (a barra não cresce a 360).
 test("a barra mostra o total no cartão quando ele é outro, na linha do Pix", () => {
   const barra = carrinho.slice(carrinho.indexOf("barra-fixa fixed"));
-  const linha = barra.match(/<div className="([^"]*)">\s*\{cardTotal !== total \? `([^`]*)` : "([^"]*)"\}\s*<\/div>/);
+  // G1061: a linha só quebra depois de "no Pix ·"; o valor no cartão fica num nowrap.
+  const linha = barra.match(
+    /<div className="([^"]*)">\s*\{cardTotal !== total \? \(\s*<>\s*(no Pix ·) <span className="whitespace-nowrap">(\{brl\(cardTotal\)\} no cartão)<\/span>\s*<\/>\s*\) : \(\s*"([^"]*)"\s*\)\}\s*<\/div>/,
+  );
   assert.ok(linha, "a linha de baixo da barra escolhe entre só Pix e Pix com cartão");
-  assert.equal(linha[1], "text-[11px] text-muted", "mesma letra e cor de hoje: uma linha só");
-  assert.equal(linha[2], "no Pix · ${brl(cardTotal)} no cartão");
-  assert.equal(linha[3], "no Pix", "sem diferença entre Pix e cartão, fica como hoje");
+  assert.equal(linha[1], "text-[11px] text-muted", "mesma letra e cor de hoje");
+  assert.equal(`${linha[2]} ${linha[3]}`, "no Pix · {brl(cardTotal)} no cartão");
+  assert.equal(linha[4], "no Pix", "sem diferença entre Pix e cartão, fica como hoje");
   assert.ok(barra.indexOf("{brl(total)}") < barra.indexOf("{cardTotal !== total"), "o Pix continua em destaque, acima");
   // O mesmo total do Resumo: uma conta só, pelo preço no cartão de cada item.
   assert.equal(carrinho.match(/const cardTotal = /g).length, 1);

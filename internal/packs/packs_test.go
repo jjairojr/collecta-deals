@@ -137,3 +137,35 @@ func TestClaimsSpreadReservationsAcrossTheFamily(t *testing.T) {
 		t.Fatalf("booster overflow climbs box then case: %+v", got)
 	}
 }
+
+// G1024: a unidade virtual mostra o preço do modelo e a quantidade da
+// embalagem, então leva a mudança mais nova dos dois.
+func TestExpandSiteChangedAtTakesTheNewest(t *testing.T) {
+	older := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	newer := older.Add(24 * time.Hour)
+	for _, c := range []struct {
+		name         string
+		parent, unit time.Time
+	}{
+		{"embalagem mais nova", newer, older},
+		{"modelo mais novo", older, newer},
+	} {
+		box := holding("c", "Case", 2, false)
+		box.SiteChangedAt = c.parent
+		model := holding("x", "Box", 3, true)
+		model.SiteChangedAt = c.unit
+		stock, _ := Expand("onepiece", []trades.Trade{box, model}, chain())
+		var found bool
+		for _, tr := range stock {
+			if tr.ID == VirtualPrefix+"c" {
+				found = true
+				if !tr.SiteChangedAt.Equal(newer) {
+					t.Errorf("%s: unidade virtual com %s, esperava %s", c.name, tr.SiteChangedAt, newer)
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("%s: sem unidade virtual", c.name)
+		}
+	}
+}
