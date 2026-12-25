@@ -206,7 +206,8 @@ test("G746 e Y1: carta com versão vai a ela; sem versão, à primeira grade; se
 
 test("G746: a carta marca a primeira grade de cartas, e só as esgotadas ganham o botão", () => {
   const pagina = le("app/carta/[slug]/page.tsx");
-  assert.match(pagina, /const firstGrid = sameName\.length > 0 \? GRID_SAME_NAME : sameSet\.length > 0 \? GRID_SAME_SET : undefined;/);
+  // G1159: a grade da coleção passou a vir antes da do personagem, e o alvo segue a ordem.
+  assert.match(pagina, /const firstGrid = sameSet\.length > 0 \? GRID_SAME_SET : sameName\.length > 0 \? GRID_SAME_NAME : undefined;/);
   assert.match(pagina, /const soldOutNext = item\.soldOut\s*\? cardNext\(otherVersion\(versions\), firstGrid, cardsListPath\(item\.game, singles\)\)\s*: undefined;/);
   assert.match(pagina, /<section id=\{id\} className="mb-10 scroll-mt-24">/);
   assert.match(le("app/selado/[slug]/page.tsx"), /const soldOutNext = item\.soldOut\s*\? sealedNext\(/);

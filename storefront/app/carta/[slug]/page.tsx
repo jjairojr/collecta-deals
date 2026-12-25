@@ -86,7 +86,8 @@ export default async function CartaPage({
   const setHref = cardSetHref(singles, item.game, item.set);
   // Lote 247 (G746, G516/Y1): a esgotada leva à outra versão à venda, ou à primeira grade de
   // cartas da página; sem grade, à lista do jogo. G1020: jogo sem carta à venda, todos os jogos.
-  const firstGrid = sameName.length > 0 ? GRID_SAME_NAME : sameSet.length > 0 ? GRID_SAME_SET : undefined;
+  // G1159: a grade da coleção vem antes da do personagem, então é a primeira.
+  const firstGrid = sameSet.length > 0 ? GRID_SAME_SET : sameName.length > 0 ? GRID_SAME_NAME : undefined;
   const soldOutNext = item.soldOut
     ? cardNext(otherVersion(versions), firstGrid, cardsListPath(item.game, singles))
     : undefined;
@@ -123,13 +124,7 @@ export default async function CartaPage({
           items={versions}
           listId="carta_versoes"
         />
-        <RelatedGrid
-          title={`Mais cartas de ${base}`}
-          eyebrow="OUTRAS CARTAS DO MESMO PERSONAGEM"
-          items={sameName}
-          listId="carta_mesmo_nome"
-          id={GRID_SAME_NAME}
-        />
+        {/* G1159: a coleção antes do personagem; Outras versões continua primeiro. */}
         <RelatedGrid
           title={`Mais cartas de ${collection}`}
           eyebrow={`COLECAO ${item.set}`}
@@ -137,6 +132,13 @@ export default async function CartaPage({
           listId="carta_mesmo_set"
           id={GRID_SAME_SET}
           action={{ label: "VER A COLECAO ›", href: setPath(item.game, item.set) }}
+        />
+        <RelatedGrid
+          title={`Mais cartas de ${base}`}
+          eyebrow="OUTRAS CARTAS DO MESMO PERSONAGEM"
+          items={sameName}
+          listId="carta_mesmo_nome"
+          id={GRID_SAME_NAME}
         />
         <section className="sticker rounded-[14px] bg-surface p-6 sm:p-8 [--sh:6px]">
           <h2 className="font-display text-3xl font-bold leading-none text-white">Perguntas frequentes</h2>
