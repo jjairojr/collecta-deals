@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
@@ -13,7 +13,8 @@ import RecentOrderNotice from "@/components/checkout/RecentOrderNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
-import ChristmasClosedNote, { useChristmasClosed } from "@/components/chrome/ChristmasClosedNote";
+import ChristmasClosedNote, { useChristmasClosed, useNewYearClosed } from "@/components/chrome/ChristmasClosedNote";
+import StoreHoursInline from "@/components/chrome/StoreHoursInline";
 import {
   CEP_IDLE,
   cepHandler,
@@ -28,7 +29,18 @@ import {
 } from "@/lib/checkout-address";
 import { addressProblem, buyerProblem, revealFrom, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
-import { CHRISTMAS_CLOSED_NOTE, CHRISTMAS_NOTE, businessDaysLabel, deliveryBy, deliveryLabel, mayMissChristmas } from "@/lib/christmas";
+import {
+  CHRISTMAS_PICKUP_FIRST_LINE,
+  allMissChristmas,
+  businessDaysLabel,
+  christmasClosedNote,
+  christmasNote,
+  christmasShippingLine,
+  deliveryBy,
+  deliveryLabel,
+  mayMissChristmas,
+  pickupFirstForChristmas,
+} from "@/lib/christmas";
 import { useAccount } from "@/lib/account";
 import {
   trackAddContactInfo,
@@ -103,11 +115,11 @@ import {
   maskCEP,
   maskCPF,
   maskPhone,
+  measuredTier,
   orderErrorText,
   orderLines,
   replyBody,
   otherRecipient,
-  PICKUP_TIER,
   pickupIsCard,
   checkoutBarNote,
   quoteKey,
@@ -181,7 +193,8 @@ import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { unitCount, unitsLabel } from "@/lib/units";
 import { paidText } from "@/lib/paid-cart";
 import { forgetRecentOrder, rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
-import { STORE_ADDRESS_SHORT, STORE_HOURS_PARTS } from "@/lib/store";
+import { clearJoinOrder, readJoinOrder } from "@/lib/join-handoff";
+import { STORE_ADDRESS_SHORT } from "@/lib/store";
 import { useRecentOrder } from "@/lib/use-recent-order";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import SoldOutLines from "@/components/cart/SoldOutLines";
@@ -289,7 +302,6 @@ const RECENT_TEXT: Record<RecentKind, { title: (number: number) => string; text:
 };
 
 export default function CheckoutView({
-  joinOrder: initialJoin,
   cardInSite = false,
   pixInSite = false,
   fromLink = false,
@@ -297,7 +309,6 @@ export default function CheckoutView({
   freeShippingMinBRL = 0,
   boosterDeal = null,
 }: {
-  joinOrder?: string;
   /** Lote 167 (G532, G533): the server's free shipping rule, the same the cart shows. */
   freeShippingMinBRL?: number;
   boosterDeal?: BoosterDeal | null;
@@ -340,7 +351,7 @@ export default function CheckoutView({
   const [buyerErrors, setBuyerErrors] = useState<BuyerErrors>({});
   const [addressErrors, setAddressErrors] = useState<AddressErrors>({});
   const [cepStatus, setCepStatus] = useState<CEPStatus>(CEP_IDLE);
-  const [mode, setMode] = useState<Mode>(initialJoin ? "join" : "ship");
+  const [mode, setMode] = useState<Mode>("ship");
   const [local, setLocal] = useState<ShippingOption[]>([]);
   const [carriers, setCarriers] = useState<ShippingOption[] | null>(null);
   const [quoting, setQuoting] = useState(false);
@@ -358,7 +369,7 @@ export default function CheckoutView({
     Partial<Record<PaymentMethod, { key: string; carriers: ShippingOption[] }>>
   >({});
   const prefetching = useRef(new Set<string>());
-  const [joinOrder, setJoinOrder] = useState(initialJoin ?? "");
+  const [joinOrder, setJoinOrder] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -817,6 +828,16 @@ export default function CheckoutView({
       .finally(() => prefetching.current.delete(flight));
   }, [step, mode, currentQuoteKey, cepDigits, payloadLines, otherMethod, otherQuoted]);
 
+  // G906: veio do link de complemento. O número do pedido que vai junto está no
+  // sessionStorage, não no endereço; o checkout abre em "juntar" com ele.
+  useEffect(() => {
+    const order = readJoinOrder();
+    if (order) {
+      setMode("join");
+      setJoinOrder(order);
+    }
+  }, []);
+
   // Lote 159, fora do app: troca o código do "#" pelo rascunho e abre no passo
   // Pagamento, com Cartão marcado. O frete é cotado de novo aqui e o preço sai do
   // catálogo. Sem código, ou se a troca falhar, fica no passo 1 com o carrinho.
@@ -959,6 +980,8 @@ export default function CheckoutView({
 
   // Lote 264 (G828): a retirada continua igual; só ganha o aviso do Natal até 25/12.
   const christmasClosed = useChristmasClosed();
+  // G1064: e o do Ano Novo (31/12 e 01/01), de 26/12 até 01/01, do mesmo jeito.
+  const newYearClosed = useNewYearClosed();
   const pickupOption = local.find((s) => isPickup(s.serviceID)) ?? null;
   const joinOption = local.find((s) => isJoin(s.serviceID)) ?? null;
   const vaultOption = local.find((s) => isVault(s.serviceID)) ?? null;
@@ -1593,6 +1616,10 @@ export default function CheckoutView({
   const pickMode = (m: Mode) => {
     setMode(m);
     setNotice(null);
+    if (m !== "join") {
+      // G906: outra entrega escolhida; recarregar não volta ao "juntar".
+      clearJoinOrder();
+    }
   };
 
   const retryQuote = () => {
@@ -1749,6 +1776,7 @@ export default function CheckoutView({
         rememberCartOrder(data.id, payloadLines);
         rememberRecentOrder(data.id, data.number);
         rememberOrderExit(data.id);
+        clearJoinOrder();
         trackGenerateLead(totalCents, "mercadopago");
         if (data.cardForm) {
           setCardPay({ id: data.id, number: data.number ?? 0, initPoint: data.initPoint, form: data.cardForm });
@@ -1865,7 +1893,7 @@ export default function CheckoutView({
         setNotice("Escolha como quer receber.");
         return;
       }
-      trackAddShippingInfo(lines, totalCents, mode === "pickup" ? PICKUP_TIER : shippingLabel(mode, chosen, joinOrder));
+      trackAddShippingInfo(lines, totalCents, measuredTier(mode, shippingLabel(mode, chosen, joinOrder)));
     } else if (cardOutside) {
       // Cartão dentro do app: não segue para a revisão nem cria o pedido.
       openOutside();
@@ -1942,6 +1970,28 @@ export default function CheckoutView({
   const floors = (two: string, narrow: string) => (barTwoFloors ? two : narrow);
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
   const reviewBy = deliveryBy(deliveryDays, lines);
+  // G912 (CEO): até a véspera do Natal, a Revisão de uma transportadora mostra só o "não chega", sem a Previsão.
+  const reviewMissesChristmas = mode === "ship" && !!chosen && chosen.serviceID >= 0 && mayMissChristmas(deliveryDays, lines);
+  // G913 (Lead): a linha acima das opções só quando TODAS as transportadoras cotadas levam o aviso
+  // (mayMissChristmas, até a véspera). Se alguma chega a tempo, o aviso fica em cada cartão. Some no dia 25.
+  const christmasLine =
+    hasCEP && !localScreen && allMissChristmas((carriers ?? []).map((s) => mayMissChristmas(s.deliveryDays, lines)));
+  // G913 (CEO): com CEP de Goiânia ou região, até a véspera do Natal, a retirada vai para o 1º lugar. Só muda
+  // a ordem: nada vem marcado, e preço, frete e a escolha de cada um seguem iguais.
+  const pickupFirst = pickupFirstForChristmas(cepDigits);
+  const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && (
+    <ChoiceCard
+      title="Retirar em Goiânia-GO"
+      lines={[...(pickupFirst && christmasLine ? [CHRISTMAS_PICKUP_FIRST_LINE] : []), "Você busca. Dia combinado pelo WhatsApp.", <StoreHoursInline key="horario" capital />]}
+      price="GRATIS"
+      note={christmasClosed ? christmasClosedNote() : (newYearClosed ?? undefined)}
+      selected={mode === "pickup"}
+      onSelect={() => {
+        leaveCEP();
+        showLocal("pickup");
+      }}
+    />
+  );
 
   return (
     <Container narrow className="pb-32 pt-2 lg:pb-9">
@@ -2207,7 +2257,10 @@ export default function CheckoutView({
                         )}
                       </div>
                     )}
+                    {/* G913 (CEO): 1 linha acima das opções no lugar do aviso repetido em cada transportadora. */}
+                    {christmasLine && <p className="mb-3 text-sm font-bold text-white">{christmasShippingLine()}</p>}
                     <div className="grid gap-[9px]" role="radiogroup" aria-label="Como receber">
+                      {pickupFirst && pickupCard}
                       {hasCEP &&
                         !localScreen &&
                         carriers?.map((s) => {
@@ -2230,7 +2283,7 @@ export default function CheckoutView({
                               ]}
                               price={free ? "GRATIS" : brl(cents(s.priceBRL))}
                               was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
-                              note={mayMissChristmas(s.deliveryDays, lines) ? CHRISTMAS_NOTE : undefined}
+                              note={!christmasLine && mayMissChristmas(s.deliveryDays, lines) ? christmasNote() : undefined}
                               selected={mode === "ship" && s.serviceID === carrierID}
                               onSelect={() => {
                                 leaveCEP();
@@ -2241,19 +2294,7 @@ export default function CheckoutView({
                             />
                           );
                         })}
-                      {pickupOption && pickupAsCard && mode !== "vault" && (
-                        <ChoiceCard
-                          title="Retirar em Goiânia-GO"
-                          lines={["Você busca. Dia combinado pelo WhatsApp."]}
-                          price="GRATIS"
-                          note={christmasClosed ? CHRISTMAS_CLOSED_NOTE : undefined}
-                          selected={mode === "pickup"}
-                          onSelect={() => {
-                            leaveCEP();
-                            showLocal("pickup");
-                          }}
-                        />
-                      )}
+                      {!pickupFirst && pickupCard}
                       {/* Lote 258 B1: o cofre por último, nunca marcado sozinho, e sem "GRATIS": o frete vem no envio. */}
                       {vaultOption && vaultAsCard && mode !== "pickup" && (
                         <ChoiceCard
@@ -2579,7 +2620,7 @@ export default function CheckoutView({
                       {address.state} · CEP {address.cep}
                     </p>
                   )}
-                  {deliveryDays > 0 && (
+                  {deliveryDays > 0 && !reviewMissesChristmas && (
                     <p className="text-muted">
                       {/* G614: "Previsão: ter, 22/12 · até 5 dias úteis". Sem data, o texto de antes. A 360,
                           "até 10 dias úteis" desce inteiro para a 2ª linha, sem "úteis" sozinho. */}
@@ -2594,9 +2635,9 @@ export default function CheckoutView({
                     </p>
                   )}
                   {/* Lote 272: até a véspera do Natal toda transportadora tem o aviso, também a cotação sem prazo. */}
-                  {mode === "ship" && chosen && chosen.serviceID >= 0 && mayMissChristmas(deliveryDays, lines) && (
+                  {reviewMissesChristmas && (
                     <p>
-                      <strong className="block text-white">{CHRISTMAS_NOTE}</strong>
+                      <strong className="block text-white">{christmasNote()}</strong>
                     </p>
                   )}
                 </ReviewBlock>
@@ -2719,14 +2760,16 @@ export default function CheckoutView({
               >
                 ou feche o pedido pelo WhatsApp
               </button>
-              <p className="mt-3 hidden text-center font-pixel text-[8px] leading-relaxed text-faint sm:block">
+              {/* G1034: o selo segue o carrinho (G1029), em letra normal. Só do sm para cima.
+                  text-balance: a frase que quebra fica em 2 linhas parecidas, sem 1 palavra sozinha. */}
+              <p className="mt-3 hidden text-balance text-center text-xs text-muted sm:block">
                 {pixHere
-                  ? "O QR CODE APARECE NA PROXIMA TELA"
+                  ? "O QR Code aparece na próxima tela."
                   : cardInSite && payment === "card"
-                    ? "PAGAMENTO SEGURO PELO MERCADO PAGO"
-                    : "VOCE SERA REDIRECIONADO AO MERCADO PAGO"}
+                    ? "Pagamento seguro pelo Mercado Pago."
+                    : "Você vai pagar no site do Mercado Pago."}
                 <br />
-                ESTOQUE RESERVADO POR 2 HORAS
+                Estoque reservado por 2 horas.
               </p>
             </>
           )}
@@ -2859,15 +2902,7 @@ function PickupPlace() {
       <p className="text-muted">{STORE_ADDRESS_SHORT}</p>
       <ChristmasClosedNote className="font-bold text-white" />
       <p className="text-muted">
-        {STORE_HOURS_PARTS.map((part, i, all) => (
-          <Fragment key={part}>
-            {i > 0 && " "}
-            <span className="whitespace-nowrap">
-              {i === 0 ? part[0].toUpperCase() + part.slice(1) : part}
-              {i < all.length - 1 && ";"}
-            </span>
-          </Fragment>
-        ))}
+        <StoreHoursInline capital />
       </p>
     </>
   );

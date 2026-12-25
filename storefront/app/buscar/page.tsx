@@ -8,7 +8,7 @@ import SoldOutResults from "@/components/search/SoldOutResults";
 import Container from "@/components/ui/Container";
 import { loadCatalog } from "@/lib/catalog";
 import { priceCap, underPrice } from "@/lib/gift-search";
-import { searchCatalog } from "@/lib/search";
+import { missingSealed, missingSealedNoResults, searchCatalog } from "@/lib/search";
 import { cleanTerm } from "@/lib/search-path";
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
@@ -34,7 +34,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
     return (
       <>
         <SearchedTerm term={term} />
-        <Results term={term} result={result} tipo={cleanTerm(params.tipo)} ordem={cleanTerm(params.ordem)} />
+        <Results
+          term={term}
+          result={result}
+          tipo={cleanTerm(params.tipo)}
+          ordem={cleanTerm(params.ordem)}
+          missingSealed={missingSealed(catalog, term, result)}
+        />
       </>
     );
   }
@@ -58,6 +64,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           catalog={catalog}
           byNumber={result.byNumber}
           underPrice={byPrice}
+          collection={missingSealedNoResults(catalog, term, result)}
         />
       )}
       {!byPrice && <InStockNow sealed={catalog.sealed} />}

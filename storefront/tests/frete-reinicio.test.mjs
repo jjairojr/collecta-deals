@@ -58,7 +58,7 @@ test("400, 409 e 500 também vão uma vez só", async () => {
 
 test("a rota /api/frete é quem repete, pelo nome frete da lista", () => {
   const route = readFileSync(new URL("../app/api/frete/route.ts", import.meta.url), "utf8");
-  assert.match(route, /checkoutFetch\("\/api\/shipping\/quote", \{ method: "POST", body \}, "frete"\)/);
+  assert.match(route, /checkoutFetch\("\/api\/shipping\/quote", \{ method: "POST", body, headers \}, "frete"\)/);
 });
 
 test("a tela fica em CALCULANDO FRETE... enquanto espera e mede uma vez por CEP", () => {

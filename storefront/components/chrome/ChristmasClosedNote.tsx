@@ -1,7 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { beforeChristmas, CHRISTMAS_CLOSED_NOTE, CHRISTMAS_PICKUP_NOTE, showChristmasClosed } from "@/lib/christmas";
+import { type ReactNode, useEffect, useState } from "react";
+import {
+  beforeChristmas,
+  CHRISTMAS_CLOSED_NOTE,
+  CHRISTMAS_CLOSED_NOTE_LATE,
+  CHRISTMAS_PICKUP_NOTE,
+  CHRISTMAS_PICKUP_NOTE_LATE,
+  newYearClosedNote,
+  openEveryDay,
+  pickupBeforeChristmas,
+  showChristmasClosed,
+} from "@/lib/christmas";
 
 /**
  * Lote 264 (G828): se o aviso do Natal aparece. O servidor passa `initial` (a conta dele na
@@ -18,6 +28,32 @@ export function useChristmasClosed(initial = false): boolean {
 }
 
 /**
+ * G1064: a mesma conta para o aviso do Ano Novo (newYearClosedNote), de 26/12 até 01/01. Guarda o
+ * texto: uma página montada até 31/12 e aberta em 01/01 troca "31/12 e 01/01" por "01/01".
+ */
+export function useNewYearClosed(initial: string | null = null): string | null {
+  const [note, setNote] = useState(initial);
+  useEffect(() => {
+    setNote(newYearClosedNote());
+  }, []);
+  return note;
+}
+
+/** G1064: se "aberta todos os dias" aparece (openEveryDay). Sai de 26/12 até 01/01. */
+export function useOpenEveryDay(initial = true): boolean {
+  const [open, setOpen] = useState(initial);
+  useEffect(() => {
+    setOpen(openEveryDay());
+  }, []);
+  return open;
+}
+
+/** G1064: o pedaço "aberta todos os dias" da frase, só fora da semana do Ano Novo. */
+export function OpenEveryDay({ initial = true, children }: { initial?: boolean; children: ReactNode }) {
+  return useOpenEveryDay(initial) ? <>{children}</> : null;
+}
+
+/**
  * G869: mesma ideia para o aviso do correio na caixa Entrega, que vale só até 24/12
  * (beforeChristmas). Página ISR montada em 24/12 perde o aviso no navegador em 25/12.
  */
@@ -29,9 +65,39 @@ export function useBeforeChristmas(initial = false): boolean {
   return show;
 }
 
-export default function ChristmasClosedNote({ initial = false, className = "" }: { initial?: boolean; className?: string }) {
+/**
+ * G953: se a retirada antes do Natal ainda vale (até 24/12 às 19h59, hora de Brasília). O servidor
+ * passa `initial` (pickupBeforeChristmas na hora em que montou) e o navegador refaz a conta: uma
+ * página estática ou ISR montada antes das 20h troca o texto da retirada sozinha.
+ */
+export function usePickupBeforeChristmas(initial = true): boolean {
+  const [open, setOpen] = useState(initial);
+  useEffect(() => {
+    setOpen(pickupBeforeChristmas());
+  }, []);
+  return open;
+}
+
+export default function ChristmasClosedNote({
+  initial = false,
+  pickup = true,
+  newYear = null,
+  className = "",
+}: {
+  initial?: boolean;
+  /** G953: a conta do servidor para a retirada (pickupBeforeChristmas). */
+  pickup?: boolean;
+  /** G1064: a conta do servidor para o aviso do Ano Novo (newYearClosedNote). */
+  newYear?: string | null;
+  className?: string;
+}) {
   const show = useChristmasClosed(initial);
-  return show ? <span className={`block ${className}`}>{CHRISTMAS_CLOSED_NOTE}</span> : null;
+  const open = usePickupBeforeChristmas(pickup);
+  const newYearNote = useNewYearClosed(newYear);
+  if (show) {
+    return <span className={`block ${className}`}>{open ? CHRISTMAS_CLOSED_NOTE : CHRISTMAS_CLOSED_NOTE_LATE}</span>;
+  }
+  return newYearNote ? <span className={`block ${className}`}>{newYearNote}</span> : null;
 }
 
 /**
@@ -40,10 +106,11 @@ export default function ChristmasClosedNote({ initial = false, className = "" }:
  */
 export function ChristmasPickupNote({ initial = false }: { initial?: boolean }) {
   const show = useChristmasClosed(initial);
+  const open = usePickupBeforeChristmas();
   return show ? (
     <>
       {" "}
-      <strong>{CHRISTMAS_PICKUP_NOTE}</strong>
+      <strong>{open ? CHRISTMAS_PICKUP_NOTE : CHRISTMAS_PICKUP_NOTE_LATE}</strong>
     </>
   ) : null;
 }

@@ -210,7 +210,8 @@ export function trackAddShippingInfo(lines: CartLine[], totalCents: number, tier
   send("add_shipping_info", {
     currency: CURRENCY,
     value: reais(totalCents),
-    shipping_tier: tier,
+    // G903: nenhum "#123" de pedido vai ao GA, mesmo que um rótulo novo traga um.
+    shipping_tier: tier.replace(/\s*#\s*\d+/g, ""),
     items: lines.map(cartLineItem),
   });
 }
