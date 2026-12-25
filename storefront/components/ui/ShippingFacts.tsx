@@ -6,13 +6,7 @@ import { HANDLING_LABEL } from "@/lib/store";
 // /singles/<jogo>, /pokemon-tcg), que é onde chega quem vem de um buscador ou de uma
 // IA. O frete grátis só aparece quando o servidor informa o mínimo
 // (freeShippingMinBRL > 0), o mesmo que o checkout aplica.
-export default function ShippingFacts({
-  freeShippingMinBRL,
-  className = "",
-}: {
-  freeShippingMinBRL: number;
-  className?: string;
-}) {
+export default function ShippingFacts({ freeShippingMinBRL }: { freeShippingMinBRL: number }) {
   const facts = [
     "Frete calculado pelo CEP no checkout",
     ...(freeShippingMinBRL > 0 ? [`Frete grátis ${FREE_OPTION} ${freeShippingRange(freeShippingMinBRL)} ${FREE_SHIPPING_SHORT_TAIL}`] : []),
@@ -21,7 +15,7 @@ export default function ShippingFacts({
     "Retirada grátis em Goiânia",
   ];
   return (
-    <p className={`mt-4 max-w-3xl rounded-[10px] border-2 border-outline bg-surface px-4 py-3 text-[13px] leading-relaxed text-white ${className}`}>
+    <p className="mt-4 max-w-3xl rounded-[10px] border-2 border-outline bg-surface px-4 py-3 text-[13px] leading-relaxed text-white">
       {facts.join(" · ")}.{" "}
       <Link href="/frete" className="text-brand-soft underline underline-offset-2">
         Frete e prazos

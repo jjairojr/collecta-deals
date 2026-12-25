@@ -7,9 +7,8 @@ import test from "node:test";
 import ts from "typescript";
 
 // G948: as páginas de jogo (/pokemon-tcg, /one-piece-card-game, /riftbound) são a chegada da busca.
-// V1: no celular, botões e 1 frase de estoque logo abaixo do H1, e a 1ª grade antes do texto e do
-// frete. V2: com menos de 6 selados, 6 cartas avulsas, da mais cara à mais barata. V3: a barra de
-// abas rola até a aba do jogo e a marca como atual.
+// V2: com menos de 6 selados, 6 cartas avulsas, da mais cara à mais barata. V3: a barra de abas
+// rola até a aba do jogo e a marca como atual. (A V1 saiu: o topo do celular é o da G743.)
 globalThis.__rota = "/";
 registerHooks({
   resolve(spec, ctx, next) {
@@ -35,7 +34,7 @@ registerHooks({
   },
 });
 
-const { HUB_SINGLES_BELOW, HUB_SINGLES_COUNT, hubSingles, stockLine } = await import("../lib/hub-shelf.ts");
+const { HUB_SINGLES_BELOW, HUB_SINGLES_COUNT, hubSingles } = await import("../lib/hub-shelf.ts");
 const { TAB_FADE_LEFT, TAB_FADE_RIGHT, tabScroll } = await import("../lib/tab-scroll.ts");
 const { GAME_HUBS } = await import("../lib/game-hubs.ts");
 const { default: TabBar } = await import("../components/chrome/TabBar.tsx");
@@ -90,117 +89,6 @@ test("V2: a seção vem logo depois da grade de selados, com o card e a grade de
   assert.match(secao, /<TrackViewItemList\s+items=\{singles\}/);
   assert.match(secao, /<SingleCard key=\{s\.slug\} item=\{s\} showLanguage \/>/);
   assert.match(hub, /\{singles\.length > 0 && \(/);
-});
-
-// ---------- V1 ----------
-
-// Preços em centavos, como no catálogo.
-const selados = [{ price: 66999 }, { price: 438990 }, { price: 120000 }, { price: 9900, shipsFrom: "2027-01-10" }];
-
-test("V1: a frase do celular diz 'selados'; a do computador segue igual", () => {
-  const avulsas = [{ price: 7 }, { price: 300 }];
-  assert.equal(
-    stockLine(selados, avulsas, true, "selados"),
-    "Em estoque hoje: 3 selados a partir de R$ 669,99 e 2 cartas avulsas a partir de R$ 0,07.",
-  );
-  assert.equal(
-    stockLine(selados, avulsas),
-    "Em estoque hoje: 3 produtos selados a partir de R$ 669,99 e 2 cartas avulsas a partir de R$ 0,07.",
-  );
-  assert.equal(stockLine(selados, avulsas, false), "Em estoque hoje: 3 produtos selados e 2 cartas avulsas.");
-  assert.equal(stockLine([], [{ price: 500 }], true, "selados"), "Em estoque hoje: 1 cartas avulsas a partir de R$ 5,00.");
-  assert.equal(stockLine([], []), "");
-});
-
-// A ordem dos filhos do bloco, como está no HTML (computador) e pela classe order-N (celular).
-const bloco = hub.slice(hub.indexOf('<div className="flex flex-col md:block">'), hub.indexOf("<SealedShelfLinks"));
-const marcas = {
-  abertura: "<CategoryIntro",
-  presente: "<GiftPickupLine",
-  vitrine: "<GiftShelf",
-  frete: "<ShippingFacts",
-  botoes: "SELADOS {pixelText(gameName)}",
-  frase: 'stockLine(boxes, cards, true, "selados")',
-  selados: "Selados ${gameName} em estoque",
-  avulsas: "Cartas avulsas ${gameName} em estoque",
-};
-const classeDeOrdem = {
-  abertura: /<CategoryIntro className="[^"]*\border-(\d)\b/,
-  presente: /<GiftPickupLine [^>]*className="[^"]*\border-(\d)\b/,
-  vitrine: /<GiftShelf[^>]*?className="[^"]*\border-(\d)\b/,
-  frete: /<ShippingFacts [^>]*className="[^"]*\border-(\d)\b/,
-  botoes: /<div className="[^"]*\border-(\d)\b[^"]*">\s*\{boxes\.length > 0/,
-  frase: /<p className="[^"]*\border-(\d)\b[^"]*">\s*\{stockLine\(boxes, cards, true, "selados"\)/,
-  selados: /<section className="[^"]*\border-(\d)\b[^"]*">\s*<SectionHead\s+title=\{`Selados/,
-  avulsas: /<section className="[^"]*\border-(\d)\b[^"]*">\s*<SectionHead\s+title=\{`Cartas avulsas/,
-};
-const ordem = (nome) => {
-  const m = bloco.match(classeDeOrdem[nome]);
-  assert.ok(m, `sem order-N em ${nome}`);
-  return Number(m[1]);
-};
-
-test("V1: o bloco é coluna no celular e volta a ser block a partir de 768", () => {
-  assert.ok(bloco.length > 0);
-  assert.match(hub, /<div className="flex flex-col md:block">/);
-});
-
-test("V1 celular: botões, frase, selados, avulsas; depois texto, presente e frete", () => {
-  const seq = ["botoes", "frase", "selados", "avulsas", "abertura", "presente", "vitrine", "frete"];
-  const n = seq.map(ordem);
-  assert.deepEqual(n, [...n].sort((a, b) => a - b), `ordem no celular: ${seq.map((s, i) => `${s}=${n[i]}`).join(" ")}`);
-  assert.equal(new Set(n).size, n.length, "sem empate de ordem");
-});
-
-test("V1 computador: a ordem do HTML é a de antes", () => {
-  const seq = ["abertura", "presente", "vitrine", "frete", "botoes", "frase", "selados", "avulsas"];
-  const pos = seq.map((s) => bloco.indexOf(marcas[s]));
-  assert.deepEqual(pos, [...pos].sort((a, b) => a - b));
-});
-
-test("V1: a frase curta só no celular; no computador ela segue dentro da abertura", () => {
-  assert.match(hub, /<p className="order-2 [^"]*md:hidden">\s*\{stockLine\(boxes, cards, true, "selados"\)\}/);
-  assert.match(hub, /\{hub\.lead\} <span className="hidden md:inline">\{stockLine\(boxes, cards\)\}<\/span> Pague por Pix/);
-});
-
-test("V1: margens do celular sem mudar as do computador", () => {
-  assert.match(hub, /<div className="order-1 flex flex-wrap gap-3 md:mt-5">/, "botões colados no H1 só no celular");
-  assert.match(hub, /<p className="order-2 mt-3 /, "frase colada nos botões");
-  assert.match(hub, /<section className="order-3 mt-6 md:mt-10">/);
-  assert.match(hub, /<section className="order-4 mt-8 md:mt-10">/);
-  // Títulos das grades no tamanho "sm": 26 px no celular, 38 px no computador como antes.
-  assert.equal((hub.match(/size="sm"/g) ?? []).length, 2, "as duas grades com título sm");
-  assert.equal((hub.match(/size="md"/g) ?? []).length, 1, "o H1 segue md");
-  assert.match(le("components/ui/SectionHead.tsx"), /sm: "text-\[26px\] sm:text-\[38px\]"/);
-  assert.match(hub, /<CategoryIntro className="order-5 max-md:mt-8">/);
-  assert.match(hub, /<ShippingFacts freeShippingMinBRL=\{freeShippingMinBRL\} className="order-8" \/>/);
-  // As classes extras entram no fim, sem tirar as de antes.
-  assert.match(le("components/singles/CategoryExtras.tsx"), /className=\{`mt-4 max-w-3xl text-\[15px\] leading-relaxed text-muted \$\{className\}`\}/);
-  assert.match(
-    le("components/ui/ShippingFacts.tsx"),
-    /className=\{`mt-4 max-w-3xl rounded-\[10px\] border-2 border-outline bg-surface px-4 py-3 text-\[13px\] leading-relaxed text-white \$\{className\}`\}/,
-  );
-});
-
-test("V1: no celular só SELADOS e CARTAS AVULSAS sob o H1; o presente segue no computador", () => {
-  assert.match(hub, /\{gift && \(\s*<Link href=\{guidePath\(gift\)\} className=\{`\$\{chip\} max-md:hidden`\}>/);
-  assert.equal((hub.match(/max-md:hidden/g) ?? []).length, 2, "no celular somem só o botão de presente e o VER TODOS repetido");
-  assert.match(
-    hub,
-    /action=\{\{ label: "VER TODOS ›", href: `\/selado\/\$\{hub\.game\}`, className: "max-md:hidden" \}\}/,
-    "VER TODOS dos selados some só no celular",
-  );
-  assert.match(hub, /action=\{\{ label: "VER TODAS ›", href: `\/singles\/\$\{hub\.game\}` \}\}/, "VER TODAS das avulsas fica");
-});
-
-test("SectionHead: a classe do link entra só quando vem; sem ela, o HTML é o de antes", async () => {
-  const { default: SectionHead } = await import("../components/ui/SectionHead.tsx");
-  const sem = renderToStaticMarkup(createElement(SectionHead, { title: "T", action: { label: "VER", href: "/x" } }));
-  assert.match(sem, /<a class="inline-flex min-h-11 items-center font-pixel text-\[10px\] text-white" href="\/x">/);
-  const com = renderToStaticMarkup(
-    createElement(SectionHead, { title: "T", action: { label: "VER", href: "/x", className: "max-md:hidden" } }),
-  );
-  assert.match(com, /<a class="inline-flex min-h-11 items-center font-pixel text-\[10px\] text-white max-md:hidden" href="\/x">/);
 });
 
 // ---------- V3 ----------
