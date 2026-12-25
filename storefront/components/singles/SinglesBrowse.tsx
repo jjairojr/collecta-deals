@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import Container from "@/components/ui/Container";
 import FilterChip from "@/components/ui/FilterChip";
 import ScrollRow from "@/components/ui/ScrollRow";
@@ -191,6 +191,10 @@ export default function SinglesBrowse({
   const [priceMin, setPriceMin] = useState(priceFloor);
   const [priceMax, setPriceMax] = useState(priceCeil);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // G1119: com a folha aberta, o foco vai ao X e o Esc fecha; ao fechar, volta ao FILTROS.
+  const sheetTrigger = useRef<HTMLButtonElement>(null);
+  const sheetClose = useRef<HTMLButtonElement>(null);
+  const sheetWasOpen = useRef(false);
 
   const urlPreco = urlParams.get("preco");
   useEffect(() => {
@@ -225,6 +229,43 @@ export default function SinglesBrowse({
       document.documentElement.style.overflow = "";
     };
   }, [sheetOpen]);
+
+  useEffect(() => {
+    if (sheetOpen) {
+      sheetWasOpen.current = true;
+      sheetClose.current?.focus({ preventScroll: true });
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          setSheetOpen(false);
+        }
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }
+    if (sheetWasOpen.current) {
+      sheetWasOpen.current = false;
+      sheetTrigger.current?.focus({ preventScroll: true });
+    }
+  }, [sheetOpen]);
+
+  // O Tab dá a volta dentro da folha, sem cair na lista escondida atrás.
+  const keepFocusInSheet = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab") {
+      return;
+    }
+    const items = Array.from(
+      e.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], input, select, [tabindex]:not([tabindex='-1'])"),
+    );
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last?.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first?.focus();
+    }
+  };
 
   const applyGames = (next: string[]) => {
     const sameAsDefault =
@@ -560,6 +601,7 @@ export default function SinglesBrowse({
           <ScrollRow label="Filtrar e ordenar">
             {/* Always visible in top mode, mobile-only otherwise. */}
             <button
+              ref={sheetTrigger}
               type="button"
               onClick={() => setSheetOpen(true)}
               className={`flex min-h-11 shrink-0 items-center gap-2 rounded-[8px] border-[3px] border-outline bg-surface px-3 font-pixel text-[10px] text-white ${filtersOnTop ? "" : "md:hidden"}`}
@@ -602,7 +644,22 @@ export default function SinglesBrowse({
               onClick={() => setSheetOpen(false)}
               className="absolute inset-0 bg-outline/70"
             />
-            <div className="relative max-h-[80dvh] w-full overflow-y-auto rounded-t-[20px] border-t-4 border-brand bg-surface p-5 md:mx-auto md:max-w-xl md:border-x-4">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filtros"
+              onKeyDown={keepFocusInSheet}
+              className="relative max-h-[80dvh] w-full overflow-y-auto rounded-t-[20px] border-t-4 border-brand bg-surface p-5 md:mx-auto md:max-w-xl md:border-x-4"
+            >
+              <button
+                ref={sheetClose}
+                type="button"
+                aria-label="Fechar filtros"
+                onClick={() => setSheetOpen(false)}
+                className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-[10px] text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
               {filters}
               <button
                 type="button"
@@ -612,6 +669,16 @@ export default function SinglesBrowse({
                 VER {filtered.length.toLocaleString("pt-BR")}{" "}
                 {filtered.length === 1 ? "RESULTADO" : "RESULTADOS"}
               </button>
+              {/* G1119: limpar tudo de uma vez, em texto, para o VER seguir como a ação principal. */}
+              {activeFilters > 0 && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="mt-2 min-h-11 w-full font-pixel text-[10px] text-brand-soft underline underline-offset-4"
+                >
+                  LIMPAR FILTROS
+                </button>
+              )}
             </div>
           </div>
         )}

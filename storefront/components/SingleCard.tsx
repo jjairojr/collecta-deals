@@ -100,16 +100,14 @@ export default function SingleCard({
             {item.name}
           </h3>
           {/* O idioma e o número vêm primeiro e nunca são cortados: quem monta coleção procura
-              pelo número. Em cartão estreito, só o fim da linha (coleção e versão) some. */}
-          <p className="flex min-w-0 text-xs text-muted">
-            <span className="shrink-0 whitespace-nowrap">
+              pelo número. A coleção e a versão vão até 2 linhas (G1118). */}
+          <p className="line-clamp-2 text-xs leading-4 text-muted">
+            <span className="whitespace-nowrap">
               {isJapanese(item.variant) && <strong className="text-white">{`${JAPANESE}\u00a0·\u00a0`}</strong>}
               {item.number}
             </span>
-            {rest && (
-              // O espaço antes do ponto é fixo: no começo de um item flex, um espaço comum some.
-              <span className="min-w-0 truncate">{item.number ? `\u00a0· ${rest}` : rest}</span>
-            )}
+            {/* O espaço antes do ponto é fixo: a linha não quebra antes do "·". */}
+            {rest && (item.number ? `\u00a0· ${rest}` : rest)}
           </p>
         </div>
 
