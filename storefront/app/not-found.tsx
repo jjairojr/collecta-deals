@@ -1,9 +1,5 @@
-import Link from "next/link";
 import type { Metadata } from "next";
-import WhatsAppLink from "@/components/chrome/WhatsAppLink";
-import DeadEnd, { DEAD_END_BUTTON } from "@/components/ui/DeadEnd";
-import SearchBox from "@/components/ui/SearchBox";
-import { whatsappURL } from "@/lib/whatsapp";
+import DeadLinkSearch from "@/components/ui/DeadLinkSearch";
 
 // O Next já põe o noindex e o status 404; aqui vai só o que a pessoa lê.
 export const metadata: Metadata = {
@@ -11,31 +7,7 @@ export const metadata: Metadata = {
   description: "Este endereço não existe ou saiu do site da Collecta.",
 };
 
+// G1181: a tela lê o endereço (produto ou coleção) e mostra o caminho mais curto.
 export default function NotFound() {
-  return (
-    <DeadEnd
-      title="Página não encontrada"
-      text="O link está errado ou o produto saiu do site. Busque de novo ou escolha por onde continuar."
-    >
-      <SearchBox />
-      <nav aria-label="Continuar no site" className="grid w-full max-w-md grid-cols-2 gap-3 sm:flex sm:justify-center">
-        <Link href="/selado" className={DEAD_END_BUTTON.link}>
-          SELADOS
-        </Link>
-        <Link href="/singles" className={DEAD_END_BUTTON.link}>
-          SINGLES
-        </Link>
-        <Link href="/acessorios" className={`${DEAD_END_BUTTON.link} max-sm:col-span-2`}>
-          ACESSORIOS
-        </Link>
-      </nav>
-      <WhatsAppLink
-        href={whatsappURL("Olá! Procurei um produto no site e não achei. Podem me ajudar?")}
-        origin="pagina_nao_encontrada"
-        className={DEAD_END_BUTTON.whatsapp}
-      >
-        CHAMAR NO WHATSAPP
-      </WhatsAppLink>
-    </DeadEnd>
-  );
+  return <DeadLinkSearch />;
 }
