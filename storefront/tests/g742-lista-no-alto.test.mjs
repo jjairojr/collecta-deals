@@ -299,3 +299,40 @@ test("SealedGrid: a foto baixa chega a todo card da grade, também com a priorid
   assert.equal(conta(renderToStaticMarkup(createElement(SealedGrid, { list, shortPhoto: true, priorityCount: 2 }))), 3);
   assert.equal(conta(renderToStaticMarkup(createElement(SealedGrid, { list }))), 0);
 });
+
+// A trilha de 640 a 1023 px fica inteira: o último pedaço some só abaixo de 640.
+const trilhaDe = (arvore) => {
+  let achou = null;
+  const anda = (n) => {
+    if (achou || !ehElemento(n)) return;
+    if (n.type === Breadcrumb) achou = n;
+    else filhos(n).forEach(anda);
+  };
+  anda({ type: Fragment, props: { children: arvore } });
+  return achou;
+};
+
+test("Breadcrumb: o pedaço hideOnMobile some só abaixo de 640, e a trilha fica inteira de 640 para cima", () => {
+  const html = renderToStaticMarkup(
+    createElement(Breadcrumb, { items: [{ label: "ACESSORIOS", href: "/acessorios" }, { label: "SLEEVES", hideOnMobile: true }] }),
+  );
+  const m = html.match(/<span class="([^"]*)"><span class="mx-1\.5 text-faint">&gt;<\/span><span class="text-brand-soft">SLEEVES<\/span><\/span>/);
+  assert.ok(m, html);
+  const some = m[1].split(/\s+/).filter((c) => /(^|:)hidden$/.test(c));
+  assert.deepEqual(some, ["max-sm:hidden"], "só abaixo de 640");
+  assert.doesNotMatch(m[1], /(^|\s)(max-)?(md|lg|xl):/, "nada muda de 640 a 1023 nem acima");
+});
+
+test("G742: nas prateleiras, coleções e acessórios, o último pedaço da trilha usa hideOnMobile, não desktopOnly", async () => {
+  const arvores = [];
+  for (const s of liveShelves(catalogo.sealed)) arvores.push(await SeladoPage(params({ slug: s.shelf.game, colecao: s.shelf.slug })));
+  for (const c of liveCollections(catalogo.sealed)) arvores.push(await SeladoPage(params({ slug: c.collection.game, colecao: c.collection.slug })));
+  for (const { category } of liveCategories(catalogo.accessories)) arvores.push(await AcessoriosPage(params({ categoria: category.slug })));
+  for (const arvore of arvores) {
+    const itens = trilhaDe(arvore).props.items;
+    const ultimo = itens[itens.length - 1];
+    assert.equal(ultimo.hideOnMobile, true, ultimo.label);
+    assert.ok(!ultimo.desktopOnly, ultimo.label);
+    assert.ok(itens.slice(0, -1).every((i) => !i.hideOnMobile && !i.desktopOnly), "o resto da trilha aparece");
+  }
+});
