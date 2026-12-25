@@ -137,10 +137,10 @@ export default function SingleCard({
             onClick={onAdd}
             aria-label={
               gone
-                ? `${item.name} esgotou`
+                ? `${cardProductName(item)} esgotou`
                 : inCart > 0
-                  ? `${item.name}: ${inCart} no carrinho. Ver o carrinho`
-                  : `Adicionar ${item.name} ao carrinho`
+                  ? `${cardProductName(item)}: ${inCart} no carrinho. Ver o carrinho`
+                  : `Adicionar ${cardProductName(item)} ao carrinho`
             }
             aria-disabled={gone || undefined}
             aria-busy={state === "checking" || undefined}
