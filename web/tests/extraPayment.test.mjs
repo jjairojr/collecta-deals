@@ -72,4 +72,48 @@ test("nota antiga, sem tentativa registrada, avisa uma vez e sem inventar valor"
   const o = order({ notes: "pagamento duplicado 2; pagamento duplicado 2", mp: { paymentID: 1 } });
   assert.deepEqual(extraPaymentsOf(o), [{ number: 104, paymentID: 2, amount: null }]);
   assert.deepEqual(extraPayments([order({ notes: "", mp: mp(first) }), o]).length, 1);
+  // A nota com o pagamento do próprio pedido não é a mais, salvo no cancelado sem ele aprovado.
+  assert.deepEqual(extraPaymentsOf(order({ notes: "pagamento duplicado 1", mp: { paymentID: 1, status: "approved" } })), []);
+  const pix = order({ status: "cancelled", notes: "pagamento duplicado 5001", mp: { paymentID: 5001, status: "pending" } });
+  assert.deepEqual(extraPaymentsOf(pix), [{ number: 104, paymentID: 5001, amount: null }]);
+});
+
+test("cancelado pago achado na consulta (G909) aparece em Problemas até devolver ou resolver", () => {
+  const note = "pago depois de cancelado: pagamento duplicado 8, R$ 512,00 em 27/11 11:20; a loja decide entre enviar e estornar";
+  const paid = { paymentID: 8, status: "approved", amountBRL: 512, orderStatus: "cancelled" };
+  const parked = (over = {}) => order({ status: "cancelled", notes: note, mp: { paymentID: 0, status: "", attempts: [paid] }, ...over });
+  assert.deepEqual(extraPaymentsOf(parked()), [{ number: 104, paymentID: 8, amount: 512 }]);
+  assert.deepEqual(extraPaymentsOf(parked({ mp: { paymentID: 0, status: "", attempts: [{ ...paid, status: "refunded" }] } })), []);
+  assert.deepEqual(extraPaymentsOf(parked({ notes: withSettled(note, 8) })), []);
+});
+
+test("Pix do próprio pedido pago depois de cancelado (G909) também aparece em Problemas", () => {
+  const note = "pago depois de cancelado: pagamento duplicado 5001, R$ 512,00 em 27/11 11:20; a loja decide entre enviar e estornar";
+  const paid = { paymentID: 5001, status: "approved", amountBRL: 512, orderStatus: "cancelled" };
+  const pix = (over = {}) => order({ status: "cancelled", notes: note, mp: { paymentID: 5001, status: "pending", attempts: [paid] }, ...over });
+  assert.deepEqual(extraPaymentsOf(pix()), [{ number: 104, paymentID: 5001, amount: 512 }]);
+  assert.deepEqual(extraPaymentsOf(pix({ mp: { paymentID: 5001, status: "pending", attempts: [{ ...paid, status: "refunded" }] } })), []);
+  assert.deepEqual(extraPaymentsOf(pix({ notes: withSettled(note, 5001) })), []);
+  // O pagamento aprovado antes de cancelar é do pedido: não é a mais.
+  const own = { paymentID: 5001, status: "approved", attempts: [{ ...paid, orderStatus: "paid" }] };
+  assert.deepEqual(extraPaymentsOf(pix({ notes: "pagamento duplicado 5001", mp: own })), []);
+});
+
+test("marca antiga da baixa no cancelado (decisão do CEO de 24/12) aparece em Problemas até devolver ou resolver", () => {
+  const note = "pago depois de cancelado: pagamento duplicado 7, R$ 512,00 em 27/11 11:20; a loja decide entre enviar e estornar";
+  const paid = { paymentID: 7, status: "approved", amountBRL: 512, orderStatus: "pending" };
+  const legacy = (over = {}) =>
+    order({ status: "cancelled", notes: note, mp: { paymentID: 7, status: "approved", attempts: [paid] }, ...over });
+  assert.deepEqual(extraPaymentsOf(legacy()), [{ number: 104, paymentID: 7, amount: 512 }]);
+  assert.deepEqual(extraPaymentsOf(legacy({ mp: { paymentID: 7, status: "approved", attempts: [{ ...paid, status: "refunded" }] } })), []);
+  assert.deepEqual(extraPaymentsOf(legacy({ notes: withSettled(note, 7) })), []);
+  // A nota de outro pagamento (o 71) não faz o 7 virar a mais: só o 71, da nota, aparece.
+  assert.deepEqual(extraPaymentsOf(legacy({ notes: note.replace("duplicado 7,", "duplicado 71,") })), [
+    { number: 104, paymentID: 71, amount: null },
+  ]);
+  // A nota do 71 não faz o 7, aprovado antes de cancelar, virar a mais (número inteiro).
+  const own = { paymentID: 7, status: "approved", attempts: [{ ...paid, orderStatus: "paid" }] };
+  assert.deepEqual(extraPaymentsOf(legacy({ notes: `${note.replace("duplicado 7,", "duplicado 71,")}; pagamento duplicado 7`, mp: own })), [
+    { number: 104, paymentID: 71, amount: null },
+  ]);
 });

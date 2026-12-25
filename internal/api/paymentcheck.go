@@ -13,12 +13,15 @@ import (
 
 // Consulta do pedido vencido: quando o pedido vence sem pagamento, o servidor
 // pergunta ao Mercado Pago pela referência do pedido e guarda as tentativas, para
-// uma recusa não depender só do aviso assinado.
+// uma recusa não depender só do aviso assinado. O pedido cancelado com preferência
+// entra na mesma consulta (G909, ver paymentCheckDue).
 //
 // Recusa e pagamento em análise: só registra, sem mudar situação, estoque, cupom nem
 // mensagem do pedido. Pagamento aprovado (G908): grava como o aviso do Mercado Pago
-// grava, pelo mesmo applyPayment. Vale só o que o Mercado Pago devolve como approved
-// na leitura pelo número do pagamento, com a referência deste pedido; nunca pelo valor.
+// grava, pelo mesmo applyPayment. No pedido cancelado, o applyPayment só registra e põe
+// em Problemas (parkPaidAfterCancel, G909), como no aviso. Vale só o que o Mercado Pago
+// devolve como approved na leitura pelo número do pagamento, com a referência deste
+// pedido; nunca pelo valor.
 // Assim o pagamento feito na página do Mercado Pago não se perde quando o aviso não
 // grava (disco fora) e os reenvios acabam. A mesma rodada resolve o envio de cartão em
 // aberto (checkOpenCard) e tenta de novo o pedido pago que espera a baixa no estoque
@@ -37,9 +40,26 @@ const (
 // análise.
 var paymentCheckAfter = []time.Duration{2 * time.Minute, 30 * time.Minute, 6 * time.Hour}
 
-// paymentCheckDue diz se o pedido venceu sem pagamento e tem consulta a fazer.
+// paymentCheckDue diz se o pedido venceu ou foi cancelado sem pagamento e tem
+// consulta a fazer.
+//
+// Cancelado (G909): o pedido trocado por outro do mesmo comprador, cancelado no painel
+// ou abandonado depois de ter a preferência segue com a página do Mercado Pago pagável
+// até o ExpiresAt, e o pagamento feito nela dependia só do aviso. A consulta é a mesma
+// do vencido, contada do ExpiresAt, quando a página já não aceita pagamento. O cancelado
+// que já tem pagamento aprovado registrado fica de fora: é o oversold cancelado no
+// painel, com o pagamento já conhecido, e a consulta venderia o estoque de novo.
 func paymentCheckDue(o orders.Order, now time.Time) bool {
-	if orders.EffectiveStatus(o, now) != orders.StatusExpired || o.MP.PreferenceID == "" || o.ID == "" {
+	if o.MP.PreferenceID == "" || o.ID == "" {
+		return false
+	}
+	switch orders.EffectiveStatus(o, now) {
+	case orders.StatusExpired:
+	case orders.StatusCancelled:
+		if !o.PaidAt.IsZero() || o.MP.HasApproved() {
+			return false
+		}
+	default:
 		return false
 	}
 	if now.After(o.ExpiresAt.Add(paymentCheckMaxAge)) {
@@ -171,7 +191,8 @@ func (s *Server) checkExpiredOrder(ctx context.Context, o orders.Order) error {
 		if err := s.applyPayment(ctx, pay); err != nil {
 			return fmt.Errorf("gravar o pagamento %d: %w", pay.ID, err)
 		}
-		if got, err := s.Checkout.Orders.Get(o.ID); err == nil {
+		// O cancelado pago fica cancelado, em Problemas: a linha é do applyPayment.
+		if got, err := s.Checkout.Orders.Get(o.ID); err == nil && got.Status != orders.StatusCancelled {
 			s.logCheckout("consulta do pedido #%d: pagamento %d aprovado, gravado pela consulta: pedido %s", o.Number, pay.ID, settledLabel(got.Status))
 		}
 	}

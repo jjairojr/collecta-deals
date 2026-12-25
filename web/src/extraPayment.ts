@@ -51,12 +51,20 @@ export function extraPaymentsOf(order: Source): ExtraPayment[] {
   // Cancelar resolve o pagamento com valor diferente, que pode ter ficado como tentativa
   // solta. No cancelado só conta o que o servidor anotou como duplicado.
   const counted = attempts.filter((a) => order.status !== "cancelled" || duplicates.includes(a.paymentID));
+  // O pagamento do próprio pedido não é a mais. No cancelado ele só vale como do pedido se
+  // foi aprovado antes de cancelar: o Pix do próprio pedido pago depois de cancelado fica
+  // anotado como duplicado e vai para Problemas (G909).
+  // A marca da baixa de antes da G909 deixou o pagamento como do pedido, aprovado; o
+  // servidor anota "pago depois de cancelado" e a nota manda (decisão do CEO, 24/12).
+  const parkedOwn = (id: number) => new RegExp(`pago depois de cancelado: pagamento duplicado ${id}\\b`).test(order.notes ?? "");
+  const own = (id: number) =>
+    id === order.mp.paymentID && (order.status !== "cancelled" || (order.mp.status === "approved" && !parkedOwn(id)));
   const extras = counted
-    .filter((a) => a.status === "approved" && a.paymentID !== order.mp.paymentID)
+    .filter((a) => a.status === "approved" && !own(a.paymentID))
     .map((a) => ({ number: order.number, paymentID: a.paymentID, amount: a.amountBRL ?? null }));
   // Nota de antes do registro das tentativas.
   const old = [...new Set(duplicates)]
-    .filter((id) => id !== order.mp.paymentID && !attempts.some((a) => a.paymentID === id))
+    .filter((id) => !own(id) && !attempts.some((a) => a.paymentID === id))
     .map((id) => ({ number: order.number, paymentID: id, amount: null }));
   return [...extras, ...old].filter((e) => !isSettled(order.notes, e.paymentID));
 }
