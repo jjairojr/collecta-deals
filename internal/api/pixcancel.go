@@ -63,10 +63,14 @@ func (s *Server) cancelPixLater(ctx context.Context, cancelled ...orders.Order) 
 			defer s.pixCancels.Done()
 			s.cancelPix(ctx, o)
 		}, func(r any) {
-			s.logCheckout("pedido #%d: cancelar o Pix no Mercado Pago: panic: %v", o.Number, r)
+			// G889: o valor do panic pode trazer dado do pagamento; vai só o tipo.
+			s.logCheckout("pedido #%d: cancelar o Pix no Mercado Pago: erro interno: %s (%T)", o.Number, pixCancelPanicMark, r)
 		})
 	}
 }
+
+// pixCancelPanicMark marca no registro o panic do cancelamento do Pix, sem o valor dele.
+const pixCancelPanicMark = "panic_cancelar_pix"
 
 // pendingPayments são os pagamentos ainda pendentes do pedido: os que a busca pela
 // referência acha e os que o Mercado Pago já avisou.
