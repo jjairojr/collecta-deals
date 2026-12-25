@@ -113,6 +113,8 @@ export default function SingleDetailView({
       sku: item.sku,
       kind: "single" as const,
       name: item.name,
+      // G1162: no carrinho e no aviso, o mesmo nome do h1.
+      title: cardName(item),
       meta: [item.set, item.number, item.variant, item.condition]
         .filter(Boolean)
         .join(" · "),

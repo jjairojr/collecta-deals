@@ -139,7 +139,7 @@ test("nenhuma tela cita teto nem promete só o PAC", () => {
   // Correção do Jairo (12/12/2026): o grátis é sempre a opção mais barata, nas duas regras.
   assert.equal(regra.FREE_OPTION, "na opção mais barata");
   assert.match(le("app/frete/page.tsx"), /a opção de envio mais barata para o seu CEP\s+sai de graça\./);
-  assert.match(le("components/cart/CartView.tsx"), /<FreeShippingProgress minBRL=\{freeShippingMinBRL\} pixCents=\{total\} lines=\{lines\} boosterDeal=\{boosterDeal\} \/>/);
+  assert.match(le("components/cart/CartView.tsx"), /<FreeShippingProgress minBRL=\{freeShippingMinBRL\} pixCents=\{total\} lines=\{lines\} boosterDeal=\{boosterDeal\} keepShopping=\{keepShoppingHref\(lines, gameBySku, openSets\)\} \/>/);
 });
 
 // O site só diz "sem teto" com o servidor sem teto (lote 163, #226). Este teste falha enquanto
