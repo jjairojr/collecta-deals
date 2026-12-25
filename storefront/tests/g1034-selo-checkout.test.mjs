@@ -33,7 +33,7 @@ test("G1034.3: nada de caixa alta no selo; o prazo segue em 2 horas", () => {
 test("G1034.4: RESUMO, TOTAL e CUPONS seguem em pixel", () => {
   assert.match(tela, /<h3 className="mb-3 font-pixel text-\[9px\] text-brand-soft">CUPONS<\/h3>/);
   assert.match(tela, /<div className="font-pixel text-\[11px\] text-brand-soft">RESUMO<\/div>/);
-  assert.match(tela, /<span className="font-pixel text-\[10px\] text-white">\{chosen \? "TOTAL" : "TOTAL SEM O FRETE"\}<\/span>/);
+  assert.match(tela, /<span className="font-pixel text-\[10px\] text-white">\{(?:shownChosen|chosen) \? "TOTAL" : "TOTAL SEM O FRETE"\}<\/span>/);
 });
 
 test("G1034.5: o selo usa text-balance, uma vez, só no <p> do selo", () => {

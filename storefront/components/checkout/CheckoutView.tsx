@@ -28,7 +28,7 @@ import {
   USE_STREET_CEP,
   type CEPStatus,
 } from "@/lib/checkout-address";
-import { addressProblem, buyerProblem, type Problem } from "@/lib/checkout-problems";
+import { addressProblem, buyerProblem, revealFrom, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
 import {
   CHRISTMAS_PICKUP_FIRST_LINE,
@@ -67,7 +67,7 @@ import {
   latePickupTakes,
   loadResume,
   localOutcome,
-  RESUME_PICKUP_FAILED,
+  noteAfterCEPChange,
   RESUME_QUOTE_FAILED,
   resumeEnding,
   resumeGuard,
@@ -79,7 +79,16 @@ import {
   type CheckoutResume,
   type ResumeEnd,
 } from "@/lib/checkout-resume";
-import { QUOTE_SLOW_TEXT, quoteClearsFailed, quoteSlowGuard, shipLocked } from "@/lib/quote-wait";
+import {
+  BAR_WAIT_LINES,
+  QUOTE_SLOW_TEXT,
+  quoteClearsFailed,
+  quoteSlowGuard,
+  SHIPPING_PENDING_TEXT,
+  shipLocked,
+  shippingPending,
+  shownTotal,
+} from "@/lib/quote-wait";
 import type { CartLine } from "@/lib/types";
 import { capChanges, stockNotice } from "@/lib/cart-add";
 import { rememberCartOrder } from "@/lib/cart-order";
@@ -1034,9 +1043,6 @@ export default function CheckoutView({
         setLinkNote(null);
         setNotice(end.appNotice);
       }
-      if (late) {
-        setNotice((n) => (n === RESUME_PICKUP_FAILED ? null : n));
-      }
     } else {
       setResumeNote(end.text ? { step: end.opens, text: end.text } : null);
       // A volta já foi contada na saída dos 5 s: a retirada tardia não conta de novo.
@@ -1136,20 +1142,21 @@ export default function CheckoutView({
   }, []);
   // G966 (Designer, nota 3): a retirada que respondeu depois dos 5 s volta marcada, como na
   // hora, se a pessoa não mexeu em nada. Senão a resposta fica de fora.
+  // G970: aos 5 s a tela ficou sem aviso. Se a retirada falhou de fato, o aviso aparece agora.
   useEffect(() => {
     const r = latePickup.current;
     if (!r || !freshQuote(localRun.current, r.localAfter, localDone)) {
       return;
     }
     latePickup.current = null;
-    if (
-      localOutcome(pickupOption, localError) !== "local" ||
-      !latePickupTakes({ touched: touched.current, mode, cepNow: cepDigits, cepThen: r.cep, carrierID })
-    ) {
+    if (!latePickupTakes({ touched: touched.current, mode, cepNow: cepDigits, cepThen: r.cep, carrierID })) {
       return;
     }
-    setMode("pickup");
-    endRestore(r, "local", null, true);
+    const outcome = localOutcome(pickupOption, localError);
+    if (outcome === "local") {
+      setMode("pickup");
+    }
+    endRestore(r, outcome, null, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localDone, local]);
   // O aviso da volta some quando a pessoa muda de passo.
@@ -1186,6 +1193,14 @@ export default function CheckoutView({
   const discountCents = promo ? promoCents : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
   const discountCodes = promo ? [promo.code] : activeCoupons.map((c) => c.code);
   const totalCents = Math.max(itemsCents + shippingCents - discountCents, 0);
+  // G969: com a cotação nova no ar e a lista de antes na tela (troca de pagamento), o frete
+  // marcado ainda é do outro pagamento. A barra e o resumo mostram o total sem o frete e dizem
+  // o que falta; o CONTINUAR segue travado (shipLocked). Nenhum valor novo.
+  const shippingWaits = shippingPending(mode, chosen !== null, quoting);
+  const shownChosen = shippingWaits ? null : chosen;
+  const shownTotalCents = shownTotal(itemsCents, shippingCents, discountCents, shippingWaits);
+  // G972: de volta à Entrega na espera, as opções ficam sem o preço do outro pagamento.
+  const waitPrice: { price?: string; was?: string } = shippingWaits ? { price: undefined, was: undefined } : {};
   // What the customer pays with each method (lote 167, G534): the items of that method and the
   // chosen service in that method's own quote. Null while that quote has not arrived: the card
   // then shows the items with "+ frete", never the other method's shipping.
@@ -1370,13 +1385,15 @@ export default function CheckoutView({
   };
   useEffect(() => {
     const el = pointed && fieldAt(pointed.field);
-    if (!el) {
+    if (!pointed || !el) {
       return;
     }
     // A troca de etapa ainda pode estar rolando para o topo e levar o cursor ao título.
     window.clearTimeout(headingTimer.current);
     const target = el.querySelector<HTMLElement>('[role="radio"]') ?? el;
-    const block = el.closest("label, [data-field]") ?? el.parentElement ?? el;
+    // G971: o frete que falta mostra o CEP junto (ele fica logo acima das opções).
+    const from = fieldAt(revealFrom(pointed.field)) ?? el;
+    const block = from.closest("label, [data-field]") ?? from.parentElement ?? from;
     const reveal = () => {
       const top = block.getBoundingClientRect().top;
       window.scrollTo({ top: window.scrollY + top - FIELD_GAP, behavior: "instant" });
@@ -1643,6 +1660,8 @@ export default function CheckoutView({
     if (digits(raw).slice(0, 8) !== cepDigits) {
       setCarriers(null);
       setCarrierID(null);
+      // G972: o aviso da retirada que falhou não vale para o CEP novo.
+      setResumeNote((n) => noteAfterCEPChange(n));
     }
     if (addressErrors.cep) {
       setAddressErrors((e) => ({ ...e, cep: undefined }));
@@ -2189,6 +2208,13 @@ export default function CheckoutView({
                     </button>
                   )}
                   <div data-field="shipping">
+                    {/* G972: de volta à Entrega com a cotação nova no ar, a lista ainda é do outro
+                        pagamento. A mesma linha da barra (G969) e as opções sem preço. */}
+                    {shippingWaits && (
+                      <p data-espera-frete role="status" className="mb-3 text-sm text-brand-soft">
+                        {SHIPPING_PENDING_TEXT[payment]}
+                      </p>
+                    )}
                     {hasCEP && !localScreen && !carriers?.length && (
                       <div className="mb-3 text-sm">
                         {quoting && slowShown ? (
@@ -2264,6 +2290,7 @@ export default function CheckoutView({
                                 setCarrierID(s.serviceID);
                                 pickMode("ship");
                               }}
+                              {...waitPrice}
                             />
                           );
                         })}
@@ -2666,7 +2693,9 @@ export default function CheckoutView({
             <Row
               label={shippingLabel(mode, chosen, joinOrder)}
               value={
-                chosen
+                shippingWaits
+                  ? "calculando..."
+                  : chosen
                   ? mode === "vault"
                     ? "frete depois"
                     : shippingCents === 0
@@ -2686,10 +2715,10 @@ export default function CheckoutView({
           <div className="my-5 border-t-[3px] border-brand" />
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <span className="font-pixel text-[10px] text-white">{chosen ? "TOTAL" : "TOTAL SEM O FRETE"}</span>
-            <span className="font-pixel text-[18px] text-brand sm:text-[22px]">{brl(totalCents)}</span>
+            <span className="font-pixel text-[10px] text-white">{shownChosen ? "TOTAL" : "TOTAL SEM O FRETE"}</span>
+            <span className="font-pixel text-[18px] text-brand sm:text-[22px]">{brl(shownTotalCents)}</span>
           </div>
-          <p className="mt-2 text-xs text-muted">{methodNote}</p>
+          <p className="mt-2 text-xs text-muted">{shippingWaits ? SHIPPING_PENDING_TEXT[payment] : methodNote}</p>
           {preorder && (
             <p className="mt-3 rounded-[8px] border-[3px] border-brand px-3 py-2 text-xs text-white">
               {preorder}
@@ -2771,7 +2800,7 @@ export default function CheckoutView({
                       <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
                       <span className="shrink-0 font-pixel text-[10px] text-white">
                         {/* Pixel font has no accents (brand rule), same as the delivery options. */}
-                        {shippingCents === 0 ? "GRATIS" : brl(shippingCents)}
+                        {shippingWaits ? "CALCULANDO..." : shippingCents === 0 ? "GRATIS" : brl(shippingCents)}
                       </span>
                     </li>
                   )}
@@ -2819,7 +2848,7 @@ export default function CheckoutView({
                     preço embaixo. Os textos e a conta não mudam. */}
                 <span className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2">
                   <span className="col-start-1 row-start-1 font-pixel text-[8px] leading-tight text-muted">
-                    {chosen ? "TOTAL" : "SEM O FRETE"}
+                    {shownChosen ? "TOTAL" : "SEM O FRETE"}
                   </span>
                   <span
                     className={`row-start-1 inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-brand-soft underline underline-offset-2 ${floors("col-start-3 justify-self-end", "col-start-2 justify-self-start max-[359px]:col-start-3 max-[359px]:justify-self-end")}`}
@@ -2830,12 +2859,14 @@ export default function CheckoutView({
                   <span
                     className={`whitespace-nowrap font-pixel text-[13px] text-brand ${floors("col-start-2 row-start-1", "col-span-3 col-start-1 row-start-2 max-[359px]:col-span-1 max-[359px]:col-start-2 max-[359px]:row-start-1")}`}
                   >
-                    {brl(totalCents)}
+                    {brl(shownTotalCents)}
                   </span>
+                  {/* G969 (AJUSTE da Designer, 360 Chrome e 390 WebKit): na barra de 1 andar, a linha de
+                      espera desce em 2 linhas em vez de cortar com "…". Fora da espera, como era. */}
                   <span
-                    className={`col-span-3 col-start-1 min-w-0 text-[11px] text-muted ${floors("row-start-2 line-clamp-2", "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
+                    className={`col-span-3 col-start-1 min-w-0 text-[11px] text-muted ${shippingWaits && !barTwoFloors ? BAR_WAIT_LINES : floors("row-start-2 line-clamp-2", "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
                   >
-                    {barNote}
+                    {shippingWaits ? SHIPPING_PENDING_TEXT[payment] : barNote}
                   </span>
                 </span>
               </button>
