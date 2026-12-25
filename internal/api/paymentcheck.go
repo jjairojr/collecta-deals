@@ -235,6 +235,16 @@ const refusedPerMinute = 30
 // corpo. O número vem de quem chamou e não foi conferido: serve para procurar no
 // Mercado Pago, não prova pagamento. O que não é número não vai para o log.
 func (s *Server) logRefusedNotice(dataID string, now time.Time) {
+	s.logNotice("aviso recusado (401)", dataID, now)
+}
+
+// logFeedNotice registra, do mesmo jeito e no mesmo teto, o aviso no formato antigo
+// (G586), que recebe 200 sem gravar nada. A linha deixa contar os avisos antigos.
+func (s *Server) logFeedNotice(dataID string, now time.Time) {
+	s.logNotice("aviso antigo, ignorado (200)", dataID, now)
+}
+
+func (s *Server) logNotice(label, dataID string, now time.Time) {
 	s.refusedMu.Lock()
 	if minute := now.Truncate(time.Minute); !s.refusedMinute.Equal(minute) {
 		s.refusedMinute, s.refusedCount = minute, 0
@@ -249,5 +259,5 @@ func (s *Server) logRefusedNotice(dataID string, now time.Time) {
 	if n, err := strconv.ParseInt(dataID, 10, 64); err == nil && n > 0 {
 		id = strconv.FormatInt(n, 10)
 	}
-	s.logCheckout("aviso recusado (401): pagamento %s às %s", id, now.In(saoPaulo).Format(time.RFC3339))
+	s.logCheckout("%s: pagamento %s às %s", label, id, now.In(saoPaulo).Format(time.RFC3339))
 }

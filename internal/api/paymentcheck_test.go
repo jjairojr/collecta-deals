@@ -567,19 +567,21 @@ func TestRefusedNoticeLogsOnlyNumberAndTime(t *testing.T) {
 	if got := f.order(t, o.ID); got.Status != orders.StatusPending || len(got.MP.Attempts) != 0 {
 		t.Fatalf("aviso sem assinatura mudou o pedido: %+v", got.MP)
 	}
-	// Formato antigo do Mercado Pago (Feed), sem assinatura.
+	// Formato antigo do Mercado Pago (Feed): 200 sem gravar (G586), e a linha só com
+	// número e hora, nada do corpo.
 	log = logOf(t, func() {
-		if rec := f.do(t, http.MethodPost, "/api/orders/mp-webhook?id=456&topic=payment", map[string]string{"email": "fulano@exemplo.com"}, nil); rec.Code != http.StatusUnauthorized {
+		if rec := f.do(t, http.MethodPost, "/api/orders/mp-webhook?id=456&topic=payment", map[string]string{"email": "fulano@exemplo.com"}, nil); rec.Code != http.StatusOK {
 			t.Errorf("código %d", rec.Code)
 		}
 	})
-	if !strings.Contains(log, "pagamento 456 às") || strings.Contains(log, "exemplo.com") {
+	if !strings.Contains(log, "aviso antigo, ignorado (200): pagamento 456 às 20") || strings.Count(log, "\n") != 1 || strings.Contains(log, "exemplo.com") {
 		t.Fatalf("log = %q", log)
 	}
-	// Texto no lugar do número (inclusive quebra de linha forjada) não vai para o log.
+	// Texto no lugar do número (inclusive quebra de linha forjada) não vai para o log,
+	// nem no aviso recusado nem no antigo.
 	log = logOf(t, func() {
 		f.do(t, http.MethodPost, "/api/orders/mp-webhook?topic=payment&id=1%0A%5BCHECKOUT%5D+falso", nil, nil)
-		f.do(t, http.MethodPost, "/api/orders/mp-webhook?topic=payment&id=-5", nil, nil)
+		f.do(t, http.MethodPost, "/api/orders/mp-webhook?type=payment&data.id=-5", nil, nil)
 	})
 	if strings.Contains(log, "falso") || strings.Count(log, "sem número") != 2 || strings.Count(log, "\n") != 2 {
 		t.Fatalf("log = %q", log)
