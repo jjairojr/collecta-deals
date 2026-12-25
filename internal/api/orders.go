@@ -1567,6 +1567,13 @@ type webhookBody struct {
 	} `json:"data"`
 }
 
+// feedNotice diz se o aviso veio no formato antigo do Mercado Pago (IPN, "Feed v2.0"):
+// ?topic=payment&id=N, sem type nem data.id. O aviso assinado sempre traz type=payment
+// e data.id; com qualquer um dos dois, o aviso passa pela assinatura.
+func feedNotice(q url.Values) bool {
+	return q.Get("topic") == "payment" && q.Get("id") != "" && !q.Has("type") && !q.Has("data.id")
+}
+
 func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var body webhookBody
@@ -1595,6 +1602,15 @@ func (s *Server) handleMPWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := mercadopago.ValidateSignature(r.Header.Get("x-signature"), r.Header.Get("x-request-id"), dataID, s.Checkout.WebhookSecret); err != nil {
+		if feedNotice(q) {
+			// G586: aviso no formato antigo (Feed, ?topic=payment&id=N) sem assinatura
+			// válida. Continua sem gravar nada e sem ler o Mercado Pago; o mesmo pagamento
+			// chega no aviso assinado, que grava. O 200 só faz o Mercado Pago parar de
+			// repetir o antigo.
+			s.logFeedNotice(dataID, time.Now())
+			writeJSON(w, map[string]bool{"ok": true})
+			return
+		}
 		s.logRefusedNotice(dataID, time.Now())
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return

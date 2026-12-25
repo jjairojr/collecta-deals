@@ -38,6 +38,7 @@ type fakeGateway struct {
 	prefs    []mercadopago.PreferenceInput
 	payments map[int64]mercadopago.Payment
 	fail     bool
+	gets     int // leituras de pagamento pelo número
 	// search substitui a resposta da consulta pela referência (nil = nenhum pagamento).
 	search func(ctx context.Context, ref string) ([]mercadopago.PaymentResult, error)
 }
@@ -65,6 +66,7 @@ func (g *fakeGateway) CreatePreference(_ context.Context, in mercadopago.Prefere
 func (g *fakeGateway) GetPayment(_ context.Context, id int64) (mercadopago.Payment, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.gets++
 	p, ok := g.payments[id]
 	if !ok {
 		return mercadopago.Payment{}, errors.New("payment not found")
