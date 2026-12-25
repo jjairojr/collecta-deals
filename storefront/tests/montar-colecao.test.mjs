@@ -13,10 +13,10 @@ const carta = (set, number, price = 100) => ({
 
 test("118.1: na lista, o número vem antes da coleção e nunca é cortado", () => {
   const cartao = le("components/SingleCard.tsx");
-  // O número fica num pedaço que não encolhe; só coleção e versão podem sumir no fim.
-  assert.match(cartao, /<span className="shrink-0 whitespace-nowrap">\s*\{isJapanese\(item\.variant\)[^\n]*\n\s*\{item\.number\}\s*<\/span>/);
+  // O número fica num pedaço que não quebra; coleção e versão vão até 2 linhas (G1118).
+  assert.match(cartao, /<span className="whitespace-nowrap">\s*\{isJapanese\(item\.variant\)[^\n]*\n\s*\{item\.number\}\s*<\/span>/);
   assert.match(cartao, /const rest = \[hideSet \? "" : item\.set, variantWithoutLanguage\(item\.variant\)\]/);
-  assert.match(cartao, /<span className="min-w-0 truncate">/);
+  assert.match(cartao, /<p className="line-clamp-2 text-xs leading-4 text-muted">/);
   assert.doesNotMatch(cartao, /\[item\.set, item\.number/);
   // Na página de uma coleção (ou com uma coleção no filtro), o nome dela sai da linha.
   assert.match(le("components/singles/SinglesBrowse.tsx"), /<SingleCard key=\{s\.slug\} item=\{s\} showLanguage hideSet=\{colecaoSel\.length === 1\} \/>/);
