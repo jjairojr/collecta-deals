@@ -1,5 +1,6 @@
 import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
+import { graderOf } from "@/lib/grade";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
 import { baseCardName, setCodes, setName } from "@/lib/sets";
 import type { Accessory, Sealed, Single } from "@/lib/types";
@@ -216,6 +217,9 @@ interface Doc<T extends Product = Product> {
 }
 
 const NAME = 100;
+// G1100: a sigla da nota ("PSA" de "PSA 10") vale mais que a mesma sigla no nome. Quem
+// busca "carta psa" quer a slab, não a carta crua de uma promo com PSA no nome.
+const GRADER = NAME + 10;
 const CODE = 70;
 const NICKNAME = 40;
 const GROUP = 20;
@@ -247,6 +251,7 @@ function docOf<T extends Product>(item: T): Doc<T> {
     nicknames.push(...ACCESSORY_NICKNAMES.filter((n) => n.match.test(lower)).map((n) => n.words));
   }
   const codes = [item.set];
+  const graders = item.kind === "single" && item.grade ? [graderOf(item.grade)] : [];
   if (item.kind === "single") {
     const card = plain(`${item.name} ${variant}`);
     nicknames.push(...CARD_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
@@ -259,6 +264,7 @@ function docOf<T extends Product>(item: T): Doc<T> {
     item,
     name: glue(name),
     fields: [
+      ...graders.map((g) => ({ glued: glue(tokens(g)), weight: GRADER })),
       ...codes.filter(Boolean).map((c) => ({ glued: glue(tokens(c)), weight: CODE })),
       ...nicknames.filter(Boolean).map((n) => ({ glued: glue(tokens(n)), weight: NICKNAME })),
       ...group.filter(Boolean).map((g) => ({ glued: glue(tokens(g)), weight: GROUP })),

@@ -215,6 +215,14 @@ export function productOpenGraph(path: string, imageURL?: string) {
 }
 
 /**
+ * G1104: o cartão do link segue a imagem. Sem imagem, "summary" (o pequeno); com imagem,
+ * "summary_large_image", como o layout já põe nas outras páginas.
+ */
+export function productTwitter(imageURL?: string) {
+  return { card: imageURL ? ("summary_large_image" as const) : ("summary" as const) };
+}
+
+/**
  * G1094: a foto da carta no og:image e no JSON-LD, pelo /foto do site, como no selado e no
  * acessório. A tela segue com o endereço de sempre, que passa pelo otimizador de imagens.
  */

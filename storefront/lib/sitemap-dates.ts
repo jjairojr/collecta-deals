@@ -43,6 +43,22 @@ export function newestItemDate<T extends string | Date>(...dates: (T | undefined
 }
 
 /**
+ * G1101: a data de uma lista é a mudança mais recente entre os itens dela, em estoque ou
+ * esgotados (cadastro ou última mudança no site), nunca antes da data do modelo nem
+ * depois de `now`. Lista sem item com data fica com a data do modelo, como antes.
+ */
+export function listLastModified(
+  items: Iterable<{ addedAt?: string; siteChangedAt?: string }>,
+  now: Date = new Date(),
+): string {
+  let newest: string | undefined;
+  for (const it of items) {
+    newest = newestItemDate(newest, it.addedAt, it.siteChangedAt);
+  }
+  return pageLastModified("lista", newest, now);
+}
+
+/**
  * A mais recente entre a data do item (addedAt, updated do guia) e a do modelo, nunca
  * depois de `now`. Devolve o texto original da data escolhida, para não mudar o formato
  * que o Google já lê.

@@ -32,13 +32,14 @@ import {
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
-import { brl, pixelText } from "@/lib/format";
+import { brl } from "@/lib/format";
 import { singleFreeShippingLine } from "@/lib/single-free-shipping";
-import { gameArtHue, gamePixel } from "@/lib/games";
+import { gameArtHue } from "@/lib/games";
 import { cardHeading, graderOf, keepGradeTogether } from "@/lib/grade";
 import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/payment";
 import { capNote, stockLabel } from "@/lib/stock";
-import { setLabel, setPath } from "@/lib/sets";
+import { setLabel } from "@/lib/sets";
+import { cardTrailCrumbs } from "@/lib/card-trail";
 import type { SingleDetail } from "@/lib/types";
 
 export default function SingleDetailView({
@@ -48,6 +49,7 @@ export default function SingleDetailView({
   christmasClosed = false,
   christmasMail = false,
   soldOutNext,
+  setHref,
 }: {
   item: SingleDetail;
   freeShippingMinBRL?: number;
@@ -59,6 +61,8 @@ export default function SingleDetailView({
   christmasMail?: boolean;
   /** Lote 247: na esgotada, o botão de compra antes do WhatsApp (outra versão ou outras cartas). */
   soldOutNext?: SoldOutNext;
+  /** G1126: o link da coleção na trilha (cardSetHref); null quando a coleção não tem carta à venda. */
+  setHref: string | null;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -140,16 +144,7 @@ export default function SingleDetailView({
 
   return (
     <Container className="py-9">
-      <Breadcrumb
-        items={[
-          {
-            label: gamePixel(item.game, item.gameLabel),
-            href: `/singles/${item.game}`,
-          },
-          { label: pixelText(item.set), href: setPath(item.game, item.set) },
-          { label: pixelText(item.name) },
-        ]}
-      />
+      <Breadcrumb items={cardTrailCrumbs(item, setHref)} />
 
       <div className="mt-6 grid gap-10 lg:grid-cols-[.9fr_1.1fr]">
         {/* Left — gallery */}
