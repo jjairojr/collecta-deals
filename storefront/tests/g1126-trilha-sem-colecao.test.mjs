@@ -87,7 +87,8 @@ const jsonLdDaMain = (item) => [
 const telaDaMain = (item) => [
   { label: gamePixel(item.game, item.gameLabel), href: `/singles/${item.game}` },
   { label: pixelText(item.set), href: setPath(item.game, item.set) },
-  { label: pixelText(item.name) },
+  // G1135: o nome da carta sai da trilha no celular (desktopOnly); no computador, igual.
+  { label: pixelText(item.name), desktopOnly: true },
 ];
 
 const limpa = (html) => html.replace(/<!-- -->/g, "");
