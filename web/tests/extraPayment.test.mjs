@@ -143,16 +143,19 @@ test("marca antiga da baixa no cancelado (decisão do CEO de 24/12) aparece em P
   const paid = { paymentID: 7, status: "approved", amountBRL: 512, orderStatus: "pending" };
   const legacy = (over = {}) =>
     order({ status: "cancelled", notes: note, mp: { paymentID: 7, status: "approved", attempts: [paid] }, ...over });
-  assert.deepEqual(extraPaymentsOf(legacy()), [{ number: 104, paymentID: 7, amount: 512 }]);
+  assert.deepEqual(extraPaymentsOf(legacy()), [{ number: 104, paymentID: 7, amount: 512, afterCancel: true }]);
+  // Vai para o aviso do pago depois de cancelado, não para o de pagamento a mais.
+  assert.deepEqual(paidAfterCancelPayments([legacy()]).map((e) => e.paymentID), [7]);
+  assert.deepEqual(extraPayments([legacy()]), []);
   assert.deepEqual(extraPaymentsOf(legacy({ mp: { paymentID: 7, status: "approved", attempts: [{ ...paid, status: "refunded" }] } })), []);
   assert.deepEqual(extraPaymentsOf(legacy({ notes: withSettled(note, 7) })), []);
   // A nota de outro pagamento (o 71) não faz o 7 virar a mais: só o 71, da nota, aparece.
   assert.deepEqual(extraPaymentsOf(legacy({ notes: note.replace("duplicado 7,", "duplicado 71,") })), [
-    { number: 104, paymentID: 71, amount: null },
+    { number: 104, paymentID: 71, amount: null, afterCancel: true },
   ]);
   // A nota do 71 não faz o 7, aprovado antes de cancelar, virar a mais (número inteiro).
   const own = { paymentID: 7, status: "approved", attempts: [{ ...paid, orderStatus: "paid" }] };
   assert.deepEqual(extraPaymentsOf(legacy({ notes: `${note.replace("duplicado 7,", "duplicado 71,")}; pagamento duplicado 7`, mp: own })), [
-    { number: 104, paymentID: 71, amount: null },
+    { number: 104, paymentID: 71, amount: null, afterCancel: true },
   ]);
 });

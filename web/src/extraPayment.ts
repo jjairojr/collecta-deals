@@ -65,9 +65,9 @@ export function extraPaymentsOf(order: Source): ExtraPayment[] {
   // anotado como duplicado e vai para Problemas (G909).
   // A marca da baixa de antes da G909 deixou o pagamento como do pedido, aprovado; o
   // servidor anota "pago depois de cancelado" e a nota manda (decisão do CEO, 24/12).
-  const parkedOwn = (id: number) => new RegExp(`pago depois de cancelado: pagamento duplicado ${id}\\b`).test(order.notes ?? "");
   const own = (id: number) =>
-    id === order.mp.paymentID && (order.status !== "cancelled" || (order.mp.status === "approved" && !parkedOwn(id)));
+    id === order.mp.paymentID &&
+    (order.status !== "cancelled" || (order.mp.status === "approved" && !paidAfterCancelNoted(order.notes, id)));
   const extras = counted
     .filter((a) => a.status === "approved" && !own(a.paymentID))
     .map((a) => ({ number: order.number, paymentID: a.paymentID, amount: a.amountBRL ?? null }));
