@@ -296,7 +296,9 @@ export const DESCRIPTION_MAX = 155;
  * "{Nome} {Nº[/total]} {versão}, carta japonesa de {Jogo}, coleção {Coleção} ({CÓD}), condição
  * {cond}. Em estoque, ...". A versão é a do title (G1042): sem o acabamento e sem a nota da
  * slab, que já está na condição. "carta japonesa" só com JP (G1111). Até 155, o fim sai
- * frase por frase; a 1ª frase fica sempre, mesmo quando sozinha já passa.
+ * frase por frase; a 1ª frase fica sempre, mesmo quando sozinha já passa. A coleção perde o
+ * " (Japanese)" do fim só aqui: o "carta japonesa" já diz (sets.ts e o title ficam iguais).
+ * Esgotada: sai o envio, depois o WhatsApp encurta, e só então sai.
  */
 export function cardDescription(item: CardFields & { condition: string; soldOut?: boolean }): string {
   const card = cleanCard(item);
@@ -304,12 +306,13 @@ export function cardDescription(item: CardFields & { condition: string; soldOut?
   const { version } = cardVersion(name, graded);
   const what = [name, card.number, version].filter(Boolean).join(" ");
   const jp = card.language.split(" ").includes("JP");
-  const head = `${what}${jp ? ", carta japonesa" : ""} de ${item.gameLabel}, coleção ${cardCollection(item)}`;
+  const collection = cardCollection(item).replace(/ \(Japanese\)$/, "");
+  const head = `${what}${jp ? ", carta japonesa" : ""} de ${item.gameLabel}, coleção ${collection}`;
   let options: string[];
   if (item.soldOut) {
     const first = `${head}, está esgotada na Collecta.`;
     const ask = `${first} Pergunte pelo WhatsApp se vai voltar ao estoque.`;
-    options = [`${ask} Envio para todo o Brasil e retirada em Goiânia.`, ask, first];
+    options = [`${ask} Envio para todo o Brasil e retirada em Goiânia.`, ask, `${first} Pergunte no WhatsApp se volta.`, first];
   } else {
     const first = `${head}, condição ${item.condition}.`;
     const stock = `${first} Em estoque, conferida uma a uma.`;

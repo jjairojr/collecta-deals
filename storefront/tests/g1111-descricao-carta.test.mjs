@@ -79,7 +79,12 @@ test("G1111.5: o fim sai frase por frase, nesta ordem; a 1ª frase fica sempre",
     " Em estoque.",
     "",
   ];
-  const soldEnds = [" Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.", " Pergunte pelo WhatsApp se vai voltar ao estoque.", ""];
+  const soldEnds = [
+    " Pergunte pelo WhatsApp se vai voltar ao estoque. Envio para todo o Brasil e retirada em Goiânia.",
+    " Pergunte pelo WhatsApp se vai voltar ao estoque.",
+    " Pergunte no WhatsApp se volta.",
+    "",
+  ];
   const seen = [];
   const soldSeen = [];
   for (let k = 0; k <= 140; k++) {
@@ -101,7 +106,7 @@ test("G1111.5: o fim sai frase por frase, nesta ordem; a 1ª frase fica sempre",
     if (soldSeen.at(-1) !== j) soldSeen.push(j);
   }
   assert.deepEqual(seen, [0, 1, 2, 3, 4]);
-  assert.deepEqual(soldSeen, [0, 1, 2]);
+  assert.deepEqual(soldSeen, [0, 1, 2, 3]);
   assert.equal(DESCRIPTION_MAX, 155);
 });
 
@@ -112,4 +117,42 @@ test("G1111.6: sem preço, o title não muda e a página usa a descrição", () 
   assert.equal(cardTitle(chopper), cardTitle({ ...chopper, condition: "NM" }));
   const pagina = readFileSync(new URL("../app/carta/[slug]/page.tsx", import.meta.url), "utf8");
   assert.match(pagina, /description: cardDescription\(item\),/);
+});
+
+// Ajustes do Designer (design.md, seção "G1111"). A coleção por extenso é o próprio código
+// do cadastro, como "30th Celebration (Japanese)"; a carta é inventada.
+const SHORT = " Pergunte no WhatsApp se volta.";
+const LONG = " Pergunte pelo WhatsApp se vai voltar ao estoque.";
+
+test("G1111.7: coleção \"(Japanese)\" sem a repetição, só na descrição", () => {
+  const articuno = carta("pokemon", "Articuno", "107/103", "30th Celebration (Japanese)", "JP");
+  const d = cardDescription(articuno);
+  assert.equal(d, "Articuno 107/103, carta japonesa de Pokémon, coleção 30th Celebration, condição NM. Em estoque, conferida uma a uma. Envio para todo o Brasil.");
+  assert.doesNotMatch(cardDescription({ ...articuno, soldOut: true }), /Japanese/);
+  // Só o fim sai: "(Japanese)" no meio fica.
+  assert.match(cardDescription(carta("pokemon", "Articuno", "107", "Promo (Japanese) Set", "JP")), /coleção Promo \(Japanese\) Set,/);
+});
+
+test("G1111.8: esgotada longa fica com a frase curta do WhatsApp", () => {
+  const nome = "Absalom Alternate Art Captain";
+  const s = cardDescription(carta("onepiece", nome, "OP06-081", "OP06", "", { soldOut: true }));
+  assert.equal(s, `${nome} OP06-081 de One Piece, coleção Wings of the Captain (OP06), está esgotada na Collecta.${SHORT}`);
+  assert.ok(s.length <= DESCRIPTION_MAX, s);
+  // A frase inteira não cabia.
+  assert.ok(s.replace(SHORT, LONG).length > DESCRIPTION_MAX, s);
+});
+
+test("G1111.9: esgotada curta fica com a frase inteira do WhatsApp", () => {
+  const s = cardDescription(carta("pokemon", "Mew", "151", "ZZ", "", { soldOut: true }));
+  assert.equal(s, `Mew 151 de Pokémon, coleção ZZ, está esgotada na Collecta.${LONG} Envio para todo o Brasil e retirada em Goiânia.`);
+  const m = cardDescription(carta("pokemon", `Mew${"x".repeat(40)}`, "151", "ZZ", "", { soldOut: true }));
+  assert.ok(m.endsWith(LONG), m);
+});
+
+test("G1111.10: esgotada onde nem a frase curta cabe fica só com a 1ª frase", () => {
+  const nome = `Mew${"x".repeat(100)}`;
+  const s = cardDescription(carta("pokemon", nome, "151", "ZZ", "", { soldOut: true }));
+  assert.equal(s, `${nome} 151 de Pokémon, coleção ZZ, está esgotada na Collecta.`);
+  assert.ok((s + SHORT).length > DESCRIPTION_MAX, s);
+  assert.doesNotMatch(s, /WhatsApp|Envio/);
 });
