@@ -8,6 +8,7 @@ import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/compone
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import Container from "@/components/ui/Container";
 import { GAME_NAMES } from "@/lib/games";
+import { LIST_PRIORITY } from "@/lib/list-priority";
 import type { Product, SearchKind, SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { sortProducts } from "@/lib/sort";
@@ -120,14 +121,14 @@ export default function Results({
         <div className="mt-6">
           <SearchSort current={ordem} />
           <div className="mt-6">
-            <Grid list={sortProducts(listOf[open], ordem)} />
+            <Grid list={sortProducts(listOf[open], ordem)} priorityCount={LIST_PRIORITY} />
           </div>
         </div>
       ) : (
         order.map((k, i) => (
           <section key={k} className={i === 0 ? "mt-8" : "mt-11"}>
             <SectionTitle>{KINDS[k].label}</SectionTitle>
-            <Grid list={listOf[k].slice(0, PREVIEW)} />
+            <Grid list={listOf[k].slice(0, PREVIEW)} priorityCount={i === 0 ? LIST_PRIORITY : 0} />
             {listOf[k].length > PREVIEW && (
               <div className="mt-6 flex justify-center">
                 <Link
@@ -145,12 +146,16 @@ export default function Results({
   );
 }
 
-function Grid({ list }: { list: Product[] }) {
+function Grid({ list, priorityCount }: { list: Product[]; priorityCount: number }) {
   return (
     <div className={SEARCH_GRID}>
       <TrackViewItemList items={list} listId="busca" listName="Busca do site" />
-      {list.map((p) =>
-        p.kind === "single" ? <SingleCard key={p.slug} item={p} showLanguage /> : <SealedCard key={p.slug} item={p} />,
+      {list.map((p, i) =>
+        p.kind === "single" ? (
+          <SingleCard key={p.slug} item={p} showLanguage priority={i < priorityCount} />
+        ) : (
+          <SealedCard key={p.slug} item={p} priority={i < priorityCount} />
+        ),
       )}
     </div>
   );

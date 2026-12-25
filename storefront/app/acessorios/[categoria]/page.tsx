@@ -19,6 +19,7 @@ import {
 import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
 import { GUIDES } from "@/lib/guides";
+import { LIST_PRIORITY } from "@/lib/list-priority";
 import { sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 
@@ -96,6 +97,7 @@ export default async function AccessoryCategoryPage({ params }: { params: Promis
               listId={`acessorios_${category.slug}`}
               listName={category.name}
               empty="NENHUM ACESSORIO DISPONIVEL NO MOMENTO"
+              priorityCount={LIST_PRIORITY}
               shortPhoto
             />
           </div>

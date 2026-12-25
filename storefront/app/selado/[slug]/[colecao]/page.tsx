@@ -17,6 +17,7 @@ import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
 import { GAME_NAMES, gamePixel } from "@/lib/games";
 import { guidesFor } from "@/lib/guides";
+import { LIST_PRIORITY } from "@/lib/list-priority";
 import { shipsByPromise, stockCount } from "@/lib/preorder";
 import {
   alsoInCollection,
@@ -253,7 +254,7 @@ export default async function SealedCollectionPage({
                 </CategoryIntro>
               </div>
               <div className={also ? "mt-8 max-sm:mt-3" : "mt-8 max-sm:mt-0"}>
-                <SealedGrid list={sorted} listId={`colecao_${colecao}`} listName={name} shortPhoto />
+                <SealedGrid list={sorted} listId={`colecao_${colecao}`} listName={name} priorityCount={LIST_PRIORITY} shortPhoto />
               </div>
             </div>
             <PriceTable title={`O que vem em cada produto de ${short}`} items={sorted} />
@@ -274,7 +275,7 @@ export default async function SealedCollectionPage({
                 </CategoryIntro>
               </div>
               <div className="mt-8 max-sm:mt-0">
-                <SealedGrid list={sorted} listId={`prateleira_${colecao}`} listName={name} shortPhoto />
+                <SealedGrid list={sorted} listId={`prateleira_${colecao}`} listName={name} priorityCount={LIST_PRIORITY} shortPhoto />
               </div>
             </div>
             <PriceTable title={`Preços de ${short} hoje`} items={sorted} />
