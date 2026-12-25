@@ -149,11 +149,12 @@ for (const [nome, iso, dia, qual] of MOMENTOS) {
       delete globalThis.__anoNovoShow;
       useNewYearClosed(nota === NEW_YEAR_CLOSED_NOTE ? NEW_YEAR_CLOSED_NOTE_LAST : NEW_YEAR_CLOSED_NOTE);
       assert.equal(globalThis.__anoNovoShow, anoNovo(qual) ? nota : null, "o navegador refaz a conta do aviso");
-      // "aberta todos os dias": fora de 26/12 a 01/01, e o navegador também refaz a conta.
-      assert.equal(openEveryDay(), !anoNovo(qual));
+      // "aberta todos os dias": fora de 26/12 a 01/01 e do 25/12 (G1102), e o navegador também refaz a conta.
+      const abre = !anoNovo(qual) && dia !== "2026-12-25";
+      assert.equal(openEveryDay(), abre);
       delete globalThis.__anoNovoShow;
-      useOpenEveryDay(anoNovo(qual));
-      assert.equal(globalThis.__anoNovoShow, !anoNovo(qual), "o navegador refaz a conta do aberta todos os dias");
+      useOpenEveryDay(!abre);
+      assert.equal(globalThis.__anoNovoShow, abre, "o navegador refaz a conta do aberta todos os dias");
     });
   });
 }
