@@ -175,11 +175,17 @@ export function shippingDetails(priceCents: number, freeShippingMinBRL: number) 
   };
 }
 
+// G1134: pré-venda só com data que ainda vale; passada a data, em estoque. Sem unidade, esgotado.
 function availability(soldOut?: boolean, shipsFrom?: string): string {
   if (soldOut) {
     return "https://schema.org/OutOfStock";
   }
-  return shipsFrom ? "https://schema.org/PreOrder" : "https://schema.org/InStock";
+  return promisedDate(shipsFrom) ? "https://schema.org/PreOrder" : "https://schema.org/InStock";
+}
+
+/** G1134: nunca em estoque sem unidade. */
+function noUnits(item: { soldOut?: boolean; qty?: number }): boolean {
+  return Boolean(item.soldOut) || (item.qty !== undefined && item.qty <= 0);
 }
 
 function offerJsonLd(
@@ -305,7 +311,7 @@ export function sealedProductJsonLd(item: Sealed, freeShippingMinBRL = 0, review
         item.price,
         "https://schema.org/NewCondition",
         freeShippingMinBRL,
-        item.soldOut,
+        noUnits(item),
         item.shipsFrom,
       ),
       item,
@@ -381,7 +387,7 @@ export function accessoryProductJsonLd(item: Accessory, freeShippingMinBRL = 0, 
       item.price,
       "https://schema.org/NewCondition",
       freeShippingMinBRL,
-      item.soldOut,
+      noUnits(item),
       item.shipsFrom,
     ),
     ...productRatingJsonLd(reviews),
