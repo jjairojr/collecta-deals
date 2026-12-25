@@ -1319,7 +1319,11 @@ export type TradeKindInput = Trade["kind"] | "single";
 
 export type TradePatch = Partial<
   Omit<Trade, "id" | "kind" | "status" | "orderShippingBRL" | "createdAt" | "updatedAt">
-> & { kind?: TradeKindInput };
+> & {
+  kind?: TradeKindInput;
+  // G332: confirma a troca de código depois do aviso. Não é campo do lote.
+  confirmRename?: boolean;
+};
 
 export function updateTrade(id: string, t: TradePatch, game?: string): Promise<Trade> {
   const params = gp(new URLSearchParams());

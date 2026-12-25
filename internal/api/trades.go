@@ -262,6 +262,7 @@ func (s *Server) handleTradesUpdate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	confirmRename := takeRenameConfirm(patch)
 	dry, err := patchTrade(trades.Trade{}, patch)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -299,6 +300,11 @@ func (s *Server) handleTradesUpdate(w http.ResponseWriter, r *http.Request) {
 			moving = true
 			formerSlug = trades.Slug(gs.Game.ID, cur)
 		}
+	}
+	// G332: a troca de código confere pedido, carrinho e o que guarda o código
+	// velho. A troca de estoque acima já tem a trava dela.
+	if !moving && !s.renameGuard(w, gs, id, patch, confirmRename) {
+		return
 	}
 	var patchErr error
 	prevPurchase := ""

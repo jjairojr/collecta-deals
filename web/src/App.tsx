@@ -386,7 +386,15 @@ export default function App() {
                   </div>
                 ) : activeView === "compras" ? (
                   <div className="mt-6">
-                    <PurchasesPage onPublish={openOffSite} />
+                    <PurchasesPage
+                      onPublish={openOffSite}
+                      onOpenOrder={(id) => {
+                        if (id) {
+                          setFocusOrder(id);
+                        }
+                        openView("pedidos");
+                      }}
+                    />
                   </div>
                 ) : activeView === "importar" ? (
                   <div className="mt-6">
