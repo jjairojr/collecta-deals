@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -174,13 +175,34 @@ func validDraftCode(code string) bool {
 // draftIP é o IP do comprador que o servidor do site manda; sem ele, o de quem chama.
 // Só o servidor do site chega aqui (as rotas pedem o token da vitrine).
 func draftIP(r *http.Request) string {
+	ip, _ := draftIPFrom(r)
+	return ip
+}
+
+// Origem do IP da conta por IP, para o log do 429 (G1027).
+const (
+	ipFromBuyer  = "X-Buyer-IP"
+	ipFromCaller = "RemoteAddr"
+)
+
+// draftIPFrom devolve o IP da conta e de onde ele veio. O X-Buyer-IP vale só se for
+// um IP puro: com porta, zona (fe80::1%eth0), colchetes ou lista, cai no de quem chama.
+func draftIPFrom(r *http.Request) (ip, from string) {
 	if ip := net.ParseIP(strings.TrimSpace(r.Header.Get(draftBuyerIP))); ip != nil {
-		return ip.String()
+		return ip.String(), ipFromBuyer
 	}
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
+		return host, ipFromCaller
 	}
-	return r.RemoteAddr
+	return r.RemoteAddr, ipFromCaller
+}
+
+// logIPLimit registra um 429 da conta por IP com só a rota e a origem do IP.
+// Nunca o IP, o código, o token nem o corpo (G1027). Se a origem for RemoteAddr no
+// ar, a conta está dividida entre compradores.
+func logIPLimit(r *http.Request, route string) {
+	_, from := draftIPFrom(r)
+	log.Printf("429 do limite: rota=%s ip_de=%s", route, from)
 }
 
 func noStore(w http.ResponseWriter) {
@@ -192,13 +214,15 @@ func draftReply(w http.ResponseWriter, status int, body map[string]any) {
 	writeError(w, status, body)
 }
 
-// handleDraftSave grava o rascunho e devolve o código. Não registra nada no log.
+// handleDraftSave grava o rascunho e devolve o código. Do pedido, nada vai ao log;
+// no 429, só a rota e a origem do IP (logIPLimit).
 func (s *Server) handleDraftSave(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	if !s.requireStorefront(w, r) {
 		return
 	}
 	if !s.drafts.allow(draftIP(r), false) {
+		logIPLimit(r, "rascunho")
 		writeError(w, http.StatusTooManyRequests, map[string]any{"error": "muitos_rascunhos"})
 		return
 	}
@@ -244,6 +268,7 @@ func (s *Server) handleDraftRedeem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.drafts.allow(draftIP(r), true) {
+		logIPLimit(r, "troca")
 		writeError(w, http.StatusTooManyRequests, map[string]any{"error": "muitas_tentativas"})
 		return
 	}
