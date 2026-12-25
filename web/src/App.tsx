@@ -103,11 +103,11 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   },
   despesas: {
     title: "Despesas",
-    description: "Gastos do negócio — lançamentos do mês e despesas fixas recorrentes.",
+    description: "Gastos do negócio: lançamentos do mês e despesas fixas.",
   },
   estoque: {
     title: "Anúncios",
-    description: "Preço de venda, vitrine do site e Liga — como cada item está anunciado.",
+    description: "Preço de venda, vitrine do site e Liga: como cada item está anunciado.",
   },
   orcamento: {
     title: "Orçamento",
