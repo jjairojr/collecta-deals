@@ -29,6 +29,7 @@ import type {
   Single,
   SingleDetail,
 } from "@/lib/types";
+import { nameTies } from "@/lib/card-name";
 import { isGradedCondition } from "@/lib/grade";
 
 // Shape of one item from the Go backend's GET /api/storefront (see
@@ -604,12 +605,11 @@ export async function loadCatalog(now = false): Promise<Catalog> {
     ),
   });
   const inStock = shelf(data.items ?? []);
-  const singles = inStock.singles;
   const sealed = withKits(inStock.sealed, data.kits ?? []);
   const accessories = withKits(inStock.accessories, data.kits ?? []);
   const gone = shelf([...(data.soldOut ?? []), ...legacySold]);
   const former = formerAccessorySlugs([...(data.items ?? []), ...(data.soldOut ?? [])]);
-  const taken = new Set([...singles, ...sealed, ...accessories].map((p) => p.slug));
+  const taken = new Set([...inStock.singles, ...sealed, ...accessories].map((p) => p.slug));
   const known = new Set([
     ...taken,
     ...[...gone.singles, ...gone.sealed, ...gone.accessories].map((p) => p.slug),
@@ -619,8 +619,13 @@ export async function loadCatalog(now = false): Promise<Catalog> {
     const target = legacy[p.slug];
     return !taken.has(p.slug) && !(target && target !== p.slug && known.has(target));
   };
+  // G1110: o nome limpo desempata no catálogo inteiro, no ar e esgotadas, porque as duas têm página.
+  const goneSingles = gone.singles.filter(keep);
+  const ties = nameTies([...inStock.singles, ...goneSingles]);
+  const tied = (p: Single): Single => (ties.has(p.slug) ? { ...p, nameTie: ties.get(p.slug) } : p);
+  const singles = inStock.singles.map(tied);
   const soldOut: SoldOut = {
-    singles: gone.singles.filter(keep).map((p) => ({ ...p, soldOut: true })),
+    singles: goneSingles.map((p) => ({ ...tied(p), soldOut: true })),
     sealed: retireSealedTwins(sealed, gone.sealed.filter(keep), aliases).map((p) => ({ ...p, soldOut: true })),
     accessories: gone.accessories.filter(keep).map((p) => ({ ...p, soldOut: true })),
   };

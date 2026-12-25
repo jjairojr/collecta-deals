@@ -1,8 +1,8 @@
 import { SEM_JUROS } from "@/lib/payment";
-import { gradeText, hasGradeWords, withoutGrade } from "@/lib/grade";
+import { cardVersion, cleanCard, glued, plain, titleGrade, type CardFields } from "@/lib/card-name";
 import { contentsOf } from "@/lib/sealed-guide";
 import { setTitleName } from "@/lib/sets";
-import type { Sealed, Single } from "@/lib/types";
+import type { Sealed } from "@/lib/types";
 
 // Lote 174 (G561, G562): título e descrição das páginas de coleção e de carta, com o
 // nome da coleção e sem preço. Modelos do Designer em review/design.md, seção "Lote 174".
@@ -16,19 +16,6 @@ const CODE_SAYS_GAME = new Set(["onepiece"]);
 const BRAND = " | Collecta";
 /** O layout põe " — Collecta" no fim de todo título que não é `absolute`. */
 const TEMPLATE_SUFFIX = " — Collecta";
-
-function plain(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-function glued(s: string): string {
-  return plain(s).replace(/ /g, "");
-}
 
 /* ── Coleção ───────────────────────────────────────────────────── */
 
@@ -74,168 +61,11 @@ export function collectionDescription(game: string, code: string, gameName: stri
 
 /* ── Carta ─────────────────────────────────────────────────────── */
 
-type CardFields = Pick<Single, "game" | "gameLabel" | "name" | "number" | "set" | "variant"> & Partial<Pick<Single, "grade">>;
-
-export interface CleanCard {
-  /** O nome sem os parênteses que repetem número, variante, idioma ou coleção. */
-  name: string;
-  /** O número, com o total quando o cadastro traz ("059/195"). */
-  number: string;
-  /** Variante e os outros parênteses do nome ("Alternate Art Foil", "Reprint"). */
-  variant: string;
-  /** Idioma que vai no título: JP, PT... Inglês não entra. */
-  language: string;
-}
-
-const LANG = /^(JP|JPN|JAP|PT|EN|ING|ES|CHN)$/i;
-
-function langTag(word: string): string | undefined {
-  const w = word.toUpperCase();
-  if (!LANG.test(w)) {
-    return undefined;
-  }
-  if (w === "JPN" || w === "JAP") {
-    return "JP";
-  }
-  return w === "ING" ? "EN" : w;
-}
-
-function sameNumber(a: string, b: string): boolean {
-  if (a.toUpperCase() === b.toUpperCase()) {
-    return true;
-  }
-  return /^\d+$/.test(a) && /^\d+$/.test(b) && Number(a) === Number(b);
-}
-
-// "(#076)", "(001)" em OP02-001, "(EB03-001-AA)" em EB03-001, "(#059/195)" em 059/195.
-function repeatsNumber(inner: string, number: string): boolean {
-  const p = inner.replace(/^#/, "").trim().toUpperCase();
-  const n = number.toUpperCase();
-  if (!p || !n) {
-    return false;
-  }
-  if (sameNumber(p, n) || n.endsWith(`-${p}`) || p.startsWith(`${n}-`) || (n.includes("-") && sameNumber(p, n.split("-").pop()!))) {
-    return true;
-  }
-  // G1042: "(118)" em OP16-118-AA. Só número: "(AA)" não é o código.
-  return /^\d+$/.test(p) && n.split("-").some((seg) => sameNumber(p, seg));
-}
-
-// "(30th Celebration JP)" nas cartas da coleção "30th Celebration (Japanese)".
-function repeatsSet(inner: string, item: CardFields): boolean {
-  const noLang = (s: string) => plain(s).replace(/\b(jp|jpn|japanese|en|english|pt)\b/g, "").replace(/\s+/g, " ").trim();
-  const p = noLang(inner);
-  if (!p) {
-    return false;
-  }
-  const { name } = setTitleName(item.game, item.set);
-  return [item.set, name ?? ""].some((s) => s && noLang(s) === p);
-}
-
-export function cleanCard(item: CardFields): CleanCard {
-  let number = (item.number ?? "").trim();
-  const languages: string[] = [];
-  const variantWords: string[] = [];
-  for (const word of (item.variant ?? "").replace(/[()]/g, " ").split(/\s+/).filter(Boolean)) {
-    const lang = langTag(word);
-    if (lang) {
-      languages.push(lang);
-    } else {
-      variantWords.push(word);
-    }
-  }
-  const variant = variantWords.join(" ");
-  const extras: string[] = [];
-  const name = item.name
-    .replace(/\s*\(([^)]*)\)/g, (_all, raw: string) => {
-      const inner = raw.trim();
-      const total = /^#?([A-Za-z]*\d+)\s*\/\s*([A-Za-z]*\d+)$/.exec(inner);
-      if (total && !number.includes("/") && sameNumber(total[1], number)) {
-        number = `${number}/${total[2]}`;
-        return " ";
-      }
-      if (repeatsNumber(inner, number)) {
-        return " ";
-      }
-      const lang = langTag(inner);
-      if (lang) {
-        languages.push(lang);
-        return " ";
-      }
-      if (plain(inner) === plain(variant) || repeatsSet(inner, item)) {
-        return " ";
-      }
-      extras.push(inner);
-      return " ";
-    })
-    .replace(/\s+/g, " ")
-    .trim()
-    // "Donquixote Doflamingo - OP14-069" e "Jewelry Bonney -PRB02-004": o código no fim,
-    // depois de um hífen solto, repete o número. Hífen colado ("Ho-Oh", "Porygon-Z") fica.
-    .replace(/\s+-\s*(\S+)$/, (all: string, code: string) => (repeatsNumber(code, number) ? "" : all));
-  // "(Master Ball Pattern)" com a variante "Master Ball": fica só o mais completo.
-  const parts = [...extras, variant].filter(Boolean);
-  const kept = parts.filter(
-    (p, i) => !parts.some((q, j) => j !== i && plain(q).includes(plain(p)) && (plain(q) !== plain(p) || j < i)),
-  );
-  return {
-    name: name || item.name.trim(),
-    number,
-    variant: kept.join(" "),
-    language: [...new Set(languages)].filter((l) => l !== "EN").join(" "),
-  };
-}
+// G1110: a limpeza do nome mora em lib/card-name, que os cards do cliente também usam.
+export { cardFeedTitle, cardName, cardProductName, cleanCard, type CleanCard } from "@/lib/card-name";
 
 // G1018 R1: a nota da slab mora em lib/grade, que o h1 da página (cliente) também usa.
 export { gradeTag } from "@/lib/grade";
-
-// "(PSA 10)" no nome vira variante em cleanCard, e a variante é a 1ª a sair: a nota fica no
-// título e sai da variante. A nota escrita no nome limpo sai dele e vai depois do número
-// (G1028, igual ao h1). Só se não der para tirar ela fica no nome e não entra de novo.
-function titleGrade(item: CardFields, card: CleanCard): { name: string; grade: string; variant: string } {
-  const grade = gradeText(item.grade);
-  const name = grade ? withoutGrade(card.name, grade) : card.name;
-  if (!grade || hasGradeWords(name, grade)) {
-    return { name, grade: "", variant: card.variant };
-  }
-  const words = plain(grade).split(" ");
-  const kept = card.variant.split(/\s+/).filter(Boolean);
-  for (let i = 0; i + words.length <= kept.length; i++) {
-    if (kept.slice(i, i + words.length).map(plain).join(" ") === words.join(" ")) {
-      // O "GEM MT" logo depois da nota sai junto, como no h1, mesmo depois de um sinal solto.
-      let k = i + words.length;
-      while (k < kept.length && plain(kept[k]) === "") k++;
-      const gem = /^gem (mt|mint)$/;
-      const end = gem.test(plain(kept[k] ?? "")) ? k + 1 : gem.test(kept.slice(k, k + 2).map(plain).join(" ")) ? k + 2 : i + words.length;
-      kept.splice(i, end - i);
-      break;
-    }
-  }
-  return { name, grade, variant: kept.join(" ") };
-}
-
-// "Foil" e "Normal" dizem o acabamento, e "(3 cartas)" a quantidade, não a versão da carta:
-// saem antes da coleção.
-const FINISH = /^(foil|normal|non-?foil)$/i;
-const CARD_COUNT = /(^|\s)\d+ cartas?(?=\s|$)/gi;
-
-/**
- * G1042: a versão é a variante sem o acabamento ("Alternate Art", não "Foil"). Ela não repete
- * o que o nome já diz: "Luffy Alternate Art" com a variante "Alternate Art" fica sem versão.
- */
-function cardVersion(name: string, variant: string): { variant: string; version: string } {
-  const words = variant.split(/\s+/).filter(Boolean);
-  const version = words
-    .filter((w) => !FINISH.test(w))
-    .join(" ")
-    .replace(CARD_COUNT, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (version && ` ${plain(name)} `.includes(` ${plain(version)} `)) {
-    return { variant: words.filter((w) => FINISH.test(w)).join(" "), version: "" };
-  }
-  return { variant: words.join(" "), version };
-}
 
 /**
  * "{Nome} {Nº[/total]} {nota} {variante} {JP} – {Coleção} – {Jogo} | Collecta", sem preço,

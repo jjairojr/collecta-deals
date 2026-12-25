@@ -9,7 +9,7 @@ import { SHIPPING, STORE, STORE_HOURS, STORE_MAPS_URL, STORE_PROFILES } from "@/
 import type { Accessory, KitOffer, Sealed, Single } from "@/lib/types";
 import { productRatingJsonLd, type ProductReviews } from "@/lib/avaliacoes";
 import { storeClosedDays } from "@/lib/christmas";
-import { cardHeading } from "@/lib/grade";
+import { cardProductName } from "@/lib/card-name";
 import { feedGtin } from "@/lib/gtin";
 
 const ORGANIZATION_ID = `${siteURL}/#organization`;
@@ -235,8 +235,9 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, review
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    // G1018 R1 e G1028: a slab leva a nota no nome, na ordem do h1.
-    name: cardHeading(item),
+    // G1018 R1 e G1028: a slab leva a nota no nome, na ordem do h1. G1110: o h1 limpo, com a
+    // coleção e o jogo.
+    name: cardProductName(item),
     sku: feedID(item.slug),
     description: `Carta ${item.name} (${item.number}) de ${item.gameLabel}, set ${item.set}${item.variant ? `, versão ${item.variant}` : ""}, condição ${item.condition}.`,
     image: item.imageURL ? absoluteURL(singleSharePhoto(item)!) : undefined,
