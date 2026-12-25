@@ -188,8 +188,8 @@ test("selado com kits: a barra tem COMPRAR AGORA, sem ADICIONAR, e leva ao check
     assert.equal(texto(botao).trim(), "COMPRAR AGORA", nome);
     assert.doesNotMatch(texto(barraDe(arvore)), /ADICIONAR|GARANTIR/, nome);
     assert.equal(botao.props["aria-label"], "Comprar agora e ir para o checkout", nome);
-    // título e preço da barra não mudam
-    const barra = barraDe(arvore);
+    // título e preço da barra não mudam (com 1 no seletor, o nome ou o kit e o preço de um)
+    const barra = barraDe(abre(selado(), { kit, qty: 1 }));
     assert.equal(barra.props.title, kit ? "Kit 10 unidades" : "Booster Teste 30th", nome);
     assert.equal(barra.props.price, brl(preco), nome);
     botao.props.onClick();
@@ -258,6 +258,7 @@ test("o COMPRAR AGORA da barra conta 1 add_to_cart com a lista comprar_agora, co
   assert.equal(g.eventos[0].lista, BUY_NOW_LIST);
   assert.equal(BUY_NOW_LIST, "comprar_agora");
   assert.equal(g.eventos[0].it.price, 1710);
+  assert.deepEqual(g.postos, [{ jeito: "ensure", sku: "TST-30TH-K3", qty: 2 }]);
   assert.deepEqual(g.push, ["/checkout"]);
   // o mesmo do botão da página
   const daPagina = observado(arvore);
