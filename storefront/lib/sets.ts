@@ -269,3 +269,12 @@ export function soldOutSetTarget(soldOut: Single[], game: string, slug: string):
 export function setPath(game: string, code: string): string {
   return `/singles/${game}/colecao/${setSlug(code)}`;
 }
+
+/**
+ * G1126: o link da coleção na trilha da carta. Só existe quando a página da coleção abre, pela
+ * mesma conta da página (findSet nas cartas à venda). Sem carta à venda, null: a trilha vai do
+ * jogo direto à carta, na tela e no BreadcrumbList.
+ */
+export function cardSetHref(singles: Single[], game: string, code: string): string | null {
+  return findSet(singles, game, setSlug(code)) ? setPath(game, code) : null;
+}

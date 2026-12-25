@@ -19,7 +19,8 @@ import SealedLinkLine from "@/components/sealed/SealedLinkLine";
 import { loadMarket } from "@/lib/market";
 import { relatedCards } from "@/lib/related-cards";
 import { cardNext, cardsListPath, otherVersion } from "@/lib/sold-out-next";
-import { baseCardName, setLabel, setPath } from "@/lib/sets";
+import { baseCardName, cardSetHref, setLabel, setPath } from "@/lib/sets";
+import { cardTrailJsonLd } from "@/lib/card-trail";
 import type { Single } from "@/lib/types";
 import { SEM_JUROS } from "@/lib/payment";
 import { cardDescription, cardTitle } from "@/lib/titles";
@@ -81,6 +82,8 @@ export default async function CartaPage({
   const base = baseCardName(item.name);
   const { versions, sameName, sameSet } = relatedCards(item, singles);
   const collection = setLabel(item.game, item.set);
+  // G1126: uma conta só para a trilha visível e o BreadcrumbList.
+  const setHref = cardSetHref(singles, item.game, item.set);
   // Lote 247 (G746, G516/Y1): a esgotada leva à outra versão à venda, ou à primeira grade de
   // cartas da página; sem grade, à lista do jogo. G1020: jogo sem carta à venda, todos os jogos.
   const firstGrid = sameName.length > 0 ? GRID_SAME_NAME : sameSet.length > 0 ? GRID_SAME_SET : undefined;
@@ -92,12 +95,7 @@ export default async function CartaPage({
       {live && <JsonLd data={singleProductJsonLd(item, freeShippingMinBRL, reviews)} />}
       {live && (
         <JsonLd
-          data={breadcrumbJsonLd([
-            { name: "Collecta", path: "/" },
-            { name: item.gameLabel, path: `/singles/${item.game}` },
-            { name: collection, path: setPath(item.game, item.set) },
-            { name: cardLabel(item) },
-          ])}
+          data={breadcrumbJsonLd(cardTrailJsonLd(item, setHref, cardLabel(item)))}
         />
       )}
       <SingleDetailView
@@ -107,6 +105,7 @@ export default async function CartaPage({
         christmasClosed={showChristmasClosed()}
         christmasMail={beforeChristmas()}
         soldOutNext={soldOutNext}
+        setHref={setHref}
       />
       <Container className="pb-6">
         <div className="-mt-4 mb-10 max-w-2xl lg:ml-auto lg:w-[55%]">
