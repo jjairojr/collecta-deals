@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 import { loadCatalog } from "@/lib/catalog";
-import { pageCount } from "@/lib/paging";
 import { categoryPath, liveCategories } from "@/lib/accessory-guide";
 import { GAME_HUBS } from "@/lib/game-hubs";
 import { GUIDES, guidePath } from "@/lib/guides";
@@ -66,15 +65,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!live) {
     return urls;
   }
-  const singlesAt = listAt(allSingles);
-  for (let n = 2; n <= pageCount(singles.length); n += 1) {
-    urls.push({
-      url: absoluteURL(`/singles/pagina/${n}`),
-      lastModified: singlesAt,
-      changeFrequency: "daily",
-      priority: 0.6,
-    });
-  }
+  // G1137: as páginas 2+ das listas (/pagina/N) não entram: elas levam noindex.
   for (const g of games) {
     const cards = singlesOf(g.id);
     for (const s of setsOf(singles, g.id)) {
@@ -85,14 +76,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: "daily",
         priority: 0.7,
       });
-      for (let n = 2; n <= pageCount(s.count); n += 1) {
-        urls.push({
-          url: absoluteURL(`/singles/${g.id}/colecao/${s.slug}/pagina/${n}`),
-          lastModified: setAt,
-          changeFrequency: "daily",
-          priority: 0.5,
-        });
-      }
     }
   }
   for (const g of games) {
@@ -113,14 +96,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily",
       priority: 0.8,
     });
-    for (let n = 2; n <= pageCount(g.count); n += 1) {
-      urls.push({
-        url: absoluteURL(`/singles/${g.id}/pagina/${n}`),
-        lastModified: gameAt,
-        changeFrequency: "daily",
-        priority: 0.6,
-      });
-    }
   }
   const sealedGames = [...new Set(sealed.map((s) => s.game))];
   for (const id of sealedGames) {

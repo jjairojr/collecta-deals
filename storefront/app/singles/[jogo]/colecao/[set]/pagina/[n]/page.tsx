@@ -5,7 +5,7 @@ import { packSingles } from "@/lib/singles-pack";
 import ListPageJsonLd from "@/components/seo/ListPageJsonLd";
 import { loadCatalog, scopeToGame } from "@/lib/catalog";
 import { GAME_NAMES } from "@/lib/games";
-import { pageCount, pagePath, parsePage } from "@/lib/paging";
+import { LATER_PAGE_ROBOTS, pageCount, pagePath, parsePage } from "@/lib/paging";
 import { byCardNumber } from "@/lib/sort";
 import { findSet, setsOf } from "@/lib/sets";
 import { collectionNamed } from "@/lib/titles";
@@ -32,7 +32,7 @@ export async function generateMetadata({
   if (!name || page === null) {
     return {};
   }
-  const { singles, live } = await loadCatalog();
+  const { singles } = await loadCatalog();
   const found = findSet(singles, jogo, set);
   if (!found) {
     return {};
@@ -41,7 +41,7 @@ export async function generateMetadata({
     title: `Cartas ${collectionNamed(jogo, found.code)} de ${name} (singles) — página ${page}`,
     description: `Página ${page} das ${found.count} cartas da coleção ${collectionNamed(jogo, found.code)} de ${name} em estoque na Collecta. Conferidas uma a uma, envio para todo o Brasil.`,
     alternates: { canonical: `/singles/${jogo}/colecao/${found.slug}/pagina/${page}` },
-    robots: live ? undefined : { index: false },
+    robots: LATER_PAGE_ROBOTS,
   };
 }
 
