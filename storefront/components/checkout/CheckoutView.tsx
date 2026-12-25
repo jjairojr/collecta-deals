@@ -138,8 +138,12 @@ import {
   type ShippingOption,
 } from "@/lib/checkout";
 import {
+  couponErrorReason,
+  couponReplyReason,
   couponsApplicable,
   NOVIDADES_REFUSAL,
+  PROMO_REFUSAL,
+  promoCheckError,
   promoChangedNote,
   promoCheckLines,
   promoDiscountCents,
@@ -275,15 +279,13 @@ async function checkPromo(code: string, lines: readonly { sku: string; qty: numb
     // Lote 177: com as linhas, o servidor diz quais são novidade (eligibleSkus).
     body: JSON.stringify({ code, lines: promoCheckLines(lines) }),
   });
-  const data = (await res.json()) as Partial<PromoCoupon> & { error?: string; message?: string };
+  const data = (await res.json()) as Partial<PromoCoupon> & { error?: string; message?: string; reason?: string };
   const promo = res.ok ? promoFrom(data) : null;
   if (promo) {
     return promo;
   }
-  if (data.error === "login_required") {
-    throw new Error("Sua sessão expirou. Entre de novo para usar cupons.");
-  }
-  throw new Error(data.message ?? "Esse cupom não pôde ser aplicado.");
+  // G1176: o erro leva o texto da tela e, à parte, o rótulo da medição (reason).
+  throw promoCheckError(data);
 }
 
 const RECENT_TEXT: Record<RecentKind, { title: (number: number) => string; text: string }> = {
@@ -1448,8 +1450,8 @@ export default function CheckoutView({
       setSelectedCoupons([]);
       trackApplyCoupon(found.code, promoDiscountCents(promoItemsCents(lines, found, payment), found));
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Esse cupom não pôde ser aplicado.";
-      trackCouponError(message);
+      const message = err instanceof Error ? err.message : PROMO_REFUSAL;
+      trackCouponError(couponErrorReason(err));
       setPromoError(message);
     } finally {
       setPromoChecking(false);
@@ -1473,8 +1475,8 @@ export default function CheckoutView({
       })
       .catch((err: unknown) => {
         if (live) {
-          const message = err instanceof Error ? err.message : "Esse cupom não pôde ser aplicado.";
-          trackCouponError(message);
+          const message = err instanceof Error ? err.message : PROMO_REFUSAL;
+          trackCouponError(couponErrorReason(err));
           setPromo(null);
           setPromoInput(code);
           setPromoError(message);
@@ -1835,7 +1837,7 @@ export default function CheckoutView({
           setPromoLinesKey(linesKey);
         }
       } else if (data.error === "coupon_invalid") {
-        trackCouponError(data.message ?? "coupon_invalid");
+        trackCouponError(couponReplyReason(data));
         setSelectedCoupons([]);
         setPromo(null);
         setCouponsVersion((n) => n + 1);

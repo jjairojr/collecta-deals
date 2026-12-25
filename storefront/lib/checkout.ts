@@ -405,6 +405,10 @@ const ORDER_ERRORS: Record<string, string> = {
   "uf inválida": "Confira o estado da entrega.",
   "cupom exige login": "Entre na sua conta para usar cupons.",
   "pagamento indisponível no momento": "O pagamento está fora do ar agora. Tente de novo em instantes ou feche pelo WhatsApp.",
+  // G1176: os 2 que caíam no texto genérico (coupons.go, 502; orders.go e cofre.go, 400).
+  "cupons indisponíveis no momento":
+    "Não conseguimos conferir seus cupons agora. Nada foi cobrado. Tente de novo em instantes ou siga sem eles.",
+  "forma de pagamento inválida": "Escolha Pix ou cartão de novo e tente outra vez. Nada foi cobrado.",
   // Lote 122: o servidor responde com estes códigos em vez de texto puro. Criar o
   // pedido nunca cobra: "Nada foi cobrado" vale nos dois.
   checkout_indisponivel: "Os pedidos pelo site estão pausados. Nada foi cobrado. Feche pelo WhatsApp ou volte depois.",
