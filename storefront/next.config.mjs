@@ -45,6 +45,9 @@ const nextConfig = {
       // tenta primeiro; o termo e o resto do endereço (utm, gclid) vão junto.
       { source: "/search", destination: "/buscar", permanent: true },
       { source: "/singles", has: [{ type: "query", key: "q", value: ".+" }], destination: "/buscar", permanent: false },
+      // G1174: endereço antigo do Booster 30 Anos JP, que deu 404 no ar (vem de link de
+      // anúncio ou post). 301 para a página do produto; o utm, o ?kit= e o resto vão junto.
+      { source: "/selado/30th-booster-jp", destination: "/selado/pokemon-30th-booster-jp", statusCode: 301 },
     ];
   },
 };
