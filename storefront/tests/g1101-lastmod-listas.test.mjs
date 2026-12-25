@@ -84,8 +84,9 @@ test("G1101.1: a lista leva a data mais nova dos itens, nunca antes do modelo ne
 
 test("G1101.2: lista sem mudança fica igual: o catálogo de base e itens velhos deixam tudo na data do modelo", async () => {
   const mapa = await sitemap();
-  assert.equal(mapa.length, 686);
-  assert.ok(listas(mapa).size >= 40, "listas no sitemap");
+  // G1137: 685, sem a /singles/pagina/2, que saiu do sitemap.
+  assert.equal(mapa.length, 685);
+  assert.ok(listas(mapa).size >= 39, "listas no sitemap");
   assert.deepEqual(mudaram(mapa), []);
   // Itens novos com datas velhas, vazias ou quebradas não mexem em nada.
   const com = await comCatalogo(
@@ -139,12 +140,8 @@ test("G1101.4: carta nova hoje muda a coleção dela, o jogo e /singles, com as 
   for (const p of ["/singles", "/singles/onepiece", "/singles/onepiece/colecao/op18", "/one-piece-card-game", "/graduadas/pokemon", "/singles/pokemon/colecao/scr", "/cartinhas-pokemon"]) {
     assert.equal(l.get(p), HOJE, p);
   }
-  // As páginas 2+ levam a data da lista inteira.
-  const paginas = [...l.keys()].filter((p) => /^\/singles(\/onepiece)?\/pagina\/\d+$/.test(p));
-  assert.ok(paginas.length > 0, "há páginas 2+");
-  for (const p of paginas) {
-    assert.equal(l.get(p), HOJE, p);
-  }
+  // G1137: as páginas 2+ não estão mais no sitemap.
+  assert.deepEqual([...l.keys()].filter((p) => p.includes("/pagina/")), []);
   assert.equal(l.get("/singles/onepiece/colecao/eb05"), MODEL_UPDATED.lista);
   assert.equal(l.get("/graduadas/onepiece"), MODEL_UPDATED.lista);
   assert.equal(l.get("/selado/onepiece"), MODEL_UPDATED.lista);
@@ -191,7 +188,7 @@ test("G1101.7: coleção de selado leva a data dos itens dela, em estoque ou esg
   }
 });
 
-test("G1101.8: as páginas 2+ de uma coleção de cartas levam a data da coleção inteira", async () => {
+test("G1101.8: a coleção de cartas leva a data da coleção inteira, e as páginas 2+ dela ficam fora (G1137)", async () => {
   // 30 cartas velhas e 1 mudada hoje numa coleção inventada: duas páginas de 24.
   const cartas = Array.from({ length: 30 }, (_, n) =>
     item("single", `teste-g1101-eb99-${n}`, { set: "EB99", number: `EB99-${String(n).padStart(3, "0")}` }),
@@ -200,7 +197,6 @@ test("G1101.8: as páginas 2+ de uma coleção de cartas levam a data da coleç�
   const mapa = await comCatalogo({ items: [...base.items, ...cartas] }, () => sitemap());
   const l = listas(mapa);
   assert.equal(l.get("/singles/onepiece/colecao/eb99"), HOJE);
-  assert.equal(l.get("/singles/onepiece/colecao/eb99/pagina/2"), HOJE);
-  assert.equal(l.has("/singles/onepiece/colecao/eb99/pagina/3"), false);
+  assert.equal(l.has("/singles/onepiece/colecao/eb99/pagina/2"), false);
   assert.equal(l.get("/singles/onepiece/colecao/eb05"), MODEL_UPDATED.lista);
 });
