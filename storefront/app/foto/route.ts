@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { coverFlags } from "@/lib/flag-corner";
 import { isProxiablePhoto, itemPhotoSource } from "@/lib/photo";
+import { fetchUpstream } from "@/lib/upstream";
 
 export const revalidate = 86400;
 
@@ -27,8 +28,16 @@ export async function GET(req: Request): Promise<Response> {
   if (!source) {
     return new Response("not found", { status: 404 });
   }
+  // G1097: como no /img (G1091), um 5xx tenta de novo 1 vez. Se ainda falhar, 503 sem
+  // cache: um 404 aqui dizia ao Google que a foto do feed e do sitemap não existe.
+  const res = await fetchUpstream(source, { next: { revalidate: 86400 } });
+  if (res === null || res.status >= 500) {
+    return new Response("upstream error", {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "Retry-After": "20" },
+    });
+  }
   try {
-    const res = await fetch(source, { next: { revalidate: 86400 } });
     if (!res.ok) {
       return new Response("not found", { status: 404 });
     }
