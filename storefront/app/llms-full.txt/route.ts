@@ -13,7 +13,8 @@ import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/l
 // Versão longa do llms.txt: o mesmo índice, mais as políticas em texto, as
 // perguntas frequentes e um resumo das coleções de cartas avulsas (contagem e
 // faixa de preço), sem listar carta por carta.
-export const revalidate = 300;
+// G1175: feita a cada visita, como o llms.txt (veja lá o porquê).
+export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<Response> {
   const catalog = await loadCatalog();

@@ -1,8 +1,10 @@
 import { loadCatalog } from "@/lib/catalog";
 import { llmsLines } from "@/lib/llms";
 
-// Curto para refletir logo o mínimo do frete grátis que vem do servidor.
-export const revalidate = 300;
+// G1175: feita a cada visita, com o catálogo da mesma cópia de 60 s das páginas
+// (loadCatalog). Com revalidate, a Vercel entregava a cópia velha na 1ª visita depois do
+// prazo; como os robôs vêm pouco, o preço e o frete grátis ficavam horas atrasados.
+export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<Response> {
   const lines = llmsLines(await loadCatalog());
