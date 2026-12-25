@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
@@ -1633,10 +1633,15 @@ export default function CheckoutView({
     fieldAt("joinOrder")?.focus({ preventScroll: true });
     stepHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
   };
+  // Lote 216 (G693): o endereço abre embaixo do cartão marcado, e aparece inteiro acima da
+  // barra do total. Se já cabe, a página não anda.
+  const showPickupPlace = () =>
+    fieldAt("shipping")?.querySelector("[data-escolha-caixa]")?.scrollIntoView({ block: "nearest", behavior: "instant" });
   // O cartão da retirada entra marcado no lugar da linha tocada, e o foco vai com ele.
   const enterPickup = () => {
     flushSync(() => pickMode("pickup"));
     fieldAt("shipping")?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus({ preventScroll: true });
+    showPickupPlace();
   };
   const leaveJoin = () => {
     flushSync(() => pickMode("ship"));
@@ -1986,9 +1991,11 @@ export default function CheckoutView({
       price="GRATIS"
       note={christmasClosed ? christmasClosedNote() : (newYearClosed ?? undefined)}
       selected={mode === "pickup"}
+      details={mode === "pickup" && <p className="text-muted">{STORE_ADDRESS_SHORT}</p>}
       onSelect={() => {
         leaveCEP();
         showLocal("pickup");
+        requestAnimationFrame(showPickupPlace);
       }}
     />
   );
@@ -2428,7 +2435,7 @@ export default function CheckoutView({
                     itens e frete em duas linhas (G536). */}
                 <ChoiceCard
                   title="Pix"
-                  lines={["aprovação na hora", ...moneyLines(pixCents, chosen ? shippingFor("pix") : undefined, mode === "vault")]}
+                  lines={["aprovação na hora", ...moneyLines(pixCents, chosen ? shippingFor("pix") : undefined, mode === "vault", mode === "pickup")]}
                   price={brl(totalFor("pix") ?? itemsFor("pix"))}
                   priceNote={totalFor("pix") === null ? "+ frete" : undefined}
                   selected={payment === "pix"}
@@ -2451,7 +2458,7 @@ export default function CheckoutView({
                     ) : (
                       `em até ${installments}x · juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}`
                     ),
-                    ...moneyLines(cardCents, chosen ? shippingFor("card") : undefined, mode === "vault"),
+                    ...moneyLines(cardCents, chosen ? shippingFor("card") : undefined, mode === "vault", mode === "pickup"),
                     ...(cardCountsPix ? [CARD_COUNTS_PIX] : []),
                   ]}
                   price={brl(totalFor("card") ?? itemsFor("card"))}
@@ -2692,6 +2699,7 @@ export default function CheckoutView({
             <Row label="Itens" value={brl(itemsCents)} />
             <Row
               label={shippingLabel(mode, chosen, joinOrder)}
+              city={mode === "pickup" ? "Goiânia-GO" : undefined}
               value={
                 shippingWaits
                   ? "calculando..."
@@ -2895,8 +2903,9 @@ export default function CheckoutView({
   );
 }
 
-/** Onde e quando retirar, sem link: nesta etapa a pessoa confere e paga. Hora não quebra no meio. */
-function PickupPlace() {
+/** Onde e quando retirar, no cartão marcado e na Revisão, sem link: aqui a pessoa confere e paga.
+ * Hora não quebra no meio. */
+export function PickupPlace() {
   return (
     <>
       <p className="text-muted">{STORE_ADDRESS_SHORT}</p>
@@ -2910,8 +2919,14 @@ function PickupPlace() {
 
 /** Lote 167 (G536): "itens R$ 299,99" and "+ frete R$ 30,97" (or "+ frete grátis") as two
  * lines, each value kept whole. `shipping` undefined: nothing chosen yet, so no shipping line;
- * null: that method's quote has not arrived, so the price shows "+ frete" instead. */
-function moneyLines(itemsCents: number, shipping: number | null | undefined, later = false): React.ReactNode[] {
+ * null: that method's quote has not arrived, so the price shows "+ frete" instead.
+ * Lote 216 (G692): a retirada diz a cidade em vez de "+ frete grátis", e só quebra antes dela. */
+export function moneyLines(
+  itemsCents: number,
+  shipping: number | null | undefined,
+  later = false,
+  pickup = false,
+): React.ReactNode[] {
   const out: React.ReactNode[] = [<span key="itens" className="whitespace-nowrap">itens {brlTogether(itemsCents)}</span>];
   if (later && shipping !== undefined && shipping !== null) {
     // Lote 258 B1: no cofre o frete é cobrado no envio, nunca "grátis" aqui.
@@ -2919,6 +2934,13 @@ function moneyLines(itemsCents: number, shipping: number | null | undefined, lat
       <span key="frete" className="whitespace-nowrap">
         + frete depois
       </span>,
+    );
+  } else if (pickup && shipping === 0) {
+    out.push(
+      <Fragment key="frete">
+        <span className="whitespace-nowrap">+ retirada em</span>{" "}
+        <span className="whitespace-nowrap">Goiânia-GO, grátis</span>
+      </Fragment>,
     );
   } else if (shipping !== undefined && shipping !== null) {
     out.push(
@@ -2930,9 +2952,9 @@ function moneyLines(itemsCents: number, shipping: number | null | undefined, lat
   return out;
 }
 
-function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: string): string {
+export function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: string): string {
   if (mode === "pickup") {
-    return "Retirada na loja";
+    return "Retirada em Goiânia-GO";
   }
   if (mode === "vault") {
     return "Guardar no meu cofre";
@@ -2995,10 +3017,14 @@ function ModeLink({ onClick, children }: { onClick: () => void; children: React.
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, city }: { label: string; value: string; city?: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <dt className="truncate text-[#c9c9d1]">{label}</dt>
+      {/* city: o fim da frase, que desce inteiro para a 2ª linha em vez de ser cortado (lote 216). */}
+      <dt className={`${city ? "min-w-0" : "truncate"} text-[#c9c9d1]`}>
+        {city ? label.slice(0, -city.length) : label}
+        {city && <span className="whitespace-nowrap">{city}</span>}
+      </dt>
       <dd className="shrink-0 text-white">{value}</dd>
     </div>
   );
