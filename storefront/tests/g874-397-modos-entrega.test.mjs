@@ -36,7 +36,10 @@ test("retirada e cofre: sem CEP, CALCULAR e fretes; só o cartão marcado e o li
   assert.match(delivery, /\{hasCEP && !localScreen && !carriers\?\.length && \(/);
   assert.match(delivery, /\{hasCEP &&\s*!localScreen &&\s*carriers\?\.map\(/);
   // Um cartão só: na retirada não aparece o cofre, e no cofre não aparece a retirada.
-  assert.match(delivery, /\{pickupOption && pickupAsCard && mode !== "vault" && \(/);
+  // G913: o cartão da retirada mora em pickupCard e entra na lista antes ou depois dos fretes.
+  assert.match(view, /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(/);
+  assert.match(delivery, /\{pickupFirst && pickupCard\}/);
+  assert.match(delivery, /\{!pickupFirst && pickupCard\}/);
   assert.match(delivery, /\{vaultOption && vaultAsCard && mode !== "pickup" && \(/);
   // O link vem logo depois da lista e volta ao envio com o foco no CEP.
   const link = delivery.indexOf("{localScreen && <ModeLink onClick={leaveLocal}>Prefere receber em casa?</ModeLink>}");
@@ -47,7 +50,7 @@ test("retirada e cofre: sem CEP, CALCULAR e fretes; só o cartão marcado e o li
 });
 
 test("a retirada escolhida na lista fica com a mesma tela, e a tela volta ao título", () => {
-  assert.match(delivery, /leaveCEP\(\);\s*showLocal\("pickup"\);/);
+  assert.match(view, /leaveCEP\(\);\s*showLocal\("pickup"\);/);
   assert.match(delivery, /leaveCEP\(\);\s*showLocal\("vault"\);/);
   const show = view.slice(view.indexOf("const showLocal = "), view.indexOf("};", view.indexOf("const showLocal = ")));
   assert.match(show, /flushSync\(\(\) => pickMode\(m\)\);\s*stepHeading\.current\?\.scrollIntoView/);

@@ -1,6 +1,7 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import SealedDetailView from "@/components/product/SealedDetailView";
+import { accessoryNext } from "@/lib/sold-out-next";
 import JsonLd from "@/components/seo/JsonLd";
 import { ProductRatingLink, ProductReviewsSection } from "@/components/avaliacoes/ProductReviews";
 import Container from "@/components/ui/Container";
@@ -52,7 +53,7 @@ export default async function AcessorioSlugPage({
     permanentRedirect(res.redirect);
   }
   const { item, live } = res;
-  const [{ freeShippingMinBRL }, reviews] = await Promise.all([loadCatalog(), loadProductReviews(item.sku)]);
+  const [{ freeShippingMinBRL, accessories }, reviews] = await Promise.all([loadCatalog(), loadProductReviews(item.sku)]);
   return (
     <>
       {live && <JsonLd data={accessoryProductJsonLd(item, freeShippingMinBRL, reviews)} />}
@@ -71,6 +72,7 @@ export default async function AcessorioSlugPage({
         rating={<ProductRatingLink reviews={reviews} />}
         christmasClosed={showChristmasClosed()}
         christmasMail={beforeChristmas()}
+        soldOutNext={item.soldOut ? accessoryNext(accessories.length > 0) : undefined}
       />
       {reviews && (
         <Container className="pb-6">

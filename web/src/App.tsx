@@ -16,7 +16,7 @@ import { brandFor, iconOf, isView, ligaLabels, scopeOf, type View } from "./bran
 import SelectionTray from "./components/SelectionTray";
 import AppSidebar from "./components/AppSidebar";
 import TopBar from "./components/TopBar";
-import { ExtraPaymentAlert, MispaidAlert, NoStockAlert } from "./components/OrderAlert";
+import { ExtraPaymentAlert, MispaidAlert, NoStockAlert, StockWaitAlert } from "./components/OrderAlert";
 import PageHeader from "./components/PageHeader";
 import ScreenBoundary from "./components/ScreenBoundary";
 import TokenCard from "./components/TokenCard";
@@ -77,7 +77,8 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   },
   pedidos: {
     title: "Pedidos",
-    description: "Pedidos pagos pelo site — endereço, frete escolhido, rastreio e baixa automática no estoque.",
+    // G955: sem subtítulo, para a lista começar acima da dobra num dia cheio.
+    description: "",
   },
   conversas: {
     title: "Conversas",
@@ -322,6 +323,11 @@ export default function App() {
               {orderAlerts.noStock > 0 && activeView !== "pedidos" && (
                 <div className="mb-6">
                   <NoStockAlert count={orderAlerts.noStock} action="Ver pedidos" onOpen={() => openView("pedidos")} />
+                </div>
+              )}
+              {orderAlerts.stockWait.length > 0 && activeView !== "pedidos" && (
+                <div className="mb-6">
+                  <StockWaitAlert orders={orderAlerts.stockWait} action="Ver pedidos" onOpen={() => openView("pedidos")} />
                 </div>
               )}
               {orderAlerts.mispaid.length > 0 && activeView !== "pedidos" && (

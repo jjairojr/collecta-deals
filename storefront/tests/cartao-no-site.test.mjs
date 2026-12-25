@@ -200,7 +200,7 @@ test("com o cartão pago aqui, o checkout não promete a tela do Mercado Pago; n
   for (const [novo, antigo, quando] of [
     ["Você escolhe as parcelas no próximo passo.", "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido.", 'payment === "card" ? cardInSite'],
     ["Você escolhe as parcelas no próximo passo.", "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma.", "cardInSite"],
-    ["PAGAMENTO SEGURO PELO MERCADO PAGO", "VOCE SERA REDIRECIONADO AO MERCADO PAGO", 'cardInSite && payment === "card"'],
+    ["Pagamento seguro pelo Mercado Pago.", "Você vai pagar no site do Mercado Pago.", 'cardInSite && payment === "card"'],
   ]) {
     assert.ok(checkout.includes(`${quando} ? "${novo}" : "${antigo}"`), antigo);
   }

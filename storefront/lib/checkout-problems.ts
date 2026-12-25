@@ -67,3 +67,12 @@ export function addressProblem(
     item("state", "pelo estado"),
   ]);
 }
+
+/**
+ * G971 (Designer, rodada #459, nota 3): o aviso do frete leva a tela ao CEP, que fica logo acima
+ * das opções. Antes a página parava no título "ESCOLHA COMO RECEBER", com o CEP 72 px acima da
+ * tela no computador. O cursor continua indo às opções.
+ */
+export function revealFrom(field: string): string {
+  return field === "shipping" ? "cep" : field;
+}

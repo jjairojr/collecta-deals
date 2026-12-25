@@ -18,7 +18,7 @@ test("a frase da retirada é a mesma do aviso de Natal, e o aviso não muda", ()
 
 test("a caixa Entrega repete a retirada logo depois de Em Goiânia", () => {
   const note = read("components/product/FreeShippingNote.tsx");
-  assert.match(note, /Em Goiânia, retire na loja sem frete\.\n\s*<ChristmasPickupNote initial=\{christmasClosed\} \/>/);
+  assert.match(note, /Em Goiânia, retire na loja sem frete: <StoreHoursInline \/>\.\n\s*<ChristmasPickupNote initial=\{christmasClosed\} \/>/);
 });
 
 test("some junto com o aviso da descrição: mesma conta, também no navegador", () => {

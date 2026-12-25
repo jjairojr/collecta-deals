@@ -77,6 +77,16 @@ type Trade struct {
 	Notes     string    `json:"notes,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+	// SiteChangedAt é a última vez que mudou algo deste lote que aparece no
+	// site (G1024): preço, à venda, quantidade, venda, desfazer, juntar, abrir
+	// embalagem, foto, nome e o resto de siteView. UpdatedAt muda também com a
+	// Liga e as notas, e por isso não serve ao sitemap. Só o servidor grava.
+	// Lote antigo fica vazio até a próxima mudança: não há preenchimento.
+	SiteChangedAt time.Time `json:"siteChangedAt,omitzero"`
+	// FormerSlugs são os slugs públicos que o lote já teve (G1035): virar
+	// acessório troca o jogo do slug, e o site leva a URL antiga à nova com 301.
+	// Só o servidor grava.
+	FormerSlugs []string `json:"formerSlugs,omitempty"`
 }
 
 type TradeView struct {

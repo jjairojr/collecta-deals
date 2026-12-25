@@ -23,6 +23,23 @@ export const VAULT_SERVICE_ID = -3;
 // O nome da retirada no GA. Não é texto de tela: trocar parte o histórico em dois.
 export const PICKUP_TIER = "Retirada em mãos";
 
+// G903: o nome do "juntar" no GA, fixo. O número do pedido fica só na tela.
+export const JOIN_TIER = "Junto com outro pedido";
+
+/**
+ * O `shipping_tier` do add_shipping_info. Retirada e "juntar" vão com nome fixo:
+ * o número do pedido que vai junto nunca sai para o GA. Frete e cofre levam o texto da tela.
+ */
+export function measuredTier(mode: string, label: string): string {
+  if (mode === "pickup") {
+    return PICKUP_TIER;
+  }
+  if (mode === "join") {
+    return JOIN_TIER;
+  }
+  return label;
+}
+
 export function isPickup(serviceID: number): boolean {
   return serviceID === PICKUP_SERVICE_ID;
 }
@@ -148,6 +165,8 @@ export interface CheckoutError {
   carriersFailed?: boolean;
   /** Lote 177 (promo_changed): os SKUs do carrinho que ainda são novidade, pela hora do servidor. */
   eligibleSkus?: unknown;
+  /** G1086 (previous_order_active): o número do pedido anterior que acabou de ser pago. */
+  previousOrder?: unknown;
 }
 
 export const UFS = [
@@ -401,7 +420,21 @@ export async function replyBody(res: Response): Promise<object> {
   return body !== null && typeof body === "object" ? body : {};
 }
 
-export function orderErrorText(error?: string): string {
+// G1086: o servidor responde 409 previous_order_active quando o pedido anterior do mesmo
+// comprador acabou de ser pago, com o número dele em previousOrder. Sem número válido, a
+// frase sai sem ele.
+export const PREVIOUS_ORDER_ACTIVE = "previous_order_active";
+export const MY_ORDERS_PATH = "/conta/pedidos";
+
+export function previousOrderPaidText(previousOrder?: unknown): string {
+  const n = typeof previousOrder === "number" && Number.isInteger(previousOrder) && previousOrder > 0 ? ` #${previousOrder}` : "";
+  return `Seu pedido${n} anterior acabou de ser pago. Veja em Meus pedidos.`;
+}
+
+export function orderErrorText(error?: string, previousOrder?: unknown): string {
+  if (error === PREVIOUS_ORDER_ACTIVE) {
+    return previousOrderPaidText(previousOrder);
+  }
   return ORDER_ERRORS[error ?? ""] ?? "Não foi possível criar o pedido. Tente de novo em instantes.";
 }
 
