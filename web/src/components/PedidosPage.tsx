@@ -40,7 +40,7 @@ import {
   replacedOf,
   supersededPaidLine,
 } from "../orderWatch";
-import { isNewOrder, type OrderAlerts } from "../orderAlerts";
+import type { OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
 import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
@@ -97,6 +97,7 @@ import {
   type ReturnDone,
 } from "../orderReturn";
 import { repeatLabel, repeatOf } from "../repeatPurchase";
+import { matchesSearch, newOrders, newOrdersLine, summaryLine } from "../orderList";
 import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
@@ -113,6 +114,7 @@ import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { ConfirmDialog } from "./ui/confirm";
 import { Input } from "./ui/input";
+import { Menu } from "./ui/menu";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
@@ -266,6 +268,8 @@ export default function PedidosPage({
   const [showToken, setShowToken] = useState(false);
   const [picked, setPicked] = useState<Filter | null>(focus ? "all" : null);
   const [open, setOpen] = useState<string | null>(focus ?? null);
+  // G955: "Buscar nº, nome ou CEP", dentro do filtro escolhido.
+  const [query, setQuery] = useState("");
   const unauthorized = isUnauthorized(failure);
   const error =
     failure === null || unauthorized ? null : failure instanceof Error ? failure.message : "falha ao carregar os pedidos";
@@ -306,9 +310,13 @@ export default function PedidosPage({
   // O pedido aberto fica na tela mesmo quando outra pessoa muda o status dele. Em "A
   // enviar", o mais urgente vem no topo (G840): pelo "postar até", não pela data do pedido.
   const visible = useMemo(() => {
-    const shown = orders.filter((o) => inFilter(o, filter) || o.id === open);
+    const shown = orders.filter((o) => (inFilter(o, filter) && matchesSearch(o, query)) || o.id === open);
     return filter === "paid" ? byPostDeadline(shown) : shown;
-  }, [orders, filter, open]);
+  }, [orders, filter, open, query]);
+
+  // G955: "Novo" só no pago desde a última vez que a lista foi vista e nas últimas 12 h.
+  // Com mais de 5, um aviso só acima da lista.
+  const fresh = useMemo(() => newOrders(orders, since, Date.now()), [orders, since]);
 
   const pick = (next: Filter) => {
     setPicked(next);
@@ -458,55 +466,86 @@ export default function PedidosPage({
             ),
           }))}
         />
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setShowToken((v) => !v)}
-            className="inline-flex items-center gap-1 text-xs font-medium text-sky-300 hover:text-sky-200"
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar nº, nome ou CEP"
+            aria-label="Buscar nº, nome ou CEP"
+            autoComplete="off"
+            className="min-w-0 flex-1 text-base sm:w-60 sm:flex-none sm:text-sm"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-md:h-9"
+            onClick={load}
+            disabled={refreshing}
+            aria-label="Atualizar pedidos"
+            title="Atualizar pedidos"
           >
-            <KeyRound className="h-3 w-3" /> trocar token
-          </button>
-          <Button variant="outline" size="sm" onClick={load} disabled={refreshing}>
-            <RefreshCw className={refreshing ? "animate-spin" : ""} /> Atualizar
+            <RefreshCw className={refreshing ? "animate-spin" : ""} />
           </Button>
+          <Menu
+            label="Mais opções dos pedidos"
+            variant="outline"
+            items={[
+              {
+                label: showToken ? "Fechar o token" : "Trocar token",
+                icon: <KeyRound className="h-4 w-4" />,
+                onSelect: () => setShowToken((v) => !v),
+                note: "O token de administrador deste navegador",
+              },
+            ]}
+          />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi
-          icon={<PackageCheck className="h-5 w-5" />}
-          label="Pagos para enviar"
-          value={String(counts.byStatus.paid)}
-          missing={missing}
-          sub={paidWaitLine(orders)}
-          subWraps
-        />
-        <Kpi
-          icon={<Truck className="h-5 w-5" />}
-          label="Enviados"
-          value={String(counts.byStatus.shipped)}
-          missing={missing}
-          sub={`já postados · ${plural(counts.byStatus.delivered, "entregue", "entregues")}`}
-        />
-        <Kpi
-          icon={<Coins className="h-5 w-5" />}
-          label="Receita paga"
-          value={brl2(counts.revenue.salesBRL)}
-          missing={missing}
-          sub={
-            counts.revenue.vaultFreightBRL > 0
-              ? `pagos, enviados e entregues, com frete · frete do cofre à parte: ${brl2(counts.revenue.vaultFreightBRL)}`
-              : "pagos, enviados e entregues, com frete"
-          }
-        />
-        <Kpi
-          icon={<Clock className="h-5 w-5" />}
-          label="Pendentes"
-          value={String(counts.byStatus.pending - stockWait.length)}
-          missing={missing}
-          sub="aguardando pagamento"
-        />
-      </div>
+      {/* G955: fora de "Todos", uma linha de resumo no lugar dos cartões, e a lista começa acima da dobra. */}
+      {filter !== "all" ? (
+        !missing && (
+          <p className="flex min-h-8 items-center text-sm text-slate-300">
+            {summaryLine(orders, brl2(counts.revenue.salesBRL))}
+          </p>
+        )
+      ) : (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi
+            icon={<PackageCheck className="h-5 w-5" />}
+            label="Pagos para enviar"
+            value={String(counts.byStatus.paid)}
+            missing={missing}
+            sub={paidWaitLine(orders)}
+            subWraps
+          />
+          <Kpi
+            icon={<Truck className="h-5 w-5" />}
+            label="Enviados"
+            value={String(counts.byStatus.shipped)}
+            missing={missing}
+            sub={`já postados · ${plural(counts.byStatus.delivered, "entregue", "entregues")}`}
+          />
+          <Kpi
+            icon={<Coins className="h-5 w-5" />}
+            label="Receita paga"
+            value={brl2(counts.revenue.salesBRL)}
+            missing={missing}
+            sub={
+              counts.revenue.vaultFreightBRL > 0
+                ? `pagos, enviados e entregues, com frete · frete do cofre à parte: ${brl2(counts.revenue.vaultFreightBRL)}`
+                : "pagos, enviados e entregues, com frete"
+            }
+          />
+          <Kpi
+            icon={<Clock className="h-5 w-5" />}
+            label="Pendentes"
+            value={String(counts.byStatus.pending - stockWait.length)}
+            missing={missing}
+            sub="aguardando pagamento"
+          />
+        </div>
+      )}
 
       {tokenCard}
 
@@ -546,6 +585,12 @@ export default function PedidosPage({
         </LoadError>
       )}
 
+      {!fresh.badges && (filter === "paid" || filter === "all") && (
+        <p role="status" className="text-sm font-semibold text-rose-300">
+          {newOrdersLine(fresh.ids.size, fresh.from, Date.now())}
+        </p>
+      )}
+
       {unauthorized && !loaded ? (
         <EmptyState hint="informe o token acima">Os pedidos pedem o token de administrador.</EmptyState>
       ) : missing ? (
@@ -553,7 +598,9 @@ export default function PedidosPage({
       ) : orders.length === 0 ? (
         <EmptyState>Nenhum pedido pelo site ainda.</EmptyState>
       ) : visible.length === 0 ? (
-        <EmptyState hint="troque o filtro">Nenhum pedido em “{filterLabels[filter]}”.</EmptyState>
+        <EmptyState hint={query ? "mude a busca ou olhe em Todos" : "troque o filtro"}>
+          {query ? `Nenhum pedido com “${query}” em “${filterLabels[filter]}”.` : `Nenhum pedido em “${filterLabels[filter]}”.`}
+        </EmptyState>
       ) : (
         <KeepInPlace anchor={openRow} openID={open} orders={orders}>
           <Table className="min-w-[900px]">
@@ -576,7 +623,7 @@ export default function PedidosPage({
                   rowRef={open === o.id ? openRow : undefined}
                   order={o}
                   orders={orders}
-                  fresh={isNewOrder(o, since)}
+                  fresh={fresh.badges && fresh.ids.has(o.id)}
                   followUp={o.status === "paid" ? followUps[o.id] : undefined}
                   open={open === o.id}
                   onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
