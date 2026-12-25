@@ -45,6 +45,7 @@ export default function SinglesBrowse({
   intro,
   filteredIntro,
   footer,
+  setSwitch,
   kindLabel = "Singles",
 }: {
   catalog: PackedSingle[];
@@ -64,6 +65,8 @@ export default function SinglesBrowse({
    *  ficaria embaixo de "10 RESULTADOS" dizendo outro número. Sem ele, a abertura some. */
   filteredIntro?: React.ReactNode;
   footer?: React.ReactNode;
+  /** G1160: o botão COLECOES da página da coleção, logo depois do FILTROS. */
+  setSwitch?: React.ReactNode;
   /** What this list is, in the heading and the TIPO filter ("Singles", "Graduadas"). */
   kindLabel?: string;
 }) {
@@ -572,6 +575,7 @@ export default function SinglesBrowse({
                 </span>
               )}
             </button>
+            {setSwitch}
             {SINGLE_SORTS.map((s) => (
               <FilterChip
                 key={s.id}
