@@ -116,9 +116,12 @@ test("o que falta na fonte não aparece no texto", () => {
 });
 
 test("produto sem coleção no guia não ganha coleção nem página nova", () => {
-  for (const s of [TORNEIOS, GRENINJA, MEGA_DREAM, STORM, GEM_BADGE, PRISMATIC, DP_13, HEROINES, RADIANCE]) {
+  for (const s of [TORNEIOS, GRENINJA, MEGA_DREAM, STORM, GEM_BADGE, PRISMATIC, HEROINES, RADIANCE]) {
     assert.equal(collectionOf(s), undefined, s.name);
   }
+  // G1018 R5: o DP-13 entra no OP18, que só tem o "Sobre", sem página própria.
+  assert.equal(collectionOf(DP_13)?.slug, "op18");
+  assert.equal(collectionOf(DP_13)?.aboutOnly, true);
 });
 
 test("a pergunta da Box de Coleção não dá a entender que toda box traz booster", async () => {

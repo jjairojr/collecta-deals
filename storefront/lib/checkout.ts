@@ -165,6 +165,8 @@ export interface CheckoutError {
   carriersFailed?: boolean;
   /** Lote 177 (promo_changed): os SKUs do carrinho que ainda são novidade, pela hora do servidor. */
   eligibleSkus?: unknown;
+  /** G1086 (previous_order_active): o número do pedido anterior que acabou de ser pago. */
+  previousOrder?: unknown;
 }
 
 export const UFS = [
@@ -418,7 +420,21 @@ export async function replyBody(res: Response): Promise<object> {
   return body !== null && typeof body === "object" ? body : {};
 }
 
-export function orderErrorText(error?: string): string {
+// G1086: o servidor responde 409 previous_order_active quando o pedido anterior do mesmo
+// comprador acabou de ser pago, com o número dele em previousOrder. Sem número válido, a
+// frase sai sem ele.
+export const PREVIOUS_ORDER_ACTIVE = "previous_order_active";
+export const MY_ORDERS_PATH = "/conta/pedidos";
+
+export function previousOrderPaidText(previousOrder?: unknown): string {
+  const n = typeof previousOrder === "number" && Number.isInteger(previousOrder) && previousOrder > 0 ? ` #${previousOrder}` : "";
+  return `Seu pedido${n} anterior acabou de ser pago. Veja em Meus pedidos.`;
+}
+
+export function orderErrorText(error?: string, previousOrder?: unknown): string {
+  if (error === PREVIOUS_ORDER_ACTIVE) {
+    return previousOrderPaidText(previousOrder);
+  }
   return ORDER_ERRORS[error ?? ""] ?? "Não foi possível criar o pedido. Tente de novo em instantes.";
 }
 

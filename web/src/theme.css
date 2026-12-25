@@ -235,6 +235,12 @@
   outline: 3px solid var(--color-brand-soft);
   outline-offset: 2px;
 }
+/* G1077: no WebKit o campo de data nunca é :focus-visible (o foco fica no dia/mês/ano),
+   e no Chrome o ícone do calendário também não. O anel vem do :focus-within. */
+:where(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"]):focus-within {
+  outline: 3px solid var(--color-brand-soft);
+  outline-offset: 2px;
+}
 
 /* ── Backgrounds ────────────────────────────────────────────────── */
 /* Faint graph paper under the page, so panels read as objects on a field. */
