@@ -40,7 +40,7 @@ import {
   replacedOf,
   supersededPaidLine,
 } from "../orderWatch";
-import { isNewOrder, type OrderAlerts } from "../orderAlerts";
+import type { OrderAlerts } from "../orderAlerts";
 import { addressLabel, isPickup, paidWaitLine, phoneLabel, pickupWait, recipientOf, serviceLabel } from "../orderAddress";
 import { originRows, originSummary } from "../orderOrigin";
 import { declaredLabel, declaredValue, packageLines } from "../orderPackage";
@@ -71,7 +71,9 @@ import {
   trackingDoubt,
   type TrackingDoubt,
 } from "../orderShipping";
+import { TRACKING_FAILED_LINE, anyTrackingUntold, trackingFailureBox } from "../trackingFailure";
 import { moneyStatus, moneyWarning, stockOnly } from "../orderRefund";
+import { STOCK_WAIT_LABEL, STOCK_WAIT_RULE, stockWaitLine, stockWaitOf, stockWaits } from "../stockPending";
 import {
   boxOf,
   canUndo,
@@ -95,6 +97,7 @@ import {
   type ReturnDone,
 } from "../orderReturn";
 import { repeatLabel, repeatOf } from "../repeatPurchase";
+import { matchesSearch, newOrders, newOrdersLine, summaryLine } from "../orderList";
 import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
@@ -102,7 +105,7 @@ import { useOrderFollowUps } from "./ConversasPage";
 import CopyByHand from "./CopyByHand";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
-import { ExtraPaymentAlert, MispaidAlert, NoStockAlert } from "./OrderAlert";
+import { ExtraPaymentAlert, MispaidAlert, NoStockAlert, StockWaitAlert } from "./OrderAlert";
 import ReturnDialog from "./ReturnDialog";
 import TokenCard from "./TokenCard";
 import WriteError from "./WriteError";
@@ -111,6 +114,7 @@ import { Badge, type BadgeProps } from "./ui/badge";
 import { Button } from "./ui/button";
 import { ConfirmDialog } from "./ui/confirm";
 import { Input } from "./ui/input";
+import { Menu } from "./ui/menu";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ToggleGroup } from "./ui/toggle-group";
@@ -129,8 +133,12 @@ const filterStatuses: Record<Filter, OrderStatus[]> = {
 };
 
 // Pagamento a mais é problema também em pedido pago, enviado ou entregue. Pago depois de
-// cancelado também: o cliente pagou duas vezes.
+// cancelado também: o cliente pagou duas vezes. Pago com a baixa pendente é problema, e não
+// "aguardando pagamento".
 function inFilter(o: Order, f: Filter): boolean {
+  if (stockWaitOf(o)) {
+    return f === "all" || f === "problems";
+  }
   return (
     filterStatuses[f].includes(o.status) ||
     (f === "problems" && (extraPaymentsOf(o).length > 0 || paidAfterCancel(o, false) !== null))
@@ -234,6 +242,16 @@ function mpStatusLabel(status?: string): string {
   return status === "in_process" ? "em análise" : (status ?? "");
 }
 
+// Pedidos abre em "A enviar": sem o ponto, ninguém vê o aviso que está em Enviados (G726).
+function UntoldDot() {
+  return (
+    <>
+      <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-amber-400 ring-2 ring-outline" aria-hidden />
+      <span className="sr-only">, tem rastreio não avisado</span>
+    </>
+  );
+}
+
 export default function PedidosPage({
   alerts,
   focus,
@@ -250,6 +268,8 @@ export default function PedidosPage({
   const [showToken, setShowToken] = useState(false);
   const [picked, setPicked] = useState<Filter | null>(focus ? "all" : null);
   const [open, setOpen] = useState<string | null>(focus ?? null);
+  // G955: "Buscar nº, nome ou CEP", dentro do filtro escolhido.
+  const [query, setQuery] = useState("");
   const unauthorized = isUnauthorized(failure);
   const error =
     failure === null || unauthorized ? null : failure instanceof Error ? failure.message : "falha ao carregar os pedidos";
@@ -290,9 +310,13 @@ export default function PedidosPage({
   // O pedido aberto fica na tela mesmo quando outra pessoa muda o status dele. Em "A
   // enviar", o mais urgente vem no topo (G840): pelo "postar até", não pela data do pedido.
   const visible = useMemo(() => {
-    const shown = orders.filter((o) => inFilter(o, filter) || o.id === open);
+    const shown = orders.filter((o) => (inFilter(o, filter) && matchesSearch(o, query)) || o.id === open);
     return filter === "paid" ? byPostDeadline(shown) : shown;
-  }, [orders, filter, open]);
+  }, [orders, filter, open, query]);
+
+  // G955: "Novo" só no pago desde a última vez que a lista foi vista e nas últimas 12 h.
+  // Com mais de 5, um aviso só acima da lista.
+  const fresh = useMemo(() => newOrders(orders, since, Date.now()), [orders, since]);
 
   const pick = (next: Filter) => {
     setPicked(next);
@@ -401,6 +425,9 @@ export default function PedidosPage({
 
   const mispaid = useMemo(() => mispaidOrders(orders), [orders]);
   const extra = useMemo(() => extraPayments(orders), [orders]);
+  const stockWait = useMemo(() => stockWaits(orders), [orders]);
+
+  const untold = useMemo(() => anyTrackingUntold(orders), [orders]);
 
   const countOf = (f: Filter) => orders.filter((o) => inFilter(o, f)).length;
 
@@ -429,63 +456,109 @@ export default function PedidosPage({
           }}
           options={FILTER_ORDER.map((f) => ({
             value: f,
-            label: missing ? filterLabels[f] : `${filterLabels[f]} · ${countOf(f)}`,
+            label: missing ? (
+              filterLabels[f]
+            ) : (
+              <>
+                {`${filterLabels[f]} · ${countOf(f)}`}
+                {f === "shipped" && untold && <UntoldDot />}
+              </>
+            ),
           }))}
         />
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setShowToken((v) => !v)}
-            className="inline-flex items-center gap-1 text-xs font-medium text-sky-300 hover:text-sky-200"
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar nº, nome ou CEP"
+            aria-label="Buscar nº, nome ou CEP"
+            autoComplete="off"
+            className="min-w-0 flex-1 text-base sm:w-60 sm:flex-none sm:text-sm"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-md:h-9"
+            onClick={load}
+            disabled={refreshing}
+            aria-label="Atualizar pedidos"
+            title="Atualizar pedidos"
           >
-            <KeyRound className="h-3 w-3" /> trocar token
-          </button>
-          <Button variant="outline" size="sm" onClick={load} disabled={refreshing}>
-            <RefreshCw className={refreshing ? "animate-spin" : ""} /> Atualizar
+            <RefreshCw className={refreshing ? "animate-spin" : ""} />
           </Button>
+          <Menu
+            label="Mais opções dos pedidos"
+            variant="outline"
+            items={[
+              {
+                label: showToken ? "Fechar o token" : "Trocar token",
+                icon: <KeyRound className="h-4 w-4" />,
+                onSelect: () => setShowToken((v) => !v),
+                note: "O token de administrador deste navegador",
+              },
+            ]}
+          />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi
-          icon={<PackageCheck className="h-5 w-5" />}
-          label="Pagos para enviar"
-          value={String(counts.byStatus.paid)}
-          missing={missing}
-          sub={paidWaitLine(orders)}
-          subWraps
-        />
-        <Kpi
-          icon={<Truck className="h-5 w-5" />}
-          label="Enviados"
-          value={String(counts.byStatus.shipped)}
-          missing={missing}
-          sub={`já postados · ${plural(counts.byStatus.delivered, "entregue", "entregues")}`}
-        />
-        <Kpi
-          icon={<Coins className="h-5 w-5" />}
-          label="Receita paga"
-          value={brl2(counts.revenue.salesBRL)}
-          missing={missing}
-          sub={
-            counts.revenue.vaultFreightBRL > 0
-              ? `pagos, enviados e entregues, com frete · frete do cofre à parte: ${brl2(counts.revenue.vaultFreightBRL)}`
-              : "pagos, enviados e entregues, com frete"
-          }
-        />
-        <Kpi
-          icon={<Clock className="h-5 w-5" />}
-          label="Pendentes"
-          value={String(counts.byStatus.pending)}
-          missing={missing}
-          sub="aguardando pagamento"
-        />
-      </div>
+      {/* G955: fora de "Todos", uma linha de resumo no lugar dos cartões, e a lista começa acima da dobra. */}
+      {filter !== "all" ? (
+        !missing && (
+          <p className="flex min-h-8 items-center text-sm text-slate-300">
+            {summaryLine(orders, brl2(counts.revenue.salesBRL))}
+          </p>
+        )
+      ) : (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi
+            icon={<PackageCheck className="h-5 w-5" />}
+            label="Pagos para enviar"
+            value={String(counts.byStatus.paid)}
+            missing={missing}
+            sub={paidWaitLine(orders)}
+            subWraps
+          />
+          <Kpi
+            icon={<Truck className="h-5 w-5" />}
+            label="Enviados"
+            value={String(counts.byStatus.shipped)}
+            missing={missing}
+            sub={`já postados · ${plural(counts.byStatus.delivered, "entregue", "entregues")}`}
+          />
+          <Kpi
+            icon={<Coins className="h-5 w-5" />}
+            label="Receita paga"
+            value={brl2(counts.revenue.salesBRL)}
+            missing={missing}
+            sub={
+              counts.revenue.vaultFreightBRL > 0
+                ? `pagos, enviados e entregues, com frete · frete do cofre à parte: ${brl2(counts.revenue.vaultFreightBRL)}`
+                : "pagos, enviados e entregues, com frete"
+            }
+          />
+          <Kpi
+            icon={<Clock className="h-5 w-5" />}
+            label="Pendentes"
+            value={String(counts.byStatus.pending - stockWait.length)}
+            missing={missing}
+            sub="aguardando pagamento"
+          />
+        </div>
+      )}
 
       {tokenCard}
 
       {counts.byStatus.oversold > 0 && filter !== "problems" && (
         <NoStockAlert count={counts.byStatus.oversold} action="Ver quais são" onOpen={() => pick("problems")} />
+      )}
+
+      {stockWait.length > 0 && (
+        <StockWaitAlert
+          orders={stockWait}
+          action="Ver quais são"
+          onOpen={filter === "problems" ? undefined : () => pick("problems")}
+        />
       )}
 
       {mispaid.length > 0 && (
@@ -512,6 +585,12 @@ export default function PedidosPage({
         </LoadError>
       )}
 
+      {!fresh.badges && (filter === "paid" || filter === "all") && (
+        <p role="status" className="text-sm font-semibold text-rose-300">
+          {newOrdersLine(fresh.ids.size, fresh.from, Date.now())}
+        </p>
+      )}
+
       {unauthorized && !loaded ? (
         <EmptyState hint="informe o token acima">Os pedidos pedem o token de administrador.</EmptyState>
       ) : missing ? (
@@ -519,7 +598,9 @@ export default function PedidosPage({
       ) : orders.length === 0 ? (
         <EmptyState>Nenhum pedido pelo site ainda.</EmptyState>
       ) : visible.length === 0 ? (
-        <EmptyState hint="troque o filtro">Nenhum pedido em “{filterLabels[filter]}”.</EmptyState>
+        <EmptyState hint={query ? "mude a busca ou olhe em Todos" : "troque o filtro"}>
+          {query ? `Nenhum pedido com “${query}” em “${filterLabels[filter]}”.` : `Nenhum pedido em “${filterLabels[filter]}”.`}
+        </EmptyState>
       ) : (
         <KeepInPlace anchor={openRow} openID={open} orders={orders}>
           <Table className="min-w-[900px]">
@@ -542,7 +623,7 @@ export default function PedidosPage({
                   rowRef={open === o.id ? openRow : undefined}
                   order={o}
                   orders={orders}
-                  fresh={isNewOrder(o, since)}
+                  fresh={fresh.badges && fresh.ids.has(o.id)}
                   followUp={o.status === "paid" ? followUps[o.id] : undefined}
                   open={open === o.id}
                   onToggle={() => setOpen((k) => (k === o.id ? null : o.id))}
@@ -907,7 +988,11 @@ function OrderRow({
     ask(target === "shipped" && code !== (order.trackingCode ?? "") ? { status: target, trackingCode: code } : { status: target });
   };
 
-  const targets = targetsOf(order);
+  // O servidor só aceita "Reembolsado" enquanto a baixa espera.
+  const stockWait = stockWaitOf(order);
+  const targets: OrderStatus[] = stockWait ? ["refunded"] : targetsOf(order);
+  const statusLabel = stockWait ? STOCK_WAIT_LABEL : statusLabels[order.status];
+  const statusBadge = <Badge variant={stockWait ? "rose" : statusVariants[order.status]}>{statusLabel}</Badge>;
   const shipped = order.status === "shipped" || order.status === "delivered";
   const canShip = order.status === "paid";
   const pickup = isPickup(order);
@@ -942,6 +1027,7 @@ function OrderRow({
   const replaced = replacedOf(order, Date.now());
   const doublePaid = paidAfterCancel(order, pickup);
   const supersededLine = supersededPaidLine(order);
+  const untold = trackingFailureBox(order);
   const [settling, setSettling] = useState<ExtraPayment | null>(null);
   const keepAlert = useCallback(() => setSettling(null), []);
 
@@ -966,6 +1052,7 @@ function OrderRow({
       {doublePaid && (
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">{PAID_AFTER_CANCEL_LINE}</div>
       )}
+      {untold && <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-amber-300">{TRACKING_FAILED_LINE}</div>}
       {mispaid && (
         <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
           {mispaid.paid === null ? "Pago com valor diferente" : `Pagou ${brl2(mispaid.paid)}, valor diferente`}
@@ -1035,7 +1122,7 @@ function OrderRow({
             <div className="sm:hidden">
               {order.status !== "paid" && (
                 <div className="mt-1">
-                  <Badge variant={statusVariants[order.status]}>{statusLabels[order.status]}</Badge>
+                  {statusBadge}
                 </div>
               )}
               {statusLines}
@@ -1043,7 +1130,7 @@ function OrderRow({
           </div>
         </TableCell>
         <TableCell>
-          <Badge variant={statusVariants[order.status]}>{statusLabels[order.status]}</Badge>
+          {statusBadge}
           {preorder && (
             <Badge variant="amber" className="ml-1">
               Pré-venda · {shipsFromLabel(preorder)}
@@ -1091,6 +1178,16 @@ function OrderRow({
           <TableCell colSpan={8} className="p-4">
             {/* G845: a tabela rola de lado; o pedido aberto fica na parte que se vê, de 360 a 1440. */}
             <div className="sticky left-4 w-[calc(100cqw-2rem)]">
+              {stockWait && (
+                <div
+                  className={cn(
+                    "mb-4 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 px-3 py-2 text-sm font-semibold text-fg",
+                    PHONE_WIDTH,
+                  )}
+                >
+                  O dinheiro entrou, mas o estoque não baixou ({stockWaitLine(stockWait)}). {STOCK_WAIT_RULE}
+                </div>
+              )}
               {doublePaid && (
                 <div
                   className={cn(
@@ -1124,6 +1221,16 @@ function OrderRow({
                 ) : (
                   <p className={cn("mb-4 text-sm text-slate-400", PHONE_WIDTH)}>{replaced.box}</p>
                 ))}
+              {untold && (
+                <div
+                  className={cn(
+                    "mb-4 rounded-[10px] border-2 border-amber-400 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300",
+                    PHONE_WIDTH,
+                  )}
+                >
+                  {untold}
+                </div>
+              )}
               {repeat && (
                 <div
                   className={cn(
@@ -1339,7 +1446,7 @@ function OrderRow({
                     <Stamp label="Enviado" value={order.shippedAt} />
                     <Stamp label="Entregue" value={order.deliveredAt} />
                     <Stamp label="Estoque devolvido" value={order.stockReturnedAt ?? ""} />
-                    {order.status === "pending" && <Stamp label="Expira" value={order.expiresAt} />}
+                    {order.status === "pending" && !stockWait && <Stamp label="Expira" value={order.expiresAt} />}
                   </dl>
                 </section>
 
@@ -1492,7 +1599,7 @@ function OrderRow({
                         >
                           {[order.status, ...targets].map((s) => (
                             <option key={s} value={s}>
-                              {statusLabels[s]}
+                              {s === order.status ? statusLabel : statusLabels[s]}
                             </option>
                           ))}
                         </Select>

@@ -1,4 +1,4 @@
-import { CHRISTMAS_CLOSED_NOTE, showChristmasClosed } from "@/lib/christmas";
+import { christmasClosedNote, openEveryDay, showChristmasClosed } from "@/lib/christmas";
 import { gradedGames, scopeToGraded, type Catalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
 import { GAME_NAMES, isGameId } from "@/lib/games";
@@ -42,12 +42,13 @@ export function llmsLines(catalog: Catalog, today: string = storeToday()): strin
     `- Endereço: ${STORE_ADDRESS_LINE}`,
     `- Horário: ${STORE_HOURS_TEXT}`,
     // Lote 264 (G828): até 25/12, o dia em que a loja fecha.
-    ...(showChristmasClosed(today) ? [`- ${CHRISTMAS_CLOSED_NOTE}`] : []),
+    ...(showChristmasClosed(today) ? [`- ${christmasClosedNote()}`] : []),
     `- WhatsApp: ${STORE.phone}`,
     `- Empresa: ${STORE.legalName}, CNPJ ${STORE.cnpj}`,
     `- Pagamento: Pix ou cartão pelo Mercado Pago, no checkout do site; no cartão, em até ${MAX_INSTALLMENTS}x${SEM_JUROS}, sobre o preço no cartão`,
     `- Entrega: para todo o Brasil com código de rastreio, frete calculado pelo CEP no checkout${freeShippingMinBRL > 0 ? `; ${freeShippingRule(freeShippingMinBRL).replace(/^F/, "f").replace(/\.$/, "")}` : ""}; postagem em até ${HANDLING_LABEL}; o prazo de entrega depende do CEP e aparece no checkout; retirada grátis na loja em Goiânia`,
-    "- Torneios: toda semana na loja, com torneios com premiação, torneios gratuitos e encontros 4fun; mesas para jogar todos os dias",
+    // G1095: "todos os dias" sai de 26/12 até 01/01 (openEveryDay), quando a loja fecha em 31/12 e 01/01.
+    `- Torneios: toda semana na loja, com torneios com premiação, torneios gratuitos e encontros 4fun; mesas para jogar${openEveryDay(today) ? " todos os dias" : ""}`,
     `- Perfis: ${STORE_PROFILES.join(", ")}`,
     "",
     "## Páginas principais",

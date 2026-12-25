@@ -200,13 +200,17 @@ func (s *Server) addTrade(gs *GameStack, t trades.Trade) (trades.Trade, error) {
 			t.RefUSD = brl
 		}
 	}
-	// The kind decides the ledger: an accessory is never filed under the game
-	// that happened to be selected when it was logged.
-	ledger := gs.Trades
-	if t.Kind == trades.KindAccessory && s.accessories != nil {
-		ledger = s.accessories
+	return s.ledgerForKind(gs, t.Kind).Add(t)
+}
+
+// ledgerForKind is where a record of this kind lives: an accessory is never
+// filed under the game that happened to be selected when it was logged. The
+// create and the PUT that turns an item into an accessory (G1035) both ask here.
+func (s *Server) ledgerForKind(gs *GameStack, kind string) *trades.Store {
+	if kind == trades.KindAccessory && s.accessories != nil {
+		return s.accessories
 	}
-	return ledger.Add(t)
+	return gs.Trades
 }
 
 func (s *Server) handleTradesCreate(w http.ResponseWriter, r *http.Request) {
@@ -274,6 +278,28 @@ func (s *Server) handleTradesUpdate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// G1035: o item do jogo que vira acessório muda de estoque nesta mesma
+	// edição. Antes de gravar, o PUT confere pedido e carrinho do site.
+	moving := false
+	formerSlug := ""
+	if cur, found, err := findTrade(gs.Trades, id); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	} else if found {
+		if next, err := patchTrade(cur, patch); err == nil && s.ledgerForKind(gs, next.Kind) != gs.Trades {
+			reason, err := s.accessoryMoveBlocker(gs.Game.ID, cur)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			if reason != "" {
+				http.Error(w, reason, http.StatusConflict)
+				return
+			}
+			moving = true
+			formerSlug = trades.Slug(gs.Game.ID, cur)
+		}
+	}
 	var patchErr error
 	prevPurchase := ""
 	prevQty := 0
@@ -311,6 +337,9 @@ func (s *Server) handleTradesUpdate(w http.ResponseWriter, r *http.Request) {
 				return st.Update(id, func(*trades.Trade) {})
 			})
 		}
+	}
+	if err == nil && moving {
+		updated, err = s.moveToAccessories(gs, id, formerSlug)
 	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -387,6 +416,7 @@ func patchTrade(cur trades.Trade, patch map[string]json.RawMessage) (trades.Trad
 	if next.Photos == nil {
 		next.Photos = cur.Photos
 	}
+	next.FormerSlugs = cur.FormerSlugs
 	if next.ImageURL == "" && len(next.Photos) > 0 {
 		next.ImageURL = next.Photos[0]
 	}

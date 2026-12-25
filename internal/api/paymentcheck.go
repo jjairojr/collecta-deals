@@ -15,11 +15,16 @@ import (
 // pergunta ao Mercado Pago pela referência do pedido e guarda as tentativas, para
 // uma recusa não depender só do aviso assinado.
 //
-// Só registra. Não muda situação, estoque, cupom nem mensagem do pedido, também
-// quando acha um pagamento aprovado: nesse caso avisa no log. A exceção é o envio de
-// cartão em aberto, que a mesma rodada resolve (checkOpenCard). Roda fora do
-// checkout: o vencimento é uma conta de hora (orders.EffectiveStatus) e não espera
-// esta consulta, e nenhuma trava do arquivo de pedidos fica presa durante a chamada.
+// Recusa e pagamento em análise: só registra, sem mudar situação, estoque, cupom nem
+// mensagem do pedido. Pagamento aprovado (G908): grava como o aviso do Mercado Pago
+// grava, pelo mesmo applyPayment. Vale só o que o Mercado Pago devolve como approved
+// na leitura pelo número do pagamento, com a referência deste pedido; nunca pelo valor.
+// Assim o pagamento feito na página do Mercado Pago não se perde quando o aviso não
+// grava (disco fora) e os reenvios acabam. A mesma rodada resolve o envio de cartão em
+// aberto (checkOpenCard) e tenta de novo o pedido pago que espera a baixa no estoque
+// (checkStockPending). Roda fora do checkout: o vencimento é uma conta de hora
+// (orders.EffectiveStatus) e não espera esta consulta, e nenhuma trava do arquivo de
+// pedidos fica presa durante a chamada.
 const (
 	paymentCheckTimeout = 8 * time.Second
 	paymentCheckMaxAge  = 72 * time.Hour
@@ -91,7 +96,12 @@ func (s *Server) paymentCheckTick(ctx context.Context) (err error) {
 		}
 		now := time.Now()
 		check := s.checkExpiredOrder
-		if openCardDue(o, now) {
+		if o.StockPending != nil {
+			if !stockPendingDue(o, now) {
+				continue
+			}
+			check = s.checkStockPending
+		} else if openCardDue(o, now) {
 			check = s.checkOpenCard
 		} else if !paymentCheckDue(o, now) {
 			continue
@@ -107,6 +117,35 @@ func (s *Server) paymentCheckTick(ctx context.Context) (err error) {
 	return err
 }
 
+// stockPendingDue diz se está na hora de tentar de novo a baixa de um pedido já pago. As
+// tentativas se espaçam com a idade, de 1 a 30 minutos, e não param: o dinheiro já entrou.
+func stockPendingDue(o orders.Order, now time.Time) bool {
+	p := o.StockPending
+	return p != nil && now.Sub(p.LastTry) >= min(max(time.Minute, p.LastTry.Sub(p.Since)/4), paymentCheckMaxWait)
+}
+
+// checkStockPending pergunta de novo pelo pagamento e refaz a baixa. O estoque que não grava
+// só vai ao log: não é falha do Mercado Pago, e não atrasa a consulta dos outros pedidos.
+func (s *Server) checkStockPending(ctx context.Context, o orders.Order) error {
+	cctx, cancel := context.WithTimeout(ctx, paymentCheckTimeout)
+	pay, err := s.Checkout.Gateway.GetPayment(cctx, o.StockPending.PaymentID)
+	cancel()
+	if err != nil {
+		return err
+	}
+	if pay.ExternalReference != o.ID {
+		return fmt.Errorf("pagamento %d não é deste pedido", pay.ID)
+	}
+	if err := s.applyPayment(ctx, pay); err != nil {
+		s.logCheckout("nova tentativa da baixa: %v", err)
+		return nil
+	}
+	if cur, err := s.Checkout.Orders.Get(o.ID); err == nil && cur.StockPending == nil {
+		s.logCheckout("pedido #%d: a baixa pendente terminou em %s", cur.Number, cur.Status)
+	}
+	return nil
+}
+
 func (s *Server) checkExpiredOrder(ctx context.Context, o orders.Order) error {
 	asked := time.Now()
 	cctx, cancel := context.WithTimeout(ctx, paymentCheckTimeout)
@@ -114,6 +153,27 @@ func (s *Server) checkExpiredOrder(ctx context.Context, o orders.Order) error {
 	cancel()
 	if err != nil {
 		return err
+	}
+	// O aprovado é gravado antes de marcar a consulta: se a leitura ou a gravação
+	// falha, o pedido segue sem resposta e a próxima rodada tenta de novo. O registro
+	// abaixo não repete a tentativa: a gravada agora é mais nova que a pergunta.
+	for _, p := range found {
+		if p.Status != "approved" {
+			continue
+		}
+		pay, ok, err := s.approvedFor(ctx, o, p.ID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		if err := s.applyPayment(ctx, pay); err != nil {
+			return fmt.Errorf("gravar o pagamento %d: %w", pay.ID, err)
+		}
+		if got, err := s.Checkout.Orders.Get(o.ID); err == nil {
+			s.logCheckout("consulta do pedido #%d: pagamento %d aprovado, gravado pela consulta: pedido %s", o.Number, pay.ID, settledLabel(got.Status))
+		}
 	}
 	var lines []string
 	_, err = s.Checkout.Orders.Transact(o.ID, func(cur *orders.Order) error {
@@ -139,6 +199,28 @@ func (s *Server) checkExpiredOrder(ctx context.Context, o orders.Order) error {
 		s.logCheckout("%s", line)
 	}
 	return nil
+}
+
+// approvedFor lê o pagamento id no Mercado Pago e diz se ele está aprovado e é deste
+// pedido (external_reference). A busca só aponta o número: a situação e a referência
+// valem pela leitura, como no aviso.
+func (s *Server) approvedFor(ctx context.Context, o orders.Order, id int64) (mercadopago.Payment, bool, error) {
+	cctx, cancel := context.WithTimeout(ctx, paymentCheckTimeout)
+	defer cancel()
+	pay, err := s.Checkout.Gateway.GetPayment(cctx, id)
+	if err != nil {
+		return mercadopago.Payment{}, false, fmt.Errorf("ler o pagamento %d: %w", id, err)
+	}
+	return pay, pay.ID == id && pay.Status == "approved" && pay.ExternalReference == o.ID, nil
+}
+
+// settledLabel é a situação do pedido depois do aprovado gravado. Sem estoque vira
+// oversold, com a nota no pedido e o alerta "Sem estoque" do painel, como no aviso.
+func settledLabel(st orders.Status) string {
+	if st == orders.StatusOversold {
+		return "oversold, pago sem estoque: ver Problemas no painel"
+	}
+	return string(st)
 }
 
 func attemptFromSearch(p mercadopago.PaymentResult, status orders.Status) orders.PaymentAttempt {

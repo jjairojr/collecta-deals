@@ -76,6 +76,7 @@ test("119.5: WhatsApp do carrinho e \"Ver endereço e mapa\" com 44 px de toque"
 
 test("119.6: embaixo do carrinho fica só o pagamento seguro, sem a linha do frete pelo CEP", () => {
   const v = le("components/cart/CartView.tsx");
-  assert.match(v, /PAGAMENTO SEGURO VIA MERCADO PAGO\s*<\/p>/);
+  // G1029: a mesma linha, em letra normal.
+  assert.match(v, />Pagamento seguro pelo Mercado Pago<\/p>/);
   assert.doesNotMatch(v, /FRETE CALCULADO PELO SEU CEP/);
 });

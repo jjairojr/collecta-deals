@@ -21,6 +21,20 @@ const LINKS: SealedLink[] = [
     singlesSets: ["30th Celebration (Japanese)", "30C"],
     shelves: ["booster-box", "combo-de-pacotes", "blister"],
   },
+  // G1018 R6: a coleção de cartas OP18 e as cartas dela citam a caixa e o case. Sem
+  // prateleira nova; o código "OP18" é o das cartas no catálogo e em lib/sets.
+  {
+    sealed: "onepiece-booster-box-one-piece-op18-the-dominance-of-god",
+    game: "onepiece",
+    singlesSets: ["OP18"],
+    shelves: [],
+  },
+  {
+    sealed: "onepiece-case-op18",
+    game: "onepiece",
+    singlesSets: ["OP18"],
+    shelves: [],
+  },
 ];
 
 function pick(sealed: Pick<Sealed, "slug">[], match: (l: SealedLink) => boolean) {
