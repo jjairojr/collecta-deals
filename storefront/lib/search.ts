@@ -32,6 +32,8 @@ export interface SearchResult {
   corrected?: string;
   /** Pedaços do termo que acham algo, quando o termo inteiro não acha. */
   parts: string[];
+  /** Número de carta com zero na frente ("025") quando o termo não acha nada (G1075). */
+  missingCardNumber?: string;
   /**
    * Só quando o termo é só um número com o total ("199/165", "GG30/GG70") e não acha
    * nada: as cartas em estoque com aquele número, de qualquer coleção. A regra fica: o
@@ -519,7 +521,8 @@ export function searchCatalog(
       }
     }
   }
-  return { ...asTyped, parts: workingParts(words, live) };
+  const card = words.find((w) => w.card);
+  return { ...asTyped, parts: workingParts(words, live), missingCardNumber: card?.raw.replace(/^#/, "") };
 }
 
 /* ── Coleção sem selado (G1052) ────────────────────────────────── */
@@ -625,7 +628,7 @@ function workingParts(words: Word[], live: Doc[]): string[] {
   // Número solto no meio de outras palavras acharia uma carta qualquer (G306). Só vale o que
   // é palavra do nome ou da coleção de um produto em estoque ("etb 151"), sem o que vem entre
   // parênteses: número da carta, "(100 Unidades)".
-  const digits = words.map((w) => /^\d+$/.test(w.raw));
+  const digits = words.map((w) => /^#?\d+$/.test(w.raw));
   const onlyNumbers = digits.every(Boolean);
   const named = new Set(
     live.flatMap(({ item }) => `${baseCardName(item.name)} ${setName(item.game, item.set) ?? ""}`.split(/\s+/)),
