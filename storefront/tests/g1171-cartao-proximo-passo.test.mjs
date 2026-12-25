@@ -1,3 +1,4 @@
+import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -25,7 +26,7 @@ test("C2, Revisão: com o cartão no site, diz que o cartão é digitado na pró
 });
 
 test("C2, etapa Pagamento: a mesma ideia, depois da revisão", () => {
-  assert.ok(etapa.includes(`{payment === "card" ? cardInSite ? "${STEP}" : "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido." : pixHere`));
+  assert.ok(etapa.includes(`{payment === "card" ? cardOutside ? "" : cardInSite ? "${STEP}" : "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido." : pixHere`));
   assert.doesNotMatch(view, /Você escolhe as parcelas no próximo passo\./);
 });
 
@@ -43,4 +44,37 @@ test("nada de preço, parcela ou forma de pagamento muda: os textos não têm n�
   for (const t of [REVIEW, STEP]) {
     assert.doesNotMatch(t, /\d|R\$|juros/);
   }
+});
+
+// 9ª volta do Designer, no mesmo PR (review/design.md, "9ª volta").
+
+test("V9-1: no navegador de app, com o cartão marcado, nenhuma frase de parcelas contradiz o aviso", async () => {
+  const { cardGoesOutside } = await import("../lib/inapp.ts");
+  // cardOutside só existe no navegador de app e com o cartão: fora dele vale o texto da C2.
+  assert.match(view, /const cardOutside = cardGoesOutside\(inApp, payment\);/);
+  assert.equal(cardGoesOutside(null, "card"), false);
+  assert.equal(cardGoesOutside(null, "pix"), false);
+  assert.ok(etapa.includes('payment === "card" ? cardOutside ? "" : cardInSite ?'));
+  // Nenhum outro texto de parcelas na etapa fica fora da guarda.
+  const semGuarda = etapa.slice(0, etapa.indexOf("cardOutside ?")).replace(/\{\/\*.*?\*\/\}/g, "");
+  assert.doesNotMatch(semGuarda, /parcelas|próxima tela/);
+});
+
+test("V9-2: o rótulo do frete no resumo quebra a linha em vez de cortar", () => {
+  assert.ok(view.includes('function Row({ label, value, city, wrap }: { label: string; value: string; city?: string; wrap?: boolean })'));
+  assert.ok(view.includes('<dt className={`${city || wrap ? "min-w-0" : "truncate"} text-[#c9c9d1]`}>'));
+  const frete = view.slice(view.indexOf("label={shippingLabel(mode, chosen, joinOrder)}"), view.indexOf("value=", view.indexOf("label={shippingLabel(mode, chosen, joinOrder)}")));
+  assert.match(frete, /city=\{mode === "pickup" \? "Goiânia-GO" : undefined\} wrap $/);
+  // Itens e cupom seguem com truncate.
+  assert.ok(view.includes('<Row label="Itens" value={brl(itemsCents)} />'));
+});
+
+test("V9-3: CEP começando com 00 não é chamado de CEP geral da cidade", async () => {
+  const { isCityCEP, noCarrierNotice, CHECK_CEP } = await import("../lib/checkout-address.ts");
+  assert.equal(isCityCEP("00000000"), false);
+  assert.equal(isCityCEP("00000-000"), false);
+  assert.equal(isCityCEP("00999-000"), false);
+  assert.equal(isCityCEP("74000000"), true);
+  assert.equal(isCityCEP("01000-000"), true);
+  assert.equal(noCarrierNotice("00000-000"), `Não achamos frete para esse CEP. ${CHECK_CEP}`);
 });
