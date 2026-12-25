@@ -108,6 +108,7 @@ import {
   cents,
   cheapestFirst,
   digits,
+  hiddenCPF,
   isJoin,
   isOutOfStock,
   isPickup,
@@ -2602,6 +2603,10 @@ export default function CheckoutView({
                   {/* Lote 176 (G569): one line each, so the phone never breaks in the middle. */}
                   <p className="text-muted [overflow-wrap:anywhere]">{buyer.email}</p>
                   <p className="whitespace-nowrap text-muted">{buyer.phone}</p>
+                  {/* G1161: para conferir o CPF antes de pagar, só com os 2 últimos blocos. */}
+                  {hiddenCPF(buyer.cpf) && (
+                    <p className="whitespace-nowrap text-muted">CPF {hiddenCPF(buyer.cpf)}</p>
+                  )}
                 </ReviewBlock>
                 <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
                   <p>
