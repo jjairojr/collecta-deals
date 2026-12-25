@@ -23,3 +23,30 @@ export function tabScroll(row: Box & { scrollLeft: number }, tab: Box): number |
   }
   return undefined;
 }
+
+/**
+ * G948 V3 (item 5 do ACEITE da #440): só a aba de jogo atual faz a barra rolar. Em /acessorios,
+ * /torneios e /loja a aba deles também tem aria-current, mas a barra abre no começo, como antes.
+ */
+export const CURRENT_GAME_TAB = '[data-tab-jogo][aria-current="page"]';
+
+type Scroller = Pick<
+  HTMLElement,
+  "scrollWidth" | "clientWidth" | "scrollLeft" | "getBoundingClientRect" | "querySelector" | "scrollTo"
+>;
+
+/**
+ * G948 V3: rola a barra de abas (só ela, sem animação) até a aba do jogo da página atual. Nada
+ * muda quando a página não é de jogo ou quando a barra não rola de lado (640 ou mais).
+ */
+export function scrollToCurrentGameTab(el: Scroller | null): void {
+  const tab = el?.querySelector<HTMLElement>(CURRENT_GAME_TAB);
+  if (!el || !tab || el.scrollWidth <= el.clientWidth) {
+    return;
+  }
+  const r = el.getBoundingClientRect();
+  const left = tabScroll({ left: r.left, right: r.right, scrollLeft: el.scrollLeft }, tab.getBoundingClientRect());
+  if (left !== undefined) {
+    el.scrollTo({ left, behavior: "instant" });
+  }
+}

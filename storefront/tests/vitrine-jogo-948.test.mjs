@@ -35,7 +35,7 @@ registerHooks({
 });
 
 const { HUB_SINGLES_BELOW, HUB_SINGLES_COUNT, hubSingles } = await import("../lib/hub-shelf.ts");
-const { TAB_FADE_LEFT, TAB_FADE_RIGHT, tabScroll } = await import("../lib/tab-scroll.ts");
+const { TAB_FADE_LEFT, TAB_FADE_RIGHT, tabScroll, scrollToCurrentGameTab } = await import("../lib/tab-scroll.ts");
 const { GAME_HUBS } = await import("../lib/game-hubs.ts");
 const { default: TabBar } = await import("../components/chrome/TabBar.tsx");
 const { renderToStaticMarkup } = await import("react-dom/server");
@@ -125,10 +125,13 @@ test("V3: só a barra rola, sem animação, ao abrir cada página", () => {
   const fonte = le("components/chrome/TabBar.tsx");
   const efeito = fonte.slice(fonte.indexOf("useLayoutEffect(() => {"), fonte.indexOf("}, [pathname]);"));
   assert.ok(efeito.length > 0);
-  assert.match(efeito, /querySelector<HTMLElement>\('\[aria-current="page"\]'\)/);
-  assert.match(efeito, /el\.scrollWidth <= el\.clientWidth/, "sem rolagem de lado (640 ou mais) nada muda");
-  assert.match(efeito, /el\.scrollTo\(\{ left, behavior: "instant" \}\)/);
-  assert.doesNotMatch(efeito, /scrollIntoView|window\.scroll/);
+  // O efeito só chama a função testada abaixo; ele não escolhe a aba por conta própria.
+  assert.match(efeito, /^useLayoutEffect\(\(\) => \{\s*scrollToCurrentGameTab\(scrollerRef\.current\);\s*$/);
+  const funcao = le("lib/tab-scroll.ts");
+  const corpo = funcao.slice(funcao.indexOf("export function scrollToCurrentGameTab"));
+  assert.match(corpo, /el\.scrollWidth <= el\.clientWidth/, "sem rolagem de lado (640 ou mais) nada muda");
+  assert.match(corpo, /el\.scrollTo\(\{ left, behavior: "instant" \}\)/);
+  assert.doesNotMatch(corpo, /scrollIntoView|window\.scroll/);
 });
 
 test("V3 (M11 do QA): a barra rola de novo a cada troca de página, sem recarregar", () => {
@@ -195,4 +198,109 @@ test("V3: fora da página do jogo, nenhuma aba de jogo é a atual", () => {
   // Jogo sem página própria: nunca é a atual, nem com a rota vazia.
   assert.doesNotMatch(aba("", "riftbound").tag, /aria-current/);
   assert.match(aba("/pokemon-tcg", "pokemon").tag, /aria-current="page"/);
+});
+
+// Item 5 do ACEITE da #440: a barra rolava até qualquer aba com aria-current. Em /acessorios,
+// /torneios e /loja ela abria rolada, e no ar abre no começo. Agora só a aba de jogo faz rolar.
+// A barra de mentira abaixo usa as abas que o TabBar desenha de verdade, uma ao lado da outra
+// com 120 px cada, numa barra de 360 px. Todas as abas depois da 3ª ficam fora da tela.
+const ABA_PX = 120;
+const BARRA_PX = 360;
+const atributos = (tag) => {
+  const out = {};
+  for (const m of tag.matchAll(/\s([a-zA-Z-:]+)(?:="([^"]*)")?/g)) {
+    out[m[1]] = m[2] ?? "";
+  }
+  return out;
+};
+// O mesmo que o querySelector faz com seletores de atributo, como [a] e [a="b"], com ou sem a
+// tag na frente. Qualquer outro seletor quebra o teste, para que um mutante não passe calado.
+const casa = (seletor, tag, attrs) => {
+  const m = seletor.match(/^([a-z]+)?((?:\[[^\]]+\])+)$/);
+  if (!m) {
+    throw new Error(`seletor que o teste não sabe ler: ${seletor}`);
+  }
+  if (m[1] && m[1] !== tag) {
+    return false;
+  }
+  return [...m[2].matchAll(/\[([^\]=]+)(?:="([^"]*)")?\]/g)].every(([, nome, valor]) =>
+    valor === undefined ? nome in attrs : attrs[nome] === valor,
+  );
+};
+const barraDe = (rota) => {
+  globalThis.__rota = rota;
+  const html = renderToStaticMarkup(
+    createElement(TabBar, {
+      games: [
+        { id: "pokemon", name: "Pokémon", hub: "/pokemon-tcg" },
+        { id: "onepiece", name: "One Piece", hub: "/one-piece-card-game" },
+        { id: "riftbound", name: "Riftbound", hub: "/riftbound" },
+      ],
+      showAccessories: true,
+    }),
+  );
+  // Os itens da lista de cada jogo (role="menuitem") ficam na lista fechada, presa à aba do
+  // jogo: eles ficam com a caixa da aba, e só as abas ocupam lugar na barra.
+  let n = -1;
+  const abas = [...html.matchAll(/<a\s[^>]*>/g)].map((m) => {
+    const attrs = atributos(m[0]);
+    if (attrs.role !== "menuitem") {
+      n += 1;
+    }
+    return { attrs, caixa: { left: n * ABA_PX, right: (n + 1) * ABA_PX } };
+  });
+  const rolagens = [];
+  const barra = {
+    scrollWidth: (n + 1) * ABA_PX,
+    clientWidth: BARRA_PX,
+    scrollLeft: 0,
+    getBoundingClientRect: () => ({ left: 0, right: BARRA_PX }),
+    querySelector: (seletor) => {
+      const achada = abas.find((a) => casa(seletor, "a", a.attrs));
+      return achada ? { getBoundingClientRect: () => achada.caixa } : null;
+    },
+    scrollTo: (o) => rolagens.push(o),
+  };
+  return { abas, barra, rolagens };
+};
+
+test("G948 item 5: com aria-current numa aba que não é de jogo, a barra não rola", () => {
+  for (const [rota, href] of [
+    ["/acessorios", "/acessorios"],
+    ["/acessorio/sleeve-x", "/acessorios"],
+    ["/torneios", "/torneios"],
+    ["/loja", "/loja"],
+  ]) {
+    const { abas, barra, rolagens } = barraDe(rota);
+    const atual = abas.filter((a) => a.attrs["aria-current"] === "page");
+    // Prova de que o caso existe: a aba atual está lá e fora da tela. Rolar até ela daria rolagem.
+    assert.equal(atual.length, 1, `${rota}: uma aba atual`);
+    assert.equal(atual[0].attrs.href, href, rota);
+    assert.ok(atual[0].caixa.right > BARRA_PX - TAB_FADE_RIGHT, `${rota}: a aba atual fica fora da tela`);
+    scrollToCurrentGameTab(barra);
+    assert.deepEqual(rolagens, [], `${rota}: a barra abre no começo, como no ar`);
+  }
+});
+
+test("G948 item 5: na página do jogo, a barra segue rolando até a aba dele", () => {
+  // HOME 0-120, Pokémon 120-240, One Piece 240-360, Riftbound 360-480. A sombra da direita
+  // cobre de 304 a 360.
+  const esperado = { "/one-piece-card-game": 56, "/riftbound": 176 };
+  for (const [rota, left] of Object.entries(esperado)) {
+    const { barra, rolagens } = barraDe(rota);
+    scrollToCurrentGameTab(barra);
+    assert.deepEqual(rolagens, [{ left, behavior: "instant" }], rota);
+  }
+  // Pokémon já está inteiro na tela: não rola. Na home, nenhuma aba de jogo é a atual.
+  for (const rota of ["/pokemon-tcg", "/", "/singles/onepiece"]) {
+    const { barra, rolagens } = barraDe(rota);
+    scrollToCurrentGameTab(barra);
+    assert.deepEqual(rolagens, [], rota);
+  }
+  // Sem rolagem de lado (640 ou mais), nada muda nem na página do jogo.
+  const { barra, rolagens } = barraDe("/riftbound");
+  barra.clientWidth = barra.scrollWidth;
+  scrollToCurrentGameTab(barra);
+  assert.deepEqual(rolagens, []);
+  scrollToCurrentGameTab(null);
 });
