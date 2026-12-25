@@ -4,11 +4,11 @@ import { pageCount } from "@/lib/paging";
 import { categoryPath, liveCategories } from "@/lib/accessory-guide";
 import { GAME_HUBS } from "@/lib/game-hubs";
 import { GUIDES, guidePath } from "@/lib/guides";
-import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
+import { collectionItems, collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { setsOf } from "@/lib/sets";
 import { ownPhotoURL } from "@/lib/photo";
 import { absoluteURL } from "@/lib/site";
-import { newestItemDate, pageLastModified } from "@/lib/sitemap-dates";
+import { listLastModified, newestItemDate, pageLastModified } from "@/lib/sitemap-dates";
 import { keepsOld, type SitemapEntry } from "@/lib/sitemap-unique";
 
 export const revalidate = 3600;
@@ -23,14 +23,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // G594: cada endereço com a data mais recente entre o item e o modelo da página
   // (lib/sitemap-dates.ts). Páginas fixas (loja, frete, termos...) seguem sem data.
   const now = new Date();
-  const listAt = pageLastModified("lista", undefined, now);
+  // G1101: cada lista leva a mudança mais recente dos itens dela, em estoque ou esgotados
+  // (quem saiu também muda a lista). As páginas 2+ levam a data da lista inteira.
+  const allSingles = [...singles, ...soldOut.singles];
+  const allSealed = [...sealed, ...soldOut.sealed];
+  const allAccessories = [...accessories, ...soldOut.accessories];
+  const listAt = (items: { addedAt?: string; siteChangedAt?: string }[]) => listLastModified(items, now);
+  const singlesOf = (game: string) => allSingles.filter((s) => s.game === game);
+  const sealedOf = (game: string) => allSealed.filter((s) => s.game === game);
   const urls: MetadataRoute.Sitemap = [
     { url: absoluteURL("/"), lastModified: pageLastModified("home", undefined, now), changeFrequency: "daily", priority: 1 },
-    { url: absoluteURL("/singles"), lastModified: listAt, changeFrequency: "daily", priority: 0.9 },
-    { url: absoluteURL("/selado"), lastModified: listAt, changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteURL("/singles"), lastModified: listAt(allSingles), changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteURL("/selado"), lastModified: listAt(allSealed), changeFrequency: "daily", priority: 0.9 },
     { url: absoluteURL("/loja"), changeFrequency: "monthly", priority: 0.8 },
     { url: absoluteURL("/torneios"), changeFrequency: "weekly", priority: 0.8 },
-    { url: absoluteURL("/cartinhas-pokemon"), lastModified: listAt, changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteURL("/cartinhas-pokemon"), lastModified: listAt([...singlesOf("pokemon"), ...sealedOf("pokemon")]), changeFrequency: "daily", priority: 0.9 },
     {
       url: absoluteURL("/politica-de-devolucao"),
       changeFrequency: "yearly",
@@ -51,7 +58,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (live && accessories.length > 0) {
     urls.push({
       url: absoluteURL("/acessorios"),
-      lastModified: listAt,
+      lastModified: listAt(allAccessories),
       changeFrequency: "daily",
       priority: 0.9,
     });
@@ -59,26 +66,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!live) {
     return urls;
   }
+  const singlesAt = listAt(allSingles);
   for (let n = 2; n <= pageCount(singles.length); n += 1) {
     urls.push({
       url: absoluteURL(`/singles/pagina/${n}`),
-      lastModified: listAt,
+      lastModified: singlesAt,
       changeFrequency: "daily",
       priority: 0.6,
     });
   }
   for (const g of games) {
+    const cards = singlesOf(g.id);
     for (const s of setsOf(singles, g.id)) {
+      const setAt = listAt(cards.filter((c) => c.set === s.code));
       urls.push({
         url: absoluteURL(`/singles/${g.id}/colecao/${s.slug}`),
-        lastModified: listAt,
+        lastModified: setAt,
         changeFrequency: "daily",
         priority: 0.7,
       });
       for (let n = 2; n <= pageCount(s.count); n += 1) {
         urls.push({
           url: absoluteURL(`/singles/${g.id}/colecao/${s.slug}/pagina/${n}`),
-          lastModified: listAt,
+          lastModified: setAt,
           changeFrequency: "daily",
           priority: 0.5,
         });
@@ -89,23 +99,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (singles.some((s) => s.game === g.id && s.grade)) {
       urls.push({
         url: absoluteURL(`/graduadas/${g.id}`),
-        lastModified: listAt,
+        lastModified: listAt(singlesOf(g.id).filter((s) => s.grade)),
         changeFrequency: "daily",
         priority: 0.8,
       });
     }
   }
   for (const g of games) {
+    const gameAt = listAt(singlesOf(g.id));
     urls.push({
       url: absoluteURL(`/singles/${g.id}`),
-      lastModified: listAt,
+      lastModified: gameAt,
       changeFrequency: "daily",
       priority: 0.8,
     });
     for (let n = 2; n <= pageCount(g.count); n += 1) {
       urls.push({
         url: absoluteURL(`/singles/${g.id}/pagina/${n}`),
-        lastModified: listAt,
+        lastModified: gameAt,
         changeFrequency: "daily",
         priority: 0.6,
       });
@@ -115,26 +126,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const id of sealedGames) {
     urls.push({
       url: absoluteURL(`/selado/${id}`),
-      lastModified: listAt,
+      lastModified: listAt(sealedOf(id)),
       changeFrequency: "daily",
       priority: 0.8,
     });
   }
   for (const hub of GAME_HUBS) {
     if (singles.some((s) => s.game === hub.game) || sealed.some((s) => s.game === hub.game)) {
-      urls.push({ url: absoluteURL(hub.path), lastModified: listAt, changeFrequency: "daily", priority: 0.9 });
+      const hubAt = listAt([...singlesOf(hub.game), ...sealedOf(hub.game)]);
+      urls.push({ url: absoluteURL(hub.path), lastModified: hubAt, changeFrequency: "daily", priority: 0.9 });
     }
   }
-  for (const { shelf } of liveShelves(sealed)) {
-    urls.push({ url: absoluteURL(shelfPath(shelf)), lastModified: listAt, changeFrequency: "daily", priority: 0.8 });
+  for (const { shelf, items } of liveShelves(sealed)) {
+    const gone = soldOut.sealed.filter((s) => s.game === shelf.game && shelf.test(s));
+    const shelfAt = listAt([...items, ...gone]);
+    urls.push({ url: absoluteURL(shelfPath(shelf)), lastModified: shelfAt, changeFrequency: "daily", priority: 0.8 });
   }
-  for (const { category } of liveCategories(accessories)) {
-    urls.push({ url: absoluteURL(categoryPath(category)), lastModified: listAt, changeFrequency: "daily", priority: 0.7 });
+  for (const { category, items } of liveCategories(accessories)) {
+    const gone = soldOut.accessories.filter((a) => category.match.test(a.name));
+    const categoryAt = listAt([...items, ...gone]);
+    urls.push({ url: absoluteURL(categoryPath(category)), lastModified: categoryAt, changeFrequency: "daily", priority: 0.7 });
   }
-  for (const { collection } of liveCollections(sealed)) {
+  for (const { collection, items } of liveCollections(sealed)) {
     urls.push({
       url: absoluteURL(collectionPath(collection)),
-      lastModified: listAt,
+      lastModified: listAt([...items, ...collectionItems(collection, soldOut.sealed)]),
       changeFrequency: "daily",
       priority: 0.8,
     });
