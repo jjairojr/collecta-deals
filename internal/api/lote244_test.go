@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -131,25 +130,4 @@ func TestEmptyPaymentAnswerIsUnknown(t *testing.T) {
 			wantSame(t, f, o)
 		})
 	}
-}
-
-// notice manda o aviso do Mercado Pago e confere o código da resposta.
-func (f *checkoutFixture) notice(t *testing.T, id int64, want int) {
-	t.Helper()
-	if rec := f.webhook(t, strconv.FormatInt(id, 10), testWebhookSecret); rec.Code != want {
-		t.Fatalf("aviso = %d %s, esperado %d", rec.Code, rec.Body, want)
-	}
-}
-
-// wantPaid confere que o pedido ficou pago e baixou units do estoque.
-func (f *checkoutFixture) wantPaid(t *testing.T, id string, units int) orders.Order {
-	t.Helper()
-	o := f.order(t, id)
-	if o.Status != orders.StatusPaid || o.PaidAt.IsZero() {
-		t.Fatalf("pedido = %s, notas %q", o.Status, o.Notes)
-	}
-	if got := f.sold(t); got != units {
-		t.Fatalf("unidades vendidas = %d, esperado %d", got, units)
-	}
-	return o
 }

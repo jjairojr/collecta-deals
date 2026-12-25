@@ -8,6 +8,7 @@ import KindToggle from "@/components/ui/KindToggle";
 import FaqSection from "@/components/ui/FaqSection";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import SealedDetailView from "@/components/product/SealedDetailView";
+import { MORE_SEALED_ID, sealedNext } from "@/lib/sold-out-next";
 import {
   SealedCollectionAbout,
   SealedCollectionLinks,
@@ -44,6 +45,7 @@ import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
 import { sealedDescription, sealedStock, sealedTitle } from "@/lib/stock-words";
 import { beforeChristmas, showChristmasClosed } from "@/lib/christmas";
+import { etbName, sealedProductTitle } from "@/lib/titles";
 
 export const revalidate = 60;
 
@@ -78,10 +80,12 @@ export async function generateMetadata({
   }
   const { item, live } = res;
   return {
-    title: `${item.headline ?? item.name} · ${item.gameLabel}`,
+    // G1018 R2 e R3: pacotes do "O que vem", jogo sem repetir e teto de 60. G1041: "ETB"
+    // no title e na description da Coleção Treinador Avançado.
+    title: sealedProductTitle(item),
     description: item.soldOut
-      ? `${item.name} está esgotado na Collecta.${KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""} Pergunte pelo WhatsApp se vai voltar ao estoque.`
-      : `Comprar ${item.name} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original${KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
+      ? `${etbName(item.name)} está esgotado na Collecta.${KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""} Pergunte pelo WhatsApp se vai voltar ao estoque.`
+      : `Comprar ${etbName(item.name)} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original${KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
     alternates: { canonical: `/selado/${slug}` },
     robots: live ? undefined : { index: false },
     openGraph: productOpenGraph(`/selado/${slug}`, listingPhotoURL(item.slug, item.imageURL)),
@@ -160,6 +164,10 @@ export default async function SeladoSlugPage({
   const booster = boosterDealFor(freeShippingBooster, sealed);
   const boosterQty = booster?.sku === item.sku ? booster.qty : 0;
   const withPage = collection !== undefined && hasCollectionPage(collection, siblings.length);
+  // Lote 247 (G746): o esgotado leva à grade da coleção ou aos selados do jogo.
+  const soldOutNext = item.soldOut
+    ? sealedNext(item.game, others.length, collection?.short, sealed.some((s) => s.game === item.game))
+    : undefined;
   return (
     <>
       {live && <JsonLd data={sealedProductJsonLd(item, freeShippingMinBRL, reviews)} />}
@@ -183,6 +191,7 @@ export default async function SeladoSlugPage({
         rating={<ProductRatingLink reviews={reviews} />}
         christmasClosed={showChristmasClosed()}
         christmasMail={beforeChristmas()}
+        soldOutNext={soldOutNext}
       />
       <Container className="pb-6">
         {collection ? (
@@ -192,7 +201,7 @@ export default async function SeladoSlugPage({
         )}
         <ProductReviewsSection reviews={reviews} card={false} className="mt-10" />
         {others.length > 0 && collection && (
-          <section className="mt-10">
+          <section id={MORE_SEALED_ID} className="mt-10 scroll-mt-24">
             <SectionHead
               title={`Mais produtos de ${collection.short}`}
               eyebrow="MESMA COLECAO"
