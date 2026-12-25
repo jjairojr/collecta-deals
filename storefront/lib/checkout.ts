@@ -398,6 +398,11 @@ export function stockFromLines(lines: LineProblem[]): Record<string, number> {
 // para servir antes e depois do deploy.
 export const COUPONS_DOWN = "Os cupons estão fora do ar. Nada foi cobrado. Tente de novo, tire o cupom ou feche pelo WhatsApp.";
 
+// G1116: o servidor está sem o serviço de cupom e recusa com 409 cupons_desligados. Tentar de
+// novo não muda nada, então o texto pede para tirar o cupom. Texto do Designer (design.md, "G1116").
+export const COUPONS_OFF_ERROR = "cupons_desligados";
+export const COUPONS_OFF = "Os cupons estão pausados agora. Nada foi cobrado. Tire o cupom para seguir ou feche pelo WhatsApp.";
+
 // O que o servidor diz ao recusar o pedido (internal/api/orders.go), em texto de
 // tela. O que não está aqui é recado de sistema e não aparece para o cliente.
 const ORDER_ERRORS: Record<string, string> = {
@@ -416,6 +421,7 @@ const ORDER_ERRORS: Record<string, string> = {
   erro_interno: "Não conseguimos criar o pedido. Nada foi cobrado. Tente de novo ou feche pelo WhatsApp.",
   cupons_indisponiveis: COUPONS_DOWN,
   "cupons indisponíveis no momento": COUPONS_DOWN,
+  [COUPONS_OFF_ERROR]: COUPONS_OFF,
 };
 
 /**

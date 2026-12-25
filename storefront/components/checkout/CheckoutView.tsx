@@ -107,6 +107,7 @@ import {
   carriersOf,
   cents,
   cheapestFirst,
+  COUPONS_OFF_ERROR,
   digits,
   isJoin,
   isOutOfStock,
@@ -1840,6 +1841,11 @@ export default function CheckoutView({
         setPromo(null);
         setCouponsVersion((n) => n + 1);
         setNotice(data.message ?? "Esse cupom não pôde ser aplicado. Confira seus cupons e tente de novo.");
+      } else if (data.error === COUPONS_OFF_ERROR) {
+        // G1116: os cupons escolhidos ficam. Quem tira é a pessoa, como o aviso pede.
+        trackCouponError(COUPONS_OFF_ERROR);
+        setCouponsVersion((n) => n + 1);
+        setNotice(orderErrorNotice(data.error, data.previousOrder));
       } else if (data.error === "login_required") {
         trackCouponError("login_required");
         setSelectedCoupons([]);
