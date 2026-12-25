@@ -218,7 +218,7 @@ func (s *Server) handleAgentDelivered(w http.ResponseWriter, r *http.Request) {
 	if kind == "t" {
 		if _, err := s.Checkout.Orders.Update(ref, func(o *orders.Order) {
 			if sameTracking(o.TrackingCode, sub) {
-				o.TrackingNotified = sub
+				trackingSent(o, sub)
 			}
 		}); err != nil {
 			agentError(w, http.StatusNotFound, "pedido não encontrado")
@@ -286,9 +286,13 @@ func (s *Server) handleAgentFailed(w http.ResponseWriter, r *http.Request) {
 	}
 	if kind == "t" {
 		if in.Permanent {
+			now := s.psNow()
 			if _, err := s.Checkout.Orders.Update(ref, func(o *orders.Order) {
-				if sameTracking(o.TrackingCode, sub) {
+				// Já terminado, fica o primeiro resultado: a falha repetida ou atrasada não
+				// desmente a entrega.
+				if sameTracking(o.TrackingCode, sub) && !sameTracking(o.TrackingNotified, sub) {
 					o.TrackingNotified = sub
+					o.TrackingFailure = &orders.TrackingFailure{Code: sub, At: now, Reason: trackingFailureReason(reason)}
 				}
 			}); err != nil {
 				agentError(w, http.StatusNotFound, "pedido não encontrado")
@@ -339,6 +343,20 @@ func (s *Server) handleAgentFailed(w http.ResponseWriter, r *http.Request) {
 	}
 	s.notify("Pós-venda: mensagem não entregue", fmt.Sprintf("%s (pedido #%d): %s", postsale.FirstName(c.Name), c.OrderNumber, reason))
 	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// trackingFailureReason troca o texto livre do atendente por um motivo da lista fixa.
+func trackingFailureReason(text string) orders.TrackingFailureReason {
+	t := strings.Join(strings.Fields(postsale.Fold(text)), " ")
+	for _, p := range []string{"sem whatsapp", "nao tem whatsapp", "nao possui whatsapp", "nao usa whatsapp", "nao esta no whatsapp", "nao tem conta no whatsapp"} {
+		if strings.Contains(t, p) {
+			return orders.TrackingNoWhatsApp
+		}
+	}
+	if strings.Contains(t, "invalido") && (strings.Contains(t, "numero") || strings.Contains(t, "telefone")) {
+		return orders.TrackingInvalidNumber
+	}
+	return orders.TrackingOtherReason
 }
 
 type watchMessage struct {

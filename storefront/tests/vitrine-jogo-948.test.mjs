@@ -89,6 +89,12 @@ test("V2: a seção vem logo depois da grade de selados, com o card e a grade de
   assert.match(secao, /<TrackViewItemList\s+items=\{singles\}/);
   assert.match(secao, /<SingleCard key=\{s\.slug\} item=\{s\} showLanguage \/>/);
   assert.match(hub, /\{singles\.length > 0 && \(/);
+  // No celular (G743), sem classe de ordem: logo depois dos selados, antes dos botões e do texto.
+  const abre = hub.slice(hub.lastIndexOf("<section", avulsas), avulsas);
+  assert.match(abre, /<section className="mt-10 max-sm:mt-8 max-sm:flex max-sm:flex-col">/);
+  assert.doesNotMatch(abre, /order-/);
+  const fim = hub.indexOf("</section>", avulsas);
+  assert.match(hub.slice(fim, hub.indexOf("<SealedShelfLinks")), /^<\/section>\s*\)\}\s*<\/div>\s*$/, "fecha o bloco do topo");
 });
 
 // ---------- V3 ----------

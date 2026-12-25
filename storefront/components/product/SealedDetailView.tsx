@@ -10,8 +10,9 @@ import ArtPlaceholder, { isItemPhoto } from "@/components/ui/ArtPlaceholder";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Stepper from "@/components/ui/Stepper";
 import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
-import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
+import { BAR_BUY_NOW_LIST, BUY_NOW_BUTTON, BUY_NOW_LIST, isBuyNow } from "@/components/product/BuyNow";
 import SoldOutBox from "@/components/product/SoldOutBox";
+import type { SoldOutNext } from "@/lib/sold-out-next";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
@@ -48,6 +49,7 @@ export default function SealedDetailView({
   rating,
   christmasClosed = false,
   christmasMail = false,
+  soldOutNext,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -66,6 +68,8 @@ export default function SealedDetailView({
   christmasClosed?: boolean;
   /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
   christmasMail?: boolean;
+  /** Lote 247: no esgotado, o botão de compra antes do WhatsApp (sealedNext, accessoryNext). */
+  soldOutNext?: SoldOutNext;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -86,6 +90,9 @@ export default function SealedDetailView({
   const promise = shipsByPromise(item);
   const kits = item.soldOut ? [] : (item.kits ?? []);
   const kit = kits.find((k) => k.sku === kitSKU);
+  // G1129: no selado com kits, a barra fixa leva ao checkout (COMPRAR AGORA) e observa o
+  // COMPRAR AGORA da página. Sem kits, pré-venda e esgotado seguem com a barra de antes.
+  const barBuyNow = kits.length > 0 && !preorder;
   const price = kit ? kit.price : item.price;
   const cardPrice = kit ? kit.cardPrice : item.cardPrice;
   const bestKit = kits.reduce<KitOffer | undefined>(
@@ -141,7 +148,7 @@ export default function SealedDetailView({
   // Devolve se o produto está no carrinho depois do toque (entrou agora ou já estava no limite).
   const addToCart = (origin?: string): boolean => {
     // COMPRAR AGORA não soma de novo: deixa a maior entre o carrinho e a escolha (lote 111).
-    const put = origin === BUY_NOW_LIST ? ensure : add;
+    const put = isBuyNow(origin) ? ensure : add;
     const inCart = (line: { slug: string; sku: string }) => lines.some((l) => lineKey(l) === lineKey(line));
     if (kit) {
       const line = kitToCartLine(item, kit, item.stockLeft);
@@ -168,11 +175,12 @@ export default function SealedDetailView({
 
   // COMPRAR AGORA: põe no carrinho sem apagar o resto e sem somar ao que já estava
   // (fica a maior quantidade) e abre o checkout, que conta o InitiateCheckout.
-  const buyNow = () => {
+  // G1131: a barra passa a lista dela; o botão da página segue com comprar_agora.
+  const buyNow = (list: string = BUY_NOW_LIST) => {
     if (going.current) {
       return;
     }
-    if (addToCart(BUY_NOW_LIST)) {
+    if (addToCart(list)) {
       going.current = true;
       router.push("/checkout");
     }
@@ -272,6 +280,7 @@ export default function SealedDetailView({
               notice={notice}
               compact
               buttonRef={pageButton}
+              next={soldOutNext}
             />
           ) : (
             <div
@@ -442,7 +451,7 @@ export default function SealedDetailView({
               <div className={`mt-3.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "" : "lg:mt-5"}`}>
                 <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} touch />
                 <button
-                  ref={pageButton}
+                  ref={barBuyNow ? undefined : pageButton}
                   type="button"
                   onClick={() => addToCart()}
                   aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
@@ -455,9 +464,11 @@ export default function SealedDetailView({
                 </button>
               </div>
               <button
+                ref={barBuyNow ? pageButton : undefined}
                 type="button"
-                onClick={buyNow}
+                onClick={() => buyNow()}
                 aria-label="Comprar agora e ir para o checkout"
+                aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
                 className={`mt-3 w-full max-lg:shrink-0 ${BUY_NOW_BUTTON}`}
                 style={{ ["--sh" as string]: "6px" }}
               >
@@ -520,20 +531,38 @@ export default function SealedDetailView({
           </BuyBar>
         ) : (
           <BuyBar
-            title={barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name)}
-            shipping={preorder ? preorderBar(item) : undefined}
+            // G950 (L1): até 24/12, no lugar do nome cortado, o prazo do correio. Kit, pré-venda e
+            // produto com aviso (barTitle) ficam como antes. Em 25/12 christmasMail vira falso e o nome volta.
+            title={
+              christmasMail && !preorder && !kit && !barTitle
+                ? undefined
+                : (barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name))
+            }
+            shipping={preorder ? preorderBar(item) : christmasMail && !kit && !barTitle ? "Correio: após o Natal" : undefined}
             price={brl(price)}
             priceNote={cardPrice !== undefined ? "no Pix" : undefined}
           >
-            <button
-              type="button"
-              onClick={() => addToCart(BAR_LIST)}
-              aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
-              aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
-              className={BUY_BAR_BUTTON}
-            >
-              {preorder ? "GARANTIR" : "ADICIONAR"}
-            </button>
+            {barBuyNow ? (
+              <button
+                type="button"
+                onClick={() => buyNow(BAR_BUY_NOW_LIST)}
+                aria-label="Comprar agora e ir para o checkout"
+                aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
+                className={`${BUY_BAR_BUTTON} max-[359.98px]:px-3 max-[359.98px]:text-[9px]`}
+              >
+                COMPRAR AGORA
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => addToCart(BAR_LIST)}
+                aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
+                aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
+                className={BUY_BAR_BUTTON}
+              >
+                {preorder ? "GARANTIR" : "ADICIONAR"}
+              </button>
+            )}
           </BuyBar>
         ))}
       {photoOpen && item.imageURL && (

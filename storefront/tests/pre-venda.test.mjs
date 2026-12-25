@@ -59,12 +59,12 @@ test("llms: data futura aparece, vencida não", () => {
   assert.equal(preorderNote({ shipsFrom: "2026-11-30" }, "2026-12-01"), "pré-venda, data de envio a confirmar");
 });
 
-test("dados estruturados: PreOrder sempre, availabilityStarts só com data que vale", () => {
+test("dados estruturados: PreOrder só com data que vale; vencida, em estoque (G1134)", () => {
   const json = (d) => JSON.stringify(sealedProductJsonLd(selado(d)));
   assert.match(json(FUTURO), /schema.org\/PreOrder/);
   assert.match(json(FUTURO), /"availabilityStarts":"2999-12-31"/);
-  assert.match(json(ONTEM), /schema.org\/PreOrder/);
-  assert.doesNotMatch(json(ONTEM), /availabilityStarts/);
+  assert.match(json(ONTEM), /schema.org\/InStock/);
+  assert.doesNotMatch(json(ONTEM), /PreOrder|availabilityStarts/);
 });
 
 const VOL7 = { slug: "pokemon-gem-pack-vol-07", sku: "sealed|pokemon|(chn) caixa de booster - gem pack vol.7|||", name: "(CHN) Caixa de Booster - GEM Pack Vol.7", shipsFrom: "2026-12-15" };

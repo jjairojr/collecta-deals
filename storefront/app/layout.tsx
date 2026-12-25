@@ -26,7 +26,9 @@ import CartToast from "@/components/cart/CartToast";
 import { pickCardAccessory } from "@/lib/offers";
 import GAFlush from "@/components/chrome/GAFlush";
 import MetaPixel from "@/components/chrome/MetaPixel";
-import JsonLd from "@/components/seo/JsonLd";
+import MeasureFallback from "@/components/chrome/MeasureFallback";
+import LayoutJsonLd from "@/components/seo/LayoutJsonLd";
+import { jsonLdText, LAYOUT_JSONLD_IDS } from "@/lib/layout-jsonld";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteURL),
@@ -90,13 +92,16 @@ export default async function RootLayout({
         <script
           dangerouslySetInnerHTML={{ __html: measureBootScript(measuredHosts(), process.env.NEXT_PUBLIC_GA_ID) }}
         />
+        {/* G1066: nas 404 feitas na hora o script acima não roda; este decide no navegador. */}
+        <MeasureFallback />
         {/* De onde veio a visita (utm, fbclid, gclid, domínio), antes de o GA e o Pixel mexerem no link. */}
         <script dangerouslySetInnerHTML={{ __html: originBootScript(measuredHosts()) }} />
         {/* Lote 159: tira o código do rascunho ("#r=") da barra antes do GA e do Pixel. */}
         <script dangerouslySetInnerHTML={{ __html: draftBootScript() }} />
-        <JsonLd data={organizationJsonLd(catalog.freeShippingMinBRL)} />
-        <JsonLd data={webSiteJsonLd()} />
-        <JsonLd data={storeJsonLd()} />
+        {/* G1069: id fixo em cada bloco, para a página não ganhar um segundo quando o navegador a refaz. */}
+        <LayoutJsonLd id={LAYOUT_JSONLD_IDS.organization} text={jsonLdText(organizationJsonLd(catalog.freeShippingMinBRL))} />
+        <LayoutJsonLd id={LAYOUT_JSONLD_IDS.website} text={jsonLdText(webSiteJsonLd())} />
+        <LayoutJsonLd id={LAYOUT_JSONLD_IDS.store} text={jsonLdText(storeJsonLd())} />
         <AccountProvider>
         <CartProvider>
           <Scanlines />

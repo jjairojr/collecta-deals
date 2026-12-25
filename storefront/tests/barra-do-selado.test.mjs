@@ -22,7 +22,9 @@ test("aparece com menos de 80% do botão da página à vista, com estoque ou esg
   assert.match(medida, /const SEEN = 0\.8;/);
   assert.match(medida, /intersectionRatio < SEEN/);
   assert.match(medida, /threshold: SEEN/);
-  assert.match(pagina, /<button\s+ref=\{pageButton\}\s+type="button"\s+onClick=\{[^}]*addToCart/);
+  // G1129: com kits, a barra observa o COMPRAR AGORA da página; sem kits, o ADICIONAR.
+  assert.match(pagina, /<button\s+ref=\{barBuyNow \? undefined : pageButton\}\s+type="button"\s+onClick=\{[^}]*addToCart/);
+  assert.match(pagina, /<button\s+ref=\{barBuyNow \? pageButton : undefined\}\s+type="button"\s+onClick=\{\(\) => buyNow\(\)\}/);
   assert.match(pagina, /<SoldOutBox[\s\S]*?buttonRef=\{pageButton\}[\s\S]*?\/>/);
   assert.match(ler("components/product/SoldOutBox.tsx"), /<a\s+ref=\{buttonRef\}/);
 });
@@ -55,7 +57,8 @@ test("pré-venda: a barra diz quando sai, nos três casos", async () => {
 });
 
 test("pré-venda: a data entra no lugar do nome, embaixo do kit, e nunca é cortada", () => {
-  assert.match(barras[1], /shipping=\{preorder \? preorderBar\(item\) : undefined\}/);
+  // G950: até 24/12 o ramo sem pré-venda leva "Correio: após o Natal" (tests/g950-*).
+  assert.match(barras[1], /shipping=\{preorder \? preorderBar\(item\) : christmasMail && !kit && !barTitle \? "Correio: após o Natal" : undefined\}/);
   assert.doesNotMatch(barras[0], /shipping/);
   assert.match(barra, /truncate[^"]*">\{title\}<\/div>\}\s+\{shipping && <div className="(?![^"]*(truncate|nowrap))[^"]*">\{shipping\}<\/div>\}/);
 });
@@ -96,14 +99,14 @@ test("a barra repete a 1ª frase do aviso da página; produto sem aviso fica com
     assert.equal(barTitleOf(outro), undefined, outro.name);
   }
   assert.match(ler("app/selado/[slug]/page.tsx"), /barTitle=\{barTitleOf\(item\)\}/);
-  assert.match(barras[1], /title=\{barTitle \?\? /);
+  assert.match(barras[1], /: \(barTitle \?\? /);
   assert.doesNotMatch(barras[0], /barTitle/);
 });
 
 test("medição: o mesmo add_to_cart, e só o da barra leva a marca", () => {
   assert.match(pagina, /const BAR_LIST = "barra_selado";/);
   assert.match(barras[1], /onClick=\{\(\) => addToCart\(BAR_LIST\)\}/);
-  assert.match(pagina, /ref=\{pageButton\}\s+type="button"\s+onClick=\{\(\) => addToCart\(\)\}/);
+  assert.match(pagina, /ref=\{barBuyNow \? undefined : pageButton\}\s+type="button"\s+onClick=\{\(\) => addToCart\(\)\}/);
   // o kit e a unidade passam a marca adiante
   assert.match(pagina, /price: kit\.price \/ 100,\s+\},\s+origin,\s+\);/);
   assert.match(pagina, /trackAddToCart\(sealedItem\(item, added\), origin\);/);

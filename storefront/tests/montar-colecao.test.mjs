@@ -14,12 +14,14 @@ const carta = (set, number, price = 100) => ({
 test("118.1: na lista, o número vem antes da coleção e nunca é cortado", () => {
   const cartao = le("components/SingleCard.tsx");
   // O número fica num pedaço que não encolhe; só coleção e versão podem sumir no fim.
-  assert.match(cartao, /<span className="shrink-0 whitespace-nowrap">\s*\{isJapanese\(item\.variant\)[^\n]*\n\s*\{item\.number\}\s*<\/span>/);
-  assert.match(cartao, /const rest = \[hideSet \? "" : item\.set, variantWithoutLanguage\(item\.variant\)\]/);
+  // G1140: o número inteiro, da mesma conta do h1; a sigla sai quando o número já começa com ela.
+  assert.match(cartao, /<span className="shrink-0 whitespace-nowrap">\s*\{\(isJapanese\(item\.variant\)[^\n]*\n\s*\{card\.number\}\s*<\/span>/);
+  assert.match(cartao, /const rest = \[showSet \? item\.set : "", variantWithoutLanguage\(item\.variant\)\]/);
+  assert.match(cartao, /const showSet = !hideSet && !numberHasSet\(item\);/);
   assert.match(cartao, /<span className="min-w-0 truncate">/);
   assert.doesNotMatch(cartao, /\[item\.set, item\.number/);
   // Na página de uma coleção (ou com uma coleção no filtro), o nome dela sai da linha.
-  assert.match(le("components/singles/SinglesBrowse.tsx"), /<SingleCard key=\{s\.slug\} item=\{s\} showLanguage hideSet=\{colecaoSel\.length === 1\} \/>/);
+  assert.match(le("components/singles/SinglesBrowse.tsx"), /<SingleCard\s+key=\{s\.slug\}\s+item=\{s\}\s+showLanguage\s+hideSet=\{colecaoSel\.length === 1\}\s+priority=\{i < LIST_PRIORITY\}\s+\/>/);
 });
 
 test("118.2: o filtro de coleção mostra o rótulo da lista do pé (MEW 151)", () => {

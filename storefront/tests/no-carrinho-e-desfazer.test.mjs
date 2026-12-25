@@ -16,7 +16,7 @@ test("119.1: na lista, a carta que já está no carrinho mostra NO CARRINHO (N) 
   assert.match(c, /if \(inCart > 0\) \{\s*router\.push\("\/carrinho"\);\s*return;\s*\}\s*setState\("checking"\);/);
   assert.ok(c.indexOf("if (inCart > 0)") < c.indexOf("await stockNow(") && c.indexOf("await stockNow(") < c.indexOf("add(left === null"));
   assert.match(c, /<span>NO CARRINHO<\/span>\s*<span>\(\{inCart\}\)<\/span>/);
-  assert.match(c, /`\$\{item\.name\}: \$\{inCart\} no carrinho\. Ver o carrinho`/);
+  assert.match(c, /`\$\{cardProductName\(item\)\}: \$\{inCart\} no carrinho\. Ver o carrinho`/);
   assert.match(c, /: "\+ ADICIONAR"\}|\(\s*"\+ ADICIONAR"\s*\)/);
 });
 
@@ -76,6 +76,7 @@ test("119.5: WhatsApp do carrinho e \"Ver endereço e mapa\" com 44 px de toque"
 
 test("119.6: embaixo do carrinho fica só o pagamento seguro, sem a linha do frete pelo CEP", () => {
   const v = le("components/cart/CartView.tsx");
-  assert.match(v, /PAGAMENTO SEGURO VIA MERCADO PAGO\s*<\/p>/);
+  // G1029: a mesma linha, em letra normal.
+  assert.match(v, />Pagamento seguro pelo Mercado Pago<\/p>/);
   assert.doesNotMatch(v, /FRETE CALCULADO PELO SEU CEP/);
 });

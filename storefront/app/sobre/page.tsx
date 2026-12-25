@@ -6,7 +6,7 @@ import Container from "@/components/ui/Container";
 import Section from "@/components/ui/DocSection";
 import SectionHead from "@/components/ui/SectionHead";
 import { loadStoreReviews } from "@/lib/avaliacoes-server";
-import { showChristmasClosed } from "@/lib/christmas";
+import { pickupBeforeChristmas, showChristmasClosed, newYearClosedNote } from "@/lib/christmas";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
 
 export const metadata: Metadata = {
@@ -43,7 +43,7 @@ export default async function SobrePage() {
             </Link>
             .
           </p>
-          <ChristmasClosedNote initial={showChristmasClosed()} className="font-bold" />
+          <ChristmasClosedNote initial={showChristmasClosed()} pickup={pickupBeforeChristmas()} newYear={newYearClosedNote()} className="font-bold" />
         </Section>
         <Section title="Dados da empresa">
           <p>

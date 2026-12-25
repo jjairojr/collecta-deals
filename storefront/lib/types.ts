@@ -54,8 +54,15 @@ export interface Single {
   grade?: string;
   imageURL?: string;
   addedAt?: string;
+  // G1024: the last change shown on the site (RFC3339), when the server sends it.
+  siteChangedAt?: string;
   soldOut?: boolean;
+  /** G1110: outra carta do catálogo tem o mesmo nome limpo. Vem de nameTies, no loadCatalog. */
+  nameTie?: NameTie;
 }
+
+/** G1110: "finish" põe o acabamento no nome; "raw" deixa o nome de antes, que já diferencia. */
+export type NameTie = "finish" | "set" | "raw";
 
 export interface SingleDetail extends Single {
   rarity?: string;
@@ -107,6 +114,8 @@ export interface Sealed {
   featured?: boolean;
   soldOut?: boolean;
   addedAt?: string;
+  // G1024: the last change shown on the site (RFC3339), when the server sends it.
+  siteChangedAt?: string;
   gtin?: string;
   kits?: KitOffer[];
 }

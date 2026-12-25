@@ -78,7 +78,9 @@ test("sem resultado, a busca de presente leva ao guia e não sugere carta nem bo
   for (const term of ["presente", "natal", "presente até 100 reais"]) {
     const html = tela(term);
     assert.match(html, new RegExp(`<a [^>]*href="${GUIA}"[^>]*>VER O GUIA DE PRESENTES</a>`), term);
-    assert.match(texto(html), /Confira a escrita\.Procurando um presente\? O guia mostra o que comprar por pessoa e por faixa de preço\./, term);
+    // G1083: sem a linha "Confira a escrita"; a frase do guia é o status.
+    assert.match(html, /<p role="status"[^>]*>Procurando um presente\? O guia mostra o que comprar por pessoa e por faixa de preço\.<\/p>/, term);
+    assert.doesNotMatch(texto(html), /Confira a escrita/, term);
     assert.doesNotMatch(html, /href="\/buscar/, term);
   }
 });

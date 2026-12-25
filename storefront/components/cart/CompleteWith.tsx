@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
+import { cardProductName } from "@/lib/card-name";
 import { singleItem, trackAddToCart, trackFreeShippingAddSuggested } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { singleToCartLine } from "@/lib/cart-lines";
@@ -60,7 +61,7 @@ export default function CompleteWith({
                   angle="90"
                   label="FOTO"
                   imageURL={c.imageURL}
-                  alt={`${c.name} ${c.number} · ${c.set} · carta ${c.gameLabel}`}
+                  alt={cardProductName(c)}
                 />
               </div>
               <div className="px-2 pt-1.5">

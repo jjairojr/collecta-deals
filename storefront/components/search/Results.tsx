@@ -2,11 +2,13 @@ import Link from "next/link";
 import SealedCard from "@/components/SealedCard";
 import SingleCard from "@/components/SingleCard";
 import TrackViewItemList from "@/components/analytics/TrackViewItemList";
+import MissingSealed from "@/components/search/MissingSealed";
 import SearchSort from "@/components/search/SearchSort";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import Container from "@/components/ui/Container";
 import { GAME_NAMES } from "@/lib/games";
+import { LIST_PRIORITY } from "@/lib/list-priority";
 import type { Product, SearchKind, SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { sortProducts } from "@/lib/sort";
@@ -19,6 +21,13 @@ const KINDS: Record<SearchKind, { tipo: string; label: string; all: (n: number) 
   accessory: { tipo: "acessorios", label: "Acessórios", all: (n) => `VER OS ${n} ACESSORIOS` },
 };
 
+// G1060: com uma aba aberta, o texto de cima conta só a aba, com o nome do tipo.
+const NOUN: Record<SearchKind, [string, string]> = {
+  sealed: ["selado", "selados"],
+  single: ["carta", "cartas"],
+  accessory: ["acessório", "acessórios"],
+};
+
 // Quantos de cada tipo aparecem em "Tudo", antes do botão da lista inteira.
 const PREVIEW = 4;
 
@@ -27,11 +36,14 @@ export default function Results({
   result,
   tipo,
   ordem,
+  missingSealed,
 }: {
   term: string;
   result: SearchResult;
   tipo: string;
   ordem: string;
+  /** G1052: a coleção de One Piece sem selado à venda ("OP14"). */
+  missingSealed?: string;
 }) {
   const { order, total, corrected } = result;
   const listOf: Record<SearchKind, Product[]> = {
@@ -40,7 +52,10 @@ export default function Results({
     accessory: result.accessories,
   };
   const open = order.length === 1 ? order[0] : order.find((k) => KINDS[k].tipo === tipo);
-  const preorder = order.some((k) => listOf[k].some((p) => p.kind !== "single" && p.shipsFrom));
+  const tab = order.length > 1 ? open : undefined;
+  const shown = tab ? listOf[tab].length : total;
+  const noun = tab ? NOUN[tab][shown === 1 ? 0 : 1] : shown === 1 ? "produto" : "produtos";
+  const preorder = (tab ? [tab] : order).some((k) => listOf[k].some((p) => p.kind !== "single" && p.shipsFrom));
 
   const head = (
     <>
@@ -57,8 +72,9 @@ export default function Results({
         </p>
       )}
       <p role="status" className="mt-2 text-sm text-muted">
-        {total.toLocaleString("pt-BR")} {total === 1 ? "produto" : "produtos"} {preorder ? "à venda" : "em estoque"}
+        {shown.toLocaleString("pt-BR")} {noun} {preorder ? "à venda" : "em estoque"}
       </p>
+      {missingSealed && <MissingSealed code={missingSealed} />}
       {order.length > 1 && (
         <nav
           aria-label="Tipo de produto"
@@ -105,14 +121,14 @@ export default function Results({
         <div className="mt-6">
           <SearchSort current={ordem} />
           <div className="mt-6">
-            <Grid list={sortProducts(listOf[open], ordem)} />
+            <Grid list={sortProducts(listOf[open], ordem)} priorityCount={LIST_PRIORITY} />
           </div>
         </div>
       ) : (
         order.map((k, i) => (
           <section key={k} className={i === 0 ? "mt-8" : "mt-11"}>
             <SectionTitle>{KINDS[k].label}</SectionTitle>
-            <Grid list={listOf[k].slice(0, PREVIEW)} />
+            <Grid list={listOf[k].slice(0, PREVIEW)} priorityCount={i === 0 ? LIST_PRIORITY : 0} />
             {listOf[k].length > PREVIEW && (
               <div className="mt-6 flex justify-center">
                 <Link
@@ -130,12 +146,16 @@ export default function Results({
   );
 }
 
-function Grid({ list }: { list: Product[] }) {
+function Grid({ list, priorityCount }: { list: Product[]; priorityCount: number }) {
   return (
     <div className={SEARCH_GRID}>
       <TrackViewItemList items={list} listId="busca" listName="Busca do site" />
-      {list.map((p) =>
-        p.kind === "single" ? <SingleCard key={p.slug} item={p} showLanguage /> : <SealedCard key={p.slug} item={p} />,
+      {list.map((p, i) =>
+        p.kind === "single" ? (
+          <SingleCard key={p.slug} item={p} showLanguage priority={i < priorityCount} />
+        ) : (
+          <SealedCard key={p.slug} item={p} priority={i < priorityCount} />
+        ),
       )}
     </div>
   );

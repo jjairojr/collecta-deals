@@ -4,6 +4,7 @@
 // (freeShippingMinBRL), ">=" como o servidor (earnsFreeShipping). Nada aqui muda preço,
 // mínimo ou regra; nenhum valor fixo de mínimo.
 import { cartBarFreeShipping } from "@/lib/free-shipping";
+import type { NameTie } from "@/lib/types";
 
 /** O que a barra mostra. `pct` é a mesma conta da barra do carrinho (FreeShippingProgress). */
 export type NudgeBar =
@@ -59,6 +60,8 @@ export interface SuggestCard {
   grade?: string;
   imageURL?: string;
   soldOut?: boolean;
+  /** G1110: o desempate do nome limpo, para o alt da foto. */
+  nameTie?: NameTie;
 }
 
 /** O jogo do carrinho: o que soma mais valor no Pix (empate: ordem alfabética). Null sem jogo. */
@@ -221,7 +224,7 @@ export function suggestPool(singles: SuggestCard[], minBRL: number): SuggestCard
     }
   }
   const out = [...[...perReal.values()].sort(byPrice), ...top];
-  return out.map(({ slug, sku, game, gameLabel, name, set, number, variant, condition, language, price, cardPrice, qty, imageURL }) => ({
+  return out.map(({ slug, sku, game, gameLabel, name, set, number, variant, condition, language, price, cardPrice, qty, imageURL, nameTie }) => ({
     slug,
     sku,
     game,
@@ -236,5 +239,6 @@ export function suggestPool(singles: SuggestCard[], minBRL: number): SuggestCard
     ...(cardPrice !== undefined ? { cardPrice } : {}),
     qty,
     ...(imageURL ? { imageURL } : {}),
+    ...(nameTie ? { nameTie } : {}),
   }));
 }
