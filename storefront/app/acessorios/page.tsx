@@ -10,6 +10,7 @@ import { categoryPath, liveCategories } from "@/lib/accessory-guide";
 import { loadCatalog } from "@/lib/catalog";
 import { pixelText } from "@/lib/format";
 import { guidesFor } from "@/lib/guides";
+import { LIST_PRIORITY } from "@/lib/list-priority";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 
 export const revalidate = 60;
@@ -63,6 +64,7 @@ export default async function AcessoriosPage() {
           listId="acessorios"
           listName="Acessórios"
           empty="NENHUM ACESSORIO DISPONIVEL NO MOMENTO"
+          priorityCount={LIST_PRIORITY}
         />
         <GuideLinks guides={guidesFor("acessorios")} />
       </Container>

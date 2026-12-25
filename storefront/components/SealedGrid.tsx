@@ -7,11 +7,17 @@ export default function SealedGrid({
   listId = "selado",
   listName = "Produto selado",
   empty = "NENHUM SELADO DISPONIVEL NO MOMENTO",
+  priorityCount = 0,
 }: {
   list: (Sealed | Accessory)[];
   listId?: string;
   listName?: string;
   empty?: string;
+  /**
+   * Quantos cards do começo carregam a foto com prioridade (G601). Só a lista que abre a
+   * página passa 2; grades no meio ou no fim da página (produto, guia) ficam com 0.
+   */
+  priorityCount?: number;
 }) {
   if (list.length === 0) {
     return (
@@ -23,8 +29,8 @@ export default function SealedGrid({
   return (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-5">
       <TrackViewItemList items={list} listId={listId} listName={listName} />
-      {list.map((s) => (
-        <SealedCard key={s.slug} item={s} />
+      {list.map((s, i) => (
+        <SealedCard key={s.slug} item={s} priority={i < priorityCount} />
       ))}
     </div>
   );
