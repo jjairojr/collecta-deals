@@ -2688,9 +2688,10 @@ export default function CheckoutView({
               Editar carrinho
             </Link>
           </div>
-          {/* Lote 256: a mesma barra do carrinho, desde a Entrega, antes de escolher o frete. */}
+          {/* Lote 256: a mesma barra do carrinho, desde a Entrega, antes de escolher o frete.
+              G1107: com um frete pago escolhido, a frase diz que ele é pago, sem o ✓. */}
           {freeBar && (
-            <FreeShippingNudgeBar bar={freeBar} pix track="bg-outline" className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" />
+            <FreeShippingNudgeBar bar={freeBar} pix track="bg-outline" className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" paid={chosen !== null && shippingCents > 0} />
           )}
 
           <ul className="mt-4 space-y-2 text-sm">{itemRows}</ul>
