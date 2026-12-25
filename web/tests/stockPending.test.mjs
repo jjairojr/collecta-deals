@@ -55,7 +55,7 @@ test("segundo pagamento aprovado enquanto a baixa espera já aparece como a mais
     { paymentID: 2, status: "approved", amountBRL: 54.05 },
   ];
   const twice = { mp: { paymentID: 1, status: "approved", attempts } };
-  assert.deepEqual(extraPaymentsOf(order(twice)), [{ number: 101, paymentID: 2, amount: 54.05 }]);
+  assert.deepEqual(extraPaymentsOf(order(twice)), [{ number: 101, paymentID: 2, amount: 54.05, afterCancel: false }]);
   assert.deepEqual(extraPaymentsOf(order({ ...twice, stockPending: undefined })), []);
 });
 
