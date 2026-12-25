@@ -714,6 +714,16 @@ function BoosterProgress({ deal, missing, minBRL }: { deal: BoosterDeal; missing
 // The checkout makes the cheapest option free once the
 // products reach the minimum at the Pix price, whatever the payment
 // (internal/api/orders.go, applyFreeShipping), so the cart counts the Pix total too.
+// G1158: o "Continuar comprando ›" das caixas com falta (reais e envelope). O py-3 com -my-3 dá
+// área de toque sem aumentar a linha.
+function KeepShoppingLink({ href }: { href: string }) {
+  return (
+    <Link data-continuar-comprando href={href} className="-my-3 inline-block whitespace-nowrap py-3 font-bold text-brand underline">
+      Continuar comprando ›
+    </Link>
+  );
+}
+
 // The other rule (lote 157): with the booster of freeShippingSKU in the cart, the box counts
 // its units (kits by their units, as the server) instead of the reais, until the deal or
 // the reais make the cheapest option free.
@@ -748,6 +758,9 @@ function FreeShippingProgress({
         <p className="mt-2 text-[11px] text-muted">
           {freeShippingRule(minBRL)}
         </p>
+        <p className="mt-2 text-[13px]">
+          <KeepShoppingLink href={keepShopping} />
+        </p>
       </div>
     );
   }
@@ -755,14 +768,11 @@ function FreeShippingProgress({
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
       <p data-frete-resumo className="text-[13px] text-white">
         {state === "free" ? `Frete grátis liberado ${FREE_OPTION}.` : `Faltam ${missing} para o frete grátis.`}
-        {/* G1158: o caminho de volta à coleção, junto do que falta. O py-3 com -my-3 dá área
-            de toque sem aumentar a linha. */}
+        {/* G1158: o caminho de volta à coleção, junto do que falta. */}
         {state === "missing" && (
           <>
             {" "}
-            <Link data-continuar-comprando href={keepShopping} className="-my-3 inline-block whitespace-nowrap py-3 font-bold text-brand underline">
-              Continuar comprando ›
-            </Link>
+            <KeepShoppingLink href={keepShopping} />
           </>
         )}
       </p>

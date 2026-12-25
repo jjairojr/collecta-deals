@@ -124,14 +124,17 @@ test("G1158.4: sem carta, os selados ou os acessórios do último item; carrinho
   assert.equal(keepShoppingHref([], jogos, abertas), "/singles");
 });
 
-test("G1158.5: o link fica junto da falta do frete grátis, só com falta, e a frase da falta não muda", () => {
+test("G1158.5: o link fica junto da falta do frete grátis, nos reais e no envelope, e a frase da falta não muda", () => {
   const v = le("components/cart/CartView.tsx");
   // A 2ª caixa marcada é a dos reais; a 1ª é a dos boosters.
   const ini = v.lastIndexOf("<p data-frete-resumo");
   const caixa = v.slice(ini, v.indexOf("</p>", ini));
   assert.match(caixa, /`Faltam \$\{missing\} para o frete grátis\.`\}/);
-  assert.match(caixa, /\{state === "missing" && \(\s*<>\s*\{" "\}\s*<Link data-continuar-comprando href=\{keepShopping\}[^>]*>\s*Continuar comprando ›\s*<\/Link>/);
-  assert.match(caixa, /className="-my-3 inline-block whitespace-nowrap py-3 /, "área de toque de 44 px");
+  assert.match(caixa, /\{state === "missing" && \(\s*<>\s*\{" "\}\s*<KeepShoppingLink href=\{keepShopping\} \/>/);
+  assert.match(v, /\{ENVELOPE_NOTE\}<\/p>\s*<p className="mt-2 text-\[11px\] text-muted">\s*\{freeShippingRule\(minBRL\)\}\s*<\/p>\s*<p className="mt-2 text-\[13px\]">\s*<KeepShoppingLink href=\{keepShopping\} \/>/);
+  assert.equal((v.match(/<KeepShoppingLink /g) ?? []).length, 2);
+  const link = v.slice(v.indexOf("function KeepShoppingLink"), v.indexOf("// The other rule"));
+  assert.match(link, /<Link data-continuar-comprando href=\{href\} className="-my-3 inline-block whitespace-nowrap py-3 [^"]*">\s*Continuar comprando ›\s*<\/Link>/, "área de toque de 44 px");
   assert.equal((v.match(/>\s*Continuar comprando ›\s*</g) ?? []).length, 1);
   assert.match(le("app/carrinho/page.tsx"), /openSets=\{openSetPaths\(singles\)\}/);
 });
