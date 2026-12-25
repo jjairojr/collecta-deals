@@ -196,7 +196,8 @@ func (s *Server) runCard(send *cardSend, w http.ResponseWriter, r *http.Request,
 	rec := &replyRecorder{ResponseWriter: w, header: http.Header{}}
 	defer func() {
 		if p := recover(); p != nil {
-			s.logCheckout("cartão no site: erro interno: %v", p)
+			// G889: o valor do panic pode trazer dado do pagamento; vai só o tipo.
+			s.logCheckout("cartão no site: erro interno: %s (%T)", cardPanicMark, p)
 			rec = &replyRecorder{ResponseWriter: w, header: http.Header{}}
 			cardUnknown(rec)
 		}
@@ -204,6 +205,9 @@ func (s *Server) runCard(send *cardSend, w http.ResponseWriter, r *http.Request,
 	}()
 	s.payCard(rec, r.WithContext(ctx), gw, in, key)
 }
+
+// cardPanicMark marca no registro o panic da cobrança com cartão, sem o valor dele.
+const cardPanicMark = "panic_cobranca_cartao"
 
 // cardUnknown responde que o pagamento não terminou e pode ter cobrado.
 func cardUnknown(w http.ResponseWriter) {
