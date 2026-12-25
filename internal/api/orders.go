@@ -1691,6 +1691,8 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		if refusedPayment(pay.Status) && notTheOpenSend(pay, o.MP.SiteCardOpen) {
 			return nil
 		}
+		// O mesmo aprovado de novo (aviso repetido, ou a consulta e depois o aviso atrasado).
+		repeat := pay.Status == "approved" && o.MP.PaymentID == pay.ID && o.MP.Status == "approved"
 		o.MP.PaymentID = pay.ID
 		o.MP.Status = pay.Status
 		o.MP.Method = pay.Method
@@ -1703,7 +1705,7 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 				soldOut, stockErr = s.paidWithoutHold(o, pay, status, others, now)
 			}
 			if stockErr == nil && !soldOut {
-				stockErr = s.settle(o, pay, now)
+				stockErr = s.settle(o, pay, repeat, now)
 				if stockErr == nil {
 					settleVaultShip(o, others, now)
 				}
@@ -1904,10 +1906,15 @@ func (s *Server) paidWithoutHold(o *orders.Order, pay mercadopago.Payment, was o
 
 // settle dá baixa no estoque e marca o pedido pago. Erro é estoque que não leu ou não
 // gravou: quem chama guarda o pagamento e tenta de novo. Falta de estoque não é erro.
-func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, now time.Time) error {
+// repeat diz que este mesmo pagamento já estava gravado como aprovado no pedido: a
+// nota do valor diferente não se repete (G917, como o cancelado).
+func (s *Server) settle(o *orders.Order, pay mercadopago.Payment, repeat bool, now time.Time) error {
 	if math.Abs(pay.AmountBRL-o.Totals.TotalBRL) >= 0.01 {
 		o.Status = orders.StatusFailed
-		o.Notes = appendNote(o.Notes, fmt.Sprintf("valor pago %.2f difere do total %.2f", pay.AmountBRL, o.Totals.TotalBRL))
+		note := fmt.Sprintf("valor pago %.2f difere do total %.2f", pay.AmountBRL, o.Totals.TotalBRL)
+		if !repeat || !strings.Contains(o.Notes, note) {
+			o.Notes = appendNote(o.Notes, note)
+		}
 		return nil
 	}
 	if err := s.adoptRecordedSales(o); err != nil {

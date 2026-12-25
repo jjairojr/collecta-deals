@@ -113,7 +113,7 @@ func TestSiteSettleQueuesLigaRemoval(t *testing.T) {
 		Lines:  []orders.Line{{SKU: trades.SKU("onepiece", stored), Game: "onepiece", Name: "Teach", Qty: 2, UnitBRL: 150}},
 		Totals: orders.Totals{TotalBRL: 300},
 	}
-	if err := s.settle(&o, mercadopago.Payment{AmountBRL: 300}, time.Now()); err != nil {
+	if err := s.settle(&o, mercadopago.Payment{AmountBRL: 300}, false, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if o.Status != orders.StatusPaid {

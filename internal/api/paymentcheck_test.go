@@ -532,7 +532,23 @@ func TestPaymentCheckDue(t *testing.T) {
 		{"depois da terceira", 10 * time.Hour, 3 * time.Hour, nil, false},
 		{"antigo, 72 h", 73 * time.Hour, 0, nil, false},
 		{"pago", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusPaid }, false},
-		{"recusado", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusFailed }, false},
+		// G917: o recusado segue a regra do cancelado.
+		{"recusado", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusFailed }, true},
+		{"recusado, link ainda vale", -time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusFailed }, false},
+		{"recusado, venceu agora", time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusFailed }, false},
+		{"recusado, já respondeu", 10 * time.Minute, 7 * time.Minute, func(o *orders.Order) { o.Status = orders.StatusFailed }, false},
+		{"recusado, segunda vez", 31 * time.Minute, 28 * time.Minute, func(o *orders.Order) { o.Status = orders.StatusFailed }, true},
+		{"recusado, antigo", 73 * time.Hour, 0, func(o *orders.Order) { o.Status = orders.StatusFailed }, false},
+		{"recusado sem link", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusFailed; o.MP.PreferenceID = "" }, false},
+		{"recusado com aprovado (valor diferente)", 10 * time.Minute, 0, func(o *orders.Order) {
+			o.Status = orders.StatusFailed
+			o.MP.Status = "approved"
+		}, false},
+		{"recusado com aprovado nas tentativas", 10 * time.Minute, 0, func(o *orders.Order) {
+			o.Status = orders.StatusFailed
+			o.MP.Attempts = []orders.PaymentAttempt{{PaymentID: 8, Status: "approved"}}
+		}, false},
+		{"recusado já pago", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusFailed; o.PaidAt = now.Add(-time.Hour) }, false},
 		{"cancelado", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusCancelled }, true},
 		{"cancelado, link ainda vale", -time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusCancelled }, false},
 		{"cancelado, já respondeu", 10 * time.Minute, 7 * time.Minute, func(o *orders.Order) { o.Status = orders.StatusCancelled }, false},
