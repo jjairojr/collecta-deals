@@ -24,7 +24,7 @@ test("aparece com menos de 80% do botão da página à vista, com estoque ou esg
   assert.match(medida, /threshold: SEEN/);
   // G1129: com kits, a barra observa o COMPRAR AGORA da página; sem kits, o ADICIONAR.
   assert.match(pagina, /<button\s+ref=\{barBuyNow \? undefined : pageButton\}\s+type="button"\s+onClick=\{[^}]*addToCart/);
-  assert.match(pagina, /<button\s+ref=\{barBuyNow \? pageButton : undefined\}\s+type="button"\s+onClick=\{buyNow\}/);
+  assert.match(pagina, /<button\s+ref=\{barBuyNow \? pageButton : undefined\}\s+type="button"\s+onClick=\{\(\) => buyNow\(\)\}/);
   assert.match(pagina, /<SoldOutBox[\s\S]*?buttonRef=\{pageButton\}[\s\S]*?\/>/);
   assert.match(ler("components/product/SoldOutBox.tsx"), /<a\s+ref=\{buttonRef\}/);
 });

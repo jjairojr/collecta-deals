@@ -249,18 +249,24 @@ test("abaixo de 360 px o COMPRAR AGORA da barra encolhe, e o preço nunca quebra
   assert.equal(barraDe(abre(selado())).props.priceNote, "no Pix");
 });
 
-test("o COMPRAR AGORA da barra conta 1 add_to_cart com a lista comprar_agora, como o da página", () => {
+// G1131: a barra passou a contar com a lista própria (g1131-barra-rotulo-e-aviso.test.mjs).
+test("o COMPRAR AGORA da barra conta 1 add_to_cart com a lista barra_comprar_agora, e compra como o da página", () => {
   const arvore = abre(selado(), { kit: "TST-30TH-K3", qty: 2 });
   const botao = botaoDaBarra(arvore);
   botao.props.onClick();
   botao.props.onClick();
   assert.equal(g.eventos.length, 1);
-  assert.equal(g.eventos[0].lista, BUY_NOW_LIST);
-  assert.equal(BUY_NOW_LIST, "comprar_agora");
+  assert.equal(g.eventos[0].lista, "barra_comprar_agora");
+  assert.notEqual(g.eventos[0].lista, BUY_NOW_LIST);
   assert.equal(g.eventos[0].it.price, 1710);
   assert.deepEqual(g.postos, [{ jeito: "ensure", sku: "TST-30TH-K3", qty: 2 }]);
   assert.deepEqual(g.push, ["/checkout"]);
-  // o mesmo do botão da página
-  const daPagina = observado(arvore);
-  assert.equal(daPagina.props.onClick, botao.props.onClick);
+  // o botão da página compra o mesmo, com a lista comprar_agora
+  const pagina = observado(abre(selado(), { kit: "TST-30TH-K3", qty: 2 }));
+  pagina.props.onClick();
+  assert.equal(g.eventos.length, 1);
+  assert.equal(g.eventos[0].lista, BUY_NOW_LIST);
+  assert.equal(g.eventos[0].it.price, 1710);
+  assert.deepEqual(g.postos, [{ jeito: "ensure", sku: "TST-30TH-K3", qty: 2 }]);
+  assert.deepEqual(g.push, ["/checkout"]);
 });
