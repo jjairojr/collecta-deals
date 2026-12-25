@@ -153,27 +153,38 @@ func TopSoldCards(days []DaySnapshot) []CardSale {
 func SalesBySnapshot(days []DaySnapshot) []SnapshotSales {
 	out := make([]SnapshotSales, 0, len(days))
 	for i := 1; i < len(days); i++ {
-		cards := salesBetween(days[i-1], days[i])
-		SortCardSales(cards)
-		units, revenue := 0, 0.0
-		for _, c := range cards {
-			units += c.Units
-			revenue += c.RevenueBRL
-		}
-		out = append(out, SnapshotSales{
-			Date:           days[i].Date,
-			PrevDate:       days[i-1].Date,
-			CapturedAt:     days[i].CapturedAt,
-			PrevCapturedAt: days[i-1].CapturedAt,
-			Units:          units,
-			RevenueBRL:     revenue,
-			Cards:          cards,
-		})
+		out = append(out, intervalSales(days[i-1], days[i]))
 	}
+	sortSnapshotSales(out)
+	return out
+}
+
+// intervalSales is one entry of SalesBySnapshot: the cards sold between two
+// consecutive snapshots. It depends only on the two snapshots.
+func intervalSales(prev, cur DaySnapshot) SnapshotSales {
+	cards := salesBetween(prev, cur)
+	SortCardSales(cards)
+	units, revenue := 0, 0.0
+	for _, c := range cards {
+		units += c.Units
+		revenue += c.RevenueBRL
+	}
+	return SnapshotSales{
+		Date:           cur.Date,
+		PrevDate:       prev.Date,
+		CapturedAt:     cur.CapturedAt,
+		PrevCapturedAt: prev.CapturedAt,
+		Units:          units,
+		RevenueBRL:     revenue,
+		Cards:          cards,
+	}
+}
+
+// sortSnapshotSales puts the newest interval first.
+func sortSnapshotSales(out []SnapshotSales) {
 	sort.SliceStable(out, func(i, j int) bool {
 		return out[i].Date > out[j].Date
 	})
-	return out
 }
 
 // PoolSnapshotSales merges the per-set snapshot timelines into one combined

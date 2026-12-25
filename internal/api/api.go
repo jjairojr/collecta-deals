@@ -797,26 +797,20 @@ func (s *Server) handleSalesBySnapshot(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, resp)
 		return
 	}
-	// G1164: the work stops as soon as the client gives up (the panel
-	// reloads, the tab closes), and nothing is written for it.
+	// G1164: finished intervals come from the store's cache, and the work stops
+	// as soon as the client gives up (the panel reloads, the tab closes).
 	ctx := r.Context()
 	if set == "ALL" {
 		var perSet [][]tracking.SnapshotSales
 		for _, sc := range s.trackSets(gs) {
+			snaps, err := gs.Track.SalesBySnapshotRange(ctx, sc, from, to)
 			if ctx.Err() != nil {
 				return
 			}
-			days, err := gs.Track.LoadRange(sc, from, to)
-			if err != nil || len(days) < 2 {
+			if err != nil || len(snaps) == 0 {
 				continue
 			}
-			snaps := tracking.SalesBySnapshot(days)
-			for i := range snaps {
-				for j := range snaps[i].Cards {
-					snaps[i].Cards[j].Set = sc
-				}
-			}
-			perSet = append(perSet, snaps)
+			perSet = append(perSet, withCardSet(snaps, sc))
 		}
 		resp.Snapshots = tracking.PoolSnapshotSales(perSet)
 		if ctx.Err() != nil {
@@ -825,7 +819,7 @@ func (s *Server) handleSalesBySnapshot(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, resp)
 		return
 	}
-	days, err := gs.Track.LoadRange(set, from, to)
+	snaps, err := gs.Track.SalesBySnapshotRange(ctx, set, from, to)
 	if ctx.Err() != nil {
 		return
 	}
@@ -833,11 +827,24 @@ func (s *Server) handleSalesBySnapshot(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	resp.Snapshots = tracking.SalesBySnapshot(days)
-	if ctx.Err() != nil {
-		return
-	}
+	resp.Snapshots = snaps
 	writeJSON(w, resp)
+}
+
+// withCardSet copies the intervals with each card tagged by its set. The
+// intervals come from the store's cache, so they are never changed in place.
+func withCardSet(snaps []tracking.SnapshotSales, set string) []tracking.SnapshotSales {
+	out := make([]tracking.SnapshotSales, len(snaps))
+	for i, sn := range snaps {
+		cards := make([]tracking.CardSale, len(sn.Cards))
+		copy(cards, sn.Cards)
+		for j := range cards {
+			cards[j].Set = set
+		}
+		sn.Cards = cards
+		out[i] = sn
+	}
+	return out
 }
 
 func absFloat(x float64) float64 {
