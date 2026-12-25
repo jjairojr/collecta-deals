@@ -570,6 +570,54 @@ func (s *Server) isAdmin(r *http.Request) bool {
 	return s.adminToken == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Admin-Token")), []byte(s.adminToken)) == 1
 }
 
+// G1113: cada recusa do POST /api/orders deixa 1 linha no log, com o status, o código e o
+// número de itens. Sem ela, "nenhum pedido chegou" e "chegaram e foram recusados" ficam
+// iguais no log. O código sai de uma lista fechada (refusalCode), nunca do texto do
+// comprador: nada de nome, e-mail, CPF, telefone, endereço ou sku. A resposta não muda.
+func (s *Server) refuseOrder(w http.ResponseWriter, status int, code string, lines int, body map[string]any) {
+	s.logRefusal(status, code, lines)
+	writeError(w, status, body)
+}
+
+func (s *Server) logRefusal(status int, code string, lines int) {
+	s.logCheckout("pedido recusado: %d %s, itens=%d", status, code, lines)
+}
+
+// refusalCodes traduz as mensagens fixas da validação para o código do log.
+var refusalCodes = map[string]string{
+	"nome inválido":            "nome_invalido",
+	"e-mail inválido":          "email_invalido",
+	"telefone inválido":        "telefone_invalido",
+	"cpf inválido":             "cpf_invalido",
+	"cep inválido":             "cep_invalido",
+	"endereço incompleto":      "endereco_incompleto",
+	"uf inválida":              "uf_invalida",
+	"cupom inválido":           "cupom_invalido",
+	"cupons demais":            "cupons_demais",
+	"carrinho vazio":           "carrinho_vazio",
+	"item repetido ou sem sku": "item_repetido",
+}
+
+// refusalCode é o código da recusa para o log. Código de API (price_changed) passa como
+// está; mensagem conhecida vira o código dela; o resto vira pedido_invalido, para nenhum
+// texto livre ir ao log.
+func refusalCode(msg string) string {
+	if code, ok := refusalCodes[msg]; ok {
+		return code
+	}
+	switch {
+	case strings.HasPrefix(msg, "quantidade inválida"):
+		return "quantidade_invalida"
+	case strings.HasPrefix(msg, "nome de quem recebe"):
+		return "recebedor_longo"
+	case apiCodeRe.MatchString(msg):
+		return msg
+	}
+	return "pedido_invalido"
+}
+
+var apiCodeRe = regexp.MustCompile(`^[a-z][a-z_]{0,39}$`)
+
 func writeError(w http.ResponseWriter, status int, body map[string]any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -625,31 +673,37 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	if !s.requireStorefront(w, r) {
+		// A chave do site errada recusa todo pedido: a linha mostra isso, sem o cabeçalho.
+		if s.Checkout.StorefrontToken == "" {
+			s.logRefusal(http.StatusServiceUnavailable, "checkout_desligado", 0)
+		} else {
+			s.logRefusal(http.StatusUnauthorized, "token_invalido", 0)
+		}
 		return
 	}
 	if s.Checkout.Gateway == nil {
-		writeError(w, http.StatusServiceUnavailable, map[string]any{"error": errCheckoutUnavailable})
+		s.refuseOrder(w, http.StatusServiceUnavailable, errCheckoutUnavailable, 0, map[string]any{"error": errCheckoutUnavailable})
 		return
 	}
 	var in orderCreateInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		s.refuseOrder(w, http.StatusBadRequest, "json_invalido", len(in.Lines), map[string]any{"error": err.Error()})
 		return
 	}
 	method, ok := orders.ParsePaymentMethod(in.PaymentMethod)
 	if !ok {
-		writeError(w, http.StatusBadRequest, map[string]any{"error": "forma de pagamento inválida"})
+		s.refuseOrder(w, http.StatusBadRequest, "pagamento_invalido", len(in.Lines), map[string]any{"error": "forma de pagamento inválida"})
 		return
 	}
 	if msg := validateBuyer(&in.Buyer); msg != "" {
-		writeError(w, http.StatusBadRequest, map[string]any{"error": msg})
+		s.refuseOrder(w, http.StatusBadRequest, refusalCode(msg), len(in.Lines), map[string]any{"error": msg})
 		return
 	}
 	local := in.Shipping.ServiceID < 0
 	if local {
 		in.Address = orders.Address{}
 	} else if msg := validateAddress(&in.Address); msg != "" {
-		writeError(w, http.StatusBadRequest, map[string]any{"error": msg})
+		s.refuseOrder(w, http.StatusBadRequest, refusalCode(msg), len(in.Lines), map[string]any{"error": msg})
 		return
 	}
 	if strings.EqualFold(in.Address.Recipient, in.Buyer.Name) {
@@ -657,7 +711,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	couponIDs, err := normalizeCouponIDs(in.CouponIDs)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		s.refuseOrder(w, http.StatusBadRequest, refusalCode(err.Error()), len(in.Lines), map[string]any{"error": err.Error()})
 		return
 	}
 	in.CollectaUserID = strings.TrimSpace(in.CollectaUserID)
@@ -665,27 +719,27 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	var promoRule promos.Promo
 	if in.PromoCode != "" {
 		if in.CollectaUserID == "" {
-			writeError(w, http.StatusBadRequest, map[string]any{"error": "cupom exige login"})
+			s.refuseOrder(w, http.StatusBadRequest, "cupom_exige_login", len(in.Lines), map[string]any{"error": "cupom exige login"})
 			return
 		}
 		if len(couponIDs) > 0 {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoNoStacking})
+			s.refuseOrder(w, http.StatusConflict, "coupon_invalid", len(in.Lines), map[string]any{"error": "coupon_invalid", "message": promoNoStacking})
 			return
 		}
 		rule, ok := s.lookupPromo(in.PromoCode)
 		if !ok {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoUnknown})
+			s.refuseOrder(w, http.StatusConflict, "coupon_invalid", len(in.Lines), map[string]any{"error": "coupon_invalid", "message": promoUnknown})
 			return
 		}
 		promoRule = rule
 	}
 	if len(couponIDs) > 0 {
 		if in.CollectaUserID == "" {
-			writeError(w, http.StatusBadRequest, map[string]any{"error": "cupom exige login"})
+			s.refuseOrder(w, http.StatusBadRequest, "cupom_exige_login", len(in.Lines), map[string]any{"error": "cupom exige login"})
 			return
 		}
 		if s.Checkout.Coupons == nil {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": "cupons indisponíveis no momento"})
+			s.refuseOrder(w, http.StatusConflict, "coupon_invalid", len(in.Lines), map[string]any{"error": "coupon_invalid", "message": "cupons indisponíveis no momento"})
 			return
 		}
 	}
@@ -696,18 +750,18 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	preview, err := resolveLines(in.Lines, idx, map[string]int{}, method)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		s.refuseOrder(w, http.StatusBadRequest, refusalCode(err.Error()), len(in.Lines), map[string]any{"error": err.Error()})
 		return
 	}
 	if method == orders.PaymentAny && anyCardPriced(preview.lines) {
 		method = orders.PaymentPix
 	}
 	if len(preview.priceDiffs) > 0 {
-		writeError(w, http.StatusConflict, map[string]any{"error": "price_changed", "lines": preview.priceDiffs})
+		s.refuseOrder(w, http.StatusConflict, "price_changed", len(in.Lines), map[string]any{"error": "price_changed", "lines": preview.priceDiffs})
 		return
 	}
 	if len(preview.shortages) > 0 {
-		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": preview.shortages})
+		s.refuseOrder(w, http.StatusConflict, "out_of_stock", len(in.Lines), map[string]any{"error": "out_of_stock", "lines": preview.shortages})
 		return
 	}
 	// Cupom só de novidades: o Pix nunca abre com um total diferente do que o site
@@ -720,11 +774,11 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if in.PromoSKUs == nil || !sameSKUSet(*in.PromoSKUs, eligible) {
-			writeError(w, http.StatusConflict, map[string]any{"error": "promo_changed", "eligibleSkus": eligible})
+			s.refuseOrder(w, http.StatusConflict, "promo_changed", len(in.Lines), map[string]any{"error": "promo_changed", "eligibleSkus": eligible})
 			return
 		}
 		if len(eligible) == 0 {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoOnlyNew})
+			s.refuseOrder(w, http.StatusConflict, "coupon_invalid", len(in.Lines), map[string]any{"error": "coupon_invalid", "message": promoOnlyNew})
 			return
 		}
 		promoSKUs = eligible
@@ -741,7 +795,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if chosen == nil || math.Abs(chosen.PriceBRL-in.Shipping.PriceBRL) > 0.5 {
-		writeError(w, http.StatusConflict, withServices(map[string]any{"error": "shipping_changed"}, services, carriersFailed))
+		s.refuseOrder(w, http.StatusConflict, "shipping_changed", len(in.Lines), withServices(map[string]any{"error": "shipping_changed"}, services, carriersFailed))
 		return
 	}
 	ship := orders.Shipping{
@@ -758,7 +812,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	if chosen.ID == shipping.JoinServiceID {
 		base, ok := s.joinableOrder(in.Shipping.JoinOrder, in.Buyer)
 		if !ok {
-			writeError(w, http.StatusConflict, map[string]interface{}{"error": "join_not_found"})
+			s.refuseOrder(w, http.StatusConflict, "join_not_found", len(in.Lines), map[string]interface{}{"error": "join_not_found"})
 			return
 		}
 		ship.JoinOrder = base.Number
@@ -862,11 +916,11 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		if conflict != nil {
-			writeError(w, http.StatusConflict, conflict)
+			s.refuseOrder(w, http.StatusConflict, refusalCode(fmt.Sprint(conflict["error"])), len(in.Lines), conflict)
 			return
 		}
 		if invalid != nil {
-			writeError(w, http.StatusBadRequest, map[string]any{"error": invalid.Error()})
+			s.refuseOrder(w, http.StatusBadRequest, refusalCode(invalid.Error()), len(in.Lines), map[string]any{"error": invalid.Error()})
 			return
 		}
 		// Falha ao ler ou gravar os pedidos ou o estoque: o erro vai para o log, não
@@ -888,6 +942,11 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		order, status, body = s.reserveCoupons(r.Context(), order, couponIDs)
 		if status != 0 {
+			if status < http.StatusInternalServerError {
+				// O 502 e o 500 da reserva já têm a linha deles em reserveCoupons.
+				s.refuseOrder(w, status, refusalCode(fmt.Sprint(body["error"])), len(in.Lines), body)
+				return
+			}
 			writeError(w, status, body)
 			return
 		}
