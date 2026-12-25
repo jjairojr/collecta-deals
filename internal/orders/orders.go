@@ -457,6 +457,10 @@ const (
 	TrackingNoWhatsApp    TrackingFailureReason = "sem_whatsapp"
 	TrackingInvalidNumber TrackingFailureReason = "numero_invalido"
 	TrackingOtherReason   TrackingFailureReason = "outro"
+
+	// Estes dois o servidor calcula ao mostrar o pedido no painel e nunca grava (G722).
+	TrackingShortPhone TrackingFailureReason = "telefone_incompleto"
+	TrackingTooLate    TrackingFailureReason = "passou_do_prazo"
 )
 
 // StockPending é o pagamento aprovado que espera a baixa no estoque. O pedido segue
