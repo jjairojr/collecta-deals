@@ -797,9 +797,15 @@ func (s *Server) handleSalesBySnapshot(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, resp)
 		return
 	}
+	// G1164: the work stops as soon as the client gives up (the panel
+	// reloads, the tab closes), and nothing is written for it.
+	ctx := r.Context()
 	if set == "ALL" {
 		var perSet [][]tracking.SnapshotSales
 		for _, sc := range s.trackSets(gs) {
+			if ctx.Err() != nil {
+				return
+			}
 			days, err := gs.Track.LoadRange(sc, from, to)
 			if err != nil || len(days) < 2 {
 				continue
@@ -813,15 +819,24 @@ func (s *Server) handleSalesBySnapshot(w http.ResponseWriter, r *http.Request) {
 			perSet = append(perSet, snaps)
 		}
 		resp.Snapshots = tracking.PoolSnapshotSales(perSet)
+		if ctx.Err() != nil {
+			return
+		}
 		writeJSON(w, resp)
 		return
 	}
 	days, err := gs.Track.LoadRange(set, from, to)
+	if ctx.Err() != nil {
+		return
+	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	resp.Snapshots = tracking.SalesBySnapshot(days)
+	if ctx.Err() != nil {
+		return
+	}
 	writeJSON(w, resp)
 }
 
