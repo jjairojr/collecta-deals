@@ -142,7 +142,7 @@ test("carrinho salvo com o item em duas linhas abre com uma, no limite do estoqu
 test("carrinho salvo bom abre igual", () => {
   const linhas = [
     { ...carta(2), qty: 1 },
-    { ...sealedToCartLine({ ...caixa, shipsFrom: "2026-12-20" }, 6), qty: 4 },
+    { ...sealedToCartLine({ ...caixa, shipsFrom: "2999-12-20" }, 6), qty: 4 },
     { ...kitToCartLine(caixa, kit5, 12), qty: 2 },
   ];
   assert.deepEqual(savedCart(JSON.stringify(linhas)), JSON.parse(JSON.stringify(linhas)));
