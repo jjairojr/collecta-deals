@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // G1110 + G1136 + G1140: o h1, o alt das fotos, o card da lista e o Product.name saem da mesma
-// limpeza do nome. O g:title do feed fica como está (vai num PR próprio). Duas cartas com o mesmo nome limpo ficam com o acabamento, e o
+// limpeza do nome. O g:title do feed também (PR próprio, depois do h1 no ar). Duas cartas com o mesmo nome limpo ficam com o acabamento, e o
 // idioma (EN ou JP) fica no h1. Catálogo inventado, em cima do catalogo-168a.
 
 const le = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -72,7 +72,7 @@ globalThis.fetch = async (url) =>
     ? new Response(JSON.stringify(catalogo), { headers: { "content-type": "application/json" } })
     : new Response("", { status: 404 });
 
-const { cardName, cardProductName, cardListName } = await import("../lib/card-name.ts");
+const { cardName, cardProductName, cardFeedTitle, cardListName } = await import("../lib/card-name.ts");
 const titles = await import("../lib/titles.ts");
 const { cardHeading } = await import("../lib/grade.ts");
 const { singleProductJsonLd } = await import("../lib/seo.ts");
@@ -177,7 +177,7 @@ test("G1110: a página da carta e o JSON-LD levam o desempate", async () => {
   assert.equal(singleProductJsonLd(r.item, 0).name, "Capitão Teste OP99-045 Foil – Carta One Piece");
 });
 
-test("G1136 + G1140: h1, alt, card e Product.name vêm de lib/card-name; o feed fica como está", () => {
+test("G1136 + G1140: h1, alt, card, Product.name e g:title vêm de lib/card-name", () => {
   const card = le("components/SingleCard.tsx");
   assert.match(card, /alt=\{cardProductName\(item\)\}/);
   assert.match(card, /\{card\.name\}/);
@@ -187,12 +187,56 @@ test("G1136 + G1140: h1, alt, card e Product.name vêm de lib/card-name; o feed 
   assert.match(pagina, /keepGradeTogether\(cardName\(item\)\)/);
   assert.match(le("components/cart/CompleteWith.tsx"), /alt=\{cardProductName\(c\)\}/);
   assert.match(le("lib/seo.ts"), /name: cardProductName\(item\)/);
-  assert.doesNotMatch(le("lib/feed.ts"), /card-name/);
-  assert.match(le("lib/feed.ts"), /— Carta \$\{s\.gameLabel\}/);
+  assert.match(le("lib/feed.ts"), /title: clamp\(cardFeedTitle\(s\), 150\)/);
+  assert.doesNotMatch(le("lib/feed.ts"), /— Carta \$\{s\.gameLabel\}/);
   // O "Complete com" do carrinho guarda o desempate.
   assert.match(le("lib/free-shipping-nudge.ts"), /nameTie \? \{ nameTie \} : \{\}/);
   // Os cards do cliente não levam o guia dos selados de lib/titles.
   for (const f of ["components/SingleCard.tsx", "components/cart/CompleteWith.tsx", "components/product/SingleDetailView.tsx"]) {
     assert.doesNotMatch(le(f), /from "@\/lib\/titles"/, f);
   }
+});
+
+/* ── g:title do feed (Google e Meta) ─────────────────────────────────────── */
+
+test("g:title: o Product.name com 'Carta {Jogo}' e a condição no fim", () => {
+  const foil = por("teste-capitao-045-op99-045-foil-nm");
+  assert.equal(cardFeedTitle(foil), `${cardProductName(foil)} · NM`);
+  assert.equal(cardFeedTitle(foil), "Capitão Teste OP99-045 Foil – Carta One Piece · NM");
+  assert.equal(cardFeedTitle(por("teste-pikachu-950-pgo-nm")), `${cardProductName(por("teste-pikachu-950-pgo-nm"))} · NM`);
+  // O idioma do cadastro fica, como no h1.
+  assert.equal(cardFeedTitle(por("teste-zoro-op01-025-jp-nm")), "Roronoa Zoro OP01-025 JP – Romance Dawn – Carta One Piece · NM");
+  for (const s of todas) {
+    const t = cardFeedTitle(s);
+    // Toda palavra do h1 fica, com o idioma; o acabamento pode entrar no meio ("109/103 Foil JP").
+    const palavras = t.split(" ");
+    for (const w of cardName(s).split(" ")) assert.ok(palavras.includes(w), `${s.slug}: ${w}`);
+    assert.match(t, new RegExp(`Carta ${s.gameLabel}|Carta [^–]*${s.gameLabel}`), s.slug);
+    assert.ok(t.length <= 150, s.slug);
+  }
+});
+
+test("g:title (M2): o acabamento entra mesmo sem par; passando do teto, sai ele e depois a coleção", () => {
+  // We Are! não tem par: o h1 fica sem o Foil, o g:title leva.
+  const weAre = por("teste-we-are-eb02-020-foil-en-nm");
+  assert.equal(cardName(weAre), "We Are! EB02-020 EN");
+  const cheio = cardFeedTitle(weAre);
+  assert.equal(cheio, "We Are! EB02-020 Foil EN – Anime 25th Collection – Carta One Piece · NM");
+  assert.equal(cardFeedTitle(weAre, cheio.length), cheio, "no teto exato, cabe");
+  // Teto menor que o título cheio: sai o Foil, a coleção fica.
+  assert.equal(cardFeedTitle(weAre, cheio.length - 1), "We Are! EB02-020 EN – Anime 25th Collection – Carta One Piece · NM");
+  // Ainda maior: sai a coleção; o idioma e "Carta {Jogo}" ficam.
+  assert.equal(cardFeedTitle(weAre, 40), "We Are! EB02-020 EN – Carta One Piece · NM");
+  // Nem assim cabe: fica o mais curto, e o feed corta no teto dele.
+  assert.equal(cardFeedTitle(weAre, 10), "We Are! EB02-020 EN – Carta One Piece · NM");
+});
+
+test("g:title: a slab não repete a nota no fim", () => {
+  const slab = { game: "pokemon", gameLabel: "Pokémon", name: "Charizard Teste", number: "004", set: "TS1", grade: "PSA 10", condition: "PSA 10" };
+  const t = cardFeedTitle(slab);
+  assert.equal(t, cardProductName(slab));
+  assert.match(t, /PSA 10/);
+  assert.doesNotMatch(t, / · /);
+  // Sem condição, nada no fim.
+  assert.doesNotMatch(cardFeedTitle({ ...slab, grade: undefined, condition: "" }), / · /);
 });
