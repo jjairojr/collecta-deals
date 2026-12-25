@@ -155,7 +155,8 @@ test("G1028.S4: \"(PSA 10 GEM MT)\" e \"[PSA 10]\" saem inteiros do nome", () =>
     const s = slab({ name, grade, condition: grade, set });
     assert.equal(withoutGrade(name, grade), "Charizard ex", name);
     assert.equal(cardHeading(s), "Charizard ex 199 PSA 10", name);
-    assert.equal(singleProductJsonLd(s).name, "Charizard ex 199 PSA 10", name);
+    // G1110: o Product.name é o h1 com a coleção e o jogo.
+    assert.equal(singleProductJsonLd(s).name, `Charizard ex 199 PSA 10 – ${set ? `${set} – ` : ""}Carta Pokémon`, name);
     assert.ok(cardTitle(s).startsWith("Charizard ex 199 PSA 10 – "), cardTitle(s));
     for (const t of [cardHeading(s), cardTitle(s), singleProductJsonLd(s).name]) {
       assert.ok(!/[()[\]]|GEM/i.test(t.replace(" | Collecta", "")), t);

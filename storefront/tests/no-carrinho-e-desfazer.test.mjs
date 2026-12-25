@@ -16,7 +16,7 @@ test("119.1: na lista, a carta que já está no carrinho mostra NO CARRINHO (N) 
   assert.match(c, /if \(inCart > 0\) \{\s*router\.push\("\/carrinho"\);\s*return;\s*\}\s*setState\("checking"\);/);
   assert.ok(c.indexOf("if (inCart > 0)") < c.indexOf("await stockNow(") && c.indexOf("await stockNow(") < c.indexOf("add(left === null"));
   assert.match(c, /<span>NO CARRINHO<\/span>\s*<span>\(\{inCart\}\)<\/span>/);
-  assert.match(c, /`\$\{item\.name\}: \$\{inCart\} no carrinho\. Ver o carrinho`/);
+  assert.match(c, /`\$\{cardProductName\(item\)\}: \$\{inCart\} no carrinho\. Ver o carrinho`/);
   assert.match(c, /: "\+ ADICIONAR"\}|\(\s*"\+ ADICIONAR"\s*\)/);
 });
 

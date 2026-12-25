@@ -35,7 +35,8 @@ import { stockNow } from "@/lib/stock-now";
 import { brl } from "@/lib/format";
 import { singleFreeShippingLine } from "@/lib/single-free-shipping";
 import { gameArtHue } from "@/lib/games";
-import { cardHeading, graderOf, keepGradeTogether } from "@/lib/grade";
+import { cardName, cardProductName } from "@/lib/card-name";
+import { graderOf, keepGradeTogether } from "@/lib/grade";
 import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/payment";
 import { capNote, stockLabel } from "@/lib/stock";
 import { setLabel } from "@/lib/sets";
@@ -163,7 +164,7 @@ export default function SingleDetailView({
                     : "FOTO REAL DA CARTA"
                 }
                 imageURL={item.imageURL}
-                alt={`${item.name} ${item.number} · ${item.set} · carta ${item.gameLabel}${item.variant ? ` ${item.variant}` : ""}`}
+                alt={cardProductName(item)}
                 priority
                 sizes="(min-width: 1024px) 520px, 90vw"
               />
@@ -192,9 +193,9 @@ export default function SingleDetailView({
           </div>
 
           {/* G1018 R1: a slab leva a nota ("PSA 10", sem "GEM MT"), como o título. O selo fica.
-              G1028: "PSA" e "10" não quebram de linha no h1. */}
+              G1028: "PSA" e "10" não quebram de linha no h1. G1110: o nome limpo, sem o acabamento. */}
           <h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-[54px]">
-            {keepGradeTogether(cardHeading(item))}
+            {keepGradeTogether(cardName(item))}
           </h1>
           {rating}
           <p className="mt-3 text-base text-muted">

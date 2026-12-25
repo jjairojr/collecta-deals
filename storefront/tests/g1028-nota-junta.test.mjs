@@ -65,7 +65,8 @@ test("G1028.4: cardHeading, título e Product.name da slab seguem com espaço no
   }
   const view = readFileSync(new URL("../components/product/SingleDetailView.tsx", import.meta.url), "utf8");
   assert.equal(view.split("keepGradeTogether(").length - 1, 1, "só o h1 usa o espaço fixo");
-  assert.match(view, /<h1 [^>]*>\s*\{keepGradeTogether\(cardHeading\(item\)\)\}\s*<\/h1>/);
+  // G1110: o h1 é o nome limpo, da mesma conta do Product.name.
+  assert.match(view, /<h1 [^>]*>\s*\{keepGradeTogether\(cardName\(item\)\)\}\s*<\/h1>/);
   const card = readFileSync(new URL("../components/SingleCard.tsx", import.meta.url), "utf8");
   assert.ok(!card.includes("keepGradeTogether"), "o card da lista não muda");
 });
