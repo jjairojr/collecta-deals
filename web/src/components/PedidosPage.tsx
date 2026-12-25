@@ -27,7 +27,8 @@ import {
 } from "../api";
 import { ApiError, isUnauthorized, reasonOf } from "../errors";
 import { brl2, fullStamp, hasTime, shipsFromLabel } from "../format";
-import { extraPayments, extraPaymentsOf, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
+import { afterCancelBox, afterCancelBoxTitle, afterCancelLine } from "../afterCancelText";
+import { extraPayments, extraPaymentsOf, paidAfterCancelPayments, settledDraft, withSettled, type ExtraPayment } from "../extraPayment";
 import { mispaidOf, mispaidOrders } from "../mispaid";
 import {
   CARD_BOX,
@@ -105,7 +106,7 @@ import { useOrderFollowUps } from "./ConversasPage";
 import CopyByHand from "./CopyByHand";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
-import { ExtraPaymentAlert, MispaidAlert, NoStockAlert, StockWaitAlert } from "./OrderAlert";
+import { ExtraPaymentAlert, MispaidAlert, NoStockAlert, PaidAfterCancelAlert, StockWaitAlert } from "./OrderAlert";
 import ReturnDialog from "./ReturnDialog";
 import TokenCard from "./TokenCard";
 import WriteError from "./WriteError";
@@ -425,6 +426,7 @@ export default function PedidosPage({
 
   const mispaid = useMemo(() => mispaidOrders(orders), [orders]);
   const extra = useMemo(() => extraPayments(orders), [orders]);
+  const afterCancel = useMemo(() => paidAfterCancelPayments(orders), [orders]);
   const stockWait = useMemo(() => stockWaits(orders), [orders]);
 
   const untold = useMemo(() => anyTrackingUntold(orders), [orders]);
@@ -572,6 +574,14 @@ export default function PedidosPage({
       {extra.length > 0 && (
         <ExtraPaymentAlert
           payments={extra}
+          action="Ver quais são"
+          onOpen={filter === "problems" ? undefined : () => pick("problems")}
+        />
+      )}
+
+      {afterCancel.length > 0 && (
+        <PaidAfterCancelAlert
+          payments={afterCancel}
           action="Ver quais são"
           onOpen={filter === "problems" ? undefined : () => pick("problems")}
         />
@@ -1024,7 +1034,9 @@ function OrderRow({
   const money = moneyStatus(order);
   const extra = extraPaymentsOf(order);
   const confirming = cardConfirming(order);
-  const replaced = replacedOf(order, Date.now());
+  // O pago depois de cancelado tem caixa própria, já com o #M do outro pedido. A do
+  // trocado diria "Nada a fazer" ou "Se ele virar Pago", que não vale mais (G909).
+  const replaced = extra.some((p) => p.afterCancel) ? null : replacedOf(order, Date.now());
   const doublePaid = paidAfterCancel(order, pickup);
   const supersededLine = supersededPaidLine(order);
   const untold = trackingFailureBox(order);
@@ -1060,7 +1072,7 @@ function OrderRow({
       )}
       {extra.map((p) => (
         <div key={p.paymentID} className="mt-1 whitespace-nowrap text-[10px] font-semibold text-rose-300">
-          {p.amount === null ? "Pagamento a mais" : `Entrou mais ${brl2(p.amount)}`}
+          {p.afterCancel ? afterCancelLine(p) : p.amount === null ? "Pagamento a mais" : `Entrou mais ${brl2(p.amount)}`}
         </div>
       ))}
     </>
@@ -1538,15 +1550,21 @@ function OrderRow({
                       key={p.paymentID}
                       className={cn("space-y-2 rounded-[10px] border-2 border-rose-500 bg-rose-950/40 p-3", PHONE_WIDTH)}
                     >
-                      <div className="text-sm font-semibold text-fg">
-                        Pagamento a mais: {p.amount === null ? "valor não registrado" : brl2(p.amount)}, nº {p.paymentID}
-                      </div>
-                      <p className="text-[11px] text-rose-200">
-                        Devolva o {p.paymentID} no Mercado Pago.
-                        {order.mp.paymentID && fulfilled.includes(order.status)
-                          ? ` Não devolva o ${order.mp.paymentID}: ele é o do pedido, e devolver muda o pedido para “Reembolsado”.`
-                          : ""}
-                      </p>
+                      {p.afterCancel ? (
+                        <AfterCancelText payment={p} pickup={pickup} order={order} />
+                      ) : (
+                        <>
+                          <div className="text-sm font-semibold text-fg">
+                            Pagamento a mais: {p.amount === null ? "valor não registrado" : brl2(p.amount)}, nº {p.paymentID}
+                          </div>
+                          <p className="text-[11px] text-rose-200">
+                            Devolva o {p.paymentID} no Mercado Pago.
+                            {order.mp.paymentID && fulfilled.includes(order.status)
+                              ? ` Não devolva o ${order.mp.paymentID}: ele é o do pedido, e devolver muda o pedido para “Reembolsado”.`
+                              : ""}
+                          </p>
+                        </>
+                      )}
                       <Button variant="outline" size="sm" disabled={busy} onClick={() => setSettling(p)}>
                         Já resolvi
                       </Button>
@@ -1889,5 +1907,24 @@ function Field({ label, className, children }: { label: string; className?: stri
       <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{label}</span>
       {children}
     </label>
+  );
+}
+
+// Caixa do pago depois de cancelado (G909): título, a linha do #M quando existe, e os 3
+// parágrafos curtos em blocos separados, para ler no celular.
+function AfterCancelText({ payment, pickup, order }: { payment: ExtraPayment; pickup: boolean; order: Order }) {
+  const box = afterCancelBox(payment, pickup, order);
+  return (
+    <>
+      <div className="text-sm font-semibold text-fg">{afterCancelBoxTitle(payment)}</div>
+      {box.other && <div className="text-[11px] font-semibold text-fg">{box.other}</div>}
+      <div className="text-[11px] text-rose-200">
+        {box.paragraphs.map((t, i) => (
+          <p key={i} className={i > 0 ? "mt-1" : undefined}>
+            {t}
+          </p>
+        ))}
+      </div>
+    </>
   );
 }

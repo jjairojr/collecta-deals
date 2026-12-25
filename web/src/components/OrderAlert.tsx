@@ -1,4 +1,5 @@
 import { CircleDollarSign, Copy, PackageSearch, PackageX, type LucideIcon } from "lucide-react";
+import { AFTER_CANCEL_ALERT, afterCancelItem, afterCancelTitle } from "../afterCancelText";
 import { brl2 } from "../format";
 import type { ExtraPayment } from "../extraPayment";
 import type { Mispaid } from "../mispaid";
@@ -101,6 +102,36 @@ export function MispaidAlert({ orders, action, onOpen }: { orders: Mispaid[]; ac
         O dinheiro entrou, mas o pedido ficou como “Pagamento falhou” e o estoque não baixou. O aviso sai quando o pedido for
         cancelado ou o dinheiro for devolvido no Mercado Pago. Cancelar aqui não devolve o dinheiro.
       </p>
+    </OrderAlert>
+  );
+}
+
+// Pedido cancelado que foi pago depois (G909). Mesma moldura do pagamento a mais, aviso
+// separado: nesse pedido o pagamento é o único, não um a mais.
+export function PaidAfterCancelAlert({
+  payments,
+  action,
+  onOpen,
+}: {
+  payments: ExtraPayment[];
+  action: string;
+  onOpen?: () => void;
+}) {
+  const rest = payments.length - MAX_LISTED;
+  return (
+    <OrderAlert
+      icon={CircleDollarSign}
+      title={afterCancelTitle(new Set(payments.map((p) => p.number)).size)}
+      action={action}
+      onOpen={onOpen}
+    >
+      <ul className="font-semibold text-fg">
+        {payments.slice(0, MAX_LISTED).map((p) => (
+          <li key={p.paymentID}>{afterCancelItem(p)}</li>
+        ))}
+        {rest > 0 && <li>e mais {rest}</li>}
+      </ul>
+      <p className="mt-1">{AFTER_CANCEL_ALERT}</p>
     </OrderAlert>
   );
 }

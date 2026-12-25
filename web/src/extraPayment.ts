@@ -7,6 +7,9 @@ export interface ExtraPayment {
   paymentID: number;
   // null: o valor não ficou registrado.
   amount: number | null;
+  // O pedido já estava cancelado quando este pagamento chegou (G909): não é um pagamento a
+  // mais, é o único. Tem aviso, linha e caixa próprios.
+  afterCancel: boolean;
 }
 
 type Source = Pick<Order, "number" | "status" | "mp" | "notes" | "stockPending">;
@@ -33,6 +36,12 @@ export function settledDraft(typed: string | null, saved: string, paymentID: num
   return typed === null || typed.trim() === saved.trim() ? null : withSettled(typed, paymentID);
 }
 
+// A nota que o servidor escreve no cancelado pago depois (G909). O fim de número faz o
+// pagamento 8 não casar com a nota do 80. Sem a frase (nota antiga), segue como a mais.
+function paidAfterCancelNoted(notes: string | undefined, paymentID: number): boolean {
+  return new RegExp(`pago depois de cancelado: pagamento duplicado ${paymentID}(?!\\d)`).test(notes ?? "");
+}
+
 function isSettled(notes: string | undefined, paymentID: number): boolean {
   return new RegExp(`pagamento ${paymentID} resolvido`, "i").test(notes ?? "");
 }
@@ -56,9 +65,9 @@ export function extraPaymentsOf(order: Source): ExtraPayment[] {
   // anotado como duplicado e vai para Problemas (G909).
   // A marca da baixa de antes da G909 deixou o pagamento como do pedido, aprovado; o
   // servidor anota "pago depois de cancelado" e a nota manda (decisão do CEO, 24/12).
-  const parkedOwn = (id: number) => new RegExp(`pago depois de cancelado: pagamento duplicado ${id}\\b`).test(order.notes ?? "");
   const own = (id: number) =>
-    id === order.mp.paymentID && (order.status !== "cancelled" || (order.mp.status === "approved" && !parkedOwn(id)));
+    id === order.mp.paymentID &&
+    (order.status !== "cancelled" || (order.mp.status === "approved" && !paidAfterCancelNoted(order.notes, id)));
   const extras = counted
     .filter((a) => a.status === "approved" && !own(a.paymentID))
     .map((a) => ({ number: order.number, paymentID: a.paymentID, amount: a.amountBRL ?? null }));
@@ -66,9 +75,17 @@ export function extraPaymentsOf(order: Source): ExtraPayment[] {
   const old = [...new Set(duplicates)]
     .filter((id) => !own(id) && !attempts.some((a) => a.paymentID === id))
     .map((id) => ({ number: order.number, paymentID: id, amount: null }));
-  return [...extras, ...old].filter((e) => !isSettled(order.notes, e.paymentID));
+  return [...extras, ...old]
+    .filter((e) => !isSettled(order.notes, e.paymentID))
+    .map((e) => ({ ...e, afterCancel: order.status === "cancelled" && paidAfterCancelNoted(order.notes, e.paymentID) }));
 }
 
+// Pagamentos a mais de verdade, para o aviso "pagamento a mais". O pago depois de cancelado
+// tem aviso próprio (paidAfterCancelPayments): um aviso nunca mistura os dois casos.
 export function extraPayments(orders: Order[]): ExtraPayment[] {
-  return orders.flatMap(extraPaymentsOf);
+  return orders.flatMap(extraPaymentsOf).filter((e) => !e.afterCancel);
+}
+
+export function paidAfterCancelPayments(orders: Order[]): ExtraPayment[] {
+  return orders.flatMap(extraPaymentsOf).filter((e) => e.afterCancel);
 }

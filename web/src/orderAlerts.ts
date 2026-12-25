@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { authorizedEvent, listOrders, type Order } from "./api";
-import { extraPayments, extraPaymentsOf, type ExtraPayment } from "./extraPayment";
+import { extraPayments, extraPaymentsOf, paidAfterCancelPayments, type ExtraPayment } from "./extraPayment";
 import { mispaidOf, mispaidOrders, type Mispaid } from "./mispaid";
 import { ordersReader } from "./ordersReader";
 import { stockWaitOf, stockWaits, type StockWait } from "./stockPending";
@@ -55,6 +55,8 @@ export interface OrderAlerts {
   mispaid: Mispaid[];
   // Segundo pagamento aprovado no mesmo pedido: fica até devolver ou marcar como resolvido.
   extra: ExtraPayment[];
+  // Cancelado e pago depois (G909): fica até devolver ou marcar como resolvido.
+  afterCancel: ExtraPayment[];
   // Pedidos que pedem alguma ação, cada um contado uma vez.
   pending: number;
   fresh: number;
@@ -127,6 +129,7 @@ export function useOrderAlerts(watching: boolean): OrderAlerts {
       stockWait: stockWaits(orders),
       mispaid: mispaidOrders(orders),
       extra: extraPayments(orders),
+      afterCancel: paidAfterCancelPayments(orders),
       pending: orders.filter(
         (o) =>
           o.status === "paid" ||
