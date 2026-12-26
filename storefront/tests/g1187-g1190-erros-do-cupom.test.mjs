@@ -78,7 +78,7 @@ const TEXTOS = {
   "cupom inválido": "Um cupom não veio certo. Nada foi cobrado. Em Pagamento, toque em Alterar, tire os cupons e escolha de novo.",
   "cupons demais": "Dá para usar até 20 cupons. Nada foi cobrado. Em Pagamento, toque em Alterar e tire alguns.",
 };
-const QTD = "A quantidade de um item não vale. Nada foi cobrado. Volte ao carrinho e ajuste a quantidade.";
+const QTD = "Um item está com a quantidade errada. Nada foi cobrado. Volte ao carrinho e ajuste a quantidade.";
 
 test("G1190: as recusas do carrinho e dos cupons têm texto próprio", () => {
   for (const [erro, texto] of Object.entries(TEXTOS)) {

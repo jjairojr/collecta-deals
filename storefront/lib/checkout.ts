@@ -421,7 +421,7 @@ const ORDER_ERRORS: Record<string, string> = {
 // achar pela chave exata. Vale para 0 e para acima de 99 (maxLineQty), por isso o texto não
 // cita o número.
 const BAD_QTY_PREFIX = "quantidade inválida para ";
-const BAD_QTY_TEXT = "A quantidade de um item não vale. Nada foi cobrado. Volte ao carrinho e ajuste a quantidade.";
+const BAD_QTY_TEXT = "Um item está com a quantidade errada. Nada foi cobrado. Volte ao carrinho e ajuste a quantidade.";
 
 /**
  * O corpo da resposta da loja, ou vazio quando ele não é JSON (servidor antigo com texto
