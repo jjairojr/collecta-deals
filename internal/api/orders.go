@@ -98,6 +98,10 @@ type orderCreateInput struct {
 	MarketingText  string   `json:"marketingText"` // versão do texto da caixa (internal/consent)
 	PaymentMethod  string   `json:"paymentMethod"`
 	DeviceID       string   `json:"deviceId"`
+	// CouponCodes vem da rota do site, nunca do navegador: id → código, achado na
+	// lista de cupons da própria sessão (G1114-B). Só serve para soltar os cupons
+	// quando a resposta da reserva se perde.
+	CouponCodes map[string]string `json:"couponCodes"`
 	// Ads vem do site (navegador e cookies do Pixel), para a Conversions API.
 	Ads *orders.AdsContext `json:"ads"`
 	// Origin vem do cookie collecta_origem do site: de onde veio a visita.
@@ -907,7 +911,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	if len(couponIDs) > 0 {
 		var status int
 		var body map[string]any
-		order, status, body = s.reserveCoupons(r.Context(), order, couponIDs)
+		order, status, body = s.reserveCoupons(r.Context(), order, couponIDs, in.CouponCodes)
 		if status != 0 {
 			writeError(w, status, body)
 			return
