@@ -1,6 +1,6 @@
 import { SEM_JUROS } from "@/lib/payment";
 import { cardVersion, cleanCard, glued, plain, titleGrade, type CardFields } from "@/lib/card-name";
-import { contentsOf } from "@/lib/sealed-guide";
+import { contentsOf, packOrBox } from "@/lib/sealed-guide";
 import { setTitleName } from "@/lib/sets";
 import type { Sealed } from "@/lib/types";
 
@@ -323,7 +323,9 @@ const SHORTER: [RegExp, string][] = [
  * código, coleção, pacotes e idioma nunca saem. (Antes a marca saía primeiro: G1028 A2.)
  */
 export function sealedProductTitle(item: SealedFields): { absolute: string } {
-  const packs = sealedPacks(item);
+  // G1198: o pacote avulso do OP18 diz "(1 pacote)". O jogo fica no nome, como na caixa.
+  const pack = packOrBox(item) === "pack";
+  const packs = pack ? "(1 pacote)" : sealedPacks(item);
   const etb = etbTitle(item.headline ?? item.name, packs);
   if (etb) {
     return { absolute: etb };

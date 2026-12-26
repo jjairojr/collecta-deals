@@ -41,6 +41,8 @@ import {
   hasCollectionPage,
   noticeOf,
   barTitleOf,
+  packOrBoxLink,
+  packWords,
 } from "@/lib/sealed-guide";
 import { productFaq, sealedGeneral } from "@/lib/sealed-faq";
 import { SEM_JUROS } from "@/lib/payment";
@@ -82,11 +84,12 @@ export async function generateMetadata({
   const { item, live } = res;
   return {
     // G1018 R2 e R3: pacotes do "O que vem", jogo sem repetir e teto de 60. G1041: "ETB"
-    // no title e na description da Coleção Treinador Avançado.
+    // no title e na description da Coleção Treinador Avançado. G1198: pacote e caixa do OP18
+    // dizem o que são (packWords).
     title: sealedProductTitle(item),
     description: item.soldOut
       ? `${etbName(item.name)} está esgotado na Collecta.${KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""} Pergunte pelo WhatsApp se vai voltar ao estoque.`
-      : `Comprar ${etbName(item.name)} lacrado na Collecta: ${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original${KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
+      : `Comprar ${etbName(item.name)} lacrado na Collecta: ${packWords(item) ?? item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}, com lacre original${KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""}. Retire na loja em Goiânia ou receba em todo o Brasil.`,
     alternates: { canonical: `/selado/${slug}` },
     robots: live ? undefined : { index: false },
     openGraph: productOpenGraph(`/selado/${slug}`, listingPhotoURL(item.slug, item.imageURL)),
@@ -198,6 +201,7 @@ export default async function SeladoSlugPage({
         christmasClosed={showChristmasClosed()}
         christmasMail={beforeChristmas()}
         soldOutNext={soldOutNext}
+        otherPack={packOrBoxLink(item, sealed)}
       />
       <Container className="pb-6">
         {collection ? (
