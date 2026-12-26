@@ -25,7 +25,6 @@ import {
   collectionItems,
   collectionPath,
   contentsOf,
-  formatsIn,
   languageOf,
   liveCollections,
   liveShelves,
@@ -40,6 +39,7 @@ import { sealedForShelf } from "@/lib/sealed-links";
 import { byLowestPrice } from "@/lib/sealed-sort";
 import { collectionFaq, SEALED_ORIGINAL, sealedShipping, shelfPriceFaq } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
+import { sealedStock } from "@/lib/stock-words";
 import type { Sealed } from "@/lib/types";
 
 export const revalidate = 60;
@@ -101,9 +101,8 @@ export async function generateMetadata({
   const { collection } = found;
   return {
     title: `${collection.name}: selados, preços e o que vem`,
-    description: `${stockCount(items, "produto selado", "produtos selados", ` de ${collection.short}`)} na Collecta: ${formatsIn(items)
-      .map((f) => f.label.replace(/\s*\(.*\)$/, ""))
-      .join(", ")}. Lacre original, Pix ou cartão e envio para todo o Brasil.`,
+    // V18-5: os tipos em palavra de frase, com o booster avulso e o kit, como na lista do jogo.
+    description: `${sealedStock(collection.short, items, " na Collecta")}. Lacre original, Pix ou cartão e envio para todo o Brasil.`,
     alternates: { canonical: collectionPath(collection) },
     robots: live ? undefined : { index: false },
   };

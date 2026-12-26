@@ -1,4 +1,4 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import JsonLd from "@/components/seo/JsonLd";
 import { SetIntro, SetLinks } from "@/components/singles/CategoryExtras";
@@ -8,7 +8,7 @@ import { loadCatalog, scopeToGame } from "@/lib/catalog";
 import { GAME_NAMES } from "@/lib/games";
 import { SINGLES_PAGE_SIZE } from "@/lib/paging";
 import { breadcrumbJsonLd, collectionPageJsonLd, itemListJsonLd } from "@/lib/seo";
-import { findSet, setsOf, soldOutSetTarget } from "@/lib/sets";
+import { findSet, setAliasPath, setsOf, soldOutSetTarget } from "@/lib/sets";
 import { cardsListPath } from "@/lib/sold-out-next";
 import { collectionDescription, collectionNamed, collectionTitle } from "@/lib/titles";
 import { byCardNumber } from "@/lib/sort";
@@ -29,13 +29,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { jogo, set } = await params;
   const name = GAME_NAMES[jogo];
+  // G1181: coleção que não existe tem o título da 404, não o da home.
   if (!name) {
-    return {};
+    return { title: "Página não encontrada" };
   }
   const { singles, live } = await loadCatalog();
   const found = findSet(singles, jogo, set);
   if (!found) {
-    return {};
+    return { title: "Página não encontrada" };
   }
   return {
     title: collectionTitle(jogo, found.code, name),
@@ -50,6 +51,12 @@ export default async function SetPage({ params }: { params: Promise<{ jogo: stri
   const name = GAME_NAMES[jogo];
   if (!name) {
     notFound();
+  }
+  // G1226: "151" e "sv3pt5" são a coleção MEW. Vai antes da conta das esgotadas, que levava
+  // o "151" (set de uma carta esgotada antiga) para a lista geral com 307.
+  const alias = setAliasPath(jogo, set);
+  if (alias) {
+    permanentRedirect(alias);
   }
   const catalog = await loadCatalog();
   const scope = scopeToGame(catalog, jogo);

@@ -1,4 +1,5 @@
 import "server-only";
+import { cardFeedTitle } from "@/lib/card-name";
 import { loadCatalog } from "@/lib/catalog";
 import { shipsFree } from "@/lib/free-shipping";
 import { feedID, maker } from "@/lib/product-id";
@@ -93,16 +94,13 @@ async function singleRow(s: Single): Promise<FeedItem | null> {
   if (!image) {
     return null;
   }
-  const number = s.number ? ` ${s.number}` : "";
   const numberNote = s.number ? ` (${s.number})` : "";
   const setNote = s.set ? `, set ${s.set}` : "";
   const variantNote = s.variant ? `, versão ${s.variant}` : "";
   return {
     id: feedID(s.slug),
-    title: clamp(
-      `${s.name}${number} — Carta ${s.gameLabel}${s.set ? ` ${s.set}` : ""}${s.variant ? ` ${s.variant}` : ""} ${s.condition}`,
-      150,
-    ),
+    // G1110: o nome limpo do h1 e do Product.name, com "Carta {Jogo}", o acabamento e a condição.
+    title: clamp(cardFeedTitle(s), 150),
     description: clamp(
       `Carta ${s.name}${numberNote} de ${s.gameLabel}${setNote}${variantNote}, condição ${s.condition}. Conferida uma a uma na Collecta. Pix ou cartão em até 6x${SEM_JUROS} e envio para todo o Brasil.`,
       5000,
