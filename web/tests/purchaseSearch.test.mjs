@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, test } from "node:test";
 import { createServer } from "vite";
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
 after(() => vite.close());
 
-const { orderItems, orderText } = await vite.ssrLoadModule("/src/stockView.ts");
+const { foundElsewhere, orderItems, orderText } = await vite.ssrLoadModule("/src/stockView.ts");
 const { searchWords } = await vite.ssrLoadModule("/src/search.ts");
 
 // Compras inventadas, as mesmas da prova do Explorer (screens/explorer-painel-2612/prova.txt):
@@ -56,4 +57,22 @@ test("G1255: o texto da compra tem a data como a tela mostra", () => {
   assert.match(text, /20\/12/);
   assert.match(text, /2026-12-20/);
   assert.match(text, /angela pix/);
+});
+
+test("G1256: a busca sem nada em Em estoque diz quantas há em Vendidos", () => {
+  assert.equal(found("carta teste b", "holding"), "", "a lista continua vazia");
+  assert.deepEqual(foundElsewhere(orders, filter("carta teste b", "holding")), { status: "sold", count: 1 });
+  assert.deepEqual(foundElsewhere(orders, filter("natal", "holding")), { status: "sold", count: 1 });
+  assert.deepEqual(foundElsewhere(orders, filter("carta teste a", "sold")), { status: "holding", count: 1 });
+  assert.equal(foundElsewhere(orders, filter("carta teste b", "all")), null, "em Todos não há outro status");
+  assert.equal(foundElsewhere(orders, filter("xyz", "holding")), null, "nada em lugar nenhum");
+  assert.equal(foundElsewhere(orders, filter("", "holding")), null, "sem busca, sem nota");
+});
+
+test("G1256: a tela mostra N em Vendidos com o botão que troca o status", () => {
+  const page = readFileSync(new URL("../src/components/PurchasesPage.tsx", import.meta.url), "utf8");
+  assert.match(page, /foundElsewhere\(orders, filter\)/);
+  assert.match(page, /`\$\{elsewhere\.count\} em \$\{statusLabels\[elsewhere\.status\]\}`/);
+  assert.match(page, /onClick=\{\(\) => setStatus\(elsewhere\.status\)\}/);
+  assert.doesNotMatch(page, /"ajuste a busca ou o jogo"/, "a dica fala também dos filtros");
 });

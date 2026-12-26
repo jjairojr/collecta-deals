@@ -128,6 +128,21 @@ export function orderItems<T extends Listed>(order: OrderFields & { items: T[] }
   return items.length > 0 || (order.items.length === 0 && showsEmptyOrder(others)) ? items : null;
 }
 
+// foundElsewhere: com busca e nenhuma compra na lista, quantas o outro status mostraria.
+// Compra toda vendida some de Em estoque, o filtro com que a tela abre, e a dica falava
+// só da busca e do jogo (G1256). Em Todos não há outro status a sugerir.
+export function foundElsewhere(
+  orders: (OrderFields & { items: Listed[] })[],
+  f: StockFilter,
+): { status: StatusFilter; count: number } | null {
+  if (!f.q || f.status === "all") {
+    return null;
+  }
+  const status: StatusFilter = f.status === "holding" ? "sold" : "holding";
+  const count = orders.filter((o) => orderItems(o, { ...f, status }) !== null).length;
+  return count > 0 ? { status, count } : null;
+}
+
 // O item enviado, como a lista o mostraria, e a compra dele. "": avulso.
 export interface SentItem {
   item: Listed;

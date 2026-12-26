@@ -106,6 +106,7 @@ import { WRITE_OFF_NOTE, buyerField, exitButton, firstTab, isNarrow, saleNote, s
 import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
 import {
   ACCESSORIES,
+  foundElsewhere,
   itemLook,
   keepItem,
   kindOf,
@@ -425,6 +426,11 @@ export default function PurchasesPage({
         }),
     [orders, filter],
   );
+  // G1256: só conta quando a lista de Compras fica vazia com uma busca.
+  const elsewhere = useMemo(
+    () => (tab === "orders" && visibleOrders.length === 0 ? foundElsewhere(orders, filter) : null),
+    [tab, visibleOrders, orders, filter],
+  );
   const visibleLoose = useMemo(() => loose.filter(keep), [loose, keep]);
   // A aba Itens é o estoque inteiro numa lista só, venha o item de um pedido ou
   // não.
@@ -721,8 +727,18 @@ export default function PurchasesPage({
         />
       ) : tab === "orders" ? (
         visibleOrders.length === 0 ? (
-          <EmptyState hint={orders.length > 0 ? "ajuste a busca ou o jogo" : "clique em Nova compra"}>
+          <EmptyState
+            hint={elsewhere ? undefined : orders.length > 0 ? "ajuste a busca, o jogo ou os filtros" : "clique em Nova compra"}
+          >
             {orders.length > 0 ? "Nenhuma compra bate com o filtro." : "Nenhuma compra registrada ainda."}
+            {elsewhere && (
+              <span role="status" className="mt-3 flex flex-wrap items-center justify-center gap-3 font-semibold text-slate-300">
+                {`${elsewhere.count} em ${statusLabels[elsewhere.status]}`}
+                <Button variant="outline" size="sm" className="max-sm:h-11" onClick={() => setStatus(elsewhere.status)}>
+                  Ver em {statusLabels[elsewhere.status]}
+                </Button>
+              </span>
+            )}
           </EmptyState>
         ) : (
           <div className="space-y-3">
