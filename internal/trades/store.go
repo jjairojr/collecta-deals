@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -28,6 +29,21 @@ type Store struct {
 	path string
 	mu   sync.RWMutex
 	log  *logx.Logger
+
+	// cache guarda a última leitura do arquivo, para cada lista não ler e decodificar
+	// o arquivo inteiro de novo (G1234). Vale enquanto o arquivo tiver a mesma data e o
+	// mesmo tamanho; a gravação daqui apaga o cache, e uma troca do arquivo por fora
+	// muda a data. Quem lê recebe uma cópia, então mexer nela não muda o cache.
+	cacheMu sync.Mutex
+	cache   []Trade
+	cacheAt fileStamp
+	cacheOK bool
+}
+
+// fileStamp identifica uma versão do arquivo pela data de modificação e pelo tamanho.
+type fileStamp struct {
+	mod  int64
+	size int64
 }
 
 func NewStore(path string, log *logx.Logger) *Store {
@@ -35,6 +51,24 @@ func NewStore(path string, log *logx.Logger) *Store {
 }
 
 func (s *Store) load() ([]Trade, error) {
+	info, err := os.Stat(s.path)
+	if err != nil {
+		s.dropCache()
+		if os.IsNotExist(err) {
+			return []Trade{}, nil
+		}
+		return nil, err
+	}
+	// A data vem antes da leitura: se o arquivo mudar no meio, o cache fica com uma
+	// data mais velha que o conteúdo e a próxima leitura lê de novo.
+	stamp := fileStamp{mod: info.ModTime().UnixNano(), size: info.Size()}
+	s.cacheMu.Lock()
+	if s.cacheOK && s.cacheAt == stamp {
+		out := cloneTrades(s.cache)
+		s.cacheMu.Unlock()
+		return out, nil
+	}
+	s.cacheMu.Unlock()
 	body, err := os.ReadFile(s.path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -46,7 +80,31 @@ func (s *Store) load() ([]Trade, error) {
 	if err := json.Unmarshal(body, &out); err != nil {
 		return nil, err
 	}
+	s.cacheMu.Lock()
+	s.cache, s.cacheAt, s.cacheOK = cloneTrades(out), stamp, true
+	s.cacheMu.Unlock()
 	return out, nil
+}
+
+func (s *Store) dropCache() {
+	s.cacheMu.Lock()
+	s.cache, s.cacheOK = nil, false
+	s.cacheMu.Unlock()
+}
+
+// cloneTrades copia a lista e as listas de dentro de cada item (Photos e
+// FormerSlugs), para quem recebe poder mexer sem tocar no cache.
+func cloneTrades(all []Trade) []Trade {
+	if all == nil {
+		return nil
+	}
+	out := make([]Trade, len(all))
+	copy(out, all)
+	for i := range out {
+		out[i].Photos = slices.Clone(out[i].Photos)
+		out[i].FormerSlugs = slices.Clone(out[i].FormerSlugs)
+	}
+	return out
 }
 
 func (s *Store) persist(all []Trade) error {
@@ -61,6 +119,8 @@ func (s *Store) persist(all []Trade) error {
 	if err := os.WriteFile(tmp, body, 0o644); err != nil {
 		return err
 	}
+	// Apaga antes de trocar o arquivo: mesmo se a troca falhar, a próxima leitura vai ao disco.
+	s.dropCache()
 	return os.Rename(tmp, s.path)
 }
 
@@ -562,6 +622,14 @@ func round2(v float64) float64 {
 // earliest, notes are concatenated, and the lot counts as delivered only when
 // every part was. Sold trades cannot be merged.
 func (s *Store) Merge(ids []string) (Trade, error) {
+	return s.MergeKeepingSlugs(ids, nil)
+}
+
+// MergeKeepingSlugs junta como Merge e, com slugOf, o lote que fica guarda em
+// FormerSlugs os endereços públicos dos lotes que somem, na mesma gravação
+// (G1241): o slug de cada um e os antigos que ele já tinha. Slug igual ao do lote
+// que fica não entra. slugOf dá o slug público (com o jogo), que o Store não sabe.
+func (s *Store) MergeKeepingSlugs(ids []string, slugOf func(Trade) string) (Trade, error) {
 	if len(ids) < 2 {
 		return Trade{}, errors.New("select at least two holdings to merge")
 	}
@@ -662,6 +730,15 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 		merged.Notes = strings.Join(notes, "; ")
 	}
 	stampSite(primary, &merged, merged.UpdatedAt)
+	if slugOf != nil {
+		var gone []string
+		for _, t := range parts {
+			if t.ID != primary.ID {
+				gone = append(append(gone, t.FormerSlugs...), slugOf(t))
+			}
+		}
+		merged.FormerSlugs = WithFormerSlugs(primary.FormerSlugs, slugOf(merged), gone...)
+	}
 
 	out := make([]Trade, 0, len(all)-len(parts)+1)
 	for _, t := range all {

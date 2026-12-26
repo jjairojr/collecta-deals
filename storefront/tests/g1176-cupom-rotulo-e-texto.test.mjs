@@ -76,7 +76,9 @@ test("G1176.4 o checkout mede pelo rótulo nos 3 lugares, nunca pelo texto", () 
   const src = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8");
   assert.equal(src.match(/trackCouponError\(couponErrorReason\(err\)\)/g)?.length, 2);
   assert.equal(src.match(/trackCouponError\(couponReplyReason\(data\)\)/g)?.length, 1);
-  assert.equal(src.match(/throw promoCheckError\(data\)/g)?.length, 1);
+  // G1187: o checkPromo mudou para lib/coupons.ts; a recusa segue pelo promoCheckError.
+  const lib = readFileSync(new URL("../lib/coupons.ts", import.meta.url), "utf8");
+  assert.equal(lib.match(/throw promoCheckError\(data\)/g)?.length, 1);
   assert.doesNotMatch(src, /trackCouponError\((message|data\.message|err\.message)/);
 });
 
