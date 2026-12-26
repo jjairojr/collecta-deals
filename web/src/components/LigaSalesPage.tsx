@@ -17,7 +17,6 @@ import {
   listPurchases,
   listSales,
   productIDFromTcgURL,
-  unsellTrade,
   updateTrade,
   type SaleChannel,
   type SaleRow,
@@ -41,12 +40,12 @@ import {
 } from "../ligasales";
 import { onFocusBack } from "../focusReload";
 import { StaleContext, useListReader } from "../staleList";
+import CancelSaleDialog from "./CancelSaleDialog";
 import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import { StaleRow } from "./StaleNotice";
 import { Chip } from "./ui/chip";
-import { confirmUndo } from "../undoSale";
 import { useWrite } from "../useWrite";
 import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
@@ -653,7 +652,6 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
   const { busy: saving, failed, write } = useWrite();
 
   const game = s.game === "acessorios" ? undefined : s.game;
-  const fromSite = channelOfSale(s) === "site";
 
   const save = async () => {
     const saved = await write(async () => {
@@ -681,19 +679,8 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
     }
   };
 
-  const undo = async () => {
-    let undone = false;
-    await write(async () => {
-      if (await confirmUndo(s, listPurchases)) {
-        await unsellTrade(s.id, game);
-        undone = true;
-      }
-    });
-    if (undone) {
-      onSaved();
-      onCancel();
-    }
-  };
+  // Cancelar venda abre a janela do painel (G1331). Venda do site só vê o aviso.
+  const [cancelling, setCancelling] = useState(false);
 
   return (
     <div>
@@ -733,13 +720,10 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
           <Button
             variant="ghost"
             size="sm"
-            onClick={undo}
-            disabled={saving || fromSite}
-            title={
-              fromSite
-                ? "Venda do site: desfaça pelo pedido em Pedidos"
-                : "Desfazer venda: o lote volta para o estoque"
-            }
+            onClick={() => setCancelling(true)}
+            disabled={saving}
+            title="Cancelar venda: devolver ao estoque ou apagar lançamento duplicado"
+            aria-label="Cancelar venda"
           >
             <Undo2 className="h-4 w-4" />
           </Button>
@@ -754,6 +738,18 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
         venda e dê baixa de novo.
       </p>
       <WriteError className="mt-1">{failed}</WriteError>
+      {cancelling && (
+        <CancelSaleDialog
+          sale={s}
+          game={game}
+          read={listPurchases}
+          onDone={() => {
+            onSaved();
+            onCancel();
+          }}
+          onClose={() => setCancelling(false)}
+        />
+      )}
     </div>
   );
 }
