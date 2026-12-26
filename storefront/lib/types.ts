@@ -138,6 +138,12 @@ export interface AccessoryDetail extends Omit<SealedDetail, "kind"> {
 
 // A line in the buyer's cart. `sku` is the backend's stock key: checkout sends
 // it so the order resolves to real ledger rows.
+/** G1230: o preço de hoje de um item do carrinho, em centavos, como a página do produto mostra. */
+export interface CartPrice {
+  price: number;
+  cardPrice?: number;
+}
+
 export interface CartLine {
   slug: string;
   sku: string;

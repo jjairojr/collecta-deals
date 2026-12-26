@@ -1,10 +1,20 @@
 import { heldSKUs } from "@/lib/cart-order";
+import type { CartPrice } from "@/lib/types";
 
-/** Quanto há agora de cada item, pelo /api/carrinho/estoque. `null` se não deu para saber. */
-export async function fetchStock(
+export interface CartNow {
+  stock: Record<string, number>;
+  /** G1230: o preço de hoje de cada item, em centavos. Vazio na rota de antes. */
+  prices: Record<string, CartPrice>;
+}
+
+/**
+ * Quanto há agora de cada item e o preço de hoje, pelo /api/carrinho/estoque. `null`
+ * se não deu para saber o estoque.
+ */
+export async function fetchCartNow(
   lines: { sku: string; qty: number }[],
   signal?: AbortSignal,
-): Promise<Record<string, number> | null> {
+): Promise<CartNow | null> {
   try {
     const res = await fetch("/api/carrinho/estoque", {
       method: "POST",
@@ -15,10 +25,23 @@ export async function fetchStock(
     if (!res.ok) {
       return null;
     }
-    return ((await res.json()) as { stock?: Record<string, number> }).stock ?? null;
+    const body = (await res.json()) as { stock?: Record<string, number>; prices?: Record<string, CartPrice> };
+    if (!body.stock) {
+      return null;
+    }
+    const prices = body.prices && typeof body.prices === "object" ? body.prices : {};
+    return { stock: body.stock, prices };
   } catch {
     return null;
   }
+}
+
+/** Quanto há agora de cada item, pelo /api/carrinho/estoque. `null` se não deu para saber. */
+export async function fetchStock(
+  lines: { sku: string; qty: number }[],
+  signal?: AbortSignal,
+): Promise<Record<string, number> | null> {
+  return (await fetchCartNow(lines, signal))?.stock ?? null;
 }
 
 /** Quanto a conferência do toque pode esperar antes de seguir como antes. */
