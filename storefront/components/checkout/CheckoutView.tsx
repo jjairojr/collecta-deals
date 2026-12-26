@@ -140,16 +140,14 @@ import {
   type ShippingOption,
 } from "@/lib/checkout";
 import {
+  checkPromo,
   couponErrorReason,
   couponReplyReason,
   couponsApplicable,
   NOVIDADES_REFUSAL,
   PROMO_REFUSAL,
-  promoCheckError,
   promoChangedNote,
-  promoCheckLines,
   promoDiscountCents,
-  promoFrom,
   promoItemsCents,
   promoLabel,
   promoLineNote,
@@ -272,22 +270,6 @@ async function loadCoupons(): Promise<CheckoutCoupon[]> {
   }
   const data = (await res.json()) as { coupons?: CheckoutCoupon[] };
   return data.coupons ?? [];
-}
-
-async function checkPromo(code: string, lines: readonly { sku: string; qty: number }[]): Promise<PromoCoupon> {
-  const res = await fetch("/api/cupom", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    // Lote 177: com as linhas, o servidor diz quais são novidade (eligibleSkus).
-    body: JSON.stringify({ code, lines: promoCheckLines(lines) }),
-  });
-  const data = (await res.json()) as Partial<PromoCoupon> & { error?: string; message?: string; reason?: string };
-  const promo = res.ok ? promoFrom(data) : null;
-  if (promo) {
-    return promo;
-  }
-  // G1176: o erro leva o texto da tela e, à parte, o rótulo da medição (reason).
-  throw promoCheckError(data);
 }
 
 const RECENT_TEXT: Record<RecentKind, { title: (number: number) => string; text: string }> = {
