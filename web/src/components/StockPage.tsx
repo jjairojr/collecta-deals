@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StaleContext, useListReader, type StaleList } from "../staleList";
 import {
   ligaChanged as ligaRowChanged,
   listingChanged as listingRowChanged,
+  patchRow,
   rowsAfterRead,
   withWritten,
   type RowState,
@@ -69,7 +70,7 @@ import { brl, brl0, brl2, shipsFromLabel, usd } from "../format";
 import CardArt from "./CardArt";
 import { unsavedLabel, useUnsaved } from "../unsaved";
 import type { OpenedNote } from "../packOpening";
-import { finds } from "../search";
+import { hasWords, plain, searchWords } from "../search";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import CopyByHand from "./CopyByHand";
@@ -400,13 +401,17 @@ export default function StockPage({ published }: { published: { id?: string } | 
   };
 
   const q = query.trim();
-  const matching = useMemo(
-    () =>
-      holdings.filter(
-        (t) => finds(`${t.name} ${t.number} ${t.store ?? ""}`, q) && (!onlyMissingOnLiga || ligaSync(t) !== "sync"),
-      ),
-    [holdings, q, onlyMissingOnLiga],
+  // O texto de busca de cada item sai uma vez por leitura, e não a cada tecla (G1232).
+  const searchText = useMemo(
+    () => new Map(holdings.map((t) => [t.id, plain(`${t.name} ${t.number} ${t.store ?? ""}`)])),
+    [holdings],
   );
+  const matching = useMemo(() => {
+    const words = searchWords(q);
+    return holdings.filter(
+      (t) => hasWords(searchText.get(t.id) ?? "", words) && (!onlyMissingOnLiga || ligaSync(t) !== "sync"),
+    );
+  }, [holdings, searchText, q, onlyMissingOnLiga]);
   const visible = useMemo(
     () => sortStock(onlyOffSite ? offSite(matching) : matching, sort, fx, rowsRef.current),
     [matching, onlyOffSite, sort, fx],
@@ -494,19 +499,26 @@ export default function StockPage({ published }: { published: { id?: string } | 
     return { onSale, value, onLiga, staleOnLiga };
   }, [holdings, rows]);
 
-  const patch = (id: string, next: Partial<RowState>) =>
-    setRows((prev) => ({ ...prev, [id]: { ...prev[id], ...next } }));
+  // patch, toggleSelect e openEditor ficam os mesmos entre desenhos: com eles iguais, a
+  // linha memorizada não redesenha quando a tecla é em outra linha ou na busca (G1232).
+  const patch = useCallback(
+    (id: string, next: Partial<RowState>) => setRows((prev) => patchRow(prev, id, next)),
+    [],
+  );
 
-  const toggleSelect = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
+  const toggleSelect = useCallback(
+    (id: string) =>
+      setSelected((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        return next;
+      }),
+    [],
+  );
 
   const allVisibleSelected = visible.length > 0 && visible.every((t) => selected.has(t.id));
   const toggleSelectAllVisible = () =>
@@ -701,10 +713,10 @@ export default function StockPage({ published }: { published: { id?: string } | 
   const imgEditTrade = imgEditId
     ? holdings.find((h) => h.id === imgEditId) ?? null
     : null;
-  const openEditor = (id: string) => {
+  const openEditor = useCallback((id: string) => {
     setOpened(null);
     setImgEditId(id);
-  };
+  }, []);
   const closeEditor = () => {
     setOpened(null);
     setImgEditId(null);
@@ -1347,7 +1359,9 @@ const TAG =
 export const STOCK_ROW =
   "border-b-2 border-outline/15 last:border-0 hover:bg-raised/70 md:[&>td]:align-top max-md:grid max-md:grid-cols-[44px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-2 max-md:border-outline max-md:p-3";
 
-function StockRow({
+// memo: uma tecla no preço redesenha só a linha dela, e uma tecla na busca não redesenha
+// as linhas que continuam na lista (G1232). Toda prop chega igual quando a linha não mudou.
+const StockRow = memo(function StockRow({
   t,
   fx,
   row,
@@ -1606,7 +1620,7 @@ function StockRow({
       </td>
     </tr>
   );
-}
+});
 
 function CopyButton({ text, copied, onCopy }: { text: string; copied: boolean; onCopy: (text: string) => void }) {
   return (
