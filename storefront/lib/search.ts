@@ -46,7 +46,9 @@ export interface SearchResult {
 
 /* ── Texto ─────────────────────────────────────────────────────── */
 
-const STOP = new Set(["de", "da", "do", "das", "dos", "e", "em", "com", "para", "pra", "a", "o", "as", "os", "the", "of"]);
+// G1182: "tcg" e "game" vêm de "Pokémon TCG" e "One Piece Card Game", que quase nenhum nome
+// de produto traz. Sem isto, "pokemon tcg" e "riftbound tcg" davam zero.
+const STOP = new Set(["de", "da", "do", "das", "dos", "e", "em", "com", "para", "pra", "a", "o", "as", "os", "the", "of", "tcg", "game"]);
 const PROTECTOR_WORD = /^protetor(es)?$/;
 const CARD_WORD = /^(carta|cartas|card|cards)$/;
 
@@ -157,7 +159,8 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /\bdeck\b|\bbaralho\b/, words: "deck baralho" },
   { match: /deck inicial/, words: "starter deck" },
   { match: /\b30th\b/, words: "30 anos" },
-  { match: /\b30 anos\b/, words: "30th" },
+  // G1183: em inglês a coleção é "30th Celebration".
+  { match: /\b30 anos\b/, words: "30th celebration" },
   { match: /\bluffy\b/, words: "monkey d luffy" },
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
   // G441: "pre release" e "tin" são como o cliente chama o kit e a lata.
@@ -467,7 +470,11 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
 function vocabularyOf(docs: Doc[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const doc of docs) {
-    for (const w of new Set(doc.words)) {
+    // G1184: o nome do jogo colado ("onepiece"), para "onepice" achar One Piece. Só jogo com
+    // produto à venda: jogo que a loja não tem segue sem resultado.
+    const game = doc.item.kind === "accessory" ? undefined : GAME_NAMES[doc.item.game];
+    const words = game ? [...doc.words, glue(tokens(game)).text] : doc.words;
+    for (const w of new Set(words)) {
       if (w.length >= MIN_FIX && !isNumber(w)) {
         out.set(w, (out.get(w) ?? 0) + 1);
       }

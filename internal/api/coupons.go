@@ -118,7 +118,7 @@ func (s *Server) reserveCoupons(ctx context.Context, order orders.Order, couponI
 	if discount >= items {
 		cancel("desconto cobre o pedido inteiro")
 		s.releaseLater(ctx, updated)
-		return updated, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": "o desconto não pode cobrir o pedido inteiro"}
+		return updated, http.StatusConflict, refusalCoverAll.body()
 	}
 	return updated, 0, nil
 }
