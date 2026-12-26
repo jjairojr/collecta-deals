@@ -9,6 +9,7 @@ import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
 import InAppEarlyNotice from "@/components/checkout/InAppEarlyNotice";
+import NoCarrierHelp from "@/components/checkout/NoCarrierHelp";
 import { orderErrorNotice } from "@/components/checkout/OrderErrorNotice";
 import RecentOrderNotice from "@/components/checkout/RecentOrderNotice";
 import UFSelect from "@/components/checkout/UFSelect";
@@ -2248,10 +2249,7 @@ export default function CheckoutView({
                               Não achamos frete para o CEP <strong className="whitespace-nowrap">{address.cep}</strong>.{" "}
                               {isCityCEP(cepDigits) ? `Parece ser o CEP geral da cidade. ${USE_STREET_CEP}` : CHECK_CEP}
                             </p>
-                            <p className="mt-2 text-muted">
-                              Se o CEP estiver certo,{" "}
-                              {pickupOption ? "retire na loja em Goiânia ou fale com a gente." : "fale com a gente."}
-                            </p>
+                            <NoCarrierHelp cep={cepDigits} hasPickup={Boolean(pickupOption)} />
                             <WhatsAppLink
                               href={whatsappURL(
                                 `${buildOrder(lines, itemsCents)}\nCEP: ${address.cep} (o site não achou frete)`,

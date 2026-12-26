@@ -6,17 +6,20 @@ import { readFileSync } from "node:fs";
 // Lote 201: a tela do CEP recusado, quando a cotação volta sem nenhuma transportadora.
 const { addressForCEP, CHECK_CEP, cepHandler, cepRefused, isCityCEP, noCarrierNotice, shippingChangedNotice } = await import("../lib/checkout-address.ts");
 const view = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8");
+const help = readFileSync(new URL("../components/checkout/NoCarrierHelp.tsx", import.meta.url), "utf8");
 
 test("G652: a mensagem e o aviso do CONTINUAR dizem a mesma ação", () => {
   assert.equal(CHECK_CEP, "Confira os 8 números e digite de novo.");
   assert.equal(noCarrierNotice("00000123"), "Não achamos frete para esse CEP. Confira os 8 números e digite de novo.");
   assert.match(view, /Não achamos frete para o CEP <strong className="whitespace-nowrap">\{address\.cep\}<\/strong>\./);
   assert.match(view, /\{ field: "cep", notice: noCarrierNotice\(cepDigits\) \}/);
+  // G1204: a frase cinza mora no NoCarrierHelp; no CEP com erro ela é a mesma de antes.
+  assert.match(view, /<NoCarrierHelp cep=\{cepDigits\} hasPickup=\{Boolean\(pickupOption\)\} \/>/);
   assert.match(
-    view,
-    /Se o CEP estiver certo,\{" "\}\s*\{pickupOption \? "retire na loja em Goiânia ou fale com a gente\." : "fale com a gente\."\}/,
+    help,
+    /Se o CEP estiver certo,\{" "\}\s*\{hasPickup \? "retire na loja em Goiânia ou fale com a gente\." : "fale com a gente\."\}/,
   );
-  assert.ok(!/Confira se ele está certo|Se estiver,|CEP não existe/.test(view));
+  assert.ok(!/Confira se ele está certo|Se estiver,|CEP não existe/.test(view + help));
 });
 
 test("G651: só a cotação terminada, sem erro e sem transportadora é recusa", () => {
