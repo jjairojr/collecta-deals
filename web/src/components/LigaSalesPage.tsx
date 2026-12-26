@@ -32,14 +32,17 @@ import {
   channelOfSale,
   channels,
   dailySeries,
+  allTimeNote,
   isWriteOff,
   orderNumber,
+  saleMatches,
   totalsOf,
   writeOffLabels,
   type Channel,
   type SalesPackage,
 } from "../ligasales";
 import { onFocusBack } from "../focusReload";
+import { searchWords } from "../search";
 import { StaleContext, useListReader } from "../staleList";
 import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
@@ -115,13 +118,6 @@ function sortSales(list: SaleRow[], sort: SortState): SaleRow[] {
     }
     return (typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb))) * dir;
   });
-}
-
-function matches(s: SaleRow, q: string): boolean {
-  if (!q) {
-    return true;
-  }
-  return `${s.name} ${s.number} ${s.set} ${s.gameName} ${s.buyer ?? ""}`.toLowerCase().includes(q);
 }
 
 // cutoff is the oldest sell date a period still shows, as YYYY-MM-DD in local
@@ -200,19 +196,24 @@ export default function LigaSalesPage() {
   const onSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "desc" }));
 
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   const from = cutoff(period);
+
+  // A busca e os filtros fora o período. Com busca, a nota de baixo conta o que o
+  // período esconde (G1260).
+  const found = useMemo(() => {
+    const words = searchWords(q);
+    return sales
+      .filter((s) => (hideWriteOff ? !isWriteOff(s) : true))
+      .filter((s) => (onlySemLastro ? Boolean(s.semLastro) : true))
+      .filter((s) => saleMatches(s, words));
+  }, [sales, hideWriteOff, onlySemLastro, q]);
 
   // Counts on the channel chips are of everything else already filtered, so a
   // chip says how many sales turning it on would actually add.
   const beforeChannel = useMemo(
-    () =>
-      sales
-        .filter((s) => (hideWriteOff ? !isWriteOff(s) : true))
-        .filter((s) => (onlySemLastro ? Boolean(s.semLastro) : true))
-        .filter((s) => (from ? (s.sellDate ?? "") >= from : true))
-        .filter((s) => matches(s, q)),
-    [sales, hideWriteOff, onlySemLastro, from, q],
+    () => (from ? found.filter((s) => (s.sellDate ?? "") >= from) : found),
+    [found, from],
   );
   const counts = useMemo(() => {
     const c = new Map<Channel, number>();
@@ -228,6 +229,13 @@ export default function LigaSalesPage() {
     [beforeChannel, selected],
   );
   const rows = useMemo(() => sortSales(visible, sort), [visible, sort]);
+  const olderNote = useMemo(
+    () =>
+      q && from
+        ? allTimeNote(visible.length, found.filter((s) => selected.includes(channelOfSale(s))).length)
+        : null,
+    [q, from, visible, found, selected],
+  );
   const packages = useMemo(() => buildPackages(visible), [visible]);
   const totals = useMemo(() => totalsOf(packages), [packages]);
   const series = useMemo(() => dailySeries(packages), [packages]);
@@ -354,6 +362,15 @@ export default function LigaSalesPage() {
             </BarChart>
           </ChartContainer>
         </Card>
+      )}
+
+      {olderNote && (
+        <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-slate-300">
+          <span>{olderNote}</span>
+          <Button variant="outline" size="sm" onClick={() => setPeriod(0)}>
+            Ver em {periodLabels[0]}
+          </Button>
+        </div>
       )}
 
       {rows.length === 0 ? (
