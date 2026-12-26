@@ -690,12 +690,12 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(couponIDs) > 0 {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoNoStacking})
+			writeError(w, http.StatusConflict, refusalNoStacking.body())
 			return
 		}
 		rule, ok := s.lookupPromo(in.PromoCode)
 		if !ok {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoUnknown})
+			writeError(w, http.StatusConflict, refusalUnknown.body())
 			return
 		}
 		promoRule = rule
@@ -706,7 +706,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if s.Checkout.Coupons == nil {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": "cupons indisponíveis no momento"})
+			writeError(w, http.StatusConflict, refusalUnavailable.body())
 			return
 		}
 	}
@@ -745,7 +745,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(eligible) == 0 {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoOnlyNew})
+			writeError(w, http.StatusConflict, refusalOnlyNew.body())
 			return
 		}
 		promoSKUs = eligible
@@ -867,8 +867,8 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			return o, nil
 		}
 		itemCents := itemsCents(res.lines)
-		if msg := promoRejection(promoRule, existing, in.CollectaUserID, in.Buyer.CPF, itemCents, time.Now()); msg != "" {
-			conflict = map[string]any{"error": "coupon_invalid", "message": msg}
+		if ref, refused := promoRejection(promoRule, existing, in.CollectaUserID, in.Buyer.CPF, itemCents, time.Now()); refused {
+			conflict = ref.body()
 			return orders.Order{}, errors.New("coupon_invalid")
 		}
 		discountBase := itemCents
