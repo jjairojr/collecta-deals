@@ -310,6 +310,8 @@ export default function CheckoutView({
   const { lines, soldOut, reprice, cap, clear, add, paid } = useCart();
   const [payment, setPayment] = useState<PaymentMethod>("pix");
   const pixHere = pixInSite && payment === "pix";
+  // G1099: o cartão escolhido abre o formulário aqui no site, sem ir ao Mercado Pago.
+  const cardHere = cardInSite && payment === "card";
   const pixCents = lines.reduce((s, l) => s + unitPriceFor(l, "pix") * l.qty, 0);
   const cardCents = lines.reduce((s, l) => s + unitPriceFor(l, "card") * l.qty, 0);
   const itemsCents = payment === "card" ? cardCents : pixCents;
@@ -1913,7 +1915,9 @@ export default function CheckoutView({
             : "ABRINDO PAGAMENTO..."
           : pixHere
             ? "GERAR PIX" // G1098: o mesmo texto da barra do celular (G433)
-            : "PAGAR COM MERCADO PAGO"
+            : cardHere
+              ? "PAGAR COM CARTÃO" // G1099: o formulário do cartão abre aqui no site
+              : "PAGAR COM MERCADO PAGO"
         : "CONTINUAR";
   const pickupAsCard = pickupIsCard(mode === "pickup", hasCEP && !quoting && carriers !== null);
   // O cofre aparece junto com a retirada, depois da cotação; escolhido, fica mesmo sem CEP.
@@ -2736,7 +2740,7 @@ export default function CheckoutView({
           <button
             type="submit"
             disabled={actionDisabled}
-            className="mt-5 hidden w-full rounded-[10px] border-4 border-white bg-brand px-6 py-3.5 font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 lg:block"
+            className="mt-5 hidden w-full rounded-[10px] border-4 border-white bg-brand px-4 py-3.5 font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5 disabled:cursor-wait disabled:opacity-60 lg:block"
             style={{ boxShadow: "0 0 0 4px #0b0b0c" }}
           >
             {actionLabel}
