@@ -48,6 +48,8 @@ const nextConfig = {
       // G1174: endereço antigo do Booster 30 Anos JP, que deu 404 no ar (vem de link de
       // anúncio ou post). 301 para a página do produto; o utm, o ?kit= e o resto vão junto.
       { source: "/selado/30th-booster-jp", destination: "/selado/pokemon-30th-booster-jp", statusCode: 301 },
+      // G1223: /one-piece dava 404; o hub de One Piece é /one-piece-card-game.
+      { source: "/one-piece", destination: "/one-piece-card-game", permanent: true },
     ];
   },
 };

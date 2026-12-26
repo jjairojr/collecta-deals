@@ -14,8 +14,14 @@ const TITLE_CAP = 72;
 /** Jogos em que o código da carta (OP06-115, ST12-003) já diz o jogo. */
 const CODE_SAYS_GAME = new Set(["onepiece"]);
 const BRAND = " | Collecta";
-/** O layout põe " — Collecta" no fim de todo título que não é `absolute`. */
-const TEMPLATE_SUFFIX = " — Collecta";
+/** G1223 V18-2: o layout põe " | Collecta" no fim de todo título que não é `absolute`. */
+const TEMPLATE_SUFFIX = BRAND;
+/** G1111: o Google mostra uns 155 caracteres da descrição. */
+export const DESCRIPTION_MAX = 155;
+/** O primeiro texto que cabe em `max`; se nenhum cabe, o último (o mais curto). */
+export function firstFit(options: string[], max: number): string {
+  return options.find((t) => t.length <= max) ?? options[options.length - 1];
+}
 
 /* ── Coleção ───────────────────────────────────────────────────── */
 
@@ -23,28 +29,36 @@ function collectionWithName(game: string, code: string): { name?: string; pt: bo
   return setTitleName(game, code);
 }
 
+/** G1223 V18-1: o nome sem o subtítulo ("Estrelas Radiantes: Galeria de Treinadores" → "Estrelas Radiantes"). */
+function collectionShort(name: string): string {
+  return name.split(":")[0].trim();
+}
+
+function collectionWhat(code: string, name: string | undefined, pt: boolean): string {
+  return !name ? code : pt ? `${name} (${code})` : `${code} ${name}`;
+}
+
 /**
  * "Cartas avulsas Escuridão Absoluta (PBL) de Pokémon", "Cartas avulsas OP09 Emperors in
- * the New World de One Piece" ou "Cartas avulsas OP18 de One Piece". Até 60 com o
- * " — Collecta" do layout; se passar, sai a marca; se ainda passar, sai o "de". Se o nome
- * da coleção já tem o jogo, o jogo não repete.
+ * the New World de One Piece" ou "Cartas avulsas OP18 de One Piece", sempre com o
+ * " | Collecta" do layout (G1223 V18-1, a mesma regra da G1221). Acima de 60, sai primeiro
+ * o "de {jogo}", depois o subtítulo da coleção (": Galeria de Treinadores") e por último
+ * "avulsas". O código da coleção nunca sai. Se o nome da coleção já tem o jogo, o jogo não
+ * repete.
  */
-export function collectionTitle(game: string, code: string, gameName: string): string | { absolute: string } {
+export function collectionTitle(game: string, code: string, gameName: string): string {
   const { name, pt } = collectionWithName(game, code);
-  const what = !name ? code : pt ? `${name} (${code})` : `${code} ${name}`;
+  const what = collectionWhat(code, name, pt);
+  const short = collectionWhat(code, name && collectionShort(name), pt);
   // "One Piece Heroines Edition" já diz o jogo: como no título da carta, ele não repete.
-  if (name && plain(name).includes(plain(gameName))) {
-    const own = `Cartas avulsas ${what}`;
-    return own.length + TEMPLATE_SUFFIX.length <= TITLE_MAX ? own : { absolute: own };
-  }
-  const title = `Cartas avulsas ${what} de ${gameName}`;
-  if (title.length + TEMPLATE_SUFFIX.length <= TITLE_MAX) {
-    return title;
-  }
-  if (title.length <= TITLE_MAX) {
-    return { absolute: title };
-  }
-  return { absolute: `Cartas avulsas ${what} ${gameName}` };
+  const hasGame = !!name && plain(name).includes(plain(gameName));
+  const options = [
+    ...(hasGame ? [] : [`Cartas avulsas ${what} de ${gameName}`]),
+    `Cartas avulsas ${what}`,
+    `Cartas avulsas ${short}`,
+    `Cartas ${short}`,
+  ];
+  return firstFit(options, TITLE_MAX - TEMPLATE_SUFFIX.length);
 }
 
 /** "Escuridão Absoluta (PBL)", ou só a sigla quando não há nome oficial. */
@@ -53,10 +67,45 @@ export function collectionNamed(game: string, code: string): string {
   return name ? `${name} (${code})` : code;
 }
 
-// Sem preço (G550): o trecho do Google fica velho quando o preço muda.
+/**
+ * Sem preço (G550): o trecho do Google fica velho quando o preço muda. G1223 V18-4: até 155,
+ * com o "em até 6x sem juros" sempre. Acima de 155, sai ", conferidas uma a uma"; se ainda
+ * passar, o subtítulo da coleção; depois o jogo, se o nome já diz o jogo ("One Piece Heroines
+ * Edition"), e por último o "na Collecta". O código da coleção nunca sai.
+ */
 export function collectionDescription(game: string, code: string, gameName: string, count: number): string {
   const cards = count === 1 ? "1 carta avulsa" : `${count} cartas avulsas`;
-  return `${cards} da coleção ${collectionNamed(game, code)} de ${gameName} em estoque na Collecta. Conferidas uma a uma, Pix ou cartão em até 6x${SEM_JUROS} e envio para todo o Brasil.`;
+  const { name } = collectionWithName(game, code);
+  const named = collectionNamed(game, code);
+  const short = name ? `${collectionShort(name)} (${code})` : code;
+  const buy = `Pix ou cartão em até 6x${SEM_JUROS} e envio para todo o Brasil.`;
+  return firstFit(
+    [
+      `${cards} da coleção ${named} de ${gameName} na Collecta, conferidas uma a uma. ${buy}`,
+      `${cards} da coleção ${named} de ${gameName} na Collecta. ${buy}`,
+      `${cards} da coleção ${short} de ${gameName} na Collecta. ${buy}`,
+      // Com estoque de 2 dígitos, a EB05 passa de 155: o jogo sai quando o nome já diz o jogo, depois o "na Collecta".
+      ...(name && plain(name).includes(plain(gameName)) ? [`${cards} da coleção ${short} na Collecta. ${buy}`] : []),
+      `${cards} da coleção ${short} de ${gameName}. ${buy}`,
+    ],
+    DESCRIPTION_MAX,
+  );
+}
+
+/** G1223 V18-3: a série que vem antes do nome da coleção de selado ("Megaevolução — Reinado Delta"). */
+const SEALED_SERIES = /^(megaevolu[cç][aã]o|escarlate e violeta|espada e escudo|sol e lua)\s+—\s+/i;
+
+/**
+ * G1223 V18-3: "{coleção}: selados, preços e o que vem", com o " | Collecta" do layout. Acima
+ * de 60, sai primeiro a série ("Megaevolução — "), depois ", preços" e depois "e o que vem".
+ * O nome da coleção fica sempre.
+ */
+export function sealedCollectionTitle(name: string): string {
+  const short = name.replace(SEALED_SERIES, "");
+  return firstFit(
+    [`${name}: selados, preços e o que vem`, `${short}: selados, preços e o que vem`, `${short}: selados e o que vem`, `${short}: selados`],
+    TITLE_MAX - TEMPLATE_SUFFIX.length,
+  );
 }
 
 /* ── Carta ─────────────────────────────────────────────────────── */
@@ -118,9 +167,6 @@ export function cardTitle(item: CardFields): string {
 function cardCollection(item: CardFields): string {
   return collectionNamed(item.game, item.set);
 }
-
-/** G1111: o Google mostra uns 155 caracteres da descrição. */
-export const DESCRIPTION_MAX = 155;
 
 /**
  * "{Nome} {Nº[/total]} {versão}, carta japonesa de {Jogo}, coleção {Coleção} ({CÓD}), condição

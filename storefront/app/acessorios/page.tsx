@@ -18,7 +18,7 @@ export const revalidate = 60;
 export async function generateMetadata(): Promise<Metadata> {
   const { live } = await loadCatalog();
   return {
-    title: "Acessórios de TCG: sleeves, deck box, álbum e toploader",
+    title: "Acessórios de TCG: sleeves, deck box e álbum",
     description:
       "Sleeves, deck boxes, álbuns, toploaders e slab guards para o seu TCG, com envio para todo o Brasil e retirada na loja em Goiânia.",
     alternates: { canonical: "/acessorios" },

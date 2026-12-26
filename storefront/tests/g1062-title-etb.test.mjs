@@ -13,11 +13,11 @@ const conta = (s, re) => (s.match(re) ?? []).length;
 test("G1062.1 o title da lista das ETB diz o nome por extenso e a sigla uma vez só", () => {
   const etb = shelfBySlug("pokemon", "elite-trainer-box");
   assert.ok(etb);
-  assert.equal(etb.title, "Elite Trainer Box (ETB) Pokémon: Coleção Treinador Avançado");
-  assert.equal(conta(etb.title, /Elite Trainer Box \(ETB\)/g), 1);
-  assert.equal(conta(etb.title, /\bETB\b/g), 1, "a sigla não abre o title antes do nome");
-  assert.ok(etb.title.startsWith(etb.name), "começa igual ao h1");
-  assert.ok(etb.title.length <= 60, `${etb.title.length} letras`);
+  // G1223 V18-3: com o " | Collecta" o title passava de 60; o Designer trocou por "ETB Pokémon".
+  // O nome por extenso segue no h1 (G1062.2).
+  assert.equal(etb.title, "ETB Pokémon: Coleção Treinador Avançado");
+  assert.equal(conta(etb.title, /\bETB\b/g), 1, "a sigla uma vez só");
+  assert.ok(`${etb.title} | Collecta`.length <= 60, `${etb.title.length} letras`);
 });
 
 test("G1062.2 o h1, a descrição e o caminho da lista ficam como estão", () => {

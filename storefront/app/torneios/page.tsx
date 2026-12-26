@@ -23,7 +23,7 @@ export const revalidate = 3600;
 // G1095: a descrição segue a data (lib/torneios.ts), por causa de 31/12 e 01/01.
 export function generateMetadata(): Metadata {
   return {
-    title: "Torneios de TCG em Goiânia: semanais, com premiação e gratuitos",
+    title: "Torneios de TCG em Goiânia: semanais e gratuitos",
     description: torneiosDescription(),
     alternates: { canonical: "/torneios" },
   };

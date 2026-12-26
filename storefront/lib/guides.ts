@@ -70,7 +70,7 @@ export interface Guide {
   title: string;
   metaTitle: string;
   description: string;
-  /** Lote 276: title e description até 24/12 (guideMeta). O site põe " — Collecta" no title. */
+  /** Lote 276: title e description até 24/12 (guideMeta). O site põe " | Collecta" no title (G1223). */
   christmasMeta?: { metaTitle: string; description: string };
   eyebrow: string;
   games: string[];
@@ -95,7 +95,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "presente-pokemon",
     title: "Presente de Natal Pokémon: o que comprar",
-    metaTitle: "Presente de Natal Pokémon: ideias por preço e idade",
+    metaTitle: "Presente Pokémon de Natal: por preço e idade",
     description:
       "O que dar para quem gosta de Pokémon: sugestões por faixa de preço, para criança, para quem joga e para quem coleciona. Produtos originais em estoque.",
     christmasMeta: {
@@ -227,7 +227,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "o-que-vem-na-etb-pokemon",
     title: "O que vem na ETB de Pokémon",
-    metaTitle: "O que vem na ETB de Pokémon (Coleção Treinador Avançado)",
+    metaTitle: "O que vem na ETB Pokémon (Treinador Avançado)",
     description:
       "O que vem dentro da Elite Trainer Box de Pokémon, vendida no Brasil como Coleção Treinador Avançado: pacotes, carta promocional, sleeves, energias e dados.",
     eyebrow: "GUIA DE SELADOS",
@@ -327,7 +327,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "blister-triplo-ou-quadruplo",
     title: "Blister triplo ou quádruplo: qual a diferença",
-    metaTitle: "Blister triplo ou quádruplo de Pokémon: qual a diferença",
+    metaTitle: "Blister triplo ou quádruplo Pokémon: a diferença",
     description:
       "A diferença entre blister triplo e blister quádruplo de Pokémon: quantos pacotes vêm, a carta promocional de cada um e como escolher.",
     eyebrow: "GUIA DE SELADOS",
@@ -372,7 +372,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "combo-de-pacotes-o-que-e",
     title: "O que é o Combo de Pacotes de Booster",
-    metaTitle: "Combo de Pacotes de Booster Pokémon: o que é e quantos pacotes vêm",
+    metaTitle: "Combo de Pacotes Pokémon: o que é e quantos vêm",
     description:
       "O que é o Combo de Pacotes de Booster de Pokémon, quantos pacotes vêm na embalagem e como ele se compara à booster box e ao blister.",
     eyebrow: "GUIA DE SELADOS",
@@ -411,7 +411,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "gem-pack-pokemon-chines",
     title: "GEM Pack: o booster chinês de Pokémon",
-    metaTitle: "GEM Pack Pokémon: o que é o booster chinês e como são os volumes",
+    metaTitle: "GEM Pack Pokémon: o booster chinês e os volumes",
     description:
       "O que é o GEM Pack de Pokémon, a linha de boosters em chinês simplificado com pacotes de 4 cartas foil, e como funcionam os volumes.",
     eyebrow: "GUIA DE SELADOS",
@@ -460,7 +460,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "box-pokemon-center-japao",
     title: "Box do Pokémon Center do Japão",
-    metaTitle: "Box Pokémon Center Japão: Fukuoka, Hiroshima e Tohoku",
+    metaTitle: "Box Pokémon Center: Fukuoka, Hiroshima e Tohoku",
     description:
       "O que são as boxes de coleção das lojas Pokémon Center do Japão, como as de Fukuoka, Hiroshima e Tohoku, e por que chegam em pouca quantidade ao Brasil.",
     eyebrow: "GUIA DE SELADOS",
@@ -505,7 +505,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "pokemon-30-anos-produtos",
     title: "Pokémon 30 anos: os produtos da celebração",
-    metaTitle: "Pokémon 30 anos: produtos da Celebração de 30 Anos",
+    metaTitle: "Pokémon 30 anos: produtos da Celebração",
     description:
       "Os produtos selados da celebração de 30 anos de Pokémon disponíveis na Collecta, em português, inglês, japonês e chinês, com preço de cada um.",
     eyebrow: "GUIA DE SELADOS",
@@ -545,7 +545,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "como-saber-se-carta-pokemon-e-original",
     title: "Como saber se uma carta Pokémon é original",
-    metaTitle: "Como saber se carta Pokémon é original: 6 sinais para conferir",
+    metaTitle: "Carta Pokémon original: 6 sinais para conferir",
     description:
       "Como identificar carta e produto selado de Pokémon falsificados: impressão, textura, verso, corte, lacre e preço. O que conferir antes de comprar.",
     eyebrow: "GUIA DO COLECIONADOR",
@@ -590,7 +590,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "quanto-vale-minha-carta-pokemon",
     title: "Quanto vale minha carta Pokémon",
-    metaTitle: "Quanto vale minha carta Pokémon: como descobrir o preço",
+    metaTitle: "Quanto vale minha carta Pokémon: como descobrir",
     description:
       "Como descobrir quanto vale uma carta Pokémon: achar o número e a coleção, identificar a raridade, avaliar a condição e comparar com ofertas reais.",
     eyebrow: "GUIA DO COLECIONADOR",
@@ -639,7 +639,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "como-comecar-one-piece-card-game",
     title: "Como começar no One Piece Card Game",
-    metaTitle: "Como começar no One Piece Card Game: deck inicial e regras básicas",
+    metaTitle: "Como começar no One Piece Card Game: deck inicial",
     description:
       "Como começar a jogar One Piece Card Game: o que é um starter deck, como o deck é montado e qual dos decks ST-31 a ST-36 escolher.",
     eyebrow: "GUIA PARA COMECAR",
@@ -694,7 +694,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "como-comecar-riftbound",
     title: "Como começar no Riftbound",
-    metaTitle: "Como começar no Riftbound, o TCG de League of Legends",
+    metaTitle: "Como começar no Riftbound (League of Legends)",
     description:
       "Como começar a jogar Riftbound, o card game de League of Legends: como o deck é montado, o que comprar primeiro e onde achar cartas avulsas.",
     eyebrow: "GUIA PARA COMECAR",
@@ -780,7 +780,7 @@ export const GUIDES: Guide[] = [
   {
     slug: "sleeves-qual-tamanho",
     title: "Qual tamanho de sleeve usar",
-    metaTitle: "Sleeves para Pokémon e One Piece: qual tamanho usar",
+    metaTitle: "Sleeves Pokémon e One Piece: qual tamanho usar",
     description:
       "Qual tamanho de sleeve usar em cartas de Pokémon, One Piece, Riftbound, Lorcana e Gundam, e para que servem inner sleeve, outer sleeve e toploader.",
     eyebrow: "GUIA DE ACESSORIOS",
