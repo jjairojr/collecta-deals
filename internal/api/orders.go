@@ -1652,9 +1652,14 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 	}
 	var replaced []orders.Order
 	var stockErr error
+	// O alerta interno sai depois que o pedido gravou, e só quando a nota é nova: o aviso
+	// repetido do Mercado Pago não manda de novo (G84, G1295, G1296).
+	var duplicate, becameOversold bool
 	o, err := s.Checkout.Orders.TransactAll(pay.ExternalReference, func(o *orders.Order, others []*orders.Order) error {
 		now := time.Now()
 		status := orders.EffectiveStatus(*o, now)
+		wasOversold := status == orders.StatusOversold
+		defer func() { becameOversold = !wasOversold && o.Status == orders.StatusOversold }()
 		reserved := o.Reserves(now)
 		mark := o.StockPending
 		hadOpenSend := o.MP.SiteCardOpen != nil || mark != nil
@@ -1669,7 +1674,7 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		}
 		if mark != nil {
 			if pay.ID != mark.PaymentID || pay.Status != "approved" {
-				s.payWhileStockPending(o, pay, now)
+				duplicate = s.payWhileStockPending(o, pay, now)
 				return nil
 			}
 			status, reserved = mark.Was, mark.Held
@@ -1677,7 +1682,7 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		switch status {
 		case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 			if pay.ID != o.MP.PaymentID && pay.Status == "approved" {
-				o.Notes = appendNote(o.Notes, fmt.Sprintf("pagamento duplicado %d", pay.ID))
+				duplicate = noteOnce(o, duplicateNote(pay.ID))
 			}
 			if pay.ID == o.MP.PaymentID && (pay.Status == "refunded" || pay.Status == "charged_back") {
 				from := o.Status
@@ -1691,6 +1696,11 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 				o.MP.PaymentID = pay.ID
 				o.MP.Status = pay.Status
 				o.MP.Method = pay.Method
+			}
+			// Outro pagamento aprovado no pedido em conferência ou já estornado: o dinheiro
+			// entrou e o pedido não muda (G1295). A loja devolve ou combina com o cliente.
+			if pay.ID != o.MP.PaymentID && pay.Status == "approved" {
+				duplicate = noteOnce(o, duplicateNote(pay.ID))
 			}
 			// Estorno ou chargeback do pagamento do pedido oversold (G949): a baixa pode
 			// ter vendido parte das linhas antes de falhar, e essas voltam ao estoque. Só o
@@ -1757,10 +1767,22 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		return nil
 	})
 	if errors.Is(err, orders.ErrNotFound) {
+		// A resposta segue 200 (o Mercado Pago pararia de repetir de qualquer jeito), mas a
+		// linha é outra: um pagamento de verdade sem pedido não passa por aviso comum (G1298).
+		s.logCheckout("aviso do pagamento %d %s: nenhum pedido com a referência %q", pay.ID, pay.Status, shortRef(pay.ExternalReference))
 		return nil
 	}
 	if err != nil {
 		return err
+	}
+	if duplicate {
+		s.alertPayment("Pagamento duplicado", "Pedido #%d: o pagamento %d foi aprovado a mais, com o pedido %s. Devolva no Mercado Pago ou marque como resolvido no painel.", o.Number, pay.ID, alertStatusWord(o))
+	}
+	if becameOversold {
+		s.alertPayment("Pedido pago sem estoque", "Pedido #%d: pago (pagamento %d), mas sem estoque livre. Ficou em conferência e o cliente espera contato pelo WhatsApp.", o.Number, pay.ID)
+	}
+	if stockErr != nil && o.StockPending != nil && o.StockPending.Tries == stockPendingAlertTries {
+		s.alertPayment("Baixa no estoque travada", "Pedido #%d: pago (pagamento %d), e a baixa no estoque falhou %d vezes em %s. O cliente vê \"pagamento recebido\". Confira o estoque no painel.", o.Number, o.StockPending.PaymentID, o.StockPending.Tries, time.Since(o.StockPending.Since).Round(time.Minute))
 	}
 	if stockErr != nil {
 		return fmt.Errorf("pedido #%d pago, baixa no estoque pendente (tentativa %d): %w", o.Number, o.StockPending.Tries, stockErr)
@@ -1777,14 +1799,10 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 }
 
 // payWhileStockPending cuida do aviso que chega com o pedido pago esperando a baixa, quando
-// não é o próprio pagamento aprovado de novo.
-func (s *Server) payWhileStockPending(o *orders.Order, pay mercadopago.Payment, now time.Time) {
+// não é o próprio pagamento aprovado de novo. Diz se anotou agora um pagamento duplicado.
+func (s *Server) payWhileStockPending(o *orders.Order, pay mercadopago.Payment, now time.Time) bool {
 	if pay.ID != o.StockPending.PaymentID {
-		note := fmt.Sprintf("pagamento duplicado %d", pay.ID)
-		if pay.Status == "approved" && !strings.Contains(o.Notes, note) {
-			o.Notes = appendNote(o.Notes, note)
-		}
-		return
+		return pay.Status == "approved" && noteOnce(o, duplicateNote(pay.ID))
 	}
 	switch pay.Status {
 	case "refunded", "charged_back":
@@ -1794,12 +1812,13 @@ func (s *Server) payWhileStockPending(o *orders.Order, pay mercadopago.Payment, 
 		o.MP.HeldAfterRefusal = false
 	default: // em análise, por exemplo: segue esperando
 		o.StockPending.LastTry = now
-		return
+		return false
 	}
 	// O dinheiro não está mais com a loja: volta o que tinha saído.
 	o.MP.Status, o.MP.StatusDetail = pay.Status, pay.StatusDetail
 	o.StockPending = nil
 	s.returnStock(o, now)
+	return false
 }
 
 // replaceNewer cancela os pedidos pendentes do mesmo comprador criados depois de paid,
