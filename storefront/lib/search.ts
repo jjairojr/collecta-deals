@@ -50,6 +50,11 @@ const STOP = new Set(["de", "da", "do", "das", "dos", "e", "em", "com", "para", 
 const PROTECTOR_WORD = /^protetor(es)?$/;
 const CARD_WORD = /^(carta|cartas|card|cards)$/;
 
+// G1212: como o cliente pergunta o preço ("preço", "valor", "quanto custa", "qual o preço").
+// Não é nome de produto. "Barato" e "promoção" ficam de fora: são da G867 e do guia de
+// presentes (G1068). Já no singular, como sai de `tokens`.
+const PRICE_WORDS = new Set(["preco", "valor", "valore", "quanto", "custa", "custam", "custo", "qual"]);
+
 function plain(text: string): string {
   return text
     .normalize("NFD")
@@ -426,7 +431,13 @@ function distance(a: string, b: string, limit: number): number {
 // Só mexe em palavra que o site não conhece, nem esgotada.
 function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string | undefined {
   const typed = plain(word.raw);
-  if (!/^[a-z]{4,}$/.test(typed) || REAL_NAMES.has(typed) || docs.some((d) => wordScore(word, d) > 0)) {
+  // Palavra de preço não vira nome parecido: "quanto" não é Kanto (G1212).
+  if (
+    !/^[a-z]{4,}$/.test(typed) ||
+    REAL_NAMES.has(typed) ||
+    PRICE_WORDS.has(singular(typed)) ||
+    docs.some((d) => wordScore(word, d) > 0)
+  ) {
     return undefined;
   }
   const limit = word.glued.length >= 8 ? 2 : 1;
@@ -463,6 +474,15 @@ const NUMBER_ONLY = /^[a-z]{0,3}\d+\/[a-z]{0,3}\d+$/i;
 
 const MAX_PARTS = 3;
 
+/** O termo sem as palavras de preço; o mesmo termo quando só sobra palavra de preço. */
+function withoutPriceWords(words: Word[]): Word[] {
+  const rest = words.filter((w) => {
+    const t = tokens(w.raw);
+    return !(t.length === 1 && PRICE_WORDS.has(t[0]));
+  });
+  return rest.length > 0 ? rest : words;
+}
+
 export function searchCatalog(
   catalog: SearchCatalog,
   term: string,
@@ -498,11 +518,20 @@ export function searchCatalog(
     };
   };
 
-  const words = parse(term, prefixes);
+  let words = parse(term, prefixes);
   if (words.length === 0) {
     return { sealed: [], singles: [], accessories: [], total: 0, order: [], soldOut: [], parts: [] };
   }
-  const asTyped = run(words);
+  let asTyped = run(words);
+  // G1212: "booster box op18 preço" é a pergunta de quem vem do Google. Sem achar nada com a
+  // palavra de preço, busca de novo sem ela (também na busca exata: não é erro de escrita).
+  if (asTyped.total === 0 && asTyped.soldOut.length === 0) {
+    const bare = withoutPriceWords(words);
+    if (bare.length < words.length) {
+      words = bare;
+      asTyped = run(words);
+    }
+  }
   if (asTyped.total > 0 || asTyped.soldOut.length > 0) {
     return asTyped;
   }
