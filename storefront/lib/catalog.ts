@@ -61,7 +61,7 @@ interface RawItem {
   siteChangedAt?: string;
   noArt?: boolean;
   gtin?: string;
-  // G1035: endereços antigos de um acessório que já foi de outra lista.
+  // G1035 e G1241: endereços que o item já teve (outra lista, outro jogo, lote juntado).
   formerSlugs?: unknown;
 }
 
@@ -617,7 +617,7 @@ export async function loadCatalog(now = false): Promise<Catalog> {
   const sealed = withKits(inStock.sealed, data.kits ?? []);
   const accessories = withKits(inStock.accessories, data.kits ?? []);
   const gone = shelf([...(data.soldOut ?? []), ...legacySold]);
-  const former = formerAccessorySlugs([...(data.items ?? []), ...(data.soldOut ?? [])]);
+  const former = formerSlugs([...(data.items ?? []), ...(data.soldOut ?? [])]);
   const taken = new Set([...inStock.singles, ...sealed, ...accessories].map((p) => p.slug));
   const known = new Set([
     ...taken,
@@ -773,15 +773,17 @@ export function stockFor(
   return stock;
 }
 
-// G1035: um acessório que mudou de lista traz os endereços que já teve. Cada um
-// vira um caminho para o endereço novo. Um endereço antigo que ainda é de outro
-// produto não muda de dono: productRedirects só leva o que não tem página. Eles
-// ficam fora da cadeia de apelidos: um endereço que ainda tem página e é destino
-// de outro apelido segue levando ao mesmo produto.
-function formerAccessorySlugs(raw: RawItem[]): Map<string, string> {
+// G1035 e G1241: um item que mudou de endereço traz os endereços que já teve.
+// Acessório que mudou de lista, carta que trocou de jogo, lote que ficou depois
+// de juntar outros. Cada endereço antigo vira um caminho para o endereço novo.
+// Um endereço antigo que ainda é de outro produto não muda de dono:
+// productRedirects só leva o que não tem página. Eles ficam fora da cadeia de
+// apelidos: um endereço que ainda tem página e é destino de outro apelido segue
+// levando ao mesmo produto.
+function formerSlugs(raw: RawItem[]): Map<string, string> {
   const former = new Map<string, string>();
   for (const it of raw) {
-    if (it.kind !== "accessory" || !Array.isArray(it.formerSlugs)) {
+    if (!Array.isArray(it.formerSlugs)) {
       continue;
     }
     const to = slugFor(it);
