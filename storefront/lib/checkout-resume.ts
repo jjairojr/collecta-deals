@@ -23,6 +23,8 @@ export const RESUME_BACK = "Voltamos de onde você parou.";
 export const RESUME_SHIPPING_CHANGED = "O valor do frete mudou. Escolha de novo a forma de envio.";
 export const RESUME_QUOTE_FAILED = "Não conseguimos cotar o frete agora. Tente de novo em instantes.";
 export const RESUME_CART_CHANGED = "Seu carrinho mudou. Escolha de novo a forma de envio.";
+/** G1194 (Designer, 14ª volta): a retirada marcada segue marcada quando só o carrinho mudou. */
+export const RESUME_CART_PICKUP = "Seu carrinho mudou. A retirada em Goiânia-GO continua marcada.";
 /** G966 (Designer, nota 3): a retirada que não respondeu a tempo. A pessoa nem digitou CEP. */
 export const RESUME_PICKUP_FAILED = 'Não conseguimos carregar a retirada agora. Toque em "Retire na loja, grátis" de novo.';
 
@@ -204,7 +206,15 @@ export function resumeShippingNote(priceText: string | null): string {
  * Como a volta terminou: a cotação nova decidiu ("same", "gone", "failed", "local"), o carrinho
  * mudou, ou a cotação por CEP ainda está no ar aos 5 s ("slow", G966).
  */
-export type ResumeEnd = ResumeOutcome | "local" | "cart" | "slow";
+export type ResumeEnd = ResumeOutcome | "local" | "cart" | "cart-pickup" | "slow";
+
+/**
+ * G1194: o modo que volta da aba. Carrinho mudado leva ao envio, menos a retirada, que não
+ * depende do carrinho (a loja é a mesma): ela segue a cotação da loja como sempre.
+ */
+export function resumeMode<M extends string>(draftMode: M, cartChanged: boolean): M | "ship" {
+  return cartChanged && draftMode !== "pickup" ? "ship" : draftMode;
+}
 
 /** O que a volta aplicada guarda para decidir no fim. */
 export interface ResumeRun {
@@ -214,6 +224,8 @@ export interface ResumeRun {
   wanted: number;
   step: ResumeStep;
   reached: ResumeStep;
+  /** G1194: a aba guardou outro carrinho. Só pesa na retirada; o resto já chega aqui como "cart". */
+  cartChanged?: boolean;
 }
 
 export interface ResumeEnding {
@@ -235,7 +247,11 @@ export interface ResumeEnding {
  * O fim da volta, numa função só: a cotação nova e a saída de segurança (#409) passam por
  * aqui. Não volta: abre na Entrega, a 1ª etapa.
  */
-export function resumeEnding(r: ResumeRun, outcome: ResumeEnd, price: string | null): ResumeEnding {
+export function resumeEnding(r: ResumeRun, given: ResumeEnd, price: string | null): ResumeEnding {
+  // G1194: retirada com o carrinho mudado. Voltou: segue marcada, na Entrega, com o aviso dela
+  // (na hora ou depois dos 5 s, G966). Sumiu: o "carrinho mudou" de antes. Falhou: RESUME_PICKUP_FAILED.
+  const outcome: ResumeEnd =
+    r.cartChanged && r.mode === "pickup" ? (given === "local" ? "cart-pickup" : given === "gone" ? "cart" : given) : given;
   const back = outcome === "same" || outcome === "local";
   const opens: ResumeStep = back ? r.step : STEP_DELIVERY;
   // G966 (Designer, nota 3): o rascunho com retirada fala da retirada, não do frete.
@@ -250,6 +266,8 @@ export function resumeEnding(r: ResumeRun, outcome: ResumeEnd, price: string | n
         ? RESUME_BACK
         : outcome === "cart"
           ? RESUME_CART_CHANGED
+          : outcome === "cart-pickup"
+            ? RESUME_CART_PICKUP
           : outcome === "failed"
             ? failedText
             : r.mode === "ship" && (!r.cep || r.wanted <= 0)
@@ -260,9 +278,17 @@ export function resumeEnding(r: ResumeRun, outcome: ResumeEnd, price: string | n
     opens,
     // O rascunho do app guarda o passo alcançado de antes (lote 159); o da aba volta à Entrega.
     reached: back || r.source === "app" ? r.reached : STEP_DELIVERY,
-    toShip: !back && r.mode !== "ship",
+    // G1194: a retirada que segue marcada não vira envio.
+    toShip: !back && r.mode !== "ship" && outcome !== "cart-pickup",
     text,
-    appNotice: back || outcome === "slow" ? null : outcome === "failed" ? failedText : RESUME_SHIPPING_CHANGED,
+    appNotice:
+      back || outcome === "slow"
+        ? null
+        : outcome === "failed"
+          ? failedText
+          : outcome === "cart-pickup"
+            ? RESUME_CART_PICKUP
+            : RESUME_SHIPPING_CHANGED,
   };
 }
 
