@@ -1,6 +1,7 @@
 import "./hooks.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const { loadCatalog, loadSingleDetail, loadSealedDetail, loadAccessoryDetail } = await import("../lib/catalog.ts");
 
@@ -30,8 +31,12 @@ async function catalogo(dados) {
   globalThis.fetch = async () => Response.json(dados);
   return loadCatalog();
 }
-const caminhos = async (dados) => Object.fromEntries((await catalogo(dados)).redirects);
-const r0 = (c) => Object.fromEntries(c.redirects);
+// G1330: a Lurantis de legacy-sold.json tem endereço antigo fixo em legacy-slugs.json, e esse
+// caminho existe com qualquer dado da loja. Aqui só conta o campo formerSlugs, então ele sai da conta.
+const FIXOS = new Set(Object.keys(JSON.parse(readFileSync(new URL("../lib/legacy-slugs.json", import.meta.url), "utf8"))));
+const doCampo = (redirects) => Object.fromEntries([...redirects].filter(([de]) => !FIXOS.has(de)));
+const caminhos = async (dados) => doCampo((await catalogo(dados)).redirects);
+const r0 = (c) => doCampo(c.redirects);
 const semCampo = (dados) => ({
   ...dados,
   items: dados.items.map(({ formerSlugs, ...it }) => it),
