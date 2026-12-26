@@ -41,6 +41,14 @@ type statusError struct {
 
 func (e *statusError) Error() string { return fmt.Sprintf("status %d", e.code) }
 
+// IsNotFound reports whether err came from the origin answering 404 or 410:
+// what was asked for does not exist, as opposed to a slow, blocked or failing
+// origin, which may work on the next try.
+func IsNotFound(err error) bool {
+	var se *statusError
+	return errors.As(err, &se) && (se.code == http.StatusNotFound || se.code == http.StatusGone)
+}
+
 type Client struct {
 	http      *http.Client
 	transport *http.Transport

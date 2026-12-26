@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -1201,6 +1202,14 @@ func (s *Server) cardPageURL(gs *GameStack, set, number string) string {
 	return ""
 }
 
+// cardImageTimeout caps how long /api/card-image waits on the Liga page and the
+// CDN. Without it a slow CDN held the request for 30 s per attempt, 3 attempts,
+// plus 15/30/60 s waits on 429/503 (G1216).
+const cardImageTimeout = 10 * time.Second
+
+// handleCardImage answers 404 only when the art does not exist. A timeout, a
+// block or a CDN 5xx answers 502 with no-store, so the storefront and the
+// Google feed do not take a card with art for one without (G1216).
 func (s *Server) handleCardImage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	gs := s.stackFor(q)
@@ -1208,6 +1217,10 @@ func (s *Server) handleCardImage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
+	ctx, cancel := context.WithTimeout(r.Context(), cardImageTimeout)
+	defer cancel()
+	// failed keeps a fetch error that is not "no art": the art may exist.
+	var failed error
 	set := q.Get("set")
 	number := model.NormalizeNumber(q.Get("number"))
 	if set != "" && number != "" {
@@ -1218,18 +1231,34 @@ func (s *Server) handleCardImage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if pageURL != "" || gs.Cardimg.Cached(set, number) {
-			if body, err := gs.Cardimg.Fetch(r.Context(), set, number, pageURL); err == nil {
+			body, err := gs.Cardimg.Fetch(ctx, set, number, pageURL)
+			if err == nil {
 				writeCardImage(w, body)
 				return
+			}
+			if !cardimg.IsMissing(err) {
+				failed = err
 			}
 		}
 	}
 	if id, err := strconv.Atoi(q.Get("productID")); err == nil && id > 0 {
 		url := fmt.Sprintf("https://product-images.tcgplayer.com/fit-in/400x559/%d.jpg", id)
-		if body, err := gs.Cardimg.FetchURL(r.Context(), url); err == nil {
+		body, err := gs.Cardimg.FetchURL(ctx, url)
+		if err == nil {
 			writeCardImage(w, body)
 			return
 		}
+		if !cardimg.IsMissing(err) {
+			failed = err
+		}
+	}
+	if failed != nil {
+		if r.Context().Err() == nil {
+			log.Printf("card-image: %s %s/%s productID=%q: %v", gs.Game.ID, set, number, q.Get("productID"), failed)
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, "card image unavailable", http.StatusBadGateway)
+		return
 	}
 	http.Error(w, "unknown card", http.StatusNotFound)
 }
