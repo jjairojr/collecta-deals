@@ -17,7 +17,7 @@ test("G432: com o Pix marcado, o passo Pagamento não fala em parcelas nem no Me
   // O cartão fica como hoje.
   assert.ok(
     nota.includes(
-      'payment === "card" ? cardInSite ? "Você escolhe as parcelas no próximo passo." : "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido." : pixHere',
+      'payment === "card" ? cardOutside ? "" : cardInSite ? "Na próxima tela, depois da revisão, você digita o cartão e escolhe as parcelas." : "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido." : pixHere',
     ),
   );
 });

@@ -2474,10 +2474,14 @@ export default function CheckoutView({
               <p className="mt-4 text-sm text-muted">
                 {cardCents !== pixCents ? "O preço dos itens muda conforme a forma de pagamento. " : ""}
                 {/* G432: com o Pix marcado não fala em parcelas nem manda ao Mercado Pago. */}
+                {/* G1171 (Designer, 8ª volta, C2): com o cartão no site, diz que ele é digitado depois da Revisão. */}
+                {/* G1171 (9ª volta, V9-1): no navegador de app o cartão vai para fora; o aviso azul já diz o que fazer. */}
                 {payment === "card"
-                  ? cardInSite
-                    ? "Você escolhe as parcelas no próximo passo."
-                    : "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido."
+                  ? cardOutside
+                    ? ""
+                    : cardInSite
+                      ? "Na próxima tela, depois da revisão, você digita o cartão e escolhe as parcelas."
+                      : "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido."
                   : pixHere
                     ? "No Pix, o QR Code e o código aparecem aqui no site, depois de revisar o pedido."
                     : "No Pix, o QR Code aparece na tela do Mercado Pago, depois de revisar o pedido."}
@@ -2656,14 +2660,24 @@ export default function CheckoutView({
                   )}
                 </ReviewBlock>
                 <ReviewBlock title="Pagamento" onEdit={() => goTo(STEP_PAYMENT)}>
-                  <p>{payment === "pix" ? "Pix · aprovação na hora" : `Cartão de crédito · em até ${installments}x${SEM_JUROS}`}</p>
+                  {/* G1171 (Designer, 8ª volta, C1): "em até 6x sem juros" não quebra no meio a 360 e 390. */}
+                  <p>
+                    {payment === "pix" ? (
+                      "Pix · aprovação na hora"
+                    ) : (
+                      <>
+                        Cartão de crédito · <span className="whitespace-nowrap">{`em até ${installments}x${SEM_JUROS}`}</span>
+                      </>
+                    )}
+                  </p>
+                  {/* G1171 (C2): no celular o "Pagamento seguro" da barra (sm:block) não aparece; o cartão no site diz aqui. */}
                   <p className="text-muted">
                     {payment === "pix"
                       ? pixHere
                         ? "O QR Code e o código copia e cola aparecem na próxima tela, aqui no site."
                         : "O QR code do Pix aparece na tela do Mercado Pago."
                       : cardInSite
-                        ? "Você escolhe as parcelas no próximo passo."
+                        ? "Na próxima tela você digita o cartão aqui no site e escolhe as parcelas. Pagamento seguro pelo Mercado Pago."
                         : "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma."}
                   </p>
                   {/* Lote 176 (G570): the 2-hour hold next to the payment, Pix only (the card's
@@ -2707,6 +2721,7 @@ export default function CheckoutView({
             <Row
               label={shippingLabel(mode, chosen, joinOrder)}
               city={mode === "pickup" ? "Goiânia-GO" : undefined}
+              wrap
               value={
                 shippingWaits
                   ? "calculando..."
@@ -3024,11 +3039,12 @@ function ModeLink({ onClick, children }: { onClick: () => void; children: React.
   );
 }
 
-function Row({ label, value, city }: { label: string; value: string; city?: string }) {
+function Row({ label, value, city, wrap }: { label: string; value: string; city?: string; wrap?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-3">
       {/* city: o fim da frase, que desce inteiro para a 2ª linha em vez de ser cortado (lote 216). */}
-      <dt className={`${city ? "min-w-0" : "truncate"} text-[#c9c9d1]`}>
+      {/* wrap: o rótulo quebra a linha em vez de cortar, como o nome da transportadora a 320 px (G1171, V9-2). */}
+      <dt className={`${city || wrap ? "min-w-0" : "truncate"} text-[#c9c9d1]`}>
         {city ? label.slice(0, -city.length) : label}
         {city && <span className="whitespace-nowrap">{city}</span>}
       </dt>

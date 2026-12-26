@@ -198,8 +198,8 @@ test("enviando ou confirmando, a tela não tem outro jeito de pagar nem a confia
 test("com o cartão pago aqui, o checkout não promete a tela do Mercado Pago; no Pix e sem a chave, sim", () => {
   const checkout = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
   for (const [novo, antigo, quando] of [
-    ["Você escolhe as parcelas no próximo passo.", "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido.", 'payment === "card" ? cardInSite'],
-    ["Você escolhe as parcelas no próximo passo.", "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma.", "cardInSite"],
+    ["Na próxima tela, depois da revisão, você digita o cartão e escolhe as parcelas.", "Você escolhe o número de parcelas na tela do Mercado Pago, depois de revisar o pedido.", 'payment === "card" ? cardOutside ? "" : cardInSite'],
+    ["Na próxima tela você digita o cartão aqui no site e escolhe as parcelas. Pagamento seguro pelo Mercado Pago.", "Você escolhe as parcelas na tela do Mercado Pago, que mostra o valor de cada uma.", "cardInSite"],
     ["Pagamento seguro pelo Mercado Pago.", "Você vai pagar no site do Mercado Pago.", 'cardInSite && payment === "card"'],
   ]) {
     assert.ok(checkout.includes(`${quando} ? "${novo}" : "${antigo}"`), antigo);
