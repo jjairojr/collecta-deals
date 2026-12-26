@@ -428,6 +428,10 @@ function distance(a: string, b: string, limit: number): number {
   return prev[b.length];
 }
 
+// G1214: quem escreve o nome em inglês como se fala troca "qu", "ck" e "ph" por "k" e "f":
+// "baroke" é Baroque, "fantasmal" é Phantasmal. A troca conta como letra igual.
+const sound = (word: string) => word.replace(/qu/g, "k").replace(/ck/g, "k").replace(/ph/g, "f");
+
 // Só mexe em palavra que o site não conhece, nem esgotada.
 function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string | undefined {
   const typed = plain(word.raw);
@@ -441,13 +445,18 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
     return undefined;
   }
   const limit = word.glued.length >= 8 ? 2 : 1;
+  const heard = sound(word.glued);
   let best: { word: string; off: number; count: number } | undefined;
   for (const [known, count] of vocabulary) {
+    const knownHeard = sound(known);
     // Com 4 letras, só a letra que faltou: "lufy" vira Luffy, "gato" não vira nada.
-    if (known[0] !== word.glued[0] || (word.glued.length < MIN_FIX && known.length !== MIN_FIX)) {
+    if (
+      (known[0] !== word.glued[0] && knownHeard[0] !== heard[0]) ||
+      (word.glued.length < MIN_FIX && known.length !== MIN_FIX)
+    ) {
       continue;
     }
-    const off = distance(word.glued, known, limit);
+    const off = Math.min(distance(word.glued, known, limit), distance(heard, knownHeard, limit));
     if (off <= limit && (!best || off < best.off || (off === best.off && count > best.count))) {
       best = { word: known, off, count };
     }

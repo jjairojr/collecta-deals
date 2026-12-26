@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const { searchCatalog } = await import("../lib/search.ts");
 
-// G1212 (Explorer, rodada "selados na busca", 26/12): os termos da busca do site,
+// G1212 e G1214 (Explorer, rodada "selados na busca", 26/12): os termos da busca do site,
 // como o cliente digita, nos 5 selados à venda naquele dia. Catálogo de busca.test.mjs mais
 // o Deck Inicial ST-38 e o Booster Riftbound Radiance, que entraram depois (nomes do site no
 // ar em 26/12). O booster traz "Riftbound" no nome, e é dele que a correção de "rifbound" sai.
@@ -36,6 +36,7 @@ const RADIANCE = "riftbound-booster-box-radiance";
 const EXPLORER = {
   "bosster box op18 dominace of god": OP18,
   "booster box op18 preço": OP18,
+  "deck st 38 baroke works": ST38.slug,
   "st38 baroque works preço": ST38.slug,
   "booster box renado delta": REINADO,
   "caixa booster reinado delta preço": REINADO,
@@ -88,4 +89,21 @@ test('G1212: "preço" sem nome de produto segue como antes', () => {
 
 test("G1212: a busca exata (?exato=1) também ignora a palavra de preço", () => {
   assert.equal(find("box op18 preço", { exact: true }).sealed[0]?.slug, OP18);
+});
+
+test('G1214: "baroke" vira "baroque" e mostra a correção', () => {
+  const r = find("deck st 38 baroke works");
+  assert.equal(r.corrected, "deck st 38 baroque works");
+  assert.equal(r.sealed[0]?.slug, ST38.slug);
+});
+
+test('G1214: "baroke" com "preço" acha o deck', () => {
+  assert.equal(first("deck st 38 baroke works preço"), ST38.slug);
+});
+
+test('G1214: "k" no lugar de "qu" só corrige palavra que o site não conhece', () => {
+  // "Baroque" escrito certo não passa pela correção.
+  assert.equal(find("baroque works").corrected, undefined);
+  // Palavra inventada segue sem resultado.
+  assert.equal(find("deck st 38 xyzkq works").total, 0);
 });
