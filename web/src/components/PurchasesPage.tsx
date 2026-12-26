@@ -73,6 +73,7 @@ import {
 } from "../sameProduct";
 import { itemTraits, soldTraits } from "../itemLabel";
 import { finds } from "../search";
+import { onFocusBack } from "../focusReload";
 import {
   DELIVER_ALL_LABEL,
   DELIVER_ALL_SHORT,
@@ -383,20 +384,9 @@ export default function PurchasesPage({
   }, [load]);
 
   // Compras também muda por fora (baixa de venda, cadastro por script), então a
-  // tela recarrega ao voltar o foco em vez de ficar parada no que abriu.
-  useEffect(() => {
-    const onFocus = () => {
-      if (document.visibilityState === "visible") {
-        load();
-      }
-    };
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
-    };
-  }, [load]);
+  // tela recarrega ao voltar o foco em vez de ficar parada no que abriu. Uma leitura
+  // por volta, com intervalo mínimo entre elas (G1233).
+  useEffect(() => onFocusBack(() => void load()), [load]);
 
   const loadGames = useCallback(async () => {
     try {
