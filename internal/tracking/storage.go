@@ -29,6 +29,10 @@ type Store struct {
 	idxMu  sync.Mutex
 	urlIdx map[string]string
 	idxAt  time.Time
+
+	// sales keeps finished snapshot intervals (G1164). Nil means the cache
+	// shared by every store, so one memory cap holds for all games.
+	sales *salesCache
 }
 
 func NewStore(dir string, log *logx.Logger) *Store {

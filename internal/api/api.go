@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -800,32 +801,54 @@ func (s *Server) handleSalesBySnapshot(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, resp)
 		return
 	}
+	// G1164: finished intervals come from the store's cache, and the work stops
+	// as soon as the client gives up (the panel reloads, the tab closes).
+	ctx := r.Context()
 	if set == "ALL" {
 		var perSet [][]tracking.SnapshotSales
 		for _, sc := range s.trackSets(gs) {
-			days, err := gs.Track.LoadRange(sc, from, to)
-			if err != nil || len(days) < 2 {
+			snaps, err := gs.Track.SalesBySnapshotRange(ctx, sc, from, to)
+			if ctx.Err() != nil {
+				return
+			}
+			if err != nil || len(snaps) == 0 {
 				continue
 			}
-			snaps := tracking.SalesBySnapshot(days)
-			for i := range snaps {
-				for j := range snaps[i].Cards {
-					snaps[i].Cards[j].Set = sc
-				}
-			}
-			perSet = append(perSet, snaps)
+			perSet = append(perSet, withCardSet(snaps, sc))
 		}
 		resp.Snapshots = tracking.PoolSnapshotSales(perSet)
+		if ctx.Err() != nil {
+			return
+		}
 		writeJSON(w, resp)
 		return
 	}
-	days, err := gs.Track.LoadRange(set, from, to)
+	snaps, err := gs.Track.SalesBySnapshotRange(ctx, set, from, to)
+	if ctx.Err() != nil {
+		return
+	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	resp.Snapshots = tracking.SalesBySnapshot(days)
+	resp.Snapshots = snaps
 	writeJSON(w, resp)
+}
+
+// withCardSet copies the intervals with each card tagged by its set. The
+// intervals come from the store's cache, so they are never changed in place.
+func withCardSet(snaps []tracking.SnapshotSales, set string) []tracking.SnapshotSales {
+	out := make([]tracking.SnapshotSales, len(snaps))
+	for i, sn := range snaps {
+		cards := make([]tracking.CardSale, len(sn.Cards))
+		copy(cards, sn.Cards)
+		for j := range cards {
+			cards[j].Set = set
+		}
+		sn.Cards = cards
+		out[i] = sn
+	}
+	return out
 }
 
 func absFloat(x float64) float64 {
@@ -1483,11 +1506,18 @@ func (s *Server) spaHandler() http.Handler {
 	})
 }
 
+// writeJSON encodes v fully before sending anything, so an encoding error
+// still becomes a clean 500. Once the body is on its way the status is sent:
+// a failed write (the client went away) is not answered with http.Error,
+// which only logged "superfluous response.WriteHeader" (G1164).
 func writeJSON(w http.ResponseWriter, v interface{}) {
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(v); err != nil {
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(v); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
 	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(buf.Bytes())
 }
 
 func cors(next http.Handler) http.Handler {
