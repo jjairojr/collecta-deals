@@ -71,7 +71,7 @@ import {
   RESUME_QUOTE_FAILED,
   resumeEnding,
   resumeGuard,
-  resumeStep,
+  resumeOpens,
   resumeWorthIt,
   sameCart,
   saveResume,
@@ -943,7 +943,7 @@ export default function CheckoutView({
         settleResume();
         return;
       }
-      const opens = resumeStep(saved.reached);
+      const opens = resumeOpens(saved);
       r = { source: "local", draft: saved.draft, step: opens, reached: opens, payment: saved.payment };
     }
     restoreTaken.current = true;
