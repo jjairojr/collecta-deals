@@ -209,3 +209,57 @@ func TestCancelBadInput(t *testing.T) {
 		t.Fatalf("refused cancel changed the sale: %+v", got)
 	}
 }
+
+// G1332 (decisão do CEO): devolver uma venda sem lastro dá 409 com o aviso e não
+// mexe em nada; apagar o lançamento continua valendo.
+func TestCancelRestockRefusesSemLastro(t *testing.T) {
+	s, op := queueServer(t)
+	sold := createTrade(t, s, "onepiece", `{"name":"Luffy","number":"OP01-001","qty":1,"status":"sold","sellPrice":50,"sellDate":"2026-12-26","buyer":"Fulano","channel":"balcao"}`)
+	if !sold.SemLastro {
+		t.Fatal("setup: sale must be semLastro")
+	}
+	before := ledgerTrades(t, op)
+	rec := cancelSale(t, s, sold.ID, `{"option":"devolver","reason":"cliente desistiu"}`)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("cancel = %d: %s", rec.Code, rec.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil ||
+		body["error"] != "Esta venda foi lançada sem lastro e não tirou unidade do estoque. Use Apagar lançamento." {
+		t.Fatalf("body = %q", rec.Body.String())
+	}
+	if after := ledgerTrades(t, op); fmt.Sprint(after) != fmt.Sprint(before) {
+		t.Fatalf("ledger changed: %+v -> %+v", before, after)
+	}
+	if recs, err := op.Cancellations(); err != nil || len(recs) != 0 {
+		t.Fatalf("records = %+v, %v", recs, err)
+	}
+	if p := pendingTasks(t, s); len(p) != 0 {
+		t.Fatalf("pending = %+v", p)
+	}
+	if rec := cancelSale(t, s, sold.ID, `{"option":"duplicada","reason":"lançamento duplicado"}`); rec.Code != http.StatusOK {
+		t.Fatalf("duplicada = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := ledgerTrades(t, op); len(got) != 0 {
+		t.Fatalf("ledger = %+v, want empty", got)
+	}
+}
+
+// Venda do lote inteiro (qty 1) não divide o lote nem tem SplitFrom, mas tem lastro:
+// devolver traz o lote de volta, como antes.
+func TestCancelRestockWholeLotWithoutSplitFrom(t *testing.T) {
+	s, op := queueServer(t)
+	item := createTrade(t, s, "onepiece", `{"number":"OP16-080","name":"Teach","set":"OP16","qty":1,"buyBRL":100,"status":"holding"}`)
+	sellTrade(t, s, item.ID, `{"qty":1,"sellPrice":300,"buyer":"Fulano","channel":"balcao"}`)
+	if got := ledgerTrades(t, op)[item.ID]; got.Status != "sold" || got.SplitFrom != "" || got.SemLastro {
+		t.Fatalf("setup: sale = %+v", got)
+	}
+	rec := cancelSale(t, s, item.ID, `{"option":"devolver","reason":"cliente desistiu"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("cancel = %d: %s", rec.Code, rec.Body.String())
+	}
+	got := ledgerTrades(t, op)
+	if len(got) != 1 || got[item.ID].Status != "holding" || got[item.ID].Qty != 1 || got[item.ID].BuyBRL != 100 {
+		t.Fatalf("ledger = %+v", got)
+	}
+}

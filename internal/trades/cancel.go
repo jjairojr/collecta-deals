@@ -28,6 +28,10 @@ var ErrCancelOption = errors.New("opção de cancelamento desconhecida")
 
 var ErrCancelReason = errors.New("diga o motivo do cancelamento")
 
+// ErrSemLastro recusa devolver uma venda lançada sem lastro (G1332, decisão do
+// CEO): ela não tirou unidade do estoque, e devolver criaria um lote que não existe.
+var ErrSemLastro = errors.New("Esta venda foi lançada sem lastro e não tirou unidade do estoque. Use Apagar lançamento.")
+
 // Cancellation é o registro de uma venda cancelada.
 type Cancellation struct {
 	SaleID string    `json:"saleID"`
@@ -104,7 +108,8 @@ func (s *Store) Cancellations() ([]Cancellation, error) {
 
 // Cancel cancela a venda id. Com "devolver", as unidades voltam ao lote de
 // origem, como no Unsell; com "duplicada", a linha sai sem mexer no estoque.
-// Venda do site dá ErrSiteSale: ela se cancela no pedido. Repetir o pedido
+// Venda do site dá ErrSiteSale: ela se cancela no pedido. Devolver uma venda
+// sem lastro dá ErrSemLastro, sem mexer em nada. Repetir o pedido
 // (clique duplo, dois ao mesmo tempo) devolve o registro de antes com Already, sem
 // mexer no estoque de novo: tudo acontece sob o mesmo trinco do livro.
 func (s *Store) Cancel(id string, in CancelInput) (Cancelled, error) {
@@ -148,6 +153,9 @@ func (s *Store) Cancel(id string, in CancelInput) (Cancelled, error) {
 	}
 	if in.Reason == "" {
 		return Cancelled{}, ErrCancelReason
+	}
+	if in.Option == CancelRestock && sale.SemLastro {
+		return Cancelled{}, ErrSemLastro
 	}
 	if r := []rune(in.Reason); len(r) > CancelReasonMax {
 		in.Reason = string(r[:CancelReasonMax])

@@ -122,3 +122,19 @@ test("sem nenhuma cancelada não sugere período maior", () => {
     hint: "ajuste os canais ou a busca",
   });
 });
+
+const { optionBlocked, semLastroText } = await vite.ssrLoadModule("/src/cancelSale.ts");
+
+test("venda sem lastro não devolve: a opção fica desabilitada e as notas dizem isso", () => {
+  const sem = sale({ qty: 1, semLastro: true, splitFrom: undefined });
+  assert.equal(semLastroText, "Esta venda foi lançada sem lastro e não tirou unidade do estoque. Use Apagar lançamento.");
+  assert.equal(optionBlocked("devolver", sem), true);
+  assert.equal(optionBlocked("duplicada", sem), false);
+  assert.equal(optionBlocked("devolver", sale()), false);
+  assert.equal(optionNote("devolver", sem, lot()), semLastroText);
+  assert.equal(optionNote("duplicada", sem, lot()), "O estoque não muda.");
+  assert.equal(
+    optionNote("duplicada", sale({ semLastro: false }), lot()),
+    "O estoque não muda. Use só quando a mesma venda foi lançada duas vezes e o estoque já está certo. Se ela tirou uma unidade a mais, use Cancelar e devolver.",
+  );
+});

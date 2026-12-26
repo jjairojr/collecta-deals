@@ -46,10 +46,25 @@ function dateText(day: string | undefined): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : "Sem data";
 }
 
+// semLastroText é a nota do "devolver" numa venda sem lastro (G1332, decisão do CEO):
+// a opção fica desabilitada, e o servidor recusa com o mesmo texto.
+export const semLastroText = "Esta venda foi lançada sem lastro e não tirou unidade do estoque. Use Apagar lançamento.";
+
+// optionBlocked diz se a opção fica desabilitada: devolver uma venda sem lastro criaria
+// um lote que não existia.
+export function optionBlocked(option: CancelOption, sale: Pick<TradeView, "semLastro">): boolean {
+  return option === "devolver" && Boolean(sale.semLastro);
+}
+
 // optionNote diz o que cada opção faz com o estoque. lot é o lote que recebe as unidades.
-export function optionNote(option: CancelOption, sale: Pick<TradeView, "qty">, lot: TradeView): string {
+export function optionNote(option: CancelOption, sale: Pick<TradeView, "qty" | "semLastro">, lot: TradeView): string {
   if (option === "duplicada") {
-    return "O estoque não muda. Use só quando a mesma venda foi lançada duas vezes e o estoque já está certo. Se ela tirou uma unidade a mais, use Cancelar e devolver.";
+    return sale.semLastro
+      ? "O estoque não muda."
+      : "O estoque não muda. Use só quando a mesma venda foi lançada duas vezes e o estoque já está certo. Se ela tirou uma unidade a mais, use Cancelar e devolver.";
+  }
+  if (sale.semLastro) {
+    return semLastroText;
   }
   const units = Math.max(sale.qty, 1);
   const back = units === 1 ? "Volta 1 unidade" : `Voltam ${units.toLocaleString("pt-BR")} unidades`;

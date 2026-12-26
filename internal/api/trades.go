@@ -637,6 +637,9 @@ func (s *Server) handleTradesCancel(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, trades.ErrNotSold):
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
+	case errors.Is(err, trades.ErrSemLastro):
+		writeError(w, http.StatusConflict, map[string]any{"error": err.Error()})
+		return
 	case errors.Is(err, trades.ErrCancelOption), errors.Is(err, trades.ErrCancelReason):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return

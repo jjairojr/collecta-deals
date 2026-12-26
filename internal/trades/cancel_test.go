@@ -188,3 +188,24 @@ func TestCancelCutsReasonAndByInLetters(t *testing.T) {
 		t.Fatalf("by = %d letters", utf8.RuneCountInString(got))
 	}
 }
+
+// G1332: devolver uma venda sem lastro dá ErrSemLastro e não grava nada.
+func TestCancelRestockRefusesSemLastro(t *testing.T) {
+	s := newTestStore(t)
+	sold, err := s.Add(Trade{Name: "Kuzan", Set: "SEALED", Kind: "sealed", Qty: 1, Status: "sold", SellPrice: 50, Channel: ChannelBalcao, SemLastro: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Cancel(sold.ID, CancelInput{Option: CancelRestock, Reason: "x"}); !errors.Is(err, ErrSemLastro) {
+		t.Fatalf("sem lastro: %v", err)
+	}
+	if got := byID(t, s); len(got) != 1 || got[sold.ID].Status != "sold" {
+		t.Fatalf("ledger = %+v", got)
+	}
+	if _, err := os.Stat(s.cancelPath()); !os.IsNotExist(err) {
+		t.Fatalf("refused cancel wrote the record file: %v", err)
+	}
+	if _, err := s.Cancel(sold.ID, CancelInput{Option: CancelDuplicate, Reason: "x"}); err != nil {
+		t.Fatalf("duplicada: %v", err)
+	}
+}

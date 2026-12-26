@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { cancelSale, type CancelOption, type PurchasesResponse, type TradeView } from "../api";
-import { cancelReasons, isLigaSale, isSiteSale, ligaSaleText, optionLabels, optionNote, reasonOf, saleFacts, siteSaleText, type CancelReason } from "../cancelSale";
+import {
+  cancelReasons,
+  isLigaSale,
+  isSiteSale,
+  ligaSaleText,
+  optionBlocked,
+  optionLabels,
+  optionNote,
+  reasonOf,
+  saleFacts,
+  siteSaleText,
+  type CancelReason,
+} from "../cancelSale";
 import { lotOf } from "../undoSale";
 import { useWrite } from "../useWrite";
 import { cn } from "../lib/utils";
@@ -104,7 +116,8 @@ export default function CancelSaleDialog({
                   <label
                     key={o}
                     className={cn(
-                      "flex cursor-pointer items-start gap-2 rounded-[10px] border-2 px-3 py-2",
+                      "flex items-start gap-2 rounded-[10px] border-2 px-3 py-2",
+                      optionBlocked(o, sale) ? "cursor-not-allowed opacity-60" : "cursor-pointer",
                       option === o ? "border-fg bg-panel" : "border-outline/30",
                     )}
                   >
@@ -113,7 +126,7 @@ export default function CancelSaleDialog({
                       name="cancel-option"
                       className="mt-1"
                       checked={option === o}
-                      disabled={busy}
+                      disabled={busy || optionBlocked(o, sale)}
                       onChange={() => setOption(o)}
                     />
                     <span>
