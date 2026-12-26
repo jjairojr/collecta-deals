@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { cancelSale, type CancelOption, type PurchasesResponse, type TradeView } from "../api";
 import {
   cancelReasons,
+  choiceFor,
+  confirmLabel,
   isLigaSale,
   isSiteSale,
   ligaSaleText,
@@ -82,6 +84,8 @@ export default function CancelSaleDialog({
   };
 
   const tall = "h-11 sm:h-9";
+  // C4 (G1333): campos com 44 px e letra de 16 px no celular, sem o zoom do iPhone.
+  const field = "h-11 text-base sm:h-9 sm:text-sm";
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-outline/60 p-4" onClick={() => !busy && onClose()}>
@@ -127,7 +131,10 @@ export default function CancelSaleDialog({
                       className="mt-1"
                       checked={option === o}
                       disabled={busy || optionBlocked(o, sale)}
-                      onChange={() => setOption(o)}
+                      onChange={() => {
+                        setOption(o);
+                        setChoice((c) => choiceFor(o, c));
+                      }}
                     />
                     <span>
                       <span className="block text-sm font-bold text-slate-100">{optionLabels[o]}</span>
@@ -143,7 +150,7 @@ export default function CancelSaleDialog({
               )}
               <label className="block">
                 <span className="mb-1 block text-xs font-semibold text-slate-300">Motivo</span>
-                <Select value={choice} disabled={busy} onChange={(e) => setChoice(e.target.value as CancelReason | "")}>
+                <Select className={field} value={choice} disabled={busy} onChange={(e) => setChoice(e.target.value as CancelReason | "")}>
                   <option value="">Escolha o motivo</option>
                   {cancelReasons.map((r) => (
                     <option key={r} value={r}>
@@ -154,6 +161,7 @@ export default function CancelSaleDialog({
               </label>
               {choice === "Outro" && (
                 <Input
+                  className={field}
                   aria-label="Escreva o motivo"
                   placeholder="Escreva o motivo"
                   maxLength={200}
@@ -164,7 +172,7 @@ export default function CancelSaleDialog({
               )}
               <label className="block">
                 <span className="mb-1 block text-xs font-semibold text-slate-300">Quem está cancelando (opcional)</span>
-                <Input maxLength={60} value={by} disabled={busy} onChange={(e) => setBy(e.target.value)} placeholder="ex.: Ana" />
+                <Input className={field} maxLength={60} value={by} disabled={busy} onChange={(e) => setBy(e.target.value)} placeholder="ex.: Ana" />
               </label>
             </>
           )}
@@ -174,13 +182,13 @@ export default function CancelSaleDialog({
             </p>
           )}
         </div>
-        <div className="flex flex-wrap justify-end gap-2 border-t-2 border-outline/20 px-4 pb-4 pt-3 sm:px-6">
-          <Button variant="outline" autoFocus className={tall} disabled={busy} onClick={onClose}>
+        <div className="flex flex-nowrap justify-end gap-2 border-t-2 border-outline/20 px-4 pb-4 pt-3 sm:px-6">
+          <Button variant="outline" autoFocus className={cn(tall, "shrink-0")} disabled={busy} onClick={onClose}>
             {site ? "Fechar" : "Voltar"}
           </Button>
           {!site && (
             <Button variant="primary" className={tall} disabled={busy || !option || !reason} onClick={send}>
-              {busy ? "Salvando…" : "Confirmar cancelamento"}
+              {busy ? "Salvando…" : confirmLabel(option)}
             </Button>
           )}
         </div>

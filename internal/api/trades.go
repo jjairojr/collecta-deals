@@ -594,7 +594,7 @@ func (s *Server) handleTradesUnsell(w http.ResponseWriter, r *http.Request) {
 }
 
 // siteSaleCancelText é o aviso do cancelamento de uma venda do site (G1331).
-const siteSaleCancelText = "Venda do site: o cancelamento e o estorno são feitos no pedido"
+const siteSaleCancelText = "Venda do site: o cancelamento e o estorno são feitos no pedido, em Pedidos."
 
 // cancelSaleResponse é o registro do cancelamento, o lote que recebeu as unidades
 // (em "devolver") e se a venda já estava cancelada antes deste pedido.

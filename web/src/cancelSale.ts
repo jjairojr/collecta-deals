@@ -5,7 +5,8 @@ import { onSite, savedListing } from "./listingCheck";
 
 // G1331: cancelar uma venda pelo painel. Os textos ficam aqui para a janela e os testes.
 
-export const siteSaleText = "Venda do site: o cancelamento e o estorno são feitos no pedido";
+// C6 (G1333): a frase diz onde fica o pedido.
+export const siteSaleText = "Venda do site: o cancelamento e o estorno são feitos no pedido, em Pedidos.";
 
 // Motivos curtos; "Outro" pede o texto.
 export const cancelReasons = ["Cliente desistiu", "Lançamento duplicado", "Erro de digitação", "Outro"] as const;
@@ -69,6 +70,26 @@ export function optionNote(option: CancelOption, sale: Pick<TradeView, "qty" | "
   const units = Math.max(sale.qty, 1);
   const back = units === 1 ? "Volta 1 unidade" : `Voltam ${units.toLocaleString("pt-BR")} unidades`;
   return `${back} para o estoque${onSite(savedListing(lot)) ? " e para o site" : ""}.`;
+}
+
+// confirmLabel é o botão principal da janela (G1333, C3): diz o que vai acontecer.
+export function confirmLabel(option: CancelOption | null): string {
+  if (option === "devolver") {
+    return "Cancelar e devolver";
+  }
+  if (option === "duplicada") {
+    return "Apagar duplicado";
+  }
+  return "Confirmar";
+}
+
+// choiceFor é o motivo depois de escolher a opção (G1333, C5): a duplicada já marca
+// "Lançamento duplicado" quando o motivo está vazio. A pessoa pode trocar; devolver não marca nada.
+export function choiceFor(option: CancelOption, choice: CancelReason | ""): CancelReason | "" {
+  if (option === "duplicada" && choice === "") {
+    return "Lançamento duplicado";
+  }
+  return choice;
 }
 
 // reasonOf é o motivo que vai ao servidor; vazio quando falta escrever o "Outro".

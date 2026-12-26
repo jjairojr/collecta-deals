@@ -245,6 +245,34 @@ func TestCancelRestockRefusesSemLastro(t *testing.T) {
 	}
 }
 
+// G1333 (mutante M5): numa venda sem lastro, pedido sem opção válida ou sem motivo
+// é 400, como em qualquer venda. A trava do sem lastro (409) vem depois da conferência
+// do pedido; nada muda no estoque nem nos registros.
+func TestCancelSemLastroBadRequestIs400(t *testing.T) {
+	s, op := queueServer(t)
+	sold := createTrade(t, s, "onepiece", `{"name":"Luffy","number":"OP01-001","qty":1,"status":"sold","sellPrice":50,"sellDate":"2026-12-26","buyer":"Fulano","channel":"balcao"}`)
+	if !sold.SemLastro {
+		t.Fatal("setup: sale must be semLastro")
+	}
+	before := ledgerTrades(t, op)
+	for name, body := range map[string]string{
+		"devolver sem motivo":     `{"option":"devolver"}`,
+		"devolver motivo espaços": `{"option":"devolver","reason":"   "}`,
+		"opção desconhecida":      `{"option":"trocar","reason":"cliente desistiu"}`,
+		"sem opção":               `{"reason":"cliente desistiu"}`,
+	} {
+		if rec := cancelSale(t, s, sold.ID, body); rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s = %d, want 400: %s", name, rec.Code, rec.Body.String())
+		}
+	}
+	if after := ledgerTrades(t, op); fmt.Sprint(after) != fmt.Sprint(before) {
+		t.Fatalf("ledger changed: %+v -> %+v", before, after)
+	}
+	if recs, err := op.Cancellations(); err != nil || len(recs) != 0 {
+		t.Fatalf("records = %+v, %v", recs, err)
+	}
+}
+
 // Venda do lote inteiro (qty 1) não divide o lote nem tem SplitFrom, mas tem lastro:
 // devolver traz o lote de volta, como antes.
 func TestCancelRestockWholeLotWithoutSplitFrom(t *testing.T) {

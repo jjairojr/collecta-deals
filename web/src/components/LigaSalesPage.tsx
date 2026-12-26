@@ -763,25 +763,27 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
           <Button variant="primary" size="sm" onClick={save} disabled={saving}>
             <Check className="h-4 w-4" />
           </Button>
+          {/* C2 (G1333): botão com texto, como na tela Compras; no celular o title não aparece. */}
           <Button
             variant="ghost"
             size="sm"
+            className="h-11 text-rose-300 sm:h-8"
             onClick={() => setCancelling(true)}
             disabled={saving}
             title="Cancelar venda: devolver ao estoque ou apagar lançamento duplicado"
-            aria-label="Cancelar venda"
           >
             <Undo2 className="h-4 w-4" />
+            Cancelar venda
           </Button>
-          <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
+          <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving} aria-label="Fechar edição" title="Fechar edição">
             <X className="h-4 w-4" />
           </Button>
         </div>
       </div>
       <p className="mt-1 text-[10px] text-slate-500">
         Venda total é o valor do item inteiro (unitário × unidades), sem frete. O nº do pedido fica no comprador
-        (“— Liga #nº”, “— MyP #nº”, “— Site #nº”) e agrupa a venda no pacote. Para mudar a quantidade, desfaça a
-        venda e dê baixa de novo.
+        (“— Liga #nº”, “— MyP #nº”, “— Site #nº”) e agrupa a venda no pacote. Para mudar a quantidade, use Cancelar
+        venda (devolver ao estoque) e dê baixa de novo.
       </p>
       <WriteError className="mt-1">{failed}</WriteError>
       {cancelling && (
