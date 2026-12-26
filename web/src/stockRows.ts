@@ -14,6 +14,19 @@ export function shownRows<T extends { id: string }>(list: T[], limit: number, ke
   return list.slice(0, Math.max(limit, at + 1));
 }
 
+// O corte de Anúncios e a lista a que ele vale: a busca, os filtros e a ordem.
+export interface RowLimit {
+  key: string;
+  n: number;
+}
+
+// rowLimitFor: uma lista nova começa no corte inicial e esquece o "Mostrar mais" da
+// anterior. Voltar à lista de antes, como ao limpar a busca, também começa no corte
+// (G1249): antes, o "Mostrar mais" antigo voltava junto com a busca vazia.
+export function rowLimitFor(prev: RowLimit, key: string): RowLimit {
+  return prev.key === key ? prev : { key, n: ROW_LIMIT };
+}
+
 // moreRows é quantas linhas o botão "Mostrar mais" acrescenta agora.
 export function moreRows(shown: number, total: number): number {
   return Math.min(ROW_LIMIT, Math.max(0, total - shown));

@@ -1,4 +1,5 @@
 import type { SaleChannel, SaleRow, WriteOffReason } from "./api";
+import { hasWords, plain } from "./search";
 
 export type Channel = SaleChannel;
 
@@ -168,4 +169,32 @@ export function dailySeries(packages: SalesPackage[]): DayPoint[] {
     }
   }
   return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
+}
+
+// O que a busca de Vendas lê de cada venda. O nº do pedido vem no comprador ("— Site #12").
+export type SearchableSale = Pick<SaleRow, "name" | "number" | "set" | "gameName" | "buyer">;
+
+// O texto de busca de cada venda, sem acento, guardado pelo objeto: cada tecla só compara.
+const saleTexts = new WeakMap<SearchableSale, string>();
+
+function saleText(s: SearchableSale): string {
+  let text = saleTexts.get(s);
+  if (text === undefined) {
+    text = plain(`${s.name} ${s.number} ${s.set} ${s.gameName} ${s.buyer ?? ""}`);
+    saleTexts.set(s, text);
+  }
+  return text;
+}
+
+// saleMatches é a busca das outras telas (search.ts): sem acento e palavra por palavra, em
+// qualquer ordem (G1260). Antes era a frase inteira, com acento: "charizard 199" e "angela"
+// não achavam nada. words vem de searchWords, uma vez por tecla.
+export function saleMatches(s: SearchableSale, words: string[]): boolean {
+  return hasWords(saleText(s), words);
+}
+
+// allTimeNote: com busca, o período escolhido pode esconder vendas mais velhas. A nota diz
+// quantas a busca acha em Tudo; sem nenhuma a mais, não diz nada (G1260).
+export function allTimeNote(inPeriod: number, allTime: number): string | null {
+  return allTime > inPeriod ? `${allTime} em Todo o período` : null;
 }

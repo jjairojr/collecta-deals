@@ -72,7 +72,7 @@ import {
   type Typed,
 } from "../sameProduct";
 import { itemTraits, soldTraits } from "../itemLabel";
-import { hasWords, plain, searchWords } from "../search";
+import { searchWords } from "../search";
 import {
   DELIVER_ALL_LABEL,
   DELIVER_ALL_SHORT,
@@ -102,14 +102,18 @@ import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleE
 import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
 import { useCardSearch } from "../useCardSearch";
+import { changedFields, useUnsaved } from "../unsaved";
+import { type PurchasesTab, purchasesParams, readPurchasesPlace, useAddress } from "../pageAddress";
 import { WRITE_OFF_NOTE, buyerField, exitButton, firstTab, isNarrow, saleNote, soldLine, stays, useNarrow } from "../counterScreen";
 import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
 import {
   ACCESSORIES,
+  foundElsewhere,
   itemLook,
   keepItem,
   kindOf,
-  matchesItem,
+  orderItems,
+  orderText,
   primeItemTexts,
   noCost,
   showsEmptyOrder,
@@ -265,22 +269,6 @@ function askOf(item: PurchaseItem): number {
   return item.askBRL || item.ligaPriceBRL || 0;
 }
 
-// O texto de busca de cada compra, sem acento, guardado pelo objeto como o dos itens (G1236).
-const orderTexts = new WeakMap<PurchaseView, string>();
-
-function orderText(order: PurchaseView): string {
-  let text = orderTexts.get(order);
-  if (text === undefined) {
-    text = plain(`${order.store ?? ""} ${order.notes ?? ""} ${order.date}`);
-    orderTexts.set(order, text);
-  }
-  return text;
-}
-
-function matchesOrder(order: PurchaseView, q: string, words = searchWords(q)): boolean {
-  return hasWords(orderText(order), words) || order.items.some((it) => matchesItem(it, q, words));
-}
-
 // G332: o aviso de troca de nome leva a Pedidos, e ao pedido, de dentro do Editar.
 const OpenOrderContext = createContext<(id?: string) => void>(() => {});
 
@@ -311,21 +299,27 @@ export default function PurchasesPage({
     },
     "falha ao carregar as compras",
   );
-  const [tab, setTab] = useState<"orders" | "items" | "loose">(() => firstTab(isNarrow()));
+  // G1257: a tela abre como estava no endereço, e cada mudança volta para ele.
+  const [start] = useState(() => readPurchasesPlace(window.location.search));
+  const [tab, setTab] = useState<PurchasesTab>(() => start.tab ?? firstTab(isNarrow()));
   // No celular o resumo fica recolhido; no computador fica sempre aberto.
   const narrow = useNarrow();
   const [summaryOpen, setSummaryOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [gameFilter, setGameFilter] = useState<string>(
-    () => new URLSearchParams(window.location.search).get("jogo") ?? "all",
-  );
+  const [query, setQuery] = useState(start.query);
+  const [gameFilter, setGameFilter] = useState<string>(start.game);
   const [creating, setCreating] = useState(false);
   const [addingLoose, setAddingLoose] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
-  const [status, setStatus] = useState<StatusFilter>("holding");
-  const [kinds, setKinds] = useState<Set<ItemKind>>(new Set());
-  const [transitOnly, setTransitOnly] = useState(false);
-  const [noCostOnly, setNoCostOnly] = useState(false);
+  const [open, setOpen] = useState<string | null>(start.open);
+  const [status, setStatus] = useState<StatusFilter>(start.status);
+  const [kinds, setKinds] = useState<Set<ItemKind>>(() => new Set(start.kinds));
+  const [transitOnly, setTransitOnly] = useState(start.transitOnly);
+  const [noCostOnly, setNoCostOnly] = useState(start.noCostOnly);
+  useAddress(
+    purchasesParams(
+      { tab, query, status, kinds: [...kinds], transitOnly, noCostOnly, open, game: gameFilter },
+      firstTab(narrow),
+    ),
+  );
 
   // Os vínculos de embalagem são por jogo, e só selado tem.
   const sealedGames = useRef<string[]>([]);
@@ -434,10 +428,16 @@ export default function PurchasesPage({
   const visibleOrders = useMemo(
     () =>
       orders
-        .map((o) => ({ ...o, items: o.items.filter(keep) }))
-        .filter((o) => o.items.length > 0 || showsEmptyOrder(filter))
-        .filter((o) => o.items.length > 0 || matchesOrder(o, q, filter.words)),
-    [orders, keep, filter, q],
+        .flatMap((o) => {
+          const items = orderItems(o, filter);
+          return items ? [{ ...o, items }] : [];
+        }),
+    [orders, filter],
+  );
+  // G1256: só conta quando a lista de Compras fica vazia com uma busca.
+  const elsewhere = useMemo(
+    () => (tab === "orders" && visibleOrders.length === 0 ? foundElsewhere(orders, filter) : null),
+    [tab, visibleOrders, orders, filter],
   );
   const visibleLoose = useMemo(() => loose.filter(keep), [loose, keep]);
   // A aba Itens é o estoque inteiro numa lista só, venha o item de um pedido ou
@@ -578,7 +578,7 @@ export default function PurchasesPage({
             enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar carta, vendedor…"
+            placeholder="Buscar carta, vendedor, data, nota…"
             className="w-56 max-sm:h-11 max-sm:w-full max-sm:text-base sm:[&::-webkit-search-cancel-button]:appearance-none"
           />
           <div className="w-44">
@@ -735,8 +735,18 @@ export default function PurchasesPage({
         />
       ) : tab === "orders" ? (
         visibleOrders.length === 0 ? (
-          <EmptyState hint={orders.length > 0 ? "ajuste a busca ou o jogo" : "clique em Nova compra"}>
+          <EmptyState
+            hint={elsewhere ? undefined : orders.length > 0 ? "ajuste a busca, o jogo ou os filtros" : "clique em Nova compra"}
+          >
             {orders.length > 0 ? "Nenhuma compra bate com o filtro." : "Nenhuma compra registrada ainda."}
+            {elsewhere && (
+              <span role="status" className="mt-3 flex flex-wrap items-center justify-center gap-3 font-semibold text-slate-300">
+                {`${elsewhere.count} em ${statusLabels[elsewhere.status]}`}
+                <Button variant="outline" size="sm" className="max-sm:h-11" onClick={() => setStatus(elsewhere.status)}>
+                  Ver em {statusLabels[elsewhere.status]}
+                </Button>
+              </span>
+            )}
           </EmptyState>
         ) : (
           <div className="space-y-3">
@@ -914,6 +924,16 @@ function PurchaseForm({
   const [shipping, setShipping] = useState(initial?.shippingBRL ? moneyText(initial.shippingBRL) : "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const { busy: saving, failed, write, looks, release } = useFormWrite(reread, lookFor);
+  // G1258: trocar de tela com a compra pela metade pergunta antes, como em Anúncios.
+  const [start] = useState(() => ({ date, store, shipping, notes }));
+  useUnsaved(
+    changedFields([
+      [date, start.date],
+      [store, start.store],
+      [shipping, start.shipping],
+      [notes, start.notes],
+    ]),
+  );
 
   const submit = async () => {
     await write(async (code) => {
@@ -2401,6 +2421,22 @@ function AddItemForm({
   const [samePrice, setSamePrice] = useState(false);
   const [gtin, setGtin] = useState("");
   const photos = usePhotosLeft(stock, onSaved);
+  // G1258: o item pela metade também pergunta antes de sair. Conta o que o "salvar"
+  // limpa (reset): vendedor e data ficam de um item para o outro do mesmo lote.
+  useUnsaved(
+    changedFields([
+      [query, ""],
+      [number, ""],
+      [name, ""],
+      [set, ""],
+      [variant, ""],
+      [qty, "1"],
+      [buyBRL, ""],
+      [shipping, ""],
+      [refValue, ""],
+      [files.length, 0],
+    ]),
+  );
 
   const typed = useMemo<Typed>(
     () => ({ kind, game, name, number, variant, condition }),
