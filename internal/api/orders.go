@@ -542,6 +542,18 @@ func withServices(body map[string]any, services []shipping.Service, carriersFail
 	return body
 }
 
+// shippingChanged é o 409 de quando o frete escolhido não fecha mais. serviceGone só
+// entra quando o serviço sumiu da cotação nova (G1275): aí não foi o valor que mudou,
+// e o site diz isso. Sem ele, o serviço continua e só o preço mudou. Com carriersFailed
+// ele não entra: o serviço sumiu porque a transportadora não respondeu.
+func shippingChanged(services []shipping.Service, carriersFailed, serviceGone bool) map[string]any {
+	body := withServices(map[string]any{"error": "shipping_changed"}, services, carriersFailed)
+	if serviceGone {
+		body["serviceGone"] = true
+	}
+	return body
+}
+
 func (s *Server) joinableOrder(number int, buyer orders.Buyer) (orders.Order, bool) {
 	all, err := s.Checkout.Orders.List()
 	if err != nil {
@@ -641,7 +653,13 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 	}
 	services, carriersFailed := s.quoteShipping(withTestCall(r), cep, res.lines, res.pixBRL)
 	services = s.withVault(services, in.CollectaUserID, res.lines, res.pixBRL)
-	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
+	body := map[string]any{}
+	if len(res.shortages) > 0 {
+		// G1277: as faltas vão junto, no mesmo formato do 409 out_of_stock do pedido, para o
+		// site cortar a quantidade já na cotação. O frete continua cotado como antes.
+		body["lines"] = res.shortages
+	}
+	writeJSON(w, withServices(body, services, carriersFailed))
 }
 
 func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
@@ -762,7 +780,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if chosen == nil || math.Abs(chosen.PriceBRL-in.Shipping.PriceBRL) > 0.5 {
-		writeError(w, http.StatusConflict, withServices(map[string]any{"error": "shipping_changed"}, services, carriersFailed))
+		writeError(w, http.StatusConflict, shippingChanged(services, carriersFailed, chosen == nil && !carriersFailed))
 		return
 	}
 	ship := orders.Shipping{
