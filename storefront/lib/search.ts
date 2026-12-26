@@ -2,7 +2,7 @@ import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
 import { graderOf } from "@/lib/grade";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
-import { baseCardName, printedTotal, setCodes, setName } from "@/lib/sets";
+import { baseCardName, hasPrintedTotals, printedTotal, setCodes, setName } from "@/lib/sets";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
 // Busca do site: cartas, selados e acessórios do catálogo que o servidor já
@@ -158,10 +158,6 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   // G1183: em inglês a coleção é "30th Celebration".
   { match: /\b30 anos\b/, words: "30th celebration" },
   { match: /\bluffy\b/, words: "monkey d luffy" },
-  // G307: como o fã brasileiro chama os Yonkou de One Piece.
-  { match: /edward\W*newgate/, words: "barba branca whitebeard" },
-  { match: /marshall\W*d\W*teach/, words: "barba negra blackbeard" },
-  { match: /\bshanks\b/, words: "ruivo akagami" },
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
   // G441: "pre release" e "tin" são como o cliente chama o kit e a lata.
   { match: /pre.?lancamento|pre.?release/, words: "pre release prerelease pre lancamento" },
@@ -358,6 +354,29 @@ function parse(term: string, prefixes: Set<string>): Word[] {
     }));
 }
 
+// G307: como o fã brasileiro chama os Yonkou de One Piece. Só a frase inteira vale, e vira o
+// nome da carta antes da busca. As palavras soltas ("branca", "negra", "ruivo", "white") não
+// entram no produto nem na correção: "deck box branca" segue virando "deck box branco".
+const PHRASES: { words: string[]; name: string }[] = [
+  { words: ["barba", "branca"], name: "edward newgate" },
+  { words: ["whitebeard"], name: "edward newgate" },
+  { words: ["barba", "negra"], name: "marshall teach" },
+  { words: ["blackbeard"], name: "marshall teach" },
+  { words: ["shanks", "ruivo"], name: "shanks" },
+  { words: ["akagami"], name: "shanks" },
+];
+
+function phrases(term: string): string {
+  const raw = term.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i < raw.length; ) {
+    const hit = PHRASES.find((p) => p.words.every((w, k) => plain(raw[i + k] ?? "") === w));
+    out.push(hit ? hit.name : raw[i]);
+    i += hit ? hit.words.length : 1;
+  }
+  return out.join(" ");
+}
+
 /* ── Nota ──────────────────────────────────────────────────────── */
 
 function wordScore(word: Word, doc: Doc): number {
@@ -460,7 +479,15 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
       continue;
     }
     const off = distance(word.glued, known, limit);
-    if (off <= limit && (!best || off < best.off || (off === best.off && count > best.count))) {
+    // G625: no empate, a palavra de 5 letras ou mais ganha do nome de 4. "zoruo" segue
+    // virando Zorua e "beloa" segue virando "below", como antes (ACEITE-676).
+    const longer = (w: string) => (w.length >= MIN_FIX ? 1 : 0);
+    const wins =
+      !best ||
+      off < best.off ||
+      (off === best.off &&
+        (longer(known) > longer(best.word) || (longer(known) === longer(best.word) && count > best.count)));
+    if (off <= limit && wins) {
       best = { word: known, off, count };
     }
   }
@@ -547,7 +574,7 @@ export function searchCatalog(
     };
   };
 
-  const words = parse(term, prefixes);
+  const words = parse(phrases(term), prefixes);
   if (words.length === 0) {
     return { sealed: [], singles: [], accessories: [], total: 0, order: [], soldOut: [], parts: [] };
   }
@@ -564,13 +591,18 @@ export function searchCatalog(
     // G616: primeiro a de total igual (gravado na carta ou o impresso da coleção), depois a
     // de coleção sem total conhecido, por fim a de outro total. Só ordena, ninguém sai.
     // Com letras ("GG30/GG70"), o número já diz a subcoleção: todas contam como iguais.
+    // Jogo sem tabela de totais (Riftbound, One Piece) conta como de outro total: "025/165"
+    // não põe uma carta do Riftbound antes da Iron Leaves (ACEITE-676).
     const total = Number(right.join(""));
     const rank = (d: Doc<Single>) => {
       if (same(d.number, [...left, ...right]) || !/^\d+$/.test(right.join(""))) {
         return 0;
       }
       const known = printedTotal(d.item.game, d.item.set);
-      return known === undefined ? 1 : known === total ? 0 : 2;
+      if (known === undefined) {
+        return hasPrintedTotals(d.item.game) ? 1 : 2;
+      }
+      return known === total ? 0 : 2;
     };
     const ranked = found.map((d) => ({ item: d.item, r: rank(d) })).sort((a, b) => a.r - b.r);
     return {

@@ -207,6 +207,11 @@ export function printedTotal(game: string, code: string): number | undefined {
   return PRINTED_TOTALS[game]?.[key(code)];
 }
 
+/** O jogo tem tabela de totais (hoje só Pokémon). */
+export function hasPrintedTotals(game: string): boolean {
+  return game in PRINTED_TOTALS;
+}
+
 function nameEN(game: string, code: string): string | undefined {
   return SET_NAMES[game]?.[key(code)];
 }

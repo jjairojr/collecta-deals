@@ -180,7 +180,44 @@ test("G307: Barba Branca, Barba Negra e o Ruivo, só nos próprios personagens",
   assert.deepEqual(nomes("blackbeard"), ["Marshall.D.Teach"]);
   assert.deepEqual(nomes("shanks ruivo"), ["Shanks"]);
   assert.deepEqual(nomes("akagami"), ["Shanks"]);
-  assert.equal(busca("ruivo").singles.every((s) => s.game === "onepiece"), true);
+  // Só a frase inteira, em qualquer caixa e com outras palavras junto.
+  assert.deepEqual(nomes("Barba Branca"), ["Edward.Newgate"]);
+  assert.deepEqual(nomes("barba branca op17"), ["Edward.Newgate"]);
+});
+
+// ACEITE-676 (Lead, 21984): as palavras soltas dos apelidos não entram no produto nem na
+// correção. [total, 1º resultado, correção, esgotados], como a main 1c50b0dd e a117eaec dão
+// neste catálogo. No par cbc3bb945498 todas mudavam.
+test("ACEITE-676: branca, negra, barba e white/black sozinhas dão o mesmo que a main", () => {
+  const MAIN = {
+    "deck box branca": [4, "acessorios-gem-commander-box-branco-vermelho", "deck box branco", 0],
+    "commander box branca": [4, "acessorios-gem-commander-box-branco-vermelho", "commander box branco", 0],
+    branca: [7, "acessorios-gem-commander-box-branco-vermelho", "branco", 0],
+    banca: [0, null, null, 0],
+    barra: [0, null, null, 0],
+    negro: [0, null, null, 0],
+    white: [4, "acessorios-gem-shield-dual-matte-white", null, 0],
+    black: [17, "acessorios-gem-shield-dual-matte-black", null, 0],
+    ruivo: [0, null, null, 0],
+    negra: [0, null, null, 0],
+    barba: [0, null, null, 1],
+    // G625 não passa por cima de palavra de 5 letras a 1 letra de distância.
+    zoruo: [1, "pokemon-n-s-zorua-108-art-rare-jp-psa-10", "zorua", 0],
+    beloa: [1, "riftbound-death-from-below-186-foil-nm", "below", 0],
+  };
+  const errado = Object.entries(MAIN).flatMap(([term, esperado]) => {
+    const r = busca(term);
+    const tem = [r.total, primeiro(r), r.corrected ?? null, r.soldOut.length];
+    return JSON.stringify(tem) === JSON.stringify(esperado) ? [] : [`${term}: ${JSON.stringify(tem)}`];
+  });
+  assert.deepEqual(errado, []);
+});
+
+test("ACEITE-676: 025/165 mantém a ordem da main (Iron Leaves antes do Riftbound)", () => {
+  assert.deepEqual(
+    busca("025/165").byNumber.singles.map((s) => s.slug),
+    ["pokemon-iron-leaves-ex-025-162-025-foil-nm", "riftbound-esteemed-hierophant-25-nm"],
+  );
 });
 
 /* ── G616 · número com o total ──────────────────────────────────────────── */
