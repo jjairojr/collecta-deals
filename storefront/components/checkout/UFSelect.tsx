@@ -29,6 +29,7 @@ export default function UFSelect({
         name="state"
         aria-expanded={open}
         aria-label="Estado"
+        aria-describedby={error ? "state-erro" : undefined}
         onClick={() => setOpen((o) => !o)}
         className={`sticker flex w-full items-center justify-between gap-2 rounded-[10px] bg-white px-3 py-2.5 text-left text-base font-bold text-outline sm:text-sm ${
           error ? "border-brand" : ""
@@ -40,7 +41,7 @@ export default function UFSelect({
           className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
-      {error && <FieldError>{error}</FieldError>}
+      {error && <FieldError id="state-erro">{error}</FieldError>}
       {open && (
         <>
           <button

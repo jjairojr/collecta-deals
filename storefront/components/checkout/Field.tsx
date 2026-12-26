@@ -79,7 +79,7 @@ export default function Field({
           maxLength={maxLength}
           aria-label={labelNote ? `${label} ${labelNote}` : label}
           aria-invalid={error ? true : undefined}
-          aria-describedby={hint ? `${name}-hint` : undefined}
+          aria-describedby={describedBy(name, hint, error)}
           className={`min-w-0 flex-1 bg-transparent px-3 text-outline outline-none placeholder:text-faint ${
             large ? "h-[50px] text-[22px]" : "py-2.5 text-base sm:text-sm"
           }`}
@@ -90,7 +90,12 @@ export default function Field({
           {hint}
         </span>
       )}
-      {error && <FieldError>{error}</FieldError>}
+      {error && <FieldError id={`${name}-erro`}>{error}</FieldError>}
     </label>
   );
+}
+
+/** G1263: a ajuda e o erro embaixo do campo, lidos junto com ele pelo leitor de tela. */
+function describedBy(name: string, hint?: string, error?: string): string | undefined {
+  return [hint && `${name}-hint`, error && `${name}-erro`].filter(Boolean).join(" ") || undefined;
 }
