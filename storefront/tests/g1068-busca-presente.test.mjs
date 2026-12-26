@@ -110,9 +110,10 @@ const naTela = (html, titulo) => {
   const section = html.slice(start, html.indexOf("</section>", start));
   return [...new Set([...section.matchAll(/href="\/selado\/([^"/?#]+)"/g)].map((m) => m[1]))];
 };
-const POKEMON_TITLE = "Presentes de R$\u00a060 a R$\u00a0125";
+const POKEMON_TITLE = "Presentes até R$\u00a0100";
 const OP_TITLE = "Presentes de One Piece de R$\u00a060 a R$\u00a0125";
-const POKEMON_4 = ["mini-lata", "baralho-umbreon", "baralho-espeon", "box-darkrai"];
+// G1246: a prateleira do guia vai até R$ 100, sem piso, do mais caro para o mais barato.
+const POKEMON_4 = ["mini-lata", "sessenta", "booster-30-jp", "blister-45"];
 
 test("G1068.1 as palavras novas ligam a busca de presente, inteiras e sem acento", () => {
   for (const term of ["criança", "CRIANCAS", "infantil", "pokemon barato", "baratas", "Iniciante", "iniciantes",
@@ -124,7 +125,7 @@ test("G1068.1 as palavras novas ligam a busca de presente, inteiras e sem acento
   }
 });
 
-test("G1068.2 presente, criança, barato e iniciante sem resultado mostram a faixa de Pokémon, 4 do mais barato", async () => {
+test("G1068.2 presente, criança, barato e iniciante sem resultado mostram a faixa de Pokémon, 4 do mais caro até R$ 100", async () => {
   for (const term of ["carta pokemon criança", "pokemon barato", "deck pokemon iniciante", "presente pokemon", "presente", "criança"]) {
     assert.equal(searchCatalog(CATALOG, term).total, 0, `${term} não pode achar produto no catálogo de teste`);
     const html = await tela(term);
@@ -135,7 +136,7 @@ test("G1068.2 presente, criança, barato e iniciante sem resultado mostram a fai
     assert.match(html, /<section class="mt-11">/, term);
   }
   // A mesma prateleira do guia, cortada em 4.
-  const guia = shelfProducts(guideBySlug("presente-pokemon").shelf, POKEMON.filter((s) => s.qty > 0), []);
+  const guia = shelfProducts(guideBySlug("presente-pokemon-ate-100").shelf, POKEMON.filter((s) => s.qty > 0), []);
   assert.deepEqual(guia.slice(0, GIFT_SHELF_SHOWN).map((s) => s.slug), POKEMON_4);
   assert.equal(GIFT_SHELF_SHOWN, 4);
 });
@@ -170,7 +171,7 @@ test("G1068.4 xyzabc fica igual a hoje", async () => {
   assert.match(texto(html), /Não achamos “xyzabc”/);
   assert.match(texto(html), /Confira a escrita/);
   assert.match(html, /Em estoque agora/);
-  assert.doesNotMatch(html, /Presentes de/);
+  assert.doesNotMatch(html, /Presentes até R\$|Presentes de/);
   assert.doesNotMatch(html, /VER O GUIA DE PRESENTES/);
 });
 
@@ -178,16 +179,16 @@ test("G1068.5 com \"até N reais\" vale a lista até o preço; sem nada no preç
   const ate50 = await tela("presente até 50 reais");
   assert.match(ate50, /Em estoque até R\$\u00a050,00/);
   assert.match(ate50, /href="\/selado\/blister-45"/);
-  assert.doesNotMatch(ate50, /Presentes de|Em estoque agora/);
+  assert.doesNotMatch(ate50, /Presentes até R\$|Presentes de|Em estoque agora/);
   for (const term of ["presente até 20 reais", "presente até 100"]) {
     assert.equal(giftShelf(term, CATALOG), undefined, term);
   }
   const ate20 = await tela("presente até 20 reais");
   assert.match(ate20, /Em estoque agora/);
-  assert.doesNotMatch(ate20, /Presentes de|Em estoque até/);
+  assert.doesNotMatch(ate20, /Presentes até R\$|Presentes de|Em estoque até/);
   const ate100 = await tela("presente até 100");
   assert.match(ate100, /Em estoque até R\$\u00a0100,00/);
-  assert.doesNotMatch(ate100, /Presentes de|Em estoque agora/);
+  assert.doesNotMatch(ate100, /Presentes até R\$|Presentes de|Em estoque agora/);
 });
 
 test("G1068.6 prateleira vazia ou termo com esgotado: igual a hoje", async () => {
@@ -195,7 +196,7 @@ test("G1068.6 prateleira vazia ou termo com esgotado: igual a hoje", async () =>
   assert.equal(giftShelf("presente", vazio), undefined);
   const html = await tela("presente", vazio);
   assert.match(html, /Em estoque agora/);
-  assert.doesNotMatch(html, /Presentes de/);
+  assert.doesNotMatch(html, /Presentes até R\$|Presentes de/);
 
   const gone = catalogOf([...POKEMON], [sealed("kit-natal", "Kit de Natal Pokémon Esgotado", 99, { qty: 0, soldOut: true })]);
   const result = searchCatalog(gone, "kit de natal");
@@ -203,14 +204,14 @@ test("G1068.6 prateleira vazia ou termo com esgotado: igual a hoje", async () =>
   assert.ok(result.soldOut.length > 0);
   const esgotado = await tela("kit de natal", gone);
   assert.match(esgotado, /Em estoque agora/);
-  assert.doesNotMatch(esgotado, /Presentes de/);
+  assert.doesNotMatch(esgotado, /Presentes até R\$|Presentes de/);
 });
 
 test("G1068.7 termo que acha produto fica igual a hoje", async () => {
   for (const term of ["deck", "lata", "mini lata"]) {
     assert.ok(searchCatalog(CATALOG, term).total > 0, term);
     const html = await tela(term);
-    assert.doesNotMatch(html, /Presentes de|Em estoque agora|Não achamos/, term);
+    assert.doesNotMatch(html, /Presentes até R\$|Presentes de|Em estoque agora|Não achamos/, term);
   }
 });
 
@@ -224,7 +225,7 @@ test("G1068.8 nenhum preço muda: o card traz o preço do produto, e a medição
   for (const item of shelf.list) {
     assert.ok(faixa.includes(brl(item.price).replace(/\s/g, "\u00a0")) || faixa.includes(brl(item.price)), item.slug);
   }
-  assert.deepEqual(shelf.list.map((s) => s.price), [9000, 11000, 11000, 11990]);
+  assert.deepEqual(shelf.list.map((s) => s.price), [9000, 6000, 5590, 4500]);
   const src = readFileSync(new URL("../components/search/GiftSearchShelf.tsx", import.meta.url), "utf8");
   assert.match(src, /listId="busca_presente" listName="Busca: presentes de R\$ 60 a R\$ 125"/);
   assert.match(src, /<section className="mt-11">/);

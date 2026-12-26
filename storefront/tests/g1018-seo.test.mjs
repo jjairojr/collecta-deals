@@ -304,14 +304,14 @@ test("R4: quando cabe, a ETB mantém os pacotes; a marca sai antes deles", () =>
   assert.equal(titulo({ ...reinado, name: `(ING) ${reinado.name}` }), "ETB Reinado Delta (9 pacotes) – Coleção Treinador Avançado");
 });
 
-test("R4: Pokémon Center mantém o nome logo depois da coleção, mesmo passando de 60", () => {
+test("R4: Pokémon Center mantém o nome logo depois da coleção; G1247: com Elite Trainer Box, até 60", () => {
   assert.equal(
     titulo(selado("pokemon-etb-30th-pokemon-center")),
-    "ETB Celebração de 30 Anos Pokémon Center – Coleção Treinador Avançado",
+    "ETB Celebração de 30 Anos Pokémon Center – Elite Trainer Box",
   );
   assert.equal(
     titulo(selado("pokemon-ing-colecao-treinador-avancado-megaevolucao-2-5-herois-excelsos-pokemon-center")),
-    "ETB Heróis Excelsos Pokémon Center – Coleção Treinador Avançado",
+    "ETB Heróis Excelsos Pokémon Center – Elite Trainer Box",
   );
 });
 
@@ -321,14 +321,17 @@ test("R4: toda Coleção Treinador Avançado leva ETB na frente, a coleção e n
   for (const s of lista) {
     const t = titulo(s);
     assert.ok(t.startsWith("ETB "), t);
-    assert.ok(t.includes(" – Coleção Treinador Avançado"), t);
+    // G1247: "Coleção Treinador Avançado" quando cabe em 60; senão, "Elite Trainer Box".
+    assert.ok(t.includes(" – Coleção Treinador Avançado") || t.endsWith(" – Elite Trainer Box"), t);
+    assert.ok(t.length <= 60, t);
     assert.ok(!/escarlate e violeta|megaevolu[cç][aã]o \d/i.test(t), t);
     assert.equal(vezes(t, "ETB"), 1, t);
     // O formato fica como na main: o nome não casa com SEALED_FORMATS.
     assert.equal(s.format, undefined, s.slug);
   }
-  // Fora da regra: a Elite Trainer Box sem "Coleção Treinador Avançado" e o nome que já diz ETB.
-  assert.equal(titulo(selado("pokemon-etb-pitch-black-ing")), "Elite Trainer Box Pitch Black · Pokémon | Collecta");
+  // G1247: a Elite Trainer Box sem "Coleção Treinador Avançado" também leva ETB na frente.
+  // Fora da regra: o nome que já diz ETB solto.
+  assert.equal(titulo(selado("pokemon-etb-pitch-black-ing")), "ETB Pitch Black – Elite Trainer Box · Pokémon | Collecta");
   assert.equal(selado("pokemon-etb-pitch-black-ing").format, "Elite Trainer Box");
   const comEtb = { game: "pokemon", gameLabel: "Pokémon", name: "Coleção Treinador Avançado - Megaevolução 6 - Reinado Delta ETB" };
   assert.ok(!titulo(comEtb).startsWith("ETB "), titulo(comEtb));

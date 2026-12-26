@@ -227,31 +227,71 @@ export function etbName(name: string): string {
   return ETB_SAID.test(name) ? name : name.replace(ETB_WORDS, (words) => `${words} (ETB)`);
 }
 
+const ETB_EN = "Elite Trainer Box";
+// G1247: o "(ETB)" do nome e o "Elite Trainer Box" que o headline põe na frente.
+const ETB_TAG = /\(\s*etb\s*\)/gi;
+const ETB_EN_FIRST = /^\s*elite trainer box\b\s*/i;
+
+// O primeiro que cabe em 60, ou o último, quando nada cabe.
+function firstFit(options: string[]): string {
+  return options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
+}
+
 /**
  * G1018 R4: "ETB {coleção} ({n} pacotes) – Coleção Treinador Avançado | Collecta", para o
  * nome "Coleção Treinador Avançado - {série} - {coleção}[ - Pokémon Center]". A coleção é o
  * último trecho, sem a série; "Pokémon Center" vem logo depois dela, porque é outro produto.
- * Corta nesta ordem até caber em 60: a marca, os pacotes. "ETB", a coleção e "Coleção
- * Treinador Avançado" ficam sempre. Sem esse molde no nome (ou com "ETB"), não se aplica.
+ * Corta nesta ordem até caber em 60: a marca, os pacotes. Sem esse molde no nome, não se aplica.
+ *
+ * G1247: todo title de ETB começa com "ETB" e tem até 60.
+ * - O "(ETB)" do nome e o "Elite Trainer Box" do começo saem antes de partir: o "ETB" já
+ *   vem na frente. "ETB Reinado Delta (9 pacotes) – Coleção Treinador Avançado".
+ * - Quando "Coleção Treinador Avançado" não cabe (as Pokémon Center), "ETB {coleção} –
+ *   Elite Trainer Box", que é como o Google acha a caixa (regra do Lead). Se nem isso
+ *   cabe, "ETB {coleção} em {idioma}" ou, sem idioma, "ETB {coleção} · {jogo}".
+ * - Nome "Elite Trainer Box {coleção}", sem "Coleção Treinador Avançado":
+ *   "ETB {coleção} – Elite Trainer Box · {jogo} | Collecta", cortando até caber.
+ * - Os que já cabiam continuam iguais.
  */
-function etbTitle(full: string, packs: string): string | undefined {
-  if (/\betb\b/i.test(full)) {
+function etbTitle(item: SealedFields, packs: string): string | undefined {
+  const full = item.headline ?? item.name;
+  const englishFirst = ETB_EN_FIRST.test(full);
+  const name = full.replace(ETB_TAG, " ").replace(ETB_EN_FIRST, "");
+  if (/\betb\b|elite trainer box/i.test(name)) {
     return undefined;
   }
-  const parts = full
+  const parts = name
     .replace(/\((ING|PT-BR|JP|JAP)\)/gi, " ")
     .split(/\s+-\s+/)
     .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean);
+  const game = item.gameLabel;
+  const withPacks = (head: string, on: boolean) => [head, on ? packs : ""].filter(Boolean).join(" ");
+  if (!parts.some((p) => ETB_PART.test(p))) {
+    if (!englishFirst || parts.length !== 1) {
+      return undefined;
+    }
+    const build = (on: boolean, withGame: boolean, withBrand: boolean) =>
+      `ETB ${withPacks(parts[0], on)} – ${ETB_EN}${withGame ? ` · ${game}` : ""}${withBrand ? BRAND : ""}`;
+    return firstFit([build(true, true, true), build(true, true, false), build(false, true, false), build(false, false, false)]);
+  }
   const rest = parts.filter((p) => !ETB_PART.test(p) && !POKEMON_CENTER.test(p));
-  if (!parts.some((p) => ETB_PART.test(p)) || rest.length === 0) {
+  if (rest.length === 0) {
     return undefined;
   }
   const collection = [rest[rest.length - 1], parts.find((p) => POKEMON_CENTER.test(p))].filter(Boolean).join(" ");
-  const build = (withPacks: boolean, withBrand: boolean) =>
-    `ETB ${[collection, withPacks ? packs : ""].filter(Boolean).join(" ")} – ${ETB_LINE}${withBrand ? BRAND : ""}`;
-  const options = [build(true, true), build(true, false), build(false, false)];
-  return options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
+  const build = (line: string, on: boolean, withBrand: boolean) =>
+    `ETB ${withPacks(collection, on)} – ${line}${withBrand ? BRAND : ""}`;
+  const where = item.language ? ` em ${item.language.toLowerCase()}` : ` · ${game}`;
+  return firstFit([
+    build(ETB_LINE, true, true),
+    build(ETB_LINE, true, false),
+    build(ETB_LINE, false, false),
+    build(ETB_EN, true, false),
+    build(ETB_EN, false, false),
+    `ETB ${collection}${where}${BRAND}`,
+    `ETB ${collection}${where}`,
+  ]);
 }
 
 /**
@@ -262,7 +302,7 @@ function etbTitle(full: string, packs: string): string | undefined {
  */
 export function sealedProductTitle(item: SealedFields): { absolute: string } {
   const packs = sealedPacks(item);
-  const etb = etbTitle(item.headline ?? item.name, packs);
+  const etb = etbTitle(item, packs);
   if (etb) {
     return { absolute: etb };
   }

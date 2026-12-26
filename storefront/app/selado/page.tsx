@@ -11,6 +11,7 @@ import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { gamePixel, GAME_NAMES, inGameOrder, isGameId } from "@/lib/games";
+import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
 import { GUIDES, guideBySlug, guidePath } from "@/lib/guides";
 import { LIST_PRIORITY } from "@/lib/list-priority";
 import { stockCount } from "@/lib/preorder";
@@ -35,7 +36,7 @@ export default async function SeladoPage() {
   const catalog = await loadCatalog();
   const sealed = inGameOrder(catalog.sealed);
   const games = [...new Set(sealed.map((s) => s.game))].filter(isGameId);
-  const gift = guideBySlug("presente-pokemon");
+  const gift = guideBySlug(GIFT_GUIDE_SLUG);
   const shortcuts: { label: string; href: string; wide?: boolean }[] = [
     ...(gift ? [{ label: "PRESENTE POKEMON", href: guidePath(gift), wide: true }] : []),
     ...sealedShortcuts(sealed),

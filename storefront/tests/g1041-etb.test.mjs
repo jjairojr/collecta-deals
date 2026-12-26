@@ -183,9 +183,10 @@ test("G1041.7: nome que já diz ETB não ganha outro (ETB), nem depois que o hea
   usar({ ...base, items: [...base.items, avenda], soldOut: [...(base.soldOut ?? []), esgotado] });
   const e = await meta(esgotado.slug);
   const v = await meta(avenda.slug);
-  // O title fica como antes da G1041: ETB uma vez só, no "Elite Trainer Box" da frente.
-  assert.equal(e.title.absolute, "Elite Trainer Box Coleção Treinador Avançado - Megaevolução Inventada - Reinado Inventado · Pokémon");
-  assert.equal(v.title.absolute, "Elite Trainer Box Coleção Treinador Avançado - Inventada QA");
+  // G1247: o "(ETB)" do nome e o "Elite Trainer Box" da frente saem, e o title segue o molde
+  // das ETB: "ETB" na frente, uma vez só, até 60.
+  assert.equal(e.title.absolute, "ETB Reinado Inventado – Coleção Treinador Avançado");
+  assert.equal(v.title.absolute, "ETB Inventada QA – Coleção Treinador Avançado | Collecta");
   // A description usa o nome, que já diz ETB: fica igual.
   assert.ok(e.description.startsWith("Coleção Treinador Avançado (ETB) - Megaevolução Inventada - Reinado Inventado está esgotado"), e.description);
   assert.ok(v.description.startsWith("Comprar Coleção Treinador Avançado ETB - Inventada QA lacrado"), v.description);

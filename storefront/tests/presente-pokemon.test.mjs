@@ -5,18 +5,20 @@ import { readFileSync } from "node:fs";
 
 const { guideBySlug, guidesFor, shelfProducts } = await import("../lib/guides.ts");
 
-const guia = guideBySlug("presente-pokemon");
+const { GIFT_GUIDE_SLUG } = await import("../lib/gift-pickup.ts");
+
+const guia = guideBySlug(GIFT_GUIDE_SLUG);
 const item = (name, price, extra = {}) => ({ game: "pokemon", name, language: "Português", price, ...extra });
 const naPrateleira = (...itens) => shelfProducts(guia.shelf, itens, []).map((p) => p.name);
 
 const ESPEON = item("Baralho Pré Construído - Baralho Batalha de Celebração de 30 Anos - Espeon ex", 9990);
 const MINI_LATA = item("Mini Lata - Celebração de 30 Anos", 7990);
 
-test("prateleira: selado de Pokémon em português, acima de R$ 60 até R$ 125, do mais barato ao mais caro", () => {
-  assert.deepEqual(naPrateleira(ESPEON, MINI_LATA), [MINI_LATA.name, ESPEON.name]);
+test("prateleira (G1246): selado de Pokémon em português até R$ 100, sem piso, do mais caro ao mais barato", () => {
+  assert.deepEqual(naPrateleira(MINI_LATA, ESPEON), [ESPEON.name, MINI_LATA.name]);
   assert.deepEqual(
-    naPrateleira(item("a 60,00", 6000), item("a 60,01", 6001), item("a 125,00", 12500), item("a 125,01", 12501)),
-    ["a 60,01", "a 125,00"],
+    naPrateleira(item("a 9,90", 990), item("a 60,00", 6000), item("a 100,00", 10000), item("a 100,01", 10001)),
+    ["a 100,00", "a 60,00", "a 9,90"],
   );
   assert.deepEqual(
     naPrateleira({ ...ESPEON, game: "onepiece" }, { ...ESPEON, language: "Japonês" }, { ...ESPEON, language: undefined }),
@@ -40,16 +42,16 @@ test("esgotado e pré-venda somem; sem produto a prateleira fica vazia", () => {
 });
 
 test("o texto não traz preço de produto nem promessa de prazo, de carta ou de escassez", () => {
-  // Lote 276: o christmasMeta leva o horário da retirada ("às 20h"); fica conferido abaixo.
-  const { shelf, christmasMeta, ...texto } = guia;
+  const { shelf, ...texto } = guia;
   const tudo = JSON.stringify(texto);
-  // Só os limites das faixas, sem centavos.
-  assert.deepEqual([...new Set(tudo.match(/R\$ [\d.,]*\d/g))].sort(), ["R$ 100", "R$ 125", "R$ 300", "R$ 60"]);
+  // Só os limites das faixas, sem centavos (G1246: até R$ 50 e até R$ 100).
+  assert.deepEqual([...new Set(tudo.match(/R\$ [\d.,]*\d/g))].sort(), ["R$ 100", "R$ 50"]);
   // Lote 272: "posta em até 2 dias úteis" é o prazo de postagem de /frete, não de entrega.
   assert.doesNotMatch(tudo, /(?<!posta )em até \d+ dias úteis|\d+ ?h(oras)?\b|últim[ao]s|poucas unidades|garanti|corre|mais rápid/i);
-  // No christmasMeta, a única hora é a da retirada na loja, e não há preço nem prazo de envio.
-  const natal = JSON.stringify(christmasMeta).replace("até 24/12 às 20h", "");
-  assert.doesNotMatch(natal, /R\$|dias úteis|\d+ ?h(oras)?\b|últim[ao]s|poucas unidades|garanti|corre|mais rápid|chega/i);
+  // G1246: o ano todo, sem Natal e sem data.
+  assert.doesNotMatch(tudo, /natal|\d{1,2}\/12/i);
+  assert.equal(guia.christmasMeta, undefined);
+  assert.equal(guia.question, undefined);
 });
 
 test("o guia aparece em /selado/pokemon", () => {
@@ -71,7 +73,8 @@ test("Mini Lata: a página e o guia dizem que o preço é de 1 lata, sem promete
   assert.equal(texto, "1 mini lata lacrada. A foto mostra o expositor; o preço é de 1 lata.");
   assert.doesNotMatch(texto, /pacote|modelo/i);
   assert.equal(contentsOf({ ...MINI_LATA, language: "Inglês" }), undefined);
-  const faixa = guia.sections.flatMap((s) => s.body).find((p) => p.lead === "De R$ 60 a R$ 125.").text;
-  assert.match(faixa, /, 1 mini lata e .* A foto da Mini Lata mostra o expositor; o preço é de 1 lata\.$/);
-  assert.doesNotMatch(faixa, /pacote/i);
+  // G1246: o guia cita a mini lata na faixa até R$ 100, sem preço e sem prometer pacotes.
+  const faixa = guia.sections.flatMap((s) => s.body).find((p) => p.lead === "Até R$ 100.").text;
+  assert.match(faixa, /mini lata/);
+  assert.doesNotMatch(faixa, /pacote|R\$/i);
 });

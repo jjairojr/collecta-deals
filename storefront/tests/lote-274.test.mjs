@@ -29,8 +29,9 @@ test("o texto fala da retirada e não promete entrega", () => {
 test("o link leva ao guia de presente", () => {
   const guia = guideBySlug(GIFT_GUIDE_SLUG);
   assert.ok(guia);
-  assert.equal(guidePath(guia), "/guia/presente-pokemon");
-  assert.equal(hubFor("pokemon").giftGuide, "presente-pokemon");
+  // G1246: endereço novo; o antigo leva a ele com 308 (next.config.mjs).
+  assert.equal(guidePath(guia), "/guia/presente-pokemon-ate-100");
+  assert.equal(hubFor("pokemon").giftGuide, GIFT_GUIDE_SLUG);
   assert.ok(hubFor("onepiece"));
   assert.equal(hubFor("onepiece").giftGuide, undefined);
 });

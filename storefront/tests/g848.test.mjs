@@ -70,7 +70,7 @@ const { renderToStaticMarkup } = await import("react-dom/server");
 
 test("a linha de retirada deixa \"às 20h\" junto, com espaço fixo", () => {
   for (const bar of [true, false]) {
-    const html = renderToStaticMarkup(createElement(GiftPickupLine, { initial: true, href: "/guia/presente-pokemon", bar }));
+    const html = renderToStaticMarkup(createElement(GiftPickupLine, { initial: true, href: "/guia/presente-pokemon-ate-100", bar }));
     assert.ok(html.includes("às\u00a020h"), `bar=${bar}`);
     assert.ok(!html.includes("às 20h"), `bar=${bar}`);
     // O resto da frase é o mesmo da lib.

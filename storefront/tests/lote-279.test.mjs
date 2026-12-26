@@ -132,7 +132,7 @@ const tela = (term) => {
   const props = { term, parts, byNumber, catalog: CATALOG, underPrice: list.length ? { cap, list } : undefined };
   return renderToStaticMarkup(createElement(NoResults, props)).replace(/<!-- -->/g, "");
 };
-const GUIA = guidePath(guideBySlug("presente-pokemon"));
+const GUIA = guidePath(guideBySlug("presente-pokemon-ate-100"));
 
 test("\"até 50 reais\" sem resultado mostra o guia e os selados até R$ 50, sem a carta 050", () => {
   for (const term of ["ate 50 reais", "até 50", "presente ate 50"]) {
