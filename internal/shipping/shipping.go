@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -39,6 +40,12 @@ const PACServiceID = 1
 // ErrCEP é a transportadora dizendo que o CEP de destino não existe: ela respondeu,
 // então não é falha dela.
 var ErrCEP = errors.New("cep recusado pela transportadora")
+
+// ErrServicesFailed é a transportadora respondendo 200 com todos os serviços em erro,
+// e pelo menos um erro que não é recusa do trecho nem do tamanho do pacote, como
+// "temporariamente indisponível" (G1275). É falha nossa, não do CEP: quem chama trata
+// como transportadora fora (carriersFailed), e o site oferece tentar de novo.
+var ErrServicesFailed = errors.New("todos os serviços em erro")
 
 // Quoter devolve lista vazia, sem erro, quando a transportadora respondeu e não entrega
 // no CEP. Erro, menos ErrCEP, é não ter tido resposta que sirva.
@@ -155,7 +162,35 @@ func (m *MelhorEnvio) Quote(ctx context.Context, fromCEP, toCEP string, products
 		return nil, fmt.Errorf("melhor envio: %w: %s", err, truncate(raw, 300))
 	}
 	logQuoteFailures(rows)
+	if allServicesFailed(rows) {
+		return nil, fmt.Errorf("melhor envio: %w", ErrServicesFailed)
+	}
 	return parseServices(rows), nil
+}
+
+// allServicesFailed diz se todas as linhas vieram em erro e pelo menos uma não é recusa
+// fixa (G1275). Recusa do trecho ("não atende este trecho", "indisponível para o
+// trecho") e do pacote ("valor segurado ultrapassa", "dimensões ultrapassam") não mudam
+// tentando de novo: seguem como antes, lista vazia sem erro. Lista vazia também segue.
+func allServicesFailed(rows []calculateResponse) bool {
+	if len(rows) == 0 {
+		return false
+	}
+	passing := false
+	for _, r := range rows {
+		if r.Error == "" {
+			return false
+		}
+		if !fixedRefusal(r.Error) {
+			passing = true
+		}
+	}
+	return passing
+}
+
+func fixedRefusal(text string) bool {
+	t := strings.ToLower(text)
+	return strings.Contains(t, "trecho") || strings.Contains(t, "ultrapass")
 }
 
 // refusesCEP diz se a validação da transportadora reclamou do CEP de destino. No ar a
