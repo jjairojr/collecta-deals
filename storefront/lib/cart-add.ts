@@ -1,3 +1,4 @@
+import { promisedDate } from "@/lib/preorder";
 import type { CartLine } from "@/lib/types";
 
 // A linha é o item do estoque (sku), como o servidor confere o pedido
@@ -140,10 +141,20 @@ function isSavedLine(l: unknown): l is CartLine {
 }
 
 /**
+ * G1150: o carrinho segue a página (G1134). A data de envio foi copiada quando o item
+ * entrou; passada a data, a linha sai de pré-venda, como o item no catálogo.
+ */
+function livePreorder(line: CartLine, today?: string): CartLine {
+  const { shipsFrom, ...rest } = line;
+  return shipsFrom === undefined || promisedDate(shipsFrom, today) ? line : rest;
+}
+
+/**
  * O carrinho guardado no navegador. Linha quebrada fica de fora, sem derrubar a
  * página, e o mesmo item em duas linhas vira uma, com os dados da mais nova.
+ * `today` (AAAA-MM-DD) só para teste: o padrão é hoje na loja.
  */
-export function savedCart(raw: string | null): CartLine[] {
+export function savedCart(raw: string | null, today?: string): CartLine[] {
   let saved: unknown;
   try {
     saved = JSON.parse(raw ?? "[]");
@@ -155,6 +166,7 @@ export function savedCart(raw: string | null): CartLine[] {
   }
   return saved
     .filter(isSavedLine)
+    .map((l) => livePreorder(l, today))
     .reduce<CartLine[]>((lines, { qty, ...line }) => {
       if (isSoldOut(line)) {
         return [...lines.filter((l) => lineKey(l) !== lineKey(line)), { ...line, qty }];
