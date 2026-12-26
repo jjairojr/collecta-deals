@@ -90,6 +90,7 @@ type promoCheckReply struct {
 	EligibleSKUs   []string `json:"eligibleSkus"`
 	Error          string   `json:"error"`
 	Message        string   `json:"message"`
+	Reason         string   `json:"reason"`
 }
 
 func (f *checkoutFixture) promoCheck(t *testing.T, code string, skus ...string) (int, promoCheckReply) {
@@ -121,7 +122,7 @@ func TestPromoCheckEligibleSKUs(t *testing.T) {
 	}
 
 	code, out = f.promoCheck(t, "COMUNIDADE5", zoroSKU, namiSKU, usoppSKU)
-	if code != http.StatusConflict || out.Error != "coupon_invalid" || out.Message != promoOnlyNew {
+	if code != http.StatusConflict || out.Error != "coupon_invalid" || out.Reason != promoOnlyNew {
 		t.Fatalf("sem novidade: %d %+v", code, out)
 	}
 
@@ -224,7 +225,7 @@ func TestPromoNovidadesRefusals(t *testing.T) {
 
 	// Sem novidade no carrinho: recusa e nenhum pedido.
 	code, out := post(novidadesBody([]string{}, line(zoroSKU, 1, 20000, 0), line(namiSKU, 1, 5000, 0)))
-	if code != http.StatusConflict || out["error"] != "coupon_invalid" || out["message"] != promoOnlyNew {
+	if code != http.StatusConflict || out["error"] != "coupon_invalid" || out["reason"] != promoOnlyNew {
 		t.Fatalf("sem novidade: %d %v", code, out)
 	}
 

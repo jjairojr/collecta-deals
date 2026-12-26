@@ -61,7 +61,7 @@ Itens carregam: `item_id` (slug), `item_name`, `item_category` (jogo), `item_cat
 | `sort_change` | `sort_id` | troca de ordenação |
 | `apply_coupon` | `coupon`, `discount` | cupom de indicação marcado no checkout |
 | `remove_coupon` | `coupon` | cupom desmarcado no checkout |
-| `coupon_error` | `reason` | Go recusou o cupom (`coupon_invalid`) ou sessão caiu (`login_required`) |
+| `coupon_error` | `reason` | Go recusou o cupom (`coupon_invalid`) ou sessão caiu (`login_required`). `reason` é o rótulo fixo que o servidor manda (`reason`); sem ele, o texto (`message`). O texto da tela pode mudar sem mudar o rótulo (G1176) |
 | `login_prompt` | `origin` (checkout) | clique em "Entre com sua conta Collecta" |
 | `login` | `method=collecta` | login com a conta do app em `/conta/entrar` |
 | `sign_up` | `method=collecta`, `referral` (bool) | conta criada em `/conta/criar` (pixel `CompleteRegistration`) |

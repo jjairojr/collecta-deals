@@ -122,12 +122,14 @@ func (s *Server) handleTradesMove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	// A URL do lote muda, porque o slug leva o jogo: o site vê uma mudança (G1024).
-	// Se não der para gravar no jogo novo, o lote volta com a data de antes.
+	// A URL do lote muda, porque o slug leva o jogo: o site vê uma mudança (G1024)
+	// e o slug do jogo de antes fica em FormerSlugs, para o site levar a URL antiga
+	// à nova (G1241). Se não der para gravar no jogo novo, o lote volta como era.
 	now := time.Now()
 	moved := make([]trades.Trade, len(taken))
 	for i, x := range taken {
 		x.SiteChangedAt = now
+		x.FormerSlugs = trades.WithFormerSlugs(x.FormerSlugs, trades.Slug(in.To, x), trades.Slug(in.From, x))
 		moved[i] = x
 	}
 	if err := dst.Trades.Append(moved); err != nil {

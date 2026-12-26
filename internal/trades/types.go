@@ -83,9 +83,10 @@ type Trade struct {
 	// Liga e as notas, e por isso não serve ao sitemap. Só o servidor grava.
 	// Lote antigo fica vazio até a próxima mudança: não há preenchimento.
 	SiteChangedAt time.Time `json:"siteChangedAt,omitzero"`
-	// FormerSlugs são os slugs públicos que o lote já teve (G1035): virar
-	// acessório troca o jogo do slug, e o site leva a URL antiga à nova com 301.
-	// Só o servidor grava.
+	// FormerSlugs são os slugs públicos que o lote já teve: virar acessório
+	// (G1035) ou trocar de jogo (G1241) troca o jogo do slug, e ao juntar lotes o
+	// que fica guarda os slugs dos que somem (G1241). O site leva a URL antiga à
+	// nova. Só o servidor grava.
 	FormerSlugs []string `json:"formerSlugs,omitempty"`
 }
 

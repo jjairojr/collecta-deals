@@ -1,4 +1,4 @@
-import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
   Boxes,
@@ -72,7 +72,7 @@ import {
   type Typed,
 } from "../sameProduct";
 import { itemTraits, soldTraits } from "../itemLabel";
-import { finds } from "../search";
+import { hasWords, plain, searchWords } from "../search";
 import {
   DELIVER_ALL_LABEL,
   DELIVER_ALL_SHORT,
@@ -86,6 +86,7 @@ import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { reservedOrders, reservedWarning, siteNote } from "../counterReserve";
 import { addCostSaved, dropCostSaved, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
+import { onFocusBack } from "../focusReload";
 import CardArt from "./CardArt";
 import CostSavedNotice, { FLOATING_NOTICE, NoticeStack } from "./CostSavedNotice";
 import DoneNotice from "./DoneNotice";
@@ -109,6 +110,7 @@ import {
   keepItem,
   kindOf,
   matchesItem,
+  primeItemTexts,
   noCost,
   showsEmptyOrder,
   type ItemKind,
@@ -263,8 +265,20 @@ function askOf(item: PurchaseItem): number {
   return item.askBRL || item.ligaPriceBRL || 0;
 }
 
-function matchesOrder(order: PurchaseView, q: string): boolean {
-  return finds(`${order.store ?? ""} ${order.notes ?? ""} ${order.date}`, q) || order.items.some((it) => matchesItem(it, q));
+// O texto de busca de cada compra, sem acento, guardado pelo objeto como o dos itens (G1236).
+const orderTexts = new WeakMap<PurchaseView, string>();
+
+function orderText(order: PurchaseView): string {
+  let text = orderTexts.get(order);
+  if (text === undefined) {
+    text = plain(`${order.store ?? ""} ${order.notes ?? ""} ${order.date}`);
+    orderTexts.set(order, text);
+  }
+  return text;
+}
+
+function matchesOrder(order: PurchaseView, q: string, words = searchWords(q)): boolean {
+  return hasWords(orderText(order), words) || order.items.some((it) => matchesItem(it, q, words));
 }
 
 // G332: o aviso de troca de nome leva a Pedidos, e ao pedido, de dentro do Editar.
@@ -285,6 +299,12 @@ export default function PurchasesPage({
   const { error, loading, stale, load, saved } = useListReader(
     listPurchases,
     (r) => {
+      // O texto de busca fica pronto na carga, e cada tecla só compara (G1236).
+      for (const o of r.purchases) {
+        orderText(o);
+        primeItemTexts(o.items);
+      }
+      primeItemTexts(r.unassigned);
       setOrders(r.purchases);
       setLoose(r.unassigned);
       setLoaded(true);
@@ -326,16 +346,17 @@ export default function PurchasesPage({
   const packOf = useMemo(() => new Map(packs.flatMap((p) => p.parentIDs.map((id) => [id, p] as const))), [packs]);
 
   const [opened, setOpened] = useState<OpenedNote | null>(null);
-  const noteOpened = (note: OpenedNote | null) => {
+  // Estáveis, para a linha memorizada não redesenhar a cada tecla (G1236).
+  const noteOpened = useCallback((note: OpenedNote | null) => {
     setSold(null);
     setOpened(note);
-  };
+  }, []);
 
   const [sold, setSold] = useState<Sold | null>(null);
-  const noteSold = (sale: Sold) => {
+  const noteSold = useCallback((sale: Sold) => {
     setOpened(null);
     setSold(sale);
-  };
+  }, []);
   useEffect(() => {
     if (sold) {
       const id = window.setTimeout(() => setSold(null), SOLD_MS);
@@ -383,20 +404,9 @@ export default function PurchasesPage({
   }, [load]);
 
   // Compras também muda por fora (baixa de venda, cadastro por script), então a
-  // tela recarrega ao voltar o foco em vez de ficar parada no que abriu.
-  useEffect(() => {
-    const onFocus = () => {
-      if (document.visibilityState === "visible") {
-        load();
-      }
-    };
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
-    };
-  }, [load]);
+  // tela recarrega ao voltar o foco em vez de ficar parada no que abriu. Uma leitura
+  // por volta, com intervalo mínimo entre elas (G1233).
+  useEffect(() => onFocusBack(() => void load()), [load]);
 
   const loadGames = useCallback(async () => {
     try {
@@ -416,7 +426,7 @@ export default function PurchasesPage({
   // status and the search all match. Orders keep their own totals, which stay the
   // full order — a filter narrows what is listed, never what was paid.
   const filter = useMemo<StockFilter>(
-    () => ({ q, game: gameFilter, kinds, status, transitOnly, noCostOnly }),
+    () => ({ q, words: searchWords(q), game: gameFilter, kinds, status, transitOnly, noCostOnly }),
     [q, gameFilter, kinds, status, transitOnly, noCostOnly],
   );
   const keep = useCallback((item: PurchaseItem) => keepItem(item, filter), [filter]);
@@ -426,7 +436,7 @@ export default function PurchasesPage({
       orders
         .map((o) => ({ ...o, items: o.items.filter(keep) }))
         .filter((o) => o.items.length > 0 || showsEmptyOrder(filter))
-        .filter((o) => o.items.length > 0 || matchesOrder(o, q)),
+        .filter((o) => o.items.length > 0 || matchesOrder(o, q, filter.words)),
     [orders, keep, filter, q],
   );
   const visibleLoose = useMemo(() => loose.filter(keep), [loose, keep]);
@@ -990,16 +1000,19 @@ function OrderCard({
   const [collapsed, setCollapsed] = useState<Set<ItemKind>>(new Set());
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
-  const togglePick = (id: string) =>
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
+  const togglePick = useCallback(
+    (id: string) =>
+      setPicked((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        return next;
+      }),
+    [],
+  );
 
   const pickMany = (rows: PurchaseItem[]) =>
     setPicked((prev) => {
@@ -1228,7 +1241,7 @@ function OrderCard({
                               orders={orders}
                               games={games}
                               selected={picked.has(it.id)}
-                              onSelect={() => togglePick(it.id)}
+                              onSelect={togglePick}
                               onChanged={onChanged}
                               packOf={packOf}
                               onOpened={onOpened}
@@ -1272,7 +1285,9 @@ function OrderCard({
 // Células mais justas na lista de itens, para Vender e as outras ações caberem em 1440px.
 const itemCells = "[&_td]:px-2.5 [&_th]:px-2.5";
 
-function ItemRow({
+// A linha é memorizada: uma tecla na busca ou uma caixa marcada redesenha só as linhas
+// que mudaram (G1236).
+const ItemRow = memo(function ItemRow({
   item,
   orders,
   games,
@@ -1289,7 +1304,7 @@ function ItemRow({
   orders: PurchaseView[];
   games: { id: string; name: string }[];
   selected?: boolean;
-  onSelect?: () => void;
+  onSelect?: (id: string) => void;
   // Outside a purchase card there is no header saying when and from whom the item
   // came, so the row carries it.
   showOrigin?: boolean;
@@ -1305,7 +1320,8 @@ function ItemRow({
   const [viewing, setViewing] = useState(false);
   const photos = photosOf(item);
   const unit = item.qty > 0 ? item.buyBRL : 0;
-  const others = orders.filter((o) => o.id !== item.purchaseID);
+  // Só o painel de mover precisa da lista; o menu só precisa saber se há outra (G1236).
+  const hasOther = orders.some((o) => o.id !== item.purchaseID);
   const columns = onSelect ? 8 : 7;
   const pack = item.realized ? undefined : packOf.get(item.id);
 
@@ -1356,8 +1372,8 @@ function ItemRow({
     {
       label: "Mover para outra compra",
       icon: <FolderInput />,
-      disabled: others.length === 0,
-      note: others.length === 0 ? "Não há outra compra" : undefined,
+      disabled: !hasOther,
+      note: !hasOther ? "Não há outra compra" : undefined,
       onSelect: () => openPanel("move"),
     },
     ...(item.purchaseID
@@ -1417,7 +1433,7 @@ function ItemRow({
             {panel === "move" && (
               <MoveItem
                 item={item}
-                orders={others}
+                orders={orders.filter((o) => o.id !== item.purchaseID)}
                 busy={busy}
                 failed={failed}
                 onCancel={() => openPanel("none")}
@@ -1480,7 +1496,7 @@ function ItemRow({
     <TableRow className={item.realized ? "opacity-70" : undefined}>
       {onSelect && (
         <TableCell>
-          <TapCheckbox checked={Boolean(selected)} onChange={onSelect} />
+          <TapCheckbox checked={Boolean(selected)} onChange={() => onSelect(item.id)} />
         </TableCell>
       )}
       {/* No celular só a coluna do item fica: nome, detalhes e botões. */}
@@ -1636,7 +1652,7 @@ function ItemRow({
     <StaleRow at={item.id} colSpan={columns} />
     </>
   );
-}
+});
 
 // MergeBar collapses several lots of the same card into one, summing quantity and
 // freight and averaging what was paid. Merging only works inside one ledger, so
@@ -2778,16 +2794,19 @@ function ItemsList({
   // cortada e cresce sob demanda em vez de esconder o resto atrás da busca.
   const [limit, setLimit] = useState(LOOSE_LIMIT);
 
-  const toggle = (id: string) =>
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
+  const toggle = useCallback(
+    (id: string) =>
+      setPicked((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        return next;
+      }),
+    [],
+  );
 
   const toggleGroup = (kind: ItemKind) =>
     setCollapsed((prev) => {
@@ -2830,29 +2849,34 @@ function ItemsList({
     });
   };
 
+  // Anos de lançamentos avulsos são centenas de linhas, então cada categoria
+  // mostra as primeiras e diz quantas ficaram de fora, em vez de travar a tela.
+  // Ordenar não roda de novo ao marcar uma caixa, e as linhas mantêm o mesmo objeto (G1236).
+  const groups = useMemo(
+    () =>
+      GROUP_ORDER.map((kind) => {
+        const all = sortItems(
+          items.filter((it) => kindOf(it) === kind),
+          sort,
+        );
+        return {
+          kind,
+          total: all.length,
+          rows: all.slice(0, limit),
+          units: all.reduce((s, it) => s + it.qty, 0),
+          cost: all.reduce((s, it) => s + it.costBRL, 0),
+          open: !collapsed.has(kind),
+        };
+      }).filter((g) => g.total > 0),
+    [items, sort, limit, collapsed],
+  );
+
   if (total === 0) {
     return <EmptyState>{empty ?? "Todo item lançado está dentro de uma compra."}</EmptyState>;
   }
   if (items.length === 0) {
     return <EmptyState hint="ajuste a busca ou os filtros">Nenhum item bate com o filtro.</EmptyState>;
   }
-
-  // Anos de lançamentos avulsos são centenas de linhas, então cada categoria
-  // mostra as primeiras e diz quantas ficaram de fora, em vez de travar a tela.
-  const groups = GROUP_ORDER.map((kind) => {
-    const all = sortItems(
-      items.filter((it) => kindOf(it) === kind),
-      sort,
-    );
-    return {
-      kind,
-      total: all.length,
-      rows: all.slice(0, limit),
-      units: all.reduce((s, it) => s + it.qty, 0),
-      cost: all.reduce((s, it) => s + it.costBRL, 0),
-      open: !collapsed.has(kind),
-    };
-  }).filter((g) => g.total > 0);
 
   return (
     <div className={`space-y-3 ${picked.size > 0 ? "max-sm:pb-36" : ""}`}>
@@ -2957,7 +2981,7 @@ function ItemsList({
                       games={games}
                       showOrigin
                       selected={picked.has(it.id)}
-                      onSelect={() => toggle(it.id)}
+                      onSelect={toggle}
                       onChanged={onChanged}
                       packOf={packOf}
                       onOpened={onOpened}

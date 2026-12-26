@@ -22,6 +22,7 @@ import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
 import { lineTotal } from "@/lib/cart-lines";
+import { keepShoppingHref, lineHref, lineTitle } from "@/lib/cart-links";
 import { cartCapNote } from "@/lib/stock";
 import { LINK_EXPIRED } from "@/lib/inapp";
 import { paidText } from "@/lib/paid-cart";
@@ -91,12 +92,15 @@ export default function CartView({
   boosterDeal = null,
   suggestions = [],
   gameBySku = {},
+  openSets = [],
 }: {
   kitOffer?: BoosterKitOffer;
   freeShippingMinBRL?: number;
   boosterDeal?: BoosterDeal | null;
   suggestions?: SuggestCard[];
   gameBySku?: Record<string, string>;
+  /** G1158: as coleções que abrem, para o "Continuar comprando ›" (cart-links.ts). */
+  openSets?: string[];
 } = {}) {
   const { lines, soldOut, total, setQty, remove, clear, add, paid, dismissPaid } = useCart();
   const { refresh } = useAccount();
@@ -342,12 +346,12 @@ export default function CartView({
       style={{ ["--sh" as string]: "5px", minHeight: t.height || undefined }}
     >
       <p className="min-w-0 text-sm text-[#c9c9d1]">
-        Item tirado: <strong className="text-white">{t.line.name}</strong>
+        Item tirado: <strong className="text-white">{lineTitle(t.line)}</strong>
       </p>
       <button
         type="button"
         onClick={() => undoTake(t)}
-        aria-label={`Desfazer: pôr ${t.line.name} de volta no carrinho`}
+        aria-label={`Desfazer: pôr ${lineTitle(t.line)} de volta no carrinho`}
         className="sticker inline-flex min-h-11 shrink-0 items-center rounded-[10px] bg-white px-3 font-pixel text-[10px] text-outline [--sh:3px] hover:bg-brand-soft"
       >
         DESFAZER
@@ -402,20 +406,30 @@ export default function CartView({
               className="sticker grid grid-cols-[64px_1fr] items-center gap-4 rounded-[14px] bg-surface p-4 sm:grid-cols-[78px_1fr_auto_auto] sm:gap-[18px]"
               style={{ ["--sh" as string]: "5px" }}
             >
-              <div className="relative aspect-[5/7] w-16 overflow-hidden rounded-[6px] border-[3px] border-outline sm:w-[78px]">
+              {/* G1158: foto e nome levam de volta à página do item. A foto fica fora do Tab e do
+                  leitor de tela: o nome é o mesmo link, logo ao lado. */}
+              <Link
+                href={lineHref(l)}
+                tabIndex={-1}
+                aria-hidden="true"
+                className="relative block aspect-[5/7] w-16 overflow-hidden rounded-[6px] border-[3px] border-outline sm:w-[78px]"
+              >
                 <ArtPlaceholder
                   hue={l.kind === "single" ? "brand" : "royal"}
                   angle="90"
                   label=""
                   imageURL={l.imageURL}
-                  alt={l.name}
+                  alt={lineTitle(l)}
                 />
-              </div>
+              </Link>
 
               <div className="min-w-0">
-                <div className="font-display line-clamp-2 break-words text-lg font-bold leading-tight text-white sm:text-[21px]">
-                  {l.name}
-                </div>
+                <Link
+                  href={lineHref(l)}
+                  className="font-display line-clamp-2 break-words text-lg font-bold leading-tight text-white underline-offset-4 hover:text-brand-soft hover:underline sm:text-[21px]"
+                >
+                  {lineTitle(l)}
+                </Link>
                 <div className="truncate text-xs text-muted">{l.meta}</div>
                 {l.shipsFrom && (
                   <div className="mt-1 text-xs font-bold text-brand">
@@ -434,7 +448,7 @@ export default function CartView({
                   max={lineCap(l.stock)}
                   size="sm"
                   onRemove={() => take(l)}
-                  removeLabel={`Tirar ${l.name} do carrinho`}
+                  removeLabel={`Tirar ${lineTitle(l)} do carrinho`}
                   capNote={cartCapNote(l.stock)}
                 />
                 {/* G1074: no teto, a linha diz por quê; no limite da linha, "Até 99 por item.". */}
@@ -446,7 +460,7 @@ export default function CartView({
                 <button
                   type="button"
                   onClick={() => take(l)}
-                  aria-label={`Tirar ${l.name} do carrinho`}
+                  aria-label={`Tirar ${lineTitle(l)} do carrinho`}
                   className="sticker inline-flex min-h-11 items-center gap-1.5 rounded-[10px] bg-white px-3 text-sm font-bold text-outline [--sh:3px] hover:bg-brand-soft sm:order-last"
                 >
                   <Trash2 size={16} strokeWidth={2.6} aria-hidden />
@@ -464,7 +478,7 @@ export default function CartView({
               <BoosterLineNote
                 note={cartLineBoosterNote(boosterDeal, lines, l, lineCap(l.stock), freeShippingMinBRL, total)}
                 onMore={(to) => setQty(l, to)}
-                name={l.name}
+                name={lineTitle(l)}
               />
             </div>
           ))}
@@ -499,7 +513,7 @@ export default function CartView({
           <div className="font-pixel text-[11px] text-brand-soft">RESUMO</div>
 
           {/* Sem CEP no carrinho: o frete é cotado só na etapa 1 do checkout, que começa pelo CEP. */}
-          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} lines={lines} boosterDeal={boosterDeal} />
+          <FreeShippingProgress minBRL={freeShippingMinBRL} pixCents={total} lines={lines} boosterDeal={boosterDeal} keepShopping={keepShoppingHref(lines, gameBySku, openSets)} />
           {/* Lote 256: o evento da barra e a faixa "Complete com", logo abaixo dela. */}
           <BarViewEvent place="cart" bar={nudgeBar(freeShippingMinBRL, total, showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - total))} />
           <CompleteWith missingCents={stripMissing} cartPixCents={total} cards={suggestions} gameBySku={gameBySku} />
@@ -701,6 +715,21 @@ function BoosterProgress({ deal, missing, minBRL }: { deal: BoosterDeal; missing
 // The checkout makes the cheapest option free once the
 // products reach the minimum at the Pix price, whatever the payment
 // (internal/api/orders.go, applyFreeShipping), so the cart counts the Pix total too.
+// G1158: o "Continuar comprando ›" das caixas com falta (reais e envelope). O py-3 com -my-3 dá
+// área de toque sem aumentar a linha. O min-h-11 garante os 44 px: só o py-3 dava 43-43,5 px,
+// porque a linha do texto de 13 px tem menos de 20 px.
+function KeepShoppingLink({ href }: { href: string }) {
+  return (
+    <Link
+      data-continuar-comprando
+      href={href}
+      className="-my-3 inline-block min-h-11 whitespace-nowrap py-3 font-bold text-brand underline"
+    >
+      Continuar comprando ›
+    </Link>
+  );
+}
+
 // The other rule (lote 157): with the booster of freeShippingSKU in the cart, the box counts
 // its units (kits by their units, as the server) instead of the reais, until the deal or
 // the reais make the cheapest option free.
@@ -709,11 +738,13 @@ function FreeShippingProgress({
   pixCents,
   lines,
   boosterDeal,
+  keepShopping,
 }: {
   minBRL: number;
   pixCents: number;
   lines: CartLine[];
   boosterDeal: BoosterDeal | null;
+  keepShopping: string;
 }) {
   const state = cartFreeShipping(minBRL, pixCents);
   const booster = cartBoosterState(boosterDeal, lines);
@@ -733,6 +764,9 @@ function FreeShippingProgress({
         <p className="mt-2 text-[11px] text-muted">
           {freeShippingRule(minBRL)}
         </p>
+        <p className="mt-2 text-[13px]">
+          <KeepShoppingLink href={keepShopping} />
+        </p>
       </div>
     );
   }
@@ -740,6 +774,13 @@ function FreeShippingProgress({
     <div className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" aria-live="polite">
       <p data-frete-resumo className="text-[13px] text-white">
         {state === "free" ? `Frete grátis liberado ${FREE_OPTION}.` : `Faltam ${missing} para o frete grátis.`}
+        {/* G1158: o caminho de volta à coleção, junto do que falta. */}
+        {state === "missing" && (
+          <>
+            {" "}
+            <KeepShoppingLink href={keepShopping} />
+          </>
+        )}
       </p>
       <div
         className="mt-2 h-2 overflow-hidden rounded-full bg-outline"
