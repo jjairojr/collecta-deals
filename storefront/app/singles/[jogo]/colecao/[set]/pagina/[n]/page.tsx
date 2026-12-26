@@ -1,5 +1,6 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
+import SetSwitch from "@/components/singles/SetSwitch";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import { packSingles } from "@/lib/singles-pack";
 import ListPageJsonLd from "@/components/seo/ListPageJsonLd";
@@ -91,6 +92,7 @@ export default async function SetPagePage({
       initialSet={found.code}
       initialPage={page}
       basePath={`/singles/${jogo}/colecao/${found.slug}`}
+      setSwitch={<SetSwitch game={jogo} current={found.code} sets={scope.sets} />}
     />
     </>
   );
