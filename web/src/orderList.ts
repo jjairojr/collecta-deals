@@ -1,4 +1,5 @@
 import type { Order } from "./api";
+import { hasWords, plain } from "./search";
 
 // G955 (rodada 22/12, P1, P5 e P7): a lista de pedidos num dia cheio. Só tela: nenhum
 // dado, status ou regra de pedido muda.
@@ -21,19 +22,33 @@ export function summaryLine(orders: Pick<Order, "status" | "shipping">[], paidTe
   return `${head} · ${shipped} ${shipped === 1 ? "enviado" : "enviados"} · ${paidText} pagos`;
 }
 
-/** Sem acento e em minúsculas: "Ângela" acha "angela". */
-function plain(text: string): string {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+/** O que a busca lê de cada pedido. Linhas, rastreio e nota podem faltar num pedido antigo. */
+export type SearchableOrder = Pick<Order, "number" | "buyer" | "address"> &
+  Partial<Pick<Order, "lines" | "trackingCode" | "notes">>;
+
+// O texto de busca de cada pedido, sem acento, guardado pelo objeto: a lista refeita traz
+// objetos novos, e cada tecla só compara.
+const orderTexts = new WeakMap<SearchableOrder, string>();
+
+function orderText(o: SearchableOrder): string {
+  let text = orderTexts.get(o);
+  if (text === undefined) {
+    const lines = (o.lines ?? []).map((l) => l.name).join(" ");
+    text = plain(`${o.buyer.name} ${o.address.recipient ?? ""} ${lines} ${o.trackingCode ?? ""} ${o.notes ?? ""}`);
+    orderTexts.set(o, text);
+  }
+  return text;
 }
 
 /**
- * A busca "Buscar nº, nome ou CEP".
+ * A busca "Buscar nº, nome, CEP, produto ou rastreio".
  * - Só números: o nº do pedido inteiro ("12" ou "#12"), ou o começo do CEP a partir de 5 dígitos.
- * - Texto: parte do nome de quem comprou ou de quem recebe, sem contar acento.
+ * - Texto: sem acento e palavra por palavra, em qualquer ordem, no nome de quem comprou ou de
+ *   quem recebe, nos produtos, no rastreio e na nota do pedido (G1259: antes, só nos nomes).
  * Vazia: todos.
  */
-export function matchesSearch(o: Pick<Order, "number" | "buyer" | "address">, query: string): boolean {
-  const q = plain(query).replace(/^#\s*/, "");
+export function matchesSearch(o: SearchableOrder, query: string): boolean {
+  const q = plain(query).trim().replace(/^#\s*/, "");
   if (!q) {
     return true;
   }
@@ -44,7 +59,7 @@ export function matchesSearch(o: Pick<Order, "number" | "buyer" | "address">, qu
     }
     return digits.length >= 5 && (o.address.cep ?? "").replace(/\D/g, "").startsWith(digits);
   }
-  return [o.buyer.name, o.address.recipient ?? ""].some((name) => plain(name).includes(q));
+  return hasWords(orderText(o), q.split(/\s+/));
 }
 
 /** "Novo" vale por 12 h, no máximo: pedido de dias atrás não é novo só porque ninguém abriu a lista. */

@@ -268,7 +268,7 @@ export default function PedidosPage({
   const [showToken, setShowToken] = useState(false);
   const [picked, setPicked] = useState<Filter | null>(focus ? "all" : null);
   const [open, setOpen] = useState<string | null>(focus ?? null);
-  // G955: "Buscar nº, nome ou CEP", dentro do filtro escolhido.
+  // G955: "Buscar nº, nome, CEP, produto ou rastreio", dentro do filtro escolhido (G1259).
   const [query, setQuery] = useState("");
   const unauthorized = isUnauthorized(failure);
   const error =
@@ -471,8 +471,8 @@ export default function PedidosPage({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar nº, nome ou CEP"
-            aria-label="Buscar nº, nome ou CEP"
+            placeholder="Buscar nº, nome, CEP, produto ou rastreio"
+            aria-label="Buscar nº, nome, CEP, produto ou rastreio"
             autoComplete="off"
             className="min-w-0 flex-1 text-base sm:w-60 sm:flex-none sm:text-sm"
           />

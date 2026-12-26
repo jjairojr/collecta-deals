@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
-import { NEW_BADGES_MAX, matchesSearch, newOrders, newOrdersLine, summaryLine } from "../src/orderList.ts";
+import { after, test } from "node:test";
+import { createServer } from "vite";
+
+const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
+after(() => vite.close());
+
+const { NEW_BADGES_MAX, matchesSearch, newOrders, newOrdersLine, summaryLine } = await vite.ssrLoadModule("/src/orderList.ts");
 
 // Pedidos de exemplo (dados inventados: nomes, CEPs e horas).
 const ship = (status, serviceID = 1) => ({ status, shipping: { serviceID } });
@@ -50,6 +55,39 @@ test("a busca acha por parte do nome de quem comprou ou de quem recebe, sem acen
   assert.equal(matchesSearch(order(8, "Caio", "74000000"), "caio"), true, "sem quem recebe");
 });
 
+// G1259: o pedido inventado da prova do Explorer (screens/explorer-painel-2612/prova2.txt).
+const full = {
+  number: 1234,
+  buyer: { name: "Cliente Exemplo" },
+  address: { cep: "74120000", recipient: "" },
+  lines: [{ name: "Kit 6 Boosters Coleção Exemplo" }, { name: "Booster Avulso Exemplo" }],
+  trackingCode: "AA123456789BR",
+  notes: "Retira no sábado",
+};
+
+test("G1259: a busca de Pedidos acha pelo produto, palavra por palavra", () => {
+  assert.equal(matchesSearch(full, "kit 6"), true);
+  assert.equal(matchesSearch(full, "booster"), true);
+  assert.equal(matchesSearch(full, "colecao kit"), true, "sem acento e em qualquer ordem");
+  assert.equal(matchesSearch(full, "kit 10"), false);
+});
+
+test("G1259: a busca de Pedidos acha pelo rastreio e pela nota", () => {
+  assert.equal(matchesSearch(full, "AA123456789BR"), true);
+  assert.equal(matchesSearch(full, "aa123456789br"), true);
+  assert.equal(matchesSearch(full, " AA123456789BR "), true, "colado com espaço");
+  assert.equal(matchesSearch(full, "BB123456789BR"), false);
+  assert.equal(matchesSearch(full, "sabado"), true);
+});
+
+test("G1259: nº e CEP seguem como antes no pedido completo", () => {
+  assert.equal(matchesSearch(full, "1234"), true);
+  assert.equal(matchesSearch(full, "#1234"), true);
+  assert.equal(matchesSearch(full, "74120"), true);
+  assert.equal(matchesSearch(full, "6"), false, "só número é nº do pedido, não produto");
+  assert.equal(matchesSearch(full, "cliente"), true);
+});
+
 test("busca vazia mostra todos", () => {
   assert.equal(matchesSearch(order(1, "A", ""), ""), true);
   assert.equal(matchesSearch(order(1, "A", ""), "   "), true);
@@ -91,7 +129,7 @@ const page = readFileSync(new URL("../src/components/PedidosPage.tsx", import.me
 const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
 
 test("a tela usa o resumo, a busca, o menu do token e o Novo de 12 h", () => {
-  assert.match(page, /placeholder="Buscar nº, nome ou CEP"/);
+  assert.match(page, /placeholder="Buscar nº, nome, CEP, produto ou rastreio"/);
   assert.match(page, /text-base sm:w-60 sm:flex-none sm:text-sm/, "16 px no celular, 240 px no computador");
   assert.match(page, /matchesSearch\(o, query\)/);
   assert.match(page, /summaryLine\(orders,/);
