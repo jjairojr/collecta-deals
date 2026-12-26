@@ -60,8 +60,7 @@ func (s *Server) handlePortfolioAll(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		lookup, fx := s.priceLookup(gs)
-		p := trades.BuildPortfolio(all, pct, fx, lookup)
+		p := s.portfolioOf(gs, all, pct)
 		resp.Games = append(resp.Games, gamePortfolio{Game: s.gameInfoFor(gs), Summary: p.Summary})
 		addTotal(p.Summary)
 	}

@@ -243,7 +243,39 @@ func soldOutItemFor(t trades.Trade, gameID, gameLabel string, fx float64, lookup
 	if t.Status != "sold" || !t.Listed || t.AskBRL <= 0 {
 		return storefrontItem{}, false
 	}
+	// G1195: lote vendido antes do G1024 (24/12) não tem SiteChangedAt. A venda
+	// é a mudança que o site mostrou (o item esgotou), então vale o dia dela.
+	if t.SiteChangedAt.IsZero() {
+		t.SiteChangedAt = saleMidnight(t.SellDate)
+	}
 	return publicItem(t, gameID, gameLabel, 0, fx, lookup), true
+}
+
+// saleMidnight é a meia-noite de São Paulo do dia da venda (AAAA-MM-DD), uma
+// data fixa (o saleDay do metaevents cai em "agora" antes do meio-dia, e o
+// sitemap não pode mudar a cada leitura). Vazio ou quebrado fica sem data.
+func saleMidnight(sellDate string) time.Time {
+	at, err := time.ParseInLocation("2006-01-02", sellDate, saoPaulo)
+	if err != nil {
+		return time.Time{}
+	}
+	return at
+}
+
+// newerSiteChange é a mais nova de duas datas RFC3339; vazia ou quebrada perde.
+func newerSiteChange(a, b string) string {
+	ta, errA := time.Parse(time.RFC3339, a)
+	tb, errB := time.Parse(time.RFC3339, b)
+	if errB != nil {
+		if errA != nil {
+			return ""
+		}
+		return a
+	}
+	if errA != nil || tb.After(ta) {
+		return b
+	}
+	return a
 }
 
 func soldOutOnly(inStock, sold []storefrontItem) []storefrontItem {
@@ -252,11 +284,19 @@ func soldOutOnly(inStock, sold []storefrontItem) []storefrontItem {
 		seen[it.SKU] = true
 	}
 	out := make([]storefrontItem, 0, len(sold))
+	// G1195: o SKU fica com o primeiro lote vendido, mas com a mudança no site
+	// mais nova entre todos os lotes vendidos dele (a última venda é quando esgotou).
+	at := make(map[string]int, len(sold))
 	for _, it := range sold {
+		if i, ok := at[it.SKU]; ok {
+			out[i].SiteChangedAt = newerSiteChange(out[i].SiteChangedAt, it.SiteChangedAt)
+			continue
+		}
 		if seen[it.SKU] {
 			continue
 		}
 		seen[it.SKU] = true
+		at[it.SKU] = len(out)
 		it.Qty = 0
 		out = append(out, it)
 	}

@@ -134,7 +134,8 @@ function isSavedLine(l: unknown): l is CartLine {
     optional(line.stock, whole) &&
     optional(line.cardPrice, whole) &&
     optional(line.shipsFrom, (v) => typeof v === "string") &&
-    optional(line.imageURL, (v) => typeof v === "string")
+    optional(line.imageURL, (v) => typeof v === "string") &&
+    optional(line.title, (v) => typeof v === "string")
   );
 }
 

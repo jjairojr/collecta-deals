@@ -42,7 +42,7 @@ test("119.2: no carrinho, o item tirado fica no lugar com DESFAZER por alguns se
   // A linha tirada guarda a altura: a de baixo não sobe para baixo do dedo.
   assert.match(v, /const height = rowEls\.current\.get\(key\)\?\.offsetHeight \?\? 0;/);
   assert.match(v, /style=\{\{ \["--sh" as string\]: "5px", minHeight: t\.height \|\| undefined \}\}/);
-  assert.match(v, /Item tirado: <strong className="text-white">\{t\.line\.name\}<\/strong>/);
+  assert.match(v, /Item tirado: <strong className="text-white">\{lineTitle\(t\.line\)\}<\/strong>/);
   assert.match(v, /min-h-11[^"]*"\s*>\s*DESFAZER/);
   assert.match(v, /setTimeout\(\(\) => setTaken\(\(all\) => all\.filter\(\(x\) => x !== t\)\), UNDO_MS\);/);
   // A lista segue a ordem guardada, com a linha tirada no lugar dela.
@@ -62,7 +62,7 @@ test("119.3: a lixeira do − tem 44 px no carrinho, e só lá", () => {
 
 test("119.4: o nome do produto no carrinho vai até 2 linhas, sem reticências numa linha só", () => {
   const v = le("components/cart/CartView.tsx");
-  assert.match(v, /font-display line-clamp-2 break-words text-lg[^"]*">\s*\{l\.name\}/);
+  assert.match(v, /font-display line-clamp-2 break-words text-lg[^"]*"\s*>\s*\{lineTitle\(l\)\}/);
 });
 
 test("119.5: WhatsApp do carrinho e \"Ver endereço e mapa\" com 44 px de toque", () => {

@@ -619,7 +619,10 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 	}
 	idx, err := s.buildSKUIndex()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		// G1188: como o pedido (internalOrderError), o erro vai ao log e o corpo só diz
+		// erro_interno, sem o texto do sistema.
+		s.logCheckout("cotar frete, estoque: %v", err)
+		writeError(w, http.StatusInternalServerError, map[string]any{"error": errInternal})
 		return
 	}
 	method, ok := orders.ParsePaymentMethod(in.PaymentMethod)
@@ -687,12 +690,12 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(couponIDs) > 0 {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoNoStacking})
+			writeError(w, http.StatusConflict, refusalNoStacking.body())
 			return
 		}
 		rule, ok := s.lookupPromo(in.PromoCode)
 		if !ok {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoUnknown})
+			writeError(w, http.StatusConflict, refusalUnknown.body())
 			return
 		}
 		promoRule = rule
@@ -703,7 +706,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if s.Checkout.Coupons == nil {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": "cupons indisponíveis no momento"})
+			writeError(w, http.StatusConflict, refusalUnavailable.body())
 			return
 		}
 	}
@@ -742,7 +745,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(eligible) == 0 {
-			writeError(w, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": promoOnlyNew})
+			writeError(w, http.StatusConflict, refusalOnlyNew.body())
 			return
 		}
 		promoSKUs = eligible
@@ -864,8 +867,8 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 			return o, nil
 		}
 		itemCents := itemsCents(res.lines)
-		if msg := promoRejection(promoRule, existing, in.CollectaUserID, in.Buyer.CPF, itemCents, time.Now()); msg != "" {
-			conflict = map[string]any{"error": "coupon_invalid", "message": msg}
+		if ref, refused := promoRejection(promoRule, existing, in.CollectaUserID, in.Buyer.CPF, itemCents, time.Now()); refused {
+			conflict = ref.body()
 			return orders.Order{}, errors.New("coupon_invalid")
 		}
 		discountBase := itemCents
