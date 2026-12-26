@@ -52,11 +52,39 @@ test("G1255: o que já achava continua igual", () => {
   assert.equal(found("xyz", "all"), "");
 });
 
-test("G1255: o texto da compra tem a data como a tela mostra", () => {
+test("G1255: o texto da compra tem o vendedor e a nota, e a data fica de fora", () => {
   const text = orderText({ date: "2026-12-20", store: "Ângela", notes: "Pix" });
-  assert.match(text, /20\/12/);
-  assert.match(text, /2026-12-20/);
   assert.match(text, /angela pix/);
+  assert.doesNotMatch(text, /20\/12|2026|12-20/, "a data só casa pela busca com separador");
+});
+
+// Uma compra de 2025 com dois itens, como a do ACEITE-681: só o item 025 tem "025".
+const year = [
+  ...orders,
+  { id: "D", date: "2025-12-03", store: "Loja Exemplo", notes: "", items: [{ ...item("Carta Antiga", false), number: "025" }, { ...item("Carta Nova", false), number: "107" }] },
+];
+const foundYear = (q, status) => year.filter((o) => orderItems(o, filter(q, status)) !== null).map((o) => o.id).join(",");
+
+test("ACEITE-681: número solto não casa com a data e filtra por item, como na main", () => {
+  assert.equal(foundYear("025", "all"), "D");
+  assert.deepEqual(orderItems(year[3], filter("025", "all")).map((it) => it.name), ["Carta Antiga"], "só o item 025, não a compra de 2025 inteira");
+  for (const q of ["12", "202", "20", "026", "2026", "2025", "03"]) {
+    assert.equal(foundYear(q, "all"), "", `"${q}" não acha compra pela data`);
+  }
+});
+
+test("ACEITE-681: a busca com separador acha pela data", () => {
+  assert.equal(foundYear("20/12", "all"), "A");
+  assert.equal(foundYear("20/12/2026", "all"), "A");
+  assert.equal(foundYear("2026-12-20", "all"), "A");
+  assert.equal(foundYear("03/12", "all"), "D");
+  assert.equal(foundYear("3/12", "all"), "D", "dia sem zero");
+  assert.equal(foundYear("03/12/2025", "all"), "D");
+  assert.deepEqual(orderItems(year[3], filter("03/12", "all")).map((it) => it.name), ["Carta Antiga", "Carta Nova"], "achada pela data, vem com os itens");
+  assert.equal(foundYear("0/12", "all"), "", "pedaço de data não casa");
+  assert.equal(foundYear("20/12/2025", "all"), "", "o ano conta");
+  assert.equal(foundYear("pix 20/12", "all"), "A", "nota e data juntas");
+  assert.equal(foundYear("natal 20/12", "all"), "", "nota de outra compra");
 });
 
 test("G1256: a busca sem nada em Em estoque diz quantas há em Vendidos", () => {
