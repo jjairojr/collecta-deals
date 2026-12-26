@@ -87,8 +87,8 @@ test("o que a loja ainda vai conferir fica sem texto novo", () => {
     item("(CHN) Caixa de Booster - CSV9.5 Terastal Gathering"),
     item("(CHN) Caixa de Booster Slim - Collect 151 Gathering"),
     item("Elite Trainer Box Pitch Black", "Inglês"),
-    item("Coleção Treinador Avançado - Megaevolução 2.5 - Heróis Excelsos - Pokémon Center", "Inglês"),
-    item("Coleção Treinador Avançado - Megaevolução 2 - Fogo Fantasmagórico - Pokémon Center", "Inglês"),
+    // G1321: as ETB Pokémon Center de Heróis Excelsos e Fogo Fantasmagórico ganharam a lista
+    // oficial (tests/g1317-g1318-nome-e-title.test.mjs). A da Prismáticas segue sem texto.
     item("Coleção Treinador Avançado - Escarlate e Violeta 8.5 - Evoluções Prismáticas - Pokémon Center", "Inglês"),
     onePiece("Case OP18"),
     onePiece("Case OP18", "Inglês"),

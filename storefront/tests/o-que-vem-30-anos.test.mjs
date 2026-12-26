@@ -43,7 +43,8 @@ const ESPERADO = [
   ],
   [
     ETB,
-    "9 pacotes de booster, 1 carta promocional da Nidorina, 16 energias foil, 65 sleeves, guia da coleção, dados, moeda e caixa com 6 divisórias.",
+    // G1321: a lista oficial do pokemon.com, lida em 26/12/2026, com o código do TCG Live (CEO 26/12).
+    "9 pacotes de booster 30th Celebration, 1 carta promo full-art com uma ilustração de 30 Nidorina, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
   ],
   [
     item("Mini Lata - Celebração de 30 Anos", "Português"),
@@ -64,7 +65,12 @@ test("o Combo de 30 Anos tem 6 pacotes, nunca 18; o das coleções principais co
 });
 
 test("a ETB Pokémon Center não herda o texto da ETB comum", () => {
-  assert.equal(contentsOf(ETB_PC), undefined);
+  // G1321: ela tem a lista oficial dela, com 11 pacotes e as 2 promos.
+  assert.equal(
+    contentsOf(ETB_PC),
+    "11 pacotes de booster 30th Celebration, 1 carta promo full-art foil da Nidorina com o logo da Pokémon Center, 1 carta promo full-art foil da Nidorina, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+  );
+  assert.notEqual(contentsOf(ETB_PC), contentsOf(ETB));
   // Nem se perder a etiqueta de idioma e cair na página da Celebração.
   assert.equal(contentsOf({ ...ETB_PC, language: undefined }), undefined);
   assert.equal(contentsOf({ ...ETB_PC, language: "Português" }), undefined);

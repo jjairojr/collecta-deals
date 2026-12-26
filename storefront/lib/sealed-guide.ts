@@ -49,8 +49,8 @@ export interface SealedCollection {
 }
 
 // 30 anos. Cada linha foi conferida na página do fabricante ou na embalagem em
-// 11/12/2026 e vale só para aquele produto e idioma. A ETB Pokémon Center fica sem
-// texto até a loja olhar a caixa.
+// 11/12/2026 e vale só para aquele produto e idioma. A ETB Pokémon Center está na coleção
+// "pokemon-center-ingles", mais abaixo (G1321).
 const POKEMON_30_YEARS: BoxContents[] = [
   // O cadastro chama de mini lata e a foto é do expositor com 10; o preço é de 1.
   {
@@ -92,7 +92,10 @@ const POKEMON_30_YEARS: BoxContents[] = [
   {
     match: /^(?!.*pok[eé]mon center).*(\betb\b|treinador avan[cç]ado|elite trainer)/i,
     language: "Inglês",
-    text: "9 pacotes de booster, 1 carta promocional da Nidorina, 16 energias foil, 65 sleeves, guia da coleção, dados, moeda e caixa com 6 divisórias.",
+    // G1321: a lista oficial, lida em 26/12/2026 em
+    // https://www.pokemon.com/us/pokemon-tcg/product-gallery/30th-celebration-elite-trainer-box
+    // O código do TCG Live entra como lá (CEO 26/12), sem prometer mais: a caixa é lacrada.
+    text: "9 pacotes de booster 30th Celebration, 1 carta promo full-art com uma ilustração de 30 Nidorina, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
   },
 ];
 
@@ -209,7 +212,25 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     language: "Inglês",
     aboutOnly: true,
     summary: "Versões das lojas Pokémon Center, em inglês.",
-    contents: [],
+    // G1321: a lista oficial de cada ETB, lida em 26/12/2026 na pokemon.com (product-gallery):
+    // mega-evolution-phantasmal-flames-pokemon-center-elite-trainer-box,
+    // mega-evolution-ascended-heroes-pokemon-center-elite-trainer-box e
+    // 30th-celebration-pokemon-center-elite-trainer-box. O código do TCG Live entra como lá
+    // (CEO 26/12), sem prometer mais: a caixa é lacrada. As fotos conferem com cada versão.
+    contents: [
+      {
+        match: /treinador avan[cç]ado.*fogo fantasmag[oó]rico/i,
+        text: "11 pacotes de booster Mega Evolution—Phantasmal Flames, 1 carta promo full-art foil do Charcadet com o logo da Pokémon Center, 1 carta promo full-art foil do Charcadet, 65 sleeves (protetores), 40 cartas de Energia, 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+      },
+      {
+        match: /treinador avan[cç]ado.*her[oó]is excelsos/i,
+        text: "11 pacotes de booster Mega Evolution—Ascended Heroes, 1 carta promo full-art foil do Zekrom de N com o logo da Pokémon Center, 1 carta promo full-art foil do Zekrom de N, 65 sleeves (protetores), 40 cartas de Energia, 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+      },
+      {
+        match: /treinador avan[cç]ado.*celebra[cç][aã]o de 30 anos/i,
+        text: "11 pacotes de booster 30th Celebration, 1 carta promo full-art foil da Nidorina com o logo da Pokémon Center, 1 carta promo full-art foil da Nidorina, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+      },
+    ],
   },
   {
     game: "pokemon",

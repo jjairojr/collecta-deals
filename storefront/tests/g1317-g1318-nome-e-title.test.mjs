@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 // G1317: as 5 ETB em inglês dizem "(Inglês)" no nome e no H1 e "Inglês" no title.
 // G1300 e G1318: o booster avulso de 30 Anos japonês diz "avulso (1 pacote)" e M6a.
-// G1301: feed e llms usam o nome curto do title. G1321: o que vem na ETB Prismáticas.
+// G1301: feed e llms usam o nome curto do title. G1321: o que vem nas 5 ETB em inglês.
 // O catálogo é o recorte público do lote 168a, sem dado de cliente.
 process.env.STOREFRONT_API = "https://teste.invalid";
 process.env.STOREFRONT_TOKEN = "teste";
@@ -127,9 +127,41 @@ test("G1321: a ETB Prismáticas traz a lista oficial do pokemon.com, com o códi
     texto,
     "9 pacotes de booster Scarlet & Violet—Prismatic Evolutions, 1 carta promo full-art foil do Eevee, 65 sleeves (protetores) com Eevee como Pokémon Tera Estelar, 45 cartas de Energia, 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 2 marcadores de condição de plástico, 1 caixa com 4 divisórias e 1 código do Pokémon TCG Live.",
   );
-  // Só a Prismáticas: as Pokémon Center continuam sem texto.
-  for (const slug of ETBS.slice(1)) {
-    if (!/pok[eé]mon center/i.test(SEALED_RENAME[slug].to)) continue;
-    assert.equal(contentsOf({ ...prism, name: SEALED_RENAME[slug].to }), undefined, slug);
+  // A Prismáticas Pokémon Center não foi conferida e segue sem texto.
+  const prismPc = "Coleção Treinador Avançado - Escarlate e Violeta 8.5 - Evoluções Prismáticas - Pokémon Center";
+  assert.equal(contentsOf({ ...prism, name: prismPc }), undefined);
+});
+
+// G1321 nas outras 4 ETB em inglês: a lista oficial de cada página da pokemon.com, lida em
+// 26/12/2026 (explorer.md "Rodada 26/12 G1317 parte 2"), com o código do TCG Live (CEO 26/12).
+const OFICIAL = {
+  "pokemon-ing-colecao-treinador-avancado-megaevolucao-2-fogo-fantasmagorico-pokemon-center":
+    "11 pacotes de booster Mega Evolution—Phantasmal Flames, 1 carta promo full-art foil do Charcadet com o logo da Pokémon Center, 1 carta promo full-art foil do Charcadet, 65 sleeves (protetores), 40 cartas de Energia, 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+  "pokemon-ing-colecao-treinador-avancado-megaevolucao-2-5-herois-excelsos-pokemon-center":
+    "11 pacotes de booster Mega Evolution—Ascended Heroes, 1 carta promo full-art foil do Zekrom de N com o logo da Pokémon Center, 1 carta promo full-art foil do Zekrom de N, 65 sleeves (protetores), 40 cartas de Energia, 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+  "pokemon-etb-30-anos-ing":
+    "9 pacotes de booster 30th Celebration, 1 carta promo full-art com uma ilustração de 30 Nidorina, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+  "pokemon-etb-30th-pokemon-center":
+    "11 pacotes de booster 30th Celebration, 1 carta promo full-art foil da Nidorina com o logo da Pokémon Center, 1 carta promo full-art foil da Nidorina, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+};
+
+test("G1321: as outras 4 ETB em inglês trazem a lista oficial, com o nome do cadastro e o novo", () => {
+  assert.deepEqual(Object.keys(OFICIAL).sort(), ETBS.slice(1).sort());
+  for (const [slug, texto] of Object.entries(OFICIAL)) {
+    for (const name of [SEALED_RENAME[slug].from, SEALED_RENAME[slug].to]) {
+      assert.equal(contentsOf({ game: "pokemon", kind: "sealed", name, language: "Inglês", price: 1000 }), texto, name);
+    }
+    // O código do TCG Live só como na pokemon.com, sem prometer mais.
+    assert.equal(texto.match(/TCG Live/g).length, 1, slug);
+    assert.ok(texto.endsWith(" e 1 código do Pokémon TCG Live."), slug);
+    assert.doesNotMatch(texto, /cartas cada|ilustra[cç][aã]o nova|exclusiv|garantid/i, slug);
+  }
+});
+
+test("G1321: o title fixo da G1317 não muda com os pacotes novos", () => {
+  for (const slug of ETBS) {
+    const r = SEALED_RENAME[slug];
+    const s = { slug, game: "pokemon", gameLabel: "Pokémon", name: r.to, language: "Inglês" };
+    assert.equal(sealedProductTitle(s).absolute, r.title, slug);
   }
 });
