@@ -424,6 +424,14 @@ export function breadcrumbJsonLd(items: { name: string; path?: string }[]) {
   };
 }
 
+/**
+ * G1329: o nome do ItemList de uma coleção ou prateleira de selado. A prateleira que já começa
+ * com "Selados" (ex.: "Selados Pokémon em inglês") não ganha o prefixo de novo.
+ */
+export function sealedListName(name: string): string {
+  return /^selados?\b/i.test(name.trim()) ? name.trim() : `Selados ${name}`;
+}
+
 export function itemListJsonLd(name: string, paths: string[], start = 1) {
   return {
     "@context": "https://schema.org",

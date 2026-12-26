@@ -9,6 +9,7 @@ import { GAME_HUBS } from "@/lib/game-hubs";
 import { GUIDES, guidePath } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { absoluteURL } from "@/lib/site";
+import { sealedShortName } from "@/lib/titles";
 import { graderWords } from "@/lib/stock-words";
 import { freeShippingRule } from "@/lib/free-shipping";
 import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT, STORE_PROFILES } from "@/lib/store";
@@ -25,7 +26,8 @@ function productLine(p: Sealed | Accessory, base: string): string {
     p.language ?? "",
     p.shipsFrom ? preorderNote({ ...p, shipsFrom: p.shipsFrom }) : "",
   ].filter(Boolean);
-  return link(p.headline ?? p.name, `/${base}/${p.slug}`, notes.join(" · "));
+  // G1301: o selado com o nome curto do title (G1221), e não o nome do cadastro.
+  return link(p.kind === "sealed" ? sealedShortName(p) : p.headline ?? p.name, `/${base}/${p.slug}`, notes.join(" · "));
 }
 
 /** Lines of /llms.txt: the store, its main pages and what is in stock. */

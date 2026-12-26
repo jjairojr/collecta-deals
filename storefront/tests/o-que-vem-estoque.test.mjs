@@ -44,7 +44,8 @@ const ESPERADO = [
   [STORM, "30 pacotes com 5 cartas cada, 150 no total. Em japonês."],
   [GEM_4, "Caixa lacrada com 18 pacotes de 4 cartas, todas foil (72 cartas), em chinês simplificado."],
   [GEM_BADGE, "3 pacotes de 4 cartas, um de cada GEM Pack (Vol.4, Vol.5 e Vol.6), e 1 broche sortido, entre 52 modelos. Cartas em chinês simplificado."],
-  [PRISMATIC, "9 pacotes de booster e 1 carta promocional do Eevee."],
+  // G1321: a lista oficial do pokemon.com, lida em 26/12/2026.
+  [PRISMATIC, "9 pacotes de booster Scarlet & Violet—Prismatic Evolutions, 1 carta promo full-art foil do Eevee, 65 sleeves (protetores) com Eevee como Pokémon Tera Estelar, 45 cartas de Energia, 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 2 marcadores de condição de plástico, 1 caixa com 4 divisórias e 1 código do Pokémon TCG Live."],
   [DP_13, "1 Double Pack: 2 pacotes OP-18 com 12 cartas cada e 1 carta DON!!, de 2 modelos. Cartas em inglês."],
   [DP_12, "1 Double Pack: 2 pacotes OP-17 e 1 carta DON!!, de 2 modelos. Cartas em inglês."],
   [HEROINES, "2 pacotes EB-05, 70 sleeves especiais e 10 cartas promocionais, uma de cada modelo."],
@@ -86,8 +87,8 @@ test("o que a loja ainda vai conferir fica sem texto novo", () => {
     item("(CHN) Caixa de Booster - CSV9.5 Terastal Gathering"),
     item("(CHN) Caixa de Booster Slim - Collect 151 Gathering"),
     item("Elite Trainer Box Pitch Black", "Inglês"),
-    item("Coleção Treinador Avançado - Megaevolução 2.5 - Heróis Excelsos - Pokémon Center", "Inglês"),
-    item("Coleção Treinador Avançado - Megaevolução 2 - Fogo Fantasmagórico - Pokémon Center", "Inglês"),
+    // G1321: as ETB Pokémon Center de Heróis Excelsos e Fogo Fantasmagórico ganharam a lista
+    // oficial (tests/g1317-g1318-nome-e-title.test.mjs). A da Prismáticas segue sem texto.
     item("Coleção Treinador Avançado - Escarlate e Violeta 8.5 - Evoluções Prismáticas - Pokémon Center", "Inglês"),
     onePiece("Case OP18"),
     onePiece("Case OP18", "Inglês"),
@@ -109,7 +110,8 @@ test("o que falta na fonte não aparece no texto", () => {
   // Cartas por pacote sem fonte.
   for (const s of [DP_12, HEROINES, PRISMATIC]) assert.doesNotMatch(contentsOf(s), /cartas cada|de \d+ cartas/, s.name);
   assert.doesNotMatch(contentsOf(GRENINJA), /guia|c[oó]digo/i);
-  assert.doesNotMatch(contentsOf(PRISMATIC), /sleeves|energia|dados/i);
+  // G1321: a Prismáticas agora tem a lista oficial; o que ela não diz continua fora.
+  assert.doesNotMatch(contentsOf(PRISMATIC), /cartas cada|ilustra[cç][aã]o nova|exclusiv/i);
   assert.doesNotMatch(contentsOf(PARCEIRO), /pacote|booster|adesivo/i);
   // O endereço do DP-13 diz "case", e o preço é de 1 unidade.
   assert.match(contentsOf(DP_13), /^1 Double Pack:/);
