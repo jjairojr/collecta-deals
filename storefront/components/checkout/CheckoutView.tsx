@@ -28,7 +28,7 @@ import {
   USE_STREET_CEP,
   type CEPStatus,
 } from "@/lib/checkout-address";
-import { addressProblem, buyerProblem, revealFrom, type Problem } from "@/lib/checkout-problems";
+import { addressProblem, buyerProblem, missingLabel, revealFrom, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
 import {
   CHRISTMAS_PICKUP_FIRST_LINE,
@@ -1378,8 +1378,11 @@ export default function CheckoutView({
   const fieldAt = (name: string) =>
     formRef.current?.querySelector<HTMLElement>(`[name="${name}"], [data-field="${name}"]`);
   const [pointed, setPointed] = useState<{ field: string } | null>(null);
+  // G685: o aviso que conta os campos do endereço, enquanto é ele que está na tela.
+  const [addressNotice, setAddressNotice] = useState<string | null>(null);
   const showProblem = (at: StepNumber, p: Problem) => {
     setNotice(p.notice);
+    setAddressNotice(at === STEP_DELIVERY && mode === "ship" && chosen ? p.notice : null);
     setStep(at);
     setPointed({ field: p.field });
     fieldAt(p.field)?.focus({ preventScroll: true });
@@ -1929,6 +1932,21 @@ export default function CheckoutView({
             ? "GERAR PIX" // G1098: o mesmo texto da barra do celular (G433)
             : "PAGAR COM MERCADO PAGO"
         : "CONTINUAR";
+  // G656: no celular, o botão da barra diz o que falta no endereço, que fica quase 2 telas abaixo da
+  // entrega escolhida. Só depois da escolha, com o frete calculado e a busca do CEP terminada.
+  const missing =
+    step === STEP_DELIVERY && mode === "ship" && chosen && !quoting && cepStatus.state === "done"
+      ? missingLabel(deliveryErrors())
+      : null;
+  // G685: com internet lenta, o CEP preenchia a rua e o aviso aberto seguia em "Faltam 5 campos". Ele
+  // refaz a conta no mesmo desenho que o botão, para os dois nunca mostrarem números diferentes.
+  if (notice !== null && notice === addressNotice) {
+    const now = deliveryProblem(deliveryErrors())?.notice ?? null;
+    if (now !== notice) {
+      setNotice(now);
+      setAddressNotice(now);
+    }
+  }
   const pickupAsCard = pickupIsCard(mode === "pickup", hasCEP && !quoting && carriers !== null);
   // O cofre aparece junto com a retirada, depois da cotação; escolhido, fica mesmo sem CEP.
   const vaultAsCard = pickupIsCard(mode === "vault", hasCEP && !quoting && carriers !== null);
@@ -2356,6 +2374,7 @@ export default function CheckoutView({
                       value={address.number}
                       onChange={(v) => setAddressField("number", v)}
                       error={addressErrors.number}
+                      placeholder="ex. 120 ou S/N"
                       autoComplete="address-line2"
                       className="sm:col-span-2"
                     />
@@ -2886,7 +2905,8 @@ export default function CheckoutView({
               <button
                 type="submit"
                 disabled={actionDisabled}
-                className={`min-h-[48px] shrink-0 rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 ${floors("flex-1", "max-[359px]:flex-1")}`}
+                aria-label={missing?.spoken}
+                className={`min-h-[48px] shrink-0 rounded-[10px] bg-brand ${missing ? "min-w-[122px] px-3 leading-[16px]" : "px-4"} font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 ${floors("flex-1", "max-[359px]:flex-1")}`}
               >
                 {cardOutside && step >= STEP_PAYMENT
                   ? "ABRIR NAVEGADOR"
@@ -2898,7 +2918,15 @@ export default function CheckoutView({
                       : pixHere
                         ? "GERAR PIX" // G433: diz que vem o QR, não que cobra agora
                         : "PAGAR"
-                    : "CONTINUAR"}
+                    : missing ? (
+                        <>
+                          {/* G656: duas linhas na mesma altura do CONTINUAR; abaixo de 360px, uma só. */}
+                          <span className="block max-[359px]:inline">{missing.lines[0]}</span>{" "}
+                          <span className="block max-[359px]:inline">{missing.lines[1]}</span>
+                        </>
+                      ) : (
+                        "CONTINUAR"
+                      )}
               </button>
             </div>
           </div>

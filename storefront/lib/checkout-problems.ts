@@ -76,3 +76,39 @@ export function addressProblem(
 export function revealFrom(field: string): string {
   return field === "shipping" ? "cep" : field;
 }
+
+type AddressField = "street" | "number" | "district" | "city" | "state";
+
+/** A frase do botão, em duas linhas. A fonte pixel não leva acento. */
+export interface MissingLabel {
+  lines: [string, string];
+  /** Para o leitor de tela: com acento, e diz para onde o toque leva. */
+  spoken: string;
+}
+
+const MISSING_ONE: Record<AddressField, MissingLabel> = {
+  street: { lines: ["FALTA", "A RUA"], spoken: "Falta a rua. Ir para o campo" },
+  number: { lines: ["FALTA O", "NUMERO"], spoken: "Falta o número. Ir para o campo" },
+  district: { lines: ["FALTA O", "BAIRRO"], spoken: "Falta o bairro. Ir para o campo" },
+  city: { lines: ["FALTA A", "CIDADE"], spoken: "Falta a cidade. Ir para o campo" },
+  state: { lines: ["FALTA O", "ESTADO"], spoken: "Falta o estado. Ir para o campo" },
+};
+
+/**
+ * G656: o que falta no endereço, no lugar do CONTINUAR. `errors` vem de `validateAddress`: a mesma
+ * conta do aviso rosa. Nada quando o endereço está completo ou o CEP está errado (quem fala do CEP
+ * é o aviso).
+ */
+export function missingLabel(errors: Partial<Record<keyof Address, string>>): MissingLabel | null {
+  if (errors.cep) {
+    return null;
+  }
+  const missing = (Object.keys(MISSING_ONE) as AddressField[]).filter((field) => errors[field]);
+  if (missing.length < 2) {
+    return missing.length === 1 ? MISSING_ONE[missing[0]] : null;
+  }
+  return {
+    lines: ["FALTAM", `${missing.length} CAMPOS`],
+    spoken: `Faltam ${missing.length} campos. Ir para o primeiro`,
+  };
+}
