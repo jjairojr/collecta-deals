@@ -162,7 +162,7 @@ test("G550: a coleção Celebração de 30 Anos e a de cartas com 1 carta não c
   assert.doesNotMatch(uma.meta.description, /1 cartas/);
 });
 
-test("G542: a carta sem arte sai do feed e a página dela fica sem imagem", async () => {
+test("G542: a carta sem arte sai do feed e a página dela fica sem a arte quebrada", async () => {
   artes.length = 0;
   const feed = await buildFeed();
   const ids = new Set(feed.map((f) => f.id));
@@ -173,7 +173,8 @@ test("G542: a carta sem arte sai do feed e a página dela fica sem imagem", asyn
   // A foto do fornecedor (sbrauble) não passa pela conferência.
   assert.ok(!artes.some((n) => /^\d+\/103$/.test(n ?? "")), artes.join(","));
   const sem = daRota("carta/[slug]", "slug", "onepiece-tony-tony-chopper-op18-029-nm");
-  assert.equal(sem.meta.openGraph?.images, undefined);
+  // G1202: no lugar da arte quebrada, a imagem padrão do site.
+  assert.deepEqual(sem.meta.openGraph?.images, ["/opengraph-image"]);
   const com = daRota("carta/[slug]", "slug", "onepiece-tom-op18-070-nm");
   assert.ok(com.meta.openGraph?.images, "a carta com arte mantém a imagem");
 });

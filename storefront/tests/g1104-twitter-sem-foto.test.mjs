@@ -92,7 +92,8 @@ test("G1104.3: carta com foto fica igual (summary_large_image com a imagem)", as
 
 test("G1104.4: a página da carta usa a mesma imagem no og e no twitter; o layout segue igual", () => {
   const page = read("app/carta/[slug]/page.tsx");
-  assert.match(page, /openGraph: productOpenGraph\(`\/carta\/\$\{slug\}`, singleSharePhoto\(item\)\),\n\s*twitter: productTwitter\(singleSharePhoto\(item\)\),/);
+  // G1202: o og:image da carta sem foto é a imagem padrão do site; o cartão segue pela foto.
+  assert.match(page, /openGraph: productOpenGraph\(`\/carta\/\$\{slug\}`, singlePagePhoto\(item\)\),\n\s*twitter: productTwitter\(singleSharePhoto\(item\)\),/);
   assert.equal((page.match(/twitter:/g) ?? []).length, 1);
   const layout = read("app/layout.tsx");
   assert.match(layout, /twitter: \{\s*card: "summary_large_image",\s*\},/);
