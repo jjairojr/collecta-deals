@@ -21,6 +21,7 @@ import {
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
+import { lineTotal } from "@/lib/cart-lines";
 import { keepShoppingHref, lineHref, lineTitle } from "@/lib/cart-links";
 import { cartCapNote } from "@/lib/stock";
 import { LINK_EXPIRED } from "@/lib/inapp";
@@ -467,7 +468,7 @@ export default function CartView({
                 </button>
                 {/* G1054: "no Pix", ou "Pix ou cartão" como no Resumo, e a conta por unidade com 2 ou mais. */}
                 <div className="ml-auto text-right sm:ml-0">
-                  <div className="font-pixel text-[13px] text-brand">{brl(l.price * l.qty)}</div>
+                  <div className="font-pixel text-[13px] text-brand">{brl(lineTotal(l))}</div>
                   <div className="mt-1 whitespace-nowrap text-xs text-muted">
                     {unitPriceFor(l, "card") !== l.price ? "no Pix" : "Pix ou cartão"}
                     {l.qty > 1 ? ` · ${l.qty} × ${brl(l.price)}` : ""}

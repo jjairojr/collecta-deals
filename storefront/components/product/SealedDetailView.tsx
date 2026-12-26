@@ -20,7 +20,7 @@ import { boosterBannerHeadline, pageBoosterOffer, productFreeShippingLine } from
 import { sealedItem, trackAddToCart, trackViewItem, trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
-import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
+import { kitLabel, kitStock, kitToCartLine, sealedToCartLine, unitsTotal } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
@@ -106,6 +106,8 @@ export default function SealedDetailView({
     ? ({ kind: "none" } as const)
     : pageBoosterOffer(boosterQty, kit ? kit.units : null, lineCap(maxQty), qty);
   const installments = cardPrice !== undefined ? CARD_PRICED_INSTALLMENTS : MAX_INSTALLMENTS;
+  // G1196: o total das unidades avulsas, a mesma conta da linha do carrinho.
+  const units = kit ? null : unitsTotal(item, item.stockLeft, qty);
   // Lote 164: a linha do frete grátis, em qualquer preço (sem teto desde o #226).
   const freeShipping = productFreeShippingLine(freeShippingMinBRL);
   const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
@@ -357,6 +359,13 @@ export default function SealedDetailView({
                   {plan
                     ? ` em ${plan.count}x de ${brl(plan.each)} sem juros`
                     : ` em até ${installments}x${SEM_JUROS} no cartão`}
+                </p>
+              )}
+              {/* G1196: com 2 ou mais unidades (o link ?kit=N sem kit à venda põe N aqui), o total
+                  aparece antes do clique. A conta é a da linha do carrinho (lineTotal). */}
+              {!kit && units && (
+                <p className="mt-1 text-sm text-white">
+                  {units.qty} unidades: <strong>{brl(units.total)}</strong> no Pix
                 </p>
               )}
               {kit && (
