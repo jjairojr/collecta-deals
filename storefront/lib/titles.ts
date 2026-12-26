@@ -16,6 +16,14 @@ const CODE_SAYS_GAME = new Set(["onepiece"]);
 const BRAND = " | Collecta";
 /** G1223 V18-2: o layout põe " | Collecta" no fim de todo título que não é `absolute`. */
 const TEMPLATE_SUFFIX = BRAND;
+/**
+ * G1335: o title da página para o `metadata`. Quando ele já termina em "Collecta" (ou
+ * "Collecta TCG"), vai `absolute`, sem o " | Collecta" do layout: "Sobre a Collecta", e não
+ * "Sobre a Collecta | Collecta". Os outros seguem com o " | Collecta".
+ */
+export function layoutTitle(title: string): string | { absolute: string } {
+  return /\bCollecta(\s+TCG)?$/i.test(title.trim()) ? { absolute: title } : title;
+}
 /** G1111: o Google mostra uns 155 caracteres da descrição. */
 export const DESCRIPTION_MAX = 155;
 /** O primeiro texto que cabe em `max`; se nenhum cabe, o último (o mais curto). */

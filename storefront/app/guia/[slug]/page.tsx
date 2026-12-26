@@ -14,6 +14,7 @@ import { brl, pixelText } from "@/lib/format";
 import { GUIDES, guideBySlug, guideFaq, guideMeta, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
 import { shipsByPromise } from "@/lib/preorder";
 import { articleJsonLd, breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
+import { layoutTitle } from "@/lib/titles";
 
 // G953: 60 s (era 300). O title e a pergunta do Natal mudam às 20h de 24/12 só no servidor.
 export const revalidate = 60;
@@ -32,7 +33,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // Lote 276: até 24/12, o title e a description da retirada em Goiânia (guideMeta).
   const meta = guideMeta(guide);
   return {
-    title: meta.metaTitle,
+    // G1335: title que já termina em "Collecta" não leva o " | Collecta" do layout.
+    title: layoutTitle(meta.metaTitle),
     description: meta.description,
     alternates: { canonical: guidePath(guide) },
   };
