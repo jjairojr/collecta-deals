@@ -524,7 +524,10 @@ export default function CartView({
           </dl>
           <p className="mt-3 text-sm text-[#c9c9d1]">
             <strong className="text-white">Frete:</strong> você vê o preço e o prazo na primeira etapa, pelo CEP.{" "}
-            <Link href="/frete" className="text-brand-soft underline underline-offset-4">
+            <Link href="/frete"
+              // G1334: 44 px de toque sem mudar a linha, como o "Voltar ao carrinho" do checkout.
+              className="-my-[13px] inline-block py-[13px] text-brand-soft underline underline-offset-4"
+            >
               Frete e prazos
             </Link>
             . Em Goiânia, retire na loja sem frete: <StoreHoursInline />.

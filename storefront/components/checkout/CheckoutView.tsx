@@ -2474,7 +2474,8 @@ export default function CheckoutView({
                     <Link
                       href="/conta/entrar?next=/checkout"
                       onClick={() => trackLoginPrompt("checkout")}
-                      className="text-brand-soft underline-offset-4 hover:underline"
+                      // G1334: 44 px de toque sem mudar a linha.
+                      className="-my-[13px] inline-block py-[13px] text-brand-soft underline-offset-4 hover:underline"
                     >
                       Entre com sua conta Collecta
                     </Link>{" "}
