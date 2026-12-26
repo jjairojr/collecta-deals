@@ -53,10 +53,10 @@ test("venda do site fica bloqueada com o aviso do pedido", () => {
 
 const { cancelledDay, filterCancelled, isLigaSale, ligaSaleText, optionShort } = await vite.ssrLoadModule("/src/cancelSale.ts");
 
-test("venda da Liga avisa que o pedido na Liga não muda", () => {
+test("venda da Liga avisa para cancelar também o pedido na Liga", () => {
   assert.equal(isLigaSale(sale()), true);
   assert.equal(isLigaSale(sale({ channel: "balcao" })), false);
-  assert.match(ligaSaleText, /^Venda da Liga: o pedido na Liga não muda\./);
+  assert.equal(ligaSaleText, "Venda da Liga: cancele também o pedido na Liga. O estoque de lá volta quando o pedido for cancelado.");
 });
 
 const row = (over = {}) => ({

@@ -66,8 +66,7 @@ export function reasonOf(choice: CancelReason | "", other: string): string {
 
 // ligaSaleText é o aviso da venda da Liga: o painel não cancela o pedido de lá, e a
 // volta das unidades na Liga vem do cancelamento do pedido na Liga, não da fila.
-export const ligaSaleText =
-  "Venda da Liga: o pedido na Liga não muda. Cancele também lá, e o estoque da Liga volta pelo cancelamento do pedido.";
+export const ligaSaleText = "Venda da Liga: cancele também o pedido na Liga. O estoque de lá volta quando o pedido for cancelado.";
 
 export function isLigaSale(sale: Pick<TradeView, "channel">): boolean {
   return sale.channel === "liga";
