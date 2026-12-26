@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import Container from "@/components/ui/Container";
@@ -13,6 +14,7 @@ import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import { BAR_BUY_NOW_LIST, BUY_NOW_BUTTON, BUY_NOW_LIST, isBuyNow } from "@/components/product/BuyNow";
 import SoldOutBox from "@/components/product/SoldOutBox";
 import type { SoldOutNext } from "@/lib/sold-out-next";
+import type { PackOrBoxLink } from "@/lib/sealed-guide";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
@@ -50,6 +52,7 @@ export default function SealedDetailView({
   christmasClosed = false,
   christmasMail = false,
   soldOutNext,
+  otherPack,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -70,6 +73,8 @@ export default function SealedDetailView({
   christmasMail?: boolean;
   /** Lote 247: no esgotado, o botão de compra antes do WhatsApp (sealedNext, accessoryNext). */
   soldOutNext?: SoldOutNext;
+  /** G1198: no pacote, a caixa da coleção; na caixa, o pacote (packOrBoxLink). */
+  otherPack?: PackOrBoxLink;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -371,6 +376,15 @@ export default function SealedDetailView({
                     </>
                   )}
                   .
+                </p>
+              )}
+              {/* G1198: uma linha (~20 px) logo abaixo do preço: do pacote à caixa e da caixa ao pacote. */}
+              {otherPack && (
+                <p className="mt-1 text-sm text-muted">
+                  {otherPack.lead}{" "}
+                  <Link href={otherPack.href} className="text-white underline underline-offset-2">
+                    {otherPack.name}, <strong>{brl(otherPack.price)}</strong> no Pix ›
+                  </Link>
                 </p>
               )}
               {/* G520 (lote 162): no booster da regra, a faixa fica colada no preço, na primeira tela.

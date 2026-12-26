@@ -25,6 +25,11 @@ export interface SealedCollection {
    */
   aboutOnly?: boolean;
   /**
+   * G1198: o pacote avulso e a caixa da coleção se citam logo abaixo do preço, e o título do
+   * pacote diz "(1 pacote)". Só o OP18: o Radiance espera o idioma do Jairo.
+   */
+  packAndBox?: boolean;
+  /**
    * G890: o set oficial da coleção, com o código da fonte citada na entrada. Só a coleção
    * japonesa de 30 anos tem: o cadastro grava o selado sem set e o sets.go não chega à vitrine.
    */
@@ -306,6 +311,7 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     released: "2026-11-20",
     match: /^(?!case\b).*\b(op[- ]?18|dp-?13)\b/i,
     aboutOnly: true,
+    packAndBox: true,
     summary:
       "Décima oitava coleção de boosters do One Piece Card Game, lançada em inglês em 20 de novembro de 2026. Os temas são Water Seven e os Holy Knights of God: Saint Gunko e Saint Shamrock estreiam no jogo, e a carta Super Alt Art é da Nico Robin.",
     contents: [
@@ -512,6 +518,78 @@ export function contentsOf(item: CollectionItem): string | undefined {
       c.match.test(item.name) &&
       (!c.language || c.language === item.language || (c.untagged === true && !item.language)),
   )?.text;
+}
+
+// G1198: o pacote e a caixa, lidos do "O que vem" (fonte na entrada da coleção).
+const ONE_PACK = /^1 pacote com (\d+) cartas\b/i;
+const BOX_PACKS = /^(\d+) pacotes com \d+ cartas cada, (\d+) no total\b/i;
+const SINGLE_BOOSTER = /^booster\s+(?!(box|bundle|case)\b)(?!.*\bdouble pack\b)\S/i;
+const BOOSTER_BOX = /^booster box\b/i;
+
+/** G1198: o pacote avulso ou a caixa de uma coleção com packAndBox. Fora dela, nada. */
+export function packOrBox(item: CollectionItem): "pack" | "box" | undefined {
+  if (!collectionOf(item)?.packAndBox) {
+    return undefined;
+  }
+  const text = contentsOf(item) ?? "";
+  if (SINGLE_BOOSTER.test(item.name) && ONE_PACK.test(text)) {
+    return "pack";
+  }
+  if (BOOSTER_BOX.test(item.name) && BOX_PACKS.test(text)) {
+    return "box";
+  }
+  return undefined;
+}
+
+/** G1198: "1 pacote com 12 cartas" ou "caixa lacrada com 24 pacotes (288 cartas)", para a descrição. */
+export function packWords(item: CollectionItem): string | undefined {
+  const kind = packOrBox(item);
+  const text = contentsOf(item) ?? "";
+  if (kind === "pack") {
+    return `1 pacote com ${ONE_PACK.exec(text)?.[1]} cartas`;
+  }
+  if (kind === "box") {
+    const m = BOX_PACKS.exec(text);
+    return `caixa lacrada com ${m?.[1]} pacotes (${m?.[2]} cartas)`;
+  }
+  return undefined;
+}
+
+export interface PackOrBoxLink {
+  /** "Quer a caixa?" ou "Só 1 pacote?" */
+  lead: string;
+  /** "Booster Box OP18, 24 pacotes" ou "Booster OP18" */
+  name: string;
+  /** Preço no Pix do outro produto, em centavos, do catálogo. */
+  price: number;
+  href: string;
+}
+
+type LinkItem = CollectionItem & Pick<Sealed, "slug" | "price" | "soldOut">;
+
+/**
+ * G1198: na página do pacote, a caixa da mesma coleção; na da caixa, o pacote. Só com os dois
+ * à venda. Preço do catálogo, como o resto da página.
+ */
+export function packOrBoxLink(item: LinkItem, sealed: LinkItem[]): PackOrBoxLink | undefined {
+  const kind = packOrBox(item);
+  const collection = collectionOf(item);
+  if (!kind || !collection || item.soldOut) {
+    return undefined;
+  }
+  const want = kind === "pack" ? "box" : "pack";
+  const other = sealed.find(
+    (s) => s.slug !== item.slug && !s.soldOut && belongs(collection, s) && packOrBox(s) === want,
+  );
+  if (!other) {
+    return undefined;
+  }
+  const href = `/selado/${other.slug}`;
+  if (want === "box") {
+    const packs = BOX_PACKS.exec(contentsOf(other) ?? "")?.[1];
+    return { lead: "Quer a caixa?", name: `Booster Box ${collection.short}, ${packs} pacotes`, price: other.price, href };
+  }
+  return { lead: "Só 1 pacote?", name: `Booster ${collection.short}`, price: other.price, href };
 }
 
 /** Frase que o texto de "o que vem" e o aviso põem em destaque. */

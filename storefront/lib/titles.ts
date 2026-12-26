@@ -1,6 +1,6 @@
 import { SEM_JUROS } from "@/lib/payment";
 import { cardVersion, cleanCard, glued, plain, titleGrade, type CardFields } from "@/lib/card-name";
-import { contentsOf } from "@/lib/sealed-guide";
+import { contentsOf, packOrBox } from "@/lib/sealed-guide";
 import { setTitleName } from "@/lib/sets";
 import type { Sealed } from "@/lib/types";
 
@@ -209,6 +209,12 @@ function withoutSubtitle(name: string, game: string): string {
   return name;
 }
 
+// G1198: "Booster One Piece OP18 …" vira "Booster OP18 …"; o jogo vem no fim, depois do "·".
+function withoutGame(name: string, gameLabel: string): string {
+  const words = gameLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return name.replace(new RegExp(`\\s+${words}(?=\\s)`, "i"), "").replace(/\s+/g, " ").trim();
+}
+
 const ETB_LINE = "Coleção Treinador Avançado";
 const ETB_PART = /^cole[cç][aã]o treinador avan[cç]ado$/i;
 const ETB_WORDS = /cole[cç][aã]o treinador avan[cç]ado/i;
@@ -260,13 +266,16 @@ function etbTitle(full: string, packs: string): string | undefined {
  * G1028 A2: o jogo só sai quando isso faz o título caber em 60. Se nem assim cabe, ele fica.
  */
 export function sealedProductTitle(item: SealedFields): { absolute: string } {
-  const packs = sealedPacks(item);
+  // G1198: o pacote avulso do OP18 diz "(1 pacote)", e o jogo vai para o fim do título.
+  const pack = packOrBox(item) === "pack";
+  const packs = pack ? "(1 pacote)" : sealedPacks(item);
   const etb = etbTitle(item.headline ?? item.name, packs);
   if (etb) {
     return { absolute: etb };
   }
   // G1041: Coleção Treinador Avançado fora do molde do etbTitle também diz "ETB".
-  const full = etbName(item.headline ?? item.name);
+  const named = etbName(item.headline ?? item.name);
+  const full = pack ? withoutGame(named, item.gameLabel) : named;
   const hasGame = plain(full).includes(plain(item.gameLabel));
   const build = (name: string, withGame: boolean, withBrand: boolean) =>
     `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${withBrand ? BRAND : ""}`;

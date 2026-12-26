@@ -17,7 +17,7 @@ globalThis.fetch = async (url) =>
 
 const { cardTitle, sealedPacks, sealedProductTitle, TITLE_MAX } = await import("../lib/titles.ts");
 const { singleProductJsonLd } = await import("../lib/seo.ts");
-const { contentsOf } = await import("../lib/sealed-guide.ts");
+const { contentsOf, packOrBox } = await import("../lib/sealed-guide.ts");
 const { loadCatalog } = await import("../lib/catalog.ts");
 const lido = await loadCatalog();
 const selados = [...lido.sealed, ...lido.soldOut.sealed];
@@ -185,9 +185,9 @@ test("R2: caixa e pacote OP18 diferem por mais que \"Box\", com o número do O q
   const tp = titulo(pacote);
   assert.notEqual(tc.replace(/\bBox\b/, "").replace(/\s+/g, " "), tp);
   assert.equal(tc.match(/\((\d+) pacotes\)/)?.[1], contentsOf(caixa).match(/^(\d+) pacotes/)[1]);
-  // G1028 A1: "Booster …" já diz que é 1 pacote; o "(1 pacote)" sai.
+  // G1028 A1 tirou o "(1 pacote)" do "Booster …"; G1198 o devolve só no pacote do OP18.
   assert.equal(contentsOf(pacote).match(/^(\d+) pacote/)[1], "1");
-  assert.ok(!tp.includes("(1 pacote)"), tp);
+  assert.equal(tp, "Booster OP18 The Dominance of God (1 pacote) · One Piece");
 });
 
 test("R2: todo selado com pacotes no O que vem leva o mesmo número no título; sem o texto, nada", () => {
@@ -203,6 +203,11 @@ test("R2: todo selado com pacotes no O que vem leva o mesmo número no título; 
   assert.ok(nomeDiz(duplo.name, "2"), "o helper conhece o 2 do Duplo");
   for (const s of [...selados, duplo]) {
     const n = /^(\d+) pacotes?\b/i.exec(contentsOf(s) ?? "")?.[1];
+    // G1198: o pacote do OP18 diz "(1 pacote)" (testes em g1198-pacote-ou-caixa).
+    if (packOrBox(s) === "pack") {
+      assert.ok(titulo(s).includes("(1 pacote)"), titulo(s));
+      continue;
+    }
     if (n && !/\d+\s*pacotes?\b/i.test(s.name) && !nomeDiz(s.headline ?? s.name, n)) {
       com++;
       // G1018 R4: na ETB os pacotes saem quando não cabem em 60 (testes da R4 abaixo).
