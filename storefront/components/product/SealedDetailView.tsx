@@ -109,6 +109,9 @@ export default function SealedDetailView({
   // Lote 164: a linha do frete grátis, em qualquer preço (sem teto desde o #226).
   const freeShipping = productFreeShippingLine(freeShippingMinBRL);
   const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
+  // G1106: com 2 ou mais no seletor, a barra do celular mostra a conta e o total da quantidade,
+  // na forma da G582 ("6 × R$ 74,90" em cima, "R$ 449,40 no Pix" embaixo). Com 1, fica igual.
+  const barCount = qty > 1 ? `${qty} × ${brl(price)}` : undefined;
   const soldPct =
     item.stockTotal > 0
       ? Math.round(((item.stockTotal - item.stockLeft) / item.stockTotal) * 100)
@@ -534,12 +537,13 @@ export default function SealedDetailView({
             // G950 (L1): até 24/12, no lugar do nome cortado, o prazo do correio. Kit, pré-venda e
             // produto com aviso (barTitle) ficam como antes. Em 25/12 christmasMail vira falso e o nome volta.
             title={
-              christmasMail && !preorder && !kit && !barTitle
+              barCount ??
+              (christmasMail && !preorder && !kit && !barTitle
                 ? undefined
-                : (barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name))
+                : (barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name)))
             }
             shipping={preorder ? preorderBar(item) : christmasMail && !kit && !barTitle ? "Correio: após o Natal" : undefined}
-            price={brl(price)}
+            price={brl(price * qty)}
             priceNote={cardPrice !== undefined ? "no Pix" : undefined}
           >
             {barBuyNow ? (

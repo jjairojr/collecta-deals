@@ -33,7 +33,7 @@ test("compra o mesmo que a página: kit, quantidade, preço e pré-venda", () =>
   assert.equal(barras.length, 2);
   const compra = barras[1];
   assert.match(compra, /kit \? `Kit \$\{kit\.units\} unidades` : preorder \? undefined : item\.name/);
-  assert.match(compra, /price=\{brl\(price\)\}/);
+  assert.match(compra, /price=\{brl\(price \* qty\)\}/);
   assert.match(compra, /cardPrice !== undefined \? "no Pix" : undefined/);
   assert.match(compra, /onClick=\{[^}]*addToCart/);
   assert.match(compra, /\{preorder \? "GARANTIR" : "ADICIONAR"\}/);

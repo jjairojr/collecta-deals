@@ -1,5 +1,6 @@
+import { lineCap } from "@/lib/cart-add";
 import { kitStock } from "@/lib/cart-lines";
-import type { Accessory, KitOffer, Sealed } from "@/lib/types";
+import type { Accessory, CartLine, KitOffer, Sealed } from "@/lib/types";
 
 // Offers shown around the cart. They only pick real, in-stock catalog items: when
 // nothing qualifies the offer is simply not shown.
@@ -37,6 +38,38 @@ export function pickBoosterKit(sealed: Sealed[]): BoosterKitOffer | undefined {
       if (!best || kit.price < best.kit.price) {
         best = { item, kit };
       }
+    }
+  }
+  return best;
+}
+
+// G1106: avulsos do booster da oferta que já somam um kit. O maior kit que cabe neles, que
+// ainda tem estoque e sai mais barato que as mesmas unidades avulsas no carrinho. A economia
+// é a conta do próprio carrinho: unidades × preço da linha avulsa, menos o preço do kit.
+export interface BoosterKitSwap {
+  kit: KitOffer;
+  loose: CartLine;
+  saving: number;
+}
+
+export function boosterKitSwap(offer: BoosterKitOffer | undefined, lines: CartLine[]): BoosterKitSwap | undefined {
+  if (!offer) {
+    return undefined;
+  }
+  const { item } = offer;
+  const loose = lines.find((l) => l.slug === item.slug && l.sku === item.sku);
+  if (!loose) {
+    return undefined;
+  }
+  let best: BoosterKitSwap | undefined;
+  for (const kit of item.kits ?? []) {
+    const kitsInCart = lines.find((l) => l.slug === item.slug && l.sku === kit.sku)?.qty ?? 0;
+    const saving = loose.price * kit.units - kit.price;
+    if (kit.units > loose.qty || kitsInCart >= lineCap(kitStock(item.qty, kit.units)) || saving <= 0) {
+      continue;
+    }
+    if (!best || kit.units > best.kit.units) {
+      best = { kit, loose, saving };
     }
   }
   return best;

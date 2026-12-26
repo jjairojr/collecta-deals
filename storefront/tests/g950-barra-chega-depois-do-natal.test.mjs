@@ -47,7 +47,9 @@ function prop(fonte, nome) {
 }
 
 // As duas expressões exatas da barra com ADICIONAR, rodadas como estão no código.
+// G1106: barCount é a conta da quantidade (2 ou mais no seletor); com 1 é undefined.
 const barra = new Function(
+  "barCount",
   "christmasMail",
   "preorder",
   "kit",
@@ -58,8 +60,8 @@ const barra = new Function(
 );
 const item = { name: "Booster coleção de 30 Anos Japonês", slug: "booster-30-anos" };
 const preorderBar = (i) => `Pré-venda: envio a partir de 28/12 (${i.slug})`;
-const de = ({ natal = true, preorder = false, kit, barTitle } = {}) =>
-  barra(natal, preorder, kit, barTitle, item, preorderBar);
+const de = ({ natal = true, preorder = false, kit, barTitle, barCount } = {}) =>
+  barra(barCount, natal, preorder, kit, barTitle, item, preorderBar);
 
 test("G950: com christmasMail, a barra diz \"Correio: após o Natal\" no lugar do nome", () => {
   assert.deepEqual(de(), { title: undefined, shipping: "Correio: após o Natal" });
