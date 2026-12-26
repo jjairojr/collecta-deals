@@ -25,7 +25,8 @@ func clientWith(t *testing.T, s stub) *Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Client{payments: payment.NewClient(cfg)}
+	// A busca vai pela biblioteca; a leitura do pagamento, direto (payment_read.go).
+	return &Client{payments: payment.NewClient(cfg), token: "TEST-token", http: &http.Client{Transport: roundTrip(s)}}
 }
 
 func reply(code int, body string) stub {
