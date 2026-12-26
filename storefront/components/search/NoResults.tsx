@@ -285,7 +285,8 @@ function ByKind({ catalog }: { catalog: Catalog }) {
   return (
     <nav aria-label="Ver por tipo" className="mt-8">
       <SectionTitle>Ver por tipo</SectionTitle>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      {/* 13ª volta (Designer): com 5 botões, de 1280 para cima eles cabem numa linha. A 1024, SELADOS POKEMON quebraria. */}
+      <div className={`grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4${links.length === 5 ? " xl:grid-cols-5" : ""}`}>
         {links.map((l, i) => (
           <Link
             key={l.href}

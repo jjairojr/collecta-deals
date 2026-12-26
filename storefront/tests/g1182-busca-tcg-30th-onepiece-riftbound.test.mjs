@@ -149,3 +149,24 @@ test("G1185: sem produto de Riftbound, o botão não aparece e 4 botões ficam l
   assert.deepEqual(links.map((l) => l.label), ["SELADOS POKEMON", "CARTAS POKEMON", "ONE PIECE", "ACESSORIOS"]);
   assert.ok(links.every((l) => !l.cls.includes("col-span")));
 });
+
+const gradeDoTipo = (cat) => {
+  const html = renderToStaticMarkup(h(NoResults, { term: "xyzzy", parts: [], catalog: cat }));
+  const nav = html.match(/<nav aria-label="Ver por tipo"[^]*?<\/nav>/)?.[0] ?? "";
+  return (nav.match(/<div class="(grid [^"]*)"/)?.[1] ?? "").split(/\s+/);
+};
+
+test("G1185 (13ª volta): com 5 botões, a grade ganha 5 colunas de 1280 para cima; com 4, nada muda", () => {
+  const cinco = gradeDoTipo(catalogo());
+  for (const c of ["grid-cols-2", "gap-3", "sm:grid-cols-4", "sm:gap-4", "xl:grid-cols-5"]) {
+    assert.ok(cinco.includes(c), c);
+  }
+  assert.ok(!cinco.some((c) => /^(md|lg):grid-cols/.test(c)), "a 1024 continua 4 + 1");
+  const quatro = gradeDoTipo(
+    catalogo({
+      sealed: CATALOG.sealed.filter((s) => s.game !== "riftbound"),
+      singles: CATALOG.singles.filter((s) => s.game !== "riftbound"),
+    }),
+  );
+  assert.deepEqual(quatro, ["grid", "grid-cols-2", "gap-3", "sm:grid-cols-4", "sm:gap-4"]);
+});
