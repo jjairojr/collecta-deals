@@ -146,6 +146,11 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     summary:
       "Linha de boosters do mercado chinês, impressa em chinês simplificado, com pacotes pequenos de 4 cartas, todas foil. Cada volume (Vol. 2, 3, 6, 7…) é uma caixa diferente, com sua própria seleção de artes.",
     contents: [
+      // G1222: o pacote avulso ("(CHN) Booster - Gem Pack Vol.2") vem antes das linhas por volume, que são das caixas.
+      {
+        match: /^(\(\w+\)\s*)?(booster|pacote)\b(?!\s*(box|bundle|display)\b)/i,
+        text: "1 pacote com 4 cartas, todas foil, em chinês simplificado.",
+      },
       // Packs per box by volume, as the retailers list them (Target, Newegg), checked 06/12/2026.
       {
         match: /gem pack vol\.?\s*0?2\b/i,
