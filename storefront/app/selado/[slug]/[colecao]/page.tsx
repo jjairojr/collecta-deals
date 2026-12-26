@@ -38,7 +38,7 @@ import {
 import { sealedForShelf } from "@/lib/sealed-links";
 import { byLowestPrice } from "@/lib/sealed-sort";
 import { collectionFaq, SEALED_ORIGINAL, sealedShipping, shelfPriceFaq } from "@/lib/sealed-faq";
-import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, itemListJsonLd, sealedListName } from "@/lib/seo";
 import { sealedStockFit } from "@/lib/stock-words";
 import { sealedCollectionTitle } from "@/lib/titles";
 import type { Sealed } from "@/lib/types";
@@ -214,7 +214,8 @@ export default async function SealedCollectionPage({
           { name },
         ])}
       />
-      <JsonLd data={itemListJsonLd(`Selados ${name}`, sorted.map((s) => `/selado/${s.slug}`))} />
+      {/* G1329: sem "Selados Selados" nas prateleiras que já começam assim. */}
+      <JsonLd data={itemListJsonLd(sealedListName(name), sorted.map((s) => `/selado/${s.slug}`))} />
       <Container className="py-9 max-sm:pt-4">
         <Breadcrumb
           items={[
