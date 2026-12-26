@@ -237,7 +237,14 @@ export function singleSharePhoto(item: Pick<Single, "imageURL">): string | undef
 }
 
 /** `reviews`: só com avaliação real da carta (lote 257); sem ela, nenhum campo de nota. */
-export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
+// G1193: a carta esgotada aponta, no isSimilarTo, a versão à venda do botão (otherVersion).
+// A oferta não muda.
+export function singleProductJsonLd(
+  item: Single,
+  freeShippingMinBRL = 0,
+  reviews?: ProductReviews | null,
+  forSale?: Single,
+) {
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -260,6 +267,15 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, review
       item.soldOut,
     ),
     ...productRatingJsonLd(reviews),
+    ...(item.soldOut && forSale
+      ? {
+          isSimilarTo: {
+            "@type": "Product",
+            name: cardProductName(forSale),
+            url: absoluteURL(`/carta/${forSale.slug}`),
+          },
+        }
+      : {}),
   };
 }
 
