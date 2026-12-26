@@ -29,6 +29,11 @@ func (s *Server) handleTradesCancellations(w http.ResponseWriter, r *http.Reques
 			return err
 		}
 		for _, c := range all {
+			// Venda de antes de 30/10 não tem o campo do canal: deduz como a lista de
+			// vendas faz, só na resposta. O arquivo de cancelados fica como está.
+			// A baixa vem antes: WriteOffOf só deduz quando o canal está vazio.
+			c.Sale.WriteOff = trades.WriteOffOf(c.Sale)
+			c.Sale.Channel = trades.ChannelOf(c.Sale)
 			resp.Cancellations = append(resp.Cancellations, cancellationRow{Cancellation: c, Game: id, GameName: name})
 		}
 		return nil

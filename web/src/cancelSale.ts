@@ -87,11 +87,18 @@ export function cancelledDay(at: string): string {
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 }
 
+export interface CancelledFilter {
+  from: string;
+  channels: string[];
+  q: string;
+}
+
 // filterCancelled aplica à lista de canceladas os filtros da tela de vendas: período
-// (pelo dia do cancelamento, from em aaaa-mm-dd), canais e busca.
+// (pelo dia do cancelamento, from em aaaa-mm-dd), canais e busca. Sem channels, não
+// filtra o canal (é o que os chips contam).
 export function filterCancelled(
   rows: CancellationRow[],
-  { from, channels, q }: { from: string; channels: string[]; q: string },
+  { from, channels, q }: { from: string; channels?: string[]; q: string },
 ): CancellationRow[] {
   return rows.filter((c) => {
     const d = new Date(c.at);
@@ -101,7 +108,7 @@ export function filterCancelled(
     if (from && day < from) {
       return false;
     }
-    if (!channels.includes(c.sale.channel ?? "outros")) {
+    if (channels && !channels.includes(c.sale.channel ?? "outros")) {
       return false;
     }
     if (!q) {
@@ -112,4 +119,43 @@ export function filterCancelled(
       .toLowerCase()
       .includes(q);
   });
+}
+
+// cancelledCounts conta as canceladas por canal com o período e a busca já aplicados,
+// como os chips das vendas: o número diz quantas ligar o canal acrescenta.
+export function cancelledCounts(rows: CancellationRow[], { from, q }: { from: string; q: string }): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const c of filterCancelled(rows, { from, q })) {
+    const ch = c.sale.channel ?? "outros";
+    out.set(ch, (out.get(ch) ?? 0) + 1);
+  }
+  return out;
+}
+
+// cancelledTotals são os cartões da aba: quantas no filtro, por opção, e o momento da
+// cancelada mais nova de todas (como "Última venda", que não depende do filtro).
+export function cancelledTotals(
+  rows: CancellationRow[],
+  visible: CancellationRow[],
+): { total: number; devolver: number; duplicada: number; last: string } {
+  return {
+    total: visible.length,
+    devolver: visible.filter((c) => c.option === "devolver").length,
+    duplicada: visible.filter((c) => c.option === "duplicada").length,
+    last: rows.reduce((max, c) => (max === "" || Date.parse(c.at) > Date.parse(max) ? c.at : max), ""),
+  };
+}
+
+// cancelledEmpty é o texto da aba vazia, ou null quando há linha para mostrar. Sem
+// nenhuma cancelada, só diz isso. "Tente um período maior" só aparece quando há
+// canceladas antes do período escolhido.
+export function cancelledEmpty(rows: CancellationRow[], filter: CancelledFilter): { text: string; hint?: string } | null {
+  if (rows.length === 0) {
+    return { text: "Nenhuma venda cancelada." };
+  }
+  if (filterCancelled(rows, filter).length > 0) {
+    return null;
+  }
+  const older = filter.from !== "" && filterCancelled(rows, { ...filter, from: "" }).length > 0;
+  return { text: "Nenhuma venda cancelada no filtro.", hint: older ? "tente um período maior" : "ajuste os canais ou a busca" };
 }

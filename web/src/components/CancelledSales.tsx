@@ -1,14 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
 import { listCancellations, type CancellationRow } from "../api";
-import { cancelledDay, filterCancelled, optionShort, saleFacts } from "../cancelSale";
+import { cancelledDay, cancelledEmpty, filterCancelled, optionShort, saleFacts } from "../cancelSale";
 import { channelLabels } from "../ligasales";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
 // CancelledSales é a aba "Canceladas" das vendas (G1331): só leitura, com quem,
-// quando, motivo e opção. Usa o período, os canais e a busca da tela.
-export default function CancelledSales({ from, channels, q }: { from: string; channels: string[]; q: string }) {
+// quando, motivo e opção. Usa o período, os canais e a busca da tela. onLoaded passa
+// a lista à tela, que conta as canceladas nos chips e nos cartões.
+export default function CancelledSales({
+  from,
+  channels,
+  q,
+  onLoaded,
+}: {
+  from: string;
+  channels: string[];
+  q: string;
+  onLoaded?: (rows: CancellationRow[]) => void;
+}) {
   const [rows, setRows] = useState<CancellationRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -25,7 +36,14 @@ export default function CancelledSales({ from, channels, q }: { from: string; ch
     };
   }, [tries]);
 
+  useEffect(() => {
+    if (rows) {
+      onLoaded?.(rows);
+    }
+  }, [rows, onLoaded]);
+
   const visible = useMemo(() => filterCancelled(rows ?? [], { from, channels, q }), [rows, from, channels, q]);
+  const empty = useMemo(() => cancelledEmpty(rows ?? [], { from, channels, q }), [rows, from, channels, q]);
 
   if (error) {
     return <LoadError onRetry={async () => setTries((n) => n + 1)}>{`Não carregou as canceladas. ${error}`}</LoadError>;
@@ -33,10 +51,8 @@ export default function CancelledSales({ from, channels, q }: { from: string; ch
   if (rows === null) {
     return <EmptyState>Carregando canceladas…</EmptyState>;
   }
-  if (visible.length === 0) {
-    return (
-      <EmptyState hint={from ? "tente um período maior" : "ajuste os canais ou a busca"}>Nenhuma venda cancelada no filtro.</EmptyState>
-    );
+  if (empty) {
+    return <EmptyState hint={empty.hint}>{empty.text}</EmptyState>;
   }
   return (
     <div className="sticker sticker-sm overflow-x-auto rounded-[12px] bg-panel">

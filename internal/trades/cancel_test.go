@@ -3,8 +3,10 @@ package trades
 import (
 	"errors"
 	"os"
+	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 )
 
 func cancelSetup(t *testing.T) (*Store, Trade, Trade) {
@@ -164,5 +166,25 @@ func TestCancellationsMissingFileIsEmpty(t *testing.T) {
 	recs, err := s.Cancellations()
 	if err != nil || len(recs) != 0 {
 		t.Fatalf("records = %+v, %v", recs, err)
+	}
+}
+
+// O motivo e o nome de quem cancelou são cortados em letras, não em bytes: 200 e 60.
+func TestCancelCutsReasonAndByInLetters(t *testing.T) {
+	s, _, sold := cancelSetup(t)
+	reason := strings.Repeat("ç", CancelReasonMax+5)
+	by := strings.Repeat("é", 65)
+	if _, err := s.Cancel(sold.ID, CancelInput{Option: CancelDuplicate, Reason: reason, By: by}); err != nil {
+		t.Fatal(err)
+	}
+	recs, err := s.Cancellations()
+	if err != nil || len(recs) != 1 {
+		t.Fatalf("records = %+v, %v", recs, err)
+	}
+	if got := recs[0].Reason; got != strings.Repeat("ç", CancelReasonMax) || !utf8.ValidString(got) {
+		t.Fatalf("reason = %d letters, valid %v", utf8.RuneCountInString(got), utf8.ValidString(got))
+	}
+	if got := recs[0].By; got != strings.Repeat("é", 60) {
+		t.Fatalf("by = %d letters", utf8.RuneCountInString(got))
 	}
 }

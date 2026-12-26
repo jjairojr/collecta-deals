@@ -88,3 +88,37 @@ test("a lista mostra o dia e a opção em palavras", () => {
   assert.equal(optionShort.devolver, "Devolvida ao estoque");
   assert.equal(optionShort.duplicada, "Duplicada, sem devolver");
 });
+
+const { cancelledCounts, cancelledEmpty, cancelledTotals } = await vite.ssrLoadModule("/src/cancelSale.ts");
+
+test("chips e cartões da aba contam as canceladas, não as vendas", () => {
+  const all = [
+    row(),
+    row({ saleID: "b", option: "duplicada", at: "2026-12-01T12:00:00-03:00", sale: sale({ channel: "balcao", name: "Deckbox" }) }),
+    row({ saleID: "c", at: "2026-12-24T10:00:00-03:00" }),
+  ];
+  assert.deepEqual([...cancelledCounts(all, { from: "", q: "" })].sort(), [["balcao", 1], ["liga", 2]]);
+  assert.deepEqual([...cancelledCounts(all, { from: "2026-12-20", q: "" })], [["liga", 2]]);
+  assert.deepEqual([...cancelledCounts(all, { from: "", q: "deckbox" })], [["balcao", 1]]);
+  const visible = filterCancelled(all, { from: "", channels: ["liga", "balcao"], q: "" });
+  assert.deepEqual(cancelledTotals(all, visible), { total: 3, devolver: 2, duplicada: 1, last: "2026-12-26T15:00:00-03:00" });
+  assert.deepEqual(cancelledTotals(all, []), { total: 0, devolver: 0, duplicada: 0, last: "2026-12-26T15:00:00-03:00" });
+  assert.deepEqual(cancelledTotals([], []), { total: 0, devolver: 0, duplicada: 0, last: "" });
+});
+
+test("sem nenhuma cancelada não sugere período maior", () => {
+  const f = { from: "2026-12-20", channels: ["liga", "balcao"], q: "" };
+  assert.deepEqual(cancelledEmpty([], f), { text: "Nenhuma venda cancelada." });
+  assert.deepEqual(cancelledEmpty([], { ...f, from: "" }), { text: "Nenhuma venda cancelada." });
+  assert.equal(cancelledEmpty([row()], f), null);
+  const old = [row({ at: "2026-12-01T12:00:00-03:00" })];
+  assert.deepEqual(cancelledEmpty(old, f), { text: "Nenhuma venda cancelada no filtro.", hint: "tente um período maior" });
+  assert.deepEqual(cancelledEmpty([row()], { ...f, channels: ["balcao"] }), {
+    text: "Nenhuma venda cancelada no filtro.",
+    hint: "ajuste os canais ou a busca",
+  });
+  assert.deepEqual(cancelledEmpty(old, { ...f, channels: ["balcao"] }), {
+    text: "Nenhuma venda cancelada no filtro.",
+    hint: "ajuste os canais ou a busca",
+  });
+});
