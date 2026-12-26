@@ -30,8 +30,9 @@ export async function generateMetadata({
   const { singles, live } = await loadCatalog();
   const count = singles.filter((s) => s.game === jogo).length;
   return {
-    title: `Cartas ${name} avulsas — singles, preços e coleções`,
-    description: `${count > 0 ? `${count} cartas` : "Cartas"} ${name} avulsas em estoque na Collecta, por coleção e com preço de cada carta. Originais, conferidas uma a uma. Pix ou cartão em até 6x${SEM_JUROS}, envio para todo o Brasil ou retirada em Goiânia.`,
+    title: `Cartas ${name} avulsas: preços e coleções`,
+    // G1223 V18-4: até 155 com o "6x" (a marca já está no title).
+    description: `${count > 0 ? `${count} cartas` : "Cartas"} ${name} avulsas e originais, conferidas uma a uma. Pix ou cartão em até 6x${SEM_JUROS}, envio para todo o Brasil ou retirada em Goiânia.`,
     alternates: { canonical: `/singles/${jogo}` },
     robots: live && count > 0 ? undefined : { index: false },
   };

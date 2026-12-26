@@ -16,7 +16,8 @@ const { CHRISTMAS_CLOSED_NOTE, CHRISTMAS_CLOSED_NOTE_LATE, NEW_YEAR_CLOSED_NOTE,
 const { STORE_HOURS_TEXT } = await import("../lib/store.ts");
 
 const catalog = { sealed: [], accessories: [], singles: [], games: [], freeShippingMinBRL: 0, soldOut: { sealed: [], singles: [], accessories: [] }, redirects: new Map() };
-const BASE = "A Collecta recebe torneios de card games toda semana em Goiânia: torneios com premiação, torneios gratuitos e encontros 4fun para jogar por diversão. Galeria Badra, Setor Oeste, com mesas para jogar";
+// G1223 V18-4: o texto do Designer, até 155.
+const BASE = "Torneios de card games toda semana na Collecta, em Goiânia: com premiação, gratuitos e encontros 4fun. Galeria Badra, Setor Oeste, com mesas";
 const torneiosLine = (today) => llmsLines(catalog, today).find((l) => l.startsWith("- Torneios:"));
 
 test("G1102.1 em 25/12: FAQ sem \"todos os dias\" e com o aviso do Natal", () => {

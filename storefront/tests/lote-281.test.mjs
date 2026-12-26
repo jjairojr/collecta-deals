@@ -51,7 +51,7 @@ const DESCRIPTION =
 test("title do Designer, com TCG e Goiânia; na aba fica com o template do site", () => {
   assert.equal(metadata.title, TITLE);
   assert.equal(TITLE.length, 40);
-  assert.equal(`${metadata.title} — Collecta`.length, 51);
+  assert.equal(`${metadata.title} | Collecta`.length, 51);
   assert.match(metadata.title, /TCG/);
   assert.match(metadata.title, /Goiânia/);
 });
@@ -68,12 +68,12 @@ test("description do Designer, com o horário de STORE_HOURS_TEXT e até 155 car
   assert.match(bloco, /STORE_HOURS_TEXT/);
 });
 
-test("og e twitter com o mesmo texto: title com ' — Collecta' e a mesma description", () => {
-  assert.equal(metadata.openGraph.title, `${TITLE} — Collecta`);
+test("og e twitter com o mesmo texto: title com ' | Collecta' (G1223 V18-2) e a mesma description", () => {
+  assert.equal(metadata.openGraph.title, `${TITLE} | Collecta`);
   assert.equal(metadata.openGraph.description, DESCRIPTION);
   assert.deepEqual(metadata.twitter, {
     card: "summary_large_image",
-    title: `${TITLE} — Collecta`,
+    title: `${TITLE} | Collecta`,
     description: DESCRIPTION,
     images: [STORE_PHOTOS[0].src],
   });

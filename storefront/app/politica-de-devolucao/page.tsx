@@ -8,7 +8,7 @@ import { storeWhatsAppDigits } from "@/lib/store";
 export const metadata: Metadata = {
   title: "Política de devolução e trocas",
   description:
-    "Como funcionam devoluções, trocas e estornos na Collecta: 7 dias de arrependimento pelo CDC, produto com defeito ou diferente do anunciado, e como solicitar pelo WhatsApp.",
+    "Devoluções, trocas e estornos na Collecta: 7 dias de arrependimento pelo CDC, produto com defeito ou diferente do anunciado, e como pedir pelo WhatsApp.",
   alternates: { canonical: "/politica-de-devolucao" },
 };
 
