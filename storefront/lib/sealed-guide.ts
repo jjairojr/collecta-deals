@@ -156,6 +156,11 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     summary:
       "Linha de boosters do mercado chinês, impressa em chinês simplificado, com pacotes pequenos de 4 cartas, todas foil. Cada volume (Vol. 2, 3, 6, 7…) é uma caixa diferente, com sua própria seleção de artes.",
     contents: [
+      // G1222: o pacote avulso ("(CHN) Booster - Gem Pack Vol.2") vem antes das linhas por volume, que são das caixas.
+      {
+        match: /^(\(\w+\)\s*)?(booster|pacote)\b(?!\s*(box|bundle|display)\b)/i,
+        text: "1 pacote com 4 cartas, todas foil, em chinês simplificado.",
+      },
       // Packs per box by volume, as the retailers list them (Target, Newegg), checked 06/12/2026.
       {
         match: /gem pack vol\.?\s*0?2\b/i,
@@ -931,7 +936,10 @@ const FORMAT_WORDS: { word: string; match: RegExp }[] = [
   ...FORMAT_GUIDE.flatMap((f) => (f.word ? [{ word: f.word, match: f.match }] : [])),
   { word: "box de coleção", match: /box cole[cç][aã]o/i },
   { word: "kit colecionável", match: /kit colecion/i },
-  { word: "booster", match: /^booster\b(?! (box|bundle|display)\b)/i },
+  // V18-5: "Desafio Estratégico - Megaevolução 6 - Reinado Delta (Kit Pré-Lançamento)".
+  { word: "kit de pré-lançamento", match: /kit pr[eé][- ]lan[cç]amento/i },
+  // V18-5: o "(CHN)" que fica no nome ("(CHN) Booster - Gem Pack Vol.2") não tira o booster.
+  { word: "booster", match: /^(\(\w+\)\s*)?booster\b(?! (box|bundle|display)\b)/i },
   { word: "case", match: /\bcase\b/i },
 ];
 

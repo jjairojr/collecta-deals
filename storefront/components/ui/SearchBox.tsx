@@ -6,9 +6,10 @@ import { SEARCH_PLACEHOLDER, typedTerm, useKeepTypedText, useSiteSearch } from "
 
 // Busca no corpo da página, com o mesmo destino e a mesma medição da busca do topo.
 // Sem JavaScript, o formulário abre a mesma busca sozinho.
-export default function SearchBox() {
+// G1181: `initial` preenche a caixa (na 404 de produto, com as palavras do endereço).
+export default function SearchBox({ initial }: { initial?: string } = {}) {
   const search = useSiteSearch();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initial ?? "");
   const field = useRef<HTMLInputElement>(null);
   useKeepTypedText(field, setQ);
 
