@@ -158,6 +158,10 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   // G1183: em inglês a coleção é "30th Celebration".
   { match: /\b30 anos\b/, words: "30th celebration" },
   { match: /\bluffy\b/, words: "monkey d luffy" },
+  // G307: como o fã brasileiro chama os Yonkou de One Piece.
+  { match: /edward\W*newgate/, words: "barba branca whitebeard" },
+  { match: /marshall\W*d\W*teach/, words: "barba negra blackbeard" },
+  { match: /\bshanks\b/, words: "ruivo akagami" },
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
   // G441: "pre release" e "tin" são como o cliente chama o kit e a lata.
   { match: /pre.?lancamento|pre.?release/, words: "pre release prerelease pre lancamento" },
@@ -235,9 +239,17 @@ const KIND_WORDS: Record<SearchKind, string> = {
   accessory: "acessorio",
 };
 
+// "EustassCaptainKid" e "TopLoader" escondem as palavras no meio.
+function nameTokens(item: Product): string[] {
+  return tokens(item.name.replace(/([a-z])([A-Z])/g, "$1 $2"));
+}
+
+// G1240: o código da promo que só está no endereço do selado ("...-p-159-..."). Só o
+// formato de código de One Piece, para não pegar número solto do endereço.
+const SLUG_CODE = /(?:^|-)((?:p|op\d{2}|st\d{2}|eb\d{2}|prb\d{2})-\d{3})(?=-|$)/;
+
 function docOf<T extends Product>(item: T): Doc<T> {
-  // "EustassCaptainKid" e "TopLoader" escondem as palavras no meio.
-  const name = tokens(item.name.replace(/([a-z])([A-Z])/g, "$1 $2"));
+  const name = nameTokens(item);
   const lower = plain(item.name);
   const variant = item.kind === "single" ? (item.variant ?? "") : "";
   const language = plain(`${item.language ?? ""} ${variant} ${lower}`);
@@ -255,6 +267,9 @@ function docOf<T extends Product>(item: T): Doc<T> {
     nicknames.push(...ACCESSORY_NICKNAMES.filter((n) => n.match.test(lower)).map((n) => n.words));
   }
   const codes = [item.set];
+  if (item.kind === "sealed") {
+    codes.push(item.slug.match(SLUG_CODE)?.[1] ?? "");
+  }
   const graders = item.kind === "single" && item.grade ? [graderOf(item.grade)] : [];
   if (item.kind === "single") {
     const card = plain(`${item.name} ${variant}`);
@@ -319,8 +334,12 @@ function parse(term: string, prefixes: Set<string>): Word[] {
   const joined: string[] = [];
   for (const w of raw) {
     const last = joined[joined.length - 1];
+    // G1239: "op09 009" é o código "OP09-009", como "op09-009" e "op09009".
+    const code = last?.match(/^([a-z]{2,4})-?(\d{2})$/i);
     if (last && /^\d/.test(w) && prefixes.has(plain(last))) {
       joined[joined.length - 1] = `${last} ${w}`;
+    } else if (code && prefixes.has(plain(code[1])) && /^\d{3}$/.test(w)) {
+      joined[joined.length - 1] = `${code[1]}${code[2]}-${w}`;
     } else {
       joined.push(w);
     }
@@ -448,9 +467,31 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
   return best?.word;
 }
 
+// G625: palavras de 4 letras de nome de carta que não são nome de personagem. Ficam fora
+// da correção: "zorro" vira Zoro, mas "calma" não vira Calm Mind.
+const COMMON_SHORT = new Set(
+  (
+    "mega pack vmax swsh team iron sand gift side ball fire last wind fury from mind soul rare pray your sail " +
+    "that most miss lead hack card full will wing dark moon bone blue wall defy helm wild claw tool gray past " +
+    "tomb rage tome meek mask wolf horn disc roar gust monk dune dame calm time body mage rune star live dual " +
+    "holo foil case mini selo deck lote capa lata game play gold king lord rock fist edge tail land " +
+    // Nome de verdade, mas a uma letra de palavra comum: "massa", "áudio", "porco".
+    "masa adio poro"
+  ).split(" "),
+);
+
 function vocabularyOf(docs: Doc[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const doc of docs) {
+    // G625: nome de 4 letras só de carta avulsa ("Zoro", "Nami", "Koby"), para a pessoa que
+    // escreve com uma letra a mais achar a carta.
+    const short =
+      doc.item.kind === "single"
+        ? nameTokens(doc.item).filter((w) => w.length === MIN_FIX - 1 && !COMMON_SHORT.has(w) && !REAL_NAMES.has(w))
+        : [];
+    for (const w of new Set(short)) {
+      out.set(w, (out.get(w) ?? 0) + 1);
+    }
     // G1184: o nome do jogo colado ("onepiece"), para "onepice" achar One Piece. Só jogo com
     // produto à venda: jogo que a loja não tem segue sem resultado.
     const game = doc.item.kind === "accessory" ? undefined : GAME_NAMES[doc.item.game];
