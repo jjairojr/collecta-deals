@@ -23,6 +23,7 @@ import type {
   Accessory,
   AccessoryDetail,
   CartLine,
+  CartPrice,
   Game,
   KitOffer,
   Sealed,
@@ -730,7 +731,7 @@ const STOCK_TIMEOUT_MS = 8000;
  */
 export async function cartStock(
   lines: { sku: string; qty: number }[],
-): Promise<Record<string, number> | null> {
+): Promise<{ stock: Record<string, number>; prices: Record<string, CartPrice> } | null> {
   const base = process.env.STOREFRONT_API;
   if (!base) {
     return null;
@@ -749,7 +750,46 @@ export async function cartStock(
     // Loja inteira vazia é defeito do servidor, não é carrinho esgotado.
     return null;
   }
-  return stockFor(lines, data);
+  return { stock: stockFor(lines, data), prices: pricesFor(lines, data) };
+}
+
+/**
+ * G1230: o preço de hoje de cada item do carrinho, pelo mesmo cálculo do catálogo
+ * (mapItem e dedupProducts): o menor Pix entre os lotes do sku e o menor cartão, que
+ * é o que o servidor cobra (orders.UnitPrice e CardUnitPrice). Kit pelo próprio sku.
+ * Item que saiu da loja fica de fora: o estoque já diz que esgotou. Um lote todo
+ * reservado sai da lista pública, então aqui vale o preço que a página mostra.
+ */
+export function pricesFor(
+  lines: { sku: string }[],
+  data: Pick<RawResponse, "items" | "kits">,
+): Record<string, CartPrice> {
+  const wanted = new Set(lines.map((l) => l.sku));
+  const prices: Record<string, CartPrice> = {};
+  for (const it of data.items) {
+    const sku = skuFor(it);
+    if (!wanted.has(sku)) {
+      continue;
+    }
+    const price = Math.round(it.askBRL * 100);
+    const cardPrice = it.cardBRL ? Math.round(it.cardBRL * 100) : undefined;
+    const cur = prices[sku];
+    if (!cur) {
+      prices[sku] = cardPrice === undefined ? { price } : { price, cardPrice };
+      continue;
+    }
+    if (cur.cardPrice !== undefined || cardPrice !== undefined) {
+      cur.cardPrice = Math.min(cur.cardPrice ?? cur.price, cardPrice ?? price);
+    }
+    cur.price = Math.min(cur.price, price);
+  }
+  for (const k of data.kits ?? []) {
+    if (wanted.has(k.sku)) {
+      const price = Math.round(k.askBRL * 100);
+      prices[k.sku] = k.cardBRL ? { price, cardPrice: Math.round(k.cardBRL * 100) } : { price };
+    }
+  }
+  return prices;
 }
 
 export function stockFor(

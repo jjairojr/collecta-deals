@@ -1,4 +1,5 @@
-import type { CartLine } from "@/lib/types";
+import { brl } from "@/lib/format";
+import type { CartLine, CartPrice } from "@/lib/types";
 
 // A linha é o item do estoque (sku), como o servidor confere o pedido
 // (internal/api/orders.go, resolveLines). O texto da carta não entra: quando a
@@ -94,6 +95,44 @@ export function stockNotice(lines: CartLine[], stock: Record<string, number>): s
     ...cut.map((l) => `Só ${stock[l.sku] === 1 ? "restou" : "restaram"} ${stock[l.sku]} de ${l.name}. Ajustamos a quantidade.`),
   ];
   return parts.length > 0 ? parts.join(" ") : null;
+}
+
+/**
+ * G1230: as linhas cujo preço guardado não é o de hoje, com o preço novo no formato
+ * do `reprice`. Linha sem preço na resposta (rota de antes, item que saiu) fica como está.
+ */
+export function priceChanges(
+  lines: CartLine[],
+  prices: Record<string, CartPrice>,
+): Record<string, { price: number; cardPrice: number }> {
+  const changed: Record<string, { price: number; cardPrice: number }> = {};
+  for (const l of lines) {
+    const now = prices[l.sku];
+    if (!now || !Number.isInteger(now.price) || now.price <= 0) {
+      continue;
+    }
+    const card = Number.isInteger(now.cardPrice) && (now.cardPrice as number) > 0 ? (now.cardPrice as number) : now.price;
+    if (now.price !== l.price || card !== (l.cardPrice ?? l.price)) {
+      changed[l.sku] = { price: now.price, cardPrice: card };
+    }
+  }
+  return changed;
+}
+
+/**
+ * O aviso do preço novo (texto da Designer, G1230). Só conta quem mudou no Pix, o
+ * preço que a tela mostra; o cartão que mudou sozinho troca sem aviso. Nulo se nada.
+ */
+export function priceNotice(lines: CartLine[], changed: Record<string, { price: number }>): string | null {
+  const pix = lines.filter((l) => changed[l.sku] && changed[l.sku].price !== l.price);
+  if (pix.length === 1) {
+    const l = pix[0];
+    return `O preço de ${l.title ?? l.name} mudou desde a sua última visita: agora ${brl(changed[l.sku].price)} no Pix. O total já está atualizado.`;
+  }
+  if (pix.length > 1) {
+    return `${pix.length} preços mudaram desde a sua última visita. O total já está atualizado.`;
+  }
+  return null;
 }
 
 /**
