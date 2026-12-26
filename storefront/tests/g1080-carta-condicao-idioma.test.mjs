@@ -81,7 +81,8 @@ test("G1080: o itemCondition não muda, e o resto do Product fica igual", () => 
 });
 
 test("G1080: a tela da carta não muda, e o catálogo segue sem idioma inventado", () => {
-  assert.match(le("app/carta/[slug]/page.tsx"), /<JsonLd data=\{singleProductJsonLd\(item, freeShippingMinBRL, reviews\)\} \/>/);
+  // G1193: a esgotada passa também a versão à venda (isSimilarTo); o resto da chamada fica.
+  assert.match(le("app/carta/[slug]/page.tsx"), /<JsonLd data=\{singleProductJsonLd\(item, freeShippingMinBRL, reviews, forSale\)\} \/>/);
   assert.match(le("lib/catalog.ts"), /language: "", \/\/ backend has no language field yet/);
   assert.match(le("lib/catalog.ts"), /const condition = it\.condition\?\.trim\(\) \|\| "NM";/);
 });

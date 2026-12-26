@@ -149,6 +149,8 @@ export interface CartLine {
   cardPrice?: number;
   shipsFrom?: string;
   qty: number;
+  /** G1162: o nome limpo da carta (cardName, o h1 da página), que separa o Foil do sem Foil. */
+  title?: string;
   // Available stock — caps how many the buyer can put in the cart.
   stock?: number;
   imageURL?: string;

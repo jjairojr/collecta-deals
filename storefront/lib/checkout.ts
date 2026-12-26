@@ -186,6 +186,12 @@ export function maskCPF(s: string): string {
     .replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2");
 }
 
+/** O CPF para conferir na Revisão sem o número inteiro na tela: só os 2 últimos blocos (G1161). */
+export function hiddenCPF(s: string): string {
+  const d = digits(s);
+  return d.length === 11 ? `***.***.${d.slice(6, 9)}-${d.slice(9)}` : "";
+}
+
 export function maskCEP(s: string): string {
   const d = digits(s).slice(0, 8);
   return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
@@ -405,11 +411,27 @@ const ORDER_ERRORS: Record<string, string> = {
   "uf inválida": "Confira o estado da entrega.",
   "cupom exige login": "Entre na sua conta para usar cupons.",
   "pagamento indisponível no momento": "O pagamento está fora do ar agora. Tente de novo em instantes ou feche pelo WhatsApp.",
+  // G1176: os 2 que caíam no texto genérico (coupons.go, 502; orders.go e cofre.go, 400).
+  "cupons indisponíveis no momento":
+    "Não conseguimos conferir seus cupons agora. Nada foi cobrado. Tente de novo ou siga sem eles: em Pagamento, toque em Alterar e tire os cupons.",
+  "forma de pagamento inválida": "Escolha Pix ou cartão de novo e tente outra vez. Nada foi cobrado.",
   // Lote 122: o servidor responde com estes códigos em vez de texto puro. Criar o
   // pedido nunca cobra: "Nada foi cobrado" vale nos dois.
   checkout_indisponivel: "Os pedidos pelo site estão pausados. Nada foi cobrado. Feche pelo WhatsApp ou volte depois.",
   erro_interno: "Não conseguimos criar o pedido. Nada foi cobrado. Tente de novo ou feche pelo WhatsApp.",
+  // G1190: recusas do carrinho (orders.go, resolveLines) e dos cupons (coupons.go,
+  // normalizeCouponIDs). Textos do Designer (design.md, 13ª volta).
+  "carrinho vazio": "Seu carrinho está vazio. Nada foi cobrado. Volte ao carrinho e escolha os itens.",
+  "item repetido ou sem sku": "Seu carrinho mudou. Nada foi cobrado. Volte ao carrinho, confira os itens ou feche pelo WhatsApp.",
+  "cupom inválido": "Um cupom não veio certo. Nada foi cobrado. Em Pagamento, toque em Alterar, tire os cupons e escolha de novo.",
+  "cupons demais": "Dá para usar até 20 cupons. Nada foi cobrado. Em Pagamento, toque em Alterar e tire alguns.",
 };
+
+// G1190: o servidor manda "quantidade inválida para <SKU>", com o SKU no fim; não dá para
+// achar pela chave exata. Vale para 0 e para acima de 99 (maxLineQty), por isso o texto não
+// cita o número.
+const BAD_QTY_PREFIX = "quantidade inválida para ";
+const BAD_QTY_TEXT = "Um item está com a quantidade errada. Nada foi cobrado. Volte ao carrinho e ajuste a quantidade.";
 
 /**
  * O corpo da resposta da loja, ou vazio quando ele não é JSON (servidor antigo com texto
@@ -434,6 +456,9 @@ export function previousOrderPaidText(previousOrder?: unknown): string {
 export function orderErrorText(error?: string, previousOrder?: unknown): string {
   if (error === PREVIOUS_ORDER_ACTIVE) {
     return previousOrderPaidText(previousOrder);
+  }
+  if (error?.startsWith(BAD_QTY_PREFIX)) {
+    return BAD_QTY_TEXT;
   }
   return ORDER_ERRORS[error ?? ""] ?? "Não foi possível criar o pedido. Tente de novo em instantes.";
 }

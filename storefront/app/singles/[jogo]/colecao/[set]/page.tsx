@@ -29,13 +29,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { jogo, set } = await params;
   const name = GAME_NAMES[jogo];
+  // G1181: coleção que não existe tem o título da 404, não o da home.
   if (!name) {
-    return {};
+    return { title: "Página não encontrada" };
   }
   const { singles, live } = await loadCatalog();
   const found = findSet(singles, jogo, set);
   if (!found) {
-    return {};
+    return { title: "Página não encontrada" };
   }
   return {
     title: collectionTitle(jogo, found.code, name),

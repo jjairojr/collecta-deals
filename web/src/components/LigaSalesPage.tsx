@@ -39,6 +39,7 @@ import {
   type Channel,
   type SalesPackage,
 } from "../ligasales";
+import { onFocusBack } from "../focusReload";
 import { StaleContext, useListReader } from "../staleList";
 import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
@@ -192,19 +193,9 @@ export default function LigaSalesPage() {
 
   // Uma baixa feita fora do navegador (skill liga-vendas, outra aba) não avisa
   // esta tela: sem isso a lista fica congelada no que foi carregado na abertura.
-  useEffect(() => {
-    const onFocus = () => {
-      if (document.visibilityState === "visible") {
-        load();
-      }
-    };
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
-    };
-  }, [load]);
+  // onFocusBack junta focus e visibilitychange numa leitura só, com intervalo
+  // mínimo, e não lê com a aba escondida (G1238, mesmo padrão da G1233).
+  useEffect(() => onFocusBack(() => void load()), [load]);
 
   const onSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "desc" }));

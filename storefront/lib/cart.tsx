@@ -54,6 +54,8 @@ export interface LastAdded {
   entered: boolean;
   stock?: number;
   name: string;
+  /** G1162: o nome limpo da carta, quando a linha traz. */
+  title?: string;
   sku: string;
   kind: CartLine["kind"];
   nonce: number;
@@ -134,6 +136,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       entered: added > 0,
       stock: line.stock,
       name: line.name,
+      title: line.title,
       sku: line.sku,
       kind: line.kind,
       nonce: (prev?.nonce ?? 0) + 1,

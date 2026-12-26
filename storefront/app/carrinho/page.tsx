@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import CartView from "@/components/cart/CartView";
 import CartWaiting from "@/components/cart/CartWaiting";
 import Container from "@/components/ui/Container";
+import { openSetPaths } from "@/lib/cart-links";
 import { loadCatalog } from "@/lib/catalog";
 import { boosterDealFor } from "@/lib/free-shipping";
 import { gameIndex, suggestPool } from "@/lib/free-shipping-nudge";
@@ -30,6 +31,7 @@ export default async function CarrinhoPage() {
         boosterDeal={boosterDealFor(freeShippingBooster, sealed)}
         suggestions={suggestPool(singles, freeShippingMinBRL)}
         gameBySku={gameIndex(singles, sealed)}
+        openSets={openSetPaths(singles)}
       />
     </Suspense>
   );

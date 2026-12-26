@@ -71,6 +71,7 @@ import {
   RESUME_QUOTE_FAILED,
   resumeEnding,
   resumeGuard,
+  resumeMode,
   resumeStep,
   resumeWorthIt,
   sameCart,
@@ -108,6 +109,7 @@ import {
   cents,
   cheapestFirst,
   digits,
+  hiddenCPF,
   isJoin,
   isOutOfStock,
   isPickup,
@@ -138,12 +140,14 @@ import {
   type ShippingOption,
 } from "@/lib/checkout";
 import {
+  checkPromo,
+  couponErrorReason,
+  couponReplyReason,
   couponsApplicable,
   NOVIDADES_REFUSAL,
+  PROMO_REFUSAL,
   promoChangedNote,
-  promoCheckLines,
   promoDiscountCents,
-  promoFrom,
   promoItemsCents,
   promoLabel,
   promoLineNote,
@@ -266,24 +270,6 @@ async function loadCoupons(): Promise<CheckoutCoupon[]> {
   }
   const data = (await res.json()) as { coupons?: CheckoutCoupon[] };
   return data.coupons ?? [];
-}
-
-async function checkPromo(code: string, lines: readonly { sku: string; qty: number }[]): Promise<PromoCoupon> {
-  const res = await fetch("/api/cupom", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    // Lote 177: com as linhas, o servidor diz quais são novidade (eligibleSkus).
-    body: JSON.stringify({ code, lines: promoCheckLines(lines) }),
-  });
-  const data = (await res.json()) as Partial<PromoCoupon> & { error?: string; message?: string };
-  const promo = res.ok ? promoFrom(data) : null;
-  if (promo) {
-    return promo;
-  }
-  if (data.error === "login_required") {
-    throw new Error("Sua sessão expirou. Entre de novo para usar cupons.");
-  }
-  throw new Error(data.message ?? "Esse cupom não pôde ser aplicado.");
 }
 
 const RECENT_TEXT: Record<RecentKind, { title: (number: number) => string; text: string }> = {
@@ -947,8 +933,9 @@ export default function CheckoutView({
     restoredSome.current = true;
     const { recipient: draftRecipient, ...draftAddress } = r.draft.address;
     // A aba guardou outro carrinho: dados e endereço voltam, a forma de envio não.
+    // G1194: menos a retirada, que segue a cotação da loja e volta marcada (resumeEnding).
     const cartChanged = r.source === "local" && !sameCart(r.draft.lines, cartRefs);
-    const mode: Mode = cartChanged ? "ship" : r.draft.mode;
+    const mode: Mode = resumeMode(r.draft.mode, cartChanged);
     const cep = maskCEP(draftAddress.cep);
     setBuyer(r.draft.buyer);
     setRecipientInput(draftRecipient);
@@ -1063,7 +1050,7 @@ export default function CheckoutView({
     }
     let outcome: ResumeEnd;
     let price: string | null = null;
-    if (r.cartChanged) {
+    if (r.cartChanged && r.mode !== "pickup") {
       outcome = "cart";
     } else if (r.mode === "ship") {
       if (!r.cep || r.wanted <= 0) {
@@ -1448,8 +1435,8 @@ export default function CheckoutView({
       setSelectedCoupons([]);
       trackApplyCoupon(found.code, promoDiscountCents(promoItemsCents(lines, found, payment), found));
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Esse cupom não pôde ser aplicado.";
-      trackCouponError(message);
+      const message = err instanceof Error ? err.message : PROMO_REFUSAL;
+      trackCouponError(couponErrorReason(err));
       setPromoError(message);
     } finally {
       setPromoChecking(false);
@@ -1473,8 +1460,8 @@ export default function CheckoutView({
       })
       .catch((err: unknown) => {
         if (live) {
-          const message = err instanceof Error ? err.message : "Esse cupom não pôde ser aplicado.";
-          trackCouponError(message);
+          const message = err instanceof Error ? err.message : PROMO_REFUSAL;
+          trackCouponError(couponErrorReason(err));
           setPromo(null);
           setPromoInput(code);
           setPromoError(message);
@@ -1835,7 +1822,7 @@ export default function CheckoutView({
           setPromoLinesKey(linesKey);
         }
       } else if (data.error === "coupon_invalid") {
-        trackCouponError(data.message ?? "coupon_invalid");
+        trackCouponError(couponReplyReason(data));
         setSelectedCoupons([]);
         setPromo(null);
         setCouponsVersion((n) => n + 1);
@@ -2602,6 +2589,10 @@ export default function CheckoutView({
                   {/* Lote 176 (G569): one line each, so the phone never breaks in the middle. */}
                   <p className="text-muted [overflow-wrap:anywhere]">{buyer.email}</p>
                   <p className="whitespace-nowrap text-muted">{buyer.phone}</p>
+                  {/* G1161: para conferir o CPF antes de pagar, só com os 2 últimos blocos. */}
+                  {hiddenCPF(buyer.cpf) && (
+                    <p className="whitespace-nowrap text-muted">CPF {hiddenCPF(buyer.cpf)}</p>
+                  )}
                 </ReviewBlock>
                 <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
                   <p>
