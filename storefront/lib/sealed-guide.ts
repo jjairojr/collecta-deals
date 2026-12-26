@@ -882,7 +882,10 @@ const FORMAT_WORDS: { word: string; match: RegExp }[] = [
   ...FORMAT_GUIDE.flatMap((f) => (f.word ? [{ word: f.word, match: f.match }] : [])),
   { word: "box de coleção", match: /box cole[cç][aã]o/i },
   { word: "kit colecionável", match: /kit colecion/i },
-  { word: "booster", match: /^booster\b(?! (box|bundle|display)\b)/i },
+  // V18-5: "Desafio Estratégico - Megaevolução 6 - Reinado Delta (Kit Pré-Lançamento)".
+  { word: "kit de pré-lançamento", match: /kit pr[eé][- ]lan[cç]amento/i },
+  // V18-5: o "(CHN)" que fica no nome ("(CHN) Booster - Gem Pack Vol.2") não tira o booster.
+  { word: "booster", match: /^(\(\w+\)\s*)?booster\b(?! (box|bundle|display)\b)/i },
   { word: "case", match: /\bcase\b/i },
 ];
 
