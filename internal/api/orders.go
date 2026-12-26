@@ -533,6 +533,17 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 	return append(services, shipping.Pickup(), shipping.Join()), carriersFailed
 }
 
+// carrierServices conta os fretes de transportadora, sem retirada e juntar.
+func carrierServices(services []shipping.Service) int {
+	n := 0
+	for _, sv := range services {
+		if sv.ID > 0 {
+			n++
+		}
+	}
+	return n
+}
+
 // withServices põe os fretes na resposta; carriersFailed só entra quando é verdade.
 func withServices(body map[string]any, services []shipping.Service, carriersFailed bool) map[string]any {
 	body["services"] = services
@@ -645,7 +656,12 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": res.shortages})
 		return
 	}
-	services, carriersFailed := s.quoteShipping(withTestCall(r), cep, res.lines, res.pixBRL)
+	ctx := withTestCall(r)
+	started := time.Now()
+	services, carriersFailed := s.quoteShipping(ctx, cep, res.lines, res.pixBRL)
+	// G1279: 1 linha por cotação, com a UF, quantos fretes de transportadora vieram e
+	// quanto levou. Sem CEP (G878).
+	s.logCheckout("cotação uf=%s: %d serviços em %d ms%s", ufFromCEP(cep), carrierServices(services), time.Since(started).Milliseconds(), testCallMark(ctx))
 	services = s.withVault(services, in.CollectaUserID, res.lines, res.pixBRL)
 	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
 }
