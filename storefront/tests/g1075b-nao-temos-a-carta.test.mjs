@@ -81,6 +81,8 @@ async function tela(term, catalog = CATALOG) {
   const tree = await SearchPage({ searchParams: Promise.resolve({ q: term }) });
   return renderToStaticMarkup(tree).replace(/<!-- -->/g, "");
 }
+// G1224: as sugestões saem da frase e viram chips.
+const chips = (html) => [...(/<nav aria-label="Sugestões de busca"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "").matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
 const status = (html) => {
   const all = [...html.matchAll(/<p role="status"[^>]*>([\s\S]*?)<\/p>/g)];
   assert.equal(all.length, 1, "uma linha de status");
@@ -98,14 +100,17 @@ test("G1075b.1: \"pikachu 025\" sem a carta 025 diz que não temos a carta e lev
   assert.equal(r.missingCardNumber, "025");
   const html = await tela("pikachu 025");
   assert.match(html, /Não achamos “pikachu 025”/);
-  assert.equal(status(html), "Não temos a carta 025. Confira o número ou veja o que temos de pikachu.");
-  assert.match(html, /<a class="text-brand-soft underline underline-offset-2" href="\/buscar\?q=pikachu">pikachu<\/a><\/span>\.<\/p>/);
+  assert.equal(status(html), "Não temos a carta 025. Confira o número ou veja o que temos de:");
+  assert.deepEqual(chips(html), ["pikachu"]);
+  assert.match(html, /<a class="[^"]*min-h-11[^"]*" href="\/buscar\?q=pikachu">pikachu<\/a>/);
   assert.doesNotMatch(html, /Confira a escrita/);
 });
 
 test("G1075b.2: \"#025 pikachu\" mostra o número sem o #", async () => {
   assert.equal(searchCatalog(CATALOG, "#025 pikachu").missingCardNumber, "025");
-  assert.equal(status(await tela("#025 pikachu")), "Não temos a carta 025. Confira o número ou veja o que temos de pikachu.");
+  const html = await tela("#025 pikachu");
+  assert.equal(status(html), "Não temos a carta 025. Confira o número ou veja o que temos de:");
+  assert.deepEqual(chips(html), ["pikachu"]);
 });
 
 // Com uma carta 025 de outro nome no estoque, "#025" acharia essa carta e viraria parte.
@@ -116,11 +121,9 @@ test("G1075b.2b: \"#025 pikachu\" com outra carta 025 no estoque não sugere \"#
     assert.equal(r.total, 0, term);
     assert.deepEqual(r.parts, ["pikachu"], term);
     assert.equal(r.missingCardNumber, "025", term);
-    assert.equal(
-      status(await tela(term, outra)),
-      "Não temos a carta 025. Confira o número ou veja o que temos de pikachu.",
-      term,
-    );
+    const html = await tela(term, outra);
+    assert.equal(status(html), "Não temos a carta 025. Confira o número ou veja o que temos de:", term);
+    assert.deepEqual(chips(html), ["pikachu"], term);
   }
 });
 
@@ -144,12 +147,14 @@ test("G1075b.5: \"pikachu 25\", sem zero na frente, fica como hoje", async () =>
   assert.equal(searchCatalog(CATALOG, "pikachu 25").missingCardNumber, undefined);
   const html = await tela("pikachu 25");
   assert.doesNotMatch(html, /Não temos|Nenhuma carta em estoque/);
-  assert.equal(status(html), "Confira a escrita ou busque só uma parte, como pikachu.");
+  assert.equal(status(html), "Confira a escrita ou busque só uma parte:");
+  assert.deepEqual(chips(html), ["pikachu"]);
 });
 
 test("G1075b.6: \"charizrd 025\", sem parte que ache, fica com o texto de hoje", async () => {
   const html = await tela("charizrd 025");
-  assert.equal(status(html), "Confira a escrita ou busque uma palavra só, como booster, sleeve ou charizard.");
+  assert.equal(status(html), "Confira a escrita ou busque uma palavra só:");
+  assert.deepEqual(chips(html), ["booster", "sleeve", "charizard"]);
   assert.doesNotMatch(html, /Não temos|Nenhuma carta em estoque/);
 });
 

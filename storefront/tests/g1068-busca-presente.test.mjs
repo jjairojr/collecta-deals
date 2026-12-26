@@ -132,7 +132,8 @@ test("G1068.2 presente, criança, barato e iniciante sem resultado mostram a fai
     assert.doesNotMatch(html, /Em estoque agora/, term);
     assert.doesNotMatch(html, /One Piece de R\$/, term);
     assert.match(html, /VER O GUIA DE PRESENTES/, term);
-    assert.match(html, /<section class="mt-11">/, term);
+    // G1224+G1225: a prateleira vem logo depois do guia, com mt-8.
+    assert.match(html, /<section class="mt-8">/, term);
   }
   // A mesma prateleira do guia, cortada em 4.
   const guia = shelfProducts(guideBySlug("presente-pokemon").shelf, POKEMON.filter((s) => s.qty > 0), []);
@@ -227,5 +228,5 @@ test("G1068.8 nenhum preço muda: o card traz o preço do produto, e a medição
   assert.deepEqual(shelf.list.map((s) => s.price), [9000, 11000, 11000, 11990]);
   const src = readFileSync(new URL("../components/search/GiftSearchShelf.tsx", import.meta.url), "utf8");
   assert.match(src, /listId="busca_presente" listName="Busca: presentes de R\$ 60 a R\$ 125"/);
-  assert.match(src, /<section className="mt-11">/);
+  assert.match(src, /<section className="mt-8">/);
 });
