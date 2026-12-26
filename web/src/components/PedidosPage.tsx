@@ -1102,9 +1102,12 @@ function OrderRow({
             {recipientOf(order) && (
               <div className="truncate text-[10px] font-medium text-amber-300">Recebe: {recipientOf(order)}</div>
             )}
-            <div className="truncate text-[10px] text-slate-500">
-              {order.address.city ? `${order.address.city} - ${order.address.state}` : serviceLabel(order)}
-            </div>
+            {/* G1096(a): retirada sem cidade não repete "Retirar na loja"; o selo abaixo já diz Retirada. */}
+            {(order.address.city || !pickup) && (
+              <div className="truncate text-[10px] text-slate-500">
+                {order.address.city ? `${order.address.city} - ${order.address.state}` : serviceLabel(order)}
+              </div>
+            )}
             {/* G955: o serviço à vista mesmo com a coluna Frete fora da caixa da tabela. */}
             {badge && (
               <Badge
