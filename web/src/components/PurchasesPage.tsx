@@ -86,6 +86,7 @@ import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { reservedOrders, reservedWarning, siteNote } from "../counterReserve";
 import { addCostSaved, dropCostSaved, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
+import { onFocusBack } from "../focusReload";
 import CardArt from "./CardArt";
 import CostSavedNotice, { FLOATING_NOTICE, NoticeStack } from "./CostSavedNotice";
 import DoneNotice from "./DoneNotice";
@@ -403,20 +404,9 @@ export default function PurchasesPage({
   }, [load]);
 
   // Compras também muda por fora (baixa de venda, cadastro por script), então a
-  // tela recarrega ao voltar o foco em vez de ficar parada no que abriu.
-  useEffect(() => {
-    const onFocus = () => {
-      if (document.visibilityState === "visible") {
-        load();
-      }
-    };
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
-    };
-  }, [load]);
+  // tela recarrega ao voltar o foco em vez de ficar parada no que abriu. Uma leitura
+  // por volta, com intervalo mínimo entre elas (G1233).
+  useEffect(() => onFocusBack(() => void load()), [load]);
 
   const loadGames = useCallback(async () => {
     try {
