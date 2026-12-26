@@ -643,8 +643,14 @@ func (s *Server) handleTradesMerge(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// G1241: o lote que fica guarda os endereços do site dos que somem. O slug
+	// leva o jogo, e os acessórios saem no site sob o jogo "acessorios".
 	merged, err := onLedger(s.ledgersFor(gs), func(st *trades.Store) (trades.Trade, error) {
-		return st.Merge(in.IDs)
+		gameID := gs.Game.ID
+		if st == s.accessories {
+			gameID = accessoryGameID
+		}
+		return st.MergeKeepingSlugs(in.IDs, func(t trades.Trade) string { return trades.Slug(gameID, t) })
 	})
 	if errors.Is(err, trades.ErrNotFound) {
 		http.Error(w, "not found", http.StatusNotFound)
