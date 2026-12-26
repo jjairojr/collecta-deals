@@ -102,6 +102,7 @@ import SaleExitSelect, { DEFAULT_EXIT, exitFields, type SaleExit } from "./SaleE
 import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
 import { useCardSearch } from "../useCardSearch";
+import { changedFields, useUnsaved } from "../unsaved";
 import { WRITE_OFF_NOTE, buyerField, exitButton, firstTab, isNarrow, saleNote, soldLine, stays, useNarrow } from "../counterScreen";
 import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
 import {
@@ -916,6 +917,16 @@ function PurchaseForm({
   const [shipping, setShipping] = useState(initial?.shippingBRL ? moneyText(initial.shippingBRL) : "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const { busy: saving, failed, write, looks, release } = useFormWrite(reread, lookFor);
+  // G1258: trocar de tela com a compra pela metade pergunta antes, como em Anúncios.
+  const [start] = useState(() => ({ date, store, shipping, notes }));
+  useUnsaved(
+    changedFields([
+      [date, start.date],
+      [store, start.store],
+      [shipping, start.shipping],
+      [notes, start.notes],
+    ]),
+  );
 
   const submit = async () => {
     await write(async (code) => {
@@ -2403,6 +2414,22 @@ function AddItemForm({
   const [samePrice, setSamePrice] = useState(false);
   const [gtin, setGtin] = useState("");
   const photos = usePhotosLeft(stock, onSaved);
+  // G1258: o item pela metade também pergunta antes de sair. Conta o que o "salvar"
+  // limpa (reset): vendedor e data ficam de um item para o outro do mesmo lote.
+  useUnsaved(
+    changedFields([
+      [query, ""],
+      [number, ""],
+      [name, ""],
+      [set, ""],
+      [variant, ""],
+      [qty, "1"],
+      [buyBRL, ""],
+      [shipping, ""],
+      [refValue, ""],
+      [files.length, 0],
+    ]),
+  );
 
   const typed = useMemo<Typed>(
     () => ({ kind, game, name, number, variant, condition }),
