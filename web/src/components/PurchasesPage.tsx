@@ -103,6 +103,7 @@ import SearchNotice from "./SearchNotice";
 import { Chip } from "./ui/chip";
 import { useCardSearch } from "../useCardSearch";
 import { changedFields, useUnsaved } from "../unsaved";
+import { type PurchasesTab, purchasesParams, readPurchasesPlace, useAddress } from "../pageAddress";
 import { WRITE_OFF_NOTE, buyerField, exitButton, firstTab, isNarrow, saleNote, soldLine, stays, useNarrow } from "../counterScreen";
 import { lotChange, lotFor, lotShort, noteSent, type SentLot } from "../sentLot";
 import {
@@ -298,21 +299,27 @@ export default function PurchasesPage({
     },
     "falha ao carregar as compras",
   );
-  const [tab, setTab] = useState<"orders" | "items" | "loose">(() => firstTab(isNarrow()));
+  // G1257: a tela abre como estava no endereço, e cada mudança volta para ele.
+  const [start] = useState(() => readPurchasesPlace(window.location.search));
+  const [tab, setTab] = useState<PurchasesTab>(() => start.tab ?? firstTab(isNarrow()));
   // No celular o resumo fica recolhido; no computador fica sempre aberto.
   const narrow = useNarrow();
   const [summaryOpen, setSummaryOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [gameFilter, setGameFilter] = useState<string>(
-    () => new URLSearchParams(window.location.search).get("jogo") ?? "all",
-  );
+  const [query, setQuery] = useState(start.query);
+  const [gameFilter, setGameFilter] = useState<string>(start.game);
   const [creating, setCreating] = useState(false);
   const [addingLoose, setAddingLoose] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
-  const [status, setStatus] = useState<StatusFilter>("holding");
-  const [kinds, setKinds] = useState<Set<ItemKind>>(new Set());
-  const [transitOnly, setTransitOnly] = useState(false);
-  const [noCostOnly, setNoCostOnly] = useState(false);
+  const [open, setOpen] = useState<string | null>(start.open);
+  const [status, setStatus] = useState<StatusFilter>(start.status);
+  const [kinds, setKinds] = useState<Set<ItemKind>>(() => new Set(start.kinds));
+  const [transitOnly, setTransitOnly] = useState(start.transitOnly);
+  const [noCostOnly, setNoCostOnly] = useState(start.noCostOnly);
+  useAddress(
+    purchasesParams(
+      { tab, query, status, kinds: [...kinds], transitOnly, noCostOnly, open, game: gameFilter },
+      firstTab(narrow),
+    ),
+  );
 
   // Os vínculos de embalagem são por jogo, e só selado tem.
   const sealedGames = useRef<string[]>([]);

@@ -89,6 +89,7 @@ import { Input } from "./ui/input";
 import { KpiValue, missingOf } from "./ui/kpi";
 import { PriceInput } from "./ui/money-input";
 import { ToggleGroup } from "./ui/toggle-group";
+import { readStockQuery, stockParams, useAddress } from "../pageAddress";
 
 // StockPage is the seller-facing control room for the public storefront: pick
 // which held cards go on sale and set each one's asking price (in BRL). The
@@ -291,7 +292,9 @@ const NEWEST: SortState = { key: "added", dir: "desc" };
 // published abre já filtrada no que está em estoque e fora do site, no item que acabou de entrar.
 export default function StockPage({ published }: { published: { id?: string } | null }) {
   const [data, setData] = useState<PortfolioResponse | null>(null);
-  const [query, setQuery] = useState("");
+  // G1257: a busca fica no endereço. Quem chega de um anúncio novo vê o item, sem busca velha.
+  const [query, setQuery] = useState(() => (published ? "" : readStockQuery(window.location.search)));
+  useAddress(stockParams(query));
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const { busy: saving, failed: saveFailed, write: writeSave } = useWrite();
   const { busy: merging, failed: mergeFailed, setFailed: setMergeFailed, write: writeMerge } = useWrite();

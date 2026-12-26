@@ -33,6 +33,14 @@ export function unsavedAddress(): string {
   return address;
 }
 
+// followAddress: a tela com rascunho mudou a busca ou um filtro no endereço (G1257). O
+// "voltar" recusado precisa levar a esse endereço, e não ao de quando o rascunho começou.
+export function followAddress(): void {
+  if (unsavedCount() > 0) {
+    address = window.location.href;
+  }
+}
+
 export function unsavedLabel(n: number): string {
   return n === 1 ? "1 mudança sem salvar" : `${n} mudanças sem salvar`;
 }

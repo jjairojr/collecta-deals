@@ -42,6 +42,7 @@ import {
   type SalesPackage,
 } from "../ligasales";
 import { onFocusBack } from "../focusReload";
+import { readSalesPlace, salesParams, useAddress } from "../pageAddress";
 import { searchWords } from "../search";
 import { StaleContext, useListReader } from "../staleList";
 import CardArt from "./CardArt";
@@ -173,13 +174,16 @@ export default function LigaSalesPage() {
     },
     "falha ao carregar as vendas",
   );
-  const [view, setView] = useState<SalesView>("items");
-  const [period, setPeriod] = useState<Period>(30);
-  const [selected, setSelected] = useState<Channel[]>(channels);
-  const [hideWriteOff, setHideWriteOff] = useState(true);
-  const [onlySemLastro, setOnlySemLastro] = useState(false);
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SortState>({ key: "date", dir: "desc" });
+  // G1257: o que a loja escolheu fica no endereço e volta igual ao abrir de novo.
+  const [start] = useState(() => readSalesPlace(window.location.search));
+  const [view, setView] = useState<SalesView>(start.view);
+  const [period, setPeriod] = useState<Period>(start.period);
+  const [selected, setSelected] = useState<Channel[]>(start.channels);
+  const [hideWriteOff, setHideWriteOff] = useState(start.hideWriteOff);
+  const [onlySemLastro, setOnlySemLastro] = useState(start.onlySemLastro);
+  const [query, setQuery] = useState(start.query);
+  const [sort, setSort] = useState<SortState>(start.sort);
+  useAddress(salesParams({ view, period, channels: selected, hideWriteOff, onlySemLastro, query, sort }));
   const [open, setOpen] = useState<string | null>(null);
   const [showChart, setShowChart] = useState(false);
 

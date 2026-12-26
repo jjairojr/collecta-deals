@@ -98,6 +98,7 @@ import {
 } from "../orderReturn";
 import { repeatLabel, repeatOf } from "../repeatPurchase";
 import { matchesSearch, newOrders, newOrdersLine, summaryLine } from "../orderList";
+import { ordersParams, readOrdersPlace, useAddress } from "../pageAddress";
 import { cn } from "../lib/utils";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
@@ -266,10 +267,14 @@ export default function PedidosPage({
   const { orders, loaded, failure, since, refresh, replace: replaceOrder, markSeen } = alerts;
   const [refreshing, setRefreshing] = useState(false);
   const [showToken, setShowToken] = useState(false);
-  const [picked, setPicked] = useState<Filter | null>(focus ? "all" : null);
-  const [open, setOpen] = useState<string | null>(focus ?? null);
+  // G1257: filtro, busca e pedido aberto ficam no endereço. Um pedido vindo de outra tela
+  // abre em Todos e sem busca, para não ficar escondido pelo que estava antes.
+  const [start] = useState(() => (focus ? { filter: "all" as const, query: "", open: focus } : readOrdersPlace(window.location.search)));
+  const [picked, setPicked] = useState<Filter | null>(start.filter);
+  const [open, setOpen] = useState<string | null>(start.open);
   // G955: "Buscar nº, nome, CEP, produto ou rastreio", dentro do filtro escolhido (G1259).
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(start.query);
+  useAddress(ordersParams({ filter: picked, query, open }));
   const unauthorized = isUnauthorized(failure);
   const error =
     failure === null || unauthorized ? null : failure instanceof Error ? failure.message : "falha ao carregar os pedidos";
