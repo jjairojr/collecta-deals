@@ -51,6 +51,8 @@ const nextConfig = {
       // G1246: o guia de presente virou "Presente Pokémon até R$ 100", o ano todo, com endereço
       // novo (GIFT_GUIDE_SLUG, lib/gift-pickup.ts). O antigo leva a ele com 308; a query vai junto.
       { source: "/guia/presente-pokemon", destination: "/guia/presente-pokemon-ate-100", permanent: true },
+      // G1223: /one-piece dava 404; o hub de One Piece é /one-piece-card-game.
+      { source: "/one-piece", destination: "/one-piece-card-game", permanent: true },
     ];
   },
 };

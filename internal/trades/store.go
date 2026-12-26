@@ -622,6 +622,14 @@ func round2(v float64) float64 {
 // earliest, notes are concatenated, and the lot counts as delivered only when
 // every part was. Sold trades cannot be merged.
 func (s *Store) Merge(ids []string) (Trade, error) {
+	return s.MergeKeepingSlugs(ids, nil)
+}
+
+// MergeKeepingSlugs junta como Merge e, com slugOf, o lote que fica guarda em
+// FormerSlugs os endereços públicos dos lotes que somem, na mesma gravação
+// (G1241): o slug de cada um e os antigos que ele já tinha. Slug igual ao do lote
+// que fica não entra. slugOf dá o slug público (com o jogo), que o Store não sabe.
+func (s *Store) MergeKeepingSlugs(ids []string, slugOf func(Trade) string) (Trade, error) {
 	if len(ids) < 2 {
 		return Trade{}, errors.New("select at least two holdings to merge")
 	}
@@ -722,6 +730,15 @@ func (s *Store) Merge(ids []string) (Trade, error) {
 		merged.Notes = strings.Join(notes, "; ")
 	}
 	stampSite(primary, &merged, merged.UpdatedAt)
+	if slugOf != nil {
+		var gone []string
+		for _, t := range parts {
+			if t.ID != primary.ID {
+				gone = append(append(gone, t.FormerSlugs...), slugOf(t))
+			}
+		}
+		merged.FormerSlugs = WithFormerSlugs(primary.FormerSlugs, slugOf(merged), gone...)
+	}
 
 	out := make([]Trade, 0, len(all)-len(parts)+1)
 	for _, t := range all {

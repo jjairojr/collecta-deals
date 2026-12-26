@@ -98,7 +98,8 @@ test("G1041.2: as 5 Coleções Treinador Avançado dizem ETB no title e na descr
     assert.ok(m.description.includes("Coleção Treinador Avançado (ETB)"), slug);
   }
   const m = await meta("pokemon-etb-30-anos-ing");
-  assert.equal(m.title.absolute, "ETB Celebração de 30 Anos (9 pacotes) – Elite Trainer Box");
+  // G1221: com a marca e os pacotes, "– Elite Trainer Box" (G1247) sai para caber em 60.
+  assert.equal(m.title.absolute, "ETB Celebração de 30 Anos (9 pacotes) | Collecta");
   assert.equal(
     m.description,
     "Comprar Coleção Treinador Avançado (ETB) - Celebração de 30 Anos lacrado na Collecta: produto selado de Pokémon em Inglês, com lacre original. Retire na loja em Goiânia ou receba em todo o Brasil.",
@@ -133,7 +134,7 @@ test("G1041.4: os outros selados não mudam de title nem de description", async 
 test("G1041.5: fora do molde \"CTA - série - coleção\", o title também ganha (ETB)", () => {
   const item = (name, over = {}) => ({ game: "pokemon", gameLabel: "Pokémon", name, language: "Inglês", ...over });
   assert.deepEqual(sealedProductTitle(item("Coleção Treinador Avançado Inventada")), {
-    absolute: "Coleção Treinador Avançado (ETB) Inventada · Pokémon",
+    absolute: "Coleção Treinador Avançado (ETB) Inventada | Collecta",
   });
   assert.deepEqual(sealedProductTitle(item("Coleção Treinador Avançado")), {
     absolute: "Coleção Treinador Avançado (ETB) · Pokémon | Collecta",

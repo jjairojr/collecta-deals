@@ -23,8 +23,8 @@ test("G1246: o mesmo title e a mesma description em qualquer dia, sem Natal", ()
   for (const hoje of ["2026-12-26", "2027-06-10", "2027-12-20", "2027-12-24"]) {
     assert.deepEqual(guideMeta(guia, hoje), { metaTitle: TITLE, description: DESCRIPTION }, hoje);
   }
-  // Com o " — Collecta" do layout: 53 caracteres, como mediu o Designer.
-  assert.equal(`${TITLE} — Collecta`.length, 53);
+  // Com o " | Collecta" do layout (G1223 V18-2): 53 caracteres.
+  assert.equal(`${TITLE} | Collecta`.length, 53);
   assert.equal(DESCRIPTION.length, 139);
   assert.doesNotMatch(TITLE + DESCRIPTION, /natal|\d{1,2}\/12/i);
 });

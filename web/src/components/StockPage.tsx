@@ -71,6 +71,7 @@ import CardArt from "./CardArt";
 import { unsavedLabel, useUnsaved } from "../unsaved";
 import type { OpenedNote } from "../packOpening";
 import { hasWords, plain, searchWords } from "../search";
+import { bulkHiddenNote, moreRows, ROW_LIMIT, rowsNote, shownRows } from "../stockRows";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import CopyByHand from "./CopyByHand";
@@ -418,6 +419,16 @@ export default function StockPage({ published }: { published: { id?: string } | 
   );
   const foundOnSite = useMemo(() => matching.length - offSite(matching).length, [matching]);
 
+  // A tela desenha as primeiras ROW_LIMIT linhas e cresce sob demanda (G1237). Uma
+  // busca, um filtro ou uma ordem nova voltam ao corte inicial; o item que chegou
+  // do cadastro entra mesmo além do corte.
+  const listKey = `${q}|${onlyOffSite}|${onlyMissingOnLiga}|${sort.key}|${sort.dir}`;
+  const [limitFor, setLimitFor] = useState({ key: listKey, n: ROW_LIMIT });
+  const limit = limitFor.key === listKey ? limitFor.n : ROW_LIMIT;
+  const [keepId] = useState(published?.id);
+  const shown = useMemo(() => shownRows(visible, limit, keepId), [visible, limit, keepId]);
+  const more = moreRows(shown.length, visible.length);
+
   // Quem vem do cadastro cai no item novo, e não na altura em que a outra tela estava.
   const landing = useRef(published);
   useEffect(() => {
@@ -520,16 +531,17 @@ export default function StockPage({ published }: { published: { id?: string } | 
     [],
   );
 
-  const allVisibleSelected = visible.length > 0 && visible.every((t) => selected.has(t.id));
+  // Selecionar todas pega só as linhas desenhadas: ninguém junta sem ver.
+  const allVisibleSelected = shown.length > 0 && shown.every((t) => selected.has(t.id));
   const toggleSelectAllVisible = () =>
     setSelected((prev) => {
       const next = new Set(prev);
       if (allVisibleSelected) {
-        for (const t of visible) {
+        for (const t of shown) {
           next.delete(t.id);
         }
       } else {
-        for (const t of visible) {
+        for (const t of shown) {
           next.add(t.id);
         }
       }
@@ -570,6 +582,7 @@ export default function StockPage({ published }: { published: { id?: string } | 
   // diz isso, porque o resto do estoque não muda.
   const bulkNotes = (...notes: string[]) => [
     ...(visible.length < holdings.length ? [`Vale só para o que está na lista agora: ${visible.length} de ${holdings.length}.`] : []),
+    ...[bulkHiddenNote(shown.length, visible.length)].filter((n) => n !== null),
     ...notes,
     "Nada muda no site até você salvar.",
   ];
@@ -926,7 +939,7 @@ export default function StockPage({ published }: { published: { id?: string } | 
               </tr>
             </thead>
             <tbody className="max-md:block">
-              {visible.map((t) => (
+              {shown.map((t) => (
                 <StockRow
                   key={t.id}
                   t={t}
@@ -943,6 +956,19 @@ export default function StockPage({ published }: { published: { id?: string } | 
               ))}
             </tbody>
           </table>
+          {more > 0 && (
+            <div className="flex flex-wrap items-center gap-3 border-t-2 border-outline px-3 py-3 text-xs text-slate-400">
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-md:h-11"
+                onClick={() => setLimitFor({ key: listKey, n: shown.length + ROW_LIMIT })}
+              >
+                Mostrar mais {more}
+              </Button>
+              <span>{rowsNote(shown.length, visible.length)}</span>
+            </div>
+          )}
         </fieldset>
       )}
 

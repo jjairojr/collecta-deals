@@ -142,29 +142,29 @@ test("G1246.6 os lugares que abriam o guia leem a constante, sem passar pelo 308
 const etb = (slug, name, language, headline = name) => ({ kind: "sealed", game: "pokemon", gameLabel: "Pokémon", set: "", language, slug, name, headline });
 const ETBS = [
   [etb("fogo-pc", "Coleção Treinador Avançado - Megaevolução 2 - Fogo Fantasmagórico - Pokémon Center", "Inglês"),
-    "ETB Fogo Fantasmagórico Pokémon Center – Elite Trainer Box"],
+    "ETB Fogo Fantasmagórico Pokémon Center | Collecta"],
   [etb("herois-pc", "Coleção Treinador Avançado - Megaevolução 2.5 - Heróis Excelsos - Pokémon Center", "Inglês"),
-    "ETB Heróis Excelsos Pokémon Center – Elite Trainer Box"],
+    "ETB Heróis Excelsos Pokémon Center | Collecta"],
   [etb("30-pc", "Coleção Treinador Avançado - Celebração de 30 Anos - Pokémon Center", "Inglês"),
-    "ETB Celebração de 30 Anos Pokémon Center – Elite Trainer Box"],
+    "ETB Celebração de 30 Anos Pokémon Center | Collecta"],
   [etb("pitch-black", "Elite Trainer Box Pitch Black", "Inglês"),
     "ETB Pitch Black – Elite Trainer Box · Pokémon | Collecta"],
   [etb("reinado-delta", "Coleção Treinador Avançado (ETB) - Megaevolução 6 - Reinado Delta", "Português",
     "Elite Trainer Box Coleção Treinador Avançado - Megaevolução 6 - Reinado Delta"),
   "ETB Reinado Delta (9 pacotes) – Elite Trainer Box | Collecta"],
-  // Em estoque sem "Elite Trainer Box" no title: o Google só achava as que tinham (regra do Lead, 21881).
+  // G1221: a marca e os pacotes ficam; com eles, "– Elite Trainer Box" não cabe em 60 nestas.
   [etb("prismaticas", "Coleção Treinador Avançado - Escarlate e Violeta 8.5 - Evoluções Prismáticas", "Inglês"),
-    "ETB Evoluções Prismáticas (9 pacotes) – Elite Trainer Box"],
+    "ETB Evoluções Prismáticas (9 pacotes) | Collecta"],
   [etb("30-ing", "Coleção Treinador Avançado - Celebração de 30 Anos", "Inglês"),
-    "ETB Celebração de 30 Anos (9 pacotes) – Elite Trainer Box"],
+    "ETB Celebração de 30 Anos (9 pacotes) | Collecta"],
 ];
 
-test("G1247.1 toda ETB começa com \"ETB\", leva \"Elite Trainer Box\" quando cabe, e tem até 60", () => {
+test("G1247.1 toda ETB começa com \"ETB\", leva \"Elite Trainer Box\" quando cabe com a marca (G1221), e tem até 60", () => {
   for (const [item, esperado] of ETBS) {
     const t = sealedProductTitle(item).absolute;
     assert.equal(t, esperado, item.slug);
     assert.ok(t.startsWith("ETB "), item.slug);
-    assert.match(t, /Elite Trainer Box/, item.slug);
+    assert.ok(t.endsWith(" | Collecta"), item.slug);
     assert.ok(t.length <= TITLE_MAX, `${item.slug}: ${t.length}`);
   }
 });

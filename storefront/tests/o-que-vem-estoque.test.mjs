@@ -49,7 +49,8 @@ const ESPERADO = [
   [DP_12, "1 Double Pack: 2 pacotes OP-17 e 1 carta DON!!, de 2 modelos. Cartas em inglês."],
   [HEROINES, "2 pacotes EB-05, 70 sleeves especiais e 10 cartas promocionais, uma de cada modelo."],
   [OP18, "1 pacote com 12 cartas. Em inglês."],
-  [OP18_BOX, "24 pacotes com 12 cartas cada, 288 no total. Em inglês."],
+  // G1221: texto próprio da box, com a caixa display fechada.
+  [OP18_BOX, "24 pacotes com 12 cartas cada, 288 no total. Em inglês. Os pacotes vêm dentro da caixa display fechada, com o lacre original de fábrica."],
   [BASE_SHOP, "6 cartas: Luffy ST21-001, Enel OP05-098, Perona OP08-021, Chopper OP08-001, Sugar OP10-003 e Usopp OP10-042. Não traz pacotes de booster."],
   [PLAYMAT_2, '1 playmat e 1 carta de Estágio "The Empty Throne".'],
   [PLAYMAT_5, "1 playmat e 1 carta do Luffy."],

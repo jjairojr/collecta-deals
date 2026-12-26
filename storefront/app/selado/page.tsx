@@ -24,9 +24,9 @@ export const revalidate = 60;
 export async function generateMetadata(): Promise<Metadata> {
   const { live } = await loadCatalog();
   return {
-    title: "Selados de TCG: booster box, ETB e blister de Pokémon e One Piece",
+    title: "Selados de TCG: booster box, ETB e blister",
     description:
-      "Selados de card games com lacre original: booster box, ETB, blister, boxes de coleção e decks de Pokémon, One Piece e Riftbound. Pix ou cartão, envio para todo o Brasil e loja física em Goiânia.",
+      "Selados de TCG com lacre original: booster box, ETB, blister, boxes e decks de Pokémon, One Piece e Riftbound. Envio para o Brasil ou retirada em Goiânia.",
     alternates: { canonical: "/selado" },
     robots: live ? undefined : { index: false },
   };

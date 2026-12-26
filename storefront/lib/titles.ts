@@ -14,8 +14,14 @@ const TITLE_CAP = 72;
 /** Jogos em que o código da carta (OP06-115, ST12-003) já diz o jogo. */
 const CODE_SAYS_GAME = new Set(["onepiece"]);
 const BRAND = " | Collecta";
-/** O layout põe " — Collecta" no fim de todo título que não é `absolute`. */
-const TEMPLATE_SUFFIX = " — Collecta";
+/** G1223 V18-2: o layout põe " | Collecta" no fim de todo título que não é `absolute`. */
+const TEMPLATE_SUFFIX = BRAND;
+/** G1111: o Google mostra uns 155 caracteres da descrição. */
+export const DESCRIPTION_MAX = 155;
+/** O primeiro texto que cabe em `max`; se nenhum cabe, o último (o mais curto). */
+export function firstFit(options: string[], max: number): string {
+  return options.find((t) => t.length <= max) ?? options[options.length - 1];
+}
 
 /* ── Coleção ───────────────────────────────────────────────────── */
 
@@ -23,28 +29,36 @@ function collectionWithName(game: string, code: string): { name?: string; pt: bo
   return setTitleName(game, code);
 }
 
+/** G1223 V18-1: o nome sem o subtítulo ("Estrelas Radiantes: Galeria de Treinadores" → "Estrelas Radiantes"). */
+function collectionShort(name: string): string {
+  return name.split(":")[0].trim();
+}
+
+function collectionWhat(code: string, name: string | undefined, pt: boolean): string {
+  return !name ? code : pt ? `${name} (${code})` : `${code} ${name}`;
+}
+
 /**
  * "Cartas avulsas Escuridão Absoluta (PBL) de Pokémon", "Cartas avulsas OP09 Emperors in
- * the New World de One Piece" ou "Cartas avulsas OP18 de One Piece". Até 60 com o
- * " — Collecta" do layout; se passar, sai a marca; se ainda passar, sai o "de". Se o nome
- * da coleção já tem o jogo, o jogo não repete.
+ * the New World de One Piece" ou "Cartas avulsas OP18 de One Piece", sempre com o
+ * " | Collecta" do layout (G1223 V18-1, a mesma regra da G1221). Acima de 60, sai primeiro
+ * o "de {jogo}", depois o subtítulo da coleção (": Galeria de Treinadores") e por último
+ * "avulsas". O código da coleção nunca sai. Se o nome da coleção já tem o jogo, o jogo não
+ * repete.
  */
-export function collectionTitle(game: string, code: string, gameName: string): string | { absolute: string } {
+export function collectionTitle(game: string, code: string, gameName: string): string {
   const { name, pt } = collectionWithName(game, code);
-  const what = !name ? code : pt ? `${name} (${code})` : `${code} ${name}`;
+  const what = collectionWhat(code, name, pt);
+  const short = collectionWhat(code, name && collectionShort(name), pt);
   // "One Piece Heroines Edition" já diz o jogo: como no título da carta, ele não repete.
-  if (name && plain(name).includes(plain(gameName))) {
-    const own = `Cartas avulsas ${what}`;
-    return own.length + TEMPLATE_SUFFIX.length <= TITLE_MAX ? own : { absolute: own };
-  }
-  const title = `Cartas avulsas ${what} de ${gameName}`;
-  if (title.length + TEMPLATE_SUFFIX.length <= TITLE_MAX) {
-    return title;
-  }
-  if (title.length <= TITLE_MAX) {
-    return { absolute: title };
-  }
-  return { absolute: `Cartas avulsas ${what} ${gameName}` };
+  const hasGame = !!name && plain(name).includes(plain(gameName));
+  const options = [
+    ...(hasGame ? [] : [`Cartas avulsas ${what} de ${gameName}`]),
+    `Cartas avulsas ${what}`,
+    `Cartas avulsas ${short}`,
+    `Cartas ${short}`,
+  ];
+  return firstFit(options, TITLE_MAX - TEMPLATE_SUFFIX.length);
 }
 
 /** "Escuridão Absoluta (PBL)", ou só a sigla quando não há nome oficial. */
@@ -53,10 +67,45 @@ export function collectionNamed(game: string, code: string): string {
   return name ? `${name} (${code})` : code;
 }
 
-// Sem preço (G550): o trecho do Google fica velho quando o preço muda.
+/**
+ * Sem preço (G550): o trecho do Google fica velho quando o preço muda. G1223 V18-4: até 155,
+ * com o "em até 6x sem juros" sempre. Acima de 155, sai ", conferidas uma a uma"; se ainda
+ * passar, o subtítulo da coleção; depois o jogo, se o nome já diz o jogo ("One Piece Heroines
+ * Edition"), e por último o "na Collecta". O código da coleção nunca sai.
+ */
 export function collectionDescription(game: string, code: string, gameName: string, count: number): string {
   const cards = count === 1 ? "1 carta avulsa" : `${count} cartas avulsas`;
-  return `${cards} da coleção ${collectionNamed(game, code)} de ${gameName} em estoque na Collecta. Conferidas uma a uma, Pix ou cartão em até 6x${SEM_JUROS} e envio para todo o Brasil.`;
+  const { name } = collectionWithName(game, code);
+  const named = collectionNamed(game, code);
+  const short = name ? `${collectionShort(name)} (${code})` : code;
+  const buy = `Pix ou cartão em até 6x${SEM_JUROS} e envio para todo o Brasil.`;
+  return firstFit(
+    [
+      `${cards} da coleção ${named} de ${gameName} na Collecta, conferidas uma a uma. ${buy}`,
+      `${cards} da coleção ${named} de ${gameName} na Collecta. ${buy}`,
+      `${cards} da coleção ${short} de ${gameName} na Collecta. ${buy}`,
+      // Com estoque de 2 dígitos, a EB05 passa de 155: o jogo sai quando o nome já diz o jogo, depois o "na Collecta".
+      ...(name && plain(name).includes(plain(gameName)) ? [`${cards} da coleção ${short} na Collecta. ${buy}`] : []),
+      `${cards} da coleção ${short} de ${gameName}. ${buy}`,
+    ],
+    DESCRIPTION_MAX,
+  );
+}
+
+/** G1223 V18-3: a série que vem antes do nome da coleção de selado ("Megaevolução — Reinado Delta"). */
+const SEALED_SERIES = /^(megaevolu[cç][aã]o|escarlate e violeta|espada e escudo|sol e lua)\s+—\s+/i;
+
+/**
+ * G1223 V18-3: "{coleção}: selados, preços e o que vem", com o " | Collecta" do layout. Acima
+ * de 60, sai primeiro a série ("Megaevolução — "), depois ", preços" e depois "e o que vem".
+ * O nome da coleção fica sempre.
+ */
+export function sealedCollectionTitle(name: string): string {
+  const short = name.replace(SEALED_SERIES, "");
+  return firstFit(
+    [`${name}: selados, preços e o que vem`, `${short}: selados, preços e o que vem`, `${short}: selados e o que vem`, `${short}: selados`],
+    TITLE_MAX - TEMPLATE_SUFFIX.length,
+  );
 }
 
 /* ── Carta ─────────────────────────────────────────────────────── */
@@ -118,9 +167,6 @@ export function cardTitle(item: CardFields): string {
 function cardCollection(item: CardFields): string {
   return collectionNamed(item.game, item.set);
 }
-
-/** G1111: o Google mostra uns 155 caracteres da descrição. */
-export const DESCRIPTION_MAX = 155;
 
 /**
  * "{Nome} {Nº[/total]} {versão}, carta japonesa de {Jogo}, coleção {Coleção} ({CÓD}), condição
@@ -210,7 +256,6 @@ function withoutSubtitle(name: string, game: string): string {
   return name;
 }
 
-const ETB_LINE = "Coleção Treinador Avançado";
 const ETB_PART = /^cole[cç][aã]o treinador avan[cç]ado$/i;
 const ETB_WORDS = /cole[cç][aã]o treinador avan[cç]ado/i;
 const POKEMON_CENTER = /^pok[eé]mon center$/i;
@@ -232,25 +277,18 @@ const ETB_EN = "Elite Trainer Box";
 const ETB_TAG = /\(\s*etb\s*\)/gi;
 const ETB_EN_FIRST = /^\s*elite trainer box\b\s*/i;
 
-// O primeiro que cabe em 60, ou o último, quando nada cabe.
-function firstFit(options: string[]): string {
-  return options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
-}
-
 /**
- * G1018 R4: "ETB {coleção} ({n} pacotes) – Coleção Treinador Avançado | Collecta", para o
- * nome "Coleção Treinador Avançado - {série} - {coleção}[ - Pokémon Center]". A coleção é o
- * último trecho, sem a série; "Pokémon Center" vem logo depois dela, porque é outro produto.
- * Corta nesta ordem até caber em 60: a marca, os pacotes. Sem esse molde no nome, não se aplica.
- *
- * G1247: todo title de ETB começa com "ETB" e tem até 60.
- * - O "(ETB)" do nome e o "Elite Trainer Box" do começo saem antes de partir: o "ETB" já
- *   vem na frente. "ETB Reinado Delta (9 pacotes) – Elite Trainer Box".
- * - "ETB {coleção} – Elite Trainer Box" primeiro, que é como o Google acha a caixa (regra do
- *   Lead, 21881). Se não cabe, "Coleção Treinador Avançado". Se nem isso cabe,
- *   "ETB {coleção} em {idioma}" ou, sem idioma, "ETB {coleção} · {jogo}".
+ * G1018 R4, com a G1221 e a G1247: "ETB {coleção} ({n} pacotes) – Elite Trainer Box | Collecta",
+ * para o nome "Coleção Treinador Avançado - {série} - {coleção}[ - Pokémon Center]". A coleção
+ * é o último trecho, sem a série; "Pokémon Center" vem logo depois dela, porque é outro produto.
+ * - G1247 (regra do Lead, 21881): "Elite Trainer Box" no title, que é como o Google acha a
+ *   caixa. "Coleção Treinador Avançado" fica na description e no H1. O "(ETB)" do nome e o
+ *   "Elite Trainer Box" do começo saem antes de partir: o "ETB" já vem na frente.
+ * - G1221: a marca fica sempre. "ETB", a coleção e os pacotes ficam sempre. Acima de 60, sai
+ *   "– Elite Trainer Box" (o "ETB" já diz).
  * - Nome "Elite Trainer Box {coleção}", sem "Coleção Treinador Avançado":
- *   "ETB {coleção} – Elite Trainer Box · {jogo} | Collecta", cortando até caber.
+ *   "ETB {coleção} ({n} pacotes) – Elite Trainer Box · {jogo} | Collecta". Acima de 60, sai o
+ *   jogo, depois "– Elite Trainer Box".
  * - O que não é ETB continua igual.
  */
 function etbTitle(item: SealedFields, packs: string): string | undefined {
@@ -265,44 +303,41 @@ function etbTitle(item: SealedFields, packs: string): string | undefined {
     .split(/\s+-\s+/)
     .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean);
-  const game = item.gameLabel;
-  const withPacks = (head: string, on: boolean) => [head, on ? packs : ""].filter(Boolean).join(" ");
   if (!parts.some((p) => ETB_PART.test(p))) {
     if (!englishFirst || parts.length !== 1) {
       return undefined;
     }
-    const build = (on: boolean, withGame: boolean, withBrand: boolean) =>
-      `ETB ${withPacks(parts[0], on)} – ${ETB_EN}${withGame ? ` · ${game}` : ""}${withBrand ? BRAND : ""}`;
-    return firstFit([build(true, true, true), build(true, true, false), build(false, true, false), build(false, false, false)]);
+    const head = `ETB ${[parts[0], packs].filter(Boolean).join(" ")}`;
+    return firstFit([`${head} – ${ETB_EN} · ${item.gameLabel}${BRAND}`, `${head} – ${ETB_EN}${BRAND}`, `${head}${BRAND}`], TITLE_MAX);
   }
   const rest = parts.filter((p) => !ETB_PART.test(p) && !POKEMON_CENTER.test(p));
   if (rest.length === 0) {
     return undefined;
   }
   const collection = [rest[rest.length - 1], parts.find((p) => POKEMON_CENTER.test(p))].filter(Boolean).join(" ");
-  const build = (line: string, on: boolean, withBrand: boolean) =>
-    `ETB ${withPacks(collection, on)} – ${line}${withBrand ? BRAND : ""}`;
-  const where = item.language ? ` em ${item.language.toLowerCase()}` : ` · ${game}`;
-  // G1247 (regra do Lead, 21881): "ETB" e "Elite Trainer Box" juntos sempre que cabem, porque o
-  // Google só mostrava as ETB com "Elite Trainer Box" no título. "Coleção Treinador Avançado"
-  // segue na description e no H1, e só volta ao title quando "Elite Trainer Box" não cabe.
-  return firstFit([
-    build(ETB_EN, true, true),
-    build(ETB_EN, true, false),
-    build(ETB_EN, false, true),
-    build(ETB_EN, false, false),
-    build(ETB_LINE, true, false),
-    build(ETB_LINE, false, false),
-    `ETB ${collection}${where}${BRAND}`,
-    `ETB ${collection}${where}`,
-  ]);
+  const head = `ETB ${[collection, packs].filter(Boolean).join(" ")}`;
+  return firstFit([`${head} – ${ETB_EN}${BRAND}`, `${head}${BRAND}`], TITLE_MAX);
 }
 
+// G1221 passo 3: a série antes do nome da coleção ("Megaevolução 6 - Reinado Delta" →
+// "Reinado Delta"). Só a série com número; a coleção fica.
+const SERIES = /\b(megaevolu[cç][aã]o|escarlate e violeta|espada e escudo|sol e lua)\s+\d+(\.\d+)?\s*-\s*/gi;
+
+// G1221 passo 4: palavras que o nome repete ou que só alongam, uma troca por vez.
+const SHORTER: [RegExp, string][] = [
+  [/\bbaralho pr[eé][- ]constru[ií]do\s*-\s*baralho\s+/i, "Baralho "],
+  [/\bkit colecion[aá]vel\s*-\s*/i, "Kit "],
+  [/\bbox cole[cç][aã]o\s+/i, "Box "],
+  [/\bcole[cç][aã]o com\s+/i, "com "],
+  [/\bcelebra[cç][aã]o de 30 anos\b/i, "Celebração 30 Anos"],
+];
+
 /**
- * G1018 R2 e R3: "{Nome} {(N pacotes)} · {Jogo} | Collecta", sem preço, até 60. O jogo não
- * entra quando o nome já tem. Corta nesta ordem: a marca, o subtítulo da coleção, o jogo.
- * Nome do produto, código e pacotes ficam sempre, mesmo quando sozinhos passam de 60.
- * G1028 A2: o jogo só sai quando isso faz o título caber em 60. Se nem assim cabe, ele fica.
+ * G1018 R2 e R3, com a G1221: "{Nome} {(N pacotes)} · {Jogo} | Collecta", sem preço. O jogo não
+ * entra quando o nome já tem. A marca fica sempre. Acima de 60, corta nesta ordem e para no
+ * primeiro passo que cabe: o jogo, o subtítulo da coleção, a série, as palavras repetidas (uma
+ * por vez) e os traços entre as partes. Se ainda passar de 60, fica assim, com a marca. Nome,
+ * código, coleção, pacotes e idioma nunca saem. (Antes a marca saía primeiro: G1028 A2.)
  */
 export function sealedProductTitle(item: SealedFields): { absolute: string } {
   const packs = sealedPacks(item);
@@ -313,9 +348,22 @@ export function sealedProductTitle(item: SealedFields): { absolute: string } {
   // G1041: Coleção Treinador Avançado fora do molde do etbTitle também diz "ETB".
   const full = etbName(item.headline ?? item.name);
   const hasGame = plain(full).includes(plain(item.gameLabel));
-  const build = (name: string, withGame: boolean, withBrand: boolean) =>
-    `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${withBrand ? BRAND : ""}`;
-  const short = withoutSubtitle(full, item.game);
-  const options = [build(full, true, true), build(full, true, false), build(short, true, false), build(short, false, false)];
-  return { absolute: options.find((t) => t.length <= TITLE_MAX) ?? build(short, true, false) };
+  const build = (name: string, withGame: boolean) =>
+    `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${BRAND}`;
+  const steps: string[] = [build(full, true)];
+  let name = full;
+  const next = (to: string) => {
+    if (to !== name) {
+      name = to.replace(/\s+/g, " ").trim();
+      steps.push(build(name, false));
+    }
+  };
+  steps.push(build(name, false));
+  next(withoutSubtitle(name, item.game));
+  next(name.replace(SERIES, ""));
+  for (const [from, to] of SHORTER) {
+    next(name.replace(from, to));
+  }
+  next(name.replace(/\s+[-–]\s+/g, " "));
+  return { absolute: steps.find((t) => t.length <= TITLE_MAX) ?? steps[steps.length - 1] };
 }

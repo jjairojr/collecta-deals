@@ -1,6 +1,7 @@
 import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
 import type { GiftPick } from "@/lib/gift-shelf";
 import type { FaqItem } from "@/lib/seo";
+import { DESCRIPTION_MAX, firstFit } from "@/lib/titles";
 
 export interface GameHub {
   game: string;
@@ -9,6 +10,8 @@ export interface GameHub {
   title: string;
   eyebrow: string;
   lead: string;
+  /** G1223 V18-4: o nome no começo da description, quando não é o `name`. */
+  metaName?: string;
   about: { title: string; body: string[] }[];
   faq: FaqItem[];
   /** Lote 274: o guia de presente, com link perto do topo do hub. */
@@ -22,7 +25,7 @@ export const GAME_HUBS: GameHub[] = [
     game: "pokemon",
     path: "/pokemon-tcg",
     name: "Pokémon TCG",
-    title: "Pokémon TCG: loja de cartas Pokémon, selados e avulsas",
+    title: "Pokémon TCG: cartas Pokémon, selados e avulsas",
     eyebrow: "LOJA DE POKEMON",
     giftGuide: GIFT_GUIDE_SLUG,
     lead: "A Collecta é uma loja de Pokémon TCG com loja física em Goiânia e envio para todo o Brasil.",
@@ -57,7 +60,7 @@ export const GAME_HUBS: GameHub[] = [
     game: "onepiece",
     path: "/one-piece-card-game",
     name: "One Piece Card Game",
-    title: "One Piece Card Game: decks, promos e cartas avulsas",
+    title: "One Piece Card Game: decks, promos e avulsas",
     eyebrow: "LOJA DE ONE PIECE",
     // Os mesmos nomes de "O que vem" (sealed-guide.ts). Sem a Gift Collection (Lead, seq. 9146).
     giftShelf: {
@@ -98,9 +101,10 @@ export const GAME_HUBS: GameHub[] = [
     game: "riftbound",
     path: "/riftbound",
     name: "Riftbound",
-    title: "Riftbound: cartas avulsas e selados do TCG de League of Legends",
+    title: "Riftbound TCG: cartas avulsas e selados",
     eyebrow: "LOJA DE RIFTBOUND",
     lead: "A Collecta vende Riftbound, o card game de League of Legends, com loja física em Goiânia e envio para todo o Brasil.",
+    metaName: "Riftbound, o TCG de League of Legends,",
     about: [
       {
         title: "O que tem de Riftbound na Collecta",
@@ -125,4 +129,32 @@ export const GAME_HUBS: GameHub[] = [
 
 export function hubFor(game: string): GameHub | undefined {
   return GAME_HUBS.find((h) => h.game === game);
+}
+
+/**
+ * G1223 V18-4: a description do hub, até 155 e sem preço (G550): "Pokémon TCG na Collecta: 50
+ * selados e 420 cartas avulsas em estoque. Loja física em Goiânia, envio para todo o Brasil, Pix
+ * ou cartão." Os números vêm do estoque (pré-venda não conta). Acima de 155, sai "Pix ou cartão",
+ * "física" e "cartas". Sem nada em estoque, fica o texto de antes.
+ */
+export function hubDescription(hub: GameHub, boxes: number, cards: number): string {
+  const parts = (avulsas: string) =>
+    [
+      boxes > 0 ? `${boxes} ${boxes === 1 ? "selado" : "selados"}` : "",
+      cards > 0 ? `${cards} ${cards === 1 ? avulsas.replace(/s\b/g, "") : avulsas}` : "",
+    ]
+      .filter(Boolean)
+      .join(" e ");
+  if (!parts("avulsas")) {
+    return `${hub.lead} Pix ou cartão.`;
+  }
+  const head = `${hub.metaName ?? hub.name} na Collecta:`;
+  return firstFit(
+    [
+      `${head} ${parts("cartas avulsas")} em estoque. Loja física em Goiânia, envio para todo o Brasil, Pix ou cartão.`,
+      `${head} ${parts("cartas avulsas")} em estoque. Loja em Goiânia, envio para todo o Brasil.`,
+      `${head} ${parts("avulsas")} em estoque. Loja em Goiânia, envio para todo o Brasil.`,
+    ],
+    DESCRIPTION_MAX,
+  );
 }
