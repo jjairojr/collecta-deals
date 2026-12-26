@@ -158,6 +158,19 @@ test("G1224+G1225: \"até 50 reais\" fica como antes, com a lista do preço ante
   assert.doesNotMatch(html, /Em estoque agora|Presentes de R\$/);
 });
 
+test("ACEITE-675: em \"até 50 reais\" a frase do guia fica visível, com as classes da main (o 1º card não sobe)", async () => {
+  const guia = "Procurando um presente\\? O guia mostra o que comprar por pessoa e por faixa de preço\\.";
+  const html = await tela("presente até 50 reais", SEM_EXEMPLOS);
+  assert.match(html, new RegExp(`<p role="status" class="mt-3 max-w-\\[680px\\] text-base leading-relaxed text-white">${guia}</p>`));
+  assert.doesNotMatch(html, new RegExp(`class="sr-only">${guia}`));
+  emOrdem(html, ["Procurando um presente", "VER O GUIA DE PRESENTES", "Em estoque até"], "até 50 reais");
+  // As classes são as da main 1c50b0dd (NoResults.tsx:116-121): mesma altura, então o 1º card fica no mesmo y.
+  // Sem a prateleira do preço, segue só para leitor de tela.
+  const presente = await tela("presente", SEM_EXEMPLOS);
+  assert.match(presente, new RegExp(`class="sr-only">${guia}`));
+  assert.doesNotMatch(presente, /Em estoque até/);
+});
+
 test("G1224+G1225: compact só na prateleira de presente; o título de seção segue com 28 px", () => {
   const titulo = le("components/search/SearchTitle.tsx");
   assert.match(titulo, /compact \? "text-\[24px\] sm:text-\[28px\]" : "text-\[28px\]"/);

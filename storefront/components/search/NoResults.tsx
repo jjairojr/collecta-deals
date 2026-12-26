@@ -121,8 +121,12 @@ export default function NoResults({
               <SearchChips words={named} />
             </>
           )}
-          {/* G1224+G1225: a frase fica só para o leitor de tela; o botão já diz o que é. */}
-          <p role={named.length > 0 ? undefined : "status"} className="sr-only">
+          {/* G1224+G1225: a frase fica só para o leitor de tela; o botão já diz o que é. Com a
+              prateleira "Em estoque até R$" ("até 50 reais"), fica visível como antes (Lead, 21952). */}
+          <p
+            role={named.length > 0 ? undefined : "status"}
+            className={underPrice ? "mt-3 max-w-[680px] text-base leading-relaxed text-white" : "sr-only"}
+          >
             Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.
           </p>
           <Link href={guidePath(giftGuide)} className={`${SEARCH_BUTTON} mt-3 bg-brand text-outline`}>
