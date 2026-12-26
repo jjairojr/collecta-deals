@@ -97,8 +97,9 @@ test("G577: o /api/cupom manda as linhas (SKU e quantidade) e o pedido manda pro
   const pedido = src("app/api/pedido/route.ts");
   assert.match(pedido, /promoSkus: rawPromoSkus, \.\.\.rest/);
   assert.match(pedido, /\.\.\.\(promoCode \? \{ promoSkus \} : \{\}\)/);
+  // G1187: o checkPromo mudou para lib/coupons.ts, com o mesmo corpo.
+  assert.match(src("lib/coupons.ts"), /body: JSON\.stringify\(\{ code, lines: promoCheckLines\(lines\) \}\)/);
   const view = src("components/checkout/CheckoutView.tsx");
-  assert.match(view, /body: JSON\.stringify\(\{ code, lines: promoCheckLines\(lines\) \}\)/);
   assert.match(view, /promoSkus: promo \? promoSkusIn\(lines, promo\) : \[\]/);
 });
 

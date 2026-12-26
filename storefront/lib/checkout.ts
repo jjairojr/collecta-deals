@@ -419,7 +419,19 @@ const ORDER_ERRORS: Record<string, string> = {
   // pedido nunca cobra: "Nada foi cobrado" vale nos dois.
   checkout_indisponivel: "Os pedidos pelo site estão pausados. Nada foi cobrado. Feche pelo WhatsApp ou volte depois.",
   erro_interno: "Não conseguimos criar o pedido. Nada foi cobrado. Tente de novo ou feche pelo WhatsApp.",
+  // G1190: recusas do carrinho (orders.go, resolveLines) e dos cupons (coupons.go,
+  // normalizeCouponIDs). Textos do Designer (design.md, 13ª volta).
+  "carrinho vazio": "Seu carrinho está vazio. Nada foi cobrado. Volte ao carrinho e escolha os itens.",
+  "item repetido ou sem sku": "Seu carrinho mudou. Nada foi cobrado. Volte ao carrinho, confira os itens ou feche pelo WhatsApp.",
+  "cupom inválido": "Um cupom não veio certo. Nada foi cobrado. Em Pagamento, toque em Alterar, tire os cupons e escolha de novo.",
+  "cupons demais": "Dá para usar até 20 cupons. Nada foi cobrado. Em Pagamento, toque em Alterar e tire alguns.",
 };
+
+// G1190: o servidor manda "quantidade inválida para <SKU>", com o SKU no fim; não dá para
+// achar pela chave exata. Vale para 0 e para acima de 99 (maxLineQty), por isso o texto não
+// cita o número.
+const BAD_QTY_PREFIX = "quantidade inválida para ";
+const BAD_QTY_TEXT = "Um item está com a quantidade errada. Nada foi cobrado. Volte ao carrinho e ajuste a quantidade.";
 
 /**
  * O corpo da resposta da loja, ou vazio quando ele não é JSON (servidor antigo com texto
@@ -444,6 +456,9 @@ export function previousOrderPaidText(previousOrder?: unknown): string {
 export function orderErrorText(error?: string, previousOrder?: unknown): string {
   if (error === PREVIOUS_ORDER_ACTIVE) {
     return previousOrderPaidText(previousOrder);
+  }
+  if (error?.startsWith(BAD_QTY_PREFIX)) {
+    return BAD_QTY_TEXT;
   }
   return ORDER_ERRORS[error ?? ""] ?? "Não foi possível criar o pedido. Tente de novo em instantes.";
 }
