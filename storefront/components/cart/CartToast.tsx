@@ -17,6 +17,23 @@ import type { Accessory } from "@/lib/types";
 
 const OFFER_LIST = "oferta_toast_acessorio";
 
+// G1038 (design.md:16647): o aviso abre do lado oposto ao toque. Toque nos 45% de cima da
+// tela: embaixo, como antes. Toque mais abaixo, ou sem toque (teclado): em cima. Assim não
+// tapa o ADICIONAR nem o COMPRAR AGORA. A 320, com 50% a slab ainda tapava 16 px.
+const TOP_LIMIT = 0.45;
+const SIDE = {
+  bottom: {
+    box: "bottom-[calc(0.5rem+var(--barra-fixa,0px))] sm:bottom-[calc(1rem+var(--barra-fixa,0px))]",
+    rise: "animate-rise",
+    close: "-top-8",
+  },
+  top: {
+    box: "top-[max(0.5rem,env(safe-area-inset-top))] sm:top-6",
+    rise: "animate-drop",
+    close: "-bottom-8",
+  },
+} as const;
+
 // "Added to cart" toast: how many of that product are in the cart now, or why the
 // tap put nothing in. After a raw single it also offers one card
 // accessory (sleeve or toploader, picked from real stock by the layout) with a
@@ -37,12 +54,32 @@ export default function CartToast({
   const [visible, setVisible] = useState(false);
   const [hover, setHover] = useState(false);
   const seen = useRef<number | null>(null);
+  // Onde foi o último toque, sem contar os de dentro do aviso: o "+ ADD" não faz o aviso
+  // trocar de lado.
+  const tapY = useRef<number | null>(null);
+  const visibleRef = useRef(false);
+  visibleRef.current = visible;
+  const [side, setSide] = useState<"top" | "bottom">("top");
+
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if ((e.target as Element | null)?.closest?.("[data-aviso-carrinho]")) return;
+      tapY.current = e.clientY;
+    };
+    window.addEventListener("pointerdown", onDown, { capture: true, passive: true });
+    return () => window.removeEventListener("pointerdown", onDown, { capture: true });
+  }, []);
 
   const offer = toastOffer(accessory, lastAdded, lines);
 
   useEffect(() => {
     if (!lastAdded) {
       return;
+    }
+    // O lado só é escolhido com o aviso fechado: dois toques seguidos não fazem ele pular.
+    if (!visibleRef.current) {
+      const y = tapY.current;
+      setSide(y !== null && y < window.innerHeight * TOP_LIMIT ? "bottom" : "top");
     }
     setVisible(true);
   }, [lastAdded]);
@@ -81,11 +118,16 @@ export default function CartToast({
 
   const card = shown && (
     <div
-      className="fixed inset-x-3 bottom-[calc(0.5rem+var(--barra-fixa,0px))] z-50 sm:inset-x-auto sm:bottom-[calc(1rem+var(--barra-fixa,0px))] sm:right-6 sm:w-[360px]"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      data-aviso-carrinho
+      className={`fixed inset-x-3 z-50 sm:inset-x-auto sm:right-6 sm:w-[360px] ${SIDE[side].box}`}
+      // G1038: hover só com mouse (G721). No toque, o celular dispara o enter e nunca o leave,
+      // e o aviso não fechava mais. No toque o tempo corre sempre.
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") setHover(true);
+      }}
+      onPointerLeave={() => setHover(false)}
     >
-      <div className="sticker animate-rise relative rounded-[12px] bg-outline p-3 sm:p-3.5 [--sh:5px]">
+      <div className={`sticker ${SIDE[side].rise} relative rounded-[12px] bg-outline p-3 sm:p-3.5 [--sh:5px]`}>
         <div className="flex items-center gap-3">
           {shown.entered && (
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] border-2 border-outline bg-brand-soft font-pixel text-[8px] text-outline">
@@ -116,7 +158,8 @@ export default function CartToast({
         {/* G881: a 320 o aviso cobre o COMPRAR AGORA por até 7 s. O "×" fecha na hora.
             Fica no canto de cima, fora da linha: a 320 não sobra largura na linha sem
             quebrar o "NO CARRINHO: N". Toque de 44 px; o círculo de 28 px fica no canto,
-            e o toque termina acima do VER, sem encostar nele. */}
+            e o toque termina acima do VER, sem encostar nele. Com o aviso em cima (G1038),
+            o × fica logo abaixo do canto, sem sair pelo topo da tela. */}
         <button
           type="button"
           onClick={() => {
@@ -124,7 +167,7 @@ export default function CartToast({
             setHover(false);
           }}
           aria-label="Fechar aviso"
-          className="absolute -right-5 -top-8 grid h-11 w-11 place-items-center"
+          className={`absolute -right-5 ${SIDE[side].close} grid h-11 w-11 place-items-center`}
         >
           <span
             aria-hidden="true"
