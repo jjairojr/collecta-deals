@@ -55,5 +55,8 @@ test("o aviso aparece em toda tela que espera pagamento", () => {
 });
 
 test("a linha do JA PAGUEI troca pelo retorno e é lida pelo leitor de tela", () => {
-  assert.match(plano, /<p aria-live="polite" className="mt-3 text-\[13px\] text-muted"> \{CHECK_HELP\[answer \?\? "none"\]\}/);
+  // G1324: a área viva é a mesma no texto de sempre e no do Pix vencido.
+  assert.match(plano, /<div aria-live="polite" className=\{`mt-3 text-\[13px\] text-muted\$\{overText \? " leading-\[1\.5\]" : ""\}`\}>/);
+  assert.match(plano, /\) : \( <p> \{CHECK_HELP\[answer \?\? "none"\]\}/);
+  assert.equal((plano.match(/aria-live="polite"/g) ?? []).length, 1);
 });

@@ -54,6 +54,26 @@ export const CHECK_HELP: Record<"none" | "failed" | "waiting", string> = {
   waiting: "Ainda não recebemos este pagamento. Pode levar alguns segundos. Se você já pagou, não pague de novo: ",
 };
 
+/**
+ * G1324: a resposta do JA PAGUEI quando o Pix venceu. A tela não sabe se a pessoa pagou (o
+ * pedido segue vencido nos dois casos), então o texto pergunta pelo que ela confere no extrato.
+ * Quem pagou vem primeiro, com o WhatsApp; a ação de compra, que fica acima, só no fim.
+ * Texto aprovado pelo CEO (design.md, G1324). Sem prazo nem estorno.
+ */
+export type OverAction = "COMPRAR DE NOVO" | "FAZER PEDIDO NOVO" | null;
+
+export const CHECK_HELP_OVER = {
+  title: "Ainda não vimos este pagamento.",
+  paid: "Se o dinheiro saiu da sua conta, não pague de novo. Mande o comprovante para a gente:",
+  talk: "Já paguei: falar no WhatsApp",
+} as const;
+
+/** A última frase: com a ação de compra, que está acima do JA PAGUEI; sem ela no esgotado. */
+export function overRefusedText(action: OverAction): string {
+  const base = "Se o banco recusou o código vencido, nada foi pago.";
+  return action ? `${base} Aí é só tocar em ${action}, lá em cima.` : base;
+}
+
 /** Resposta da loja a um toque: nada a dizer se o pedido já mudou de tela (pago, por exemplo). */
 export function answerFor(status: OrderStatus): CheckAnswer {
   return status === "pending" || status === "expired" || status === "cancelled" || status === "failed" ? "waiting" : null;
