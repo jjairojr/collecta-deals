@@ -209,7 +209,7 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 	}
 	resp.ArtVersion = strconv.FormatInt(artVersion, 10)
 	resp.Count = len(resp.Items)
-	writeJSON(w, resp)
+	writeJSONGzip(w, r, resp)
 }
 
 // storefrontItemFor maps one holding to its public catalog entry. It reports
