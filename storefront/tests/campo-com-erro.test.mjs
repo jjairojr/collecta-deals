@@ -34,7 +34,7 @@ test("aviso de campo em 13px, com acento, nunca em pixel de 7px", () => {
     "components/account/LoginForm.tsx",
     "components/account/RegisterForm.tsx",
   ]) {
-    assert.match(ler(tela), /<FieldError>\{(error|check\.reason)\}<\/FieldError>/, tela);
+    assert.match(ler(tela), /<FieldError(?: id=(?:\{`\$\{name\}-erro`\}|"state-erro"))?>\{(error|check\.reason)\}<\/FieldError>/, tela);
     assert.doesNotMatch(ler(tela), /text-\[7px\][^\n]*(error|check\.)/, tela);
   }
 });
