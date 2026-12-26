@@ -11,7 +11,7 @@ import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
-import { GUIDES, guideBySlug, guideFaq, guideMeta, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
+import { GUIDES, guideBySlug, guideFaq, guideMeta, guidePath, SHELF_ID, shelfProducts, topProductOf } from "@/lib/guides";
 import { shipsByPromise } from "@/lib/preorder";
 import { articleJsonLd, breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
 
@@ -50,6 +50,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   const hasShelf = products.length > 0;
   const jump = hasShelf ? guide.shelf?.jump : undefined;
   const base = guide.shelf?.kind === "accessory" ? "acessorio" : "selado";
+  const top = topProductOf(guide, sealed);
   const priceFaq: FaqItem[] =
     guide.shelf && products.length > 0
       ? [
@@ -92,6 +93,18 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
         >
           {guide.answer}
         </p>
+        {top && guide.topProduct && (
+          <p className="mt-4 text-[15px] sm:mt-6 sm:text-[17px]">
+            <Link
+              href={`/selado/${top.slug}`}
+              className="inline-flex min-h-11 items-center font-semibold text-brand-soft underline underline-offset-4"
+            >
+              <span>
+                {guide.topProduct.label}: <span className="whitespace-nowrap">{brl(top.price)} no Pix ›</span>
+              </span>
+            </Link>
+          </p>
+        )}
         {(jump || guide.question) && (
           <div className="mt-4 flex flex-wrap items-center gap-x-5 sm:mt-6">
             {jump && (

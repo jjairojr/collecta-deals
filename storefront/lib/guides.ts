@@ -80,6 +80,11 @@ export interface Guide {
   /** Link ao lado do botão do alto, para uma pergunta desta página (o `id` dela). */
   question?: GuideLink;
   shelf?: GuideShelf;
+  /**
+   * G1207: o selado que a busca e as IAs mais citam com este guia. Vira um link no alto, logo
+   * abaixo da resposta, com o Pix lido do catálogo (nunca escrito aqui). Sem estoque, some.
+   */
+  topProduct?: { slug: string; label: string };
   links: { label: string; href: string }[];
   updated: string;
   /** First publication (AAAA-MM-DD), when known; the schema falls back to `updated`. */
@@ -536,6 +541,7 @@ export const GUIDES: Guide[] = [
       href: "/selado/pokemon/celebracao-30-anos",
       hrefLabel: "VER A COLECAO ›",
     },
+    topProduct: { slug: "pokemon-30th-booster-jp", label: "Booster japonês de 30 anos (M6a)" },
     links: [
       { label: "Kits de 30 anos em chinês", href: "/selado/pokemon/30-anos-china" },
       { label: "Selados Pokémon", href: "/selado/pokemon" },
@@ -837,6 +843,15 @@ export function guidePath(guide: Guide): string {
 
 export function guidesFor(game: string): Guide[] {
   return GUIDES.filter((g) => g.games.includes(game));
+}
+
+/** G1207: o selado do link do alto, só se estiver à venda agora (o Pix vem dele). */
+export function topProductOf(guide: Guide, sealed: Sealed[]): Sealed | undefined {
+  const slug = guide.topProduct?.slug;
+  if (!slug) {
+    return undefined;
+  }
+  return sealed.find((p) => p.slug === slug && !p.soldOut && p.qty > 0 && p.price > 0);
 }
 
 export function shelfProducts(shelf: GuideShelf, sealed: Sealed[], accessories: Accessory[]): Product[] {
