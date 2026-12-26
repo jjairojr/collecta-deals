@@ -86,6 +86,48 @@ export function showsEmptyOrder(f: StockFilter): boolean {
   return !f.q && f.game === "all" && f.kinds.size === 0 && !f.transitOnly && !f.noCostOnly;
 }
 
+// A compra como a busca a lê: vendedor, nota e data.
+export interface OrderFields {
+  store?: string;
+  notes?: string;
+  date: string;
+}
+
+// A data como a tela mostra ("20/12", format.ts) e com o ano ("20/12/2026"), além da
+// do cadastro ("2026-12-20").
+function dateForms(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  return m ? `${m[3]}/${m[2]} ${m[3]}/${m[2]}/${m[1]}` : "";
+}
+
+// O texto de busca de cada compra, sem acento, guardado pelo objeto como o dos itens (G1236).
+const orderTexts = new WeakMap<OrderFields, string>();
+
+export function orderText(order: OrderFields): string {
+  let text = orderTexts.get(order);
+  if (text === undefined) {
+    text = plain(`${order.store ?? ""} ${order.notes ?? ""} ${order.date} ${dateForms(order.date)}`);
+    orderTexts.set(order, text);
+  }
+  return text;
+}
+
+// orderItems: os itens que a compra mostra com o filtro, ou null quando ela sai da lista.
+// A busca que bate na própria compra (vendedor, nota ou data) mostra a compra com os
+// itens que passam nos outros filtros (G1255). Antes a compra sumia: nenhum item tem a
+// data ou a nota da compra no texto dele. Achada assim, a compra sem item nos outros
+// filtros continua fora, como já era com o vendedor; só a compra ainda vazia aparece.
+export function orderItems<T extends Listed>(order: OrderFields & { items: T[] }, f: StockFilter): T[] | null {
+  const own = f.q !== "" && hasWords(orderText(order), f.words ?? searchWords(f.q));
+  if (!own) {
+    const items = order.items.filter((it) => keepItem(it, f));
+    return items.length > 0 || showsEmptyOrder(f) ? items : null;
+  }
+  const others: StockFilter = { ...f, q: "", words: [] };
+  const items = order.items.filter((it) => keepItem(it, others));
+  return items.length > 0 || (order.items.length === 0 && showsEmptyOrder(others)) ? items : null;
+}
+
 // O item enviado, como a lista o mostraria, e a compra dele. "": avulso.
 export interface SentItem {
   item: Listed;

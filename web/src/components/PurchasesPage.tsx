@@ -72,7 +72,7 @@ import {
   type Typed,
 } from "../sameProduct";
 import { itemTraits, soldTraits } from "../itemLabel";
-import { hasWords, plain, searchWords } from "../search";
+import { searchWords } from "../search";
 import {
   DELIVER_ALL_LABEL,
   DELIVER_ALL_SHORT,
@@ -109,7 +109,8 @@ import {
   itemLook,
   keepItem,
   kindOf,
-  matchesItem,
+  orderItems,
+  orderText,
   primeItemTexts,
   noCost,
   showsEmptyOrder,
@@ -265,22 +266,6 @@ function askOf(item: PurchaseItem): number {
   return item.askBRL || item.ligaPriceBRL || 0;
 }
 
-// O texto de busca de cada compra, sem acento, guardado pelo objeto como o dos itens (G1236).
-const orderTexts = new WeakMap<PurchaseView, string>();
-
-function orderText(order: PurchaseView): string {
-  let text = orderTexts.get(order);
-  if (text === undefined) {
-    text = plain(`${order.store ?? ""} ${order.notes ?? ""} ${order.date}`);
-    orderTexts.set(order, text);
-  }
-  return text;
-}
-
-function matchesOrder(order: PurchaseView, q: string, words = searchWords(q)): boolean {
-  return hasWords(orderText(order), words) || order.items.some((it) => matchesItem(it, q, words));
-}
-
 // G332: o aviso de troca de nome leva a Pedidos, e ao pedido, de dentro do Editar.
 const OpenOrderContext = createContext<(id?: string) => void>(() => {});
 
@@ -434,10 +419,11 @@ export default function PurchasesPage({
   const visibleOrders = useMemo(
     () =>
       orders
-        .map((o) => ({ ...o, items: o.items.filter(keep) }))
-        .filter((o) => o.items.length > 0 || showsEmptyOrder(filter))
-        .filter((o) => o.items.length > 0 || matchesOrder(o, q, filter.words)),
-    [orders, keep, filter, q],
+        .flatMap((o) => {
+          const items = orderItems(o, filter);
+          return items ? [{ ...o, items }] : [];
+        }),
+    [orders, filter],
   );
   const visibleLoose = useMemo(() => loose.filter(keep), [loose, keep]);
   // A aba Itens é o estoque inteiro numa lista só, venha o item de um pedido ou
@@ -578,7 +564,7 @@ export default function PurchasesPage({
             enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar carta, vendedor…"
+            placeholder="Buscar carta, vendedor, data, nota…"
             className="w-56 max-sm:h-11 max-sm:w-full max-sm:text-base sm:[&::-webkit-search-cancel-button]:appearance-none"
           />
           <div className="w-44">
