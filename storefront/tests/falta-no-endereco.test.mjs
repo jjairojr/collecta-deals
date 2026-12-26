@@ -116,6 +116,16 @@ test("só o botão da barra do celular muda; o do computador segue CONTINUAR", (
   assert.equal(view.match(/aria-label=\{missing\?\.spoken\}/g).length, 1);
   const bar = view.indexOf("barra-fixa barra-checkout");
   assert.ok(bar > 0 && view.indexOf("missing.lines[0]") > bar);
+  assert.match(
+    view.slice(bar),
+    /: missing \? \([\s\S]*?\{missing\.lines\[0\]\}[\s\S]*?\{missing\.lines\[1\]\}[\s\S]*?\) : \(\s*"CONTINUAR"\s*\)\}/,
+    "com algo faltando, a barra mostra as duas linhas no lugar do CONTINUAR",
+  );
+  assert.equal(
+    view.match(/<span className="block max-\[359px\]:inline">\{missing\.lines\[[01]\]\}<\/span>/g)?.length,
+    2,
+    "abaixo de 360 px as duas linhas viram uma, para caber ao lado do total",
+  );
   assert.match(view, /: "CONTINUAR";/, "o texto do botão do computador");
   assert.ok(!/const actionLabel[^;]*missing/.test(view));
 });
