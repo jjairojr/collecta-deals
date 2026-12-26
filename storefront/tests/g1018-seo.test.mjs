@@ -241,33 +241,30 @@ test("R3: nenhum título de selado repete o jogo", () => {
   assert.equal(titulo(selado(CAIXA)).split("One Piece").length - 1, 1);
 });
 
-test("R3: todo título cabe em 60, ou só passa com nome e pacotes inteiros e o jogo", () => {
+test("R3 (G1221): todo título tem a marca; passa de 60 só sem o jogo e com nome e pacotes inteiros", () => {
   for (const s of selados) {
     const t = titulo(s);
-    const nome = s.headline ?? s.name;
+    assert.ok(t.endsWith(" | Collecta"), t);
     // A ETB (R4) começa por "ETB {coleção}" e tem os testes dela abaixo.
     if (t.length > TITLE_MAX && !t.startsWith("ETB ")) {
-      assert.ok(t.startsWith(nome.slice(0, 20)), t);
-      assert.ok(!t.includes(" | Collecta"), t);
-      // G1028 A2: se nem sem o jogo cabe em 60, o jogo fica.
-      if (!vezes(nome, s.gameLabel)) {
-        assert.ok(t.endsWith(` · ${s.gameLabel}`), t);
-      }
+      // G1221: o jogo é o 1º a sair, antes de cortar o nome.
+      assert.ok(!t.includes(` · ${s.gameLabel}`), t);
+      assert.ok(t.includes(sealedPacks(s)), t);
     }
   }
   assert.ok(titulo(selado(CAIXA)).length <= TITLE_MAX);
   assert.ok(titulo(selado(PACOTE)).length <= TITLE_MAX);
 });
 
-test("R3: corta a marca, depois o subtítulo da coleção, depois o jogo; nome e código ficam", () => {
+test("R3 (G1221): corta o jogo, depois o subtítulo da coleção; a marca, o nome e o código ficam", () => {
   const base = { game: "onepiece", gameLabel: "One Piece", language: "Inglês" };
   assert.equal(sealedProductTitle({ ...base, name: "Case OP18" }).absolute, "Case OP18 · One Piece | Collecta");
   const longo = { ...base, name: "Sleeve Oficial Edição de Teste OP18 The Dominance of God Azul" };
-  assert.equal(sealedProductTitle(longo).absolute, "Sleeve Oficial Edição de Teste OP18 Azul · One Piece");
+  assert.equal(sealedProductTitle(longo).absolute, "Sleeve Oficial Edição de Teste OP18 Azul | Collecta");
   const maior = { ...base, name: "Sleeve Oficial Edição de Teste Comprida OP18 The Dominance of God Azul Claro" };
-  assert.equal(sealedProductTitle(maior).absolute, "Sleeve Oficial Edição de Teste Comprida OP18 Azul Claro");
+  assert.equal(sealedProductTitle(maior).absolute, "Sleeve Oficial Edição de Teste Comprida OP18 Azul Claro | Collecta");
   const caixa = selado(CAIXA);
-  assert.equal(titulo(caixa), "Booster Box One Piece OP18 The Dominance of God (24 pacotes)");
+  assert.equal(titulo(caixa), "Booster Box One Piece OP18 (24 pacotes) | Collecta");
 });
 
 test("R3: o h1 e o link do selado continuam com o nome gravado", () => {
@@ -283,35 +280,36 @@ const ETB_PRISMATICAS = "pokemon-etb-prismatic-evolution";
 const ETB_30_ANOS = "pokemon-etb-30-anos-ing";
 const etbs = () => selados.filter((s) => /cole[cç][aã]o treinador avan[cç]ado/i.test(s.name));
 
-test("R4: as duas ETB do E431 saem como o Designer escreveu, sem os pacotes, até 60", () => {
+test("R4 (G1221): as duas ETB do E431 ficam com os pacotes e a marca; a linha sai para caber em 60", () => {
   const prismaticas = titulo(selado(ETB_PRISMATICAS));
   const trinta = titulo(selado(ETB_30_ANOS));
-  assert.equal(prismaticas, "ETB Evoluções Prismáticas – Coleção Treinador Avançado");
-  assert.equal(trinta, "ETB Celebração de 30 Anos – Coleção Treinador Avançado");
-  assert.equal(prismaticas.length, 54);
-  assert.equal(trinta.length, 54);
-  // Com os pacotes passaria de 60: o "O que vem" das duas diz 9.
+  assert.equal(prismaticas, "ETB Evoluções Prismáticas (9 pacotes) | Collecta");
+  assert.equal(trinta, "ETB Celebração de 30 Anos (9 pacotes) | Collecta");
+  assert.equal(prismaticas.length, 48);
+  assert.equal(trinta.length, 48);
   assert.equal(sealedPacks(selado(ETB_PRISMATICAS)), "(9 pacotes)");
   assert.equal(sealedPacks(selado(ETB_30_ANOS)), "(9 pacotes)");
 });
 
-test("R4: quando cabe, a ETB mantém os pacotes; a marca sai antes deles", () => {
+test("R4 (G1221): a linha vira \"Treinador Avançado\" e depois sai; os pacotes e a marca ficam", () => {
   const reinado = { game: "pokemon", gameLabel: "Pokémon", name: "Coleção Treinador Avançado - Megaevolução 6 - Reinado Delta" };
   assert.equal(sealedPacks(reinado), "(9 pacotes)");
-  assert.equal(titulo(reinado), "ETB Reinado Delta (9 pacotes) – Coleção Treinador Avançado");
-  assert.equal(titulo(reinado).length, 58);
+  assert.equal(titulo(reinado), "ETB Reinado Delta (9 pacotes) | Collecta");
   // Com "(ING)" no nome, igual: o idioma não entra no título.
-  assert.equal(titulo({ ...reinado, name: `(ING) ${reinado.name}` }), "ETB Reinado Delta (9 pacotes) – Coleção Treinador Avançado");
+  assert.equal(titulo({ ...reinado, name: `(ING) ${reinado.name}` }), "ETB Reinado Delta (9 pacotes) | Collecta");
+  // Coleção de nome curto: cabe com a linha inteira.
+  const curta = { game: "pokemon", gameLabel: "Pokémon", name: "Coleção Treinador Avançado - Megaevolução 9 - Tal" };
+  assert.equal(titulo(curta), "ETB Tal – Coleção Treinador Avançado | Collecta");
+  // Cabe só com "Treinador Avançado".
+  const media = { game: "pokemon", gameLabel: "Pokémon", name: "Coleção Treinador Avançado - Megaevolução 9 - Coleção Mais Comprida" };
+  assert.equal(titulo(media), "ETB Coleção Mais Comprida – Treinador Avançado | Collecta");
 });
 
-test("R4: Pokémon Center mantém o nome logo depois da coleção, mesmo passando de 60", () => {
-  assert.equal(
-    titulo(selado("pokemon-etb-30th-pokemon-center")),
-    "ETB Celebração de 30 Anos Pokémon Center – Coleção Treinador Avançado",
-  );
+test("R4: Pokémon Center mantém o nome logo depois da coleção", () => {
+  assert.equal(titulo(selado("pokemon-etb-30th-pokemon-center")), "ETB Celebração de 30 Anos Pokémon Center | Collecta");
   assert.equal(
     titulo(selado("pokemon-ing-colecao-treinador-avancado-megaevolucao-2-5-herois-excelsos-pokemon-center")),
-    "ETB Heróis Excelsos Pokémon Center – Coleção Treinador Avançado",
+    "ETB Heróis Excelsos Pokémon Center | Collecta",
   );
 });
 
@@ -321,7 +319,7 @@ test("R4: toda Coleção Treinador Avançado leva ETB na frente, a coleção e n
   for (const s of lista) {
     const t = titulo(s);
     assert.ok(t.startsWith("ETB "), t);
-    assert.ok(t.includes(" – Coleção Treinador Avançado"), t);
+    assert.ok(t.endsWith(" | Collecta"), t);
     assert.ok(!/escarlate e violeta|megaevolu[cç][aã]o \d/i.test(t), t);
     assert.equal(vezes(t, "ETB"), 1, t);
     // O formato fica como na main: o nome não casa com SEALED_FORMATS.
@@ -379,8 +377,9 @@ const DP13 = "onepiece-case-double-pack-op18";
 const OP18_SUMMARY =
   "Décima oitava coleção de boosters do One Piece Card Game, lançada em inglês em 20 de novembro de 2026. Os temas são Water Seven e os Holy Knights of God: Saint Gunko e Saint Shamrock estreiam no jogo, e a carta Super Alt Art é da Nico Robin.";
 // O "O que vem" da main, copiado à mão: a entrada nova só muda o lugar das linhas.
+// G1221: a caixa ganhou a frase da caixa display fechada (texto do Designer).
 const OP18_MAIN = {
-  [CAIXA]: "24 pacotes com 12 cartas cada, 288 no total. Em inglês.",
+  [CAIXA]: "24 pacotes com 12 cartas cada, 288 no total. Em inglês. Os pacotes vêm dentro da caixa display fechada, com o lacre original de fábrica.",
   [PACOTE]: "1 pacote com 12 cartas. Em inglês.",
   [DP13]: "1 Double Pack: 2 pacotes OP-18 com 12 cartas cada e 1 carta DON!!, de 2 modelos. Cartas em inglês.",
 };

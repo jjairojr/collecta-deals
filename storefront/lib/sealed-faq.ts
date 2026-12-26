@@ -2,7 +2,7 @@ import { brl } from "@/lib/format";
 import { freeShippingRule } from "@/lib/free-shipping";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { preorderAnswer } from "@/lib/preorder";
-import { contentsOf, releaseLabel, type SealedCollection, type SealedShelf } from "@/lib/sealed-guide";
+import { contentsOf, extraFaqOf, releaseLabel, type SealedCollection, type SealedShelf } from "@/lib/sealed-guide";
 import type { FaqItem } from "@/lib/seo";
 import type { Sealed } from "@/lib/types";
 
@@ -86,7 +86,8 @@ export function productFaq(
   if (!item.soldOut) {
     out.push({ q: `Quanto custa o ${item.headline ?? item.name}?`, a: `${priceLine(item)}, na Collecta.` });
   }
-  out.push(...contentsFaq([item]));
+  // G1221: as perguntas próprias do produto vêm logo depois de "O que vem no ...".
+  out.push(...contentsFaq([item]), ...extraFaqOf(item));
   if (item.shipsFrom) {
     out.push({
       q: "Quando a pré-venda é enviada?",

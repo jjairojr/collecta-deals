@@ -4,6 +4,13 @@ import { unitCount } from "@/lib/units";
 
 export const REFERRAL_MIN_ORDER_CENTS = 10000;
 
+/**
+ * G1190: o servidor recusa o pedido com mais de 20 cupons (maxCoupons em
+ * internal/api/coupons.go, erro "cupons demais"). A tela mostra o mesmo limite. Não muda
+ * valor nem regra de cupom.
+ */
+export const MAX_COUPONS = 20;
+
 export interface CheckoutCoupon {
   id: string;
   code: string;
@@ -19,7 +26,7 @@ export function couponsApplicable(
   if (available <= 0 || minOrderCents <= 0) {
     return 0;
   }
-  return Math.min(available, Math.floor(totalCents / minOrderCents));
+  return Math.min(available, Math.floor(totalCents / minOrderCents), MAX_COUPONS);
 }
 
 export interface PromoCoupon {
@@ -168,4 +175,44 @@ export function couponErrorReason(err: unknown): string {
 /** O reason do coupon_error para a recusa do pedido (POST /api/pedido com coupon_invalid). */
 export function couponReplyReason(data: { message?: unknown; reason?: unknown }): string {
   return filled(data.reason) ?? filled(data.message) ?? "coupon_invalid";
+}
+
+/**
+ * G1187: a caixa "Tem um código?" quando o servidor não conseguiu conferir o código: corpo que
+ * não é JSON (página de erro do Railway ou da Vercel), erro_interno ou qualquer 5xx. Não é
+ * recusa do código. Texto do Designer (design.md, 13ª volta). A medição recebe um rótulo
+ * fixo (reason), nunca o erro cru.
+ */
+export const PROMO_UNCHECKED = "Não conseguimos conferir o código agora. Nada foi cobrado. Toque em APLICAR de novo ou siga sem ele.";
+export const PROMO_UNCHECKED_GA = "código não conferido no momento";
+
+function promoUnchecked(): CouponError {
+  return new CouponError(PROMO_UNCHECKED, PROMO_UNCHECKED_GA);
+}
+
+/**
+ * Confere o código em /api/cupom. Lote 177: com as linhas, o servidor diz quais são
+ * novidade (eligibleSkus). G1176: a recusa leva o texto da tela e, à parte, o rótulo da
+ * medição (reason). G1187: falha do servidor (corpo sem JSON, erro_interno, 5xx) vira
+ * PROMO_UNCHECKED, e não "Unexpected token…" nem "Esse cupom não pôde ser aplicado.".
+ */
+export async function checkPromo(code: string, lines: readonly { sku: string; qty: number }[]): Promise<PromoCoupon> {
+  const res = await fetch("/api/cupom", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, lines: promoCheckLines(lines) }),
+  });
+  const body: unknown = await res.json().catch(() => null);
+  if (body === null || typeof body !== "object") {
+    throw promoUnchecked();
+  }
+  const data = body as Partial<PromoCoupon> & { error?: string; message?: string; reason?: string };
+  const promo = res.ok ? promoFrom(data) : null;
+  if (promo) {
+    return promo;
+  }
+  if (res.status >= 500 || data.error === "erro_interno") {
+    throw promoUnchecked();
+  }
+  throw promoCheckError(data);
 }

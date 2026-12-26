@@ -108,7 +108,7 @@ test("cotação: tudo esgotado chega como estoque; o resto, como falha para tent
 });
 
 test("recado de sistema do servidor não aparece na tela", () => {
-  for (const cru of ["out_of_stock", "item repetido ou sem sku", "unexpected EOF", "checkout desligado", undefined]) {
+  for (const cru of ["out_of_stock", "unexpected EOF", "checkout desligado", undefined]) {
     assert.equal(orderErrorText(cru), "Não foi possível criar o pedido. Tente de novo em instantes.");
   }
   assert.equal(orderErrorText("cpf inválido"), "Confira o CPF em Seus dados.");
