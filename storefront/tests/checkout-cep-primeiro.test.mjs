@@ -12,7 +12,8 @@ const view = readFileSync(path.join(root, "components/checkout/CheckoutView.tsx"
 test("checkout: entrega (CEP e frete) é a 1ª etapa, antes dos dados pessoais", () => {
   assert.deepEqual(
     STEPS.map((s) => s.label),
-    ["Entrega", "Dados", "Pagamento", "Revisão"],
+    // G1291: rótulos curtos dos passos 3 e 4; os títulos dos cartões seguem "Pagamento" e "Revisão".
+    ["Entrega", "Dados", "Pagar", "Revisar"],
   );
   assert.deepEqual(
     STEPS.map((s) => s.n),

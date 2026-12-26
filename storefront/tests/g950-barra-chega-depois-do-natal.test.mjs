@@ -1,4 +1,5 @@
 import "./hooks.mjs";
+import { a100 } from "./letra-grande.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -115,6 +116,6 @@ test("G950: na tela, o aviso sai inteiro, na linha sem reticências, e o preço 
   const antes = renderToStaticMarkup(
     createElement(BuyBar, { ...fora, price: "R$ 55,90", priceNote: "no Pix" }, createElement("button", null, "ADICIONAR")),
   );
-  assert.match(antes, /<div class="truncate text-\[13px\] text-\[#c9c9d1\]">Booster coleção de 30 Anos Japonês<\/div>/);
+  assert.match(a100(antes), /<div class="truncate text-\[13px\] text-\[#c9c9d1\]">Booster coleção de 30 Anos Japonês<\/div>/);
   assert.doesNotMatch(antes, /Natal/);
 });

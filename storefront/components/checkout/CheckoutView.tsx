@@ -110,6 +110,7 @@ import {
   cheapestFirst,
   digits,
   hiddenCPF,
+  phoneParts,
   isJoin,
   isOutOfStock,
   isPickup,
@@ -206,6 +207,7 @@ import TrustBlock from "@/components/cart/TrustBlock";
 import { BarViewEvent, FreeShippingNudgeBar } from "@/components/cart/FreeShippingNudge";
 import { nudgeBar } from "@/lib/free-shipping-nudge";
 import { watchTopPhrase, type TopSource } from "@/lib/barra-frete-topo";
+import { useBarraFixaMedida } from "@/lib/use-barra-fixa";
 
 const EMPTY_BUYER: Buyer = { name: "", email: "", phone: "", cpf: "" };
 const EMPTY_ADDRESS: Address = {
@@ -1229,6 +1231,8 @@ export default function CheckoutView({
   // Com o teclado do iPhone aberto, a barra do total sobe e fica logo acima dele. Menos no
   // CEP (G659): ali ela cobriria as entregas, e não há o que continuar antes de escolher uma.
   const payBar = useRef<HTMLDivElement>(null);
+  // G1288: com letra grande, a folga do fim da página acompanha a altura real da barra.
+  useBarraFixaMedida(payBar);
   // No celular, a lista de itens só aparece na Revisão: a barra abre a lista em qualquer etapa.
   const [barItems, setBarItems] = useState(false);
   useEffect(() => setBarItems(false), [step]);
@@ -1984,6 +1988,8 @@ export default function CheckoutView({
         showLocal("pickup");
         requestAnimationFrame(showPickupPlace);
       }}
+      // G1316: nome curto e com acento para o leitor de tela; o resto vai como descrição.
+      srLabel="Retirar em Goiânia-GO, grátis"
     />
   );
 
@@ -2084,6 +2090,7 @@ export default function CheckoutView({
                   inputMode="tel"
                   autoComplete="tel-national"
                   placeholder="(11) 99999-9999"
+                  fitLarge
                 />
                 <Field
                   label="CPF"
@@ -2093,6 +2100,7 @@ export default function CheckoutView({
                   error={buyerErrors.cpf}
                   inputMode="numeric"
                   placeholder="000.000.000-00"
+                  fitLarge
                 />
                 <button
                   type="button"
@@ -2170,6 +2178,7 @@ export default function CheckoutView({
                       autoComplete="postal-code"
                       placeholder="00000-000"
                       large
+                      fitLarge
                     />
                   )}
 
@@ -2583,15 +2592,27 @@ export default function CheckoutView({
           {step === STEP_REVIEW && (
             <StepCard step={STEP_REVIEW} title="Revisão" headingRef={stepHeading}>
               {inAppNotice && <div className="mb-4">{inAppNotice}</div>}
-              <div className="grid gap-3">
+              {/* G1312: os quadros nunca passam do cartão (minmax(0,1fr)); com letra grande, p-3 no
+                  ReviewBlock (@container aqui). */}
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 @container">
                 <ReviewBlock title="Seus dados" onEdit={() => goTo(STEP_BUYER)}>
                   <p>{buyer.name}</p>
-                  {/* Lote 176 (G569): one line each, so the phone never breaks in the middle. */}
+                  {/* Lote 176 (G569): one line each, so the phone never breaks in the middle.
+                      G1312: com letra grande, quebra só depois do DDD; cada parte inteira. */}
                   <p className="text-muted [overflow-wrap:anywhere]">{buyer.email}</p>
-                  <p className="whitespace-nowrap text-muted">{buyer.phone}</p>
+                  <p className="text-muted">
+                    {phoneParts(buyer.phone).map((part, i) => (
+                      <Fragment key={i}>
+                        {i > 0 && " "}
+                        <span className="whitespace-nowrap">{part}</span>
+                      </Fragment>
+                    ))}
+                  </p>
                   {/* G1161: para conferir o CPF antes de pagar, só com os 2 últimos blocos. */}
                   {hiddenCPF(buyer.cpf) && (
-                    <p className="whitespace-nowrap text-muted">CPF {hiddenCPF(buyer.cpf)}</p>
+                    <p className="text-muted">
+                      CPF <span className="whitespace-nowrap">{hiddenCPF(buyer.cpf)}</span>
+                    </p>
                   )}
                 </ReviewBlock>
                 <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
@@ -2781,7 +2802,7 @@ export default function CheckoutView({
         {showBar && (
           <div
             ref={payBar}
-            className={`barra-fixa barra-checkout ${barTwoFloors ? "barra-fixa-dois " : ""}fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden`}
+            className={`barra-fixa barra-checkout ${barTwoFloors ? "barra-fixa-dois " : ""}fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden @container`}
           >
             {barItems && (
               <div id="checkout-bar-itens" className="mb-3 border-b-[3px] border-[#3a3a42] pb-2">
@@ -2822,7 +2843,7 @@ export default function CheckoutView({
                 {beforePaying}
               </p>
             )}
-            <div data-barra-andares={barTwoFloors ? "2" : undefined} className={`flex items-center gap-3 ${floors("flex-wrap", "max-[359px]:flex-wrap")}`}>
+            <div data-barra-andares={barTwoFloors ? "2" : undefined} className={`flex items-center gap-3 ${floors("flex-wrap", "max-[359px]:flex-wrap @max-[17em]:flex-wrap")}`}>
               {step > 1 && (
                 <button
                   type="button"
@@ -2839,9 +2860,12 @@ export default function CheckoutView({
                 onClick={() => setBarItems((v) => !v)}
                 aria-expanded={barItems}
                 aria-controls="checkout-bar-itens"
-                className={`min-w-0 flex-1 text-left ${floors("order-first basis-full min-h-11", "min-h-12 max-[359px]:order-first max-[359px]:basis-full max-[359px]:min-h-11")}`}
+                className={`min-w-0 flex-1 text-left ${floors("order-first basis-full min-h-11", "min-h-12 max-[359px]:order-first max-[359px]:basis-full max-[359px]:min-h-11 @max-[17em]:order-first @max-[17em]:basis-full @max-[17em]:min-h-11")}`}
               >
-                {/* Lote 289 (G880, D1 do Designer): na barra de 2 andares (abaixo de 360, ou com o
+                {/* G1307/G1311: com letra grande (@max-[17em], a barra é @container) a barra fica em
+                    2 andares em qualquer largura, e o total volta ao arranjo de 1 andar: rótulo e
+                    itens em cima, preço inteiro embaixo. A 100% nunca liga (17em = 272 px).
+                    Lote 289 (G880, D1 do Designer): na barra de 2 andares (abaixo de 360, ou com o
                     ABRIR NAVEGADOR) o "3 itens ^" sobe para a linha do preço: "TOTAL R$ X  3 itens ^".
                     Sai uma linha inteira da barra. Em 1 andar fica como era: rótulo e itens em cima,
                     preço embaixo. Os textos e a conta não mudam. */}
@@ -2850,20 +2874,20 @@ export default function CheckoutView({
                     {shownChosen ? "TOTAL" : "SEM O FRETE"}
                   </span>
                   <span
-                    className={`row-start-1 inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-brand-soft underline underline-offset-2 ${floors("col-start-3 justify-self-end", "col-start-2 justify-self-start max-[359px]:col-start-3 max-[359px]:justify-self-end")}`}
+                    className={`row-start-1 inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-brand-soft underline underline-offset-2 ${floors("col-start-3 justify-self-end @max-[17em]:col-start-2 @max-[17em]:justify-self-start", "col-start-2 justify-self-start max-[359px]:col-start-3 max-[359px]:justify-self-end @max-[17em]:col-start-2 @max-[17em]:justify-self-start")}`}
                   >
                     {unitsLabel(units)}
                     {barItems ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
                   </span>
                   <span
-                    className={`whitespace-nowrap font-pixel text-[13px] text-brand ${floors("col-start-2 row-start-1", "col-span-3 col-start-1 row-start-2 max-[359px]:col-span-1 max-[359px]:col-start-2 max-[359px]:row-start-1")}`}
+                    className={`whitespace-nowrap font-pixel text-[13px] text-brand ${floors("col-start-2 row-start-1 @max-[17em]:col-span-3 @max-[17em]:col-start-1 @max-[17em]:row-start-2", "col-span-3 col-start-1 row-start-2 max-[359px]:col-span-1 max-[359px]:col-start-2 max-[359px]:row-start-1 @max-[17em]:col-span-3 @max-[17em]:col-start-1 @max-[17em]:row-start-2")}`}
                   >
                     {brl(shownTotalCents)}
                   </span>
                   {/* G969 (AJUSTE da Designer, 360 Chrome e 390 WebKit): na barra de 1 andar, a linha de
                       espera desce em 2 linhas em vez de cortar com "…". Fora da espera, como era. */}
                   <span
-                    className={`col-span-3 col-start-1 min-w-0 text-[11px] text-muted ${shippingWaits && !barTwoFloors ? BAR_WAIT_LINES : floors("row-start-2 line-clamp-2", "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
+                    className={`col-span-3 col-start-1 min-w-0 text-[11px] text-muted ${shippingWaits && !barTwoFloors ? BAR_WAIT_LINES : floors("row-start-2 line-clamp-2 @max-[17em]:row-start-3", "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal @max-[17em]:row-start-3 @max-[17em]:line-clamp-2 @max-[17em]:whitespace-normal")}`}
                   >
                     {shippingWaits ? SHIPPING_PENDING_TEXT[payment] : barNote}
                   </span>
@@ -2872,7 +2896,7 @@ export default function CheckoutView({
               <button
                 type="submit"
                 disabled={actionDisabled}
-                className={`min-h-[48px] shrink-0 rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 ${floors("flex-1", "max-[359px]:flex-1")}`}
+                className={`min-h-[48px] shrink-0 rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 ${floors("flex-1", "max-[359px]:flex-1 @max-[17em]:flex-1")}`}
               >
                 {cardOutside && step >= STEP_PAYMENT
                   ? "ABRIR NAVEGADOR"
@@ -2929,8 +2953,9 @@ export function moneyLines(
   } else if (pickup && shipping === 0) {
     out.push(
       <Fragment key="frete">
+        {/* G1313: com letra grande, "grátis" pode descer sozinho; "Goiânia-GO," fica inteiro. */}
         <span className="whitespace-nowrap">+ retirada em</span>{" "}
-        <span className="whitespace-nowrap">Goiânia-GO, grátis</span>
+        <span className="whitespace-nowrap">Goiânia-GO,</span> grátis
       </Fragment>,
     );
   } else if (shipping !== undefined && shipping !== null) {

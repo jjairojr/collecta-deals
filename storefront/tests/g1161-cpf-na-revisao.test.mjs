@@ -37,8 +37,9 @@ test("a Revisão traz a linha do CPF escondido logo depois do telefone", () => {
   const start = view.indexOf('<ReviewBlock title="Seus dados"');
   assert.ok(start > 0, "bloco Seus dados");
   const block = view.slice(start, view.indexOf("</ReviewBlock>", start));
-  const phone = block.indexOf("{buyer.phone}</p>");
-  const cpf = block.search(/\{hiddenCPF\(buyer\.cpf\) && \(\s*<p className="whitespace-nowrap text-muted">CPF \{hiddenCPF\(buyer\.cpf\)\}<\/p>/);
+  // G1312: telefone e CPF quebram só entre as partes, cada parte inteira.
+  const phone = block.indexOf("{phoneParts(buyer.phone).map(");
+  const cpf = block.search(/\{hiddenCPF\(buyer\.cpf\) && \(\s*<p className="text-muted">\s*CPF <span className="whitespace-nowrap">\{hiddenCPF\(buyer\.cpf\)\}<\/span>\s*<\/p>/);
   assert.ok(phone > 0, "linha do telefone");
   assert.ok(cpf > phone, "linha do CPF depois do telefone");
   assert.ok(!/\{\s*(?:maskCPF\()?buyer\.cpf\)?\s*\}/.test(block), "CPF inteiro nunca no bloco");

@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Check } from "lucide-react";
 import { pixelText } from "@/lib/format";
 import { STEPS, type StepNumber } from "@/lib/checkout-steps";
@@ -17,36 +18,45 @@ export function StepIndicator({
   reached: StepNumber;
   onGo: (n: StepNumber) => void;
 }) {
+  // G1291: com letra grande (abaixo de 12.5em no @container, 200 px a 100%), só o passo atual
+  // mostra o nome, na mesma linha do número; os outros viram quadrados de 44 px com o número, e o
+  // nome fica para o leitor de tela. A 100% nunca liga: as 4 colunas de hoje.
+  // G1315: o passo atual não é "desativado" para o leitor de tela (aria-disabled em vez de
+  // disabled), e os feitos dizem "concluída". Os passos ainda não liberados seguem disabled.
   return (
-    <ol className="grid grid-cols-4 gap-2" aria-label="Etapas do checkout">
-      {STEPS.map((s) => {
-        const done = s.n < current;
-        const active = s.n === current;
-        const canGo = s.n <= reached && !active;
-        return (
-          <li key={s.n}>
-            <button
-              type="button"
-              onClick={() => canGo && onGo(s.n)}
-              disabled={!canGo}
-              aria-current={active ? "step" : undefined}
-              className={`sticker flex min-h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[10px] px-1 py-2 text-center [--sh:3px] ${
-                active
-                  ? "bg-brand text-white"
-                  : done
-                    ? "bg-outline text-brand-soft hover:text-white"
-                    : "bg-outline text-faint"
-              } disabled:cursor-default`}
-            >
-              <span className="flex items-center gap-1 font-pixel text-[10px]">
-                {done ? <Check size={12} strokeWidth={3} aria-hidden /> : s.n}
-              </span>
-              <span className="text-[11px] leading-none sm:text-xs">{s.label}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="@container">
+      <ol className="grid grid-cols-4 gap-2 @max-[12.5em]:flex @max-[12.5em]:gap-1.5" aria-label="Etapas do checkout">
+        {STEPS.map((s) => {
+          const done = s.n < current;
+          const active = s.n === current;
+          const canGo = s.n <= reached && !active;
+          return (
+            <li key={s.n} className={active ? "@max-[12.5em]:min-w-0 @max-[12.5em]:flex-1" : "@max-[12.5em]:w-11 @max-[12.5em]:shrink-0"}>
+              <button
+                type="button"
+                onClick={() => canGo && onGo(s.n)}
+                disabled={!canGo && !active}
+                aria-disabled={active ? true : undefined}
+                aria-current={active ? "step" : undefined}
+                aria-label={done ? `${s.label}, concluída` : undefined}
+                className={`sticker flex min-h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[10px] px-1 py-2 text-center [--sh:3px] ${
+                  active
+                    ? "bg-brand text-white @max-[12.5em]:flex-row @max-[12.5em]:gap-1.5"
+                    : done
+                      ? "bg-outline text-brand-soft hover:text-white"
+                      : "bg-outline text-faint"
+                } disabled:cursor-default aria-disabled:cursor-default @max-[12.5em]:min-h-11`}
+              >
+                <span className="flex items-center gap-1 font-pixel text-[10px]">
+                  {done ? <Check size={12} strokeWidth={3} aria-hidden /> : s.n}
+                </span>
+                <span className={`text-[11px] leading-none sm:text-xs${active ? "" : " @max-[12.5em]:sr-only"}`}>{s.label}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -62,10 +72,12 @@ export function StepCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="sticker rounded-[14px] bg-surface p-5 sm:p-6 [--sh:5px]">
-      <div className="mb-5 flex items-baseline gap-3">
+    // G1313: com letra grande (abaixo de 12em no @container do cartão), o número da etapa fica em
+    // cima do título, e o título pode hifenizar em vez de passar da borda. A 100% nunca liga.
+    <section className="sticker rounded-[14px] bg-surface p-5 sm:p-6 [--sh:5px] @container">
+      <div className="mb-5 flex items-baseline gap-3 @max-[12em]:flex-col @max-[12em]:items-start @max-[12em]:gap-2">
         <span className="font-pixel text-[9px] text-brand">{`0${step}`}</span>
-        <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-6 font-display text-2xl font-bold leading-none text-white outline-none">
+        <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-6 font-display text-2xl font-bold leading-none text-white outline-none @max-[12em]:max-w-full @max-[12em]:hyphens-auto">
           {title}
         </h2>
       </div>
@@ -93,6 +105,7 @@ export function ChoiceCard({
   details,
   selected,
   onSelect,
+  srLabel,
 }: {
   title: string;
   lines: React.ReactNode[];
@@ -106,7 +119,16 @@ export function ChoiceCard({
   details?: React.ReactNode;
   selected: boolean;
   onSelect: () => void;
+  /**
+   * G1316: nome curto, com acento, para o leitor de tela (o título em letra pixel sai sem acento).
+   * As linhas e a nota viram a descrição (aria-describedby). Sem ele, o nome é o texto do botão.
+   */
+  srLabel?: string;
 }) {
+  const id = useId();
+  const described = srLabel
+    ? [...lines.map((_, i) => `${id}-l${i}`), ...(note ? [`${id}-nota`] : [])].join(" ")
+    : undefined;
   const boxed = details !== undefined;
   const frame = !boxed ? "sticker rounded-[12px] [--sh:3px]" : details ? "rounded-t-[8px]" : "rounded-[8px]";
   const button = (
@@ -114,6 +136,8 @@ export function ChoiceCard({
       type="button"
       role="radio"
       aria-checked={selected}
+      aria-label={srLabel}
+      aria-describedby={described}
       onClick={onSelect}
       className={`${frame} flex min-h-[64px] w-full flex-col items-stretch justify-center px-3.5 py-3 text-left transition-colors ${
         selected ? "bg-brand text-white" : "bg-outline text-[#c9c9d1] hover:text-white"
@@ -131,7 +155,7 @@ export function ChoiceCard({
         <span className="min-w-0 flex-1">
           <span className="block font-pixel text-[9px] leading-relaxed">{pixelText(title)}</span>
           {lines.map((l, i) => (
-            <span key={i} className={`block text-[13px] leading-snug ${selected ? "text-white/90" : "text-muted"}`}>
+            <span key={i} id={srLabel ? `${id}-l${i}` : undefined} className={`block text-[13px] leading-snug ${selected ? "text-white/90" : "text-muted"}`}>
               {l}
             </span>
           ))}
@@ -146,6 +170,7 @@ export function ChoiceCard({
       </span>
       {note && (
         <span
+          id={srLabel ? `${id}-nota` : undefined}
           className={`mt-2.5 block border-t-2 pt-2 text-[13px] ${notePlain ? "" : "font-bold "}leading-snug text-white ${
             selected ? "border-white/35" : "border-white/10"
           }`}
@@ -177,8 +202,10 @@ export function ReviewBlock({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-[12px] border-[3px] border-outline p-4">
-      <div className="mb-2 flex items-center justify-between gap-3">
+    // G1312: com letra grande (o grid da Revisão é @container), menos espaço por dentro e o
+    // "Alterar" desce se não couber ao lado do título.
+    <div className="rounded-[12px] border-[3px] border-outline p-4 @max-[12em]:p-3">
+      <div className="mb-2 flex items-center justify-between gap-3 @max-[12em]:flex-wrap">
         <h3 className="font-pixel text-[9px] text-brand-soft">{pixelText(title)}</h3>
         <button
           type="button"

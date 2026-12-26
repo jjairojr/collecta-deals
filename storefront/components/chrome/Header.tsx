@@ -10,6 +10,7 @@ import { pixelText } from "@/lib/format";
 import { SEARCH_PATH } from "@/lib/search-path";
 import { SEARCH_PLACEHOLDER, typedTerm, useKeepTypedText, useSearchedTerm, useSiteSearch } from "@/lib/use-site-search";
 import Container from "@/components/ui/Container";
+import { LOGO_SIZE } from "@/lib/logo";
 
 /**
  * No celular são duas linhas: marca e conta; busca e carrinho. Ao rolar, só a segunda
@@ -49,7 +50,8 @@ export default function Header() {
               className="h-full w-full object-cover"
             />
           </span>
-          <span className="font-display logo-shadow text-[28px] leading-none text-white sm:text-[34px]">
+          {/* G1290: no celular o logo não cresce com a letra (LOGO_SIZE). */}
+          <span className={`font-display logo-shadow ${LOGO_SIZE} leading-none text-white sm:text-[34px]`}>
             COLLECTA
           </span>
         </Link>

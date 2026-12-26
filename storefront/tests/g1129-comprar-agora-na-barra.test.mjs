@@ -5,6 +5,7 @@ import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import "./hooks.mjs";
+import { a100 } from "./letra-grande.mjs";
 
 // G1129: no selado com kits, o botão da barra fixa é o COMPRAR AGORA, com o mesmo buyNow
 // da página, e a barra observa o COMPRAR AGORA da página. Sem kits, pré-venda e esgotado
@@ -245,7 +246,7 @@ test("abaixo de 360 px o COMPRAR AGORA da barra encolhe, e o preço nunca quebra
   assert.match(BUY_BAR_BUTTON, /\bpx-4\b/);
   assert.match(BUY_BAR_BUTTON, /\btext-\[10px\]/);
   // o preço da barra continua em uma linha, com o "no Pix"
-  assert.match(ler("components/product/BuyBar.tsx"), /<div className="mt-0\.5 whitespace-nowrap text-white">/);
+  assert.match(a100(ler("components/product/BuyBar.tsx")), /<div className="mt-0\.5 whitespace-nowrap text-white">/);
   assert.equal(barraDe(abre(selado())).props.priceNote, "no Pix");
 });
 

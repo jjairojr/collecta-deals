@@ -24,7 +24,8 @@ test("G887: as duas linhas do ⋯ guardam a altura da barra embaixo", () => {
   assert.ok(notice.includes(`<p id="inapp-card-manual" className={\`${MARGIN} `));
   assert.ok(early.includes(`<p id="inapp-early-manual" className="${MARGIN} `));
   const css = read("app/globals.css");
-  assert.match(css, /--barra-fixa: calc\(/);
+  // G1288: a folga de sempre continua dentro do max().
+  assert.match(css, /--barra-fixa: max\(\s*calc\(/);
 });
 
 test("G887: \"Ou copie o link do carrinho\" tem 44 px de toque", () => {

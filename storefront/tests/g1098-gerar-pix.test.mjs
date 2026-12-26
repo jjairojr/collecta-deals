@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { a100 } from "./letra-grande.mjs";
 
 // G1098: o botão final do checkout diz GERAR PIX no celular e no computador (G433).
-const checkout = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8")
+// G1288: a tela a 100%, sem as classes de letra grande.
+const checkout = a100(readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8"))
   .replace(/\/\/[^\n]*/g, "")
   .replace(/\s+/g, " ");
 

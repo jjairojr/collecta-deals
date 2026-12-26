@@ -37,7 +37,8 @@ const PAC = { serviceID: 1, company: "Correios", name: "PAC", priceBRL: 28.82, d
 test("Pagamento: a retirada diz a cidade, e só quebra entre \"em\" e \"Goiânia-GO\"", () => {
   assert.equal(
     frete(0, false, true),
-    '<p><span class="whitespace-nowrap">+ retirada em</span> <span class="whitespace-nowrap">Goiânia-GO, grátis</span></p>',
+    // G1313: com letra grande, "grátis" pode descer; "Goiânia-GO," fica inteiro.
+    '<p><span class="whitespace-nowrap">+ retirada em</span> <span class="whitespace-nowrap">Goiânia-GO,</span> grátis</p>',
   );
   // O valor dos itens não muda com a retirada.
   assert.equal(html(moneyLines(18990, 0, false, true)[0]), html(moneyLines(18990, 0)[0]));
