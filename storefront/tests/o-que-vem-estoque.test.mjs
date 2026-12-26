@@ -56,7 +56,8 @@ const ESPERADO = [
   [PLAYMAT_5, "1 playmat e 1 carta do Luffy."],
   [STRONG, "1 pacote com 3 cartas, em japonês. São 3 modelos de carta ao todo."],
   [MEAT, "1 carta Monkey D. Luffy P-159, em japonês. Foi brinde da revista Weekly Shonen Jump nº 33, de 13/07/2026."],
-  [RADIANCE, "24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 2 foil raras ou melhores, 1 foil de qualquer raridade e 1 ficha."],
+  // G1173: texto conferido no site oficial da Riot (vagas do pacote), agora na coleção Radiance.
+  [RADIANCE, "24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 1 foil de qualquer raridade, 1 rara ou épica, 1 rara ou melhor e 1 ficha ou runa."],
 ];
 
 test("os 22 selados confirmados do estoque dizem o que vem, cada um com o seu texto", () => {
@@ -117,7 +118,8 @@ test("o que falta na fonte não aparece no texto", () => {
 });
 
 test("produto sem coleção no guia não ganha coleção nem página nova", () => {
-  for (const s of [TORNEIOS, GRENINJA, MEGA_DREAM, STORM, GEM_BADGE, PRISMATIC, HEROINES, RADIANCE]) {
+  // G1173: a Radiance ganhou coleção; o teste dela fica em g1173-guia-radiance.test.mjs.
+  for (const s of [TORNEIOS, GRENINJA, MEGA_DREAM, STORM, GEM_BADGE, PRISMATIC, HEROINES]) {
     assert.equal(collectionOf(s), undefined, s.name);
   }
   // G1018 R5: o DP-13 entra no OP18, que só tem o "Sobre", sem página própria.

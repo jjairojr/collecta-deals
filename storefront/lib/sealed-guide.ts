@@ -376,6 +376,35 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
       "Quarta coleção do Riftbound, o TCG de League of Legends, lançada em inglês em 31 de julho de 2026.",
     contents: [{ match: /caixa de booster|booster box/i, text: "24 pacotes de booster de 14 cartas cada." }],
   },
+  // G1173: Radiance, conferida em 25/12/2026 no site oficial (playriftbound.com, "The Radiance
+  // Overview"), no PDF da UVS Games para lojas e no press release da Riot de 23/10/2026. Os 24
+  // pacotes da caixa vêm do título da loja; a quantidade do case não tem fonte, então ele fica
+  // sem "O que vem". Nenhum texto diz o idioma: espera a resposta do Jairo (G104).
+  {
+    game: "riftbound",
+    slug: "radiance",
+    name: "Radiance",
+    short: "Radiance",
+    nameEN: "Radiance",
+    released: "2026-10-23",
+    match: /radiance/i,
+    summary:
+      "Quinta coleção do Riftbound, o TCG de League of Legends, lançada em 23 de outubro de 2026. São mais de 180 cartas, mais de 60 delas Showcase, com 9 Lendas novas, entre elas Ekko, Evelynn e Seraphine, e as mecânicas Deploy, Show Off e Disarm.",
+    contents: [
+      {
+        match: /^booster box radiance\b/i,
+        language: "Inglês",
+        untagged: true,
+        text: "24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 1 foil de qualquer raridade, 1 rara ou épica, 1 rara ou melhor e 1 ficha ou runa.",
+      },
+      {
+        match: /^booster riftbound radiance\b/i,
+        language: "Inglês",
+        untagged: true,
+        text: "1 pacote com 14 cartas: 7 comuns, 3 incomuns, 1 foil de qualquer raridade, 1 rara ou épica, 1 rara ou melhor e 1 ficha ou runa.",
+      },
+    ],
+  },
 ];
 
 // O que vem nos produtos que não são de nenhuma coleção acima. Cada linha foi conferida
@@ -461,14 +490,8 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
       text: "1 carta Monkey D. Luffy P-159, em japonês. Foi brinde da revista Weekly Shonen Jump nº 33, de 13/07/2026.",
     },
   ],
-  riftbound: [
-    {
-      match: /^booster box radiance\b/i,
-      language: "Inglês",
-      untagged: true,
-      text: "24 pacotes de booster com 14 cartas cada: 7 comuns, 3 incomuns, 2 foil raras ou melhores, 1 foil de qualquer raridade e 1 ficha.",
-    },
-  ],
+  // G1173: a caixa da Radiance foi para a coleção, com o texto conferido no site oficial.
+  riftbound: [],
 };
 
 export interface FormatInfo {
