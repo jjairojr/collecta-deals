@@ -227,32 +227,6 @@ func shipments(a Address) *preference.ShipmentsRequest {
 	}
 }
 
-func (c *Client) GetPayment(ctx context.Context, id int64) (Payment, error) {
-	resp, err := c.payments.Get(ctx, int(id))
-	if err != nil {
-		return Payment{}, paymentError(id, err)
-	}
-	if resp == nil {
-		return Payment{}, fmt.Errorf("mercadopago payment %d: resposta vazia", id)
-	}
-	// Sem o número não dá para saber de quem é. Com o erro, o Mercado Pago avisa de novo.
-	if resp.ID == 0 {
-		return Payment{}, fmt.Errorf("mercadopago payment %d: resposta sem o número do pagamento", id)
-	}
-	return Payment{
-		ID:                int64(resp.ID),
-		Status:            resp.Status,
-		StatusDetail:      resp.StatusDetail,
-		ExternalReference: resp.ExternalReference,
-		AmountBRL:         resp.TransactionAmount,
-		Method:            resp.PaymentMethodID,
-		Type:              resp.PaymentTypeID,
-		Installments:      resp.Installments,
-		CreatedAt:         resp.DateCreated,
-		SiteKey:           siteKey(resp.Metadata),
-	}, nil
-}
-
 func siteKey(metadata map[string]any) string {
 	key, _ := metadata[siteKeyField].(string)
 	return key
