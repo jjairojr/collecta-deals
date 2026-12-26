@@ -106,13 +106,14 @@ test("G1035.4: valor estranho no campo é ignorado, e o próprio endereço não 
   assert.deepEqual(await caminhos(dados), { "onepiece-deckbox-inventado": `/acessorio/${NOVO}` });
 });
 
-test("G1035.5: só acessório traz endereço antigo", async () => {
+// G1241: carta e selado também trazem endereço antigo (troca de jogo e lotes juntados).
+test("G1035.5: carta e selado também trazem endereço antigo (G1241)", async () => {
   const dados = base();
   dados.items[1].formerSlugs = ["onepiece-caixa-de-antes"];
   dados.items[2].formerSlugs = ["pokemon-carta-de-antes-001"];
   const r = await caminhos(dados);
-  assert.equal(r["onepiece-caixa-de-antes"], undefined);
-  assert.equal(r["pokemon-carta-de-antes-001"], undefined);
+  assert.equal(r["onepiece-caixa-de-antes"], "/selado/onepiece-booster-box-inventado");
+  assert.equal(r["pokemon-carta-de-antes-001"], "/carta/pokemon-carta-viva-001");
 });
 
 test("G1035.6: acessório esgotado que mudou de lista também leva ao endereço novo", async () => {
