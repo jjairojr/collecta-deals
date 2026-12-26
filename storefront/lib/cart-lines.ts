@@ -1,3 +1,4 @@
+import { cardName } from "@/lib/card-name";
 import type { Accessory, CartLine, KitOffer, Sealed, Single } from "@/lib/types";
 
 export const STORE_SELLER = "Collecta Oficial";
@@ -8,6 +9,7 @@ export function singleToCartLine(item: Single): Omit<CartLine, "qty"> {
     sku: item.sku,
     kind: "single",
     name: item.name,
+    title: cardName(item),
     meta: [item.set, item.number, item.variant, item.condition].filter(Boolean).join(" · "),
     seller: STORE_SELLER,
     price: item.price,

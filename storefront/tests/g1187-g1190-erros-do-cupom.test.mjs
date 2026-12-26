@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 // G1187: a caixa "Tem um código?" não mostra "Unexpected token…" quando o servidor falha.
 // G1190: as recusas do carrinho e dos cupons têm texto próprio, e a tela trava em 20 cupons
 // como o servidor. Textos do Designer (design.md, 13ª volta).
-const { checkPromo, couponErrorReason, couponsApplicable, MAX_COUPONS, PROMO_UNCHECKED, PROMO_UNCHECKED_GA } =
+const { checkPromo, CouponError, couponErrorReason, couponsApplicable, MAX_COUPONS, PROMO_UNCHECKED, PROMO_UNCHECKED_GA } =
   await import("../lib/coupons.ts");
 const { orderErrorText } = await import("../lib/checkout.ts");
 
@@ -35,6 +35,7 @@ test("G1187: corpo que não é JSON vira a frase fixa, e não o erro cru", async
     await assert.rejects(checkPromo("NATAL", LINHAS), (err) => {
       assert.equal(err.message, PROMO_UNCHECKED);
       assert.doesNotMatch(err.message, /Unexpected|JSON|token/);
+      assert.equal(couponErrorReason(err), PROMO_UNCHECKED_GA);
       return true;
     });
   }
@@ -48,7 +49,21 @@ test("G1187: respostas JSON seguem como antes", async () => {
   await assert.rejects(checkPromo("X", LINHAS), { message: "Cupom não encontrado" });
   responder(Response.json({ error: "login_required" }, { status: 401 }));
   await assert.rejects(checkPromo("X", LINHAS), { message: "Sua sessão expirou. Entre de novo para usar cupons." });
-  responder(Response.json({ error: "backend indisponível" }, { status: 502 }));
+  // G1176: a recusa leva o texto da tela e, à parte, o rótulo da medição.
+  responder(
+    Response.json(
+      { error: "coupon_invalid", reason: "Cupom não encontrado", message: "Não achamos esse cupom. Confira o código e digite de novo." },
+      { status: 409 },
+    ),
+  );
+  await assert.rejects(checkPromo("X", LINHAS), (err) => {
+    assert.ok(err instanceof CouponError);
+    assert.equal(err.message, "Não achamos esse cupom. Confira o código e digite de novo.");
+    assert.equal(couponErrorReason(err), "Cupom não encontrado");
+    return true;
+  });
+  // 4xx sem texto segue na recusa genérica.
+  responder(Response.json({ error: "coupon_invalid" }, { status: 409 }));
   await assert.rejects(checkPromo("X", LINHAS), { message: "Esse cupom não pôde ser aplicado." });
   // As linhas vão só com SKU e quantidade, como no lote 177.
   let enviado;
@@ -60,13 +75,37 @@ test("G1187: respostas JSON seguem como antes", async () => {
   assert.deepEqual(enviado, { code: "NATAL", lines: [{ sku: "A", qty: 2 }] });
 });
 
+test("G1187 (condição do CEO para a #652): erro_interno e 5xx com JSON viram a frase fixa", async () => {
+  // A #652 faz o /api/promos/check responder 500 {"error":"erro_interno"} quando falha ao ler
+  // os pedidos ou as novidades. Isso não é recusa do código: a tela pede para tentar de novo.
+  const casos = [
+    Response.json({ error: "erro_interno" }, { status: 500 }),
+    Response.json({ error: "erro_interno", message: "texto do sistema" }, { status: 500 }),
+    Response.json({ error: "erro_interno" }, { status: 409 }),
+    Response.json({ error: "checkout desligado" }, { status: 503 }),
+    Response.json({ error: "backend indisponível" }, { status: 502 }),
+    Response.json({ error: "coupon_invalid", message: "Cupom não encontrado" }, { status: 500 }),
+    Response.json({ code: "NATAL", kind: "fixed", valueCents: 500 }, { status: 500 }),
+  ];
+  for (const res of casos) {
+    responder(res);
+    await assert.rejects(checkPromo("NATAL", LINHAS), (err) => {
+      assert.ok(err instanceof CouponError);
+      assert.equal(err.message, PROMO_UNCHECKED);
+      assert.equal(couponErrorReason(err), PROMO_UNCHECKED_GA);
+      assert.doesNotMatch(err.message, /erro_interno|sistema|desligado|indisponível/);
+      return true;
+    });
+  }
+});
+
 test("G1187: o GA recebe o rótulo fixo, nos dois caminhos da tela", () => {
-  assert.equal(couponErrorReason(PROMO_UNCHECKED), PROMO_UNCHECKED_GA);
   assert.equal(PROMO_UNCHECKED_GA, "código não conferido no momento");
-  assert.equal(couponErrorReason("Cupom não encontrado"), "Cupom não encontrado");
+  assert.equal(couponErrorReason(new CouponError(PROMO_UNCHECKED, PROMO_UNCHECKED_GA)), PROMO_UNCHECKED_GA);
+  assert.equal(couponErrorReason(new Error("Cupom não encontrado")), "Cupom não encontrado");
   const tela = ler("components/checkout/CheckoutView.tsx");
-  // APLICAR (applyPromo) e a nova conferência quando o carrinho muda.
-  assert.equal(tela.match(/trackCouponError\(couponErrorReason\(message\)\)/g)?.length, 2);
+  // APLICAR (applyPromo) e a nova conferência quando o carrinho muda (G1176: pelo erro).
+  assert.equal(tela.match(/trackCouponError\(couponErrorReason\(err\)\)/g)?.length, 2);
   assert.doesNotMatch(tela, /trackCouponError\(message\)/);
   assert.doesNotMatch(tela, /function checkPromo/);
   assert.doesNotMatch(tela.slice(tela.indexOf("const applyPromo"), tela.indexOf("const removePromo")), /res\.json\(\)/);

@@ -71,6 +71,7 @@ import {
   RESUME_QUOTE_FAILED,
   resumeEnding,
   resumeGuard,
+  resumeMode,
   resumeStep,
   resumeWorthIt,
   sameCart,
@@ -108,6 +109,7 @@ import {
   cents,
   cheapestFirst,
   digits,
+  hiddenCPF,
   isJoin,
   isOutOfStock,
   isPickup,
@@ -140,8 +142,10 @@ import {
 import {
   checkPromo,
   couponErrorReason,
+  couponReplyReason,
   couponsApplicable,
   NOVIDADES_REFUSAL,
+  PROMO_REFUSAL,
   promoChangedNote,
   promoDiscountCents,
   promoItemsCents,
@@ -929,8 +933,9 @@ export default function CheckoutView({
     restoredSome.current = true;
     const { recipient: draftRecipient, ...draftAddress } = r.draft.address;
     // A aba guardou outro carrinho: dados e endereço voltam, a forma de envio não.
+    // G1194: menos a retirada, que segue a cotação da loja e volta marcada (resumeEnding).
     const cartChanged = r.source === "local" && !sameCart(r.draft.lines, cartRefs);
-    const mode: Mode = cartChanged ? "ship" : r.draft.mode;
+    const mode: Mode = resumeMode(r.draft.mode, cartChanged);
     const cep = maskCEP(draftAddress.cep);
     setBuyer(r.draft.buyer);
     setRecipientInput(draftRecipient);
@@ -1045,7 +1050,7 @@ export default function CheckoutView({
     }
     let outcome: ResumeEnd;
     let price: string | null = null;
-    if (r.cartChanged) {
+    if (r.cartChanged && r.mode !== "pickup") {
       outcome = "cart";
     } else if (r.mode === "ship") {
       if (!r.cep || r.wanted <= 0) {
@@ -1430,8 +1435,8 @@ export default function CheckoutView({
       setSelectedCoupons([]);
       trackApplyCoupon(found.code, promoDiscountCents(promoItemsCents(lines, found, payment), found));
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Esse cupom não pôde ser aplicado.";
-      trackCouponError(couponErrorReason(message));
+      const message = err instanceof Error ? err.message : PROMO_REFUSAL;
+      trackCouponError(couponErrorReason(err));
       setPromoError(message);
     } finally {
       setPromoChecking(false);
@@ -1455,8 +1460,8 @@ export default function CheckoutView({
       })
       .catch((err: unknown) => {
         if (live) {
-          const message = err instanceof Error ? err.message : "Esse cupom não pôde ser aplicado.";
-          trackCouponError(couponErrorReason(message));
+          const message = err instanceof Error ? err.message : PROMO_REFUSAL;
+          trackCouponError(couponErrorReason(err));
           setPromo(null);
           setPromoInput(code);
           setPromoError(message);
@@ -1817,7 +1822,7 @@ export default function CheckoutView({
           setPromoLinesKey(linesKey);
         }
       } else if (data.error === "coupon_invalid") {
-        trackCouponError(data.message ?? "coupon_invalid");
+        trackCouponError(couponReplyReason(data));
         setSelectedCoupons([]);
         setPromo(null);
         setCouponsVersion((n) => n + 1);
@@ -2584,6 +2589,10 @@ export default function CheckoutView({
                   {/* Lote 176 (G569): one line each, so the phone never breaks in the middle. */}
                   <p className="text-muted [overflow-wrap:anywhere]">{buyer.email}</p>
                   <p className="whitespace-nowrap text-muted">{buyer.phone}</p>
+                  {/* G1161: para conferir o CPF antes de pagar, só com os 2 últimos blocos. */}
+                  {hiddenCPF(buyer.cpf) && (
+                    <p className="whitespace-nowrap text-muted">CPF {hiddenCPF(buyer.cpf)}</p>
+                  )}
                 </ReviewBlock>
                 <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
                   <p>

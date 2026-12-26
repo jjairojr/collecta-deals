@@ -179,7 +179,8 @@ function nameSaysPacks(name: string, n: number): boolean {
   if (COUNT_WORDS.some(([word, count]) => count === n && word.test(name))) {
     return true;
   }
-  return n === 1 && /^booster\s+(?!(box|bundle)\b)\S/i.test(name.trim());
+  // G1222: "(CHN) Booster - Gem Pack Vol.2" também já diz que é 1 pacote.
+  return n === 1 && /^(\(\w+\)\s*)?booster\s+(?!(box|bundle)\b)\S/i.test(name.trim());
 }
 
 /**

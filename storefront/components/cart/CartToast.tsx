@@ -7,6 +7,7 @@ import { BarViewEvent, FreeShippingNudgeBar, useFreeShippingUnlocked } from "@/c
 import { sealedItem, trackAddToCart, trackViewItemList } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineKey } from "@/lib/cart-add";
+import { lineTitle } from "@/lib/cart-links";
 import { sealedToCartLine } from "@/lib/cart-lines";
 import { capText, inCartText, toastOffer } from "@/lib/cart-notice";
 import { showsEnvelopeNote } from "@/lib/cards-envelope";
@@ -95,12 +96,12 @@ export default function CartToast({
             {shown.entered ? (
               <>
                 <div className="font-pixel text-[8px] text-brand-soft">{inCartText(qty)}</div>
-                <div className="line-clamp-2 break-words text-[13px] font-bold leading-[18px] text-white">{shown.name}</div>
+                <div className="line-clamp-2 break-words text-[13px] font-bold leading-[18px] text-white">{lineTitle(shown)}</div>
               </>
             ) : (
               <>
                 <div className="text-sm font-bold leading-snug text-white">{capText(shown.stock)}</div>
-                <div className="line-clamp-2 break-words text-xs text-muted">{shown.name}</div>
+                <div className="line-clamp-2 break-words text-xs text-muted">{lineTitle(shown)}</div>
               </>
             )}
           </div>
@@ -166,7 +167,7 @@ export default function CartToast({
       <p role="status" className="sr-only">
         {shown && (
           <span key={shown.nonce}>
-            {shown.entered ? inCartText(qty) : capText(shown.stock)} {shown.name}
+            {shown.entered ? inCartText(qty) : capText(shown.stock)} {lineTitle(shown)}
           </span>
         )}
       </p>

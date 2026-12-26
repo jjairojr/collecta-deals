@@ -44,19 +44,6 @@ export interface PromoCoupon {
 /** Lote 177 (T3 do Designer): a recusa quando nenhum item do carrinho é novidade. */
 export const NOVIDADES_REFUSAL = "Esse cupom vale só para as novidades, e o carrinho não tem nenhuma";
 
-/**
- * G1187: a caixa "Tem um código?" quando a resposta não é JSON (página de erro do Railway
- * ou da Vercel). Texto do Designer (design.md, 13ª volta). O GA recebe um rótulo fixo, nunca
- * o erro cru.
- */
-export const PROMO_UNCHECKED = "Não conseguimos conferir o código agora. Nada foi cobrado. Toque em APLICAR de novo ou siga sem ele.";
-export const PROMO_UNCHECKED_GA = "código não conferido no momento";
-
-/** O motivo que vai ao GA (coupon_error): o rótulo fixo no lugar da frase da falha. */
-export function couponErrorReason(message: string): string {
-  return message === PROMO_UNCHECKED ? PROMO_UNCHECKED_GA : message;
-}
-
 /** As linhas que vão ao /api/promos/check: só o SKU e a quantidade, como o pedido manda. */
 export function promoCheckLines(lines: readonly { sku: string; qty: number }[]): { sku: string; qty: number }[] {
   return lines.map((l) => ({ sku: l.sku, qty: l.qty }));
@@ -75,32 +62,6 @@ export function promoFrom(data: Partial<PromoCoupon>): PromoCoupon | null {
     ? data.eligibleSkus.filter((s): s is string => typeof s === "string")
     : [];
   return { code, kind, percentBps, valueCents, novidadesHoras, eligibleSkus };
-}
-
-/**
- * Confere o código em /api/cupom. Lote 177: com as linhas, o servidor diz quais são
- * novidade (eligibleSkus). G1187: corpo que não é JSON vira PROMO_UNCHECKED, e não
- * "Unexpected token…".
- */
-export async function checkPromo(code: string, lines: readonly { sku: string; qty: number }[]): Promise<PromoCoupon> {
-  const res = await fetch("/api/cupom", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, lines: promoCheckLines(lines) }),
-  });
-  const body: unknown = await res.json().catch(() => null);
-  if (body === null || typeof body !== "object") {
-    throw new Error(PROMO_UNCHECKED);
-  }
-  const data = body as Partial<PromoCoupon> & { error?: string; message?: string };
-  const promo = res.ok ? promoFrom(data) : null;
-  if (promo) {
-    return promo;
-  }
-  if (data.error === "login_required") {
-    throw new Error("Sua sessão expirou. Entre de novo para usar cupons.");
-  }
-  throw new Error(data.message ?? "Esse cupom não pôde ser aplicado.");
 }
 
 /** O cupom vale para esta linha. Cupom da loja toda (novidadesHoras 0) vale para todas, como antes. */
@@ -173,4 +134,85 @@ export function promoDiscountCents(itemsCents: number, promo: PromoCoupon): numb
 export function promoLabel(promo: PromoCoupon): string {
   const where = promo.novidadesHoras > 0 ? "nas novidades" : "nos itens";
   return promo.kind === "fixed" ? `${brl(promo.valueCents)} ${where}` : `${promo.percentBps / 100}% ${where}`;
+}
+
+// G1176: no coupon_invalid, o servidor manda o texto da tela (message) e o rótulo da medição
+// (reason) separados. Assim um texto novo não quebra a série do coupon_error. Sem reason
+// (servidor antigo), o rótulo é o próprio texto, como antes.
+export const PROMO_REFUSAL = "Esse cupom não pôde ser aplicado.";
+export const PROMO_SESSION_EXPIRED = "Sua sessão expirou. Entre de novo para usar cupons.";
+
+export class CouponError extends Error {
+  readonly reason?: string;
+
+  constructor(message: string, reason?: string) {
+    super(message);
+    this.name = "CouponError";
+    this.reason = reason;
+  }
+}
+
+function filled(v: unknown): string | undefined {
+  return typeof v === "string" && v !== "" ? v : undefined;
+}
+
+/** A recusa de /api/cupom: a tela mostra o message; a medição, o reason. */
+export function promoCheckError(data: { error?: unknown; message?: unknown; reason?: unknown }): CouponError {
+  if (data.error === "login_required") {
+    return new CouponError(PROMO_SESSION_EXPIRED);
+  }
+  return new CouponError(filled(data.message) ?? PROMO_REFUSAL, filled(data.reason));
+}
+
+/** O reason do coupon_error para um erro de cupom: o rótulo, senão o texto. */
+export function couponErrorReason(err: unknown): string {
+  if (err instanceof CouponError) {
+    return err.reason ?? err.message;
+  }
+  return err instanceof Error ? err.message : PROMO_REFUSAL;
+}
+
+/** O reason do coupon_error para a recusa do pedido (POST /api/pedido com coupon_invalid). */
+export function couponReplyReason(data: { message?: unknown; reason?: unknown }): string {
+  return filled(data.reason) ?? filled(data.message) ?? "coupon_invalid";
+}
+
+/**
+ * G1187: a caixa "Tem um código?" quando o servidor não conseguiu conferir o código: corpo que
+ * não é JSON (página de erro do Railway ou da Vercel), erro_interno ou qualquer 5xx. Não é
+ * recusa do código. Texto do Designer (design.md, 13ª volta). A medição recebe um rótulo
+ * fixo (reason), nunca o erro cru.
+ */
+export const PROMO_UNCHECKED = "Não conseguimos conferir o código agora. Nada foi cobrado. Toque em APLICAR de novo ou siga sem ele.";
+export const PROMO_UNCHECKED_GA = "código não conferido no momento";
+
+function promoUnchecked(): CouponError {
+  return new CouponError(PROMO_UNCHECKED, PROMO_UNCHECKED_GA);
+}
+
+/**
+ * Confere o código em /api/cupom. Lote 177: com as linhas, o servidor diz quais são
+ * novidade (eligibleSkus). G1176: a recusa leva o texto da tela e, à parte, o rótulo da
+ * medição (reason). G1187: falha do servidor (corpo sem JSON, erro_interno, 5xx) vira
+ * PROMO_UNCHECKED, e não "Unexpected token…" nem "Esse cupom não pôde ser aplicado.".
+ */
+export async function checkPromo(code: string, lines: readonly { sku: string; qty: number }[]): Promise<PromoCoupon> {
+  const res = await fetch("/api/cupom", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, lines: promoCheckLines(lines) }),
+  });
+  const body: unknown = await res.json().catch(() => null);
+  if (body === null || typeof body !== "object") {
+    throw promoUnchecked();
+  }
+  const data = body as Partial<PromoCoupon> & { error?: string; message?: string; reason?: string };
+  const promo = res.ok ? promoFrom(data) : null;
+  if (promo) {
+    return promo;
+  }
+  if (res.status >= 500 || data.error === "erro_interno") {
+    throw promoUnchecked();
+  }
+  throw promoCheckError(data);
 }

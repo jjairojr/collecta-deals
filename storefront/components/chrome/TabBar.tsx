@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import Container from "@/components/ui/Container";
 import { gamePixel } from "@/lib/games";
+import { scrollToCurrentTab } from "@/lib/tab-scroll";
 
 // Lote 257 B (G794): onde há mouse e tela de computador (1024 ou mais), o toque no jogo abre a
 // página e a lista aparece ao passar o mouse. Até 1023, e em toda tela sem mouse, o toque abre a
@@ -21,6 +22,8 @@ interface NavGame {
   name: string;
   /** Has graded slabs in stock: shows the GRADUADAS entry. */
   graded?: boolean;
+  /** G948 V3: a página do jogo (/pokemon-tcg…). Nela a aba do jogo é a atual. */
+  hub?: string;
 }
 
 export default function TabBar({
@@ -54,6 +57,17 @@ export default function TabBar({
     };
   }, []);
 
+  // G948 V3: no celular a barra rola de lado. Na página de um jogo, ela rola até a aba dele
+  // ficar inteira e fora das sombras. Na carga de /acessorios, /torneios e /loja a barra abre no
+  // começo, como antes (item 5 do ACEITE da #440). Depois de uma troca de página sem recarregar,
+  // a aba acesa que ficou visível só em parte rola o mínimo até ficar inteira (2º ACEITE da #440).
+  // Só a barra rola; a página não se move. O TabBar fica no layout, então a ref vale até recarregar.
+  const navigated = useRef(false);
+  useLayoutEffect(() => {
+    scrollToCurrentTab(scrollerRef.current, navigated.current);
+    navigated.current = true;
+  }, [pathname]);
+
   return (
     <nav className="relative z-30 border-b-4 border-royal bg-outline">
       <Container className="relative flex items-stretch">
@@ -63,7 +77,7 @@ export default function TabBar({
         >
           <TabLink href="/" label="HOME" active={pathname === "/"} />
           {games.map((g) => (
-            <GameMenu key={g.id} game={g} />
+            <GameMenu key={g.id} game={g} current={Boolean(g.hub) && pathname === g.hub} />
           ))}
           {showAccessories && (
             <TabLink
@@ -126,6 +140,7 @@ function TabLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
+      data-tab
       className={`flex items-center whitespace-nowrap border-r-2 border-ink px-4 font-pixel text-[10px] max-sm:min-h-11 sm:py-4 transition-colors sm:px-3 lg:px-5 ${
         active ? "bg-brand text-white" : "text-[#8a8a92] hover:text-white"
       } ${className}`}
@@ -190,7 +205,7 @@ function useTapMenu() {
   return { menu, setMenu, rootRef, triggerRef };
 }
 
-function GameMenu({ game }: { game: NavGame }) {
+function GameMenu({ game, current = false }: { game: NavGame; current?: boolean }) {
   const { menu, setMenu, rootRef, triggerRef } = useTapMenu();
 
   const onTabTap = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -217,8 +232,12 @@ function GameMenu({ game }: { game: NavGame }) {
         href={`/singles/${game.id}`}
         aria-haspopup="menu"
         aria-expanded={menu !== null}
+        aria-current={current ? "page" : undefined}
+        data-tab-jogo
         onClick={onTabTap}
-        className="flex items-center gap-1.5 whitespace-nowrap border-r-2 border-ink px-4 font-pixel text-[10px] max-sm:min-h-11 sm:py-4 text-[#8a8a92] transition-colors group-hover:bg-brand group-hover:text-white group-focus-within:bg-brand group-focus-within:text-white sm:px-3 lg:px-5"
+        className={`flex items-center gap-1.5 whitespace-nowrap border-r-2 border-ink px-4 font-pixel text-[10px] max-sm:min-h-11 sm:py-4 text-[#8a8a92] transition-colors group-hover:bg-brand group-hover:text-white group-focus-within:bg-brand group-focus-within:text-white sm:px-3 lg:px-5 ${
+          current ? "max-md:bg-brand max-md:text-white" : ""
+        }`}
       >
         {gamePixel(game.id, game.name)}
         <ChevronDown
