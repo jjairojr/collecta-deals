@@ -49,7 +49,7 @@ function dateText(day: string | undefined): string {
 // optionNote diz o que cada opção faz com o estoque. lot é o lote que recebe as unidades.
 export function optionNote(option: CancelOption, sale: Pick<TradeView, "qty">, lot: TradeView): string {
   if (option === "duplicada") {
-    return "O estoque não muda. Use quando a mesma venda foi lançada duas vezes.";
+    return "O estoque não muda. Use só quando a mesma venda foi lançada duas vezes e o estoque já está certo. Se ela tirou uma unidade a mais, use Cancelar e devolver.";
   }
   const units = Math.max(sale.qty, 1);
   const back = units === 1 ? "Volta 1 unidade" : `Voltam ${units.toLocaleString("pt-BR")} unidades`;

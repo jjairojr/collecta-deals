@@ -33,7 +33,7 @@ test("as duas opções têm o nome pedido e dizem o que fazem com o estoque", ()
   assert.equal(optionLabels.duplicada, "Apagar lançamento duplicado, sem devolver");
   assert.equal(optionNote("devolver", sale(), lot()), "Voltam 3 unidades para o estoque e para o site.");
   assert.equal(optionNote("devolver", sale({ qty: 1 }), lot({ listed: false })), "Volta 1 unidade para o estoque.");
-  assert.equal(optionNote("duplicada", sale(), lot()), "O estoque não muda. Use quando a mesma venda foi lançada duas vezes.");
+  assert.equal(optionNote("duplicada", sale(), lot()), "O estoque não muda. Use só quando a mesma venda foi lançada duas vezes e o estoque já está certo. Se ela tirou uma unidade a mais, use Cancelar e devolver.");
 });
 
 test("o motivo vem da lista; Outro pede o texto", () => {
