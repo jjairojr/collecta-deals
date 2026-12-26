@@ -140,7 +140,7 @@ const OFICIAL = {
   "pokemon-ing-colecao-treinador-avancado-megaevolucao-2-5-herois-excelsos-pokemon-center":
     "11 pacotes de booster Mega Evolution—Ascended Heroes, 1 carta promo full-art foil do Zekrom de N com o logo da Pokémon Center, 1 carta promo full-art foil do Zekrom de N, 65 sleeves (protetores), 40 cartas de Energia, 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
   "pokemon-etb-30-anos-ing":
-    "9 pacotes de booster 30th Celebration, 1 carta promo full-art com uma ilustração de 30 Nidorina, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+    "9 pacotes de booster 30th Celebration, 1 carta promo full-art com uma ilustração de 30 Nidorinas, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
   "pokemon-etb-30th-pokemon-center":
     "11 pacotes de booster 30th Celebration, 1 carta promo full-art foil da Nidorina com o logo da Pokémon Center, 1 carta promo full-art foil da Nidorina, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
 };

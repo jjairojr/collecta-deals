@@ -44,7 +44,7 @@ const ESPERADO = [
   [
     ETB,
     // G1321: a lista oficial do pokemon.com, lida em 26/12/2026, com o código do TCG Live (CEO 26/12).
-    "9 pacotes de booster 30th Celebration, 1 carta promo full-art com uma ilustração de 30 Nidorina, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+    "9 pacotes de booster 30th Celebration, 1 carta promo full-art com uma ilustração de 30 Nidorinas, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
   ],
   [
     item("Mini Lata - Celebração de 30 Anos", "Português"),

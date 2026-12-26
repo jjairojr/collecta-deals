@@ -95,7 +95,7 @@ const POKEMON_30_YEARS: BoxContents[] = [
     // G1321: a lista oficial, lida em 26/12/2026 em
     // https://www.pokemon.com/us/pokemon-tcg/product-gallery/30th-celebration-elite-trainer-box
     // O código do TCG Live entra como lá (CEO 26/12), sem prometer mais: a caixa é lacrada.
-    text: "9 pacotes de booster 30th Celebration, 1 carta promo full-art com uma ilustração de 30 Nidorina, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+    text: "9 pacotes de booster 30th Celebration, 1 carta promo full-art com uma ilustração de 30 Nidorinas, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
   },
 ];
 
