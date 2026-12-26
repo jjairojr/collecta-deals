@@ -73,7 +73,6 @@ import {
 } from "../sameProduct";
 import { itemTraits, soldTraits } from "../itemLabel";
 import { finds } from "../search";
-import { onFocusBack } from "../focusReload";
 import {
   DELIVER_ALL_LABEL,
   DELIVER_ALL_SHORT,
@@ -87,6 +86,7 @@ import { SOLD_MS, soldNote, type Sold } from "../soldNote";
 import { reservedOrders, reservedWarning, siteNote } from "../counterReserve";
 import { addCostSaved, dropCostSaved, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
+import { onFocusBack } from "../focusReload";
 import CardArt from "./CardArt";
 import CostSavedNotice, { FLOATING_NOTICE, NoticeStack } from "./CostSavedNotice";
 import DoneNotice from "./DoneNotice";
