@@ -70,6 +70,7 @@ import CardArt from "./CardArt";
 import { unsavedLabel, useUnsaved } from "../unsaved";
 import type { OpenedNote } from "../packOpening";
 import { finds } from "../search";
+import { sellingOffSite } from "../sellingOffSite";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import CopyByHand from "./CopyByHand";
@@ -77,6 +78,7 @@ import KitsEditor from "./KitsEditor";
 import LoadError from "./LoadError";
 import PacksEditor, { packStockNote } from "./PacksEditor";
 import ShareList from "./ShareList";
+import SellingOffSiteNotice from "./SellingOffSiteNotice";
 import StaleNotice from "./StaleNotice";
 import WriteError from "./WriteError";
 import { Button } from "./ui/button";
@@ -393,6 +395,21 @@ export default function StockPage({ published }: { published: { id?: string } | 
   rowsRef.current = rows;
 
   const offSiteItems = useMemo(() => offSite(holdings), [holdings]);
+  // G1211: vendas da Liga e do balcão ficam em data.trades, junto com o estoque.
+  const sellingOff = useMemo(() => sellingOffSite(data?.trades ?? []), [data]);
+  // O nome no aviso leva ao item: tira a busca e o filtro da Liga, que podem escondê-lo.
+  const [jumpTo, setJumpTo] = useState<string | null>(null);
+  const openItem = (id: string) => {
+    setQuery("");
+    setOnlyMissingOnLiga(false);
+    setJumpTo(id);
+  };
+  // Busca e filtro mudam no mesmo render do jumpTo: a linha já está na tela aqui.
+  useEffect(() => {
+    if (!jumpTo) return;
+    document.getElementById(`item-${jumpTo}`)?.scrollIntoView({ block: "center" });
+    setJumpTo(null);
+  }, [jumpTo]);
   const lots = useMemo(() => otherLots(holdings, savedListing), [holdings]);
   const showOffSite = (on: boolean) => {
     setOnlyOffSite(on);
@@ -775,6 +792,8 @@ export default function StockPage({ published }: { published: { id?: string } | 
           </ul>
         </div>
       )}
+
+      <SellingOffSiteNotice items={sellingOff} nameOf={displayName} onOpen={openItem} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full min-w-[200px] max-w-xs sm:w-auto sm:flex-1">
