@@ -2,6 +2,7 @@ import Link from "next/link";
 import ContentsText from "@/components/sealed/ContentsText";
 import { brl, pixelText } from "@/lib/format";
 import {
+  aboutOf,
   collectionPath,
   contentsOf,
   formatsIn,
@@ -32,49 +33,62 @@ export function SealedCollectionAbout({
   collection,
   item,
   siblings,
+  others = [],
 }: {
   collection: SealedCollection;
   item: Sealed;
   siblings: number;
+  /** Os outros à venda da coleção, os de "Mais produtos de ...". */
+  others?: Sealed[];
 }) {
   const contents = contentsOf(item);
+  // G1221: o texto próprio do produto (por enquanto só a Booster Box OP18), acima do "Sobre".
+  const about = aboutOf(item, others);
   return (
-    <section className={panel}>
-      <h2 className="font-display text-3xl font-bold leading-none text-white">Sobre {collection.short}</h2>
-      {contents && (
-        <div className="mt-5">
-          <h3 className="font-pixel text-[10px] text-brand-soft">O QUE VEM</h3>
-          <p className="mt-2 text-[15px] leading-relaxed text-white">
-            <ContentsText text={contents} />
-          </p>
-        </div>
+    <>
+      {about && (
+        <section className={panel}>
+          <h2 className="font-display text-3xl font-bold leading-none text-white">Sobre a caixa</h2>
+          <p className="mt-5 max-w-3xl text-[15px] leading-relaxed text-white">{about}</p>
+        </section>
       )}
-      <p className="mt-5 max-w-3xl text-[15px] leading-relaxed text-muted">{collection.summary}</p>
-      {(collection.released || collection.nameEN) && (
-        <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm text-muted">
-          {collection.released && (
-            <div>
-              <dt className="inline font-bold text-white">Lançamento: </dt>
-              <dd className="inline">{releaseLabel(collection.released)}</dd>
-            </div>
-          )}
-          {collection.nameEN && collection.nameEN !== collection.short && (
-            <div>
-              <dt className="inline font-bold text-white">Nome em inglês: </dt>
-              <dd className="inline">{collection.nameEN}</dd>
-            </div>
-          )}
-        </dl>
-      )}
-      {hasCollectionPage(collection, siblings) && (
-        <Link
-          href={collectionPath(collection)}
-          className="mt-6 inline-block font-pixel text-[9px] text-brand-soft underline-offset-4 hover:underline"
-        >
-          VER TODOS OS PRODUTOS DE {pixelText(collection.short)} ›
-        </Link>
-      )}
-    </section>
+      <section className={panel}>
+        <h2 className="font-display text-3xl font-bold leading-none text-white">Sobre {collection.short}</h2>
+        {contents && (
+          <div className="mt-5">
+            <h3 className="font-pixel text-[10px] text-brand-soft">O QUE VEM</h3>
+            <p className="mt-2 text-[15px] leading-relaxed text-white">
+              <ContentsText text={contents} />
+            </p>
+          </div>
+        )}
+        <p className="mt-5 max-w-3xl text-[15px] leading-relaxed text-muted">{collection.summary}</p>
+        {(collection.released || collection.nameEN) && (
+          <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm text-muted">
+            {collection.released && (
+              <div>
+                <dt className="inline font-bold text-white">Lançamento: </dt>
+                <dd className="inline">{releaseLabel(collection.released)}</dd>
+              </div>
+            )}
+            {collection.nameEN && collection.nameEN !== collection.short && (
+              <div>
+                <dt className="inline font-bold text-white">Nome em inglês: </dt>
+                <dd className="inline">{collection.nameEN}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+        {hasCollectionPage(collection, siblings) && (
+          <Link
+            href={collectionPath(collection)}
+            className="mt-6 inline-block font-pixel text-[9px] text-brand-soft underline-offset-4 hover:underline"
+          >
+            VER TODOS OS PRODUTOS DE {pixelText(collection.short)} ›
+          </Link>
+        )}
+      </section>
+    </>
   );
 }
 

@@ -377,8 +377,9 @@ const DP13 = "onepiece-case-double-pack-op18";
 const OP18_SUMMARY =
   "Décima oitava coleção de boosters do One Piece Card Game, lançada em inglês em 20 de novembro de 2026. Os temas são Water Seven e os Holy Knights of God: Saint Gunko e Saint Shamrock estreiam no jogo, e a carta Super Alt Art é da Nico Robin.";
 // O "O que vem" da main, copiado à mão: a entrada nova só muda o lugar das linhas.
+// G1221: a caixa ganhou a frase da caixa display fechada (texto do Designer).
 const OP18_MAIN = {
-  [CAIXA]: "24 pacotes com 12 cartas cada, 288 no total. Em inglês.",
+  [CAIXA]: "24 pacotes com 12 cartas cada, 288 no total. Em inglês. Os pacotes vêm dentro da caixa display fechada, com o lacre original de fábrica.",
   [PACOTE]: "1 pacote com 12 cartas. Em inglês.",
   [DP13]: "1 Double Pack: 2 pacotes OP-18 com 12 cartas cada e 1 carta DON!!, de 2 modelos. Cartas em inglês.",
 };
