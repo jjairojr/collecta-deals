@@ -533,6 +533,17 @@ func (s *Server) quoteShipping(ctx context.Context, cep string, lines []orders.L
 	return append(services, shipping.Pickup(), shipping.Join()), carriersFailed
 }
 
+// carrierServices conta os fretes de transportadora, sem retirada e juntar.
+func carrierServices(services []shipping.Service) int {
+	n := 0
+	for _, sv := range services {
+		if sv.ID > 0 {
+			n++
+		}
+	}
+	return n
+}
+
 // withServices põe os fretes na resposta; carriersFailed só entra quando é verdade.
 func withServices(body map[string]any, services []shipping.Service, carriersFailed bool) map[string]any {
 	body["services"] = services
@@ -542,10 +553,16 @@ func withServices(body map[string]any, services []shipping.Service, carriersFail
 	return body
 }
 
-func (s *Server) joinableOrder(number int, buyer orders.Buyer) (orders.Order, bool) {
-	all, err := s.Checkout.Orders.List()
+// joinOrders lê os pedidos para a busca do pedido de juntar. É variável só para o
+// teste simular a falha nessa leitura, que vem depois das outras do pedido.
+var joinOrders = func(st *orders.Store) ([]orders.Order, error) { return st.List() }
+
+// joinableOrder acha o pedido pago em que o comprador quer juntar. O erro é só o da
+// leitura dos pedidos (G1276): ele vira erro_interno, não "pedido não encontrado".
+func (s *Server) joinableOrder(number int, buyer orders.Buyer) (orders.Order, bool, error) {
+	all, err := joinOrders(s.Checkout.Orders)
 	if err != nil {
-		return orders.Order{}, false
+		return orders.Order{}, false, err
 	}
 	now := time.Now()
 	for _, o := range all {
@@ -553,14 +570,14 @@ func (s *Server) joinableOrder(number int, buyer orders.Buyer) (orders.Order, bo
 			continue
 		}
 		if orders.EffectiveStatus(o, now) != orders.StatusPaid {
-			return orders.Order{}, false
+			return orders.Order{}, false, nil
 		}
 		if o.Buyer.CPF != buyer.CPF && o.Buyer.Email != buyer.Email {
-			return orders.Order{}, false
+			return orders.Order{}, false, nil
 		}
-		return o, true
+		return o, true, nil
 	}
-	return orders.Order{}, false
+	return orders.Order{}, false, nil
 }
 
 func (s *Server) requireStorefront(w http.ResponseWriter, r *http.Request) bool {
@@ -639,7 +656,12 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, map[string]any{"error": "out_of_stock", "lines": res.shortages})
 		return
 	}
-	services, carriersFailed := s.quoteShipping(withTestCall(r), cep, res.lines, res.pixBRL)
+	ctx := withTestCall(r)
+	started := time.Now()
+	services, carriersFailed := s.quoteShipping(ctx, cep, res.lines, res.pixBRL)
+	// G1279: 1 linha por cotação, com a UF, quantos fretes de transportadora vieram e
+	// quanto levou. Sem CEP (G878).
+	s.logCheckout("cotação uf=%s: %d serviços em %d ms%s", ufFromCEP(cep), carrierServices(services), time.Since(started).Milliseconds(), testCallMark(ctx))
 	services = s.withVault(services, in.CollectaUserID, res.lines, res.pixBRL)
 	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
 }
@@ -777,7 +799,11 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		ship.CostBRL = round2(chosen.QuotedBRL)
 	}
 	if chosen.ID == shipping.JoinServiceID {
-		base, ok := s.joinableOrder(in.Shipping.JoinOrder, in.Buyer)
+		base, ok, err := s.joinableOrder(in.Shipping.JoinOrder, in.Buyer)
+		if err != nil {
+			s.internalOrderError(w, "ler pedidos", err)
+			return
+		}
 		if !ok {
 			writeError(w, http.StatusConflict, map[string]interface{}{"error": "join_not_found"})
 			return
