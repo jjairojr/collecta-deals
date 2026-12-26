@@ -5,18 +5,25 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"opdeals/internal/syncqueue"
 	"opdeals/internal/trades"
 )
 
-func (s *Server) queueStockExit(game string, sold trades.Trade) {
+// ligaNote abre a nota do pedido quando a fila da Liga não grava (G843). Só nome do
+// item, quantidade e id do estoque: nada do cliente nem do erro.
+const ligaNote = "Liga fora da fila: "
+
+// queueStockExit põe a saída do item na fila da Liga. Se a fila não gravar, devolve a
+// nota para o pedido (o painel ignora); o log segue igual.
+func (s *Server) queueStockExit(game string, sold trades.Trade) string {
 	if s.SyncQueue == nil || !sold.LigaListed {
-		return
+		return ""
 	}
 	channel := trades.ChannelOf(sold)
 	if channel == trades.ChannelLiga || channel == trades.ChannelMyP {
-		return
+		return ""
 	}
 	reason := "venda " + channel
 	if w := trades.WriteOffOf(sold); w != "" {
@@ -40,20 +47,24 @@ func (s *Server) queueStockExit(game string, sold trades.Trade) {
 	})
 	if err != nil {
 		fmt.Printf("[SYNC] falha ao enfileirar %s x%d (%s): %v\n", sold.Name, qty, sold.ID, err)
+		return fmt.Sprintf("%ssaída de %s x%d (%s), tirar à mão na Liga", ligaNote, sold.Name, qty, sold.ID)
 	}
+	return ""
 }
 
-func (s *Server) queueStockReturn(game string, sale trades.Trade) {
+// queueStockReturn é o contrário: desfaz a saída na fila da Liga ou põe a devolução.
+// Mesma regra da nota do queueStockExit.
+func (s *Server) queueStockReturn(game string, sale trades.Trade) string {
 	if s.SyncQueue == nil || !sale.LigaListed || trades.ChannelOf(sale) == trades.ChannelLiga {
-		return
+		return ""
 	}
 	cancelled, err := s.SyncQueue.CancelOpen(sale.ID, syncqueue.ActionRemove, "cancelada: venda desfeita")
 	if err != nil {
 		fmt.Printf("[SYNC] falha ao cancelar pendência de %s (%s): %v\n", sale.Name, sale.ID, err)
-		return
+		return fmt.Sprintf("%spendência de %s (%s) não cancelada, conferir a fila", ligaNote, sale.Name, sale.ID)
 	}
 	if cancelled > 0 {
-		return
+		return ""
 	}
 	qty := sale.Qty
 	if qty <= 0 {
@@ -73,7 +84,21 @@ func (s *Server) queueStockReturn(game string, sale trades.Trade) {
 	})
 	if err != nil {
 		fmt.Printf("[SYNC] falha ao enfileirar devolução %s x%d (%s): %v\n", sale.Name, qty, sale.ID, err)
+		return fmt.Sprintf("%sdevolução de %s x%d (%s), repor à mão na Liga", ligaNote, sale.Name, qty, sale.ID)
 	}
+	return ""
+}
+
+// keepLigaNotes devolve as notas de antes com as da Liga que entraram depois. A baixa que
+// falha no meio volta as notas do pedido, mas a saída que já gravou não sai de novo na
+// próxima tentativa: a nota dela não pode sumir.
+func keepLigaNotes(before, after string) string {
+	for _, n := range strings.Split(after, "; ") {
+		if strings.HasPrefix(n, ligaNote) && !strings.Contains(before, n) {
+			before = appendNote(before, n)
+		}
+	}
+	return before
 }
 
 func (s *Server) handleSyncQueueList(w http.ResponseWriter, r *http.Request) {
