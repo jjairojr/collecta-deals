@@ -7,6 +7,7 @@ import { singleItem, trackAddToCart, trackSelectItem } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
+import { cardListName, cardProductName, numberHasSet } from "@/lib/card-name";
 import { brl } from "@/lib/format";
 import { isJapanese, JAPANESE, variantWithoutLanguage } from "@/lib/card-language";
 import { gameArtHue } from "@/lib/games";
@@ -22,9 +23,12 @@ export default function SingleCard({
   item,
   showLanguage = false,
   hideSet = false,
+  priority = false,
 }: {
   item: Single;
   showLanguage?: boolean;
+  /** Só os 2 primeiros cards de uma lista: a foto deles é o maior elemento da 1ª tela (G601). */
+  priority?: boolean;
   /** Na página de uma coleção o nome dela já está no título: a linha fica só com o número e a versão. */
   hideSet?: boolean;
 }) {
@@ -34,7 +38,11 @@ export default function SingleCard({
   // o toque leva ao carrinho em vez de pôr outra unidade sem querer.
   const inCart = lines.find((l) => lineKey(l) === lineKey(item))?.qty ?? 0;
   const plan = installmentPlan(unitPriceFor(item, "card"));
-  const rest = [hideSet ? "" : item.set, variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
+  // G1140: o nome limpo em cima e o número inteiro embaixo, da mesma conta do h1. A sigla sai
+  // da linha quando o número já começa com ela ("OP17-040-TR · Treasure Rare").
+  const card = cardListName(item);
+  const showSet = !hideSet && !numberHasSet(item);
+  const rest = [showSet ? item.set : "", variantWithoutLanguage(item.variant)].filter(Boolean).join(" · ");
   // A lista pode ter uns minutos: o toque confere só esta carta (G389).
   const [state, setState] = useState<"idle" | "checking" | "gone">("idle");
 
@@ -77,7 +85,8 @@ export default function SingleCard({
           angle="90"
           label="FOTO DA CARTA"
           imageURL={item.imageURL}
-          alt={`${item.name} ${item.number} · ${item.set} · carta ${item.gameLabel}`}
+          priority={priority}
+          alt={cardProductName(item)}
         />
         {item.grade && (
           <span className="absolute left-2 top-2 bg-outline px-1.5 py-1 font-pixel text-[8px] text-brand-soft">
@@ -97,18 +106,18 @@ export default function SingleCard({
       <div className="flex flex-1 flex-col gap-2 p-3.5">
         <div className="min-w-0">
           <h3 className="font-display line-clamp-3 min-h-[2.4em] text-[17px] font-bold leading-[1.2] text-white sm:line-clamp-2 sm:text-[19px]">
-            {item.name}
+            {card.name}
           </h3>
           {/* O idioma e o número vêm primeiro e nunca são cortados: quem monta coleção procura
               pelo número. Em cartão estreito, só o fim da linha (coleção e versão) some. */}
           <p className="flex min-w-0 text-xs text-muted">
             <span className="shrink-0 whitespace-nowrap">
-              {isJapanese(item.variant) && <strong className="text-white">{`${JAPANESE}\u00a0·\u00a0`}</strong>}
-              {item.number}
+              {(isJapanese(item.variant) || card.japanese) && <strong className="text-white">{`${JAPANESE}\u00a0·\u00a0`}</strong>}
+              {card.number}
             </span>
             {rest && (
               // O espaço antes do ponto é fixo: no começo de um item flex, um espaço comum some.
-              <span className="min-w-0 truncate">{item.number ? `\u00a0· ${rest}` : rest}</span>
+              <span className="min-w-0 truncate">{card.number ? `\u00a0· ${rest}` : rest}</span>
             )}
           </p>
         </div>
@@ -132,10 +141,10 @@ export default function SingleCard({
             onClick={onAdd}
             aria-label={
               gone
-                ? `${item.name} esgotou`
+                ? `${cardProductName(item)} esgotou`
                 : inCart > 0
-                  ? `${item.name}: ${inCart} no carrinho. Ver o carrinho`
-                  : `Adicionar ${item.name} ao carrinho`
+                  ? `${cardProductName(item)}: ${inCart} no carrinho. Ver o carrinho`
+                  : `Adicionar ${cardProductName(item)} ao carrinho`
             }
             aria-disabled={gone || undefined}
             aria-busy={state === "checking" || undefined}

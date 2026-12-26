@@ -1,9 +1,10 @@
 import "server-only";
+import { cardFeedTitle } from "@/lib/card-name";
 import { loadCatalog } from "@/lib/catalog";
 import { shipsFree } from "@/lib/free-shipping";
 import { feedID, maker } from "@/lib/product-id";
 import { listingPhotoURL } from "@/lib/photo";
-import { accessoryBrand } from "@/lib/seo";
+import { accessoryBrand, singleSharePhoto } from "@/lib/seo";
 import { absoluteURL } from "@/lib/site";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import type { Accessory, Sealed, Single } from "@/lib/types";
@@ -88,20 +89,18 @@ async function usableImage(url: string | undefined): Promise<string | null> {
 }
 
 async function singleRow(s: Single): Promise<FeedItem | null> {
-  const image = await usableImage(s.imageURL);
+  // G1097: a foto própria da carta sai pelo /foto do site, como no og:image e no JSON-LD (G1094).
+  const image = await usableImage(singleSharePhoto(s));
   if (!image) {
     return null;
   }
-  const number = s.number ? ` ${s.number}` : "";
   const numberNote = s.number ? ` (${s.number})` : "";
   const setNote = s.set ? `, set ${s.set}` : "";
   const variantNote = s.variant ? `, versão ${s.variant}` : "";
   return {
     id: feedID(s.slug),
-    title: clamp(
-      `${s.name}${number} — Carta ${s.gameLabel}${s.set ? ` ${s.set}` : ""}${s.variant ? ` ${s.variant}` : ""} ${s.condition}`,
-      150,
-    ),
+    // G1110: o nome limpo do h1 e do Product.name, com "Carta {Jogo}", o acabamento e a condição.
+    title: clamp(cardFeedTitle(s), 150),
     description: clamp(
       `Carta ${s.name}${numberNote} de ${s.gameLabel}${setNote}${variantNote}, condição ${s.condition}. Conferida uma a uma na Collecta. Pix ou cartão em até 6x${SEM_JUROS} e envio para todo o Brasil.`,
       5000,

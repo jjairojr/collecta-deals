@@ -118,6 +118,17 @@ func onLedger[T any](stores []*trades.Store, fn func(*trades.Store) (T, error)) 
 	return fn(stores[len(stores)-1])
 }
 
+// tradesListResponse is the per-game portfolio. Its list still carries the
+// shared accessories, so the stock screen can show and edit them under any
+// game, but its summary counts only the game's own items (G593): summing the
+// games no longer counts the accessories once per game. They are summarized
+// once, apart, in AccessoriesSummary, the same figures as the accessories row
+// of /api/portfolio/all.
+type tradesListResponse struct {
+	trades.PortfolioResponse
+	AccessoriesSummary *trades.Summary `json:"accessoriesSummary,omitempty"`
+}
+
 func (s *Server) handleTradesList(w http.ResponseWriter, r *http.Request) {
 	gs := s.stackFor(r.URL.Query())
 	if gs.Trades == nil {
@@ -130,19 +141,31 @@ func (s *Server) handleTradesList(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	lookup, fx := s.priceLookup(gs)
+	// The game's own ledger, summarized before the shared accessories join the
+	// list: the same items handlePortfolioAll counts in this game's row. It must
+	// happen before the append below, which may reuse the list's spare capacity
+	// and whose sort reorders that same memory.
+	ownSummary := trades.BuildPortfolio(all, pct, fx, lookup).Summary
+	var accSummary *trades.Summary
 	if s.accessories != nil {
 		acc, err := s.accessories.List()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		// Accessories carry their own manual value, so no price lookup and fx = 1,
+		// as in handlePortfolioAll.
+		sum := trades.BuildPortfolio(acc, pct, 1, nil).Summary
+		accSummary = &sum
 		all = append(all, acc...)
 		sort.SliceStable(all, func(i, j int) bool {
 			return all[i].CreatedAt.After(all[j].CreatedAt)
 		})
 	}
-	lookup, fx := s.priceLookup(gs)
-	writeJSON(w, trades.BuildPortfolio(all, pct, fx, lookup))
+	resp := tradesListResponse{PortfolioResponse: trades.BuildPortfolio(all, pct, fx, lookup), AccessoriesSummary: accSummary}
+	resp.Summary = ownSummary
+	writeJSON(w, resp)
 }
 
 // errNoIdentity rejects a trade that names no card at all: without a number or a
@@ -177,13 +200,17 @@ func (s *Server) addTrade(gs *GameStack, t trades.Trade) (trades.Trade, error) {
 			t.RefUSD = brl
 		}
 	}
-	// The kind decides the ledger: an accessory is never filed under the game
-	// that happened to be selected when it was logged.
-	ledger := gs.Trades
-	if t.Kind == trades.KindAccessory && s.accessories != nil {
-		ledger = s.accessories
+	return s.ledgerForKind(gs, t.Kind).Add(t)
+}
+
+// ledgerForKind is where a record of this kind lives: an accessory is never
+// filed under the game that happened to be selected when it was logged. The
+// create and the PUT that turns an item into an accessory (G1035) both ask here.
+func (s *Server) ledgerForKind(gs *GameStack, kind string) *trades.Store {
+	if kind == trades.KindAccessory && s.accessories != nil {
+		return s.accessories
 	}
-	return ledger.Add(t)
+	return gs.Trades
 }
 
 func (s *Server) handleTradesCreate(w http.ResponseWriter, r *http.Request) {
@@ -235,6 +262,7 @@ func (s *Server) handleTradesUpdate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	confirmRename := takeRenameConfirm(patch)
 	dry, err := patchTrade(trades.Trade{}, patch)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -249,6 +277,33 @@ func (s *Server) handleTradesUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	} else if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	// G1035: o item do jogo que vira acessório muda de estoque nesta mesma
+	// edição. Antes de gravar, o PUT confere pedido e carrinho do site.
+	moving := false
+	formerSlug := ""
+	if cur, found, err := findTrade(gs.Trades, id); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	} else if found {
+		if next, err := patchTrade(cur, patch); err == nil && s.ledgerForKind(gs, next.Kind) != gs.Trades {
+			reason, err := s.accessoryMoveBlocker(gs.Game.ID, cur)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			if reason != "" {
+				http.Error(w, reason, http.StatusConflict)
+				return
+			}
+			moving = true
+			formerSlug = trades.Slug(gs.Game.ID, cur)
+		}
+	}
+	// G332: a troca de código confere pedido, carrinho e o que guarda o código
+	// velho. A troca de estoque acima já tem a trava dela.
+	if !moving && !s.renameGuard(w, gs, id, patch, confirmRename) {
 		return
 	}
 	var patchErr error
@@ -288,6 +343,9 @@ func (s *Server) handleTradesUpdate(w http.ResponseWriter, r *http.Request) {
 				return st.Update(id, func(*trades.Trade) {})
 			})
 		}
+	}
+	if err == nil && moving {
+		updated, err = s.moveToAccessories(gs, id, formerSlug)
 	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -364,6 +422,7 @@ func patchTrade(cur trades.Trade, patch map[string]json.RawMessage) (trades.Trad
 	if next.Photos == nil {
 		next.Photos = cur.Photos
 	}
+	next.FormerSlugs = cur.FormerSlugs
 	if next.ImageURL == "" && len(next.Photos) > 0 {
 		next.ImageURL = next.Photos[0]
 	}

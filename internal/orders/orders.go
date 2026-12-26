@@ -392,10 +392,14 @@ type Order struct {
 	// de origem), para o painel e para a compra no GA4.
 	Origin *Origin `json:"origin,omitempty"`
 
-	TrackingCode       string    `json:"trackingCode,omitempty"`
-	TrackingNotified   string    `json:"trackingNotified,omitempty"`
-	TrackingNotifiedAt time.Time `json:"trackingNotifiedAt,omitempty"`
-	Notes              string    `json:"notes,omitempty"`
+	TrackingCode string `json:"trackingCode,omitempty"`
+	// TrackingNotified é o código cujo aviso ao cliente terminou e não volta à fila:
+	// chegou ou falhou de vez. Falhou de vez quando TrackingFailure está preenchido.
+	TrackingNotified   string           `json:"trackingNotified,omitempty"`
+	TrackingNotifiedAt time.Time        `json:"trackingNotifiedAt,omitempty"`
+	TrackingFailure    *TrackingFailure `json:"trackingFailure,omitempty"`
+	TrackingToldByHand *TrackingTold    `json:"trackingToldByHand,omitempty"`
+	Notes              string           `json:"notes,omitempty"`
 
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
@@ -428,6 +432,69 @@ type Order struct {
 	// pedido reservava no site (lote 151). O pedido segue como está, com a nota
 	// CounterSoldNote, e sai da recuperação de pedidos sem pagamento.
 	CounterSoldAt time.Time `json:"counterSoldAt,omitzero"`
+
+	// StockPending: o pagamento foi aprovado e a baixa no estoque não gravou (G679).
+	StockPending *StockPending `json:"stockPending,omitempty"`
+
+	// Vault e VaultShip são do cofre "Guarda na Collecta" (lote 258, vault.go).
+	Vault     *Vault     `json:"vault,omitempty"`
+	VaultShip *VaultShip `json:"vaultShip,omitempty"`
+}
+
+// TrackingFailure diz que o aviso de rastreio falhou de vez e o cliente não o recebeu
+// (G719, lote 227). Ausente não prova que chegou: os pedidos de antes disto não guardavam.
+type TrackingFailure struct {
+	// Code é o código que não foi avisado. Com outro código no pedido, não vale mais.
+	Code   string                `json:"code"`
+	At     time.Time             `json:"at"`
+	Reason TrackingFailureReason `json:"reason"`
+}
+
+// TrackingTold diz que a loja avisou o rastreio por fora e tocou em "Já avisei o cliente"
+// (G751, lote 238). Só tira a marca do painel: não é aviso enviado pelo sistema, não entra em
+// TrackingNotified e não muda a fila.
+type TrackingTold struct {
+	// Code é o código avisado. Com outro código no pedido, não vale mais.
+	Code string    `json:"code"`
+	At   time.Time `json:"at"`
+}
+
+// TrackingFailureReason é uma lista fixa: o texto do atendente pode citar o cliente e não
+// entra no pedido.
+type TrackingFailureReason string
+
+const (
+	TrackingNoWhatsApp    TrackingFailureReason = "sem_whatsapp"
+	TrackingInvalidNumber TrackingFailureReason = "numero_invalido"
+	TrackingOtherReason   TrackingFailureReason = "outro"
+
+	// Estes dois o servidor calcula ao mostrar o pedido no painel e nunca grava (G722).
+	TrackingShortPhone TrackingFailureReason = "telefone_incompleto"
+	TrackingTooLate    TrackingFailureReason = "passou_do_prazo"
+)
+
+// StockPending é o pagamento aprovado que espera a baixa no estoque. O pedido segue
+// "pending", mas não vence, não solta a reserva e não pode ser cobrado de novo. As
+// unidades que já saíram ficam nas linhas (TradeIDs): a nova tentativa só baixa o resto.
+type StockPending struct {
+	PaymentID int64     `json:"paymentID"`
+	Since     time.Time `json:"since"`
+	LastTry   time.Time `json:"lastTry"`
+	Tries     int       `json:"tries"`
+	// Was e Held são a situação do pedido e se ele reservava o estoque quando o pagamento
+	// chegou. A nova tentativa decide com eles, e não com o "pending" de agora.
+	Was  Status `json:"was"`
+	Held bool   `json:"held,omitempty"`
+}
+
+// HoldPaid marca, ou conta mais uma tentativa, do pagamento aprovado sem baixa no estoque.
+func (o *Order) HoldPaid(paymentID int64, was Status, held bool, now time.Time) {
+	if o.StockPending == nil {
+		o.StockPending = &StockPending{PaymentID: paymentID, Since: now, Was: was, Held: held}
+	}
+	o.StockPending.Tries++
+	o.StockPending.LastTry = now
+	o.Status = StatusPending
 }
 
 // CounterSoldNote é a nota gravada no pedido cujo item reservado foi vendido no balcão.
@@ -470,6 +537,9 @@ func (o Order) HoldsStock() bool {
 }
 
 func EffectiveStatus(o Order, now time.Time) Status {
+	if o.StockPending != nil { // pago, esperando a baixa: não vence
+		return o.Status
+	}
 	if o.Status == StatusPending && !o.ExpiresAt.IsZero() && now.After(o.ExpiresAt) {
 		return StatusExpired
 	}
@@ -478,7 +548,7 @@ func EffectiveStatus(o Order, now time.Time) Status {
 
 func (o Order) PixPayable(now time.Time) bool {
 	pix := o.MP.Pix
-	if pix == nil || pix.Code == "" || !now.Before(pix.ExpiresAt) || EffectiveStatus(o, now) != StatusPending {
+	if o.StockPending != nil || pix == nil || pix.Code == "" || !now.Before(pix.ExpiresAt) || EffectiveStatus(o, now) != StatusPending {
 		return false
 	}
 	for _, a := range o.MP.Attempts {
@@ -495,11 +565,12 @@ var manualTargets = map[Status][]Status{
 	StatusPending:   {StatusCancelled},
 	StatusFailed:    {StatusCancelled},
 	StatusExpired:   {StatusCancelled},
-	StatusOversold:  {StatusPaid, StatusShipped, StatusDelivered, StatusRefunded, StatusCancelled},
+	StatusOversold:  {StatusPaid, StatusShipped, StatusDelivered, StatusRefunded, StatusCancelled, StatusVault},
 	StatusPaid:      {StatusShipped, StatusDelivered, StatusRefunded},
 	StatusShipped:   {StatusPaid, StatusDelivered, StatusRefunded},
 	StatusDelivered: {StatusPaid, StatusShipped, StatusRefunded},
-	StatusRefunded:  {StatusPaid, StatusShipped, StatusDelivered},
+	StatusRefunded:  {StatusPaid, StatusShipped, StatusDelivered, StatusVault},
+	StatusVault:     {StatusDelivered, StatusRefunded},
 }
 
 func ManualTargets(from Status) []Status {
@@ -510,6 +581,16 @@ func CanSetStatus(o Order, to Status, now time.Time) error {
 	current := EffectiveStatus(o, now)
 	if to == current {
 		return nil
+	}
+	// Já foi pago: cancelar deixaria o próximo aviso aprovado reviver o pedido.
+	if o.StockPending != nil {
+		if to == StatusRefunded {
+			return nil
+		}
+		return ErrTransition
+	}
+	if err := vaultTransition(o, to); err != nil {
+		return err
 	}
 	for _, s := range manualTargets[current] {
 		if s == to {
@@ -527,6 +608,7 @@ func SetStatus(o *Order, to Status, now time.Time) error {
 		return nil
 	}
 	o.Status = to
+	o.StockPending = nil
 	switch to {
 	case StatusPaid:
 		stamp(&o.PaidAt, now)
@@ -539,6 +621,14 @@ func SetStatus(o *Order, to Status, now time.Time) error {
 	case StatusDelivered:
 		stamp(&o.PaidAt, now)
 		stamp(&o.DeliveredAt, now)
+	case StatusVault:
+		stamp(&o.PaidAt, now)
+		o.ShippedAt = time.Time{}
+		o.DeliveredAt = time.Time{}
+	}
+	// Retirada na loja do pedido guardado: ele sai do cofre.
+	if to == StatusDelivered && o.Kept() {
+		o.Vault.ReleasedAt = now
 	}
 	return nil
 }
@@ -700,6 +790,104 @@ func (s *Store) CreateReplacing(match func(Order) bool, note string, build func(
 		return Order{}, nil, err
 	}
 	return o, cancelled, nil
+}
+
+// CreateBeside grava o pedido novo sem cancelar ainda as tentativas que match escolhe
+// (G898). O build as vê canceladas, como no CreateReplacing: o estoque delas fica livre
+// para o pedido novo. No disco elas seguem como estão, com o Pix e a reserva, até o Replace
+// confirmar a troca. Se o pedido novo não chegar ao comprador, nada nelas mudou.
+// Até o Replace, o pedido novo conta com um estoque que a anterior ainda segura. Se ela for
+// paga nesse meio (Pix), esse estoque não volta: quem chama tem de cancelar o pedido novo
+// quando o Replace devolver alguma anterior que ficou (kept).
+// A view do build é uma cópia rasa: cancelPending só troca campos de valor dela (status,
+// número, nota, hora), nunca o que fica atrás de ponteiro ou fatia, e o que vai ao disco é
+// all, sem a troca. Devolve o pedido novo e as tentativas que ele vai trocar, como estavam.
+func (s *Store) CreateBeside(match func(Order) bool, build func(reserved map[string]int, existing []Order) (Order, error)) (Order, []Order, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.load()
+	if err != nil {
+		return Order{}, nil, err
+	}
+	now := time.Now()
+	number := 0
+	for _, e := range all {
+		if e.Number > number {
+			number = e.Number
+		}
+	}
+	number++
+	view := slices.Clone(all)
+	cancelled := cancelPending(view, match, "", number, now)
+	o, err := build(reserved(view, now), view)
+	if err != nil {
+		return Order{}, nil, err
+	}
+	o.ID = newID()
+	o.Number = number
+	o.Status = StatusPending
+	o.CreatedAt = now
+	o.UpdatedAt = now
+	if o.ExpiresAt.IsZero() {
+		o.ExpiresAt = now.Add(ReservationTTL)
+	}
+	all = append(all, o)
+	if err := s.persist(all); err != nil {
+		return Order{}, nil, err
+	}
+	candidates := make([]Order, 0, len(cancelled))
+	for _, c := range cancelled {
+		for _, e := range all {
+			if e.ID == c.ID {
+				candidates = append(candidates, e)
+			}
+		}
+	}
+	return o, candidates, nil
+}
+
+// Replace cancela, numa trava só, as tentativas ids que ainda estão abertas e que match
+// ainda escolhe, como trocadas pelo pedido by (G898). A que foi paga no meio do caminho
+// fica como está. Devolve as que cancelou e as que ficaram ainda segurando ou tendo usado
+// o estoque (paga, pagamento aprovado, envio de cartão em aberto): com uma destas, o
+// estoque que o pedido novo contou como livre não está livre.
+func (s *Store) Replace(ids []string, match func(Order) bool, note string, by int) (cancelled, kept []Order, err error) {
+	if len(ids) == 0 {
+		return nil, nil, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all, err := s.load()
+	if err != nil {
+		return nil, nil, err
+	}
+	now := time.Now()
+	pick := func(o Order) bool { return slices.Contains(ids, o.ID) && match(o) }
+	cancelled = cancelPending(all, pick, note, by, now)
+	for _, o := range all {
+		if slices.Contains(ids, o.ID) && stillCounts(o, now) {
+			kept = append(kept, o)
+		}
+	}
+	if len(cancelled) == 0 {
+		return nil, kept, nil
+	}
+	if err := s.persist(all); err != nil {
+		return nil, nil, err
+	}
+	return cancelled, kept, nil
+}
+
+// stillCounts diz se o pedido ainda segura estoque ou já o usou: tudo menos cancelado,
+// vencido e recusado que não segura mais.
+func stillCounts(o Order, now time.Time) bool {
+	switch EffectiveStatus(o, now) {
+	case StatusCancelled, StatusExpired:
+		return false
+	case StatusFailed:
+		return o.Reserves(now)
+	}
+	return true
 }
 
 // cancelPending cancela, só na lista em memória, as tentativas pendentes ou recusadas

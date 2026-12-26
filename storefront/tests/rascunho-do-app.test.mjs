@@ -181,7 +181,7 @@ test("o checkout manda ao servidor só o rascunho, sem preço, e marca o Cartão
   // Só com os dados já preenchidos vai o rascunho; antes, só o carrinho.
   assert.match(view, /if \(reached < STEP_PAYMENT\) \{\s*trackInAppExitClick\(inApp, "passo1", "carrinho"\);/);
   assert.match(view, /trackInAppExitClick\(inApp, "passo3", code \? "codigo" : "carrinho"\);/);
-  assert.match(view, /go\(code \? draftLink\(origin, cartRefs, inApp, code\) : cartLink\(origin, cartRefs, inApp\)\);/);
+  assert.match(view, /go\(code \? draftLink\(origin, cartRefs, inApp, code, ad\) : cartLink\(origin, cartRefs, inApp, ad\)\);/);
   // Lá fora: o código sai antes de qualquer evento; dentro do app não conta como chegada.
   const arrive = view.slice(view.indexOf("const arrived = useRef(false);"), view.indexOf("const pickupOption ="));
   assert.ok(arrive.indexOf("takeDraftCode()") < arrive.indexOf("trackInAppExitArrive"));
@@ -190,20 +190,26 @@ test("o checkout manda ao servidor só o rascunho, sem preço, e marca o Cartão
   assert.match(arrive, /trackInAppExitArrive\(exitFrom, "passo1", "carrinho"\)/);
   assert.match(arrive, /trackInAppExitArrive\(exitFrom, "passo1", "codigo"\)/);
   assert.match(arrive, /trackInAppExitArrive\(exitFrom, "rascunho", "codigo"\)/);
-  assert.match(arrive, /setPayment\("card"\);\s*setStep\(STEP_PAYMENT\);\s*setReached\(STEP_PAYMENT\);/);
+  // Lote 293 (G885): o rascunho entra na fila e só é aplicado com o carrinho pronto.
+  assert.match(
+    arrive,
+    /setPendingRestore\(\{\s*source: "app",[\s\S]*?step: draft\.mode === "vault" \? STEP_DELIVERY : STEP_PAYMENT,\s*reached: STEP_PAYMENT,\s*payment: "card",/,
+  );
   // O frete é cotado de novo: o preço do rascunho não existe.
   assert.doesNotMatch(arrive, /priceBRL/);
   // Frete do rascunho sumiu: volta à Entrega sem dizer que faltam os dados (eles vieram).
-  assert.match(view, /setDraftNote\(null\);\s*setLinkNote\(null\);\s*setStep\(STEP_DELIVERY\);/);
+  assert.match(read("lib/checkout-resume.ts"), /const opens: ResumeStep = back \? r\.step : STEP_DELIVERY;/);
+  assert.match(view, /setStep\(end\.opens\);/);
+  assert.match(view, /setDraftNote\(null\);\s*setLinkNote\(null\);\s*setNotice\(/);
   assert.match(view, /rememberOrderExit\(data\.id\);/);
 });
 
 test("o app segue pelo /checkout e pelo /carrinho/levar até o checkout", () => {
   const page = read("app/checkout/page.tsx");
-  assert.match(page, /redirect\(`\/carrinho\/levar\?l=\$\{sp\.l\}\$\{de\}`\)/);
+  assert.match(page, /redirect\(`\/carrinho\/levar\?l=\$\{sp\.l\}\$\{de\}\$\{exitAttribution\(sp\)\}`\)/);
   assert.match(page, /exitFrom=\{fromLink \? \(from \?\? undefined\) : undefined\}/);
   const route = read("app/carrinho/levar/route.ts");
-  assert.match(route, /`\/checkout\?origem=link&\$\{EXIT_PARAM\}=\$\{from\}`/);
+  assert.match(route, /`\/checkout\?origem=link&\$\{EXIT_PARAM\}=\$\{from\}\$\{ad\}`/);
 });
 
 // Eventos: o GA de mentira anota no dataLayer; o Pixel, no fbq.

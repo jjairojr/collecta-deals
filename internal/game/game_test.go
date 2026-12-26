@@ -133,3 +133,24 @@ func TestHasDeals(t *testing.T) {
 		t.Errorf("Gundam should use globally-unique numbers, no set-scoped key")
 	}
 }
+
+// G592: the One Piece track list has the new sets, with no repeats. The server's
+// -track-set default is this same list.
+func TestOnePieceTrackSetsG592(t *testing.T) {
+	sets := OnePiece().DefaultTrackSets
+	for _, s := range []string{"OP-18", "OP-17", "EB-05", "ST31", "ST32", "ST33", "ST34", "ST35", "ST36", "OP-16", "EB-04", "ST-01"} {
+		if !contains(sets, s) {
+			t.Errorf("DefaultTrackSets lacks %s", s)
+		}
+	}
+	seen := map[string]bool{}
+	for _, s := range sets {
+		if seen[s] {
+			t.Errorf("DefaultTrackSets repeats %s", s)
+		}
+		seen[s] = true
+	}
+	if len(sets) != 61 {
+		t.Errorf("DefaultTrackSets has %d sets, want 61 (52 + 9 new)", len(sets))
+	}
+}

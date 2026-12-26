@@ -6,20 +6,25 @@ import SingleDetailView from "@/components/product/SingleDetailView";
 import SingleCard from "@/components/SingleCard";
 import TrackViewItemList from "@/components/analytics/TrackViewItemList";
 import JsonLd from "@/components/seo/JsonLd";
+import { ProductRatingLink, ProductReviewsSection } from "@/components/avaliacoes/ProductReviews";
 import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
+import { loadProductReviews } from "@/lib/avaliacoes-server";
 import { loadCatalog, loadSingleDetail } from "@/lib/catalog";
 import { freeShippingRule } from "@/lib/free-shipping";
-import { breadcrumbJsonLd, productOpenGraph, singleProductJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, productOpenGraph, productTwitter, singleProductJsonLd, singleSharePhoto } from "@/lib/seo";
 import { withCardArt } from "@/lib/card-art";
 import { sealedForSet } from "@/lib/sealed-links";
 import SealedLinkLine from "@/components/sealed/SealedLinkLine";
 import { loadMarket } from "@/lib/market";
 import { relatedCards } from "@/lib/related-cards";
-import { baseCardName, setLabel, setPath } from "@/lib/sets";
+import { cardNext, cardsListPath, otherVersion } from "@/lib/sold-out-next";
+import { baseCardName, cardSetHref, setLabel, setPath } from "@/lib/sets";
+import { cardTrailJsonLd } from "@/lib/card-trail";
 import type { Single } from "@/lib/types";
 import { SEM_JUROS } from "@/lib/payment";
 import { cardDescription, cardTitle } from "@/lib/titles";
+import { beforeChristmas, showChristmasClosed } from "@/lib/christmas";
 
 export const revalidate = 60;
 
@@ -49,7 +54,8 @@ export async function generateMetadata({
     description: cardDescription(item),
     alternates: { canonical: `/carta/${slug}` },
     robots: live ? undefined : { index: false },
-    openGraph: productOpenGraph(`/carta/${slug}`, item.imageURL),
+    openGraph: productOpenGraph(`/carta/${slug}`, singleSharePhoto(item)),
+    twitter: productTwitter(singleSharePhoto(item)),
   };
 }
 
@@ -68,24 +74,39 @@ export default async function CartaPage({
   }
   const { live } = res;
   const item = await withCardArt(res.item);
-  const [{ singles, sealed, freeShippingMinBRL }, market] = await Promise.all([loadCatalog(), loadMarket(item)]);
+  const [{ singles, sealed, freeShippingMinBRL }, market, reviews] = await Promise.all([
+    loadCatalog(),
+    loadMarket(item),
+    loadProductReviews(item.sku),
+  ]);
   const base = baseCardName(item.name);
   const { versions, sameName, sameSet } = relatedCards(item, singles);
   const collection = setLabel(item.game, item.set);
+  // G1126: uma conta só para a trilha visível e o BreadcrumbList.
+  const setHref = cardSetHref(singles, item.game, item.set);
+  // Lote 247 (G746, G516/Y1): a esgotada leva à outra versão à venda, ou à primeira grade de
+  // cartas da página; sem grade, à lista do jogo. G1020: jogo sem carta à venda, todos os jogos.
+  const firstGrid = sameName.length > 0 ? GRID_SAME_NAME : sameSet.length > 0 ? GRID_SAME_SET : undefined;
+  const soldOutNext = item.soldOut
+    ? cardNext(otherVersion(versions), firstGrid, cardsListPath(item.game, singles))
+    : undefined;
   return (
     <>
-      {live && <JsonLd data={singleProductJsonLd(item, freeShippingMinBRL)} />}
+      {live && <JsonLd data={singleProductJsonLd(item, freeShippingMinBRL, reviews)} />}
       {live && (
         <JsonLd
-          data={breadcrumbJsonLd([
-            { name: "Collecta", path: "/" },
-            { name: item.gameLabel, path: `/singles/${item.game}` },
-            { name: collection, path: setPath(item.game, item.set) },
-            { name: cardLabel(item) },
-          ])}
+          data={breadcrumbJsonLd(cardTrailJsonLd(item, setHref, cardLabel(item)))}
         />
       )}
-      <SingleDetailView item={item} freeShippingMinBRL={freeShippingMinBRL} />
+      <SingleDetailView
+        item={item}
+        freeShippingMinBRL={freeShippingMinBRL}
+        rating={<ProductRatingLink reviews={reviews} />}
+        christmasClosed={showChristmasClosed()}
+        christmasMail={beforeChristmas()}
+        soldOutNext={soldOutNext}
+        setHref={setHref}
+      />
       <Container className="pb-6">
         <div className="-mt-4 mb-10 max-w-2xl lg:ml-auto lg:w-[55%]">
           <MarketPrice rows={market} cardLabel={cardLabel(item)} />
@@ -95,6 +116,7 @@ export default async function CartaPage({
             className="mt-4"
           />
         </div>
+        <ProductReviewsSection reviews={reviews} card className="mb-10" />
         <RelatedGrid
           title={`Outras versões de ${base} ${item.number}`}
           eyebrow="MESMA CARTA, OUTRA VARIANTE OU CONDICAO"
@@ -106,12 +128,14 @@ export default async function CartaPage({
           eyebrow="OUTRAS CARTAS DO MESMO PERSONAGEM"
           items={sameName}
           listId="carta_mesmo_nome"
+          id={GRID_SAME_NAME}
         />
         <RelatedGrid
           title={`Mais cartas de ${collection}`}
           eyebrow={`COLECAO ${item.set}`}
           items={sameSet}
           listId="carta_mesmo_set"
+          id={GRID_SAME_SET}
           action={{ label: "VER A COLECAO ›", href: setPath(item.game, item.set) }}
         />
         <section className="sticker rounded-[14px] bg-surface p-6 sm:p-8 [--sh:6px]">
@@ -159,6 +183,9 @@ export default async function CartaPage({
   );
 }
 
+const GRID_SAME_NAME = "mais-cartas-do-personagem";
+const GRID_SAME_SET = "mais-cartas-da-colecao";
+
 function cardLabel(item: Single): string {
   return `${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`;
 }
@@ -169,18 +196,21 @@ function RelatedGrid({
   items,
   listId,
   action,
+  id,
 }: {
   title: string;
   eyebrow: string;
   items: Single[];
   listId: string;
   action?: { label: string; href: string };
+  /** A âncora do botão VER OUTRAS CARTAS da esgotada (lote 247). */
+  id?: string;
 }) {
   if (items.length === 0) {
     return null;
   }
   return (
-    <section className="mb-10">
+    <section id={id} className="mb-10 scroll-mt-24">
       <SectionHead title={title} eyebrow={eyebrow} size="md" action={action} />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-5">
         <TrackViewItemList items={items} listId={listId} listName={title} />

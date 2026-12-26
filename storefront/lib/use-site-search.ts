@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore, type RefObject } from "react";
 import { trackSearch } from "@/lib/analytics";
 import { cleanTerm, searchPath } from "@/lib/search-path";
 
@@ -26,6 +26,26 @@ export function useSiteSearch(): (term: string) => void {
     closePhoneKeyboard();
     router.push(term ? searchPath(term) : "/singles");
   };
+}
+
+/**
+ * O texto que está no campo q do formulário. Vale também o que foi digitado antes de a
+ * página carregar: nessa hora o campo já mostra o texto, mas o estado da caixa ainda não.
+ */
+export function typedTerm(form: Pick<HTMLFormElement, "elements">): string {
+  const field = form.elements.namedItem("q");
+  return field && "value" in field ? String(field.value) : "";
+}
+
+/** Ao carregar, a caixa fica com o texto que já estava no campo, em vez de apagá-lo. */
+export function useKeepTypedText(field: RefObject<HTMLInputElement | null>, setQ: (term: string) => void): void {
+  useEffect(() => {
+    const typed = field.current?.value;
+    if (typed) {
+      setQ(typed);
+    }
+    // Só ao carregar: depois disso o campo e o estado andam juntos.
+  }, []);
 }
 
 // O termo da página de resultado, para a caixa do topo continuar com ele. A caixa

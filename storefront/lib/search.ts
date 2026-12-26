@@ -1,7 +1,8 @@
 import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
+import { graderOf } from "@/lib/grade";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
-import { setName } from "@/lib/sets";
+import { baseCardName, setCodes, setName } from "@/lib/sets";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
 // Busca do site: cartas, selados e acessórios do catálogo que o servidor já
@@ -32,6 +33,8 @@ export interface SearchResult {
   corrected?: string;
   /** Pedaços do termo que acham algo, quando o termo inteiro não acha. */
   parts: string[];
+  /** Número de carta com zero na frente ("025") quando o termo não acha nada (G1075). */
+  missingCardNumber?: string;
   /**
    * Só quando o termo é só um número com o total ("199/165", "GG30/GG70") e não acha
    * nada: as cartas em estoque com aquele número, de qualquer coleção. A regra fica: o
@@ -102,15 +105,29 @@ const EXACT = 1;
 const PREFIX = 0.6;
 const MIN_PREFIX = 4;
 
+// G1075: o "25" de "25th" ou de "25 anos" é aniversário, não número de carta. O "30C"
+// é o código da 30th Celebration.
+const ANNIVERSARY = /^(st|nd|rd|th|ano)/;
+
+function anniversary(field: Glued, end: number): boolean {
+  const rest = field.text.slice(end);
+  const m = rest.match(ANNIVERSARY);
+  return (!!m && field.ends.has(end + m[0].length)) || rest === "c";
+}
+
 // Palavra inteira vale mais que começo de palavra. O começo só conta com 4 letras ou
 // mais: "mew" não traz Mewtwo, "chari" traz Charizard. Número é sempre inteiro.
-function wordMatch(word: string, field: Glued): number {
+// `card`: número digitado com zero na frente ("025"), que é sempre número de carta.
+function wordMatch(word: string, field: Glued, card = false): number {
   let best = 0;
   for (let at = field.text.indexOf(word); at >= 0; at = field.text.indexOf(word, at + 1)) {
     if (!field.starts.has(at)) {
       continue;
     }
     if (field.ends.has(at + word.length)) {
+      if (card && anniversary(field, at + word.length)) {
+        continue;
+      }
       return EXACT;
     }
     const tail = word.match(/[a-z]+$/);
@@ -141,6 +158,13 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   // G441: "pre release" e "tin" são como o cliente chama o kit e a lata.
   { match: /pre.?lancamento|pre.?release/, words: "pre release prerelease pre lancamento" },
   { match: /\blatas?\b|\btins?\b/, words: "lata latas tin tins" },
+];
+
+// Lote 278 (E330): como o cliente chama o booster vendido sozinho. Só em selado, e só no
+// pacote de um booster: Booster Box, display e case ficam de fora. O Blister Unitário é
+// 1 booster no blister, então entra também.
+const SEALED_NICKNAMES: { match: RegExp; words: string }[] = [
+  { match: /^booster\b(?!\s*(box|display|case)\b)|^blister unitario\b/, words: "booster avulso pacotinho envelope" },
 ];
 
 // Como o cliente chama o acessório (G440, G441). Só em acessório: "Shield" também é nome de
@@ -193,12 +217,16 @@ interface Doc<T extends Product = Product> {
 }
 
 const NAME = 100;
+// G1100: a sigla da nota ("PSA" de "PSA 10") vale mais que a mesma sigla no nome. Quem
+// busca "carta psa" quer a slab, não a carta crua de uma promo com PSA no nome.
+const GRADER = NAME + 10;
 const CODE = 70;
 const NICKNAME = 40;
 const GROUP = 20;
 
 const KIND_WORDS: Record<SearchKind, string> = {
-  single: "carta avulsa single",
+  // Lote 278 (E327): "cartinha" é carta. Sem isto a correção de escrita trocava por "capinha".
+  single: "carta cartinha avulsa avulso single",
   sealed: "selado lacrado",
   accessory: "acessorio",
 };
@@ -214,6 +242,7 @@ function docOf<T extends Product>(item: T): Doc<T> {
   nicknames.push(...LANGUAGES.filter((l) => l.match.test(language)).map((l) => l.words));
   if (item.kind === "sealed") {
     nicknames.push(...BILINGUAL.filter((b) => b.names.some((n) => lower.includes(n))).map((b) => b.words));
+    nicknames.push(...SEALED_NICKNAMES.filter((n) => n.match.test(lower)).map((n) => n.words));
   }
   if (item.kind === "accessory") {
     // "Álbum e Toploader" junta duas coisas: quem busca toploader não quer fichário.
@@ -222,6 +251,7 @@ function docOf<T extends Product>(item: T): Doc<T> {
     nicknames.push(...ACCESSORY_NICKNAMES.filter((n) => n.match.test(lower)).map((n) => n.words));
   }
   const codes = [item.set];
+  const graders = item.kind === "single" && item.grade ? [graderOf(item.grade)] : [];
   if (item.kind === "single") {
     const card = plain(`${item.name} ${variant}`);
     nicknames.push(...CARD_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
@@ -234,6 +264,7 @@ function docOf<T extends Product>(item: T): Doc<T> {
     item,
     name: glue(name),
     fields: [
+      ...graders.map((g) => ({ glued: glue(tokens(g)), weight: GRADER })),
       ...codes.filter(Boolean).map((c) => ({ glued: glue(tokens(c)), weight: CODE })),
       ...nicknames.filter(Boolean).map((n) => ({ glued: glue(tokens(n)), weight: NICKNAME })),
       ...group.filter(Boolean).map((g) => ({ glued: glue(tokens(g)), weight: GROUP })),
@@ -250,6 +281,8 @@ interface Word {
   raw: string;
   /** "134/132": número da carta e total da coleção. */
   fraction?: string;
+  /** "025": só o número, com zero na frente (G1075). */
+  card?: boolean;
 }
 
 // Letras que, no catálogo, vêm grudadas num número: "OP18", "ST-36", "Vol.2". Com
@@ -298,16 +331,17 @@ function parse(term: string, prefixes: Set<string>): Word[] {
       raw: w,
       glued: glue(tokens(w)).text,
       fraction: /^\d+\/\d+$/.test(w) ? tokens(w)[0] : undefined,
+      card: /^#?0\d+$/.test(w),
     }));
 }
 
 /* ── Nota ──────────────────────────────────────────────────────── */
 
 function wordScore(word: Word, doc: Doc): number {
-  let best = wordMatch(word.glued, doc.name) * NAME;
+  let best = wordMatch(word.glued, doc.name, word.card) * NAME;
   for (const f of doc.fields) {
     if (f.weight > best) {
-      best = Math.max(best, wordMatch(word.glued, f.glued) * f.weight);
+      best = Math.max(best, wordMatch(word.glued, f.glued, word.card) * f.weight);
     }
   }
   return best;
@@ -493,20 +527,136 @@ export function searchCatalog(
       }
     }
   }
-  return { ...asTyped, parts: workingParts(words, live) };
+  const card = words.find((w) => w.card);
+  return { ...asTyped, parts: workingParts(words, live), missingCardNumber: card?.raw.replace(/^#/, "") };
 }
+
+/* ── Coleção sem selado (G1052) ────────────────────────────────── */
+
+// Só One Piece: o nome do selado de Pokémon e de Riftbound não traz a sigla da coleção, e
+// a linha diria "não temos" do que a loja tem.
+const SEALED_WORD = /^(booster|box|caixa|display|pacote|selado)s?$/;
+
+/** "op14", "OP-14", "op 14" e "caixa op14" viram "OP14"; "st-32" vira "ST-32". */
+function onePieceCode(term: string): string | undefined {
+  const words: string[] = [];
+  for (const w of plain(term).split(/\s+/).filter(Boolean).map((w) => w.replace(/-/g, ""))) {
+    const last = words[words.length - 1];
+    if (last && /^[a-z]+$/.test(last) && /^\d+$/.test(w)) {
+      words[words.length - 1] = `${last}${w}`;
+    } else {
+      words.push(w);
+    }
+  }
+  const codes = words.filter((w) => !SEALED_WORD.test(w));
+  if (codes.length !== 1 || words.length > 2) {
+    return undefined;
+  }
+  const m = codes[0].match(/^([a-z]+)(\d+)$/);
+  if (!m) {
+    return undefined;
+  }
+  if (m[1] === "st" && m[2].length === 2) {
+    return `ST-${m[2]}`;
+  }
+  const code = `${m[1]}${m[2]}`.toUpperCase();
+  return setCodes("onepiece").includes(code) ? code : undefined;
+}
+
+/**
+ * A busca é de uma coleção de One Piece, achou carta e nenhum selado, e o site não vende
+ * nenhum selado dela agora (pré-venda conta como à venda): o código para a linha "Não
+ * temos selado da OP14 agora". Senão, `undefined`.
+ */
+export function missingSealed(catalog: SearchCatalog, term: string, result: SearchResult): string | undefined {
+  if (result.singles.length === 0 || result.sealed.length > 0) {
+    return undefined;
+  }
+  const code = onePieceCode(term);
+  if (!code) {
+    return undefined;
+  }
+  return sellsSealed(catalog, code) ? undefined : code;
+}
+
+/** O site vende agora algum selado da coleção (pré-venda conta como à venda). */
+function sellsSealed(catalog: SearchCatalog, code: string): boolean {
+  // "ONE PIECE OP 18 … DOUBLE PACK" e "Deck Inicial - ST-32 - Zoro" trazem a sigla no nome.
+  const own = new RegExp(`${code.replace(/-/g, "").toLowerCase()}(?!\\d)`);
+  return catalog.sealed.some((s) => own.test(plain(s.name).replace(/[\s-]+/g, "")));
+}
+
+/**
+ * G1053: "caixa op14" não achou nada (nem esgotado), é de uma coleção de One Piece que o
+ * site conhece, e o site não vende selado dela agora. `hasCards` diz se a busca só pela
+ * sigla acha carta avulsa. Senão, `undefined`, e a tela sem resultado fica a de sempre.
+ */
+export function missingSealedNoResults(
+  catalog: SearchCatalog,
+  term: string,
+  result: SearchResult,
+): { code: string; hasCards: boolean } | undefined {
+  // Busca por número, de presente ou de preço não vira sigla: o onePieceCode já recusa.
+  if (result.total > 0 || result.soldOut.length > 0) {
+    return undefined;
+  }
+  const code = onePieceCode(term);
+  // Sem carta achada para provar que a coleção existe, só vale sigla da lista ("st 99" não).
+  if (!code || !setCodes("onepiece").includes(code) || sellsSealed(catalog, code)) {
+    return undefined;
+  }
+  return { code, hasCards: searchCatalog(catalog, code).singles.length > 0 };
+}
+
+// Quem busca um presente não tem produto em mente: sem resultado, vai para o guia (G306).
+// G1068: "criança", "barato" e "iniciante" também. O guia tem "Para criança" e "Para quem quer
+// aprender a jogar". Kit, caixa, lata e deck sozinhos acham produto e nunca chegam aqui.
+const GIFT_WORD =
+  /^(presentes?|presentear|natal|natalin[oa]s?|criancas?|infantil|barat[oa]s?|iniciantes?|comecar|comecando)$/;
+
+/** "presente", "presente até 100 reais", "kit de Natal", "pokemon barato". */
+export function isGiftSearch(term: string): boolean {
+  return (plain(term).match(/[a-z]+/g) ?? []).some((w) => GIFT_WORD.test(w));
+}
+
+// G1083: na busca de presente, número, idade e pessoa saem da sugestão; "kit" sozinho também. Nome de produto fica.
+const GIFT_FILLER = /^(\d+|anos?|menin[oa]s?|filh[oa]s?|sobrinh[oa]s?|namorad[oa]s?|pais?|maes?)$/;
+export const giftParts = (parts: string[]) => [
+  ...new Set(
+    parts
+      .map((p) => p.split(/\s+/).filter((w) => !GIFT_FILLER.test(plain(w))).join(" "))
+      .filter((p) => p && !/^kits?$/.test(plain(p))),
+  ),
+];
 
 // Termo inteiro sem resultado: os maiores pedaços dele que acham algo em estoque.
 function workingParts(words: Word[], live: Doc[]): string[] {
+  // Número solto no meio de outras palavras acharia uma carta qualquer (G306). Só vale o que
+  // é palavra do nome ou da coleção de um produto em estoque ("etb 151"), sem o que vem entre
+  // parênteses: número da carta, "(100 Unidades)".
+  const digits = words.map((w) => /^#?\d+$/.test(w.raw));
+  const onlyNumbers = digits.every(Boolean);
+  const named = new Set(
+    live.flatMap(({ item }) => `${baseCardName(item.name)} ${setName(item.game, item.set) ?? ""}`.split(/\s+/)),
+  );
+  // "até 30", "por 30", "R$ 30" e "30 reais" são preço, mesmo com os 30 Anos no estoque.
+  const price = words.map(
+    (_, i) =>
+      digits[i] &&
+      (/^(ate|por|r\$)$/.test(plain(words[i - 1]?.raw ?? "")) || /^rea(l|is)$/.test(plain(words[i + 1]?.raw ?? ""))),
+  );
   const out: string[] = [];
   const used = new Set<number>();
   for (let size = words.length - 1; size > 0; size -= 1) {
     for (let at = 0; at + size <= words.length && out.length < MAX_PARTS; at += 1) {
       const range = Array.from({ length: size }, (_, i) => at + i);
-      if (range.some((i) => used.has(i))) {
+      if (range.some((i) => used.has(i) || price[i])) {
         continue;
       }
       const part = range.map((i) => words[i]);
+      if (!onlyNumbers && range.every((i) => digits[i]) && !part.every((w) => named.has(w.raw))) {
+        continue;
+      }
       if (live.some((d) => docScore(part, d) > 0)) {
         out.push(part.map((w) => w.raw).join(" "));
         range.forEach((i) => used.add(i));

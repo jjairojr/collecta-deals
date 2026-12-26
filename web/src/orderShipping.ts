@@ -151,7 +151,11 @@ export function trackingDoubt<T extends Shipped>(order: T, sent: OrderPatch, ord
       ? { title: "Enviar sem rastreio?", reasons: ["O cliente não recebe o código para acompanhar."], confirm: "Enviar sem rastreio", fix: false }
       : null;
   }
-  const usedBy = orders.filter((o) => o.id !== order.id && o.trackingCode && compact(o.trackingCode) === compact(code));
+  // Quem vai na mesma caixa leva o mesmo código de propósito: só acusa pedido de outra caixa.
+  const box = boxOf(order, orders).id;
+  const usedBy = orders.filter(
+    (o) => o.id !== order.id && o.trackingCode && compact(o.trackingCode) === compact(code) && boxOf(o, orders).id !== box,
+  );
   const reasons = usedBy.map((o) => `O pedido #${o.number}, de ${o.buyer.name}, já usa este código.`);
   if (/correios/i.test(order.shipping.company) && !correiosCode.test(code)) {
     reasons.unshift(`“${code}” não tem o formato dos Correios, que é como AA123456789BR.`);

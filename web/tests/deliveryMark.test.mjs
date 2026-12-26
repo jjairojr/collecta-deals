@@ -5,7 +5,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { toDeliver, deliverAllConfirm, deliverAllDone, deliverAllError, purchaseAgeDays } =
+const { toDeliver, purchaseLots, deliverAllConfirm, deliverAllDone, deliverAllError, purchaseAgeDays } =
   await vite.ssrLoadModule("/src/deliveryMark.ts");
 const { ApiError } = await vite.ssrLoadModule("/src/errors.ts");
 
@@ -23,6 +23,20 @@ test("conta só o que o servidor vai marcar: sem marca e com quantidade", () => 
   assert.deepEqual(toDeliver(items), { lots: 2, units: 26, already: 1 });
   assert.deepEqual(toDeliver([{ delivered: true, qty: 1 }]), { lots: 0, units: 0, already: 1 });
   assert.deepEqual(toDeliver([]), { lots: 0, units: 0, already: 0 });
+});
+
+test("G587: compra com lote vendido conta o lote que o filtro esconde", () => {
+  // O filtro padrão "Em estoque" tira o lote vendido do cartão, mas o servidor
+  // marca os dois. A confirmação tem que dizer 2.
+  const sold = { id: "b", status: "sold", qty: 1 };
+  const held = { id: "a", status: "holding", qty: 1 };
+  const all = [{ id: "c1", items: [held, sold] }, { id: "c2", items: [{ id: "x", qty: 5 }] }];
+  const shown = [held];
+  const pending = toDeliver(purchaseLots("c1", all, shown));
+  assert.deepEqual(pending, { lots: 2, units: 2, already: 0 });
+  assert.ok(deliverAllConfirm(pending, "2026-12-13", today).startsWith("Marcar 2 itens"));
+  // Sem a compra na lista inteira, fica a lista do cartão.
+  assert.deepEqual(purchaseLots("sumiu", all, shown), shown);
 });
 
 test("a idade da compra conta dias do calendário", () => {

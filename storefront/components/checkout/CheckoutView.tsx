@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
@@ -9,10 +9,13 @@ import CardPaymentPanel from "@/components/checkout/CardPaymentPanel";
 import Field from "@/components/checkout/Field";
 import InAppCardNotice from "@/components/checkout/InAppCardNotice";
 import InAppEarlyNotice from "@/components/checkout/InAppEarlyNotice";
+import { orderErrorNotice } from "@/components/checkout/OrderErrorNotice";
 import RecentOrderNotice from "@/components/checkout/RecentOrderNotice";
 import UFSelect from "@/components/checkout/UFSelect";
 import { ChoiceCard, ReviewBlock, StepCard, StepIndicator, type StepNumber } from "@/components/checkout/steps";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
+import ChristmasClosedNote, { useChristmasClosed, useNewYearClosed } from "@/components/chrome/ChristmasClosedNote";
+import StoreHoursInline from "@/components/chrome/StoreHoursInline";
 import {
   CEP_IDLE,
   cepHandler,
@@ -25,9 +28,20 @@ import {
   USE_STREET_CEP,
   type CEPStatus,
 } from "@/lib/checkout-address";
-import { addressProblem, buyerProblem, missingLabel, type Problem } from "@/lib/checkout-problems";
+import { addressProblem, buyerProblem, missingLabel, revealFrom, type Problem } from "@/lib/checkout-problems";
 import { STEP_BUYER, STEP_DELIVERY, STEP_PAYMENT, STEP_REVIEW } from "@/lib/checkout-steps";
-import { CHRISTMAS_NOTE, mayMissChristmas } from "@/lib/christmas";
+import {
+  CHRISTMAS_PICKUP_FIRST_LINE,
+  allMissChristmas,
+  businessDaysLabel,
+  christmasClosedNote,
+  christmasNote,
+  christmasShippingLine,
+  deliveryBy,
+  deliveryLabel,
+  mayMissChristmas,
+  pickupFirstForChristmas,
+} from "@/lib/christmas";
 import { useAccount } from "@/lib/account";
 import {
   trackAddContactInfo,
@@ -38,6 +52,7 @@ import {
   trackCouponError,
   trackGenerateLead,
   trackInAppCardNotice,
+  trackCheckoutResume,
   trackInAppExitArrive,
   trackInAppExitClick,
   trackLoginPrompt,
@@ -45,8 +60,37 @@ import {
   trackShippingQuote,
 } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
+import {
+  forgetResume,
+  freshQuote,
+  giveUpOutcome,
+  latePickupTakes,
+  loadResume,
+  localOutcome,
+  noteAfterCEPChange,
+  RESUME_QUOTE_FAILED,
+  resumeEnding,
+  resumeGuard,
+  resumeStep,
+  resumeWorthIt,
+  sameCart,
+  saveResume,
+  shippingOutcome,
+  type CheckoutResume,
+  type ResumeEnd,
+} from "@/lib/checkout-resume";
+import {
+  BAR_WAIT_LINES,
+  QUOTE_SLOW_TEXT,
+  quoteClearsFailed,
+  quoteSlowGuard,
+  SHIPPING_PENDING_TEXT,
+  shipLocked,
+  shippingPending,
+  shownTotal,
+} from "@/lib/quote-wait";
 import type { CartLine } from "@/lib/types";
-import { stockNotice } from "@/lib/cart-add";
+import { capChanges, stockNotice } from "@/lib/cart-add";
 import { rememberCartOrder } from "@/lib/cart-order";
 import {
   draftLink,
@@ -64,18 +108,19 @@ import {
   cents,
   cheapestFirst,
   digits,
+  hiddenCPF,
   isJoin,
   isOutOfStock,
   isPickup,
+  isVault,
   lookupCEP,
   maskCEP,
   maskCPF,
   maskPhone,
-  orderErrorText,
+  measuredTier,
   orderLines,
   replyBody,
   otherRecipient,
-  PICKUP_TIER,
   pickupIsCard,
   checkoutBarNote,
   quoteKey,
@@ -117,14 +162,24 @@ import {
   checkoutBarUnlockedNote,
   checkoutMissingFreeShipping,
   type BoosterDeal,
+  freeShippingMinLabel,
 } from "@/lib/free-shipping";
-import { keyboardLift } from "@/lib/keyboard-lift";
+import {
+  cofreAte,
+  cofreAteTexto,
+  cofreCardLine,
+  cofreNota,
+  cofreView,
+} from "@/lib/cofre";
+import { fieldScroll, isTextField, keyboardLift } from "@/lib/keyboard-lift";
 import type { CardForm } from "@/lib/card-in-site";
 import {
   cardGoesOutside,
   cartLink,
   checkoutCartPath,
   DRAFT_LOADED_NOTE,
+  exitAttribution,
+  exitAttributionFromCookie,
   externalURL,
   inAppBrowser,
   isIOS,
@@ -137,12 +192,17 @@ import { MARKETING_TEXT, MARKETING_TEXT_VERSION } from "@/lib/marketing";
 import { INTEREST_FREE, installmentsFor, unitPriceFor, type PaymentMethod, SEM_JUROS } from "@/lib/payment";
 import { checkoutNote, payNote, preorderLine } from "@/lib/preorder";
 import { unitCount, unitsLabel } from "@/lib/units";
+import { paidText } from "@/lib/paid-cart";
 import { forgetRecentOrder, rememberRecentOrder, type RecentKind } from "@/lib/recent-order";
-import { STORE_ADDRESS_SHORT, STORE_HOURS_PARTS } from "@/lib/store";
+import { clearJoinOrder, readJoinOrder } from "@/lib/join-handoff";
+import { STORE_ADDRESS_SHORT } from "@/lib/store";
 import { useRecentOrder } from "@/lib/use-recent-order";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import SoldOutLines from "@/components/cart/SoldOutLines";
 import TrustBlock from "@/components/cart/TrustBlock";
+import { BarViewEvent, FreeShippingNudgeBar } from "@/components/cart/FreeShippingNudge";
+import { nudgeBar } from "@/lib/free-shipping-nudge";
+import { watchTopPhrase, type TopSource } from "@/lib/barra-frete-topo";
 
 const EMPTY_BUYER: Buyer = { name: "", email: "", phone: "", cpf: "" };
 const EMPTY_ADDRESS: Address = {
@@ -158,7 +218,37 @@ const EMPTY_ADDRESS: Address = {
 // Folga entre o topo da tela e o campo que falta.
 const FIELD_GAP = 24;
 
-type Mode = "ship" | "pickup" | "join";
+// Lote 258 B1: "vault" é o "Guardar no meu cofre" (serviço -3), que só vem na cotação local
+// de quem está logado e com o cofre ligado no servidor.
+type Mode = "ship" | "pickup" | "join" | "vault";
+// Lote 293: o rascunho que espera o carrinho ficar pronto, do app (lote 159) ou da aba.
+type PendingRestore = {
+  source: "app" | "local";
+  draft: CheckoutDraft;
+  step: StepNumber;
+  reached: StepNumber;
+  payment: PaymentMethod;
+};
+// Aplicado, esperando a cotação nova para decidir o passo.
+type Restoring = {
+  source: "app" | "local";
+  mode: Mode;
+  cartChanged: boolean;
+  wanted: number;
+  cep: string;
+  step: StepNumber;
+  reached: StepNumber;
+  carrierAfter: number;
+  localAfter: number;
+};
+// #397 (Designer, 21/12): o título e a linha de apoio da Entrega seguem a forma de receber.
+// No envio, a linha só fica até o CEP ter 8 números.
+const DELIVERY_TEXT: Record<Mode, readonly [title: string, line: string]> = {
+  ship: ["Para onde vai?", "Digite o CEP. O preço e o prazo aparecem aqui."],
+  pickup: ["Retirar na loja", "Você busca na loja em Goiânia-GO. Não precisa de CEP."],
+  join: ["Juntar com um pedido pago", "Vai na mesma encomenda do pedido que você já pagou."],
+  vault: ["Guardar no meu cofre", "Agora não precisa de CEP. Você informa o endereço quando enviar o cofre."],
+};
 type BuyerErrors = Partial<Record<keyof Buyer, string>>;
 type AddressErrors = Partial<Record<keyof Address, string>>;
 
@@ -213,7 +303,6 @@ const RECENT_TEXT: Record<RecentKind, { title: (number: number) => string; text:
 };
 
 export default function CheckoutView({
-  joinOrder: initialJoin,
   cardInSite = false,
   pixInSite = false,
   fromLink = false,
@@ -221,7 +310,6 @@ export default function CheckoutView({
   freeShippingMinBRL = 0,
   boosterDeal = null,
 }: {
-  joinOrder?: string;
   /** Lote 167 (G532, G533): the server's free shipping rule, the same the cart shows. */
   freeShippingMinBRL?: number;
   boosterDeal?: BoosterDeal | null;
@@ -234,7 +322,7 @@ export default function CheckoutView({
   /** O QR Code e o copia e cola do Pix aparecem na página do pedido. */
   pixInSite?: boolean;
 }) {
-  const { lines, soldOut, reprice, cap, clear, add } = useCart();
+  const { lines, soldOut, reprice, cap, clear, add, paid } = useCart();
   const [payment, setPayment] = useState<PaymentMethod>("pix");
   const pixHere = pixInSite && payment === "pix";
   const pixCents = lines.reduce((s, l) => s + unitPriceFor(l, "pix") * l.qty, 0);
@@ -264,10 +352,13 @@ export default function CheckoutView({
   const [buyerErrors, setBuyerErrors] = useState<BuyerErrors>({});
   const [addressErrors, setAddressErrors] = useState<AddressErrors>({});
   const [cepStatus, setCepStatus] = useState<CEPStatus>(CEP_IDLE);
-  const [mode, setMode] = useState<Mode>(initialJoin ? "join" : "ship");
+  const [mode, setMode] = useState<Mode>("ship");
   const [local, setLocal] = useState<ShippingOption[]>([]);
   const [carriers, setCarriers] = useState<ShippingOption[] | null>(null);
   const [quoting, setQuoting] = useState(false);
+  // G966: a cotação por CEP passou dos 5 s. A linha troca para "O frete está demorando." e o
+  // CONTINUAR solta; a resposta que chegar depois ainda vale.
+  const [quoteSlow, setQuoteSlow] = useState(false);
   const [quoteError, setQuoteError] = useState(false);
   const [localError, setLocalError] = useState(false);
   const [quoteTries, setQuoteTries] = useState(0);
@@ -279,12 +370,12 @@ export default function CheckoutView({
     Partial<Record<PaymentMethod, { key: string; carriers: ShippingOption[] }>>
   >({});
   const prefetching = useRef(new Set<string>());
-  const [joinOrder, setJoinOrder] = useState(initialJoin ?? "");
+  const [joinOrder, setJoinOrder] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [cardPay, setCardPay] = useState<{ id: string; number: number; initPoint: string; form: CardForm } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ReactNode>(null);
   const [step, setStep] = useState<StepNumber>(1);
   const [reached, setReached] = useState<StepNumber>(1);
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -384,7 +475,9 @@ export default function CheckoutView({
       .catch(() => setLinkNote(LINK_EXPIRED))
       .finally(() => {
         setImporting(false);
-        window.history.replaceState(window.history.state, "", "/checkout");
+        // G874 (a): o anúncio (utm_*, fbclid) fica na barra para o GA contar a chegada.
+        const ad = exitAttribution(new URLSearchParams(window.location.search));
+        window.history.replaceState(window.history.state, "", ad ? `/checkout?${ad.slice(1)}` : "/checkout");
       });
   }, [fromLink, clear, add]);
 
@@ -404,9 +497,9 @@ export default function CheckoutView({
   const cartRefs = useMemo(() => lines.map((l) => ({ sku: l.sku, qty: l.qty })), [lines]);
 
   // Com o cartão escolhido no app, a barra de endereço leva o carrinho: é o que o
-  // "⋯ › Abrir no navegador externo" do Instagram e do Facebook abre. No passo 1 também,
-  // onde o aviso cedo do cartão manda abrir fora (G498).
-  const carryCart = cardOutside || step === STEP_DELIVERY;
+  // "⋯ › Abrir no navegador externo" do Instagram e do Facebook abre. No passo 1 também
+  // (G498), e no passo 3, onde o aviso cedo do cartão manda abrir fora (G874 b).
+  const carryCart = cardOutside || step === STEP_DELIVERY || step === STEP_PAYMENT;
   const firstURL = useRef<string | null>(null);
   useEffect(() => {
     if (!inApp) {
@@ -414,7 +507,7 @@ export default function CheckoutView({
     }
     const here = window.location.pathname + window.location.search;
     firstURL.current ??= here;
-    const path = carryCart ? checkoutCartPath(cartRefs, inApp) : firstURL.current;
+    const path = carryCart ? checkoutCartPath(cartRefs, inApp, exitAttributionFromCookie(document.cookie)) : firstURL.current;
     if (here !== path) {
       window.history.replaceState(window.history.state, "", path);
     }
@@ -431,29 +524,36 @@ export default function CheckoutView({
     trackInAppCardNotice("open_browser", inApp);
     const origin = window.location.origin;
     const ua = navigator.userAgent;
+    // G874 (a): o link leva o anúncio de onde a pessoa veio (só utm_* e fbclid).
+    const ad = exitAttributionFromCookie(document.cookie);
     const go = (url: string) => {
       window.location.href = externalURL(url, ua);
       // Se o app não deixar sair, a página continua aqui: mostra o caminho pelo ⋯.
       window.setTimeout(() => {
         if (document.visibilityState === "visible") {
-          setOutsideTried(true);
-          (document.getElementById("inapp-card-notice") ?? document.getElementById("inapp-early-notice"))?.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
+          // Lote 289 (G887, D8): rola até a própria linha "Não abriu?", acima da barra (o
+          // scroll-margin-bottom dela é a altura da barra), e não até o meio do aviso, que a 320
+          // é maior que a tela. O flushSync põe a linha na página antes de rolar.
+          flushSync(() => setOutsideTried(true));
+          (
+            document.getElementById("inapp-card-manual") ??
+            document.getElementById("inapp-early-manual") ??
+            document.getElementById("inapp-card-notice") ??
+            document.getElementById("inapp-early-notice")
+          )?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
       }, 1500);
     };
     if (reached < STEP_PAYMENT) {
       trackInAppExitClick(inApp, "passo1", "carrinho");
-      go(cartLink(origin, cartRefs, inApp));
+      go(cartLink(origin, cartRefs, inApp, ad));
       return;
     }
     saving.current = true;
     void saveDraft(currentDraft()).then((code) => {
       saving.current = false;
       trackInAppExitClick(inApp, "passo3", code ? "codigo" : "carrinho");
-      go(code ? draftLink(origin, cartRefs, inApp, code) : cartLink(origin, cartRefs, inApp));
+      go(code ? draftLink(origin, cartRefs, inApp, code, ad) : cartLink(origin, cartRefs, inApp, ad));
     });
   };
 
@@ -462,10 +562,24 @@ export default function CheckoutView({
       trackInAppCardNotice("copy_link", inApp);
     }
     try {
-      await navigator.clipboard.writeText(cartLink(window.location.origin, cartRefs, inApp));
+      await navigator.clipboard.writeText(
+        cartLink(window.location.origin, cartRefs, inApp, exitAttributionFromCookie(document.cookie)),
+      );
       setLinkCopied(true);
     } catch {
       setLinkCopied(false);
+    }
+  };
+
+  // Lote 289 (G886, D7): ao marcar o cartão dentro do app, o aviso nasce embaixo das formas de
+  // pagamento, fora da tela a 320. A página rola até ele, com 12 px de folga no alto (scroll-mt-3;
+  // o topo do checkout não fica preso), para a pessoa ver por que o botão mudou. Só no toque:
+  // o rascunho que chega com o cartão marcado não rola.
+  const chooseCard = () => {
+    const was = payment;
+    flushSync(() => setPayment("card"));
+    if (was !== "card" && cardGoesOutside(inApp, "card")) {
+      document.getElementById("inapp-card-notice")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   };
 
@@ -552,20 +666,38 @@ export default function CheckoutView({
   const joining = mode === "join";
   const quotedCEP = useRef("");
   const payloadLines = useMemo(() => orderLines(lines), [lines]);
+  // Lote 293 (G873, G885): cada cotação ganha um número ao começar e o devolve ao terminar. A volta
+  // do checkout guardado só decide o passo com a cotação que começou depois dela, nunca com o
+  // "cotando" velho de antes (design.md, G885 item 4).
+  const localRun = useRef(0);
+  const carrierRun = useRef(0);
+  // G966: o CEP cuja cotação falhou na volta. A cotação dele que chegar tira o aviso.
+  const failedCEP = useRef<string | null>(null);
+  const [localDone, setLocalDone] = useState(0);
+  const [carrierDone, setCarrierDone] = useState(0);
+  // #409 (ACEITE b): o carrinho de agora, para saber se a falta de estoque muda alguma linha.
+  const linesNow = useRef(lines);
+  linesNow.current = lines;
 
   useEffect(() => {
     if (payloadLines.length === 0) {
       return;
     }
     let cancelled = false;
+    const run = ++localRun.current;
     setLocalError(false);
     quote("", payloadLines, payment)
       .then((services) => {
         if (!cancelled) {
           const found = services.filter((s) => s.serviceID < 0);
           setLocal(found);
+          setLocalDone(run);
           if (!found.some((s) => isJoin(s.serviceID))) {
             setMode((m) => (m === "join" ? "ship" : m));
+          }
+          // O cofre saiu da cotação (carrinho mudou, cofre desligado): volta ao frete, sem marcar nada.
+          if (!found.some((s) => isVault(s.serviceID))) {
+            setMode((m) => (m === "vault" ? "ship" : m));
           }
         }
       })
@@ -574,11 +706,19 @@ export default function CheckoutView({
           return;
         }
         if (isOutOfStock(err)) {
+          // #409 (ACEITE b): o corte que não muda o carrinho não cota de novo. Esta cotação
+          // termina aqui, como falha, senão a volta do checkout espera por ela para sempre.
+          const changed = capChanges(linesNow.current, err.stock);
           cap(err.stock);
+          if (!changed) {
+            setLocalError(true);
+            setLocalDone(run);
+          }
           return;
         }
         // A retirada que já apareceu continua valendo; a que não carregou ganha "Tentar de novo".
         setLocalError(true);
+        setLocalDone(run);
       });
     return () => {
       cancelled = true;
@@ -592,11 +732,20 @@ export default function CheckoutView({
       setCarrierID(null);
       // A cotação cancelada no meio (CEP apagado, "juntar" escolhido) não solta o botão sozinha.
       setQuoting(false);
+      setQuoteSlow(false);
       return;
     }
     let cancelled = false;
+    const run = ++carrierRun.current;
     setQuoting(true);
     setQuoteError(false);
+    setQuoteSlow(false);
+    // G966: 5 s de espera, contados do começo desta cotação. TENTAR DE NOVO começa outra.
+    const stopSlow = quoteSlowGuard(() => {
+      if (!cancelled) {
+        setQuoteSlow(true);
+      }
+    });
     quote(cepDigits, payloadLines, payment)
       .then((services) => {
         if (cancelled) {
@@ -604,6 +753,13 @@ export default function CheckoutView({
         }
         const found = cheapestFirst(carriersOf(services));
         setCarriers(found);
+        setCarrierDone(run);
+        // G966 (Designer, nota 1): a cotação do mesmo CEP chegou; o aviso de falha da volta sai.
+        if (quoteClearsFailed(failedCEP.current, cepDigits)) {
+          failedCEP.current = null;
+          setResumeNote((n) => (n?.text === RESUME_QUOTE_FAILED ? null : n));
+          setNotice((n) => (n === RESUME_QUOTE_FAILED ? null : n));
+        }
         setMethodQuotes((q) => ({ ...q, [payment]: { key: quoteKey(cepDigits, payloadLines), carriers: found } }));
         if (quotedCEP.current !== cepDigits) {
           quotedCEP.current = cepDigits;
@@ -617,23 +773,34 @@ export default function CheckoutView({
           return;
         }
         if (isOutOfStock(err)) {
+          // #409 (ACEITE b): o mesmo na cotação por CEP. Sem mudar o carrinho, termina como falha.
+          const changed = capChanges(linesNow.current, err.stock);
           cap(err.stock);
+          if (!changed) {
+            setCarriers([]);
+            setQuoteError(true);
+            setCarrierDone(run);
+          }
           return;
         }
         setCarriers([]);
         setQuoteError(true);
+        setCarrierDone(run);
         if (quotedCEP.current !== cepDigits) {
           quotedCEP.current = cepDigits;
           trackShippingQuote("checkout", "error", quoteSummary([]), itemsCents);
         }
       })
       .finally(() => {
+        stopSlow();
         if (!cancelled) {
           setQuoting(false);
+          setQuoteSlow(false);
         }
       });
     return () => {
       cancelled = true;
+      stopSlow();
     };
   }, [joining, hasCEP, cepDigits, payloadLines, payment, quoteTries, cap]);
 
@@ -662,12 +829,60 @@ export default function CheckoutView({
       .finally(() => prefetching.current.delete(flight));
   }, [step, mode, currentQuoteKey, cepDigits, payloadLines, otherMethod, otherQuoted]);
 
+  // G906: veio do link de complemento. O número do pedido que vai junto está no
+  // sessionStorage, não no endereço; o checkout abre em "juntar" com ele.
+  useEffect(() => {
+    const order = readJoinOrder();
+    if (order) {
+      setMode("join");
+      setJoinOrder(order);
+    }
+  }, []);
+
   // Lote 159, fora do app: troca o código do "#" pelo rascunho e abre no passo
   // Pagamento, com Cartão marcado. O frete é cotado de novo aqui e o preço sai do
   // catálogo. Sem código, ou se a troca falhar, fica no passo 1 com o carrinho.
+  // Lote 293 (G873): recarregar a aba volta de onde a pessoa parou, com o que ficou no
+  // sessionStorage (lib/checkout-resume.ts). Os dois caminhos passam pela mesma fila: o
+  // rascunho só entra com o carrinho pronto (G885: antes ele entrava com 0 itens, a cotação
+  // vazia apagava o frete e a tela dizia "O valor do frete mudou").
   const [draftNote, setDraftNote] = useState<string | null>(null);
-  const restored = useRef(false);
   const arrived = useRef(false);
+  const [pendingRestore, setPendingRestore] = useState<PendingRestore | null>(null);
+  // Esperando a troca do código do app: o checkout guardado da aba não entra antes.
+  const appDraft = useRef(false);
+  const [appTick, setAppTick] = useState(0);
+  // undefined: ainda não lido. null: nada guardado (ou vencido, ou inválido, e já apagado).
+  const localResume = useRef<CheckoutResume | null | undefined>(undefined);
+  const restoreTaken = useRef(false);
+  // Algo foi devolvido à tela: o CEP lembrado do carrinho não entra por cima.
+  const restoredSome = useRef(false);
+  // Só grava depois de decidir a volta: antes, a tela vazia apagaria o que ficou guardado.
+  const resumeSettled = useRef(false);
+  // O mesmo, para a tela: o CONTINUAR fica travado até decidir a volta, desde o 1º desenho
+  // (#409, QA: a 1280 ele ficava livre por até 50 ms antes da cotação nova começar).
+  const [resumeReady, setResumeReady] = useState(false);
+  const settleResume = () => {
+    resumeSettled.current = true;
+    setResumeReady(true);
+  };
+  // Pedido criado: nada mais é gravado nesta página.
+  const orderMade = useRef(false);
+  const [restoring, setRestoring] = useState<Restoring | null>(null);
+  // #409: a volta passou dos 5 s e foi encerrada. Nada mais do rascunho entra depois disso.
+  const resumeGaveUp = useRef(false);
+  const restoringNow = useRef<Restoring | null>(null);
+  restoringNow.current = restoring;
+  const quotingNow = useRef(false);
+  quotingNow.current = quoting;
+  // G966 (Designer, nota 3): a volta com retirada que passou dos 5 s espera a retirada aqui. Ela
+  // só volta marcada se a pessoa não tocou em nada (`touched`): a escolha dela vale mais.
+  const latePickup = useRef<Restoring | null>(null);
+  const touched = useRef(false);
+  const [resumeNote, setResumeNote] = useState<{ step: StepNumber; text: string } | null>(null);
+  useEffect(() => {
+    localResume.current = loadResume();
+  }, []);
   useEffect(() => {
     if (!exitFrom || arrived.current) {
       return;
@@ -683,61 +898,293 @@ export default function CheckoutView({
       trackInAppExitArrive(exitFrom, "passo1", "carrinho");
       return;
     }
+    appDraft.current = true;
     void redeemDraft(code).then((draft) => {
-      if (!draft) {
+      appDraft.current = false;
+      // #409: chegou depois da saída de segurança. O CONTINUAR já soltou e a pessoa pode estar
+      // digitando: o rascunho fica de fora, sem trocar a tela no meio e sem entrar duas vezes.
+      if (!draft || resumeGaveUp.current) {
         trackInAppExitArrive(exitFrom, "passo1", "codigo");
+        setAppTick((n) => n + 1);
         return;
       }
-      const { recipient: draftRecipient, ...draftAddress } = draft.address;
-      setBuyer(draft.buyer);
-      setRecipientInput(draftRecipient);
-      setMode(draft.mode);
-      setJoinOrder(draft.mode === "join" ? draft.joinOrder : "");
-      const cep = maskCEP(draftAddress.cep);
-      setAddress(draft.mode === "ship" ? { ...draftAddress, cep } : { ...EMPTY_ADDRESS, cep });
-      if (digits(cep).length === 8) {
-        // O mesmo CEP: a busca só completa o que estiver vazio.
-        void handleCEP(cep, true);
-      }
-      setCarrierID(draft.mode === "ship" && draft.serviceID > 0 ? draft.serviceID : null);
-      setPayment("card");
-      setStep(STEP_PAYMENT);
-      setReached(STEP_PAYMENT);
-      setDraftNote(DRAFT_LOADED_NOTE);
-      restored.current = draft.mode === "ship";
+      setPendingRestore({
+        source: "app",
+        draft,
+        // O cofre depende da conta deste navegador: a pessoa confere a entrega antes de pagar.
+        step: draft.mode === "vault" ? STEP_DELIVERY : STEP_PAYMENT,
+        reached: STEP_PAYMENT,
+        payment: "card",
+      });
       trackInAppExitArrive(exitFrom, "rascunho", "codigo");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exitFrom]);
 
+  // Aplica o rascunho (do app ou da aba) só com o carrinho pronto: linhas carregadas e a
+  // importação do link terminada. O passo não muda aqui: ele espera a cotação nova.
+  useEffect(() => {
+    if (importing || lines.length === 0 || restoreTaken.current) {
+      return;
+    }
+    let r = pendingRestore;
+    if (!r) {
+      if (appDraft.current) {
+        return;
+      }
+      const saved = localResume.current;
+      if (saved === undefined) {
+        return;
+      }
+      restoreTaken.current = true;
+      if (!saved || !resumeWorthIt(saved)) {
+        settleResume();
+        return;
+      }
+      const opens = resumeStep(saved.reached);
+      r = { source: "local", draft: saved.draft, step: opens, reached: opens, payment: saved.payment };
+    }
+    restoreTaken.current = true;
+    restoredSome.current = true;
+    const { recipient: draftRecipient, ...draftAddress } = r.draft.address;
+    // A aba guardou outro carrinho: dados e endereço voltam, a forma de envio não.
+    const cartChanged = r.source === "local" && !sameCart(r.draft.lines, cartRefs);
+    const mode: Mode = cartChanged ? "ship" : r.draft.mode;
+    const cep = maskCEP(draftAddress.cep);
+    setBuyer(r.draft.buyer);
+    setRecipientInput(draftRecipient);
+    setMode(mode);
+    setJoinOrder(mode === "join" ? r.draft.joinOrder : "");
+    setAddress(r.draft.mode === "ship" ? { ...draftAddress, cep } : { ...EMPTY_ADDRESS, cep });
+    if (digits(cep).length === 8) {
+      // O mesmo CEP: a busca só completa o que estiver vazio.
+      void handleCEP(cep, true);
+    }
+    setCarrierID(null);
+    setPayment(r.payment);
+    // Uma cotação nova, sempre, mesmo se nada acima mudou o CEP ou o pagamento (CEO, condição e).
+    setQuoteTries((n) => n + 1);
+    setRestoring({
+      source: r.source,
+      mode,
+      cartChanged,
+      // G885 item 2: o serviço desejado fica aqui, longe da limpeza do carrierID.
+      wanted: mode === "ship" && r.draft.serviceID > 0 ? r.draft.serviceID : 0,
+      cep: digits(cep).length === 8 ? digits(cep) : "",
+      step: r.step,
+      reached: r.reached,
+      carrierAfter: carrierRun.current,
+      localAfter: localRun.current,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importing, lines.length, pendingRestore, appTick]);
+
+  // Lote 264 (G828): a retirada continua igual; só ganha o aviso do Natal até 25/12.
+  const christmasClosed = useChristmasClosed();
+  // G1064: e o do Ano Novo (31/12 e 01/01), de 26/12 até 01/01, do mesmo jeito.
+  const newYearClosed = useNewYearClosed();
   const pickupOption = local.find((s) => isPickup(s.serviceID)) ?? null;
   const joinOption = local.find((s) => isJoin(s.serviceID)) ?? null;
+  const vaultOption = local.find((s) => isVault(s.serviceID)) ?? null;
   const chosen: ShippingOption | null =
     mode === "pickup"
       ? pickupOption
       : mode === "join"
         ? joinOption
-        : (carriers?.find((s) => s.serviceID === carrierID) ?? null);
+        : mode === "vault"
+          ? vaultOption
+          : (carriers?.find((s) => s.serviceID === carrierID) ?? null);
+  // B1: o prazo e o mínimo do frete grátis vêm do GET /api/cofre, uma vez, só quando o servidor
+  // oferece o cofre. Sem a resposta, o cartão diz só "Sem frete agora." e o mínimo é o do site.
+  const [vaultRules, setVaultRules] = useState<{ keepDays: number; freeShippingMinBRL: number } | null>(null);
+  const hasVault = vaultOption !== null;
+  useEffect(() => {
+    if (!hasVault || vaultRules) {
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/cofre", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        const v = cofreView(data);
+        if (!cancelled && v) {
+          setVaultRules({ keepDays: v.keepDays, freeShippingMinBRL: v.freeShippingMinBRL });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hasVault, vaultRules]);
+  const vaultKeepDays = vaultRules?.keepDays ?? 0;
+  const vaultMinBRL = vaultRules ? vaultRules.freeShippingMinBRL : freeShippingMinBRL;
   const shippingCents = chosen ? cents(chosen.priceBRL) : 0;
   const noCarrier = cepRefused({ hasCEP, quoting, failed: quoteError, carriers });
 
-  // O frete do rascunho saiu da cotação nova (ou ela falhou): volta à Entrega.
+  // O fim da volta, o mesmo para a cotação nova e para a saída de segurança (#409). O passo, o
+  // alcance e o aviso saem de resumeEnding (lib/checkout-resume.ts); aqui só se aplica.
+  const endRestore = (r: Restoring, outcome: ResumeEnd, price: string | null, late = false) => {
+    const end = resumeEnding(r, outcome, price);
+    if (outcome === "same") {
+      setCarrierID(r.wanted);
+    }
+    // G966: o aviso de falha do frete sai quando a cotação deste CEP chegar.
+    failedCEP.current = outcome === "failed" && r.mode === "ship" ? r.cep : null;
+    if (end.toShip) {
+      setMode("ship");
+    }
+    setStep(end.opens);
+    setReached(end.reached);
+    if (r.source === "app") {
+      // O rascunho do app mantém os avisos de antes (lote 159).
+      if (end.back) {
+        setDraftNote(DRAFT_LOADED_NOTE);
+      } else {
+        setDraftNote(null);
+        setLinkNote(null);
+        setNotice(end.appNotice);
+      }
+    } else {
+      setResumeNote(end.text ? { step: end.opens, text: end.text } : null);
+      // A volta já foi contada na saída dos 5 s: a retirada tardia não conta de novo.
+      if (!late) {
+        trackCheckoutResume(Math.min(end.opens, 3) as 1 | 2 | 3);
+      }
+    }
+    scrollToStep();
+    setRestoring(null);
+    settleResume();
+  };
+  // Lote 293 (G885 itens 3 e 4): o passo da volta só sai com a cotação que começou depois do
+  // rascunho. Frete igual: abre no passo guardado. Sumiu ou falhou: volta à Entrega.
   useEffect(() => {
-    if (!restored.current || quoting || carriers === null) {
+    const r = restoring;
+    if (!r) {
       return;
     }
-    restored.current = false;
-    if (!chosen) {
-      setDraftNote(null);
-      setLinkNote(null);
-      setStep(STEP_DELIVERY);
-      setNotice(
-        quoteError
-          ? "Não conseguimos cotar o frete agora. Tente de novo em instantes."
-          : "O valor do frete mudou. Escolha de novo a forma de envio.",
-      );
+    let outcome: ResumeEnd;
+    let price: string | null = null;
+    if (r.cartChanged) {
+      outcome = "cart";
+    } else if (r.mode === "ship") {
+      if (!r.cep || r.wanted <= 0) {
+        // Sem CEP ou sem frete escolhido: os dados voltam e a pessoa segue da Entrega.
+        outcome = "gone";
+      } else {
+        if (cepDigits !== r.cep) {
+          // A pessoa trocou o CEP antes da cotação voltar: não decide nada por ela.
+          setRestoring(null);
+          settleResume();
+          return;
+        }
+        if (quoting || carriers === null || carrierRun.current <= r.carrierAfter || carrierDone !== carrierRun.current) {
+          return;
+        }
+        outcome = shippingOutcome(r.wanted, quoteError, carriers);
+        const found = carriers.find((s) => s.serviceID === r.wanted);
+        if (found) {
+          const c = cents(found.priceBRL);
+          price = c > 0 ? brl(c) : null;
+        }
+      }
+    } else {
+      if (!freshQuote(localRun.current, r.localAfter, localDone)) {
+        return;
+      }
+      // O `joinOption` vem da cotação nova do servidor (POST /api/frete, com a conta da sessão).
+      const option = r.mode === "pickup" ? pickupOption : r.mode === "join" ? joinOption : vaultOption;
+      outcome = localOutcome(option, localError);
     }
-  }, [quoting, carriers, chosen, quoteError]);
+    endRestore(r, outcome, price);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restoring, quoting, carriers, carrierDone, localDone, cepDigits, quoteError, localError, local]);
+  // #409 (saída de segurança do CEO): a volta tem 5 s, contados da abertura do checkout. Passou
+  // disso, por qualquer motivo, ela acaba aqui. Com o rascunho já na tela, é a cotação que não
+  // veio: Entrega com RESUME_QUOTE_FAILED. Sem nada aplicado ainda (código do app lento, carrinho
+  // sem carregar), a pessoa já está na Entrega: só solta o CONTINUAR, e o que chegar depois fica de fora.
+  useEffect(
+    () =>
+      resumeGuard(() => {
+        if (resumeSettled.current) {
+          return;
+        }
+        resumeGaveUp.current = true;
+        restoreTaken.current = true;
+        const r = restoringNow.current;
+        if (r) {
+          // G966: a retirada ainda pode chegar; a cotação por CEP no ar fica com a linha de espera.
+          if (r.mode === "pickup") {
+            latePickup.current = r;
+          }
+          endRestore(r, giveUpOutcome(r.mode, quotingNow.current), null);
+          return;
+        }
+        setPendingRestore(null);
+        settleResume();
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  // G966 (Designer, nota 3): qualquer toque ou tecla na página vale como escolha da pessoa.
+  useEffect(() => {
+    const mark = () => {
+      touched.current = true;
+      latePickup.current = null;
+    };
+    const events = ["pointerdown", "keydown", "input"] as const;
+    for (const ev of events) {
+      window.addEventListener(ev, mark, true);
+    }
+    return () => {
+      for (const ev of events) {
+        window.removeEventListener(ev, mark, true);
+      }
+    };
+  }, []);
+  // G966 (Designer, nota 3): a retirada que respondeu depois dos 5 s volta marcada, como na
+  // hora, se a pessoa não mexeu em nada. Senão a resposta fica de fora.
+  // G970: aos 5 s a tela ficou sem aviso. Se a retirada falhou de fato, o aviso aparece agora.
+  useEffect(() => {
+    const r = latePickup.current;
+    if (!r || !freshQuote(localRun.current, r.localAfter, localDone)) {
+      return;
+    }
+    latePickup.current = null;
+    if (!latePickupTakes({ touched: touched.current, mode, cepNow: cepDigits, cepThen: r.cep, carrierID })) {
+      return;
+    }
+    const outcome = localOutcome(pickupOption, localError);
+    if (outcome === "local") {
+      setMode("pickup");
+    }
+    endRestore(r, outcome, null, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localDone, local]);
+  // O aviso da volta some quando a pessoa muda de passo.
+  useEffect(() => {
+    setResumeNote((n) => (n && n.step !== step ? null : n));
+  }, [step]);
+  // Lote 293: grava na aba ao mudar de passo ou de escolha e ao sair de um campo, nunca a cada
+  // tecla. Nada de preço, total, cupom, pedido, cartão, Mercado Pago ou Pix (lib/checkout-resume.ts).
+  const resumeSnapshot = useRef<(() => { draft: CheckoutDraft; reached: StepNumber; payment: PaymentMethod }) | null>(null);
+  const persistResume = useCallback(() => {
+    const snap = resumeSnapshot.current;
+    if (!snap || !resumeSettled.current || orderMade.current) {
+      return;
+    }
+    const { draft, reached: at, payment: method } = snap();
+    if (draft.lines.length === 0) {
+      return;
+    }
+    saveResume(draft, at, method);
+  }, []);
+  useEffect(() => {
+    persistResume();
+  }, [persistResume, step, reached, payment, mode, carrierID]);
+  useEffect(() => {
+    window.addEventListener("pagehide", persistResume);
+    return () => window.removeEventListener("pagehide", persistResume);
+  }, [persistResume]);
   const minOrderCents = coupons?.[0]?.minOrderCents;
   const applicable = couponsApplicable(coupons?.length ?? 0, itemsCents, minOrderCents);
   const activeCoupons = (coupons ?? []).filter((c) => selectedCoupons.includes(c.id)).slice(0, applicable);
@@ -747,6 +1194,14 @@ export default function CheckoutView({
   const discountCents = promo ? promoCents : activeCoupons.reduce((sum, c) => sum + c.valueCents, 0);
   const discountCodes = promo ? [promo.code] : activeCoupons.map((c) => c.code);
   const totalCents = Math.max(itemsCents + shippingCents - discountCents, 0);
+  // G969: com a cotação nova no ar e a lista de antes na tela (troca de pagamento), o frete
+  // marcado ainda é do outro pagamento. A barra e o resumo mostram o total sem o frete e dizem
+  // o que falta; o CONTINUAR segue travado (shipLocked). Nenhum valor novo.
+  const shippingWaits = shippingPending(mode, chosen !== null, quoting);
+  const shownChosen = shippingWaits ? null : chosen;
+  const shownTotalCents = shownTotal(itemsCents, shippingCents, discountCents, shippingWaits);
+  // G972: de volta à Entrega na espera, as opções ficam sem o preço do outro pagamento.
+  const waitPrice: { price?: string; was?: string } = shippingWaits ? { price: undefined, was: undefined } : {};
   // What the customer pays with each method (lote 167, G534): the items of that method and the
   // chosen service in that method's own quote. Null while that quote has not arrived: the card
   // then shows the items with "+ frete", never the other method's shipping.
@@ -779,6 +1234,12 @@ export default function CheckoutView({
     showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - pixCents),
   );
   const cardCountsPix = cardMissesFreeShipping(freeShippingMinBRL, pixCents, cardCents, booster);
+  // Lote 256: a barra do carrinho no checkout. Conta o Pix em qualquer pagamento, como o
+  // servidor; só na entrega (retirada e juntar pedido não têm frete).
+  const freeBar =
+    mode === "ship"
+      ? nudgeBar(freeShippingMinBRL, pixCents, showsEnvelopeNote(lines, Math.round(freeShippingMinBRL * 100) - pixCents))
+      : null;
   // Com o teclado do iPhone aberto, a barra do total sobe e fica logo acima dele. Menos no
   // CEP (G659): ali ela cobriria as entregas, e não há o que continuar antes de escolher uma.
   const payBar = useRef<HTMLDivElement>(null);
@@ -796,17 +1257,90 @@ export default function CheckoutView({
         payBar.current.style.transform = up ? `translateY(-${up}px)` : "";
       }
     };
-    place();
-    vv.addEventListener("resize", place);
-    vv.addEventListener("scroll", place);
+    // G874 (c): com um campo em foco, a barra não cobre o campo. Depois que o teclado assenta,
+    // rola a página o quanto a barra cobre, como um scroll-margin do tamanho da barra. Só na
+    // abertura do teclado e na troca de campo: a rolagem da própria pessoa fica como está.
+    let settle = 0;
+    const keepField = () => {
+      const field = document.activeElement;
+      const bar = payBar.current?.getBoundingClientRect();
+      if (!bar || bar.height === 0 || !(field instanceof HTMLElement) || !isTextField(field)) {
+        return;
+      }
+      const dy = fieldScroll(field.getBoundingClientRect(), bar.top, vv.offsetTop);
+      if (dy > 0) {
+        window.scrollBy(0, dy);
+      }
+    };
+    const soon = () => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(keepField, 250);
+    };
+    const onResize = () => {
+      place();
+      soon();
+    };
     // Do CEP para outro campo o teclado não muda de tamanho: sem isto a barra não subiria.
-    document.addEventListener("focusin", place);
+    // G874 (c): só campo de texto. No Android, tocar numa opção com o teclado aberto passa o
+    // foco para ela antes do clique; subir a barra ali tapava a opção e o toque se perdia.
+    const onFocus = (e: FocusEvent) => {
+      if (!isTextField(e.target as HTMLElement | null)) {
+        return;
+      }
+      place();
+      soon();
+    };
+    place();
+    vv.addEventListener("resize", onResize);
+    vv.addEventListener("scroll", place);
+    document.addEventListener("focusin", onFocus);
     return () => {
-      vv.removeEventListener("resize", place);
+      window.clearTimeout(settle);
+      vv.removeEventListener("resize", onResize);
       vv.removeEventListener("scroll", place);
-      document.removeEventListener("focusin", place);
+      document.removeEventListener("focusin", onFocus);
     };
   }, []);
+  // Lote 256 (G789): enquanto a frase da caixa do topo está à vista acima da barra, a nota da
+  // barra não repete o "liberado". A caixa nasce e some com a etapa e o frete, e a barra pode
+  // montar depois (risco 1 do CEO: payBar nulo no 1º efeito), então a cada render confere se a
+  // frase e a barra olhadas ainda são as mesmas. QA G788: useLayoutEffect mede antes da
+  // pintura, então quem abre com a caixa à vista já vê a nota certa no 1º quadro; a rolagem
+  // acerta antes do quadro (flushSync).
+  // QA G789 (a454667): ao voltar pelo app, a rolagem devolvida é medida no rAF dos primeiros
+  // quadros e também acerta antes da pintura (flushSync).
+  const topPhrase = useRef<HTMLParagraphElement>(null);
+  const [topInView, setTopInView] = useState(false);
+  const topShown = useRef(false);
+  const watchedTop = useRef<{ phrase: Element | null; bar: Element | null; stop: () => void } | null>(null);
+  useLayoutEffect(() => {
+    const phrase = topPhrase.current;
+    const bar = payBar.current;
+    const w = watchedTop.current;
+    if (w && w.phrase === phrase && w.bar === bar) {
+      return;
+    }
+    w?.stop();
+    const show = (inView: boolean, source: TopSource) => {
+      if (inView === topShown.current) {
+        return;
+      }
+      topShown.current = inView;
+      if (source === "rolagem" || source === "quadro") {
+        flushSync(() => setTopInView(inView));
+      } else {
+        setTopInView(inView);
+      }
+    };
+    watchedTop.current = { phrase, bar, stop: watchTopPhrase(phrase, bar, show) };
+  });
+  useEffect(
+    () => () => {
+      watchedTop.current?.stop();
+      watchedTop.current = null;
+    },
+    [],
+  );
   const itemRows = lines.map((l) => (
     <li key={l.sku} className="flex items-start justify-between gap-3">
       <span className="min-w-0">
@@ -855,13 +1389,15 @@ export default function CheckoutView({
   };
   useEffect(() => {
     const el = pointed && fieldAt(pointed.field);
-    if (!el) {
+    if (!pointed || !el) {
       return;
     }
     // A troca de etapa ainda pode estar rolando para o topo e levar o cursor ao título.
     window.clearTimeout(headingTimer.current);
     const target = el.querySelector<HTMLElement>('[role="radio"]') ?? el;
-    const block = el.closest("label, [data-field]") ?? el.parentElement ?? el;
+    // G971: o frete que falta mostra o CEP junto (ele fica logo acima das opções).
+    const from = fieldAt(revealFrom(pointed.field)) ?? el;
+    const block = from.closest("label, [data-field]") ?? from.parentElement ?? from;
     const reveal = () => {
       const top = block.getBoundingClientRect().top;
       window.scrollTo({ top: window.scrollY + top - FIELD_GAP, behavior: "instant" });
@@ -969,6 +1505,10 @@ export default function CheckoutView({
       return;
     }
     prefilled.current = true;
+    // Lote 293: o rascunho (da aba ou do app) já traz o CEP.
+    if (restoredSome.current || appDraft.current) {
+      return;
+    }
     const saved = rememberedCEP();
     if (saved && !address.cep) {
       void handleCEP(saved);
@@ -1017,6 +1557,11 @@ export default function CheckoutView({
     );
   }
 
+  // Lote 213: o item saiu porque já estava pago. Nas primeiras 2 h o aviso do pedido, em cima,
+  // já diz isso.
+  const recentShown = recent !== null && recent.kind !== "open";
+  const emptyNote = (paid && !recentShown ? paidText(paid) : null) ?? notice ?? linkNote;
+
   if (lines.length === 0 && soldOut.length > 0) {
     return (
       <Container narrow className="py-9">
@@ -1043,7 +1588,7 @@ export default function CheckoutView({
           <p className="font-pixel text-[10px] leading-relaxed text-brand-soft">
             SEU CARRINHO ESTA VAZIO
           </p>
-          {(notice ?? linkNote) && <p className="text-sm text-[#c9c9d1]">{notice ?? linkNote}</p>}
+          {emptyNote && <p className="text-sm text-[#c9c9d1]">{emptyNote}</p>}
           <Link
             href="/singles"
             className="arcade-press sticker rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white"
@@ -1075,6 +1620,10 @@ export default function CheckoutView({
   const pickMode = (m: Mode) => {
     setMode(m);
     setNotice(null);
+    if (m !== "join") {
+      // G906: outra entrega escolhida; recarregar não volta ao "juntar".
+      clearJoinOrder();
+    }
   };
 
   const retryQuote = () => {
@@ -1088,14 +1637,30 @@ export default function CheckoutView({
     fieldAt("joinOrder")?.focus({ preventScroll: true });
     stepHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
   };
+  // Lote 216 (G693): o endereço abre embaixo do cartão marcado, e aparece inteiro acima da
+  // barra do total. Se já cabe, a página não anda.
+  const showPickupPlace = () =>
+    fieldAt("shipping")?.querySelector("[data-escolha-caixa]")?.scrollIntoView({ block: "nearest", behavior: "instant" });
   // O cartão da retirada entra marcado no lugar da linha tocada, e o foco vai com ele.
   const enterPickup = () => {
     flushSync(() => pickMode("pickup"));
     fieldAt("shipping")?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus({ preventScroll: true });
+    showPickupPlace();
   };
   const leaveJoin = () => {
     flushSync(() => pickMode("ship"));
     stepHeading.current?.focus();
+  };
+  // #397: retirada e cofre têm tela própria, sem CEP; a lista tocada some, então a tela volta ao título.
+  const showLocal = (m: "pickup" | "vault") => {
+    flushSync(() => pickMode(m));
+    stepHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  };
+  // "Prefere receber em casa?": volta ao envio com o foco no CEP, e o título à vista.
+  const leaveLocal = () => {
+    flushSync(() => pickMode("ship"));
+    fieldAt("cep")?.focus({ preventScroll: true });
+    stepHeading.current?.scrollIntoView({ block: "start", behavior: "instant" });
   };
 
   const onCEP = (raw: string) => {
@@ -1104,6 +1669,8 @@ export default function CheckoutView({
     if (digits(raw).slice(0, 8) !== cepDigits) {
       setCarriers(null);
       setCarrierID(null);
+      // G972: o aviso da retirada que falhou não vale para o CEP novo.
+      setResumeNote((n) => noteAfterCEPChange(n));
     }
     if (addressErrors.cep) {
       setAddressErrors((e) => ({ ...e, cep: undefined }));
@@ -1135,6 +1702,9 @@ export default function CheckoutView({
           : "Escolha uma opção de frete";
     return addressProblem(address, errors, shipping);
   };
+
+  // Lote 293: o que a aba grava. A função só roda depois, então pode citar o rascunho abaixo.
+  resumeSnapshot.current = () => ({ draft: currentDraft(), reached, payment });
 
   // O rascunho que vai para o navegador de fora: sem preço, cupom nem nada do Mercado Pago.
   const currentDraft = (): CheckoutDraft => ({
@@ -1209,9 +1779,13 @@ export default function CheckoutView({
       });
       const data = (await replyBody(res)) as CreateResponse & CheckoutError;
       if (res.ok && data.initPoint) {
+        // Lote 293 (condição a): o pedido existe, o checkout guardado na aba some antes do Pix ou do cartão.
+        orderMade.current = true;
+        forgetResume();
         rememberCartOrder(data.id, payloadLines);
         rememberRecentOrder(data.id, data.number);
         rememberOrderExit(data.id);
+        clearJoinOrder();
         trackGenerateLead(totalCents, "mercadopago");
         if (data.cardForm) {
           setCardPay({ id: data.id, number: data.number ?? 0, initPoint: data.initPoint, form: data.cardForm });
@@ -1276,7 +1850,7 @@ export default function CheckoutView({
         setPromo(null);
         setNotice("Sua sessão expirou. Entre de novo para usar cupons.");
       } else {
-        setNotice(orderErrorText(data.error));
+        setNotice(orderErrorNotice(data.error, data.previousOrder));
       }
     } catch {
       setNotice("Sem conexão com a loja. Tente de novo em instantes.");
@@ -1328,7 +1902,7 @@ export default function CheckoutView({
         setNotice("Escolha como quer receber.");
         return;
       }
-      trackAddShippingInfo(lines, totalCents, mode === "pickup" ? PICKUP_TIER : shippingLabel(mode, chosen, joinOrder));
+      trackAddShippingInfo(lines, totalCents, measuredTier(mode, shippingLabel(mode, chosen, joinOrder)));
     } else if (cardOutside) {
       // Cartão dentro do app: não segue para a revisão nem cria o pedido.
       openOutside();
@@ -1355,7 +1929,7 @@ export default function CheckoutView({
             ? "GERANDO O PIX..."
             : "ABRINDO PAGAMENTO..."
           : pixHere
-            ? "PAGAR COM PIX"
+            ? "GERAR PIX" // G1098: o mesmo texto da barra do celular (G433)
             : "PAGAR COM MERCADO PAGO"
         : "CONTINUAR";
   // G656: no celular, o botão da barra diz o que falta no endereço, que fica quase 2 telas abaixo da
@@ -1374,21 +1948,76 @@ export default function CheckoutView({
     }
   }
   const pickupAsCard = pickupIsCard(mode === "pickup", hasCEP && !quoting && carriers !== null);
+  // O cofre aparece junto com a retirada, depois da cotação; escolhido, fica mesmo sem CEP.
+  const vaultAsCard = pickupIsCard(mode === "vault", hasCEP && !quoting && carriers !== null);
+  // #397: retirada ou cofre marcados mostram só o próprio cartão, sem CEP, CALCULAR nem fretes.
+  const localScreen = mode === "pickup" || mode === "vault";
+  const [deliveryTitle, deliveryHelp] = DELIVERY_TEXT[mode];
+  const deliveryLine = mode === "ship" && hasCEP ? null : deliveryHelp;
   // Cotando o frete: espera a cotação antes de seguir (a entrega é a 1ª etapa).
-  const actionDisabled = submitting || (quoting && mode === "ship");
+  // Lote 293: e enquanto a volta do checkout guardado não foi decidida.
+  // G966: até 5 s. Depois, com "O frete está demorando." na tela, o botão solta. Com a lista de
+  // fretes de antes na tela (troca de pagamento), segue esperando: ela é do outro pagamento.
+  const slowShown = quoteSlow && !carriers?.length;
+  const actionDisabled = submitting || !resumeReady || shipLocked(quoting, slowShown, mode);
   const methodNote =
     payment === "pix" ? "no Pix" : `no cartão, em até ${installments}x${SEM_JUROS}`;
   // Lote 167 (G535): the phone bar's note, short enough for 360px next to the back arrow.
   // Lote 176 (G567): before a shipping is chosen, a cart past the minimum says the free shipping is unlocked.
+  // Lote 256 (G789): com a caixa do topo à vista, o "liberado" fica só nela.
   const barNote =
-    checkoutBarUnlockedNote(payment, !!chosen, freeShippingMinBRL, pixCents) ??
+    (topInView ? null : checkoutBarUnlockedNote(payment, !!chosen, freeShippingMinBRL, pixCents)) ??
     checkoutBarNote(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0);
   // The phone bar in 2 floors (Designer, lote 167, item 11): the total on top, the whole width,
   // and back + action under it. Below 360px always (at 320 "R$ 342,36" lost its last digit), and
   // on any phone when the button is "ABRIR NAVEGADOR", which takes ~182px. Otherwise 1 floor.
   const barTwoFloors = cardOutside && step >= STEP_PAYMENT;
+  // G874 (d): na Entrega, a barra de baixo só aparece depois de escolhida uma entrega (a
+  // retirada conta). Antes, ela cobria o CEP na 1ª tela e tirava o toque das opções logo
+  // acima. Ao voltar do passo 2 a escolha continua, e a barra também. Preço, frete e prazo
+  // não mudam.
+  const showBar = step !== STEP_DELIVERY || chosen !== null;
+  // G874 Designer (item 3): na Entrega, a faixa do frete grátis só aparece depois da cotação (ou
+  // de uma escolha, como a retirada pelo link). Antes, ela ficava entre os passos e o CEP.
+  const topBar = step === STEP_DELIVERY && carriers === null && chosen === null ? null : freeBar;
+  // Lote 289 (G880, D1 e D6 do Designer): com o frete grátis já liberado, a caixa do topo sai
+  // dos passos 1 a 3. A 320 ela tomava ~100 px da 1ª tela, e no app empurrava o "Pix aqui" e o
+  // CEP para baixo da barra. A nota da barra volta a dizer o "liberado" (G789), e o
+  // evento de vista da barra (BarViewEvent) continua igual. Com "Faltam R$ X", a caixa fica.
+  const topBox = topBar?.kind === "free" ? null : topBar;
+  // G874 Designer (itens 2 e 5): CALCULAR FRETE não cota nada. A cotação continua saindo
+  // sozinha no 8º dígito; com menos, o botão mostra o que falta e volta o foco ao CEP.
+  const askCEP = () => {
+    setAddressErrors((e) => ({ ...e, cep: validateAddress(address).cep }));
+    fieldAt("cep")?.focus();
+  };
   const floors = (two: string, narrow: string) => (barTwoFloors ? two : narrow);
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
+  const reviewBy = deliveryBy(deliveryDays, lines);
+  // G912 (CEO): até a véspera do Natal, a Revisão de uma transportadora mostra só o "não chega", sem a Previsão.
+  const reviewMissesChristmas = mode === "ship" && !!chosen && chosen.serviceID >= 0 && mayMissChristmas(deliveryDays, lines);
+  // G913 (Lead): a linha acima das opções só quando TODAS as transportadoras cotadas levam o aviso
+  // (mayMissChristmas, até a véspera). Se alguma chega a tempo, o aviso fica em cada cartão. Some no dia 25.
+  const christmasLine =
+    hasCEP && !localScreen && allMissChristmas((carriers ?? []).map((s) => mayMissChristmas(s.deliveryDays, lines)));
+  // G913 (CEO): com CEP de Goiânia ou região, até a véspera do Natal, a retirada vai para o 1º lugar. Só muda
+  // a ordem: nada vem marcado, e preço, frete e a escolha de cada um seguem iguais.
+  const pickupFirst = pickupFirstForChristmas(cepDigits);
+  const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && (
+    <ChoiceCard
+      title="Retirar em Goiânia-GO"
+      lines={[...(pickupFirst && christmasLine ? [CHRISTMAS_PICKUP_FIRST_LINE] : []), "Você busca. Dia combinado pelo WhatsApp.", <StoreHoursInline key="horario" capital />]}
+      price="GRATIS"
+      note={christmasClosed ? christmasClosedNote() : (newYearClosed ?? undefined)}
+      selected={mode === "pickup"}
+      details={mode === "pickup" && <p className="text-muted">{STORE_ADDRESS_SHORT}</p>}
+      onSelect={() => {
+        leaveCEP();
+        showLocal("pickup");
+        requestAnimationFrame(showPickupPlace);
+      }}
+    />
+  );
 
   return (
     <Container narrow className="pb-32 pt-2 lg:pb-9">
@@ -1409,6 +2038,19 @@ export default function CheckoutView({
       <div className="mt-2 sm:mt-6">
         <StepIndicator current={step} reached={reached} onGo={goTo} />
       </div>
+      {/* Lote 256: no celular o resumo só aparece na Revisão, então a barra fica aqui antes dela.
+          É a única no celular: a linha da Entrega (G532) fica só no computador. Sem link próprio:
+          o "Voltar ao carrinho" do topo, logo acima, já é o caminho de volta. */}
+      <BarViewEvent place="checkout" bar={topBar} />
+      {topBox && step !== STEP_REVIEW && (
+        <FreeShippingNudgeBar
+          bar={topBox}
+          pix
+          track="bg-outline"
+          phraseRef={topPhrase}
+          className="mt-3 rounded-[10px] border-2 border-brand bg-surface p-3 lg:hidden"
+        />
+      )}
 
       <form
         ref={formRef}
@@ -1425,6 +2067,8 @@ export default function CheckoutView({
             setBarItems(false);
           }
         }}
+        // Lote 293: grava o checkout na aba ao sair de um campo, não a cada tecla.
+        onBlurCapture={persistResume}
         onSubmit={(e) => {
           e.preventDefault();
           next();
@@ -1433,6 +2077,15 @@ export default function CheckoutView({
         <div className="min-w-0 space-y-5">
           {(step === recent?.step || step === STEP_REVIEW) && recentNotice}
           <SoldOutLines />
+          {resumeNote && resumeNote.step === step && (
+            <p
+              role="status"
+              data-resume-note
+              className="sticker rounded-[12px] bg-royal px-4 py-3 text-[14px] leading-snug text-white [--sh:3px]"
+            >
+              {resumeNote.text}
+            </p>
+          )}
           {step === STEP_BUYER && (
             <StepCard step={STEP_BUYER} title="Seus dados" headingRef={stepHeading}>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1494,7 +2147,7 @@ export default function CheckoutView({
             </StepCard>
           )}
 
-          {step === STEP_DELIVERY && linkNote && !draftNote && (
+          {step === STEP_DELIVERY && linkNote && !draftNote && !resumeNote && (
             <p
               role="status"
               className="sticker rounded-[12px] bg-royal px-4 py-3 text-[14px] leading-snug text-white [--sh:3px]"
@@ -1503,14 +2156,16 @@ export default function CheckoutView({
             </p>
           )}
           {step === STEP_DELIVERY && (
-            <StepCard step={STEP_DELIVERY} title="Entrega" headingRef={stepHeading}>
-              {inApp && <InAppEarlyNotice tried={outsideTried} onOpenBrowser={openOutside} />}
+            <StepCard step={STEP_DELIVERY} title={deliveryTitle} headingRef={stepHeading}>
+              {/* G874 (d): sem a barra, o aviso que iria nela aparece aqui, no celular. */}
+              {!showBar && notice && (
+                <p role="alert" className="mb-4 rounded-[8px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline lg:hidden">
+                  {notice}
+                </p>
+              )}
+              {deliveryLine && <p className="-mt-3 mb-4 text-[14px] leading-snug text-[#c9c9d1]">{deliveryLine}</p>}
               {mode === "join" ? (
                 <div className="sm:max-w-sm">
-                  <div className="mb-4 flex items-center justify-between gap-3 font-pixel">
-                    <span className="text-[9px] text-brand-soft">JUNTAR COM OUTRO PEDIDO</span>
-                    <span className="text-[12px] text-white">GRATIS</span>
-                  </div>
                   <Field
                     label="Número do pedido pago"
                     name="joinOrder"
@@ -1536,26 +2191,28 @@ export default function CheckoutView({
                 </div>
               ) : (
                 <>
-                  <Field
-                    label={cepStatus.state === "loading" ? "Seu CEP · buscando" : "Seu CEP"}
-                    name="cep"
-                    value={address.cep}
-                    onChange={onCEP}
-                    error={addressErrors.cep}
-                    inputMode="numeric"
-                    autoComplete="postal-code"
-                    placeholder="00000-000"
-                    className="sm:max-w-xs"
-                  />
+                  {!localScreen && (
+                    <Field
+                      label={cepStatus.state === "loading" ? "Seu CEP · buscando" : "Seu CEP"}
+                      name="cep"
+                      value={address.cep}
+                      onChange={onCEP}
+                      error={addressErrors.cep}
+                      inputMode="numeric"
+                      autoComplete="postal-code"
+                      placeholder="00000-000"
+                      large
+                    />
+                  )}
 
-                  {hasCEP ? (
+                  {localScreen ? null : hasCEP ? (
                     <>
                       <h3 id="receber" className="mb-2.5 mt-5 font-pixel text-[9px] text-brand-soft">
                         ESCOLHA COMO RECEBER
                       </h3>
                       {/* Lote 167 (G532): a conta do carrinho, para o frete cobrado não parecer falha. */}
                       {missingFree && (
-                        <p data-linha-frete-entrega className="-mt-1 mb-2 text-[13px] leading-snug text-[#c9c9d1]">
+                        <p data-linha-frete-entrega className="-mt-1 mb-2 text-[13px] leading-snug text-[#c9c9d1] max-lg:hidden">
                           Faltam <span className="whitespace-nowrap font-bold text-brand">{missingFree.amount}</span> no
                           Pix para o frete grátis.{" "}
                           <Link
@@ -1568,12 +2225,27 @@ export default function CheckoutView({
                       )}
                     </>
                   ) : (
-                    <p className="mb-3.5 mt-2 text-[13px] text-[#c9c9d1]">Digite para ver o preço e o prazo do frete.</p>
+                    <button
+                      type="button"
+                      onClick={askCEP}
+                      className="mb-3.5 mt-2.5 flex h-[52px] w-full items-center justify-center rounded-[10px] bg-brand font-pixel text-[10px] text-white"
+                    >
+                      CALCULAR FRETE
+                    </button>
                   )}
                   <div data-field="shipping">
-                    {hasCEP && !carriers?.length && (
+                    {/* G972: de volta à Entrega com a cotação nova no ar, a lista ainda é do outro
+                        pagamento. A mesma linha da barra (G969) e as opções sem preço. */}
+                    {shippingWaits && (
+                      <p data-espera-frete role="status" className="mb-3 text-sm text-brand-soft">
+                        {SHIPPING_PENDING_TEXT[payment]}
+                      </p>
+                    )}
+                    {hasCEP && !localScreen && !carriers?.length && (
                       <div className="mb-3 text-sm">
-                        {quoting || !carriers ? (
+                        {quoting && slowShown ? (
+                          <RetryNote onRetry={retryQuote}>{QUOTE_SLOW_TEXT}</RetryNote>
+                        ) : quoting || !carriers ? (
                           <p className="font-pixel text-[9px] text-brand-soft animate-blink">CALCULANDO FRETE...</p>
                         ) : quoteError ? (
                           <>
@@ -1611,39 +2283,57 @@ export default function CheckoutView({
                         )}
                       </div>
                     )}
+                    {/* G913 (CEO): 1 linha acima das opções no lugar do aviso repetido em cada transportadora. */}
+                    {christmasLine && <p className="mb-3 text-sm font-bold text-white">{christmasShippingLine()}</p>}
                     <div className="grid gap-[9px]" role="radiogroup" aria-label="Como receber">
+                      {pickupFirst && pickupCard}
                       {hasCEP &&
+                        !localScreen &&
                         carriers?.map((s) => {
                           const free = s.priceBRL === 0;
+                          // G614 (lote 192): no cartão, só a data. A 360 "· até N dias úteis" quebra
+                          // em 2 linhas; o prazo em dias fica na Revisão.
+                          const by = deliveryBy(s.deliveryDays, lines);
                           return (
                             <ChoiceCard
                               key={s.serviceID}
                               title={`${s.company} ${s.name}`}
                               lines={[
-                                `até ${s.deliveryDays} ${s.deliveryDays === 1 ? "dia útil" : "dias úteis"} após a postagem`,
+                                // Prazo 0 (o servidor não descarta): sem data e sem "até 0 dias úteis".
+                                ...(by
+                                  ? [`Previsão: ${deliveryLabel(by)}`]
+                                  : s.deliveryDays > 0
+                                    ? [`${businessDaysLabel(s.deliveryDays)} após a postagem`]
+                                    : []),
                                 ...(free ? ["frete grátis nesta compra"] : []),
                               ]}
                               price={free ? "GRATIS" : brl(cents(s.priceBRL))}
                               was={free && s.quotedBRL ? brl(cents(s.quotedBRL)) : undefined}
-                              note={mayMissChristmas(s.deliveryDays, lines) ? CHRISTMAS_NOTE : undefined}
+                              note={!christmasLine && mayMissChristmas(s.deliveryDays, lines) ? christmasNote() : undefined}
                               selected={mode === "ship" && s.serviceID === carrierID}
                               onSelect={() => {
                                 leaveCEP();
                                 setCarrierID(s.serviceID);
                                 pickMode("ship");
                               }}
+                              {...waitPrice}
                             />
                           );
                         })}
-                      {pickupOption && pickupAsCard && (
+                      {!pickupFirst && pickupCard}
+                      {/* Lote 258 B1: o cofre por último, nunca marcado sozinho, e sem "GRATIS": o frete vem no envio. */}
+                      {vaultOption && vaultAsCard && mode !== "pickup" && (
                         <ChoiceCard
-                          title="Retirar em Goiânia-GO"
-                          lines={["Você busca. Dia combinado pelo WhatsApp."]}
-                          price="GRATIS"
-                          selected={mode === "pickup"}
+                          title="Guardar no meu cofre"
+                          lines={[cofreCardLine(vaultKeepDays)]}
+                          price="R$ 0,00"
+                          priceNote="frete depois"
+                          note={mode === "vault" ? <VaultNote minBRL={vaultMinBRL} /> : undefined}
+                          notePlain
+                          selected={mode === "vault"}
                           onSelect={() => {
                             leaveCEP();
-                            pickMode("pickup");
+                            showLocal("vault");
                           }}
                         />
                       )}
@@ -1657,6 +2347,7 @@ export default function CheckoutView({
                   {pickupOption && !pickupAsCard && (
                     <ModeLink onClick={enterPickup}>É de Goiânia-GO? Retire na loja, grátis</ModeLink>
                   )}
+                  {localScreen && <ModeLink onClick={leaveLocal}>Prefere receber em casa?</ModeLink>}
 
                   {/* G651: com o CEP recusado não há o que entregar; o bloco volta com o CEP corrigido. */}
                   {hasCEP && mode === "ship" && !noCarrier && (
@@ -1756,12 +2447,15 @@ export default function CheckoutView({
           )}
           {step === STEP_PAYMENT && (
             <StepCard step={STEP_PAYMENT} title="Pagamento" headingRef={stepHeading}>
+              {/* G874 (b): "Pix aqui. Cartão? Abra no navegador." só aqui, no Pagamento. Com o
+                  cartão marcado, fica o aviso do cartão (InAppCardNotice) logo abaixo. */}
+              {inApp && !cardOutside && <InAppEarlyNotice tried={outsideTried} onOpenBrowser={openOutside} />}
               <div className="grid gap-3" role="radiogroup" aria-label="Forma de pagamento">
                 {/* Lote 167: cada card com a cotação da sua forma (G534); valor sem quebrar e
                     itens e frete em duas linhas (G536). */}
                 <ChoiceCard
                   title="Pix"
-                  lines={["aprovação na hora", ...moneyLines(pixCents, chosen ? shippingFor("pix") : undefined)]}
+                  lines={["aprovação na hora", ...moneyLines(pixCents, chosen ? shippingFor("pix") : undefined, mode === "vault", mode === "pickup")]}
                   price={brl(totalFor("pix") ?? itemsFor("pix"))}
                   priceNote={totalFor("pix") === null ? "+ frete" : undefined}
                   selected={payment === "pix"}
@@ -1784,13 +2478,13 @@ export default function CheckoutView({
                     ) : (
                       `em até ${installments}x · juros, se houver, ${cardInSite ? "no próximo passo" : "na tela do Mercado Pago"}`
                     ),
-                    ...moneyLines(cardCents, chosen ? shippingFor("card") : undefined),
+                    ...moneyLines(cardCents, chosen ? shippingFor("card") : undefined, mode === "vault", mode === "pickup"),
                     ...(cardCountsPix ? [CARD_COUNTS_PIX] : []),
                   ]}
                   price={brl(totalFor("card") ?? itemsFor("card"))}
                   priceNote={totalFor("card") === null ? "+ frete" : undefined}
                   selected={payment === "card"}
-                  onSelect={() => setPayment("card")}
+                  onSelect={chooseCard}
                 />
               </div>
               {inAppNotice}
@@ -1928,11 +2622,21 @@ export default function CheckoutView({
                   {/* Lote 176 (G569): one line each, so the phone never breaks in the middle. */}
                   <p className="text-muted [overflow-wrap:anywhere]">{buyer.email}</p>
                   <p className="whitespace-nowrap text-muted">{buyer.phone}</p>
+                  {/* G1161: para conferir o CPF antes de pagar, só com os 2 últimos blocos. */}
+                  {hiddenCPF(buyer.cpf) && (
+                    <p className="whitespace-nowrap text-muted">CPF {hiddenCPF(buyer.cpf)}</p>
+                  )}
                 </ReviewBlock>
                 <ReviewBlock title="Entrega" onEdit={() => goTo(STEP_DELIVERY)}>
                   <p>
-                    {shippingLabel(mode, chosen, joinOrder)} ·{" "}
-                    {chosen ? (shippingCents === 0 ? "grátis" : brl(shippingCents)) : "—"}
+                    {mode === "vault" ? (
+                      `${cofreAteTexto(cofreAte(vaultKeepDays))} · frete depois`
+                    ) : (
+                      <>
+                        {shippingLabel(mode, chosen, joinOrder)} ·{" "}
+                        {chosen ? (shippingCents === 0 ? "grátis" : brl(shippingCents)) : "—"}
+                      </>
+                    )}
                   </p>
                   {mode === "pickup" && <PickupPlace />}
                   {mode === "ship" && recipient && (
@@ -1947,12 +2651,24 @@ export default function CheckoutView({
                       {address.state} · CEP {address.cep}
                     </p>
                   )}
-                  {deliveryDays > 0 && (
+                  {deliveryDays > 0 && !reviewMissesChristmas && (
                     <p className="text-muted">
-                      Chega em até {deliveryDays} {deliveryDays === 1 ? "dia útil" : "dias úteis"} depois da postagem.
-                      {mayMissChristmas(deliveryDays, lines) && (
-                        <strong className="block text-white">{CHRISTMAS_NOTE}</strong>
+                      {/* G614: "Previsão: ter, 22/12 · até 5 dias úteis". Sem data, o texto de antes. A 360,
+                          "até 10 dias úteis" desce inteiro para a 2ª linha, sem "úteis" sozinho. */}
+                      {reviewBy ? (
+                        <>
+                          {`Previsão: ${deliveryLabel(reviewBy)} · `}
+                          <span className="whitespace-nowrap">{businessDaysLabel(deliveryDays)}</span>
+                        </>
+                      ) : (
+                        `Chega em ${businessDaysLabel(deliveryDays)} depois da postagem.`
                       )}
+                    </p>
+                  )}
+                  {/* Lote 272: até a véspera do Natal toda transportadora tem o aviso, também a cotação sem prazo. */}
+                  {reviewMissesChristmas && (
+                    <p>
+                      <strong className="block text-white">{christmasNote()}</strong>
                     </p>
                   )}
                 </ReviewBlock>
@@ -1996,6 +2712,10 @@ export default function CheckoutView({
               Editar carrinho
             </Link>
           </div>
+          {/* Lote 256: a mesma barra do carrinho, desde a Entrega, antes de escolher o frete. */}
+          {freeBar && (
+            <FreeShippingNudgeBar bar={freeBar} pix track="bg-outline" className="mt-4 rounded-[10px] border-2 border-brand bg-surface p-3" />
+          )}
 
           <ul className="mt-4 space-y-2 text-sm">{itemRows}</ul>
 
@@ -2003,7 +2723,18 @@ export default function CheckoutView({
             <Row label="Itens" value={brl(itemsCents)} />
             <Row
               label={shippingLabel(mode, chosen, joinOrder)}
-              value={chosen ? (shippingCents === 0 ? "Grátis" : brl(shippingCents)) : `escolha na etapa ${STEP_DELIVERY}`}
+              city={mode === "pickup" ? "Goiânia-GO" : undefined}
+              value={
+                shippingWaits
+                  ? "calculando..."
+                  : chosen
+                  ? mode === "vault"
+                    ? "frete depois"
+                    : shippingCents === 0
+                      ? "Grátis"
+                      : brl(shippingCents)
+                  : `escolha na etapa ${STEP_DELIVERY}`
+              }
             />
             {discountCents > 0 && (
               <Row
@@ -2016,10 +2747,10 @@ export default function CheckoutView({
           <div className="my-5 border-t-[3px] border-brand" />
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <span className="font-pixel text-[10px] text-white">{chosen ? "TOTAL" : "TOTAL SEM O FRETE"}</span>
-            <span className="font-pixel text-[18px] text-brand sm:text-[22px]">{brl(totalCents)}</span>
+            <span className="font-pixel text-[10px] text-white">{shownChosen ? "TOTAL" : "TOTAL SEM O FRETE"}</span>
+            <span className="font-pixel text-[18px] text-brand sm:text-[22px]">{brl(shownTotalCents)}</span>
           </div>
-          <p className="mt-2 text-xs text-muted">{methodNote}</p>
+          <p className="mt-2 text-xs text-muted">{shippingWaits ? SHIPPING_PENDING_TEXT[payment] : methodNote}</p>
           {preorder && (
             <p className="mt-3 rounded-[8px] border-[3px] border-brand px-3 py-2 text-xs text-white">
               {preorder}
@@ -2061,14 +2792,16 @@ export default function CheckoutView({
               >
                 ou feche o pedido pelo WhatsApp
               </button>
-              <p className="mt-3 hidden text-center font-pixel text-[8px] leading-relaxed text-faint sm:block">
+              {/* G1034: o selo segue o carrinho (G1029), em letra normal. Só do sm para cima.
+                  text-balance: a frase que quebra fica em 2 linhas parecidas, sem 1 palavra sozinha. */}
+              <p className="mt-3 hidden text-balance text-center text-xs text-muted sm:block">
                 {pixHere
-                  ? "O QR CODE APARECE NA PROXIMA TELA"
+                  ? "O QR Code aparece na próxima tela."
                   : cardInSite && payment === "card"
-                    ? "PAGAMENTO SEGURO PELO MERCADO PAGO"
-                    : "VOCE SERA REDIRECIONADO AO MERCADO PAGO"}
+                    ? "Pagamento seguro pelo Mercado Pago."
+                    : "Você vai pagar no site do Mercado Pago."}
                 <br />
-                ESTOQUE RESERVADO POR 2 HORAS
+                Estoque reservado por 2 horas.
               </p>
             </>
           )}
@@ -2076,124 +2809,142 @@ export default function CheckoutView({
 
         {/* Phone: the total and the next action always visible at the bottom. barra-fixa
             (globals.css) opens its room at the end of the page, so the footer is not covered;
-            barra-checkout and barra-fixa-dois open more for the 2 floors (lote 167, item 11). */}
-        <div
-          ref={payBar}
-          className={`barra-fixa barra-checkout ${barTwoFloors ? "barra-fixa-dois " : ""}fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden`}
-        >
-          {barItems && (
-            <div id="checkout-bar-itens" className="mb-3 border-b-[3px] border-[#3a3a42] pb-2">
-              <ul className="max-h-[40vh] space-y-2 overflow-y-auto text-sm">
-                {itemRows}
-                {chosen && (
-                  <li data-barra-frete className="flex items-start justify-between gap-3">
-                    <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
-                    <span className="shrink-0 font-pixel text-[10px] text-white">
-                      {/* Pixel font has no accents (brand rule), same as the delivery options. */}
-                      {shippingCents === 0 ? "GRATIS" : brl(shippingCents)}
-                    </span>
-                  </li>
-                )}
-              </ul>
-              <Link
-                href="/carrinho"
-                className="inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
-              >
-                Editar carrinho
-              </Link>
-            </div>
-          )}
-          {notice && (
-            <p role="alert" className="mb-2 rounded-[8px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline">
-              {notice}
-            </p>
-          )}
-          {step === 4 && beforePaying && (
-            <p className="mb-2 rounded-[8px] border-2 border-brand px-2.5 py-1.5 text-[11px] leading-snug text-white">
-              {beforePaying}
-            </p>
-          )}
-          <div data-barra-andares={barTwoFloors ? "2" : undefined} className={`flex items-center gap-3 ${floors("flex-wrap", "max-[359px]:flex-wrap")}`}>
-            {step > 1 && (
+            barra-checkout and barra-fixa-dois open more for the 2 floors (lote 167, item 11).
+            G874 (d): on Entrega only after a delivery is chosen (showBar). */}
+        {showBar && (
+          <div
+            ref={payBar}
+            className={`barra-fixa barra-checkout ${barTwoFloors ? "barra-fixa-dois " : ""}fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden`}
+          >
+            {barItems && (
+              <div id="checkout-bar-itens" className="mb-3 border-b-[3px] border-[#3a3a42] pb-2">
+                <ul className="max-h-[40vh] space-y-2 overflow-y-auto text-sm">
+                  {itemRows}
+                  {chosen && mode === "vault" && (
+                    <li data-barra-frete className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
+                      {/* Lote 258 B1: o frete do cofre é cobrado no envio, nunca "GRATIS" aqui. */}
+                      <span className="shrink-0 font-pixel text-[10px] text-white">FRETE DEPOIS</span>
+                    </li>
+                  )}
+                  {chosen && mode !== "vault" && (
+                    <li data-barra-frete className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 text-white">{shippingLabel(mode, chosen, joinOrder)}</span>
+                      <span className="shrink-0 font-pixel text-[10px] text-white">
+                        {/* Pixel font has no accents (brand rule), same as the delivery options. */}
+                        {shippingWaits ? "CALCULANDO..." : shippingCents === 0 ? "GRATIS" : brl(shippingCents)}
+                      </span>
+                    </li>
+                  )}
+                </ul>
+                <Link
+                  href="/carrinho"
+                  className="inline-flex min-h-11 items-center text-sm text-brand-soft underline underline-offset-4"
+                >
+                  Editar carrinho
+                </Link>
+              </div>
+            )}
+            {notice && (
+              <p role="alert" className="mb-2 rounded-[8px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline">
+                {notice}
+              </p>
+            )}
+            {step === 4 && beforePaying && (
+              <p className="mb-2 rounded-[8px] border-2 border-brand px-2.5 py-1.5 text-[11px] leading-snug text-white">
+                {beforePaying}
+              </p>
+            )}
+            <div data-barra-andares={barTwoFloors ? "2" : undefined} className={`flex items-center gap-3 ${floors("flex-wrap", "max-[359px]:flex-wrap")}`}>
+              {step > 1 && (
+                <button
+                  type="button"
+                  onClick={() => goTo((step - 1) as StepNumber)}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border-[3px] border-[#3a3a42] text-[#c9c9d1]"
+                  aria-label="Voltar para a etapa anterior"
+                >
+                  <ChevronLeft size={22} strokeWidth={3} aria-hidden />
+                </button>
+              )}
+              {/* O total toca e abre os itens: no celular a lista fica só na Revisão. */}
               <button
                 type="button"
-                onClick={() => goTo((step - 1) as StepNumber)}
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border-[3px] border-[#3a3a42] text-[#c9c9d1]"
-                aria-label="Voltar para a etapa anterior"
+                onClick={() => setBarItems((v) => !v)}
+                aria-expanded={barItems}
+                aria-controls="checkout-bar-itens"
+                className={`min-w-0 flex-1 text-left ${floors("order-first basis-full min-h-11", "min-h-12 max-[359px]:order-first max-[359px]:basis-full max-[359px]:min-h-11")}`}
               >
-                <ChevronLeft size={22} strokeWidth={3} aria-hidden />
-              </button>
-            )}
-            {/* O total toca e abre os itens: no celular a lista fica só na Revisão. */}
-            <button
-              type="button"
-              onClick={() => setBarItems((v) => !v)}
-              aria-expanded={barItems}
-              aria-controls="checkout-bar-itens"
-              className={`min-h-12 min-w-0 flex-1 text-left ${floors("order-first basis-full", "max-[359px]:order-first max-[359px]:basis-full")}`}
-            >
-              <span className={`flex items-center gap-2 ${floors("justify-between", "max-[359px]:justify-between")}`}>
-                <span className="font-pixel text-[8px] text-muted">{chosen ? "TOTAL" : "SEM O FRETE"}</span>
-                <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-brand-soft underline underline-offset-2">
-                  {unitsLabel(units)}
-                  {barItems ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
+                {/* Lote 289 (G880, D1 do Designer): na barra de 2 andares (abaixo de 360, ou com o
+                    ABRIR NAVEGADOR) o "3 itens ^" sobe para a linha do preço: "TOTAL R$ X  3 itens ^".
+                    Sai uma linha inteira da barra. Em 1 andar fica como era: rótulo e itens em cima,
+                    preço embaixo. Os textos e a conta não mudam. */}
+                <span className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2">
+                  <span className="col-start-1 row-start-1 font-pixel text-[8px] leading-tight text-muted">
+                    {shownChosen ? "TOTAL" : "SEM O FRETE"}
+                  </span>
+                  <span
+                    className={`row-start-1 inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-semibold text-brand-soft underline underline-offset-2 ${floors("col-start-3 justify-self-end", "col-start-2 justify-self-start max-[359px]:col-start-3 max-[359px]:justify-self-end")}`}
+                  >
+                    {unitsLabel(units)}
+                    {barItems ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
+                  </span>
+                  <span
+                    className={`whitespace-nowrap font-pixel text-[13px] text-brand ${floors("col-start-2 row-start-1", "col-span-3 col-start-1 row-start-2 max-[359px]:col-span-1 max-[359px]:col-start-2 max-[359px]:row-start-1")}`}
+                  >
+                    {brl(shownTotalCents)}
+                  </span>
+                  {/* G969 (AJUSTE da Designer, 360 Chrome e 390 WebKit): na barra de 1 andar, a linha de
+                      espera desce em 2 linhas em vez de cortar com "…". Fora da espera, como era. */}
+                  <span
+                    className={`col-span-3 col-start-1 min-w-0 text-[11px] text-muted ${shippingWaits && !barTwoFloors ? BAR_WAIT_LINES : floors("row-start-2 line-clamp-2", "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
+                  >
+                    {shippingWaits ? SHIPPING_PENDING_TEXT[payment] : barNote}
+                  </span>
                 </span>
-              </span>
-              <span className="block whitespace-nowrap font-pixel text-[13px] text-brand">{brl(totalCents)}</span>
-              <span
-                className={`text-[11px] text-muted ${floors("line-clamp-2", "block truncate max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
+              </button>
+              <button
+                type="submit"
+                disabled={actionDisabled}
+                aria-label={missing?.spoken}
+                className={`min-h-[48px] shrink-0 rounded-[10px] bg-brand ${missing ? "min-w-[122px] px-3 leading-[16px]" : "px-4"} font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 ${floors("flex-1", "max-[359px]:flex-1")}`}
               >
-                {barNote}
-              </span>
-            </button>
-            <button
-              type="submit"
-              disabled={actionDisabled}
-              aria-label={missing?.spoken}
-              className={`min-h-[48px] shrink-0 rounded-[10px] bg-brand ${missing ? "min-w-[122px] px-3 leading-[16px]" : "px-4"} font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 ${floors("flex-1", "max-[359px]:flex-1")}`}
-            >
-              {cardOutside && step >= STEP_PAYMENT
-                ? "ABRIR NAVEGADOR"
-                : step === 4
-                  ? submitting
-                    ? pixHere
-                      ? "GERANDO..."
-                      : "ABRINDO..."
-                    : pixHere
-                      ? "GERAR PIX" // G433: diz que vem o QR, não que cobra agora
-                      : "PAGAR"
-                  : missing ? (
-                      <>
-                        {/* Duas linhas na mesma altura do CONTINUAR; abaixo de 360px, uma só. */}
-                        <span className="block max-[359px]:inline">{missing.lines[0]}</span>{" "}
-                        <span className="block max-[359px]:inline">{missing.lines[1]}</span>
-                      </>
-                    ) : (
-                      "CONTINUAR"
-                    )}
-            </button>
+                {cardOutside && step >= STEP_PAYMENT
+                  ? "ABRIR NAVEGADOR"
+                  : step === 4
+                    ? submitting
+                      ? pixHere
+                        ? "GERANDO..."
+                        : "ABRINDO..."
+                      : pixHere
+                        ? "GERAR PIX" // G433: diz que vem o QR, não que cobra agora
+                        : "PAGAR"
+                    : missing ? (
+                        <>
+                          {/* G656: duas linhas na mesma altura do CONTINUAR; abaixo de 360px, uma só. */}
+                          <span className="block max-[359px]:inline">{missing.lines[0]}</span>{" "}
+                          <span className="block max-[359px]:inline">{missing.lines[1]}</span>
+                        </>
+                      ) : (
+                        "CONTINUAR"
+                      )}
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </form>
     </Container>
   );
 }
 
-/** Onde e quando retirar, sem link: nesta etapa a pessoa confere e paga. Hora não quebra no meio. */
-function PickupPlace() {
+/** Onde e quando retirar, no cartão marcado e na Revisão, sem link: aqui a pessoa confere e paga.
+ * Hora não quebra no meio. */
+export function PickupPlace() {
   return (
     <>
       <p className="text-muted">{STORE_ADDRESS_SHORT}</p>
+      <ChristmasClosedNote className="font-bold text-white" />
       <p className="text-muted">
-        {STORE_HOURS_PARTS.map((part, i, all) => (
-          <Fragment key={part}>
-            {i > 0 && " "}
-            <span className="whitespace-nowrap">
-              {i === 0 ? part[0].toUpperCase() + part.slice(1) : part}
-              {i < all.length - 1 && ";"}
-            </span>
-          </Fragment>
-        ))}
+        <StoreHoursInline capital />
       </p>
     </>
   );
@@ -2201,10 +2952,30 @@ function PickupPlace() {
 
 /** Lote 167 (G536): "itens R$ 299,99" and "+ frete R$ 30,97" (or "+ frete grátis") as two
  * lines, each value kept whole. `shipping` undefined: nothing chosen yet, so no shipping line;
- * null: that method's quote has not arrived, so the price shows "+ frete" instead. */
-function moneyLines(itemsCents: number, shipping: number | null | undefined): React.ReactNode[] {
+ * null: that method's quote has not arrived, so the price shows "+ frete" instead.
+ * Lote 216 (G692): a retirada diz a cidade em vez de "+ frete grátis", e só quebra antes dela. */
+export function moneyLines(
+  itemsCents: number,
+  shipping: number | null | undefined,
+  later = false,
+  pickup = false,
+): React.ReactNode[] {
   const out: React.ReactNode[] = [<span key="itens" className="whitespace-nowrap">itens {brlTogether(itemsCents)}</span>];
-  if (shipping !== undefined && shipping !== null) {
+  if (later && shipping !== undefined && shipping !== null) {
+    // Lote 258 B1: no cofre o frete é cobrado no envio, nunca "grátis" aqui.
+    out.push(
+      <span key="frete" className="whitespace-nowrap">
+        + frete depois
+      </span>,
+    );
+  } else if (pickup && shipping === 0) {
+    out.push(
+      <Fragment key="frete">
+        <span className="whitespace-nowrap">+ retirada em</span>{" "}
+        <span className="whitespace-nowrap">Goiânia-GO, grátis</span>
+      </Fragment>,
+    );
+  } else if (shipping !== undefined && shipping !== null) {
     out.push(
       <span key="frete" className="whitespace-nowrap">
         + frete {shipping === 0 ? "grátis" : brlTogether(shipping)}
@@ -2214,14 +2985,29 @@ function moneyLines(itemsCents: number, shipping: number | null | undefined): Re
   return out;
 }
 
-function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: string): string {
+export function shippingLabel(mode: Mode, chosen: ShippingOption | null, joinOrder: string): string {
   if (mode === "pickup") {
-    return "Retirada na loja";
+    return "Retirada em Goiânia-GO";
+  }
+  if (mode === "vault") {
+    return "Guardar no meu cofre";
   }
   if (mode === "join") {
     return joinOrder ? `Junto com o pedido #${joinOrder}` : "Junto com outro pedido";
   }
   return chosen ? `Frete · ${serviceLabel(chosen.company, chosen.name)}` : "Frete";
+}
+
+/** A nota do cofre escolhido, com "Meu cofre" em negrito (Designer, lote 258). */
+function VaultNote({ minBRL }: { minBRL: number }) {
+  const nota = cofreNota(minBRL > 0 ? freeShippingMinLabel(minBRL) : "");
+  return (
+    <>
+      {nota.antes}
+      <strong className="font-bold">{nota.forte}</strong>
+      {nota.depois}
+    </>
+  );
 }
 
 function RetryNote({ onRetry, children }: { onRetry: () => void; children: React.ReactNode }) {
@@ -2264,10 +3050,14 @@ function ModeLink({ onClick, children }: { onClick: () => void; children: React.
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, city }: { label: string; value: string; city?: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <dt className="truncate text-[#c9c9d1]">{label}</dt>
+      {/* city: o fim da frase, que desce inteiro para a 2ª linha em vez de ser cortado (lote 216). */}
+      <dt className={`${city ? "min-w-0" : "truncate"} text-[#c9c9d1]`}>
+        {city ? label.slice(0, -city.length) : label}
+        {city && <span className="whitespace-nowrap">{city}</span>}
+      </dt>
       <dd className="shrink-0 text-white">{value}</dd>
     </div>
   );

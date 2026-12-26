@@ -9,11 +9,20 @@ import TrackViewItemList from "@/components/analytics/TrackViewItemList";
 import HolidayBanner from "@/components/promo/HolidayBanner";
 import HeroCarousel from "@/components/home/HeroCarousel";
 import HomeHero from "@/components/home/HomeHero";
+import ChristmasClosedNote, { OpenEveryDay } from "@/components/chrome/ChristmasClosedNote";
+import { christmasClosedNote, newYearClosedNote, openEveryDay, pickupBeforeChristmas, showChristmasClosed } from "@/lib/christmas";
 import NextEventBar from "@/components/home/NextEventBar";
+import GiftPickupLine from "@/components/promo/GiftPickupLine";
+import { GIFT_GUIDE_SLUG, showGiftPickup } from "@/lib/gift-pickup";
+import { guideBySlug, guidePath } from "@/lib/guides";
 import { eventLines, homeTournamentAnswer, nextDated, type EventLine } from "@/lib/events";
 import { heroSlides } from "@/lib/hero";
 import { loadCatalog } from "@/lib/catalog";
+import { byRelevance } from "@/lib/sealed-sort";
 import { loadVitrine } from "@/lib/vitrine";
+import { loadStoreReviews } from "@/lib/avaliacoes-server";
+import { HomeReviews } from "@/components/avaliacoes/StoreReviewsBlock";
+import { homeGuides } from "@/lib/home-guides";
 import { freeShippingBanner } from "@/lib/free-shipping";
 import { pixelText } from "@/lib/format";
 import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
@@ -25,7 +34,7 @@ import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/
 const homeFaq = (next: EventLine | null, freeShippingMinBRL: number): FaqItem[] => [
   {
     q: "A Collecta tem loja física?",
-    a: `Sim. Fica na ${STORE_ADDRESS_LINE}, aberta todos os dias (${STORE_HOURS_TEXT}). Dá para comprar na hora, retirar pedidos do site e jogar nas mesas da loja.`,
+    a: `Sim. Fica na ${STORE_ADDRESS_LINE}${openEveryDay() ? ", aberta todos os dias" : ""} (${STORE_HOURS_TEXT}). Dá para comprar na hora, retirar pedidos do site e jogar nas mesas da loja.${showChristmasClosed() ? ` ${christmasClosedNote()}` : newYearClosedNote() ? ` ${newYearClosedNote()}` : ""}`,
   },
   {
     q: "A Collecta tem torneios?",
@@ -45,9 +54,18 @@ const homeFaq = (next: EventLine | null, freeShippingMinBRL: number): FaqItem[] 
 
 export const revalidate = 60;
 
+// G848 (texto do Designer, 143 caracteres): a descrição da home diz que é loja física em Goiânia,
+// com retirada grátis. Só a home: carrinho, checkout e conta ficam com a do layout. O og e o
+// twitter repetem os campos do layout, porque o objeto da página troca o do layout inteiro.
+const HOME_DESCRIPTION =
+  "Loja física de card games em Goiânia, no Setor Oeste (Galeria Badra). Compre no site e retire grátis. Pokémon, One Piece e Riftbound originais.";
+
 export async function generateMetadata(): Promise<Metadata> {
   const { live } = await loadCatalog();
   return {
+    description: HOME_DESCRIPTION,
+    openGraph: { type: "website", locale: "pt_BR", siteName: "Collecta", description: HOME_DESCRIPTION },
+    twitter: { card: "summary_large_image", description: HOME_DESCRIPTION },
     alternates: { canonical: "/" },
     robots: live ? undefined : { index: false },
   };
@@ -55,11 +73,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage() {
   // Real catalog; high-scores stay mock until the backend serves them.
-  const [catalog, vitrine] = await Promise.all([loadCatalog(), loadVitrine()]);
+  const [catalog, vitrine, reviews] = await Promise.all([loadCatalog(), loadVitrine(), loadStoreReviews()]);
   const { singles, sealed, accessories, games } = catalog;
   const slides = heroSlides(catalog, vitrine.heroSlides);
   const featured = [...singles].sort((a, b) => b.price - a.price).slice(0, 8);
-  const byFeatured = [...sealed].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+  // Lote 271: destaque, depois promoção, depois a ordem do cadastro (o mesmo "Mais relevantes" do /selado).
+  const byFeatured = byRelevance(sealed);
   const pokemonSealed = byFeatured.filter((s) => s.game === "pokemon").slice(0, 8);
   const otherSealed = byFeatured.filter((s) => s.game !== "pokemon").slice(0, 4);
   const pickedAccessories = accessories.filter((a) => a.featured);
@@ -69,8 +88,12 @@ export default async function HomePage() {
   const nextEvent = nextDated(eventLines());
   // The free shipping seal of the hero, from the server's minimum; null without one (lote 164).
   const freeShipping = freeShippingBanner(catalog.freeShippingMinBRL);
+  const guides = homeGuides();
+  // Lote 274: até 24/12, a linha da retirada de Natal no alto, com link para o guia de presente.
+  const gift = guideBySlug(GIFT_GUIDE_SLUG);
   return (
     <>
+      {gift && <GiftPickupLine bar initial={showGiftPickup()} href={guidePath(gift)} />}
       {nextEvent && <NextEventBar event={nextEvent} />}
       {slides.length > 0 ? (
         // With a live carousel the home shows only the top bar and the carousel;
@@ -101,6 +124,33 @@ export default async function HomePage() {
               <SealedCard key={s.slug} item={s} />
             ))}
           </div>
+        </Container>
+      )}
+
+      {/* Guias (G595, lote 182): depois dos selados Pokémon, para o 1º preço não descer. */}
+      {guides.length > 0 && (
+        <Container className="py-6">
+          <SectionHead
+            size="sm"
+            title="Antes de comprar"
+            eyebrow="GUIAS DA COLLECTA"
+            action={{ label: "VER TODOS ›", href: "/guia" }}
+          />
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {guides.map((g) => (
+              <li key={g.href}>
+                <Link
+                  href={g.href}
+                  className="arcade-press sticker flex h-full min-h-11 items-center justify-between gap-3 rounded-[10px] bg-surface px-4 py-2.5 text-sm font-bold leading-snug text-white"
+                >
+                  <span>{g.label}</span>
+                  <span aria-hidden="true" className="shrink-0 font-pixel text-[10px] text-brand">
+                    ›
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Container>
       )}
 
@@ -164,6 +214,12 @@ export default async function HomePage() {
         </Container>
       )}
 
+      {reviews && (
+        <Container>
+          <HomeReviews reviews={reviews} />
+        </Container>
+      )}
+
       <Container className="py-10">
         <section
           className="sticker rounded-[14px] bg-surface p-6 sm:p-8"
@@ -187,12 +243,14 @@ export default async function HomePage() {
             loja ou recebe em todo o Brasil.
           </p>
           <p className="mt-3 max-w-3xl text-[15px] leading-relaxed text-muted">
-            Loja física na {STORE_ADDRESS_LINE}, aberta todos os dias ({STORE_HOURS_TEXT}).{" "}
+            Loja física na {STORE_ADDRESS_LINE}
+            <OpenEveryDay initial={openEveryDay()}>, aberta todos os dias</OpenEveryDay> ({STORE_HOURS_TEXT}).{" "}
             <Link href="/loja" className="text-brand-soft underline-offset-4 hover:underline">
               Veja como chegar
             </Link>
             .
           </p>
+          <ChristmasClosedNote initial={showChristmasClosed()} pickup={pickupBeforeChristmas()} newYear={newYearClosedNote()} className="mt-2 max-w-3xl text-[15px] font-bold leading-relaxed text-white" />
           <div className="mt-6 flex flex-wrap gap-3">
             {games.map((g) => (
               <Link

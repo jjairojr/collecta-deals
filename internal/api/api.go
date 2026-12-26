@@ -17,7 +17,9 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"opdeals/internal/adtestq"
+	"opdeals/internal/avaliacoes"
 	"opdeals/internal/cardimg"
+	"opdeals/internal/cofre"
 	"opdeals/internal/collecta"
 	"opdeals/internal/compare"
 	"opdeals/internal/consent"
@@ -79,16 +81,18 @@ type Server struct {
 	Vitrine        *vitrine.Store
 	Packs          *packs.Store
 	Consents       *consent.Store
-	Publish        *publishq.Store
-	AdTests        *adtestq.Store
-	JPImport       *JPImport
-	Arena          collecta.Arena
-	credits        creditGuard
-	WritesPath     string
-	writes         writeGuard
-	cards          cardSends
-	imports        *importsCache
-	releasing      sync.Map
+	// Cofre é a configuração do cofre (lote 258); nil usa cofre.Default.
+	Cofre      *cofre.Config
+	Publish    *publishq.Store
+	AdTests    *adtestq.Store
+	JPImport   *JPImport
+	Arena      collecta.Arena
+	credits    creditGuard
+	WritesPath string
+	writes     writeGuard
+	cards      cardSends
+	imports    *importsCache
+	releasing  sync.Map
 	// pixCancels conta os cancelamentos de Pix em segundo plano (G477).
 	pixCancels sync.WaitGroup
 
@@ -97,11 +101,19 @@ type Server struct {
 	refusedMinute time.Time
 	refusedCount  int
 
+	// pixReads é a vez da conferência do Pix do site na leitura do pedido (G808).
+	pixReads pixReads
+
 	// logOptIn troca o destino do log do aceite nos testes (consent.go).
 	logOptIn func(format string, args ...any)
 
 	// drafts guarda na memória os rascunhos do checkout (lote 159).
 	drafts draftStore
+
+	// Avaliacoes guarda as avaliações do site (lote 257). nil: rotas desligadas.
+	Avaliacoes *avaliacoes.Store
+	// avalLimits conta as tentativas no link de avaliação (lote 257).
+	avalLimits avalLimits
 
 	// background conta o trabalho em segundo plano que o desligamento espera (drain.go).
 	background sync.WaitGroup
@@ -271,8 +283,11 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("PATCH /api/orders/{id}", s.handleOrderPatch)
 		mux.HandleFunc("POST /api/orders/{id}/return-stock", s.handleOrderReturnStock)
 		mux.HandleFunc("POST /api/orders/{id}/undo-return", s.handleOrderUndoReturn)
+		mux.HandleFunc("POST /api/orders/{id}/tracking-told", s.handleTrackingTold)
+		mux.HandleFunc("POST /api/orders/{id}/undo-tracking-told", s.handleUndoTrackingTold)
 		mux.HandleFunc("POST /api/orders/{id}/card", s.handleOrderCard)
 		mux.HandleFunc("POST /api/orders/mp-webhook", s.handleMPWebhook)
+		s.cofreRoutes(mux)
 		mux.HandleFunc("GET /api/recovery/orders", s.adminOnly(s.handleRecoveryList))
 		mux.HandleFunc("POST /api/recovery/orders/{id}/sent", s.adminOnly(s.handleRecoverySent))
 		// O Atendente usa as mesmas rotas com o token de agente do pós-venda
@@ -283,6 +298,9 @@ func (s *Server) Handler() http.Handler {
 	}
 	if s.Consents != nil && s.Checkout.Orders != nil {
 		s.consentRoutes(mux)
+	}
+	if s.Avaliacoes != nil && s.Checkout.Orders != nil {
+		s.avaliacoesRoutes(mux)
 	}
 	if s.PostSaleEnabled() {
 		s.postSaleRoutes(mux)
@@ -1162,6 +1180,10 @@ func (s *Server) cardPageURL(gs *GameStack, set, number string) string {
 					return c.URL
 				}
 			}
+		}
+		// G592: a stocked card below the price minimum keeps only its address.
+		if u, ok := gs.Track.PhotoPageURL(set, number); ok {
+			return u
 		}
 	}
 	// The cross-set number index is only safe when numbers are globally unique;

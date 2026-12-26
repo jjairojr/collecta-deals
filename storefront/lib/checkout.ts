@@ -11,13 +11,34 @@ export type OrderStatus =
   | "oversold"
   | "shipped"
   | "delivered"
-  | "refunded";
+  | "refunded"
+  // Lote 258: pago e guardado no cofre da conta, até vaultUntil.
+  | "vault";
 
 export const PICKUP_SERVICE_ID = -1;
 export const JOIN_SERVICE_ID = -2;
+/** Lote 258: "Guardar no meu cofre". Só vem na cotação com o cofre ligado e conta logada. */
+export const VAULT_SERVICE_ID = -3;
 
 // O nome da retirada no GA. Não é texto de tela: trocar parte o histórico em dois.
 export const PICKUP_TIER = "Retirada em mãos";
+
+// G903: o nome do "juntar" no GA, fixo. O número do pedido fica só na tela.
+export const JOIN_TIER = "Junto com outro pedido";
+
+/**
+ * O `shipping_tier` do add_shipping_info. Retirada e "juntar" vão com nome fixo:
+ * o número do pedido que vai junto nunca sai para o GA. Frete e cofre levam o texto da tela.
+ */
+export function measuredTier(mode: string, label: string): string {
+  if (mode === "pickup") {
+    return PICKUP_TIER;
+  }
+  if (mode === "join") {
+    return JOIN_TIER;
+  }
+  return label;
+}
 
 export function isPickup(serviceID: number): boolean {
   return serviceID === PICKUP_SERVICE_ID;
@@ -25,6 +46,10 @@ export function isPickup(serviceID: number): boolean {
 
 export function isJoin(serviceID: number): boolean {
   return serviceID === JOIN_SERVICE_ID;
+}
+
+export function isVault(serviceID: number): boolean {
+  return serviceID === VAULT_SERVICE_ID;
 }
 
 export interface ShippingOption {
@@ -62,6 +87,8 @@ export interface OrderLineInput {
 }
 
 export interface PublicOrderLine {
+  /** Só vem quando dá para comprar de novo (lote 242). Ausente no servidor antigo. */
+  sku?: string;
   name: string;
   meta?: string;
   kind: ProductKind;
@@ -100,6 +127,9 @@ export interface PublicOrder {
   cardForm?: CardForm;
   /** Cancelado porque o pedido anterior do mesmo comprador, com este número, foi pago. */
   replacedBy?: number;
+  /** Cancelado porque o mesmo comprador fez depois o pedido com este número (lote 172).
+   *  Só o número: a resposta não traz link nem dado do pedido novo. Ausente ou 0 = não trocado. */
+  supersededBy?: number;
   expiresAt: string;
   firstName: string;
   /** Só o primeiro nome de quem recebe, quando é outra pessoa: a página abre só com o link. */
@@ -107,6 +137,16 @@ export interface PublicOrder {
   createdAt: string;
   paymentMethod?: "pix" | "card";
   pix?: SitePix;
+  /** Lote 258: guardado no cofre, com a data limite. Ausente fora do cofre. */
+  vaultUntil?: string;
+  /** Lote 258: já saiu do cofre, no envio do pedido com este número. */
+  vaultShipOrder?: number;
+  /** Lote 258: este pedido é só o frete do "Enviar meu cofre", com os pedidos que ele leva. */
+  vaultShip?: number[];
+  /** Lote 257: o link para avaliar ("/avaliar/<token>"), só quando o pedido já pode ser avaliado. */
+  reviewPath?: string;
+  /** Lote 257: o cliente já avaliou este pedido. */
+  reviewed?: boolean;
 }
 
 export interface LineProblem {
@@ -125,6 +165,8 @@ export interface CheckoutError {
   carriersFailed?: boolean;
   /** Lote 177 (promo_changed): os SKUs do carrinho que ainda são novidade, pela hora do servidor. */
   eligibleSkus?: unknown;
+  /** G1086 (previous_order_active): o número do pedido anterior que acabou de ser pago. */
+  previousOrder?: unknown;
 }
 
 export const UFS = [
@@ -142,6 +184,12 @@ export function maskCPF(s: string): string {
     .replace(/^(\d{3})(\d)/, "$1.$2")
     .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
     .replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2");
+}
+
+/** O CPF para conferir na Revisão sem o número inteiro na tela: só os 2 últimos blocos (G1161). */
+export function hiddenCPF(s: string): string {
+  const d = digits(s);
+  return d.length === 11 ? `***.***.${d.slice(6, 9)}-${d.slice(9)}` : "";
 }
 
 export function maskCEP(s: string): string {
@@ -378,7 +426,21 @@ export async function replyBody(res: Response): Promise<object> {
   return body !== null && typeof body === "object" ? body : {};
 }
 
-export function orderErrorText(error?: string): string {
+// G1086: o servidor responde 409 previous_order_active quando o pedido anterior do mesmo
+// comprador acabou de ser pago, com o número dele em previousOrder. Sem número válido, a
+// frase sai sem ele.
+export const PREVIOUS_ORDER_ACTIVE = "previous_order_active";
+export const MY_ORDERS_PATH = "/conta/pedidos";
+
+export function previousOrderPaidText(previousOrder?: unknown): string {
+  const n = typeof previousOrder === "number" && Number.isInteger(previousOrder) && previousOrder > 0 ? ` #${previousOrder}` : "";
+  return `Seu pedido${n} anterior acabou de ser pago. Veja em Meus pedidos.`;
+}
+
+export function orderErrorText(error?: string, previousOrder?: unknown): string {
+  if (error === PREVIOUS_ORDER_ACTIVE) {
+    return previousOrderPaidText(previousOrder);
+  }
   return ORDER_ERRORS[error ?? ""] ?? "Não foi possível criar o pedido. Tente de novo em instantes.";
 }
 
@@ -490,4 +552,21 @@ export function checkoutBarNote(
     return freeShipping ? "no Pix · frete grátis" : "no Pix";
   }
   return interestFree ? `cartão em ${installments}x sem juros` : `cartão em até ${installments}x`;
+}
+
+/**
+ * Lote 172: o número do pedido novo que trocou este, ou undefined. Só vale para cancelado,
+ * e o replacedBy (o anterior foi pago) tem a vez: ali a página diz outra coisa.
+ */
+export function supersededNumber(order: Pick<PublicOrder, "status" | "replacedBy" | "supersededBy">): number | undefined {
+  if (order.status !== "cancelled" || order.replacedBy) {
+    return undefined;
+  }
+  const n = order.supersededBy;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
+/** A frase do pedido trocado (Designer, design.md "Lote 172"). Nunca diz que o #N foi pago. */
+export function supersededLine(newer: number): string {
+  return `Você fez o pedido #${newer} depois. Pague só o #${newer}.`;
 }

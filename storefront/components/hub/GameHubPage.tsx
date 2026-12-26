@@ -7,6 +7,8 @@ import FaqSection from "@/components/ui/FaqSection";
 import SectionHead from "@/components/ui/SectionHead";
 import SealedGrid from "@/components/SealedGrid";
 import GuideLinks from "@/components/guide/GuideLinks";
+import GiftPickupLine from "@/components/promo/GiftPickupLine";
+import GiftShelf from "@/components/promo/GiftShelf";
 import { SealedCollectionLinks, SealedShelfLinks } from "@/components/sealed/SealedExtras";
 import { CategoryIntro, SetLinks } from "@/components/singles/CategoryExtras";
 import JsonLd from "@/components/seo/JsonLd";
@@ -14,7 +16,9 @@ import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
 import type { GameHub } from "@/lib/game-hubs";
 import { GAME_NAMES } from "@/lib/games";
-import { guidesFor } from "@/lib/guides";
+import { showGiftPickup } from "@/lib/gift-pickup";
+import { GIFT_SHELF_LINE, giftShelfItems } from "@/lib/gift-shelf";
+import { guideBySlug, guidePath, guidesFor } from "@/lib/guides";
 import { liveCollections, liveShelves } from "@/lib/sealed-guide";
 import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
@@ -56,6 +60,10 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
   const [{ sealed, boxes, cards, sets }, { freeShippingMinBRL }] = await Promise.all([shelfOf(hub), loadCatalog()]);
   const gameName = GAME_NAMES[hub.game];
   const shown = [...boxes].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))).slice(0, 8);
+  // Lote 274 (E316): o guia de presente perto do topo, não só na lista de guias do fim da página.
+  const gift = hub.giftGuide ? guideBySlug(hub.giftGuide) : undefined;
+  // Lote 275 (E321): os produtos de presente, do estoque de hoje. Esgotado não entra.
+  const giftItems = hub.giftShelf ? giftShelfItems(hub.giftShelf.picks, boxes) : [];
   const chip = "arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[10px] text-white [--sh:4px]";
   return (
     <>
@@ -63,36 +71,60 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
       {shown.length > 0 && (
         <JsonLd data={itemListJsonLd(`Selados ${gameName}`, shown.map((s) => `/selado/${s.slug}`))} />
       )}
-      <Container className="py-9">
-        <SectionHead title={hub.name} eyebrow={hub.eyebrow} size="md" heading="h1" />
-        <CategoryIntro>
-          {hub.lead} {stockLine(boxes, cards)} Pague por Pix ou cartão e receba em casa ou retire na loja.
-        </CategoryIntro>
-        <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
-        <div className="mt-5 flex flex-wrap gap-3">
-          {boxes.length > 0 && (
-            <Link href={`/selado/${hub.game}`} className={chip}>
-              SELADOS {pixelText(gameName)} · {boxes.length}
-            </Link>
-          )}
-          {cards.length > 0 && (
-            <Link href={`/singles/${hub.game}`} className={chip}>
-              CARTAS AVULSAS · {cards.length}
-            </Link>
+      <Container className="py-9 max-sm:pt-4">
+        <SectionHead title={hub.name} eyebrow={hub.eyebrow} size="sm" heading="h1" eyebrowDesktopOnly />
+        {/* G743: no celular a lista de selados vem logo depois do título. Os botões, a abertura, o
+            presente e o frete descem para depois dela, com as mesmas palavras e na mesma ordem do HTML. */}
+        <div className="max-sm:flex max-sm:flex-col">
+          <div className="max-sm:order-2">
+            <CategoryIntro>
+              {hub.lead} {stockLine(boxes, cards)} Pague por Pix ou cartão e receba em casa ou retire na loja.
+            </CategoryIntro>
+            {/* Até 24/12, a linha da retirada de Natal, igual à da home, logo depois da abertura. */}
+            {gift && <GiftPickupLine initial={showGiftPickup()} href={guidePath(gift)} className="mb-4 sm:max-w-xl" />}
+            {hub.giftShelf && giftItems.length > 0 && (
+              <GiftShelf
+                initial={showGiftPickup()}
+                title={hub.giftShelf.title}
+                line={GIFT_SHELF_LINE}
+                items={giftItems}
+                className="mb-4 sm:max-w-xl"
+              />
+            )}
+            <ShippingFacts freeShippingMinBRL={freeShippingMinBRL} />
+          </div>
+          <div className="mt-5 flex flex-wrap gap-3 max-sm:order-1">
+            {boxes.length > 0 && (
+              <Link href={`/selado/${hub.game}`} className={chip}>
+                SELADOS {pixelText(gameName)} · {boxes.length}
+              </Link>
+            )}
+            {cards.length > 0 && (
+              <Link href={`/singles/${hub.game}`} className={chip}>
+                CARTAS AVULSAS · {cards.length}
+              </Link>
+            )}
+            {gift && (
+              <Link href={guidePath(gift)} className={chip}>
+                PRESENTE {pixelText(gameName)}
+              </Link>
+            )}
+          </div>
+
+          {shown.length > 0 && (
+            <section className="mt-10 max-sm:mt-0 max-sm:flex max-sm:flex-col">
+              <SectionHead
+                title={`Selados ${gameName} em estoque`}
+                eyebrow="LACRADO E CONFERIDO"
+                size="xs"
+                eyebrowDesktopOnly
+                actionBelowOnMobile
+                action={{ label: "VER TODOS ›", href: `/selado/${hub.game}` }}
+              />
+              <SealedGrid list={shown} listId={`hub_${hub.game}`} listName={hub.name} shortPhoto />
+            </section>
           )}
         </div>
-
-        {shown.length > 0 && (
-          <section className="mt-10">
-            <SectionHead
-              title={`Selados ${gameName} em estoque`}
-              eyebrow="LACRADO E CONFERIDO"
-              size="md"
-              action={{ label: "VER TODOS ›", href: `/selado/${hub.game}` }}
-            />
-            <SealedGrid list={shown} listId={`hub_${hub.game}`} listName={hub.name} />
-          </section>
-        )}
 
         <SealedShelfLinks title={`Selados de ${gameName} por formato e idioma`} shelves={liveShelves(sealed, hub.game)} />
         <SealedCollectionLinks title={`Coleções seladas de ${gameName}`} collections={liveCollections(sealed, hub.game)} />

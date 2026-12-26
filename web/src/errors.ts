@@ -83,6 +83,7 @@ const statusLabels: Record<string, string> = {
   shipped: "Enviado",
   delivered: "Entregue",
   refunded: "Reembolsado",
+  vault: "No cofre",
 };
 
 const statusWord = new RegExp(`\\b(mudar de|para|pedido como) (${Object.keys(statusLabels).join("|")})\\b`, "g");

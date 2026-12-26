@@ -19,23 +19,26 @@ import (
 // NO cost basis, profit, or margin — only what a buyer needs to see. This is the
 // security boundary between the internal portfolio and the public catalog.
 type storefrontItem struct {
-	SKU       string  `json:"sku"`
-	Slug      string  `json:"slug"`
-	Game      string  `json:"game"`
-	GameLabel string  `json:"gameLabel"`
-	Kind      string  `json:"kind,omitempty"` // "sealed" | "accessory" for manual products, empty for singles
-	Number    string  `json:"number"`
-	Name      string  `json:"name"`
-	Set       string  `json:"set"`
-	Variant   string  `json:"variant,omitempty"`
-	Condition string  `json:"condition,omitempty"`
-	GTIN      string  `json:"gtin,omitempty"`
-	Qty       int     `json:"qty"`
-	ProductID int     `json:"productID,omitempty"`
-	ImageURL  string  `json:"imageURL,omitempty"`
-	AskBRL    float64 `json:"askBRL"`
-	AskUSD    float64 `json:"askUSD,omitempty"`
-	CardBRL   float64 `json:"cardBRL,omitempty"`
+	SKU       string `json:"sku"`
+	Slug      string `json:"slug"`
+	Game      string `json:"game"`
+	GameLabel string `json:"gameLabel"`
+	Kind      string `json:"kind,omitempty"` // "sealed" | "accessory" for manual products, empty for singles
+	Number    string `json:"number"`
+	Name      string `json:"name"`
+	Set       string `json:"set"`
+	Variant   string `json:"variant,omitempty"`
+	Condition string `json:"condition,omitempty"`
+	GTIN      string `json:"gtin,omitempty"`
+	Qty       int    `json:"qty"`
+	ProductID int    `json:"productID,omitempty"`
+	ImageURL  string `json:"imageURL,omitempty"`
+	// NoArt tells the site to show the placeholder instead of asking /img for
+	// art: the automatic art of this card is another variant (NoAutoArt).
+	NoArt   bool    `json:"noArt,omitempty"`
+	AskBRL  float64 `json:"askBRL"`
+	AskUSD  float64 `json:"askUSD,omitempty"`
+	CardBRL float64 `json:"cardBRL,omitempty"`
 	// WasBRL and Promo are set only while a price action runs (price_actions.go):
 	// the panel Pix price, struck through on the site, and the action's seal.
 	WasBRL    float64 `json:"wasBRL,omitempty"`
@@ -43,6 +46,12 @@ type storefrontItem struct {
 	ShipsFrom string  `json:"shipsFrom,omitempty"`
 	Featured  bool    `json:"featured,omitempty"`
 	AddedAt   string  `json:"addedAt,omitempty"`
+	// SiteChangedAt (RFC3339) é a última mudança que o site mostra (G1024): a
+	// gravação do lote ou o fim de uma ação de preço já vencida. Vazio, não vai.
+	SiteChangedAt string `json:"siteChangedAt,omitempty"`
+	// FormerSlugs são os slugs que o item já teve na vitrine (G1035): o site
+	// leva a URL antiga à atual com 301. Vazio, não vai.
+	FormerSlugs []string `json:"formerSlugs,omitempty"`
 }
 
 type storefrontResponse struct {
@@ -84,7 +93,7 @@ func storefrontKits(listed []kits.Kit, inStock []storefrontItem) []storefrontKit
 		stock[it.SKU] += it.Qty
 	}
 	for _, k := range listed {
-		if stock[k.BaseSKU] < k.Units {
+		if stock[k.BaseSKU] < k.Units || pricing.Incoherent(k.AskBRL, k.CardBRL) {
 			continue
 		}
 		item := storefrontKit{SKU: k.SKU(), BaseSKU: k.BaseSKU, Units: k.Units, AskBRL: round2(k.AskBRL)}
@@ -271,6 +280,8 @@ func publicItem(t trades.Trade, gameID, gameLabel string, qty int, fx float64, l
 		AskBRL:    round2(t.AskBRL),
 		ShipsFrom: t.ShipsFrom,
 		Featured:  t.Featured,
+		// O slug antigo (G1035) leva o jogo de antes: o site redireciona dele.
+		FormerSlugs: t.FormerSlugs,
 	}
 	// The card price the checkout charges (pricing.Card): at least Pix × 1,10,
 	// for every product, so the site never shows the card at the Pix price.
@@ -279,6 +290,9 @@ func publicItem(t trades.Trade, gameID, gameLabel string, qty int, fx float64, l
 	}
 	if !t.CreatedAt.IsZero() {
 		item.AddedAt = t.CreatedAt.UTC().Format(time.RFC3339)
+	}
+	if at := siteChangedAt(item.SKU, t.SiteChangedAt, priceActionNow()); !at.IsZero() {
+		item.SiteChangedAt = at.UTC().Format(time.RFC3339)
 	}
 	// A seller-supplied image wins over everything (the only art for products
 	// without TCG data, e.g. sealed starters). Otherwise the catalog resolves art
@@ -289,6 +303,8 @@ func publicItem(t trades.Trade, gameID, gameLabel string, qty int, fx float64, l
 	// with nothing behind it.
 	if t.ImageURL != "" {
 		item.ImageURL = t.ImageURL
+	} else if t.Kind == "" && NoAutoArt(item.SKU) {
+		item.NoArt = true
 	} else if t.Kind == "" && lookup != nil {
 		if _, url, ok := lookup(t.Number, t.Name, t.Set); ok {
 			item.ProductID = productIDFromURL(url)

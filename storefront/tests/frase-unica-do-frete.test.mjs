@@ -134,7 +134,7 @@ test("checkout: barra em dois andares abaixo de 360px ou com ABRIR NAVEGADOR, se
   assert.match(tela, /const barTwoFloors = cardOutside && step >= STEP_PAYMENT;/);
   assert.match(tela, /data-barra-andares=\{barTwoFloors \? "2" : undefined\}/);
   assert.match(tela, /floors\("flex-wrap", "max-\[359px\]:flex-wrap"\)/);
-  assert.match(tela, /floors\("order-first basis-full", "max-\[359px\]:order-first max-\[359px\]:basis-full"\)/);
+  assert.match(tela, /floors\("order-first basis-full min-h-11", "min-h-12 max-\[359px\]:order-first max-\[359px\]:basis-full max-\[359px\]:min-h-11"\)/);
   // A barra abre o espaço dela no fim da página, como no carrinho e no selado.
   assert.match(tela, /className=\{`barra-fixa barra-checkout \$\{barTwoFloors \? "barra-fixa-dois " : ""\}fixed inset-x-0 bottom-0/);
   const css = le("app/globals.css");

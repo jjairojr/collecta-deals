@@ -19,6 +19,7 @@ export default function Field({
   inputMode,
   autoComplete,
   maxLength,
+  large = false,
   className = "",
 }: {
   label: string;
@@ -36,6 +37,8 @@ export default function Field({
   inputMode?: "text" | "numeric" | "tel" | "email";
   autoComplete?: string;
   maxLength?: number;
+  /** G874 Designer: o campo principal da tela (CEP), com 56 px de altura e fonte de 22 px. */
+  large?: boolean;
   className?: string;
 }) {
   return (
@@ -77,7 +80,9 @@ export default function Field({
           aria-label={labelNote ? `${label} ${labelNote}` : label}
           aria-invalid={error ? true : undefined}
           aria-describedby={hint ? `${name}-hint` : undefined}
-          className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base text-outline outline-none placeholder:text-faint sm:text-sm"
+          className={`min-w-0 flex-1 bg-transparent px-3 text-outline outline-none placeholder:text-faint ${
+            large ? "h-[50px] text-[22px]" : "py-2.5 text-base sm:text-sm"
+          }`}
         />
       </span>
       {hint && (

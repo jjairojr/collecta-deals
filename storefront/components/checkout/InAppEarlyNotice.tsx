@@ -2,11 +2,11 @@
 
 import { EARLY_CARD_ASK, EARLY_CARD_LINK, EARLY_PIX } from "@/lib/inapp";
 
-// G498: aviso do passo 1, só dentro do Instagram ou do Facebook. Quem quer pagar no
-// cartão sai para o navegador antes de digitar o CEP e os dados; o Pix segue aqui.
-// G546 (lote 170): o Pix vem primeiro. G655 (lote 202): Pix e cartão na mesma linha, para o
-// preço da primeira entrega aparecer inteiro acima da barra do total.
-// O aviso do passo 3 (InAppCardNotice) continua para quem escolher cartão lá.
+// G498: aviso só dentro do Instagram ou do Facebook; o Pix segue aqui, o cartão sai para o
+// navegador. G546 (lote 170): o Pix vem primeiro. G655 (lote 202): Pix e cartão na mesma linha.
+// G874 (b): saiu do passo 1 e fica só no passo 3 (Pagamento), acima das formas de pagamento,
+// enquanto o cartão não está marcado. Lá, o toque leva também a entrega e os dados (rascunho).
+// Com o cartão marcado, fica o aviso do cartão (InAppCardNotice).
 export default function InAppEarlyNotice({
   tried,
   onOpenBrowser,
@@ -29,7 +29,8 @@ export default function InAppEarlyNotice({
         .
       </p>
       {tried && (
-        <p className="mt-1 text-sm text-[#c9c9d1]">
+        // Lote 289 (G887, D8): a rolagem do "Não abriu?" para acima da barra.
+        <p id="inapp-early-manual" className="scroll-mb-[calc(var(--barra-fixa,0px)+12px)] mt-1 text-sm text-[#c9c9d1]">
           Não abriu? Toque em <strong className="text-white">⋯</strong> no canto de cima da tela e escolha{" "}
           <strong className="text-white">“Abrir no navegador externo”</strong>. O carrinho vai junto.
         </p>

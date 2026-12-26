@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, ShoppingCart, User } from "lucide-react";
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { pixelText } from "@/lib/format";
 import { SEARCH_PATH } from "@/lib/search-path";
-import { SEARCH_PLACEHOLDER, useSearchedTerm, useSiteSearch } from "@/lib/use-site-search";
+import { SEARCH_PLACEHOLDER, typedTerm, useKeepTypedText, useSearchedTerm, useSiteSearch } from "@/lib/use-site-search";
 import Container from "@/components/ui/Container";
 
 /**
@@ -24,6 +24,9 @@ export default function Header() {
   const searched = useSearchedTerm();
   const [q, setQ] = useState("");
   useEffect(() => setQ(searched), [searched]);
+  // Depois do efeito de cima: ao carregar, o texto já digitado vale mais que o termo vazio.
+  const field = useRef<HTMLInputElement>(null);
+  useKeepTypedText(field, setQ);
 
   return (
     <header className="topo-fixo relative z-40 border-b-[6px] border-outline bg-brand max-sm:sticky max-sm:-top-[49px] max-sm:has-[.linha-1:focus-visible]:top-0">
@@ -55,7 +58,7 @@ export default function Header() {
           action={SEARCH_PATH}
           onSubmit={(e) => {
             e.preventDefault();
-            search(q);
+            search(typedTerm(e.currentTarget));
           }}
           className="sticker flex min-w-0 items-stretch overflow-hidden rounded-[10px] bg-white max-sm:order-3 max-sm:h-11 max-sm:[--sh:3px]! sm:max-w-[520px] sm:flex-1"
           style={{ ["--sh" as string]: "4px" }}
@@ -66,6 +69,7 @@ export default function Header() {
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
+            ref={field}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={SEARCH_PLACEHOLDER}

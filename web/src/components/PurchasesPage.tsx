@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
   Boxes,
@@ -79,6 +79,7 @@ import {
   deliverAllConfirm,
   deliverAllDone,
   deliverAllError,
+  purchaseLots,
   toDeliver,
 } from "../deliveryMark";
 import { SOLD_MS, soldNote, type Sold } from "../soldNote";
@@ -117,6 +118,8 @@ import {
   type StockPlace,
 } from "../stockView";
 import { confirmUndo } from "../undoSale";
+import { renameCheckOf, renameDialogProps, renameDoneText, type RenameCheck } from "../renameWarning";
+import { ConfirmDialog } from "./ui/confirm";
 import { useFormWrite, useWrite, type Look } from "../useWrite";
 import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
@@ -130,6 +133,7 @@ import { MoneyInput, moneyRow } from "./ui/money-input";
 import { QtyInput } from "./ui/qty-input";
 import { Select } from "./ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
+import { plural } from "../orderReturn";
 
 // Depois de anos de lançamentos os avulsos são centenas: a tabela corta aqui e
 // diz quantos ficaram de fora, para a busca continuar respondendo.
@@ -263,7 +267,16 @@ function matchesOrder(order: PurchaseView, q: string): boolean {
   return finds(`${order.store ?? ""} ${order.notes ?? ""} ${order.date}`, q) || order.items.some((it) => matchesItem(it, q));
 }
 
-export default function PurchasesPage({ onPublish }: { onPublish: (game?: string, id?: string) => void }) {
+// G332: o aviso de troca de nome leva a Pedidos, e ao pedido, de dentro do Editar.
+const OpenOrderContext = createContext<(id?: string) => void>(() => {});
+
+export default function PurchasesPage({
+  onPublish,
+  onOpenOrder = () => {},
+}: {
+  onPublish: (game?: string, id?: string) => void;
+  onOpenOrder?: (id?: string) => void;
+}) {
   const [orders, setOrders] = useState<PurchaseView[]>([]);
   const [loose, setLoose] = useState<PurchaseItem[]>([]);
   const [games, setGames] = useState<GameInfo[]>([]);
@@ -475,6 +488,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
   return (
     <div className="space-y-6">
       {loadError}
+      <OpenOrderContext.Provider value={onOpenOrder}>
       <StaleContext.Provider value={stale}>
       {/* No celular as abas e a busca vêm primeiro, e o resumo fica recolhido. */}
       <div className="flex flex-col gap-6">
@@ -508,13 +522,13 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
           icon={<Package className="h-5 w-5" />}
           label="Itens comprados"
           value={String(totals.items)}
-          sub={`${totals.units} unidades`}
+          sub={plural(totals.units, "unidade", "unidades")}
         />
         <Kpi
           icon={<ShoppingCart className="h-5 w-5" />}
           label="Já vendido"
           value={brl2(totals.proceeds)}
-          sub={`${totals.sold} itens desses pedidos`}
+          sub={`${plural(totals.sold, "item", "itens")} desses pedidos`}
         />
         <Kpi
           icon={<Boxes className="h-5 w-5" />}
@@ -750,6 +764,7 @@ export default function PurchasesPage({ onPublish }: { onPublish: (game?: string
         />
       )}
       </StaleContext.Provider>
+      </OpenOrderContext.Provider>
     </div>
   );
 }
@@ -1033,7 +1048,8 @@ function OrderCard({
 
   const gameNames = [...new Set(order.items.map((it) => it.gameName))];
 
-  const pending = toDeliver(order.items);
+  // order.items vem filtrado; a conta usa a compra inteira, como o servidor (G587).
+  const pending = toDeliver(purchaseLots(order.id, orders, order.items));
   const [deliveredNote, setDeliveredNote] = useState<string | null>(null);
   const deliverAll = () => {
     if (confirm(deliverAllConfirm(pending, order.date, new Date()))) {
@@ -1064,7 +1080,7 @@ function OrderCard({
             <div className="truncate text-[11px] text-slate-500">
               {[
                 order.date ? dayLabel(order.date) : "sem data",
-                `${order.items.length} itens · ${order.units} un.`,
+                `${plural(order.items.length, "item", "itens")} · ${order.units} un.`,
                 gameNames.join(" · "),
                 order.notes,
               ]
@@ -1422,6 +1438,7 @@ function ItemRow({
                   setPanel("none");
                   await changed();
                 }}
+                onRenamed={(title) => onOpened({ title, detail: "" })}
               />
             )}
             {panel === "sell" && (
@@ -1651,7 +1668,7 @@ function MergeBar({ items, onDone }: { items: PurchaseItem[]; onDone: () => Prom
 
   return (
     <div className="mb-2 flex flex-wrap items-center gap-2 rounded-[10px] border-2 border-outline bg-panel px-3 py-2">
-      <span className="text-xs text-slate-400">{items.length} selecionados</span>
+      <span className="text-xs text-slate-400">{plural(items.length, "selecionado", "selecionados")}</span>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {!canMerge && <span className="text-[11px] text-slate-500">{why}</span>}
         <Button variant="primary" size="sm" className="max-sm:h-11" onClick={merge} disabled={busy || !canMerge}>
@@ -1764,12 +1781,15 @@ function EditItemForm({
   onCancel,
   onReload,
   onSaved,
+  onRenamed,
 }: {
   item: PurchaseItem;
   games: { id: string; name: string }[];
   onCancel: () => void;
   onReload: () => Promise<void> | void;
   onSaved: () => Promise<void> | void;
+  // G332: a troca de código confirmada mostra o aviso verde com o que falta refazer.
+  onRenamed: (title: string) => void;
 }) {
   const accessory = kindOf(item) === "accessory";
   const [kind, setKind] = useState<ItemKind>(kindOf(item));
@@ -1794,6 +1814,9 @@ function EditItemForm({
   // Mudar de jogo e mudar os campos são duas gravações: se só a primeira entrou,
   // repetir tem que partir do jogo onde o item já está.
   const [movedTo, setMovedTo] = useState<string | null>(null);
+  // G332: o servidor parou a troca de código; a janela mostra o porquê. Nada foi salvo.
+  const [rename, setRename] = useState<{ check: RenameCheck; patch: TradePatch; game: string | undefined } | null>(null);
+  const openOrder = useContext(OpenOrderContext);
 
   useEffect(() => {
     setImageURL(item.imageURL ?? "");
@@ -1874,9 +1897,15 @@ function EditItemForm({
         patch.manualBRL = nextRef;
       }
       if (Object.keys(patch).length > 0) {
+        const target = moved ? game : tradeGame(item);
         try {
-          await updateTrade(item.id, patch, moved ? game : tradeGame(item));
+          await updateTrade(item.id, patch, target);
         } catch (err: unknown) {
+          const check = renameCheckOf(err);
+          if (check) {
+            setRename({ check, patch, game: target });
+            return;
+          }
           if (moved && err instanceof Error) {
             throw new Error(`O item já mudou de jogo, mas as outras mudanças não entraram. ${err.message}`);
           }
@@ -1887,8 +1916,48 @@ function EditItemForm({
     });
   };
 
+  // "Trocar mesmo assim": o mesmo patch, com a confirmação. O servidor confere de novo; um
+  // bloqueio que nasceu no meio reabre a janela no lugar de salvar.
+  const confirmRename = async () => {
+    if (!rename) {
+      return;
+    }
+    const { patch, game: target } = rename;
+    setRename(null);
+    await write(async () => {
+      let done: RenameCheck | null = rename.check;
+      try {
+        await updateTrade(item.id, { ...patch, confirmRename: true }, target);
+      } catch (err: unknown) {
+        const check = renameCheckOf(err);
+        if (check) {
+          setRename({ check, patch, game: target });
+          done = null;
+        } else {
+          throw err;
+        }
+      }
+      if (done) {
+        onRenamed(renameDoneText(done));
+        await onSaved();
+      }
+    });
+  };
+
   return (
     <div className="space-y-3">
+      {rename && (
+        <ConfirmDialog
+          {...renameDialogProps(rename.check, {
+            confirm: () => void confirmRename(),
+            cancel: () => setRename(null),
+            openOrders: (id) => {
+              setRename(null);
+              openOrder(id);
+            },
+          })}
+        />
+      )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         <Field label="Nome">
           <Input value={name} onChange={(e) => setName(e.target.value)} />
@@ -2805,8 +2874,8 @@ function ItemsList({
         <span className="text-xs text-slate-500">
           {picked.size > 0 ? (
             <>
-              <span className="sm:hidden">{`${picked.size} ${picked.size === 1 ? "marcado" : "marcados"}`}</span>
-              <span className="max-sm:hidden">{`${picked.size} selecionados`}</span>
+              <span className="sm:hidden">{plural(picked.size, "marcado", "marcados")}</span>
+              <span className="max-sm:hidden">{plural(picked.size, "selecionado", "selecionados")}</span>
             </>
           ) : (
             "Selecione itens para vincular a uma compra"

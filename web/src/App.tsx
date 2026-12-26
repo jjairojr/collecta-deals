@@ -16,7 +16,7 @@ import { brandFor, iconOf, isView, ligaLabels, scopeOf, type View } from "./bran
 import SelectionTray from "./components/SelectionTray";
 import AppSidebar from "./components/AppSidebar";
 import TopBar from "./components/TopBar";
-import { ExtraPaymentAlert, MispaidAlert, NoStockAlert } from "./components/OrderAlert";
+import { ExtraPaymentAlert, MispaidAlert, NoStockAlert, StockWaitAlert } from "./components/OrderAlert";
 import PageHeader from "./components/PageHeader";
 import ScreenBoundary from "./components/ScreenBoundary";
 import TokenCard from "./components/TokenCard";
@@ -25,6 +25,7 @@ import { lazyScreen } from "./lazyScreen";
 import { useOrderAlerts } from "./orderAlerts";
 import { unsavedAddress, unsavedCount, unsavedLabel } from "./unsaved";
 import { useSyncPending } from "./useSyncPending";
+import { useLowReviews } from "./useLowReviews";
 import { SidebarInset, SidebarProvider } from "./components/ui/sidebar";
 import { Button } from "./components/ui/button";
 import { ConfirmDialog } from "./components/ui/confirm";
@@ -50,6 +51,8 @@ const ArenaPage = lazyScreen(() => import("./components/ArenaPage"));
 const ConversasPage = lazyScreen(() => import("./components/ConversasPage"));
 const PedidosPage = lazyScreen(() => import("./components/PedidosPage"));
 const SyncQueuePage = lazyScreen(() => import("./components/SyncQueuePage"));
+const AvaliacoesPage = lazyScreen(() => import("./components/AvaliacoesPage"));
+const CofresPage = lazyScreen(() => import("./components/CofresPage"));
 
 const pageMeta: Record<View, { title: string; description: string }> = {
   deals: {
@@ -66,15 +69,16 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   },
   sealed: {
     title: "Selados",
-    description: "Produtos selados — tendência de preço e vendas inferidas.",
+    description: "Produtos selados: tendência de preço e vendas inferidas.",
   },
   vendas: {
     title: "Vendas",
-    description: "O que já vendeu, da mais recente para a mais antiga — receita, custo e lucro de cada item.",
+    description: "O que já vendeu, da mais recente para a mais antiga: receita, custo e lucro de cada item.",
   },
   pedidos: {
     title: "Pedidos",
-    description: "Pedidos pagos pelo site — endereço, frete escolhido, rastreio e baixa automática no estoque.",
+    // G955: sem subtítulo, para a lista começar acima da dobra num dia cheio.
+    description: "",
   },
   conversas: {
     title: "Conversas",
@@ -87,11 +91,11 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   importar: {
     title: "Importar / Exportar",
     description:
-      "Piso em inglês da Liga contra o anúncio ao vivo da TCGplayer, nos dois sentidos — o que trazer dos EUA e o que mandar pra lá.",
+      "Piso em inglês da Liga contra o anúncio ao vivo da TCGplayer, nos dois sentidos: o que trazer dos EUA e o que mandar para lá.",
   },
   importarjp: {
     title: "Importar Japão",
-    description: "AR e SAR japonesas da Card Rush contra o piso japonês e português da Liga — o que vale trazer do Japão.",
+    description: "AR e SAR japonesas da Card Rush contra o piso japonês e português da Liga: o que vale trazer do Japão.",
   },
   financeiro: {
     title: "Financeiro",
@@ -99,11 +103,11 @@ const pageMeta: Record<View, { title: string; description: string }> = {
   },
   despesas: {
     title: "Despesas",
-    description: "Gastos do negócio — lançamentos do mês e despesas fixas recorrentes.",
+    description: "Gastos do negócio: lançamentos do mês e despesas fixas.",
   },
   estoque: {
     title: "Anúncios",
-    description: "Preço de venda, vitrine do site e Liga — como cada item está anunciado.",
+    description: "Preço de venda, vitrine do site e Liga: como cada item está anunciado.",
   },
   orcamento: {
     title: "Orçamento",
@@ -129,13 +133,21 @@ const pageMeta: Record<View, { title: string; description: string }> = {
     title: "Arena Collecta",
     description: "Pontos da loja: membros, torneios com check-in, lançamento de Collectas e X1 entre jogadores.",
   },
+  avaliacoes: {
+    title: "Avaliações",
+    description: "O que os clientes contaram depois de receber o pedido. Responder aparece no site; ocultar só por spam ou ofensa.",
+  },
+  cofres: {
+    title: "Cofres",
+    description: "Pedidos pagos que os clientes deixaram guardados na loja, com o prazo e o local de cada cofre.",
+  },
   sincronizar: {
     title: "Sincronizar",
     description: "Saídas de estoque fora da Liga que ainda precisam ser acertadas lá.",
   },
   guialiga: {
     title: "Guia da Liga",
-    description: "Como mexer na loja da LigaMagic no dia a dia — passo a passo, com prints.",
+    description: "Como mexer na loja da LigaMagic no dia a dia: passo a passo, com prints.",
   },
 };
 
@@ -244,6 +256,9 @@ export default function App() {
   };
   // Anúncios aberto pelo cadastro: o item novo, ou só o filtro quando o servidor não disse qual é.
   const [published, setPublished] = useState<{ id?: string } | null>(null);
+  // Pedido que outra tela pediu para abrir em Pedidos (ex.: "Pedido #N" em Avaliações).
+  const [focusOrder, setFocusOrder] = useState<string | null>(null);
+  const clearFocus = useCallback(() => setFocusOrder(null), []);
   const openView = (next: View) => {
     if (next === activeView) {
       setView(next);
@@ -270,6 +285,7 @@ export default function App() {
   };
   const orderAlerts = useOrderAlerts(activeView === "pedidos" && !needsToken);
   const syncPending = useSyncPending();
+  const lowReviews = useLowReviews();
   const meta = pageMeta[activeView];
   const ViewIcon = iconOf(activeView);
   const scopeBadge = (
@@ -293,6 +309,7 @@ export default function App() {
           counts={{
             pedidos: orderAlerts.pending,
             sincronizar: syncPending,
+            avaliacoes: lowReviews.count,
           }}
         />
         <SidebarInset>
@@ -306,6 +323,11 @@ export default function App() {
               {orderAlerts.noStock > 0 && activeView !== "pedidos" && (
                 <div className="mb-6">
                   <NoStockAlert count={orderAlerts.noStock} action="Ver pedidos" onOpen={() => openView("pedidos")} />
+                </div>
+              )}
+              {orderAlerts.stockWait.length > 0 && activeView !== "pedidos" && (
+                <div className="mb-6">
+                  <StockWaitAlert orders={orderAlerts.stockWait} action="Ver pedidos" onOpen={() => openView("pedidos")} />
                 </div>
               )}
               {orderAlerts.mispaid.length > 0 && activeView !== "pedidos" && (
@@ -356,7 +378,7 @@ export default function App() {
                   </div>
                 ) : activeView === "pedidos" ? (
                   <div className="mt-6">
-                    <PedidosPage alerts={orderAlerts} />
+                    <PedidosPage alerts={orderAlerts} focus={focusOrder} onFocused={clearFocus} />
                   </div>
                 ) : activeView === "conversas" ? (
                   <div className="mt-6">
@@ -364,7 +386,15 @@ export default function App() {
                   </div>
                 ) : activeView === "compras" ? (
                   <div className="mt-6">
-                    <PurchasesPage onPublish={openOffSite} />
+                    <PurchasesPage
+                      onPublish={openOffSite}
+                      onOpenOrder={(id) => {
+                        if (id) {
+                          setFocusOrder(id);
+                        }
+                        openView("pedidos");
+                      }}
+                    />
                   </div>
                 ) : activeView === "importar" ? (
                   <div className="mt-6">
@@ -405,6 +435,20 @@ export default function App() {
                 ) : activeView === "arena" ? (
                   <div className="mt-6">
                     <ArenaPage />
+                  </div>
+                ) : activeView === "avaliacoes" ? (
+                  <div className="mt-6">
+                    <AvaliacoesPage
+                      onSeen={lowReviews.refresh}
+                      onOpenOrder={(id) => {
+                        setFocusOrder(id);
+                        openView("pedidos");
+                      }}
+                    />
+                  </div>
+                ) : activeView === "cofres" ? (
+                  <div className="mt-6">
+                    <CofresPage />
                   </div>
                 ) : activeView === "sincronizar" ? (
                   <div className="mt-6">

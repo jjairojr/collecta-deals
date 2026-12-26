@@ -18,7 +18,7 @@ test("com mínimo no servidor: hasShippingService com a regra", () => {
   assert.equal(s.fulfillmentType, "https://schema.org/FulfillmentTypeDelivery");
   assert.deepEqual(s.handlingTime, {
     "@type": "ServicePeriod",
-    duration: { "@type": "QuantitativeValue", minValue: 0, maxValue: 1, unitCode: "DAY" },
+    duration: { "@type": "QuantitativeValue", minValue: 0, maxValue: 2, unitCode: "DAY" },
   });
   assert.deepEqual(s.shippingConditions, {
     "@type": "ShippingConditions",
@@ -47,7 +47,8 @@ test("sem mínimo no servidor: sem regra inventada", () => {
 
 test("o layout passa o mínimo do servidor; produto abaixo do mínimo segue sem shippingDetails", () => {
   const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
-  assert.match(layout, /<JsonLd data=\{organizationJsonLd\(catalog\.freeShippingMinBRL\)\} \/>/);
+  // G1069: o bloco do layout ganhou id fixo; o mínimo segue vindo do servidor.
+  assert.match(layout, /text=\{jsonLdText\(organizationJsonLd\(catalog\.freeShippingMinBRL\)\)\} \/>/);
   assert.equal(shippingDetails(29999, 300), undefined);
   assert.equal(shippingDetails(30000, 300).shippingRate.value, 0);
 });

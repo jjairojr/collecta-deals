@@ -38,6 +38,7 @@ type fakeGateway struct {
 	prefs    []mercadopago.PreferenceInput
 	payments map[int64]mercadopago.Payment
 	fail     bool
+	gets     int // leituras de pagamento pelo número
 	// search substitui a resposta da consulta pela referência (nil = nenhum pagamento).
 	search func(ctx context.Context, ref string) ([]mercadopago.PaymentResult, error)
 }
@@ -65,6 +66,7 @@ func (g *fakeGateway) CreatePreference(_ context.Context, in mercadopago.Prefere
 func (g *fakeGateway) GetPayment(_ context.Context, id int64) (mercadopago.Payment, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.gets++
 	p, ok := g.payments[id]
 	if !ok {
 		return mercadopago.Payment{}, errors.New("payment not found")
@@ -1143,5 +1145,40 @@ func TestResolveLinesQtyPerLine(t *testing.T) {
 		if refused == want {
 			t.Errorf("%d unidades: status %d %s", qty, rec.Code, rec.Body.String())
 		}
+	}
+}
+
+// G605: a página do pedido segue a lista das 9 de variante errada. Sai o
+// palpite pelo número (/api/card-image); a foto que alguém gravou fica.
+func TestOrderLineDropsGuessForNoAutoArt(t *testing.T) {
+	heracross := orders.Line{SKU: "single|pokemon|heracross|194|foil jp|nm", Kind: "single", Game: "pokemon", Meta: "PAL · 194"}
+	if got := orderLineImage(heracross, nil); got != "" {
+		t.Fatalf("pedido antigo sem foto = %q, want none", got)
+	}
+	heracross.ImageURL = "/api/card-image?game=pokemon&number=194&productID=123&set=PAL"
+	if got := orderLineImage(heracross, nil); got != "" {
+		t.Fatalf("palpite gravado = %q, want none", got)
+	}
+	if got := publicView(orders.Order{Lines: []orders.Line{heracross}}, time.Now(), nil).Lines[0].ImageURL; got != "" {
+		t.Fatalf("página do pedido = %q, want none", got)
+	}
+	heracross.ImageURL = "https://example.test/heracross-jp.jpg"
+	if got := orderLineImage(heracross, nil); got != heracross.ImageURL {
+		t.Fatalf("foto gravada = %q, want kept", got)
+	}
+
+	lead := orders.Line{SKU: "single|onepiece|lead performers (alternate art)|op17-061-aa|alternate art jp|nm", Kind: "single", Game: "onepiece",
+		ImageURL: "/api/card-image?game=onepiece&number=OP17-061&productID=712626&set=OP17"}
+	if got := orderLineImage(lead, nil); got != "" {
+		t.Fatalf("lead performers = %q, want none", got)
+	}
+	art := map[string]string{lead.SKU: listingArtURL}
+	if got := orderLineImage(lead, art); got != listingArtURL {
+		t.Fatalf("lead performers com foto do anúncio = %q, want %q", got, listingArtURL)
+	}
+
+	other := orders.Line{SKU: "single|pokemon|heracross|194|holo|nm", Kind: "single", Game: "pokemon", Meta: "PAL · 194"}
+	if got := orderLineImage(other, nil); got != "/api/card-image?game=pokemon&number=194&set=PAL" {
+		t.Fatalf("outra variante = %q, want the guess", got)
 	}
 }

@@ -1,11 +1,16 @@
 import Link from "next/link";
 import SingleCard from "@/components/SingleCard";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
+import { ASK_TO_BRING_ORIGIN, askToBringURL } from "@/components/search/MissingSealed";
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
+import UnderPrice from "@/components/search/UnderPrice";
 import type { Catalog } from "@/lib/catalog";
-import { searchCatalog, type SearchResult } from "@/lib/search";
+import { priceCap } from "@/lib/gift-search";
+import { guideBySlug, guidePath } from "@/lib/guides";
+import { giftParts, isGiftSearch, searchCatalog, type SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { whatsappURL } from "@/lib/whatsapp";
+import type { Sealed } from "@/lib/types";
 
 const EXAMPLES = ["booster", "sleeve", "charizard"];
 
@@ -18,43 +23,141 @@ export default function NoResults({
   parts,
   catalog,
   byNumber,
+  missingCardNumber,
+  underPrice,
+  collection,
 }: {
   term: string;
   parts: string[];
   catalog: Catalog;
   byNumber?: SearchResult["byNumber"];
+  /** "pikachu 025" sem a carta 025: o número digitado, sem o "#" (G1075). */
+  missingCardNumber?: string;
+  /** "até 50 reais": os selados em estoque até o preço (lote 279). */
+  underPrice?: { cap: number; list: Sealed[] };
+  /** G1053: "caixa op14", coleção de One Piece sem selado à venda (missingSealedNoResults). */
+  collection?: { code: string; hasCards: boolean };
 }) {
   if (byNumber) {
     return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
   }
+  // Busca de presente leva ao guia, sem sugerir carta ou booster (G306). "Até 50 reais" também
+  // é de presente (lote 279).
+  const gift = isGiftSearch(term) || priceCap(term) !== undefined;
+  const giftGuide = gift ? guideBySlug("presente-pokemon") : undefined;
   // Só sugere palavra que acha produto em estoque agora.
-  const examples = EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
-  const suggestions = parts.length > 0 ? parts : examples;
+  const examples = giftGuide
+    ? []
+    : EXAMPLES.filter((w) => searchCatalog(catalog, w, { exact: true }).total > 0);
+  // Na busca de presente, a linha "Confira a escrita" sai. Só parte com nome de produto vira
+  // sugestão, em "Veja o que temos de"; "anos" e "kit" não. Sem nome, a frase do guia é o status (G1083).
+  const suggestions = giftGuide ? [] : parts.length > 0 ? parts : examples;
+  const named = giftGuide ? giftParts(parts) : [];
+  // Número de carta com zero na frente que não achou (G1075). Na busca de presente, o guia vence.
+  const number = giftGuide ? undefined : missingCardNumber;
+  const onlyNumber = number !== undefined && parts.length === 0 && term.replace(/^#/, "") === number;
+  const links = (list: string[]) =>
+    list.map((w, i) => (
+      <span key={w}>
+        {i > 0 && (i === list.length - 1 ? " ou " : ", ")}
+        <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
+          {w}
+        </Link>
+      </span>
+    ));
   return (
     <>
       <SearchTitle>{term ? `Não achamos “${term}”` : "Buscar no site"}</SearchTitle>
-      <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
-        {term ? "Confira a escrita" : "Escreva na busca do topo o nome da carta ou do produto"}
-        {suggestions.length > 0 && (
-          <>
-            {parts.length > 0 ? " ou busque só uma parte, como " : term ? " ou busque uma palavra só, como " : ", como "}
-            {suggestions.map((w, i) => (
-              <span key={w}>
-                {i > 0 && (i === suggestions.length - 1 ? " ou " : ", ")}
-                <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
-                  {w}
-                </Link>
-              </span>
-            ))}
-          </>
-        )}
-        .
-      </p>
+      {collection ? (
+        <MissingCollection code={collection.code} hasCards={collection.hasCards} />
+      ) : giftGuide ? null : (
+        <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+          {number && parts.length > 0 ? (
+            <>
+              Não temos a carta {number}. Confira o número ou veja o que temos de {links(parts)}.
+            </>
+          ) : onlyNumber ? (
+            <>
+              Nenhuma carta em estoque com o número {number}. Busque com o nome junto, como charizard {number}, ou
+              pergunte no WhatsApp.
+            </>
+          ) : (
+            <>
+              {term ? "Confira a escrita" : "Escreva na busca do topo o nome da carta ou do produto"}
+              {suggestions.length > 0 && (
+                <>
+                  {parts.length > 0 ? " ou busque só uma parte, como " : term ? " ou busque uma palavra só, como " : ", como "}
+                  {links(suggestions)}
+                </>
+              )}
+              .
+            </>
+          )}
+        </p>
+      )}
 
-      <AskWhatsApp term={term} />
+      {giftGuide && (
+        <>
+          {named.length > 0 && (
+            <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+              Veja o que temos de{" "}
+              {named.map((w, i) => (
+                <span key={w}>
+                  {i > 0 && (i === named.length - 1 ? " ou " : ", ")}
+                  <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
+                    {w}
+                  </Link>
+                </span>
+              ))}
+              .
+            </p>
+          )}
+          <p
+            role={named.length > 0 ? undefined : "status"}
+            className="mt-3 max-w-[680px] text-base leading-relaxed text-white"
+          >
+            Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.
+          </p>
+          <Link href={guidePath(giftGuide)} className={`${SEARCH_BUTTON} mt-3 bg-brand text-outline`}>
+            VER O GUIA DE PRESENTES
+          </Link>
+        </>
+      )}
+
+      {underPrice && <UnderPrice cap={underPrice.cap} list={underPrice.list} />}
+
+      {collection ? (
+        <AskWhatsApp
+          term={term}
+          text="Mande a mensagem pronta. A loja responde se consegue trazer."
+          href={askToBringURL(collection.code)}
+          origin={ASK_TO_BRING_ORIGIN}
+        />
+      ) : (
+        <AskWhatsApp term={term} />
+      )}
 
       <ByKind catalog={catalog} />
     </>
+  );
+}
+
+// G1053: a busca da coleção está certa; o "Confira a escrita" daria a pista errada.
+function MissingCollection({ code, hasCards }: { code: string; hasCards: boolean }) {
+  return (
+    <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+      {hasCards ? (
+        <>
+          Não temos selado da {code} agora. As cartas avulsas da {code} estão em{" "}
+          <Link href={searchPath(code.toLowerCase())} className="text-brand-soft underline underline-offset-2">
+            {code.toLowerCase()}
+          </Link>
+          .
+        </>
+      ) : (
+        `Não temos selado nem carta avulsa da ${code} agora.`
+      )}
+    </p>
   );
 }
 
@@ -117,23 +220,39 @@ function NoResultsByNumber({
   );
 }
 
-/** "Está procurando algo específico?", com o termo já na mensagem do WhatsApp. */
-function AskWhatsApp({ term }: { term: string }) {
+/**
+ * "Está procurando algo específico?", com o termo já na mensagem do WhatsApp. A G1053 troca
+ * só o texto, a mensagem e a origem; sem elas, fica como sempre.
+ */
+function AskWhatsApp({
+  term,
+  text = "Mande o nome do produto. A loja responde se tem.",
+  href,
+  origin = "busca_sem_resultado",
+}: {
+  term: string;
+  text?: string;
+  href?: string;
+  origin?: string;
+}) {
   return (
     <div className="sticker mt-6 max-w-[760px] rounded-[14px] bg-surface p-5 [--sh:6px]">
       <h2 className="font-display text-[22px] font-bold leading-tight text-white">
         Está procurando algo específico?
       </h2>
       <p className="mb-4 mt-2 text-[15px] leading-relaxed text-[#c9c9d1]">
-        Mande o nome do produto. A loja responde se tem.
+        {text}
       </p>
       <WhatsAppLink
-        href={whatsappURL(
-          term
-            ? `Olá! Procurei "${term}" no site e não achei. Vocês têm?`
-            : "Olá! Estou procurando um produto. Podem me ajudar?",
-        )}
-        origin="busca_sem_resultado"
+        href={
+          href ??
+          whatsappURL(
+            term
+              ? `Olá! Procurei "${term}" no site e não achei. Vocês têm?`
+              : "Olá! Estou procurando um produto. Podem me ajudar?",
+          )
+        }
+        origin={origin}
         className={`${SEARCH_BUTTON} w-full bg-brand-soft text-outline sm:max-w-[340px]`}
       >
         PERGUNTAR NO WHATSAPP

@@ -1,8 +1,12 @@
 import { buildFeed, type FeedItem } from "@/lib/feed";
+import { feedGtin } from "@/lib/gtin";
 import { promisedDate } from "@/lib/preorder";
 import { siteURL } from "@/lib/site";
 
-export const revalidate = 3600;
+// G1180: feito a cada visita, com o catálogo da mesma cópia de 60 s das páginas
+// (loadCatalog). Com revalidate, a Vercel entregava a cópia velha na 1ª visita depois do
+// prazo; o Google e a Meta leem poucas vezes por dia, então o preço ficava horas atrasado.
+export const dynamic = "force-dynamic";
 
 function esc(s: string): string {
   return s
@@ -17,6 +21,7 @@ function tag(name: string, value: string): string {
 }
 
 function itemXML(it: FeedItem): string {
+  const gtin = feedGtin(it.gtin);
   const lines = [
     "  <item>",
     tag("title", it.title),
@@ -39,8 +44,9 @@ function itemXML(it: FeedItem): string {
       : []),
     ...(it.brand ? [tag("g:brand", it.brand)] : []),
     // Trading cards carry no GTIN or MPN. Without this Merchant Center rejects
-    // every item for a missing unique identifier.
-    it.gtin ? tag("g:gtin", it.gtin) : tag("g:identifier_exists", "no"),
+    // every item for a missing unique identifier. G1013: a code that fails the
+    // GS1 check digit, or starts with 2 (store-internal), goes out the same way.
+    gtin ? tag("g:gtin", gtin) : tag("g:identifier_exists", "no"),
     tag("g:google_product_category", it.googleCategory),
     tag("g:product_type", it.productType),
     ...it.labels.map((l, i) => tag(`g:custom_label_${i}`, l)),
@@ -75,7 +81,8 @@ export async function GET() {
   return new Response(xml, {
     headers: {
       "content-type": "application/xml; charset=utf-8",
-      "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400",
+      // Sem cópia na CDN: o s-maxage com stale-while-revalidate=86400 guardava o feed por até 1 dia.
+      "cache-control": "no-store",
       "x-robots-tag": "noindex",
     },
   });

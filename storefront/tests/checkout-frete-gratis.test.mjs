@@ -28,7 +28,7 @@ test("G532: a linha da Entrega faz a mesma conta do carrinho", () => {
 test("G532: a linha fica embaixo de ESCOLHA COMO RECEBER, com link de 44px para o carrinho", () => {
   const i = tela.indexOf("ESCOLHA COMO RECEBER");
   const linha = tela.slice(i, tela.indexOf("</>", i));
-  assert.match(linha, /data-linha-frete-entrega className="-mt-1 mb-2 text-\[13px\] leading-snug text-\[#c9c9d1\]"/);
+  assert.match(linha, /data-linha-frete-entrega className="-mt-1 mb-2 text-\[13px\] leading-snug text-\[#c9c9d1\] max-lg:hidden"/);
   assert.match(linha, /Faltam <span className="whitespace-nowrap font-bold text-brand">\{missingFree\.amount\}<\/span> no\s+Pix para o frete grátis\./);
   assert.doesNotMatch(linha, /booster/i);
   // 44px de toque sem abrir espaço entre as linhas do texto (padding e margem negativa iguais).
@@ -79,9 +79,10 @@ test("G535: a nota da barra cabe a 360 e a lista da barra mostra o frete", () =>
     assert.ok(n.length <= 23, n);
   }
   assert.match(tela, /checkoutBarNote\(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0\)/);
-  assert.match(tela, /<li data-barra-frete className="flex items-start justify-between gap-3">\s*<span className="min-w-0 text-white">\{shippingLabel\(mode, chosen, joinOrder\)\}<\/span>\s*<span className="shrink-0 font-pixel text-\[10px\] text-white">\s*\{\/\* Pixel font has no accents[^}]*\*\/\}\s*\{shippingCents === 0 \? "GRATIS" : brl\(shippingCents\)\}/);
+  assert.match(tela, /<li data-barra-frete className="flex items-start justify-between gap-3">\s*<span className="min-w-0 text-white">\{shippingLabel\(mode, chosen, joinOrder\)\}<\/span>\s*<span className="shrink-0 font-pixel text-\[10px\] text-white">\s*\{\/\* Pixel font has no accents[^}]*\*\/\}\s*\{shippingWaits \? "CALCULANDO\.\.\." : shippingCents === 0 \? "GRATIS" : brl\(shippingCents\)\}/);
   // A nota do Resumo, no computador, fica como era.
-  assert.match(tela, /<p className="mt-2 text-xs text-muted">\{methodNote\}<\/p>/);
+  // G969: só troca pela linha de espera enquanto a cotação nova não chega.
+  assert.match(tela, /<p className="mt-2 text-xs text-muted">\{shippingWaits \? SHIPPING_PENDING_TEXT\[payment\] : methodNote\}<\/p>/);
 });
 
 test("G536: R$ colado no número só nos cards de pagamento; brl() do site não muda", () => {

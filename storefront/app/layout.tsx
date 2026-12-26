@@ -25,7 +25,9 @@ import CartToast from "@/components/cart/CartToast";
 import { pickCardAccessory } from "@/lib/offers";
 import GAFlush from "@/components/chrome/GAFlush";
 import MetaPixel from "@/components/chrome/MetaPixel";
-import JsonLd from "@/components/seo/JsonLd";
+import MeasureFallback from "@/components/chrome/MeasureFallback";
+import LayoutJsonLd from "@/components/seo/LayoutJsonLd";
+import { jsonLdText, LAYOUT_JSONLD_IDS } from "@/lib/layout-jsonld";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteURL),
@@ -78,17 +80,27 @@ export default async function RootLayout({
       suppressHydrationWarning
       className={fontVariables}
     >
+      <head>
+        {/* O Safari do iPhone transforma o telefone do rodapé em link antes de o React ligar, e a
+            página inteira é refeita (erro #418, G231). Fica aqui, e não no `metadata`: nas páginas
+            montadas na hora (checkout, busca, conta, pedido) o Next manda o `metadata` depois do
+            rodapé, e aí o Safari já criou o link. */}
+        <meta name="format-detection" content="telephone=no" />
+      </head>
       <body>
         <script
           dangerouslySetInnerHTML={{ __html: measureBootScript(measuredHosts(), process.env.NEXT_PUBLIC_GA_ID) }}
         />
+        {/* G1066: nas 404 feitas na hora o script acima não roda; este decide no navegador. */}
+        <MeasureFallback />
         {/* De onde veio a visita (utm, fbclid, gclid, domínio), antes de o GA e o Pixel mexerem no link. */}
         <script dangerouslySetInnerHTML={{ __html: originBootScript(measuredHosts()) }} />
         {/* Lote 159: tira o código do rascunho ("#r=") da barra antes do GA e do Pixel. */}
         <script dangerouslySetInnerHTML={{ __html: draftBootScript() }} />
-        <JsonLd data={organizationJsonLd(catalog.freeShippingMinBRL)} />
-        <JsonLd data={webSiteJsonLd()} />
-        <JsonLd data={storeJsonLd()} />
+        {/* G1069: id fixo em cada bloco, para a página não ganhar um segundo quando o navegador a refaz. */}
+        <LayoutJsonLd id={LAYOUT_JSONLD_IDS.organization} text={jsonLdText(organizationJsonLd(catalog.freeShippingMinBRL))} />
+        <LayoutJsonLd id={LAYOUT_JSONLD_IDS.website} text={jsonLdText(webSiteJsonLd())} />
+        <LayoutJsonLd id={LAYOUT_JSONLD_IDS.store} text={jsonLdText(storeJsonLd())} />
         <AccountProvider>
         <CartProvider>
           <Scanlines />
@@ -114,7 +126,7 @@ export default async function RootLayout({
           </ShopTop>
           <main className="min-h-[60vh]">{children}</main>
           <Footer />
-          <CartToast accessory={pickCardAccessory(accessories)} />
+          <CartToast accessory={pickCardAccessory(accessories)} freeShippingMinBRL={catalog.freeShippingMinBRL} />
           <ExitPopup product={popupProduct(catalog, vitrine.popup)} />
         </CartProvider>
         </AccountProvider>

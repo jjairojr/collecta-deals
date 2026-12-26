@@ -196,7 +196,8 @@ func (s *Server) runCard(send *cardSend, w http.ResponseWriter, r *http.Request,
 	rec := &replyRecorder{ResponseWriter: w, header: http.Header{}}
 	defer func() {
 		if p := recover(); p != nil {
-			s.logCheckout("cartão no site: erro interno: %v", p)
+			// G889: o valor do panic pode trazer dado do pagamento; vai só o tipo.
+			s.logCheckout("cartão no site: erro interno: %s (%T)", cardPanicMark, p)
 			rec = &replyRecorder{ResponseWriter: w, header: http.Header{}}
 			cardUnknown(rec)
 		}
@@ -204,6 +205,9 @@ func (s *Server) runCard(send *cardSend, w http.ResponseWriter, r *http.Request,
 	}()
 	s.payCard(rec, r.WithContext(ctx), gw, in, key)
 }
+
+// cardPanicMark marca no registro o panic da cobrança com cartão, sem o valor dele.
+const cardPanicMark = "panic_cobranca_cartao"
 
 // cardUnknown responde que o pagamento não terminou e pode ter cobrado.
 func cardUnknown(w http.ResponseWriter) {
@@ -215,8 +219,11 @@ func cardBlock(o orders.Order, key string, now time.Time) error {
 	if o.PaymentMethod != orders.PaymentCard {
 		return errNotCardOrder
 	}
+	if o.StockPending != nil { // já cobrado, só falta a baixa no estoque
+		return errOrderPaid
+	}
 	switch orders.EffectiveStatus(o, now) {
-	case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+	case orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 		return errOrderPaid
 	case orders.StatusPending, orders.StatusFailed:
 	default:
@@ -334,11 +341,14 @@ func (s *Server) payCard(w http.ResponseWriter, r *http.Request, gw mercadopago.
 		writeError(w, http.StatusConflict, map[string]any{"error": "cupom_esgotado", "mayHaveCharged": false})
 		return
 	case errors.Is(err, errStockUnknown):
-		s.logCheckout("cartão no site pedido %s: %v", r.PathValue("id"), err)
+		s.logCheckout("cartão no site pedido %s: %v", s.orderTag(r.PathValue("id")), err)
 		writeError(w, http.StatusServiceUnavailable, map[string]any{"error": "estoque_indisponivel", "mayHaveCharged": false})
 		return
 	case err != nil:
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		// Falha ao ler ou gravar o pedido antes da cobrança: nada foi cobrado. Sem o
+		// mayHaveCharged, o site diria "pode ter sido aprovado, não pague de novo" (G899).
+		s.logCheckout("cartão no site pedido %s: %v", s.orderTag(r.PathValue("id")), err)
+		writeError(w, http.StatusServiceUnavailable, map[string]any{"error": errInternal, "mayHaveCharged": false})
 		return
 	}
 	n := in.Installments

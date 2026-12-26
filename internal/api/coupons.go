@@ -165,7 +165,7 @@ func (s *Server) releaseCoupons(ctx context.Context, o orders.Order) error {
 			continue
 		}
 		switch orders.EffectiveStatus(other, now) {
-		case orders.StatusPending, orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered:
+		case orders.StatusPending, orders.StatusPaid, orders.StatusShipped, orders.StatusDelivered, orders.StatusVault:
 			for _, c := range other.Coupons {
 				held[c.Code] = true
 			}
@@ -215,6 +215,7 @@ func (s *Server) sweepCoupons(ctx context.Context) {
 		return
 	}
 	now := time.Now()
+	failed := 0
 	for _, o := range all {
 		if !couponsReleasable(o, now) {
 			continue
@@ -223,15 +224,25 @@ func (s *Server) sweepCoupons(ctx context.Context) {
 		err := s.releaseCoupons(cctx, o)
 		cancel()
 		if err == nil {
+			failed = 0
 			continue
 		}
 		s.logCheckout("sweep release pedido #%d: %v", o.Number, err)
 		var apiErr *collecta.APIError
-		if !errors.As(err, &apiErr) {
+		if errors.As(err, &apiErr) {
+			continue
+		}
+		// Erro de rede num pedido não segura os outros: pula para o seguinte. Com
+		// couponSweepMaxFailures seguidos o Collecta está fora, e a rodada para
+		// até o próximo intervalo, sem esperar o tempo de cada pedido.
+		failed++
+		if failed == couponSweepMaxFailures {
 			return
 		}
 	}
 }
+
+const couponSweepMaxFailures = 3
 
 func discountShares(lines []orders.Line, discount int64) []int64 {
 	shares := make([]int64, len(lines))

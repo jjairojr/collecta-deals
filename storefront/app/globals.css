@@ -35,6 +35,11 @@ body {
     --barra-fixa: calc(92px + var(--barra-fixa-linha, 0px) + max(12px, env(safe-area-inset-bottom)));
     padding-bottom: var(--barra-fixa);
   }
+  /* O que o navegador traz para a tela (Tab, "Próximo" do teclado, link) para acima da barra.
+     Margem do conteúdo, e não da página, como a do topo acima. */
+  body:has(.barra-fixa) main :is([id], [tabindex], a, button, input, select, textarea) {
+    scroll-margin-bottom: calc(var(--barra-fixa) + 12px);
+  }
   /* Carrinho com a linha do frete grátis em cima da barra (G529): 18px da linha e 8px de folga. */
   body:has(.barra-fixa-alta) {
     --barra-fixa-linha: 26px;

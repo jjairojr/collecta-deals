@@ -20,6 +20,9 @@ import (
 type adminOrder struct {
 	orders.Order
 	Lines []adminLine `json:"lines"`
+	// Packages são os pacotes da etiqueta (G841), sem valor declarado. Ausente: o
+	// pedido não vai pela transportadora.
+	Packages []labelPackage `json:"packages,omitempty"`
 }
 
 type adminLine struct {
@@ -42,10 +45,17 @@ type resalePart struct {
 }
 
 func (s *Server) adminOrders(all []orders.Order) []adminOrder {
+	now := s.psNow()
 	held := make(map[string]*heldStock)
 	out := make([]adminOrder, 0, len(all))
 	for _, o := range all {
-		view := adminOrder{Order: o, Lines: make([]adminLine, 0, len(o.Lines))}
+		view := adminOrder{Order: o, Lines: make([]adminLine, 0, len(o.Lines)), Packages: labelPackages(o)}
+		view.TrackingFailure = trackingMark(o, now)
+		if toldByHand(o) {
+			view.TrackingFailure = nil
+		} else {
+			view.TrackingToldByHand = nil
+		}
 		shares := discountShares(o.Lines, cents(o.Totals.DiscountBRL))
 		for i, l := range o.Lines {
 			line := adminLine{Line: l, PaidBRL: brl(lineCents(l) - shares[i])}
@@ -260,7 +270,7 @@ func (s *Server) returnChosen(o *orders.Order, status orders.Status, chosen []re
 		total -= c.Units
 	}
 	if status.Live() && total == 0 {
-		if status == orders.StatusPaid {
+		if status == orders.StatusPaid || status == orders.StatusVault {
 			return "", refuse("Isso é o pedido inteiro. Mude o status para Reembolsado.")
 		}
 		return "", refuse("Isso é o pedido inteiro. Mude o status para Reembolsado e depois toque em Devolver ao estoque.")
@@ -340,7 +350,7 @@ func (s *Server) undoReturn(o *orders.Order, id string, now time.Time) error {
 	if !status.Live() || !back.Live {
 		return refuse("só dá para desfazer com o pedido pago, enviado ou entregue")
 	}
-	if !back.Shipped && status != orders.StatusPaid {
+	if !back.Shipped && status != orders.StatusPaid && status != orders.StatusVault {
 		return refuse("esse item saiu antes do envio, e o pedido já foi enviado: não dá para desfazer")
 	}
 	st := s.ledgerForGame(l.Game)

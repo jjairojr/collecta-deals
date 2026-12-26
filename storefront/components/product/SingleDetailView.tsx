@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import { Heart } from "lucide-react";
 import Container from "@/components/ui/Container";
 import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutBox from "@/components/product/SoldOutBox";
+import type { SoldOutNext } from "@/lib/sold-out-next";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
 import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
@@ -30,21 +32,44 @@ import {
 } from "@/lib/card-language";
 import { lineKey } from "@/lib/cart-add";
 import { stockNow } from "@/lib/stock-now";
-import { brl, pixelText } from "@/lib/format";
-import { productFreeShippingLine } from "@/lib/free-shipping";
-import { gameArtHue, gamePixel } from "@/lib/games";
-import { graderOf } from "@/lib/grade";
+import { brl } from "@/lib/format";
+import { singleFreeShippingLine } from "@/lib/single-free-shipping";
+import { gameArtHue } from "@/lib/games";
+import { cardName, cardProductName } from "@/lib/card-name";
+import { graderOf, keepGradeTogether } from "@/lib/grade";
 import { installmentPlan, unitPriceFor, SEM_JUROS, INTEREST_FREE } from "@/lib/payment";
-import { LOW_STOCK, stockLabel } from "@/lib/stock";
-import { setLabel, setPath } from "@/lib/sets";
+import { capNote, stockLabel } from "@/lib/stock";
+import { setLabel } from "@/lib/sets";
+import { cardTrailCrumbs } from "@/lib/card-trail";
 import type { SingleDetail } from "@/lib/types";
 
-export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { item: SingleDetail; freeShippingMinBRL?: number }) {
+export default function SingleDetailView({
+  item,
+  freeShippingMinBRL = 0,
+  rating,
+  christmasClosed = false,
+  christmasMail = false,
+  soldOutNext,
+  setHref,
+}: {
+  item: SingleDetail;
+  freeShippingMinBRL?: number;
+  /** Lote 257: a linha de estrelas embaixo do título, só com avaliação real da carta. */
+  rating?: React.ReactNode;
+  /** G835: se o aviso da retirada no Natal aparece, pela conta do servidor. */
+  christmasClosed?: boolean;
+  /** G869: se o aviso do correio até 24/12 aparece, pela conta do servidor. */
+  christmasMail?: boolean;
+  /** Lote 247: na esgotada, o botão de compra antes do WhatsApp (outra versão ou outras cartas). */
+  soldOutNext?: SoldOutNext;
+  /** G1126: o link da coleção na trilha (cardSetHref); null quando a coleção não tem carta à venda. */
+  setHref: string | null;
+}) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
   const going = useRef(false);
   const plan = installmentPlan(unitPriceFor(item, "card"));
-  const freeShipping = productFreeShippingLine(freeShippingMinBRL);
+  const freeShipping = singleFreeShippingLine(freeShippingMinBRL, item.price);
   const [qty, setQty] = useState(1);
   const [wished, setWished] = useState(false);
   // A carta acabou de ser vendida: a conferência do toque viu 0 (G389).
@@ -120,16 +145,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
 
   return (
     <Container className="py-9">
-      <Breadcrumb
-        items={[
-          {
-            label: gamePixel(item.game, item.gameLabel),
-            href: `/singles/${item.game}`,
-          },
-          { label: pixelText(item.set), href: setPath(item.game, item.set) },
-          { label: pixelText(item.name) },
-        ]}
-      />
+      <Breadcrumb items={cardTrailCrumbs(item, setHref)} />
 
       <div className="mt-6 grid gap-10 lg:grid-cols-[.9fr_1.1fr]">
         {/* Left — gallery */}
@@ -148,7 +164,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                     : "FOTO REAL DA CARTA"
                 }
                 imageURL={item.imageURL}
-                alt={`${item.name} ${item.number} · ${item.set} · carta ${item.gameLabel}${item.variant ? ` ${item.variant}` : ""}`}
+                alt={cardProductName(item)}
                 priority
                 sizes="(min-width: 1024px) 520px, 90vw"
               />
@@ -168,17 +184,20 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             {item.language && (
               <Badge className="bg-royal text-white">{item.language}</Badge>
             )}
-            {!soldOut && item.qty > 0 && item.qty <= LOW_STOCK && (
+            {/* G1074: o estoque aparece sempre que há: "RESTAM 3" até 3, "4 UN" de 4 em diante. */}
+            {!soldOut && item.qty > 0 && (
               <Badge className="border-2 border-brand bg-outline text-brand">
                 {stockLabel(item.qty)}
               </Badge>
             )}
           </div>
 
+          {/* G1018 R1: a slab leva a nota ("PSA 10", sem "GEM MT"), como o título. O selo fica.
+              G1028: "PSA" e "10" não quebram de linha no h1. G1110: o nome limpo, sem o acabamento. */}
           <h1 className="font-display mt-4 text-4xl font-bold leading-none text-white sm:text-[54px]">
-            {item.name} {item.number}
-            {item.variant ? ` ${item.variant}` : ""}
+            {keepGradeTogether(cardName(item))}
           </h1>
+          {rating}
           <p className="mt-3 text-base text-muted">
             {meta}
             {japanese && <strong className="text-white"> · {JAPANESE}</strong>}
@@ -192,6 +211,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
               name={`${item.name} ${item.number}${item.variant ? ` ${item.variant}` : ""}`}
               price={item.price}
               path={`/carta/${item.slug}`}
+              next={soldOutNext}
             />
           ) : (
             <div
@@ -218,10 +238,14 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
               )}
               {/* Lote 164: a linha do frete grátis colada no preço, antes do botão também no
                   celular (a caixa Entrega desce para depois dele). Some só sem mínimo, em qualquer preço.
-                  Escura aqui: o botão de compra da carta é rosa, e a linha rosa parecia mais um botão. */}
+                  G1120: com o Pix da carta no mínimo, diz "nesta carta". Escura aqui: o botão de compra da carta é rosa, e a linha rosa parecia mais um botão. */}
               {freeShipping && <FreeShippingLine text={freeShipping} tone="escuro" />}
               <div className="max-lg:order-1 max-lg:mt-2">
-                <FreeShippingNote minBRL={freeShippingMinBRL} />
+                <FreeShippingNote
+                  minBRL={freeShippingMinBRL}
+                  christmasClosed={christmasClosed}
+                  christmasMail={christmasMail}
+                />
               </div>
               {item.marketAvg && (
                 <p className="mt-2 text-[13px] text-muted">
@@ -230,7 +254,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
               )}
 
               <div className="mt-5 flex flex-wrap items-stretch gap-3">
-                <Stepper value={qty} onChange={setQty} max={item.qty} />
+                <Stepper value={qty} onChange={setQty} max={item.qty} capNote={capNote(item.qty)} />
                 <button
                   ref={addButton}
                   type="button"
@@ -240,9 +264,12 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                       addMain(undefined, left);
                     }
                   }}
+                  aria-label="Adicionar ao carrinho"
                   className="arcade-press sticker order-3 min-w-[220px] flex-1 rounded-[10px] bg-brand px-6 py-3.5 font-pixel text-[11px] text-white [--sh:6px] sm:order-2"
                 >
-                  ADICIONAR AO CARRINHO
+                  {/* G882: no celular só ADICIONAR, numa linha, como no selado e no acessório. */}
+                  ADICIONAR
+                  <span className="max-lg:hidden"> AO CARRINHO</span>
                 </button>
                 <button
                   type="button"
@@ -258,6 +285,12 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
                 >
                   <Heart className={`h-5 w-5 ${wished ? "fill-brand-soft" : ""}`} />
                 </button>
+                {/* G1074: no teto, a linha explica o + cinza. O Stepper já lê o texto para o leitor de tela. */}
+                {qty >= item.qty && (
+                  <p aria-hidden="true" className="order-2 -mt-1 basis-full text-[13px] leading-5 text-muted sm:order-3">
+                    Temos <strong className="text-white">{item.qty}</strong> no estoque.
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={buyNow}
@@ -300,6 +333,7 @@ export default function SingleDetailView({ item, freeShippingMinBRL = 0 }: { ite
             condição {item.condition}, conferida uma a uma antes do envio. Pague por Pix ou cartão em até 6x{SEM_JUROS},
             receba em todo o Brasil ou retire na loja em Goiânia.
             {soldOut ? " No momento está esgotada: pergunte no WhatsApp se vai chegar de novo." : ""}
+            <ChristmasClosedNote className="mt-2 font-bold text-white" />
           </p>
         </div>
       </div>
