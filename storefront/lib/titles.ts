@@ -245,13 +245,13 @@ function firstFit(options: string[]): string {
  *
  * G1247: todo title de ETB começa com "ETB" e tem até 60.
  * - O "(ETB)" do nome e o "Elite Trainer Box" do começo saem antes de partir: o "ETB" já
- *   vem na frente. "ETB Reinado Delta (9 pacotes) – Coleção Treinador Avançado".
- * - Quando "Coleção Treinador Avançado" não cabe (as Pokémon Center), "ETB {coleção} –
- *   Elite Trainer Box", que é como o Google acha a caixa (regra do Lead). Se nem isso
- *   cabe, "ETB {coleção} em {idioma}" ou, sem idioma, "ETB {coleção} · {jogo}".
+ *   vem na frente. "ETB Reinado Delta (9 pacotes) – Elite Trainer Box".
+ * - "ETB {coleção} – Elite Trainer Box" primeiro, que é como o Google acha a caixa (regra do
+ *   Lead, 21881). Se não cabe, "Coleção Treinador Avançado". Se nem isso cabe,
+ *   "ETB {coleção} em {idioma}" ou, sem idioma, "ETB {coleção} · {jogo}".
  * - Nome "Elite Trainer Box {coleção}", sem "Coleção Treinador Avançado":
  *   "ETB {coleção} – Elite Trainer Box · {jogo} | Collecta", cortando até caber.
- * - Os que já cabiam continuam iguais.
+ * - O que não é ETB continua igual.
  */
 function etbTitle(item: SealedFields, packs: string): string | undefined {
   const full = item.headline ?? item.name;
@@ -283,12 +283,16 @@ function etbTitle(item: SealedFields, packs: string): string | undefined {
   const build = (line: string, on: boolean, withBrand: boolean) =>
     `ETB ${withPacks(collection, on)} – ${line}${withBrand ? BRAND : ""}`;
   const where = item.language ? ` em ${item.language.toLowerCase()}` : ` · ${game}`;
+  // G1247 (regra do Lead, 21881): "ETB" e "Elite Trainer Box" juntos sempre que cabem, porque o
+  // Google só mostrava as ETB com "Elite Trainer Box" no título. "Coleção Treinador Avançado"
+  // segue na description e no H1, e só volta ao title quando "Elite Trainer Box" não cabe.
   return firstFit([
-    build(ETB_LINE, true, true),
+    build(ETB_EN, true, true),
+    build(ETB_EN, true, false),
+    build(ETB_EN, false, true),
+    build(ETB_EN, false, false),
     build(ETB_LINE, true, false),
     build(ETB_LINE, false, false),
-    build(ETB_EN, true, false),
-    build(ETB_EN, false, false),
     `ETB ${collection}${where}${BRAND}`,
     `ETB ${collection}${where}`,
   ]);

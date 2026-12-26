@@ -151,12 +151,12 @@ const ETBS = [
     "ETB Pitch Black – Elite Trainer Box · Pokémon | Collecta"],
   [etb("reinado-delta", "Coleção Treinador Avançado (ETB) - Megaevolução 6 - Reinado Delta", "Português",
     "Elite Trainer Box Coleção Treinador Avançado - Megaevolução 6 - Reinado Delta"),
-  "ETB Reinado Delta (9 pacotes) – Coleção Treinador Avançado"],
-  // Já estavam bons: iguais ao main, byte a byte.
+  "ETB Reinado Delta (9 pacotes) – Elite Trainer Box | Collecta"],
+  // Em estoque sem "Elite Trainer Box" no title: o Google só achava as que tinham (regra do Lead, 21881).
   [etb("prismaticas", "Coleção Treinador Avançado - Escarlate e Violeta 8.5 - Evoluções Prismáticas", "Inglês"),
-    "ETB Evoluções Prismáticas – Coleção Treinador Avançado"],
+    "ETB Evoluções Prismáticas (9 pacotes) – Elite Trainer Box"],
   [etb("30-ing", "Coleção Treinador Avançado - Celebração de 30 Anos", "Inglês"),
-    "ETB Celebração de 30 Anos – Coleção Treinador Avançado"],
+    "ETB Celebração de 30 Anos (9 pacotes) – Elite Trainer Box"],
 ];
 
 test("G1247.1 toda ETB começa com \"ETB\", leva \"Elite Trainer Box\" quando cabe, e tem até 60", () => {
@@ -164,6 +164,7 @@ test("G1247.1 toda ETB começa com \"ETB\", leva \"Elite Trainer Box\" quando ca
     const t = sealedProductTitle(item).absolute;
     assert.equal(t, esperado, item.slug);
     assert.ok(t.startsWith("ETB "), item.slug);
+    assert.match(t, /Elite Trainer Box/, item.slug);
     assert.ok(t.length <= TITLE_MAX, `${item.slug}: ${t.length}`);
   }
 });

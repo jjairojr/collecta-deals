@@ -283,14 +283,14 @@ const ETB_PRISMATICAS = "pokemon-etb-prismatic-evolution";
 const ETB_30_ANOS = "pokemon-etb-30-anos-ing";
 const etbs = () => selados.filter((s) => /cole[cç][aã]o treinador avan[cç]ado/i.test(s.name));
 
-test("R4: as duas ETB do E431 saem como o Designer escreveu, sem os pacotes, até 60", () => {
+test("R4: as duas ETB do E431 levam \"Elite Trainer Box\" e os pacotes, até 60 (G1247, regra do Lead 21881)", () => {
   const prismaticas = titulo(selado(ETB_PRISMATICAS));
   const trinta = titulo(selado(ETB_30_ANOS));
-  assert.equal(prismaticas, "ETB Evoluções Prismáticas – Coleção Treinador Avançado");
-  assert.equal(trinta, "ETB Celebração de 30 Anos – Coleção Treinador Avançado");
-  assert.equal(prismaticas.length, 54);
-  assert.equal(trinta.length, 54);
-  // Com os pacotes passaria de 60: o "O que vem" das duas diz 9.
+  assert.equal(prismaticas, "ETB Evoluções Prismáticas (9 pacotes) – Elite Trainer Box");
+  assert.equal(trinta, "ETB Celebração de 30 Anos (9 pacotes) – Elite Trainer Box");
+  assert.equal(prismaticas.length, 57);
+  assert.equal(trinta.length, 57);
+  // Os pacotes vêm do "O que vem" das duas, que diz 9.
   assert.equal(sealedPacks(selado(ETB_PRISMATICAS)), "(9 pacotes)");
   assert.equal(sealedPacks(selado(ETB_30_ANOS)), "(9 pacotes)");
 });
@@ -298,10 +298,10 @@ test("R4: as duas ETB do E431 saem como o Designer escreveu, sem os pacotes, at�
 test("R4: quando cabe, a ETB mantém os pacotes; a marca sai antes deles", () => {
   const reinado = { game: "pokemon", gameLabel: "Pokémon", name: "Coleção Treinador Avançado - Megaevolução 6 - Reinado Delta" };
   assert.equal(sealedPacks(reinado), "(9 pacotes)");
-  assert.equal(titulo(reinado), "ETB Reinado Delta (9 pacotes) – Coleção Treinador Avançado");
-  assert.equal(titulo(reinado).length, 58);
+  assert.equal(titulo(reinado), "ETB Reinado Delta (9 pacotes) – Elite Trainer Box | Collecta");
+  assert.equal(titulo(reinado).length, 60);
   // Com "(ING)" no nome, igual: o idioma não entra no título.
-  assert.equal(titulo({ ...reinado, name: `(ING) ${reinado.name}` }), "ETB Reinado Delta (9 pacotes) – Coleção Treinador Avançado");
+  assert.equal(titulo({ ...reinado, name: `(ING) ${reinado.name}` }), "ETB Reinado Delta (9 pacotes) – Elite Trainer Box | Collecta");
 });
 
 test("R4: Pokémon Center mantém o nome logo depois da coleção; G1247: com Elite Trainer Box, até 60", () => {
