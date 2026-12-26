@@ -292,6 +292,37 @@ func (m MP) HasApproved() bool {
 	return false
 }
 
+// MayCharge: envio do cartão no site em aberto, ou pagamento em análise no Mercado Pago,
+// também o da página dele, que não deixa SiteCardOpen. O Pix sem pagar fica "pending" e não conta.
+func (m MP) MayCharge() bool {
+	if m.SiteCardOpen != nil || InReview(m.Status) {
+		return true
+	}
+	for _, a := range m.Attempts {
+		if InReview(a.Status) {
+			return true
+		}
+	}
+	return false
+}
+
+// InReview são as situações do Mercado Pago em que o pagamento ainda pode ser aprovado.
+func InReview(status string) bool {
+	return status == "in_process" || status == "authorized" || status == "in_mediation"
+}
+
+// CardReviewHold é quanto tempo depois do prazo o pedido ainda segura o estoque enquanto o
+// cartão pode cobrar (G1303). É o mesmo tempo em que o servidor consulta o Mercado Pago
+// sozinho (paymentCheckMaxAge).
+const CardReviewHold = 72 * time.Hour
+
+// CardHolds diz se o cartão que ainda pode cobrar segura o estoque do pedido (G1303). Solta
+// quando o Mercado Pago recusa ou cancela (o pagamento sai da análise e o envio do site se
+// fecha) ou CardReviewHold depois do prazo, o que vier antes.
+func (o Order) CardHolds(now time.Time) bool {
+	return o.MP.MayCharge() && !o.ExpiresAt.IsZero() && now.Before(o.ExpiresAt.Add(CardReviewHold))
+}
+
 // appendNote junta uma nota às que o pedido já tem, sem apagar nenhuma.
 func appendNote(notes, add string) string {
 	if notes == "" {
@@ -639,12 +670,17 @@ func stamp(t *time.Time, now time.Time) {
 	}
 }
 
+// Reserves diz se o pedido segura o estoque agora. Além do pendente e do recusado na página
+// do Mercado Pago dentro do prazo, o vencido ou recusado com cartão que ainda pode cobrar
+// segue segurando (G1303): se a aprovação chegar, o item ainda está lá.
 func (o Order) Reserves(now time.Time) bool {
 	switch EffectiveStatus(o, now) {
 	case StatusPending:
 		return true
 	case StatusFailed:
-		return o.MP.HeldAfterRefusal && !o.ExpiresAt.IsZero() && now.Before(o.ExpiresAt)
+		return (o.MP.HeldAfterRefusal && !o.ExpiresAt.IsZero() && now.Before(o.ExpiresAt)) || o.CardHolds(now)
+	case StatusExpired:
+		return o.CardHolds(now)
 	}
 	return false
 }
@@ -882,9 +918,9 @@ func (s *Store) Replace(ids []string, match func(Order) bool, note string, by in
 // vencido e recusado que não segura mais.
 func stillCounts(o Order, now time.Time) bool {
 	switch EffectiveStatus(o, now) {
-	case StatusCancelled, StatusExpired:
+	case StatusCancelled:
 		return false
-	case StatusFailed:
+	case StatusFailed, StatusExpired:
 		return o.Reserves(now)
 	}
 	return true

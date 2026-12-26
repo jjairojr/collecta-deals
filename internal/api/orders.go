@@ -814,12 +814,13 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	// As tentativas abertas do mesmo comprador são trocadas pelo pedido novo. O pedido novo
 	// já conta com o estoque delas, mas a troca só vale depois que ele chega ao comprador,
 	// com a página do Mercado Pago gravada (G898). Se ele for recusado ou falhar antes,
-	// elas seguem valendo, com o Pix e a reserva (G478). O pedido com envio de
-	// cartão do site em aberto fica: a aprovação ainda pode chegar, e ele precisa continuar
-	// valendo, com o estoque reservado. O checkout já avisa dele.
+	// elas seguem valendo, com o Pix e a reserva (G478). O pedido com cartão que ainda pode
+	// cobrar fica: envio do site em aberto ou pagamento em análise, também o da página do
+	// Mercado Pago (G1304). A aprovação ainda pode chegar, e ele precisa continuar valendo,
+	// com o estoque reservado. Se chegar, os pedidos feitos depois saem (replaceNewer).
 	replaces := func(o orders.Order) bool {
 		// O frete do cofre em aberto fica: ele tem a troca própria (cofre.go).
-		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && o.MP.SiteCardOpen == nil && o.VaultShip == nil
+		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && !cardMayCharge(o.MP) && o.VaultShip == nil
 	}
 	order, previous, err := s.Checkout.Orders.CreateBeside(replaces, func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
 		openOrder = openCardOrder(existing, in.Buyer, time.Now())
@@ -1480,19 +1481,7 @@ func canBuyAgain(o orders.Order, now time.Time) bool {
 // cardMayCharge: envio do cartão no site em aberto, ou pagamento em análise no Mercado Pago,
 // também o da página dele, que não deixa SiteCardOpen. O Pix sem pagar fica "pending" e não conta.
 func cardMayCharge(mp orders.MP) bool {
-	if mp.SiteCardOpen != nil || inReview(mp.Status) {
-		return true
-	}
-	for _, a := range mp.Attempts {
-		if inReview(a.Status) {
-			return true
-		}
-	}
-	return false
-}
-
-func inReview(status string) bool {
-	return status == "in_process" || status == "authorized" || status == "in_mediation"
+	return mp.MayCharge()
 }
 
 var internalCode = regexp.MustCompile(`^\d{5,}$`)
@@ -1657,7 +1646,9 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 		status := orders.EffectiveStatus(*o, now)
 		reserved := o.Reserves(now)
 		mark := o.StockPending
-		hadOpenSend := o.MP.SiteCardOpen != nil || mark != nil
+		// Antes deste aviso o cartão já podia cobrar (envio do site em aberto ou pagamento em
+		// análise, G1304): o comprador pode ter feito outro pedido enquanto esperava.
+		hadOpenSend := cardMayCharge(o.MP) || mark != nil
 		// Toda tentativa fica registrada, também a que não muda o pedido: recusa de
 		// pedido cancelado (substituído por outro) ou já pago.
 		o.MP.RecordAttempt(orders.PaymentAttempt{
@@ -1738,8 +1729,9 @@ func (s *Server) applyPayment(ctx context.Context, pay mercadopago.Payment) erro
 				return nil
 			}
 			o.StockPending = nil
-			// Cobrado com o envio do site em aberto: os pedidos que o mesmo comprador fez
-			// depois, enquanto esperava, ficariam pagos em dobro (lote 117).
+			// Cobrado com o envio do site em aberto ou depois da análise: os pedidos que o
+			// mesmo comprador fez depois, enquanto esperava, ficariam pagos em dobro (lote 117,
+			// G1304).
 			if hadOpenSend && (o.Status == orders.StatusPaid || o.Status == orders.StatusOversold) {
 				replaced = replaceNewer(*o, others, now)
 			}
@@ -1814,7 +1806,7 @@ func replaceNewer(paid orders.Order, others []*orders.Order, now time.Time) []or
 		}
 		st := orders.EffectiveStatus(*n, now)
 		held := st == orders.StatusFailed && n.Reserves(now)
-		if (st != orders.StatusPending && !held) || n.MP.SiteCardOpen != nil {
+		if (st != orders.StatusPending && !held) || cardMayCharge(n.MP) {
 			continue
 		}
 		n.Status = orders.StatusCancelled
