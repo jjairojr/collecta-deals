@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import { Heart } from "lucide-react";
@@ -10,7 +11,7 @@ import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutBox from "@/components/product/SoldOutBox";
-import type { SoldOutNext } from "@/lib/sold-out-next";
+import type { SoldOutBanner, SoldOutNext } from "@/lib/sold-out-next";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
 import { BUY_NOW_BUTTON, BUY_NOW_LIST } from "@/components/product/BuyNow";
@@ -50,6 +51,7 @@ export default function SingleDetailView({
   christmasClosed = false,
   christmasMail = false,
   soldOutNext,
+  soldOutBanner,
   setHref,
 }: {
   item: SingleDetail;
@@ -62,6 +64,8 @@ export default function SingleDetailView({
   christmasMail?: boolean;
   /** Lote 247: na esgotada, o botão de compra antes do WhatsApp (outra versão ou outras cartas). */
   soldOutNext?: SoldOutNext;
+  /** G1193: a carta esgotada com outra versão à venda ganha uma faixa no alto, só no celular. */
+  soldOutBanner?: SoldOutBanner;
   /** G1126: o link da coleção na trilha (cardSetHref); null quando a coleção não tem carta à venda. */
   setHref: string | null;
 }) {
@@ -148,6 +152,20 @@ export default function SingleDetailView({
   return (
     <Container className="py-9">
       <Breadcrumb items={cardTrailCrumbs(item, setHref)} />
+
+      {/* G1193: no celular, a caixa ESGOTADO fica mais de uma tela abaixo da foto. A faixa leva
+          à mesma versão do botão dela. A partir de 1024 a caixa já está na 1ª tela: sem faixa. */}
+      {soldOut && soldOutBanner && (
+        <Link
+          href={soldOutBanner.href}
+          className="sticker mt-4 flex min-h-[48px] items-center justify-between gap-3 rounded-[10px] border-2 border-brand-soft bg-surface px-4 py-3 text-[14px] leading-snug text-white [--sh:4px] lg:hidden"
+        >
+          <span>
+            <strong>Esta esgotou.</strong> A {soldOutBanner.version} está à venda por {soldOutBanner.price} no Pix.
+          </span>
+          <span className="font-pixel shrink-0 text-[11px] text-brand-soft">VER ›</span>
+        </Link>
+      )}
 
       <div className="mt-6 grid gap-10 lg:grid-cols-[.9fr_1.1fr]">
         {/* Left — gallery */}

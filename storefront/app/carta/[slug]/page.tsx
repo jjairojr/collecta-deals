@@ -18,7 +18,7 @@ import { sealedForSet } from "@/lib/sealed-links";
 import SealedLinkLine from "@/components/sealed/SealedLinkLine";
 import { loadMarket } from "@/lib/market";
 import { relatedCards } from "@/lib/related-cards";
-import { cardNext, cardsListPath, otherVersion } from "@/lib/sold-out-next";
+import { cardBanner, cardNext, cardsListPath, otherVersion } from "@/lib/sold-out-next";
 import { baseCardName, cardSetHref, setLabel, setPath } from "@/lib/sets";
 import { cardTrailJsonLd } from "@/lib/card-trail";
 import type { Single } from "@/lib/types";
@@ -90,9 +90,12 @@ export default async function CartaPage({
   const soldOutNext = item.soldOut
     ? cardNext(otherVersion(versions), firstGrid, cardsListPath(item.game, singles))
     : undefined;
+  // G1193: a faixa do alto (só no celular) e o isSimilarTo do JSON-LD, com a versão do botão.
+  const forSale = item.soldOut ? otherVersion(versions) : undefined;
+  const soldOutBanner = cardBanner(forSale);
   return (
     <>
-      {live && <JsonLd data={singleProductJsonLd(item, freeShippingMinBRL, reviews)} />}
+      {live && <JsonLd data={singleProductJsonLd(item, freeShippingMinBRL, reviews, forSale)} />}
       {live && (
         <JsonLd
           data={breadcrumbJsonLd(cardTrailJsonLd(item, setHref, cardLabel(item)))}
@@ -105,6 +108,7 @@ export default async function CartaPage({
         christmasClosed={showChristmasClosed()}
         christmasMail={beforeChristmas()}
         soldOutNext={soldOutNext}
+        soldOutBanner={soldOutBanner}
         setHref={setHref}
       />
       <Container className="pb-6">
