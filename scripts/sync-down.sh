@@ -30,7 +30,8 @@ fi
 # Back up whatever we're about to overwrite.
 bak="$DATA_DIR/.sync-bak/portfolio-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$bak"
-( cd "$DATA_DIR" && cp -p trades*.json quotes*.json accessories.json "$bak"/ 2>/dev/null || true )
+# accessories*.json leva também o accessories.cancelados.json (G1331), como trades*.json.
+( cd "$DATA_DIR" && cp -p trades*.json quotes*.json accessories*.json "$bak"/ 2>/dev/null || true )
 
 for f in "${files[@]}"; do
 	echo ">> $f"
