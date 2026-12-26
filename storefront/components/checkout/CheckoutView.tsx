@@ -71,6 +71,7 @@ import {
   RESUME_QUOTE_FAILED,
   resumeEnding,
   resumeGuard,
+  resumeMode,
   resumeStep,
   resumeWorthIt,
   sameCart,
@@ -947,8 +948,9 @@ export default function CheckoutView({
     restoredSome.current = true;
     const { recipient: draftRecipient, ...draftAddress } = r.draft.address;
     // A aba guardou outro carrinho: dados e endereço voltam, a forma de envio não.
+    // G1194: menos a retirada, que segue a cotação da loja e volta marcada (resumeEnding).
     const cartChanged = r.source === "local" && !sameCart(r.draft.lines, cartRefs);
-    const mode: Mode = cartChanged ? "ship" : r.draft.mode;
+    const mode: Mode = resumeMode(r.draft.mode, cartChanged);
     const cep = maskCEP(draftAddress.cep);
     setBuyer(r.draft.buyer);
     setRecipientInput(draftRecipient);
@@ -1063,7 +1065,7 @@ export default function CheckoutView({
     }
     let outcome: ResumeEnd;
     let price: string | null = null;
-    if (r.cartChanged) {
+    if (r.cartChanged && r.mode !== "pickup") {
       outcome = "cart";
     } else if (r.mode === "ship") {
       if (!r.cep || r.wanted <= 0) {
