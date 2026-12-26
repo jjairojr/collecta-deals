@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StaleContext, useListReader, type StaleList } from "../staleList";
 import {
   ligaChanged as ligaRowChanged,
   listingChanged as listingRowChanged,
+  patchRow,
   rowsAfterRead,
   withWritten,
   type RowState,
@@ -69,7 +70,8 @@ import { brl, brl0, brl2, shipsFromLabel, usd } from "../format";
 import CardArt from "./CardArt";
 import { unsavedLabel, useUnsaved } from "../unsaved";
 import type { OpenedNote } from "../packOpening";
-import { finds } from "../search";
+import { hasWords, plain, searchWords } from "../search";
+import { bulkHiddenNote, moreRows, ROW_LIMIT, rowsNote, shownRows } from "../stockRows";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import CopyByHand from "./CopyByHand";
@@ -400,18 +402,32 @@ export default function StockPage({ published }: { published: { id?: string } | 
   };
 
   const q = query.trim();
-  const matching = useMemo(
-    () =>
-      holdings.filter(
-        (t) => finds(`${t.name} ${t.number} ${t.store ?? ""}`, q) && (!onlyMissingOnLiga || ligaSync(t) !== "sync"),
-      ),
-    [holdings, q, onlyMissingOnLiga],
+  // O texto de busca de cada item sai uma vez por leitura, e não a cada tecla (G1232).
+  const searchText = useMemo(
+    () => new Map(holdings.map((t) => [t.id, plain(`${t.name} ${t.number} ${t.store ?? ""}`)])),
+    [holdings],
   );
+  const matching = useMemo(() => {
+    const words = searchWords(q);
+    return holdings.filter(
+      (t) => hasWords(searchText.get(t.id) ?? "", words) && (!onlyMissingOnLiga || ligaSync(t) !== "sync"),
+    );
+  }, [holdings, searchText, q, onlyMissingOnLiga]);
   const visible = useMemo(
     () => sortStock(onlyOffSite ? offSite(matching) : matching, sort, fx, rowsRef.current),
     [matching, onlyOffSite, sort, fx],
   );
   const foundOnSite = useMemo(() => matching.length - offSite(matching).length, [matching]);
+
+  // A tela desenha as primeiras ROW_LIMIT linhas e cresce sob demanda (G1237). Uma
+  // busca, um filtro ou uma ordem nova voltam ao corte inicial; o item que chegou
+  // do cadastro entra mesmo além do corte.
+  const listKey = `${q}|${onlyOffSite}|${onlyMissingOnLiga}|${sort.key}|${sort.dir}`;
+  const [limitFor, setLimitFor] = useState({ key: listKey, n: ROW_LIMIT });
+  const limit = limitFor.key === listKey ? limitFor.n : ROW_LIMIT;
+  const [keepId] = useState(published?.id);
+  const shown = useMemo(() => shownRows(visible, limit, keepId), [visible, limit, keepId]);
+  const more = moreRows(shown.length, visible.length);
 
   // Quem vem do cadastro cai no item novo, e não na altura em que a outra tela estava.
   const landing = useRef(published);
@@ -494,30 +510,38 @@ export default function StockPage({ published }: { published: { id?: string } | 
     return { onSale, value, onLiga, staleOnLiga };
   }, [holdings, rows]);
 
-  const patch = (id: string, next: Partial<RowState>) =>
-    setRows((prev) => ({ ...prev, [id]: { ...prev[id], ...next } }));
+  // patch, toggleSelect e openEditor ficam os mesmos entre desenhos: com eles iguais, a
+  // linha memorizada não redesenha quando a tecla é em outra linha ou na busca (G1232).
+  const patch = useCallback(
+    (id: string, next: Partial<RowState>) => setRows((prev) => patchRow(prev, id, next)),
+    [],
+  );
 
-  const toggleSelect = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
+  const toggleSelect = useCallback(
+    (id: string) =>
+      setSelected((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        return next;
+      }),
+    [],
+  );
 
-  const allVisibleSelected = visible.length > 0 && visible.every((t) => selected.has(t.id));
+  // Selecionar todas pega só as linhas desenhadas: ninguém junta sem ver.
+  const allVisibleSelected = shown.length > 0 && shown.every((t) => selected.has(t.id));
   const toggleSelectAllVisible = () =>
     setSelected((prev) => {
       const next = new Set(prev);
       if (allVisibleSelected) {
-        for (const t of visible) {
+        for (const t of shown) {
           next.delete(t.id);
         }
       } else {
-        for (const t of visible) {
+        for (const t of shown) {
           next.add(t.id);
         }
       }
@@ -558,6 +582,7 @@ export default function StockPage({ published }: { published: { id?: string } | 
   // diz isso, porque o resto do estoque não muda.
   const bulkNotes = (...notes: string[]) => [
     ...(visible.length < holdings.length ? [`Vale só para o que está na lista agora: ${visible.length} de ${holdings.length}.`] : []),
+    ...[bulkHiddenNote(shown.length, visible.length)].filter((n) => n !== null),
     ...notes,
     "Nada muda no site até você salvar.",
   ];
@@ -701,10 +726,10 @@ export default function StockPage({ published }: { published: { id?: string } | 
   const imgEditTrade = imgEditId
     ? holdings.find((h) => h.id === imgEditId) ?? null
     : null;
-  const openEditor = (id: string) => {
+  const openEditor = useCallback((id: string) => {
     setOpened(null);
     setImgEditId(id);
-  };
+  }, []);
   const closeEditor = () => {
     setOpened(null);
     setImgEditId(null);
@@ -914,7 +939,7 @@ export default function StockPage({ published }: { published: { id?: string } | 
               </tr>
             </thead>
             <tbody className="max-md:block">
-              {visible.map((t) => (
+              {shown.map((t) => (
                 <StockRow
                   key={t.id}
                   t={t}
@@ -931,6 +956,19 @@ export default function StockPage({ published }: { published: { id?: string } | 
               ))}
             </tbody>
           </table>
+          {more > 0 && (
+            <div className="flex flex-wrap items-center gap-3 border-t-2 border-outline px-3 py-3 text-xs text-slate-400">
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-md:h-11"
+                onClick={() => setLimitFor({ key: listKey, n: shown.length + ROW_LIMIT })}
+              >
+                Mostrar mais {more}
+              </Button>
+              <span>{rowsNote(shown.length, visible.length)}</span>
+            </div>
+          )}
         </fieldset>
       )}
 
@@ -1347,7 +1385,9 @@ const TAG =
 export const STOCK_ROW =
   "border-b-2 border-outline/15 last:border-0 hover:bg-raised/70 md:[&>td]:align-top max-md:grid max-md:grid-cols-[44px_minmax(0,1fr)_auto] max-md:items-start max-md:gap-x-2 max-md:border-outline max-md:p-3";
 
-function StockRow({
+// memo: uma tecla no preço redesenha só a linha dela, e uma tecla na busca não redesenha
+// as linhas que continuam na lista (G1232). Toda prop chega igual quando a linha não mudou.
+const StockRow = memo(function StockRow({
   t,
   fx,
   row,
@@ -1606,7 +1646,7 @@ function StockRow({
       </td>
     </tr>
   );
-}
+});
 
 function CopyButton({ text, copied, onCopy }: { text: string; copied: boolean; onCopy: (text: string) => void }) {
   return (

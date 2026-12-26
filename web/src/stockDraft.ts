@@ -31,6 +31,16 @@ export function savedRow(t: TradeView): RowState {
   };
 }
 
+// patchRow muda uma linha do rascunho. As outras linhas ficam com o mesmo objeto, e é isso
+// que deixa a linha memorizada de Anúncios sem redesenhar (G1232).
+export function patchRow(
+  rows: Record<string, RowState>,
+  id: string,
+  next: Partial<RowState>,
+): Record<string, RowState> {
+  return { ...rows, [id]: { ...rows[id], ...next } };
+}
+
 export function listingChanged(t: TradeView, r: RowState | undefined): boolean {
   if (!r) {
     return false;

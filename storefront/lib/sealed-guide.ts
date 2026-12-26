@@ -1,3 +1,4 @@
+import type { FaqItem } from "@/lib/seo";
 import type { Sealed } from "@/lib/types";
 
 export interface BoxContents {
@@ -7,6 +8,15 @@ export interface BoxContents {
   /** A loja cadastrou sem a etiqueta de idioma: vale também quando o produto não diz qual é. */
   untagged?: boolean;
   text: string;
+  /** G1221: o bloco "Sobre a caixa", só na página deste produto, acima do "Sobre {coleção}". */
+  about?: string;
+  /**
+   * Frase que fecha o "Sobre a caixa" só quando o produto citado está à venda na mesma
+   * coleção (em "Mais produtos de ..."): a página não aponta para o que não está lá.
+   */
+  aboutSibling?: { match: RegExp; text: string };
+  /** G1221: perguntas só deste produto, logo depois de "O que vem no ...". */
+  faq?: FaqItem[];
 }
 
 export interface SealedCollection {
@@ -151,6 +161,11 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     summary:
       "Linha de boosters do mercado chinês, impressa em chinês simplificado, com pacotes pequenos de 4 cartas, todas foil. Cada volume (Vol. 2, 3, 6, 7…) é uma caixa diferente, com sua própria seleção de artes.",
     contents: [
+      // G1222: o pacote avulso ("(CHN) Booster - Gem Pack Vol.2") vem antes das linhas por volume, que são das caixas.
+      {
+        match: /^(\(\w+\)\s*)?(booster|pacote)\b(?!\s*(box|bundle|display)\b)/i,
+        text: "1 pacote com 4 cartas, todas foil, em chinês simplificado.",
+      },
       // Packs per box by volume, as the retailers list them (Target, Newegg), checked 06/12/2026.
       {
         match: /gem pack vol\.?\s*0?2\b/i,
@@ -326,10 +341,32 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
         language: "Inglês",
         text: "1 pacote com 12 cartas. Em inglês.",
       },
+      // G1221: texto próprio da box (Designer, design.md "G1221"; FAQ 2 na versão neutra do
+      // Lead). Começa com "24 pacotes": o "(24 pacotes)" do título sai daqui (sealedPacks).
       {
         match: /^booster box one piece op-?18\b/i,
         language: "Inglês",
-        text: "24 pacotes com 12 cartas cada, 288 no total. Em inglês.",
+        text: "24 pacotes com 12 cartas cada, 288 no total. Em inglês. Os pacotes vêm dentro da caixa display fechada, com o lacre original de fábrica.",
+        about:
+          "A Booster Box OP18 é a caixa fechada da coleção The Dominance of God em inglês, com os 24 pacotes de uma vez. É para quem quer abrir a caixa inteira, montar deck com as cartas novas de Water Seven e dos Holy Knights of God, ou guardar a caixa lacrada. Ela sai da loja com o lacre de fábrica conferido.",
+        aboutSibling: {
+          match: /^booster one piece op-?18\b/i,
+          text: "Quem quer só experimentar a coleção acha o pacote avulso logo abaixo, em Mais produtos de OP18.",
+        },
+        faq: [
+          {
+            q: "Booster Box ou pacote avulso de OP18: qual escolher?",
+            a: "A Booster Box traz 24 pacotes na caixa fechada. É para quem vai abrir muitos pacotes de uma vez ou quer a caixa inteira lacrada. O pacote avulso é 1 pacote de 12 cartas e serve para experimentar a coleção. Os dois são da mesma edição em inglês.",
+          },
+          {
+            q: "A caixa vem fechada?",
+            a: "Vem. A caixa sai daqui com o lacre original de fábrica intacto, conferido antes do envio, e vai em embalagem reforçada com código de rastreio. Os 24 pacotes ficam dentro dela até você abrir.",
+          },
+          {
+            q: "Dá para abrir a caixa e montar deck com ela?",
+            a: "Dá. São 288 cartas da OP18 de uma vez, todas em inglês, um dos idiomas mais usados para jogar no Brasil. Saint Gunko e Saint Shamrock estreiam no jogo nesta coleção.",
+          },
+        ],
       },
     ],
   },
@@ -511,13 +548,35 @@ export function hasCollectionPage(collection: SealedCollection, siblings: number
   return !collection.aboutOnly && siblings >= MIN_COLLECTION_ITEMS;
 }
 
-export function contentsOf(item: CollectionItem): string | undefined {
+function contentsLine(item: CollectionItem): BoxContents | undefined {
   const lines = collectionOf(item)?.contents ?? OTHER_CONTENTS[item.game] ?? [];
   return lines.find(
     (c) =>
       c.match.test(item.name) &&
       (!c.language || c.language === item.language || (c.untagged === true && !item.language)),
-  )?.text;
+  );
+}
+
+export function contentsOf(item: CollectionItem): string | undefined {
+  return contentsLine(item)?.text;
+}
+
+/**
+ * G1221: o "Sobre a caixa" do produto, quando tem. A frase do produto irmão só entra
+ * quando ele está entre os outros à venda da coleção.
+ */
+export function aboutOf(item: CollectionItem, others: { name: string }[] = []): string | undefined {
+  const line = contentsLine(item);
+  if (!line?.about) {
+    return undefined;
+  }
+  const sibling = line.aboutSibling;
+  return sibling && others.some((o) => sibling.match.test(o.name)) ? `${line.about} ${sibling.text}` : line.about;
+}
+
+/** G1221: as perguntas próprias do produto, quando tem. */
+export function extraFaqOf(item: CollectionItem): FaqItem[] {
+  return contentsLine(item)?.faq ?? [];
 }
 
 // G1198: o pacote e a caixa, lidos do "O que vem" (fonte na entrada da coleção).
@@ -955,7 +1014,10 @@ const FORMAT_WORDS: { word: string; match: RegExp }[] = [
   ...FORMAT_GUIDE.flatMap((f) => (f.word ? [{ word: f.word, match: f.match }] : [])),
   { word: "box de coleção", match: /box cole[cç][aã]o/i },
   { word: "kit colecionável", match: /kit colecion/i },
-  { word: "booster", match: /^booster\b(?! (box|bundle|display)\b)/i },
+  // V18-5: "Desafio Estratégico - Megaevolução 6 - Reinado Delta (Kit Pré-Lançamento)".
+  { word: "kit de pré-lançamento", match: /kit pr[eé][- ]lan[cç]amento/i },
+  // V18-5: o "(CHN)" que fica no nome ("(CHN) Booster - Gem Pack Vol.2") não tira o booster.
+  { word: "booster", match: /^(\(\w+\)\s*)?booster\b(?! (box|bundle|display)\b)/i },
   { word: "case", match: /\bcase\b/i },
 ];
 

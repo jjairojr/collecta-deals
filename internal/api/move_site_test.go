@@ -60,8 +60,12 @@ func TestMoveStampsSiteChangedAt(t *testing.T) {
 	if !out.SiteChangedAt.Equal(got.SiteChangedAt) {
 		t.Fatalf("resposta %v, arquivo %v", out.SiteChangedAt, got.SiteChangedAt)
 	}
-	// Só a data do site muda: o resto vai como estava.
+	// Só a data do site e o slug antigo (G1241) mudam: o resto vai como estava.
+	if want := trades.Slug("onepiece", before); len(got.FormerSlugs) != 1 || got.FormerSlugs[0] != want {
+		t.Fatalf("formerSlugs %v, queria [%s]", got.FormerSlugs, want)
+	}
 	got.SiteChangedAt = before.SiteChangedAt
+	got.FormerSlugs = before.FormerSlugs
 	if gb, _ := json.Marshal(got); string(gb) != string(mustJSON(t, before)) {
 		t.Fatalf("a troca mudou outro campo:\n%s\n%s", gb, mustJSON(t, before))
 	}

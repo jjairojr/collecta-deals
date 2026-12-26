@@ -28,7 +28,15 @@ export async function POST(req: Request): Promise<Response> {
   }
   const code = typeof payload.code === "string" ? payload.code.trim() : "";
   if (!code || code.length > 40) {
-    return Response.json({ error: "coupon_invalid", message: "Cupom não encontrado" }, { status: 409 });
+    // G1176: reason é o rótulo de sempre da medição; message, o texto novo da tela.
+    return Response.json(
+      {
+        error: "coupon_invalid",
+        reason: "Cupom não encontrado",
+        message: "Não achamos esse cupom. Confira o código e digite de novo.",
+      },
+      { status: 409 },
+    );
   }
   const session = await sessionUser();
   if (!session) {

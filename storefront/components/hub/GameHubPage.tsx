@@ -6,6 +6,8 @@ import DocSection from "@/components/ui/DocSection";
 import FaqSection from "@/components/ui/FaqSection";
 import SectionHead from "@/components/ui/SectionHead";
 import SealedGrid from "@/components/SealedGrid";
+import SingleCard from "@/components/SingleCard";
+import TrackViewItemList from "@/components/analytics/TrackViewItemList";
 import GuideLinks from "@/components/guide/GuideLinks";
 import GiftPickupLine from "@/components/promo/GiftPickupLine";
 import GiftShelf from "@/components/promo/GiftShelf";
@@ -19,6 +21,7 @@ import { GAME_NAMES } from "@/lib/games";
 import { showGiftPickup } from "@/lib/gift-pickup";
 import { GIFT_SHELF_LINE, giftShelfItems } from "@/lib/gift-shelf";
 import { guideBySlug, guidePath, guidesFor } from "@/lib/guides";
+import { hubSingles } from "@/lib/hub-shelf";
 import { liveCollections, liveShelves } from "@/lib/sealed-guide";
 import { SEALED_PAYMENT, sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
@@ -64,6 +67,8 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
   const gift = hub.giftGuide ? guideBySlug(hub.giftGuide) : undefined;
   // Lote 275 (E321): os produtos de presente, do estoque de hoje. Esgotado não entra.
   const giftItems = hub.giftShelf ? giftShelfItems(hub.giftShelf.picks, boxes) : [];
+  // G948 V2: com menos de 6 selados, as cartas avulsas mais caras logo depois da grade de selados.
+  const singles = hubSingles(cards, boxes.length);
   const chip = "arcade-press sticker rounded-[10px] bg-royal px-4 py-2.5 font-pixel text-[10px] text-white [--sh:4px]";
   return (
     <>
@@ -122,6 +127,29 @@ export default async function GameHubPage({ hub }: { hub: GameHub }) {
                 action={{ label: "VER TODOS ›", href: `/selado/${hub.game}` }}
               />
               <SealedGrid list={shown} listId={`hub_${hub.game}`} listName={hub.name} shortPhoto />
+            </section>
+          )}
+          {/* G948 V2: sem classe de ordem, no celular vem logo depois da grade de selados. */}
+          {singles.length > 0 && (
+            <section className="mt-10 max-sm:mt-8 max-sm:flex max-sm:flex-col">
+              <SectionHead
+                title={`Cartas avulsas ${gameName} em estoque`}
+                eyebrow="CONFERIDAS UMA A UMA"
+                size="xs"
+                eyebrowDesktopOnly
+                actionBelowOnMobile
+                action={{ label: "VER TODAS ›", href: `/singles/${hub.game}` }}
+              />
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-5">
+                <TrackViewItemList
+                  items={singles}
+                  listId={`hub_${hub.game}_avulsas`}
+                  listName={`${hub.name} · Cartas avulsas`}
+                />
+                {singles.map((s) => (
+                  <SingleCard key={s.slug} item={s} showLanguage />
+                ))}
+              </div>
             </section>
           )}
         </div>

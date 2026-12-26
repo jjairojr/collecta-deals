@@ -179,7 +179,8 @@ function nameSaysPacks(name: string, n: number): boolean {
   if (COUNT_WORDS.some(([word, count]) => count === n && word.test(name))) {
     return true;
   }
-  return n === 1 && /^booster\s+(?!(box|bundle)\b)\S/i.test(name.trim());
+  // G1222: "(CHN) Booster - Gem Pack Vol.2" também já diz que é 1 pacote.
+  return n === 1 && /^(\(\w+\)\s*)?booster\s+(?!(box|bundle)\b)\S/i.test(name.trim());
 }
 
 /**
@@ -233,11 +234,12 @@ export function etbName(name: string): string {
 }
 
 /**
- * G1018 R4: "ETB {coleção} ({n} pacotes) – Coleção Treinador Avançado | Collecta", para o
- * nome "Coleção Treinador Avançado - {série} - {coleção}[ - Pokémon Center]". A coleção é o
- * último trecho, sem a série; "Pokémon Center" vem logo depois dela, porque é outro produto.
- * Corta nesta ordem até caber em 60: a marca, os pacotes. "ETB", a coleção e "Coleção
- * Treinador Avançado" ficam sempre. Sem esse molde no nome (ou com "ETB"), não se aplica.
+ * G1018 R4, com a G1221: "ETB {coleção} ({n} pacotes) – Coleção Treinador Avançado | Collecta",
+ * para o nome "Coleção Treinador Avançado - {série} - {coleção}[ - Pokémon Center]". A coleção
+ * é o último trecho, sem a série; "Pokémon Center" vem logo depois dela, porque é outro produto.
+ * A marca fica sempre. Acima de 60, a linha vira "Treinador Avançado"; se ainda passar, ela sai
+ * (o "ETB" já diz). "ETB", a coleção e os pacotes ficam sempre. Sem esse molde no nome (ou com
+ * "ETB"), não se aplica.
  */
 function etbTitle(full: string, packs: string): string | undefined {
   if (/\betb\b/i.test(full)) {
@@ -253,17 +255,32 @@ function etbTitle(full: string, packs: string): string | undefined {
     return undefined;
   }
   const collection = [rest[rest.length - 1], parts.find((p) => POKEMON_CENTER.test(p))].filter(Boolean).join(" ");
-  const build = (withPacks: boolean, withBrand: boolean) =>
-    `ETB ${[collection, withPacks ? packs : ""].filter(Boolean).join(" ")} – ${ETB_LINE}${withBrand ? BRAND : ""}`;
-  const options = [build(true, true), build(true, false), build(false, false)];
+  const head = `ETB ${[collection, packs].filter(Boolean).join(" ")}`;
+  const options = [`${head} – ${ETB_LINE}${BRAND}`, `${head} – ${ETB_SHORT}${BRAND}`, `${head}${BRAND}`];
   return options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
 }
 
+const ETB_SHORT = "Treinador Avançado";
+
+// G1221 passo 3: a série antes do nome da coleção ("Megaevolução 6 - Reinado Delta" →
+// "Reinado Delta"). Só a série com número; a coleção fica.
+const SERIES = /\b(megaevolu[cç][aã]o|escarlate e violeta|espada e escudo|sol e lua)\s+\d+(\.\d+)?\s*-\s*/gi;
+
+// G1221 passo 4: palavras que o nome repete ou que só alongam, uma troca por vez.
+const SHORTER: [RegExp, string][] = [
+  [/\bbaralho pr[eé][- ]constru[ií]do\s*-\s*baralho\s+/i, "Baralho "],
+  [/\bkit colecion[aá]vel\s*-\s*/i, "Kit "],
+  [/\bbox cole[cç][aã]o\s+/i, "Box "],
+  [/\bcole[cç][aã]o com\s+/i, "com "],
+  [/\bcelebra[cç][aã]o de 30 anos\b/i, "Celebração 30 Anos"],
+];
+
 /**
- * G1018 R2 e R3: "{Nome} {(N pacotes)} · {Jogo} | Collecta", sem preço, até 60. O jogo não
- * entra quando o nome já tem. Corta nesta ordem: a marca, o subtítulo da coleção, o jogo.
- * Nome do produto, código e pacotes ficam sempre, mesmo quando sozinhos passam de 60.
- * G1028 A2: o jogo só sai quando isso faz o título caber em 60. Se nem assim cabe, ele fica.
+ * G1018 R2 e R3, com a G1221: "{Nome} {(N pacotes)} · {Jogo} | Collecta", sem preço. O jogo não
+ * entra quando o nome já tem. A marca fica sempre. Acima de 60, corta nesta ordem e para no
+ * primeiro passo que cabe: o jogo, o subtítulo da coleção, a série, as palavras repetidas (uma
+ * por vez) e os traços entre as partes. Se ainda passar de 60, fica assim, com a marca. Nome,
+ * código, coleção, pacotes e idioma nunca saem. (Antes a marca saía primeiro: G1028 A2.)
  */
 export function sealedProductTitle(item: SealedFields): { absolute: string } {
   // G1198: o pacote avulso do OP18 diz "(1 pacote)", e o jogo vai para o fim do título.
@@ -277,9 +294,22 @@ export function sealedProductTitle(item: SealedFields): { absolute: string } {
   const named = etbName(item.headline ?? item.name);
   const full = pack ? withoutGame(named, item.gameLabel) : named;
   const hasGame = plain(full).includes(plain(item.gameLabel));
-  const build = (name: string, withGame: boolean, withBrand: boolean) =>
-    `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${withBrand ? BRAND : ""}`;
-  const short = withoutSubtitle(full, item.game);
-  const options = [build(full, true, true), build(full, true, false), build(short, true, false), build(short, false, false)];
-  return { absolute: options.find((t) => t.length <= TITLE_MAX) ?? build(short, true, false) };
+  const build = (name: string, withGame: boolean) =>
+    `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${BRAND}`;
+  const steps: string[] = [build(full, true)];
+  let name = full;
+  const next = (to: string) => {
+    if (to !== name) {
+      name = to.replace(/\s+/g, " ").trim();
+      steps.push(build(name, false));
+    }
+  };
+  steps.push(build(name, false));
+  next(withoutSubtitle(name, item.game));
+  next(name.replace(SERIES, ""));
+  for (const [from, to] of SHORTER) {
+    next(name.replace(from, to));
+  }
+  next(name.replace(/\s+[-–]\s+/g, " "));
+  return { absolute: steps.find((t) => t.length <= TITLE_MAX) ?? steps[steps.length - 1] };
 }
