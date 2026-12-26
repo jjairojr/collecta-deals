@@ -86,7 +86,7 @@ test("G1221: nome, código, pacotes e idioma não saem, mesmo acima de 60", () =
   const tc = titulo(chn);
   assert.ok(tc.startsWith("(CHN) "), tc);
   assert.ok(tc.endsWith(BRAND), tc);
-  // O ETB guarda os pacotes e solta a linha "Coleção Treinador Avançado".
+  // O ETB guarda os pacotes e a marca; "– Elite Trainer Box" (G1247) cabe aqui, em 60.
   const etb = pokemon("Coleção Treinador Avançado (ING) - Escarlate e Violeta 10.5 - Reinado Delta", "Inglês");
-  assert.equal(titulo(etb), "ETB Reinado Delta (9 pacotes) | Collecta");
+  assert.equal(titulo(etb), "ETB Reinado Delta (9 pacotes) – Elite Trainer Box | Collecta");
 });

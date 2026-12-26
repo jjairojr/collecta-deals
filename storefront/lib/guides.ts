@@ -1,4 +1,5 @@
 import { beforeChristmas, pickupBeforeChristmas } from "@/lib/christmas";
+import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
 import { storeNow } from "@/lib/preorder";
 import type { FaqItem } from "@/lib/seo";
 import { HANDLING_LABEL } from "@/lib/store";
@@ -15,6 +16,8 @@ export interface GuideShelf {
   hrefLabel: string;
   /** Botão logo abaixo da resposta que desce até a prateleira. Só aparece com a prateleira. */
   jump?: string;
+  /** G1246: "desc", do mais caro ao mais barato. Sem nada, do mais barato ao mais caro. */
+  order?: "desc";
 }
 
 /** Endereço da prateleira dentro da página do guia. */
@@ -89,73 +92,70 @@ export interface Guide {
 const named = (re: RegExp) => (p: Product) => re.test(p.name);
 
 export const GUIDES: Guide[] = [
-  // Depois de 24/12 sai a palavra Natal: título "Presente Pokémon: o que comprar" e sem a
-  // pergunta "O presente chega antes do Natal?" nem o link para ela (`question`). O
-  // endereço continua o mesmo.
+  // G1246: o guia de presente vale o ano todo, sem Natal e sem data: "Presente Pokémon até
+  // R$ 100". O endereço antigo (/guia/presente-pokemon) leva a este com 308 (next.config.mjs).
+  // Nenhum preço de produto escrito: o preço vem do catálogo, nos cards da prateleira.
   {
-    slug: "presente-pokemon",
-    title: "Presente de Natal Pokémon: o que comprar",
-    metaTitle: "Presente Pokémon de Natal: por preço e idade",
+    slug: GIFT_GUIDE_SLUG,
+    title: "Presente Pokémon até R$ 100: o que comprar",
+    metaTitle: "Presente Pokémon até R$ 100: o que comprar",
     description:
-      "O que dar para quem gosta de Pokémon: sugestões por faixa de preço, para criança, para quem joga e para quem coleciona. Produtos originais em estoque.",
-    christmasMeta: {
-      metaTitle: "Presente Pokémon em Goiânia: retire na loja até 24/12",
-      description:
-        "Retire na loja em Goiânia até 24/12 às 20h, sem frete. Ideias de presente de Natal Pokémon por preço, para criança, quem joga e quem coleciona.",
-    },
+      "Ideias de presente Pokémon até R$ 100, para criança, quem joga e quem coleciona. Produtos originais em estoque, com o preço de hoje no Pix.",
     eyebrow: "GUIA DE SELADOS",
     games: ["pokemon"],
     answer:
-      "Para criança ou para quem está começando a coleção, dê um blister triplo em português: são 3 pacotes e 1 carta promocional. Para quem quer aprender a jogar, dê um Baralho Batalha, que já vem pronto com 60 cartas. Para quem já coleciona, escolha uma box com carta promocional ou um fichário para guardar as cartas.",
+      "Até R$ 100, o presente mais certo é um blister em português: a pessoa abre os pacotes na hora, e o triplo e o quádruplo trazem 1 carta promocional. Para quem coleciona, um booster japonês. Os produtos em estoque e o preço de hoje no Pix estão na lista abaixo.",
     sections: [
       {
         title: "Por tipo de pessoa",
         body: [
           {
             lead: "Criança que gosta de Pokémon.",
-            text: "Blister triplo ou quádruplo em português. Ela abre os pacotes na hora e já fica com uma carta promocional. Os blisters triplos de 30 anos trazem também uma folha de adesivos.",
+            text: "Blister triplo ou quádruplo em português. Ela abre na hora e fica com uma carta promocional.",
+            link: { label: "Ver os blisters", href: "/selado/pokemon/blister" },
           },
           {
-            lead: "Quem quer aprender a jogar.",
-            text: "Baralho Batalha de 30 anos, do Espeon ex ou do Umbreon ex. Vem pronto, com 60 cartas, contadores de dano, moeda e caixa para guardar. Cada jogador usa o seu: para dois jogarem, são dois baralhos.",
-          },
-          {
-            lead: "Quem já joga.",
-            text: "Baralho Batalha de Liga, feito para jogador experiente, ou acessório: sleeves e caixa para baralho.",
+            lead: "Amigo secreto ou lembrança.",
+            text: "Blister unitário ou 1 pacote de booster em português.",
           },
           {
             lead: "Quem coleciona.",
-            text: "Uma box com carta promocional, a Coleção com Pôster de 30 anos ou uma Coleção Treinador Avançado. Booster japonês e GEM Pack chinês também são presente de colecionador, mas as cartas não vêm em português.",
+            text: "Booster japonês ou GEM Pack chinês. As cartas não vêm em português.",
+            link: { label: "Ver o Pokémon japonês", href: "/selado/pokemon/japones" },
+            also: { label: "O que é o GEM Pack", href: "/guia/gem-pack-pokemon-chines" },
+          },
+          {
+            lead: "Quem quer aprender a jogar.",
+            // Sem número: o preço do baralho muda.
+            text: "O Baralho Batalha vem pronto para jogar, mas passa desta faixa. Veja o preço na página dele.",
+            link: { label: "Ver as boxes e baralhos", href: "/selado/pokemon/box-de-colecao" },
           },
           {
             lead: "Não sei o que a pessoa tem.",
-            text: "Prefira produto lacrado ou fichário. Carta avulsa é melhor quando você sabe qual Pokémon ou qual carta a pessoa procura.",
+            text: "Prefira produto lacrado. Carta avulsa é melhor quando você sabe qual Pokémon a pessoa procura.",
+            link: { label: "Cartas Pokémon de até R$ 100", href: "/singles/pokemon?preco=0-100" },
           },
         ],
       },
       {
+        // As faixas são filtro, não preço de produto.
         title: "Por faixa de preço",
         body: [
           {
-            lead: "Até R$ 60.",
-            text: "Blisters em português, de 1, 3 ou 4 pacotes. É presente de lembrança ou de amigo secreto.",
+            lead: "Até R$ 50.",
+            text: "Blisters e pacotes avulsos em português.",
             link: { label: "Ver os blisters", href: "/selado/pokemon/blister" },
           },
           {
-            lead: "De R$ 60 a R$ 125.",
-            text: "Aqui já há produto com cara de presente: Baralho Batalha, box com carta promocional, 1 mini lata e blister com adesivos. A foto da Mini Lata mostra o expositor; o preço é de 1 lata.",
-            link: { label: "Ver os presentes desta faixa", href: `#${SHELF_ID}` },
+            lead: "Até R$ 100.",
+            text: "Blister quádruplo, mini lata e booster japonês, quando tem em estoque.",
+            link: { label: "Ver os presentes até R$ 100", href: `#${SHELF_ID}` },
           },
           {
-            lead: "De R$ 125 a R$ 300.",
-            text: "Coleções com mais cartas promocionais e combos com vários pacotes para abrir.",
+            lead: "Acima de R$ 100.",
+            text: "Box de coleção, Baralho Batalha e ETB.",
             link: { label: "Ver as boxes de coleção", href: "/selado/pokemon/box-de-colecao" },
-            also: { label: "Ver os combos de pacotes", href: "/selado/pokemon/combo-de-pacotes" },
-          },
-          {
-            lead: "Acima de R$ 300.",
-            text: "Caixa de booster fechada e Coleção Treinador Avançado (ETB). Parte dessas caixas tem cartas em inglês: confira o idioma na página do produto.",
-            link: { label: "Ver as ETBs", href: "/selado/pokemon/elite-trainer-box" },
+            also: { label: "Ver as ETBs", href: "/selado/pokemon/elite-trainer-box" },
           },
         ],
       },
@@ -175,53 +175,52 @@ export const GUIDES: Guide[] = [
       },
       {
         q: "O que dar para um adulto que gosta de Pokémon?",
-        a: "Se a pessoa coleciona, uma box com carta promocional, uma Coleção Treinador Avançado ou um fichário. Se ela tem um Pokémon favorito, uma carta avulsa dele é um presente mais pessoal.",
+        a: "Até R$ 100, um booster japonês ou um blister com carta promocional. Se a pessoa tem um Pokémon favorito, uma carta avulsa dele é um presente mais pessoal.",
       },
       {
-        q: "O presente chega antes do Natal?",
-        // O dia da postagem é o mesmo do frete e do checkout. Sem data. Até 24/12 a página
-        // mostra CHRISTMAS_ANSWER no lugar (guideFaq, lote 272).
+        q: "Quanto tempo o presente leva para chegar?",
+        // O dia da postagem é o mesmo do frete e do checkout. Sem data.
         a: `Depende do seu CEP e do envio que você escolher. A loja posta em até ${HANDLING_LABEL}, e o prazo do envio conta depois da postagem. No checkout, antes de pagar, você vê o prazo de cada opção. Em Goiânia, dá para escolher a retirada na loja.`,
-        id: CHRISTMAS_ID,
       },
       {
         q: "E se a pessoa não gostar do presente?",
-        a: "Você pode desistir da compra em até 7 dias depois de receber o pedido, com o lacre intacto. O prazo conta do dia em que o pedido chega, não do Natal.",
+        a: "Você pode desistir da compra em até 7 dias depois de receber o pedido, com o lacre intacto.",
       },
       {
         q: "Os produtos são originais?",
         a: "Sim. A Collecta só vende produto oficial, com lacre de fábrica. Os selados em português são os distribuídos pela Copag.",
       },
     ],
-    question: { label: "Chega antes do Natal?", href: `#${CHRISTMAS_ID}` },
     shelf: {
       // Espaço que não quebra: o "R$" não fica sozinho no fim da linha no celular.
-      title: "Presentes de R$\u00a060 a R$\u00a0125",
+      title: "Presentes até R$\u00a0100",
       kind: "sealed",
       game: "pokemon",
       // Fora da faixa: o Baralho de Liga, que é para jogador experiente, e o Desafio
-      // Estratégico, que ainda não tem o conteúdo confirmado.
+      // Estratégico, que ainda não tem o conteúdo confirmado. G1246: sem piso, só o teto.
       test: (p) =>
         p.language === "Português" &&
         !p.shipsFrom &&
         !p.soldOut &&
-        p.price > 6000 &&
-        p.price <= 12500 &&
+        p.price <= 10000 &&
         !/baralho batalha de liga|desafio estrat/i.test(p.name),
+      // G1246: do mais caro ao mais barato. A busca de presente mostra só os 4 primeiros:
+      // assim abre com a mini lata e os quádruplos, não com o pacote avulso.
+      order: "desc",
       href: "/selado/pokemon",
       hrefLabel: "VER TODOS OS SELADOS ›",
       jump: "Ver os presentes",
     },
     links: [
       { label: "Blisters de Pokémon", href: "/selado/pokemon/blister" },
-      { label: "Produtos de 30 anos de Pokémon", href: "/selado/pokemon/celebracao-30-anos" },
+      { label: "Pokémon japonês", href: "/selado/pokemon/japones" },
       { label: "Cartas Pokémon de até R$ 100", href: "/singles/pokemon?preco=0-100" },
       { label: "Acessórios", href: "/acessorios" },
       { label: "Presente One Piece", href: "/selado/onepiece" },
       { label: "Frete e entrega", href: "/frete" },
       { label: "Política de devolução", href: "/politica-de-devolucao" },
     ],
-    updated: "2026-12-15",
+    updated: "2026-12-26",
     published: "2026-12-11",
   },
   {
@@ -841,5 +840,8 @@ export function guidesFor(game: string): Guide[] {
 
 export function shelfProducts(shelf: GuideShelf, sealed: Sealed[], accessories: Accessory[]): Product[] {
   const pool: Product[] = shelf.kind === "sealed" ? sealed : accessories;
-  return pool.filter((p) => (!shelf.game || p.game === shelf.game) && shelf.test(p)).sort((a, b) => a.price - b.price);
+  const sign = shelf.order === "desc" ? -1 : 1;
+  return pool
+    .filter((p) => (!shelf.game || p.game === shelf.game) && shelf.test(p))
+    .sort((a, b) => sign * (a.price - b.price));
 }

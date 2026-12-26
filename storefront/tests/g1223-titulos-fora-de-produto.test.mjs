@@ -13,6 +13,7 @@ const { collectionTitle, collectionDescription, sealedCollectionTitle, TITLE_MAX
 const { sealedStockFit, sealedTitle, gradedDescription } = await import("../lib/stock-words.ts");
 const { GAME_HUBS, hubDescription } = await import("../lib/game-hubs.ts");
 const { GUIDES, guideBySlug } = await import("../lib/guides.ts");
+const { GIFT_GUIDE_SLUG } = await import("../lib/gift-pickup.ts");
 const { SEALED_SHELVES, collectionBySlug } = await import("../lib/sealed-guide.ts");
 const { SEM_JUROS } = await import("../lib/payment.ts");
 
@@ -94,7 +95,8 @@ test("V18-3: guias, prateleiras de selado e hubs até 60 com a marca", () => {
     ...GAME_HUBS.map((h) => [h.path, h.title]),
   ].filter(([, t]) => marca(t).length > TITLE_MAX);
   assert.deepEqual(longos, []);
-  assert.equal(guideBySlug("presente-pokemon").metaTitle, "Presente Pokémon de Natal: por preço e idade");
+  // G1246: o guia de presente mudou de endereço e de title, sem Natal.
+  assert.equal(guideBySlug(GIFT_GUIDE_SLUG).metaTitle, "Presente Pokémon até R$ 100: o que comprar");
   assert.equal(SEALED_SHELVES.find((s) => s.slug === "elite-trainer-box").title, "ETB Pokémon: Coleção Treinador Avançado");
 });
 

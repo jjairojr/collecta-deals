@@ -223,7 +223,7 @@ const secaoDaGrade = (arvore) => {
 
 test("G744: no guia com salto, só o título da prateleira vem antes da grade, e a lista de nomes depois", async () => {
   const comSalto = GUIDES.filter((g) => g.shelf?.jump);
-  assert.ok(comSalto.some((g) => g.slug === "presente-pokemon"));
+  assert.ok(comSalto.some((g) => g.slug === "presente-pokemon-ate-100"));
   for (const guia of comSalto) {
     const secao = secaoDaGrade(await GuiaPage(params({ slug: guia.slug })));
     assert.ok(secao, guia.slug);

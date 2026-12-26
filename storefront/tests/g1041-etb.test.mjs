@@ -98,7 +98,7 @@ test("G1041.2: as 5 Coleções Treinador Avançado dizem ETB no title e na descr
     assert.ok(m.description.includes("Coleção Treinador Avançado (ETB)"), slug);
   }
   const m = await meta("pokemon-etb-30-anos-ing");
-  // G1221: com a marca e os pacotes, a linha "Coleção Treinador Avançado" sai para caber em 60.
+  // G1221: com a marca e os pacotes, "– Elite Trainer Box" (G1247) sai para caber em 60.
   assert.equal(m.title.absolute, "ETB Celebração de 30 Anos (9 pacotes) | Collecta");
   assert.equal(
     m.description,
@@ -184,14 +184,16 @@ test("G1041.7: nome que já diz ETB não ganha outro (ETB), nem depois que o hea
   usar({ ...base, items: [...base.items, avenda], soldOut: [...(base.soldOut ?? []), esgotado] });
   const e = await meta(esgotado.slug);
   const v = await meta(avenda.slug);
-  // O title fica como antes da G1041: ETB uma vez só, no "Elite Trainer Box" da frente.
-  // G1221: a marca fica; "Box Coleção" vira "Box" e os traços saem para tentar caber em 60.
-  assert.equal(e.title.absolute, "Elite Trainer Box Treinador Avançado Megaevolução Inventada Reinado Inventado | Collecta");
-  assert.equal(v.title.absolute, "Elite Trainer Box Treinador Avançado Inventada QA | Collecta");
+  // G1247: o "(ETB)" do nome e o "Elite Trainer Box" da frente saem, e o title segue o molde
+  // das ETB: "ETB" na frente, uma vez só, até 60.
+  assert.equal(e.title.absolute, "ETB Reinado Inventado – Elite Trainer Box | Collecta");
+  assert.equal(v.title.absolute, "ETB Inventada QA – Elite Trainer Box | Collecta");
   // A description usa o nome, que já diz ETB: fica igual.
   assert.ok(e.description.startsWith("Coleção Treinador Avançado (ETB) - Megaevolução Inventada - Reinado Inventado está esgotado"), e.description);
   assert.ok(v.description.startsWith("Comprar Coleção Treinador Avançado ETB - Inventada QA lacrado"), v.description);
   for (const t of [e.title.absolute, v.title.absolute]) {
-    assert.equal(t.match(/\betb\b|elite trainer box/gi).length, 1, t);
+    // G1247: "ETB" uma vez só, e "Elite Trainer Box" uma vez só (regra do Lead, 21881).
+    assert.equal(t.match(/\betb\b/gi).length, 1, t);
+    assert.equal(t.match(/elite trainer box/gi).length, 1, t);
   }
 });

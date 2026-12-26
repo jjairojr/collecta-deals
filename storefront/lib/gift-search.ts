@@ -1,5 +1,5 @@
 import type { Catalog } from "@/lib/catalog";
-import { showGiftPickup } from "@/lib/gift-pickup";
+import { GIFT_GUIDE_SLUG, showGiftPickup } from "@/lib/gift-pickup";
 import { guideBySlug, shelfProducts } from "@/lib/guides";
 import { storeToday } from "@/lib/preorder";
 import { isGiftSearch } from "@/lib/search";
@@ -78,14 +78,15 @@ export function inStockNow(sealed: Sealed[], shown: number, today: string = stor
 /**
  * G1068: a busca de presente sem resultado ("presente", "pokemon barato", "deck pokemon iniciante")
  * mostra a prateleira do guia no lugar do "Em estoque agora". Com "até N reais" fica a regra do
- * lote 279. Com One Piece no termo, só One Piece, com o mesmo corte de preço do guia. Sem nenhum
+ * lote 279. Com One Piece no termo, só One Piece, de R$ 60 a R$ 125. Sem nenhum
  * produto, undefined, e fica o "Em estoque agora". O preço é sempre o do produto.
  */
 export const GIFT_SHELF_SHOWN = 4;
 
 const ONE_PIECE = /\bone ?piece\b|\bone peace\b/;
-// One Piece: o corte de preço do guia (guides.ts), de qualquer idioma: acima de R$ 60 e até R$ 125.
-// Estoque, esgotado e envio de fora já saem antes, no ready.
+// One Piece: acima de R$ 60 e até R$ 125, de qualquer idioma, do mais barato ao mais caro. Era o
+// corte do guia até a G1246; o guia passou a ir até R$ 100, e o One Piece ficou como estava
+// (decisão do Lead). Estoque, esgotado e envio de fora já saem antes, no ready.
 const inGiftRange = (p: { price: number }) => p.price > 6000 && p.price <= 12500;
 
 export function giftShelf(
@@ -95,14 +96,14 @@ export function giftShelf(
   if (!isGiftSearch(term) || priceCap(term) !== undefined) {
     return undefined;
   }
-  const shelf = guideBySlug("presente-pokemon")?.shelf;
+  const shelf = guideBySlug(GIFT_GUIDE_SLUG)?.shelf;
   if (!shelf) {
     return undefined;
   }
   const sealed = catalog.sealed.filter(ready);
   const onePiece = ONE_PIECE.test(plain(term));
   const list = onePiece
-    ? shelfProducts({ ...shelf, game: "onepiece", test: inGiftRange }, sealed, [])
+    ? shelfProducts({ ...shelf, game: "onepiece", test: inGiftRange, order: undefined }, sealed, [])
     : shelfProducts(shelf, sealed, []);
   const shown = bySlug(list as Sealed[]).slice(0, GIFT_SHELF_SHOWN);
   if (shown.length === 0) {

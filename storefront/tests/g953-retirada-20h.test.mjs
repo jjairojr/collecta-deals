@@ -99,22 +99,21 @@ test("checkout: a retirada em 1º e \"A única opção\" seguem pickupFirstForCh
   assert.match(le("lib/christmas.ts"), /export function pickupFirstForChristmas\(cep: string, now: string = storeNow\(\)\)/);
 });
 
-test("guia: FAQ completa antes das 20h, só o correio das 20h às 23h59, normal no dia 25", () => {
-  const guide = guideBySlug("presente-pokemon");
-  const natal = (k) => guideFaq(guide, agora(k)).find((f) => f.id === "chega-antes-do-natal");
-  for (const k of ANTES) assert.equal(natal(k).a, CHRISTMAS_ANSWER, k);
-  for (const k of ["24/12 20h00", "24/12 23h59"]) {
-    assert.equal(natal(k).a, CHRISTMAS_MAIL_ANSWER, k);
-    assert.doesNotMatch(natal(k).a, /retire|20h/i, k);
+// G1246: o guia de presente vale o ano todo. Sem pergunta nem title do Natal, nada muda às 20h.
+test("guia: as perguntas não mudam às 20h de 24/12 (G1246: sem a pergunta do Natal)", async () => {
+  const { GIFT_GUIDE_SLUG } = await import("../lib/gift-pickup.ts");
+  const guide = guideBySlug(GIFT_GUIDE_SLUG);
+  for (const k of [...ANTES, "24/12 20h00", "24/12 23h59", "25/12 00h00"]) {
+    assert.deepEqual(guideFaq(guide, agora(k)), guide.faq, k);
   }
-  const normal = guide.faq.find((f) => f.id === "chega-antes-do-natal");
-  assert.equal(natal("25/12 00h00")?.a, normal?.a);
+  // As respostas do Natal ficam guardadas para outra G, perto do Natal de 2027.
+  assert.ok(CHRISTMAS_ANSWER.startsWith(CHRISTMAS_MAIL_ANSWER));
 });
 
-test("guia: o título de retirada some às 20h de 24/12", () => {
-  const guide = guideBySlug("presente-pokemon");
-  for (const k of ANTES) assert.deepEqual(guideMeta(guide, agora(k)), guide.christmasMeta, k);
-  for (const k of DEPOIS) {
+test("guia: o title não muda às 20h de 24/12 (G1246: sem o title da retirada)", async () => {
+  const { GIFT_GUIDE_SLUG } = await import("../lib/gift-pickup.ts");
+  const guide = guideBySlug(GIFT_GUIDE_SLUG);
+  for (const k of [...ANTES, ...DEPOIS]) {
     assert.deepEqual(guideMeta(guide, agora(k)), { metaTitle: guide.metaTitle, description: guide.description }, k);
   }
 });
