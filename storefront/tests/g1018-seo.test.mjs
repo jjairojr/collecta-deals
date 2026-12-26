@@ -227,7 +227,8 @@ test("R2: o nome que já diz os pacotes não ganha outro número", () => {
 test("R2: a description fica fora (KEPT_UNTIL_168B e preço não mudam)", () => {
   const page = readFileSync(new URL("../app/selado/[slug]/page.tsx", import.meta.url), "utf8");
   assert.ok(page.includes("title: sealedProductTitle(item),"));
-  assert.ok(page.includes('KEPT_UNTIL_168B.has(item.slug) ? `, por ${brl(item.price)}` : ""'));
+  // G1197: a description à venda vem de sealedProductDescription, com o preço só no KEPT_UNTIL_168B.
+  assert.ok(page.includes("sealedProductDescription(item, KEPT_UNTIL_168B.has(item.slug))"));
   assert.ok(page.includes('KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""'));
 });
 

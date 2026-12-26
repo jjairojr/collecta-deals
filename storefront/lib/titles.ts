@@ -1,6 +1,7 @@
 import { SEM_JUROS } from "@/lib/payment";
 import { cardVersion, cleanCard, glued, plain, titleGrade, type CardFields } from "@/lib/card-name";
-import { contentsOf } from "@/lib/sealed-guide";
+import { brl } from "@/lib/format";
+import { collectionOf, contentsOf } from "@/lib/sealed-guide";
 import { setTitleName } from "@/lib/sets";
 import type { Sealed } from "@/lib/types";
 
@@ -208,6 +209,35 @@ function withoutSubtitle(name: string, game: string): string {
     }
   }
   return name;
+}
+
+type SealedDescriptionFields = Pick<Sealed, "game" | "gameLabel" | "name" | "language" | "price" | "format" | "badge">;
+
+/**
+ * G1197: "{Nome} ({set}, {código}) lacrado, R$ X no Pix. Em estoque. Retire na loja em Goiânia
+ * ou receba em todo o Brasil." Sem o set oficial: "{Nome} lacrado, {formato} de {Jogo} em
+ * {idioma}, ...". Até 155, como a carta: a retirada vira "Envio para todo o Brasil.", depois
+ * sai o formato (ou o set), depois o envio, depois o "Em estoque". Nome e preço ficam sempre.
+ * O preço só onde já tinha (withPrice: KEPT_UNTIL_168B), sempre com "no Pix". O esgotado
+ * fica na página, como era.
+ */
+export function sealedProductDescription(item: SealedDescriptionFields, withPrice: boolean): string {
+  const name = etbName(item.name);
+  const set = collectionOf(item)?.set;
+  const price = withPrice ? `, ${brl(item.price)} no Pix` : "";
+  const format = `${item.format ?? "produto selado"} de ${item.gameLabel}${item.language ? ` em ${item.language}` : ""}`;
+  const long = set ? `${name} (${set.name}, ${set.code}) lacrado${price}.` : `${name} lacrado, ${format}${price}.`;
+  const short = `${name} lacrado${price}.`;
+  // A pré-venda não está em estoque.
+  const stock = item.badge === "PRE-VENDA" ? "Em pré-venda." : "Em estoque.";
+  const options = [
+    `${long} ${stock} Retire na loja em Goiânia ou receba em todo o Brasil.`,
+    `${long} ${stock} Envio para todo o Brasil.`,
+    `${short} ${stock} Envio para todo o Brasil.`,
+    `${short} ${stock}`,
+    short,
+  ];
+  return options.find((d) => d.length <= DESCRIPTION_MAX) ?? short;
 }
 
 const ETB_LINE = "Coleção Treinador Avançado";
