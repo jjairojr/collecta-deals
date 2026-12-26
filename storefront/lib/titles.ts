@@ -1,6 +1,7 @@
 import { SEM_JUROS } from "@/lib/payment";
 import { cardVersion, cleanCard, glued, plain, titleGrade, type CardFields } from "@/lib/card-name";
 import { contentsOf } from "@/lib/sealed-guide";
+import { renamedSealedTitle } from "@/lib/sealed-names";
 import { setTitleName } from "@/lib/sets";
 import type { Sealed } from "@/lib/types";
 
@@ -205,7 +206,7 @@ export function cardDescription(item: CardFields & { condition: string; soldOut?
 
 /* ── Selado ────────────────────────────────────────────────────── */
 
-type SealedFields = Pick<Sealed, "game" | "gameLabel" | "name" | "headline" | "language">;
+type SealedFields = Pick<Sealed, "game" | "gameLabel" | "name" | "headline" | "language"> & Partial<Pick<Sealed, "slug">>;
 
 // "24 pacotes com 12 cartas cada..." e "1 pacote com 12 cartas": só quando o "O que vem"
 // começa com a quantidade de pacotes. "1 Double Pack: 2 pacotes..." não conta.
@@ -323,6 +324,11 @@ const SHORTER: [RegExp, string][] = [
  * código, coleção, pacotes e idioma nunca saem. (Antes a marca saía primeiro: G1028 A2.)
  */
 export function sealedProductTitle(item: SealedFields): { absolute: string } {
+  // G1300 e G1317: o title fixo do produto renomeado (lib/sealed-names.ts), com o texto do diff ao CEO.
+  const fixed = renamedSealedTitle(item.slug, item.name);
+  if (fixed) {
+    return { absolute: fixed };
+  }
   const packs = sealedPacks(item);
   const etb = etbTitle(item.headline ?? item.name, packs);
   if (etb) {
@@ -349,4 +355,15 @@ export function sealedProductTitle(item: SealedFields): { absolute: string } {
   }
   next(name.replace(/\s+[-–]\s+/g, " "));
   return { absolute: steps.find((t) => t.length <= TITLE_MAX) ?? steps[steps.length - 1] };
+}
+
+/**
+ * G1301: o nome curto da G1221 para o feed e o llms, o mesmo do title, sem " | Collecta" e sem
+ * o " · {jogo}" do fim (o feed já diz o jogo depois).
+ */
+export function sealedShortName(item: SealedFields): string {
+  const title = sealedProductTitle(item).absolute;
+  const name = title.endsWith(BRAND) ? title.slice(0, -BRAND.length) : title;
+  const game = ` · ${item.gameLabel}`;
+  return name.endsWith(game) ? name.slice(0, -game.length) : name;
 }

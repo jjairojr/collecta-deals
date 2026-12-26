@@ -20,7 +20,7 @@ import { boosterBannerHeadline, pageBoosterOffer, productFreeShippingLine } from
 import { sealedItem, trackAddToCart, trackViewItem, trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
-import { kitLabel, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
+import { kitName, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
@@ -157,7 +157,7 @@ export default function SealedDetailView({
         trackAddToCart(
           {
             ...sealedItem(item, added),
-            item_name: `${item.name} · ${kitLabel(kit.units)}`,
+            item_name: kitName(item.name, kit.units),
             price: kit.price / 100,
           },
           origin,
