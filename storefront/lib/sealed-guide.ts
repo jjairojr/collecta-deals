@@ -417,7 +417,10 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
     {
       match: /^(?!.*pok[eé]mon center).*treinador avan[cç]ado.*evolu[cç][oõ]es prism[aá]ticas/i,
       language: "Inglês",
-      text: "9 pacotes de booster e 1 carta promocional do Eevee.",
+      // G1321: a lista oficial, lida em 26/12/2026 em
+      // https://www.pokemon.com/us/pokemon-tcg/product-gallery/scarlet-violet-prismatic-evolutions-elite-trainer-box
+      // O código do TCG Live entra como lá (CEO 26/12), sem prometer mais: a caixa é lacrada.
+      text: "9 pacotes de booster Scarlet & Violet—Prismatic Evolutions, 1 carta promo full-art foil do Eevee, 65 sleeves (protetores) com Eevee como Pokémon Tera Estelar, 45 cartas de Energia, 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 2 marcadores de condição de plástico, 1 caixa com 4 divisórias e 1 código do Pokémon TCG Live.",
     },
   ],
   onepiece: [
