@@ -25,7 +25,7 @@ import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
 import { preorderBar, promisedDate, shipsByPromise, shipsFromLabel } from "@/lib/preorder";
-import { kitFromSearch, kitLinkPick, stockLine } from "@/lib/stock";
+import { kitFromSearch, kitLinkPick, photoStockLabel, stockLine } from "@/lib/stock";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
@@ -242,6 +242,13 @@ export default function SealedDetailView({
                   }`}
                 >
                   {item.soldOut ? "ESGOTADO" : "PRE-VENDA"}
+                </span>
+              )}
+              {/* G1199: no celular o estoque fica em cima da foto, na 1ª tela, sem custo de altura.
+                  A linha de baixo continua. No computador nada muda. */}
+              {sealed && !item.soldOut && !preorder && item.stockLeft > 0 && (
+                <span className="pointer-events-none absolute left-2 top-2 border-2 border-brand bg-outline px-1.5 py-1 font-pixel text-[8px] text-brand lg:hidden">
+                  {photoStockLabel(item.stockLeft)}
                 </span>
               )}
             </div>

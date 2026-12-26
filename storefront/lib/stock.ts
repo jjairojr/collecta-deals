@@ -44,6 +44,12 @@ export function stockLine(name: string, sealed: boolean, left: number, total: nu
   return sold ? `${verb} ${left} DE ${total} ${total === 1 ? one : many}` : `${verb} ${left} ${left === 1 ? one : many}`;
 }
 
+// G1199: o selo do estoque em cima da foto do selado, no celular: "RESTAM 580", "RESTA 1".
+// Só o número que existe, sem urgência. Sem estoque, nada.
+export function photoStockLabel(left: number): string {
+  return left > 0 ? `${left === 1 ? "RESTA" : "RESTAM"} ${left}` : "";
+}
+
 // The kit a link asks for (?kit=10): the number of units, or 0.
 export function kitFromSearch(search: string): number {
   const raw = new URLSearchParams(search).get("kit") ?? "";
