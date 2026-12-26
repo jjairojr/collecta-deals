@@ -59,7 +59,8 @@ const { keepsOld } = await import("../lib/sitemap-unique.ts");
 const { MODEL_UPDATED } = await import("../lib/sitemap-dates.ts");
 const { default: sitemap } = await import("../app/sitemap.ts");
 
-const texto = (t) => (typeof t === "string" ? `${t} — Collecta` : t.absolute);
+// G1223 V18-2: o layout põe " | Collecta" no fim.
+const texto = (t) => (typeof t === "string" ? `${t} | Collecta` : t.absolute);
 const carta = (game, name, number, set, variant) => ({
   game,
   gameLabel: { pokemon: "Pokémon", onepiece: "One Piece", riftbound: "Riftbound" }[game],
@@ -69,17 +70,17 @@ const carta = (game, name, number, set, variant) => ({
   variant,
 });
 
-test("G561: título da coleção com o nome em pt, em en ou só a sigla, até 60", () => {
+test("G561 + G1223 V18-1: título da coleção com o nome em pt, em en ou só a sigla, sempre com a marca, até 60", () => {
   const casos = [
-    ["pokemon", "PBL", "Pokémon", "Cartas avulsas Escuridão Absoluta (PBL) de Pokémon"],
-    ["pokemon", "PAL", "Pokémon", "Cartas avulsas Evoluções em Paldea (PAL) de Pokémon"],
-    ["pokemon", "SSP", "Pokémon", "Cartas avulsas Fagulhas Impetuosas (SSP) de Pokémon"],
-    ["pokemon", "PFL", "Pokémon", "Cartas avulsas Fogo Fantasmagórico (PFL) de Pokémon"],
-    ["onepiece", "OP09", "One Piece", "Cartas avulsas OP09 Emperors in the New World de One Piece"],
-    ["onepiece", "OP17", "One Piece", "Cartas avulsas OP17 The World's Strongest Warriors One Piece"],
-    ["riftbound", "VEN", "Riftbound", "Cartas avulsas VEN Vendetta de Riftbound — Collecta"],
-    ["onepiece", "EB04", "One Piece", "Cartas avulsas EB04 de One Piece — Collecta"],
-    ["onepiece", "EB03", "One Piece", "Cartas avulsas EB03 One Piece Heroines Edition — Collecta"],
+    ["pokemon", "PBL", "Pokémon", "Cartas avulsas Escuridão Absoluta (PBL) | Collecta"],
+    ["pokemon", "PAL", "Pokémon", "Cartas avulsas Evoluções em Paldea (PAL) | Collecta"],
+    ["pokemon", "SSP", "Pokémon", "Cartas avulsas Fagulhas Impetuosas (SSP) | Collecta"],
+    ["pokemon", "PFL", "Pokémon", "Cartas avulsas Fogo Fantasmagórico (PFL) | Collecta"],
+    ["onepiece", "OP09", "One Piece", "Cartas avulsas OP09 Emperors in the New World | Collecta"],
+    ["onepiece", "OP17", "One Piece", "Cartas OP17 The World's Strongest Warriors | Collecta"],
+    ["riftbound", "VEN", "Riftbound", "Cartas avulsas VEN Vendetta de Riftbound | Collecta"],
+    ["onepiece", "EB04", "One Piece", "Cartas avulsas EB04 de One Piece | Collecta"],
+    ["onepiece", "EB03", "One Piece", "Cartas avulsas EB03 One Piece Heroines Edition | Collecta"],
   ];
   for (const [game, code, jogo, esperado] of casos) {
     const t = texto(collectionTitle(game, code, jogo));
@@ -89,7 +90,7 @@ test("G561: título da coleção com o nome em pt, em en ou só a sigla, até 60
 });
 
 test("G561: nome de deck ST não vira título de coleção nem busca", () => {
-  assert.equal(texto(collectionTitle("onepiece", "OP18", "One Piece")), "Cartas avulsas OP18 The Dominance of God de One Piece");
+  assert.equal(texto(collectionTitle("onepiece", "OP18", "One Piece")), "Cartas avulsas OP18 The Dominance of God | Collecta");
   const singles = [
     { slug: "a", game: "onepiece", gameLabel: "One Piece", name: "Monkey.D.Luffy", number: "ST30-001", set: "ST30" },
     { slug: "b", game: "onepiece", gameLabel: "One Piece", name: "Sanji", number: "ST12-002", set: "ST12" },
@@ -108,7 +109,7 @@ test("G561: nome de deck ST não vira título de coleção nem busca", () => {
 test("G561: descrição da coleção sem preço", () => {
   assert.equal(
     collectionDescription("pokemon", "PBL", "Pokémon", 2),
-    `2 cartas avulsas da coleção Escuridão Absoluta (PBL) de Pokémon em estoque na Collecta. Conferidas uma a uma, Pix ou cartão em até 6x${SEM_JUROS} e envio para todo o Brasil.`,
+    `2 cartas avulsas da coleção Escuridão Absoluta (PBL) de Pokémon na Collecta, conferidas uma a uma. Pix ou cartão em até 6x${SEM_JUROS} e envio para todo o Brasil.`,
   );
   assert.match(collectionDescription("onepiece", "OP18", "One Piece", 1), /^1 carta avulsa da coleção The Dominance of God \(OP18\) de One Piece/);
   assert.match(collectionDescription("onepiece", "EB04", "One Piece", 17), /^17 cartas avulsas da coleção EB04 de One Piece/);

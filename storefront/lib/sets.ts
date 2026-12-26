@@ -266,6 +266,20 @@ export function soldOutSetTarget(soldOut: Single[], game: string, slug: string):
   return findSet(soldOut, game, slug) ? `/singles/${game}` : null;
 }
 
+// G1226: endereços de coleção que as pessoas usam e que não são a sigla do cadastro. "151" é o
+// nome da coleção MEW (e uma carta esgotada antiga gravada com set "151" fazia a página dar 307
+// para a lista geral); "sv3pt5" é o código oficial dela no pokemon.com. Cada um leva à coleção
+// certa com redirecionamento permanente.
+const SET_ALIASES: Record<string, Record<string, string>> = {
+  pokemon: { "151": "MEW", sv3pt5: "MEW" },
+};
+
+/** O endereço certo da coleção quando o slug é um apelido conhecido; senão null. */
+export function setAliasPath(game: string, slug: string): string | null {
+  const code = SET_ALIASES[game]?.[slug.toLowerCase()];
+  return code ? setPath(game, code) : null;
+}
+
 export function setPath(game: string, code: string): string {
   return `/singles/${game}/colecao/${setSlug(code)}`;
 }
