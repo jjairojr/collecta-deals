@@ -399,6 +399,11 @@ export function stockFromLines(lines: LineProblem[]): Record<string, number> {
   return Object.fromEntries(lines.map((l) => [l.sku, l.available]));
 }
 
+// G1114-A: o servidor não teve resposta do sistema de cupons e cancelou o pedido. Texto do
+// Designer (design.md, "G1114"). Vale para o código novo e para o texto do servidor antigo,
+// para servir antes e depois do deploy.
+export const COUPONS_DOWN = "Os cupons estão fora do ar. Nada foi cobrado. Tente de novo, tire o cupom ou feche pelo WhatsApp.";
+
 // O que o servidor diz ao recusar o pedido (internal/api/orders.go), em texto de
 // tela. O que não está aqui é recado de sistema e não aparece para o cliente.
 const ORDER_ERRORS: Record<string, string> = {
@@ -419,6 +424,8 @@ const ORDER_ERRORS: Record<string, string> = {
   // pedido nunca cobra: "Nada foi cobrado" vale nos dois.
   checkout_indisponivel: "Os pedidos pelo site estão pausados. Nada foi cobrado. Feche pelo WhatsApp ou volte depois.",
   erro_interno: "Não conseguimos criar o pedido. Nada foi cobrado. Tente de novo ou feche pelo WhatsApp.",
+  cupons_indisponiveis: COUPONS_DOWN,
+  "cupons indisponíveis no momento": COUPONS_DOWN,
 };
 
 /**

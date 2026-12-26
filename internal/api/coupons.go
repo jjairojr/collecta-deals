@@ -20,6 +20,11 @@ const (
 	couponCallTimeout  = 5 * time.Second
 )
 
+// G1114-A: o código do 502 quando o Collecta não responde à reserva de cupons
+// (prazo, 5xx ou corpo ilegível). O pedido já foi cancelado e nada foi cobrado.
+// O site traduz o código com o texto do Designer (storefront/lib/checkout.ts).
+const errCouponsUnavailable = "cupons_indisponiveis"
+
 func normalizeCouponIDs(ids []string) ([]string, error) {
 	out := make([]string, 0, len(ids))
 	seen := make(map[string]bool, len(ids))
@@ -92,7 +97,7 @@ func (s *Server) reserveCoupons(ctx context.Context, order orders.Order, couponI
 			return order, http.StatusConflict, map[string]any{"error": "coupon_invalid", "message": apiErr.Message}
 		}
 		s.logCheckout("reserva de cupons pedido #%d: %v", order.Number, err)
-		return order, http.StatusBadGateway, map[string]any{"error": "cupons indisponíveis no momento"}
+		return order, http.StatusBadGateway, map[string]any{"error": errCouponsUnavailable}
 	}
 	coupons := make([]orders.Coupon, 0, len(reserved))
 	var discount int64

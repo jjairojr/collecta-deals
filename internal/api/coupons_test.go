@@ -174,8 +174,8 @@ func TestCouponRejectedCancelsOrder(t *testing.T) {
 		want   string
 	}{
 		{"not found", &collecta.APIError{Status: http.StatusNotFound, Message: "Cupom não encontrado"}, http.StatusConflict, "Cupom não encontrado"},
-		{"unauthorized", &collecta.APIError{Status: http.StatusUnauthorized, Message: "unauthorized"}, http.StatusBadGateway, "indisponíveis"},
-		{"network", errors.New("dial tcp: timeout"), http.StatusBadGateway, "indisponíveis"},
+		{"unauthorized", &collecta.APIError{Status: http.StatusUnauthorized, Message: "unauthorized"}, http.StatusBadGateway, `"error":"cupons_indisponiveis"`},
+		{"network", errors.New("dial tcp: timeout"), http.StatusBadGateway, `"error":"cupons_indisponiveis"`},
 	}
 	for _, c := range cases {
 		f, fc := couponServer(t)
