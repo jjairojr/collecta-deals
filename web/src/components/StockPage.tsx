@@ -71,7 +71,7 @@ import CardArt from "./CardArt";
 import { unsavedLabel, useUnsaved } from "../unsaved";
 import type { OpenedNote } from "../packOpening";
 import { hasWords, plain, searchWords } from "../search";
-import { bulkHiddenNote, moreRows, ROW_LIMIT, rowsNote, shownRows } from "../stockRows";
+import { bulkHiddenNote, moreRows, ROW_LIMIT, rowLimitFor, rowsNote, shownRows, type RowLimit } from "../stockRows";
 import { useCopy } from "../useCopy";
 import { useWrite } from "../useWrite";
 import CopyByHand from "./CopyByHand";
@@ -420,11 +420,15 @@ export default function StockPage({ published }: { published: { id?: string } | 
   const foundOnSite = useMemo(() => matching.length - offSite(matching).length, [matching]);
 
   // A tela desenha as primeiras ROW_LIMIT linhas e cresce sob demanda (G1237). Uma
-  // busca, um filtro ou uma ordem nova voltam ao corte inicial; o item que chegou
-  // do cadastro entra mesmo além do corte.
+  // busca, um filtro ou uma ordem nova voltam ao corte inicial, e limpar a busca
+  // também (G1249); o item que chegou do cadastro entra mesmo além do corte.
   const listKey = `${q}|${onlyOffSite}|${onlyMissingOnLiga}|${sort.key}|${sort.dir}`;
-  const [limitFor, setLimitFor] = useState({ key: listKey, n: ROW_LIMIT });
-  const limit = limitFor.key === listKey ? limitFor.n : ROW_LIMIT;
+  const [limitFor, setLimitFor] = useState<RowLimit>({ key: listKey, n: ROW_LIMIT });
+  const rowLimit = rowLimitFor(limitFor, listKey);
+  if (rowLimit !== limitFor) {
+    setLimitFor(rowLimit);
+  }
+  const limit = rowLimit.n;
   const [keepId] = useState(published?.id);
   const shown = useMemo(() => shownRows(visible, limit, keepId), [visible, limit, keepId]);
   const more = moreRows(shown.length, visible.length);

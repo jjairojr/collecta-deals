@@ -6,7 +6,7 @@ import { createServer } from "vite";
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
 
-const { ROW_LIMIT, bulkHiddenNote, moreRows, rowsNote, shownRows } = await vite.ssrLoadModule("/src/stockRows.ts");
+const { ROW_LIMIT, bulkHiddenNote, moreRows, rowLimitFor, rowsNote, shownRows } = await vite.ssrLoadModule("/src/stockRows.ts");
 
 const list = (n) => Array.from({ length: n }, (_, i) => ({ id: `t${i}` }));
 
@@ -50,4 +50,29 @@ test("a tela desenha a lista cortada e não a inteira", () => {
   // Selecionar todas pega só o que está desenhado.
   assert.match(src, /shown\.every\(\(t\) => selected\.has\(t\.id\)\)/);
   assert.match(src, /Mostrar mais \{more\}/);
+});
+
+test("G1249: buscar e limpar a busca depois de Mostrar mais volta ao corte de 200", () => {
+  // A chave é a da tela: busca|só fora do site|só fora da Liga|ordem|direção.
+  const all = "|false|false|total|desc";
+  const luffy = "luffy|false|false|total|desc";
+  let limit = { key: all, n: ROW_LIMIT };
+  assert.equal(rowLimitFor(limit, all), limit, "a mesma lista guarda o corte, sem objeto novo");
+  // Mostrar mais duas vezes: 600 linhas.
+  limit = { key: all, n: 600 };
+  assert.equal(rowLimitFor(limit, all).n, 600);
+  // A busca começa no corte.
+  limit = rowLimitFor(limit, luffy);
+  assert.deepEqual(limit, { key: luffy, n: ROW_LIMIT });
+  // Limpar a busca: antes voltavam as 600 linhas do Mostrar mais antigo.
+  limit = rowLimitFor(limit, all);
+  assert.deepEqual(limit, { key: all, n: ROW_LIMIT });
+  assert.equal(shownRows(list(551), limit.n).length, 200);
+});
+
+test("G1249: Anúncios guarda o corte da lista nova, e não o da lista de antes", () => {
+  const page = readFileSync(new URL("../src/components/StockPage.tsx", import.meta.url), "utf8");
+  assert.match(page, /const rowLimit = rowLimitFor\(limitFor, listKey\);/);
+  assert.match(page, /if \(rowLimit !== limitFor\) \{\s*setLimitFor\(rowLimit\);/);
+  assert.doesNotMatch(page, /limitFor\.key === listKey \? limitFor\.n : ROW_LIMIT/);
 });
