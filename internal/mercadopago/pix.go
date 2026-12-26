@@ -96,9 +96,9 @@ func (c *Client) CreatePixPayment(ctx context.Context, in PixPaymentInput) (PixP
 	if resp.StatusCode >= 400 {
 		return PixPayment{}, fmt.Errorf("mercadopago pix: HTTP %d, causa %q", resp.StatusCode, failureCodes(raw, paymentCodes))
 	}
-	var out payment.Response
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return PixPayment{}, errors.New("mercadopago pix: resposta ilegível")
+	out, err := decodeCreated(raw, "mercadopago pix")
+	if err != nil {
+		return PixPayment{}, err
 	}
 	data := out.PointOfInteraction.TransactionData
 	switch {
@@ -109,18 +109,11 @@ func (c *Client) CreatePixPayment(ctx context.Context, in PixPaymentInput) (PixP
 	case out.ExternalReference != in.OrderID || math.Abs(out.TransactionAmount-in.AmountBRL) >= 0.01:
 		return PixPayment{}, fmt.Errorf("mercadopago pix: pagamento %d não confere com o pedido", out.ID)
 	}
+	pay := out.payment()
+	// A chave do site não vinha no Pix antes; fica como estava.
+	pay.SiteKey = ""
 	return PixPayment{
-		Payment: Payment{
-			ID:                int64(out.ID),
-			Status:            out.Status,
-			StatusDetail:      out.StatusDetail,
-			ExternalReference: out.ExternalReference,
-			AmountBRL:         out.TransactionAmount,
-			Method:            out.PaymentMethodID,
-			Type:              out.PaymentTypeID,
-			Installments:      out.Installments,
-			CreatedAt:         out.DateCreated,
-		},
+		Payment:  pay,
 		Code:     data.QRCode,
 		QRBase64: data.QRCodeBase64,
 	}, nil

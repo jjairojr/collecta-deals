@@ -1,18 +1,23 @@
 package mercadopago
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mercadopago/sdk-go/pkg/config"
-	"github.com/mercadopago/sdk-go/pkg/mperror"
 	"github.com/mercadopago/sdk-go/pkg/payment"
 	"github.com/mercadopago/sdk-go/pkg/preference"
 	"github.com/mercadopago/sdk-go/pkg/webhook"
+
+	"opdeals/internal/netfail"
 )
 
 const (
@@ -232,51 +237,107 @@ func siteKey(metadata map[string]any) string {
 	return key
 }
 
-// PaymentsByReference consulta o Mercado Pago sem mudar nada lá. A resposta dele
-// traz comprador e cartão; daqui só sai PaymentResult. A referência é conferida de
-// novo em cada pagamento: se a busca ignorar o filtro, o que é de outro não entra.
+// PaymentsByReference consulta o Mercado Pago sem mudar nada lá, com GET direto (G1325),
+// como GetPayment: a biblioteca decodificava a resposta inteira num tipo fixo, e um campo
+// que a loja nem usa, com outro tipo, derrubava a busca toda. A resposta traz comprador e
+// cartão; daqui só sai PaymentResult. A referência é conferida de novo em cada pagamento:
+// se a busca ignorar o filtro, o que é de outro não entra.
 func (c *Client) PaymentsByReference(ctx context.Context, ref string) ([]PaymentResult, error) {
 	if ref == "" {
 		return nil, errors.New("mercadopago: referência vazia")
 	}
-	resp, err := c.payments.Search(ctx, payment.SearchRequest{
-		Limit:   searchLimit,
-		Filters: map[string]string{"external_reference": ref, "sort": "date_created", "criteria": "desc"},
-	})
+	query := url.Values{}
+	query.Set("external_reference", ref)
+	query.Set("sort", "date_created")
+	query.Set("criteria", "desc")
+	query.Set("limit", strconv.Itoa(searchLimit))
+	query.Set("offset", "0")
+	status, raw, err := c.getDirect(ctx, "/v1/payments/search", query)
 	if err != nil {
 		return nil, searchError(err)
 	}
-	if resp == nil {
+	if status < 200 || status > 299 {
+		return nil, fmt.Errorf("mercadopago busca: HTTP %d", status)
+	}
+	if body := bytes.TrimSpace(raw); len(body) == 0 || string(body) == "null" {
 		return nil, errors.New("mercadopago: resposta vazia")
 	}
+	var reply struct {
+		Results *[]json.RawMessage `json:"results"`
+	}
+	if err := json.Unmarshal(raw, &reply); err != nil {
+		return nil, searchUnreadable(err)
+	}
 	// "Nenhum pagamento" vem com a lista vazia. Sem a lista, não deu para saber.
-	if resp.Results == nil {
+	if reply.Results == nil {
 		return nil, errors.New("mercadopago busca: resposta sem a lista de pagamentos")
 	}
-	out := make([]PaymentResult, 0, len(resp.Results))
-	for _, r := range resp.Results {
+	out := make([]PaymentResult, 0, len(*reply.Results))
+	for _, item := range *reply.Results {
+		r, err := searchItem(item)
+		// Pagamento de outra referência não entra, nem quando um campo dele veio torto.
+		if err != nil && r.ExternalReference != "" && r.ExternalReference != ref {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
 		if r.ID == 0 && (r.ExternalReference == ref || r.ExternalReference == "") {
 			return nil, errors.New("mercadopago busca: pagamento sem número")
 		}
 		if r.ExternalReference != ref {
 			continue
 		}
-		out = append(out, PaymentResult{ID: int64(r.ID), Status: r.Status, StatusDetail: r.StatusDetail, CreatedAt: r.DateCreated})
+		out = append(out, PaymentResult{ID: r.ID, Status: r.Status, StatusDetail: r.StatusDetail, CreatedAt: createdAt(r.DateCreated)})
 	}
 	return out, nil
 }
 
-// searchError tira o corpo da resposta do erro: ele pode ter dado do comprador e
-// iria para o log.
+// searchReply são só os campos de cada pagamento da busca que a loja usa.
+type searchReply struct {
+	ID                int64           `json:"id"`
+	Status            string          `json:"status"`
+	StatusDetail      string          `json:"status_detail"`
+	ExternalReference string          `json:"external_reference"`
+	DateCreated       json.RawMessage `json:"date_created"`
+}
+
+// searchItem lê um pagamento da lista. Com erro, o que deu para ler volta junto: a
+// referência diz se o pagamento é deste pedido.
+func searchItem(raw json.RawMessage) (searchReply, error) {
+	var r searchReply
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return r, nil
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return r, searchUnreadable(err)
+	}
+	return r, nil
+}
+
+// searchUnreadable diz qual campo veio com outro tipo, sem o valor.
+func searchUnreadable(err error) error {
+	var field *json.UnmarshalTypeError
+	if errors.As(err, &field) && field.Field != "" {
+		return fmt.Errorf("mercadopago busca: resposta ilegível no campo %s", field.Field)
+	}
+	return fmt.Errorf("mercadopago busca: %s", netfail.Kind(err))
+}
+
+// searchError tira o corpo da resposta e o endereço do erro: eles podem ter dado do
+// comprador e iriam para o log.
 func searchError(err error) error {
-	var api *mperror.ResponseError
 	switch {
-	case errors.As(err, &api):
-		return fmt.Errorf("mercadopago busca: HTTP %d", api.StatusCode)
+	case errors.Is(err, errBadAddress):
+		return errors.New("mercadopago busca: endereço inválido")
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
 		return fmt.Errorf("mercadopago busca: %w", context.DeadlineExceeded)
 	}
-	return errors.New("mercadopago busca: falha de rede ou de leitura da resposta")
+	var timeout interface{ Timeout() bool }
+	if errors.As(err, &timeout) && timeout.Timeout() {
+		return fmt.Errorf("mercadopago busca: %w", context.DeadlineExceeded)
+	}
+	return fmt.Errorf("mercadopago busca: %s", netfail.Kind(err))
 }
 
 func ValidateSignature(xSignature, xRequestID, dataID, secret string) error {
