@@ -256,12 +256,6 @@ function withoutSubtitle(name: string, game: string): string {
   return name;
 }
 
-// G1198: "Booster One Piece OP18 …" vira "Booster OP18 …"; o jogo vem no fim, depois do "·".
-function withoutGame(name: string, gameLabel: string): string {
-  const words = gameLabel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return name.replace(new RegExp(`\\s+${words}(?=\\s)`, "i"), "").replace(/\s+/g, " ").trim();
-}
-
 const ETB_LINE = "Coleção Treinador Avançado";
 const ETB_PART = /^cole[cç][aã]o treinador avan[cç]ado$/i;
 const ETB_WORDS = /cole[cç][aã]o treinador avan[cç]ado/i;
@@ -329,7 +323,7 @@ const SHORTER: [RegExp, string][] = [
  * código, coleção, pacotes e idioma nunca saem. (Antes a marca saía primeiro: G1028 A2.)
  */
 export function sealedProductTitle(item: SealedFields): { absolute: string } {
-  // G1198: o pacote avulso do OP18 diz "(1 pacote)", e o jogo vai para o fim do título.
+  // G1198: o pacote avulso do OP18 diz "(1 pacote)". O jogo fica no nome, como na caixa.
   const pack = packOrBox(item) === "pack";
   const packs = pack ? "(1 pacote)" : sealedPacks(item);
   const etb = etbTitle(item.headline ?? item.name, packs);
@@ -337,8 +331,7 @@ export function sealedProductTitle(item: SealedFields): { absolute: string } {
     return { absolute: etb };
   }
   // G1041: Coleção Treinador Avançado fora do molde do etbTitle também diz "ETB".
-  const named = etbName(item.headline ?? item.name);
-  const full = pack ? withoutGame(named, item.gameLabel) : named;
+  const full = etbName(item.headline ?? item.name);
   const hasGame = plain(full).includes(plain(item.gameLabel));
   const build = (name: string, withGame: boolean) =>
     `${[name, packs].filter(Boolean).join(" ")}${withGame && !hasGame ? ` · ${item.gameLabel}` : ""}${BRAND}`;

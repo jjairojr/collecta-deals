@@ -33,12 +33,13 @@ const CASE = "onepiece-case-op18";
 const DP13 = "onepiece-case-double-pack-op18";
 const linha = (l) => (l ? `${l.lead} ${l.name}, ${brl(l.price)} no Pix ›` : null);
 
-test("título: o pacote OP18 diz (1 pacote) e o jogo vai para o fim; caixa, case e DP-13 iguais", () => {
-  assert.equal(titulo(selado(PACOTE)), "Booster OP18 The Dominance of God (1 pacote) · One Piece");
+test("título: o pacote OP18 diz (1 pacote) e fica no molde da caixa (G1221); case e DP-13 iguais", () => {
+  // O jogo fica no nome. Inteiro passa de 60 (65), e o subtítulo sai, como na caixa.
+  assert.equal(titulo(selado(PACOTE)), "Booster One Piece OP18 (1 pacote) | Collecta");
   assert.ok(titulo(selado(PACOTE)).length <= TITLE_MAX);
-  assert.equal(titulo(selado(CAIXA)), "Booster Box One Piece OP18 The Dominance of God (24 pacotes)");
+  assert.equal(titulo(selado(CAIXA)), "Booster Box One Piece OP18 (24 pacotes) | Collecta");
   assert.equal(titulo(selado(CASE)), "Case OP18 · One Piece | Collecta");
-  assert.equal(titulo(selado(DP13)), "ONE PIECE OP 18 THE DOMINANCE OF GOD DOUBLE PACK (DP-13)");
+  assert.equal(titulo(selado(DP13)), "ONE PIECE OP 18 THE DOMINANCE OF GOD DOUBLE PACK (DP-13) | Collecta");
   // Só o pacote e a caixa do OP18 entram na regra.
   assert.deepEqual(
     selados.filter((s) => packOrBox(s)).map((s) => [s.slug, packOrBox(s)]).sort(),

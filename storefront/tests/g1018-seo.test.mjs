@@ -187,7 +187,9 @@ test("R2: caixa e pacote OP18 diferem por mais que \"Box\", com o número do O q
   assert.equal(tc.match(/\((\d+) pacotes\)/)?.[1], contentsOf(caixa).match(/^(\d+) pacotes/)[1]);
   // G1028 A1 tirou o "(1 pacote)" do "Booster …"; G1198 o devolve só no pacote do OP18.
   assert.equal(contentsOf(pacote).match(/^(\d+) pacote/)[1], "1");
-  assert.equal(tp, "Booster OP18 The Dominance of God (1 pacote) · One Piece");
+  // G1221: inteiro, "Booster One Piece OP18 The Dominance of God (1 pacote) | Collecta" tem 65;
+  // o jogo já está no nome, então o primeiro corte é o subtítulo. Igual à caixa.
+  assert.equal(tp, "Booster One Piece OP18 (1 pacote) | Collecta");
 });
 
 test("R2: todo selado com pacotes no O que vem leva o mesmo número no título; sem o texto, nada", () => {
