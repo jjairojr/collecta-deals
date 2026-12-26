@@ -619,7 +619,10 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 	}
 	idx, err := s.buildSKUIndex()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		// G1188: como o pedido (internalOrderError), o erro vai ao log e o corpo só diz
+		// erro_interno, sem o texto do sistema.
+		s.logCheckout("cotar frete, estoque: %v", err)
+		writeError(w, http.StatusInternalServerError, map[string]any{"error": errInternal})
 		return
 	}
 	method, ok := orders.ParsePaymentMethod(in.PaymentMethod)
