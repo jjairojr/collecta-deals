@@ -8,9 +8,11 @@ import SectionHead from "@/components/ui/SectionHead";
 import { loadStoreReviews } from "@/lib/avaliacoes-server";
 import { pickupBeforeChristmas, showChristmasClosed, newYearClosedNote } from "@/lib/christmas";
 import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
+import { layoutTitle } from "@/lib/titles";
 
 export const metadata: Metadata = {
-  title: "Sobre a Collecta",
+  // G1335: sem o " | Collecta" do layout, que dobrava a marca.
+  title: layoutTitle("Sobre a Collecta"),
   description: `A Collecta é uma loja de cartas TCG em ${STORE.city}: Pokémon, One Piece, Riftbound e mais, com loja física e envio para todo o Brasil.`,
   alternates: { canonical: "/sobre" },
 };
