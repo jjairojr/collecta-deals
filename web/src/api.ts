@@ -1397,6 +1397,24 @@ export function cancelSale(
   return sendJSON<CancelSaleResult>(`${base}/trades/${id}/cancel?${params.toString()}`, "POST", input);
 }
 
+// CancellationRow é uma venda cancelada (G1331), com o jogo do livro e a venda como estava.
+export interface CancellationRow {
+  saleID: string;
+  option: CancelOption;
+  reason: string;
+  by?: string;
+  at: string;
+  sale: Trade;
+  restoredID?: string;
+  game: string;
+  gameName: string;
+}
+
+// listCancellations lê as vendas canceladas de todos os livros, da mais nova à mais velha.
+export function listCancellations(): Promise<{ cancellations: CancellationRow[] }> {
+  return getJSON<{ cancellations: CancellationRow[] }>(`${base}/trades/cancellations`);
+}
+
 export function moveTrade(id: string, from: string, to: string): Promise<Trade> {
   return sendJSON<Trade>(`${base}/trades/${id}/move?${gp(new URLSearchParams()).toString()}`, "POST", { from, to });
 }
