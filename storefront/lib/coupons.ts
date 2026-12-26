@@ -4,6 +4,13 @@ import { unitCount } from "@/lib/units";
 
 export const REFERRAL_MIN_ORDER_CENTS = 10000;
 
+/**
+ * G1190: o servidor recusa o pedido com mais de 20 cupons (maxCoupons em
+ * internal/api/coupons.go, erro "cupons demais"). A tela mostra o mesmo limite. Não muda
+ * valor nem regra de cupom.
+ */
+export const MAX_COUPONS = 20;
+
 export interface CheckoutCoupon {
   id: string;
   code: string;
@@ -19,7 +26,7 @@ export function couponsApplicable(
   if (available <= 0 || minOrderCents <= 0) {
     return 0;
   }
-  return Math.min(available, Math.floor(totalCents / minOrderCents));
+  return Math.min(available, Math.floor(totalCents / minOrderCents), MAX_COUPONS);
 }
 
 export interface PromoCoupon {
@@ -36,6 +43,19 @@ export interface PromoCoupon {
 
 /** Lote 177 (T3 do Designer): a recusa quando nenhum item do carrinho é novidade. */
 export const NOVIDADES_REFUSAL = "Esse cupom vale só para as novidades, e o carrinho não tem nenhuma";
+
+/**
+ * G1187: a caixa "Tem um código?" quando a resposta não é JSON (página de erro do Railway
+ * ou da Vercel). Texto do Designer (design.md, 13ª volta). O GA recebe um rótulo fixo, nunca
+ * o erro cru.
+ */
+export const PROMO_UNCHECKED = "Não conseguimos conferir o código agora. Nada foi cobrado. Toque em APLICAR de novo ou siga sem ele.";
+export const PROMO_UNCHECKED_GA = "código não conferido no momento";
+
+/** O motivo que vai ao GA (coupon_error): o rótulo fixo no lugar da frase da falha. */
+export function couponErrorReason(message: string): string {
+  return message === PROMO_UNCHECKED ? PROMO_UNCHECKED_GA : message;
+}
 
 /** As linhas que vão ao /api/promos/check: só o SKU e a quantidade, como o pedido manda. */
 export function promoCheckLines(lines: readonly { sku: string; qty: number }[]): { sku: string; qty: number }[] {
@@ -55,6 +75,32 @@ export function promoFrom(data: Partial<PromoCoupon>): PromoCoupon | null {
     ? data.eligibleSkus.filter((s): s is string => typeof s === "string")
     : [];
   return { code, kind, percentBps, valueCents, novidadesHoras, eligibleSkus };
+}
+
+/**
+ * Confere o código em /api/cupom. Lote 177: com as linhas, o servidor diz quais são
+ * novidade (eligibleSkus). G1187: corpo que não é JSON vira PROMO_UNCHECKED, e não
+ * "Unexpected token…".
+ */
+export async function checkPromo(code: string, lines: readonly { sku: string; qty: number }[]): Promise<PromoCoupon> {
+  const res = await fetch("/api/cupom", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, lines: promoCheckLines(lines) }),
+  });
+  const body: unknown = await res.json().catch(() => null);
+  if (body === null || typeof body !== "object") {
+    throw new Error(PROMO_UNCHECKED);
+  }
+  const data = body as Partial<PromoCoupon> & { error?: string; message?: string };
+  const promo = res.ok ? promoFrom(data) : null;
+  if (promo) {
+    return promo;
+  }
+  if (data.error === "login_required") {
+    throw new Error("Sua sessão expirou. Entre de novo para usar cupons.");
+  }
+  throw new Error(data.message ?? "Esse cupom não pôde ser aplicado.");
 }
 
 /** O cupom vale para esta linha. Cupom da loja toda (novidadesHoras 0) vale para todas, como antes. */

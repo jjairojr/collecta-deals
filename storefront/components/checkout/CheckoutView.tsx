@@ -138,12 +138,12 @@ import {
   type ShippingOption,
 } from "@/lib/checkout";
 import {
+  checkPromo,
+  couponErrorReason,
   couponsApplicable,
   NOVIDADES_REFUSAL,
   promoChangedNote,
-  promoCheckLines,
   promoDiscountCents,
-  promoFrom,
   promoItemsCents,
   promoLabel,
   promoLineNote,
@@ -266,24 +266,6 @@ async function loadCoupons(): Promise<CheckoutCoupon[]> {
   }
   const data = (await res.json()) as { coupons?: CheckoutCoupon[] };
   return data.coupons ?? [];
-}
-
-async function checkPromo(code: string, lines: readonly { sku: string; qty: number }[]): Promise<PromoCoupon> {
-  const res = await fetch("/api/cupom", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    // Lote 177: com as linhas, o servidor diz quais são novidade (eligibleSkus).
-    body: JSON.stringify({ code, lines: promoCheckLines(lines) }),
-  });
-  const data = (await res.json()) as Partial<PromoCoupon> & { error?: string; message?: string };
-  const promo = res.ok ? promoFrom(data) : null;
-  if (promo) {
-    return promo;
-  }
-  if (data.error === "login_required") {
-    throw new Error("Sua sessão expirou. Entre de novo para usar cupons.");
-  }
-  throw new Error(data.message ?? "Esse cupom não pôde ser aplicado.");
 }
 
 const RECENT_TEXT: Record<RecentKind, { title: (number: number) => string; text: string }> = {
@@ -1449,7 +1431,7 @@ export default function CheckoutView({
       trackApplyCoupon(found.code, promoDiscountCents(promoItemsCents(lines, found, payment), found));
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Esse cupom não pôde ser aplicado.";
-      trackCouponError(message);
+      trackCouponError(couponErrorReason(message));
       setPromoError(message);
     } finally {
       setPromoChecking(false);
@@ -1474,7 +1456,7 @@ export default function CheckoutView({
       .catch((err: unknown) => {
         if (live) {
           const message = err instanceof Error ? err.message : "Esse cupom não pôde ser aplicado.";
-          trackCouponError(message);
+          trackCouponError(couponErrorReason(message));
           setPromo(null);
           setPromoInput(code);
           setPromoError(message);
