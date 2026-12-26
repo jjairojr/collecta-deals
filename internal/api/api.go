@@ -55,6 +55,9 @@ type GameStack struct {
 type Server struct {
 	// hiddenPrices remembers which wrong prices were already logged.
 	hiddenPrices sync.Map
+	// usdIndexes guarda o índice de preços de cada snapshot (*store.Store →
+	// *usdIndexEntry), refeito só quando o snapshot muda (G1234).
+	usdIndexes sync.Map
 
 	webDir      string
 	games       map[string]*GameStack

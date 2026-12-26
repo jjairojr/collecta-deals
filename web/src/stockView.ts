@@ -1,5 +1,5 @@
 import type { PurchaseItem } from "./api";
-import { finds } from "./search";
+import { hasWords, plain, searchWords } from "./search";
 import type { Look } from "./useWrite";
 
 // Acessório é de um estoque só, para todos os jogos: o servidor o guarda pelo tipo.
@@ -13,6 +13,9 @@ export type StatusFilter = "holding" | "sold" | "all";
 // O que está ligado em cima da lista de Estoque e Compras. q já vem sem espaço nas pontas.
 export interface StockFilter {
   q: string;
+  // As palavras de q já sem acento, calculadas uma vez por tecla. Sem elas, keepItem
+  // calcula de q (G1236).
+  words?: string[];
   game: string;
   kinds: ReadonlySet<ItemKind>;
   status: StatusFilter;
@@ -31,8 +34,29 @@ export function noCost(item: Pick<Listed, "buyBRL" | "writeOff">): boolean {
   return item.buyBRL === 0 && !item.writeOff;
 }
 
-export function matchesItem(item: Listed, q: string): boolean {
-  return finds(`${item.name} ${item.number} ${item.set} ${item.store ?? ""} ${item.gameName}`, q);
+// O texto de busca de cada item, sem acento, guardado pelo próprio objeto. A leitura
+// da lista traz objetos novos, então o texto é refeito só quando a lista muda, e não a
+// cada tecla (G1236).
+const itemTexts = new WeakMap<Listed, string>();
+
+export function itemText(item: Listed): string {
+  let text = itemTexts.get(item);
+  if (text === undefined) {
+    text = plain(`${item.name} ${item.number} ${item.set} ${item.store ?? ""} ${item.gameName}`);
+    itemTexts.set(item, text);
+  }
+  return text;
+}
+
+// primeItemTexts deixa o texto de busca pronto na carga da lista.
+export function primeItemTexts(items: Iterable<Listed>): void {
+  for (const item of items) {
+    itemText(item);
+  }
+}
+
+export function matchesItem(item: Listed, q: string, words = searchWords(q)): boolean {
+  return hasWords(itemText(item), words);
 }
 
 export function keepItem(item: Listed, f: StockFilter): boolean {
@@ -54,7 +78,7 @@ export function keepItem(item: Listed, f: StockFilter): boolean {
   if (f.noCostOnly && !noCost(item)) {
     return false;
   }
-  return matchesItem(item, f.q);
+  return matchesItem(item, f.q, f.words);
 }
 
 // Compra sem item só aparece sem busca e sem filtro de item. O status não a esconde.
