@@ -653,7 +653,13 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 	}
 	services, carriersFailed := s.quoteShipping(withTestCall(r), cep, res.lines, res.pixBRL)
 	services = s.withVault(services, in.CollectaUserID, res.lines, res.pixBRL)
-	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
+	body := map[string]any{}
+	if len(res.shortages) > 0 {
+		// G1277: as faltas vão junto, no mesmo formato do 409 out_of_stock do pedido, para o
+		// site cortar a quantidade já na cotação. O frete continua cotado como antes.
+		body["lines"] = res.shortages
+	}
+	writeJSON(w, withServices(body, services, carriersFailed))
 }
 
 func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
