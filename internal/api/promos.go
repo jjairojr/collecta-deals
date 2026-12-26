@@ -253,6 +253,14 @@ func brlText(c int64) string {
 	return strings.Replace(fmt.Sprintf("%.2f", brl(c)), ".", ",", 1)
 }
 
+// promoCheckError é a falha do servidor ao conferir o código (G1187): o erro vai ao
+// log do checkout e o corpo diz só erro_interno, em JSON, como no pedido
+// (internalOrderError). Antes saía o texto do sistema em texto puro.
+func (s *Server) promoCheckError(w http.ResponseWriter, step string, err error) {
+	s.logCheckout("conferir código, %s: %v", step, err)
+	writeError(w, http.StatusInternalServerError, map[string]any{"error": errInternal})
+}
+
 func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 	if !s.requireStorefront(w, r) {
 		return
@@ -281,7 +289,7 @@ func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	all, err := s.Checkout.Orders.List()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		s.promoCheckError(w, "pedidos", err)
 		return
 	}
 	if ref, refused := promoRejection(p, all, userID, "", -1, time.Now()); refused {
@@ -294,7 +302,7 @@ func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	eligible, err := s.promoEligible(p, skus, time.Now())
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		s.promoCheckError(w, "novidades", err)
 		return
 	}
 	if p.NovidadesHoras > 0 && len(skus) > 0 && len(eligible) == 0 {
