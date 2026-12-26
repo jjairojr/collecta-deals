@@ -8,8 +8,11 @@ import (
 	"strings"
 	"time"
 
+	"unsafe"
+
 	"opdeals/internal/compare"
 	"opdeals/internal/model"
+	"opdeals/internal/store"
 	"opdeals/internal/trades"
 )
 
@@ -25,7 +28,7 @@ func (s *Server) priceLookup(gs *GameStack) (trades.PriceLookup, float64) {
 	}
 	snap := gs.Deals.Snapshot()
 	m := compare.MatcherFor(gs.Game)
-	index := compare.USDIndex(snap.Prices, m)
+	index := s.usdIndex(gs.Deals, snap, m)
 	lookup := func(number, name, set string) (float64, string, bool) {
 		p, ok := index[m.LookupKey(number, name, set)]
 		if !ok {
@@ -34,6 +37,46 @@ func (s *Server) priceLookup(gs *GameStack) (trades.PriceLookup, float64) {
 		return compare.EffectiveUSD(p), p.URL, true
 	}
 	return lookup, snap.FXRate
+}
+
+// usdIndexEntry é o índice de preços de um snapshot. O snapshot só muda inteiro
+// (carga ou nova varredura troca a lista de preços), então a lista e a data
+// identificam a versão (G1234).
+type usdIndexEntry struct {
+	prices *model.USPrice
+	n      int
+	at     time.Time
+	index  map[string]model.USPrice
+}
+
+// usdIndex devolve o índice de preços do snapshot, montado uma vez por versão em vez
+// de a cada pedido. O índice só é lido depois de pronto, então pode ser dividido
+// entre pedidos ao mesmo tempo.
+func (s *Server) usdIndex(deals *store.Store, snap model.Snapshot, m compare.Matcher) map[string]model.USPrice {
+	key := usdIndexEntry{prices: unsafe.SliceData(snap.Prices), n: len(snap.Prices), at: snap.UpdatedAt}
+	if v, ok := s.usdIndexes.Load(deals); ok {
+		e := v.(*usdIndexEntry)
+		if e.prices == key.prices && e.n == key.n && e.at.Equal(key.at) {
+			return e.index
+		}
+	}
+	key.index = compare.USDIndex(snap.Prices, m)
+	s.usdIndexes.Store(deals, &key)
+	return key.index
+}
+
+// portfolioOf valora um livro de um jogo. Jogo sem item não monta o índice de
+// preços: não há o que valorar, e o resumo sai igual com o câmbio do snapshot (G1234).
+func (s *Server) portfolioOf(gs *GameStack, all []trades.Trade, pct float64) trades.PortfolioResponse {
+	if len(all) == 0 {
+		fx := 1.0
+		if gs.Deals != nil {
+			fx = gs.Deals.Snapshot().FXRate
+		}
+		return trades.BuildPortfolio(all, pct, fx, nil)
+	}
+	lookup, fx := s.priceLookup(gs)
+	return trades.BuildPortfolio(all, pct, fx, lookup)
 }
 
 // brFloor returns the current Liga floor (BRL) for a card in a given set from the
@@ -84,8 +127,7 @@ func (s *Server) forEachLedger(pct float64, fn func(id, name string, p trades.Po
 		if err != nil {
 			return err
 		}
-		lookup, fx := s.priceLookup(gs)
-		fn(gs.Game.ID, gs.Game.Name, trades.BuildPortfolio(all, pct, fx, lookup))
+		fn(gs.Game.ID, gs.Game.Name, s.portfolioOf(gs, all, pct))
 	}
 	if s.accessories == nil {
 		return nil
