@@ -94,14 +94,15 @@ test("G1041.2: as 5 Coleções Treinador Avançado dizem ETB no title e na descr
     assert.ok(CTA.test(item.name) && !/\betb\b/i.test(item.name), slug);
     const m = await meta(slug);
     assert.match(m.title.absolute, /^ETB /, slug);
-    assert.ok(m.description.startsWith(`Comprar ${etbName(item.name)} lacrado na Collecta:`), slug);
+    // G1197: sem o "Comprar ... na Collecta", até 155.
+    assert.ok(m.description.startsWith(`${etbName(item.name)} lacrado`), slug);
     assert.ok(m.description.includes("Coleção Treinador Avançado (ETB)"), slug);
   }
   const m = await meta("pokemon-etb-30-anos-ing");
   assert.equal(m.title.absolute, "ETB Celebração de 30 Anos – Coleção Treinador Avançado");
   assert.equal(
     m.description,
-    "Comprar Coleção Treinador Avançado (ETB) - Celebração de 30 Anos lacrado na Collecta: produto selado de Pokémon em Inglês, com lacre original. Retire na loja em Goiânia ou receba em todo o Brasil.",
+    "Coleção Treinador Avançado (ETB) - Celebração de 30 Anos lacrado, produto selado de Pokémon em Inglês. Em estoque. Envio para todo o Brasil.",
   );
 });
 
@@ -123,11 +124,12 @@ test("G1041.4: os outros selados não mudam de title nem de description", async 
     const m = await meta(s.slug);
     assert.ok(!m.title.absolute.includes("(ETB)"), s.slug);
     assert.ok(!m.description.includes("(ETB)"), s.slug);
-    assert.ok(m.description.startsWith(`Comprar ${s.name} lacrado`), s.slug);
+    // G1197: o nome abre a description (o 30 JP com o set entre o nome e o "lacrado").
+    assert.ok(m.description.startsWith(`${s.name} `) && m.description.includes(" lacrado"), s.slug);
   }
   // A Elite Trainer Box em inglês não é Coleção Treinador Avançado: fica como está.
   const pitch = await meta("pokemon-etb-pitch-black-ing");
-  assert.ok(pitch.description.startsWith("Comprar Elite Trainer Box Pitch Black lacrado"), pitch.description);
+  assert.ok(pitch.description.startsWith("Elite Trainer Box Pitch Black lacrado"), pitch.description);
 });
 
 test("G1041.5: fora do molde \"CTA - série - coleção\", o title também ganha (ETB)", () => {
@@ -188,7 +190,7 @@ test("G1041.7: nome que já diz ETB não ganha outro (ETB), nem depois que o hea
   assert.equal(v.title.absolute, "Elite Trainer Box Coleção Treinador Avançado - Inventada QA");
   // A description usa o nome, que já diz ETB: fica igual.
   assert.ok(e.description.startsWith("Coleção Treinador Avançado (ETB) - Megaevolução Inventada - Reinado Inventado está esgotado"), e.description);
-  assert.ok(v.description.startsWith("Comprar Coleção Treinador Avançado ETB - Inventada QA lacrado"), v.description);
+  assert.ok(v.description.startsWith("Coleção Treinador Avançado ETB - Inventada QA lacrado"), v.description);
   for (const t of [e.title.absolute, v.title.absolute]) {
     assert.equal(t.match(/\betb\b|elite trainer box/gi).length, 1, t);
   }

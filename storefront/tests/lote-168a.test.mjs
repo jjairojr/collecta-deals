@@ -148,9 +148,9 @@ test("G550: nenhuma descrição de página traz valor em reais, menos o booster 
   assert.deepEqual(comReal, []);
 });
 
-test("G550: a descrição do booster e da box 30 Anos JP fica como na main", () => {
-  assert.match(daRota("selado/[slug]", "slug", BOOSTER).meta.description, /, por R\$ 55,90\. Retire/);
-  assert.match(daRota("selado/[slug]", "slug", BOX).meta.description, /, por R\$ 1\.199,00\. Retire/);
+test("G550: a descrição do booster e da box 30 Anos JP segue com o preço (G1197: no Pix)", () => {
+  assert.match(daRota("selado/[slug]", "slug", BOOSTER).meta.description, /, R\$ 55,90 no Pix\. Em estoque\./);
+  assert.match(daRota("selado/[slug]", "slug", BOX).meta.description, /, R\$ 1\.199,00 no Pix\. Em estoque\./);
 });
 
 test("G550: a coleção Celebração de 30 Anos e a de cartas com 1 carta não citam preço", () => {
