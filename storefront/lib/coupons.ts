@@ -128,3 +128,44 @@ export function promoLabel(promo: PromoCoupon): string {
   const where = promo.novidadesHoras > 0 ? "nas novidades" : "nos itens";
   return promo.kind === "fixed" ? `${brl(promo.valueCents)} ${where}` : `${promo.percentBps / 100}% ${where}`;
 }
+
+// G1176: no coupon_invalid, o servidor manda o texto da tela (message) e o rótulo da medição
+// (reason) separados. Assim um texto novo não quebra a série do coupon_error. Sem reason
+// (servidor antigo), o rótulo é o próprio texto, como antes.
+export const PROMO_REFUSAL = "Esse cupom não pôde ser aplicado.";
+export const PROMO_SESSION_EXPIRED = "Sua sessão expirou. Entre de novo para usar cupons.";
+
+export class CouponError extends Error {
+  readonly reason?: string;
+
+  constructor(message: string, reason?: string) {
+    super(message);
+    this.name = "CouponError";
+    this.reason = reason;
+  }
+}
+
+function filled(v: unknown): string | undefined {
+  return typeof v === "string" && v !== "" ? v : undefined;
+}
+
+/** A recusa de /api/cupom: a tela mostra o message; a medição, o reason. */
+export function promoCheckError(data: { error?: unknown; message?: unknown; reason?: unknown }): CouponError {
+  if (data.error === "login_required") {
+    return new CouponError(PROMO_SESSION_EXPIRED);
+  }
+  return new CouponError(filled(data.message) ?? PROMO_REFUSAL, filled(data.reason));
+}
+
+/** O reason do coupon_error para um erro de cupom: o rótulo, senão o texto. */
+export function couponErrorReason(err: unknown): string {
+  if (err instanceof CouponError) {
+    return err.reason ?? err.message;
+  }
+  return err instanceof Error ? err.message : PROMO_REFUSAL;
+}
+
+/** O reason do coupon_error para a recusa do pedido (POST /api/pedido com coupon_invalid). */
+export function couponReplyReason(data: { message?: unknown; reason?: unknown }): string {
+  return filled(data.reason) ?? filled(data.message) ?? "coupon_invalid";
+}

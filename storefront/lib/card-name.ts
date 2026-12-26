@@ -1,4 +1,4 @@
-import { cardHeading, gradeText, hasGradeWords, withoutGrade } from "@/lib/grade";
+import { cardHeading, gradeText, hasGradeWords, isGradedCondition, withoutGrade } from "@/lib/grade";
 import { setTitleName } from "@/lib/sets";
 import type { NameTie, Single } from "@/lib/types";
 
@@ -211,14 +211,14 @@ function cardNameParts(item: CardFields): CardNameParts {
  * "{nome} {nº[/total]} {nota da slab} {versão} {idioma}": número uma vez, sem parênteses nem "#".
  * O acabamento (Foil, Normal) só entra quando outra carta do catálogo tem o mesmo nome
  * (`nameTie`). Se ainda repetir, entra a sigla da coleção, e o acabamento fica; se nem assim
- * desempata, fica o h1 de antes.
+ * desempata, fica o h1 de antes. No g:title do feed (`withFinish`), o acabamento entra sempre.
  */
-function cardHead(item: CardFields): string {
+function cardHead(item: CardFields, withFinish = false): string {
   if (item.nameTie === "raw") {
     return cardHeading(item);
   }
   const p = cardNameParts(item);
-  const finish = item.nameTie === "finish" || item.nameTie === "set" ? p.finish : "";
+  const finish = withFinish || item.nameTie === "finish" || item.nameTie === "set" ? p.finish : "";
   const set = item.nameTie === "set" ? (item.set ?? "") : "";
   return [p.name, p.number, p.grade, p.version, finish, set, p.language].filter(Boolean).join(" ");
 }
@@ -255,6 +255,22 @@ export function cardName(item: CardFields): string {
  */
 export function cardProductName(item: CardFields): string {
   return [cardHead(item), cardNameTail(item)].filter(Boolean).join(" – ") || `Carta ${item.gameLabel}`;
+}
+
+/**
+ * G1110: o g:title do feed (Google e Meta): o Product.name, com "Carta {Jogo}", mais o acabamento
+ * (Foil) mesmo sem par e a condição no fim; a slab não repete a nota. Passando do teto, sai
+ * primeiro o acabamento e depois a coleção. O nome, o número, o idioma e "Carta {Jogo}" ficam.
+ */
+export function cardFeedTitle(item: CardFields & { condition: string }, max = 150): string {
+  const slab = !!gradeText(item.grade) || isGradedCondition(item.condition);
+  const condition = slab || !item.condition ? "" : ` · ${item.condition}`;
+  const build = (withFinish: boolean, withCollection: boolean) => {
+    const tail = withCollection ? cardNameTail(item) : `Carta ${item.gameLabel}`;
+    return `${[cardHead(item, withFinish), tail].filter(Boolean).join(" – ")}${condition}`;
+  };
+  const tries = [build(true, true), build(false, true), build(false, false)];
+  return tries.find((t) => t.length <= max) ?? tries[tries.length - 1];
 }
 
 /**

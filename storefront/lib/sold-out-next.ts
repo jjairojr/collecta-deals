@@ -60,6 +60,29 @@ export function cardNext(
   };
 }
 
+/** G1193: a faixa do alto da carta esgotada, só no celular e no tablet. */
+export interface SoldOutBanner {
+  /** "OP01-015-RP · NM", como no botão da caixa ESGOTADO. */
+  version: string;
+  /** O preço no Pix da versão, já formatado. */
+  price: string;
+  href: string;
+}
+
+/**
+ * G1193: a mesma versão e o mesmo destino do botão da caixa (cardNext com versão). Sem outra
+ * versão à venda, não há faixa.
+ */
+export function cardBanner(
+  version: Pick<Single, "slug" | "number" | "condition" | "price"> | undefined,
+): SoldOutBanner | undefined {
+  const next = version ? cardNext(version, undefined, undefined) : undefined;
+  if (!version || !next) {
+    return undefined;
+  }
+  return { version: `${version.number} · ${version.condition}`, price: brl(version.price), href: next.href };
+}
+
 /**
  * Selado esgotado. Com irmão da coleção à venda, a grade "Mais produtos de…" da página.
  * Sem irmão, os selados do jogo; sem selado do jogo, todos os selados.

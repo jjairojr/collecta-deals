@@ -15,15 +15,15 @@ const { inCartText, capText } = await import("../lib/cart-notice.ts");
 const { MAX_LINE_QTY } = await import("../lib/cart-add.ts");
 
 test("G1038.1: o nome do produto vai em até 2 linhas, sem reticências na 1ª", () => {
-  const entrou = classe("\\{shown\\.name\\}<\\/div>\\s*<\\/>\\s*\\) : \\(");
-  const limite = toast.match(/\{capText\(shown\.stock\)\}<\/div>\s*<div className="([^"]*)">\{shown\.name\}/)?.[1] ?? "";
+  const entrou = classe("\\{lineTitle\\(shown\\)\\}<\\/div>\\s*<\\/>\\s*\\) : \\(");
+  const limite = toast.match(/\{capText\(shown\.stock\)\}<\/div>\s*<div className="([^"]*)">\{lineTitle\(shown\)\}/)?.[1] ?? "";
   assert.ok(entrou && limite, "as duas linhas do nome");
   for (const cls of [entrou, limite]) {
     assert.ok(tem(cls, "line-clamp-2", "break-words"), cls);
     assert.ok(!tem(cls, "truncate"), cls);
   }
   assert.ok(tem(entrou, "text-[13px]", "leading-[18px]", "font-bold", "text-white"), entrou);
-  assert.ok(!/\{shown\.name\}/.test(toast.match(/<div className="[^"]*\btruncate\b[^"]*">[^<]*<\/div>/g)?.join("") ?? ""));
+  assert.ok(!/\{lineTitle\(shown\)\}/.test(toast.match(/<div className="[^"]*\btruncate\b[^"]*">[^<]*<\/div>/g)?.join("") ?? ""));
 });
 
 test("G1038.2: no celular mais perto da borda e da barra fixa; a partir de sm, igual a antes", () => {
