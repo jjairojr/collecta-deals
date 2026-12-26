@@ -57,6 +57,17 @@ export function llmsLines(catalog: Catalog, today: string = storeToday()): strin
     link("Produtos selados", "/selado", "todos os selados em estoque, por jogo e coleção"),
     ...sealedGames.map((g) => link(`Selados ${GAME_NAMES[g]}`, `/selado/${g}`)),
     link("Cartinhas Pokémon", "/cartinhas-pokemon", "guia de onde comprar cartinhas Pokémon originais"),
+    // G1245: quem pergunta por booster japonês acha a página certa, e não só o guia geral.
+    ...liveShelves(sealed, "pokemon")
+      .filter(({ shelf }) => shelf.slug === "japones")
+      .map(({ shelf, items }) =>
+        link(
+          // O nome que a pessoa pergunta, só quando há booster ou booster box em japonês à venda.
+          items.some((s) => /booster/i.test(s.name)) ? "Booster japonês de Pokémon" : shelf.name,
+          shelfPath(shelf),
+          `${items.length} ${items.length === 1 ? "selado" : "selados"} Pokémon em japonês, importados lacrados de origem`,
+        ),
+      ),
     link("Cartas avulsas", "/singles"),
     `- Busca do site: ${absoluteURL("/buscar?q=")} seguido do nome, do número ou da coleção; acha cartas, selados e acessórios`,
     ...graded.map((g) => {

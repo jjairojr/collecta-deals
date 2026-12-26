@@ -10,7 +10,7 @@ import { SealedCollectionLinks } from "@/components/sealed/SealedExtras";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
-import { liveCollections } from "@/lib/sealed-guide";
+import { liveCollections, liveShelves } from "@/lib/sealed-guide";
 import { sealedShipping } from "@/lib/sealed-faq";
 import { breadcrumbJsonLd, itemListJsonLd, type FaqItem } from "@/lib/seo";
 import { STORE_ADDRESS_LINE } from "@/lib/store";
@@ -35,6 +35,8 @@ async function pokemonShelf() {
     singlesFrom: cards.length > 0 ? Math.min(...cards.map((s) => s.price)) : undefined,
     blister: cheapest(list, /blister/i),
     box: cheapest(list, /caixa de booster|booster box/i),
+    // G1245: a página dos selados em japonês só aparece quando ela abre (tem produto).
+    japanese: liveShelves(sealed, "pokemon").some(({ shelf }) => shelf.slug === "japones"),
     live,
     freeShippingMinBRL,
   };
@@ -51,7 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CartinhasPokemonPage() {
-  const { sealed, list, singles, singlesFrom, blister, box, freeShippingMinBRL } = await pokemonShelf();
+  const { sealed, list, singles, singlesFrom, blister, box, japanese, freeShippingMinBRL } = await pokemonShelf();
   const shown = [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))).slice(0, 8);
   const priceAnswer = [
     blister ? `o blister mais barato está por ${brl(blister.price)} (${blister.headline ?? blister.name})` : "",
@@ -118,6 +120,15 @@ export default async function CartinhasPokemonPage() {
                   </Link>
                   , com a condição descrita em cada anúncio.
                 </p>
+                {japanese && (
+                  <p>
+                    <strong className="text-white">Para booster japonês:</strong> os{" "}
+                    <Link href="/selado/pokemon/japones" className="text-brand-soft underline-offset-4 hover:underline">
+                      selados Pokémon em japonês
+                    </Link>
+                    , importados lacrados de origem.
+                  </p>
+                )}
               </DocSection>
               <DocSection title="Como saber se a cartinha é original">
                 <p>Compre de loja com CNPJ e endereço. A Collecta tem loja física: {STORE_ADDRESS_LINE}.</p>
