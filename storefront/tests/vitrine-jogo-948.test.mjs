@@ -35,7 +35,7 @@ registerHooks({
 });
 
 const { HUB_SINGLES_BELOW, HUB_SINGLES_COUNT, hubSingles } = await import("../lib/hub-shelf.ts");
-const { TAB_FADE_LEFT, TAB_FADE_RIGHT, tabScroll, scrollToCurrentGameTab } = await import("../lib/tab-scroll.ts");
+const { TAB_FADE_LEFT, TAB_FADE_RIGHT, tabScroll, scrollToCurrentTab } = await import("../lib/tab-scroll.ts");
 const { GAME_HUBS } = await import("../lib/game-hubs.ts");
 const { default: TabBar } = await import("../components/chrome/TabBar.tsx");
 const { renderToStaticMarkup } = await import("react-dom/server");
@@ -125,10 +125,15 @@ test("V3: só a barra rola, sem animação, ao abrir cada página", () => {
   const fonte = le("components/chrome/TabBar.tsx");
   const efeito = fonte.slice(fonte.indexOf("useLayoutEffect(() => {"), fonte.indexOf("}, [pathname]);"));
   assert.ok(efeito.length > 0);
-  // O efeito só chama a função testada abaixo; ele não escolhe a aba por conta própria.
-  assert.match(efeito, /^useLayoutEffect\(\(\) => \{\s*scrollToCurrentGameTab\(scrollerRef\.current\);\s*$/);
+  // O efeito só chama a função testada abaixo; ele não escolhe a aba por conta própria. Na 1ª
+  // vez (a carga) passa false; depois de cada troca de página, true.
+  assert.match(
+    efeito,
+    /^useLayoutEffect\(\(\) => \{\s*scrollToCurrentTab\(scrollerRef\.current, navigated\.current\);\s*navigated\.current = true;\s*$/,
+  );
+  assert.match(fonte, /\n {2}const navigated = useRef\(false\);\n {2}useLayoutEffect\(\(\) => \{/);
   const funcao = le("lib/tab-scroll.ts");
-  const corpo = funcao.slice(funcao.indexOf("export function scrollToCurrentGameTab"));
+  const corpo = funcao.slice(funcao.indexOf("export function scrollToCurrentTab"));
   assert.match(corpo, /el\.scrollWidth <= el\.clientWidth/, "sem rolagem de lado (640 ou mais) nada muda");
   assert.match(corpo, /el\.scrollTo\(\{ left, behavior: "instant" \}\)/);
   assert.doesNotMatch(corpo, /scrollIntoView|window\.scroll/);
@@ -250,6 +255,7 @@ const barraDe = (rota) => {
     return { attrs, caixa: { left: n * ABA_PX, right: (n + 1) * ABA_PX } };
   });
   const rolagens = [];
+  // A caixa de cada aba anda com a rolagem da barra, como no navegador.
   const barra = {
     scrollWidth: (n + 1) * ABA_PX,
     clientWidth: BARRA_PX,
@@ -257,14 +263,21 @@ const barraDe = (rota) => {
     getBoundingClientRect: () => ({ left: 0, right: BARRA_PX }),
     querySelector: (seletor) => {
       const achada = abas.find((a) => casa(seletor, "a", a.attrs));
-      return achada ? { getBoundingClientRect: () => achada.caixa } : null;
+      return achada
+        ? {
+            getBoundingClientRect: () => ({
+              left: achada.caixa.left - barra.scrollLeft,
+              right: achada.caixa.right - barra.scrollLeft,
+            }),
+          }
+        : null;
     },
     scrollTo: (o) => rolagens.push(o),
   };
   return { abas, barra, rolagens };
 };
 
-test("G948 item 5: com aria-current numa aba que não é de jogo, a barra não rola", () => {
+test("G948 item 5: na carga, com aria-current numa aba que não é de jogo, a barra não rola", () => {
   for (const [rota, href] of [
     ["/acessorios", "/acessorios"],
     ["/acessorio/sleeve-x", "/acessorios"],
@@ -277,8 +290,12 @@ test("G948 item 5: com aria-current numa aba que não é de jogo, a barra não r
     assert.equal(atual.length, 1, `${rota}: uma aba atual`);
     assert.equal(atual[0].attrs.href, href, rota);
     assert.ok(atual[0].caixa.right > BARRA_PX - TAB_FADE_RIGHT, `${rota}: a aba atual fica fora da tela`);
-    scrollToCurrentGameTab(barra);
+    scrollToCurrentTab(barra, false);
     assert.deepEqual(rolagens, [], `${rota}: a barra abre no começo, como no ar`);
+    // Nem com a aba meio cortada na ponta: na carga, a barra não rola para ela.
+    barra.scrollLeft = atual[0].caixa.left + ABA_PX / 2 - BARRA_PX;
+    scrollToCurrentTab(barra, false);
+    assert.deepEqual(rolagens, [], `${rota}: carga com a aba cortada`);
   }
 });
 
@@ -287,20 +304,95 @@ test("G948 item 5: na página do jogo, a barra segue rolando até a aba dele", (
   // cobre de 304 a 360.
   const esperado = { "/one-piece-card-game": 56, "/riftbound": 176 };
   for (const [rota, left] of Object.entries(esperado)) {
-    const { barra, rolagens } = barraDe(rota);
-    scrollToCurrentGameTab(barra);
-    assert.deepEqual(rolagens, [{ left, behavior: "instant" }], rota);
+    for (const depoisDaTroca of [false, true]) {
+      const { barra, rolagens } = barraDe(rota);
+      scrollToCurrentTab(barra, depoisDaTroca);
+      assert.deepEqual(rolagens, [{ left, behavior: "instant" }], `${rota} ${depoisDaTroca}`);
+    }
   }
   // Pokémon já está inteiro na tela: não rola. Na home, nenhuma aba de jogo é a atual.
   for (const rota of ["/pokemon-tcg", "/", "/singles/onepiece"]) {
-    const { barra, rolagens } = barraDe(rota);
-    scrollToCurrentGameTab(barra);
-    assert.deepEqual(rolagens, [], rota);
+    for (const depoisDaTroca of [false, true]) {
+      const { barra, rolagens } = barraDe(rota);
+      scrollToCurrentTab(barra, depoisDaTroca);
+      assert.deepEqual(rolagens, [], `${rota} ${depoisDaTroca}`);
+    }
   }
   // Sem rolagem de lado (640 ou mais), nada muda nem na página do jogo.
   const { barra, rolagens } = barraDe("/riftbound");
   barra.clientWidth = barra.scrollWidth;
-  scrollToCurrentGameTab(barra);
+  scrollToCurrentTab(barra, false);
+  scrollToCurrentTab(barra, true);
   assert.deepEqual(rolagens, []);
-  scrollToCurrentGameTab(null);
+  scrollToCurrentTab(null, true);
+});
+
+// 2º ACEITE da #440 (QA, 8baea939d4dc): no hub do One Piece a barra abre rolada e ACESSÓRIOS
+// aparece pela metade na ponta. O toque abre /acessorios sem recarregar, e a aba acesa ficava
+// cortada sob a sombra. Agora, depois da troca, ela rola o mínimo até ficar inteira.
+test("2º ACEITE da #440: o caso da QA (390, One Piece em 186, toque em ACESSÓRIOS)", () => {
+  // Medidas da QA a 390: barra de 16 a 374, rolada 186, ACESSÓRIOS de 314 a 448 (134 px).
+  const { abas } = barraDe("/acessorios");
+  const acessorios = abas.find((a) => a.attrs.href === "/acessorios");
+  assert.equal(acessorios.attrs["aria-current"], "page");
+  const rolagens = [];
+  const barra = {
+    scrollWidth: 900,
+    clientWidth: 358,
+    scrollLeft: 186,
+    getBoundingClientRect: () => ({ left: 16, right: 374 }),
+    querySelector: (seletor) =>
+      casa(seletor, "a", acessorios.attrs)
+        ? { getBoundingClientRect: () => ({ left: 314 - (barra.scrollLeft - 186), right: 448 - (barra.scrollLeft - 186) }) }
+        : null,
+    scrollTo: (o) => rolagens.push(o),
+  };
+  // Na carga direta a barra não se move.
+  scrollToCurrentTab(barra, false);
+  assert.deepEqual(rolagens, []);
+  // Depois do toque: rola 130 (448 − 318), o mínimo para a aba sair da sombra da direita.
+  scrollToCurrentTab(barra, true);
+  assert.deepEqual(rolagens, [{ left: 316, behavior: "instant" }]);
+  barra.scrollLeft = 316;
+  const caixa = barra.querySelector('[data-tab][aria-current="page"]').getBoundingClientRect();
+  assert.deepEqual(caixa, { left: 184, right: 318 });
+  assert.ok(caixa.left >= 16 + TAB_FADE_LEFT, "fora da sombra da esquerda");
+  assert.ok(caixa.right <= 374 - TAB_FADE_RIGHT, "fora da sombra da direita");
+  // Já inteira: uma nova volta do efeito não mexe a barra.
+  scrollToCurrentTab(barra, true);
+  assert.equal(rolagens.length, 1);
+});
+
+test("2º ACEITE da #440: depois da troca, cada aba cortada fica inteira; inteira ou fora, parada", () => {
+  for (const [rota, href] of [
+    ["/acessorios", "/acessorios"],
+    ["/acessorio/sleeve-x", "/acessorios"],
+    ["/torneios", "/torneios"],
+    ["/loja", "/loja"],
+  ]) {
+    // Cortada na ponta direita: metade na barra, metade fora.
+    const cortada = barraDe(rota);
+    const aba = cortada.abas.find((a) => a.attrs.href === href);
+    cortada.barra.scrollLeft = aba.caixa.left + ABA_PX / 2 - BARRA_PX;
+    scrollToCurrentTab(cortada.barra, true);
+    assert.deepEqual(
+      cortada.rolagens,
+      [{ left: aba.caixa.right - (BARRA_PX - TAB_FADE_RIGHT), behavior: "instant" }],
+      `${rota}: rola o mínimo`,
+    );
+    // Cortada sob a sombra da esquerda: volta o mínimo.
+    const esquerda = barraDe(rota);
+    esquerda.barra.scrollLeft = aba.caixa.left + ABA_PX / 2;
+    scrollToCurrentTab(esquerda.barra, true);
+    assert.deepEqual(esquerda.rolagens, [{ left: aba.caixa.left - TAB_FADE_LEFT, behavior: "instant" }], `${rota}: esquerda`);
+    // Já inteira e fora das sombras: parada.
+    const inteira = barraDe(rota);
+    inteira.barra.scrollLeft = aba.caixa.left - 100;
+    scrollToCurrentTab(inteira.barra, true);
+    assert.deepEqual(inteira.rolagens, [], `${rota}: inteira`);
+    // Toda fora da barra (nada dela aparece): parada, como pede a decisão do Lead.
+    const fora = barraDe(rota);
+    scrollToCurrentTab(fora.barra, true);
+    assert.deepEqual(fora.rolagens, [], `${rota}: fora da barra`);
+  }
 });

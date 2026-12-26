@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import Container from "@/components/ui/Container";
 import { gamePixel } from "@/lib/games";
-import { scrollToCurrentGameTab } from "@/lib/tab-scroll";
+import { scrollToCurrentTab } from "@/lib/tab-scroll";
 
 // Lote 257 B (G794): onde há mouse e tela de computador (1024 ou mais), o toque no jogo abre a
 // página e a lista aparece ao passar o mouse. Até 1023, e em toda tela sem mouse, o toque abre a
@@ -58,10 +58,14 @@ export default function TabBar({
   }, []);
 
   // G948 V3: no celular a barra rola de lado. Na página de um jogo, ela rola até a aba dele
-  // ficar inteira e fora das sombras. Só a aba de jogo: em /acessorios, /torneios e /loja a barra
-  // abre no começo, como antes (item 5 do ACEITE da #440). Só a barra rola; a página não se move.
+  // ficar inteira e fora das sombras. Na carga de /acessorios, /torneios e /loja a barra abre no
+  // começo, como antes (item 5 do ACEITE da #440). Depois de uma troca de página sem recarregar,
+  // a aba acesa que ficou visível só em parte rola o mínimo até ficar inteira (2º ACEITE da #440).
+  // Só a barra rola; a página não se move. O TabBar fica no layout, então a ref vale até recarregar.
+  const navigated = useRef(false);
   useLayoutEffect(() => {
-    scrollToCurrentGameTab(scrollerRef.current);
+    scrollToCurrentTab(scrollerRef.current, navigated.current);
+    navigated.current = true;
   }, [pathname]);
 
   return (
@@ -136,6 +140,7 @@ function TabLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
+      data-tab
       className={`flex items-center whitespace-nowrap border-r-2 border-ink px-4 font-pixel text-[10px] max-sm:min-h-11 sm:py-4 transition-colors sm:px-3 lg:px-5 ${
         active ? "bg-brand text-white" : "text-[#8a8a92] hover:text-white"
       } ${className}`}

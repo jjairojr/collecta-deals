@@ -25,10 +25,14 @@ export function tabScroll(row: Box & { scrollLeft: number }, tab: Box): number |
 }
 
 /**
- * G948 V3 (item 5 do ACEITE da #440): só a aba de jogo atual faz a barra rolar. Em /acessorios,
- * /torneios e /loja a aba deles também tem aria-current, mas a barra abre no começo, como antes.
+ * G948 V3 (item 5 do ACEITE da #440): na carga da página, só a aba de jogo atual faz a barra
+ * rolar. Em /acessorios, /torneios e /loja a aba deles também tem aria-current, mas a barra abre
+ * no começo, como antes.
  */
 export const CURRENT_GAME_TAB = '[data-tab-jogo][aria-current="page"]';
+
+/** G948 V3 (2º ACEITE da #440): as outras abas da barra (HOME, ACESSORIOS, TORNEIOS, A LOJA). */
+export const CURRENT_OTHER_TAB = '[data-tab][aria-current="page"]';
 
 type Scroller = Pick<
   HTMLElement,
@@ -36,16 +40,28 @@ type Scroller = Pick<
 >;
 
 /**
- * G948 V3: rola a barra de abas (só ela, sem animação) até a aba do jogo da página atual. Nada
- * muda quando a página não é de jogo ou quando a barra não rola de lado (640 ou mais).
+ * G948 V3: rola a barra de abas (só ela, sem animação) para a aba da página atual ficar inteira e
+ * fora das sombras. Nada muda quando a barra não rola de lado (640 ou mais).
+ * - Aba de jogo (nos hubs): rola até ela, na carga e a cada troca de página.
+ * - Outra aba (2º ACEITE da #440): só depois de uma troca de página sem recarregar, e só se ela
+ *   estiver visível em parte (pedaço na barra, cortada ou sob a sombra). Rola o mínimo, como o
+ *   inline "nearest". Fora da barra ou já inteira, a barra fica parada. Na carga, fica parada.
  */
-export function scrollToCurrentGameTab(el: Scroller | null): void {
-  const tab = el?.querySelector<HTMLElement>(CURRENT_GAME_TAB);
-  if (!el || !tab || el.scrollWidth <= el.clientWidth) {
+export function scrollToCurrentTab(el: Scroller | null, afterNav: boolean): void {
+  if (!el || el.scrollWidth <= el.clientWidth) {
+    return;
+  }
+  const game = el.querySelector<HTMLElement>(CURRENT_GAME_TAB);
+  const tab = game ?? (afterNav ? el.querySelector<HTMLElement>(CURRENT_OTHER_TAB) : null);
+  if (!tab) {
     return;
   }
   const r = el.getBoundingClientRect();
-  const left = tabScroll({ left: r.left, right: r.right, scrollLeft: el.scrollLeft }, tab.getBoundingClientRect());
+  const box = tab.getBoundingClientRect();
+  if (!game && (box.right <= r.left || box.left >= r.right)) {
+    return;
+  }
+  const left = tabScroll({ left: r.left, right: r.right, scrollLeft: el.scrollLeft }, box);
   if (left !== undefined) {
     el.scrollTo({ left, behavior: "instant" });
   }
