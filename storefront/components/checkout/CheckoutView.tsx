@@ -176,7 +176,7 @@ import {
   cofreNota,
   cofreView,
 } from "@/lib/cofre";
-import { fieldScroll, isTextField, keyboardLift } from "@/lib/keyboard-lift";
+import { fieldScroll, isTextField, keyboardLift, oneFloor } from "@/lib/keyboard-lift";
 import type { CardForm } from "@/lib/card-in-site";
 import {
   cardGoesOutside,
@@ -379,6 +379,8 @@ export default function CheckoutView({
   const [submitting, setSubmitting] = useState(false);
   const [cardPay, setCardPay] = useState<{ id: string; number: number; initPoint: string; form: CardForm } | null>(null);
   const [notice, setNotice] = useState<ReactNode>(null);
+  // G1262: o aviso que só repete o erro escrito embaixo de um campo (showProblem).
+  const [fieldNotice, setFieldNotice] = useState<ReactNode>(null);
   const [step, setStep] = useState<StepNumber>(1);
   const [reached, setReached] = useState<StepNumber>(1);
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -1247,6 +1249,8 @@ export default function CheckoutView({
   // Com o teclado do iPhone aberto, a barra do total sobe e fica logo acima dele. Menos no
   // CEP (G659): ali ela cobriria as entregas, e não há o que continuar antes de escolher uma.
   const payBar = useRef<HTMLDivElement>(null);
+  // G1262 (Designer, 23ª volta): com o teclado aberto e a barra em cima dele, ela fica em 1 linha.
+  const [kbOpen, setKbOpen] = useState(false);
   // No celular, a lista de itens só aparece na Revisão: a barra abre a lista em qualquer etapa.
   const [barItems, setBarItems] = useState(false);
   useEffect(() => setBarItems(false), [step]);
@@ -1257,6 +1261,7 @@ export default function CheckoutView({
     }
     const place = () => {
       const up = cepFocused() ? 0 : keyboardLift(window.innerHeight, vv);
+      setKbOpen(up > 0);
       if (payBar.current) {
         payBar.current.style.transform = up ? `translateY(-${up}px)` : "";
       }
@@ -1384,6 +1389,7 @@ export default function CheckoutView({
   const [pointed, setPointed] = useState<{ field: string } | null>(null);
   const showProblem = (at: StepNumber, p: Problem) => {
     setNotice(p.notice);
+    setFieldNotice(p.notice);
     setStep(at);
     setPointed({ field: p.field });
     fieldAt(p.field)?.focus({ preventScroll: true });
@@ -1977,7 +1983,13 @@ export default function CheckoutView({
     setAddressErrors((e) => ({ ...e, cep: validateAddress(address).cep }));
     fieldAt("cep")?.focus();
   };
-  const floors = (two: string, narrow: string) => (barTwoFloors ? two : narrow);
+  // G1262 (Designer, 23ª volta): com o teclado aberto, a 320 a barra tomava 172 dos 318 px que
+  // sobram. Ali ela fica em 1 linha em qualquer largura, TOTAL R$ X e CONTINUAR, até 72 px: é a
+  // barra de 1 andar de 360 (as classes sem o "max-[359px]:"), sem o aviso que repete o erro do
+  // campo, sem o voltar e sem a nota "no Pix". Teclado fechado: como era. O ABRIR NAVEGADOR
+  // (~182 px) não cabe ao lado do total: segue em 2 andares, sem os três. Preço, frete e o total
+  // não mudam.
+  const floors = (two: string, narrow: string) => (barTwoFloors ? two : kbOpen ? oneFloor(narrow) : narrow);
   const deliveryDays = chosen && chosen.serviceID >= 0 ? chosen.deliveryDays : 0;
   const reviewBy = deliveryBy(deliveryDays, lines);
   // G912 (CEO): até a véspera do Natal, a Revisão de uma transportadora mostra só o "não chega", sem a Previsão.
@@ -2799,7 +2811,8 @@ export default function CheckoutView({
         {showBar && (
           <div
             ref={payBar}
-            className={`barra-fixa barra-checkout ${barTwoFloors ? "barra-fixa-dois " : ""}fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden`}
+            className={`barra-fixa barra-checkout ${barTwoFloors ? "barra-fixa-dois " : ""}fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 ${kbOpen ? "pb-2 pt-2" : "pb-[max(12px,env(safe-area-inset-bottom))] pt-3"} lg:hidden`}
+            data-teclado={kbOpen ? "" : undefined}
           >
             {barItems && (
               <div id="checkout-bar-itens" className="mb-3 border-b-[3px] border-[#3a3a42] pb-2">
@@ -2830,7 +2843,7 @@ export default function CheckoutView({
                 </Link>
               </div>
             )}
-            {notice && (
+            {notice && !(kbOpen && notice === fieldNotice) && (
               <p role="alert" className="mb-2 rounded-[8px] bg-brand-soft px-3 py-2 text-xs font-semibold text-outline">
                 {notice}
               </p>
@@ -2841,7 +2854,7 @@ export default function CheckoutView({
               </p>
             )}
             <div data-barra-andares={barTwoFloors ? "2" : undefined} className={`flex items-center gap-3 ${floors("flex-wrap", "max-[359px]:flex-wrap")}`}>
-              {step > 1 && (
+              {step > 1 && !kbOpen && (
                 <button
                   type="button"
                   onClick={() => goTo((step - 1) as StepNumber)}
@@ -2880,11 +2893,15 @@ export default function CheckoutView({
                   </span>
                   {/* G969 (AJUSTE da Designer, 360 Chrome e 390 WebKit): na barra de 1 andar, a linha de
                       espera desce em 2 linhas em vez de cortar com "…". Fora da espera, como era. */}
-                  <span
-                    className={`col-span-3 col-start-1 min-w-0 text-[11px] text-muted ${shippingWaits && !barTwoFloors ? BAR_WAIT_LINES : floors("row-start-2 line-clamp-2", "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
-                  >
-                    {shippingWaits ? SHIPPING_PENDING_TEXT[payment] : barNote}
-                  </span>
+                  {/* G1262: com o teclado aberto sai a nota ("no Pix"). Na espera do frete o rótulo do
+                      total já avisa que falta o frete, e o total é o de sempre. */}
+                  {!kbOpen && (
+                    <span
+                      className={`col-span-3 col-start-1 min-w-0 text-[11px] text-muted ${shippingWaits && !barTwoFloors ? BAR_WAIT_LINES : floors("row-start-2 line-clamp-2", "row-start-3 block truncate max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal")}`}
+                    >
+                      {shippingWaits ? SHIPPING_PENDING_TEXT[payment] : barNote}
+                    </span>
+                  )}
                 </span>
               </button>
               <button

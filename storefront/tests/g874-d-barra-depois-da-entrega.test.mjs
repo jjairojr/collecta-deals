@@ -34,7 +34,8 @@ test("a nota da barra (#343, G789) continua igual e dentro da barra", () => {
     /const barNote =\s*\(topInView \? null : checkoutBarUnlockedNote\(payment, !!chosen, freeShippingMinBRL, pixCents\)\) \?\?\s*checkoutBarNote\(payment, installments, INTEREST_FREE, mode === "ship" && !!chosen && shippingCents === 0\);/,
   );
   assert.match(bar, /\{shippingWaits \? SHIPPING_PENDING_TEXT\[payment\] : barNote\}/);
-  assert.match(bar, /\{notice && \(/);
+  // G1262: com o teclado aberto, sai só o aviso que repete o erro do campo.
+  assert.match(bar, /\{notice && !\(kbOpen && notice === fieldNotice\) && \(/);
 });
 
 test("sem a barra, o aviso da Entrega aparece no próprio passo, no celular", () => {
