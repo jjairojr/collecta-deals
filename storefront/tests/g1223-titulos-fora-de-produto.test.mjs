@@ -181,3 +181,9 @@ test("V18-4: /one-piece vai para o hub /one-piece-card-game (301)", () => {
   const config = le("next.config.mjs");
   assert.match(config, /source: "\/one-piece", destination: "\/one-piece-card-game", permanent: true/);
 });
+
+test("G320: a resposta do guia de Riftbound só fala em cartas avulsas", () => {
+  const texto = JSON.stringify(guideBySlug("como-comecar-riftbound"));
+  assert.doesNotMatch(texto, /deck pronto/i);
+  assert.match(texto, /Para começar, o caminho mais curto são as cartas avulsas de uma lista\./);
+});

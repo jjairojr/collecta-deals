@@ -700,7 +700,7 @@ export const GUIDES: Guide[] = [
     eyebrow: "GUIA PARA COMECAR",
     games: ["riftbound"],
     answer:
-      "Riftbound é o card game de League of Legends, da Riot Games. Um deck é montado em torno de uma Lenda e do campeão escolhido, com 40 cartas no deck principal, 12 runas e 3 campos de batalha. Para começar, o caminho mais curto é um deck pronto ou as cartas avulsas de uma lista.",
+      "Riftbound é o card game de League of Legends, da Riot Games. Um deck é montado em torno de uma Lenda e do campeão escolhido, com 40 cartas no deck principal, 12 runas e 3 campos de batalha. Para começar, o caminho mais curto são as cartas avulsas de uma lista.",
     sections: [
       {
         title: "O que comprar primeiro",
