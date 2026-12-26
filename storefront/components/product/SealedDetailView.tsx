@@ -448,24 +448,20 @@ export default function SealedDetailView({
               )}
 
               {notice}
-              {/* G1328: com letra grande (@max-[17em]; a 320 e 100% o bloco tem mais de 17em), o
-                  botão desce para uma linha só dele, na largura toda, e cresce com a letra. A 100% nada muda. */}
-              <div className={`mt-3.5 @container ${notice ? "" : "lg:mt-5"}`}>
-                <div className="flex items-stretch gap-3 lg:flex-wrap @max-[17em]:flex-wrap">
-                  <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} touch />
-                  <button
-                    ref={barBuyNow ? undefined : pageButton}
-                    type="button"
-                    onClick={() => addToCart()}
-                    aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
-                    aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
-                    className="arcade-press sticker h-[52px] min-w-0 flex-1 rounded-[10px] bg-royal px-2 font-pixel text-[11px] text-white lg:h-auto lg:min-w-[220px] lg:px-6 lg:py-3.5 @max-[17em]:h-auto @max-[17em]:min-h-[52px] @max-[17em]:basis-full @max-[17em]:py-3 @max-[17em]:break-words"
-                    style={{ ["--sh" as string]: "6px" }}
-                  >
-                    {preorder ? "GARANTIR" : "ADICIONAR"}
-                    <span className="max-lg:hidden">{preorder ? " PRE-VENDA" : " AO CARRINHO"}</span>
-                  </button>
-                </div>
+              <div className={`mt-3.5 flex items-stretch gap-3 lg:flex-wrap ${notice ? "" : "lg:mt-5"}`}>
+                <Stepper value={qty} onChange={setQty} max={lineCap(maxQty)} touch />
+                <button
+                  ref={barBuyNow ? undefined : pageButton}
+                  type="button"
+                  onClick={() => addToCart()}
+                  aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}
+                  aria-describedby={notice ? SEALED_NOTICE_ID : undefined}
+                  className="arcade-press sticker h-[52px] min-w-0 flex-1 rounded-[10px] bg-royal px-2 font-pixel text-[11px] text-white lg:h-auto lg:min-w-[220px] lg:px-6 lg:py-3.5"
+                  style={{ ["--sh" as string]: "6px" }}
+                >
+                  {preorder ? "GARANTIR" : "ADICIONAR"}
+                  <span className="max-lg:hidden">{preorder ? " PRE-VENDA" : " AO CARRINHO"}</span>
+                </button>
               </div>
               <button
                 ref={barBuyNow ? pageButton : undefined}
