@@ -44,3 +44,22 @@ func Slug(gameID string, t Trade) string {
 	}
 	return slugify(gameID + "-" + base)
 }
+
+// WithFormerSlugs devolve os slugs antigos do lote com os de add no fim, sem
+// repetir, sem vazio e sem o slug atual (G1241): o site só leva ao endereço de
+// hoje o que não é mais o endereço de hoje. Lista vazia vira nil, para o campo
+// sumir do JSON. A lista recebida não muda.
+func WithFormerSlugs(former []string, current string, add ...string) []string {
+	var out []string
+	seen := make(map[string]bool, len(former)+len(add))
+	for _, list := range [][]string{former, add} {
+		for _, s := range list {
+			if s == "" || s == current || seen[s] {
+				continue
+			}
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
