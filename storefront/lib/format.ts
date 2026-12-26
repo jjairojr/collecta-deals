@@ -27,3 +27,11 @@ export function pixelText(s: string): string {
 export function brlTogether(cents: number): string {
   return brl(cents).replace("R$ ", "R$\u00a0");
 }
+
+// G1088 e G1089: o TOTAL rosa do resumo, no carrinho e no checkout. No computador a coluna do
+// resumo tem 220 px a 1024 e 243 px a 1280. A fonte pixel tem largura fixa (cada caractere mede o
+// tamanho da fonte), então o tamanho sai do texto: até "R$ 999,99" (9 caracteres) fica o de hoje;
+// de "R$ 1.000,00" a "R$ 99.999,99" (11 e 12), 18 px; com 13 ou mais, 16 px. Só a partir de lg.
+export function totalLgSize(text: string): string {
+  return text.length > 12 ? "lg:text-[16px]" : text.length > 9 ? "lg:text-[18px]" : "";
+}

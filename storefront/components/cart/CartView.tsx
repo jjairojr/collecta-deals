@@ -40,7 +40,7 @@ import {
   type BoosterDeal,
 } from "@/lib/free-shipping";
 import { watchSummaryPhrase, type SummarySource } from "@/lib/barra-frete-resumo";
-import { brl } from "@/lib/format";
+import { brl, brlTogether, totalLgSize } from "@/lib/format";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
 import { cartNote, preorderLine } from "@/lib/preorder";
 import type { CartLine } from "@/lib/types";
@@ -213,6 +213,19 @@ export default function CartView({
     },
     [],
   );
+  // G244: no computador, a barra fixa aparece quando o FINALIZAR COMPRA do resumo não está inteiro
+  // na tela. Começa em true: na primeira pintura a barra não pisca nas telas grandes. Abaixo de lg
+  // o botão do resumo é hidden e nunca está na tela, mas ali a barra já aparece sempre.
+  const [payLink, setPayLink] = useState<HTMLAnchorElement | null>(null);
+  const [payInView, setPayInView] = useState(true);
+  useEffect(() => {
+    if (!payLink) {
+      return;
+    }
+    const io = new IntersectionObserver(([e]) => setPayInView(e.intersectionRatio >= 0.99), { threshold: [0, 0.99] });
+    io.observe(payLink);
+    return () => io.disconnect();
+  }, [payLink]);
 
   // Lote 213: o aviso do pedido pago some quando a pessoa sai do carrinho.
   useEffect(() => dismissPaid, [dismissPaid]);
@@ -304,6 +317,7 @@ export default function CartView({
 
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const cardTotal = lines.reduce((s, l) => s + unitPriceFor(l, "card") * l.qty, 0);
+  const totalText = brlTogether(total);
   const installments = installmentsFor(lines);
   const note = cartNote(lines);
   // G529: a mesma conta da caixa do Resumo, numa linha curta em cima da barra fixa do celular.
@@ -536,8 +550,9 @@ export default function CartView({
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <span className="font-pixel text-[10px] text-white">TOTAL</span>
-            <span className="font-pixel text-[18px] text-brand sm:text-[22px]">
-              {brl(total)}
+            {/* G1088: no computador o resumo é estreito. O "R$" fica junto do número, e o valor encolhe só quando não cabe. */}
+            <span className={`font-pixel text-[18px] text-brand sm:text-[22px] ${totalLgSize(totalText)}`}>
+              {totalText}
             </span>
           </div>
           <p className="mt-2 text-xs text-muted">
@@ -557,6 +572,7 @@ export default function CartView({
           <Link
             href="/checkout"
             onClick={startCheckout}
+            ref={setPayLink}
             className="mt-5 hidden w-full rounded-[10px] border-4 border-white bg-brand px-6 py-3.5 text-center font-pixel text-[11px] text-white transition-transform hover:-translate-y-0.5 lg:block"
             style={{ boxShadow: "0 0 0 4px #0b0b0c" }}
           >
@@ -586,13 +602,16 @@ export default function CartView({
       {/* Celular: o total e o próximo passo sempre à vista, como no checkout. A classe
           barra-fixa (globals.css) abre o espaço no fim da página; a linha do frete (G529), com a
           classe barra-fixa-alta, abre mais. */}
-      <div className="barra-fixa fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+      {/* G244: no computador a mesma barra volta quando o FINALIZAR COMPRA do resumo sai da tela. */}
+      <div
+        className={`barra-fixa fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 barra-fixa-lg lg:px-7 ${payInView ? "lg:hidden" : ""}`}
+      >
         {/* G529: o empurrão para o mínimo sem rolar. A caixa do Resumo segue com o detalhe e o
             aviso para leitor de tela; esta linha não repete o anúncio. G788: com a frase do Resumo
             na tela, a linha só ganha hidden. Fica no DOM com a barra-fixa-alta, então o espaço no
             fim da página não muda durante a rolagem. */}
         {barLine && (
-          <p data-linha-frete-barra className="barra-fixa-alta mb-2 text-[12px] font-bold leading-[18px] text-white" hidden={summaryInView}>
+          <p data-linha-frete-barra className="barra-fixa-alta mb-2 text-[12px] font-bold leading-[18px] text-white lg:hidden" hidden={summaryInView}>
             {barLine.kind === "free" ? (
               <span className="text-brand">✓ Frete grátis liberado</span>
             ) : (
@@ -612,7 +631,7 @@ export default function CartView({
             )}
           </p>
         )}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 lg:mx-auto lg:max-w-[1044px]">
           <div className="min-w-0 flex-1">
             <div className="text-xs text-[#c9c9d1]">Total sem o frete</div>
             {/* G1061: a 320, total de 5 dígitos em 12px para não encostar no botão. */}

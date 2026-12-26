@@ -107,14 +107,19 @@ test("G969 no checkout: a conta da espera e o que a barra e o resumo mostram", (
   assert.match(view, /const shownTotalCents = shownTotal\(itemsCents, shippingCents, discountCents, shippingWaits\);/);
   // Resumo do computador.
   assert.match(view, /value=\{\s*shippingWaits\s*\? "calculando\.\.\."\s*: chosen/);
-  assert.match(view, /\{shownChosen \? "TOTAL" : "TOTAL SEM O FRETE"\}<\/span>\s*<span className="font-pixel text-\[18px\] text-brand sm:text-\[22px\]">\{brl\(shownTotalCents\)\}<\/span>/);
+  // G1089: o resumo escreve o mesmo total da espera, sem quebra (brlTogether).
+  assert.match(view, /const totalText = brlTogether\(shownTotalCents\);/);
+  assert.match(view, /\{shownChosen \? "TOTAL" : "TOTAL SEM O FRETE"\}<\/span>\s*<span className=\{`font-pixel text-\[18px\] text-brand sm:text-\[22px\] \$\{totalLgSize\(totalText\)\}`\}>\{totalText\}<\/span>/);
   assert.match(view, /<p className="mt-2 text-xs text-muted">\{shippingWaits \? SHIPPING_PENDING_TEXT\[payment\] : methodNote\}<\/p>/);
   // Barra do celular.
   assert.match(view, /\{shippingWaits \? "CALCULANDO\.\.\." : shippingCents === 0 \? "GRATIS" : brl\(shippingCents\)\}/);
   assert.match(view, /\{shownChosen \? "TOTAL" : "SEM O FRETE"\}/);
   assert.match(view, /\{shippingWaits \? SHIPPING_PENDING_TEXT\[payment\] : barNote\}/);
   // Nenhum outro total na barra ou no resumo: o pedido e a revisão seguem com totalCents.
-  assert.equal((view.match(/\{brl\(shownTotalCents\)\}/g) ?? []).length, 2);
+  // A barra com brl(shownTotalCents); o resumo com totalText, que vem do mesmo shownTotalCents.
+  assert.equal((view.match(/\{brl\(shownTotalCents\)\}/g) ?? []).length, 1);
+  assert.equal((view.match(/\{totalText\}/g) ?? []).length, 1);
+  assert.equal((view.match(/\{brl\(totalCents\)\}/g) ?? []).length, 0);
   // Barra, resumo e (G972) a linha da Entrega.
   assert.equal((view.match(/SHIPPING_PENDING_TEXT\[payment\]/g) ?? []).length, 3);
   // O CONTINUAR segue travado na espera (G966): a nota diz o porquê.

@@ -76,7 +76,7 @@ test("esgotado: sem preço, com a mesma pergunta da página", async () => {
 
 test("o espaço no fim da página e o aviso NO CARRINHO usam o caminho da barra do carrinho", () => {
   assert.equal(ler("app/globals.css").match(/--barra-fixa:/g).length, 1);
-  assert.match(ler("components/cart/CartView.tsx"), /className="barra-fixa /);
+  assert.match(ler("components/cart/CartView.tsx"), /className=\{`barra-fixa /);
   assert.doesNotMatch(ler("components/cart/CartToast.tsx"), /selado|BuyBar/);
 });
 

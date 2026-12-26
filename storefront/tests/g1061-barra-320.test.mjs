@@ -113,7 +113,7 @@ test("G1061.3 texto, preço e botão iguais: só muda a letra do total e onde a 
     const esperado = c.cartao !== c.pix ? `no Pix · ${brl(c.cartao)} no cartão` : "no Pix";
     assert.equal(texto(linha(b)), esperado, `${c.pix}`);
     // A linha do frete grátis, acima, não muda com o G1061; aqui fica o resto da barra.
-    const resto = b.slice(b.indexOf('<div class="flex items-center gap-3">'));
+    const resto = b.slice(b.indexOf('<div class="flex items-center gap-3 lg:mx-auto lg:max-w-[1044px]">'));
     assert.equal(texto(resto), `Total sem o frete${brl(c.pix)}${esperado}FINALIZAR`, `${c.pix}`);
     assert.equal(resto.split("R$").length - 1, c.cartao !== c.pix ? 2 : 1, `${c.pix}: nenhum valor novo`);
     assert.match(b, /<a href="\/checkout" class="flex min-h-\[48px\] shrink-0 items-center rounded-\[10px\] bg-brand px-4 font-pixel text-\[10px\] text-white">/);

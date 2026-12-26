@@ -255,7 +255,8 @@ test("o carrinho só põe hidden na linha: classe, texto e valor iguais", () => 
   const tela = le("components/cart/CartView.tsx");
   assert.match(
     tela,
-    /<p data-linha-frete-barra className="barra-fixa-alta mb-2 text-\[12px\] font-bold leading-\[18px\] text-white" hidden=\{summaryInView\}>/,
+    // G244: no computador a linha fica sempre fora da barra (lg:hidden).
+    /<p data-linha-frete-barra className="barra-fixa-alta mb-2 text-\[12px\] font-bold leading-\[18px\] text-white lg:hidden" hidden=\{summaryInView\}>/,
   );
   // Os dois estados da linha estão no mesmo <p>, então o liberado segue a mesma regra.
   const linha = tela.slice(tela.indexOf("<p data-linha-frete-barra"), tela.indexOf("</p>", tela.indexOf("<p data-linha-frete-barra")));

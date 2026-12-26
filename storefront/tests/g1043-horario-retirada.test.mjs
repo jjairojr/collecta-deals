@@ -195,7 +195,12 @@ test("G1044.2 a barra fixa do celular tem o mesmo HTML de antes", () => {
   // G1061: a única troca é o valor no cartão num nowrap, para a linha só quebrar depois de "no Pix ·".
   const g1061 = BARRA_ANTES.replace("no Pix · R$ 11,00 no cartão<", 'no Pix · <span class="whitespace-nowrap">R$ 11,00 no cartão</span><');
   assert.notEqual(g1061, BARRA_ANTES);
-  assert.equal(bloco(carrinho(), '<div class="barra-fixa '), g1061);
+  // G244: só classes lg: (e a barra-fixa-lg do espaço no computador); abaixo de lg, nada muda.
+  const g244 = g1061
+    .replace("pt-3 lg:hidden", "pt-3 barra-fixa-lg lg:px-7 lg:hidden")
+    .replace("leading-[18px] text-white\">", "leading-[18px] text-white lg:hidden\">")
+    .replace('<div class="flex items-center gap-3">', '<div class="flex items-center gap-3 lg:mx-auto lg:max-w-[1044px]">');
+  assert.equal(bloco(carrinho(), '<div class="barra-fixa '), g244);
 });
 
 test("G1044.3 nenhum valor novo: a mesma contagem de R$ de antes", () => {
@@ -209,5 +214,5 @@ test("G1044.4 a frase fica fora da barra fixa", () => {
   assert.ok(!barra.includes("o total é este"));
   const fonte = le("components/cart/CartView.tsx");
   const frase = fonte.indexOf(FRASE);
-  assert.ok(frase > 0 && frase < fonte.indexOf('className="barra-fixa '));
+  assert.ok(frase > 0 && frase < fonte.indexOf("barra-fixa fixed"));
 });
