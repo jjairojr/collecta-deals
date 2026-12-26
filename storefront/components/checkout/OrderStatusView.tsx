@@ -547,7 +547,8 @@ export default function OrderStatusView({
             ? "Este pedido foi cancelado. Se você fez outro pedido depois, pague só o Pix dele. Não pague com o código deste."
             : "O prazo de 2 horas acabou e os itens voltaram para a loja. Não pague com o código antigo: faça um pedido novo."}
         </p>
-        <Actions primary={{ href: "/carrinho", label: "FAZER PEDIDO NOVO" }} />
+        {/* G1323: no celular o FAZER PEDIDO NOVO ocupa a linha toda, como o JA PAGUEI embaixo. */}
+        <Actions primary={{ href: "/carrinho", label: "FAZER PEDIDO NOVO" }} wide />
         <AlreadyPaid number={order.number} checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
       </Shell>
     );
@@ -835,9 +836,13 @@ function AlreadyPaid({
           origin="pedido_paguei"
           className="cursor-pointer font-bold text-white underline underline-offset-4"
         >
-          fale com a gente no WhatsApp
+          {/* G1322: com letra grande o ponto não desce sozinho: fica preso a "WhatsApp" (nowrap),
+              sem o sublinhado (inline-block) e com a cor e o peso da frase, como antes. */}
+          fale com a gente no{" "}
+          <span className="whitespace-nowrap">
+            WhatsApp<span aria-hidden className="inline-block font-normal text-muted">.</span>
+          </span>
         </TalkButton>
-        .
       </p>
     </div>
   );
@@ -1184,6 +1189,7 @@ function Actions({
   primary,
   secondary,
   children,
+  wide = false,
 }: {
   /** onClick: um botão que fica nesta página, em vez de um link. */
   primary?: { href: string; label: string; external?: boolean } | { label: string; onClick: () => void };
@@ -1191,20 +1197,23 @@ function Actions({
   secondary?: { href: string; label: string; button?: boolean };
   /** Mais uma ação na mesma linha, depois das outras (G814). */
   children?: React.ReactNode;
+  /** G1323: o botão principal na largura toda no celular, texto no meio (AGAIN_BUTTON). */
+  wide?: boolean;
 }) {
+  const main = wide ? AGAIN_BUTTON : BUTTON;
   return (
     <div className="mt-6 flex flex-wrap items-center gap-4">
       {primary &&
         ("onClick" in primary ? (
-          <button type="button" onClick={primary.onClick} className={BUTTON}>
+          <button type="button" onClick={primary.onClick} className={main}>
             {primary.label}
           </button>
         ) : primary.external ? (
-          <a href={primary.href} className={BUTTON}>
+          <a href={primary.href} className={main}>
             {primary.label}
           </a>
         ) : (
-          <Link href={primary.href} className={BUTTON}>
+          <Link href={primary.href} className={main}>
             {primary.label}
           </Link>
         ))}

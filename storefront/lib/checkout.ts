@@ -186,6 +186,15 @@ export function maskCPF(s: string): string {
     .replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2");
 }
 
+/**
+ * G1312: o celular da Revisão quebra, se precisar, só depois do DDD: "(11)" e "99999-9999",
+ * cada um inteiro. Sem DDD no começo, uma parte só.
+ */
+export function phoneParts(phone: string): string[] {
+  const m = phone.match(/^(\S*\(\d{2}\)) (.+)$/);
+  return m ? [m[1], m[2]] : [phone];
+}
+
 /** O CPF para conferir na Revisão sem o número inteiro na tela: só os 2 últimos blocos (G1161). */
 export function hiddenCPF(s: string): string {
   const d = digits(s);

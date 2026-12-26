@@ -38,7 +38,9 @@ test("a página do pedido recusado usa a escolha e abre o cartão do site no lug
   // PAGAR NO PIX leva ao checkout, sem o aviso deste pedido.
   assert.match(p, /onPix=\{\(\) => \{\s*forgetRecentOrder\(order\.id\);\s*router\.push\("\/checkout"\);/);
   // O botão fica na página: TENTAR DE NOVO não é link.
-  assert.match(p, /"onClick" in primary \? \(\s*<button type="button" onClick=\{primary\.onClick\} className=\{BUTTON\}>/);
+  // G1323: o botão principal é o de sempre (BUTTON), só o do Pix vencido é largo.
+  assert.match(p, /const main = wide \? AGAIN_BUTTON : BUTTON;/);
+  assert.match(p, /"onClick" in primary \? \(\s*<button type="button" onClick=\{primary\.onClick\} className=\{main\}>/);
 });
 
 test("os campos vêm do servidor só na página do pedido", () => {

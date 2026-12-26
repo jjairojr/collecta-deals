@@ -54,6 +54,7 @@ test("o carrinho põe a linha na barra fixa e abre o espaço dela", () => {
   assert.match(tela, /`Frete grátis liberado \$\{FREE_OPTION\}\.`/);
   assert.doesNotMatch(tela, /Frete grátis liberado: /);
   const css = le("app/globals.css");
-  assert.match(css, /--barra-fixa: calc\(92px \+ var\(--barra-fixa-linha, 0px\) \+ /);
+  // G1288: a 100% a folga é a de sempre; com letra grande, a altura medida da barra, se maior.
+  assert.match(css, /--barra-fixa: max\(\s*calc\(92px \+ var\(--barra-fixa-linha, 0px\) \+ /);
   assert.match(css, /body:has\(\.barra-fixa-alta\) \{\s*--barra-fixa-linha: 26px;/);
 });

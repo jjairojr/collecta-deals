@@ -4,8 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { a100 } from "./letra-grande.mjs";
 
-const view = readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8");
+// G1288: a tela a 100%, sem as classes de letra grande.
+const view = a100(readFileSync(new URL("../components/checkout/CheckoutView.tsx", import.meta.url), "utf8"));
 
 test("G880: a caixa do topo some só com o frete grátis liberado", () => {
   assert.match(view, /const topBox = topBar\?\.kind === "free" \? null : topBar;/);

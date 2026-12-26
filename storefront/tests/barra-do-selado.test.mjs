@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import "./hooks.mjs";
+import { a100 } from "./letra-grande.mjs";
 
 const ler = (arquivo) => readFileSync(new URL(`../${arquivo}`, import.meta.url), "utf8");
 const pagina = ler("components/product/SealedDetailView.tsx");
-const barra = ler("components/product/BuyBar.tsx");
+// G1289: a 100%, sem as classes de letra grande.
+const barra = a100(ler("components/product/BuyBar.tsx"));
 const barras = pagina.match(/<BuyBar[\s\S]*?<\/BuyBar>/g);
 
 test("a barra é só do selado, só no celular, e fora da tela não está na página", () => {

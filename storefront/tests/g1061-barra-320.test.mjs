@@ -1,4 +1,5 @@
 import "./hooks.mjs";
+import { a100 } from "./letra-grande.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -73,7 +74,8 @@ function bloco(html, abre) {
 function barra(price, cardPrice = price) {
   de.lines = [{ slug: "booster-inventado", sku: "sealed|pokemon|booster inventado|||", kind: "sealed", name: "Booster inventado", meta: "Pokémon", seller: "collecta", price, cardPrice, qty: 1, stock: 20 }];
   const html = renderToStaticMarkup(h(AccountProvider, null, h(CartView, { freeShippingMinBRL: 300, boosterDeal: null })));
-  return bloco(html, '<div class="barra-fixa ');
+  // G1288: a barra a 100%, sem as classes de letra grande.
+  return a100(bloco(html, '<div class="barra-fixa '));
 }
 const total = (b) => b.match(/<div class="(mt-1 whitespace-nowrap font-pixel [^"]*)">([^<]*)<\/div>/);
 const linha = (b) => bloco(b.slice(b.indexOf('<div class="text-[11px] text-muted">')), '<div class="text-[11px] text-muted">');
