@@ -12,7 +12,7 @@ import SectionHead from "@/components/ui/SectionHead";
 import { loadProductReviews } from "@/lib/avaliacoes-server";
 import { loadCatalog, loadSingleDetail } from "@/lib/catalog";
 import { freeShippingRule } from "@/lib/free-shipping";
-import { breadcrumbJsonLd, productOpenGraph, productTwitter, singleProductJsonLd, singleSharePhoto } from "@/lib/seo";
+import { breadcrumbJsonLd, productOpenGraph, productTwitter, singleProductJsonLd, singlePagePhoto, singleSharePhoto } from "@/lib/seo";
 import { withCardArt } from "@/lib/card-art";
 import { sealedForSet } from "@/lib/sealed-links";
 import SealedLinkLine from "@/components/sealed/SealedLinkLine";
@@ -54,7 +54,8 @@ export async function generateMetadata({
     description: cardDescription(item),
     alternates: { canonical: `/carta/${slug}` },
     robots: live ? undefined : { index: false },
-    openGraph: productOpenGraph(`/carta/${slug}`, singleSharePhoto(item)),
+    // G1202: sem foto, a imagem padrão do site (o cartão do X segue "summary", G1104).
+    openGraph: productOpenGraph(`/carta/${slug}`, singlePagePhoto(item)),
     twitter: productTwitter(singleSharePhoto(item)),
   };
 }

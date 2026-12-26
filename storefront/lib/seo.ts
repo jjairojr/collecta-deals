@@ -236,6 +236,19 @@ export function singleSharePhoto(item: Pick<Single, "imageURL">): string | undef
   return ownPhotoURL(item.imageURL);
 }
 
+/** A imagem padrão do site (app/opengraph-image.tsx, 1200x630), a mesma do Article. */
+export const SITE_SHARE_IMAGE = "/opengraph-image";
+
+/**
+ * G1202: a carta sem foto (sem imageURL, ou com a arte em 404 tirada pelo withCardArt) ia
+ * sem og:image e sem image no JSON-LD, e o rastreio do Google marcava "imagem quebrada".
+ * Na página ela leva a imagem padrão do site, nunca vazio. O feed segue com o
+ * singleSharePhoto: sem foto, a carta fica fora dele, sem imagem genérica.
+ */
+export function singlePagePhoto(item: Pick<Single, "imageURL">): string {
+  return singleSharePhoto(item) ?? SITE_SHARE_IMAGE;
+}
+
 /** `reviews`: só com avaliação real da carta (lote 257); sem ela, nenhum campo de nota. */
 export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, reviews?: ProductReviews | null) {
   return {
@@ -246,7 +259,7 @@ export function singleProductJsonLd(item: Single, freeShippingMinBRL = 0, review
     name: cardProductName(item),
     sku: feedID(item.slug),
     description: `Carta ${item.name} (${item.number}) de ${item.gameLabel}, set ${item.set}${item.variant ? `, versão ${item.variant}` : ""}, condição ${item.condition}.`,
-    image: item.imageURL ? absoluteURL(singleSharePhoto(item)!) : undefined,
+    image: absoluteURL(singlePagePhoto(item)),
     brand: { "@type": "Brand", name: maker(item.game, item.gameLabel) },
     category: "Trading Card Game",
     // A slab carries its grade (grader + note) as a property; the condition stays
@@ -454,7 +467,7 @@ export function articleJsonLd(a: {
     datePublished: a.published ?? a.updated,
     dateModified: a.updated,
     mainEntityOfPage: absoluteURL(a.path),
-    image: absoluteURL("/opengraph-image"),
+    image: absoluteURL(SITE_SHARE_IMAGE),
     author: org,
     publisher: { ...org, logo: { "@type": "ImageObject", url: absoluteURL("/mascot.png") } },
   };

@@ -46,12 +46,14 @@ test("G1094.3: arte do catálogo (/img?) e carta sem foto ficam como estavam", (
   assert.equal(singleProductJsonLd(arte).image, absoluteURL("/img?id=arte-teste"));
   const semFoto = { ...CARTA, imageURL: undefined };
   assert.equal(singleSharePhoto(semFoto), undefined);
-  assert.equal(singleProductJsonLd(semFoto).image, undefined);
+  // G1202: o JSON-LD da carta sem foto leva a imagem padrão do site; o feed segue sem ela.
+  assert.equal(singleProductJsonLd(semFoto).image, absoluteURL("/opengraph-image"));
 });
 
 test("G1094.4: a página da carta passa a foto do site ao og:image", () => {
   const page = read("app/carta/[slug]/page.tsx");
-  assert.match(page, /productOpenGraph\(`\/carta\/\$\{slug\}`, singleSharePhoto\(item\)\)/);
+  // G1202: singlePagePhoto é o singleSharePhoto com a imagem padrão do site quando falta foto.
+  assert.match(page, /productOpenGraph\(`\/carta\/\$\{slug\}`, singlePagePhoto\(item\)\)/);
   assert.ok(!/productOpenGraph\([^)]*item\.imageURL\)/.test(page));
 });
 
