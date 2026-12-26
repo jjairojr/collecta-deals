@@ -15,7 +15,7 @@ export default function InStockNow({ sealed }: { sealed: Sealed[] }) {
     return null;
   }
   return (
-    <section className="mt-11">
+    <section className="mt-8">
       <SectionTitle>Em estoque agora</SectionTitle>
       <SealedGrid list={list} listId="busca_em_estoque" listName="Busca: em estoque agora" />
     </section>

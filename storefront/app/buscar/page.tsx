@@ -53,6 +53,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   // G1068: "presente", "pokemon barato" e "deck pokemon iniciante" sem resultado mostram a prateleira
   // do guia no lugar do "Em estoque agora". Sem produto nela, fica o bloco de sempre.
   const shelf = !byPrice && cap === undefined && result.soldOut.length === 0 ? giftShelf(term, catalog) : undefined;
+  const inStock = shelf ? <GiftSearchShelf {...shelf} /> : !byPrice && <InStockNow sealed={catalog.sealed} />;
   return (
     <Container className="pb-16 pt-7">
       <SearchedTerm term={term} />
@@ -70,9 +71,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           missingCardNumber={result.missingCardNumber}
           underPrice={byPrice}
           collection={missingSealedNoResults(catalog, term, result)}
-        />
+        >
+          {/* G1225: antes do WhatsApp e do Ver por tipo, para o 1º produto ficar na 1ª tela. */}
+          {inStock}
+        </NoResults>
       )}
-      {shelf ? <GiftSearchShelf {...shelf} /> : !byPrice && <InStockNow sealed={catalog.sealed} />}
+      {result.soldOut.length > 0 && inStock}
     </Container>
   );
 }
