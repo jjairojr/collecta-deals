@@ -4,6 +4,7 @@ import type { Accessory, CartLine, ProductKind, Sealed, Single } from "@/lib/typ
 import type { ButtonWait } from "@/lib/card-button";
 import { firstBeginCheckout } from "@/lib/checkout-once";
 import { gaSend } from "@/lib/ga";
+import { GAME_NAMES } from "@/lib/games";
 import { measuring } from "@/lib/measure";
 import { pixelTrack, type PixelParams } from "@/lib/meta-pixel";
 import type { PurchaseSend } from "@/lib/purchase-once";
@@ -496,4 +497,89 @@ export function trackInAppExitArrive(
  */
 export function trackCheckoutResume(step: 1 | 2 | 3): void {
   send("checkout_resume", { step });
+}
+
+/**
+ * G1267: o tipo de página que vai junto das medidas de velocidade. Só o caminho, sem query.
+ * Lista fechada, escrita em review/lotes/ENG-g1267-web-vitals-vitrine.md.
+ */
+export function pageType(path: string): string {
+  const p = (path.split(/[?#]/)[0] || "/").replace(/\/+$/, "") || "/";
+  const [first = "", second, third] = p.split("/").slice(1);
+  if (p === "/") return "home";
+  switch (first) {
+    case "carta":
+      return second ? "carta" : "outra";
+    case "selado":
+      if (!second || third) return "lista_selados";
+      return Object.hasOwn(GAME_NAMES, second) ? "lista_selados" : "selado";
+    case "singles":
+    case "graduadas":
+      return third === "colecao" ? "colecao" : "lista_cartas";
+    case "acessorio":
+      return second ? "acessorio" : "outra";
+    case "acessorios":
+      return "lista_acessorios";
+    case "buscar":
+      return "busca";
+    case "carrinho":
+      return "carrinho";
+    case "checkout":
+      return "checkout";
+    case "pedido":
+      return "pedido";
+    case "conta":
+      return "conta";
+    case "guia":
+      return "guia";
+    case "pokemon-tcg":
+    case "one-piece-card-game":
+    case "riftbound":
+    case "cartinhas-pokemon":
+      return "hub";
+    case "loja":
+    case "sobre":
+    case "frete":
+    case "torneios":
+    case "termos":
+    case "privacidade":
+    case "politica-de-devolucao":
+      return "institucional";
+    default:
+      return "outra";
+  }
+}
+
+/** O que o next/web-vitals entrega e o que se usa dele. */
+export interface WebVitalMetric {
+  name: string;
+  value: number;
+  delta: number;
+  id: string;
+  rating?: string;
+}
+
+const WEB_VITALS: Record<string, string> = { LCP: "web_vital_lcp", INP: "web_vital_inp", CLS: "web_vital_cls" };
+
+/**
+ * G1267: LCP, INP e CLS da visita, um evento GA4 por medida. Passa por send(), então com
+ * ?nao-medir=1 (ou fora do domínio da loja) nada sai. Não vai ao Pixel da Meta.
+ * - `value` é o delta (o que mudou desde o último envio da mesma medida), para a soma no GA
+ *   não contar duas vezes: LCP e INP em ms, CLS x 1000. `metric_value` é o valor do momento.
+ * - `content_type` leva o tipo de página (pageType), como no card_button_view.
+ * - FCP, TTFB e FID ficam de fora.
+ */
+export function trackWebVital(metric: WebVitalMetric, path: string): void {
+  const name = WEB_VITALS[metric.name];
+  if (!name) {
+    return;
+  }
+  const cls = metric.name === "CLS";
+  send(name, {
+    value: Math.round(cls ? metric.delta * 1000 : metric.delta),
+    metric_value: cls ? Math.round(metric.value * 10000) / 10000 : Math.round(metric.value),
+    metric_rating: metric.rating,
+    metric_id: metric.id,
+    content_type: pageType(path),
+  });
 }

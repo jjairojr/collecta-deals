@@ -25,6 +25,7 @@ import Scanlines from "@/components/chrome/Scanlines";
 import CartToast from "@/components/cart/CartToast";
 import { pickCardAccessory } from "@/lib/offers";
 import GAFlush from "@/components/chrome/GAFlush";
+import WebVitals from "@/components/chrome/WebVitals";
 import MetaPixel from "@/components/chrome/MetaPixel";
 import MeasureFallback from "@/components/chrome/MeasureFallback";
 import LayoutJsonLd from "@/components/seo/LayoutJsonLd";
@@ -136,6 +137,7 @@ export default async function RootLayout({
           <>
             <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />
             <GAFlush />
+            <WebVitals />
           </>
         )}
       </body>
