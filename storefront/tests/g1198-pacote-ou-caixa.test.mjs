@@ -81,7 +81,7 @@ test("descrição: 1 pacote com 12 cartas; caixa lacrada com 24 pacotes (288 car
   assert.ok(page.includes('KEPT_UNTIL_168B.has(item.slug) ? ` Último preço ${brl(item.price)}.` : ""'));
 });
 
-test("a linha abaixo do preço: do pacote à caixa e da caixa ao pacote, com o preço do catálogo", () => {
+test("a linha: do pacote à caixa e da caixa ao pacote, com o preço do catálogo", () => {
   const pacote = selado(PACOTE);
   const caixa = selado(CAIXA);
   const paraCaixa = packOrBoxLink(pacote, lido.sealed);
@@ -110,17 +110,27 @@ test("a linha só aparece com os dois à venda; case e DP-13 não ganham linha",
   assert.equal(packOrBoxLink(selado(DP13), lido.sealed), undefined);
 });
 
-test("a página passa a linha e a mostra logo abaixo do preço, antes da faixa do booster", () => {
+test("a página passa a linha e a mostra logo abaixo do COMPRAR AGORA, não acima dos botões", () => {
   const page = code(read("app/selado/[slug]/page.tsx"));
   assert.match(page, /otherPack=\{packOrBoxLink\(item, sealed\)\}/);
   const view = code(read("components/product/SealedDetailView.tsx"));
+  // texto, preço e link iguais; sem order no celular, para ficar colada no botão
   assert.match(
     view,
-    /\{otherPack && \(\s*<p className="mt-1 text-sm text-muted">\s*\{otherPack\.lead\}\{" "\}\s*<Link href=\{otherPack\.href\} className="text-white underline underline-offset-2">\s*\{otherPack\.name\}, <strong>\{brl\(otherPack\.price\)\}<\/strong> no Pix ›\s*<\/Link>\s*<\/p>\s*\)\}/,
+    /\{otherPack && \(\s*<p className="mt-3 text-sm text-muted">\s*\{otherPack\.lead\}\{" "\}\s*<Link href=\{otherPack\.href\} className="text-white underline underline-offset-2">\s*\{otherPack\.name\}, <strong>\{brl\(otherPack\.price\)\}<\/strong> no Pix ›\s*<\/Link>\s*<\/p>\s*\)\}/,
   );
+  assert.equal(view.split("{otherPack && (").length, 2, "uma linha só");
+  // 16ª volta do Designer (msg 20723): a 320, acima dos botões a linha tira o ADICIONAR do OP18 da 1ª tela
   const preco = view.indexOf("{brl(price)}");
-  const kit = view.indexOf("Kit com {kit.units} unidades");
-  const aqui = view.indexOf("{otherPack && (");
   const faixa = view.indexOf('offer.kind !== "none" && (');
-  assert.ok(preco > 0 && kit > preco && aqui > kit && faixa > aqui, "preço, kit, a linha, a faixa");
+  const adicionar = view.indexOf('aria-label={preorder ? "Garantir pré-venda" : "Adicionar ao carrinho"}');
+  const comprar = view.indexOf('aria-label="Comprar agora e ir para o checkout"');
+  const fimDoBotao = view.indexOf("</button>", comprar);
+  const aqui = view.indexOf("{otherPack && (");
+  const specs = view.indexOf("item.specs.map");
+  assert.ok(preco > 0 && faixa > preco && adicionar > faixa && comprar > adicionar, "preço, faixa, ADICIONAR, COMPRAR AGORA");
+  assert.ok(aqui > fimDoBotao && fimDoBotao > comprar, "a linha vem depois do COMPRAR AGORA");
+  assert.ok(specs > aqui, "e antes das especificações, ainda na caixa de compra");
+  // entre o fim do COMPRAR AGORA e a linha, nada que ocupe a tela
+  assert.match(view.slice(fimDoBotao, aqui), /^<\/button>\s*$/);
 });

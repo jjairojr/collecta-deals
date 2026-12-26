@@ -378,15 +378,6 @@ export default function SealedDetailView({
                   .
                 </p>
               )}
-              {/* G1198: uma linha (~20 px) logo abaixo do preço: do pacote à caixa e da caixa ao pacote. */}
-              {otherPack && (
-                <p className="mt-1 text-sm text-muted">
-                  {otherPack.lead}{" "}
-                  <Link href={otherPack.href} className="text-white underline underline-offset-2">
-                    {otherPack.name}, <strong>{brl(otherPack.price)}</strong> no Pix ›
-                  </Link>
-                </p>
-              )}
               {/* G520 (lote 162): no booster da regra, a faixa fica colada no preço, na primeira tela.
                   QUERO N só põe N no seletor: a pessoa vê o total antes de pôr no carrinho.
                   Uma linha só, de 52 px em todos os estados: a 390x699 o ADICIONAR da página
@@ -488,6 +479,16 @@ export default function SealedDetailView({
               >
                 COMPRAR AGORA
               </button>
+              {/* G1198: do pacote à caixa e da caixa ao pacote, logo abaixo do COMPRAR AGORA (16ª volta
+                  do Designer): acima dos botões, a 320 ela tiraria o ADICIONAR do booster OP18 da 1ª tela. */}
+              {otherPack && (
+                <p className="mt-3 text-sm text-muted">
+                  {otherPack.lead}{" "}
+                  <Link href={otherPack.href} className="text-white underline underline-offset-2">
+                    {otherPack.name}, <strong>{brl(otherPack.price)}</strong> no Pix ›
+                  </Link>
+                </p>
+              )}
             </div>
           )}
 
