@@ -41,6 +41,7 @@ import {
 import { onFocusBack } from "../focusReload";
 import { StaleContext, useListReader } from "../staleList";
 import CancelSaleDialog from "./CancelSaleDialog";
+import CancelledSales from "./CancelledSales";
 import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
@@ -61,7 +62,7 @@ import { plural } from "../orderReturn";
 
 // The page opens on what sold, newest first — the question asked most often is
 // "o que vendeu?", and grouping by package answered a different one.
-type SalesView = "items" | "packages";
+type SalesView = "items" | "packages" | "cancelled";
 
 type Period = 7 | 30 | 90 | 0;
 
@@ -286,6 +287,9 @@ export default function LigaSalesPage() {
         <Chip active={view === "packages"} onClick={() => setView("packages")}>
           Por pedido
         </Chip>
+        <Chip active={view === "cancelled"} onClick={() => setView("cancelled")}>
+          Canceladas
+        </Chip>
         <div className="ml-4 flex flex-wrap items-center gap-1.5">
           {([7, 30, 90, 0] as Period[]).map((p) => (
             <Chip key={p} active={period === p} onClick={() => setPeriod(p)}>
@@ -327,7 +331,7 @@ export default function LigaSalesPage() {
         </span>
       </div>
 
-      {showChart && series.length > 0 && (
+      {showChart && view !== "cancelled" && series.length > 0 && (
         <Card className="p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-base font-extrabold text-fg">Receita e lucro por dia</h2>
@@ -355,7 +359,9 @@ export default function LigaSalesPage() {
         </Card>
       )}
 
-      {rows.length === 0 ? (
+      {view === "cancelled" ? (
+        <CancelledSales from={from} channels={selected} q={q} />
+      ) : rows.length === 0 ? (
         <EmptyState hint={period === 0 ? "ajuste os canais ou a busca" : "tente um período maior"}>
           Nenhuma venda no filtro.
         </EmptyState>

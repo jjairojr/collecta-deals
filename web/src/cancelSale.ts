@@ -1,4 +1,4 @@
-import type { CancelOption, TradeView } from "./api";
+import type { CancelOption, CancellationRow, TradeView } from "./api";
 import { brl2 } from "./format";
 import { channelLabels } from "./ligasales";
 import { onSite, savedListing } from "./listingCheck";
@@ -16,7 +16,10 @@ export const optionLabels: Record<CancelOption, string> = {
   duplicada: "Apagar lançamento duplicado, sem devolver",
 };
 
-type SaleLike = Pick<TradeView, "name" | "qty" | "channel" | "sellDate" | "sellPrice" | "sellCurrency" | "valueBRL" | "writeOff">;
+// SaleLike serve à venda do painel (TradeView) e à venda guardada no cancelamento (Trade, sem valueBRL).
+type SaleLike = Pick<TradeView, "name" | "qty" | "channel" | "sellDate" | "sellPrice" | "sellCurrency" | "writeOff"> & {
+  valueBRL?: number;
+};
 
 export function isSiteSale(sale: Pick<TradeView, "channel">): boolean {
   return sale.channel === "site";
@@ -29,7 +32,7 @@ export function saleFacts(sale: SaleLike): { label: string; value: string }[] {
     ? "Baixa sem valor"
     : sale.sellCurrency === "USD"
       ? `US$ ${(sale.sellPrice ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      : brl2(sale.sellPrice ?? sale.valueBRL);
+      : brl2(sale.sellPrice ?? sale.valueBRL ?? 0);
   return [
     { label: "Produto", value: units > 1 ? `${sale.name} (${units.toLocaleString("pt-BR")} unidades)` : sale.name },
     { label: "Canal", value: channelLabels[sale.channel ?? "outros"] ?? "Outros" },
@@ -59,4 +62,55 @@ export function reasonOf(choice: CancelReason | "", other: string): string {
     return other.trim();
   }
   return choice;
+}
+
+// ligaSaleText é o aviso da venda da Liga: o painel não cancela o pedido de lá, e a
+// volta das unidades na Liga vem do cancelamento do pedido na Liga, não da fila.
+export const ligaSaleText =
+  "Venda da Liga: o pedido na Liga não muda. Cancele também lá, e o estoque da Liga volta pelo cancelamento do pedido.";
+
+export function isLigaSale(sale: Pick<TradeView, "channel">): boolean {
+  return sale.channel === "liga";
+}
+
+// optionShort é o nome curto da opção na lista de canceladas.
+export const optionShort: Record<CancelOption, string> = {
+  devolver: "Devolvida ao estoque",
+  duplicada: "Duplicada, sem devolver",
+};
+
+// cancelledDay é o dia do cancelamento em dd/mm/aaaa, na hora local.
+export function cancelledDay(at: string): string {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) {
+    return "Sem data";
+  }
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+}
+
+// filterCancelled aplica à lista de canceladas os filtros da tela de vendas: período
+// (pelo dia do cancelamento, from em aaaa-mm-dd), canais e busca.
+export function filterCancelled(
+  rows: CancellationRow[],
+  { from, channels, q }: { from: string; channels: string[]; q: string },
+): CancellationRow[] {
+  return rows.filter((c) => {
+    const d = new Date(c.at);
+    const day = Number.isNaN(d.getTime())
+      ? ""
+      : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    if (from && day < from) {
+      return false;
+    }
+    if (!channels.includes(c.sale.channel ?? "outros")) {
+      return false;
+    }
+    if (!q) {
+      return true;
+    }
+    const s = c.sale;
+    return `${s.name} ${s.number ?? ""} ${s.set ?? ""} ${c.gameName} ${s.buyer ?? ""} ${c.reason} ${c.by ?? ""}`
+      .toLowerCase()
+      .includes(q);
+  });
 }

@@ -50,3 +50,41 @@ test("venda do site fica bloqueada com o aviso do pedido", () => {
   assert.equal(isSiteSale(sale()), false);
   assert.equal(isSiteSale(sale({ channel: undefined })), false);
 });
+
+const { cancelledDay, filterCancelled, isLigaSale, ligaSaleText, optionShort } = await vite.ssrLoadModule("/src/cancelSale.ts");
+
+test("venda da Liga avisa que o pedido na Liga não muda", () => {
+  assert.equal(isLigaSale(sale()), true);
+  assert.equal(isLigaSale(sale({ channel: "balcao" })), false);
+  assert.match(ligaSaleText, /^Venda da Liga: o pedido na Liga não muda\./);
+});
+
+const row = (over = {}) => ({
+  saleID: "venda",
+  option: "devolver",
+  reason: "Cliente desistiu",
+  by: "Ana",
+  at: "2026-12-26T15:00:00-03:00",
+  game: "onepiece",
+  gameName: "One Piece",
+  sale: sale(),
+  ...over,
+});
+
+test("canceladas usam período, canais e busca da tela", () => {
+  const all = [row(), row({ saleID: "b", at: "2026-12-01T12:00:00-03:00", sale: sale({ channel: "balcao", name: "Deckbox" }), by: undefined })];
+  const ids = (r) => r.map((c) => c.saleID);
+  assert.deepEqual(ids(filterCancelled(all, { from: "", channels: ["liga", "balcao"], q: "" })), ["venda", "b"]);
+  assert.deepEqual(ids(filterCancelled(all, { from: "2026-12-20", channels: ["liga", "balcao"], q: "" })), ["venda"]);
+  assert.deepEqual(ids(filterCancelled(all, { from: "", channels: ["balcao"], q: "" })), ["b"]);
+  assert.deepEqual(ids(filterCancelled(all, { from: "", channels: ["liga", "balcao"], q: "ana" })), ["venda"]);
+  assert.deepEqual(ids(filterCancelled(all, { from: "", channels: ["liga", "balcao"], q: "deckbox" })), ["b"]);
+  assert.deepEqual(ids(filterCancelled([row({ sale: sale({ channel: undefined }) })], { from: "", channels: ["outros"], q: "" })), ["venda"]);
+});
+
+test("a lista mostra o dia e a opção em palavras", () => {
+  assert.equal(cancelledDay("2026-12-26T15:00:00-03:00"), "26/12/2026");
+  assert.equal(cancelledDay("x"), "Sem data");
+  assert.equal(optionShort.devolver, "Devolvida ao estoque");
+  assert.equal(optionShort.duplicada, "Duplicada, sem devolver");
+});
