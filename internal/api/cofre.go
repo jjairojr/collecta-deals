@@ -296,7 +296,7 @@ func (s *Server) handleVaultShip(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if chosen == nil || math.Abs(chosen.PriceBRL-in.Shipping.PriceBRL) > 0.5 {
-		writeError(w, http.StatusConflict, withServices(map[string]any{"error": "shipping_changed"}, services, failed))
+		writeError(w, http.StatusConflict, shippingChanged(services, failed, chosen == nil && !failed))
 		return
 	}
 	ship := orders.Shipping{
