@@ -223,6 +223,38 @@ func TestSalesCacheOneCapForAllStores(t *testing.T) {
 	}
 }
 
+// The server opens one store per game (6 or more), all with NewStore. They must
+// fall back to the one shared cache, so the memory cap holds for all of them
+// together and not once per store.
+func TestSalesCacheDefaultStoresShareOneCache(t *testing.T) {
+	a := NewStore(t.TempDir(), nil)
+	b := NewStore(t.TempDir(), nil)
+	if a.sales != nil || b.sales != nil {
+		t.Fatal("NewStore gave a store its own cache; want nil (the shared one)")
+	}
+	before, _ := sharedSalesCache.stats()
+	dates := slotDates(5)
+	saveSlots(t, a, "OP-16", dates, 3)
+	saveSlots(t, b, "OP-16", dates, 3)
+	checkSame(t, a, "OP-16", "", "", "store a")
+	checkSame(t, b, "OP-16", "", "", "store b")
+	after, _ := sharedSalesCache.stats()
+	if got := after - before; got != 6 {
+		t.Errorf("shared cache grew by %d intervals, want 3 per store", got)
+	}
+}
+
+// The shared cap is 64 MB: big enough for the whole history of every game, small
+// enough for the server's memory.
+func TestSalesCacheDefaultCapIs64MB(t *testing.T) {
+	if DefaultSalesCacheBytes != 64<<20 {
+		t.Errorf("DefaultSalesCacheBytes = %d, want 64 MB", DefaultSalesCacheBytes)
+	}
+	if sharedSalesCache.max != DefaultSalesCacheBytes {
+		t.Errorf("shared cache cap = %d, want DefaultSalesCacheBytes", sharedSalesCache.max)
+	}
+}
+
 func TestSalesCacheStopsWhenClientGivesUp(t *testing.T) {
 	st := NewStore(t.TempDir(), nil)
 	st.sales = newSalesCache(DefaultSalesCacheBytes)
