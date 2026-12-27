@@ -44,8 +44,12 @@ test("G1355: sem as classes de letra grande, a linha do carrinho é a da #704", 
       "col-span-2 flex flex-wrap items-center gap-x-3 gap-y-2 sm:col-span-1 sm:flex-col sm:items-end",
     ),
   );
-  // A 100% o resto da tela não leva classe de container.
-  const fora = tela.replace(linha, "");
+  // A 100% o resto da tela não leva classe de container. Lote 2: a barra de pagar do celular é
+  // da G1288 (já na main), com o @container dela, e fica fora desta conta.
+  const ini = tela.indexOf("{/* G1288:");
+  const barra = tela.slice(ini, tela.indexOf("    </Container>", ini));
+  assert.match(barra, /ref=\{payBar\}[^\n]*@container"/, "achei a barra da G1288");
+  const fora = tela.replace(linha, "").replace(barra, "");
   assert.doesNotMatch(fora, /@container(?![\w-])|@max-\[/);
 });
 
