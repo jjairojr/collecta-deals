@@ -533,7 +533,17 @@ func TestPaymentCheckDue(t *testing.T) {
 		{"antigo, 72 h", 73 * time.Hour, 0, nil, false},
 		{"pago", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusPaid }, false},
 		{"recusado", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusFailed }, false},
-		{"cancelado", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusCancelled }, false},
+		{"cancelado", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusCancelled }, true},
+		{"cancelado, link ainda vale", -time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusCancelled }, false},
+		{"cancelado, já respondeu", 10 * time.Minute, 7 * time.Minute, func(o *orders.Order) { o.Status = orders.StatusCancelled }, false},
+		{"cancelado, antigo", 73 * time.Hour, 0, func(o *orders.Order) { o.Status = orders.StatusCancelled }, false},
+		{"cancelado sem link", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusCancelled; o.MP.PreferenceID = "" }, false},
+		{"cancelado com aprovado", 10 * time.Minute, 0, func(o *orders.Order) {
+			o.Status = orders.StatusCancelled
+			o.MP.Attempts = []orders.PaymentAttempt{{PaymentID: 8, Status: "approved"}}
+		}, false},
+		{"cancelado já pago", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusCancelled; o.PaidAt = now.Add(-time.Hour) }, false},
+		{"oversold", 10 * time.Minute, 0, func(o *orders.Order) { o.Status = orders.StatusOversold }, false},
 		{"sem link de pagamento", 10 * time.Minute, 0, func(o *orders.Order) { o.MP.PreferenceID = "" }, false},
 	}
 	for _, c := range cases {

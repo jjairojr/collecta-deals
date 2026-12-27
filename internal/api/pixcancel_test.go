@@ -153,11 +153,13 @@ func TestPixCancelLeavesApprovedAndCardPaymentsAlone(t *testing.T) {
 	if paymentStatus(d, 5004) != "approved" || paymentStatus(d, 5005) != "pending" {
 		t.Fatal("mexeu em pagamento aprovado ou cartão")
 	}
-	// O aviso do Pix aprovado chega depois: segue o caminho de hoje (lote 117).
+	// O aviso do Pix aprovado chega depois: o cancelado fica em Problemas (G909).
 	if err := d.f.s.applyPayment(context.Background(), paid); err != nil {
 		t.Fatal(err)
 	}
-	wantKept(t, d, pix.ID, "Pix pago depois", orders.StatusPaid)
+	if late := wantKept(t, d, pix.ID, "Pix pago depois", orders.StatusCancelled); !strings.Contains(late.Notes, "pago depois de cancelado: pagamento duplicado 5004") {
+		t.Fatalf("notas %q", late.Notes)
+	}
 }
 
 // Pedido pago, ou que voltou a ser pago antes do cancelamento no Mercado Pago, não mexe.

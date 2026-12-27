@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -135,7 +136,8 @@ func TestPixCancelDoesNotHoldTheReply(t *testing.T) {
 }
 
 // O Pix antigo foi pago antes de o cancelamento chegar ao Mercado Pago, e a unidade já é
-// de outro comprador: quem pagou atrasado fica oversold, o outro recebe.
+// de outro comprador. Desde a G909, quem pagou atrasado fica cancelado, em Problemas, e o
+// outro recebe.
 func TestLatePixDoesNotTakeAnotherBuyersUnit(t *testing.T) {
 	f, gw := cancelServer(t)
 	a := mustCreate(t, f, pixLines(2)) // Ana, 2 de 3
@@ -146,12 +148,14 @@ func TestLatePixDoesNotTakeAnotherBuyersUnit(t *testing.T) {
 	gw.move(a.MP.Pix.PaymentID, "approved", "accredited")
 	f.notify(t, a.MP.Pix.PaymentID)
 	gotA := f.order(t, a.ID)
-	if gotA.Status != orders.StatusOversold || !strings.Contains(gotA.Notes, "reservada para outro pedido") ||
-		!strings.Contains(gotA.Notes, "aprovado com o pedido já cancelado") {
+	// G909 (CEO, 21/12): o cancelado pago fica cancelado, em Problemas, sem tocar no estoque.
+	if gotA.Status != orders.StatusCancelled || !strings.Contains(gotA.Notes, fmt.Sprintf("pago depois de cancelado: pagamento duplicado %d", a.MP.Pix.PaymentID)) ||
+		strings.Contains(gotA.Notes, "reservada para outro pedido") || soldUnits(f.soldTrades(t)) != 0 {
 		t.Fatalf("pedido pago atrasado: %s %q", gotA.Status, gotA.Notes)
 	}
-	if gotA.MP.PaymentID != a.MP.Pix.PaymentID {
-		t.Fatalf("pagamento não ficou no pedido: %d", gotA.MP.PaymentID)
+	// O Pix segue sendo o do pedido, sem virar o pagamento dele: só a tentativa fica aprovada.
+	if gotA.MP.PaymentID != a.MP.Pix.PaymentID || gotA.MP.Status == "approved" || !gotA.MP.HasApproved() || !gotA.PaidAt.IsZero() {
+		t.Fatalf("pagamento: %d %s %+v", gotA.MP.PaymentID, gotA.MP.Status, gotA.MP.Attempts)
 	}
 
 	gw.set(mercadopago.Payment{ID: 77, Status: "approved", ExternalReference: b.ID, AmountBRL: b.Totals.TotalBRL, Method: "pix"})
@@ -161,12 +165,13 @@ func TestLatePixDoesNotTakeAnotherBuyersUnit(t *testing.T) {
 	}
 	// Aviso repetido do Pix atrasado não muda nada.
 	f.notify(t, a.MP.Pix.PaymentID)
-	if again := f.order(t, a.ID); again.Status != orders.StatusOversold || again.Notes != gotA.Notes {
+	if again := f.order(t, a.ID); again.Status != orders.StatusCancelled || again.Notes != gotA.Notes {
 		t.Fatalf("aviso repetido mudou o pedido: %s %q", again.Status, again.Notes)
 	}
 }
 
-// Com unidade livre, o pedido cancelado que foi pago segue pago, como antes, com a nota.
+// Com unidade livre, o pedido cancelado que foi pago também fica cancelado, em Problemas
+// (G909). Antes da G909 ele virava pago.
 func TestLatePixWithFreeStockStillSettles(t *testing.T) {
 	f, gw := cancelServer(t)
 	a := mustCreate(t, f, pixLines(2))
@@ -175,7 +180,8 @@ func TestLatePixWithFreeStockStillSettles(t *testing.T) {
 	gw.move(a.MP.Pix.PaymentID, "approved", "accredited")
 	f.notify(t, a.MP.Pix.PaymentID)
 	got := f.order(t, a.ID)
-	if got.Status != orders.StatusPaid || !strings.Contains(got.Notes, "aprovado com o pedido já cancelado") {
+	// G909 (CEO, 21/12): mesmo com estoque livre, o cancelado pago não vende: Problemas.
+	if got.Status != orders.StatusCancelled || !strings.Contains(got.Notes, "pago depois de cancelado") || soldUnits(f.soldTrades(t)) != 0 {
 		t.Fatalf("pedido: %s %q", got.Status, got.Notes)
 	}
 }

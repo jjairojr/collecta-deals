@@ -108,6 +108,14 @@ func TestLatePaymentStillSellsWhatIsFree(t *testing.T) {
 					late = f.order(t, late.ID)
 				}
 				got := f.paid(t, late, 700)
+				// Trocado pela nova tentativa do mesmo comprador: cancelado, e o pago
+				// depois fica em Problemas, sem vender (G909, CEO 21/12).
+				if late.Status == orders.StatusCancelled {
+					if got.Status != orders.StatusCancelled || !strings.Contains(got.Notes, "pago depois de cancelado: pagamento duplicado 700") || soldUnits(f.soldTrades(t)) != 0 {
+						t.Fatalf("cancelado pago: %s %q", got.Status, got.Notes)
+					}
+					return
+				}
 				if got.Status != orders.StatusPaid || soldUnits(f.soldTrades(t)) != 2 {
 					t.Fatalf("pago atrasado: %s %q", got.Status, got.Notes)
 				}
@@ -141,7 +149,15 @@ func TestLatePaymentOfAKitNoLongerOnSaleStillSells(t *testing.T) {
 			if _, err := k.s.Checkout.Orders.Update(o.ID, func(o *orders.Order) { o.Status = status }); err != nil {
 				t.Fatal(err)
 			}
-			if got := k.paid(t, o, 700); got.Status != orders.StatusPaid || k.packUnits(t, "sold") != 6 {
+			got := k.paid(t, o, 700)
+			if status == orders.StatusCancelled {
+				// G909 (CEO, 21/12): o cancelado pago não vende, vai para Problemas.
+				if got.Status != orders.StatusCancelled || k.packUnits(t, "sold") != 0 || !strings.Contains(got.Notes, "pago depois de cancelado") {
+					t.Fatalf("kit cancelado: %s %q, vendidas %d", got.Status, got.Notes, k.packUnits(t, "sold"))
+				}
+				return
+			}
+			if got.Status != orders.StatusPaid || k.packUnits(t, "sold") != 6 {
 				t.Fatalf("kit fora do ar: %s %q", got.Status, got.Notes)
 			}
 		})
