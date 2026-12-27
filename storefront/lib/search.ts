@@ -573,14 +573,16 @@ export function searchCatalog(
   // do esgotado.
   const other = withAliases(words.map((w) => w.raw).join(" "));
   const reworded = other === undefined ? undefined : parse(other, prefixes);
-  if (reworded) {
-    const result = run(reworded);
-    if (result.total > 0) {
-      return result;
-    }
+  const byAlias = reworded && run(reworded);
+  if (byAlias && byAlias.total > 0) {
+    return byAlias;
   }
   if (asTyped.soldOut.length > 0) {
     return asTyped;
+  }
+  // "secreta" com as cartas Secret só esgotadas: a página delas, como em "secret".
+  if (byAlias && byAlias.soldOut.length > 0) {
+    return byAlias;
   }
   if (words.length === 1 && NUMBER_ONLY.test(words[0].raw)) {
     const [left, right] = words[0].raw.split("/").map(tokens);

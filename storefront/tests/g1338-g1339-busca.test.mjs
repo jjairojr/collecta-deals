@@ -152,6 +152,16 @@ test('G1338 "secreta" é Secret Rare', () => {
   assert.deepEqual(slugs(r), slugs(find("secret")));
 });
 
+test('G1338 "secreta" com as Secret só esgotadas mostra a página delas, como "secret"', () => {
+  const lugiaSecret = card("pokemon", "Lugia VSTAR (Secret)", "211", "SWSH12");
+  const gone = { ...CATALOG, soldOut: { ...CATALOG.soldOut, singles: [lugia, lugiaSecret] } };
+  const semSecret = { ...gone, singles: gone.singles.filter((p) => p.slug !== secret.slug) };
+  const r = searchCatalog(semSecret, "secreta");
+  assert.equal(r.total, 0);
+  assert.deepEqual(r.soldOut.map((p) => p.slug), [lugiaSecret.slug]);
+  assert.deepEqual(r.soldOut, searchCatalog(semSecret, "secret").soldOut);
+});
+
 /* ── G1338: o que já funciona fica igual ───────────────────────── */
 
 test('G1338 "picachu" segue corrigido para pikachu', () => {
