@@ -224,6 +224,14 @@ export function setLabel(game: string, code: string): string {
   return name ? `${code} ${name}` : code;
 }
 
+// G1353: o rótulo da coleção no llms-full. Igual ao setLabel, e onde não há nome oficial em
+// inglês entra o nome do deck (DECK_NAMES), o mesmo do título da página. Só o llms usa:
+// o filtro e a trilha seguem com o setLabel. Sem nome em nenhuma fonte, fica só a sigla.
+export function setLlmsLabel(game: string, code: string): string {
+  const name = nameEN(game, code) ?? DECK_NAMES[game]?.[key(code)];
+  return name ? `${code} ${name}` : code;
+}
+
 export interface SetSummary {
   code: string;
   slug: string;

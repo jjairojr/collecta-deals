@@ -6,7 +6,7 @@ import { GUIDES, guideFaq } from "@/lib/guides";
 import { llmsLines } from "@/lib/llms";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { sealedGeneral } from "@/lib/sealed-faq";
-import { setsOf } from "@/lib/sets";
+import { setLlmsLabel, setsOf } from "@/lib/sets";
 import { singleFaq } from "@/lib/single-faq";
 import { absoluteURL } from "@/lib/site";
 import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
@@ -72,7 +72,7 @@ export async function GET(): Promise<Response> {
       const prices = ofGame.filter((s) => s.set === set.code).map((s) => s.price);
       const max = Math.max(...prices);
       lines.push(
-        `- [${set.label}](${absoluteURL(`/singles/${g.id}/colecao/${set.slug}`)}): ${set.count} ${set.count === 1 ? "carta" : "cartas"}, de ${brl(set.minPrice)}${max > set.minPrice ? ` a ${brl(max)}` : ""} no Pix`,
+        `- [${setLlmsLabel(g.id, set.code)}](${absoluteURL(`/singles/${g.id}/colecao/${set.slug}`)}): ${set.count} ${set.count === 1 ? "carta" : "cartas"}, de ${brl(set.minPrice)}${max > set.minPrice ? ` a ${brl(max)}` : ""} no Pix`,
       );
     }
   }
