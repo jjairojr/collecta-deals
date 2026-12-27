@@ -102,21 +102,35 @@ type recoveryList struct {
 
 // failedAt diz quando o pedido deixou de poder ser pago e por quê. ok=false
 // quando o pedido não é candidato (pago, pendente, cancelado à mão, etc.).
+//
+// Cartão que ainda pode cobrar (envio do site em aberto ou pagamento em análise, também o da
+// página do Mercado Pago) não é falha enquanto segura o item (G1305). Recusado, o pedido
+// conta da hora da recusa; no teto da análise, conta do teto. Assim ele entra na
+// recuperação normal sem perder a vez para o tempo que esperou.
 func failedAt(o orders.Order, now time.Time) (time.Time, string, bool) {
-	if o.MP.SiteCardOpen != nil { // o cartão ainda pode ter cobrado
+	held := o.MP.MayCharge()
+	if held && (o.ExpiresAt.IsZero() || o.CardHolds(now)) {
 		return time.Time{}, "", false
 	}
 	switch orders.EffectiveStatus(o, now) {
 	case orders.StatusExpired:
-		if isPixOrder(o) {
-			return o.ExpiresAt, recoveryReasonPix, true
+		at := o.ExpiresAt
+		if held {
+			at = o.ExpiresAt.Add(orders.CardReviewHold)
 		}
-		return o.ExpiresAt, recoveryReasonLate, true
+		if isPixOrder(o) {
+			return at, recoveryReasonPix, true
+		}
+		return at, recoveryReasonLate, true
 	case orders.StatusFailed:
 		if o.MP.Status == "approved" { // valor divergente: caso para o Jairo, não para mensagem
 			return time.Time{}, "", false
 		}
-		return o.UpdatedAt, recoveryReasonFail, true
+		at := o.UpdatedAt
+		if cap := o.ExpiresAt.Add(orders.CardReviewHold); held && cap.After(at) {
+			at = cap
+		}
+		return at, recoveryReasonFail, true
 	}
 	return time.Time{}, "", false
 }

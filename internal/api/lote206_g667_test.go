@@ -193,11 +193,12 @@ func TestLatePaymentRetryKeepsItsOwnSale(t *testing.T) {
 }
 
 // Lote 117 igual: cobrado com o envio do cartão em aberto, o pedido novo do mesmo comprador
-// é cancelado, também quando a unidade já é de outro.
+// é cancelado, também quando a unidade já é de outro. Com a G1303 o envio em aberto segura
+// o item até o teto da análise; a unidade só vai a outro depois dele.
 func TestLateOpenCardWithoutStockStillCancelsTheNewerOrder(t *testing.T) {
 	d := newCardDesk(t) // 2 de 3
 	openUnanswered(t, d, "approved")
-	d.f.expire(t, d.id)
+	d.back(t, orders.ReservationTTL+orders.CardReviewHold)
 	newer := sameBuyer(t, d, "pix") // 1
 	other := mustCreate(t, d.f, otherBuyer(validOrderBody(2, 25000)))
 	approveLate(t, d, d.order(t))
