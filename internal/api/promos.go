@@ -363,7 +363,11 @@ func (s *Server) handlePromosList(w http.ResponseWriter, r *http.Request) {
 			}
 			v.Uses++
 			v.DiscountBRL = round2(v.DiscountBRL + o.Promo.ValueBRL)
-			v.RevenueBRL = round2(v.RevenueBRL + o.Totals.TotalBRL)
+			// G316: pedido reembolsado não é venda. Só a soma muda: ele segue
+			// contando como compra (primeira compra e limite de usos do cupom).
+			if orders.EffectiveStatus(o, now) != orders.StatusRefunded {
+				v.RevenueBRL = round2(v.RevenueBRL + o.Totals.TotalBRL)
+			}
 		}
 		out = append(out, v)
 	}
