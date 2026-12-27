@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import {
   ArrowUpDown,
@@ -728,8 +728,50 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
   // Cancelar venda abre a janela do painel (G1331). Venda do site só vê o aviso.
   const [cancelling, setCancelling] = useState(false);
 
+  // G1342: no celular a tabela fica rolada para a direita e o editor abria com os
+  // botões fora da tela, pela esquerda. Ao abrir, a tabela volta ao começo, o editor
+  // entra na tela e o foco vai para Venda total.
+  const box = useRef<HTMLDivElement>(null);
+  const priceField = useRef<HTMLLabelElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) {
+      return;
+    }
+    const scroller = el.closest<HTMLElement>(".overflow-x-auto");
+    // O editor tem a largura da parte visível da tabela menos o recuo das células de
+    // um lado. Assim, com o sticky, ele fica inteiro na tela no começo, no meio e no
+    // fim da rolagem, com qualquer tamanho de letra ou zoom.
+    const fit = () => {
+      if (!scroller) {
+        return;
+      }
+      let inset = 0;
+      for (let cell = el.parentElement?.closest("td"); cell && scroller.contains(cell); cell = cell.parentElement?.closest("td")) {
+        inset += parseFloat(getComputedStyle(cell).paddingLeft) || 0;
+      }
+      el.style.maxWidth = `min(100%, ${Math.max(scroller.clientWidth - inset, 0)}px)`;
+    };
+    fit();
+    if (scroller) {
+      scroller.scrollLeft = 0;
+    }
+    el.scrollIntoView({ block: "nearest" });
+    // Editor mais alto que a tela (zoom de 200%): os botões ainda entram nela.
+    actions.current?.scrollIntoView({ block: "nearest" });
+    priceField.current?.querySelector("input")?.focus({ preventScroll: true });
+    if (!scroller || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const watch = new ResizeObserver(fit);
+    watch.observe(scroller);
+    return () => watch.disconnect();
+  }, []);
+
   return (
-    <div>
+    // sticky left-0 e a largura da parte visível: rolar a tabela não leva o editor embora.
+    <div ref={box} className="sticky left-0 max-w-[min(100%,calc(100vw-3rem))]">
       <div className={`flex flex-wrap gap-2 ${moneyRow}`}>
         <div className="min-w-[9rem] flex-1">
           <FieldLabel>{s.name}</FieldLabel>
@@ -737,7 +779,7 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
             {[s.number, s.set, s.gameName].filter(Boolean).join(" · ")}
           </div>
         </div>
-        <label className="w-[7.5rem]">
+        <label ref={priceField} className="w-[7.5rem]">
           <FieldLabel>Venda total{unit === "US$" && " US$"}</FieldLabel>
           <MoneyInput value={price} onChange={setPrice} unit={unit} />
         </label>
@@ -759,24 +801,35 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
           <FieldLabel>Comprador</FieldLabel>
           <Input value={buyer} onChange={(e) => setBuyer(e.target.value)} placeholder="ex.: Fulano — Liga #11641862" />
         </label>
-        <div className="no-label flex items-center gap-1">
-          <Button variant="primary" size="sm" onClick={save} disabled={saving}>
+        {/* G1342: botões numa linha própria no celular, 44 px de altura; no computador, na linha dos campos. */}
+        <div ref={actions} className="no-label flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-1">
+          <Button variant="primary" size="sm" className="h-11 sm:h-8" onClick={save} disabled={saving}>
             <Check className="h-4 w-4" />
+            Salvar
           </Button>
-          {/* C2 (G1333): botão com texto, como na tela Compras; no celular o title não aparece. */}
           <Button
             variant="ghost"
             size="sm"
-            className="h-11 text-rose-300 sm:h-8"
+            className="h-11 w-11 px-0 sm:h-8 sm:w-8"
+            onClick={onCancel}
+            disabled={saving}
+            aria-label="Fechar edição"
+            title="Fechar edição"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+          {/* C2 (G1333): botão com texto, como na tela Compras; no celular o title não aparece.
+              G1342: com letra ou zoom de 200% o texto quebra em 2 linhas em vez de sair da tela. */}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto h-auto min-h-11 max-w-full whitespace-normal px-2 text-left text-rose-300 sm:h-8 sm:min-h-0 sm:px-3.5"
             onClick={() => setCancelling(true)}
             disabled={saving}
             title="Cancelar venda: devolver ao estoque ou apagar lançamento duplicado"
           >
             <Undo2 className="h-4 w-4" />
             Cancelar venda
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving} aria-label="Fechar edição" title="Fechar edição">
-            <X className="h-4 w-4" />
           </Button>
         </div>
       </div>
