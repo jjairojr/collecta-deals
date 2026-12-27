@@ -39,8 +39,8 @@ for (const [dia, todos, aviso] of DIAS) {
       torneiosLine(dia),
       `- Torneios: toda semana na loja, com torneios com premiação, torneios gratuitos e encontros 4fun; mesas para jogar${todos ? " todos os dias" : ""}`,
     );
-    // G1064: o llms.txt não leva o aviso de 01/01.
-    assert.ok(!llmsLines(catalog, dia).some((l) => l.includes("01/01")), "llms.txt sem 01/01");
+    // G1351: o llms.txt leva o aviso do Ano-Novo do dia (antes, pela G1064, não levava).
+    assert.deepEqual(llmsLines(catalog, dia).filter((l) => l.includes("01/01")), aviso ? [`- ${aviso}`] : [], "llms.txt com o aviso do dia");
   });
 }
 
