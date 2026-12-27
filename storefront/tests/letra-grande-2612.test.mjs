@@ -136,8 +136,24 @@ test("G1312: o telefone da Revisão quebra só depois do DDD", () => {
 
 test("G1322/G1323: no pedido, o ponto do WhatsApp fica preso, e só o Pix vencido tem o botão largo", () => {
   const s = ler("components/checkout/OrderStatusView.tsx");
-  assert.match(s, /const AGAIN_BUTTON = `\$\{BUTTON\} min-h-12 w-full text-center sm:w-auto`;/);
+  assert.match(s, /const AGAIN_BUTTON = `\$\{BUTTON\} min-h-12 w-full min-w-min text-center sm:w-auto`;/);
   assert.equal(s.match(/<Actions\b[^>]*\bwide\b/g).length, 1);
   assert.match(s, /<Actions primary=\{\{ href: "\/carrinho", label: "FAZER PEDIDO NOVO" \}\} wide \/>/);
   assert.match(s, /WhatsApp<span aria-hidden className="inline-block font-normal text-muted">\.<\/span>/);
+});
+
+test("re-ACEITE-690: o botão largo cresce com o texto: min-h e min-w-min, sem altura nem largura fixa", () => {
+  const s = ler("components/checkout/OrderStatusView.tsx");
+  const cls = (nome) => {
+    const m = s.match(new RegExp("const " + nome + " =\\s*(?:`\\$\\{BUTTON\\}|\")([^`\"]*)[`\"];"));
+    assert.ok(m, nome);
+    return (nome === "AGAIN_BUTTON" ? cls("BUTTON") + " " : "") + m[1];
+  };
+  const again = cls("AGAIN_BUTTON").split(/\s+/).filter(Boolean);
+  for (const c of ["min-h-12", "w-full", "min-w-min", "sm:w-auto", "text-center", "px-5", "py-3"]) assert.ok(again.includes(c), c);
+  // Altura ou largura fixa (h-12, h-[48px], max-h, w-[..], max-w, whitespace-nowrap) faz a palavra sair do botão com zoom 200%.
+  for (const c of again) assert.doesNotMatch(c, /^(?:sm:)?(?:h-|max-h-|max-w-|whitespace-nowrap|truncate|overflow-hidden|w-(?!full$|auto$))/, c);
+  // O JA PAGUEI fica como na main; o aria-live do AlreadyPaid continua.
+  assert.match(s, /className="arcade-press sticker min-h-\[48px\] w-full rounded-\[10px\] bg-royal px-5 font-pixel text-\[10px\] text-white disabled:cursor-wait disabled:opacity-60 sm:w-auto \[--sh:4px\]"/);
+  assert.match(s, /aria-live="polite"/);
 });

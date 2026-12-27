@@ -761,7 +761,9 @@ export default function OrderStatusView({
 
 const BUTTON =
   "arcade-press sticker inline-block rounded-[10px] bg-brand px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
-const AGAIN_BUTTON = `${BUTTON} min-h-12 w-full text-center sm:w-auto`;
+/** G1323: largura toda no celular e 218 px em 1440. min-w-min: com zoom 200%, o botão nunca fica
+ *  mais estreito que a palavra mais longa, e o texto fica dentro, como na main (re-ACEITE-690). */
+const AGAIN_BUTTON = `${BUTTON} min-h-12 w-full min-w-min text-center sm:w-auto`;
 const SECOND_BUTTON =
   "arcade-press sticker inline-block rounded-[10px] bg-outline px-5 py-3 font-pixel text-[10px] text-white [--sh:5px]";
 const TEXT_LINK = "inline-flex min-h-11 items-center text-sm underline underline-offset-4";
