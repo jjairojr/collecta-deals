@@ -2000,7 +2000,8 @@ export default function CheckoutView({
   );
 
   return (
-    <Container narrow className="pb-32 pt-2 lg:pb-9">
+    // G1369: abaixo de 200 px (só com zoom 200%) o px-5 da página deixava o CEP cortado.
+    <Container narrow className="pb-32 pt-2 lg:pb-9 max-[199px]:px-2">
       <Link
         href="/carrinho"
         className="inline-flex min-h-[44px] items-center gap-1 text-sm text-brand-soft underline-offset-4 hover:underline"

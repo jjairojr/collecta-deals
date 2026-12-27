@@ -36,7 +36,9 @@ const MAIN = {
 
 test("as peças sem mudança a 100% saem iguais à main", () => {
   for (const k of ["etapa", "revisao", "escolha", "campo", "campoGrande"]) {
-    assert.equal(cem(hoje[k]), MAIN[k], k);
+    // G1369: a etapa ganhou max-[199px]:p-2, que só liga abaixo de 200 px (zoom 200%), nunca a 100%.
+    const h = k === "etapa" ? cem(hoje[k]).replace(" max-[199px]:p-2", "") : cem(hoje[k]);
+    assert.equal(h, MAIN[k], k);
   }
 });
 
