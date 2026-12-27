@@ -49,7 +49,8 @@ test("os outros guias não mudam", async () => {
 test("a página do guia usa guideMeta no title e na description", () => {
   const page = le("app/guia/[slug]/page.tsx");
   assert.match(page, /const meta = guideMeta\(guide\);/);
-  assert.match(page, /title: meta\.metaTitle,/);
+  // G1335: o title passa por layoutTitle, que só tira o " | Collecta" dobrado.
+  assert.match(page, /title: layoutTitle\(meta\.metaTitle\),/);
   assert.match(page, /description: meta\.description,/);
 });
 
