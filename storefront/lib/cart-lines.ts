@@ -39,6 +39,18 @@ export function kitLabel(units: number): string {
   return `Kit ${units} un`;
 }
 
+/**
+ * "{nome} · Kit 6 un". G1318: o booster renomeado diz "avulso (1 pacote)" (lib/sealed-names.ts);
+ * no kit isso sai, senão o Kit 6 diria 1 pacote.
+ */
+export function kitName(name: string, units: number): string {
+  return `${kitBaseName(name)} · ${kitLabel(units)}`;
+}
+
+export function kitBaseName(name: string): string {
+  return name.replace(/\s+avulso\s+\(1 pacote\)$/i, "");
+}
+
 export function kitStock(stock: number, units: number): number {
   return Math.floor(stock / units);
 }
@@ -52,7 +64,7 @@ export function kitToCartLine(
   return {
     ...base,
     sku: kit.sku,
-    name: `${item.name} · ${kitLabel(kit.units)}`,
+    name: kitName(item.name, kit.units),
     meta: [base.meta, kitLabel(kit.units)].filter(Boolean).join(" · "),
     price: kit.price,
     cardPrice: kit.cardPrice,

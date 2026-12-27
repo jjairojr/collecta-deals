@@ -99,10 +99,11 @@ test("G1041.2: as 5 Coleções Treinador Avançado dizem ETB no title e na descr
   }
   const m = await meta("pokemon-etb-30-anos-ing");
   // G1221: com a marca e os pacotes, a linha "Coleção Treinador Avançado" sai para caber em 60.
-  assert.equal(m.title.absolute, "ETB Celebração de 30 Anos (9 pacotes) | Collecta");
+  // G1317: o nome e o title dizem "Inglês".
+  assert.equal(m.title.absolute, "ETB Celebração de 30 Anos Inglês (9 pacotes) | Collecta");
   assert.equal(
     m.description,
-    "Comprar Coleção Treinador Avançado (ETB) - Celebração de 30 Anos lacrado na Collecta: produto selado de Pokémon em Inglês, com lacre original. Retire na loja em Goiânia ou receba em todo o Brasil.",
+    "Comprar Coleção Treinador Avançado (ETB) - Celebração de 30 Anos (Inglês) lacrado na Collecta: produto selado de Pokémon em Inglês, com lacre original. Retire na loja em Goiânia ou receba em todo o Brasil.",
   );
 });
 
@@ -111,7 +112,7 @@ test("G1041.3: esgotada, a description também diz ETB", async () => {
   const item = base.items.find((i) => i.slug === slug);
   usar({ ...base, items: base.items.filter((i) => i.slug !== slug), soldOut: [{ ...item, qty: 0 }] });
   const m = await meta(slug);
-  assert.ok(m.description.startsWith("Coleção Treinador Avançado (ETB) - Celebração de 30 Anos está esgotado na Collecta."), m.description);
+  assert.ok(m.description.startsWith("Coleção Treinador Avançado (ETB) - Celebração de 30 Anos (Inglês) está esgotado na Collecta."), m.description);
   assert.match(m.title.absolute, /^ETB Celebração de 30 Anos/);
 });
 
