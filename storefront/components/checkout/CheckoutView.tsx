@@ -2259,7 +2259,7 @@ export default function CheckoutView({
                     )}
                     {/* G913 (CEO): 1 linha acima das opções no lugar do aviso repetido em cada transportadora. */}
                     {christmasLine && <p className="mb-3 text-sm font-bold text-white">{christmasShippingLine()}</p>}
-                    <div className="grid gap-[9px]" role="radiogroup" aria-label="Como receber">
+                    <div className="grid grid-cols-[minmax(0,1fr)] gap-[9px]" role="radiogroup" aria-label="Como receber">
                       {pickupFirst && pickupCard}
                       {hasCEP &&
                         !localScreen &&
@@ -2423,7 +2423,7 @@ export default function CheckoutView({
               {/* G874 (b): "Pix aqui. Cartão? Abra no navegador." só aqui, no Pagamento. Com o
                   cartão marcado, fica o aviso do cartão (InAppCardNotice) logo abaixo. */}
               {inApp && !cardOutside && <InAppEarlyNotice tried={outsideTried} onOpenBrowser={openOutside} />}
-              <div className="grid gap-3" role="radiogroup" aria-label="Forma de pagamento">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3" role="radiogroup" aria-label="Forma de pagamento">
                 {/* Lote 167: cada card com a cotação da sua forma (G534); valor sem quebrar e
                     itens e frete em duas linhas (G536). */}
                 <ChoiceCard

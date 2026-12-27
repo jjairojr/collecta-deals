@@ -12,7 +12,7 @@ export default function StoreHoursInline({ capital = false }: { capital?: boolea
       {STORE_HOURS_PARTS.map((part, i, all) => (
         <Fragment key={part}>
           {i > 0 && " "}
-          <span className="whitespace-nowrap">
+          <span className="whitespace-nowrap @max-[12em]:whitespace-normal">
             {i === 0 && capital ? part[0].toUpperCase() + part.slice(1) : part}
             {i < all.length - 1 && ";"}
           </span>

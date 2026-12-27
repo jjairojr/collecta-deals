@@ -136,6 +136,10 @@ test("G1043.1 as 3 telas mostram o horário de STORE_HOURS, igual ao da etapa 4"
   }
 });
 
+// G1363: a parte ganhou @max-[12em]:whitespace-normal, que só quebra com letra grande (abaixo de
+// 12em). Com letra 100% segue inteira numa linha, e o texto é o mesmo.
+const NOWRAP = "whitespace-nowrap @max-[12em]:whitespace-normal";
+
 test("G1043.2 cada parte do horário fica inteira numa linha, nas 3 telas", () => {
   // No carrinho, o parágrafo do frete do Resumo; a caixa da loja, mais abaixo, tem o horário dela.
   const resumo = bloco(carrinho(), '<p class="mt-3 text-sm text-[#c9c9d1]"><strong class="text-white">Frete:</strong>');
@@ -144,16 +148,16 @@ test("G1043.2 cada parte do horário fica inteira numa linha, nas 3 telas", () =
     STORE_HOURS_PARTS.forEach((part, i) => {
       const parte = nome === "cartao" && i === 0 ? part[0].toUpperCase() + part.slice(1) : part;
       const fim = i < STORE_HOURS_PARTS.length - 1 ? ";" : "";
-      assert.ok(html.includes(`<span class="whitespace-nowrap">${parte}${fim}</span>`), `${nome}: ${parte}`);
+      assert.ok(html.includes(`<span class="${NOWRAP}">${parte}${fim}</span>`), `${nome}: ${parte}`);
     });
     // Nenhum "13h às 20h" fora de um nowrap.
-    const solto = html.replace(/<span class="whitespace-nowrap">[^<]*<\/span>/g, "");
+    const solto = html.split(`<span class="${NOWRAP}">`).map((t, i) => (i === 0 ? t : t.slice(t.indexOf("</span>")))).join("");
     assert.doesNotMatch(solto, /\d{1,2}h às \d{1,2}h/, nome);
   }
 });
 
 test("G1043.3 a etapa 4 mostra o mesmo texto de antes", () => {
-  const nowrap = (s) => `<span class="whitespace-nowrap">${s}</span>`;
+  const nowrap = (s) => `<span class="${NOWRAP}">${s}</span>`;
   const [a, b, c] = STORE_HOURS_PARTS;
   // O que o laço do PickupPlace desenhava antes do G1043.
   const antes = `<p class="text-muted">${nowrap(`${a[0].toUpperCase()}${a.slice(1)};`)} ${nowrap(`${b};`)} ${nowrap(c)}</p>`;

@@ -121,7 +121,8 @@ test("desmarcado some; e a caixa em volta é a mesma, para o foco não se perder
 
 test("os outros cartões (frete, cofre, Pix e cartão) não ganham caixa", () => {
   const comum = cartao({});
-  assert.match(comum, /^<button [^>]*class="sticker rounded-\[12px\] \[--sh:3px\] flex /);
+  // G1363: o @container (letra grande) entra antes do flex; a caixa segue de fora.
+  assert.match(comum, /^<button [^>]*class="sticker rounded-\[12px\] \[--sh:3px\] @container flex /);
   assert.ok(!comum.includes("data-escolha-caixa"));
   assert.equal(tela.split("details={").length - 1, 1, "só o cartão da retirada abre");
 });

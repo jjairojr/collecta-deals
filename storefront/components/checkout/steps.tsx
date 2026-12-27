@@ -115,7 +115,7 @@ export function ChoiceCard({
       role="radio"
       aria-checked={selected}
       onClick={onSelect}
-      className={`${frame} flex min-h-[64px] w-full flex-col items-stretch justify-center px-3.5 py-3 text-left transition-colors ${
+      className={`${frame} @container flex min-h-[64px] w-full flex-col items-stretch justify-center px-3.5 py-3 text-left transition-colors ${
         selected ? "bg-brand text-white" : "bg-outline text-[#c9c9d1] hover:text-white"
       }`}
     >
@@ -128,7 +128,7 @@ export function ChoiceCard({
         >
           {selected && <span className="h-2.5 w-2.5 rounded-full bg-brand" />}
         </span>
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 @max-[12em]:basis-full">
           <span className="block font-pixel text-[9px] leading-relaxed">{pixelText(title)}</span>
           {lines.map((l, i) => (
             <span key={i} className={`block text-[13px] leading-snug ${selected ? "text-white/90" : "text-muted"}`}>
@@ -137,7 +137,7 @@ export function ChoiceCard({
           ))}
         </span>
         {price && (
-          <span data-preco-escolha className="flex shrink-0 flex-col items-end max-[399px]:basis-full max-[399px]:items-start max-[399px]:pl-9">
+          <span data-preco-escolha className="flex shrink-0 flex-col items-end max-[399px]:basis-full max-[399px]:items-start max-[399px]:pl-9 @max-[12em]:pl-0">
             <span className="font-pixel text-[12px]">{price}</span>
             {was && <span className={`text-xs line-through ${selected ? "text-white/70" : "text-faint"}`}>{was}</span>}
             {priceNote && <span className={`text-xs ${selected ? "text-white/90" : "text-muted"}`}>{priceNote}</span>}
