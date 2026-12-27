@@ -1,4 +1,5 @@
 import { checkoutFetch } from "@/lib/backend";
+import { couponCodesFor } from "@/lib/coupon-codes";
 import { cookieValue, gaIds } from "@/lib/ga-cookie";
 import { OPT_OUT_COOKIE } from "@/lib/measure";
 import { sessionUser } from "@/lib/session";
@@ -29,6 +30,8 @@ export async function POST(req: Request): Promise<Response> {
   const { couponIds: rawCoupons, promoCode: rawPromo, promoSkus: rawPromoSkus, ...rest } = payload;
   delete rest.collectaUserId;
   delete rest.origin;
+  // G1114-B: o código do cupom nunca vem do navegador. Só a busca abaixo, pela sessão.
+  delete rest.couponCodes;
   const couponIds = Array.isArray(rawCoupons) ? rawCoupons.filter((c): c is string => typeof c === "string") : [];
   const promoCode = typeof rawPromo === "string" ? rawPromo.trim() : "";
   // Lote 177: os SKUs que a tela mostrou com desconto. O servidor confere e recusa com promo_changed.
@@ -37,6 +40,9 @@ export async function POST(req: Request): Promise<Response> {
   if ((couponIds.length > 0 || promoCode) && !session) {
     return Response.json({ error: "login_required" }, { status: 401 });
   }
+  // G1114-B: os códigos dos cupons pedidos, da lista da própria sessão, com prazo curto.
+  // Se a resposta da reserva se perder, o servidor solta só esses. Falhou: segue sem eles.
+  const couponCodes = session && couponIds.length > 0 ? await couponCodesFor(session.token, couponIds) : {};
   return checkoutFetch("/api/orders", {
     method: "POST",
     body: JSON.stringify({
@@ -44,6 +50,7 @@ export async function POST(req: Request): Promise<Response> {
       backURLBase: siteURL,
       collectaUserId: session?.user.id ?? "",
       couponIds,
+      ...(Object.keys(couponCodes).length > 0 ? { couponCodes } : {}),
       promoCode,
       ...(promoCode ? { promoSkus } : {}),
       // For the purchase to reach Meta from the server (Conversions API) and match

@@ -109,9 +109,9 @@ async function call<T>(path: string, init: RequestInit, token?: string): Promise
   return body.result.data.json as T;
 }
 
-function query<T>(path: string, input?: unknown, token?: string): Promise<T> {
+function query<T>(path: string, input?: unknown, token?: string, signal?: AbortSignal): Promise<T> {
   const qs = input === undefined ? "" : `?input=${encodeURIComponent(JSON.stringify({ json: input }))}`;
-  return call<T>(`${path}${qs}`, { method: "GET" }, token);
+  return call<T>(`${path}${qs}`, { method: "GET", signal }, token);
 }
 
 function mutation<T>(path: string, input: unknown, token?: string): Promise<T> {
@@ -143,8 +143,9 @@ export function logout(token: string): Promise<{ ok: boolean }> {
   return mutation<{ ok: boolean }>("auth.logout", undefined, token);
 }
 
-export function referralMe(token: string): Promise<ReferralOverview> {
-  return query<ReferralOverview>("referral.me", undefined, token);
+// signal: prazo opcional da chamada (G1114-B, rota do pedido). Sem ele, nada muda.
+export function referralMe(token: string, signal?: AbortSignal): Promise<ReferralOverview> {
+  return query<ReferralOverview>("referral.me", undefined, token, signal);
 }
 
 export function referralCheck(code: string): Promise<CodeCheck> {
