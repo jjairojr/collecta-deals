@@ -1,4 +1,4 @@
-import { beforeChristmas, pickupBeforeChristmas } from "@/lib/christmas";
+import { afterChristmas, beforeChristmas, pickupBeforeChristmas } from "@/lib/christmas";
 import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
 import { storeNow } from "@/lib/preorder";
 import type { FaqItem } from "@/lib/seo";
@@ -40,18 +40,40 @@ export const CHRISTMAS_ANSWER = `${CHRISTMAS_MAIL_ANSWER} Para o Natal, retire n
  * (G953, pickupBeforeChristmas), os de `christmasMeta` (retirada em Goiânia); depois, os de sempre.
  */
 export function guideMeta(guide: Guide, now: string = storeNow()): { metaTitle: string; description: string } {
-  return guide.christmasMeta && pickupBeforeChristmas(now)
-    ? guide.christmasMeta
-    : { metaTitle: guide.metaTitle, description: guide.description };
+  if (guide.christmasMeta && pickupBeforeChristmas(now)) {
+    return guide.christmasMeta;
+  }
+  const shown = guideNow(guide, now);
+  return { metaTitle: shown.metaTitle, description: shown.description };
+}
+
+/**
+ * G1354 (textos da Designer na G929): de 26/12 em diante (afterChristmas, data de Brasília), o
+ * guia não fala mais de Natal. O título e o metaTitle passam aos de `afterChristmas`, e saem a
+ * pergunta "O presente chega antes do Natal?" e o link do alto para ela (`question`). Até 25/12
+ * fica tudo como antes. O endereço não muda.
+ */
+export function guideNow(guide: Guide, now: string = storeNow()): Guide {
+  if (!afterChristmas(now.slice(0, 10))) {
+    return guide;
+  }
+  const { question, ...rest } = guide;
+  return {
+    ...rest,
+    ...guide.afterChristmas,
+    faq: guide.faq.filter((f) => f.id !== CHRISTMAS_ID),
+    ...(question && question.href !== `#${CHRISTMAS_ID}` ? { question } : {}),
+  };
 }
 
 /**
  * As perguntas do guia como a página mostra agora: até 24/12, a do Natal com CHRISTMAS_ANSWER.
  * G953: das 20h às 23h59 de 24/12, só a parte do correio (CHRISTMAS_MAIL_ANSWER).
+ * G1354: de 26/12 em diante, sem a pergunta do Natal (guideNow).
  */
 export function guideFaq(guide: Guide, now: string = storeNow()): FaqItem[] {
   if (!beforeChristmas(now.slice(0, 10))) {
-    return guide.faq;
+    return guideNow(guide, now).faq;
   }
   const a = pickupBeforeChristmas(now) ? CHRISTMAS_ANSWER : CHRISTMAS_MAIL_ANSWER;
   return guide.faq.map((f) => (f.id === CHRISTMAS_ID ? { ...f, a } : f));
@@ -75,6 +97,8 @@ export interface Guide {
   description: string;
   /** Lote 276: title e description até 24/12 (guideMeta). O site põe " | Collecta" no title (G1223). */
   christmasMeta?: { metaTitle: string; description: string };
+  /** G1354: título e metaTitle de 26/12 em diante, sem a palavra Natal (guideNow). */
+  afterChristmas?: { title: string; metaTitle: string };
   eyebrow: string;
   games: string[];
   answer: string;

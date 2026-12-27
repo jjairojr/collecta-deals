@@ -783,11 +783,13 @@ function Shell({
   role?: "alert";
   children: React.ReactNode;
 }) {
+  // G1350 (design.md "G1350"): abaixo de 260 px de CSS (zoom alto num celular) a margem e o card
+  // cedem espaço ao botão JA PAGUEI. Em 320 px ou mais de CSS nada muda.
   return (
-    <Container narrow className="py-12 max-sm:py-6">
+    <Container narrow className="py-12 max-sm:py-6 max-[259px]:px-2">
       <div
         role={role}
-        className={`sticker sticker-5 mx-auto max-w-2xl rounded-[18px] p-6 sm:p-9 ${
+        className={`sticker sticker-5 mx-auto max-w-2xl rounded-[18px] p-6 sm:p-9 max-[259px]:px-3 ${
           tone === "win" ? "border-brand bg-outline" : "bg-surface"
         }`}
         style={{ ["--sh" as string]: "8px" }}
@@ -852,7 +854,8 @@ function AlreadyPaid({
         type="button"
         onClick={onClick}
         disabled={checking}
-        className="arcade-press sticker min-h-[48px] w-full rounded-[10px] bg-royal px-5 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 sm:w-auto [--sh:4px]"
+        // G1350: só abaixo de 260 px (zoom alto) o botão cresce com o texto (min-w-min) e perde margem.
+        className="arcade-press sticker min-h-[48px] w-full rounded-[10px] bg-royal px-5 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 max-[259px]:min-w-min max-[259px]:px-2 sm:w-auto [--sh:4px]"
       >
         {checking ? "CONFERINDO..." : "JA PAGUEI, ATUALIZAR"}
       </button>
@@ -1074,9 +1077,12 @@ function OrderLines({
   return (
     <div className="mt-5 border-t-[3px] border-brand pt-4">
       {viewing && <ArtViewer src={viewing} onClose={() => setViewing(null)} />}
-      <ul className="space-y-3 text-sm">
+      {/* G1364: com letra grande ou zoom (lista abaixo de 15em), a arte vai para cima do nome, do
+          mesmo tamanho. 15em (210 px), e não 12em: com o padding menor da G1350B, a 360 com zoom
+          150% a lista tem 190 px. Com letra 100% a lista tem 222 px ou mais e nada muda. */}
+      <ul className="@container space-y-3 text-sm">
         {order.lines.map((l, i) => (
-          <li key={`${l.name}-${i}`} className="flex items-center gap-4">
+          <li key={`${l.name}-${i}`} className="flex items-center gap-4 @max-[15em]:flex-col @max-[15em]:items-start">
             <LineArt
               src={l.imageURL}
               alt={l.name}
@@ -1133,7 +1139,8 @@ function OrderLines({
             <dd className="shrink-0 text-brand-soft">−{brl(cents(order.totals.discountBRL))}</dd>
           </div>
         )}
-        <div className="flex justify-between">
+        {/* G1366: com letra 200% a 320, "R$ 341,80" não cabe ao lado do TOTAL e desce. Sem nowrap: nem sozinho ele cabe. */}
+        <div className="flex flex-wrap justify-between gap-x-3">
           <dt className="font-pixel text-[10px] text-white">TOTAL</dt>
           <dd className="font-pixel text-[14px] text-brand">{brl(cents(order.totals.totalBRL))}</dd>
         </div>

@@ -33,9 +33,12 @@ export default function SoldOutLines() {
           ? `${one ? "Ele não entra" : "Eles não entram"} no total nem no pedido.`
           : "Não sobrou nada para pagar agora."}
       </p>
-      <ul className="mt-3 divide-y-2 divide-outline">
+      {/* G1378: com a lista abaixo de 14em (zoom ou letra grande), o nome vai para a 1ª linha com a
+          largura toda, e a arte e o "Tirar" ficam lado a lado embaixo. A 100% a lista passa de 14em
+          e fica como antes. */}
+      <ul className="mt-3 divide-y-2 divide-outline @container">
         {soldOut.map((l) => (
-          <li key={lineKey(l)} className="flex items-center gap-3 py-2.5 last:pb-0">
+          <li key={lineKey(l)} className="flex items-center gap-3 py-2.5 last:pb-0 @max-[14em]:flex-wrap @max-[14em]:gap-y-2">
             <div className="relative aspect-[5/7] w-10 shrink-0 overflow-hidden rounded-[5px] border-2 border-outline opacity-60">
               <ArtPlaceholder
                 hue={l.kind === "single" ? "brand" : "royal"}
@@ -45,8 +48,8 @@ export default function SoldOutLines() {
                 alt=""
               />
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[15px] font-bold leading-tight text-white">{l.name}</div>
+            <div className="min-w-0 flex-1 @max-[14em]:order-first @max-[14em]:basis-full">
+              <div className="text-[15px] font-bold leading-tight text-white @max-[14em]:[overflow-wrap:anywhere]">{l.name}</div>
               <div className="truncate text-xs text-muted">{l.meta}</div>
             </div>
             <button

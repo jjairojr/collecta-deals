@@ -406,7 +406,7 @@ export default function CartView({
                   rowEls.current.delete(lineKey(l));
                 }
               }}
-              className="sticker grid grid-cols-[64px_1fr] items-center gap-4 rounded-[14px] bg-surface p-4 sm:grid-cols-[78px_1fr_auto_auto] sm:gap-[18px]"
+              className="sticker grid grid-cols-[64px_1fr] items-center gap-4 rounded-[14px] bg-surface p-4 sm:grid-cols-[78px_1fr_auto_auto] sm:gap-[18px] @container"
               style={{ ["--sh" as string]: "5px" }}
             >
               {/* G1158: foto e nome levam de volta à página do item. A foto fica fora do Tab e do
@@ -415,7 +415,7 @@ export default function CartView({
                 href={lineHref(l)}
                 tabIndex={-1}
                 aria-hidden="true"
-                className="relative block aspect-[5/7] w-16 overflow-hidden rounded-[6px] border-[3px] border-outline sm:w-[78px]"
+                className="relative block aspect-[5/7] w-16 overflow-hidden rounded-[6px] border-[3px] border-outline sm:w-[78px] @max-[12em]:col-span-2"
               >
                 <ArtPlaceholder
                   hue={l.kind === "single" ? "brand" : "royal"}
@@ -426,20 +426,23 @@ export default function CartView({
                 />
               </Link>
 
-              <div className="min-w-0">
+              {/* G1355: com letra grande (linha com menos de 12em) a foto sobe e o nome sai inteiro,
+                  nas 2 colunas. Com letra 100% a linha passa de 12em e nada muda. */}
+              <div className="min-w-0 @max-[12em]:col-span-2">
                 <Link
                   href={lineHref(l)}
-                  className="font-display line-clamp-3 break-words text-lg font-bold leading-tight text-white underline-offset-4 hover:text-brand-soft hover:underline sm:line-clamp-2 sm:text-[21px]"
+                  className="font-display line-clamp-3 break-words text-lg font-bold leading-tight text-white underline-offset-4 hover:text-brand-soft hover:underline sm:line-clamp-2 sm:text-[21px] @max-[12em]:line-clamp-none"
                 >
                   {lineTitle(l)}
                 </Link>
-                <div className="truncate text-xs text-muted">{l.meta}</div>
+                {/* G1356: com letra grande, o meta e o vendedor quebram em vez de cortar com "…". */}
+                <div className="truncate text-xs text-muted @max-[12em]:whitespace-normal @max-[12em]:break-words">{l.meta}</div>
                 {l.shipsFrom && (
                   <div className="mt-1 text-xs font-bold text-brand">
                     {preorderLine({ ...l, shipsFrom: l.shipsFrom })}
                   </div>
                 )}
-                <div className="mt-1 truncate font-pixel text-[8px] text-brand-soft">
+                <div className="mt-1 truncate font-pixel text-[8px] text-brand-soft @max-[12em]:whitespace-normal @max-[12em]:break-words">
                   {l.seller.toUpperCase()}
                 </div>
               </div>

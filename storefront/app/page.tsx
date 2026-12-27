@@ -9,6 +9,7 @@ import TrackViewItemList from "@/components/analytics/TrackViewItemList";
 import HolidayBanner from "@/components/promo/HolidayBanner";
 import HeroCarousel from "@/components/home/HeroCarousel";
 import HomeHero from "@/components/home/HomeHero";
+import BoostersRow from "@/components/home/BoostersRow";
 import ChristmasClosedNote, { OpenEveryDay } from "@/components/chrome/ChristmasClosedNote";
 import { christmasClosedNote, newYearClosedNote, openEveryDay, pickupBeforeChristmas, showChristmasClosed } from "@/lib/christmas";
 import NextEventBar from "@/components/home/NextEventBar";
@@ -18,6 +19,7 @@ import { guideBySlug, guidePath } from "@/lib/guides";
 import { eventLines, homeTournamentAnswer, nextDated, type EventLine } from "@/lib/events";
 import { heroSlides } from "@/lib/hero";
 import { loadCatalog } from "@/lib/catalog";
+import { boostersRow } from "@/lib/boosters-row";
 import { byRelevance } from "@/lib/sealed-sort";
 import { loadVitrine } from "@/lib/vitrine";
 import { loadStoreReviews } from "@/lib/avaliacoes-server";
@@ -91,10 +93,13 @@ export default async function HomePage() {
   const guides = homeGuides();
   // Lote 274: até 24/12, a linha da retirada de Natal no alto, com link para o guia de presente.
   const gift = guideBySlug(GIFT_GUIDE_SLUG);
+  // G1361: até 10/01, os boosters avulsos do menor preço, antes do carrossel.
+  const boosters = boostersRow(sealed);
   return (
     <>
       {gift && <GiftPickupLine bar initial={showGiftPickup()} href={guidePath(gift)} />}
       {nextEvent && <NextEventBar event={nextEvent} />}
+      <BoostersRow items={boosters} />
       {slides.length > 0 ? (
         // With a live carousel the home shows only the top bar and the carousel;
         // the gift banner comes back only when there is no live slide.

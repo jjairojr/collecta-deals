@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { guidePath, type Guide } from "@/lib/guides";
+import { guideNow, guidePath, type Guide } from "@/lib/guides";
 
 export default function GuideLinks({ guides, title = "Guias" }: { guides: Guide[]; title?: string }) {
   if (guides.length === 0) {
@@ -12,7 +12,7 @@ export default function GuideLinks({ guides, title = "Guias" }: { guides: Guide[
         {guides.map((g) => (
           <li key={g.slug}>
             <Link href={guidePath(g)} className="text-brand-soft underline-offset-4 hover:underline">
-              {g.title}
+              {guideNow(g).title}
             </Link>
           </li>
         ))}

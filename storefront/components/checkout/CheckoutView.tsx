@@ -1333,8 +1333,11 @@ export default function CheckoutView({
     [],
   );
   const itemRows = lines.map((l) => (
-    <li key={l.sku} className="flex items-start justify-between gap-3">
-      <span className="min-w-0">
+    // G1349 (design.md "G1349"): com letra grande o preço desce para baixo do nome, à direita.
+    // A quebra é do próprio flex: o nome nunca fica com menos de 5rem (cresce com a letra).
+    // Com letra normal, a 320 o nome tem 96-108 px e nada muda; 7rem já quebraria.
+    <li key={l.sku} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+      <span className="min-w-0 flex-[1_1_5rem]">
         {/* G1345: o nome curto das ETB e do booster 30 JP (lineName), sempre inteiro, sem corte:
             é o último passo antes de pagar, e a 320 o corte deixava a 30 Anos PC igual à 30 Anos. */}
         <span className="break-words text-white">
@@ -1348,7 +1351,7 @@ export default function CheckoutView({
           <span className="block text-xs font-bold text-brand">{preorderLine({ ...l, shipsFrom: l.shipsFrom })}</span>
         )}
       </span>
-      <span className="shrink-0 font-pixel text-[10px] text-white">{brl(unitPriceFor(l, payment) * l.qty)}</span>
+      <span className="ml-auto shrink-0 font-pixel text-[10px] text-white">{brl(unitPriceFor(l, payment) * l.qty)}</span>
     </li>
   ));
   const units = unitCount(lines);
@@ -1997,7 +2000,8 @@ export default function CheckoutView({
   );
 
   return (
-    <Container narrow className="pb-32 pt-2 lg:pb-9">
+    // G1369: abaixo de 200 px (só com zoom 200%) o px-5 da página deixava o CEP cortado.
+    <Container narrow className="pb-32 pt-2 lg:pb-9 max-[199px]:px-2">
       <Link
         href="/carrinho"
         className="inline-flex min-h-[44px] items-center gap-1 text-sm text-brand-soft underline-offset-4 hover:underline"
@@ -2265,7 +2269,7 @@ export default function CheckoutView({
                     )}
                     {/* G913 (CEO): 1 linha acima das opções no lugar do aviso repetido em cada transportadora. */}
                     {christmasLine && <p className="mb-3 text-sm font-bold text-white">{christmasShippingLine()}</p>}
-                    <div className="grid gap-[9px]" role="radiogroup" aria-label="Como receber">
+                    <div className="grid grid-cols-[minmax(0,1fr)] gap-[9px]" role="radiogroup" aria-label="Como receber">
                       {pickupFirst && pickupCard}
                       {hasCEP &&
                         !localScreen &&
@@ -2429,7 +2433,7 @@ export default function CheckoutView({
               {/* G874 (b): "Pix aqui. Cartão? Abra no navegador." só aqui, no Pagamento. Com o
                   cartão marcado, fica o aviso do cartão (InAppCardNotice) logo abaixo. */}
               {inApp && !cardOutside && <InAppEarlyNotice tried={outsideTried} onOpenBrowser={openOutside} />}
-              <div className="grid gap-3" role="radiogroup" aria-label="Forma de pagamento">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3" role="radiogroup" aria-label="Forma de pagamento">
                 {/* Lote 167: cada card com a cotação da sua forma (G534); valor sem quebrar e
                     itens e frete em duas linhas (G536). */}
                 <ChoiceCard

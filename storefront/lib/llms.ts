@@ -7,12 +7,13 @@ import { preorderNote, storeToday } from "@/lib/preorder";
 import { categoryPath, liveCategories } from "@/lib/accessory-guide";
 import { GAME_HUBS } from "@/lib/game-hubs";
 import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
-import { GUIDES, guidePath, shelfProducts, type Guide } from "@/lib/guides";
+import { GUIDES, guideNow, guidePath, shelfProducts, type Guide } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { absoluteURL } from "@/lib/site";
 import { sealedShortName } from "@/lib/titles";
 import { graderWords } from "@/lib/stock-words";
 import { freeShippingRule } from "@/lib/free-shipping";
+import { SINGLES_PROMISE } from "@/lib/single-faq";
 import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT, STORE_PROFILES } from "@/lib/store";
 import type { Accessory, Sealed } from "@/lib/types";
 
@@ -75,6 +76,8 @@ export function llmsLines(catalog: Catalog, today: string = storeToday()): strin
     `- Entrega: para todo o Brasil com código de rastreio, frete calculado pelo CEP no checkout${freeShippingMinBRL > 0 ? `; ${freeShippingRule(freeShippingMinBRL).replace(/^F/, "f").replace(/\.$/, "")}` : ""}; postagem em até ${HANDLING_LABEL}; o prazo de entrega depende do CEP e aparece no checkout; retirada grátis na loja em Goiânia`,
     // G1095: "todos os dias" sai de 26/12 até 01/01 (openEveryDay), quando a loja fecha em 31/12 e 01/01.
     // G1102: e em 25/12, quando a loja não abre.
+    // G1352: a frase das páginas de carta avulsa (SINGLES_PROMISE), igual à do site.
+    `- Cartas avulsas: ${SINGLES_PROMISE}`,
     `- Torneios: toda semana na loja, com torneios com premiação, torneios gratuitos e encontros 4fun; mesas para jogar${openEveryDay(today) ? " todos os dias" : ""}`,
     `- Perfis: ${STORE_PROFILES.join(", ")}`,
     "",
@@ -112,7 +115,8 @@ export function llmsLines(catalog: Catalog, today: string = storeToday()): strin
     ),
     "",
     "## Guias",
-    ...GUIDES.flatMap((g) => [link(g.title, guidePath(g), g.answer), ...guideProductLines(g, sealed, accessories)]),
+    // G1354: de 26/12 em diante, o título do guia sem Natal (guideNow), pela mesma data.
+    ...GUIDES.flatMap((g) => [link(guideNow(g, today).title, guidePath(g), g.answer), ...guideProductLines(g, sealed, accessories)]),
     "",
     sealed.some((s) => s.shipsFrom) ? "## Selados em estoque e em pré-venda" : "## Selados em estoque",
     ...sealed.map((s) => productLine(s, "selado")),

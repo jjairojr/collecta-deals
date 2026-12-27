@@ -6,9 +6,10 @@ import { GUIDES, guideFaq } from "@/lib/guides";
 import { llmsLines } from "@/lib/llms";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { sealedGeneral } from "@/lib/sealed-faq";
-import { setsOf } from "@/lib/sets";
+import { llmsListsSet, setLlmsLabel, setsOf } from "@/lib/sets";
+import { singleFaq } from "@/lib/single-faq";
 import { absoluteURL } from "@/lib/site";
-import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
+import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
 
 // Versão longa do llms.txt: o mesmo índice, mais as políticas em texto, as
 // perguntas frequentes e um resumo das coleções de cartas avulsas (contagem e
@@ -45,7 +46,7 @@ export async function GET(): Promise<Response> {
     `Mais: ${absoluteURL("/politica-de-devolucao")}`,
     "",
     "## Termos de venda (resumo)",
-    `Site operado por ${STORE.legalName}, CNPJ ${STORE.cnpj}. Preços em reais, que podem mudar sem aviso; vale o preço do momento em que o pedido é pago. Boa parte do estoque é peça única: o item só fica garantido depois do pagamento. Cada carta é conferida à mão e anunciada com a condição (NM, LP, MP, HP); todas são originais. Produto selado é vendido com o lacre de fábrica.`,
+    `Site operado por ${STORE.legalName}, CNPJ ${STORE.cnpj}. Preços em reais, que podem mudar sem aviso; vale o preço do momento em que o pedido é pago. Boa parte do estoque é peça única: o item só fica garantido depois do pagamento. Cada carta é conferida à mão e anunciada com a condição (NM, SP, LP, MP, HP); todas são originais. Produto selado é vendido com o lacre de fábrica.`,
     `Mais: ${absoluteURL("/termos")}`,
     "",
     "## Loja física",
@@ -57,6 +58,9 @@ export async function GET(): Promise<Response> {
     "",
     "## Perguntas frequentes",
     ...sealedGeneral(freeShippingMinBRL).flatMap((f) => [`### ${f.q}`, f.a, ""]),
+    // G1352: as 3 perguntas da página de cada carta avulsa, com o texto dela (singleFaq). O jogo é
+    // a lista da loja (STORE_GAMES) e a condição é NM, a de toda carta sem outra condição (catalog.ts).
+    ...singleFaq(STORE_GAMES, "NM", freeShippingMinBRL).flatMap((f) => [`### ${f.q}`, f.a, ""]),
     ...GUIDES.flatMap((g) => guideFaq(g).map((f) => `### ${f.q}\n${f.a}\n`)),
     "",
     "## Cartas avulsas por coleção",
@@ -64,11 +68,12 @@ export async function GET(): Promise<Response> {
   for (const g of games.filter((x) => isGameId(x.id))) {
     const ofGame = singles.filter((s) => s.game === g.id);
     lines.push("", `### ${GAME_NAMES[g.id]} (${ofGame.length} cartas)`);
-    for (const set of setsOf(ofGame, g.id)) {
+    // G1353: DON não é coleção (llmsListsSet).
+    for (const set of setsOf(ofGame, g.id).filter((x) => llmsListsSet(g.id, x.code))) {
       const prices = ofGame.filter((s) => s.set === set.code).map((s) => s.price);
       const max = Math.max(...prices);
       lines.push(
-        `- [${set.label}](${absoluteURL(`/singles/${g.id}/colecao/${set.slug}`)}): ${set.count} ${set.count === 1 ? "carta" : "cartas"}, de ${brl(set.minPrice)}${max > set.minPrice ? ` a ${brl(max)}` : ""} no Pix`,
+        `- [${setLlmsLabel(g.id, set.code)}](${absoluteURL(`/singles/${g.id}/colecao/${set.slug}`)}): ${set.count} ${set.count === 1 ? "carta" : "cartas"}, de ${brl(set.minPrice)}${max > set.minPrice ? ` a ${brl(max)}` : ""} no Pix`,
       );
     }
   }
