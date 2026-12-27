@@ -2,7 +2,7 @@ import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
 import { graderOf } from "@/lib/grade";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
-import { baseCardName, setCodes, setName } from "@/lib/sets";
+import { baseCardName, hasPrintedTotals, printedTotal, setCodes, setName } from "@/lib/sets";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
 // Busca do site: cartas, selados e acessórios do catálogo que o servidor já
@@ -39,9 +39,10 @@ export interface SearchResult {
    * Só quando o termo é só um número com o total ("199/165", "GG30/GG70") e não acha
    * nada: as cartas em estoque com aquele número, de qualquer coleção. A regra fica: o
    * número sozinho não entra no resultado; a tela mostra estas cartas à parte (G390).
-   * `number` é o termo como foi digitado, em maiúscula.
+   * `number` é o termo como foi digitado, em maiúscula. As `sameTotal` primeiras são da
+   * coleção pedida (total igual), G616.
    */
-  byNumber?: { number: string; singles: Single[] };
+  byNumber?: { number: string; singles: Single[]; sameTotal: number };
 }
 
 /* ── Texto ─────────────────────────────────────────────────────── */
@@ -234,9 +235,17 @@ const KIND_WORDS: Record<SearchKind, string> = {
   accessory: "acessorio",
 };
 
+// "EustassCaptainKid" e "TopLoader" escondem as palavras no meio.
+function nameTokens(item: Product): string[] {
+  return tokens(item.name.replace(/([a-z])([A-Z])/g, "$1 $2"));
+}
+
+// G1240: o código da promo que só está no endereço do selado ("...-p-159-..."). Só o
+// formato de código de One Piece, para não pegar número solto do endereço.
+const SLUG_CODE = /(?:^|-)((?:p|op\d{2}|st\d{2}|eb\d{2}|prb\d{2})-\d{3})(?=-|$)/;
+
 function docOf<T extends Product>(item: T): Doc<T> {
-  // "EustassCaptainKid" e "TopLoader" escondem as palavras no meio.
-  const name = tokens(item.name.replace(/([a-z])([A-Z])/g, "$1 $2"));
+  const name = nameTokens(item);
   const lower = plain(item.name);
   const variant = item.kind === "single" ? (item.variant ?? "") : "";
   const language = plain(`${item.language ?? ""} ${variant} ${lower}`);
@@ -254,6 +263,9 @@ function docOf<T extends Product>(item: T): Doc<T> {
     nicknames.push(...ACCESSORY_NICKNAMES.filter((n) => n.match.test(lower)).map((n) => n.words));
   }
   const codes = [item.set];
+  if (item.kind === "sealed") {
+    codes.push(item.slug.match(SLUG_CODE)?.[1] ?? "");
+  }
   const graders = item.kind === "single" && item.grade ? [graderOf(item.grade)] : [];
   if (item.kind === "single") {
     const card = plain(`${item.name} ${variant}`);
@@ -318,8 +330,12 @@ function parse(term: string, prefixes: Set<string>): Word[] {
   const joined: string[] = [];
   for (const w of raw) {
     const last = joined[joined.length - 1];
+    // G1239: "op09 009" é o código "OP09-009", como "op09-009" e "op09009".
+    const code = last?.match(/^([a-z]{2,4})-?(\d{2})$/i);
     if (last && /^\d/.test(w) && prefixes.has(plain(last))) {
       joined[joined.length - 1] = `${last} ${w}`;
+    } else if (code && prefixes.has(plain(code[1])) && /^\d{3}$/.test(w)) {
+      joined[joined.length - 1] = `${code[1]}${code[2]}-${w}`;
     } else {
       joined.push(w);
     }
@@ -336,6 +352,29 @@ function parse(term: string, prefixes: Set<string>): Word[] {
       fraction: /^\d+\/\d+$/.test(w) ? tokens(w)[0] : undefined,
       card: /^#?0\d+$/.test(w),
     }));
+}
+
+// G307: como o fã brasileiro chama os Yonkou de One Piece. Só a frase inteira vale, e vira o
+// nome da carta antes da busca. As palavras soltas ("branca", "negra", "ruivo", "white") não
+// entram no produto nem na correção: "deck box branca" segue virando "deck box branco".
+const PHRASES: { words: string[]; name: string }[] = [
+  { words: ["barba", "branca"], name: "edward newgate" },
+  { words: ["whitebeard"], name: "edward newgate" },
+  { words: ["barba", "negra"], name: "marshall teach" },
+  { words: ["blackbeard"], name: "marshall teach" },
+  { words: ["shanks", "ruivo"], name: "shanks" },
+  { words: ["akagami"], name: "shanks" },
+];
+
+function phrases(term: string): string {
+  const raw = term.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (let i = 0; i < raw.length; ) {
+    const hit = PHRASES.find((p) => p.words.every((w, k) => plain(raw[i + k] ?? "") === w));
+    out.push(hit ? hit.name : raw[i]);
+    i += hit ? hit.words.length : 1;
+  }
+  return out.join(" ");
 }
 
 /* ── Nota ──────────────────────────────────────────────────────── */
@@ -440,16 +479,46 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
       continue;
     }
     const off = distance(word.glued, known, limit);
-    if (off <= limit && (!best || off < best.off || (off === best.off && count > best.count))) {
+    // G625: no empate, a palavra de 5 letras ou mais ganha do nome de 4. "zoruo" segue
+    // virando Zorua e "beloa" segue virando "below", como antes (ACEITE-676).
+    const longer = (w: string) => (w.length >= MIN_FIX ? 1 : 0);
+    const wins =
+      !best ||
+      off < best.off ||
+      (off === best.off &&
+        (longer(known) > longer(best.word) || (longer(known) === longer(best.word) && count > best.count)));
+    if (off <= limit && wins) {
       best = { word: known, off, count };
     }
   }
   return best?.word;
 }
 
+// G625: palavras de 4 letras de nome de carta que não são nome de personagem. Ficam fora
+// da correção: "zorro" vira Zoro, mas "calma" não vira Calm Mind.
+const COMMON_SHORT = new Set(
+  (
+    "mega pack vmax swsh team iron sand gift side ball fire last wind fury from mind soul rare pray your sail " +
+    "that most miss lead hack card full will wing dark moon bone blue wall defy helm wild claw tool gray past " +
+    "tomb rage tome meek mask wolf horn disc roar gust monk dune dame calm time body mage rune star live dual " +
+    "holo foil case mini selo deck lote capa lata game play gold king lord rock fist edge tail land " +
+    // Nome de verdade, mas a uma letra de palavra comum: "massa", "áudio", "porco".
+    "masa adio poro"
+  ).split(" "),
+);
+
 function vocabularyOf(docs: Doc[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const doc of docs) {
+    // G625: nome de 4 letras só de carta avulsa ("Zoro", "Nami", "Koby"), para a pessoa que
+    // escreve com uma letra a mais achar a carta.
+    const short =
+      doc.item.kind === "single"
+        ? nameTokens(doc.item).filter((w) => w.length === MIN_FIX - 1 && !COMMON_SHORT.has(w) && !REAL_NAMES.has(w))
+        : [];
+    for (const w of new Set(short)) {
+      out.set(w, (out.get(w) ?? 0) + 1);
+    }
     // G1184: o nome do jogo colado ("onepiece"), para "onepice" achar One Piece. Só jogo com
     // produto à venda: jogo que a loja não tem segue sem resultado.
     const game = doc.item.kind === "accessory" ? undefined : GAME_NAMES[doc.item.game];
@@ -505,7 +574,7 @@ export function searchCatalog(
     };
   };
 
-  const words = parse(term, prefixes);
+  const words = parse(phrases(term), prefixes);
   if (words.length === 0) {
     return { sealed: [], singles: [], accessories: [], total: 0, order: [], soldOut: [], parts: [] };
   }
@@ -518,10 +587,32 @@ export function searchCatalog(
     const same = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
     // A carta gravada só com o número ("199", "GG30") ou com o mesmo total. Com outro
     // total ("199/298") é de outra coleção: fica de fora.
-    const found = singles
-      .filter((d) => same(d.number, left) || same(d.number, [...left, ...right]))
-      .map((d) => d.item);
-    return { ...asTyped, byNumber: { number: words[0].raw.toUpperCase(), singles: found } };
+    const found = singles.filter((d) => same(d.number, left) || same(d.number, [...left, ...right]));
+    // G616: primeiro a de total igual (gravado na carta ou o impresso da coleção), depois a
+    // de coleção sem total conhecido, por fim a de outro total. Só ordena, ninguém sai.
+    // Com letras ("GG30/GG70"), o número já diz a subcoleção: todas contam como iguais.
+    // Jogo sem tabela de totais (Riftbound, One Piece) conta como de outro total: "025/165"
+    // não põe uma carta do Riftbound antes da Iron Leaves (ACEITE-676).
+    const total = Number(right.join(""));
+    const rank = (d: Doc<Single>) => {
+      if (same(d.number, [...left, ...right]) || !/^\d+$/.test(right.join(""))) {
+        return 0;
+      }
+      const known = printedTotal(d.item.game, d.item.set);
+      if (known === undefined) {
+        return hasPrintedTotals(d.item.game) ? 1 : 2;
+      }
+      return known === total ? 0 : 2;
+    };
+    const ranked = found.map((d) => ({ item: d.item, r: rank(d) })).sort((a, b) => a.r - b.r);
+    return {
+      ...asTyped,
+      byNumber: {
+        number: words[0].raw.toUpperCase(),
+        singles: ranked.map((x) => x.item),
+        sameTotal: ranked.filter((x) => x.r === 0).length,
+      },
+    };
   }
   if (!exact) {
     const vocabulary = vocabularyOf(live);
