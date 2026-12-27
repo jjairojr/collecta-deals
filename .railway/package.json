@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "SDK da Railway só para railway config plan/apply (G941). Não entra no build.",
+  "devDependencies": {
+    "railway": "3.26.0"
+  }
+}
