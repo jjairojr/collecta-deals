@@ -193,6 +193,7 @@ func (s *Server) handleAvalOpen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.avalLimits.allowOpen(draftIP(r)) {
+		logIPLimit(r, "avaliacao")
 		avalFail(w, http.StatusTooManyRequests, "muitas_tentativas", "")
 		return
 	}
@@ -234,6 +235,7 @@ func (s *Server) handleAvalSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	token := r.PathValue("token")
 	if !s.avalLimits.allowSend(draftIP(r), token) {
+		logIPLimit(r, "avaliacao")
 		avalFail(w, http.StatusTooManyRequests, "muitas_tentativas", "")
 		return
 	}
