@@ -1,5 +1,6 @@
 import "server-only";
 import { cardFeedTitle } from "@/lib/card-name";
+import { sealedShortName } from "@/lib/titles";
 import { loadCatalog } from "@/lib/catalog";
 import { shipsFree } from "@/lib/free-shipping";
 import { feedID, maker } from "@/lib/product-id";
@@ -136,7 +137,8 @@ async function sealedRow(s: Sealed): Promise<FeedItem | null> {
   return {
     id: feedID(s.slug),
     title: clamp(
-      `${s.headline ?? s.name} — ${s.format === "Booster Box" ? "Caixa de Booster " : ""}${s.gameLabel} lacrado`,
+      // G1301: o nome curto do title (G1221), e não o nome do cadastro.
+      `${sealedShortName(s)} — ${s.format === "Booster Box" ? "Caixa de Booster " : ""}${s.gameLabel} lacrado`,
       150,
     ),
     description: clamp(

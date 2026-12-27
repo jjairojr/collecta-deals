@@ -25,7 +25,8 @@ func clientWith(t *testing.T, s stub) *Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Client{payments: payment.NewClient(cfg)}
+	// A busca e a leitura do pagamento vão direto (direct.go); a biblioteca fica para cancelar.
+	return &Client{payments: payment.NewClient(cfg), token: "TEST-token", http: &http.Client{Transport: roundTrip(s)}}
 }
 
 func reply(code int, body string) stub {
@@ -79,7 +80,7 @@ func TestPaymentsByReferenceErrorsCarryNoBody(t *testing.T) {
 	cases := map[string]stub{
 		"HTTP 400": reply(400, `{"message":"fulano@exemplo.com"}`),
 		"HTTP 500": reply(500, `fulano@exemplo.com`),
-		"leitura":  reply(200, `{"results": fulano@exemplo.com`),
+		"ilegível": reply(200, `{"results": fulano@exemplo.com`),
 		"rede":     func(*http.Request) (*http.Response, error) { return nil, errors.New("dial fulano@exemplo.com") },
 	}
 	for want, s := range cases {

@@ -140,13 +140,18 @@ test("G1246.6 os lugares que abriam o guia leem a constante, sem passar pelo 308
 
 // Os nomes das ETB no ar em 26/12 (cadastro, sem mudança).
 const etb = (slug, name, language, headline = name) => ({ kind: "sealed", game: "pokemon", gameLabel: "Pokémon", set: "", language, slug, name, headline });
-const ETBS = [
+// G1321 (main 8338dd52): as 3 ETB Pokémon Center ganharam o "O que vem" com 11 pacotes, e pacotes não saem
+// do title, nem acima de 60. Ficam fora da lista de 60, no G1247.1b, com o mesmo title da main.
+// No ar vale o title fixo da G1317 (lib/sealed-names.ts).
+const PCS = [
   [etb("fogo-pc", "Coleção Treinador Avançado - Megaevolução 2 - Fogo Fantasmagórico - Pokémon Center", "Inglês"),
-    "ETB Fogo Fantasmagórico Pokémon Center | Collecta"],
+    "ETB Fogo Fantasmagórico Pokémon Center (11 pacotes) | Collecta"],
   [etb("herois-pc", "Coleção Treinador Avançado - Megaevolução 2.5 - Heróis Excelsos - Pokémon Center", "Inglês"),
-    "ETB Heróis Excelsos Pokémon Center | Collecta"],
+    "ETB Heróis Excelsos Pokémon Center (11 pacotes) | Collecta"],
   [etb("30-pc", "Coleção Treinador Avançado - Celebração de 30 Anos - Pokémon Center", "Inglês"),
-    "ETB Celebração de 30 Anos Pokémon Center | Collecta"],
+    "ETB Celebração de 30 Anos Pokémon Center (11 pacotes) | Collecta"],
+];
+const ETBS = [
   [etb("pitch-black", "Elite Trainer Box Pitch Black", "Inglês"),
     "ETB Pitch Black – Elite Trainer Box · Pokémon | Collecta"],
   [etb("reinado-delta", "Coleção Treinador Avançado (ETB) - Megaevolução 6 - Reinado Delta", "Português",
@@ -169,6 +174,15 @@ test("G1247.1 toda ETB começa com \"ETB\", leva \"Elite Trainer Box\" quando ca
   }
 });
 
+test("G1247.1b as 3 ETB Pokémon Center guardam os 11 pacotes (G1321) e, sem espaço, não levam \"Elite Trainer Box\"", () => {
+  for (const [item, esperado] of PCS) {
+    const t = sealedProductTitle(item).absolute;
+    assert.equal(t, esperado, item.slug);
+    assert.ok(t.startsWith("ETB "), item.slug);
+    assert.doesNotMatch(t, /Elite Trainer Box|Coleção Treinador Avançado/, item.slug);
+  }
+});
+
 test("G1247.2 sem caber nem com \"Elite Trainer Box\", fica \"ETB\" na frente com o idioma", () => {
   const longo = etb("longo", "Coleção Treinador Avançado - Megaevolução 9 - Coleção de Nome Bem Comprido - Pokémon Center", "Inglês");
   const t = sealedProductTitle(longo).absolute;
@@ -180,7 +194,7 @@ test("G1247.2 sem caber nem com \"Elite Trainer Box\", fica \"ETB\" na frente co
 test("G1247.3 a mudança fica em lib/titles.ts; o nome do cadastro e a description não mudam", () => {
   const src = le("lib/titles.ts");
   assert.match(src, /const ETB_EN = "Elite Trainer Box";/);
-  for (const [item] of ETBS) {
+  for (const [item] of [...PCS, ...ETBS]) {
     const antes = JSON.stringify(item);
     sealedProductTitle(item);
     assert.equal(JSON.stringify(item), antes, item.slug);

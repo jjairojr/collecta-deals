@@ -41,6 +41,13 @@ const nextConfig = {
   async redirects() {
     return [
       { source: "/jogo/:jogo", destination: "/singles/:jogo", permanent: true },
+      // G1265: as cartas 30C e 30C-C passaram para as coleções com nome por extenso
+      // (G1261). Os endereços com a sigla ficam em links de lotes vendidos e de busca;
+      // 308 para a coleção nova, e a query vai junto. Página 2 em diante vai para o começo.
+      { source: "/singles/pokemon/colecao/30c", destination: "/singles/pokemon/colecao/celebracao-de-30-anos", permanent: true },
+      { source: "/singles/pokemon/colecao/30c/pagina/:n", destination: "/singles/pokemon/colecao/celebracao-de-30-anos", permanent: true },
+      { source: "/singles/pokemon/colecao/30c-c", destination: "/singles/pokemon/colecao/celebracao-de-30-anos-cartas-classicas", permanent: true },
+      { source: "/singles/pokemon/colecao/30c-c/pagina/:n", destination: "/singles/pokemon/colecao/celebracao-de-30-anos-cartas-classicas", permanent: true },
       // A busca mora em /buscar. Estes endereços já foram usados ou são os que se
       // tenta primeiro; o termo e o resto do endereço (utm, gclid) vão junto.
       { source: "/search", destination: "/buscar", permanent: true },

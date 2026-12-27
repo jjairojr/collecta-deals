@@ -38,6 +38,9 @@ import { brl, pixelText } from "@/lib/format";
 import { correiosTrackingURL, openCorreiosTracking, orderSituation, plainCode, talkButtonFits, type TextPart } from "@/lib/order-situation";
 import {
   CHECK_HELP,
+  CHECK_HELP_OVER,
+  overRefusedText,
+  type OverAction,
   CHECKING_MIN_MS,
   DOWN_AFTER,
   POLL_LIMIT,
@@ -522,7 +525,16 @@ export default function OrderStatusView({
             </a>
           )}
         </div>
-        {pixOver && <AlreadyPaid number={order.number} checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />}
+        {pixOver && (
+          <AlreadyPaid
+            number={order.number}
+            checking={checking}
+            answer={answer}
+            down={storeDown}
+            onClick={tapCheck}
+            over={order.status === "expired" ? { action: view.soldOut ? null : "COMPRAR DE NOVO" } : undefined}
+          />
+        )}
         <AgainLines lines={view.lines} />
       </Shell>
     );
@@ -548,7 +560,14 @@ export default function OrderStatusView({
             : "O prazo de 2 horas acabou e os itens voltaram para a loja. Não pague com o código antigo: faça um pedido novo."}
         </p>
         <Actions primary={{ href: "/carrinho", label: "FAZER PEDIDO NOVO" }} />
-        <AlreadyPaid number={order.number} checking={checking} answer={answer} down={storeDown} onClick={tapCheck} />
+        <AlreadyPaid
+          number={order.number}
+          checking={checking}
+          answer={answer}
+          down={storeDown}
+          onClick={tapCheck}
+          over={order.status === "cancelled" ? undefined : { action: "FAZER PEDIDO NOVO" }}
+        />
       </Shell>
     );
   }
@@ -804,6 +823,7 @@ function AlreadyPaid({
   answer,
   down,
   onClick,
+  over,
 }: {
   number: number;
   checking: boolean;
@@ -811,7 +831,13 @@ function AlreadyPaid({
   /** A loja não responde: o aviso fica logo acima do botão. */
   down: boolean;
   onClick: () => void;
+  /**
+   * G1324: o Pix venceu (não trocado nem cancelado). A resposta "waiting" vira o texto do
+   * Pix vencido. action é o botão de compra que está acima do JA PAGUEI, ou nulo no esgotado.
+   */
+  over?: { action: OverAction };
 }) {
+  const overText = over && answer === "waiting" ? over : null;
   return (
     <div className="mt-5">
       {down && (
@@ -827,18 +853,37 @@ function AlreadyPaid({
       >
         {checking ? "CONFERINDO..." : "JA PAGUEI, ATUALIZAR"}
       </button>
-      <p aria-live="polite" className="mt-3 text-[13px] text-muted">
-        {CHECK_HELP[answer ?? "none"]}
-        <TalkButton
-          number={number}
-          kind="paguei"
-          origin="pedido_paguei"
-          className="cursor-pointer font-bold text-white underline underline-offset-4"
-        >
-          fale com a gente no WhatsApp
-        </TalkButton>
-        .
-      </p>
+      {/* G1324: a mesma área viva nos dois textos, para o leitor de tela ler a resposta nova. */}
+      <div aria-live="polite" className={`mt-3 text-[13px] text-muted${overText ? " leading-[1.5]" : ""}`}>
+        {overText ? (
+          <>
+            <p className="font-bold text-white">{CHECK_HELP_OVER.title}</p>
+            <p className="mt-1">{CHECK_HELP_OVER.paid}</p>
+            <TalkButton
+              number={number}
+              kind="paguei"
+              origin="pedido_paguei"
+              className="mt-1 inline-flex min-h-11 cursor-pointer items-center text-left text-sm font-bold text-white underline underline-offset-4"
+            >
+              {CHECK_HELP_OVER.talk}
+            </TalkButton>
+            <p className="mt-2">{overRefusedText(overText.action)}</p>
+          </>
+        ) : (
+          <p>
+            {CHECK_HELP[answer ?? "none"]}
+            <TalkButton
+              number={number}
+              kind="paguei"
+              origin="pedido_paguei"
+              className="cursor-pointer font-bold text-white underline underline-offset-4"
+            >
+              fale com a gente no WhatsApp
+            </TalkButton>
+            .
+          </p>
+        )}
+      </div>
     </div>
   );
 }
