@@ -13,6 +13,7 @@ import Stepper from "@/components/ui/Stepper";
 import BuyBar, { BUY_BAR_BUTTON } from "@/components/product/BuyBar";
 import { BAR_BUY_NOW_LIST, BUY_NOW_BUTTON, BUY_NOW_LIST, isBuyNow } from "@/components/product/BuyNow";
 import SoldOutBox from "@/components/product/SoldOutBox";
+import ReturnLine from "@/components/product/ReturnLine";
 import type { SoldOutNext } from "@/lib/sold-out-next";
 import type { PackOrBoxLink } from "@/lib/sealed-guide";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
@@ -479,6 +480,8 @@ export default function SealedDetailView({
               >
                 COMPRAR AGORA
               </button>
+              {/* G1319: colada no botão, sem max-lg:order-1. Carta e acessório: o texto da carta. */}
+              <ReturnLine sealed={sealed} className="mt-2.5" />
               {/* G1198: do pacote à caixa e da caixa ao pacote, logo abaixo do COMPRAR AGORA (16ª volta
                   do Designer): acima dos botões, a 320 ela tiraria o ADICIONAR do booster OP18 da 1ª tela. */}
               {otherPack && (

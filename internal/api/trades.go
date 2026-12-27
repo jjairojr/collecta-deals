@@ -593,6 +593,85 @@ func (s *Server) handleTradesUnsell(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, res.Restored)
 }
 
+// siteSaleCancelText é o aviso do cancelamento de uma venda do site (G1331).
+const siteSaleCancelText = "Venda do site: o cancelamento e o estorno são feitos no pedido"
+
+// cancelSaleResponse é o registro do cancelamento, o lote que recebeu as unidades
+// (em "devolver") e se a venda já estava cancelada antes deste pedido.
+type cancelSaleResponse struct {
+	Cancellation trades.Cancellation `json:"cancellation"`
+	Restored     *trades.Trade       `json:"restored,omitempty"`
+	Already      bool                `json:"already"`
+}
+
+// handleTradesCancel cancela uma venda do painel (G1331): "devolver" põe as
+// unidades de volta no estoque, como o desfazer, com a mesma fila da Liga;
+// "duplicada" apaga a linha sem mexer no estoque. A venda fica registrada como
+// cancelada. Pedido repetido devolve o registro de antes, sem mexer no estoque.
+// Venda do site não se cancela aqui: sem estorno e sem mudar o pedido.
+func (s *Server) handleTradesCancel(w http.ResponseWriter, r *http.Request) {
+	gs := s.stackFor(r.URL.Query())
+	if gs.Trades == nil {
+		http.Error(w, "trades store unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	var in struct {
+		Option string `json:"option"`
+		Reason string `json:"reason"`
+		By     string `json:"by"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	res, err := onLedger(s.ledgersFor(gs), func(st *trades.Store) (trades.Cancelled, error) {
+		return st.Cancel(r.PathValue("id"), trades.CancelInput{Option: in.Option, Reason: in.Reason, By: in.By})
+	})
+	switch {
+	case errors.Is(err, trades.ErrNotFound):
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	case errors.Is(err, trades.ErrSiteSale):
+		writeError(w, http.StatusConflict, map[string]any{"error": siteSaleCancelText})
+		return
+	case errors.Is(err, trades.ErrNotSold):
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	case errors.Is(err, trades.ErrSemLastro):
+		writeError(w, http.StatusConflict, map[string]any{"error": err.Error()})
+		return
+	case errors.Is(err, trades.ErrCancelOption), errors.Is(err, trades.ErrCancelReason):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	case err != nil:
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	out := cancelSaleResponse{Cancellation: res.Cancellation, Already: res.Already}
+	if res.Already {
+		writeJSON(w, out)
+		return
+	}
+	sale := res.Cancellation.Sale
+	game := gs.Game.ID
+	if sale.Kind == trades.KindAccessory {
+		game = accessoryGameID
+	}
+	purchase := sale.PurchaseID
+	if res.Cancellation.Option == trades.CancelRestock {
+		s.queueStockReturn(game, sale)
+		s.queueLinkedReturn(game, sale)
+		s.clearCounterSold(game, sale, time.Now())
+		out.Restored = &res.Restored
+		purchase = res.Restored.PurchaseID
+	}
+	if err := s.reallocateOrders(sale.PurchaseID, purchase); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, out)
+}
+
 func (s *Server) handleTradesDelete(w http.ResponseWriter, r *http.Request) {
 	gs := s.stackFor(r.URL.Query())
 	if gs.Trades == nil {

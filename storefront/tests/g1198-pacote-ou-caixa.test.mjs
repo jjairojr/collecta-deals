@@ -132,6 +132,9 @@ test("a página passa a linha e a mostra logo abaixo do COMPRAR AGORA, não acim
   assert.ok(preco > 0 && faixa > preco && adicionar > faixa && comprar > adicionar, "preço, faixa, ADICIONAR, COMPRAR AGORA");
   assert.ok(aqui > fimDoBotao && fimDoBotao > comprar, "a linha vem depois do COMPRAR AGORA");
   assert.ok(specs > aqui, "e antes das especificações, ainda na caixa de compra");
-  // entre o fim do COMPRAR AGORA e a linha, nada que ocupe a tela
-  assert.match(view.slice(fimDoBotao, aqui), /^<\/button>\s*$/);
+  // entre o fim do COMPRAR AGORA e a linha, só a linha de devolução da G1319 (colada no botão)
+  assert.match(
+    view.slice(fimDoBotao, aqui),
+    /^<\/button>\s*<ReturnLine sealed=\{sealed\} className="mt-2\.5" \/>\s*$/,
+  );
 });
