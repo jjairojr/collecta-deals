@@ -40,7 +40,9 @@ test("G1352.1 singleFaq dá o texto que a página da carta já mostrava", () => 
     { q: "Como é o envio?", a: ENVIO },
   ]);
   const lp = singleFaq("One Piece Card Game", "LP", MIN);
-  assert.deepEqual(lp[1], { q: "O que significa condição LP?", a: OUTRA });
+  // G1242: LP ganhou a frase dela (antes caía no texto geral, OUTRA). Ver g1360-condicao-e-slab.
+  assert.deepEqual(lp[1], { q: "O que significa condição LP?", a: "Lightly Played: carta pouco jogada, com marcas leves de uso nas bordas ou na superfície." });
+  assert.notEqual(lp[1].a, OUTRA);
   assert.equal(lp[0].a, ORIGINAL("One Piece Card Game"));
   // Com frete grátis, a regra vem depois de 1 espaço, como o "<> {freeShippingRule(…)}</>" de antes.
   assert.equal(lp[2].a, `${ENVIO} ${freeShippingRule(MIN)}`);

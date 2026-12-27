@@ -73,10 +73,16 @@ test("FAQ da carta: a frase inteira depois do texto fixo", () => {
   const carta = le("app/carta/[slug]/page.tsx");
   // G1352: o texto saiu da página para lib/single-faq.ts (singleFaq), que o llms-full também lê.
   assert.match(carta, /singleFaq\(item\.gameLabel, item\.condition, freeShippingMinBRL\)/);
+  // G1360: a frase muda na carta graduada (SHIPPING_GRADED), e as duas acabam no mesmo ponto antes
+  // da regra do frete grátis.
+  const faq = le("lib/single-faq.ts");
   assert.match(
-    le("lib/single-faq.ts"),
-    /Em Goiânia você pode retirar na loja sem frete\.\$\{freeShippingMinBRL > 0 \? ` \$\{freeShippingRule\(freeShippingMinBRL\)\}` : ""\}/,
+    faq,
+    /\$\{graded \? SHIPPING_GRADED : SHIPPING_SINGLE\}\$\{freeShippingMinBRL > 0 \? ` \$\{freeShippingRule\(freeShippingMinBRL\)\}` : ""\}/,
   );
+  for (const nome of ["SHIPPING_SINGLE", "SHIPPING_GRADED"]) {
+    assert.match(faq, new RegExp(`const ${nome} =\\s*"[^"]*Em Goiânia você pode retirar na loja sem frete\\.";`), nome);
+  }
   assert.doesNotMatch(carta, /Tem \{/);
 });
 
