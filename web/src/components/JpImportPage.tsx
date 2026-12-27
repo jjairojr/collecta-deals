@@ -115,7 +115,7 @@ export default function JpImportPage() {
         o custo da Card Rush convertido, sem frete nem imposto.
       </p>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
         <Kpi icon={<Layers className="h-5 w-5" />} label="Cartas" value={String(rows.length)} sub={`de ${resp.count} AR/SAR`} />
         <Kpi icon={<Store className="h-5 w-5" />} label="Card Rush" value={stampLabel(capturedDay)} sub="captura de preços" />
         <Kpi icon={<CalendarClock className="h-5 w-5" />} label="Liga" value={resp.trackingDate ? stampLabel(resp.trackingDate) : "—"} sub="leitura mais nova" />

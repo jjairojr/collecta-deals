@@ -99,7 +99,7 @@ export default function PromosPage() {
         desative.
       </p>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
         <Kpi icon={<Ticket className="h-5 w-5" />} label="Cupons ativos" value={String(active)} missing={missing} sub={`${promos.length} no total`} />
         <Kpi icon={<Ticket className="h-5 w-5" />} label="Usos" value={String(uses)} missing={missing} sub="pedidos com cupom" />
         <Kpi icon={<Coins className="h-5 w-5" />} label="Desconto dado" value={brl2(discount)} missing={missing} sub="somando todos os cupons" />
@@ -279,7 +279,7 @@ function PromoForm({
 
   return (
     <Card className="space-y-3 p-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
         <Field label="Código">
           <Input
             value={code}

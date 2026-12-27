@@ -520,7 +520,7 @@ export default function PurchasesPage({
         fora de um pedido é avulso.
       </p>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
         <Kpi
           icon={<Coins className="h-5 w-5" />}
           label="Total em compras"
@@ -608,7 +608,7 @@ export default function PurchasesPage({
               {creating ? "Cancelar" : "Nova compra"}
             </Button>
           ) : (
-            <Button variant="primary" className="max-sm:h-11" onClick={() => setAddingLoose((v) => !v)}>
+            <Button variant="primary" className="max-sm:h-11 max-[259px]:px-2.5 max-[259px]:[&_svg]:hidden" onClick={() => setAddingLoose((v) => !v)}>
               {addingLoose ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
               {addingLoose ? "Fechar" : "Novo item avulso"}
             </Button>
@@ -929,7 +929,7 @@ function PurchaseForm({
 
   return (
     <Card className="space-y-3 p-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
         <Field label="Data">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
@@ -2548,7 +2548,7 @@ function AddItemForm({
 
   return (
     <Card className="space-y-3 p-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
         <Field label="Compra">
           <Select value={target} onChange={(e) => setTarget(e.target.value)}>
             <option value="">Sem compra (avulso)</option>
