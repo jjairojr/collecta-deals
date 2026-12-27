@@ -1074,9 +1074,11 @@ function OrderLines({
   return (
     <div className="mt-5 border-t-[3px] border-brand pt-4">
       {viewing && <ArtViewer src={viewing} onClose={() => setViewing(null)} />}
-      <ul className="space-y-3 text-sm">
+      {/* G1364: com letra grande (lista abaixo de 12em), a arte vai para cima do nome, do mesmo
+          tamanho. Com letra 100% a lista tem mais de 12em e nada muda. */}
+      <ul className="@container space-y-3 text-sm">
         {order.lines.map((l, i) => (
-          <li key={`${l.name}-${i}`} className="flex items-center gap-4">
+          <li key={`${l.name}-${i}`} className="flex items-center gap-4 @max-[12em]:flex-col @max-[12em]:items-start">
             <LineArt
               src={l.imageURL}
               alt={l.name}
