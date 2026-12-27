@@ -176,8 +176,13 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
 // pacote de um booster: Booster Box, display e case ficam de fora. O Blister Unitário é
 // 1 booster no blister, então entra também. G1362: "pacote" também. G1361: a linha "Boosters
 // avulsos" da home usa a mesma regra (isSingleBooster), para mostrar a lista do "VER TODOS".
+// G1368: o nome pode começar com o idioma entre parênteses, como "(CHN) Booster - Gem Pack
+// Vol.4". O "(CHN)" não muda o que é: segue 1 booster. "(CHN) Booster Box" segue fora.
 export const SEALED_NICKNAMES: { match: RegExp; words: string }[] = [
-  { match: /^booster\b(?!\s*(box|display|case)\b)|^blister unitario\b/, words: "booster avulso pacotinho pacote envelope" },
+  {
+    match: /^(\([a-z-]{2,5}\)\s*)?(booster\b(?!\s*(box|display|case)\b)|blister unitario\b)/,
+    words: "booster avulso pacotinho pacote envelope",
+  },
 ];
 
 /** G1361: o selado é 1 booster vendido sozinho, pela regra da busca "booster avulso". */
