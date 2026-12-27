@@ -165,10 +165,17 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
 
 // Lote 278 (E330): como o cliente chama o booster vendido sozinho. Só em selado, e só no
 // pacote de um booster: Booster Box, display e case ficam de fora. O Blister Unitário é
-// 1 booster no blister, então entra também. G1362: "pacote" também.
-const SEALED_NICKNAMES: { match: RegExp; words: string }[] = [
+// 1 booster no blister, então entra também. G1362: "pacote" também. G1361: a linha "Boosters
+// avulsos" da home usa a mesma regra (isSingleBooster), para mostrar a lista do "VER TODOS".
+export const SEALED_NICKNAMES: { match: RegExp; words: string }[] = [
   { match: /^booster\b(?!\s*(box|display|case)\b)|^blister unitario\b/, words: "booster avulso pacotinho pacote envelope" },
 ];
+
+/** G1361: o selado é 1 booster vendido sozinho, pela regra da busca "booster avulso". */
+export function isSingleBooster(name: string): boolean {
+  const lower = plain(name);
+  return SEALED_NICKNAMES.some((n) => n.match.test(lower));
+}
 
 // Como o cliente chama o acessório (G440, G441). Só em acessório: "Shield" também é nome de
 // coleção, e "Protector" é nome de carta.
