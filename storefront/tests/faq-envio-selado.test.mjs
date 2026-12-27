@@ -36,7 +36,7 @@ test("home, /selado e /selado/[jogo] usam a resposta do servidor", () => {
   assert.match(le("app/page.tsx"), /sealedShipping\(freeShippingMinBRL\),\n  SEALED_PAYMENT,/);
   assert.match(le("app/page.tsx"), /homeFaq\(nextEvent, catalog\.freeShippingMinBRL\)/);
   assert.match(le("app/selado/page.tsx"), /<FaqSection items=\{sealedGeneral\(catalog\.freeShippingMinBRL\)\} \/>/);
-  assert.match(le("app/selado/[slug]/page.tsx"), /<FaqSection items=\{sealedGeneral\(freeShippingMinBRL\)\} \/>/);
+  assert.match(le("app/selado/[slug]/page.tsx"), /<FaqSection items=\{sealedGeneral\(freeShippingMinBRL, slug\)\} \/>/);
   for (const f of ["app/page.tsx", "app/selado/page.tsx", "app/selado/[slug]/page.tsx", "app/llms-full.txt/route.ts"]) {
     assert.doesNotMatch(le(f), /\bSEALED_SHIPPING\b|\bSEALED_GENERAL\b/, f);
   }
@@ -53,7 +53,7 @@ test("llms-full traz a mesma resposta", async () => {
 test("as outras páginas com FAQ de envio também usam a resposta do servidor", () => {
   const colecao = le("app/selado/[slug]/[colecao]/page.tsx");
   assert.match(colecao, /collectionFaq\(found\.collection, sorted, found\.freeShippingMinBRL\)/);
-  assert.match(colecao, /SEALED_ORIGINAL, sealedShipping\(found\.freeShippingMinBRL\)\]/);
+  assert.match(colecao, /sealedOriginal\(found\.shelf\.game\), sealedShipping\(found\.freeShippingMinBRL\)\]/);
   assert.match(le("app/acessorios/[categoria]/page.tsx"), /\{ \.\.\.sealedShipping\(freeShippingMinBRL\), q: "Como é o envio\?" \}/);
   assert.match(le("app/cartinhas-pokemon/page.tsx"), /sealedShipping\(freeShippingMinBRL\),\n  \];/);
   assert.match(le("components/hub/GameHubPage.tsx"), /\[\.\.\.hub\.faq, sealedShipping\(freeShippingMinBRL\), SEALED_PAYMENT\]/);
