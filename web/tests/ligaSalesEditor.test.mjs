@@ -31,11 +31,13 @@ test("ao abrir: tabela volta ao começo, editor e botões entram na tela, foco e
   assert.ok(fit > 0 && fit < left && left < into);
 });
 
-test("o editor fica preso à esquerda e do tamanho da parte visível da tabela", () => {
-  assert.match(editor, /<div ref=\{box\} className="sticky left-0 max-w-\[min\(100%,calc\(100vw-3rem\)\)\]">/);
-  // Largura visível menos o recuo das células de um lado: inteiro no começo e no fim da rolagem.
+test("o editor fica preso com o recuo da célula e do tamanho da parte visível da tabela", () => {
+  assert.match(editor, /<div ref=\{box\} className="sticky left-4 max-w-\[min\(100%,calc\(100vw-3rem\)\)\]">/);
+  // O sticky usa o recuo das células, e a largura desconta esse recuo dos 2 lados:
+  // mesmo x ao abrir e depois de rolar, sem encostar na borda da tabela.
   assert.match(editor, /inset \+= parseFloat\(getComputedStyle\(cell\)\.paddingLeft\) \|\| 0;/);
-  assert.match(editor, /el\.style\.maxWidth = `min\(100%, \$\{Math\.max\(scroller\.clientWidth - inset, 0\)\}px\)`;/);
+  assert.match(editor, /el\.style\.left = `\$\{inset\}px`;/);
+  assert.match(editor, /el\.style\.maxWidth = `min\(100%, \$\{Math\.max\(scroller\.clientWidth - 2 \* inset, 0\)\}px\)`;/);
   assert.match(editor, /new ResizeObserver\(fit\)/);
   assert.match(editor, /return \(\) => watch\.disconnect\(\);/);
 });

@@ -740,9 +740,10 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
       return;
     }
     const scroller = el.closest<HTMLElement>(".overflow-x-auto");
-    // O editor tem a largura da parte visível da tabela menos o recuo das células de
-    // um lado. Assim, com o sticky, ele fica inteiro na tela no começo, no meio e no
-    // fim da rolagem, com qualquer tamanho de letra ou zoom.
+    // O sticky fica com o mesmo recuo das células (16 px numa venda, mais 8 no item do
+    // pacote), e a largura é a da parte visível da tabela menos esse recuo dos 2 lados.
+    // Assim o editor fica no mesmo lugar ao abrir e depois de rolar, inteiro na tela,
+    // sem encostar na borda, com qualquer tamanho de letra ou zoom.
     const fit = () => {
       if (!scroller) {
         return;
@@ -751,7 +752,8 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
       for (let cell = el.parentElement?.closest("td"); cell && scroller.contains(cell); cell = cell.parentElement?.closest("td")) {
         inset += parseFloat(getComputedStyle(cell).paddingLeft) || 0;
       }
-      el.style.maxWidth = `min(100%, ${Math.max(scroller.clientWidth - inset, 0)}px)`;
+      el.style.left = `${inset}px`;
+      el.style.maxWidth = `min(100%, ${Math.max(scroller.clientWidth - 2 * inset, 0)}px)`;
     };
     fit();
     if (scroller) {
@@ -770,8 +772,9 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
   }, []);
 
   return (
-    // sticky left-0 e a largura da parte visível: rolar a tabela não leva o editor embora.
-    <div ref={box} className="sticky left-0 max-w-[min(100%,calc(100vw-3rem))]">
+    // sticky com o recuo da célula e a largura da parte visível: rolar a tabela não leva
+    // o editor embora nem o cola na borda. left-4 vale até a medida acontecer.
+    <div ref={box} className="sticky left-4 max-w-[min(100%,calc(100vw-3rem))]">
       <div className={`flex flex-wrap gap-2 ${moneyRow}`}>
         <div className="min-w-[9rem] flex-1">
           <FieldLabel>{s.name}</FieldLabel>
