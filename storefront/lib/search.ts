@@ -142,9 +142,18 @@ function wordMatch(word: string, field: Glued, card = false): number {
 
 /* ── Apelidos ──────────────────────────────────────────────────── */
 
+// G1372: o cadastro e o nome da coleção (SET_NAMES_PT) escrevem "Megaevolução" junto, e o
+// cliente escreve "mega evolução". Cada palavra do termo precisa ser palavra inteira do campo, e
+// "evolucao" fica no meio de "megaevolucao". Vale também para o nome da coleção da carta avulsa.
+// O contrário ("megaevolucao" achando "Mega Evolução") já funciona: o campo é colado (glue).
+const WRITTEN_TOGETHER: { match: RegExp; words: string }[] = [
+  { match: /megaevolucao/, words: "mega evolucao" },
+];
+
 // Outros nomes do mesmo produto, como o cliente escreve. Só entra aqui o que é de
 // fato a mesma coisa: apelido nunca troca um produto por outro.
 const NICKNAMES: { match: RegExp; words: string }[] = [
+  ...WRITTEN_TOGETHER,
   { match: /\betb\b|elite trainer|treinador avancado/, words: "etb elite trainer box colecao caixa treinador avancado" },
   { match: /caixa de booster|booster box|\bbb$/, words: "booster box display" },
   { match: /\bcaixa\b/, words: "box" },
@@ -266,7 +275,9 @@ function docOf<T extends Product>(item: T): Doc<T> {
     const card = plain(`${item.name} ${variant}`);
     nicknames.push(...CARD_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
     codes.push(item.number, item.grade ?? "", variant);
-    nicknames.push(setName(item.game, item.set) ?? "", item.grade ? "graduada graduado slab" : "");
+    const set = setName(item.game, item.set) ?? "";
+    nicknames.push(set, item.grade ? "graduada graduado slab" : "");
+    nicknames.push(...WRITTEN_TOGETHER.filter((n) => n.match.test(plain(set))).map((n) => n.words));
   }
   const group = [item.kind === "accessory" ? "" : (GAME_NAMES[item.game] ?? item.gameLabel), KIND_WORDS[item.kind]];
 
@@ -562,8 +573,9 @@ function onePieceCode(term: string): string | undefined {
       words.push(w);
     }
   }
+  // G1375: as palavras de selado não contam. "op09 booster box" é a OP09, como "caixa op09".
   const codes = words.filter((w) => !SEALED_WORD.test(w));
-  if (codes.length !== 1 || words.length > 2) {
+  if (codes.length !== 1) {
     return undefined;
   }
   const m = codes[0].match(/^([a-z]+)(\d+)$/);
