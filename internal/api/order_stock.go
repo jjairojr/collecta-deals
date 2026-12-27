@@ -297,6 +297,7 @@ func (s *Server) returnStock(o *orders.Order, now time.Time) {
 		return
 	}
 	touched := make(map[string]bool)
+	var notReturned []string
 	for i := range o.Lines {
 		l := &o.Lines[i]
 		st := s.ledgerForGame(l.Game)
@@ -305,12 +306,14 @@ func (s *Server) returnStock(o *orders.Order, now time.Time) {
 			if st == nil {
 				o.Notes = appendNote(o.Notes, fmt.Sprintf("estoque não devolvido em %s: ledger desconhecido para %s", id, l.Game))
 				kept = append(kept, id)
+				notReturned = append(notReturned, id)
 				continue
 			}
 			res, err := st.UnsellSiteSale(id)
 			if err != nil {
 				o.Notes = appendNote(o.Notes, fmt.Sprintf("estoque não devolvido em %s: %v", id, err))
 				kept = append(kept, id)
+				notReturned = append(notReturned, id)
 				continue
 			}
 			s.queueStockReturn(l.Game, res.Sale)
@@ -322,6 +325,12 @@ func (s *Server) returnStock(o *orders.Order, now time.Time) {
 	}
 	o.StockReturnedAt = now
 	s.reallocateTouched(o, touched)
+	// Antes só a nota guardava a falha, e a unidade seguia vendida e fora da loja (G1297).
+	// A devolução roda uma vez por pedido: StockReturnedAt fecha a porta para o reenvio.
+	if len(notReturned) > 0 {
+		s.logCheckout("pedido #%d: estoque não devolvido em %d unidade(s): %s", o.Number, len(notReturned), strings.Join(notReturned, ", "))
+		s.notify("Estoque não devolvido", fmt.Sprintf("Pedido #%d: %d unidade(s) não voltaram ao estoque. Veja as notas do pedido no painel e devolva à mão.", o.Number, len(notReturned)))
+	}
 }
 
 func (s *Server) reallocateTouched(o *orders.Order, touched map[string]bool) {
