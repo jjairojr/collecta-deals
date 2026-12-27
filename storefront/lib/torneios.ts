@@ -9,7 +9,8 @@ import { STORE_HOURS_TEXT } from "@/lib/store";
  */
 export function torneiosDescription(today: string = storeToday()): string {
   const note = christmasDay(today) ? ` ${christmasClosedNote(today)}` : "";
-  return `A Collecta recebe torneios de card games toda semana em Goiânia: torneios com premiação, torneios gratuitos e encontros 4fun para jogar por diversão. Galeria Badra, Setor Oeste, com mesas para jogar${openEveryDay(today) ? " todos os dias" : ""}.${note}`;
+  // G1223 V18-4: até 155 (texto do Designer); "todos os dias" e o aviso do Natal seguem a data.
+  return `Torneios de card games toda semana na Collecta, em Goiânia: com premiação, gratuitos e encontros 4fun. Galeria Badra, Setor Oeste, com mesas${openEveryDay(today) ? " todos os dias" : ""}.${note}`;
 }
 
 /**

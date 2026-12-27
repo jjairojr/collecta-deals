@@ -71,25 +71,25 @@ test("G1028.A1: o Blister Unitário não ganha \"(1 pacote)\" nem perde o jogo",
   assert.equal(titulo(pokemon("Blister Unitário - Reinado Delta")), "Blister Unitário - Reinado Delta · Pokémon | Collecta");
 });
 
-test("G1028.A2: título que passa de 60 mesmo sem o jogo fica com o jogo", () => {
+test("G1028.A2 (mudou na G1221): o jogo sai antes de cortar o nome; nome e pacotes inteiros, com a marca", () => {
   const nome = "Playmat Inventado Edição Limitada Vol. 9 - Cinco Sábios + Trono Vazio";
   assert.ok(nome.length > TITLE_MAX);
-  assert.equal(titulo(onepiece(nome)), `${nome} · One Piece`);
-  // Com os pacotes também: nome e pacotes inteiros, e o jogo.
+  // Sem o jogo e sem os traços; o nome fica inteiro e a marca fica no fim.
+  assert.equal(titulo(onepiece(nome)), "Playmat Inventado Edição Limitada Vol. 9 Cinco Sábios + Trono Vazio | Collecta");
+  // A série sai antes do nome; os pacotes ficam.
   const blister = pokemon("Blister Quádruplo Megaevolução 6 - Reinado Delta - Bicho Inventado Comprido");
   assert.ok(blister.name.length > TITLE_MAX);
-  assert.equal(titulo(blister), `${blister.name} · Pokémon`);
-  // O subtítulo da coleção sai antes do jogo, e segue fora quando o jogo volta.
+  assert.equal(titulo(blister), "Blister Quádruplo Reinado Delta Bicho Inventado Comprido | Collecta");
+  // O subtítulo da coleção sai depois do jogo.
   const sleeve = onepiece("Sleeve Oficial Edição de Teste Muito Mais Comprida OP18 The Dominance of God Azul Claro");
-  const semSub = "Sleeve Oficial Edição de Teste Muito Mais Comprida OP18 Azul Claro";
-  assert.ok(semSub.length > TITLE_MAX);
-  assert.equal(titulo(sleeve), `${semSub} · One Piece`);
+  assert.equal(titulo(sleeve), "Sleeve Oficial Edição de Teste Muito Mais Comprida OP18 Azul Claro | Collecta");
 });
 
-test("G1028.A2: o jogo sai só quando isso faz caber em 60", () => {
+test("G1028.A2 (mudou na G1221): o jogo fica quando cabe em 60 com a marca", () => {
   const nome = "Kit Colecionável - Base Shop Inventada Card Collection V.1"; // 58
   assert.equal(nome.length, 58);
-  assert.equal(titulo(onepiece(nome)), nome);
+  // Sem o jogo não cabe: "Kit Colecionável - " vira "Kit ".
+  assert.equal(titulo(onepiece(nome)), "Kit Base Shop Inventada Card Collection V.1 | Collecta");
   // Até 60 com o jogo, ele fica.
   const curto = "Kit Colecionável Inventado Vol.1";
   assert.equal(titulo(onepiece(curto)), `${curto} · One Piece | Collecta`);
@@ -116,5 +116,5 @@ test("G1028.A1: \"Duplo\" já diz 2 pacotes; \"Double Pack\" não", () => {
   // O Double Pack DP-12 segue igual: o "O que vem" começa com "1 Double Pack".
   const dp = "Caixa Colecionável - Double Pack Set Vol.12 - DP-12 - The World's Strongest Warriors";
   assert.equal(sealedPacks(op(dp)), "");
-  assert.equal(titulo(op(dp)), `${dp} · One Piece`);
+  assert.equal(titulo(op(dp)), "Caixa Colecionável Double Pack Set Vol.12 DP-12 The World's Strongest Warriors | Collecta");
 });

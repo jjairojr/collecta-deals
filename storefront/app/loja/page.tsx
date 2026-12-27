@@ -18,7 +18,7 @@ import { STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_BY_DAY, STORE_HOURS
 // com a primeira letra em maiúscula. Sem data, preço ou frete; até 155 caracteres. O og e o
 // twitter repetem os campos do layout (type, locale, siteName, card), como a home no #387.
 const LOJA_TITLE = "Loja TCG em Goiânia: Pokémon e One Piece";
-const LOJA_SHARE_TITLE = `${LOJA_TITLE} — Collecta`;
+const LOJA_SHARE_TITLE = `${LOJA_TITLE} | Collecta`;
 const LOJA_DESCRIPTION = `Loja física de TCG em Goiânia, no Setor Oeste (Galeria Badra). Compre no site e retire grátis. ${STORE_HOURS_TEXT.charAt(0).toUpperCase()}${STORE_HOURS_TEXT.slice(1)}.`;
 
 export const metadata: Metadata = {

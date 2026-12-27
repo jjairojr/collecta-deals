@@ -38,8 +38,9 @@ import {
 import { sealedForShelf } from "@/lib/sealed-links";
 import { byLowestPrice } from "@/lib/sealed-sort";
 import { collectionFaq, SEALED_ORIGINAL, sealedShipping, shelfPriceFaq } from "@/lib/sealed-faq";
-import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
-import { sealedStock } from "@/lib/stock-words";
+import { breadcrumbJsonLd, itemListJsonLd, sealedListName } from "@/lib/seo";
+import { sealedStockFit } from "@/lib/stock-words";
+import { sealedCollectionTitle } from "@/lib/titles";
 import type { Sealed } from "@/lib/types";
 
 export const revalidate = 60;
@@ -100,9 +101,10 @@ export async function generateMetadata({
   }
   const { collection } = found;
   return {
-    title: `${collection.name}: selados, preços e o que vem`,
+    // G1223 V18-3 e V18-4: title até 60 com a marca e description até 155.
+    title: sealedCollectionTitle(collection.name),
     // V18-5: os tipos em palavra de frase, com o booster avulso e o kit, como na lista do jogo.
-    description: `${sealedStock(collection.short, items, " na Collecta")}. Lacre original, Pix ou cartão e envio para todo o Brasil.`,
+    description: sealedStockFit(collection.short, items, [". Lacre original, Pix ou cartão e envio para todo o Brasil.", ". Lacre original e envio para todo o Brasil."], true),
     alternates: { canonical: collectionPath(collection) },
     robots: live ? undefined : { index: false },
   };
@@ -212,7 +214,8 @@ export default async function SealedCollectionPage({
           { name },
         ])}
       />
-      <JsonLd data={itemListJsonLd(`Selados ${name}`, sorted.map((s) => `/selado/${s.slug}`))} />
+      {/* G1329: sem "Selados Selados" nas prateleiras que já começam assim. */}
+      <JsonLd data={itemListJsonLd(sealedListName(name), sorted.map((s) => `/selado/${s.slug}`))} />
       <Container className="py-9 max-sm:pt-4">
         <Breadcrumb
           items={[

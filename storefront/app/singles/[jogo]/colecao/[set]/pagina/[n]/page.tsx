@@ -7,7 +7,7 @@ import { loadCatalog, scopeToGame } from "@/lib/catalog";
 import { GAME_NAMES } from "@/lib/games";
 import { pageCount, pagePath, parsePage } from "@/lib/paging";
 import { byCardNumber } from "@/lib/sort";
-import { findSet, setsOf } from "@/lib/sets";
+import { findSet, setAliasPath, setsOf } from "@/lib/sets";
 import { collectionNamed } from "@/lib/titles";
 
 export const revalidate = 60;
@@ -54,6 +54,11 @@ export default async function SetPagePage({
   const parsed = parsePage(n);
   if (!GAME_NAMES[jogo] || parsed === null) {
     notFound();
+  }
+  // G1226: apelido da coleção ("151") leva à mesma página da coleção certa.
+  const alias = setAliasPath(jogo, set);
+  if (alias) {
+    permanentRedirect(pagePath(alias, parsed.page));
   }
   if (parsed.redirect) {
     permanentRedirect(pagePath(`/singles/${jogo}/colecao/${set}`, parsed.page));

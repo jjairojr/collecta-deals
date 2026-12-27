@@ -91,9 +91,10 @@ test("G1181.2: selado que segue 404 depois da #640 (/selado/30th-booster-jp-x) b
   const html = tela("/selado/30th-booster-jp-x");
   const botao = links(html).find(([t]) => t === "VER PARECIDOS");
   assert.ok(botao, "falta VER PARECIDOS");
-  // Fora de /carta, palavra com algarismo fica ("30th" é o nome do produto).
-  assert.equal(new URL(botao[1], "https://x.invalid").searchParams.get("q"), "30th booster jp x");
-  assert.ok(caixa(html).includes('value="30th booster jp x"'));
+  // Fora de /carta, palavra com algarismo fica ("30th" é o nome do produto). G1186: a letra solta
+  // "x" sai, porque a busca exige todas as palavras e "30th booster jp x" dava "Não achamos".
+  assert.equal(new URL(botao[1], "https://x.invalid").searchParams.get("q"), "30th booster jp");
+  assert.ok(caixa(html).includes('value="30th booster jp"'));
   assert.ok(html.includes(PRODUTO));
 });
 

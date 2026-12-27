@@ -11,6 +11,7 @@ import Breadcrumb from "@/components/ui/Breadcrumb";
 import ArtPlaceholder from "@/components/ui/ArtPlaceholder";
 import Stepper from "@/components/ui/Stepper";
 import SoldOutBox from "@/components/product/SoldOutBox";
+import ReturnLine from "@/components/product/ReturnLine";
 import type { SoldOutBanner, SoldOutNext } from "@/lib/sold-out-next";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
@@ -320,6 +321,8 @@ export default function SingleDetailView({
                 >
                   COMPRAR AGORA
                 </button>
+                {/* G1319: depois do COMPRAR AGORA; o gap de 12 px já separa. */}
+                <ReturnLine sealed={false} className="order-5 -mt-0.5 basis-full" />
               </div>
             </div>
           )}

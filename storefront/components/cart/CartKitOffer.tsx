@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { cartLineItem, trackAddToCart, trackViewItemList } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
-import { kitLabel, kitToCartLine } from "@/lib/cart-lines";
+import { kitBaseName, kitLabel, kitName, kitToCartLine } from "@/lib/cart-lines";
 import { brl } from "@/lib/format";
 import type { BoosterKitOffer } from "@/lib/offers";
 
@@ -45,7 +45,7 @@ export default function CartKitOffer({ offer }: { offer?: BoosterKitOffer }) {
       <div className="min-w-0 flex-1">
         <div className="font-pixel text-[8px] text-royal">LEVE MAIS, PAGUE MENOS</div>
         <div className="font-display mt-1 truncate text-lg font-bold leading-tight text-outline">
-          {item.name} · {kitLabel(kit.units)}
+          {kitName(item.name, kit.units)}
         </div>
         <div className="text-sm text-on-soft">
           {brl(kit.price)} no Pix · {brl(each)} cada
@@ -55,7 +55,7 @@ export default function CartKitOffer({ offer }: { offer?: BoosterKitOffer }) {
       <button
         type="button"
         onClick={onAdd}
-        aria-label={`Adicionar ${item.name} ${kitLabel(kit.units)} ao carrinho`}
+        aria-label={`Adicionar ${kitBaseName(item.name)} ${kitLabel(kit.units)} ao carrinho`}
         className="arcade-press sticker shrink-0 rounded-[8px] bg-royal px-3 py-2 font-pixel text-[9px] text-white [--sh:3px]"
       >
         + ADD

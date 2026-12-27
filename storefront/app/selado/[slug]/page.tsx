@@ -201,7 +201,7 @@ export default async function SeladoSlugPage({
       />
       <Container className="pb-6">
         {collection ? (
-          <SealedCollectionAbout collection={collection} item={item} siblings={siblings.length} />
+          <SealedCollectionAbout collection={collection} item={item} siblings={siblings.length} others={others} />
         ) : (
           <SealedContents item={item} />
         )}

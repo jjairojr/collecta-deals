@@ -34,7 +34,7 @@ for (const [dia, todos, aviso] of DIAS) {
   });
 
   test(`G1095.2 descrição de /torneios e llms.txt em ${dia}`, () => {
-    assert.equal(torneiosDescription(dia).endsWith(todos ? "com mesas para jogar todos os dias." : "com mesas para jogar."), true, torneiosDescription(dia));
+    assert.equal(torneiosDescription(dia).endsWith(todos ? "com mesas todos os dias." : "com mesas."), true, torneiosDescription(dia));
     assert.equal(
       torneiosLine(dia),
       `- Torneios: toda semana na loja, com torneios com premiação, torneios gratuitos e encontros 4fun; mesas para jogar${todos ? " todos os dias" : ""}`,
@@ -45,10 +45,13 @@ for (const [dia, todos, aviso] of DIAS) {
 }
 
 test("G1095.3 a descrição fora da semana do Ano-Novo é a de antes", () => {
+  // G1223 V18-4: o texto do Designer, até 155 com "todos os dias".
+  const texto = torneiosDescription("2027-01-02");
   assert.equal(
-    torneiosDescription("2027-01-02"),
-    "A Collecta recebe torneios de card games toda semana em Goiânia: torneios com premiação, torneios gratuitos e encontros 4fun para jogar por diversão. Galeria Badra, Setor Oeste, com mesas para jogar todos os dias.",
+    texto,
+    "Torneios de card games toda semana na Collecta, em Goiânia: com premiação, gratuitos e encontros 4fun. Galeria Badra, Setor Oeste, com mesas todos os dias.",
   );
+  assert.ok(texto.length <= 155, `${texto.length}`);
 });
 
 test("G1095.4 a página usa os textos pela data de hoje, e o texto da loja pelo OpenEveryDay", () => {

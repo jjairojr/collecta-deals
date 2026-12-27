@@ -77,7 +77,8 @@ test("V18-5: Vendetta diz booster box e booster", async () => {
 test("V18-5: Reinado Delta traz o booster avulso e o kit de pré-lançamento", async () => {
   const d = tipos(await description("pokemon", "reinado-delta"));
   assert.match(d, /\bbooster box\b/);
-  assert.match(d, /\bkit de pré-lançamento\b/);
+  // G1223 V18-4: acima de 155, o formato vira a forma curta ("kit de pré-lançamento" → "kit").
+  assert.match(d, /\bkit( de pré-lançamento)?\b/);
   assert.match(d, /(^|, | e )booster$/);
 });
 
@@ -88,8 +89,9 @@ test("V18-5: os tipos vêm em minúscula, como no meio da frase, e sem travessã
     ["pokemon", "reinado-delta"],
   ]) {
     const d = await description(slug, colecao);
+    assert.ok(d.length <= 155, `${colecao}: ${d.length}`);
     assert.doesNotMatch(d, /Booster Box|Blister|Combo de/, d);
     assert.doesNotMatch(d, /—/, d);
-    assert.match(d, /produtos? selados? de .+ na Collecta: .+\. Lacre original, Pix ou cartão e envio para todo o Brasil\.$/, d);
+    assert.match(d, /(produtos? )?selados? de .+ na Collecta: .+\. Lacre original, Pix ou cartão e envio para todo o Brasil\.$/, d);
   }
 });

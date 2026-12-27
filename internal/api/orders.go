@@ -553,6 +553,18 @@ func withServices(body map[string]any, services []shipping.Service, carriersFail
 	return body
 }
 
+// shippingChanged é o 409 de quando o frete escolhido não fecha mais. serviceGone só
+// entra quando o serviço sumiu da cotação nova (G1275): aí não foi o valor que mudou,
+// e o site diz isso. Sem ele, o serviço continua e só o preço mudou. Com carriersFailed
+// ele não entra: o serviço sumiu porque a transportadora não respondeu.
+func shippingChanged(services []shipping.Service, carriersFailed, serviceGone bool) map[string]any {
+	body := withServices(map[string]any{"error": "shipping_changed"}, services, carriersFailed)
+	if serviceGone {
+		body["serviceGone"] = true
+	}
+	return body
+}
+
 // joinOrders lê os pedidos para a busca do pedido de juntar. É variável só para o
 // teste simular a falha nessa leitura, que vem depois das outras do pedido.
 var joinOrders = func(st *orders.Store) ([]orders.Order, error) { return st.List() }
@@ -663,7 +675,13 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 	// quanto levou. Sem CEP (G878).
 	s.logCheckout("cotação uf=%s: %d serviços em %d ms%s", ufFromCEP(cep), carrierServices(services), time.Since(started).Milliseconds(), testCallMark(ctx))
 	services = s.withVault(services, in.CollectaUserID, res.lines, res.pixBRL)
-	writeJSON(w, withServices(map[string]any{}, services, carriersFailed))
+	body := map[string]any{}
+	if len(res.shortages) > 0 {
+		// G1277: as faltas vão junto, no mesmo formato do 409 out_of_stock do pedido, para o
+		// site cortar a quantidade já na cotação. O frete continua cotado como antes.
+		body["lines"] = res.shortages
+	}
+	writeJSON(w, withServices(body, services, carriersFailed))
 }
 
 func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
@@ -784,7 +802,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if chosen == nil || math.Abs(chosen.PriceBRL-in.Shipping.PriceBRL) > 0.5 {
-		writeError(w, http.StatusConflict, withServices(map[string]any{"error": "shipping_changed"}, services, carriersFailed))
+		writeError(w, http.StatusConflict, shippingChanged(services, carriersFailed, chosen == nil && !carriersFailed))
 		return
 	}
 	ship := orders.Shipping{
@@ -1547,7 +1565,20 @@ func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 	if pid := r.URL.Query().Get("payment_id"); pid != "" && s.Checkout.Gateway != nil {
 		if n, err := strconv.ParseInt(pid, 10, 64); err == nil {
 			asked = n
-			if pay, err := s.Checkout.Gateway.GetPayment(r.Context(), n); err == nil && pay.ExternalReference == id {
+			pay, err := s.Checkout.Gateway.GetPayment(r.Context(), n)
+			switch {
+			case err != nil:
+				// P0 #164: a falha da leitura sumia, e o JA PAGUEI ficava sem resposta sem
+				// rastro. O erro só traz o número e o tipo da falha. O 404 fica de fora: o
+				// endereço é público, e número inventado não enche o log.
+				if !strings.HasSuffix(err.Error(), "HTTP 404") {
+					s.logCheckout("consulta com payment_id: %v", err)
+				}
+			case pay.ID != n:
+				// G1327: a resposta de outro número não é deste toque no JÁ PAGUEI. Não dá
+				// baixa; a checagem dos vencidos e o aviso do Mercado Pago leem de novo.
+				s.logCheckout("consulta com payment_id %d: resposta de outro pagamento", n)
+			case pay.ExternalReference == id:
 				if err := s.applyPayment(r.Context(), pay); err != nil {
 					s.logCheckout("sync payment %d: %v", n, err)
 				}

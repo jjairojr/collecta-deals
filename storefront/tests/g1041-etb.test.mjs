@@ -98,10 +98,12 @@ test("G1041.2: as 5 Coleções Treinador Avançado dizem ETB no title e na descr
     assert.ok(m.description.includes("Coleção Treinador Avançado (ETB)"), slug);
   }
   const m = await meta("pokemon-etb-30-anos-ing");
-  assert.equal(m.title.absolute, "ETB Celebração de 30 Anos – Coleção Treinador Avançado");
+  // G1221: com a marca e os pacotes, a linha "Coleção Treinador Avançado" sai para caber em 60.
+  // G1317: o nome e o title dizem "Inglês".
+  assert.equal(m.title.absolute, "ETB Celebração de 30 Anos Inglês (9 pacotes) | Collecta");
   assert.equal(
     m.description,
-    "Comprar Coleção Treinador Avançado (ETB) - Celebração de 30 Anos lacrado na Collecta: produto selado de Pokémon em Inglês, com lacre original. Retire na loja em Goiânia ou receba em todo o Brasil.",
+    "Comprar Coleção Treinador Avançado (ETB) - Celebração de 30 Anos (Inglês) lacrado na Collecta: produto selado de Pokémon em Inglês, com lacre original. Retire na loja em Goiânia ou receba em todo o Brasil.",
   );
 });
 
@@ -110,7 +112,7 @@ test("G1041.3: esgotada, a description também diz ETB", async () => {
   const item = base.items.find((i) => i.slug === slug);
   usar({ ...base, items: base.items.filter((i) => i.slug !== slug), soldOut: [{ ...item, qty: 0 }] });
   const m = await meta(slug);
-  assert.ok(m.description.startsWith("Coleção Treinador Avançado (ETB) - Celebração de 30 Anos está esgotado na Collecta."), m.description);
+  assert.ok(m.description.startsWith("Coleção Treinador Avançado (ETB) - Celebração de 30 Anos (Inglês) está esgotado na Collecta."), m.description);
   assert.match(m.title.absolute, /^ETB Celebração de 30 Anos/);
 });
 
@@ -133,7 +135,7 @@ test("G1041.4: os outros selados não mudam de title nem de description", async 
 test("G1041.5: fora do molde \"CTA - série - coleção\", o title também ganha (ETB)", () => {
   const item = (name, over = {}) => ({ game: "pokemon", gameLabel: "Pokémon", name, language: "Inglês", ...over });
   assert.deepEqual(sealedProductTitle(item("Coleção Treinador Avançado Inventada")), {
-    absolute: "Coleção Treinador Avançado (ETB) Inventada · Pokémon",
+    absolute: "Coleção Treinador Avançado (ETB) Inventada | Collecta",
   });
   assert.deepEqual(sealedProductTitle(item("Coleção Treinador Avançado")), {
     absolute: "Coleção Treinador Avançado (ETB) · Pokémon | Collecta",
@@ -184,8 +186,9 @@ test("G1041.7: nome que já diz ETB não ganha outro (ETB), nem depois que o hea
   const e = await meta(esgotado.slug);
   const v = await meta(avenda.slug);
   // O title fica como antes da G1041: ETB uma vez só, no "Elite Trainer Box" da frente.
-  assert.equal(e.title.absolute, "Elite Trainer Box Coleção Treinador Avançado - Megaevolução Inventada - Reinado Inventado · Pokémon");
-  assert.equal(v.title.absolute, "Elite Trainer Box Coleção Treinador Avançado - Inventada QA");
+  // G1221: a marca fica; "Box Coleção" vira "Box" e os traços saem para tentar caber em 60.
+  assert.equal(e.title.absolute, "Elite Trainer Box Treinador Avançado Megaevolução Inventada Reinado Inventado | Collecta");
+  assert.equal(v.title.absolute, "Elite Trainer Box Treinador Avançado Inventada QA | Collecta");
   // A description usa o nome, que já diz ETB: fica igual.
   assert.ok(e.description.startsWith("Coleção Treinador Avançado (ETB) - Megaevolução Inventada - Reinado Inventado está esgotado"), e.description);
   assert.ok(v.description.startsWith("Comprar Coleção Treinador Avançado ETB - Inventada QA lacrado"), v.description);

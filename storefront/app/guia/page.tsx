@@ -10,7 +10,7 @@ import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Guias de TCG: selados, cartas e acessórios",
   description:
-    "Guias da Collecta sobre card games: o que vem em cada produto selado de Pokémon, como saber se a carta é original, quanto vale uma carta e como começar em One Piece e Riftbound.",
+    "Guias da Collecta: o que vem em cada selado Pokémon, como saber se a carta é original, quanto ela vale e como começar em One Piece e Riftbound.",
   alternates: { canonical: "/guia" },
 };
 

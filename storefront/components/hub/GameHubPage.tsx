@@ -16,7 +16,7 @@ import { CategoryIntro, SetLinks } from "@/components/singles/CategoryExtras";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
-import type { GameHub } from "@/lib/game-hubs";
+import { hubDescription, type GameHub } from "@/lib/game-hubs";
 import { GAME_NAMES } from "@/lib/games";
 import { showGiftPickup } from "@/lib/gift-pickup";
 import { GIFT_SHELF_LINE, giftShelfItems } from "@/lib/gift-shelf";
@@ -53,7 +53,7 @@ export async function hubMetadata(hub: GameHub): Promise<Metadata> {
   const { boxes, cards, live } = await shelfOf(hub);
   return {
     title: hub.title,
-    description: `${hub.lead} ${stockLine(boxes, cards, false)} Pix ou cartão.`.replace(/\s+/g, " "),
+    description: hubDescription(hub, boxes.filter((s) => !s.shipsFrom).length, cards.length),
     alternates: { canonical: hub.path },
     robots: live && boxes.length + cards.length > 0 ? undefined : { index: false },
   };
