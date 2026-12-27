@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import Container from "@/components/ui/Container";
@@ -14,6 +15,7 @@ import { BAR_BUY_NOW_LIST, BUY_NOW_BUTTON, BUY_NOW_LIST, isBuyNow } from "@/comp
 import SoldOutBox from "@/components/product/SoldOutBox";
 import ReturnLine from "@/components/product/ReturnLine";
 import type { SoldOutNext } from "@/lib/sold-out-next";
+import type { PackOrBoxLink } from "@/lib/sealed-guide";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
@@ -51,6 +53,7 @@ export default function SealedDetailView({
   christmasClosed = false,
   christmasMail = false,
   soldOutNext,
+  otherPack,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -71,6 +74,8 @@ export default function SealedDetailView({
   christmasMail?: boolean;
   /** Lote 247: no esgotado, o botão de compra antes do WhatsApp (sealedNext, accessoryNext). */
   soldOutNext?: SoldOutNext;
+  /** G1198: no pacote, a caixa da coleção; na caixa, o pacote (packOrBoxLink). */
+  otherPack?: PackOrBoxLink;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -490,6 +495,16 @@ export default function SealedDetailView({
               </button>
               {/* G1319: colada no botão, sem max-lg:order-1. Carta e acessório: o texto da carta. */}
               <ReturnLine sealed={sealed} className="mt-2.5" />
+              {/* G1198: do pacote à caixa e da caixa ao pacote, logo abaixo do COMPRAR AGORA (16ª volta
+                  do Designer): acima dos botões, a 320 ela tiraria o ADICIONAR do booster OP18 da 1ª tela. */}
+              {otherPack && (
+                <p className="mt-3 text-sm text-muted">
+                  {otherPack.lead}{" "}
+                  <Link href={otherPack.href} className="text-white underline underline-offset-2">
+                    {otherPack.name}, <strong>{brl(otherPack.price)}</strong> no Pix ›
+                  </Link>
+                </p>
+              )}
             </div>
           )}
 

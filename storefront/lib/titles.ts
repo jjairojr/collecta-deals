@@ -1,6 +1,6 @@
 import { SEM_JUROS } from "@/lib/payment";
 import { cardVersion, cleanCard, glued, plain, titleGrade, type CardFields } from "@/lib/card-name";
-import { contentsOf } from "@/lib/sealed-guide";
+import { contentsOf, packOrBox } from "@/lib/sealed-guide";
 import { renamedSealedTitle } from "@/lib/sealed-names";
 import { setTitleName } from "@/lib/sets";
 import type { Sealed } from "@/lib/types";
@@ -354,7 +354,9 @@ export function sealedProductTitle(item: SealedFields): { absolute: string } {
   if (fixed) {
     return { absolute: fixed };
   }
-  const packs = sealedPacks(item);
+  // G1198: o pacote avulso do OP18 diz "(1 pacote)". O jogo fica no nome, como na caixa.
+  const pack = packOrBox(item) === "pack";
+  const packs = pack ? "(1 pacote)" : sealedPacks(item);
   const etb = etbTitle(item, packs);
   if (etb) {
     return { absolute: etb };
