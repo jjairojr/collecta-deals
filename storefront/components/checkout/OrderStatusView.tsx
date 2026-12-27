@@ -1135,7 +1135,8 @@ function OrderLines({
             <dd className="shrink-0 text-brand-soft">−{brl(cents(order.totals.discountBRL))}</dd>
           </div>
         )}
-        <div className="flex justify-between">
+        {/* G1366: com letra 200% a 320, "R$ 341,80" não cabe ao lado do TOTAL e desce. Sem nowrap: nem sozinho ele cabe. */}
+        <div className="flex flex-wrap justify-between gap-x-3">
           <dt className="font-pixel text-[10px] text-white">TOTAL</dt>
           <dd className="font-pixel text-[14px] text-brand">{brl(cents(order.totals.totalBRL))}</dd>
         </div>

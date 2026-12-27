@@ -160,11 +160,12 @@ export default function TrustBlock({ origin, className = "" }: { origin: "carrin
   );
 }
 
+// G1366: com letra 200% a 320, "COLECIONAVEIS" e o CNPJ são mais largos que a coluna e quebram dentro dela.
 function Fact({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return (
     <li className="flex gap-2.5">
       <span className="mt-0.5 shrink-0 text-brand">{icon}</span>
-      <span className="min-w-0">{children}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </li>
   );
 }
