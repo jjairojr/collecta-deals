@@ -783,11 +783,13 @@ function Shell({
   role?: "alert";
   children: React.ReactNode;
 }) {
+  // G1350 (design.md "G1350"): abaixo de 260 px de CSS (zoom alto num celular) a margem e o card
+  // cedem espaço ao botão JA PAGUEI. Em 320 px ou mais de CSS nada muda.
   return (
-    <Container narrow className="py-12 max-sm:py-6">
+    <Container narrow className="py-12 max-sm:py-6 max-[259px]:px-2">
       <div
         role={role}
-        className={`sticker sticker-5 mx-auto max-w-2xl rounded-[18px] p-6 sm:p-9 ${
+        className={`sticker sticker-5 mx-auto max-w-2xl rounded-[18px] p-6 sm:p-9 max-[259px]:px-3 ${
           tone === "win" ? "border-brand bg-outline" : "bg-surface"
         }`}
         style={{ ["--sh" as string]: "8px" }}
@@ -852,7 +854,8 @@ function AlreadyPaid({
         type="button"
         onClick={onClick}
         disabled={checking}
-        className="arcade-press sticker min-h-[48px] w-full rounded-[10px] bg-royal px-5 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 sm:w-auto [--sh:4px]"
+        // G1350: com zoom alto o botão cresce com o texto (min-w-min) e, abaixo de 260 px, perde margem.
+        className="arcade-press sticker min-h-[48px] w-full min-w-min rounded-[10px] bg-royal px-5 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 max-[259px]:px-2 sm:w-auto [--sh:4px]"
       >
         {checking ? "CONFERINDO..." : "JA PAGUEI, ATUALIZAR"}
       </button>

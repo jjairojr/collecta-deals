@@ -153,7 +153,7 @@ test("re-ACEITE-690: o botão largo cresce com o texto: min-h e min-w-min, sem a
   for (const c of ["min-h-12", "w-full", "min-w-min", "sm:w-auto", "text-center", "px-5", "py-3"]) assert.ok(again.includes(c), c);
   // Altura ou largura fixa (h-12, h-[48px], max-h, w-[..], max-w, whitespace-nowrap) faz a palavra sair do botão com zoom 200%.
   for (const c of again) assert.doesNotMatch(c, /^(?:sm:)?(?:h-|max-h-|max-w-|whitespace-nowrap|truncate|overflow-hidden|w-(?!full$|auto$))/, c);
-  // O JA PAGUEI fica como na main; o aria-live do AlreadyPaid continua.
-  assert.match(s, /className="arcade-press sticker min-h-\[48px\] w-full rounded-\[10px\] bg-royal px-5 font-pixel text-\[10px\] text-white disabled:cursor-wait disabled:opacity-60 sm:w-auto \[--sh:4px\]"/);
+  // O JA PAGUEI só ganha o da G1350 (min-w-min e max-[259px]:px-2); o aria-live do AlreadyPaid continua.
+  assert.match(s, /className="arcade-press sticker min-h-\[48px\] w-full min-w-min rounded-\[10px\] bg-royal px-5 font-pixel text-\[10px\] text-white disabled:cursor-wait disabled:opacity-60 max-\[259px\]:px-2 sm:w-auto \[--sh:4px\]"/);
   assert.match(s, /aria-live="polite"/);
 });
