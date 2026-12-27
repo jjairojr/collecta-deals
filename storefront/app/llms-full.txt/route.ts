@@ -46,7 +46,7 @@ export async function GET(): Promise<Response> {
     `Mais: ${absoluteURL("/politica-de-devolucao")}`,
     "",
     "## Termos de venda (resumo)",
-    `Site operado por ${STORE.legalName}, CNPJ ${STORE.cnpj}. Preços em reais, que podem mudar sem aviso; vale o preço do momento em que o pedido é pago. Boa parte do estoque é peça única: o item só fica garantido depois do pagamento. Cada carta é conferida à mão e anunciada com a condição (NM, LP, MP, HP); todas são originais. Produto selado é vendido com o lacre de fábrica.`,
+    `Site operado por ${STORE.legalName}, CNPJ ${STORE.cnpj}. Preços em reais, que podem mudar sem aviso; vale o preço do momento em que o pedido é pago. Boa parte do estoque é peça única: o item só fica garantido depois do pagamento. Cada carta é conferida à mão e anunciada com a condição (NM, SP, LP, MP, HP); todas são originais. Produto selado é vendido com o lacre de fábrica.`,
     `Mais: ${absoluteURL("/termos")}`,
     "",
     "## Loja física",
