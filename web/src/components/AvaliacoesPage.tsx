@@ -101,7 +101,7 @@ export default function AvaliacoesPage({
           Avaliações que os clientes mandaram pelo link da página do pedido, depois de receber. Sua resposta aparece no
           site, embaixo da avaliação. Ocultar é só para spam ou ofensa: nota baixa nunca é motivo para esconder.
         </p>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
           <Kpi
             icon={<Star className="h-5 w-5" />}
             label="Média no site"

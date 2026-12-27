@@ -256,7 +256,7 @@ export default function ExpensesPage() {
         <DoneNotice className="sticky top-20 z-20 bg-panel">{added}</DoneNotice>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
         <Kpi
           icon={<Wallet className="h-5 w-5" />}
           label="Total do mês"

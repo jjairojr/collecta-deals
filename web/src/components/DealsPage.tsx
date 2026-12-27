@@ -133,7 +133,7 @@ export default function DealsPage({
       <div className="mt-6 flex flex-wrap items-center gap-3">
         {hasMyP && (
           <Tabs value={source} onValueChange={(v) => setSource(v as DealSource)}>
-            <TabsList>
+            <TabsList className="max-[259px]:flex-wrap max-[259px]:rounded-[14px]!">
               <TabsTrigger value="liga">{ligaLabels[game] ?? "Liga"}</TabsTrigger>
               <TabsTrigger value="mypcards">MyP Cards</TabsTrigger>
             </TabsList>

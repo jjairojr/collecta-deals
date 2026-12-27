@@ -510,7 +510,7 @@ export default function PedidosPage({
           </p>
         )
       ) : (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
           <Kpi
             icon={<PackageCheck className="h-5 w-5" />}
             label="Pagos para enviar"

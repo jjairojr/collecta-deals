@@ -224,7 +224,7 @@ export default function FinanceiroPage() {
             onChange={applyPreset}
             className={TOGGLE_EM_GRADE}
           />
-          <div className="flex items-center gap-2 text-xs text-slate-400">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-slate-400">
             <Input
               type="month"
               value={from}
@@ -233,7 +233,7 @@ export default function FinanceiroPage() {
                 setFrom(e.target.value);
                 setPreset("");
               }}
-              className="w-[9.5rem]"
+              className="w-[9.5rem] min-w-0 max-w-full"
             />
             <span>até</span>
             <Input
@@ -244,7 +244,7 @@ export default function FinanceiroPage() {
                 setTo(e.target.value);
                 setPreset("");
               }}
-              className="w-[9.5rem]"
+              className="w-[9.5rem] min-w-0 max-w-full"
             />
           </div>
         </div>
@@ -303,7 +303,7 @@ export default function FinanceiroPage() {
         )}
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
         <Kpi
           icon={<Coins className="h-5 w-5" />}
           label="Venda total"
@@ -338,7 +338,7 @@ export default function FinanceiroPage() {
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
         <Kpi
           icon={<Receipt className="h-5 w-5" />}
           label="Custo das vendas"

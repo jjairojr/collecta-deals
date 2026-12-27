@@ -802,7 +802,7 @@ export default function StockPage({ published }: { published: { id?: string } | 
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full min-w-[200px] max-w-xs sm:w-auto sm:flex-1">
+        <div className="relative w-full min-w-[min(200px,100%)] max-w-xs sm:w-auto sm:flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <Input
             value={query}
@@ -826,7 +826,7 @@ export default function StockPage({ published }: { published: { id?: string } | 
             aria-pressed={onlyOffSite}
             title="Em estoque, mas oculto, sem preço ou com preço errado"
             onClick={() => showOffSite(!onlyOffSite)}
-            className={`inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-[8px] border-2 border-outline px-3 text-sm font-bold max-sm:h-11 ${
+            className={`inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-[8px] border-2 border-outline px-3 text-sm font-bold max-sm:h-11 max-[259px]:whitespace-normal ${
               onlyOffSite
                 ? "bg-brand/20 text-brand-label hover:bg-brand/30"
                 : "bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
@@ -837,14 +837,15 @@ export default function StockPage({ published }: { published: { id?: string } | 
           </button>
         )}
         {onlyOffSite && <span className="text-xs text-slate-400">Do mais novo para o mais velho.</span>}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <fieldset disabled={stale !== null} className="flex items-center gap-2 disabled:opacity-60">
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-[259px]:min-w-0 max-[259px]:max-w-full">
+          <fieldset disabled={stale !== null} className="flex min-w-0 max-w-full flex-wrap items-center gap-2 disabled:opacity-60">
             <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-slate-500">
               <Wand2 className="h-3 w-3" /> Sugerir
             </span>
             <ToggleGroup value="" onChange={(v) => suggestAll(Number(v))} options={suggestOptions} />
           </fieldset>
           <Button
+            className="max-[259px]:[&_svg]:hidden"
             variant={onlyMissingOnLiga ? "accent" : "outline"}
             onClick={() => setOnlyMissingOnLiga((v) => !v)}
             title="Mostrar só o que ainda não está na LigaMagic ou precisa ser reimportado"
@@ -858,6 +859,7 @@ export default function StockPage({ published }: { published: { id?: string } | 
             Ocultar todas
           </Button>
           <Button
+            className="max-[259px]:[&_svg]:hidden"
             variant={sharing === "stock" ? "accent" : "outline"}
             onClick={() => setSharing((v) => (v === "stock" ? "none" : "stock"))}
             disabled={visible.length === 0}
@@ -866,6 +868,7 @@ export default function StockPage({ published }: { published: { id?: string } | 
             <Share2 /> Compartilhar
           </Button>
           <Button
+            className="max-[259px]:[&_svg]:hidden"
             variant={sharing === "us" ? "accent" : "outline"}
             onClick={() => setSharing((v) => (v === "us" ? "none" : "us"))}
             disabled={usItems.length === 0}

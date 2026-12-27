@@ -478,7 +478,7 @@ function OverviewSection({ overview, failed }: { overview: ArenaOverview | null;
     return <EmptyState>{failed ? "Não deu para carregar a Arena agora." : "Carregando a Arena…"}</EmptyState>;
   }
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
       <Kpi icon={<Users className="h-5 w-5" />} label="Membros" value={points(overview.members)} sub="aprovados na Arena" />
       <Kpi
         icon={<UserPlus className="h-5 w-5" />}

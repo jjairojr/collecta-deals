@@ -38,17 +38,17 @@ export default function TopBar({
   const { busy, failed, write } = useWrite();
 
   return (
-    <header className="sticky top-0 z-30 border-b-4 border-outline bg-page px-4 sm:px-6">
-      <div className="flex h-[60px] items-center gap-3">
+    <header className="sticky top-0 z-30 border-b-4 border-outline bg-page px-4 max-[259px]:px-2 sm:px-6">
+      <div className="flex h-[60px] items-center gap-3 max-[259px]:gap-1">
         <SidebarMobileTrigger className="shrink-0" />
-        <div className="flex min-w-0 items-center gap-2 lg:hidden">
+        <div className="flex min-w-0 items-center gap-2 max-[259px]:hidden lg:hidden">
           <div className="sticker sticker-sm flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-royal">
             <BrandIcon className="h-4 w-4 text-white" />
           </div>
           <span className="truncate font-display text-sm font-extrabold text-fg">{brand.title}</span>
         </div>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2 max-[259px]:gap-1">
           {dealsEnabled && status && (
             <>
               <div className="hidden sm:block">
@@ -65,7 +65,7 @@ export default function TopBar({
           )}
           <SnapshotIndicator />
           {dealsEnabled && (
-            <Button variant="accent" size="sm" className="max-sm:h-11" aria-label="Atualizar ofertas" onClick={() => write(onRefresh)} disabled={refreshing || busy}>
+            <Button variant="accent" size="sm" className="max-sm:h-11 max-[259px]:w-11 max-[259px]:px-0" aria-label="Atualizar ofertas" onClick={() => write(onRefresh)} disabled={refreshing || busy}>
               <RefreshCw className={refreshing ? "animate-spin" : ""} />
               <span className="hidden sm:inline">{refreshing ? "Atualizando…" : "Atualizar"}</span>
             </Button>

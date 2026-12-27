@@ -173,7 +173,7 @@ function ImportView() {
         <Panel>Nada passa nesses filtros. Tente baixar o mínimo de lojas ou de lucro.</Panel>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
             <Kpi icon={<Layers className="h-5 w-5" />} label="Cartas" value={String(deals.length)} sub="uma cópia de cada" />
             <Kpi icon={<PiggyBank className="h-5 w-5" />} label="Lucro" value={brl(totalProfit)} sub="Σ lucro/un" />
             <Kpi icon={<Banknote className="h-5 w-5" />} label="Capital" value={usd(capitalUSD)} sub="Σ custo, 1 cópia cada" />
@@ -406,7 +406,7 @@ function ExportView() {
         <Panel>Nada passa nesses filtros. Tente baixar o mínimo de anúncios US ou de lucro.</Panel>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
             <Kpi icon={<Layers className="h-5 w-5" />} label="Cartas" value={String(deals.length)} sub={`${units} cópias no piso`} />
             <Kpi icon={<PiggyBank className="h-5 w-5" />} label="Lucro projetado" value={brl(totalProfit)} sub="lucro/un × sugerido" />
             <Kpi icon={<Banknote className="h-5 w-5" />} label="Capital" value={brl(capitalBRL)} sub="piso × sugerido" />

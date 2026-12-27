@@ -159,7 +159,7 @@ export default function InventoryPanel({ set = "OP-16" }: { set?: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
         <Kpi
           icon={<Coins className="h-5 w-5" />}
           label="Valor no mercado"
