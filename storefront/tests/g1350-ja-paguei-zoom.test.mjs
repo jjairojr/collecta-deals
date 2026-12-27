@@ -26,7 +26,7 @@ test("G1350: o Shell dá espaço abaixo de 260 px, no Container e no card", () =
   assert.deepEqual(classes(card[1]), ["mx-auto", "max-w-2xl", "rounded-[18px]", "p-6", "sm:p-9", "max-[259px]:px-3"]);
 });
 
-test("G1350: o JA PAGUEI cresce com o texto e perde margem só abaixo de 260 px", () => {
+test("G1350: o JA PAGUEI cresce com o texto e perde margem só abaixo de 260 px (letra 200% a 320 igual à #690)", () => {
   const bloco = trecho("function AlreadyPaid(", "const TALK_BUTTON");
   const botoes = bloco.match(/<button[\s\S]*?<\/button>/g) ?? [];
   assert.equal(botoes.length, 1, "1 botão só no AlreadyPaid");
@@ -34,8 +34,8 @@ test("G1350: o JA PAGUEI cresce com o texto e perde margem só abaixo de 260 px"
   const cls = botao.match(/className="([^"]*)"/);
   assert.ok(cls);
   assert.deepEqual(classes(cls[1]), [
-    "arcade-press", "sticker", "min-h-[48px]", "w-full", "min-w-min", "rounded-[10px]", "bg-royal", "px-5",
-    "font-pixel", "text-[10px]", "text-white", "disabled:cursor-wait", "disabled:opacity-60", "max-[259px]:px-2",
+    "arcade-press", "sticker", "min-h-[48px]", "w-full", "rounded-[10px]", "bg-royal", "px-5",
+    "font-pixel", "text-[10px]", "text-white", "disabled:cursor-wait", "disabled:opacity-60", "max-[259px]:min-w-min", "max-[259px]:px-2",
     "sm:w-auto", "[--sh:4px]",
   ]);
   // Texto, ordem e ação não mudam.
@@ -45,5 +45,5 @@ test("G1350: o JA PAGUEI cresce com o texto e perde margem só abaixo de 260 px"
 
 test("G1350: a variante é sempre max-[259px], nunca uma que valha em 320 px", () => {
   const usos = view.match(/max-\[\d+px\]:/g) ?? [];
-  assert.deepEqual(usos, ["max-[259px]:", "max-[259px]:", "max-[259px]:"]);
+  assert.deepEqual(usos, ["max-[259px]:", "max-[259px]:", "max-[259px]:", "max-[259px]:"]);
 });

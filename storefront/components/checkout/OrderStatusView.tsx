@@ -854,8 +854,8 @@ function AlreadyPaid({
         type="button"
         onClick={onClick}
         disabled={checking}
-        // G1350: com zoom alto o botão cresce com o texto (min-w-min) e, abaixo de 260 px, perde margem.
-        className="arcade-press sticker min-h-[48px] w-full min-w-min rounded-[10px] bg-royal px-5 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 max-[259px]:px-2 sm:w-auto [--sh:4px]"
+        // G1350: só abaixo de 260 px (zoom alto) o botão cresce com o texto (min-w-min) e perde margem.
+        className="arcade-press sticker min-h-[48px] w-full rounded-[10px] bg-royal px-5 font-pixel text-[10px] text-white disabled:cursor-wait disabled:opacity-60 max-[259px]:min-w-min max-[259px]:px-2 sm:w-auto [--sh:4px]"
       >
         {checking ? "CONFERINDO..." : "JA PAGUEI, ATUALIZAR"}
       </button>
