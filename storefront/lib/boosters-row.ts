@@ -31,13 +31,19 @@ export function showBoostersRow(now: string = storeNow()): boolean {
   return now < BOOSTERS_ROW_UNTIL;
 }
 
+/**
+ * CEO 27/12: o Booster Avulso Reinado Delta está com a foto da caixa e não entra na linha. Só na
+ * linha da home: o cadastro e a busca não mudam. Tirar quando a foto certa entrar.
+ */
+export const BOOSTERS_ROW_SKIP = new Set(["pokemon-pt-br-booster-avulso-megaevolucao-6-reinado-delta"]);
+
 /** Os boosters da linha: em estoque, do menor preço (empate na ordem do catálogo), até 4. */
 export function boostersRow(sealed: Sealed[], now: string = storeNow()): Sealed[] {
   if (!showBoostersRow(now)) {
     return [];
   }
   return sealed
-    .filter((s) => !s.soldOut && isSingleBooster(s.name))
+    .filter((s) => !s.soldOut && !BOOSTERS_ROW_SKIP.has(s.slug) && isSingleBooster(s.name))
     .sort((a, b) => a.price - b.price)
     .slice(0, BOOSTERS_ROW_MAX);
 }
