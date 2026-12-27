@@ -6,6 +6,12 @@
 
 export const RETURN_POLICY_PATH = "/politica-de-devolucao";
 
+// G1362: o título e o resumo da página da política, copiados do metadata dela (o teste
+// g1359-g1362 confere que são iguais). A busca "troca" ou "devolução" mostra o resumo com o link.
+export const RETURN_POLICY_TITLE = "Política de devolução e trocas";
+export const RETURN_POLICY_SUMMARY =
+  "Devoluções, trocas e estornos na Collecta: 7 dias de arrependimento pelo CDC, produto com defeito ou diferente do anunciado, e como pedir pelo WhatsApp.";
+
 export const RETURN_LINE_CARD =
   "Pagamento pelo Mercado Pago · Devolução em até 7 dias corridos do recebimento, com frete de retorno por nossa conta";
 

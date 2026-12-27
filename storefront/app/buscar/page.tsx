@@ -9,7 +9,7 @@ import SoldOutResults from "@/components/search/SoldOutResults";
 import Container from "@/components/ui/Container";
 import { loadCatalog } from "@/lib/catalog";
 import { giftShelf, priceCap, underPrice } from "@/lib/gift-search";
-import { missingSealed, missingSealedNoResults, searchCatalog } from "@/lib/search";
+import { cheapSearch, isReturnSearch, missingSealed, missingSealedNoResults, searchCatalog } from "@/lib/search";
 import { cleanTerm } from "@/lib/search-path";
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
@@ -29,7 +29,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   const params = await searchParams;
   const term = cleanTerm(params.q);
   const catalog = await loadCatalog();
-  const result = searchCatalog(catalog, term, { exact: params.exato === "1" });
+  const exact = params.exato === "1";
+  // G1359: "booster barato" busca "booster" e abre do menor preço. Se sem o "barato" nada está
+  // em estoque, fica a busca inteira, que vai ao guia como hoje.
+  const cheapTerm = cheapSearch(term);
+  const cheapResult = cheapTerm ? searchCatalog(catalog, cheapTerm, { exact }) : undefined;
+  const byCheap = cheapTerm && cheapResult && cheapResult.total > 0 ? cheapTerm : undefined;
+  const result = byCheap && cheapResult ? cheapResult : searchCatalog(catalog, term, { exact });
 
   if (result.total > 0) {
     return (
@@ -40,6 +46,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           result={result}
           tipo={cleanTerm(params.tipo)}
           ordem={cleanTerm(params.ordem)}
+          defaultOrder={byCheap ? "menor-preco" : undefined}
           missingSealed={missingSealed(catalog, term, result)}
         />
       </>
@@ -52,7 +59,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   const byPrice = cap !== undefined && cheap.length > 0 && result.soldOut.length === 0 ? { cap, list: cheap } : undefined;
   // G1068: "presente", "pokemon barato" e "deck pokemon iniciante" sem resultado mostram a prateleira
   // do guia no lugar do "Em estoque agora". Sem produto nela, fica o bloco de sempre.
-  const shelf = !byPrice && cap === undefined && result.soldOut.length === 0 ? giftShelf(term, catalog) : undefined;
+  // G1362: "troca" e "devolução" mostram a política no topo, e não o guia de presentes.
+  const returns = isReturnSearch(term);
+  const shelf =
+    !byPrice && !returns && cap === undefined && result.soldOut.length === 0 ? giftShelf(term, catalog) : undefined;
   return (
     <Container className="pb-16 pt-7">
       <SearchedTerm term={term} />
@@ -70,6 +80,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           missingCardNumber={result.missingCardNumber}
           underPrice={byPrice}
           collection={missingSealedNoResults(catalog, term, result)}
+          returns={returns}
         />
       )}
       {shelf ? <GiftSearchShelf {...shelf} /> : !byPrice && <InStockNow sealed={catalog.sealed} />}

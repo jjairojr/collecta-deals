@@ -165,9 +165,9 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
 
 // Lote 278 (E330): como o cliente chama o booster vendido sozinho. Só em selado, e só no
 // pacote de um booster: Booster Box, display e case ficam de fora. O Blister Unitário é
-// 1 booster no blister, então entra também.
+// 1 booster no blister, então entra também. G1362: "pacote" também.
 const SEALED_NICKNAMES: { match: RegExp; words: string }[] = [
-  { match: /^booster\b(?!\s*(box|display|case)\b)|^blister unitario\b/, words: "booster avulso pacotinho envelope" },
+  { match: /^booster\b(?!\s*(box|display|case)\b)|^blister unitario\b/, words: "booster avulso pacotinho pacote envelope" },
 ];
 
 // Como o cliente chama o acessório (G440, G441). Só em acessório: "Shield" também é nome de
@@ -624,6 +624,31 @@ const GIFT_WORD =
 /** "presente", "presente até 100 reais", "kit de Natal", "pokemon barato". */
 export function isGiftSearch(term: string): boolean {
   return (plain(term).match(/[a-z]+/g) ?? []).some((w) => GIFT_WORD.test(w));
+}
+
+// G1359: "booster barato" quer o booster mais barato, não o guia de presente. Com nome de
+// produto no termo, o "barato" sai da busca e a lista vem do menor preço. "barato" sozinho e
+// "pokemon barato" seguem no guia (G1068). A busca só ordena: o preço é o do produto.
+const CHEAP = /(?<![a-z])(?:mais\s+)?barat[oa]s?(?![a-z])/g;
+const PRODUCT_WORD =
+  /^(boosters?|pacotes?|pacotinhos?|envelopes?|blisters?|cartas?|cartinhas?|etbs?|box|boxes|caixas?|decks?|baralhos?|latas?|tins?|sleeves?)$/;
+
+/** "booster barato" → "booster"; sem nome de produto ou sem "barato", `undefined`. */
+export function cheapSearch(term: string): string | undefined {
+  const text = plain(term);
+  const words = text.match(/[a-z]+/g) ?? [];
+  if (!words.some((w) => /^barat[oa]s?$/.test(w)) || !words.some((w) => PRODUCT_WORD.test(w))) {
+    return undefined;
+  }
+  return text.replace(CHEAP, " ").replace(/\s+/g, " ").trim();
+}
+
+// G1362: quem busca "troca" ou "devolução" quer a política, não um produto.
+const RETURN_WORD = /^(trocas?|trocar|devolver|devolucao|devolucoes)$/;
+
+/** "troca", "trocar presente", "devolução". */
+export function isReturnSearch(term: string): boolean {
+  return (plain(term).match(/[a-z]+/g) ?? []).some((w) => RETURN_WORD.test(w));
 }
 
 // G1083: na busca de presente, número, idade e pessoa saem da sugestão; "kit" sozinho também. Nome de produto fica.
