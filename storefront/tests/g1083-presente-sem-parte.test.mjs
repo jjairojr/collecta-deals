@@ -94,11 +94,12 @@ test("G1083.1 presente sem resultado não sugere parte; o status é a frase do g
     assert.doesNotMatch(texto(html), /Confira a escrita|busque só uma parte|busque uma palavra só/, term);
     const status = statusDe(html);
     assert.equal(status.length, 1, `${term}: um status só`);
-    assert.match(status[0][1], /class="mt-3 max-w-\[680px\] text-base leading-relaxed text-white"/, term);
+    // G1224+G1225: a frase do guia fica só para o leitor de tela.
+    assert.match(status[0][1], /class="sr-only"/, term);
     assert.equal(status[0][2].trim(), GUIA, term);
-    // Ordem: título, frase do guia, botão do guia, WhatsApp, Ver por tipo, prateleira da #551.
-    const order = [`Não achamos “${term}”`, GUIA, "VER O GUIA DE PRESENTES", "Está procurando algo específico?",
-      "Ver por tipo", SHELF_TITLE].map((s) => html.indexOf(s));
+    // Ordem (G1225): título, frase do guia, botão do guia, prateleira, WhatsApp, Ver por tipo.
+    const order = [`Não achamos “${term}”`, GUIA, "VER O GUIA DE PRESENTES", SHELF_TITLE,
+      "Está procurando algo específico?", "Ver por tipo"].map((s) => html.indexOf(s));
     assert.ok(order.every((i) => i >= 0), `${term}: ${order}`);
     assert.deepEqual([...order].sort((a, b) => a - b), order, `${term}: ordem dos blocos`);
     assert.doesNotMatch(html, /Em estoque agora/, term);
@@ -126,7 +127,8 @@ test("G1083.2 presente 025: sem número e sem \"Confira a escrita\"", async () =
 test("G1083.3 busca comum segue igual: pikachu xyz sugere pikachu", async () => {
   assert.equal(searchCatalog(CATALOG, "pikachu xyz").total, 0);
   const html = await tela("pikachu xyz");
-  assert.match(texto(html), /Confira a escrita ou busque só uma parte, como pikachu \./);
+  // G1224: a frase termina em ":" e "pikachu" vira chip.
+  assert.match(texto(html), /Confira a escrita ou busque só uma parte:/);
   assert.match(html, /href="\/buscar\?q=pikachu"/);
   assert.doesNotMatch(html, /Procurando um presente\?|VER O GUIA DE PRESENTES/);
   const status = statusDe(html);
@@ -162,14 +164,14 @@ test("G1083.5 presente pokemon charizard: \"Veja o que temos de\" com o nome, um
   const result = searchCatalog(catalog, term);
   assert.equal(result.total, 0);
   const html = await tela(term, catalog);
-  assert.match(html, /<a class="text-brand-soft underline underline-offset-2" href="\/buscar\?q=[^"]*charizard">/);
+  assert.match(html, /<nav aria-label="Sugestões de busca"[^>]*><a class="[^"]*min-h-11[^"]*" href="\/buscar\?q=[^"]*charizard">/);
   assert.doesNotMatch(texto(html), /Confira a escrita|busque só uma parte/);
   const status = statusDe(html);
   assert.equal(status.length, 1, "um status só");
   assert.match(status[0][1], /class="mt-3 max-w-\[680px\] text-base leading-8 text-\[#c9c9d1\]"/);
-  assert.match(texto(status[0][2]).trim(), /^Veja o que temos de [^.]*charizard ?\.$/);
-  // A frase do guia continua, com as mesmas classes, sem ser status.
-  assert.match(html, new RegExp(`<p class="mt-3 max-w-\\[680px\\] text-base leading-relaxed text-white">${GUIA.replace(/[?.]/g, "\\$&")}</p>`));
+  assert.equal(texto(status[0][2]).trim(), "Veja o que temos de:");
+  // A frase do guia continua para o leitor de tela, sem ser status (G1224+G1225).
+  assert.match(html, new RegExp(`<p class="sr-only">${GUIA.replace(/[?.]/g, "\\$&")}</p>`));
   const order = [`Não achamos “${term}”`, "Veja o que temos de", GUIA, "VER O GUIA DE PRESENTES"].map((s) => html.indexOf(s));
   assert.ok(order.every((i) => i >= 0), String(order));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
@@ -193,5 +195,6 @@ test("G1083.6 presente pokemon 10 anos: a sugestão é \"pokemon\", sem o 10; \"
   const html = await tela("presente pokemon 10 anos", catalog);
   assert.match(html, /href="\/buscar\?q=pokemon"/);
   assert.doesNotMatch(html, /q=pokemon(%20|\+)10/);
-  assert.match(texto(html), /Veja o que temos de pokemon ?\./);
+  assert.match(texto(html), /Veja o que temos de:/);
+  assert.match(html, /<a class="[^"]*min-h-11[^"]*" href="\/buscar\?q=pokemon">pokemon<\/a>/);
 });

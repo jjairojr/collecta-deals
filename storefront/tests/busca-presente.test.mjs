@@ -140,5 +140,7 @@ test("número em frase de preço nunca é sugerido", () => {
 test("as outras buscas sem resultado não mudam", () => {
   const html = tela("xyzw");
   assert.doesNotMatch(html, /GUIA DE PRESENTES/);
-  assert.match(texto(html), /Confira a escrita ou busque uma palavra só, como booster, sleeve ou charizard\./);
+  // G1224: a frase termina em ":" e as palavras viram chips.
+  assert.match(texto(html), /Confira a escrita ou busque uma palavra só:/);
+  assert.match(html, /<nav aria-label="Sugestões de busca"/);
 });

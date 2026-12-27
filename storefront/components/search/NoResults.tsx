@@ -2,7 +2,7 @@ import Link from "next/link";
 import SingleCard from "@/components/SingleCard";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import { ASK_TO_BRING_ORIGIN, askToBringURL } from "@/components/search/MissingSealed";
-import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
+import { SEARCH_BUTTON, SEARCH_CHIP, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import UnderPrice from "@/components/search/UnderPrice";
 import type { Catalog } from "@/lib/catalog";
 import { priceCap } from "@/lib/gift-search";
@@ -17,7 +17,24 @@ const EXAMPLES = ["booster", "sleeve", "charizard"];
 // Busca só pelo número com o total ("199/165"), G390. Textos do Designer (lote-128.md).
 const BY_NUMBER_SHOWN = 8;
 
-/** A busca não achou: ajuda a escrever de novo, o WhatsApp e por onde continuar. */
+/** G1224: as palavras sugeridas numa linha de chips de 44 px, logo abaixo da frase. */
+function SearchChips({ words }: { words: string[] }) {
+  return (
+    <nav aria-label="Sugestões de busca" className="mt-3 flex flex-wrap gap-2">
+      {words.map((w) => (
+        <Link key={w} href={searchPath(w)} className={SEARCH_CHIP}>
+          {w}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * A busca não achou: ajuda a escrever de novo, o que tem em estoque, o WhatsApp e por onde
+ * continuar. G1225: `children` (Em estoque agora ou a prateleira de presente) vem logo depois
+ * da frase e dos chips, antes do WhatsApp e do Ver por tipo, para o 1º produto ficar na 1ª tela.
+ */
 export default function NoResults({
   term,
   parts,
@@ -26,6 +43,7 @@ export default function NoResults({
   missingCardNumber,
   underPrice,
   collection,
+  children,
 }: {
   term: string;
   parts: string[];
@@ -37,9 +55,14 @@ export default function NoResults({
   underPrice?: { cap: number; list: Sealed[] };
   /** G1053: "caixa op14", coleção de One Piece sem selado à venda (missingSealedNoResults). */
   collection?: { code: string; hasCards: boolean };
+  children?: React.ReactNode;
 }) {
   if (byNumber) {
-    return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
+    return (
+      <NoResultsByNumber byNumber={byNumber} catalog={catalog}>
+        {children}
+      </NoResultsByNumber>
+    );
   }
   // Busca de presente leva ao guia, sem sugerir carta ou booster (G306). "Até 50 reais" também
   // é de presente (lote 279).
@@ -56,15 +79,8 @@ export default function NoResults({
   // Número de carta com zero na frente que não achou (G1075). Na busca de presente, o guia vence.
   const number = giftGuide ? undefined : missingCardNumber;
   const onlyNumber = number !== undefined && parts.length === 0 && term.replace(/^#/, "") === number;
-  const links = (list: string[]) =>
-    list.map((w, i) => (
-      <span key={w}>
-        {i > 0 && (i === list.length - 1 ? " ou " : ", ")}
-        <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
-          {w}
-        </Link>
-      </span>
-    ));
+  // G1224: com sugestão, a frase termina em ":" e as palavras vão para os chips; sem, em ".".
+  const chips = collection || giftGuide ? [] : number && parts.length > 0 ? parts : onlyNumber ? [] : suggestions;
   return (
     <>
       <SearchTitle>{term ? `Não achamos “${term}”` : "Buscar no site"}</SearchTitle>
@@ -73,9 +89,7 @@ export default function NoResults({
       ) : giftGuide ? null : (
         <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
           {number && parts.length > 0 ? (
-            <>
-              Não temos a carta {number}. Confira o número ou veja o que temos de {links(parts)}.
-            </>
+            <>Não temos a carta {number}. Confira o número ou veja o que temos de:</>
           ) : onlyNumber ? (
             <>
               Nenhuma carta em estoque com o número {number}. Busque com o nome junto, como charizard {number}, ou
@@ -84,37 +98,34 @@ export default function NoResults({
           ) : (
             <>
               {term ? "Confira a escrita" : "Escreva na busca do topo o nome da carta ou do produto"}
-              {suggestions.length > 0 && (
-                <>
-                  {parts.length > 0 ? " ou busque só uma parte, como " : term ? " ou busque uma palavra só, como " : ", como "}
-                  {links(suggestions)}
-                </>
-              )}
-              .
+              {suggestions.length === 0
+                ? "."
+                : parts.length > 0
+                  ? " ou busque só uma parte:"
+                  : term
+                    ? " ou busque uma palavra só:"
+                    : ", como:"}
             </>
           )}
         </p>
       )}
+      {chips.length > 0 && <SearchChips words={chips} />}
 
       {giftGuide && (
         <>
           {named.length > 0 && (
-            <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
-              Veja o que temos de{" "}
-              {named.map((w, i) => (
-                <span key={w}>
-                  {i > 0 && (i === named.length - 1 ? " ou " : ", ")}
-                  <Link href={searchPath(w)} className="text-brand-soft underline underline-offset-2">
-                    {w}
-                  </Link>
-                </span>
-              ))}
-              .
-            </p>
+            <>
+              <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+                Veja o que temos de:
+              </p>
+              <SearchChips words={named} />
+            </>
           )}
+          {/* G1224+G1225: a frase fica só para o leitor de tela; o botão já diz o que é. Com a
+              prateleira "Em estoque até R$" ("até 50 reais"), fica visível como antes (Lead, 21952). */}
           <p
             role={named.length > 0 ? undefined : "status"}
-            className="mt-3 max-w-[680px] text-base leading-relaxed text-white"
+            className={underPrice ? "mt-3 max-w-[680px] text-base leading-relaxed text-white" : "sr-only"}
           >
             Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.
           </p>
@@ -125,6 +136,8 @@ export default function NoResults({
       )}
 
       {underPrice && <UnderPrice cap={underPrice.cap} list={underPrice.list} />}
+
+      {children}
 
       {collection ? (
         <AskWhatsApp
@@ -166,9 +179,11 @@ function MissingCollection({ code, hasCards }: { code: string; hasCards: boolean
 function NoResultsByNumber({
   byNumber,
   catalog,
+  children,
 }: {
   byNumber: NonNullable<SearchResult["byNumber"]>;
   catalog: Catalog;
+  children?: React.ReactNode;
 }) {
   const { number, singles } = byNumber;
   if (singles.length === 0) {
@@ -179,6 +194,7 @@ function NoResultsByNumber({
           Nenhuma carta em estoque com o número {number}. Busque com o nome junto, como charizard {number}, ou
           pergunte no WhatsApp.
         </p>
+        {children}
         <AskWhatsApp term={number} />
         <ByKind catalog={catalog} />
       </>
@@ -216,6 +232,8 @@ function NoResultsByNumber({
       </p>
       <AskWhatsApp term={number} />
       <ByKind catalog={catalog} />
+      {/* Com cartas, a grade já vem antes: o Em estoque agora fica no fim, como antes. */}
+      {children}
     </>
   );
 }

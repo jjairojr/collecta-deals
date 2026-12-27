@@ -214,7 +214,8 @@ test("G1053.9: \"xyz\" fica com a tela de sempre: \"Confira a escrita\" e a mens
 
 test("G1053.10: a página calcula a regra só no caminho do NoResults e a mensagem é a da #531", () => {
   const pagina = le("app/buscar/page.tsx");
-  assert.match(pagina, /<NoResults[^>]*?collection=\{missingSealedNoResults\(catalog, term, result\)\}[^>]*?\/>/);
+  // G1225: o NoResults recebe o Em estoque agora como filho.
+  assert.match(pagina, /<NoResults[^>]*?collection=\{missingSealedNoResults\(catalog, term, result\)\}[^>]*?>/);
   assert.equal(pagina.split("missingSealedNoResults(").length, 2);
   const lista = pagina.slice(pagina.indexOf("if (result.total > 0) {"), pagina.indexOf("const cap = priceCap(term);"));
   assert.doesNotMatch(lista, /missingSealedNoResults/);
