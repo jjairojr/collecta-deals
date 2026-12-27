@@ -78,7 +78,8 @@ export function useFreeShippingUnlocked(minBRL: number): void {
 
 /**
  * A barra: o que falta (ou "liberado") e o progresso. `pix` acrescenta "no Pix" ao que falta
- * (checkout, onde o cartão tem outro preço).
+ * (checkout, onde o cartão tem outro preço). G1107: `paid` (frete pago escolhido) troca o
+ * "liberado ✓" por uma frase sem ✓; a barra cheia fica.
  */
 export function FreeShippingNudgeBar({
   bar,
@@ -86,9 +87,12 @@ export function FreeShippingNudgeBar({
   className = "",
   track = "bg-surface",
   phraseRef,
+  paid = false,
 }: {
   bar: NudgeBar;
   pix?: boolean;
+  /** G1107: há frete escolhido e ele é pago. Só a caixa do Resumo do checkout passa. */
+  paid?: boolean;
   className?: string;
   /** G789: o checkout olha esta frase para a barra fixa não repetir o "liberado". */
   phraseRef?: Ref<HTMLParagraphElement>;
@@ -99,7 +103,9 @@ export function FreeShippingNudgeBar({
   return (
     <div data-barra-frete className={className}>
       <p ref={phraseRef} className="text-[13px] leading-snug text-white">
-        {bar.kind === "free" ? (
+        {bar.kind === "free" && paid ? (
+          <>Frete grátis {FREE_OPTION}. Você escolheu um frete pago.</>
+        ) : bar.kind === "free" ? (
           <>
             Frete grátis liberado {FREE_OPTION} <span className="text-brand-soft">✓</span>
           </>
