@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import {
   ArrowUpDown,
+  Ban,
   Check,
   ChevronDown,
   ChevronRight,
   Coins,
+  Copy,
   Package,
   Pencil,
   Receipt,
@@ -17,12 +19,13 @@ import {
   listPurchases,
   listSales,
   productIDFromTcgURL,
-  unsellTrade,
   updateTrade,
+  type CancellationRow,
   type SaleChannel,
   type SaleRow,
   type TradePatch,
 } from "../api";
+import { cancelledCounts, cancelledDay, cancelledTotals, filterCancelled } from "../cancelSale";
 import { brl0, brl2, dayLabel } from "../format";
 import { moneyOf, moneyText } from "../money";
 import {
@@ -41,12 +44,13 @@ import {
 } from "../ligasales";
 import { onFocusBack } from "../focusReload";
 import { StaleContext, useListReader } from "../staleList";
+import CancelSaleDialog from "./CancelSaleDialog";
+import CancelledSales from "./CancelledSales";
 import CardArt from "./CardArt";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import { StaleRow } from "./StaleNotice";
 import { Chip } from "./ui/chip";
-import { confirmUndo } from "../undoSale";
 import { useWrite } from "../useWrite";
 import WriteError from "./WriteError";
 import { Kpi } from "./ui/kpi";
@@ -62,7 +66,7 @@ import { plural } from "../orderReturn";
 
 // The page opens on what sold, newest first — the question asked most often is
 // "o que vendeu?", and grouping by package answered a different one.
-type SalesView = "items" | "packages";
+type SalesView = "items" | "packages" | "cancelled";
 
 type Period = 7 | 30 | 90 | 0;
 
@@ -186,6 +190,8 @@ export default function LigaSalesPage() {
   const [sort, setSort] = useState<SortState>({ key: "date", dir: "desc" });
   const [open, setOpen] = useState<string | null>(null);
   const [showChart, setShowChart] = useState(false);
+  // As canceladas chegam pela aba (CancelledSales): chips e cartões contam elas lá.
+  const [cancelled, setCancelled] = useState<CancellationRow[] | null>(null);
 
   useEffect(() => {
     load();
@@ -214,7 +220,7 @@ export default function LigaSalesPage() {
         .filter((s) => matches(s, q)),
     [sales, hideWriteOff, onlySemLastro, from, q],
   );
-  const counts = useMemo(() => {
+  const saleCounts = useMemo(() => {
     const c = new Map<Channel, number>();
     for (const s of beforeChannel) {
       const ch = channelOfSale(s);
@@ -222,6 +228,11 @@ export default function LigaSalesPage() {
     }
     return c;
   }, [beforeChannel]);
+  const cancelledView = useMemo(() => {
+    const all = cancelled ?? [];
+    return { counts: cancelledCounts(all, { from, q }), totals: cancelledTotals(all, filterCancelled(all, { from, channels: selected, q })) };
+  }, [cancelled, from, selected, q]);
+  const counts: Map<string, number> = view === "cancelled" ? cancelledView.counts : saleCounts;
 
   const visible = useMemo(
     () => beforeChannel.filter((s) => selected.includes(channelOfSale(s))),
@@ -253,6 +264,34 @@ export default function LigaSalesPage() {
     <StaleContext.Provider value={stale}>
     <div className="space-y-5">
       {loadError}
+      {view === "cancelled" ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi
+            icon={<Ban className="h-5 w-5" />}
+            label="Canceladas"
+            value={cancelled ? cancelledView.totals.total.toLocaleString("pt-BR") : "—"}
+            sub="no filtro"
+          />
+          <Kpi
+            icon={<Undo2 className="h-5 w-5" />}
+            label="Devolvidas ao estoque"
+            value={cancelled ? cancelledView.totals.devolver.toLocaleString("pt-BR") : "—"}
+            sub="no filtro"
+          />
+          <Kpi
+            icon={<Copy className="h-5 w-5" />}
+            label="Duplicadas"
+            value={cancelled ? cancelledView.totals.duplicada.toLocaleString("pt-BR") : "—"}
+            sub="sem devolver, no filtro"
+          />
+          <Kpi
+            icon={<Package className="h-5 w-5" />}
+            label="Última cancelada"
+            value={cancelledView.totals.last ? cancelledDay(cancelledView.totals.last) : "—"}
+            sub="de todas"
+          />
+        </div>
+      ) : (
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi
           icon={<Coins className="h-5 w-5" />}
@@ -279,6 +318,7 @@ export default function LigaSalesPage() {
           sub={`${plural(totals.packages, "pedido", "pedidos")} no filtro`}
         />
       </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Chip active={view === "items"} onClick={() => setView("items")}>
@@ -286,6 +326,9 @@ export default function LigaSalesPage() {
         </Chip>
         <Chip active={view === "packages"} onClick={() => setView("packages")}>
           Por pedido
+        </Chip>
+        <Chip active={view === "cancelled"} onClick={() => setView("cancelled")}>
+          Canceladas
         </Chip>
         <div className="ml-4 flex flex-wrap items-center gap-1.5">
           {([7, 30, 90, 0] as Period[]).map((p) => (
@@ -328,7 +371,7 @@ export default function LigaSalesPage() {
         </span>
       </div>
 
-      {showChart && series.length > 0 && (
+      {showChart && view !== "cancelled" && series.length > 0 && (
         <Card className="p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-base font-extrabold text-fg">Receita e lucro por dia</h2>
@@ -356,7 +399,9 @@ export default function LigaSalesPage() {
         </Card>
       )}
 
-      {rows.length === 0 ? (
+      {view === "cancelled" ? (
+        <CancelledSales from={from} channels={selected} q={q} onLoaded={setCancelled} />
+      ) : rows.length === 0 ? (
         <EmptyState hint={period === 0 ? "ajuste os canais ou a busca" : "tente um período maior"}>
           Nenhuma venda no filtro.
         </EmptyState>
@@ -653,7 +698,6 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
   const { busy: saving, failed, write } = useWrite();
 
   const game = s.game === "acessorios" ? undefined : s.game;
-  const fromSite = channelOfSale(s) === "site";
 
   const save = async () => {
     const saved = await write(async () => {
@@ -681,19 +725,8 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
     }
   };
 
-  const undo = async () => {
-    let undone = false;
-    await write(async () => {
-      if (await confirmUndo(s, listPurchases)) {
-        await unsellTrade(s.id, game);
-        undone = true;
-      }
-    });
-    if (undone) {
-      onSaved();
-      onCancel();
-    }
-  };
+  // Cancelar venda abre a janela do painel (G1331). Venda do site só vê o aviso.
+  const [cancelling, setCancelling] = useState(false);
 
   return (
     <div>
@@ -733,13 +766,10 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
           <Button
             variant="ghost"
             size="sm"
-            onClick={undo}
-            disabled={saving || fromSite}
-            title={
-              fromSite
-                ? "Venda do site: desfaça pelo pedido em Pedidos"
-                : "Desfazer venda: o lote volta para o estoque"
-            }
+            onClick={() => setCancelling(true)}
+            disabled={saving}
+            title="Cancelar venda: devolver ao estoque ou apagar lançamento duplicado"
+            aria-label="Cancelar venda"
           >
             <Undo2 className="h-4 w-4" />
           </Button>
@@ -754,6 +784,18 @@ function SaleEditor({ s, onCancel, onSaved }: { s: SaleRow; onCancel: () => void
         venda e dê baixa de novo.
       </p>
       <WriteError className="mt-1">{failed}</WriteError>
+      {cancelling && (
+        <CancelSaleDialog
+          sale={s}
+          game={game}
+          read={listPurchases}
+          onDone={() => {
+            onSaved();
+            onCancel();
+          }}
+          onClose={() => setCancelling(false)}
+        />
+      )}
     </div>
   );
 }

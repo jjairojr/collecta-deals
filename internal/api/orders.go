@@ -1521,7 +1521,20 @@ func (s *Server) handleOrderGet(w http.ResponseWriter, r *http.Request) {
 	if pid := r.URL.Query().Get("payment_id"); pid != "" && s.Checkout.Gateway != nil {
 		if n, err := strconv.ParseInt(pid, 10, 64); err == nil {
 			asked = n
-			if pay, err := s.Checkout.Gateway.GetPayment(r.Context(), n); err == nil && pay.ExternalReference == id {
+			pay, err := s.Checkout.Gateway.GetPayment(r.Context(), n)
+			switch {
+			case err != nil:
+				// P0 #164: a falha da leitura sumia, e o JA PAGUEI ficava sem resposta sem
+				// rastro. O erro só traz o número e o tipo da falha. O 404 fica de fora: o
+				// endereço é público, e número inventado não enche o log.
+				if !strings.HasSuffix(err.Error(), "HTTP 404") {
+					s.logCheckout("consulta com payment_id: %v", err)
+				}
+			case pay.ID != n:
+				// G1327: a resposta de outro número não é deste toque no JÁ PAGUEI. Não dá
+				// baixa; a checagem dos vencidos e o aviso do Mercado Pago leem de novo.
+				s.logCheckout("consulta com payment_id %d: resposta de outro pagamento", n)
+			case pay.ExternalReference == id:
 				if err := s.applyPayment(r.Context(), pay); err != nil {
 					s.logCheckout("sync payment %d: %v", n, err)
 				}
