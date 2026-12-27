@@ -224,12 +224,91 @@ export function setLabel(game: string, code: string): string {
   return name ? `${code} ${name}` : code;
 }
 
+// G1353 (Explorer, review/explorer.md "G1353 nomes das coleções", lido em 27/12 só em fonte
+// oficial): o nome das coleções que não têm nome oficial em inglês. Pokémon japonês: o nome do
+// produto em pokemon-card.com (o caminho de cada um vai ao lado); a ligação de cada sigla de par
+// (SV1S/SV1V, SV2P/SV2D, SV4K/SV4M, SV5K/SV5M, M1L/M1S) veio de uma carta do buscador oficial.
+// Só o llms-full usa: a busca (setName), o filtro e a trilha (setLabel) e o título não mudam.
+// Sem fonte, fica só a sigla: S-P, SWSHP, SV0D, SWSD (Pokémon) e ROPP (Riftbound). DON não é
+// coleção (LLMS_NOT_A_SET). CLF, CLK e CLL são os 3 decks do Classic: a fonte não diz qual deck
+// é cada sigla, então vai o nome do produto.
+const LLMS_SET_NAMES: Record<string, Record<string, string>> = {
+  pokemon: {
+    M2A: "ハイクラスパック「MEGAドリームex」", // /ex/m2a/
+    S12A: "ハイクラスパック「VSTARユニバース」", // /ex/s12a/
+    "M-P": "ポケモンカードゲーム MEGA プロモカード", // /card-search/index.php
+    SV7: "拡張パック「ステラミラクル」", // /ex/sv7/
+    SV9: "拡張パック「バトルパートナーズ」", // /ex/sv9/ (as cartas SV9 da loja são japonesas)
+    M2: "拡張パック「インフェルノX」", // /ex/m2/
+    M5: "MEGA 拡張パック「アビスアイ」", // /ex/m5/
+    SV1V: "拡張パック「バイオレットex」", // /ex/sv1/ + carta 42625
+    SV3: "拡張パック「黒炎の支配者」", // /ex/sv3/
+    SV5A: "強化拡張パック「クリムゾンヘイズ」", // /products/sv/sv5a.html
+    SV6: "拡張パック「変幻の仮面」", // /ex/sv6/
+    M1S: "拡張パック「メガシンフォニア」", // /ex/m1/ + carta 47797
+    M4: "MEGA 拡張パック「ニンジャスピナー」", // /ex/m4/
+    SV4K: "拡張パック「古代の咆哮」", // /ex/sv4/ + carta 44247
+    SV7A: "強化拡張パック「楽園ドラゴーナ」", // /products/sv/sv7a.html
+    SV1S: "拡張パック「スカーレットex」", // /ex/sv1/ + carta 42547
+    SV2D: "拡張パック「クレイバースト」", // /products/sv/sv2.html + carta 43137
+    M1L: "拡張パック「メガブレイブ」", // /ex/m1/ + carta 47734
+    M3: "拡張パック「ムニキスゼロ」", // /ex/m3/
+    SV1A: "強化拡張パック「トリプレットビート」", // /products/sv/sv1a.html
+    SV5M: "拡張パック「サイバージャッジ」", // /ex/sv5/ + carta 45218
+    SV8: "拡張パック「超電ブレイカー」", // /ex/sv8/
+    SV2A: "強化拡張パック「ポケモンカード151」", // /ex/sv2a/
+    SV4M: "拡張パック「未来の一閃」", // /ex/sv4/ + carta 44313
+    SV5K: "拡張パック「ワイルドフォース」", // /ex/sv5/ + carta 45147
+    SV9A: "強化拡張パック「熱風のアリーナ」", // /products/sv/sv9a.html
+    S8A: "拡張パック「25th ANNIVERSARY COLLECTION」", // /ex/25th/products/ + carta 40066
+    SV2P: "拡張パック「スノーハザード」", // /products/sv/sv2.html + carta 44956
+    MBG: "スターターセットMEGA メガゲンガーex", // /info/005175.html + carta 48262
+    S10B: "強化拡張パック「Pokémon GO」", // /ex/s10b/
+    S11A: "強化拡張パック「白熱のアルカナ」", // /products/s/s11a.html
+    "S8A-G": "25th ANNIVERSARY GOLDEN BOX", // /ex/25th/products/ + carta 41664
+    SV10: "拡張パック「ロケット団の栄光」", // /ex/sv10/
+    SV11B: "拡張パック「ブラックボルト」", // /ex/sv11/ + carta 47537
+    SV3A: "強化拡張パック「レイジングサーフ」", // /products/sv/sv3a.html
+    SV6A: "強化拡張パック「ナイトワンダラー」", // /products/sv/sv6a.html
+    CLF: "ポケモンカードゲーム Classic", // /ex/classic/ + carta 44413
+    CLK: "ポケモンカードゲーム Classic", // /ex/classic/ + carta 44415
+    CLL: "ポケモンカードゲーム Classic", // /ex/classic/ + carta 44414
+    "S8A-P": "プロモカードパック「25th ANNIVERSARY edition」", // /ex/25th/products/ + carta 50777
+    S8B: "ハイクラスパック「VMAXクライマックス」", // /ex/s8b/
+    SM11B: "強化拡張パック「ドリームリーグ」", // /ex/sm11b/
+    SV8A: "ハイクラスパック「テラスタルフェスex」", // /ex/sv8a/
+    SVG: "スペシャルデッキセットex フシギバナ・リザードン・カメックス", // /products/sv/svg.html
+  },
+  onepiece: {
+    "OP-PR": "Promotion card", // en.onepiece-cardgame.com/cardlist/ (série 569901)
+  },
+  riftbound: {
+    RAD: "Radiance", // riftbound.leagueoflegends.com/en-us/card-gallery/
+  },
+};
+
+// G1353: siglas do cadastro que não são coleção e ficam fora da lista do llms-full. DON é o
+// tipo de carta "DON!! Card" do One Piece, que sai em vários produtos.
+const LLMS_NOT_A_SET: Record<string, string[]> = {
+  onepiece: ["DON"],
+};
+
+function llmsName(game: string, code: string): string | undefined {
+  return Object.entries(LLMS_SET_NAMES[game] ?? {}).find(([c]) => key(c) === key(code))?.[1];
+}
+
 // G1353: o rótulo da coleção no llms-full. Igual ao setLabel, e onde não há nome oficial em
-// inglês entra o nome do deck (DECK_NAMES), o mesmo do título da página. Só o llms usa:
-// o filtro e a trilha seguem com o setLabel. Sem nome em nenhuma fonte, fica só a sigla.
+// inglês entra o nome do deck (DECK_NAMES), o mesmo do título da página, ou o nome oficial do
+// produto (LLMS_SET_NAMES). Só o llms usa: o filtro e a trilha seguem com o setLabel. Sem nome
+// em nenhuma fonte, fica só a sigla.
 export function setLlmsLabel(game: string, code: string): string {
-  const name = nameEN(game, code) ?? DECK_NAMES[game]?.[key(code)];
+  const name = nameEN(game, code) ?? DECK_NAMES[game]?.[key(code)] ?? llmsName(game, code);
   return name ? `${code} ${name}` : code;
+}
+
+/** G1353: se a sigla entra na lista de coleções do llms-full (DON, por exemplo, não entra). */
+export function llmsListsSet(game: string, code: string): boolean {
+  return !(LLMS_NOT_A_SET[game] ?? []).some((c) => key(c) === key(code));
 }
 
 export interface SetSummary {

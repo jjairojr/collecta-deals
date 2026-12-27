@@ -6,7 +6,7 @@ import { GUIDES, guideFaq } from "@/lib/guides";
 import { llmsLines } from "@/lib/llms";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { sealedGeneral } from "@/lib/sealed-faq";
-import { setLlmsLabel, setsOf } from "@/lib/sets";
+import { llmsListsSet, setLlmsLabel, setsOf } from "@/lib/sets";
 import { singleFaq } from "@/lib/single-faq";
 import { absoluteURL } from "@/lib/site";
 import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
@@ -68,7 +68,8 @@ export async function GET(): Promise<Response> {
   for (const g of games.filter((x) => isGameId(x.id))) {
     const ofGame = singles.filter((s) => s.game === g.id);
     lines.push("", `### ${GAME_NAMES[g.id]} (${ofGame.length} cartas)`);
-    for (const set of setsOf(ofGame, g.id)) {
+    // G1353: DON não é coleção (llmsListsSet).
+    for (const set of setsOf(ofGame, g.id).filter((x) => llmsListsSet(g.id, x.code))) {
       const prices = ofGame.filter((s) => s.set === set.code).map((s) => s.price);
       const max = Math.max(...prices);
       lines.push(
