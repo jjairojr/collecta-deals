@@ -156,7 +156,8 @@ test("checkout: barra em dois andares abaixo de 360px ou com ABRIR NAVEGADOR, se
   // O preço do card de pagamento desce para baixo do texto a 320, sem passar da borda.
   const passos = le("components/checkout/steps.tsx");
   assert.match(passos, /max-\[399px\]:flex-wrap/);
-  assert.match(passos, /data-preco-escolha className="flex shrink-0 flex-col items-end max-\[399px\]:basis-full max-\[399px\]:items-start max-\[399px\]:pl-9"/);
+  // G1363: com letra grande (cartão abaixo de 12em) o preço perde o recuo de 36px.
+  assert.match(passos, /data-preco-escolha className="flex shrink-0 flex-col items-end max-\[399px\]:basis-full max-\[399px\]:items-start max-\[399px\]:pl-9 @max-\[12em\]:pl-0"/);
 });
 
 // Lote 167, QA nota 1 (Lead, 13/12): "R$" e o valor ficam juntos na quebra de linha. Os dois ramos
