@@ -1,4 +1,4 @@
-import { christmasClosedNote, openEveryDay, showChristmasClosed } from "@/lib/christmas";
+import { christmasClosedNote, newYearClosedNote, openEveryDay, showChristmasClosed } from "@/lib/christmas";
 import { gradedGames, scopeToGraded, type Catalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
 import { GAME_NAMES, isGameId } from "@/lib/games";
@@ -56,6 +56,7 @@ export function llmsLines(catalog: Catalog, today: string = storeToday()): strin
   const { sealed, accessories, games, freeShippingMinBRL } = catalog;
   const graded = [...gradedGames(catalog)].filter(isGameId);
   const sealedGames = [...new Set(sealed.map((s) => s.game))].filter(isGameId);
+  const newYear = newYearClosedNote(today);
   const lines = [
     "# Collecta TCG",
     "",
@@ -66,6 +67,8 @@ export function llmsLines(catalog: Catalog, today: string = storeToday()): strin
     `- Horário: ${STORE_HOURS_TEXT}`,
     // Lote 264 (G828): até 25/12, o dia em que a loja fecha.
     ...(showChristmasClosed(today) ? [`- ${christmasClosedNote()}`] : []),
+    // G1351: de 26/12 até 01/01, o aviso do Ano-Novo (31/12 e 01/01), como no rodapé e no JSON-LD da /loja.
+    ...(newYear ? [`- ${newYear}`] : []),
     `- WhatsApp: ${STORE.phone}`,
     `- Empresa: ${STORE.legalName}, CNPJ ${STORE.cnpj}`,
     `- Pagamento: Pix ou cartão pelo Mercado Pago, no checkout do site; no cartão, em até ${MAX_INSTALLMENTS}x${SEM_JUROS}, sobre o preço no cartão`,
