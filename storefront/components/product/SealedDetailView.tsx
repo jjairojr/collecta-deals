@@ -500,7 +500,10 @@ export default function SealedDetailView({
               {otherPack && (
                 <p className="mt-3 text-sm text-muted">
                   {otherPack.lead}{" "}
-                  <Link href={otherPack.href} className="text-white underline underline-offset-2">
+                  {/* G1344: 44 px de toque sem mexer no desenho. Fica em linha (inline-block quebraria a
+                      linha do pacote em outro lugar); a folga vale para cada pedaço de linha. Em cima só 8 px:
+                      com 12, ela cobre a ponta do link da devolução logo acima e rouba o toque dele. */}
+                  <Link href={otherPack.href} className="relative pt-2 pb-[18px] text-white underline underline-offset-2">
                     {otherPack.name}, <strong>{brl(otherPack.price)}</strong> no Pix ›
                   </Link>
                 </p>

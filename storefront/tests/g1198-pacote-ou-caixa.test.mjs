@@ -118,7 +118,7 @@ test("a página passa a linha e a mostra logo abaixo do COMPRAR AGORA, não acim
   // texto, preço e link iguais; sem order no celular, para ficar colada no botão
   assert.match(
     view,
-    /\{otherPack && \(\s*<p className="mt-3 text-sm text-muted">\s*\{otherPack\.lead\}\{" "\}\s*<Link href=\{otherPack\.href\} className="text-white underline underline-offset-2">\s*\{otherPack\.name\}, <strong>\{brl\(otherPack\.price\)\}<\/strong> no Pix ›\s*<\/Link>\s*<\/p>\s*\)\}/,
+    /\{otherPack && \(\s*<p className="mt-3 text-sm text-muted">\s*\{otherPack\.lead\}\{" "\}\s*<Link href=\{otherPack\.href\} className="relative pt-2 pb-\[18px\] text-white underline underline-offset-2">\s*\{otherPack\.name\}, <strong>\{brl\(otherPack\.price\)\}<\/strong> no Pix ›\s*<\/Link>\s*<\/p>\s*\)\}/,
   );
   assert.equal(view.split("{otherPack && (").length, 2, "uma linha só");
   // 16ª volta do Designer (msg 20723): a 320, acima dos botões a linha tira o ADICIONAR do OP18 da 1ª tela
