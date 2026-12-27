@@ -63,7 +63,7 @@ const tela = (term) => {
   return renderToStaticMarkup(createElement(NoResults, { term, parts, byNumber, catalog: CATALOG })).replace(/<!-- -->/g, "");
 };
 const texto = (html) => html.replace(/<[^>]+>/g, "");
-const GUIA = guidePath(guideBySlug("presente-pokemon"));
+const GUIA = guidePath(guideBySlug("presente-pokemon-ate-100"));
 
 test("presente e natal, com acento, maiúscula ou plural, são busca de presente", () => {
   for (const term of ["presente", "Presentes", "natal", "NATAL", "presente até 100 reais", "kit de natal", "carta para presentear"]) {

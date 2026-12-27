@@ -6,42 +6,32 @@ import { readFileSync } from "node:fs";
 // Lote 276 (E323 + E324): title e description do /guia/presente-pokemon com a retirada em
 // Goiânia até 24/12 (textos T1 e D1 do Designer), e o 25/12 fechado no JSON-LD da loja.
 const { guideBySlug, guideMeta } = await import("../lib/guides.ts");
+const { GIFT_GUIDE_SLUG } = await import("../lib/gift-pickup.ts");
 const { storeClosedDays } = await import("../lib/christmas.ts");
 const { storeJsonLd } = await import("../lib/seo.ts");
 
 const le = (arquivo) => readFileSync(new URL(`../${arquivo}`, import.meta.url), "utf8");
-const guia = guideBySlug("presente-pokemon");
+const guia = guideBySlug(GIFT_GUIDE_SLUG);
 
-const TITLE = "Presente Pokémon em Goiânia: retire na loja até 24/12";
+// G1246: o guia vale o ano todo. O title e a description da retirada até 24/12 saíram.
+const TITLE = "Presente Pokémon até R$ 100: o que comprar";
 const DESCRIPTION =
-  "Retire na loja em Goiânia até 24/12 às 20h, sem frete. Ideias de presente de Natal Pokémon por preço, para criança, quem joga e quem coleciona.";
+  "Ideias de presente Pokémon até R$ 100, para criança, quem joga e quem coleciona. Produtos originais em estoque, com o preço de hoje no Pix.";
 
-test("até 24/12: title e description da retirada em Goiânia", () => {
-  for (const hoje of ["2026-12-20", "2026-12-23", "2026-12-24"]) {
+test("G1246: o mesmo title e a mesma description em qualquer dia, sem Natal", () => {
+  assert.equal(guia.christmasMeta, undefined);
+  for (const hoje of ["2026-12-26", "2027-06-10", "2027-12-20", "2027-12-24"]) {
     assert.deepEqual(guideMeta(guia, hoje), { metaTitle: TITLE, description: DESCRIPTION }, hoje);
   }
-  // Com o " | Collecta" do layout (G1223 V18-2): 64 caracteres, como mediu o Designer.
-  assert.equal(`${TITLE} | Collecta`.length, 64);
-  assert.equal(DESCRIPTION.length, 143);
+  // Com o " | Collecta" do layout (G1223 V18-2): 53 caracteres.
+  assert.equal(`${TITLE} | Collecta`.length, 53);
+  assert.equal(DESCRIPTION.length, 139);
+  assert.doesNotMatch(TITLE + DESCRIPTION, /natal|\d{1,2}\/12/i);
 });
 
-test("de 25/12 em diante: title de fora do Natal (G1223 V18-3) e description de antes", () => {
-  for (const hoje of ["2026-12-25", "2026-12-26", "2027-01-02"]) {
-    assert.deepEqual(
-      guideMeta(guia, hoje),
-      {
-        metaTitle: "Presente Pokémon de Natal: por preço e idade",
-        description:
-          "O que dar para quem gosta de Pokémon: sugestões por faixa de preço, para criança, para quem joga e para quem coleciona. Produtos originais em estoque.",
-      },
-      hoje,
-    );
-  }
-});
-
-test("os outros guias não mudam", async () => {
+test("nenhum guia muda com a data", async () => {
   const { GUIDES } = await import("../lib/guides.ts");
-  for (const g of GUIDES.filter((g) => g.slug !== "presente-pokemon")) {
+  for (const g of GUIDES) {
     assert.deepEqual(guideMeta(g, "2026-12-20"), { metaTitle: g.metaTitle, description: g.description }, g.slug);
   }
 });

@@ -82,7 +82,7 @@ async function tela(term, catalog = CATALOG) {
 const texto = (html) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const statusDe = (html) => [...html.matchAll(/<p role="status"([^>]*)>([\s\S]*?)<\/p>/g)];
 const GUIA = "Procurando um presente? O guia mostra o que comprar por pessoa e por faixa de preço.";
-const SHELF_TITLE = "Presentes de R$\u00a060 a R$\u00a0125";
+const SHELF_TITLE = "Presentes até R$\u00a0100";
 
 test("G1083.1 presente sem resultado não sugere parte; o status é a frase do guia, 12 px abaixo do título", async () => {
   for (const [term, part] of [["presente menino 10 anos", "anos"], ["kit presente", "kit"]]) {
@@ -140,7 +140,8 @@ test("G1083.4 item repetido no catálogo aparece uma vez só na prateleira de pr
   const shelf = giftShelf("presente", repetido);
   const slugs = shelf.list.map((s) => s.slug);
   assert.equal(new Set(slugs).size, slugs.length, slugs.join(","));
-  assert.deepEqual(slugs, ["mini-lata", "baralho-umbreon", "baralho-espeon", "box-darkrai"]);
+  // G1246: até R$ 100, do mais caro para o mais barato.
+  assert.deepEqual(slugs, ["mini-lata", "blister-45"]);
   const html = await tela("presente", repetido);
   const start = html.indexOf(SHELF_TITLE);
   const section = html.slice(start, html.indexOf("</section>", start));

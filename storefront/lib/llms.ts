@@ -6,7 +6,8 @@ import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { preorderNote, storeToday } from "@/lib/preorder";
 import { categoryPath, liveCategories } from "@/lib/accessory-guide";
 import { GAME_HUBS } from "@/lib/game-hubs";
-import { GUIDES, guidePath } from "@/lib/guides";
+import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
+import { GUIDES, guidePath, shelfProducts, type Guide } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { absoluteURL } from "@/lib/site";
 import { sealedShortName } from "@/lib/titles";
@@ -28,6 +29,26 @@ function productLine(p: Sealed | Accessory, base: string): string {
   ].filter(Boolean);
   // G1301: o selado com o nome curto do title (G1221), e não o nome do cadastro.
   return link(p.kind === "sealed" ? sealedShortName(p) : p.headline ?? p.name, `/${base}/${p.slug}`, notes.join(" · "));
+}
+
+/** G1246: no máximo 8 produtos da prateleira do guia de presente, debaixo da linha dele. */
+export const GIFT_LLMS_SHOWN = 8;
+
+/**
+ * G1246: debaixo do guia de presente, os produtos da prateleira dele, lidos do catálogo na hora
+ * (as duas rotas são force-dynamic): link do produto e o preço de hoje no Pix, nada escrito à
+ * mão. Sem produto na faixa, nenhuma linha. Os outros guias não levam lista.
+ */
+function guideProductLines(guide: Guide, sealed: Sealed[], accessories: Accessory[]): string[] {
+  if (guide.slug !== GIFT_GUIDE_SLUG || !guide.shelf) {
+    return [];
+  }
+  const base = guide.shelf.kind === "accessory" ? "acessorio" : "selado";
+  const seen = new Set<string>();
+  return shelfProducts(guide.shelf, sealed, accessories)
+    .filter((p) => !seen.has(p.slug) && seen.add(p.slug))
+    .slice(0, GIFT_LLMS_SHOWN)
+    .map((p) => `  - [${p.headline ?? p.name}](${absoluteURL(`/${base}/${p.slug}`)}): ${brl(p.price)} no Pix`);
 }
 
 /** Lines of /llms.txt: the store, its main pages and what is in stock. */
@@ -88,7 +109,7 @@ export function llmsLines(catalog: Catalog, today: string = storeToday()): strin
     ),
     "",
     "## Guias",
-    ...GUIDES.map((g) => link(g.title, guidePath(g), g.answer)),
+    ...GUIDES.flatMap((g) => [link(g.title, guidePath(g), g.answer), ...guideProductLines(g, sealed, accessories)]),
     "",
     sealed.some((s) => s.shipsFrom) ? "## Selados em estoque e em pré-venda" : "## Selados em estoque",
     ...sealed.map((s) => productLine(s, "selado")),

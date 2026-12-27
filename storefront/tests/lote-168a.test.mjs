@@ -141,10 +141,13 @@ test("G550: nenhuma descrição de página traz valor em reais, menos o booster 
     assert.ok(rotas.has(r), `faltou a rota ${r}`);
   }
   assert.ok(todas.length > 150, `só ${todas.length} páginas`);
+  // G1246: o guia de presente diz a faixa ("até R$ 100") no title e na description. É filtro,
+  // não preço de produto, e não muda com o catálogo. Qualquer outro valor nele ainda conta.
+  const semFaixa = (d, t) => (d.route === "guia/[slug]" && d.params.slug === "presente-pokemon-ate-100" ? t.replaceAll("até R$ 100", "") : t);
   const comReal = todas
     .filter((d) => !(d.route === "selado/[slug]" && [BOOSTER, BOX].includes(d.params.slug)))
-    .filter((d) => d.textos.some((t) => /R\$/.test(t)))
-    .map((d) => `${d.route} ${JSON.stringify(d.params)}: ${d.textos.find((t) => /R\$/.test(t))}`);
+    .filter((d) => d.textos.some((t) => /R\$/.test(semFaixa(d, t))))
+    .map((d) => `${d.route} ${JSON.stringify(d.params)}: ${d.textos.find((t) => /R\$/.test(semFaixa(d, t)))}`);
   assert.deepEqual(comReal, []);
 });
 
