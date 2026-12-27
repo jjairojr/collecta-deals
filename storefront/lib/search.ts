@@ -2,6 +2,7 @@ import { ACCESSORY_CATEGORIES } from "@/lib/accessory-guide";
 import { GAME_NAMES } from "@/lib/games";
 import { graderOf } from "@/lib/grade";
 import { SEALED_COLLECTIONS } from "@/lib/sealed-guide";
+import { plain, sound, withAliases } from "@/lib/search-terms";
 import { baseCardName, setCodes, setName } from "@/lib/sets";
 import type { Accessory, Sealed, Single } from "@/lib/types";
 
@@ -51,14 +52,6 @@ export interface SearchResult {
 const STOP = new Set(["de", "da", "do", "das", "dos", "e", "em", "com", "para", "pra", "a", "o", "as", "os", "the", "of", "tcg", "game"]);
 const PROTECTOR_WORD = /^protetor(es)?$/;
 const CARD_WORD = /^(carta|cartas|card|cards)$/;
-
-function plain(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .replace(/['’`´]/g, "")
-    .toLowerCase();
-}
 
 function singular(word: string): string {
   if (/oes$/.test(word)) {
@@ -157,6 +150,10 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
   // G1183: em inglês a coleção é "30th Celebration".
   { match: /\b30 anos\b/, words: "30th celebration" },
   { match: /\bluffy\b/, words: "monkey d luffy" },
+  // G1338: "miutu" e "zard", como o cliente escreve. O "mew2" é apelido do termo
+  // (search-terms.ts): aqui ele faria "mew" trazer Mewtwo.
+  { match: /\bmewtwo\b/, words: "miutu" },
+  { match: /\bcharizard\b/, words: "zard" },
   { match: /\(chn\)|\bchines/, words: "chines chinesa china chn" },
   // G441: "pre release" e "tin" são como o cliente chama o kit e a lata.
   { match: /pre.?lancamento|pre.?release/, words: "pre release prerelease pre lancamento" },
@@ -340,7 +337,37 @@ function parse(term: string, prefixes: Set<string>): Word[] {
 
 /* ── Nota ──────────────────────────────────────────────────────── */
 
+// G1339: o número da carta, sem a coleção. "005" e "025/162" dão o 1º número; "OP09-005" e
+// "EB02-020", o número depois da coleção ("5", "20"); "TG06" e "GG30/GG70", o que vem
+// colado nas letras ("6", "30").
+function cardNumber(number: string[]): string | undefined {
+  const [first, second, third] = number;
+  if (first === undefined) {
+    return undefined;
+  }
+  if (isNumber(first)) {
+    return first;
+  }
+  if (second === undefined || !isNumber(second)) {
+    return undefined;
+  }
+  return third !== undefined && isNumber(third) ? third : second;
+}
+
 function wordScore(word: Word, doc: Doc): number {
+  // G1339: "005", com zero na frente, é sempre número de carta (G1075). Só vale no número da
+  // carta: o "5" de "Vol.5", "2.5" e "EB05" não conta. Carta sem número no cadastro
+  // ("Pikachu 025 Thundershock") segue pelo nome.
+  if (word.card) {
+    if (doc.item.kind !== "single") {
+      return 0;
+    }
+    const number = cardNumber(doc.number);
+    if (number === undefined) {
+      return wordMatch(word.glued, doc.name, true) * NAME;
+    }
+    return number === word.glued ? CODE : 0;
+  }
   let best = wordMatch(word.glued, doc.name, word.card) * NAME;
   for (const f of doc.fields) {
     if (f.weight > best) {
@@ -427,7 +454,12 @@ function distance(a: string, b: string, limit: number): number {
 }
 
 // Só mexe em palavra que o site não conhece, nem esgotada.
-function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string | undefined {
+function fix(
+  word: Word,
+  docs: Doc[],
+  vocabulary: Map<string, number>,
+  sounds: Map<string, string>,
+): string | undefined {
   const typed = plain(word.raw);
   if (!/^[a-z]{4,}$/.test(typed) || REAL_NAMES.has(typed) || docs.some((d) => wordScore(word, d) > 0)) {
     return undefined;
@@ -444,10 +476,34 @@ function fix(word: Word, docs: Doc[], vocabulary: Map<string, number>): string |
       best = { word: known, off, count };
     }
   }
-  return best?.word;
+  // G864/G1338: sem nada a 1 ou 2 letras, a palavra que soa igual ("xarizard", "pikaxu",
+  // "chanks", "jengar"). Só o som inteiro igual, nunca parecido.
+  if (best) {
+    return best.word;
+  }
+  // O estoque guarda a palavra no singular: "chanks" mostra "shanks", e não "shank".
+  const heard = sounds.get(sound(word.glued));
+  return heard && typed !== word.glued && typed === `${word.glued}s` ? `${heard}s` : heard;
 }
 
-function vocabularyOf(docs: Doc[]): Map<string, number> {
+// O som de cada palavra com 4 letras ou mais ("zard" entra): a mais comum do estoque
+// primeiro; a de produto esgotado só quando nenhuma à venda soa igual ("lujia" é Lugia).
+function soundsOf(live: Map<string, number>, gone: Map<string, number>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const vocabulary of [live, gone]) {
+    const best = new Map<string, { word: string; count: number }>();
+    for (const [word, count] of vocabulary) {
+      const key = sound(word);
+      if (!out.has(key) && (best.get(key)?.count ?? 0) < count) {
+        best.set(key, { word, count });
+      }
+    }
+    best.forEach(({ word }, key) => out.set(key, word));
+  }
+  return out;
+}
+
+function vocabularyOf(docs: Doc[], min = MIN_FIX): Map<string, number> {
   const out = new Map<string, number>();
   for (const doc of docs) {
     // G1184: o nome do jogo colado ("onepiece"), para "onepice" achar One Piece. Só jogo com
@@ -455,7 +511,7 @@ function vocabularyOf(docs: Doc[]): Map<string, number> {
     const game = doc.item.kind === "accessory" ? undefined : GAME_NAMES[doc.item.game];
     const words = game ? [...doc.words, glue(tokens(game)).text] : doc.words;
     for (const w of new Set(words)) {
-      if (w.length >= MIN_FIX && !isNumber(w)) {
+      if (w.length >= min && !isNumber(w)) {
         out.set(w, (out.get(w) ?? 0) + 1);
       }
     }
@@ -510,7 +566,20 @@ export function searchCatalog(
     return { sealed: [], singles: [], accessories: [], total: 0, order: [], soldOut: [], parts: [] };
   }
   const asTyped = run(words);
-  if (asTyped.total > 0 || asTyped.soldOut.length > 0) {
+  if (asTyped.total > 0) {
+    return asTyped;
+  }
+  // G1338: "sir", "sar", "ir", "sr", "secreta", "dourada" e "mew2" em outras palavras, antes
+  // do esgotado.
+  const other = withAliases(words.map((w) => w.raw).join(" "));
+  const reworded = other === undefined ? undefined : parse(other, prefixes);
+  if (reworded) {
+    const result = run(reworded);
+    if (result.total > 0) {
+      return result;
+    }
+  }
+  if (asTyped.soldOut.length > 0) {
     return asTyped;
   }
   if (words.length === 1 && NUMBER_ONLY.test(words[0].raw)) {
@@ -524,12 +593,15 @@ export function searchCatalog(
     return { ...asTyped, byNumber: { number: words[0].raw.toUpperCase(), singles: found } };
   }
   if (!exact) {
+    const current = reworded ?? words;
     const vocabulary = vocabularyOf(live);
-    const fixes = words.map((w) => fix(w, all, vocabulary));
+    const sounds = soundsOf(vocabularyOf(live, 4), vocabularyOf(gone, 4));
+    const fixes = current.map((w) => fix(w, all, vocabulary, sounds));
     if (fixes.some(Boolean)) {
-      const fixed = words.map((w, i) => fixes[i] ?? w.raw).join(" ");
+      const fixed = current.map((w, i) => fixes[i] ?? w.raw).join(" ");
       const result = run(parse(fixed, prefixes), fixed);
-      if (result.total > 0) {
+      // G1338: o som pode achar produto esgotado ("lujia" é o Lugia esgotado, com página).
+      if (result.total > 0 || result.soldOut.length > 0) {
         return result;
       }
     }
