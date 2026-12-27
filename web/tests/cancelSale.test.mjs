@@ -4,7 +4,7 @@ import { createServer } from "vite";
 
 const vite = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
-const { cancelReasons, isSiteSale, optionLabels, optionNote, reasonOf, saleFacts, siteSaleText } =
+const { cancelReasons, choiceFor, confirmLabel, isSiteSale, optionLabels, optionNote, reasonOf, saleFacts, siteSaleText } =
   await vite.ssrLoadModule("/src/cancelSale.ts");
 const { brl2 } = await vite.ssrLoadModule("/src/format.ts");
 const { channelLabels } = await vite.ssrLoadModule("/src/ligasales.ts");
@@ -45,7 +45,7 @@ test("o motivo vem da lista; Outro pede o texto", () => {
 });
 
 test("venda do site fica bloqueada com o aviso do pedido", () => {
-  assert.equal(siteSaleText, "Venda do site: o cancelamento e o estorno são feitos no pedido");
+  assert.equal(siteSaleText, "Venda do site: o cancelamento e o estorno são feitos no pedido, em Pedidos.");
   assert.equal(isSiteSale(sale({ channel: "site" })), true);
   assert.equal(isSiteSale(sale()), false);
   assert.equal(isSiteSale(sale({ channel: undefined })), false);
@@ -137,4 +137,21 @@ test("venda sem lastro não devolve: a opção fica desabilitada e as notas dize
     optionNote("duplicada", sale({ semLastro: false }), lot()),
     "O estoque não muda. Use só quando a mesma venda foi lançada duas vezes e o estoque já está certo. Se ela tirou uma unidade a mais, use Cancelar e devolver.",
   );
+});
+
+
+// G1333 C3: o botão principal diz o que vai acontecer.
+test("o botão principal muda com a opção", () => {
+  assert.equal(confirmLabel(null), "Confirmar");
+  assert.equal(confirmLabel("devolver"), "Cancelar e devolver");
+  assert.equal(confirmLabel("duplicada"), "Apagar duplicado");
+});
+
+// G1333 C5: a duplicada já marca o motivo quando ele está vazio, sem apagar o escolhido.
+test("duplicada marca Lançamento duplicado só com o motivo vazio", () => {
+  assert.equal(choiceFor("duplicada", ""), "Lançamento duplicado");
+  assert.equal(choiceFor("duplicada", "Cliente desistiu"), "Cliente desistiu");
+  assert.equal(choiceFor("duplicada", "Outro"), "Outro");
+  assert.equal(choiceFor("devolver", ""), "");
+  assert.equal(choiceFor("devolver", "Lançamento duplicado"), "Lançamento duplicado");
 });
