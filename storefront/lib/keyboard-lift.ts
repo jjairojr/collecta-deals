@@ -61,3 +61,14 @@ export function fieldScroll(field: { top: number; bottom: number }, barTop: numb
   }
   return Math.max(0, Math.min(covered, field.top - viewTop - FIELD_GAP));
 }
+
+/**
+ * G1262: com o teclado aberto, a barra do checkout é a de 1 andar (a de 360 px para cima) em
+ * qualquer largura. Tira das classes da barra as que só valem abaixo de 360.
+ */
+export function oneFloor(narrow: string): string {
+  return narrow
+    .split(" ")
+    .filter((c) => c && !c.startsWith("max-[359px]:"))
+    .join(" ");
+}
