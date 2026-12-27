@@ -19,7 +19,9 @@ import {
   monthLabel,
   monthRange,
   monthlySeries,
+  noCostText,
   saleMonths,
+  salesWithoutCost,
   shiftMonth,
   sideLabels,
   sideOf,
@@ -32,6 +34,7 @@ import {
   type Side,
 } from "../finance";
 import { channelLabels, channelOfSale, writeOffLabels } from "../ligasales";
+import { NO_COST_PARAM, NO_COST_SOLD } from "../stockView";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import { Chip } from "./ui/chip";
@@ -98,7 +101,35 @@ function MonthTooltip({
   );
 }
 
-export default function FinanceiroPage() {
+export const NO_COST_LINK = `?tab=compras&${NO_COST_PARAM}=${NO_COST_SOLD}`;
+
+// O aviso de venda sem custo, com o caminho até o filtro de Compras (G1358). Sem
+// onOpen, o link abre o endereço; com ele, a troca de tela fica no painel.
+export function NoCostSalesNotice({ sales, onOpen }: { sales: SaleRow[]; onOpen?: () => void }) {
+  const text = noCostText(salesWithoutCost(sales));
+  if (!text) {
+    return null;
+  }
+  return (
+    <p className="text-[11px] text-amber-300">
+      {text}{" "}
+      <a
+        href={NO_COST_LINK}
+        className="underline underline-offset-2 hover:text-amber-200"
+        onClick={(e) => {
+          if (onOpen) {
+            e.preventDefault();
+            onOpen();
+          }
+        }}
+      >
+        Preencher em Compras, filtro “Sem custo”
+      </a>
+    </p>
+  );
+}
+
+export default function FinanceiroPage({ onOpenNoCost }: { onOpenNoCost?: () => void }) {
   const [sales, setSales] = useState<SaleRow[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -274,6 +305,8 @@ export default function FinanceiroPage() {
             conta uma vez por mês do período.
           </span>
         </div>
+
+        <NoCostSalesNotice sales={visible} onOpen={onOpenNoCost} />
 
         {undated.length > 0 && (
           <p className="text-[11px] text-amber-300">

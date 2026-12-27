@@ -34,6 +34,40 @@ export function noCost(item: Pick<Listed, "buyBRL" | "writeOff">): boolean {
   return item.buyBRL === 0 && !item.writeOff;
 }
 
+// O aviso do Financeiro abre Compras já em Vendidos e Sem custo (G1358). O endereço
+// leva a marca uma vez só: Compras a tira ao abrir, para a próxima visita vir sem filtro.
+export const NO_COST_PARAM = "semcusto";
+export const NO_COST_SOLD = "vendidas";
+
+export function opensSoldNoCost(search: string): boolean {
+  return new URLSearchParams(search).get(NO_COST_PARAM) === NO_COST_SOLD;
+}
+
+export interface PurchasesStart {
+  tab: "orders" | "items";
+  status: StatusFilter;
+  noCostOnly: boolean;
+}
+
+// Como Compras abre: com a marca, em Itens, Vendidos e Sem custo; sem ela, como sempre.
+export function purchasesStart(search: string, narrowTab: "orders" | "items"): PurchasesStart {
+  if (opensSoldNoCost(search)) {
+    return { tab: "items", status: "sold", noCostOnly: true };
+  }
+  return { tab: narrowTab, status: "holding", noCostOnly: false };
+}
+
+// O endereço sem a marca, ou null quando ela não estava lá.
+export function withoutNoCostMark(search: string): string | null {
+  const params = new URLSearchParams(search);
+  if (!params.has(NO_COST_PARAM)) {
+    return null;
+  }
+  params.delete(NO_COST_PARAM);
+  const q = params.toString();
+  return q ? `?${q}` : "";
+}
+
 // O texto de busca de cada item, sem acento, guardado pelo próprio objeto. A leitura
 // da lista traz objetos novos, então o texto é refeito só quando a lista muda, e não a
 // cada tecla (G1236).
