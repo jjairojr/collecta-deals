@@ -37,13 +37,20 @@ export function showBoostersRow(now: string = storeNow()): boolean {
  */
 export const BOOSTERS_ROW_SKIP = new Set(["pokemon-pt-br-booster-avulso-megaevolucao-6-reinado-delta"]);
 
-/** Os boosters da linha: em estoque, do menor preço (empate na ordem do catálogo), até 4. */
+/**
+ * CEO 27/12 (desempate): com o mesmo preço, o PT-BR (language "Português") vem antes do importado
+ * (CHN, que vem sem idioma, JP e EN). Só desempata: o preço manda. O resto do empate fica na
+ * ordem do catálogo (o sort é estável).
+ */
+const ptBrFirst = (a: Sealed, b: Sealed) => Number(b.language === "Português") - Number(a.language === "Português");
+
+/** Os boosters da linha: em estoque, do menor preço (empate: PT-BR antes, depois o catálogo), até 4. */
 export function boostersRow(sealed: Sealed[], now: string = storeNow()): Sealed[] {
   if (!showBoostersRow(now)) {
     return [];
   }
   return sealed
     .filter((s) => !s.soldOut && !BOOSTERS_ROW_SKIP.has(s.slug) && isSingleBooster(s.name))
-    .sort((a, b) => a.price - b.price)
+    .sort((a, b) => a.price - b.price || ptBrFirst(a, b))
     .slice(0, BOOSTERS_ROW_MAX);
 }
