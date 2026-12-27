@@ -11,7 +11,7 @@ import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
 import { loadProductReviews } from "@/lib/avaliacoes-server";
 import { loadCatalog, loadSingleDetail } from "@/lib/catalog";
-import { freeShippingRule } from "@/lib/free-shipping";
+import { singleFaq } from "@/lib/single-faq";
 import { breadcrumbJsonLd, productOpenGraph, productTwitter, singleProductJsonLd, singleSharePhoto } from "@/lib/seo";
 import { withCardArt } from "@/lib/card-art";
 import { sealedForSet } from "@/lib/sealed-links";
@@ -145,30 +145,13 @@ export default async function CartaPage({
         <section className="sticker rounded-[14px] bg-surface p-6 sm:p-8 [--sh:6px]">
           <h2 className="font-display text-3xl font-bold leading-none text-white">Perguntas frequentes</h2>
           <dl className="mt-5 grid gap-5 text-sm leading-relaxed text-[#c9c9d1] sm:grid-cols-2">
-            <div>
-              <dt className="font-bold text-white">A carta é original?</dt>
-              <dd className="mt-1">
-                Sim. Só vendemos cartas oficiais de {item.gameLabel}. Cada uma é conferida à mão antes de entrar no
-                estoque e de novo antes do envio.
-              </dd>
-            </div>
-            <div>
-              <dt className="font-bold text-white">O que significa condição {item.condition}?</dt>
-              <dd className="mt-1">
-                {item.condition === "NM"
-                  ? "Near Mint: carta sem marcas de uso visíveis, bordas e superfície íntegras, como saiu do booster."
-                  : "A condição descreve o estado de conservação da carta (NM, LP, MP, HP)."}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-bold text-white">Como é o envio?</dt>
-              <dd className="mt-1">
-                Carta em sleeve e toploader, embalagem rígida e envio para todo o Brasil com código de rastreio. Em Goiânia você pode retirar na loja sem frete.
-                {freeShippingMinBRL > 0 && (
-                  <> {freeShippingRule(freeShippingMinBRL)}</>
-                )}
-              </dd>
-            </div>
+            {/* G1352: original, condição e envio saem de singleFaq, que o llms-full.txt também lê. */}
+            {singleFaq(item.gameLabel, item.condition, freeShippingMinBRL).map((f) => (
+              <div key={f.q}>
+                <dt className="font-bold text-white">{f.q}</dt>
+                <dd className="mt-1">{f.a}</dd>
+              </div>
+            ))}
             <div>
               <dt className="font-bold text-white">Como pagar?</dt>
               <dd className="mt-1">

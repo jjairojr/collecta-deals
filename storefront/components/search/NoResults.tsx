@@ -8,6 +8,7 @@ import type { Catalog } from "@/lib/catalog";
 import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
 import { priceCap } from "@/lib/gift-search";
 import { guideBySlug, guidePath } from "@/lib/guides";
+import { RETURN_LINK_LABEL, RETURN_POLICY_PATH, RETURN_POLICY_SUMMARY } from "@/lib/return-line";
 import { giftParts, isGiftSearch, searchCatalog, type SearchResult } from "@/lib/search";
 import { searchPath } from "@/lib/search-path";
 import { whatsappURL } from "@/lib/whatsapp";
@@ -27,6 +28,7 @@ export default function NoResults({
   missingCardNumber,
   underPrice,
   collection,
+  returns = false,
 }: {
   term: string;
   parts: string[];
@@ -38,13 +40,15 @@ export default function NoResults({
   underPrice?: { cap: number; list: Sealed[] };
   /** G1053: "caixa op14", coleção de One Piece sem selado à venda (missingSealedNoResults). */
   collection?: { code: string; hasCards: boolean };
+  /** G1362: "troca" ou "devolução" (isReturnSearch): a política no topo, sem o guia de presentes. */
+  returns?: boolean;
 }) {
   if (byNumber) {
     return <NoResultsByNumber byNumber={byNumber} catalog={catalog} />;
   }
   // Busca de presente leva ao guia, sem sugerir carta ou booster (G306). "Até 50 reais" também
   // é de presente (lote 279).
-  const gift = isGiftSearch(term) || priceCap(term) !== undefined;
+  const gift = !returns && (isGiftSearch(term) || priceCap(term) !== undefined);
   const giftGuide = gift ? guideBySlug(GIFT_GUIDE_SLUG) : undefined;
   // Só sugere palavra que acha produto em estoque agora.
   const examples = giftGuide
@@ -71,6 +75,13 @@ export default function NoResults({
       <SearchTitle>{term ? `Não achamos “${term}”` : "Buscar no site"}</SearchTitle>
       {collection ? (
         <MissingCollection code={collection.code} hasCards={collection.hasCards} />
+      ) : returns ? (
+        <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
+          {RETURN_POLICY_SUMMARY}{" "}
+          <Link href={RETURN_POLICY_PATH} className="text-brand-soft underline underline-offset-2">
+            {RETURN_LINK_LABEL}
+          </Link>
+        </p>
       ) : giftGuide ? null : (
         <p role="status" className="mt-3 max-w-[680px] text-base leading-8 text-[#c9c9d1]">
           {number && parts.length > 0 ? (

@@ -138,7 +138,8 @@ test('G1335: nenhum guia dobra a marca, nem com o title do Natal; os outros segu
     params: Promise.resolve({ slug: outro.slug }),
   });
   assert.equal(typeof meta.title, "string");
-  assert.equal(naAba(meta.title), `${outro.metaTitle} | Collecta`);
+  // G1354: o title do guia de presente segue a data (guideMeta); hoje, o de depois do Natal.
+  assert.equal(naAba(meta.title), `${guideMeta(outro).metaTitle} | Collecta`);
 });
 
 test("G1335: nenhuma página do app escreve um title fixo terminado em Collecta sem layoutTitle", () => {

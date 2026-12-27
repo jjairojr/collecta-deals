@@ -123,8 +123,10 @@ test("G1052.2: \"OP-14\", \"op 14\" e o código com 1 palavra de selado dão o m
     assert.equal(missingSealed(cat, term, result), "OP14", term);
   }
   assert.equal(searchCatalog(cat, "caixa op14").total, 0, "caixa op14 hoje vai para a tela sem resultado");
-  // Duas palavras de selado já não é a busca da coleção.
-  assert.equal(missingSealed(cat, "booster box op14", result), undefined);
+  // G1375: duas palavras de selado também são a busca da coleção ("op09 booster box").
+  assert.equal(missingSealed(cat, "booster box op14", result), "OP14");
+  // Uma palavra que não é de selado, ainda não.
+  assert.equal(missingSealed(cat, "caixa op14 japonesa", result), undefined);
 
   const st = catalogo({ singles: [carta("Zoro Deck Inventado", "ST-32", "ST32-001")] });
   for (const term of ["st-32", "ST32", "st 32"]) {

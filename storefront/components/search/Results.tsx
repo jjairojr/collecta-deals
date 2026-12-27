@@ -36,12 +36,15 @@ export default function Results({
   result,
   tipo,
   ordem,
+  defaultOrder,
   missingSealed,
 }: {
   term: string;
   result: SearchResult;
   tipo: string;
   ordem: string;
+  /** G1359: "booster barato" abre do menor preço, também no "Tudo". */
+  defaultOrder?: string;
   /** G1052: a coleção de One Piece sem selado à venda ("OP14"). */
   missingSealed?: string;
 }) {
@@ -109,6 +112,7 @@ export default function Results({
           navGames={games}
           searchTerm={term}
           filtersOnTop
+          initialSort={defaultOrder}
         />
       </>
     );
@@ -119,16 +123,19 @@ export default function Results({
       {head}
       {open ? (
         <div className="mt-6">
-          <SearchSort current={ordem} />
+          <SearchSort current={ordem} fallback={defaultOrder} />
           <div className="mt-6">
-            <Grid list={sortProducts(listOf[open], ordem)} priorityCount={LIST_PRIORITY} />
+            <Grid list={sortProducts(listOf[open], ordem || defaultOrder || "")} priorityCount={LIST_PRIORITY} />
           </div>
         </div>
       ) : (
         order.map((k, i) => (
           <section key={k} className={i === 0 ? "mt-8" : "mt-11"}>
             <SectionTitle>{KINDS[k].label}</SectionTitle>
-            <Grid list={listOf[k].slice(0, PREVIEW)} priorityCount={i === 0 ? LIST_PRIORITY : 0} />
+            <Grid
+              list={(defaultOrder ? sortProducts(listOf[k], defaultOrder) : listOf[k]).slice(0, PREVIEW)}
+              priorityCount={i === 0 ? LIST_PRIORITY : 0}
+            />
             {listOf[k].length > PREVIEW && (
               <div className="mt-6 flex justify-center">
                 <Link

@@ -182,6 +182,8 @@ test("G1053.7: selado OP14 esgotado vai para a tela de esgotados, sem linha", ()
   assert.ok(pagina.indexOf("<SoldOutResults") < pagina.indexOf("<NoResults"));
 });
 
+// G1375: "booster box op14" saiu daqui. Palavras de selado não contam, e ele virou a busca da OP14
+// (tests/g1372-g1375-busca.test.mjs).
 test("G1053.8: outro jogo, 3 palavras, presente ou preço deixam a tela de hoje", () => {
   const pk = catalogo({ singles: [carta("Mew Inventado", "MEW", "151", { game: "pokemon", gameLabel: "Pokémon" })] });
   for (const [cat, term] of [
@@ -189,7 +191,6 @@ test("G1053.8: outro jogo, 3 palavras, presente ou preço deixam a tela de hoje"
     [pk, "caixa sv9"],
     [COM_CARTAS, "booster riftbound"],
     [COM_CARTAS, "caixa op14 japonesa"],
-    [COM_CARTAS, "booster box op14"],
     [COM_CARTAS, "natal op14"],
     [COM_CARTAS, "op14 até 50 reais"],
   ]) {

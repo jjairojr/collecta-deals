@@ -135,9 +135,18 @@ function wordMatch(word: string, field: Glued, card = false): number {
 
 /* ── Apelidos ──────────────────────────────────────────────────── */
 
+// G1372: o cadastro e o nome da coleção (SET_NAMES_PT) escrevem "Megaevolução" junto, e o
+// cliente escreve "mega evolução". Cada palavra do termo precisa ser palavra inteira do campo, e
+// "evolucao" fica no meio de "megaevolucao". Vale também para o nome da coleção da carta avulsa.
+// O contrário ("megaevolucao" achando "Mega Evolução") já funciona: o campo é colado (glue).
+const WRITTEN_TOGETHER: { match: RegExp; words: string }[] = [
+  { match: /megaevolucao/, words: "mega evolucao" },
+];
+
 // Outros nomes do mesmo produto, como o cliente escreve. Só entra aqui o que é de
 // fato a mesma coisa: apelido nunca troca um produto por outro.
 const NICKNAMES: { match: RegExp; words: string }[] = [
+  ...WRITTEN_TOGETHER,
   { match: /\betb\b|elite trainer|treinador avancado/, words: "etb elite trainer box colecao caixa treinador avancado" },
   { match: /caixa de booster|booster box|\bbb$/, words: "booster box display" },
   { match: /\bcaixa\b/, words: "box" },
@@ -162,10 +171,22 @@ const NICKNAMES: { match: RegExp; words: string }[] = [
 
 // Lote 278 (E330): como o cliente chama o booster vendido sozinho. Só em selado, e só no
 // pacote de um booster: Booster Box, display e case ficam de fora. O Blister Unitário é
-// 1 booster no blister, então entra também.
-const SEALED_NICKNAMES: { match: RegExp; words: string }[] = [
-  { match: /^booster\b(?!\s*(box|display|case)\b)|^blister unitario\b/, words: "booster avulso pacotinho envelope" },
+// 1 booster no blister, então entra também. G1362: "pacote" também. G1361: a linha "Boosters
+// avulsos" da home usa a mesma regra (isSingleBooster), para mostrar a lista do "VER TODOS".
+// G1368: o nome pode começar com o idioma entre parênteses, como "(CHN) Booster - Gem Pack
+// Vol.4". O "(CHN)" não muda o que é: segue 1 booster. "(CHN) Booster Box" segue fora.
+export const SEALED_NICKNAMES: { match: RegExp; words: string }[] = [
+  {
+    match: /^(\([a-z-]{2,5}\)\s*)?(booster\b(?!\s*(box|display|case)\b)|blister unitario\b)/,
+    words: "booster avulso pacotinho pacote envelope",
+  },
 ];
+
+/** G1361: o selado é 1 booster vendido sozinho, pela regra da busca "booster avulso". */
+export function isSingleBooster(name: string): boolean {
+  const lower = plain(name);
+  return SEALED_NICKNAMES.some((n) => n.match.test(lower));
+}
 
 // Como o cliente chama o acessório (G440, G441). Só em acessório: "Shield" também é nome de
 // coleção, e "Protector" é nome de carta.
@@ -256,7 +277,9 @@ function docOf<T extends Product>(item: T): Doc<T> {
     const card = plain(`${item.name} ${variant}`);
     nicknames.push(...CARD_NICKNAMES.filter((n) => n.match.test(card)).map((n) => n.words));
     codes.push(item.number, item.grade ?? "", variant);
-    nicknames.push(setName(item.game, item.set) ?? "", item.grade ? "graduada graduado slab" : "");
+    const set = setName(item.game, item.set) ?? "";
+    nicknames.push(set, item.grade ? "graduada graduado slab" : "");
+    nicknames.push(...WRITTEN_TOGETHER.filter((n) => n.match.test(plain(set))).map((n) => n.words));
   }
   const group = [item.kind === "accessory" ? "" : (GAME_NAMES[item.game] ?? item.gameLabel), KIND_WORDS[item.kind]];
 
@@ -629,8 +652,9 @@ function onePieceCode(term: string): string | undefined {
       words.push(w);
     }
   }
+  // G1375: as palavras de selado não contam. "op09 booster box" é a OP09, como "caixa op09".
   const codes = words.filter((w) => !SEALED_WORD.test(w));
-  if (codes.length !== 1 || words.length > 2) {
+  if (codes.length !== 1) {
     return undefined;
   }
   const m = codes[0].match(/^([a-z]+)(\d+)$/);
@@ -698,6 +722,31 @@ const GIFT_WORD =
 /** "presente", "presente até 100 reais", "kit de Natal", "pokemon barato". */
 export function isGiftSearch(term: string): boolean {
   return (plain(term).match(/[a-z]+/g) ?? []).some((w) => GIFT_WORD.test(w));
+}
+
+// G1359: "booster barato" quer o booster mais barato, não o guia de presente. Com nome de
+// produto no termo, o "barato" sai da busca e a lista vem do menor preço. "barato" sozinho e
+// "pokemon barato" seguem no guia (G1068). A busca só ordena: o preço é o do produto.
+const CHEAP = /(?<![a-z])(?:mais\s+)?barat[oa]s?(?![a-z])/g;
+const PRODUCT_WORD =
+  /^(boosters?|pacotes?|pacotinhos?|envelopes?|blisters?|cartas?|cartinhas?|etbs?|box|boxes|caixas?|decks?|baralhos?|latas?|tins?|sleeves?)$/;
+
+/** "booster barato" → "booster"; sem nome de produto ou sem "barato", `undefined`. */
+export function cheapSearch(term: string): string | undefined {
+  const text = plain(term);
+  const words = text.match(/[a-z]+/g) ?? [];
+  if (!words.some((w) => /^barat[oa]s?$/.test(w)) || !words.some((w) => PRODUCT_WORD.test(w))) {
+    return undefined;
+  }
+  return text.replace(CHEAP, " ").replace(/\s+/g, " ").trim();
+}
+
+// G1362: quem busca "troca" ou "devolução" quer a política, não um produto.
+const RETURN_WORD = /^(trocas?|trocar|devolver|devolucao|devolucoes)$/;
+
+/** "troca", "trocar presente", "devolução". */
+export function isReturnSearch(term: string): boolean {
+  return (plain(term).match(/[a-z]+/g) ?? []).some((w) => RETURN_WORD.test(w));
 }
 
 // G1083: na busca de presente, número, idade e pessoa saem da sugestão; "kit" sozinho também. Nome de produto fica.

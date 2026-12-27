@@ -6,9 +6,10 @@ import ScrollRow from "@/components/ui/ScrollRow";
 import { trackSortChange } from "@/lib/analytics";
 import { SORTS } from "@/lib/sort";
 
-export default function SearchSort({ current }: { current: string }) {
+// G1359: a busca "booster barato" abre em "Menor preço" (fallback). Aí "Mais relevantes" vai no endereço.
+export default function SearchSort({ current, fallback = SORTS[0].id }: { current: string; fallback?: string }) {
   const router = useRouter();
-  const active = SORTS.some((s) => s.id === current) ? current : SORTS[0].id;
+  const active = SORTS.some((s) => s.id === current) ? current : fallback;
 
   const pick = (id: string) => {
     if (id === active) {
@@ -16,7 +17,7 @@ export default function SearchSort({ current }: { current: string }) {
     }
     trackSortChange(id);
     const params = new URLSearchParams(window.location.search);
-    if (id === SORTS[0].id) {
+    if (id === fallback) {
       params.delete("ordem");
     } else {
       params.set("ordem", id);
