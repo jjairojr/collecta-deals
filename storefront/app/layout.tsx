@@ -33,8 +33,9 @@ import { jsonLdText, LAYOUT_JSONLD_IDS } from "@/lib/layout-jsonld";
 export const metadata: Metadata = {
   metadataBase: new URL(siteURL),
   title: {
-    default: "Collecta TCG — Loja de cartinhas Pokémon e card games em Goiânia",
-    template: "%s — Collecta",
+    // G1223 V18-2 e V18-3: um separador só, " | Collecta", como no produto (titles.ts), e a home até 60.
+    default: "Collecta TCG: cartinhas Pokémon e card games em Goiânia",
+    template: "%s | Collecta",
   },
   description:
     "Loja de card games (TCG) com cartinhas Pokémon, One Piece e Riftbound: booster box, ETB, blister e cartas avulsas originais, conferidos um a um. Pix ou cartão, envio para todo o Brasil e loja física em Goiânia.",

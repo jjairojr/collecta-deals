@@ -15,6 +15,7 @@ import { gameSurface } from "@/lib/games";
 import { ownPhotoURL } from "@/lib/photo";
 import { promisedDate } from "@/lib/preorder";
 import { SEALED_LANGUAGE } from "@/lib/sealed-language";
+import { renamedSealed } from "@/lib/sealed-names";
 import { setCode, setsOf } from "@/lib/sets";
 import { newestItemDate } from "@/lib/sitemap-dates";
 import LEGACY_SLUGS from "@/lib/legacy-slugs.json";
@@ -520,6 +521,13 @@ function retireSealedTwins(live: Sealed[], gone: Sealed[], aliases: Map<string, 
   return gone.filter((p) => kept.includes(p));
 }
 
+// G1317 e G1318: o nome da loja (lib/sealed-names.ts) entra depois dos gêmeos, que comparam o
+// nome do cadastro. O endereço e o sku não mudam.
+function renamed(p: Sealed): Sealed {
+  const to = renamedSealed(p.slug, p.name);
+  return to ? { ...p, name: to, headline: sealedHeadline(to, p.format) } : p;
+}
+
 function resolveAliases(aliases: Map<string, string>): Map<string, string> {
   const out = new Map<string, string>();
   for (const from of aliases.keys()) {
@@ -635,12 +643,12 @@ export async function loadCatalog(now = false): Promise<Catalog> {
   const singles = inStock.singles.map(tied);
   const soldOut: SoldOut = {
     singles: goneSingles.map((p) => ({ ...tied(p), soldOut: true })),
-    sealed: retireSealedTwins(sealed, gone.sealed.filter(keep), aliases).map((p) => ({ ...p, soldOut: true })),
+    sealed: retireSealedTwins(sealed, gone.sealed.filter(keep), aliases).map((p) => ({ ...renamed(p), soldOut: true })),
     accessories: gone.accessories.filter(keep).map((p) => ({ ...p, soldOut: true })),
   };
   return {
     singles,
-    sealed,
+    sealed: sealed.map(renamed),
     accessories,
     soldOut,
     redirects: productRedirects(withFormerSlugs(resolveAliases(aliases), former), [

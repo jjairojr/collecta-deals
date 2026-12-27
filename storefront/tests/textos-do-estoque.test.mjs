@@ -43,10 +43,10 @@ test("pré-venda não conta como estoque", () => {
 test("graduadas: só as graduadoras à venda", () => {
   const psa = [slab("PSA 10"), slab("PSA 10")];
   assert.equal(gradedTitle("Pokémon", psa), "Cartas Pokémon graduadas: slabs PSA");
-  assert.match(gradedDescription("Pokémon", psa), /^2 cartas Pokémon graduadas em estoque na Collecta: slabs PSA, com foto real/);
+  assert.match(gradedDescription("Pokémon", psa), /^2 cartas Pokémon graduadas na Collecta: slabs PSA com foto real\. Pix ou cartão em até 6x/);
   assert.doesNotMatch(gradedDescription("Pokémon", psa), /BGS|CGC|outras/);
   assert.equal(graderWords([...psa, slab("CGC 9.5")]), "PSA e CGC");
-  assert.match(gradedDescription("Riftbound", [slab("BGS 9.5")]), /^1 carta Riftbound graduada em estoque/);
+  assert.match(gradedDescription("Riftbound", [slab("BGS 9.5")]), /^1 carta Riftbound graduada na Collecta/);
 });
 
 test("estoque vazio: nada é prometido", () => {

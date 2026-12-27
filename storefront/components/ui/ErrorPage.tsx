@@ -17,4 +17,4 @@ export default function ErrorPage() {
   );
 }
 
-export const ERROR_PAGE_TITLE = "Esta página não abriu — Collecta";
+export const ERROR_PAGE_TITLE = "Esta página não abriu | Collecta";

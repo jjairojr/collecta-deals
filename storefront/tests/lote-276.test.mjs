@@ -20,17 +20,17 @@ test("até 24/12: title e description da retirada em Goiânia", () => {
   for (const hoje of ["2026-12-20", "2026-12-23", "2026-12-24"]) {
     assert.deepEqual(guideMeta(guia, hoje), { metaTitle: TITLE, description: DESCRIPTION }, hoje);
   }
-  // Com o " — Collecta" do layout: 64 caracteres, como mediu o Designer.
-  assert.equal(`${TITLE} — Collecta`.length, 64);
+  // Com o " | Collecta" do layout (G1223 V18-2): 64 caracteres, como mediu o Designer.
+  assert.equal(`${TITLE} | Collecta`.length, 64);
   assert.equal(DESCRIPTION.length, 143);
 });
 
-test("de 25/12 em diante: title e description de antes", () => {
+test("de 25/12 em diante: title de fora do Natal (G1223 V18-3) e description de antes", () => {
   for (const hoje of ["2026-12-25", "2026-12-26", "2027-01-02"]) {
     assert.deepEqual(
       guideMeta(guia, hoje),
       {
-        metaTitle: "Presente de Natal Pokémon: ideias por preço e idade",
+        metaTitle: "Presente Pokémon de Natal: por preço e idade",
         description:
           "O que dar para quem gosta de Pokémon: sugestões por faixa de preço, para criança, para quem joga e para quem coleciona. Produtos originais em estoque.",
       },

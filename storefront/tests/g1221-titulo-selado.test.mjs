@@ -17,6 +17,7 @@ globalThis.fetch = async (url) =>
 
 const { sealedPacks, sealedProductTitle, TITLE_MAX } = await import("../lib/titles.ts");
 const { loadCatalog } = await import("../lib/catalog.ts");
+const { renamedSealedTitle } = await import("../lib/sealed-names.ts");
 const lido = await loadCatalog();
 const titulo = (s) => sealedProductTitle(s).absolute;
 const BRAND = " | Collecta";
@@ -36,17 +37,20 @@ const EXEMPLOS = [
     pokemon("Baralho Pré Construído - Baralho Batalha de Liga - Mega Greninja ex"),
     "Baralho Batalha de Liga - Mega Greninja ex | Collecta",
   ],
-  [
-    pokemon("Coleção Treinador Avançado - Megaevolução 2 - Fogo Fantasmagórico - Pokémon Center", "Inglês"),
-    "ETB Fogo Fantasmagórico Pokémon Center | Collecta",
-  ],
 ];
 
-test("G1221: os 5 exemplos do Designer saem exatos, com a marca e até 60", () => {
+test("G1221: os exemplos do Designer saem exatos, com a marca e até 60", () => {
   for (const [item, esperado] of EXEMPLOS) {
     assert.equal(titulo(item), esperado, item.name);
     assert.ok(esperado.length <= TITLE_MAX, esperado);
   }
+});
+
+test("G1221 e G1321: a ETB PC de Fogo Fantasmagórico guarda os 11 pacotes, mesmo acima de 60", () => {
+  // G1321: a lista oficial dá 11 pacotes, e pacotes não saem do title. Com o nome do cadastro,
+  // fica com 62. No ar vale o title fixo da G1317 (lib/sealed-names.ts), que não muda.
+  const etb = pokemon("Coleção Treinador Avançado - Megaevolução 2 - Fogo Fantasmagórico - Pokémon Center", "Inglês");
+  assert.equal(titulo(etb), "ETB Fogo Fantasmagórico Pokémon Center (11 pacotes) | Collecta");
 });
 
 test("G1221: a Booster Box OP18 guarda o '(24 pacotes)' e o código", () => {
@@ -65,7 +69,8 @@ test("G1221: todo selado à venda tem a marca; até 60 quando a regra permite", 
     assert.ok(t.endsWith(BRAND), `${s.slug}: ${t}`);
     assert.equal(t.split(BRAND).length, 2, `${s.slug}: a marca entra uma vez`);
     const packs = sealedPacks(s);
-    if (packs) {
+    // G1317: o title fixo do produto renomeado já foi ao CEO e não muda aqui.
+    if (packs && !renamedSealedTitle(s.slug, s.name)) {
       assert.ok(t.includes(packs), `${s.slug}: os pacotes ficam (${t})`);
     }
     if (t.length > TITLE_MAX) {

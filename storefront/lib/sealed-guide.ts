@@ -49,8 +49,8 @@ export interface SealedCollection {
 }
 
 // 30 anos. Cada linha foi conferida na página do fabricante ou na embalagem em
-// 11/12/2026 e vale só para aquele produto e idioma. A ETB Pokémon Center fica sem
-// texto até a loja olhar a caixa.
+// 11/12/2026 e vale só para aquele produto e idioma. A ETB Pokémon Center está na coleção
+// "pokemon-center-ingles", mais abaixo (G1321).
 const POKEMON_30_YEARS: BoxContents[] = [
   // O cadastro chama de mini lata e a foto é do expositor com 10; o preço é de 1.
   {
@@ -92,7 +92,10 @@ const POKEMON_30_YEARS: BoxContents[] = [
   {
     match: /^(?!.*pok[eé]mon center).*(\betb\b|treinador avan[cç]ado|elite trainer)/i,
     language: "Inglês",
-    text: "9 pacotes de booster, 1 carta promocional da Nidorina, 16 energias foil, 65 sleeves, guia da coleção, dados, moeda e caixa com 6 divisórias.",
+    // G1321: a lista oficial, lida em 26/12/2026 em
+    // https://www.pokemon.com/us/pokemon-tcg/product-gallery/30th-celebration-elite-trainer-box
+    // O código do TCG Live entra como lá (CEO 26/12), sem prometer mais: a caixa é lacrada.
+    text: "9 pacotes de booster 30th Celebration, 1 carta promo full-art com uma ilustração de 30 Nidorinas, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
   },
 ];
 
@@ -209,7 +212,25 @@ export const SEALED_COLLECTIONS: SealedCollection[] = [
     language: "Inglês",
     aboutOnly: true,
     summary: "Versões das lojas Pokémon Center, em inglês.",
-    contents: [],
+    // G1321: a lista oficial de cada ETB, lida em 26/12/2026 na pokemon.com (product-gallery):
+    // mega-evolution-phantasmal-flames-pokemon-center-elite-trainer-box,
+    // mega-evolution-ascended-heroes-pokemon-center-elite-trainer-box e
+    // 30th-celebration-pokemon-center-elite-trainer-box. O código do TCG Live entra como lá
+    // (CEO 26/12), sem prometer mais: a caixa é lacrada. As fotos conferem com cada versão.
+    contents: [
+      {
+        match: /treinador avan[cç]ado.*fogo fantasmag[oó]rico/i,
+        text: "11 pacotes de booster Mega Evolution—Phantasmal Flames, 1 carta promo full-art foil do Charcadet com o logo da Pokémon Center, 1 carta promo full-art foil do Charcadet, 65 sleeves (protetores), 40 cartas de Energia, 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+      },
+      {
+        match: /treinador avan[cç]ado.*her[oó]is excelsos/i,
+        text: "11 pacotes de booster Mega Evolution—Ascended Heroes, 1 carta promo full-art foil do Zekrom de N com o logo da Pokémon Center, 1 carta promo full-art foil do Zekrom de N, 65 sleeves (protetores), 40 cartas de Energia, 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+      },
+      {
+        match: /treinador avan[cç]ado.*celebra[cç][aã]o de 30 anos/i,
+        text: "11 pacotes de booster 30th Celebration, 1 carta promo full-art foil da Nidorina com o logo da Pokémon Center, 1 carta promo full-art foil da Nidorina, 16 cartas de Energia Básica foil, 65 sleeves (protetores), 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 1 moeda de plástico, 1 caixa com 6 divisórias e 1 código do Pokémon TCG Live.",
+      },
+    ],
   },
   {
     game: "pokemon",
@@ -417,7 +438,10 @@ const OTHER_CONTENTS: Record<string, BoxContents[]> = {
     {
       match: /^(?!.*pok[eé]mon center).*treinador avan[cç]ado.*evolu[cç][oõ]es prism[aá]ticas/i,
       language: "Inglês",
-      text: "9 pacotes de booster e 1 carta promocional do Eevee.",
+      // G1321: a lista oficial, lida em 26/12/2026 em
+      // https://www.pokemon.com/us/pokemon-tcg/product-gallery/scarlet-violet-prismatic-evolutions-elite-trainer-box
+      // O código do TCG Live entra como lá (CEO 26/12), sem prometer mais: a caixa é lacrada.
+      text: "9 pacotes de booster Scarlet & Violet—Prismatic Evolutions, 1 carta promo full-art foil do Eevee, 65 sleeves (protetores) com Eevee como Pokémon Tera Estelar, 45 cartas de Energia, 1 guia do jogador, 6 dados de contador de dano, 1 dado de cara ou coroa, 2 marcadores de condição de plástico, 1 caixa com 4 divisórias e 1 código do Pokémon TCG Live.",
     },
   ],
   onepiece: [
@@ -661,7 +685,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Booster Box Pokémon",
     count: ["booster box Pokémon", "booster boxes Pokémon"],
     short: "Booster Box",
-    title: "Booster Box Pokémon: caixas de booster lacradas e preços",
+    title: "Booster Box Pokémon: caixas de booster lacradas",
     test: named(/caixa de booster|booster box|box display/i),
     summary:
       "A booster box é a caixa display fechada com os pacotes de booster de uma coleção. Nas coleções principais em português e inglês são 36 pacotes; caixas japonesas e chinesas têm contagens próprias, informadas em cada produto. É o menor preço por pacote e o formato preferido de quem abre em quantidade ou guarda lacrado.",
@@ -682,7 +706,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Elite Trainer Box (ETB) Pokémon",
     count: ["Elite Trainer Box (ETB) Pokémon", "Elite Trainer Boxes (ETB) Pokémon"],
     short: "Elite Trainer Box",
-    title: "Elite Trainer Box (ETB) Pokémon: Coleção Treinador Avançado",
+    title: "ETB Pokémon: Coleção Treinador Avançado",
     test: named(/\betb\b|elite trainer|treinador avan[cç]ado/i),
     summary:
       "A Elite Trainer Box, vendida em português como Coleção Treinador Avançado, é a caixa de colecionador de cada coleção: pacotes de booster, carta promocional, sleeves, cartas de energia, dados e marcadores numa caixa que serve de organizador.",
@@ -703,7 +727,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Blister Pokémon",
     count: ["blister Pokémon", "blisters Pokémon"],
     short: "Blister",
-    title: "Blister Pokémon: triplo, quádruplo e duplo com carta promocional",
+    title: "Blister Pokémon: triplo, quádruplo e duplo",
     test: named(/blister/i),
     summary:
       "O blister é a cartela lacrada com alguns pacotes de booster e, em geral, uma carta promocional. É a entrada mais barata para abrir boosters de uma coleção ou dar de presente.",
@@ -720,7 +744,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Combo de Pacotes de Booster Pokémon",
     count: ["combo de pacotes de booster Pokémon", "combos de pacotes de booster Pokémon"],
     short: "Combo de Pacotes",
-    title: "Combo de Pacotes Pokémon: vários boosters numa só embalagem",
+    title: "Combo de Pacotes Pokémon: vários boosters",
     test: named(/combo de pacotes|booster bundle/i),
     summary:
       "O combo de pacotes junta vários boosters da mesma coleção numa só embalagem, sem acessórios. Fica entre o blister e a booster box em quantidade e em preço por pacote.",
@@ -737,7 +761,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Box de Coleção e Kits Pokémon",
     count: ["box de coleção ou kit Pokémon", "boxes de coleção e kits Pokémon"],
     short: "Box de Coleção",
-    title: "Box de Coleção Pokémon: boxes temáticos e kits colecionáveis",
+    title: "Box de Coleção Pokémon: boxes temáticos e kits",
     test: named(/box cole[cç][aã]o|kit colecion|cole[cç][aã]o com p[oô]ster/i),
     summary:
       "Boxes de coleção e kits são produtos especiais dedicados a um Pokémon ou a um tema, procurados por colecionadores e para presente. Nem toda box traz pacotes de booster: o conteúdo muda de produto para produto e está na página de cada um.",
@@ -754,7 +778,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Selados Pokémon em japonês",
     count: ["selado Pokémon em japonês", "selados Pokémon em japonês"],
     short: "Japonês",
-    title: "Pokémon japonês selado: booster box e boxes do Pokémon Center",
+    title: "Selado Pokémon japonês: box e Pokémon Center",
     test: isJapanese,
     summary:
       "Produtos selados de Pokémon impressos em japonês, importados lacrados de origem. O Japão recebe coleções e boxes que não saem em português, como as boxes das lojas Pokémon Center.",
@@ -771,7 +795,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Selados Pokémon em inglês",
     count: ["selado Pokémon em inglês", "selados Pokémon em inglês"],
     short: "Inglês",
-    title: "Pokémon em inglês selado: Elite Trainer Box e Pokémon Center",
+    title: "Pokémon em inglês selado: ETB e Pokémon Center",
     test: (s) => s.language === "Inglês",
     summary:
       "Produtos selados de Pokémon impressos em inglês, importados lacrados de origem. Aqui ficam as Elite Trainer Box (no Brasil, Coleção Treinador Avançado) em inglês, incluindo as versões das lojas Pokémon Center.",
@@ -792,7 +816,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Selados Pokémon em português",
     count: ["selado Pokémon em português", "selados Pokémon em português"],
     short: "Português",
-    title: "Pokémon em português selado: booster box, blister e box de coleção",
+    title: "Selado Pokémon em português: box, blister e kits",
     // The "(PT-BR)" tag of the Liga is what fills s.language with "Português".
     test: (s) => s.language === "Português",
     summary:
@@ -810,7 +834,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Selados Pokémon em chinês",
     count: ["selado Pokémon em chinês", "selados Pokémon em chinês"],
     short: "Chinês",
-    title: "Pokémon chinês selado: GEM Pack e kits em chinês simplificado",
+    title: "Pokémon chinês selado: GEM Pack e kits",
     test: isChinese,
     summary:
       "Produtos selados de Pokémon impressos em chinês simplificado, feitos para o mercado chinês e importados lacrados. Inclui linhas que só existem nesse idioma, como os GEM Pack.",
@@ -853,7 +877,7 @@ export const SEALED_SHELVES: SealedShelf[] = [
     name: "Promos e itens japoneses de One Piece",
     count: ["item japonês ou promo de One Piece", "promos e itens japoneses de One Piece"],
     short: "Promos japonesas",
-    title: "One Piece Card Game: promos japonesas e itens Base Shop",
+    title: "One Piece: promos japonesas e itens Base Shop",
     test: named(/promo|base shop/i),
     summary:
       "Cartas promocionais e itens de edição limitada do One Piece Card Game vindos do Japão, como promos de revista e produtos da linha Base Shop. Saem em tiragem pequena e chegam ao Brasil em pouca quantidade.",

@@ -198,26 +198,15 @@ func (c *Client) CreateCardPayment(ctx context.Context, in CardPaymentInput) (Ca
 		}
 		return CardPayment{}, fmt.Errorf("mercadopago pagamento: %s", withCodes(resp.StatusCode, raw, paymentCodes))
 	}
-	var out payment.Response
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return CardPayment{}, errors.New("mercadopago pagamento: resposta ilegível")
+	out, err := decodeCreated(raw, "mercadopago pagamento")
+	if err != nil {
+		return CardPayment{}, err
 	}
 	if out.ID == 0 || out.Status == "" {
 		return CardPayment{}, errors.New("mercadopago pagamento: resposta sem pagamento")
 	}
 	return CardPayment{
-		Payment: Payment{
-			ID:                int64(out.ID),
-			Status:            out.Status,
-			StatusDetail:      out.StatusDetail,
-			ExternalReference: out.ExternalReference,
-			AmountBRL:         out.TransactionAmount,
-			Method:            out.PaymentMethodID,
-			Type:              out.PaymentTypeID,
-			Installments:      out.Installments,
-			CreatedAt:         out.DateCreated,
-			SiteKey:           siteKey(out.Metadata),
-		},
+		Payment:       out.payment(),
 		ChallengeURL:  out.ThreeDSInfo.ExternalResourceURL,
 		ChallengeCreq: out.ThreeDSInfo.Creq,
 	}, nil

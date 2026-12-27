@@ -42,7 +42,6 @@ import {
   moveTrade,
   productIDFromTcgURL,
   sellTrade,
-  unsellTrade,
   updatePurchase,
   updateTrade,
   type AllPortfolioResponse,
@@ -87,6 +86,7 @@ import { reservedOrders, reservedWarning, siteNote } from "../counterReserve";
 import { addCostSaved, dropCostSaved, type CostSaved } from "../costNote";
 import { StaleContext, useListReader, useStale } from "../staleList";
 import { onFocusBack } from "../focusReload";
+import CancelSaleDialog from "./CancelSaleDialog";
 import CardArt from "./CardArt";
 import CostSavedNotice, { FLOATING_NOTICE, NoticeStack } from "./CostSavedNotice";
 import DoneNotice from "./DoneNotice";
@@ -119,7 +119,6 @@ import {
   type StockFilter,
   type StockPlace,
 } from "../stockView";
-import { confirmUndo } from "../undoSale";
 import { renameCheckOf, renameDialogProps, renameDoneText, type RenameCheck } from "../renameWarning";
 import { ConfirmDialog } from "./ui/confirm";
 import { useFormWrite, useWrite, type Look } from "../useWrite";
@@ -1331,13 +1330,8 @@ const ItemRow = memo(function ItemRow({
       await changed();
     });
 
-  const undoSale = () =>
-    write(async () => {
-      if (await confirmUndo(item, listPurchases)) {
-        await unsellTrade(item.id, tradeGame(item));
-        await changed();
-      }
-    });
+  // Cancelar venda abre a janela do painel (G1331): opção, motivo e quem. Venda do site só vê o aviso.
+  const [cancelling, setCancelling] = useState(false);
 
   const photoUpload = usePhotoUpload({ item, game: tradeGame(item), onChanged: changed, onFailed: setFailed });
 
@@ -1405,16 +1399,12 @@ const ItemRow = memo(function ItemRow({
       variant={variant}
       size="sm"
       className={className}
-      disabled={busy || item.channel === "site"}
-      title={
-        item.channel === "site"
-          ? "Venda do site: desfaça pelo pedido em Pedidos"
-          : "Desfazer venda: o lote volta para o estoque"
-      }
-      onClick={undoSale}
+      disabled={busy}
+      title="Cancelar venda: devolver ao estoque ou apagar lançamento duplicado"
+      onClick={() => setCancelling(true)}
     >
       <Undo2 className="h-4 w-4" />
-      Desfazer
+      Cancelar venda
     </Button>
   );
 
@@ -1526,6 +1516,15 @@ const ItemRow = memo(function ItemRow({
           </button>
           {viewing && (
             <PhotoViewer item={item} game={tradeGame(item)} onClose={() => setViewing(false)} onChanged={changed} />
+          )}
+          {cancelling && (
+            <CancelSaleDialog
+              sale={item}
+              game={tradeGame(item)}
+              read={listPurchases}
+              onDone={() => void changed()}
+              onClose={() => setCancelling(false)}
+            />
           )}
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1.5">
