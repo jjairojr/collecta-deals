@@ -310,6 +310,8 @@ const SERIES = /\b(megaevolu[cç][aã]o|escarlate e violeta|espada e escudo|sol 
 const SHORTER: [RegExp, string][] = [
   [/\bbaralho pr[eé][- ]constru[ií]do\s*-\s*baralho\s+/i, "Baralho "],
   [/\bkit colecion[aá]vel\s*-\s*/i, "Kit "],
+  // G1340: "Coleção de Torneios" é o nome oficial; sai o "Box", e não o "Coleção".
+  [/\bbox (cole[cç][aã]o de torneios)\b/i, "$1"],
   [/\bbox cole[cç][aã]o\s+/i, "Box "],
   [/\bcole[cç][aã]o com\s+/i, "com "],
   [/\bcelebra[cç][aã]o de 30 anos\b/i, "Celebração 30 Anos"],
