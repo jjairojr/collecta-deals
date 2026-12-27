@@ -8,6 +8,7 @@ import { test } from "node:test";
 // Agora, só no Financeiro e só por className: grade 2×2 abaixo de 380 px e 1 coluna com px-2
 // abaixo de 260 px. De 380 px para cima, igual à main. O "Maiores lucros | Maiores prejuízos"
 // (259 px) rolava a 320: abaixo de 329 px vira 1 coluna, e abaixo de 260 px o texto quebra.
+// Nos dois, gap-0.5 entre as linhas e overflow-visible para o anel de foco (Designer).
 // A medida no navegador fica no relatório.
 const dir = new URL("../src/components/", import.meta.url);
 const read = (name) => readFileSync(new URL(name, dir), "utf8");
@@ -15,7 +16,7 @@ const financeiro = read("FinanceiroPage.tsx");
 const toggle = read("ui/toggle-group.tsx");
 
 const GRADE =
-  "max-[379px]:grid max-[379px]:grid-cols-2 max-[379px]:rounded-[14px]! max-[259px]:grid-cols-1 max-[259px]:[&>button]:px-2";
+  "max-[379px]:grid max-[379px]:grid-cols-2 max-[379px]:gap-0.5 max-[379px]:overflow-visible max-[379px]:rounded-[14px]! max-[259px]:grid-cols-1 max-[259px]:[&>button]:px-2";
 
 const grade = () => {
   const m = financeiro.match(/const TOGGLE_EM_GRADE =\s*"([^"]*)";/);
@@ -29,7 +30,7 @@ test("seletor de período: a grade tem exatamente as classes aprovadas", () => {
 
 test("seletor de período: 2×2 abaixo de 380 px, 1 coluna e px-2 abaixo de 260 px", () => {
   const list = grade().split(/\s+/);
-  for (const c of ["max-[379px]:grid", "max-[379px]:grid-cols-2", "max-[259px]:grid-cols-1", "max-[259px]:[&>button]:px-2"]) {
+  for (const c of ["max-[379px]:grid", "max-[379px]:grid-cols-2", "max-[379px]:gap-0.5", "max-[379px]:overflow-visible", "max-[259px]:grid-cols-1", "max-[259px]:[&>button]:px-2"]) {
     assert.ok(list.includes(c), `falta ${c}`);
   }
   // O .pill (theme.css) fica fora das camadas: sem o `!` o canto segue 999px.
@@ -60,7 +61,7 @@ test("as outras páginas não mudam: o ToggleGroup comum segue igual e só o Fin
 });
 
 const RANKING =
-  "max-[329px]:grid max-[329px]:grid-cols-1 max-[329px]:rounded-[14px]! max-[259px]:[&>button]:px-2 max-[259px]:[&>button]:whitespace-normal";
+  "max-[329px]:grid max-[329px]:grid-cols-1 max-[329px]:gap-0.5 max-[329px]:overflow-visible max-[329px]:rounded-[14px]! max-[259px]:[&>button]:px-2 max-[259px]:[&>button]:whitespace-normal";
 
 const ranking = () => {
   const m = financeiro.match(/const RANKING_EM_COLUNA =\s*"([^"]*)";/);
@@ -70,6 +71,10 @@ const ranking = () => {
 
 test("seletor de ranking: 1 coluna abaixo de 329 px, texto quebra abaixo de 260 px", () => {
   assert.equal(ranking(), RANKING);
+  // Designer: as linhas não se encostam (gap-0.5) e o anel de foco não é cortado.
+  for (const c of ["max-[329px]:gap-0.5", "max-[329px]:overflow-visible"]) {
+    assert.ok(ranking().split(/\s+/).includes(c), `falta ${c}`);
+  }
   for (const c of ranking().split(/\s+/)) {
     assert.match(c, /^max-\[(329|259)px\]:/, `${c} valeria em toda largura`);
   }
