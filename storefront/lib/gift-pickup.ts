@@ -11,8 +11,12 @@ import { storeNow } from "@/lib/preorder";
 /** Lote 275 (Lead, seq. 9146): com "em Goiânia", como a frase da retirada do #367 e do #373. */
 export const GIFT_PICKUP_LINE = "Presente de Natal: retire na loja em Goiânia até 24/12 às 20h";
 
-/** O guia para onde a linha leva. */
-export const GIFT_GUIDE_SLUG = "presente-pokemon";
+/**
+ * O guia de presente: o endereço que a home, o /selado, o /pokemon-tcg, a busca de presente e o
+ * próprio guia leem. G1246: "presente-pokemon-ate-100". O antigo, "presente-pokemon", leva a
+ * este com 308 (next.config.mjs, que não lê TypeScript e repete o endereço).
+ */
+export const GIFT_GUIDE_SLUG = "presente-pokemon-ate-100";
 
 /**
  * Se a linha aparece, pela hora de Brasília (G953: até 24/12 às 19h59). Uma data sozinha conta

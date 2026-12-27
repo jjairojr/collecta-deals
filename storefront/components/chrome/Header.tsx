@@ -10,6 +10,7 @@ import { pixelText } from "@/lib/format";
 import { SEARCH_PATH } from "@/lib/search-path";
 import { SEARCH_PLACEHOLDER, typedTerm, useKeepTypedText, useSearchedTerm, useSiteSearch } from "@/lib/use-site-search";
 import Container from "@/components/ui/Container";
+import { LOGO_SIZE } from "@/lib/logo";
 
 /**
  * No celular são duas linhas: marca e conta; busca e carrinho. Ao rolar, só a segunda
@@ -49,7 +50,8 @@ export default function Header() {
               className="h-full w-full object-cover"
             />
           </span>
-          <span className="font-display logo-shadow text-[28px] leading-none text-white sm:text-[34px]">
+          {/* G1290: no celular o logo não cresce com a letra (LOGO_SIZE). */}
+          <span className={`font-display logo-shadow ${LOGO_SIZE} leading-none text-white sm:text-[34px]`}>
             COLLECTA
           </span>
         </Link>
@@ -60,7 +62,7 @@ export default function Header() {
             e.preventDefault();
             search(typedTerm(e.currentTarget));
           }}
-          className="sticker flex min-w-0 items-stretch overflow-hidden rounded-[10px] bg-white max-sm:order-3 max-sm:h-11 max-sm:[--sh:3px]! sm:max-w-[520px] sm:flex-1"
+          className="sticker flex min-w-0 items-stretch rounded-[10px] sm:overflow-hidden bg-white max-sm:order-3 max-sm:h-11 max-sm:[--sh:3px]! sm:max-w-[520px] sm:flex-1"
           style={{ ["--sh" as string]: "4px" }}
         >
           <input
@@ -76,9 +78,12 @@ export default function Header() {
             aria-label="Buscar no site"
             className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base text-outline outline-none placeholder:text-faint max-sm:text-ellipsis max-sm:placeholder:text-[15px] max-[24.3rem]:placeholder:text-[13px] sm:px-3.5 sm:text-sm"
           />
+          {/* G1334: no celular o botão tem 36 px dentro da borda de 4 px. O ::before transparente
+              cobre a borda de cima, a de baixo e a da direita: 50x44 de toque, sem mudar o desenho.
+              Por isso o form só corta (overflow-hidden) do sm para cima, e o canto vem do botão. */}
           <button
             type="submit"
-            className="shrink-0 border-l-4 border-outline bg-brand-soft font-pixel text-[10px] text-outline max-sm:grid max-sm:w-[46px] max-sm:place-items-center sm:px-4"
+            className="shrink-0 border-l-4 border-outline bg-brand-soft font-pixel text-[10px] text-outline max-sm:relative max-sm:grid max-sm:w-[46px] max-sm:place-items-center max-sm:rounded-r-[6px] max-sm:before:absolute max-sm:before:-inset-y-1 max-sm:before:left-0 max-sm:before:-right-1 sm:px-4"
           >
             <Search size={20} strokeWidth={3} aria-hidden className="sm:hidden" />
             <span className="max-sm:sr-only">BUSCAR</span>

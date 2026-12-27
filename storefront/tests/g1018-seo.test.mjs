@@ -17,7 +17,7 @@ globalThis.fetch = async (url) =>
 
 const { cardTitle, sealedPacks, sealedProductTitle, TITLE_MAX } = await import("../lib/titles.ts");
 const { singleProductJsonLd } = await import("../lib/seo.ts");
-const { contentsOf } = await import("../lib/sealed-guide.ts");
+const { contentsOf, packOrBox } = await import("../lib/sealed-guide.ts");
 const { loadCatalog } = await import("../lib/catalog.ts");
 const lido = await loadCatalog();
 const selados = [...lido.sealed, ...lido.soldOut.sealed];
@@ -185,9 +185,11 @@ test("R2: caixa e pacote OP18 diferem por mais que \"Box\", com o número do O q
   const tp = titulo(pacote);
   assert.notEqual(tc.replace(/\bBox\b/, "").replace(/\s+/g, " "), tp);
   assert.equal(tc.match(/\((\d+) pacotes\)/)?.[1], contentsOf(caixa).match(/^(\d+) pacotes/)[1]);
-  // G1028 A1: "Booster …" já diz que é 1 pacote; o "(1 pacote)" sai.
+  // G1028 A1 tirou o "(1 pacote)" do "Booster …"; G1198 o devolve só no pacote do OP18.
   assert.equal(contentsOf(pacote).match(/^(\d+) pacote/)[1], "1");
-  assert.ok(!tp.includes("(1 pacote)"), tp);
+  // G1221: inteiro, "Booster One Piece OP18 The Dominance of God (1 pacote) | Collecta" tem 65;
+  // o jogo já está no nome, então o primeiro corte é o subtítulo. Igual à caixa.
+  assert.equal(tp, "Booster One Piece OP18 (1 pacote) | Collecta");
 });
 
 test("R2: todo selado com pacotes no O que vem leva o mesmo número no título; sem o texto, nada", () => {
@@ -203,6 +205,11 @@ test("R2: todo selado com pacotes no O que vem leva o mesmo número no título; 
   assert.ok(nomeDiz(duplo.name, "2"), "o helper conhece o 2 do Duplo");
   for (const s of [...selados, duplo]) {
     const n = /^(\d+) pacotes?\b/i.exec(contentsOf(s) ?? "")?.[1];
+    // G1198: o pacote do OP18 diz "(1 pacote)" (testes em g1198-pacote-ou-caixa).
+    if (packOrBox(s) === "pack") {
+      assert.ok(titulo(s).includes("(1 pacote)"), titulo(s));
+      continue;
+    }
     if (n && !/\d+\s*pacotes?\b/i.test(s.name) && !nomeDiz(s.headline ?? s.name, n)) {
       com++;
       // G1018 R4: na ETB os pacotes saem quando não cabem em 60 (testes da R4 abaixo).
@@ -280,33 +287,33 @@ const ETB_PRISMATICAS = "pokemon-etb-prismatic-evolution";
 const ETB_30_ANOS = "pokemon-etb-30-anos-ing";
 const etbs = () => selados.filter((s) => /cole[cç][aã]o treinador avan[cç]ado/i.test(s.name));
 
-test("R4 (G1221): as duas ETB do E431 ficam com os pacotes e a marca; a linha sai para caber em 60", () => {
+test("R4 (G1221 + G1247): as duas ETB do E431 ficam com os pacotes e a marca; \"– Elite Trainer Box\" sai para caber em 60", () => {
   const prismaticas = titulo(selado(ETB_PRISMATICAS));
   const trinta = titulo(selado(ETB_30_ANOS));
-  // G1317: as duas dizem "Inglês" no title, dentro dos 60.
+  // G1317: as duas dizem "Inglês" no title, dentro dos 60; com ele, "– Elite Trainer Box" (G1247) não cabe.
   assert.equal(prismaticas, "ETB Evoluções Prismáticas Inglês (9 pacotes) | Collecta");
   assert.equal(trinta, "ETB Celebração de 30 Anos Inglês (9 pacotes) | Collecta");
   assert.equal(prismaticas.length, 55);
   assert.equal(trinta.length, 55);
+  // Os pacotes vêm do "O que vem" das duas, que diz 9.
   assert.equal(sealedPacks(selado(ETB_PRISMATICAS)), "(9 pacotes)");
   assert.equal(sealedPacks(selado(ETB_30_ANOS)), "(9 pacotes)");
 });
 
-test("R4 (G1221): a linha vira \"Treinador Avançado\" e depois sai; os pacotes e a marca ficam", () => {
+test("R4 (G1221 + G1247): \"– Elite Trainer Box\" quando cabe em 60, senão sai; os pacotes e a marca ficam", () => {
   const reinado = { game: "pokemon", gameLabel: "Pokémon", name: "Coleção Treinador Avançado - Megaevolução 6 - Reinado Delta" };
   assert.equal(sealedPacks(reinado), "(9 pacotes)");
-  assert.equal(titulo(reinado), "ETB Reinado Delta (9 pacotes) | Collecta");
+  // G1247 (regra do Lead, 21881): "Elite Trainer Box" quando cabe, com a marca: 60.
+  assert.equal(titulo(reinado), "ETB Reinado Delta (9 pacotes) – Elite Trainer Box | Collecta");
+  assert.equal(titulo(reinado).length, 60);
   // Com "(ING)" no nome, igual: o idioma não entra no título.
-  assert.equal(titulo({ ...reinado, name: `(ING) ${reinado.name}` }), "ETB Reinado Delta (9 pacotes) | Collecta");
-  // Coleção de nome curto: cabe com a linha inteira.
+  assert.equal(titulo({ ...reinado, name: `(ING) ${reinado.name}` }), "ETB Reinado Delta (9 pacotes) – Elite Trainer Box | Collecta");
+  // Coleção de nome curto: também "Elite Trainer Box", nunca "Coleção Treinador Avançado".
   const curta = { game: "pokemon", gameLabel: "Pokémon", name: "Coleção Treinador Avançado - Megaevolução 9 - Tal" };
-  assert.equal(titulo(curta), "ETB Tal – Coleção Treinador Avançado | Collecta");
-  // Cabe só com "Treinador Avançado".
-  const media = { game: "pokemon", gameLabel: "Pokémon", name: "Coleção Treinador Avançado - Megaevolução 9 - Coleção Mais Comprida" };
-  assert.equal(titulo(media), "ETB Coleção Mais Comprida – Treinador Avançado | Collecta");
+  assert.equal(titulo(curta), "ETB Tal – Elite Trainer Box | Collecta");
 });
 
-test("R4: Pokémon Center mantém o nome logo depois da coleção", () => {
+test("R4: Pokémon Center mantém o nome logo depois da coleção; sem espaço para \"– Elite Trainer Box\", ela sai", () => {
   // G1317: e o "Inglês" vem depois de Pokémon Center.
   assert.equal(titulo(selado("pokemon-etb-30th-pokemon-center")), "ETB Celebração de 30 Anos Pokémon Center Inglês | Collecta");
   assert.equal(
@@ -321,14 +328,18 @@ test("R4: toda Coleção Treinador Avançado leva ETB na frente, a coleção e n
   for (const s of lista) {
     const t = titulo(s);
     assert.ok(t.startsWith("ETB "), t);
+    // G1221 + G1247: a marca sempre; "– Elite Trainer Box" quando cabe; até 60.
     assert.ok(t.endsWith(" | Collecta"), t);
+    assert.ok(!t.includes("Treinador Avançado"), t);
+    assert.ok(t.length <= 60, t);
     assert.ok(!/escarlate e violeta|megaevolu[cç][aã]o \d/i.test(t), t);
     assert.equal(vezes(t, "ETB"), 1, t);
     // O formato fica como na main: o nome não casa com SEALED_FORMATS.
     assert.equal(s.format, undefined, s.slug);
   }
-  // Fora da regra: a Elite Trainer Box sem "Coleção Treinador Avançado" e o nome que já diz ETB.
-  assert.equal(titulo(selado("pokemon-etb-pitch-black-ing")), "Elite Trainer Box Pitch Black · Pokémon | Collecta");
+  // G1247: a Elite Trainer Box sem "Coleção Treinador Avançado" também leva ETB na frente.
+  // Fora da regra: o nome que já diz ETB solto.
+  assert.equal(titulo(selado("pokemon-etb-pitch-black-ing")), "ETB Pitch Black – Elite Trainer Box · Pokémon | Collecta");
   assert.equal(selado("pokemon-etb-pitch-black-ing").format, "Elite Trainer Box");
   const comEtb = { game: "pokemon", gameLabel: "Pokémon", name: "Coleção Treinador Avançado - Megaevolução 6 - Reinado Delta ETB" };
   assert.ok(!titulo(comEtb).startsWith("ETB "), titulo(comEtb));

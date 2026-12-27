@@ -95,7 +95,7 @@ test("G1158.1: a linha leva à página do item: carta, selado, kit e acessório"
 test("G1158.2: a foto e o nome da linha são o mesmo link; a foto fica fora do Tab", () => {
   const v = le("components/cart/CartView.tsx");
   assert.match(v, /<Link\s+href=\{lineHref\(l\)\}\s+tabIndex=\{-1\}\s+aria-hidden="true"[^>]*>\s*<ArtPlaceholder/);
-  assert.match(v, /<Link\s+href=\{lineHref\(l\)\}\s+className="font-display line-clamp-2[^"]*"\s*>\s*\{lineTitle\(l\)\}\s*<\/Link>/);
+  assert.match(v, /<Link\s+href=\{lineHref\(l\)\}\s+className="font-display line-clamp-3[^"]*sm:line-clamp-2[^"]*"\s*>\s*\{lineTitle\(l\)\}\s*<\/Link>/);
 });
 
 test("G1158.3: o Continuar comprando vai à coleção da última carta que ainda abre", () => {

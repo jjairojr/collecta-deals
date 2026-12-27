@@ -1,4 +1,5 @@
 import "./hooks.mjs";
+import { a100 } from "./letra-grande.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -130,7 +131,8 @@ test("nenhuma das telas da regra cita boosters nem as frases antigas", () => {
 });
 
 test("checkout: barra em dois andares abaixo de 360px ou com ABRIR NAVEGADOR, sem tapar o rodapé (item 11)", () => {
-  const tela = le("components/checkout/CheckoutView.tsx");
+  // G1307: a 100%, sem as classes de letra grande.
+  const tela = a100(le("components/checkout/CheckoutView.tsx"));
   assert.match(tela, /const barTwoFloors = cardOutside && step >= STEP_PAYMENT;/);
   assert.match(tela, /data-barra-andares=\{barTwoFloors \? "2" : undefined\}/);
   assert.match(tela, /floors\("flex-wrap", "max-\[359px\]:flex-wrap"\)/);

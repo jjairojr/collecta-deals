@@ -5,6 +5,7 @@ import { ASK_TO_BRING_ORIGIN, askToBringURL } from "@/components/search/MissingS
 import { SEARCH_BUTTON, SEARCH_GRID, SearchTitle, SectionTitle } from "@/components/search/SearchTitle";
 import UnderPrice from "@/components/search/UnderPrice";
 import type { Catalog } from "@/lib/catalog";
+import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
 import { priceCap } from "@/lib/gift-search";
 import { guideBySlug, guidePath } from "@/lib/guides";
 import { giftParts, isGiftSearch, searchCatalog, type SearchResult } from "@/lib/search";
@@ -44,7 +45,7 @@ export default function NoResults({
   // Busca de presente leva ao guia, sem sugerir carta ou booster (G306). "Até 50 reais" também
   // é de presente (lote 279).
   const gift = isGiftSearch(term) || priceCap(term) !== undefined;
-  const giftGuide = gift ? guideBySlug("presente-pokemon") : undefined;
+  const giftGuide = gift ? guideBySlug(GIFT_GUIDE_SLUG) : undefined;
   // Só sugere palavra que acha produto em estoque agora.
   const examples = giftGuide
     ? []

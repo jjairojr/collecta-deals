@@ -1,3 +1,4 @@
+import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
 import type { GiftPick } from "@/lib/gift-shelf";
 import type { FaqItem } from "@/lib/seo";
 import { DESCRIPTION_MAX, firstFit } from "@/lib/titles";
@@ -26,7 +27,7 @@ export const GAME_HUBS: GameHub[] = [
     name: "Pokémon TCG",
     title: "Pokémon TCG: cartas Pokémon, selados e avulsas",
     eyebrow: "LOJA DE POKEMON",
-    giftGuide: "presente-pokemon",
+    giftGuide: GIFT_GUIDE_SLUG,
     lead: "A Collecta é uma loja de Pokémon TCG com loja física em Goiânia e envio para todo o Brasil.",
     about: [
       {

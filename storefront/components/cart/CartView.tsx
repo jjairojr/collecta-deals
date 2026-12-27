@@ -21,6 +21,7 @@ import {
 import { useAccount } from "@/lib/account";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
+import { lineTotal } from "@/lib/cart-lines";
 import { keepShoppingHref, lineHref, lineTitle } from "@/lib/cart-links";
 import { cartCapNote } from "@/lib/stock";
 import { LINK_EXPIRED } from "@/lib/inapp";
@@ -41,6 +42,7 @@ import {
 } from "@/lib/free-shipping";
 import { watchSummaryPhrase, type SummarySource } from "@/lib/barra-frete-resumo";
 import { brl } from "@/lib/format";
+import { useBarraFixaMedida } from "@/lib/use-barra-fixa";
 import { installmentsFor, unitPriceFor, SEM_JUROS } from "@/lib/payment";
 import { cartNote, preorderLine } from "@/lib/preorder";
 import type { CartLine } from "@/lib/types";
@@ -181,6 +183,8 @@ export default function CartView({
   // quadros e também acerta antes da pintura (flushSync).
   const [summaryInView, setSummaryInView] = useState(false);
   const summaryShown = useRef(false);
+  const payBar = useRef<HTMLDivElement>(null);
+  useBarraFixaMedida(payBar);
   const watched = useRef<{ phrase: Element | null; line: Element | null; bar: Element | null; stop: () => void } | null>(
     null,
   );
@@ -425,7 +429,7 @@ export default function CartView({
               <div className="min-w-0">
                 <Link
                   href={lineHref(l)}
-                  className="font-display line-clamp-2 break-words text-lg font-bold leading-tight text-white underline-offset-4 hover:text-brand-soft hover:underline sm:text-[21px]"
+                  className="font-display line-clamp-3 break-words text-lg font-bold leading-tight text-white underline-offset-4 hover:text-brand-soft hover:underline sm:line-clamp-2 sm:text-[21px]"
                 >
                   {lineTitle(l)}
                 </Link>
@@ -467,7 +471,7 @@ export default function CartView({
                 </button>
                 {/* G1054: "no Pix", ou "Pix ou cartão" como no Resumo, e a conta por unidade com 2 ou mais. */}
                 <div className="ml-auto text-right sm:ml-0">
-                  <div className="font-pixel text-[13px] text-brand">{brl(l.price * l.qty)}</div>
+                  <div className="font-pixel text-[13px] text-brand">{brl(lineTotal(l))}</div>
                   <div className="mt-1 whitespace-nowrap text-xs text-muted">
                     {unitPriceFor(l, "card") !== l.price ? "no Pix" : "Pix ou cartão"}
                     {l.qty > 1 ? ` · ${l.qty} × ${brl(l.price)}` : ""}
@@ -524,7 +528,11 @@ export default function CartView({
           </dl>
           <p className="mt-3 text-sm text-[#c9c9d1]">
             <strong className="text-white">Frete:</strong> você vê o preço e o prazo na primeira etapa, pelo CEP.{" "}
-            <Link href="/frete" className="text-brand-soft underline underline-offset-4">
+            <Link href="/frete"
+              // G1334: 44 px de toque sem mudar a linha, como o "Voltar ao carrinho" do checkout.
+              // relative: sem ele, a linha de baixo do parágrafo fica por cima da folga e o toque cai a 33 px.
+              className="relative -my-[13px] inline-block py-[13px] text-brand-soft underline underline-offset-4"
+            >
               Frete e prazos
             </Link>
             . Em Goiânia, retire na loja sem frete: <StoreHoursInline />.
@@ -586,7 +594,9 @@ export default function CartView({
       {/* Celular: o total e o próximo passo sempre à vista, como no checkout. A classe
           barra-fixa (globals.css) abre o espaço no fim da página; a linha do frete (G529), com a
           classe barra-fixa-alta, abre mais. */}
-      <div className="barra-fixa fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+      {/* G1288: com letra grande (@max-[17em], barra @container) fica em dois andares, como a do
+          checkout: o total em cima e FINALIZAR na largura toda. A 100% nunca liga. */}
+      <div ref={payBar} className="barra-fixa fixed inset-x-0 bottom-0 z-40 border-t-4 border-brand bg-outline px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 lg:hidden @container">
         {/* G529: o empurrão para o mínimo sem rolar. A caixa do Resumo segue com o detalhe e o
             aviso para leitor de tela; esta linha não repete o anúncio. G788: com a frase do Resumo
             na tela, a linha só ganha hidden. Fica no DOM com a barra-fixa-alta, então o espaço no
@@ -612,9 +622,9 @@ export default function CartView({
             )}
           </p>
         )}
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="text-xs text-[#c9c9d1]">Total sem o frete</div>
+        <div className="flex items-center gap-3 @max-[17em]:flex-wrap">
+          <div className="min-w-0 flex-1 @max-[17em]:order-first @max-[17em]:basis-full">
+            <div className="text-xs text-[#c9c9d1] @max-[17em]:whitespace-nowrap">Total sem o frete</div>
             {/* G1061: a 320, total de 5 dígitos em 12px para não encostar no botão. */}
             <div className={`mt-1 whitespace-nowrap font-pixel ${total >= 1_000_000 ? "text-[12px] min-[360px]:text-[13px]" : "text-[13px]"} text-brand`}>{brl(total)}</div>
             {/* G446: quem vai pagar no cartão vê o total dele sem descer até o Resumo.
@@ -632,7 +642,7 @@ export default function CartView({
           <Link
             href="/checkout"
             onClick={startCheckout}
-            className="flex min-h-[48px] shrink-0 items-center rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white"
+            className="flex min-h-[48px] shrink-0 items-center rounded-[10px] bg-brand px-4 font-pixel text-[10px] text-white @max-[17em]:flex-1 @max-[17em]:justify-center"
           >
             FINALIZAR
           </Link>

@@ -20,6 +20,7 @@ export default function Field({
   autoComplete,
   maxLength,
   large = false,
+  fitLarge = false,
   className = "",
 }: {
   label: string;
@@ -39,10 +40,17 @@ export default function Field({
   maxLength?: number;
   /** G874 Designer: o campo principal da tela (CEP), com 56 px de altura e fonte de 22 px. */
   large?: boolean;
+  /**
+   * G1308/G1314: com letra grande (campo abaixo de 12em, o rótulo é @container), menos espaço
+   * dos lados e, no CEP, a letra do campo em 1rem, para o "00000-000" caber. A letra fica no
+   * contorno e o campo herda, para a classe da letra grande valer. A 100% nunca liga.
+   */
+  fitLarge?: boolean;
   className?: string;
 }) {
+  const size = large ? "text-[22px]" : "text-base sm:text-sm";
   return (
-    <label className={`block min-w-0 ${className}`}>
+    <label className={`block min-w-0 ${className}${fitLarge ? " @container" : ""}`}>
       <span className="mb-1.5 block font-pixel text-[8px] text-brand-soft">
         {pixelText(label)}
         {labelNote && (
@@ -55,7 +63,7 @@ export default function Field({
       <span
         className={`sticker flex overflow-hidden rounded-[10px] bg-white ${
           error ? "border-brand" : ""
-        }`}
+        }${fitLarge ? ` ${size}` : ""}`}
         style={{ ["--sh" as string]: "0px", borderWidth: 3 }}
       >
         <input
@@ -81,7 +89,11 @@ export default function Field({
           aria-invalid={error ? true : undefined}
           aria-describedby={hint ? `${name}-hint` : undefined}
           className={`min-w-0 flex-1 bg-transparent px-3 text-outline outline-none placeholder:text-faint ${
-            large ? "h-[50px] text-[22px]" : "py-2.5 text-base sm:text-sm"
+            fitLarge
+              ? large
+                ? "h-[50px] @max-[12em]:px-2 @max-[12em]:text-[1rem]"
+                : "py-2.5 @max-[12em]:px-2"
+              : large ? "h-[50px] text-[22px]" : "py-2.5 text-base sm:text-sm"
           }`}
         />
       </span>

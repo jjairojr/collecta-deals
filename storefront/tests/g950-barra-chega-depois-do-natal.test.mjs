@@ -1,4 +1,5 @@
 import "./hooks.mjs";
+import { a100 } from "./letra-grande.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -54,12 +55,13 @@ const barra = new Function(
   "barTitle",
   "item",
   "preorderBar",
+  "barName",
   `return { title: (${prop(barras[1], "title")}), shipping: (${prop(barras[1], "shipping")}) };`,
 );
 const item = { name: "Booster coleção de 30 Anos Japonês", slug: "booster-30-anos" };
 const preorderBar = (i) => `Pré-venda: envio a partir de 28/12 (${i.slug})`;
 const de = ({ natal = true, preorder = false, kit, barTitle } = {}) =>
-  barra(natal, preorder, kit, barTitle, item, preorderBar);
+  barra(natal, preorder, kit, barTitle, item, preorderBar, item.name);
 
 test("G950: com christmasMail, a barra diz \"Correio: após o Natal\" no lugar do nome", () => {
   assert.deepEqual(de(), { title: undefined, shipping: "Correio: após o Natal" });
@@ -97,7 +99,7 @@ test("G950: produto com aviso (barTitle) segue com o aviso, com ou sem Natal", (
 
 test("G950: a barra de esgotado não muda", () => {
   assert.equal(barras.length, 2);
-  assert.match(barras[0], /^<BuyBar title=\{item\.name\} price="Esgotado">/);
+  assert.match(barras[0], /^<BuyBar title=\{barName\} price="Esgotado">/);
   assert.doesNotMatch(barras[0], /christmasMail|Natal|shipping/);
 });
 
@@ -115,6 +117,6 @@ test("G950: na tela, o aviso sai inteiro, na linha sem reticências, e o preço 
   const antes = renderToStaticMarkup(
     createElement(BuyBar, { ...fora, price: "R$ 55,90", priceNote: "no Pix" }, createElement("button", null, "ADICIONAR")),
   );
-  assert.match(antes, /<div class="truncate text-\[13px\] text-\[#c9c9d1\]">Booster coleção de 30 Anos Japonês<\/div>/);
+  assert.match(a100(antes), /<div class="truncate text-\[13px\] text-\[#c9c9d1\]">Booster coleção de 30 Anos Japonês<\/div>/);
   assert.doesNotMatch(antes, /Natal/);
 });

@@ -50,4 +50,4 @@ export function shownTotal(itemsCents: number, shippingCents: number, discountCe
  * de 360 fica como a barra de 2 andares. Só as classes da linha mudam, o texto não.
  */
 export const BAR_WAIT_LINES =
-  "row-start-3 line-clamp-2 whitespace-normal max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal";
+  "row-start-3 line-clamp-2 whitespace-normal max-[359px]:row-start-2 max-[359px]:line-clamp-2 max-[359px]:whitespace-normal @max-[17em]:row-start-3";

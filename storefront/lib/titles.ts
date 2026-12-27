@@ -1,6 +1,6 @@
 import { SEM_JUROS } from "@/lib/payment";
 import { cardVersion, cleanCard, glued, plain, titleGrade, type CardFields } from "@/lib/card-name";
-import { contentsOf } from "@/lib/sealed-guide";
+import { contentsOf, packOrBox } from "@/lib/sealed-guide";
 import { renamedSealedTitle } from "@/lib/sealed-names";
 import { setTitleName } from "@/lib/sets";
 import type { Sealed } from "@/lib/types";
@@ -265,7 +265,6 @@ function withoutSubtitle(name: string, game: string): string {
   return name;
 }
 
-const ETB_LINE = "Coleção Treinador Avançado";
 const ETB_PART = /^cole[cç][aã]o treinador avan[cç]ado$/i;
 const ETB_WORDS = /cole[cç][aã]o treinador avan[cç]ado/i;
 const POKEMON_CENTER = /^pok[eé]mon center$/i;
@@ -282,34 +281,52 @@ export function etbName(name: string): string {
   return ETB_SAID.test(name) ? name : name.replace(ETB_WORDS, (words) => `${words} (ETB)`);
 }
 
+const ETB_EN = "Elite Trainer Box";
+// G1247: o "(ETB)" do nome e o "Elite Trainer Box" que o headline põe na frente.
+const ETB_TAG = /\(\s*etb\s*\)/gi;
+const ETB_EN_FIRST = /^\s*elite trainer box\b\s*/i;
+
 /**
- * G1018 R4, com a G1221: "ETB {coleção} ({n} pacotes) – Coleção Treinador Avançado | Collecta",
+ * G1018 R4, com a G1221 e a G1247: "ETB {coleção} ({n} pacotes) – Elite Trainer Box | Collecta",
  * para o nome "Coleção Treinador Avançado - {série} - {coleção}[ - Pokémon Center]". A coleção
  * é o último trecho, sem a série; "Pokémon Center" vem logo depois dela, porque é outro produto.
- * A marca fica sempre. Acima de 60, a linha vira "Treinador Avançado"; se ainda passar, ela sai
- * (o "ETB" já diz). "ETB", a coleção e os pacotes ficam sempre. Sem esse molde no nome (ou com
- * "ETB"), não se aplica.
+ * - G1247 (regra do Lead, 21881): "Elite Trainer Box" no title, que é como o Google acha a
+ *   caixa. "Coleção Treinador Avançado" fica na description e no H1. O "(ETB)" do nome e o
+ *   "Elite Trainer Box" do começo saem antes de partir: o "ETB" já vem na frente.
+ * - G1221: a marca fica sempre. "ETB", a coleção e os pacotes ficam sempre. Acima de 60, sai
+ *   "– Elite Trainer Box" (o "ETB" já diz).
+ * - Nome "Elite Trainer Box {coleção}", sem "Coleção Treinador Avançado":
+ *   "ETB {coleção} ({n} pacotes) – Elite Trainer Box · {jogo} | Collecta". Acima de 60, sai o
+ *   jogo, depois "– Elite Trainer Box".
+ * - O que não é ETB continua igual.
  */
-function etbTitle(full: string, packs: string): string | undefined {
-  if (/\betb\b/i.test(full)) {
+function etbTitle(item: SealedFields, packs: string): string | undefined {
+  const full = item.headline ?? item.name;
+  const englishFirst = ETB_EN_FIRST.test(full);
+  const name = full.replace(ETB_TAG, " ").replace(ETB_EN_FIRST, "");
+  if (/\betb\b|elite trainer box/i.test(name)) {
     return undefined;
   }
-  const parts = full
+  const parts = name
     .replace(/\((ING|PT-BR|JP|JAP)\)/gi, " ")
     .split(/\s+-\s+/)
     .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean);
+  if (!parts.some((p) => ETB_PART.test(p))) {
+    if (!englishFirst || parts.length !== 1) {
+      return undefined;
+    }
+    const head = `ETB ${[parts[0], packs].filter(Boolean).join(" ")}`;
+    return firstFit([`${head} – ${ETB_EN} · ${item.gameLabel}${BRAND}`, `${head} – ${ETB_EN}${BRAND}`, `${head}${BRAND}`], TITLE_MAX);
+  }
   const rest = parts.filter((p) => !ETB_PART.test(p) && !POKEMON_CENTER.test(p));
-  if (!parts.some((p) => ETB_PART.test(p)) || rest.length === 0) {
+  if (rest.length === 0) {
     return undefined;
   }
   const collection = [rest[rest.length - 1], parts.find((p) => POKEMON_CENTER.test(p))].filter(Boolean).join(" ");
   const head = `ETB ${[collection, packs].filter(Boolean).join(" ")}`;
-  const options = [`${head} – ${ETB_LINE}${BRAND}`, `${head} – ${ETB_SHORT}${BRAND}`, `${head}${BRAND}`];
-  return options.find((t) => t.length <= TITLE_MAX) ?? options[options.length - 1];
+  return firstFit([`${head} – ${ETB_EN}${BRAND}`, `${head}${BRAND}`], TITLE_MAX);
 }
-
-const ETB_SHORT = "Treinador Avançado";
 
 // G1221 passo 3: a série antes do nome da coleção ("Megaevolução 6 - Reinado Delta" →
 // "Reinado Delta"). Só a série com número; a coleção fica.
@@ -319,6 +336,8 @@ const SERIES = /\b(megaevolu[cç][aã]o|escarlate e violeta|espada e escudo|sol 
 const SHORTER: [RegExp, string][] = [
   [/\bbaralho pr[eé][- ]constru[ií]do\s*-\s*baralho\s+/i, "Baralho "],
   [/\bkit colecion[aá]vel\s*-\s*/i, "Kit "],
+  // G1340: "Coleção de Torneios" é o nome oficial; sai o "Box", e não o "Coleção".
+  [/\bbox (cole[cç][aã]o de torneios)\b/i, "$1"],
   [/\bbox cole[cç][aã]o\s+/i, "Box "],
   [/\bcole[cç][aã]o com\s+/i, "com "],
   [/\bcelebra[cç][aã]o de 30 anos\b/i, "Celebração 30 Anos"],
@@ -337,8 +356,10 @@ export function sealedProductTitle(item: SealedFields): { absolute: string } {
   if (fixed) {
     return { absolute: fixed };
   }
-  const packs = sealedPacks(item);
-  const etb = etbTitle(item.headline ?? item.name, packs);
+  // G1198: o pacote avulso do OP18 diz "(1 pacote)". O jogo fica no nome, como na caixa.
+  const pack = packOrBox(item) === "pack";
+  const packs = pack ? "(1 pacote)" : sealedPacks(item);
+  const etb = etbTitle(item, packs);
   if (etb) {
     return { absolute: etb };
   }

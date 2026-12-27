@@ -1,4 +1,4 @@
-import { christmasClosedNote, openEveryDay, showChristmasClosed } from "@/lib/christmas";
+import { christmasClosedNote, newYearClosedNote, openEveryDay, showChristmasClosed } from "@/lib/christmas";
 import { gradedGames, scopeToGraded, type Catalog } from "@/lib/catalog";
 import { brl } from "@/lib/format";
 import { GAME_NAMES, isGameId } from "@/lib/games";
@@ -6,7 +6,8 @@ import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { preorderNote, storeToday } from "@/lib/preorder";
 import { categoryPath, liveCategories } from "@/lib/accessory-guide";
 import { GAME_HUBS } from "@/lib/game-hubs";
-import { GUIDES, guidePath } from "@/lib/guides";
+import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
+import { GUIDES, guidePath, shelfProducts, type Guide } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { absoluteURL } from "@/lib/site";
 import { sealedShortName } from "@/lib/titles";
@@ -30,11 +31,32 @@ function productLine(p: Sealed | Accessory, base: string): string {
   return link(p.kind === "sealed" ? sealedShortName(p) : p.headline ?? p.name, `/${base}/${p.slug}`, notes.join(" · "));
 }
 
+/** G1246: no máximo 8 produtos da prateleira do guia de presente, debaixo da linha dele. */
+export const GIFT_LLMS_SHOWN = 8;
+
+/**
+ * G1246: debaixo do guia de presente, os produtos da prateleira dele, lidos do catálogo na hora
+ * (as duas rotas são force-dynamic): link do produto e o preço de hoje no Pix, nada escrito à
+ * mão. Sem produto na faixa, nenhuma linha. Os outros guias não levam lista.
+ */
+function guideProductLines(guide: Guide, sealed: Sealed[], accessories: Accessory[]): string[] {
+  if (guide.slug !== GIFT_GUIDE_SLUG || !guide.shelf) {
+    return [];
+  }
+  const base = guide.shelf.kind === "accessory" ? "acessorio" : "selado";
+  const seen = new Set<string>();
+  return shelfProducts(guide.shelf, sealed, accessories)
+    .filter((p) => !seen.has(p.slug) && seen.add(p.slug))
+    .slice(0, GIFT_LLMS_SHOWN)
+    .map((p) => `  - [${p.headline ?? p.name}](${absoluteURL(`/${base}/${p.slug}`)}): ${brl(p.price)} no Pix`);
+}
+
 /** Lines of /llms.txt: the store, its main pages and what is in stock. */
 export function llmsLines(catalog: Catalog, today: string = storeToday()): string[] {
   const { sealed, accessories, games, freeShippingMinBRL } = catalog;
   const graded = [...gradedGames(catalog)].filter(isGameId);
   const sealedGames = [...new Set(sealed.map((s) => s.game))].filter(isGameId);
+  const newYear = newYearClosedNote(today);
   const lines = [
     "# Collecta TCG",
     "",
@@ -45,6 +67,8 @@ export function llmsLines(catalog: Catalog, today: string = storeToday()): strin
     `- Horário: ${STORE_HOURS_TEXT}`,
     // Lote 264 (G828): até 25/12, o dia em que a loja fecha.
     ...(showChristmasClosed(today) ? [`- ${christmasClosedNote()}`] : []),
+    // G1351: de 26/12 até 01/01, o aviso do Ano-Novo (31/12 e 01/01), como no rodapé e no JSON-LD da /loja.
+    ...(newYear ? [`- ${newYear}`] : []),
     `- WhatsApp: ${STORE.phone}`,
     `- Empresa: ${STORE.legalName}, CNPJ ${STORE.cnpj}`,
     `- Pagamento: Pix ou cartão pelo Mercado Pago, no checkout do site; no cartão, em até ${MAX_INSTALLMENTS}x${SEM_JUROS}, sobre o preço no cartão`,
@@ -88,7 +112,7 @@ export function llmsLines(catalog: Catalog, today: string = storeToday()): strin
     ),
     "",
     "## Guias",
-    ...GUIDES.map((g) => link(g.title, guidePath(g), g.answer)),
+    ...GUIDES.flatMap((g) => [link(g.title, guidePath(g), g.answer), ...guideProductLines(g, sealed, accessories)]),
     "",
     sealed.some((s) => s.shipsFrom) ? "## Selados em estoque e em pré-venda" : "## Selados em estoque",
     ...sealed.map((s) => productLine(s, "selado")),

@@ -141,9 +141,10 @@ for (const [nome, iso, dia, qual] of MOMENTOS) {
       const fechado = FECHADOS[qual];
       assert.deepEqual(storeClosedDays(), fechado);
       assert.deepEqual((storeJsonLd().specialOpeningHoursSpecification ?? []).map((s) => s.validFrom), fechado);
-      // llms.txt é linha do servidor: só o aviso do Natal, como hoje; o de 01/01 não entra.
+      // llms.txt é linha do servidor. G1351: o aviso do Ano-Novo entra também, de 26/12 até 01/01.
       const llms = llmsLines(catalog);
-      assert.ok(!llms.some((l) => l.includes("01/01")), "llms.txt sem 01/01");
+      assert.equal(llms.some((l) => l.includes("01/01")), anoNovo(qual), "llms.txt com 01/01 só de 26/12 até 01/01");
+      assert.equal(llms.includes(`- ${nota}`), nota !== null, "llms.txt com o aviso do dia");
       assert.equal(llms.includes(`- ${CHRISTMAS_CLOSED_NOTE_LATE}`) || llms.includes(`- ${CHRISTMAS_CLOSED_NOTE}`), qual.startsWith("natal"));
       // Página montada antes (initial de outro dia), aberta neste momento: o navegador grava a conta de hoje.
       delete globalThis.__anoNovoShow;
@@ -222,7 +223,8 @@ test("G1064.10 FAQ da home: sem \"aberta todos os dias\" e com o aviso de 26/12 
   const home = read("app/page.tsx");
   assert.match(home, /a: `Sim\. Fica na \$\{STORE_ADDRESS_LINE\}\$\{openEveryDay\(\) \? ", aberta todos os dias" : ""\} \(\$\{STORE_HOURS_TEXT\}\)\./);
   assert.match(home, /\$\{showChristmasClosed\(\) \? ` \$\{christmasClosedNote\(\)\}` : newYearClosedNote\(\) \? ` \$\{newYearClosedNote\(\)\}` : ""\}`,/);
-  assert.doesNotMatch(read("lib/llms.ts"), /NewYear|NEW_YEAR/);
+  // G1351: o llms.txt soma o aviso pela conta do dia (newYearClosedNote), sem texto próprio.
+  assert.doesNotMatch(read("lib/llms.ts"), /NEW_YEAR/);
 });
 
 test("G1064.12 \"aberta todos os dias\" na /loja e na home só pelo OpenEveryDay", () => {

@@ -1,4 +1,5 @@
 import "./hooks.mjs";
+import { a100 } from "./letra-grande.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -195,7 +196,8 @@ test("G1044.2 a barra fixa do celular tem o mesmo HTML de antes", () => {
   // G1061: a única troca é o valor no cartão num nowrap, para a linha só quebrar depois de "no Pix ·".
   const g1061 = BARRA_ANTES.replace("no Pix · R$ 11,00 no cartão<", 'no Pix · <span class="whitespace-nowrap">R$ 11,00 no cartão</span><');
   assert.notEqual(g1061, BARRA_ANTES);
-  assert.equal(bloco(carrinho(), '<div class="barra-fixa '), g1061);
+  // G1288: a 100%, sem as classes de letra grande, o mesmo HTML.
+  assert.equal(a100(bloco(carrinho(), '<div class="barra-fixa ')), g1061);
 });
 
 test("G1044.3 nenhum valor novo: a mesma contagem de R$ de antes", () => {

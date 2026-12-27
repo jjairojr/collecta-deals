@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getImageProps } from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ChristmasClosedNote from "@/components/chrome/ChristmasClosedNote";
 import Container from "@/components/ui/Container";
@@ -14,6 +15,7 @@ import { BAR_BUY_NOW_LIST, BUY_NOW_BUTTON, BUY_NOW_LIST, isBuyNow } from "@/comp
 import SoldOutBox from "@/components/product/SoldOutBox";
 import ReturnLine from "@/components/product/ReturnLine";
 import type { SoldOutNext } from "@/lib/sold-out-next";
+import type { PackOrBoxLink } from "@/lib/sealed-guide";
 import { SEALED_NOTICE_ID } from "@/lib/sealed-notice";
 import FreeShippingNote from "@/components/product/FreeShippingNote";
 import FreeShippingLine from "@/components/product/FreeShippingLine";
@@ -21,7 +23,7 @@ import { boosterBannerHeadline, pageBoosterOffer, productFreeShippingLine } from
 import { sealedItem, trackAddToCart, trackViewItem, trackWhatsAppContact } from "@/lib/analytics";
 import { useCart } from "@/lib/cart";
 import { lineCap, lineKey } from "@/lib/cart-add";
-import { kitName, kitStock, kitToCartLine, sealedToCartLine } from "@/lib/cart-lines";
+import { kitName, kitStock, kitToCartLine, sealedToCartLine, unitsTotal } from "@/lib/cart-lines";
 import { brl, pixelText } from "@/lib/format";
 import { gamePixel } from "@/lib/games";
 import { CARD_PRICED_INSTALLMENTS, MAX_INSTALLMENTS, SEM_JUROS, cardPlan } from "@/lib/payment";
@@ -30,6 +32,7 @@ import { kitFromSearch, kitLinkPick, stockLine } from "@/lib/stock";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
+import { sealedCartName } from "@/lib/sealed-names";
 
 // Até 1023px a ordem da compra é outra: nome, preço, quantidade e botão cabem na
 // primeira tela, e o resto vem depois (classes max-lg). No computador nada muda.
@@ -51,6 +54,7 @@ export default function SealedDetailView({
   christmasClosed = false,
   christmasMail = false,
   soldOutNext,
+  otherPack,
 }: {
   item: SealedDetail | AccessoryDetail;
   freeShippingMinBRL?: number;
@@ -71,6 +75,8 @@ export default function SealedDetailView({
   christmasMail?: boolean;
   /** Lote 247: no esgotado, o botão de compra antes do WhatsApp (sealedNext, accessoryNext). */
   soldOutNext?: SoldOutNext;
+  /** G1198: no pacote, a caixa da coleção; na caixa, o pacote (packOrBoxLink). */
+  otherPack?: PackOrBoxLink;
 }) {
   const { add, ensure, lines } = useCart();
   const router = useRouter();
@@ -81,6 +87,8 @@ export default function SealedDetailView({
 
   const sealed = item.kind === "sealed";
   const path = `/${sealed ? "selado" : "acessorio"}/${item.slug}`;
+  // G1345: a barra do celular diz o nome curto das ETB e do booster 30 JP; o H1 fica inteiro.
+  const barName = (sealed && sealedCartName(item.slug, item.name)) || item.name;
   // O botão da página: comprar, ou o PERGUNTAR do esgotado. Fora da tela, a barra assume.
   const pageButton = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   const barOpen = useOutOfView(pageButton, `${item.slug}:${item.soldOut}`) && sealed;
@@ -107,6 +115,8 @@ export default function SealedDetailView({
     ? ({ kind: "none" } as const)
     : pageBoosterOffer(boosterQty, kit ? kit.units : null, lineCap(maxQty), qty);
   const installments = cardPrice !== undefined ? CARD_PRICED_INSTALLMENTS : MAX_INSTALLMENTS;
+  // G1196: o total das unidades avulsas, a mesma conta da linha do carrinho.
+  const units = kit ? null : unitsTotal(item, item.stockLeft, qty);
   // Lote 164: a linha do frete grátis, em qualquer preço (sem teto desde o #226).
   const freeShipping = productFreeShippingLine(freeShippingMinBRL);
   const plan = cardPrice !== undefined ? cardPlan(cardPrice) : null;
@@ -360,6 +370,13 @@ export default function SealedDetailView({
                     : ` em até ${installments}x${SEM_JUROS} no cartão`}
                 </p>
               )}
+              {/* G1196: com 2 ou mais unidades (o link ?kit=N sem kit à venda põe N aqui), o total
+                  aparece antes do clique. A conta é a da linha do carrinho (lineTotal). */}
+              {!kit && units && (
+                <p className="mt-1 text-sm text-white">
+                  {units.qty} unidades: <strong>{brl(units.total)}</strong> no Pix
+                </p>
+              )}
               {kit && (
                 <p className="mt-2 text-sm text-muted">
                   Kit com {kit.units} unidades: sai a{" "}
@@ -481,6 +498,19 @@ export default function SealedDetailView({
               </button>
               {/* G1319: colada no botão, sem max-lg:order-1. Carta e acessório: o texto da carta. */}
               <ReturnLine sealed={sealed} className="mt-2.5" />
+              {/* G1198: do pacote à caixa e da caixa ao pacote, logo abaixo do COMPRAR AGORA (16ª volta
+                  do Designer): acima dos botões, a 320 ela tiraria o ADICIONAR do booster OP18 da 1ª tela. */}
+              {otherPack && (
+                <p className="mt-3 text-sm text-muted">
+                  {otherPack.lead}{" "}
+                  {/* G1344: 44 px de toque sem mexer no desenho. Fica em linha (inline-block quebraria a
+                      linha do pacote em outro lugar); a folga vale para cada pedaço de linha. Em cima só 8 px:
+                      com 12, ela cobre a ponta do link da devolução logo acima e rouba o toque dele. */}
+                  <Link href={otherPack.href} className="relative pt-2 pb-[18px] text-white underline underline-offset-2">
+                    {otherPack.name}, <strong>{brl(otherPack.price)}</strong> no Pix ›
+                  </Link>
+                </p>
+              )}
             </div>
           )}
 
@@ -524,7 +554,7 @@ export default function SealedDetailView({
       </div>
       {barOpen &&
         (item.soldOut ? (
-          <BuyBar title={item.name} price="Esgotado">
+          <BuyBar title={barName} price="Esgotado">
             <a
               href={restockURL(item.name, path)}
               target="_blank"
@@ -543,7 +573,7 @@ export default function SealedDetailView({
             title={
               christmasMail && !preorder && !kit && !barTitle
                 ? undefined
-                : (barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name))
+                : (barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : barName))
             }
             shipping={preorder ? preorderBar(item) : christmasMail && !kit && !barTitle ? "Correio: após o Natal" : undefined}
             price={brl(price)}

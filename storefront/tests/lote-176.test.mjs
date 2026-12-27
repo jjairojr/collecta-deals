@@ -61,7 +61,8 @@ test("G568: a caixa de novidades desmarcada é branca, com a mesma borda e 44 px
 });
 
 test("G569: na Revisão, e-mail e telefone em linhas separadas, telefone sem quebrar", () => {
-  assert.match(tela, /<p className="text-muted \[overflow-wrap:anywhere\]">\{buyer\.email\}<\/p>\s*<p className="whitespace-nowrap text-muted">\{buyer\.phone\}<\/p>/);
+  // G1312: o telefone quebra só depois do DDD, e cada parte fica inteira (nowrap).
+  assert.match(tela, /<p className="text-muted \[overflow-wrap:anywhere\]">\{buyer\.email\}<\/p>\s*<p className="text-muted">\s*\{phoneParts\(buyer\.phone\)\.map\(\(part, i\) => \(\s*<Fragment key=\{i\}>\s*\{i > 0 && " "\}\s*<span className="whitespace-nowrap">\{part\}<\/span>/);
   assert.doesNotMatch(tela, /\{buyer\.email\} · \{buyer\.phone\}/);
 });
 
