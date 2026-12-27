@@ -6,10 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"opdeals/internal/netfail"
@@ -39,41 +37,69 @@ type paymentReply struct {
 	Metadata          json.RawMessage `json:"metadata"`
 }
 
-// GetPayment faz GET /v1/payments/{id} direto, como o Pix e o cartão do site já fazem.
-// Os erros seguem os de antes: "HTTP n", "resposta vazia", "resposta sem o número do
-// pagamento" e o tipo de falha de rede. Nenhum traz o corpo da resposta, que tem dado
-// do comprador.
-func (c *Client) GetPayment(ctx context.Context, id int64) (Payment, error) {
-	base := c.apiBase
-	if base == "" {
-		base = APIBase
+// createdReply é a resposta do POST /v1/payments (Pix e cartão do site): os campos de
+// paymentReply, o QR do Pix e o desafio do cartão (G1325). Como na leitura, o resto da
+// resposta é ignorado e não derruba mais a criação do pagamento.
+type createdReply struct {
+	paymentReply
+	PointOfInteraction struct {
+		TransactionData struct {
+			QRCode       string `json:"qr_code"`
+			QRCodeBase64 string `json:"qr_code_base64"`
+		} `json:"transaction_data"`
+	} `json:"point_of_interaction"`
+	ThreeDSInfo struct {
+		ExternalResourceURL string `json:"external_resource_url"`
+		Creq                string `json:"creq"`
+	} `json:"three_ds_info"`
+}
+
+// payment devolve o pagamento da resposta, com a hora e a chave do site lidas sem derrubar.
+func (r paymentReply) payment() Payment {
+	return Payment{
+		ID:                r.ID,
+		Status:            r.Status,
+		StatusDetail:      r.StatusDetail,
+		ExternalReference: r.ExternalReference,
+		AmountBRL:         r.TransactionAmount,
+		Method:            r.PaymentMethodID,
+		Type:              r.PaymentTypeID,
+		Installments:      r.Installments,
+		CreatedAt:         createdAt(r.DateCreated),
+		SiteKey:           siteKey(metadataOf(r.Metadata)),
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/payments/"+strconv.FormatInt(id, 10), nil)
-	if err != nil {
+}
+
+// decodeCreated lê a resposta do POST. O erro diz o campo torto, sem o valor; sem campo,
+// só "resposta ilegível", como antes.
+func decodeCreated(raw []byte, prefix string) (createdReply, error) {
+	var out createdReply
+	if err := json.Unmarshal(raw, &out); err != nil {
+		var field *json.UnmarshalTypeError
+		if errors.As(err, &field) && field.Field != "" {
+			// O campo de paymentReply sai com o nome do JSON, sem o nome do tipo.
+			name := strings.TrimPrefix(field.Field, "paymentReply.")
+			return createdReply{}, fmt.Errorf("%s: resposta ilegível no campo %s", prefix, name)
+		}
+		return createdReply{}, fmt.Errorf("%s: resposta ilegível", prefix)
+	}
+	return out, nil
+}
+
+// GetPayment faz GET /v1/payments/{id} direto (getDirect), como o Pix e o cartão do site já
+// fazem. Os erros seguem os de antes: "HTTP n", "resposta vazia", "resposta sem o número
+// do pagamento", "resposta de outro pagamento" e o tipo de falha de rede. Nenhum traz o
+// corpo da resposta, que tem dado do comprador.
+func (c *Client) GetPayment(ctx context.Context, id int64) (Payment, error) {
+	status, raw, err := c.getDirect(ctx, "/v1/payments/"+strconv.FormatInt(id, 10), nil)
+	if errors.Is(err, errBadAddress) {
 		return Payment{}, fmt.Errorf("mercadopago payment %d: endereço inválido", id)
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
-	req.Header.Set("Accept", "application/json")
-	httpClient := c.http
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: paymentReadTimeout}
-	}
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		// O url.Error traz o endereço; só o motivo vai adiante.
-		var call *url.Error
-		if errors.As(err, &call) {
-			err = call.Err
-		}
-		return Payment{}, paymentError(id, err)
-	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return Payment{}, paymentError(id, err)
 	}
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return Payment{}, fmt.Errorf("mercadopago payment %d: HTTP %d", id, resp.StatusCode)
+	if status < 200 || status > 299 {
+		return Payment{}, fmt.Errorf("mercadopago payment %d: HTTP %d", id, status)
 	}
 	if body := bytes.TrimSpace(raw); len(body) == 0 || string(body) == "null" {
 		return Payment{}, fmt.Errorf("mercadopago payment %d: resposta vazia", id)
@@ -86,18 +112,12 @@ func (c *Client) GetPayment(ctx context.Context, id int64) (Payment, error) {
 	if out.ID == 0 {
 		return Payment{}, fmt.Errorf("mercadopago payment %d: resposta sem o número do pagamento", id)
 	}
-	return Payment{
-		ID:                out.ID,
-		Status:            out.Status,
-		StatusDetail:      out.StatusDetail,
-		ExternalReference: out.ExternalReference,
-		AmountBRL:         out.TransactionAmount,
-		Method:            out.PaymentMethodID,
-		Type:              out.PaymentTypeID,
-		Installments:      out.Installments,
-		CreatedAt:         createdAt(out.DateCreated),
-		SiteKey:           siteKey(metadataOf(out.Metadata)),
-	}, nil
+	// G1327: a resposta tem de ser do pagamento pedido. Outro número não vale, nem para a
+	// baixa nem para o JÁ PAGUEI: quem chama recebe erro e pergunta de novo depois.
+	if out.ID != id {
+		return Payment{}, fmt.Errorf("mercadopago payment %d: resposta de outro pagamento", id)
+	}
+	return out.payment(), nil
 }
 
 // unreadable diz qual campo veio com outro tipo, sem o valor: da próxima vez o log mostra
