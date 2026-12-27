@@ -23,15 +23,17 @@ export function StepIndicator({
   // nome fica para o leitor de tela. A 100% nunca liga: as 4 colunas de hoje.
   // G1315: o passo atual não é "desativado" para o leitor de tela (aria-disabled em vez de
   // disabled), e os feitos dizem "concluída". Os passos ainda não liberados seguem disabled.
+  // G1369: com zoom 150% e 200% sobrava pouco para o passo atual e o número e o nome saíam do
+  // botão. A fila quebra de linha e o passo atual nunca fica menor que o próprio conteúdo.
   return (
     <div className="@container">
-      <ol className="grid grid-cols-4 gap-2 @max-[12.5em]:flex @max-[12.5em]:gap-1.5" aria-label="Etapas do checkout">
+      <ol className="grid grid-cols-4 gap-2 @max-[12.5em]:flex @max-[12.5em]:flex-wrap @max-[12.5em]:gap-1.5" aria-label="Etapas do checkout">
         {STEPS.map((s) => {
           const done = s.n < current;
           const active = s.n === current;
           const canGo = s.n <= reached && !active;
           return (
-            <li key={s.n} className={active ? "@max-[12.5em]:min-w-0 @max-[12.5em]:flex-1" : "@max-[12.5em]:w-11 @max-[12.5em]:shrink-0"}>
+            <li key={s.n} className={active ? "@max-[12.5em]:min-w-fit @max-[12.5em]:flex-1" : "@max-[12.5em]:w-11 @max-[12.5em]:shrink-0"}>
               <button
                 type="button"
                 onClick={() => canGo && onGo(s.n)}
@@ -74,7 +76,8 @@ export function StepCard({
   return (
     // G1313: com letra grande (abaixo de 12em no @container do cartão), o número da etapa fica em
     // cima do título, e o título pode hifenizar em vez de passar da borda. A 100% nunca liga.
-    <section className="sticker rounded-[14px] bg-surface p-5 sm:p-6 [--sh:5px] @container">
+    // G1369: abaixo de 200 px (só com zoom 200%) o p-5 deixava o CEP cortado.
+    <section className="sticker rounded-[14px] bg-surface p-5 sm:p-6 [--sh:5px] @container max-[199px]:p-2">
       <div className="mb-5 flex items-baseline gap-3 @max-[12em]:flex-col @max-[12em]:items-start @max-[12em]:gap-2">
         <span className="font-pixel text-[9px] text-brand">{`0${step}`}</span>
         <h2 ref={headingRef} tabIndex={-1} className="scroll-mt-6 font-display text-2xl font-bold leading-none text-white outline-none @max-[12em]:max-w-full @max-[12em]:hyphens-auto">
