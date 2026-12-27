@@ -70,7 +70,16 @@ test("G1355: a linha é o container e as 4 classes estão no lugar certo", () =>
   assert.equal((linha.match(/@container(?![\w-])/g) ?? []).length, 1);
   assert.deepEqual(
     [...linha.matchAll(/@max-\[[^\]]+\]:[^\s"'`]+/g)].map((m) => m[0]),
-    ["@max-[12em]:col-span-2", "@max-[12em]:col-span-2", "@max-[12em]:line-clamp-none"],
+    [
+      "@max-[12em]:col-span-2",
+      "@max-[12em]:col-span-2",
+      "@max-[12em]:line-clamp-none",
+      // G1356: o meta e o vendedor quebram no mesmo container (tests/g1356-carrinho-linhas-pequenas.test.mjs).
+      "@max-[12em]:whitespace-normal",
+      "@max-[12em]:break-words",
+      "@max-[12em]:whitespace-normal",
+      "@max-[12em]:break-words",
+    ],
   );
 });
 

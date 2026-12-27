@@ -431,13 +431,14 @@ export default function CartView({
                 >
                   {lineTitle(l)}
                 </Link>
-                <div className="truncate text-xs text-muted">{l.meta}</div>
+                {/* G1356: com letra grande, o meta e o vendedor quebram em vez de cortar com "…". */}
+                <div className="truncate text-xs text-muted @max-[12em]:whitespace-normal @max-[12em]:break-words">{l.meta}</div>
                 {l.shipsFrom && (
                   <div className="mt-1 text-xs font-bold text-brand">
                     {preorderLine({ ...l, shipsFrom: l.shipsFrom })}
                   </div>
                 )}
-                <div className="mt-1 truncate font-pixel text-[8px] text-brand-soft">
+                <div className="mt-1 truncate font-pixel text-[8px] text-brand-soft @max-[12em]:whitespace-normal @max-[12em]:break-words">
                   {l.seller.toUpperCase()}
                 </div>
               </div>
