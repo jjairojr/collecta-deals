@@ -1331,8 +1331,9 @@ export default function CheckoutView({
   const itemRows = lines.map((l) => (
     <li key={l.sku} className="flex items-start justify-between gap-3">
       <span className="min-w-0">
-        {/* G1345: o nome curto das ETB e do booster 30 JP, em até 3 linhas (lineName). */}
-        <span className="line-clamp-3 break-words text-white">
+        {/* G1345: o nome curto das ETB e do booster 30 JP (lineName), sempre inteiro, sem corte:
+            é o último passo antes de pagar, e a 320 o corte deixava a 30 Anos PC igual à 30 Anos. */}
+        <span className="break-words text-white">
           {l.qty}× {lineName(l)}
         </span>
         <span className="block truncate text-xs text-muted">{l.meta}</span>

@@ -120,14 +120,18 @@ test("G1345: página, feed e card seguem com o nome inteiro; preço, quantidade 
   assert.equal((tela.match(/lineName\(/g) ?? []).length, 1, "lineName só na linha da revisão");
 });
 
-test("G1345: o carrinho vai a 3 linhas no celular e 2 no sm; a revisão, a 3", () => {
+test("G1345: o carrinho vai a 3 linhas no celular e 2 no sm; a revisão mostra o nome inteiro", () => {
   const carrinho = ler("components/cart/CartView.tsx");
   assert.match(
     carrinho,
     /className="font-display line-clamp-3 break-words text-lg [^"]*\bsm:line-clamp-2\b[^"]*"\s*>\s*\{lineTitle\(l\)\}\s*<\/Link>/,
   );
   const tela = ler("components/checkout/CheckoutView.tsx");
-  assert.match(tela, /<span className="line-clamp-3 break-words text-white">\s*\{l\.qty\}× \{lineName\(l\)\}/);
+  assert.match(tela, /<span className="break-words text-white">\s*\{l\.qty\}× \{lineName\(l\)\}/);
+  // A revisão é o último passo antes de pagar: o nome não leva clamp nem truncate (Designer, msg 23569).
+  const linha = tela.slice(tela.indexOf("const itemRows ="), tela.indexOf('<span className="block truncate text-xs text-muted">{l.meta}'));
+  assert.ok(linha.includes("lineName(l)"), "o trecho tem a linha do nome");
+  assert.doesNotMatch(linha, /line-clamp|truncate|text-ellipsis/);
 });
 
 test("G1345: a barra do celular diz o curto; o H1, o aviso de volta e o title seguem inteiros", () => {
