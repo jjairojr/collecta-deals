@@ -52,6 +52,19 @@ const PRESETS = [
   { value: "all", label: "Tudo" },
 ];
 
+// G1410: abaixo de 380 px os botões não cabem numa linha e o seletor rolava por
+// dentro, escondendo o "Tudo". Aí ele vira grade 2×2 (1 coluna abaixo de 260 px).
+// O `!` é preciso porque o .pill (theme.css) fica fora das camadas e ganha das utilitárias.
+// O gap-0.5 separa as linhas; o overflow-visible deixa o anel de foco aparecer inteiro.
+const TOGGLE_EM_GRADE =
+  "max-[379px]:grid max-[379px]:grid-cols-2 max-[379px]:gap-0.5 max-[379px]:overflow-visible max-[379px]:rounded-[14px]! max-[259px]:grid-cols-1 max-[259px]:[&>button]:px-2";
+
+// G1410: "Maiores lucros | Maiores prejuízos" soma 259 px e só cabe numa linha a partir de
+// 329 px de tela. Abaixo disso, 1 coluna com o mesmo canto de 14 px; abaixo de 260 px o
+// "Maiores prejuízos" quebra em 2 linhas, porque nem sozinho cabe.
+const RANKING_EM_COLUNA =
+  "max-[329px]:grid max-[329px]:grid-cols-1 max-[329px]:gap-0.5 max-[329px]:overflow-visible max-[329px]:rounded-[14px]! max-[259px]:[&>button]:px-2 max-[259px]:[&>button]:whitespace-normal";
+
 const violet = "#a78bfa";
 
 function pctLabel(value: number): string {
@@ -205,7 +218,12 @@ export default function FinanceiroPage() {
     <div className="space-y-6">
       <Card className="space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-3">
-          <ToggleGroup value={preset} options={PRESETS} onChange={applyPreset} />
+          <ToggleGroup
+            value={preset}
+            options={PRESETS}
+            onChange={applyPreset}
+            className={TOGGLE_EM_GRADE}
+          />
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-slate-400">
             <Input
               type="month"
@@ -279,7 +297,7 @@ export default function FinanceiroPage() {
           <p className="text-[11px] text-amber-300">
             {undated.length} venda{undated.length > 1 ? "s" : ""} sem data (
             {brl2(undated.reduce((sum, s) => sum + s.valueBRL, 0))}) fica
-            {undated.length > 1 ? "m" : ""} fora de qualquer período — preencha a data na aba Vendas para
+            {undated.length > 1 ? "m" : ""} fora de qualquer período. Preencha a data na aba Vendas para
             entrar na conta.
           </p>
         )}
@@ -573,6 +591,7 @@ function TopSales({ sales }: { sales: SaleRow[] }) {
         <ToggleGroup
           value={order}
           options={RANK_ORDER}
+          className={RANKING_EM_COLUNA}
           onChange={(v) => {
             setOrder(v);
             setLimit(10);
