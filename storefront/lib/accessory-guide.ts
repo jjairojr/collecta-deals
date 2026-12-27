@@ -20,7 +20,7 @@ export const ACCESSORY_CATEGORIES: AccessoryCategory[] = [
     title: "Sleeves para Pokémon, One Piece e outros TCGs",
     match: /sleeve|shield/i,
     summary:
-      "Sleeves tamanho standard para cartas de 63 × 88 mm, o padrão de Pokémon, One Piece, Riftbound, Lorcana e Gundam. Tem opção fosca colorida para deck, transparente básica para guardar coleção e outer sleeve para a segunda camada.",
+      "Sleeves tamanho standard para cartas de 63 × 88 mm, o padrão de Pokémon, One Piece, Magic, Riftbound, Lorcana e Gundam. Tem opção fosca colorida para deck, transparente básica para guardar coleção e outer sleeve para a segunda camada.",
     faq: [
       {
         q: "Qual sleeve serve em carta de Pokémon?",
