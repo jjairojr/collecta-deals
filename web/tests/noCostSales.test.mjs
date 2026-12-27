@@ -12,7 +12,7 @@ after(() => vite.close());
 const { salesWithoutCost, noCostText } = await vite.ssrLoadModule("/src/finance.ts");
 const { opensSoldNoCost, purchasesStart, withoutNoCostMark } = await vite.ssrLoadModule("/src/stockView.ts");
 const { viewQuery } = await vite.ssrLoadModule("/src/viewQuery.ts");
-const { NoCostSalesNotice, NO_COST_LINK } = await vite.ssrLoadModule("/src/components/FinanceiroPage.tsx");
+const { NoCostSalesNotice, NO_COST_LINK, NO_COST_LINK_CLASS } =await vite.ssrLoadModule("/src/components/FinanceiroPage.tsx");
 
 const sale = (extra) => ({ id: "v", game: "onepiece", gameName: "One Piece", qty: 1, buyBRL: 0, valueBRL: 100, ...extra });
 const plainSpace = (s) => s.replace(/\u00a0/g, " ");
@@ -47,6 +47,18 @@ test("o aviso só aparece com venda sem custo e aponta para Vendidos e Sem custo
   assert.match(html, /Preencher em Compras, filtro “Sem custo”/);
   assert.equal(NO_COST_LINK, "?tab=compras&semcusto=vendidas");
   assert.equal(opensSoldNoCost(NO_COST_LINK), true);
+});
+
+test("no celular o link tem pelo menos 44 px de altura, sem mudar o texto", () => {
+  const html = plainSpace(renderToStaticMarkup(h(NoCostSalesNotice, { sales: [sale({ valueBRL: 380 })] })));
+  const link = html.match(/<a [^>]*>([^<]*)<\/a>/);
+  assert.ok(link, "o aviso tem o link");
+  const cls = link[0].match(/class="([^"]*)"/)[1].split(" ");
+  assert.deepEqual(cls.filter((c) => c.startsWith("max-sm:")).sort(), ["max-sm:inline-flex", "max-sm:items-center", "max-sm:min-h-11"]);
+  for (const c of ["underline", "underline-offset-2", "hover:text-amber-200"]) assert.ok(cls.includes(c), c);
+  assert.equal(link[1], "Preencher em Compras, filtro “Sem custo”");
+  assert.equal(NO_COST_LINK_CLASS, cls.join(" "));
+  assert.match(html, /^<p class="text-\[11px\] text-amber-300">/);
 });
 
 test("Compras abre no filtro só com a marca certa e a tira do endereço", () => {

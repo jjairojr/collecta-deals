@@ -103,6 +103,11 @@ function MonthTooltip({
 
 export const NO_COST_LINK = `?tab=compras&${NO_COST_PARAM}=${NO_COST_SOLD}`;
 
+// No celular o link tem pelo menos 44 px de altura para o dedo. O min-height só vale
+// fora do inline, por isso o inline-flex; o texto e a letra não mudam.
+export const NO_COST_LINK_CLASS =
+  "underline underline-offset-2 hover:text-amber-200 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center";
+
 // O aviso de venda sem custo, com o caminho até o filtro de Compras (G1358). Sem
 // onOpen, o link abre o endereço; com ele, a troca de tela fica no painel.
 export function NoCostSalesNotice({ sales, onOpen }: { sales: SaleRow[]; onOpen?: () => void }) {
@@ -115,7 +120,7 @@ export function NoCostSalesNotice({ sales, onOpen }: { sales: SaleRow[]; onOpen?
       {text}{" "}
       <a
         href={NO_COST_LINK}
-        className="underline underline-offset-2 hover:text-amber-200"
+        className={NO_COST_LINK_CLASS}
         onClick={(e) => {
           if (onOpen) {
             e.preventDefault();
