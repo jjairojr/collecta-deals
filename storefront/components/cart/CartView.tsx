@@ -526,7 +526,8 @@ export default function CartView({
             <strong className="text-white">Frete:</strong> você vê o preço e o prazo na primeira etapa, pelo CEP.{" "}
             <Link href="/frete"
               // G1334: 44 px de toque sem mudar a linha, como o "Voltar ao carrinho" do checkout.
-              className="-my-[13px] inline-block py-[13px] text-brand-soft underline underline-offset-4"
+              // relative: sem ele, a linha de baixo do parágrafo fica por cima da folga e o toque cai a 33 px.
+              className="relative -my-[13px] inline-block py-[13px] text-brand-soft underline underline-offset-4"
             >
               Frete e prazos
             </Link>
