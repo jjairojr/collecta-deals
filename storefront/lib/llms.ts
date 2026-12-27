@@ -6,7 +6,7 @@ import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { preorderNote, storeToday } from "@/lib/preorder";
 import { categoryPath, liveCategories } from "@/lib/accessory-guide";
 import { GAME_HUBS } from "@/lib/game-hubs";
-import { GUIDES, guidePath } from "@/lib/guides";
+import { GUIDES, guideNow, guidePath } from "@/lib/guides";
 import { collectionPath, liveCollections, liveShelves, shelfPath } from "@/lib/sealed-guide";
 import { absoluteURL } from "@/lib/site";
 import { sealedShortName } from "@/lib/titles";
@@ -91,7 +91,8 @@ export function llmsLines(catalog: Catalog, today: string = storeToday()): strin
     ),
     "",
     "## Guias",
-    ...GUIDES.map((g) => link(g.title, guidePath(g), g.answer)),
+    // G1354: de 26/12 em diante, o título do guia sem Natal (guideNow), pela mesma data.
+    ...GUIDES.map((g) => link(guideNow(g, today).title, guidePath(g), g.answer)),
     "",
     sealed.some((s) => s.shipsFrom) ? "## Selados em estoque e em pré-venda" : "## Selados em estoque",
     ...sealed.map((s) => productLine(s, "selado")),

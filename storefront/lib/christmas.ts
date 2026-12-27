@@ -128,6 +128,14 @@ export function showChristmasClosed(today: string = storeToday()): boolean {
 }
 
 /**
+ * G1354 (CEO na G927: o Natal vai até o fim de 25/12; Lead: "depois de 25/12"): de 26/12 em
+ * diante, pela data de Brasília, o guia de presente não fala mais de Natal (guideNow).
+ */
+export function afterChristmas(today: string = storeToday()): boolean {
+  return today > STORE_CLOSED_DAY;
+}
+
+/**
  * G1064 (Jairo, 24/12): 31/12 e 01/01 a loja também não abre. Mesmo jeito do 25/12; a postagem
  * (HOLIDAYS) não muda: 31/12 segue dia útil para os Correios.
  */

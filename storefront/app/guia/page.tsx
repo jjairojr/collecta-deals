@@ -4,7 +4,7 @@ import Container from "@/components/ui/Container";
 import SectionHead from "@/components/ui/SectionHead";
 import { CategoryIntro } from "@/components/singles/CategoryExtras";
 import JsonLd from "@/components/seo/JsonLd";
-import { GUIDES, guidePath } from "@/lib/guides";
+import { GUIDES, guideNow, guidePath } from "@/lib/guides";
 import { breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -13,6 +13,9 @@ export const metadata: Metadata = {
     "Guias da Collecta: o que vem em cada selado Pokémon, como saber se a carta é original, quanto ela vale e como começar em One Piece e Riftbound.",
   alternates: { canonical: "/guia" },
 };
+
+// G1354: o título do card do guia de presente muda em 26/12 (guideNow); a página confere de novo.
+export const revalidate = 60;
 
 export default function GuiaIndexPage() {
   return (
@@ -26,7 +29,7 @@ export default function GuiaIndexPage() {
           como conferir se uma carta é original, como descobrir o valor de uma carta e por onde começar em cada jogo.
         </CategoryIntro>
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          {GUIDES.map((g) => (
+          {GUIDES.map((guide) => guideNow(guide)).map((g) => (
             <Link
               key={g.slug}
               href={guidePath(g)}

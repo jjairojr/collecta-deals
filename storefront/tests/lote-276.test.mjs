@@ -25,12 +25,18 @@ test("até 24/12: title e description da retirada em Goiânia", () => {
   assert.equal(DESCRIPTION.length, 143);
 });
 
-test("de 25/12 em diante: title de fora do Natal (G1223 V18-3) e description de antes", () => {
-  for (const hoje of ["2026-12-25", "2026-12-26", "2027-01-02"]) {
+// G1354: em 25/12 o title de fora da retirada (G1223 V18-3); de 26/12 em diante, o da Designer
+// sem Natal (G929). A description é a de sempre nos dois.
+test("em 25/12: title de fora da retirada (G1223 V18-3); de 26/12 em diante, sem Natal (G1354)", () => {
+  for (const [hoje, metaTitle] of [
+    ["2026-12-25", "Presente Pokémon de Natal: por preço e idade"],
+    ["2026-12-26", "Presente Pokémon: ideias por preço e idade"],
+    ["2027-01-02", "Presente Pokémon: ideias por preço e idade"],
+  ]) {
     assert.deepEqual(
       guideMeta(guia, hoje),
       {
-        metaTitle: "Presente Pokémon de Natal: por preço e idade",
+        metaTitle,
         description:
           "O que dar para quem gosta de Pokémon: sugestões por faixa de preço, para criança, para quem joga e para quem coleciona. Produtos originais em estoque.",
       },

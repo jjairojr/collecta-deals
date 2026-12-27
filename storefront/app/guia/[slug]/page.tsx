@@ -11,7 +11,7 @@ import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
-import { GUIDES, guideBySlug, guideFaq, guideMeta, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
+import { GUIDES, guideBySlug, guideFaq, guideMeta, guideNow, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
 import { shipsByPromise } from "@/lib/preorder";
 import { articleJsonLd, breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
 import { layoutTitle } from "@/lib/titles";
@@ -42,10 +42,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function GuidePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const guide = guideBySlug(slug);
-  if (!guide) {
+  const found = guideBySlug(slug);
+  if (!found) {
     notFound();
   }
+  // G1354: de 26/12 em diante, título e pergunta do alto sem Natal (guideNow).
+  const guide = guideNow(found);
   const { sealed, accessories } = await loadCatalog();
   const products = guide.shelf ? shelfProducts(guide.shelf, sealed, accessories) : [];
   // Sem produto na prateleira, some tudo o que leva até ela.
