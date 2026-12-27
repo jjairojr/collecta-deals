@@ -32,7 +32,9 @@ test("aparece com menos de 80% do botão da página à vista, com estoque ou esg
 test("compra o mesmo que a página: kit, quantidade, preço e pré-venda", () => {
   assert.equal(barras.length, 2);
   const compra = barras[1];
-  assert.match(compra, /kit \? `Kit \$\{kit\.units\} unidades` : preorder \? undefined : item\.name/);
+  assert.match(compra, /kit \? `Kit \$\{kit\.units\} unidades` : preorder \? undefined : barName/);
+  // G1345: barName é o nome curto das ETB e do booster 30 JP; nos outros, item.name.
+  assert.match(pagina, /const barName = \(sealed && sealedCartName\(item\.slug, item\.name\)\) \|\| item\.name;/);
   assert.match(compra, /price=\{brl\(price\)\}/);
   assert.match(compra, /cardPrice !== undefined \? "no Pix" : undefined/);
   assert.match(compra, /onClick=\{[^}]*addToCart/);

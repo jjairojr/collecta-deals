@@ -37,9 +37,10 @@ test("preço, frete e etapas não mudam: o total da barra é o mesmo", () => {
   assert.match(barra, /\{shippingWaits \? SHIPPING_PENDING_TEXT\[payment\] : barNote\}/);
 });
 
-test("ajustes do Designer: nome em até 2 linhas, rótulo de 13px e a lista fecha no foco de um campo", () => {
+test("ajustes do Designer: nome em até 3 linhas (G1345), rótulo de 13px e a lista fecha no foco de um campo", () => {
   const linhas = tela.slice(tela.indexOf("const itemRows ="), tela.indexOf("const units ="));
-  assert.match(linhas, /className="line-clamp-2 break-words text-white"/);
+  assert.match(linhas, /className="line-clamp-3 break-words text-white"/);
+  assert.match(linhas, /\{l\.qty\}× \{lineName\(l\)\}/);
   assert.match(linhas, /className="block truncate text-xs text-muted">\{l\.meta\}/);
   assert.match(barra, /text-\[13px\] font-semibold text-brand-soft underline/);
   assert.match(barra, /<ChevronDown size=\{16\} aria-hidden \/> : <ChevronUp size=\{16\} aria-hidden \/>/);

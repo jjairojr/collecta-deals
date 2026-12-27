@@ -60,9 +60,9 @@ test("119.3: a lixeira do − tem 44 px no carrinho, e só lá", () => {
   assert.equal((s.match(/\$\{tall\}/g) ?? []).length, 2, "o \"−\" e o \"+\" com 44 px");
 });
 
-test("119.4: o nome do produto no carrinho vai até 2 linhas, sem reticências numa linha só", () => {
+test("119.4: o nome do produto no carrinho vai até 3 linhas no celular e 2 no sm (G1345), sem reticências numa linha só", () => {
   const v = le("components/cart/CartView.tsx");
-  assert.match(v, /font-display line-clamp-2 break-words text-lg[^"]*"\s*>\s*\{lineTitle\(l\)\}/);
+  assert.match(v, /font-display line-clamp-3 break-words text-lg[^"]*sm:line-clamp-2[^"]*"\s*>\s*\{lineTitle\(l\)\}/);
 });
 
 test("119.5: WhatsApp do carrinho e \"Ver endereço e mapa\" com 44 px de toque", () => {

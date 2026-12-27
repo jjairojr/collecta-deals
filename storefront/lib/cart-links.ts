@@ -1,10 +1,16 @@
 import { GAME_NAMES } from "@/lib/games";
+import { sealedCartName } from "@/lib/sealed-names";
 import { setPath, setsOf } from "@/lib/sets";
 import type { CartLine, Single } from "@/lib/types";
 
 /** G1162: o nome da linha do carrinho e do aviso de adicionado. Linha antiga, sem o nome limpo, fica com o do cadastro. */
-export function lineTitle(line: Pick<CartLine, "name" | "title">): string {
-  return line.title || line.name;
+export function lineTitle(line: Pick<CartLine, "kind" | "slug" | "name" | "title">): string {
+  return line.title || lineName(line);
+}
+
+/** G1345: o nome do selado renomeado sai curto no carrinho e na revisão (lib/sealed-names.ts). */
+export function lineName(line: Pick<CartLine, "kind" | "slug" | "name">): string {
+  return (line.kind === "sealed" && sealedCartName(line.slug, line.name)) || line.name;
 }
 
 /** G1158: a página do item da linha do carrinho (a do kit é a do selado). */
