@@ -283,10 +283,11 @@ const etbs = () => selados.filter((s) => /cole[cç][aã]o treinador avan[cç]ado
 test("R4 (G1221): as duas ETB do E431 ficam com os pacotes e a marca; a linha sai para caber em 60", () => {
   const prismaticas = titulo(selado(ETB_PRISMATICAS));
   const trinta = titulo(selado(ETB_30_ANOS));
-  assert.equal(prismaticas, "ETB Evoluções Prismáticas (9 pacotes) | Collecta");
-  assert.equal(trinta, "ETB Celebração de 30 Anos (9 pacotes) | Collecta");
-  assert.equal(prismaticas.length, 48);
-  assert.equal(trinta.length, 48);
+  // G1317: as duas dizem "Inglês" no title, dentro dos 60.
+  assert.equal(prismaticas, "ETB Evoluções Prismáticas Inglês (9 pacotes) | Collecta");
+  assert.equal(trinta, "ETB Celebração de 30 Anos Inglês (9 pacotes) | Collecta");
+  assert.equal(prismaticas.length, 55);
+  assert.equal(trinta.length, 55);
   assert.equal(sealedPacks(selado(ETB_PRISMATICAS)), "(9 pacotes)");
   assert.equal(sealedPacks(selado(ETB_30_ANOS)), "(9 pacotes)");
 });
@@ -306,10 +307,11 @@ test("R4 (G1221): a linha vira \"Treinador Avançado\" e depois sai; os pacotes 
 });
 
 test("R4: Pokémon Center mantém o nome logo depois da coleção", () => {
-  assert.equal(titulo(selado("pokemon-etb-30th-pokemon-center")), "ETB Celebração de 30 Anos Pokémon Center | Collecta");
+  // G1317: e o "Inglês" vem depois de Pokémon Center.
+  assert.equal(titulo(selado("pokemon-etb-30th-pokemon-center")), "ETB Celebração de 30 Anos Pokémon Center Inglês | Collecta");
   assert.equal(
     titulo(selado("pokemon-ing-colecao-treinador-avancado-megaevolucao-2-5-herois-excelsos-pokemon-center")),
-    "ETB Heróis Excelsos Pokémon Center | Collecta",
+    "ETB Heróis Excelsos Pokémon Center Inglês | Collecta",
   );
 });
 
