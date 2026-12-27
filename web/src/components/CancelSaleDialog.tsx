@@ -182,12 +182,20 @@ export default function CancelSaleDialog({
             </p>
           )}
         </div>
-        <div className="flex flex-nowrap justify-end gap-2 border-t-2 border-outline/20 px-4 pb-4 pt-3 sm:px-6">
-          <Button variant="outline" autoFocus className={cn(tall, "shrink-0")} disabled={busy} onClick={onClose}>
+        {/* C3 (G1333): numa linha só quando cabe (px-3 no celular, para caber a 320). Com letra ou
+            zoom grande, o botão principal desce para a linha de baixo e quebra o texto, sem tirar o
+            Voltar da tela. */}
+        <div className="flex flex-wrap justify-end gap-2 border-t-2 border-outline/20 px-4 pb-4 pt-3 sm:px-6">
+          <Button variant="outline" autoFocus className={cn(tall, "shrink-0 px-3 sm:px-4")} disabled={busy} onClick={onClose}>
             {site ? "Fechar" : "Voltar"}
           </Button>
           {!site && (
-            <Button variant="primary" className={tall} disabled={busy || !option || !reason} onClick={send}>
+            <Button
+              variant="primary"
+              className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal px-3 text-center sm:min-h-9 sm:px-4"
+              disabled={busy || !option || !reason}
+              onClick={send}
+            >
               {busy ? "Salvando…" : confirmLabel(option)}
             </Button>
           )}

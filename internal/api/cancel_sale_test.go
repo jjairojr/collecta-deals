@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sort"
-	"strings"
 	"sync"
 	"testing"
 
@@ -173,12 +172,14 @@ func TestCancelSiteSaleRefused(t *testing.T) {
 	item := createTrade(t, s, "onepiece", `{"number":"OP16-080","name":"Teach","set":"OP16","qty":2,"buyBRL":100,"status":"holding"}`)
 	sellTrade(t, s, item.ID, `{"sellPrice":300,"buyer":"Maria — Site #7","channel":"site"}`)
 	before := ledgerTrades(t, op)
-	rec := cancelSale(t, s, item.ID, `{"option":"devolver","reason":"x"}`)
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), siteSaleCancelText) {
-		t.Fatalf("site = %d: %s", rec.Code, rec.Body.String())
-	}
-	if rec := cancelSale(t, s, item.ID, `{"option":"duplicada","reason":"x"}`); rec.Code != http.StatusConflict {
-		t.Fatalf("site duplicate = %d", rec.Code)
+	// G1333 C6 (mutante G6): o texto vem escrito aqui, igual ao do painel (web/src/cancelSale.ts).
+	const want = "Venda do site: o cancelamento e o estorno são feitos no pedido, em Pedidos."
+	for _, option := range []string{"devolver", "duplicada"} {
+		rec := cancelSale(t, s, item.ID, `{"option":"`+option+`","reason":"x"}`)
+		var body map[string]any
+		if rec.Code != http.StatusConflict || json.Unmarshal(rec.Body.Bytes(), &body) != nil || body["error"] != want {
+			t.Fatalf("site %s = %d: %s", option, rec.Code, rec.Body.String())
+		}
 	}
 	after := ledgerTrades(t, op)
 	if len(after) != len(before) || after[item.ID].Status != "sold" || after[item.ID].SellPrice != 300 {
