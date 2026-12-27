@@ -86,3 +86,12 @@ test("seletor de ranking: o ToggleGroup do Vendas item a item usa a coluna", () 
   const tag = financeiro.slice(financeiro.lastIndexOf("<ToggleGroup", at), financeiro.indexOf("/>", at));
   assert.match(tag, /className=\{RANKING_EM_COLUNA\}/);
 });
+
+// G1410 (Designer): o aviso das vendas sem data não usa travessão; são 2 frases.
+test("aviso das vendas sem data: 2 frases, sem travessão", () => {
+  const ini = financeiro.indexOf("{undated.length > 0 && (");
+  assert.ok(ini >= 0, "não achei o aviso das vendas sem data");
+  const bloco = financeiro.slice(ini, financeiro.indexOf("</p>", ini)).replace(/\s+/g, " ");
+  assert.ok(bloco.includes("fora de qualquer período. Preencha a data na aba Vendas para entrar na conta."), "frase do aviso mudou");
+  assert.ok(!bloco.includes("—"), "o aviso voltou a ter travessão");
+});

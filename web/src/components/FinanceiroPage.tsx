@@ -297,7 +297,7 @@ export default function FinanceiroPage() {
           <p className="text-[11px] text-amber-300">
             {undated.length} venda{undated.length > 1 ? "s" : ""} sem data (
             {brl2(undated.reduce((sum, s) => sum + s.valueBRL, 0))}) fica
-            {undated.length > 1 ? "m" : ""} fora de qualquer período — preencha a data na aba Vendas para
+            {undated.length > 1 ? "m" : ""} fora de qualquer período. Preencha a data na aba Vendas para
             entrar na conta.
           </p>
         )}
