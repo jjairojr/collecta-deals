@@ -32,6 +32,7 @@ import { kitFromSearch, kitLinkPick, stockLine } from "@/lib/stock";
 import { useOutOfView } from "@/lib/use-out-of-view";
 import { restockURL } from "@/lib/whatsapp";
 import type { AccessoryDetail, KitOffer, SealedDetail } from "@/lib/types";
+import { sealedCartName } from "@/lib/sealed-names";
 
 // Até 1023px a ordem da compra é outra: nome, preço, quantidade e botão cabem na
 // primeira tela, e o resto vem depois (classes max-lg). No computador nada muda.
@@ -86,6 +87,8 @@ export default function SealedDetailView({
 
   const sealed = item.kind === "sealed";
   const path = `/${sealed ? "selado" : "acessorio"}/${item.slug}`;
+  // G1345: a barra do celular diz o nome curto das ETB e do booster 30 JP; o H1 fica inteiro.
+  const barName = (sealed && sealedCartName(item.slug, item.name)) || item.name;
   // O botão da página: comprar, ou o PERGUNTAR do esgotado. Fora da tela, a barra assume.
   const pageButton = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   const barOpen = useOutOfView(pageButton, `${item.slug}:${item.soldOut}`) && sealed;
@@ -551,7 +554,7 @@ export default function SealedDetailView({
       </div>
       {barOpen &&
         (item.soldOut ? (
-          <BuyBar title={item.name} price="Esgotado">
+          <BuyBar title={barName} price="Esgotado">
             <a
               href={restockURL(item.name, path)}
               target="_blank"
@@ -570,7 +573,7 @@ export default function SealedDetailView({
             title={
               christmasMail && !preorder && !kit && !barTitle
                 ? undefined
-                : (barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : item.name))
+                : (barTitle ?? (kit ? `Kit ${kit.units} unidades` : preorder ? undefined : barName))
             }
             shipping={preorder ? preorderBar(item) : christmasMail && !kit && !barTitle ? "Correio: após o Natal" : undefined}
             price={brl(price)}

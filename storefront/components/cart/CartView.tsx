@@ -429,7 +429,7 @@ export default function CartView({
               <div className="min-w-0">
                 <Link
                   href={lineHref(l)}
-                  className="font-display line-clamp-2 break-words text-lg font-bold leading-tight text-white underline-offset-4 hover:text-brand-soft hover:underline sm:text-[21px]"
+                  className="font-display line-clamp-3 break-words text-lg font-bold leading-tight text-white underline-offset-4 hover:text-brand-soft hover:underline sm:line-clamp-2 sm:text-[21px]"
                 >
                   {lineTitle(l)}
                 </Link>

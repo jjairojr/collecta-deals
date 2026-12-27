@@ -58,6 +58,8 @@ export interface LastAdded {
   title?: string;
   sku: string;
   kind: CartLine["kind"];
+  /** G1345: com o nome, dá o nome curto do selado renomeado (lineTitle). */
+  slug: string;
   nonce: number;
 }
 
@@ -139,6 +141,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       title: line.title,
       sku: line.sku,
       kind: line.kind,
+      slug: line.slug,
       nonce: (prev?.nonce ?? 0) + 1,
     }));
     return added;

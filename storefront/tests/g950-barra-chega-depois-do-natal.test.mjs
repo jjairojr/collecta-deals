@@ -55,12 +55,13 @@ const barra = new Function(
   "barTitle",
   "item",
   "preorderBar",
+  "barName",
   `return { title: (${prop(barras[1], "title")}), shipping: (${prop(barras[1], "shipping")}) };`,
 );
 const item = { name: "Booster coleção de 30 Anos Japonês", slug: "booster-30-anos" };
 const preorderBar = (i) => `Pré-venda: envio a partir de 28/12 (${i.slug})`;
 const de = ({ natal = true, preorder = false, kit, barTitle } = {}) =>
-  barra(natal, preorder, kit, barTitle, item, preorderBar);
+  barra(natal, preorder, kit, barTitle, item, preorderBar, item.name);
 
 test("G950: com christmasMail, a barra diz \"Correio: após o Natal\" no lugar do nome", () => {
   assert.deepEqual(de(), { title: undefined, shipping: "Correio: após o Natal" });
@@ -98,7 +99,7 @@ test("G950: produto com aviso (barTitle) segue com o aviso, com ou sem Natal", (
 
 test("G950: a barra de esgotado não muda", () => {
   assert.equal(barras.length, 2);
-  assert.match(barras[0], /^<BuyBar title=\{item\.name\} price="Esgotado">/);
+  assert.match(barras[0], /^<BuyBar title=\{barName\} price="Esgotado">/);
   assert.doesNotMatch(barras[0], /christmasMail|Natal|shipping/);
 });
 
