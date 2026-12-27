@@ -1077,9 +1077,11 @@ function OrderLines({
   return (
     <div className="mt-5 border-t-[3px] border-brand pt-4">
       {viewing && <ArtViewer src={viewing} onClose={() => setViewing(null)} />}
-      <ul className="space-y-3 text-sm">
+      {/* G1364: com letra grande (lista abaixo de 12em), a arte vai para cima do nome, do mesmo
+          tamanho. Com letra 100% a lista tem mais de 12em e nada muda. */}
+      <ul className="@container space-y-3 text-sm">
         {order.lines.map((l, i) => (
-          <li key={`${l.name}-${i}`} className="flex items-center gap-4">
+          <li key={`${l.name}-${i}`} className="flex items-center gap-4 @max-[12em]:flex-col @max-[12em]:items-start">
             <LineArt
               src={l.imageURL}
               alt={l.name}
@@ -1136,7 +1138,8 @@ function OrderLines({
             <dd className="shrink-0 text-brand-soft">−{brl(cents(order.totals.discountBRL))}</dd>
           </div>
         )}
-        <div className="flex justify-between">
+        {/* G1366: com letra 200% a 320, "R$ 341,80" não cabe ao lado do TOTAL e desce. Sem nowrap: nem sozinho ele cabe. */}
+        <div className="flex flex-wrap justify-between gap-x-3">
           <dt className="font-pixel text-[10px] text-white">TOTAL</dt>
           <dd className="font-pixel text-[14px] text-brand">{brl(cents(order.totals.totalBRL))}</dd>
         </div>
