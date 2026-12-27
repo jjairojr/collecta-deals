@@ -23,7 +23,8 @@ test("item 1: o cartão da Entrega se chama \"Para onde vai?\", com o apoio ante
 
 test("item 2: campo do CEP com 56 px e fonte de 22 px; os outros campos não mudam", () => {
   const cep = delivery.slice(delivery.indexOf('name="cep"') - 200, delivery.indexOf('name="cep"') + 400);
-  assert.match(cep, /placeholder="00000-000"\s+large\s+\/>/);
+  // G1308/G1314: com letra grande o campo cabe na tela (fitLarge); a 100% nada muda.
+  assert.match(cep, /placeholder="00000-000"\s+large\s+fitLarge\s+\/>/);
   assert.match(field, /large \? "h-\[50px\] text-\[22px\]" : "py-2\.5 text-base sm:text-sm"/);
   // 50 px do campo + 3 px de borda em cima e embaixo = 56 px.
   assert.match(field, /borderWidth: 3/);

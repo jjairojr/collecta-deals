@@ -31,8 +31,13 @@ body {
 /* Barra fixa embaixo (carrinho e selado, no celular): a página ganha o espaço dela no fim, para
    o rodapé não ficar tapado, e o aviso "NO CARRINHO" sobe para não cobrir o botão. */
 @media (max-width: 1023.98px) {
+  /* G1288: com letra grande a barra cresce além dos 92px; --barra-fixa-medida (lib/use-barra-fixa.ts)
+     traz a altura real dela, e vale a maior. Com letra normal a variável não existe: 0 + 12. */
   body:has(.barra-fixa) {
-    --barra-fixa: calc(92px + var(--barra-fixa-linha, 0px) + max(12px, env(safe-area-inset-bottom)));
+    --barra-fixa: max(
+      calc(92px + var(--barra-fixa-linha, 0px) + max(12px, env(safe-area-inset-bottom))),
+      calc(var(--barra-fixa-medida, 0px) + 12px)
+    );
     padding-bottom: var(--barra-fixa);
   }
   /* O que o navegador traz para a tela (Tab, "Próximo" do teclado, link) para acima da barra.

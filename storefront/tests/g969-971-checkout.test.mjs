@@ -1,4 +1,5 @@
 import "./hooks.mjs";
+import { a100 } from "./letra-grande.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -19,7 +20,8 @@ const problems = await import("../lib/checkout-problems.ts");
 const { brl } = await import("../lib/format.ts");
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-const view = code(read("components/checkout/CheckoutView.tsx"));
+// G1288: a tela a 100%, sem as classes de letra grande.
+const view = code(a100(read("components/checkout/CheckoutView.tsx")));
 
 // ---------- G969 ----------
 
