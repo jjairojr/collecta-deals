@@ -4,6 +4,7 @@ import { brl, pixelText } from "@/lib/format";
 import { GAME_BLURB } from "@/lib/games";
 import { setPath, type SetSummary } from "@/lib/sets";
 import { SEM_JUROS } from "@/lib/payment";
+import { SINGLES_PROMISE } from "@/lib/single-faq";
 import { collectionNamed } from "@/lib/titles";
 
 export function CategoryIntro({ children }: { children: React.ReactNode }) {
@@ -53,7 +54,7 @@ export function SetIntro({
       ) : (
         <>Cartas avulsas da coleção {named} de {name}.</>
       )}{" "}
-      Cada carta é original, conferida uma a uma e enviada em sleeve e toploader para todo o Brasil.
+      {SINGLES_PROMISE}
     </CategoryIntro>
   );
 }

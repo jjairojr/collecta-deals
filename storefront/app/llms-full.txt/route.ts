@@ -7,8 +7,9 @@ import { llmsLines } from "@/lib/llms";
 import { MAX_INSTALLMENTS, SEM_JUROS } from "@/lib/payment";
 import { sealedGeneral } from "@/lib/sealed-faq";
 import { setsOf } from "@/lib/sets";
+import { singleFaq } from "@/lib/single-faq";
 import { absoluteURL } from "@/lib/site";
-import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_HOURS_TEXT } from "@/lib/store";
+import { HANDLING_LABEL, STORE, STORE_ADDRESS_LINE, STORE_GAMES, STORE_HOURS_TEXT } from "@/lib/store";
 
 // Versão longa do llms.txt: o mesmo índice, mais as políticas em texto, as
 // perguntas frequentes e um resumo das coleções de cartas avulsas (contagem e
@@ -57,6 +58,9 @@ export async function GET(): Promise<Response> {
     "",
     "## Perguntas frequentes",
     ...sealedGeneral(freeShippingMinBRL).flatMap((f) => [`### ${f.q}`, f.a, ""]),
+    // G1352: as 3 perguntas da página de cada carta avulsa, com o texto dela (singleFaq). O jogo é
+    // a lista da loja (STORE_GAMES) e a condição é NM, a de toda carta sem outra condição (catalog.ts).
+    ...singleFaq(STORE_GAMES, "NM", freeShippingMinBRL).flatMap((f) => [`### ${f.q}`, f.a, ""]),
     ...GUIDES.flatMap((g) => guideFaq(g).map((f) => `### ${f.q}\n${f.a}\n`)),
     "",
     "## Cartas avulsas por coleção",

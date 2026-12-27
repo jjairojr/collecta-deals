@@ -122,7 +122,8 @@ test("o site todo diz a mesma regra, a partir de R$ 600", async () => {
   }
   // Página do produto: a frase do frete grátis vale para qualquer preço.
   assert.match(le("components/product/FreeShippingNote.tsx"), /\{minBRL > 0 && \(/);
-  assert.match(le("app/carta/[slug]/page.tsx"), /\{freeShippingMinBRL > 0 && \(/);
+  // G1352: a FAQ da carta saiu para lib/single-faq.ts.
+  assert.match(le("lib/single-faq.ts"), /\$\{freeShippingMinBRL > 0 \? ` \$\{freeShippingRule\(freeShippingMinBRL\)\}` : ""\}/);
 });
 
 test("nenhuma tela cita teto nem promete só o PAC", () => {

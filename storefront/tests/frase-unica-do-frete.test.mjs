@@ -71,7 +71,12 @@ test("caixa Entrega do produto: a frase inteira, sem o Tem, e as outras opções
 
 test("FAQ da carta: a frase inteira depois do texto fixo", () => {
   const carta = le("app/carta/[slug]/page.tsx");
-  assert.match(carta, /Em Goiânia você pode retirar na loja sem frete\.\s*\{freeShippingMinBRL > 0 && \(\s*<> \{freeShippingRule\(freeShippingMinBRL\)\}<\/>/);
+  // G1352: o texto saiu da página para lib/single-faq.ts (singleFaq), que o llms-full também lê.
+  assert.match(carta, /singleFaq\(item\.gameLabel, item\.condition, freeShippingMinBRL\)/);
+  assert.match(
+    le("lib/single-faq.ts"),
+    /Em Goiânia você pode retirar na loja sem frete\.\$\{freeShippingMinBRL > 0 \? ` \$\{freeShippingRule\(freeShippingMinBRL\)\}` : ""\}/,
+  );
   assert.doesNotMatch(carta, /Tem \{/);
 });
 
