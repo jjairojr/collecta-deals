@@ -1333,8 +1333,11 @@ export default function CheckoutView({
     [],
   );
   const itemRows = lines.map((l) => (
-    <li key={l.sku} className="flex items-start justify-between gap-3">
-      <span className="min-w-0">
+    // G1349 (design.md "G1349"): com letra grande o preço desce para baixo do nome, à direita.
+    // A quebra é do próprio flex: o nome nunca fica com menos de 5rem (cresce com a letra).
+    // Com letra normal, a 320 o nome tem 96-108 px e nada muda; 7rem já quebraria.
+    <li key={l.sku} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+      <span className="min-w-0 flex-[1_1_5rem]">
         {/* G1345: o nome curto das ETB e do booster 30 JP (lineName), sempre inteiro, sem corte:
             é o último passo antes de pagar, e a 320 o corte deixava a 30 Anos PC igual à 30 Anos. */}
         <span className="break-words text-white">
@@ -1348,7 +1351,7 @@ export default function CheckoutView({
           <span className="block text-xs font-bold text-brand">{preorderLine({ ...l, shipsFrom: l.shipsFrom })}</span>
         )}
       </span>
-      <span className="shrink-0 font-pixel text-[10px] text-white">{brl(unitPriceFor(l, payment) * l.qty)}</span>
+      <span className="ml-auto shrink-0 font-pixel text-[10px] text-white">{brl(unitPriceFor(l, payment) * l.qty)}</span>
     </li>
   ));
   const units = unitCount(lines);
