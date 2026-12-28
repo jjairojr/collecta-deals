@@ -756,6 +756,9 @@ const isJapanese = (s: Sealed) =>
 
 const isChinese = named(/\(CHN\)|gem pack|\bCSV\d/i);
 
+/** G1448: o que é starter deck, para a prateleira e para o guia de One Piece nunca divergirem. */
+export const STARTER_DECK_NAME = /\bdeck\b/i;
+
 export const SEALED_SHELVES: SealedShelf[] = [
   {
     game: "pokemon",
@@ -959,6 +962,18 @@ export const SEALED_SHELVES: SealedShelf[] = [
     test: named(/promo|base shop/i),
     summary:
       "Cartas promocionais e itens de edição limitada do One Piece Card Game vindos do Japão, como promos de revista e produtos da linha Base Shop. Saem em tiragem pequena e chegam ao Brasil em pouca quantidade.",
+    faq: [],
+  },
+  {
+    // G1448: o link do guia de One Piece. A busca "starter deck" não filtra por jogo.
+    game: "onepiece",
+    slug: "starter-decks",
+    name: "Starter decks de One Piece",
+    count: ["starter deck de One Piece", "starter decks de One Piece"],
+    short: "Starter decks",
+    title: "Starter decks de One Piece",
+    test: named(STARTER_DECK_NAME),
+    summary: "Deck pronto para jogar, com Líder, 50 cartas e 10 DON!!. Um deck por jogador.",
     faq: [],
   },
 ];

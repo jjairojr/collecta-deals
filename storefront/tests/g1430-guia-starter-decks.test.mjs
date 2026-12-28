@@ -6,7 +6,6 @@ import { readFileSync } from "node:fs";
 const { GUIDES, shelfProducts } = await import("@/lib/guides");
 const { MIN_COLLECTION_ITEMS, collectionBySlug, collectionItems, shelfBySlug } = await import("@/lib/sealed-guide");
 const { searchCatalog } = await import("@/lib/search");
-const { searchPath } = await import("@/lib/search-path");
 
 // G1430 (Lead, P3): no guia de One Piece, o "VER OS STARTER DECKS ›" abria
 // /selado/onepiece/starter-decks-st31-st36. Com menos de MIN_COLLECTION_ITEMS itens à venda, a
@@ -55,10 +54,10 @@ test("G1430: todo link de prateleira de guia para coleção de selado abre, com 
   assert.ok(checked.length >= 7, checked.join(", "));
 });
 
-test("G1430: o guia de One Piece leva à busca de starter decks, com o mesmo rótulo", () => {
+test("G1430: o guia de One Piece não leva mais à coleção ST-31 a ST-36, com o mesmo rótulo", () => {
   const guide = GUIDES.find((g) => g.slug === "como-comecar-one-piece-card-game");
-  assert.equal(guide.shelf.href, "/buscar?q=starter+deck&tipo=selados");
-  assert.equal(guide.shelf.href, searchPath("starter deck", { tipo: "selados" }));
+  // G1448: o destino passou da busca para a prateleira starter-decks (g1448-prateleira-starter-decks).
+  assert.equal(guide.shelf.href, "/selado/onepiece/starter-decks");
   assert.equal(guide.shelf.hrefLabel, "VER OS STARTER DECKS ›");
   assert.doesNotMatch(readFileSync(new URL("../lib/guides.ts", import.meta.url), "utf8"), /href: "\/selado\/onepiece\/starter-decks-st31-st36"/);
 });

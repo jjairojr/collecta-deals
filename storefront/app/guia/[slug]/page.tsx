@@ -11,7 +11,7 @@ import GuideLinks from "@/components/guide/GuideLinks";
 import JsonLd from "@/components/seo/JsonLd";
 import { loadCatalog } from "@/lib/catalog";
 import { brl, pixelText } from "@/lib/format";
-import { GUIDES, guideBySlug, guideFaq, guideMeta, guideNow, guidePath, SHELF_ID, shelfProducts } from "@/lib/guides";
+import { GUIDES, guideBySlug, guideFaq, guideMeta, guideNow, guidePath, SHELF_ID, shelfAction, shelfProducts } from "@/lib/guides";
 import { shipsByPromise } from "@/lib/preorder";
 import { articleJsonLd, breadcrumbJsonLd, type FaqItem } from "@/lib/seo";
 import { layoutTitle } from "@/lib/titles";
@@ -156,7 +156,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
               size={jump ? "xs" : "md"}
               eyebrowDesktopOnly={!!jump}
               actionBelowOnMobile={!!jump}
-              action={{ label: guide.shelf.hrefLabel, href: guide.shelf.href }}
+              action={shelfAction(guide.shelf, products.length)}
             />
             <SealedGrid list={products.slice(0, 8)} listId={`guia_${guide.slug}`} listName={guide.title} />
             <ul className={jump ? "mt-6 space-y-1 text-sm text-muted max-sm:order-last" : "mt-6 space-y-1 text-sm text-muted"}>
