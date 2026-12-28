@@ -203,3 +203,58 @@ func TestG1431SameBuyerReplacesOwnPix(t *testing.T) {
 		t.Fatalf("Pix antigo: status %s, trocado por %d", got.Status, got.SupersededBy)
 	}
 }
+
+// g1431OneLeft deixa só o lote de 1 unidade à venda: a última unidade.
+func g1431OneLeft(t *testing.T) *checkoutFixture {
+	t.Helper()
+	f := g1431Server(t)
+	if _, err := f.store.SetListings(map[string]trades.Listing{f.newer.ID: {AskBRL: 250, Listed: false}}); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, raw := g1431Quote(t, f, 1, nil); code != http.StatusOK || len(out.Lines) != 0 {
+		t.Fatalf("sem reserva, a última unidade cota sem falta: %d %s", code, raw)
+	}
+	return f
+}
+
+// 10. CEO (25964): o visitante gera o Pix da última unidade e volta ao checkout para
+// trocar o frete. Sem conta e sem ownOrderId, a cotação não sabe que o Pix é dele: a
+// reserva conta contra ele e a resposta é 200 com available 0 (não 409, porque a linha
+// continua no res.lines). O site da G1443 mostra isso como esgotado. Com o ownOrderId
+// certo, a cotação passa. O pedido novo dele passa sempre, porque troca o Pix pelo CPF.
+func TestG1431VisitorBackToOwnPixOnLastUnit(t *testing.T) {
+	f := g1431OneLeft(t)
+	mine := g1431Hold(t, f, 1, g1431CPF, g1431Email, "")
+
+	code, out, raw := g1431Quote(t, f, 1, nil)
+	wantAvailable(t, code, out, raw, 0)
+
+	code, _, raw = g1431Quote(t, f, 1, map[string]any{"ownOrderId": mine.ID})
+	wantNoLines(t, code, raw)
+
+	again := g1431Hold(t, f, 1, g1431CPF, g1431Email, "")
+	if again.ID == mine.ID {
+		t.Fatal("o pedido novo devia trocar o Pix aberto, não repetir o mesmo")
+	}
+	if old, err := f.s.Checkout.Orders.Get(mine.ID); err != nil || old.Status != orders.StatusCancelled {
+		t.Fatalf("o Pix antigo devia sair cancelado: %+v %v", old.Status, err)
+	}
+}
+
+// 11. 200 ou 409: a unidade reservada por outro dá 200 com available 0, porque o item
+// segue na vitrine. O 409 out_of_stock da cotação (orders.go:684) é só quando nenhuma
+// linha está no índice da vitrine, como um item que saiu dela.
+func TestG1431ReservedIs200GoneIs409(t *testing.T) {
+	f := g1431OneLeft(t)
+	g1431Hold(t, f, 1, "529.982.247-25", "ana@example.com", "")
+	code, out, raw := g1431Quote(t, f, 1, nil)
+	wantAvailable(t, code, out, raw, 0)
+
+	if _, err := f.store.SetListings(map[string]trades.Listing{f.older.ID: {AskBRL: 250, Listed: false}}); err != nil {
+		t.Fatal(err)
+	}
+	code, _, raw = g1431Quote(t, f, 1, nil)
+	if code != http.StatusConflict || !strings.Contains(raw, `"out_of_stock"`) {
+		t.Fatalf("item fora da vitrine: quer 409 out_of_stock, veio %d %s", code, raw)
+	}
+}
