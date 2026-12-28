@@ -112,7 +112,9 @@ import {
   matchesItem,
   primeItemTexts,
   noCost,
+  purchasesStart,
   showsEmptyOrder,
+  withoutNoCostMark,
   type ItemKind,
   type SentItem,
   type StatusFilter,
@@ -310,7 +312,15 @@ export default function PurchasesPage({
     },
     "falha ao carregar as compras",
   );
-  const [tab, setTab] = useState<"orders" | "items" | "loose">(() => firstTab(isNarrow()));
+  // Vindo do aviso do Financeiro, abre em Itens, Vendidos e Sem custo (G1358).
+  const [start] = useState(() => purchasesStart(window.location.search, firstTab(isNarrow())));
+  useEffect(() => {
+    const clean = withoutNoCostMark(window.location.search);
+    if (clean !== null) {
+      window.history.replaceState(window.history.state, "", clean || window.location.pathname);
+    }
+  }, []);
+  const [tab, setTab] = useState<"orders" | "items" | "loose">(start.tab);
   // No celular o resumo fica recolhido; no computador fica sempre aberto.
   const narrow = useNarrow();
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -321,10 +331,10 @@ export default function PurchasesPage({
   const [creating, setCreating] = useState(false);
   const [addingLoose, setAddingLoose] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const [status, setStatus] = useState<StatusFilter>("holding");
+  const [status, setStatus] = useState<StatusFilter>(start.status);
   const [kinds, setKinds] = useState<Set<ItemKind>>(new Set());
   const [transitOnly, setTransitOnly] = useState(false);
-  const [noCostOnly, setNoCostOnly] = useState(false);
+  const [noCostOnly, setNoCostOnly] = useState(start.noCostOnly);
 
   // Os vínculos de embalagem são por jogo, e só selado tem.
   const sealedGames = useRef<string[]>([]);

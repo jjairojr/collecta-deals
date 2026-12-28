@@ -19,7 +19,9 @@ import {
   monthLabel,
   monthRange,
   monthlySeries,
+  noCostText,
   saleMonths,
+  salesWithoutCost,
   shiftMonth,
   sideLabels,
   sideOf,
@@ -32,6 +34,7 @@ import {
   type Side,
 } from "../finance";
 import { channelLabels, channelOfSale, writeOffLabels } from "../ligasales";
+import { NO_COST_PARAM, NO_COST_SOLD } from "../stockView";
 import EmptyState from "./EmptyState";
 import LoadError from "./LoadError";
 import { Chip } from "./ui/chip";
@@ -98,7 +101,40 @@ function MonthTooltip({
   );
 }
 
-export default function FinanceiroPage() {
+export const NO_COST_LINK = `?tab=compras&${NO_COST_PARAM}=${NO_COST_SOLD}`;
+
+// No celular o link tem pelo menos 44 px de altura para o dedo. O min-height só vale
+// fora do inline, por isso o inline-flex; o texto e a letra não mudam.
+export const NO_COST_LINK_CLASS =
+  "underline underline-offset-2 hover:text-amber-200 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center";
+
+// O aviso de venda sem custo, com o caminho até o filtro de Compras (G1358). Sem
+// onOpen, o link abre o endereço; com ele, a troca de tela fica no painel.
+export function NoCostSalesNotice({ sales, onOpen }: { sales: SaleRow[]; onOpen?: () => void }) {
+  const text = noCostText(salesWithoutCost(sales));
+  if (!text) {
+    return null;
+  }
+  return (
+    <p className="text-[11px] text-amber-300">
+      {text}{" "}
+      <a
+        href={NO_COST_LINK}
+        className={NO_COST_LINK_CLASS}
+        onClick={(e) => {
+          if (onOpen) {
+            e.preventDefault();
+            onOpen();
+          }
+        }}
+      >
+        Preencher em Compras, filtro “Sem custo”
+      </a>
+    </p>
+  );
+}
+
+export default function FinanceiroPage({ onOpenNoCost }: { onOpenNoCost?: () => void }) {
   const [sales, setSales] = useState<SaleRow[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -274,6 +310,8 @@ export default function FinanceiroPage() {
             conta uma vez por mês do período.
           </span>
         </div>
+
+        <NoCostSalesNotice sales={visible} onOpen={onOpenNoCost} />
 
         {undated.length > 0 && (
           <p className="text-[11px] text-amber-300">

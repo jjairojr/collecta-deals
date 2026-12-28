@@ -1,4 +1,5 @@
 import type { Expense, SaleRow } from "./api";
+import { brl2 } from "./format";
 import { channelOfSale, isBRL, isWriteOff } from "./ligasales";
 
 export type Side = "liga" | "fora";
@@ -197,6 +198,34 @@ function addSale(t: Totals, s: SaleRow): void {
   t.costBRL += s.costBRL;
   t.grossBRL += s.profitBRL;
   t.marginPct = t.revenueBRL > 0 ? (t.grossBRL / t.revenueBRL) * 100 : 0;
+}
+
+// Venda com o custo de compra em branco entra no lucro como se a mercadoria tivesse
+// saído de graça (G1358). Baixa não conta: ela não tem venda. O critério é o mesmo do
+// filtro "Sem custo" de Compras, onde o custo é preenchido.
+export interface NoCostSales {
+  count: number;
+  revenueBRL: number;
+}
+
+export function salesWithoutCost(sales: SaleRow[]): NoCostSales {
+  const out: NoCostSales = { count: 0, revenueBRL: 0 };
+  for (const s of sales) {
+    if (isWriteOff(s) || s.buyBRL !== 0 || !(s.valueBRL > 0)) {
+      continue;
+    }
+    out.count += 1;
+    out.revenueBRL += s.valueBRL;
+  }
+  return out;
+}
+
+export function noCostText(n: NoCostSales): string | null {
+  if (n.count === 0) {
+    return null;
+  }
+  const what = n.count === 1 ? "venda sem custo" : "vendas sem custo";
+  return `${n.count} ${what}, ${brl2(n.revenueBRL)}; o lucro está inflado.`;
 }
 
 export function totalsOf(sales: SaleRow[]): Totals {

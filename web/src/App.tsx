@@ -29,6 +29,8 @@ import { useLowReviews } from "./useLowReviews";
 import { SidebarInset, SidebarProvider } from "./components/ui/sidebar";
 import { Button } from "./components/ui/button";
 import { ConfirmDialog } from "./components/ui/confirm";
+import { NO_COST_PARAM, NO_COST_SOLD } from "./stockView";
+import { viewQuery } from "./viewQuery";
 
 // Cada tela vem do servidor só quando abre.
 const DealsPage = lazyScreen(() => import("./components/DealsPage"));
@@ -259,14 +261,14 @@ export default function App() {
   // Pedido que outra tela pediu para abrir em Pedidos (ex.: "Pedido #N" em Avaliações).
   const [focusOrder, setFocusOrder] = useState<string | null>(null);
   const clearFocus = useCallback(() => setFocusOrder(null), []);
-  const openView = (next: View) => {
+  const openView = (next: View, extra?: ViewParams) => {
     if (next === activeView) {
-      setView(next);
+      setView(next, extra);
       return;
     }
     leave(() => {
       setPublished(null);
-      setView(next);
+      setView(next, extra);
     });
   };
   // Do cadastro direto para Anúncios, no jogo do item e já filtrado no que falta publicar.
@@ -406,7 +408,9 @@ export default function App() {
                   </div>
                 ) : activeView === "financeiro" ? (
                   <div className="mt-6">
-                    <FinanceiroPage />
+                    <FinanceiroPage
+                      onOpenNoCost={() => openView("compras", { [NO_COST_PARAM]: NO_COST_SOLD })}
+                    />
                   </div>
                 ) : activeView === "despesas" ? (
                   <div className="mt-6">
@@ -546,17 +550,14 @@ function readView(): View {
   return isView(value) ? value : "deals";
 }
 
-function useView(leave: (go: () => void) => void): [View, (v: View) => void] {
+type ViewParams = Record<string, string>;
+
+function useView(leave: (go: () => void) => void): [View, (v: View, extra?: ViewParams) => void] {
   const [view, setViewState] = useState<View>(readView);
 
-  const setView = useCallback((next: View) => {
-    const params = new URLSearchParams(window.location.search);
-    if (next === "deals") {
-      params.delete("tab");
-    } else {
-      params.set("tab", next);
-    }
-    const query = params.toString();
+  // extra entra no endereço da tela nova, para ela abrir já num filtro (G1358).
+  const setView = useCallback((next: View, extra?: ViewParams) => {
+    const query = viewQuery(window.location.search, next, extra);
     window.history.pushState(null, "", query ? `?${query}` : window.location.pathname);
     setViewState(next);
   }, []);
