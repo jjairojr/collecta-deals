@@ -223,7 +223,8 @@ export function trackBeginCheckout(
     currency: CURRENCY,
     value: reais(totalCents),
     coupon,
-    conta,
+    // G1447: sem resposta da conta (ou passado o teto de 1,5 s), o campo não vai.
+    ...(conta ? { conta } : {}),
     items: lines.map(cartLineItem),
   });
 }

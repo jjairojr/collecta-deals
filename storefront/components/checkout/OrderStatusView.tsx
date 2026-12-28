@@ -13,6 +13,7 @@ import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
 import { useAccount } from "@/lib/account";
+import { useAccountWait } from "@/lib/account-wait";
 import {
   accountParam,
   purchaseCoupon,
@@ -102,6 +103,8 @@ export default function OrderStatusView({
   const settled = useRef(false);
   const bought = useRef(false);
   const { status: accountStatus } = useAccount();
+  // G1447: a compra espera a conta no máximo 1,5 s (lib/account-wait.ts).
+  const accountReady = useAccountWait(accountStatus);
   const router = useRouter();
   // TENTAR DE NOVO depois de recusa no site: o cartão do site abre aqui, com o formulário
   // guardado no toque (a página pode mudar de situação enquanto ele está aberto).
@@ -320,9 +323,10 @@ export default function OrderStatusView({
   }, [order, settle]);
 
   // G1447: a compra sai separada do settle e espera a conta responder (sim ou não), para
-  // levar o `conta`. O carrinho limpa na hora, como antes.
+  // levar o `conta`, mas no máximo 1,5 s: passado o teto, sai sem `conta`, para o Purchase
+  // do Pixel não ficar preso numa resposta lenta. O carrinho limpa na hora, como antes.
   useEffect(() => {
-    if (!order || bought.current || accountStatus === "loading") {
+    if (!order || bought.current || !accountReady) {
       return;
     }
     if (order.status !== "paid" && order.status !== "shipped" && order.status !== "delivered" && order.status !== "vault") {
@@ -361,7 +365,7 @@ export default function OrderStatusView({
         },
       ),
     );
-  }, [order, accountStatus]);
+  }, [order, accountStatus, accountReady]);
 
   if (phase === "missing") {
     return (

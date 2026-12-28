@@ -116,7 +116,7 @@ test("as telas ligam os eventos", () => {
   const checkout = ler("components/checkout/CheckoutView.tsx");
   assert.match(checkout, /const showProblem = \(at: StepNumber, p: Problem\) => \{\s*trackCheckoutProblem\(at, p\.field\);/);
   const pedido = ler("components/checkout/OrderStatusView.tsx");
-  assert.match(pedido, /if \(!order \|\| bought\.current \|\| accountStatus === "loading"\) \{\s*return;/);
+  assert.match(pedido, /if \(!order \|\| bought\.current \|\| !accountReady\) \{\s*return;/);
   assert.match(pedido, /coupon: purchaseCoupon\(order\.coupons\),\s*conta: accountParam\(accountStatus\),/);
   // O carrinho limpa sem esperar a conta.
   assert.match(pedido, /if \(!order \|\| settled\.current\) \{/);

@@ -43,6 +43,7 @@ import {
   pickupFirstForChristmas,
 } from "@/lib/christmas";
 import { useAccount } from "@/lib/account";
+import { useAccountWait } from "@/lib/account-wait";
 import {
   accountParam,
   trackAddContactInfo,
@@ -322,6 +323,8 @@ export default function CheckoutView({
   const preorder = checkoutNote(lines);
   const beforePaying = payNote(lines);
   const { status: accountStatus, user } = useAccount();
+  // G1447: espera a conta no máximo 1,5 s para o begin_checkout (lib/account-wait.ts).
+  const accountReady = useAccountWait(accountStatus);
   const [buyer, setBuyer] = useState<Buyer>(EMPTY_BUYER);
   const [coupons, setCoupons] = useState<CheckoutCoupon[] | null>(null);
   const [selectedCoupons, setSelectedCoupons] = useState<string[]>([]);
@@ -417,12 +420,13 @@ export default function CheckoutView({
   );
 
   useEffect(() => {
-    // G1447: espera a conta responder, para o begin_checkout levar `conta` (sim ou não).
-    if (!begun.current && lines.length > 0 && accountStatus !== "loading") {
+    // G1447: espera a conta responder, para o begin_checkout levar `conta` (sim ou não), mas
+    // no máximo 1,5 s. Passado o teto, sai sem `conta`.
+    if (!begun.current && lines.length > 0 && accountReady) {
       begun.current = true;
       trackBeginCheckout(lines, itemsCents, undefined, accountParam(accountStatus));
     }
-  }, [lines, itemsCents, accountStatus]);
+  }, [lines, itemsCents, accountStatus, accountReady]);
 
   useEffect(() => {
     loadDeviceScript();
