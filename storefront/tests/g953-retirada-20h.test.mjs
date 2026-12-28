@@ -94,7 +94,8 @@ test("christmas.ts: a retirada só vem em 1º com CEP de Goiânia e antes das 20
 test("checkout: a retirada em 1º e \"A única opção\" seguem pickupFirstForChristmas com a hora", () => {
   const view = le("components/checkout/CheckoutView.tsx");
   // Sem data fixa: o padrão é a hora de agora (storeNow), recalculada a cada render.
-  assert.match(view, /const pickupFirst = pickupFirstForChristmas\(cepDigits\);/);
+  // G1476: ou com o Ano-Novo (newYearFirst, pickupFirstForNewYear, também com a hora de agora).
+  assert.match(view, /const pickupFirst = pickupFirstForChristmas\(cepDigits\) \|\| newYearFirst;/);
   assert.match(view, /pickupFirst && christmasLine/);
   assert.match(le("lib/christmas.ts"), /export function pickupFirstForChristmas\(cep: string, now: string = storeNow\(\)\)/);
 });

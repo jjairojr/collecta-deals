@@ -22,6 +22,15 @@ const ATE_25 = ["2026-12-01", "2026-12-24", "2026-12-24T20:00", "2026-12-25", "2
 const DEPOIS = ["2026-12-26", "2026-12-26T00:00", "2026-12-27T13:00", "2026-12-31", "2027-01-02", "2027-06-15"];
 const NATAL = "O presente chega antes do Natal?";
 
+// G1476: de 29/12 a 31/12 o guia de presente ganha a pergunta do Ano-Novo e o link do alto para
+// ela (testes em g1476-ano-novo.test.mjs). Aqui, o resto do guia segue igual.
+const ANO_NOVO = "chega-antes-do-ano-novo";
+const semAnoNovo = (g) => {
+  const { question, ...rest } = g;
+  return { ...rest, ...(question && question.href !== `#${ANO_NOVO}` ? { question } : {}), faq: g.faq.filter((f) => f.id !== ANO_NOVO) };
+};
+const faqSemAnoNovo = (faq) => faq.filter((f) => f.id !== ANO_NOVO);
+
 test("G1354.1 a virada é o fim de 25/12, pela data", () => {
   for (const d of ATE_25) assert.equal(afterChristmas(d.slice(0, 10)), false, d);
   for (const d of DEPOIS) assert.equal(afterChristmas(d.slice(0, 10)), true, d);
@@ -43,14 +52,14 @@ test("G1354.2 até 25/12: o guia de presente já não fala de Natal (G1246)", ()
 
 test("G1354.3 de 26/12 em diante: o mesmo guia, sem Natal no título, no metaTitle, na pergunta e no link", () => {
   for (const d of DEPOIS) {
-    const g = guideNow(guia, d);
+    const g = semAnoNovo(guideNow(guia, d));
     assert.deepEqual(g, guia, d);
     assert.equal(g.title, "Presente Pokémon até R$ 100: o que comprar", d);
     assert.equal(guideMeta(guia, d).metaTitle, "Presente Pokémon até R$ 100: o que comprar", d);
     assert.equal(guideMeta(guia, d).description, guia.description, d);
     assert.equal(g.question, undefined, d);
     assert.equal(g.slug, "presente-pokemon-ate-100", d);
-    const faq = guideFaq(guia, d);
+    const faq = faqSemAnoNovo(guideFaq(guia, d));
     assert.deepEqual(faq, guia.faq, d);
     assert.ok(!faq.some((f) => f.q === NATAL), d);
     const texto = [g.title, g.metaTitle, g.description, g.answer, ...faq.flatMap((f) => [f.q, f.a])].join("\n");
@@ -69,8 +78,8 @@ test("G1354.5 nenhum guia muda com a data", () => {
   for (const g of GUIDES) {
     assert.equal(g.afterChristmas, undefined, g.slug);
     for (const d of [...ATE_25, ...DEPOIS]) {
-      assert.deepEqual(guideNow(g, d), g, `${g.slug} ${d}`);
-      assert.deepEqual(guideFaq(g, d), g.faq, `${g.slug} ${d}`);
+      assert.deepEqual(semAnoNovo(guideNow(g, d)), g, `${g.slug} ${d}`);
+      assert.deepEqual(faqSemAnoNovo(guideFaq(g, d)), g.faq, `${g.slug} ${d}`);
     }
   }
 });
