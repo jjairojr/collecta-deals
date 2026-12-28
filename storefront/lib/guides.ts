@@ -705,7 +705,9 @@ export const GUIDES: Guide[] = [
       kind: "sealed",
       game: "onepiece",
       test: named(/\bdeck\b/i),
-      href: "/selado/onepiece/starter-decks-st31-st36",
+      // G1430: a coleção ST-31 a ST-36 tem só 1 deck à venda e redireciona para /selado/onepiece
+      // (MIN_COLLECTION_ITEMS), e a ST-38 da prateleira nem é dela. A busca traz os decks à venda.
+      href: "/buscar?q=starter+deck&tipo=selados",
       hrefLabel: "VER OS STARTER DECKS ›",
     },
     links: [
