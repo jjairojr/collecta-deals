@@ -61,12 +61,22 @@ test("G1447: conta é sim com conta, não sem conta, e não vai enquanto a conta
   assert.equal(analytics.accountParam("loading"), undefined);
 });
 
-test("G1445: os códigos do pedido, na ordem, separados por vírgula; sem cupom, nada", async () => {
+test("G1445: só o código promocional vai; o da carteira (IND-…) e o sem marca não vão", async () => {
   const { analytics } = await page();
   assert.equal(analytics.purchaseCoupon(undefined), undefined);
   assert.equal(analytics.purchaseCoupon([]), undefined);
-  assert.equal(analytics.purchaseCoupon([{ code: "ANONOVO10" }]), "ANONOVO10");
-  assert.equal(analytics.purchaseCoupon([{ code: "IND-AB12" }, { code: " ANONOVO10 " }]), "IND-AB12,ANONOVO10");
+  assert.equal(analytics.purchaseCoupon([{ code: "ANONOVO10", promo: true }]), "ANONOVO10");
+  assert.equal(
+    analytics.purchaseCoupon([{ code: "IND-AB12" }, { code: "IND-CD34" }, { code: " ANONOVO10 ", promo: true }]),
+    "ANONOVO10",
+  );
+  assert.equal(analytics.purchaseCoupon([{ code: "IND-AB12" }]), undefined);
+  // Sem a marca do servidor, nada vai: o site não adivinha qual código é por pessoa.
+  assert.equal(analytics.purchaseCoupon([{ code: "ANONOVO10" }]), undefined);
+  assert.equal(analytics.purchaseCoupon([{ code: "ANONOVO10", promo: false }]), undefined);
+  // Mesmo marcado, um IND-… não vai.
+  assert.equal(analytics.purchaseCoupon([{ code: "ind-ab12", promo: true }]), undefined);
+  assert.equal(analytics.purchaseCoupon([{ code: "  ", promo: true }]), undefined);
 });
 
 test("compra: coupon e conta vão ao GA; o Pixel recebe a compra como antes", async () => {

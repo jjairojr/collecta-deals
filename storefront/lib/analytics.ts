@@ -199,10 +199,15 @@ export function accountParam(status: "loading" | "anon" | "ready"): Conta | unde
   return status === "anon" ? "não" : undefined;
 }
 
-/** G1445: os códigos do pedido, na ordem da página do pedido, separados por vírgula. Sem cupom, nada. */
-export function purchaseCoupon(coupons?: { code: string }[]): string | undefined {
-  const codes = (coupons ?? []).map((c) => c.code.trim()).filter(Boolean);
-  return codes.length > 0 ? codes.join(",") : undefined;
+/**
+ * G1445: só o código promocional do pedido vai ao GA. O cupom da carteira (indicação,
+ * IND-…) é de uma pessoa e não vai, para não identificar quem comprou (decisão do Lead,
+ * 28/12). O pedido público junta os dois em `coupons`; o promocional vem com `promo`.
+ * Sem a marca, nada vai.
+ */
+export function purchaseCoupon(coupons?: { code: string; promo?: boolean }[]): string | undefined {
+  const promo = (coupons ?? []).find((c) => c.promo === true && c.code.trim() !== "" && !/^IND-/i.test(c.code.trim()));
+  return promo ? promo.code.trim() : undefined;
 }
 
 export function trackBeginCheckout(
