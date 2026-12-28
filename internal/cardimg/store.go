@@ -329,7 +329,10 @@ func (s *Store) Warm(ctx context.Context, items []Item, concurrency int, interva
 		if ticker != nil {
 			select {
 			case <-ctx.Done():
-				break
+				// Cancelado: não começa mais nenhuma busca. Espera as que já
+				// saíram, para os contadores ficarem certos, e devolve.
+				g.Wait()
+				return int(resolved), len(items)
 			case <-ticker.C:
 			}
 		}

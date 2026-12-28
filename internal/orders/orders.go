@@ -767,6 +767,20 @@ func (s *Store) Reserved(now time.Time) (map[string]int, error) {
 	return reserved(all, now), nil
 }
 
+// ReservedExcept é o Reserved sem as tentativas abertas que mine escolhe: as mesmas que o
+// CreateBeside trocaria pelo pedido novo (cancelPending). Assim a cotação e a prévia do
+// pedido veem o estoque que o pedido vai ver (G1431).
+func (s *Store) ReservedExcept(now time.Time, mine func(Order) bool) (map[string]int, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	all, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	cancelPending(all, mine, "", 0, now)
+	return reserved(all, now), nil
+}
+
 // ReservedBy soma o estoque que os pedidos reservam agora.
 func ReservedBy(all []Order, now time.Time) map[string]int {
 	return reserved(all, now)

@@ -637,6 +637,9 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		// CollectaUserID é a conta logada: com o cofre ligado, ela recebe "Guardar no meu
 		// cofre" (lote 258).
 		CollectaUserID string `json:"collectaUserId"`
+		// OwnOrderID é o pedido aberto deste navegador (G1431): a reserva dele não conta
+		// contra a própria cotação. Número que não é de pedido nenhum não tira nada.
+		OwnOrderID string `json:"ownOrderId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -660,7 +663,20 @@ func (s *Server) handleShippingQuote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, map[string]any{"error": "forma de pagamento inválida"})
 		return
 	}
-	res, err := resolveLines(in.Lines, idx, map[string]int{}, method)
+	// G1431: a cotação desconta o que os pedidos abertos de outros clientes reservam, como o
+	// pedido vai fazer. As tentativas do próprio cliente não contam, porque o pedido novo
+	// as troca.
+	own := strings.TrimSpace(in.OwnOrderID)
+	userID := strings.TrimSpace(in.CollectaUserID)
+	claims, err := s.reservedClaims(func(o orders.Order) bool {
+		return ((own != "" && o.ID == own) || (userID != "" && o.CollectaUserID == userID)) && !cardMayCharge(o.MP) && o.VaultShip == nil
+	})
+	if err != nil {
+		s.logCheckout("cotar frete, reservas: %v", err)
+		writeError(w, http.StatusInternalServerError, map[string]any{"error": errInternal})
+		return
+	}
+	res, err := resolveLines(in.Lines, idx, claims, method)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
@@ -753,7 +769,25 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 		s.internalOrderError(w, "estoque", err)
 		return
 	}
-	preview, err := resolveLines(in.Lines, idx, map[string]int{}, method)
+	// As tentativas abertas do mesmo comprador são trocadas pelo pedido novo. O pedido novo
+	// já conta com o estoque delas, mas a troca só vale depois que ele chega ao comprador,
+	// com a página do Mercado Pago gravada (G898). Se ele for recusado ou falhar antes,
+	// elas seguem valendo, com o Pix e a reserva (G478). O pedido com cartão que ainda pode
+	// cobrar fica: envio do site em aberto ou pagamento em análise, também o da página do
+	// Mercado Pago (G1304). A aprovação ainda pode chegar, e ele precisa continuar valendo,
+	// com o estoque reservado. Se chegar, os pedidos feitos depois saem (replaceNewer).
+	replaces := func(o orders.Order) bool {
+		// O frete do cofre em aberto fica: ele tem a troca própria (cofre.go).
+		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && !cardMayCharge(o.MP) && o.VaultShip == nil
+	}
+	// G1431: a prévia já desconta as reservas dos outros, como o pedido. A falta sai aqui,
+	// antes da segunda cotação na transportadora.
+	previewClaims, err := s.reservedClaims(replaces)
+	if err != nil {
+		s.internalOrderError(w, "estoque", err)
+		return
+	}
+	preview, err := resolveLines(in.Lines, idx, previewClaims, method)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
@@ -853,17 +887,6 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	// invalid guarda o erro de pedido mal formado (400). Outro erro é do servidor (G480).
 	var invalid error
 	openOrder := 0
-	// As tentativas abertas do mesmo comprador são trocadas pelo pedido novo. O pedido novo
-	// já conta com o estoque delas, mas a troca só vale depois que ele chega ao comprador,
-	// com a página do Mercado Pago gravada (G898). Se ele for recusado ou falhar antes,
-	// elas seguem valendo, com o Pix e a reserva (G478). O pedido com cartão que ainda pode
-	// cobrar fica: envio do site em aberto ou pagamento em análise, também o da página do
-	// Mercado Pago (G1304). A aprovação ainda pode chegar, e ele precisa continuar valendo,
-	// com o estoque reservado. Se chegar, os pedidos feitos depois saem (replaceNewer).
-	replaces := func(o orders.Order) bool {
-		// O frete do cofre em aberto fica: ele tem a troca própria (cofre.go).
-		return (o.Buyer.CPF == in.Buyer.CPF || o.Buyer.Email == in.Buyer.Email) && !cardMayCharge(o.MP) && o.VaultShip == nil
-	}
 	order, previous, err := s.Checkout.Orders.CreateBeside(replaces, func(reserved map[string]int, existing []orders.Order) (orders.Order, error) {
 		openOrder = openCardOrder(existing, in.Buyer, time.Now())
 		idx, err := s.buildSKUIndex()
@@ -1525,6 +1548,16 @@ func canBuyAgain(o orders.Order, now time.Time) bool {
 		return false
 	}
 	return !o.Reserves(now) && !o.MP.HasApproved() && !cardMayCharge(o.MP) && o.CounterSoldAt.IsZero()
+}
+
+// reservedClaims é o estoque que os pedidos abertos seguram agora, sem os que mine escolhe,
+// com as reservas dos kits (packClaims). É a mesma conta do pedido (G1431).
+func (s *Server) reservedClaims(mine func(orders.Order) bool) (map[string]int, error) {
+	reserved, err := s.Checkout.Orders.ReservedExcept(time.Now(), mine)
+	if err != nil {
+		return nil, err
+	}
+	return s.packClaims(reserved)
 }
 
 // cardMayCharge: envio do cartão no site em aberto, ou pagamento em análise no Mercado Pago,
