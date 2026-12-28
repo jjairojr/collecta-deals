@@ -43,7 +43,9 @@ import {
   pickupFirstForChristmas,
 } from "@/lib/christmas";
 import { useAccount } from "@/lib/account";
+import { useAccountWait } from "@/lib/account-wait";
 import {
+  accountParam,
   trackAddContactInfo,
   trackAddPaymentInfo,
   trackAddShippingInfo,
@@ -53,6 +55,7 @@ import {
   trackGenerateLead,
   trackInAppCardNotice,
   trackCheckoutResume,
+  trackCheckoutProblem,
   trackInAppExitArrive,
   trackInAppExitClick,
   trackLoginPrompt,
@@ -322,6 +325,8 @@ export default function CheckoutView({
   const preorder = checkoutNote(lines);
   const beforePaying = payNote(lines);
   const { status: accountStatus, user } = useAccount();
+  // G1447: espera a conta no máximo 1,5 s para o begin_checkout (lib/account-wait.ts).
+  const accountReady = useAccountWait(accountStatus);
   const [buyer, setBuyer] = useState<Buyer>(EMPTY_BUYER);
   const [coupons, setCoupons] = useState<CheckoutCoupon[] | null>(null);
   const [selectedCoupons, setSelectedCoupons] = useState<string[]>([]);
@@ -417,11 +422,13 @@ export default function CheckoutView({
   );
 
   useEffect(() => {
-    if (!begun.current && lines.length > 0) {
+    // G1447: espera a conta responder, para o begin_checkout levar `conta` (sim ou não), mas
+    // no máximo 1,5 s. Passado o teto, sai sem `conta`.
+    if (!begun.current && lines.length > 0 && accountReady) {
       begun.current = true;
-      trackBeginCheckout(lines, itemsCents);
+      trackBeginCheckout(lines, itemsCents, undefined, accountParam(accountStatus));
     }
-  }, [lines, itemsCents]);
+  }, [lines, itemsCents, accountStatus, accountReady]);
 
   useEffect(() => {
     loadDeviceScript();
@@ -1377,6 +1384,7 @@ export default function CheckoutView({
     formRef.current?.querySelector<HTMLElement>(`[name="${name}"], [data-field="${name}"]`);
   const [pointed, setPointed] = useState<{ field: string } | null>(null);
   const showProblem = (at: StepNumber, p: Problem) => {
+    trackCheckoutProblem(at, p.field);
     setNotice(p.notice);
     setStep(at);
     setPointed({ field: p.field });
@@ -1416,7 +1424,8 @@ export default function CheckoutView({
   const toggleCoupon = (c: CheckoutCoupon) => {
     setSelectedCoupons((prev) => {
       if (prev.includes(c.id)) {
-        trackRemoveCoupon(c.code);
+        // G1445: o cupom da carteira é de indicação; o código não vai à medição.
+        trackRemoveCoupon();
         return prev.filter((id) => id !== c.id);
       }
       if (prev.length >= applicable) {
@@ -1426,7 +1435,7 @@ export default function CheckoutView({
         trackRemoveCoupon(promo.code);
         setPromo(null);
       }
-      trackApplyCoupon(c.code, c.valueCents);
+      trackApplyCoupon(undefined, c.valueCents);
       return [...prev, c.id];
     });
   };

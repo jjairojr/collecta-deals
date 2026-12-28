@@ -106,7 +106,8 @@ export interface PublicOrder {
   status: OrderStatus;
   lines: PublicOrderLine[];
   totals: { itemsBRL: number; shippingBRL: number; discountBRL: number; totalBRL: number };
-  coupons?: { code: string; valueBRL: number }[];
+  // promo: o código promocional, que pode ir ao GA (G1445). O da carteira vem sem a marca.
+  coupons?: { code: string; valueBRL: number; promo?: boolean }[];
   shipping: {
     serviceID: number;
     serviceName: string;

@@ -50,7 +50,7 @@ test("não apaga o carrinho e só então abre o checkout, uma vez", () => {
 
 test("eventos: um AddToCart na página e o InitiateCheckout só no checkout, uma vez por carrinho", () => {
   assert.doesNotMatch(checkout, /trackAddToCart/);
-  assert.match(checkout, /if \(!begun\.current && lines\.length > 0\) \{\s+begun\.current = true;\s+trackBeginCheckout/);
+  assert.match(checkout, /if \(!begun\.current && lines\.length > 0 && accountReady\) \{\s+begun\.current = true;\s+trackBeginCheckout/);
   // selado: um para o kit, outro para a unidade, em ramos que se excluem
   assert.equal((selado.match(/trackAddToCart\(/g) ?? []).length, 2);
   assert.equal((carta.match(/trackAddToCart\(/g) ?? []).length, 1);

@@ -11,6 +11,7 @@ import Stepper from "@/components/ui/Stepper";
 import SoldOutLines from "@/components/cart/SoldOutLines";
 import CartWaiting from "@/components/cart/CartWaiting";
 import {
+  accountParam,
   cartLineItem,
   trackAddToCart,
   trackBeginCheckout,
@@ -114,7 +115,7 @@ export default function CartView({
   openSets?: string[];
 } = {}) {
   const { lines, soldOut, total, setQty, remove, clear, add, paid, dismissPaid } = useCart();
-  const { refresh } = useAccount();
+  const { refresh, status: accountStatus } = useAccount();
   const router = useRouter();
   const params = useSearchParams();
   const origin = params.get("origem");
@@ -334,7 +335,8 @@ export default function CartView({
   const stripMissing = cartFreeShipping(freeShippingMinBRL, total) === "missing" ? Math.round(freeShippingMinBRL * 100) - total : null;
   const stripHasCards = cartCompleteWith(suggestions, lines, gameBySku, stripMissing, total).length > 0;
 
-  const startCheckout = () => trackBeginCheckout(lines, total);
+  // G1447: `conta` sim ou não; com a conta ainda carregando, o campo não vai.
+  const startCheckout = () => trackBeginCheckout(lines, total, undefined, accountParam(accountStatus));
 
   // Lixeira do "−" e botão Tirar: o mesmo caminho, um evento por item tirado. No lugar da
   // linha fica "Item tirado · DESFAZER" por alguns segundos, com a mesma altura.
@@ -388,7 +390,7 @@ export default function CartView({
   }
 
   const whatsapp = () => {
-    trackBeginCheckout(lines, total);
+    trackBeginCheckout(lines, total, undefined, accountParam(accountStatus));
     trackGenerateLead(total);
     window.open(whatsappURL(buildOrder(lines, total)), "_blank", "noopener");
   };
