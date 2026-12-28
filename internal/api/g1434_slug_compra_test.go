@@ -103,8 +103,8 @@ func TestGAPurchaseItemIDIsSlug(t *testing.T) {
 	}
 }
 
-// G1445: a compra leva os códigos do pedido, na ordem da página do pedido. Sem
-// código, o campo não vai.
+// G1445: a compra leva só o código promocional. O de indicação (IND-…) é de uma
+// pessoa e nunca vai para o GA. Sem promocional, o campo não vai.
 func TestGAPurchaseCoupon(t *testing.T) {
 	now := time.Now()
 	line := []orders.Line{{Name: "Teach", Qty: 1, UnitBRL: 330}}
@@ -114,9 +114,9 @@ func TestGAPurchaseCoupon(t *testing.T) {
 		promo   *orders.Promo
 		want    string
 	}{
-		{"indicação e promocional", []orders.Coupon{{ID: "c1", Code: "IND-C1"}, {ID: "c2", Code: "IND-C2"}}, &orders.Promo{Code: "NATAL10"}, "IND-C1,IND-C2,NATAL10"},
+		{"indicação e promocional", []orders.Coupon{{ID: "c1", Code: "IND-C1"}, {ID: "c2", Code: "IND-C2"}}, &orders.Promo{Code: "NATAL10"}, "NATAL10"},
 		{"só promocional", nil, &orders.Promo{Code: "NATAL10"}, "NATAL10"},
-		{"só indicação", []orders.Coupon{{ID: "c1", Code: "IND-C1"}}, nil, "IND-C1"},
+		{"só indicação", []orders.Coupon{{ID: "c1", Code: "IND-C1"}}, nil, ""},
 		{"sem cupom", nil, nil, ""},
 	}
 	for _, c := range cases {
@@ -125,6 +125,9 @@ func TestGAPurchaseCoupon(t *testing.T) {
 			if p.Coupon != c.want {
 				t.Fatalf("coupon = %q, quero %q", p.Coupon, c.want)
 			}
+			if strings.Contains(raw, "IND-") {
+				t.Fatalf("indicação foi para o GA: %s", raw)
+			}
 			if c.want == "" && strings.Contains(raw, `"coupon"`) {
 				t.Fatalf("pedido sem cupom mandou o campo: %s", raw)
 			}
@@ -132,5 +135,21 @@ func TestGAPurchaseCoupon(t *testing.T) {
 				t.Fatalf("envio sem o cupom: %s", raw)
 			}
 		})
+	}
+}
+
+// G1445: no pedido público, só o código promocional vem com promo: true. É a marca que o
+// site usa para mandar o cupom ao GA.
+func TestPublicCouponMarksPromo(t *testing.T) {
+	o := orders.Order{ID: "p1", Status: orders.StatusPaid,
+		Coupons: []orders.Coupon{{ID: "c1", Code: "IND-C1", ValueBRL: 10}},
+		Promo:   &orders.Promo{Code: "NATAL10", ValueBRL: 33}}
+	raw, err := json.Marshal(publicView(o, time.Now(), nil).Coupons)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"code":"IND-C1","valueBRL":10},{"code":"NATAL10","valueBRL":33,"promo":true}]`
+	if string(raw) != want {
+		t.Fatalf("cupons públicos = %s, quero %s", raw, want)
 	}
 }

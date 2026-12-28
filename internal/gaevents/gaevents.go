@@ -47,7 +47,7 @@ type Params struct {
 	Items              []Item  `json:"items,omitempty"`
 	SessionID          string  `json:"session_id,omitempty"`
 	EngagementTimeMsec int     `json:"engagement_time_msec,omitempty"`
-	// Coupon são os códigos usados no pedido, separados por vírgula (G1445).
+	// Coupon é o código promocional do pedido (G1445). Indicação não vai.
 	Coupon string `json:"coupon,omitempty"`
 }
 

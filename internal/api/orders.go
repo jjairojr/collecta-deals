@@ -1384,6 +1384,9 @@ type publicLine struct {
 type publicCoupon struct {
 	Code     string  `json:"code"`
 	ValueBRL float64 `json:"valueBRL"`
+	// Promo marca o código promocional (o.Promo). O site só manda ao GA o cupom com
+	// essa marca; o de indicação é de uma pessoa e não vai (G1445).
+	Promo bool `json:"promo,omitempty"`
 }
 
 type publicOrder struct {
@@ -1481,7 +1484,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 		out.Coupons = append(out.Coupons, publicCoupon{Code: c.Code, ValueBRL: c.ValueBRL})
 	}
 	if o.Promo != nil {
-		out.Coupons = append(out.Coupons, publicCoupon{Code: o.Promo.Code, ValueBRL: o.Promo.ValueBRL})
+		out.Coupons = append(out.Coupons, publicCoupon{Code: o.Promo.Code, ValueBRL: o.Promo.ValueBRL, Promo: true})
 	}
 	again := canBuyAgain(o, now)
 	for _, l := range o.Lines {

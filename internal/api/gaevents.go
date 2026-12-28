@@ -3,7 +3,6 @@ package api
 import (
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"opdeals/internal/gaevents"
@@ -50,14 +49,13 @@ func gaItems(o orders.Order) []gaevents.Item {
 	return items
 }
 
-// gaCoupon são os códigos do pedido, na ordem da página do pedido (indicação, depois o
-// promocional), separados por vírgula (G1445). Sem código, vazio.
+// gaCoupon é o código promocional do pedido (G1445). O cupom de indicação (o.Coupons)
+// é de uma pessoa e nunca vai para o GA. Sem promocional, vazio, e o campo não vai.
 func gaCoupon(o orders.Order) string {
-	codes := codesOf(o.Coupons)
-	if o.Promo != nil {
-		codes = append(codes, o.Promo.Code)
+	if o.Promo == nil {
+		return ""
 	}
-	return strings.Join(codes, ",")
+	return o.Promo.Code
 }
 
 // gaCampaign é a origem da visita no formato do campaign_details, ou nil sem
