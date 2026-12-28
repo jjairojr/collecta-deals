@@ -17,7 +17,12 @@ test("barra do carrinho e botão do Resumo: mesmo evento, um de cada vez na tela
   assert.match(resumo, /\bhidden\b[^"]*\blg:block\b/);
   assert.match(barra, /FINALIZAR\s*<\/Link>/);
   assert.match(carrinho, /className="barra-fixa [^"]*\blg:hidden\b/);
-  assert.equal(carrinho.match(/trackBeginCheckout\(lines, total\)/g).length, 2, "o da compra e o do WhatsApp");
+  // G1447: os dois levam `conta` (sim ou não).
+  assert.equal(
+    carrinho.match(/trackBeginCheckout\(lines, total, undefined, accountParam\(accountStatus\)\)/g).length,
+    2,
+    "o da compra e o do WhatsApp",
+  );
 });
 
 test("a barra só existe com item no carrinho e mostra o mesmo total do Resumo", () => {

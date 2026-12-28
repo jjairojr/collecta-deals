@@ -189,10 +189,27 @@ export function trackViewCart(lines: CartLine[]): void {
   });
 }
 
+/** G1447: "sim" com conta, "não" sem conta. Sem resposta da conta ainda, o campo não vai. */
+export type Conta = "sim" | "não";
+
+export function accountParam(status: "loading" | "anon" | "ready"): Conta | undefined {
+  if (status === "ready") {
+    return "sim";
+  }
+  return status === "anon" ? "não" : undefined;
+}
+
+/** G1445: os códigos do pedido, na ordem da página do pedido, separados por vírgula. Sem cupom, nada. */
+export function purchaseCoupon(coupons?: { code: string }[]): string | undefined {
+  const codes = (coupons ?? []).map((c) => c.code.trim()).filter(Boolean);
+  return codes.length > 0 ? codes.join(",") : undefined;
+}
+
 export function trackBeginCheckout(
   lines: CartLine[],
   totalCents: number,
   coupon?: string,
+  conta?: Conta,
 ): void {
   if (!measuring() || !firstBeginCheckout()) {
     return;
@@ -201,6 +218,7 @@ export function trackBeginCheckout(
     currency: CURRENCY,
     value: reais(totalCents),
     coupon,
+    conta,
     items: lines.map(cartLineItem),
   });
 }
@@ -287,7 +305,13 @@ export function trackPurchase(
   lines: PurchaseLine[],
   totalBRL: number,
   shippingBRL: number,
-  { pixel = true, onGA, inappOrigin }: Partial<PurchaseSend> & { inappOrigin?: string | null } = {},
+  {
+    pixel = true,
+    onGA,
+    inappOrigin,
+    coupon,
+    conta,
+  }: Partial<PurchaseSend> & { inappOrigin?: string | null; coupon?: string; conta?: Conta } = {},
 ): void {
   const params: GAParams = {
     transaction_id: orderId,
@@ -309,7 +333,14 @@ export function trackPurchase(
   }
   // Lote 159: a compra que veio da saída do Instagram ou do Facebook leva o app
   // (instagram, facebook ou outro). Só no GA: o Pixel recebe a compra como sempre.
-  const ga: GAParams = inappOrigin ? { ...params, inapp_origin: inappOrigin } : params;
+  const ga: GAParams = inappOrigin ? { ...params, inapp_origin: inappOrigin } : { ...params };
+  // G1445 e G1447: o cupom do pedido e se há conta, só no GA e só quando há valor.
+  if (coupon) {
+    ga.coupon = coupon;
+  }
+  if (conta) {
+    ga.conta = conta;
+  }
   // event_callback: o gtag chama depois de mandar, não ao pôr na fila.
   gaSend("purchase", onGA ? { ...ga, event_callback: onGA } : ga);
 }
@@ -496,4 +527,12 @@ export function trackInAppExitArrive(
  */
 export function trackCheckoutResume(step: 1 | 2 | 3): void {
   send("checkout_resume", { step });
+}
+
+/**
+ * G1442: o CONTINUAR (ou o PAGAR) barrou e levou a pessoa ao campo que falta. Leva só o passo
+ * e o nome do campo ("cep", "shipping", "street"...), nunca o que foi digitado.
+ */
+export function trackCheckoutProblem(step: number, field: string): void {
+  send("checkout_problem", { step, field });
 }

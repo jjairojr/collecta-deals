@@ -12,7 +12,15 @@ import TrackedLink from "@/components/chrome/TrackedLink";
 import WhatsAppLink from "@/components/chrome/WhatsAppLink";
 import ArtViewer from "@/components/ui/ArtViewer";
 import Container from "@/components/ui/Container";
-import { trackPurchase, trackViewOrder, trackViewOrderArt, trackWhatsAppContact } from "@/lib/analytics";
+import { useAccount } from "@/lib/account";
+import {
+  accountParam,
+  purchaseCoupon,
+  trackPurchase,
+  trackViewOrder,
+  trackViewOrderArt,
+  trackWhatsAppContact,
+} from "@/lib/analytics";
 import { bankWaiting, clearChallenge } from "@/lib/bank-challenge";
 import { buyAgainLines, buyAgainView, type AgainLine } from "@/lib/buy-again";
 import type { CardForm } from "@/lib/card-in-site";
@@ -92,6 +100,8 @@ export default function OrderStatusView({
   const [opening, setOpening] = useState({ round: 0, left: RETRIES });
   const opened = useRef(false);
   const settled = useRef(false);
+  const bought = useRef(false);
+  const { status: accountStatus } = useAccount();
   const router = useRouter();
   // TENTAR DE NOVO depois de recusa no site: o cartão do site abre aqui, com o formulário
   // guardado no toque (a página pode mudar de situação enquanto ele está aberto).
@@ -307,6 +317,18 @@ export default function OrderStatusView({
     }
     settled.current = true;
     settle(order.id);
+  }, [order, settle]);
+
+  // G1447: a compra sai separada do settle e espera a conta responder (sim ou não), para
+  // levar o `conta`. O carrinho limpa na hora, como antes.
+  useEffect(() => {
+    if (!order || bought.current || accountStatus === "loading") {
+      return;
+    }
+    if (order.status !== "paid" && order.status !== "shipped" && order.status !== "delivered" && order.status !== "vault") {
+      return;
+    }
+    bought.current = true;
     // Lote 258 B: o pedido só do frete do "Enviar meu cofre" não é uma compra nova; os itens
     // já contaram quando foram para o cofre.
     if (order.vaultShip && order.vaultShip.length > 0) {
@@ -329,6 +351,9 @@ export default function OrderStatusView({
         {
           ...sent,
           inappOrigin,
+          // G1445: os códigos do pedido, na ordem da página. G1447: se há conta.
+          coupon: purchaseCoupon(order.coupons),
+          conta: accountParam(accountStatus),
           onGA: () => {
             sent.onGA();
             forgetOrderExit(order.id);
@@ -336,7 +361,7 @@ export default function OrderStatusView({
         },
       ),
     );
-  }, [order, settle]);
+  }, [order, accountStatus]);
 
   if (phase === "missing") {
     return (

@@ -89,7 +89,9 @@ test("B1: página do pedido guardado e do frete do envio", () => {
   assert.match(src, /href: "\/conta\/cofre", label: "VER MEU COFRE"/);
   // O pedido guardado conta como compra; o pedido só do frete, não.
   assert.match(src, /order\.status !== "delivered" && order\.status !== "vault"\)/);
-  assert.match(src, /settle\(order\.id\);[\s\S]{0,200}if \(order\.vaultShip && order\.vaultShip\.length > 0\) \{\s*return;/);
+  // G1447: a compra saiu do settle para o próprio efeito; o pedido só do frete segue fora dela.
+  assert.match(src, /settled\.current = true;\s*settle\(order\.id\);/);
+  assert.match(src, /bought\.current = true;[\s\S]{0,200}if \(order\.vaultShip && order\.vaultShip\.length > 0\) \{\s*return;/);
   assert.match(src, /isVault\(order\.shipping\.serviceID\)\s*\?\s*cofreAteTexto\(cofreData\(order\.vaultUntil\)\)/);
 });
 

@@ -44,6 +44,7 @@ import {
 } from "@/lib/christmas";
 import { useAccount } from "@/lib/account";
 import {
+  accountParam,
   trackAddContactInfo,
   trackAddPaymentInfo,
   trackAddShippingInfo,
@@ -53,6 +54,7 @@ import {
   trackGenerateLead,
   trackInAppCardNotice,
   trackCheckoutResume,
+  trackCheckoutProblem,
   trackInAppExitArrive,
   trackInAppExitClick,
   trackLoginPrompt,
@@ -415,11 +417,12 @@ export default function CheckoutView({
   );
 
   useEffect(() => {
-    if (!begun.current && lines.length > 0) {
+    // G1447: espera a conta responder, para o begin_checkout levar `conta` (sim ou não).
+    if (!begun.current && lines.length > 0 && accountStatus !== "loading") {
       begun.current = true;
-      trackBeginCheckout(lines, itemsCents);
+      trackBeginCheckout(lines, itemsCents, undefined, accountParam(accountStatus));
     }
-  }, [lines, itemsCents]);
+  }, [lines, itemsCents, accountStatus]);
 
   useEffect(() => {
     loadDeviceScript();
@@ -1375,6 +1378,7 @@ export default function CheckoutView({
     formRef.current?.querySelector<HTMLElement>(`[name="${name}"], [data-field="${name}"]`);
   const [pointed, setPointed] = useState<{ field: string } | null>(null);
   const showProblem = (at: StepNumber, p: Problem) => {
+    trackCheckoutProblem(at, p.field);
     setNotice(p.notice);
     setStep(at);
     setPointed({ field: p.field });
