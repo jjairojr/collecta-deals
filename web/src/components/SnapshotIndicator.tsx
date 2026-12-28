@@ -35,18 +35,18 @@ export default function SnapshotIndicator() {
         type="button"
         onClick={toggle}
         aria-label={`Leitura${/^\d/.test(stamp) ? " de " : ": "}${stamp}${capturedAt ? `, ${timeAgo(capturedAt)}` : ""}`}
-        className="flex whitespace-nowrap items-center gap-2 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 transition-colors hover:bg-raised max-sm:h-11"
+        className="flex whitespace-nowrap items-center gap-2 rounded-[8px] border-2 border-outline bg-panel px-3 py-1.5 transition-colors hover:bg-raised max-sm:h-11 max-[259px]:w-11 max-[259px]:justify-center max-[259px]:px-0"
       >
         <Clock className="h-3.5 w-3.5 text-brand-label" />
         <span className="hidden font-pixel text-[9px] uppercase text-brand-label sm:inline">
           Leitura
         </span>
-        <span className={cn("text-sm font-semibold tabular-nums text-slate-200", capturedAt && "hidden sm:inline")}>
+        <span className={cn("text-sm font-semibold tabular-nums text-slate-200 max-[259px]:hidden", capturedAt && "hidden sm:inline")}>
           {stamp}
         </span>
-        {capturedAt && <span className="text-xs text-slate-400 sm:text-[10px] sm:text-slate-500">{timeAgo(capturedAt)}</span>}
+        {capturedAt && <span className="text-xs text-slate-400 max-[259px]:hidden sm:text-[10px] sm:text-slate-500">{timeAgo(capturedAt)}</span>}
         <ChevronDown
-          className={`h-3 w-3 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`h-3 w-3 text-slate-500 transition-transform max-[259px]:hidden ${open ? "rotate-180" : ""}`}
         />
       </button>
       {open && (

@@ -265,7 +265,7 @@ export default function LigaSalesPage() {
     <div className="space-y-5">
       {loadError}
       {view === "cancelled" ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
           <Kpi
             icon={<Ban className="h-5 w-5" />}
             label="Canceladas"
@@ -292,7 +292,7 @@ export default function LigaSalesPage() {
           />
         </div>
       ) : (
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-[259px]:grid-cols-1 lg:grid-cols-4">
         <Kpi
           icon={<Coins className="h-5 w-5" />}
           label="Receita"
@@ -337,12 +337,12 @@ export default function LigaSalesPage() {
             </Chip>
           ))}
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar carta, comprador, pedido…"
-            className="w-64"
+            className="w-64 max-w-full"
           />
           <Button variant="outline" onClick={() => setShowChart((v) => !v)}>
             {showChart ? "Esconder gráfico" : "Ver gráfico"}
