@@ -725,10 +725,7 @@ func (s *Server) handleOrderCreate(w http.ResponseWriter, r *http.Request) {
 	in.PromoCode = normalizePromoCode(in.PromoCode)
 	var promoRule promos.Promo
 	if in.PromoCode != "" {
-		if in.CollectaUserID == "" {
-			writeError(w, http.StatusBadRequest, map[string]any{"error": "cupom exige login"})
-			return
-		}
+		// G1440: código promocional vale sem conta. O limite por CPF fica em promoRejection.
 		if len(couponIDs) > 0 {
 			writeError(w, http.StatusConflict, refusalNoStacking.body())
 			return

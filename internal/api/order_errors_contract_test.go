@@ -125,7 +125,6 @@ func TestOrderCreateClientErrorsMatchStorefront(t *testing.T) {
 		{"cep", address("cep", "123"), "cep inválido"},
 		{"endereço", address("street", ""), "endereço incompleto"},
 		{"uf", address("state", "S"), "uf inválida"},
-		{"código sem login", func(b map[string]interface{}) { b["promoCode"] = "NATAL10" }, "cupom exige login"},
 		{"cupom da conta sem login", func(b map[string]interface{}) { b["couponIds"] = []string{"cupom-1"} }, "cupom exige login"},
 	}
 	for _, c := range cases {

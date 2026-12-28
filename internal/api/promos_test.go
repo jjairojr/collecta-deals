@@ -71,15 +71,10 @@ func TestPromoAppliesPercentOnItems(t *testing.T) {
 
 func TestPromoInputValidation(t *testing.T) {
 	f, _ := couponServer(t)
-	body := validOrderBody(1, 25000)
-	body["promoCode"] = "BEMVINDO"
-	rec := f.do(t, http.MethodPost, "/api/orders", body, storefrontHeaders())
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "login") {
-		t.Fatalf("promo without user: %d %s", rec.Code, rec.Body.String())
-	}
+	// Código sem conta vale desde a G1440 (g1440_cupom_sem_login_test.go).
 	stacked := promoBody(1, 25000, "BEMVINDO")
 	stacked["couponIds"] = []string{"c1"}
-	rec = f.do(t, http.MethodPost, "/api/orders", stacked, storefrontHeaders())
+	rec := f.do(t, http.MethodPost, "/api/orders", stacked, storefrontHeaders())
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), promoNoStacking) {
 		t.Fatalf("stacked: %d %s", rec.Code, rec.Body.String())
 	}
@@ -148,7 +143,7 @@ func TestPromoCheck(t *testing.T) {
 		t.Fatalf("check = %+v", out)
 	}
 	rec = f.do(t, http.MethodPost, "/api/promos/check", map[string]string{"code": "BEMVINDO"}, storefrontHeaders())
-	if rec.Code != http.StatusBadRequest {
+	if rec.Code != http.StatusOK { // G1440: visitante confere sem conta
 		t.Fatalf("check without user: %d", rec.Code)
 	}
 	rec = f.do(t, http.MethodPost, "/api/promos/check", map[string]string{"code": "BEMVINDO", "collectaUserId": "u1"}, nil)
