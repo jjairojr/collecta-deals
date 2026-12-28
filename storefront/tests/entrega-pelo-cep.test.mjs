@@ -45,8 +45,11 @@ test("G649: a retirada é linha até a cotação terminar, e depois o último ca
   assert.match(view, /const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && \(\s*<ChoiceCard/);
   assert.match(view, /\{pickupOption && !pickupAsCard && \(\s*<ModeLink onClick=\{enterPickup\}>/);
   assert.match(view, /flushSync\(\(\) => pickMode\("pickup"\)\);[\s\S]{0,120}aria-checked="true"[\s\S]{0,40}\.focus\(/);
-  // O texto do CEP recusado continua oferecendo a loja.
-  assert.ok(view.includes("retire na loja em Goiânia ou fale com a gente."));
+  // O texto do CEP recusado continua oferecendo a loja (G1204: ele mora no NoCarrierHelp).
+  const help = read("components/checkout/NoCarrierHelp.tsx");
+  assert.ok(view.includes("<NoCarrierHelp cep={cepDigits} hasPickup={Boolean(pickupOption)} />"));
+  assert.ok(help.includes("retire na loja em Goiânia ou fale com a gente."));
+  assert.ok(help.includes("Ou retire na loja em Goiânia, ou fale com a gente."));
 });
 
 test("nada vem marcado, e a retirada não apaga os fretes", () => {
