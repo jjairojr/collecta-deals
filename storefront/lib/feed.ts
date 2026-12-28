@@ -128,17 +128,26 @@ async function singleRow(s: Single): Promise<FeedItem | null> {
   };
 }
 
+// G1453: o nome já diz o idioma ("ETB … Inglês", "Coleção 30 Anos Japonesa", "(CHN) …").
+const NAMED_LANGUAGE = /japon|ingl[eê]s|portugu|chin[eê]s|\((?:ING|EN|JAP|JPN|PORT?|PT(?:-BR)?|BR|CHN)\)|\b(?:JP|EN|PT-BR|CHN)\b/i;
+
+/** G1453: " em Inglês" no título do feed, só com o idioma conhecido e fora do nome. */
+export function feedTitleLanguage(shortName: string, language: string | undefined): string {
+  return language && !NAMED_LANGUAGE.test(shortName) ? ` em ${language}` : "";
+}
+
 async function sealedRow(s: Sealed): Promise<FeedItem | null> {
   const image = await usableImage(s.imageURL);
   if (!image) {
     return null;
   }
   const lang = s.language ? ` em ${s.language}` : "";
+  // G1301: o nome curto do title (G1221), e não o nome do cadastro.
+  const short = sealedShortName(s);
   return {
     id: feedID(s.slug),
     title: clamp(
-      // G1301: o nome curto do title (G1221), e não o nome do cadastro.
-      `${sealedShortName(s)} — ${s.format === "Booster Box" ? "Caixa de Booster " : ""}${s.gameLabel} lacrado`,
+      `${short} — ${s.format === "Booster Box" ? "Caixa de Booster " : ""}${s.gameLabel}${feedTitleLanguage(short, s.language)} lacrado`,
       150,
     ),
     description: clamp(
