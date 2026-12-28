@@ -431,6 +431,7 @@ func resolveLines(in []orderLineInput, idx skuIndex, reserved map[string]int, me
 		line := orders.Line{
 			SKU:        l.SKU,
 			Game:       e.game,
+			Slug:       trades.Slug(e.game, first),
 			Kind:       kind,
 			Name:       first.Name,
 			Meta:       lineMeta(first),
@@ -1375,6 +1376,9 @@ type publicLine struct {
 	// SKU só vai no pedido que dá para comprar de novo (canBuyAgain). Sem ele, a página
 	// não oferece a compra.
 	SKU string `json:"sku,omitempty"`
+	// Slug é o do produto na hora do pedido (G1434), para a compra do GA usar o mesmo
+	// item_id do view_item. Pedido de antes vem sem.
+	Slug string `json:"slug,omitempty"`
 }
 
 type publicCoupon struct {
@@ -1489,6 +1493,7 @@ func publicView(o orders.Order, now time.Time, art map[string]string) publicOrde
 			UnitBRL:   l.UnitBRL,
 			ImageURL:  storefrontImage(orderLineImage(l, art)),
 			ShipsFrom: l.ShipsFrom,
+			Slug:      l.Slug,
 		})
 		if again {
 			out.Lines[len(out.Lines)-1].SKU = l.SKU

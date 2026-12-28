@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"opdeals/internal/gaevents"
@@ -38,9 +39,25 @@ func gaItems(o orders.Order) []gaevents.Item {
 	items := make([]gaevents.Item, 0, len(o.Lines))
 	for _, l := range o.Lines {
 		// Os mesmos campos da compra do navegador (trackPurchase), para o GA ver a mesma compra.
-		items = append(items, gaevents.Item{ItemID: l.Name, ItemName: l.Name, ItemCategory2: l.Kind, ItemVariant: l.Meta, Price: l.UnitBRL, Quantity: l.Qty})
+		// G1434: o item_id é o slug, como no view_item. Pedido de antes, sem slug, segue
+		// com o nome.
+		id := l.Slug
+		if id == "" {
+			id = l.Name
+		}
+		items = append(items, gaevents.Item{ItemID: id, ItemName: l.Name, ItemCategory2: l.Kind, ItemVariant: l.Meta, Price: l.UnitBRL, Quantity: l.Qty})
 	}
 	return items
+}
+
+// gaCoupon são os códigos do pedido, na ordem da página do pedido (indicação, depois o
+// promocional), separados por vírgula (G1445). Sem código, vazio.
+func gaCoupon(o orders.Order) string {
+	codes := codesOf(o.Coupons)
+	if o.Promo != nil {
+		codes = append(codes, o.Promo.Code)
+	}
+	return strings.Join(codes, ",")
 }
 
 // gaCampaign é a origem da visita no formato do campaign_details, ou nil sem
@@ -88,6 +105,7 @@ func gaHits(all []orders.Order, now time.Time) ([]gaevents.Hit, gaSkipped) {
 		// A compra conta mesmo se depois for reembolsada: o reembolso tira o valor.
 		if recent {
 			p := params
+			p.Coupon = gaCoupon(o)
 			if sid, err := strconv.ParseInt(o.Ads.GASessionID, 10, 64); err == nil && sid > 0 &&
 				o.PaidAt.Sub(time.Unix(sid, 0)) < gaevents.SessionWindow {
 				p.SessionID = o.Ads.GASessionID

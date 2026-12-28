@@ -73,6 +73,10 @@ type Line struct {
 
 	Units    int    `json:"units,omitempty"`
 	StockSKU string `json:"stockSKU,omitempty"`
+
+	// Slug é o endereço do produto no site na hora do pedido (G1434), o mesmo item_id
+	// do view_item. Pedido de antes fica sem.
+	Slug string `json:"slug,omitempty"`
 }
 
 func (l Line) UnitsPerItem() int {
