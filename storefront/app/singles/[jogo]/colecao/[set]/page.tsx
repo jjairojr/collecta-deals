@@ -2,6 +2,7 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import JsonLd from "@/components/seo/JsonLd";
 import { SetIntro, SetLinks } from "@/components/singles/CategoryExtras";
+import SetSwitch from "@/components/singles/SetSwitch";
 import SinglesBrowse from "@/components/singles/SinglesBrowse";
 import { packSingles } from "@/lib/singles-pack";
 import { loadCatalog, scopeToGame } from "@/lib/catalog";
@@ -103,6 +104,7 @@ export default async function SetPage({ params }: { params: Promise<{ jogo: stri
         initialGame={jogo}
         initialSet={found.code}
         basePath={`/singles/${jogo}/colecao/${found.slug}`}
+        setSwitch={<SetSwitch game={jogo} current={found.code} sets={scope.sets} />}
         intro={<SetIntro game={jogo} name={name} set={found} />}
         filteredIntro={<SetIntro game={jogo} name={name} set={found} withCount={false} />}
         footer={
