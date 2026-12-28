@@ -57,8 +57,10 @@ test("182.3: o sitemap tem o mesmo número de endereços, sem repetidos, e nenhu
   const mapa = await sitemap();
   // 686 era o número da main 474c1b17 com este catálogo. G1137: 685, sem a
   // /singles/pagina/2, que saiu do sitemap.
-  assert.equal(mapa.length, 685);
+  // G1448: 686, com a /selado/onepiece/starter-decks (4 starter decks de One Piece aqui).
+  assert.equal(mapa.length, 686);
   const urls = mapa.map((u) => u.url);
+  assert.equal(urls.filter((u) => u.endsWith("/selado/onepiece/starter-decks")).length, 1);
   assert.deepEqual(urls.filter((u, i) => urls.indexOf(u) !== i), []);
   const agora = Date.now();
   for (const u of mapa) {

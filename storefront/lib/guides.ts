@@ -3,6 +3,7 @@ import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
 import { storeNow } from "@/lib/preorder";
 import type { FaqItem } from "@/lib/seo";
 import { HANDLING_LABEL } from "@/lib/store";
+import { MIN_COLLECTION_ITEMS, STARTER_DECK_NAME } from "@/lib/sealed-guide";
 import type { Accessory, Sealed } from "@/lib/types";
 
 type Product = Sealed | Accessory;
@@ -14,6 +15,11 @@ export interface GuideShelf {
   test: (p: Product) => boolean;
   href: string;
   hrefLabel: string;
+  /**
+   * G1448: o link quando a prateleira do guia tem menos de MIN_COLLECTION_ITEMS produtos.
+   * A página de href, com o mesmo teste, redirecionaria para a lista geral.
+   */
+  few?: { href: string; hrefLabel: string };
   /** Botão logo abaixo da resposta que desce até a prateleira. Só aparece com a prateleira. */
   jump?: string;
   /** G1246: "desc", do mais caro ao mais barato. Sem nada, do mais barato ao mais caro. */
@@ -704,9 +710,12 @@ export const GUIDES: Guide[] = [
       title: "Starter decks em estoque",
       kind: "sealed",
       game: "onepiece",
-      test: named(/\bdeck\b/i),
-      href: "/selado/onepiece/starter-decks-st31-st36",
+      // G1448: o mesmo teste da prateleira starter-decks, que só pega One Piece. A busca
+      // "starter deck" (G1430) traria deck de outro jogo.
+      test: named(STARTER_DECK_NAME),
+      href: "/selado/onepiece/starter-decks",
       hrefLabel: "VER OS STARTER DECKS ›",
+      few: { href: "/selado/onepiece", hrefLabel: "VER SELADOS DE ONE PIECE ›" },
     },
     links: [
       { label: "Cartas One Piece avulsas", href: "/singles/onepiece" },
@@ -860,6 +869,12 @@ export function guidePath(guide: Guide): string {
 
 export function guidesFor(game: string): Guide[] {
   return GUIDES.filter((g) => g.games.includes(game));
+}
+
+/** G1448: o link da prateleira do guia, pelo número de produtos que ela mostra. */
+export function shelfAction(shelf: GuideShelf, count: number): { label: string; href: string } {
+  const link = shelf.few && count < MIN_COLLECTION_ITEMS ? shelf.few : shelf;
+  return { label: link.hrefLabel, href: link.href };
 }
 
 export function shelfProducts(shelf: GuideShelf, sealed: Sealed[], accessories: Accessory[]): Product[] {
