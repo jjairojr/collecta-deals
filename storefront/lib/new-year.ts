@@ -12,7 +12,7 @@ import { SHIPPING } from "@/lib/store";
  * - uma hora, como "2026-12-30T20:00": variante (a), "até 30/12 às 20h"; dali em diante,
  *   "a partir de 02/01". Só o Jairo confirma o dia e a hora.
  */
-export const NEW_YEAR_PICKUP_UNTIL: string | null = null;
+export const NEW_YEAR_PICKUP_UNTIL: string | null = "2026-12-30T20:00";
 
 /** O último dia que conta como "antes do Ano-Novo" (até 23h59, pela data de Brasília). */
 const NEW_YEAR_EVE = "2026-12-31";

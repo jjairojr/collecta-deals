@@ -25,9 +25,9 @@ const NBSP = "\u00a0";
 // A variante (b), dita sem a constante: quando o Jairo responder, só o G1476.1 muda.
 const B = null;
 
-test("G1476.1 o padrão é a variante (b), sem data de retirada", () => {
-  assert.equal(ny.NEW_YEAR_PICKUP_UNTIL, null);
-  assert.match(le("lib/new-year.ts"), /export const NEW_YEAR_PICKUP_UNTIL: string \| null = null;/);
+test("G1476.1 o padrão é a variante (a): retirada até 30/12 às 20h (Jairo, pelo CEO)", () => {
+  assert.equal(ny.NEW_YEAR_PICKUP_UNTIL, PRAZO);
+  assert.match(le("lib/new-year.ts"), /export const NEW_YEAR_PICKUP_UNTIL: string \| null = "2026-12-30T20:00";/);
   assert.deepEqual(ny.pickupDeadline(PRAZO), { day: "30/12", hour: "20h" });
   assert.deepEqual(ny.pickupDeadline("2026-12-30T19:30"), { day: "30/12", hour: "19h30" });
 });
