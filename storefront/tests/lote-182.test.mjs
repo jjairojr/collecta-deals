@@ -56,8 +56,8 @@ test("182.3: o sitemap tem o mesmo número de endereços, sem repetidos, e nenhu
   catalogo = base;
   const mapa = await sitemap();
   // 686 era o número da main 474c1b17 com este catálogo. G1137: 685, sem a
-  // /singles/pagina/2, que saiu do sitemap.
-  assert.equal(mapa.length, 685);
+  // /singles/pagina/2, que saiu do sitemap. G1173: 686, com a /selado/riftbound/radiance.
+  assert.equal(mapa.length, 686);
   const urls = mapa.map((u) => u.url);
   assert.deepEqual(urls.filter((u, i) => urls.indexOf(u) !== i), []);
   const agora = Date.now();

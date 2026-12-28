@@ -84,8 +84,9 @@ test("G1024.2: sem o campo, o catálogo não ganha a chave e o sitemap fica igua
     }
   }
   const semCampo = await sitemap();
-  // G1137: 685, sem a /singles/pagina/2, que saiu do sitemap.
-  assert.equal(semCampo.length, 685);
+  // G1137: 685, sem a /singles/pagina/2, que saiu do sitemap. G1173: 686, com a
+  // /selado/riftbound/radiance.
+  assert.equal(semCampo.length, 686);
   // Campo vazio, quebrado ou mais velho que tudo: o mesmo sitemap, linha por linha.
   for (const valor of ["", "quebrada", "2020-01-01T00:00:00Z"]) {
     const com = (l) => l.map((i) => ({ ...i, siteChangedAt: valor }));

@@ -84,8 +84,9 @@ test("G1101.1: a lista leva a data mais nova dos itens, nunca antes do modelo ne
 
 test("G1101.2: lista sem mudança fica igual: o catálogo de base e itens velhos deixam tudo na data do modelo", async () => {
   const mapa = await sitemap();
-  // G1137: 685, sem a /singles/pagina/2, que saiu do sitemap.
-  assert.equal(mapa.length, 685);
+  // G1137: 685, sem a /singles/pagina/2, que saiu do sitemap. G1173: 686, com a
+  // /selado/riftbound/radiance.
+  assert.equal(mapa.length, 686);
   assert.ok(listas(mapa).size >= 39, "listas no sitemap");
   assert.deepEqual(mudaram(mapa), []);
   // Itens novos com datas velhas, vazias ou quebradas não mexem em nada.
