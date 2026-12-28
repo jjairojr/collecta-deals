@@ -5,6 +5,7 @@
 // from (item_list_name in GA4, content_category in the Meta Pixel). Kept apart
 // from lib/analytics.ts so the existing calls stay as they are.
 import { type GAItem } from "@/lib/analytics";
+import { feedID } from "@/lib/feed-id";
 import { gaSend } from "@/lib/ga";
 import { pixelTrack } from "@/lib/meta-pixel";
 
@@ -46,8 +47,9 @@ export function trackAddToCartFrom(item: GAItem, listName: string): void {
     value,
     currency: "BRL",
     content_type: "product",
-    content_ids: [item.item_id],
-    contents: [{ id: item.item_id, quantity: item.quantity }],
+    // G1441: o id do catálogo do Meta, como os outros eventos do Pixel.
+    content_ids: [feedID(item.item_id)],
+    contents: [{ id: feedID(item.item_id), quantity: item.quantity }],
     num_items: item.quantity,
     content_name: item.item_name,
     content_category: listName,

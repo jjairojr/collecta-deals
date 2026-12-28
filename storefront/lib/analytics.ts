@@ -3,6 +3,7 @@
 import type { Accessory, CartLine, ProductKind, Sealed, Single } from "@/lib/types";
 import type { ButtonWait } from "@/lib/card-button";
 import { firstBeginCheckout } from "@/lib/checkout-once";
+import { feedID } from "@/lib/feed-id";
 import { gaSend } from "@/lib/ga";
 import { measuring } from "@/lib/measure";
 import { pixelTrack, type PixelParams } from "@/lib/meta-pixel";
@@ -39,7 +40,10 @@ const PIXEL_EVENTS: Record<string, string> = {
   sign_up: "CompleteRegistration",
 };
 
-function pixelParams(params: GAParams): PixelParams {
+// G1441: o Pixel manda o id do catálogo do Meta (o mesmo do meta.csv, feedID do slug), não o
+// slug cru, que passa de 50 letras em 1 a cada 5 produtos. O GA segue com o slug. `ids`
+// troca o id de uma linha (a compra de pedido antigo, sem slug, fica com o nome).
+function pixelParams(params: GAParams, ids?: string[]): PixelParams {
   const items = Array.isArray(params.items) ? params.items : [];
   const out: PixelParams = {};
   if (typeof params.value === "number") {
@@ -55,8 +59,9 @@ function pixelParams(params: GAParams): PixelParams {
   }
   if (items.length > 0) {
     out.content_type = "product";
-    out.content_ids = items.map((i) => i.item_id);
-    out.contents = items.map((i) => ({ id: i.item_id, quantity: i.quantity }));
+    const id = (i: GAItem, n: number) => ids?.[n] ?? feedID(i.item_id);
+    out.content_ids = items.map(id);
+    out.contents = items.map((i, n) => ({ id: id(i, n), quantity: i.quantity }));
     out.num_items = items.reduce((sum, i) => sum + i.quantity, 0);
     if (items.length === 1) {
       out.content_name = items[0].item_name;
@@ -275,6 +280,8 @@ export function trackGenerateLead(
 }
 
 export interface PurchaseLine {
+  /** G1434: o slug do produto na hora da compra. Pedido antigo vem sem. */
+  slug?: string;
   name: string;
   kind: ProductKind;
   meta?: string;
@@ -295,7 +302,8 @@ export function trackPurchase(
     value: totalBRL,
     shipping: shippingBRL,
     items: lines.map((l) => ({
-      item_id: l.name,
+      // G1434: o slug, como no view_item e no add_to_cart; pedido antigo, sem slug, fica com o nome.
+      item_id: l.slug ?? l.name,
       item_name: l.name,
       item_category2: l.kind,
       item_variant: l.meta,
@@ -305,7 +313,8 @@ export function trackPurchase(
   };
   if (pixel) {
     // Same id as the server's Purchase (Conversions API): "pedido-<order id>".
-    pixelTrack("Purchase", pixelParams(params), `pedido-${orderId}`);
+    const ids = lines.map((l) => (l.slug ? feedID(l.slug) : l.name));
+    pixelTrack("Purchase", pixelParams(params, ids), `pedido-${orderId}`);
   }
   // Lote 159: a compra que veio da saída do Instagram ou do Facebook leva o app
   // (instagram, facebook ou outro). Só no GA: o Pixel recebe a compra como sempre.

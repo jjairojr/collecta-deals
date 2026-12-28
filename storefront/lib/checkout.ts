@@ -89,6 +89,8 @@ export interface OrderLineInput {
 export interface PublicOrderLine {
   /** Só vem quando dá para comprar de novo (lote 242). Ausente no servidor antigo. */
   sku?: string;
+  /** G1434: o slug do produto na hora da compra (o servidor grava ao criar o pedido). Pedido antigo vem sem. */
+  slug?: string;
   name: string;
   meta?: string;
   kind: ProductKind;

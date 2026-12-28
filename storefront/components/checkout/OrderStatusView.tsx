@@ -318,6 +318,7 @@ export default function OrderStatusView({
       trackPurchase(
         order.id,
         order.lines.map((l) => ({
+          slug: l.slug,
           name: l.name,
           kind: l.kind,
           meta: l.meta,
