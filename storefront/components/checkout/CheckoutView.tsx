@@ -1418,7 +1418,8 @@ export default function CheckoutView({
   const toggleCoupon = (c: CheckoutCoupon) => {
     setSelectedCoupons((prev) => {
       if (prev.includes(c.id)) {
-        trackRemoveCoupon(c.code);
+        // G1445: o cupom da carteira é de indicação; o código não vai à medição.
+        trackRemoveCoupon();
         return prev.filter((id) => id !== c.id);
       }
       if (prev.length >= applicable) {
@@ -1428,7 +1429,7 @@ export default function CheckoutView({
         trackRemoveCoupon(promo.code);
         setPromo(null);
       }
-      trackApplyCoupon(c.code, c.valueCents);
+      trackApplyCoupon(undefined, c.valueCents);
       return [...prev, c.id];
     });
   };

@@ -121,3 +121,47 @@ test("as telas ligam os eventos", () => {
   // O carrinho limpa sem esperar a conta.
   assert.match(pedido, /if \(!order \|\| settled\.current\) \{/);
 });
+
+// G1445 (Lead 25955): o código de indicação nunca vai ao GA nem ao Pixel, também no
+// apply_coupon e no remove_coupon. O promocional segue indo.
+test("G1445: apply_coupon e remove_coupon levam só o código promocional", async () => {
+  const { analytics, gaEvent, fbEvent } = await page();
+  analytics.trackApplyCoupon("ANONOVO10", 2994);
+  assert.deepEqual(gaEvent("apply_coupon"), { currency: "BRL", coupon: "ANONOVO10", discount: 29.94 });
+  analytics.trackApplyCoupon("IND-ABC123", 1000);
+  assert.deepEqual(gaEvent("apply_coupon"), { currency: "BRL", discount: 10 });
+  analytics.trackApplyCoupon(" ind-abc123 ", 1000);
+  assert.deepEqual(gaEvent("apply_coupon"), { currency: "BRL", discount: 10 });
+  analytics.trackApplyCoupon(undefined, 500);
+  assert.deepEqual(gaEvent("apply_coupon"), { currency: "BRL", discount: 5 });
+  analytics.trackRemoveCoupon("ANONOVO10");
+  assert.deepEqual(gaEvent("remove_coupon"), { coupon: "ANONOVO10" });
+  analytics.trackRemoveCoupon("IND-ABC123");
+  assert.deepEqual(gaEvent("remove_coupon"), {});
+  analytics.trackRemoveCoupon();
+  assert.deepEqual(gaEvent("remove_coupon"), {});
+  assert.equal(fbEvent("apply_coupon"), undefined, "cupom não vai ao Pixel");
+  assert.equal(analytics.promoCodeOnly("  BEMVINDO "), "BEMVINDO");
+  assert.equal(analytics.promoCodeOnly("   "), undefined);
+  // Um IND-… marcado antes não esconde o promocional da compra.
+  assert.equal(analytics.purchaseCoupon([{ code: "IND-AB12", promo: true }, { code: "ANONOVO10", promo: true }]), "ANONOVO10");
+});
+
+test("G1445: begin_checkout sai sem cupom, nas duas telas", () => {
+  for (const arquivo of ["components/cart/CartView.tsx", "components/checkout/CheckoutView.tsx"]) {
+    const chamadas = ler(arquivo).match(/trackBeginCheckout\([^)]*\)/g) ?? [];
+    assert.ok(chamadas.length > 0, arquivo);
+    for (const c of chamadas) assert.match(c, /^trackBeginCheckout\(lines, \w+, undefined,/, `${arquivo}: ${c}`);
+  }
+});
+
+test("G1445: o cupom da carteira (indicação) não passa o código à medição", () => {
+  const tela = ler("components/checkout/CheckoutView.tsx");
+  const inicio = tela.indexOf("const toggleCoupon");
+  const bloco = tela.slice(inicio, tela.indexOf("const applyPromo", inicio));
+  assert.ok(inicio > 0 && bloco.length > 0);
+  assert.doesNotMatch(bloco, /trackApplyCoupon\(c\.code/);
+  assert.doesNotMatch(bloco, /trackRemoveCoupon\(c\.code/);
+  assert.match(bloco, /trackApplyCoupon\(undefined, c\.valueCents\)/);
+  assert.match(bloco, /trackRemoveCoupon\(\);/);
+});

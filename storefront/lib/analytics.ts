@@ -206,8 +206,8 @@ export function accountParam(status: "loading" | "anon" | "ready"): Conta | unde
  * Sem a marca, nada vai.
  */
 export function purchaseCoupon(coupons?: { code: string; promo?: boolean }[]): string | undefined {
-  const promo = (coupons ?? []).find((c) => c.promo === true && c.code.trim() !== "" && !/^IND-/i.test(c.code.trim()));
-  return promo ? promo.code.trim() : undefined;
+  const promo = (coupons ?? []).find((c) => c.promo === true && promoCodeOnly(c.code) !== undefined);
+  return promo ? promoCodeOnly(promo.code) : undefined;
 }
 
 export function trackBeginCheckout(
@@ -278,10 +278,21 @@ export function trackAddPaymentInfo(lines: CartLine[], totalCents: number, payme
   });
 }
 
-export function trackApplyCoupon(coupon: string, discountCents: number): void {
+/**
+ * G1445 (Lead, 28/12): o código de indicação (IND-…) é de uma pessoa e nunca vai ao GA nem ao
+ * Pixel. Só o código promocional entra no `coupon`; o resto sai sem o campo.
+ */
+export function promoCodeOnly(code?: string): string | undefined {
+  const c = (code ?? "").trim();
+  return c !== "" && !/^IND-/i.test(c) ? c : undefined;
+}
+
+/** O cupom da carteira (indicação) chega sem código: conta o uso e o desconto, sem a pessoa. */
+export function trackApplyCoupon(coupon: string | undefined, discountCents: number): void {
+  const code = promoCodeOnly(coupon);
   send("apply_coupon", {
     currency: CURRENCY,
-    coupon,
+    ...(code ? { coupon: code } : {}),
     discount: reais(discountCents),
   });
 }
@@ -419,8 +430,9 @@ export function trackShareReferral(method: "whatsapp" | "copy_code" | "copy_link
   send("share", { method, content_type: "referral" });
 }
 
-export function trackRemoveCoupon(coupon: string): void {
-  send("remove_coupon", { coupon });
+export function trackRemoveCoupon(coupon?: string): void {
+  const code = promoCodeOnly(coupon);
+  send("remove_coupon", code ? { coupon: code } : {});
 }
 
 export function trackCouponError(reason: string): void {
