@@ -97,8 +97,8 @@ test("G577: o /api/cupom manda as linhas (SKU e quantidade) e o pedido manda pro
   const pedido = src("app/api/pedido/route.ts");
   assert.match(pedido, /promoSkus: rawPromoSkus, \.\.\.rest/);
   assert.match(pedido, /\.\.\.\(promoCode \? \{ promoSkus \} : \{\}\)/);
-  // G1187: o checkPromo mudou para lib/coupons.ts, com o mesmo corpo.
-  assert.match(src("lib/coupons.ts"), /body: JSON\.stringify\(\{ code, lines: promoCheckLines\(lines\) \}\)/);
+  // G1187: o checkPromo mudou para lib/coupons.ts, com o mesmo corpo. G1440: mais o CPF, sem conta.
+  assert.match(src("lib/coupons.ts"), /body: JSON\.stringify\(\{ code, lines: promoCheckLines\(lines\), \.\.\.\(cpf \? \{ cpf \} : \{\}\) \}\)/);
   const view = src("components/checkout/CheckoutView.tsx");
   assert.match(view, /promoSkus: promo \? promoSkusIn\(lines, promo\) : \[\]/);
 });
@@ -129,7 +129,7 @@ test("G577: promo_changed não cria pedido, atualiza as linhas e o total, e list
 test("G577: o carrinho mudou com o cupom de novidades: pergunta de novo ao servidor", () => {
   const view = src("components/checkout/CheckoutView.tsx");
   assert.match(view, /promo\.novidadesHoras <= 0 \|\| promoLinesKey === linesKey/);
-  assert.match(view, /checkPromo\(code, lines\)/);
+  assert.match(view, /checkPromo\(code, lines, promoCPF\)/);
   // Marca da linha e frase embaixo do cupom vêm de lib/coupons.ts, sem texto solto.
   assert.match(view, /promoLineNote\(promo, l\.sku\)/);
   assert.match(view, /promoUnitsNote\(lines, promo\)/);
