@@ -7,7 +7,8 @@ interface StockInput {
   lines?: { sku?: unknown; qty?: unknown }[];
 }
 
-// Quanto há agora de cada item do carrinho, para a tela avisar antes do pagamento.
+// Quanto há agora de cada item do carrinho, e o preço de hoje (G1230), para a tela
+// avisar antes do pagamento.
 export async function POST(req: Request): Promise<Response> {
   const body = (await req.json().catch(() => null)) as StockInput | null;
   const raw = Array.isArray(body?.lines) ? body.lines.slice(0, MAX_LINES) : [];
@@ -20,9 +21,9 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "sem itens" }, { status: 400, headers: NO_STORE });
   }
   try {
-    const stock = await cartStock(lines);
-    if (stock) {
-      return Response.json({ stock }, { headers: NO_STORE });
+    const now = await cartStock(lines);
+    if (now) {
+      return Response.json(now, { headers: NO_STORE });
     }
   } catch {
     // servidor fora do ar: a tela fica como está e o pedido ainda confere o estoque

@@ -13,9 +13,11 @@ const STUBS = {
     "const g=globalThis.__g1084;export const useRef=(v)=>({current:v});export const useEffect=(fn)=>{g.cleanup=fn()||(()=>{});};",
   ),
   "@/lib/cart": stub("export const useCart=()=>globalThis.__g1084.cart;"),
-  "@/lib/cart-add": stub("export const stockNotice=()=>'';"),
+  "@/lib/cart-add": stub("export const stockNotice=()=>'';export const priceChanges=()=>({});export const priceNotice=()=>null;"),
   "@/lib/cart-order": stub("export const dropOwnShortage=()=>{};"),
-  "@/lib/stock-now": stub("export const fetchStock=(items)=>globalThis.__g1084.fetchStock(items);"),
+  "@/lib/stock-now": stub(
+    "export const fetchCartNow=(items)=>globalThis.__g1084.fetchStock(items).then((stock)=>stock&&{stock,prices:{}});",
+  ),
 };
 
 registerHooks({
@@ -39,7 +41,7 @@ const tick = () => new Promise((r) => setImmediate(r));
 function mount() {
   const asked = [];
   const pending = [];
-  g.cart = { lines: [{ sku: "OP01-120", qty: 1 }], soldOut: [], cap: () => {} };
+  g.cart = { lines: [{ sku: "OP01-120", qty: 1 }], soldOut: [], cap: () => {}, reprice: () => {} };
   g.fetchStock = (items) => {
     asked.push(items);
     return new Promise((r) => pending.push(r));
