@@ -58,6 +58,17 @@ export async function GET(req: Request): Promise<Response> {
   ];
   const statuses: number[] = [];
   for (let i = 0; i < paths.length; i += BATCH) {
+    statuses.push(await submit(paths.slice(i, i + BATCH)));
+  }
+  return Response.json({ submitted: paths.length, status: statuses[0] ?? 0, statuses });
+}
+
+/**
+ * G1465: manda um lote e devolve o status. Uma queda de rede vira 0, em vez de derrubar o cron
+ * com 500 e perder o status dos lotes que já foram; o lote seguinte ainda vai.
+ */
+async function submit(batch: string[]): Promise<number> {
+  try {
     const res = await fetch("https://api.indexnow.org/indexnow", {
       method: "POST",
       headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -65,10 +76,11 @@ export async function GET(req: Request): Promise<Response> {
         host: new URL(siteURL).host,
         key: INDEXNOW_KEY,
         keyLocation: absoluteURL(`/${INDEXNOW_KEY}.txt`),
-        urlList: paths.slice(i, i + BATCH).map((p) => absoluteURL(p)),
+        urlList: batch.map((p) => absoluteURL(p)),
       }),
     });
-    statuses.push(res.status);
+    return res.status;
+  } catch {
+    return 0;
   }
-  return Response.json({ submitted: paths.length, status: statuses[0] ?? 0, statuses });
 }
