@@ -42,6 +42,7 @@ import {
   mayMissChristmas,
   pickupFirstForChristmas,
 } from "@/lib/christmas";
+import { NEW_YEAR_PICKUP_FIRST_LINE, newYearShippingLine, pickupFirstForNewYear } from "@/lib/new-year";
 import { useAccount } from "@/lib/account";
 import { useAccountWait } from "@/lib/account-wait";
 import {
@@ -989,7 +990,8 @@ export default function CheckoutView({
   // Lote 264 (G828): a retirada continua igual; só ganha o aviso do Natal até 25/12.
   const christmasClosed = useChristmasClosed();
   // G1064: e o do Ano Novo (31/12 e 01/01), de 26/12 até 01/01, do mesmo jeito.
-  const newYearClosed = useNewYearClosed();
+  // G1476: na variante (a), com o prazo da retirada (newYearPickupNote).
+  const newYearClosed = useNewYearClosed(null, true);
   const pickupOption = local.find((s) => isPickup(s.serviceID)) ?? null;
   const joinOption = local.find((s) => isJoin(s.serviceID)) ?? null;
   const vaultOption = local.find((s) => isVault(s.serviceID)) ?? null;
@@ -2017,11 +2019,19 @@ export default function CheckoutView({
     hasCEP && !localScreen && allMissChristmas((carriers ?? []).map((s) => mayMissChristmas(s.deliveryDays, lines)));
   // G913 (CEO): com CEP de Goiânia ou região, até a véspera do Natal, a retirada vai para o 1º lugar. Só muda
   // a ordem: nada vem marcado, e preço, frete e a escolha de cada um seguem iguais.
-  const pickupFirst = pickupFirstForChristmas(cepDigits);
+  // G1476 (design.md, "G1476 · Ano-Novo"): 1 linha acima das opções só quando TODAS as
+  // transportadoras têm previsão depois de 31/12, até 31/12 às 23h59. Na variante (a), com CEP de
+  // Goiânia e antes do prazo, a retirada sobe para o 1º lugar, também sem vir marcada.
+  const newYearLine =
+    hasCEP && !localScreen && !christmasLine
+      ? newYearShippingLine((carriers ?? []).map((s) => deliveryBy(s.deliveryDays, lines)))
+      : null;
+  const newYearFirst = pickupFirstForNewYear(cepDigits, !!newYearLine);
+  const pickupFirst = pickupFirstForChristmas(cepDigits) || newYearFirst;
   const pickupCard = pickupOption && pickupAsCard && mode !== "vault" && (
     <ChoiceCard
       title="Retirar em Goiânia-GO"
-      lines={[...(pickupFirst && christmasLine ? [CHRISTMAS_PICKUP_FIRST_LINE] : []), "Você busca. Dia combinado pelo WhatsApp.", <StoreHoursInline key="horario" capital />]}
+      lines={[...(pickupFirst && christmasLine ? [CHRISTMAS_PICKUP_FIRST_LINE] : []), ...(newYearFirst ? [NEW_YEAR_PICKUP_FIRST_LINE] : []), "Você busca. Dia combinado pelo WhatsApp.", <StoreHoursInline key="horario" capital />]}
       price="GRATIS"
       note={christmasClosed ? christmasClosedNote() : (newYearClosed ?? undefined)}
       selected={mode === "pickup"}
@@ -2306,6 +2316,7 @@ export default function CheckoutView({
                     )}
                     {/* G913 (CEO): 1 linha acima das opções no lugar do aviso repetido em cada transportadora. */}
                     {christmasLine && <p className="mb-3 text-sm font-bold text-white">{christmasShippingLine()}</p>}
+                    {newYearLine && <p className="mb-3 text-sm font-bold text-white">{newYearLine}</p>}
                     <div className="grid grid-cols-[minmax(0,1fr)] gap-[9px]" role="radiogroup" aria-label="Como receber">
                       {pickupFirst && pickupCard}
                       {hasCEP &&
@@ -2973,7 +2984,7 @@ export function PickupPlace() {
   return (
     <>
       <p className="text-muted">{STORE_ADDRESS_SHORT}</p>
-      <ChristmasClosedNote className="font-bold text-white" />
+      <ChristmasClosedNote retirada className="font-bold text-white" />
       <p className="text-muted">
         <StoreHoursInline capital />
       </p>

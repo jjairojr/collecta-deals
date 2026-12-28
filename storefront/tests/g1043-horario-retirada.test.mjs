@@ -49,6 +49,7 @@ const h = React.createElement;
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { STORE_HOURS, STORE_HOURS_PARTS, STORE_HOURS_TEXT, STORE_ADDRESS_SHORT } = await import("../lib/store.ts");
 const { CHRISTMAS_PICKUP_FIRST_LINE } = await import("../lib/christmas.ts");
+const { NEW_YEAR_PICKUP_FIRST_LINE } = await import("../lib/new-year.ts");
 const { default: StoreHoursInline } = await import("../components/chrome/StoreHoursInline.tsx");
 const { default: ChristmasClosedNote } = await import("../components/chrome/ChristmasClosedNote.tsx");
 const { default: FreeShippingNote } = await import("../components/product/FreeShippingNote.tsx");
@@ -70,10 +71,10 @@ function trecho(fonte, escopo) {
 }
 
 // O cartão da retirada: as linhas do arquivo, com a retirada na ordem de sempre e com a de Natal.
-function cartaoRetirada({ pickupFirst = false, christmasLine = false } = {}) {
+function cartaoRetirada({ pickupFirst = false, christmasLine = false, newYearFirst = false } = {}) {
   const m = checkout.match(/title="Retirar em Goiânia-GO"\s*lines=\{(\[[^\n]*\])\}/);
   assert.ok(m, "o cartão da retirada tem a lista de linhas numa linha só");
-  const lines = trecho(`return ${m[1]};`, { pickupFirst, christmasLine, CHRISTMAS_PICKUP_FIRST_LINE, StoreHoursInline });
+  const lines = trecho(`return ${m[1]};`, { pickupFirst, christmasLine, newYearFirst, CHRISTMAS_PICKUP_FIRST_LINE, NEW_YEAR_PICKUP_FIRST_LINE, StoreHoursInline });
   return renderToStaticMarkup(h(ChoiceCard, { title: "Retirar em Goiânia-GO", lines, price: "GRATIS", selected: false, onSelect() {} }));
 }
 
@@ -125,7 +126,7 @@ test("G1043.1 as 3 telas mostram o horário de STORE_HOURS, igual ao da etapa 4"
   assert.equal(STORE_HOURS_TEXT, "seg a sex, 13h às 20h; sáb, 13h às 22h; dom, 10h às 22h");
   assert.ok(texto(produto()).includes(`. Em Goiânia, retire na loja sem frete: ${STORE_HOURS_TEXT}.`), texto(produto()));
   assert.ok(texto(carrinho()).includes(`. Em Goiânia, retire na loja sem frete: ${STORE_HOURS_TEXT}.`), texto(carrinho()));
-  for (const caso of [{}, { pickupFirst: true, christmasLine: true }]) {
+  for (const caso of [{}, { pickupFirst: true, christmasLine: true }, { pickupFirst: true, newYearFirst: true }]) {
     const cartao = cartaoRetirada(caso);
     const linhas = [...cartao.matchAll(/<span class="block text-\[13px\][^"]*">([\s\S]*?)<\/span>(?=<span class="block text-\[13px\]|<\/span>)/g)].map((l) => texto(l[1]));
     assert.equal(linhas.at(-2), "Você busca. Dia combinado pelo WhatsApp.");

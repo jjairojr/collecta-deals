@@ -1,5 +1,6 @@
 import { afterChristmas, beforeChristmas, pickupBeforeChristmas } from "@/lib/christmas";
 import { GIFT_GUIDE_SLUG } from "@/lib/gift-pickup";
+import { NEW_YEAR_ID, NEW_YEAR_LINK, NEW_YEAR_QUESTION, newYearAnswer } from "@/lib/new-year";
 import { storeNow } from "@/lib/preorder";
 import type { FaqItem } from "@/lib/seo";
 import { HANDLING_LABEL } from "@/lib/store";
@@ -58,12 +59,34 @@ export function guideNow(guide: Guide, now: string = storeNow()): Guide {
     return guide;
   }
   const { question, ...rest } = guide;
-  return {
-    ...rest,
-    ...guide.afterChristmas,
-    faq: guide.faq.filter((f) => f.id !== CHRISTMAS_ID),
-    ...(question && question.href !== `#${CHRISTMAS_ID}` ? { question } : {}),
-  };
+  return withNewYear(
+    {
+      ...rest,
+      ...guide.afterChristmas,
+      faq: guide.faq.filter((f) => f.id !== CHRISTMAS_ID),
+      ...(question && question.href !== `#${CHRISTMAS_ID}` ? { question } : {}),
+    },
+    now,
+  );
+}
+
+/** G1476: a pergunta do Ano-Novo entra logo antes desta, no guia de presente. */
+const NEW_YEAR_BEFORE = "Quanto tempo o presente leva para chegar?";
+
+/**
+ * G1476 (design.md, "G1476 · Ano-Novo"): no guia de presente, enquanto newYearAnswer vale, o
+ * link do alto "Chega antes do Ano-Novo?" e a pergunta no FAQ, antes da do prazo. O title e a
+ * description não mudam. Chamar de novo não repete a pergunta.
+ */
+function withNewYear(guide: Guide, now: string): Guide {
+  const a = newYearAnswer(now);
+  if (guide.slug !== GIFT_GUIDE_SLUG || !a || guide.faq.some((f) => f.id === NEW_YEAR_ID)) {
+    return guide;
+  }
+  const at = guide.faq.findIndex((f) => f.q === NEW_YEAR_BEFORE);
+  const faq = [...guide.faq];
+  faq.splice(at < 0 ? faq.length : at, 0, { id: NEW_YEAR_ID, q: NEW_YEAR_QUESTION, a });
+  return { ...guide, faq, question: { label: NEW_YEAR_LINK, href: `#${NEW_YEAR_ID}` } };
 }
 
 /**

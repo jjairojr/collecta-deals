@@ -201,7 +201,8 @@ test("G1064.8 a opção Retirar só ganha o aviso: continua lá e selecionável"
   assert.ok(html.includes(NEW_YEAR_CLOSED_NOTE));
   assert.ok(html.includes('role="radio"') && !html.includes("disabled"));
   const checkout = read("components/checkout/CheckoutView.tsx");
-  assert.match(checkout, /const newYearClosed = useNewYearClosed\(\);/);
+  // G1476: a Retirada pede a nota com o prazo da retirada (na variante b, o mesmo texto).
+  assert.match(checkout, /const newYearClosed = useNewYearClosed\(null, true\);/);
   assert.match(checkout, /note=\{christmasClosed \? christmasClosedNote\(\) : \(newYearClosed \?\? undefined\)\}/);
   assert.doesNotMatch(checkout, /NEW_YEAR_CLOSED_NOTE/, "o texto vem da conta do dia (useNewYearClosed)");
 });

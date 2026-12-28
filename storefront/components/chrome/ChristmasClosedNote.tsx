@@ -12,6 +12,7 @@ import {
   pickupBeforeChristmas,
   showChristmasClosed,
 } from "@/lib/christmas";
+import { newYearPickupNote } from "@/lib/new-year";
 
 /**
  * Lote 264 (G828): se o aviso do Natal aparece. O servidor passa `initial` (a conta dele na
@@ -30,12 +31,14 @@ export function useChristmasClosed(initial = false): boolean {
 /**
  * G1064: a mesma conta para o aviso do Ano Novo (newYearClosedNote), de 26/12 até 01/01. Guarda o
  * texto: uma página montada até 31/12 e aberta em 01/01 troca "31/12 e 01/01" por "01/01".
+ * G1476: `pickup` (a Retirada do checkout) usa newYearPickupNote, que na variante (a) ganha o
+ * prazo da retirada. Na (b), o mesmo texto.
  */
-export function useNewYearClosed(initial: string | null = null): string | null {
+export function useNewYearClosed(initial: string | null = null, pickup = false): string | null {
   const [note, setNote] = useState(initial);
   useEffect(() => {
-    setNote(newYearClosedNote());
-  }, []);
+    setNote(pickup ? newYearPickupNote() : newYearClosedNote());
+  }, [pickup]);
   return note;
 }
 
@@ -82,6 +85,7 @@ export default function ChristmasClosedNote({
   initial = false,
   pickup = true,
   newYear = null,
+  retirada = false,
   className = "",
 }: {
   initial?: boolean;
@@ -89,11 +93,13 @@ export default function ChristmasClosedNote({
   pickup?: boolean;
   /** G1064: a conta do servidor para o aviso do Ano Novo (newYearClosedNote). */
   newYear?: string | null;
+  /** G1476: na Retirada do checkout (PickupPlace), a nota com o prazo da retirada (newYearPickupNote). */
+  retirada?: boolean;
   className?: string;
 }) {
   const show = useChristmasClosed(initial);
   const open = usePickupBeforeChristmas(pickup);
-  const newYearNote = useNewYearClosed(newYear);
+  const newYearNote = useNewYearClosed(newYear, retirada);
   if (show) {
     return <span className={`block ${className}`}>{open ? CHRISTMAS_CLOSED_NOTE : CHRISTMAS_CLOSED_NOTE_LATE}</span>;
   }
