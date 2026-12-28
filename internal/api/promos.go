@@ -22,6 +22,8 @@ const (
 	promoNotYet     = "Esse cupom ainda não começou a valer"
 	promoExpired    = "Esse cupom expirou"
 	promoExhausted  = "Esse cupom esgotou"
+	// G1440: o mesmo código vale uma vez por pessoa (CPF) e por conta.
+	promoUsedByBuyer = "Cupom já usado neste CPF"
 	// Texto do Designer (design.md, Lote 177).
 	promoOnlyNew = "Esse cupom vale só para as novidades, e o carrinho não tem nenhuma"
 	// Rótulos de recusa que não vêm de promoRejection (orders.go e coupons.go).
@@ -49,6 +51,7 @@ var (
 	refusalNotYet      = couponRefusal{promoNotYet, "Esse cupom ainda não começou a valer. Siga sem ele ou use outro."}
 	refusalExpired     = couponRefusal{promoExpired, "Esse cupom já venceu. Siga sem ele ou use outro."}
 	refusalExhausted   = couponRefusal{promoExhausted, "Esse cupom já acabou. Siga sem ele ou use outro."}
+	refusalUsedByBuyer = couponRefusal{promoUsedByBuyer, "Esse cupom já foi usado neste CPF. Ele vale uma vez por pessoa."}
 	refusalOnlyNew     = couponRefusal{promoOnlyNew, "Esse cupom vale só para as novidades, e o carrinho não tem nenhuma. Siga sem ele ou adicione uma novidade."}
 	refusalUnavailable = couponRefusal{couponsUnavailable, "Não conseguimos usar seus cupons agora. Nada foi cobrado. Tente de novo em instantes ou siga sem eles."}
 	refusalCoverAll    = couponRefusal{couponsCoverAll, "O desconto dos cupons cobre o pedido inteiro, e o site não fecha pedido de R$ 0. Nada foi cobrado. Use menos cupons ou adicione itens."}
@@ -209,7 +212,23 @@ func hasPurchase(existing []orders.Order, userID, cpf string, now time.Time) boo
 		if !countsAsPurchase(o, now) {
 			continue
 		}
-		if o.CollectaUserID == userID || (cpf != "" && o.Buyer.CPF == cpf) {
+		if samePromoBuyer(o, userID, cpf) {
+			return true
+		}
+	}
+	return false
+}
+
+// samePromoBuyer diz se o pedido é da mesma conta ou do mesmo CPF. Conta vazia não
+// compara (G1440): sem isso, todo pedido de visitante seria "da mesma pessoa".
+func samePromoBuyer(o orders.Order, userID, cpf string) bool {
+	return (userID != "" && o.CollectaUserID == userID) || (cpf != "" && o.Buyer.CPF == cpf)
+}
+
+// buyerUsedPromo diz se a conta ou o CPF já tem pedido que conta com este código.
+func buyerUsedPromo(existing []orders.Order, code, userID, cpf string, now time.Time) bool {
+	for _, o := range existing {
+		if o.Promo != nil && o.Promo.Code == code && countsAsPurchase(o, now) && samePromoBuyer(o, userID, cpf) {
 			return true
 		}
 	}
@@ -246,6 +265,10 @@ func promoRejection(p promos.Promo, existing []orders.Order, userID, cpf string,
 	if p.FirstOrderOnly && hasPurchase(existing, userID, cpf, now) {
 		return refusalNotFirst, true
 	}
+	// G1440: depois da primeira compra, para o BEMVINDO manter o motivo de antes.
+	if buyerUsedPromo(existing, p.Code, userID, cpf, now) {
+		return refusalUsedByBuyer, true
+	}
 	return couponRefusal{}, false
 }
 
@@ -260,6 +283,9 @@ func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Code           string `json:"code"`
 		CollectaUserID string `json:"collectaUserId"`
+		// CPF é opcional (G1440). Sem ele, a conferência pula só o limite por CPF;
+		// o pedido confere de novo com o CPF do comprador.
+		CPF string `json:"cpf"`
 		// Lines são as linhas do carrinho, para o site saber quais ganham o cupom.
 		Lines []struct {
 			SKU string `json:"sku"`
@@ -270,8 +296,9 @@ func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID := strings.TrimSpace(in.CollectaUserID)
-	if userID == "" {
-		writeError(w, http.StatusBadRequest, map[string]any{"error": "cupom exige login"})
+	cpf := digits(in.CPF)
+	if cpf != "" && !validCPF(cpf) {
+		writeError(w, http.StatusBadRequest, map[string]any{"error": "cpf inválido"})
 		return
 	}
 	p, ok := s.lookupPromo(in.Code)
@@ -284,7 +311,8 @@ func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	if ref, refused := promoRejection(p, all, userID, "", -1, time.Now()); refused {
+	now := time.Now()
+	if ref, refused := promoRejection(p, withoutOwnAttempts(all, userID, cpf, now), userID, cpf, -1, now); refused {
 		writeError(w, http.StatusConflict, ref.body())
 		return
 	}
@@ -311,6 +339,22 @@ func (s *Server) handlePromoCheck(w http.ResponseWriter, r *http.Request) {
 		"novidadesHoras": p.NovidadesHoras,
 		"eligibleSkus":   eligible,
 	})
+}
+
+// withoutOwnAttempts tira da lista as tentativas abertas da mesma pessoa, que o
+// pedido novo cancelaria (cancelPending em CreateBeside). Assim a conferência
+// não recusa quem volta ao próprio Pix, e o pedido decide igual.
+func withoutOwnAttempts(all []orders.Order, userID, cpf string, now time.Time) []orders.Order {
+	out := make([]orders.Order, 0, len(all))
+	for _, o := range all {
+		st := orders.EffectiveStatus(o, now)
+		open := (st == orders.StatusPending || st == orders.StatusFailed) && !o.MP.HasApproved() && !cardMayCharge(o.MP) && o.VaultShip == nil
+		if open && samePromoBuyer(o, userID, cpf) {
+			continue
+		}
+		out = append(out, o)
+	}
+	return out
 }
 
 type promoView struct {
