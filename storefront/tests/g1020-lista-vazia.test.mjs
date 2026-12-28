@@ -83,7 +83,7 @@ test("G1020: nenhuma esgotada do catálogo de teste leva a uma lista vazia", () 
   const destinos = new Map();
   for (const item of catalogo.soldOut.singles) {
     const { versions, sameName, sameSet } = relatedCards(item, catalogo.singles);
-    const firstGrid = sameName.length > 0 ? "a" : sameSet.length > 0 ? "b" : undefined;
+    const firstGrid = sameSet.length > 0 ? "b" : sameName.length > 0 ? "a" : undefined;
     const next = cardNext(otherVersion(versions), firstGrid, cardsListPath(item.game, catalogo.singles));
     assert.ok(next, item.slug);
     if (next.href.startsWith("/singles")) {
