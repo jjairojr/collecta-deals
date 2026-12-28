@@ -75,6 +75,8 @@ export default function ArtPlaceholder({
         height={700}
         sizes={sizes}
         priority={priority}
+        // G1157: o Next 15 carrega na hora com priority, mas não põe prioridade alta na <img>.
+        fetchPriority={priority ? "high" : undefined}
         onError={() => setFailed(true)}
         className={`h-full w-full ${fits[fit]}${blend ? " mix-blend-multiply" : ""}`}
       />
