@@ -51,7 +51,7 @@ var (
 	refusalNotYet      = couponRefusal{promoNotYet, "Esse cupom ainda não começou a valer. Siga sem ele ou use outro."}
 	refusalExpired     = couponRefusal{promoExpired, "Esse cupom já venceu. Siga sem ele ou use outro."}
 	refusalExhausted   = couponRefusal{promoExhausted, "Esse cupom já acabou. Siga sem ele ou use outro."}
-	refusalUsedByBuyer = couponRefusal{promoUsedByBuyer, "Esse cupom já foi usado neste CPF. Ele vale uma vez por pessoa."}
+	refusalUsedByBuyer = couponRefusal{promoUsedByBuyer, "Este cupom já foi usado com este CPF. Ele vale uma vez por pessoa."}
 	refusalOnlyNew     = couponRefusal{promoOnlyNew, "Esse cupom vale só para as novidades, e o carrinho não tem nenhuma. Siga sem ele ou adicione uma novidade."}
 	refusalUnavailable = couponRefusal{couponsUnavailable, "Não conseguimos usar seus cupons agora. Nada foi cobrado. Tente de novo em instantes ou siga sem eles."}
 	refusalCoverAll    = couponRefusal{couponsCoverAll, "O desconto dos cupons cobre o pedido inteiro, e o site não fecha pedido de R$ 0. Nada foi cobrado. Use menos cupons ou adicione itens."}
@@ -225,6 +225,9 @@ func samePromoBuyer(o orders.Order, userID, cpf string) bool {
 	return (userID != "" && o.CollectaUserID == userID) || (cpf != "" && o.Buyer.CPF == cpf)
 }
 
+// oncePerBuyerCodes são os códigos que valem 1 vez por CPF e 1 por conta (CEO, G1440).
+var oncePerBuyerCodes = map[string]bool{"ANONOVO10": true, "BEMVINDO": true}
+
 // buyerUsedPromo diz se a conta ou o CPF já tem pedido que conta com este código.
 func buyerUsedPromo(existing []orders.Order, code, userID, cpf string, now time.Time) bool {
 	for _, o := range existing {
@@ -266,7 +269,8 @@ func promoRejection(p promos.Promo, existing []orders.Order, userID, cpf string,
 		return refusalNotFirst, true
 	}
 	// G1440: depois da primeira compra, para o BEMVINDO manter o motivo de antes.
-	if buyerUsedPromo(existing, p.Code, userID, cpf, now) {
+	// Só nos códigos que o CEO escolheu; os outros ficam com a regra de antes.
+	if oncePerBuyerCodes[p.Code] && buyerUsedPromo(existing, p.Code, userID, cpf, now) {
 		return refusalUsedByBuyer, true
 	}
 	return couponRefusal{}, false

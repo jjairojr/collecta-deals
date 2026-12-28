@@ -189,3 +189,22 @@ func TestG1440CheckRejectsBadCPF(t *testing.T) {
 		t.Fatalf("cpf inválido: %d %s", code, body)
 	}
 }
+
+// Código fora de ANONOVO10 e BEMVINDO fica com a regra de antes: vale sem conta e
+// não tem o limite por CPF (CEO, G1440).
+func TestG1440OtherCodeKeepsOldRule(t *testing.T) {
+	f := checkoutServer(t)
+	p := promos.Promo{Code: "NATAL10", Kind: promos.KindPercent, PercentBps: 1000, Active: true}
+	if _, err := f.s.Checkout.Promos.Add(p); err != nil {
+		t.Fatal(err)
+	}
+	first := f.createPromoOrder(t, guestPromoBody("NATAL10", g1440CPF, "ana@example.com"))
+	f.markPaid(t, first.ID)
+	if code, body := f.g1440Check(t, map[string]string{"code": "NATAL10", "cpf": g1440CPF}); code != http.StatusOK {
+		t.Fatalf("check outro código, mesmo CPF: %d %s", code, body)
+	}
+	second := f.createPromoOrder(t, guestPromoBody("NATAL10", g1440CPF, "outra@example.com"))
+	if second.Promo == nil || second.Promo.Code != "NATAL10" {
+		t.Fatalf("segundo uso de outro código: promo %+v", second.Promo)
+	}
+}
