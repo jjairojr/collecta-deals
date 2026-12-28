@@ -1,4 +1,5 @@
 import type { CardForm } from "@/lib/card-in-site";
+import { savedCartOrder } from "@/lib/cart-order";
 import type { SitePix } from "@/lib/pix-in-site";
 import type { CartLine, ProductKind } from "@/lib/types";
 
@@ -480,16 +481,21 @@ export const ORDER_STORAGE_PREFIX = "collecta.purchase.";
  * (G565, lib/backend.ts, lista REPETE), e a tela segue em CALCULANDO FRETE... até a
  * resposta final. Antes (G397) o navegador repetia; agora não, para não somar
  * tentativas. Valor, regra e opções do frete não mudam.
+ *
+ * G1431: leva o id do último pedido deste navegador (`ownOrderId`), para a cotação não
+ * descontar a reserva do próprio Pix aberto. Sem id guardado, fica undefined e o JSON
+ * não leva o campo.
  */
 export async function quoteShipping(
   cep: string,
   lines: OrderLineInput[],
   paymentMethod: "pix" | "card",
 ): Promise<ShippingOption[]> {
+  const ownOrderId = savedCartOrder()?.id;
   const res = await fetch("/api/frete", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cep, lines, paymentMethod }),
+    body: JSON.stringify({ cep, lines, paymentMethod, ownOrderId }),
   });
   const data = (await res.json()) as { services?: ShippingOption[] } & Partial<CheckoutError>;
   if (data.error === "out_of_stock" && data.lines) {
