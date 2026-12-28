@@ -382,7 +382,7 @@ export function cents(brl: number): number {
   return Math.round(brl * 100);
 }
 
-/** Nenhum item do carrinho tem estoque. `stock` é o que o servidor achou de cada um. */
+/** Falta estoque de algum item do carrinho (G1443: de todos ou de parte). `stock` é o que o servidor achou de cada um. */
 export class OutOfStock extends Error {
   readonly stock: Record<string, number>;
 
@@ -500,6 +500,12 @@ export async function quoteShipping(
   }
   if (!res.ok) {
     throw new Error(data.error ?? "frete indisponível");
+  }
+  // G1443: desde a G1277 a cotação responde 200 com as faltas em `lines` quando só parte do
+  // carrinho acabou, e o frete vem do que sobrou. É o mesmo corte do 409: o carrinho diminui,
+  // o aviso aparece e a cotação roda de novo com o carrinho certo.
+  if (data.lines && data.lines.length > 0) {
+    throw new OutOfStock(data.lines);
   }
   if (data.carriersFailed === true) {
     throw new CarriersFailed();

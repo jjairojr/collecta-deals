@@ -703,6 +703,11 @@ export default function CheckoutView({
           return;
         }
         if (isOutOfStock(err)) {
+          // G1443: o mesmo aviso do PAGAR, já na cotação (409 ou 200 com faltas).
+          const note = stockNotice(linesNow.current, err.stock);
+          if (note) {
+            setNotice(note);
+          }
           // #409 (ACEITE b): o corte que não muda o carrinho não cota de novo. Esta cotação
           // termina aqui, como falha, senão a volta do checkout espera por ela para sempre.
           const changed = capChanges(linesNow.current, err.stock);
@@ -771,6 +776,10 @@ export default function CheckoutView({
         }
         if (isOutOfStock(err)) {
           // #409 (ACEITE b): o mesmo na cotação por CEP. Sem mudar o carrinho, termina como falha.
+          const note = stockNotice(linesNow.current, err.stock);
+          if (note) {
+            setNotice(note);
+          }
           const changed = capChanges(linesNow.current, err.stock);
           cap(err.stock);
           if (!changed) {
