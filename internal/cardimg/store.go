@@ -3,6 +3,7 @@ package cardimg
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -15,6 +16,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"opdeals/internal/httpx"
 	"opdeals/internal/logx"
 )
 
@@ -24,6 +26,16 @@ import (
 // solver while CDN image downloads (a different host) stay direct.
 type Fetcher interface {
 	Get(ctx context.Context, url string) ([]byte, error)
+}
+
+// ErrNoImage means the card page loaded but carries no artwork.
+var ErrNoImage = errors.New("no image on card page")
+
+// IsMissing reports whether a Fetch or FetchURL error means the art does not
+// exist (the card page or the image answered 404/410, or the page has no
+// image), rather than a temporary failure such as a timeout, a block or a 5xx.
+func IsMissing(err error) bool {
+	return errors.Is(err, ErrNoImage) || httpx.IsNotFound(err)
 }
 
 type Item struct {
@@ -295,7 +307,7 @@ func (s *Store) Resolve(ctx context.Context, set, number, pageURL string) (strin
 		m = sealedImageRe.Find(body)
 	}
 	if m == nil {
-		return "", fmt.Errorf("no image on card page %s", number)
+		return "", fmt.Errorf("%w %s", ErrNoImage, number)
 	}
 	url := "https:" + string(m)
 	s.store(set, number, url)

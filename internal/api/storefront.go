@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"opdeals/internal/pricing"
@@ -153,7 +154,13 @@ func (s *Server) handleStorefront(w http.ResponseWriter, r *http.Request) {
 		}
 		all, err := gs.Trades.List()
 		if err != nil {
-			continue
+			// A 200 without this game took it off the feed, the sitemap and
+			// every list on the site, and the cart read its items as sold out.
+			// 503 makes the site retry and keep its last good copy (G1216).
+			log.Printf("storefront: estoque de %s ilegível: %v", gs.Game.ID, err)
+			w.Header().Set("Cache-Control", "no-store")
+			http.Error(w, "storefront temporarily unavailable", http.StatusServiceUnavailable)
+			return
 		}
 		panel := panelPrices(gs.Game.ID, all)
 		all, _, err = s.expandStock(gs.Game.ID, all)
