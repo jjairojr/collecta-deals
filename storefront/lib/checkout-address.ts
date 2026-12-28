@@ -24,9 +24,11 @@ export const USE_STREET_CEP = "Use o CEP da sua rua.";
 /**
  * Termina em 000, como o CEP geral antigo de cidade que hoje só cota pela rua (G658). Cidade de CEP
  * único também termina assim e cota: só perguntar isto depois que a cotação recusou o CEP.
+ * Não vale para CEP começando com 00, que não existe (o menor é 01000-000): 00000-000 é engano
+ * de digitação e recebe o "Confira os 8 números" (G1171, V9-3).
  */
 export function isCityCEP(cep: string): boolean {
-  return /^\d{5}000$/.test(digits(cep));
+  return /^(?!00)\d{5}000$/.test(digits(cep));
 }
 
 /** O aviso do botão com o CEP recusado. */
