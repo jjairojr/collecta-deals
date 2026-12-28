@@ -185,8 +185,15 @@ export function couponReplyReason(data: { message?: unknown; reason?: unknown })
  */
 export const PROMO_UNCHECKED = "Não conseguimos conferir o código agora. Nada foi cobrado. Toque em APLICAR de novo ou siga sem ele.";
 export const PROMO_UNCHECKED_GA = "código não conferido no momento";
-/** G1440: o rótulo da medição quando o IP passou do teto de tentativas sem conta. */
+/** G1440: o IP passou do teto de tentativas sem conta. Texto da Designer; a medição tem rótulo próprio. */
+export const PROMO_TOO_MANY = "Muitas tentativas. Espere alguns minutos e tente de novo.";
 export const PROMO_TOO_MANY_GA = "muitas tentativas de código";
+/**
+ * G1440: o servidor recusou o CPF da etapa 2 (400 "cpf inválido"). Texto da Designer. O código
+ * não entra e o pedido segue sem ele.
+ */
+export const PROMO_CPF_INVALID = "Confira o CPF da etapa anterior. Ele parece ter algum número errado.";
+export const PROMO_CPF_INVALID_GA = "cpf inválido";
 
 function promoUnchecked(): CouponError {
   return new CouponError(PROMO_UNCHECKED, PROMO_UNCHECKED_GA);
@@ -222,8 +229,11 @@ export async function checkPromo(
     throw promoUnchecked();
   }
   if (res.status === 429 || data.error === "muitas_tentativas") {
-    // G1440: o teto de tentativas sem conta. O texto é o de "não conferido"; a medição, à parte.
-    throw new CouponError(PROMO_UNCHECKED, PROMO_TOO_MANY_GA);
+    // G1440: o teto de tentativas sem conta. A medição tem rótulo próprio.
+    throw new CouponError(PROMO_TOO_MANY, PROMO_TOO_MANY_GA);
+  }
+  if (res.status === 400 && data.error === PROMO_CPF_INVALID_GA) {
+    throw new CouponError(PROMO_CPF_INVALID, PROMO_CPF_INVALID_GA);
   }
   throw promoCheckError(data);
 }

@@ -56,7 +56,7 @@ import CofreBox from "@/components/cart/CofreBox";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import { christmasShippingLine } from "@/lib/christmas";
 import { useBeforeChristmas } from "@/components/chrome/ChristmasClosedNote";
-import { AD_PROMO_LINE, adPromoOn } from "@/lib/ad-promo";
+import { AD_PROMO_CODE, AD_PROMO_TEXT, adPromoOn } from "@/lib/ad-promo";
 import StoreHoursInline from "@/components/chrome/StoreHoursInline";
 
 // Quanto tempo o "Item tirado · DESFAZER" fica no lugar da linha.
@@ -571,7 +571,11 @@ export default function CartView({
             Retirando na loja em Goiânia, o total é este: sem frete.
           </p>
           {/* G1440 (CEO): o cupom do anúncio, até o fim de 04/01/2027 em São Paulo (lib/ad-promo.ts), pela hora do navegador. */}
-          {adPromo && <p className="mt-2 text-xs font-bold text-brand-soft">{AD_PROMO_LINE}</p>}
+          {adPromo && (
+            <p className="mt-2 text-xs text-white">
+              Cupom <span className="font-bold text-brand-soft">{AD_PROMO_CODE}</span>: {AD_PROMO_TEXT}
+            </p>
+          )}
 
           {note && (
             <p className="mt-3 rounded-[8px] border-[3px] border-brand px-3 py-2 text-xs text-white">{note}</p>

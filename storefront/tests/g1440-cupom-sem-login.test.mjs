@@ -23,8 +23,9 @@ registerHooks({
   },
 });
 
-const { checkPromo, CouponError, couponErrorReason, PROMO_UNCHECKED, PROMO_TOO_MANY_GA } = await import("../lib/coupons.ts");
-const { AD_PROMO_CODE, AD_PROMO_LINE, adPromoOn } = await import("../lib/ad-promo.ts");
+const { checkPromo, CouponError, couponErrorReason, PROMO_CPF_INVALID, PROMO_CPF_INVALID_GA, PROMO_TOO_MANY, PROMO_TOO_MANY_GA, PROMO_UNCHECKED } =
+  await import("../lib/coupons.ts");
+const { AD_PROMO_CODE, AD_PROMO_LINE, AD_PROMO_TEXT, adPromoOn } = await import("../lib/ad-promo.ts");
 const { allowCouponTry, resetCouponTries, COUPON_TRIES, COUPON_WINDOW_MS } = await import("../lib/coupon-try-limit.ts");
 const cupom = await import("../app/api/cupom/route.ts");
 const pedido = await import("../app/api/pedido/route.ts");
@@ -56,7 +57,9 @@ function pedirCupom(body, ip = "203.0.113.7") {
 }
 
 test("G1440: a linha do carrinho vale até 04/01/2027 23:59 de São Paulo e some depois", () => {
-  assert.equal(AD_PROMO_LINE, "Cupom ANONOVO10: 10% off. Aplique no pagamento.");
+  // Texto da Designer (design.md, "G1440 · textos do cupom sem login").
+  assert.equal(AD_PROMO_LINE, "Cupom ANONOVO10: 10% de desconto até 04/01. Use na etapa de pagamento.");
+  assert.equal(AD_PROMO_TEXT, "10% de desconto até 04/01. Use na etapa de pagamento.");
   assert.equal(AD_PROMO_CODE, "ANONOVO10");
   assert.equal(adPromoOn(Date.parse("2026-12-28T02:00:00-03:00")), true);
   assert.equal(adPromoOn(Date.parse("2027-01-04T23:59:00-03:00")), true);
@@ -71,7 +74,12 @@ test("G1440: a linha do carrinho vale até 04/01/2027 23:59 de São Paulo e some
 test("G1440: o carrinho mostra a linha só pela hora do navegador, e a etapa 3 preenche sem aplicar", () => {
   const cart = ler("components/cart/CartView.tsx");
   assert.match(cart, /setOn\(adPromoOn\(\)\)/, "a hora é a do navegador, depois de montar");
-  assert.match(cart, /\{adPromo && <p[^>]*>\{AD_PROMO_LINE\}<\/p>\}/);
+  // Logo abaixo da linha de retirada, no estilo dela; só o código em destaque.
+  const linha = cart.slice(cart.indexOf("Retirando na loja em Goiânia"), cart.indexOf("{note &&"));
+  assert.match(
+    linha,
+    /\{adPromo && \(\s*<p className="mt-2 text-xs text-white">\s*Cupom <span className="font-bold text-brand-soft">\{AD_PROMO_CODE\}<\/span>: \{AD_PROMO_TEXT\}\s*<\/p>\s*\)\}/,
+  );
   const view = ler("components/checkout/CheckoutView.tsx");
   const preenche = view.slice(view.indexOf("const adPromoFilled"), view.indexOf("const applyPromo"));
   assert.match(preenche, /step !== STEP_PAYMENT/);
@@ -110,24 +118,43 @@ test("G1440: a recusa por CPF repetido aparece com o texto do servidor e o rótu
       {
         error: "coupon_invalid",
         reason: "Cupom já usado neste CPF",
-        message: "Esse cupom já foi usado neste CPF. Ele vale uma vez por pessoa.",
+        message: "Este cupom já foi usado com este CPF. Ele vale uma vez por pessoa.",
       },
       { status: 409 },
     ),
   );
   await assert.rejects(checkPromo("ANONOVO10", LINHAS, "52998224725"), (err) => {
     assert.ok(err instanceof CouponError);
-    assert.equal(err.message, "Esse cupom já foi usado neste CPF. Ele vale uma vez por pessoa.");
+    assert.equal(err.message, "Este cupom já foi usado com este CPF. Ele vale uma vez por pessoa.");
     assert.equal(couponErrorReason(err), "Cupom já usado neste CPF");
     return true;
   });
 });
 
-test("G1440: muitas tentativas viram o texto de não conferido, com rótulo próprio", async () => {
+test("G1440: muitas tentativas mostram o texto da Designer, com rótulo próprio", async () => {
+  assert.equal(PROMO_TOO_MANY, "Muitas tentativas. Espere alguns minutos e tente de novo.");
+  assert.notEqual(PROMO_TOO_MANY, PROMO_UNCHECKED);
   gravar(() => Response.json({ error: "muitas_tentativas" }, { status: 429 }));
   await assert.rejects(checkPromo("ANONOVO10", LINHAS, "52998224725"), (err) => {
-    assert.equal(err.message, PROMO_UNCHECKED);
+    assert.equal(err.message, PROMO_TOO_MANY);
     assert.equal(couponErrorReason(err), PROMO_TOO_MANY_GA);
+    return true;
+  });
+});
+
+test("G1440: CPF recusado pelo servidor (400) pede para conferir o CPF, e o código não entra", async () => {
+  assert.equal(PROMO_CPF_INVALID, "Confira o CPF da etapa anterior. Ele parece ter algum número errado.");
+  gravar(() => Response.json({ error: "cpf inválido" }, { status: 400 }));
+  await assert.rejects(checkPromo("ANONOVO10", LINHAS, "11111111111"), (err) => {
+    assert.ok(err instanceof CouponError);
+    assert.equal(err.message, PROMO_CPF_INVALID);
+    assert.equal(couponErrorReason(err), PROMO_CPF_INVALID_GA);
+    return true;
+  });
+  // Outro 400 (corpo inválido) continua a recusa de sempre.
+  gravar(() => Response.json({ error: "pedido inválido" }, { status: 400 }));
+  await assert.rejects(checkPromo("ANONOVO10", LINHAS), (err) => {
+    assert.notEqual(err.message, PROMO_CPF_INVALID);
     return true;
   });
 });

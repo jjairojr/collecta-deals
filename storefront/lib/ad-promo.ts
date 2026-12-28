@@ -6,8 +6,11 @@
  */
 export const AD_PROMO_CODE = "ANONOVO10";
 
-/** Texto do CEO (lote G1440), até a Designer mandar o dela. */
-export const AD_PROMO_LINE = "Cupom ANONOVO10: 10% off. Aplique no pagamento.";
+/** Texto da Designer (design.md, "G1440 · textos do cupom sem login"): o que vem depois do código. */
+export const AD_PROMO_TEXT = "10% de desconto até 04/01. Use na etapa de pagamento.";
+
+/** A linha inteira, como a pessoa lê no carrinho. */
+export const AD_PROMO_LINE = `Cupom ${AD_PROMO_CODE}: ${AD_PROMO_TEXT}`;
 
 /** O cupom vale até 04/01/2027 23:59, hora de São Paulo (sem horário de verão: -03:00). */
 export const AD_PROMO_ENDS_AT = Date.parse("2027-01-05T00:00:00-03:00");
