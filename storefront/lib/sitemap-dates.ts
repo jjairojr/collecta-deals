@@ -11,8 +11,8 @@ export const MODEL_UPDATED = {
   home: "2026-12-14",
   /** Listas: /singles, jogo, coleção, páginas 2+, /selado, prateleiras, acessórios, hubs. */
   lista: "2026-12-14",
-  /** Página de produto: /carta, /selado/<slug>, /acessorio. */
-  produto: "2026-12-14",
+  /** Página de produto: /carta, /selado/<slug>, /acessorio. G1169: título novo das cartas em 25/12. */
+  produto: "2026-12-25",
   /** Página de guia: /guia/<slug>. */
   guia: "2026-12-14",
 } as const;

@@ -28,6 +28,10 @@ const caminho = (url) => new URL(url).pathname;
 // Depois do modelo e antes de hoje, para nenhuma data ser cortada para "agora".
 const depois = (horas) => new Date(ms(MODEL_UPDATED.produto) + horas * 3600 * 1000).toISOString();
 const CADASTRO = depois(10);
+// G1169: as datas acima ficam até 30 h depois do modelo. No dia em que o modelo muda, elas
+// caem no futuro e o sitemap corta para "agora". Nos testes do sitemap, o relógio fica 3 dias
+// depois do modelo, e o resultado não depende da hora em que o teste roda.
+const relogio = (t) => t.mock.timers.enable({ apis: ["Date"], now: ms(MODEL_UPDATED.produto) + 3 * 24 * 3600 * 1000 });
 // Fuso de Brasília: no texto, "menor" que CADASTRO; na hora, mais nova. Prova que compara como hora.
 const MUDOU = new Date(ms(MODEL_UPDATED.produto) + 30 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
 const MUDOU_BR = (() => {
@@ -97,7 +101,8 @@ test("G1024.2: sem o campo, o catálogo não ganha a chave e o sitemap fica igua
 for (const tipo of Object.keys(TIPOS)) {
   const { prefixo } = TIPOS[tipo];
 
-  test(`G1024.3 ${tipo}: a mudança mais nova que o cadastro e o modelo vale, no texto original`, async () => {
+  test(`G1024.3 ${tipo}: a mudança mais nova que o cadastro e o modelo vale, no texto original`, async (t) => {
+    relogio(t);
     await comCatalogo(
       {
         items: [
@@ -126,7 +131,8 @@ for (const tipo of Object.keys(TIPOS)) {
     );
   });
 
-  test(`G1024.4 ${tipo}: entre lotes do mesmo produto, vale a mudança mais nova, nas duas ordens`, async () => {
+  test(`G1024.4 ${tipo}: entre lotes do mesmo produto, vale a mudança mais nova, nas duas ordens`, async (t) => {
+    relogio(t);
     const sku = `teste|g1024|${tipo}-lotes`;
     const lote = (addedAt, siteChangedAt) => ({
       ...item(tipo, `teste-g1024-${tipo}-lotes`, { addedAt, ...(siteChangedAt === undefined ? {} : { siteChangedAt }) }),
@@ -157,7 +163,8 @@ for (const tipo of Object.keys(TIPOS)) {
   });
 }
 
-test("G1024.5: o endereço repetido (G563) ainda escolhe pelo addedAt; a mudança é a de quem ficou", async () => {
+test("G1024.5: o endereço repetido (G563) ainda escolhe pelo addedAt; a mudança é a de quem ficou", async (t) => {
+    relogio(t);
   const viva = base.items.find((i) => i.kind !== "sealed" && i.kind !== "accessory");
   const esgotada = (slug, sku, extra) => ({ ...viva, sku, slug, qty: 0, ...extra });
   const cedo = depois(2);

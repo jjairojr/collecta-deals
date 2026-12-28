@@ -15,4 +15,8 @@ export const SEALED_LANGUAGE: Record<string, SealedLanguage> = {
   "onepiece-gift-collection-one-piece-heroines": "Inglês",
   "riftbound-booster-box-radiance": "Inglês",
   "riftbound-case-radiance": "Inglês",
+  // Confirmados pela loja em 25/12/2026 (G104, via CEO): variante EN no painel, e o GTIN da
+  // box (810155275785) é o do SKU EN JASRB-04BD01-EN.
+  "riftbound-caixa-de-booster-vendetta-en": "Inglês",
+  "riftbound-booster-riftbound-vendetta": "Inglês",
 };

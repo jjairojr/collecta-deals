@@ -12,7 +12,14 @@ const { sealedProductJsonLd } = await import("../lib/seo.ts");
 const guia = await import("../lib/sealed-guide.ts");
 
 // Os produtos do site em 11/12/2026, uma linha por código. Produto novo na lista entra aqui também.
-const doSite = JSON.parse(readFileSync(new URL("./busca-catalogo.json", import.meta.url), "utf8"));
+const fotoDoSite = JSON.parse(readFileSync(new URL("./busca-catalogo.json", import.meta.url), "utf8"));
+// G1169: selados que entraram na lista depois da foto de 11/12. Ficam aqui, e não no
+// busca-catalogo.json, para não mudar o que os testes da busca esperam.
+const NOVOS = [
+  { slug: "riftbound-caixa-de-booster-vendetta-en", game: "riftbound", name: "Caixa de Booster - Vendetta" },
+  { slug: "riftbound-booster-riftbound-vendetta", game: "riftbound", name: "Booster Riftbound Vendetta" },
+];
+const doSite = { ...fotoDoSite, sealed: [...fotoDoSite.sealed, ...NOVOS] };
 
 /** O que está errado numa lista de idiomas, para um catálogo com uma linha por código. */
 function problemas(lista, { singles, sealed, accessories }) {

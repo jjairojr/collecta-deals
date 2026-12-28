@@ -28,9 +28,11 @@ const caminho = (url) => new URL(url).pathname;
 const FIXAS = ["/loja", "/torneios", "/politica-de-devolucao", "/frete", "/termos", "/privacidade", "/sobre"];
 
 test("182.1: lastmod é o mais recente entre o item e o modelo, nunca no futuro", () => {
-  const agora = new Date("2026-12-20T12:00:00Z");
+  // G1169: "agora" e o item andam com a data do modelo, para o teste não quebrar quando ela muda.
+  const agora = new Date(ms(MODEL_UPDATED.produto) + 6 * 24 * 3600 * 1000);
+  const item = new Date(ms(MODEL_UPDATED.produto) + 4 * 24 * 3600 * 1000 + 9.5 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
   // Item mais novo que o modelo: vale o item, no texto original.
-  assert.equal(pageLastModified("produto", "2026-12-18T09:30:00Z", agora), "2026-12-18T09:30:00Z");
+  assert.equal(pageLastModified("produto", item, agora), item);
   // Item mais velho: vale o modelo.
   assert.equal(pageLastModified("produto", "2026-03-01T00:00:00Z", agora), MODEL_UPDATED.produto);
   // Sem data ou com data quebrada: vale o modelo.
