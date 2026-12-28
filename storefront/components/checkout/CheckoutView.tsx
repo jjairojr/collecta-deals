@@ -135,6 +135,7 @@ import {
   stockFromLines,
   validateAddress,
   validateBuyer,
+  validCPF,
   type Address,
   type Buyer,
   type CheckoutError,
@@ -158,6 +159,7 @@ import {
   type CheckoutCoupon,
   type PromoCoupon,
 } from "@/lib/coupons";
+import { AD_PROMO_CODE, adPromoOn } from "@/lib/ad-promo";
 import { brl, brlTogether } from "@/lib/format";
 import { showsEnvelopeNote } from "@/lib/cards-envelope";
 import {
@@ -1429,6 +1431,23 @@ export default function CheckoutView({
     });
   };
 
+  // G1440: sem conta, o código vai com o CPF da etapa 2 (1 uso por CPF). Com conta, nada muda.
+  const promoCPF = accountStatus === "anon" && validCPF(buyer.cpf) ? digits(buyer.cpf) : undefined;
+
+  // G1440: na etapa 3, o código do anúncio já vem no campo, sem aplicar. Só uma vez, e só
+  // se a pessoa ainda não digitou nem aplicou nada.
+  const adPromoFilled = useRef(false);
+  useEffect(() => {
+    if (step !== STEP_PAYMENT || adPromoFilled.current) {
+      return;
+    }
+    adPromoFilled.current = true;
+    if (!promo && promoInput === "" && adPromoOn()) {
+      setPromoInput(AD_PROMO_CODE);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+
   const applyPromo = async () => {
     const code = promoInput.trim();
     if (!code) {
@@ -1438,7 +1457,7 @@ export default function CheckoutView({
     setPromoChecking(true);
     setPromoError(null);
     try {
-      const found = await checkPromo(code, lines);
+      const found = await checkPromo(code, lines, promoCPF);
       setPromo(found);
       setPromoLinesKey(linesKey);
       setPromoInput("");
@@ -1461,7 +1480,7 @@ export default function CheckoutView({
     }
     let live = true;
     const code = promo.code;
-    checkPromo(code, lines)
+    checkPromo(code, lines, promoCPF)
       .then((found) => {
         if (live) {
           setPromo(found);
@@ -2496,7 +2515,7 @@ export default function CheckoutView({
                     >
                       Entre com sua conta Collecta
                     </Link>{" "}
-                    para usar cupons de desconto e de indicação.
+                    para usar cupons de indicação.
                   </p>
                 ) : coupons === null ? (
                   <p className="font-pixel text-[9px] text-brand-soft animate-blink">CARREGANDO CUPONS...</p>
@@ -2541,58 +2560,61 @@ export default function CheckoutView({
                         </div>
                       </>
                     )}
-                    <div className="mt-5">
-                      {promo ? (
+                  </>
+                )}
+                {/* G1440: o campo do código vale também sem conta. */}
+                {(accountStatus === "anon" || coupons !== null) && (
+                  <div className="mt-5">
+                    {promo ? (
+                      <button
+                        type="button"
+                        onClick={removePromo}
+                        className="sticker flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[10px] bg-brand px-4 py-3 text-left text-white [--sh:3px]"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-pixel text-[8px]">{promo.code}</span>
+                          <span className="block text-xs text-white/90">
+                            {promoLabel(promo)} · toque para remover
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-pixel text-[11px]">−{brl(promoCents)}</span>
+                      </button>
+                    ) : (
+                      <div className="flex items-start gap-3">
+                        <Field
+                          label="Tem um código?"
+                          name="promoCode"
+                          value={promoInput}
+                          onChange={(v) => {
+                            setPromoInput(v.toUpperCase());
+                            setPromoError(null);
+                          }}
+                          error={promoError ?? undefined}
+                          onEnter={() => void applyPromo()}
+                          autoComplete="off"
+                          maxLength={40}
+                          placeholder="ex. BEMVINDO"
+                          className="min-w-0 flex-1"
+                        />
                         <button
                           type="button"
-                          onClick={removePromo}
-                          className="sticker flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[10px] bg-brand px-4 py-3 text-left text-white [--sh:3px]"
+                          onClick={() => void applyPromo()}
+                          disabled={promoChecking}
+                          className="arcade-press sticker mt-6 min-h-[48px] shrink-0 rounded-[10px] bg-brand px-4 py-3 font-pixel text-[9px] text-white [--sh:3px] disabled:cursor-wait disabled:opacity-60"
                         >
-                          <span className="min-w-0">
-                            <span className="block truncate font-pixel text-[8px]">{promo.code}</span>
-                            <span className="block text-xs text-white/90">
-                              {promoLabel(promo)} · toque para remover
-                            </span>
-                          </span>
-                          <span className="shrink-0 font-pixel text-[11px]">−{brl(promoCents)}</span>
+                          {promoChecking ? "..." : "APLICAR"}
                         </button>
-                      ) : (
-                        <div className="flex items-start gap-3">
-                          <Field
-                            label="Tem um código?"
-                            name="promoCode"
-                            value={promoInput}
-                            onChange={(v) => {
-                              setPromoInput(v.toUpperCase());
-                              setPromoError(null);
-                            }}
-                            error={promoError ?? undefined}
-                            onEnter={() => void applyPromo()}
-                            autoComplete="off"
-                            maxLength={40}
-                            placeholder="ex. BEMVINDO"
-                            className="min-w-0 flex-1"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => void applyPromo()}
-                            disabled={promoChecking}
-                            className="arcade-press sticker mt-6 min-h-[48px] shrink-0 rounded-[10px] bg-brand px-4 py-3 font-pixel text-[9px] text-white [--sh:3px] disabled:cursor-wait disabled:opacity-60"
-                          >
-                            {promoChecking ? "..." : "APLICAR"}
-                          </button>
-                        </div>
-                      )}
-                      {promo && promoUnitsNote(lines, promo) && (
-                        <p className="mt-3 text-xs text-brand-soft">{promoUnitsNote(lines, promo)}</p>
-                      )}
-                      {(selectedCoupons.length > 0 || promo) && (
-                        <p className="mt-3 text-xs text-muted">
-                          Os cupons não acumulam. Pelo WhatsApp o cupom é conferido manualmente na hora do pagamento.
-                        </p>
-                      )}
-                    </div>
-                  </>
+                      </div>
+                    )}
+                    {promo && promoUnitsNote(lines, promo) && (
+                      <p className="mt-3 text-xs text-brand-soft">{promoUnitsNote(lines, promo)}</p>
+                    )}
+                    {(selectedCoupons.length > 0 || promo) && (
+                      <p className="mt-3 text-xs text-muted">
+                        Os cupons não acumulam. Pelo WhatsApp o cupom é conferido manualmente na hora do pagamento.
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             </StepCard>

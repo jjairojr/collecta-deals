@@ -185,6 +185,8 @@ export function couponReplyReason(data: { message?: unknown; reason?: unknown })
  */
 export const PROMO_UNCHECKED = "Não conseguimos conferir o código agora. Nada foi cobrado. Toque em APLICAR de novo ou siga sem ele.";
 export const PROMO_UNCHECKED_GA = "código não conferido no momento";
+/** G1440: o rótulo da medição quando o IP passou do teto de tentativas sem conta. */
+export const PROMO_TOO_MANY_GA = "muitas tentativas de código";
 
 function promoUnchecked(): CouponError {
   return new CouponError(PROMO_UNCHECKED, PROMO_UNCHECKED_GA);
@@ -196,11 +198,16 @@ function promoUnchecked(): CouponError {
  * medição (reason). G1187: falha do servidor (corpo sem JSON, erro_interno, 5xx) vira
  * PROMO_UNCHECKED, e não "Unexpected token…" nem "Esse cupom não pôde ser aplicado.".
  */
-export async function checkPromo(code: string, lines: readonly { sku: string; qty: number }[]): Promise<PromoCoupon> {
+export async function checkPromo(
+  code: string,
+  lines: readonly { sku: string; qty: number }[],
+  cpf?: string,
+): Promise<PromoCoupon> {
+  // G1440: sem conta, vai o CPF da etapa 2 (só dígitos), para o servidor conferir 1 uso por CPF.
   const res = await fetch("/api/cupom", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, lines: promoCheckLines(lines) }),
+    body: JSON.stringify({ code, lines: promoCheckLines(lines), ...(cpf ? { cpf } : {}) }),
   });
   const body: unknown = await res.json().catch(() => null);
   if (body === null || typeof body !== "object") {
@@ -213,6 +220,10 @@ export async function checkPromo(code: string, lines: readonly { sku: string; qt
   }
   if (res.status >= 500 || data.error === "erro_interno") {
     throw promoUnchecked();
+  }
+  if (res.status === 429 || data.error === "muitas_tentativas") {
+    // G1440: o teto de tentativas sem conta. O texto é o de "não conferido"; a medição, à parte.
+    throw new CouponError(PROMO_UNCHECKED, PROMO_TOO_MANY_GA);
   }
   throw promoCheckError(data);
 }

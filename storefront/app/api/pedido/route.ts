@@ -34,7 +34,9 @@ export async function POST(req: Request): Promise<Response> {
   // Lote 177: os SKUs que a tela mostrou com desconto. O servidor confere e recusa com promo_changed.
   const promoSkus = Array.isArray(rawPromoSkus) ? rawPromoSkus.filter((s): s is string => typeof s === "string") : [];
   const session = await sessionUser();
-  if ((couponIds.length > 0 || promoCode) && !session) {
+  // G1440: o código promocional vale sem conta (o servidor confere 1 uso por CPF). O cupom
+  // de indicação continua só com conta.
+  if (couponIds.length > 0 && !session) {
     return Response.json({ error: "login_required" }, { status: 401 });
   }
   return checkoutFetch("/api/orders", {

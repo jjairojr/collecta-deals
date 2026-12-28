@@ -56,6 +56,7 @@ import CofreBox from "@/components/cart/CofreBox";
 import { buildOrder, whatsappURL } from "@/lib/whatsapp";
 import { christmasShippingLine } from "@/lib/christmas";
 import { useBeforeChristmas } from "@/components/chrome/ChristmasClosedNote";
+import { AD_PROMO_LINE, adPromoOn } from "@/lib/ad-promo";
 import StoreHoursInline from "@/components/chrome/StoreHoursInline";
 
 // Quanto tempo o "Item tirado · DESFAZER" fica no lugar da linha.
@@ -74,6 +75,15 @@ interface Taken {
 const ARRIVAL_MS = 12_000;
 
 const HANDOFF_EXPIRED = "O link do app expirou. Volte ao app e toque em Pagar no site de novo.";
+
+/** G1440: a linha do cupom do anúncio, pela hora do navegador (some sozinha no fim do cupom). */
+function useAdPromo(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    setOn(adPromoOn());
+  }, []);
+  return on;
+}
 
 function handoffNotice(count: number, missing: number, fromLink = false): string {
   const where = fromLink ? "" : " do app";
@@ -113,6 +123,7 @@ export default function CartView({
   const handoffFailed = params.get("erro") === "1";
   const [notice, setNotice] = useState<string | null>(null);
   const beforeXmas = useBeforeChristmas();
+  const adPromo = useAdPromo();
   const [importing, setImporting] = useState(fromApp && !handoffFailed);
   useStockCheck({ onCut: setNotice });
   const [taken, setTaken] = useState<Taken[]>([]);
@@ -559,6 +570,8 @@ export default function CartView({
           <p className="mt-1 text-xs font-bold text-white">
             Retirando na loja em Goiânia, o total é este: sem frete.
           </p>
+          {/* G1440 (CEO): o cupom do anúncio, até o fim de 04/01/2027 em São Paulo (lib/ad-promo.ts), pela hora do navegador. */}
+          {adPromo && <p className="mt-2 text-xs font-bold text-brand-soft">{AD_PROMO_LINE}</p>}
 
           {note && (
             <p className="mt-3 rounded-[8px] border-[3px] border-brand px-3 py-2 text-xs text-white">{note}</p>
